@@ -21,6 +21,7 @@ use super::refusal;
 use crate::ast_pipeline::{NodeArena, ParseContent, PgenValue, runtime_logger_box};
 use crate::generated_parsers::systemverilog_preprocessor::SystemverilogPreprocessorParser;
 use anyhow::{Context, Result};
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -558,6 +559,15 @@ pub(super) fn expand_text(
             ),
         )
     })?;
+    // a re-read EXPANSION reads an `` `include `` it produced as ending at its filename (the director's
+    // reading, 2026-10-21): the rest of the expanded line is the next logical line
+    let relined;
+    let content: &str = if line_base.is_some() {
+        relined = reline_expanded_includes(content);
+        &relined
+    } else {
+        content
+    };
     let lines = Lines::new(content);
     let arena = NodeArena::new();
     let items = match parse_items(content, &arena, profile) {
@@ -607,6 +617,42 @@ pub(super) fn expand_text(
         ));
     }
     Ok(())
+}
+
+/// The director's reading (2026-10-21, `.9.3`(d) part 2) of a directive an EXPANSION produced: an
+/// `` `include `` ends where its own syntax ends — the filename — and the rest of the expanded line is
+/// the next logical line, as the stage's include reader read it (`.6b.5`(b)); IEEE 1800-2017 §22.4's
+/// *"Only white space or a comment may appear on the same line as the `include compiler directive"*
+/// governs a SOURCE line, and no sentence of either edition governs the text an expansion yields.
+/// Measured: sv-tests `22.4--include_via_define.sv:19` — `` `DO_INCLUDE("f") `DO_INCLUDE("f") `` expands
+/// to two includes on one line and the suite expects both included. The expanded text is re-lined
+/// before the grammar reads it (a newline after the filename when text that is not a comment follows);
+/// every line of a re-read names the line of the use, so no line number moves. The strict reading
+/// (one rule for source and expansion, the row refused) is kept in mind as the alternative.
+fn reline_expanded_includes(text: &str) -> Cow<'_, str> {
+    let mut out = String::with_capacity(text.len() + 8);
+    let mut changed = false;
+    for line in split_lines_preserve_terminator(text) {
+        let mut rest_line: &str = &line;
+        loop {
+            let trimmed = rest_line.trim_start_matches([' ', '\t']);
+            if let Some(("include", rest)) = parse_directive_line(trimmed) {
+                let remainder = include_directive_remainder(rest);
+                let tail = remainder.trim();
+                if !tail.is_empty() && !tail.starts_with("//") && !tail.starts_with("/*") {
+                    let head_len = rest_line.len() - remainder.len();
+                    out.push_str(&rest_line[..head_len]);
+                    out.push('\n');
+                    rest_line = remainder;
+                    changed = true;
+                    continue;
+                }
+            }
+            out.push_str(rest_line);
+            break;
+        }
+    }
+    if changed { Cow::Owned(out) } else { Cow::Borrowed(text) }
 }
 
 /// The grammar's own refusal of a file: the profile, the byte, the line and column, how far the items
@@ -1685,18 +1731,45 @@ mod tests {
     }
 
     #[test]
-    fn text_after_an_include_filename_is_refused_by_section_22_4_also_inside_a_re_read_expansion() {
-        // (d) part 2: sv-tests `22.4--include_via_define.sv:19` — `DO_INCLUDE("f") `DO_INCLUDE("f") expands to
-        // two `include directives on ONE line; the stage read the second as the next line (the reading
-        // adjudicated for the tree at (c): §22.4), and the tree's refusal names the PHYSICAL line
+    fn an_include_an_expansion_produced_ends_at_its_filename_and_a_source_line_keeps_section_22_4() {
+        // (d) part 2, the director's reading of 2026-10-21: sv-tests `22.4--include_via_define.sv:19` —
+        // `DO_INCLUDE("f") `DO_INCLUDE("f") expands to two `include directives on ONE line; the directive an
+        // expansion produced ends at its filename and the rest is the next logical line (the stage's reading,
+        // the suite's expectation), while §22.4's "only white space or a comment" governs a SOURCE line (the
+        // (c) adjudication, unchanged: the tree refuses, the stage carried the text as the next line)
         let provider = Arc::new(MemoryFileProvider::new().with_file("inc.svh", b"logic inc;\n".to_vec()));
         let text = "`define DO(FN) `include FN\n`DO(\"inc.svh\") `DO(\"inc.svh\")\nmodule top; endmodule\n";
+        let to_json = |output: PreprocessedOutput| serde_json::to_value(crate::preprocessing_stage::StageOutput::from(output)).unwrap();
         let stage = preprocess_str("t.sv", text, &ctx(Engine::Stage, "sv_2017").with_file_provider(provider.clone())).expect("the stage reads both");
-        assert_eq!(stage.text.matches("logic inc;").count(), 2, "{}", stage.text);
-        let tree = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017").with_file_provider(provider)).expect_err("the tree refuses");
-        assert_eq!(tree.kind, RefusalKind::IncludeMalformed);
-        assert!(tree.message.contains("invalid `include directive at t.sv:2: text after the filename — IEEE 1800-2017 / 1800-2023 §22.4"), "{}", tree.message);
-        assert_eq!(tree.line, Some(2));
+        let tree = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017").with_file_provider(provider.clone())).expect("the tree reads both");
+        assert_eq!(tree.text.matches("logic inc;").count(), 2, "{}", tree.text);
+        let (s, t) = (to_json(stage), to_json(tree));
+        for key in ["text", "source_map", "diagnostics", "included_files"] {
+            assert_eq!(s[key], t[key], "{key}");
+        }
+        // the Include event's detail is the directive's remainder as each reader recorded it: the stage's
+        // carried the tail that became the next line, the tree's is the directive's own (the decided
+        // reading) — pinned; everything else about the events is equal
+        let (se, te) = (s["events"].as_array().unwrap(), t["events"].as_array().unwrap());
+        assert_eq!(se.len(), te.len(), "{:?}\n{:?}", se, te);
+        let mut first_include = true;
+        for (a, b) in se.iter().zip(te) {
+            if a["kind"] == "include" && first_include {
+                first_include = false;
+                assert_eq!(a["detail"], "\"inc.svh\" `include \"inc.svh\"\n");
+                assert_eq!(b["detail"], "\"inc.svh\"\n");
+                assert_eq!((&a["file"], &a["line"], &a["active"]), (&b["file"], &b["line"], &b["active"]));
+            } else {
+                assert_eq!(a, b);
+            }
+        }
+        let source_line = "`include \"inc.svh\" logic after;\n";
+        assert!(preprocess_str("t.sv", source_line, &ctx(Engine::Stage, "sv_2017").with_file_provider(provider.clone())).is_ok(), "the stage carries the text as the next line");
+        let refused = preprocess_str("t.sv", source_line, &ctx(Engine::Tree, "sv_2017").with_file_provider(provider)).expect_err("the tree refuses a source line");
+        assert_eq!(refused.kind, RefusalKind::IncludeMalformed);
+        assert!(refused.message.contains("invalid `include directive at t.sv:1: text after the filename — IEEE 1800-2017 / 1800-2023 §22.4"), "{}", refused.message);
+        assert_eq!(reline_expanded_includes("`include \"a.svh\" `include \"b.svh\" // c\nx\n"), "`include \"a.svh\"\n `include \"b.svh\" // c\nx\n");
+        assert!(matches!(reline_expanded_includes("`include \"a.svh\" // c\n"), Cow::Borrowed(_)));
         // and on a source line, under both readers' own words: the stage's include reader refuses a bad path alike
         for text in ["`include '/dev/null'\n", "`include <foo\n"] {
             let stage = preprocess_str("t.sv", text, &ctx(Engine::Stage, "sv_2017")).expect_err("stage");

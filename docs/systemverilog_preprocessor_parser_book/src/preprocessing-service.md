@@ -31,8 +31,10 @@ engine, so a downstream project receives exactly what PGEN's parser consumed.
   every directive's production (§22.4 – §22.14), a string or block comment left open (§5.9, §5.4), the stage's
   post-pass — in the stage's own spellings. The first of the three lane readings under the tree (sv_2017) is read: 42 of
   16,336 verdicts moved, every one a refusal held to a clause (38 the parser's rejection of the same line, now the
-  preprocessor's; 4 the `.5`(x) / (ab) readings and §22.4 on an expansion), the expanded text identical on every
-  failing row; the tree's per-file time is 11× the stage's on the lane's debug probe, because every file of a unit is
+  preprocessor's; 4 the `.5`(x) / (ab) readings and one macro-expanded line holding two `` `include `` directives —
+  decided by the director 2026-10-21: a directive an expansion produced ends where its own syntax ends and the rest
+  of the line is the next logical line, as the stage read it, while §22.4's "only white space or a comment" governs
+  a source line), the expanded text identical on every failing row; the tree's per-file time is 11× the stage's on the lane's debug probe, because every file of a unit is
   parsed by this grammar before it is expanded (10 rule entries per byte; the generated runtime's per-entry cost —
   routed `ENGINE-UNIVERSAL-SERVICES.121`). The stage stays the default reader until that cost has a measured mitigation.
 - **The context** — a value, never an implicit filesystem (`PreprocessContext`): the edition profile, the predefined

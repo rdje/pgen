@@ -3461,11 +3461,24 @@ above; `.9.4` the SV front end on the expander; the (w) – (ac) findings are cl
       adjudication of §22.4 on a line that macro expansion produced (`` `DO_INCLUDE("f") `DO_INCLUDE("f") `` expands to
       two `` `include `` directives on one line; the stage carried the second as the next line; the test says *"real
       world code does `defines that cause includes"* and expects a pass; the key holds it `deferred:svpp_owned`,
-      readjudicated `svpp_owned:corroborated` by the stage). ⚠️ **[DBIQNP] for the director**: §22.4's sentence is about
-      the source line of an `` `include ``, and the LRM says nothing of directives a macro expansion produces; the tree
-      reads the expansion by the same grammar and refuses, the stage read each expanded directive as complete. Both
-      readings are pinned; the row's verdict under the tree is the suite's expectation refused. The switch keeps the
-      tree's reading unless the director says the expanded form is read as the stage read it.
+      readjudicated `svpp_owned:corroborated` by the stage). The [DBIQNP] question — §22.4's sentence is about the
+      source line of an `` `include ``, and the LRM says nothing of directives a macro expansion produces; the tree read
+      the expansion by the same grammar and refused, the stage read each expanded directive as complete — was put to the
+      director with both readings and a recommendation for the second. ✅ **DECIDED 2026-10-21 by the director
+      (`PGEN-SVPP-EXPANSION-0060`): the expanded form reads as the stage read it — a directive an expansion produced
+      ends where its own syntax ends (the filename) and the rest of the expanded line is the next logical line; §22.4
+      governs a SOURCE line, where the (c) adjudication stands (text after the filename refused). The strict reading
+      (one rule for source and expansion, the row refused) is kept in mind as the alternative.** `tree.rs`
+      `reline_expanded_includes`: the re-read expansion is re-lined before the grammar reads it (a newline after the
+      filename when text that is not a comment follows; every line of a re-read names the line of the use, so no line
+      number moves); the pinned test flipped to the decided reading with the source-line refusal kept beside it; the
+      row reads `parse_full passed` under both readers on the rebuilt scratch probe (the suite's expectation and the
+      key's `svpp_owned:corroborated`; `chain13.log`, the 62 rows side by side `differs:events=1 differs:refusal=5
+      same_refusal=17 tree_refused=39` where `-0059` read `tree_refused=40`; the lib tests 194 / 0; the fixture replay
+      unchanged). One output differs from the stage's and is pinned as the decided reading's own: the first `include`
+      EVENT's detail — the stage recorded the whole expanded remainder (`"f" `include "f"`), the tree records the
+      directive's own (`"f"`); the text (1,250 B), the source map (52 entries), the diagnostics, the included files
+      and every other event (58) are equal.
     - **20 `pp_fail` rows whose REASON changed**: 13 orphan / unterminated conditionals (sv2v `unmatched_*.sv` ×7,
       Surelog `PreProcMacroFunc/dut.sv`, iverilog `ifdef_fail.v`, verilator `t_preproc_elsif_bad.v`,
       `t_preproc_ifdefend_bad.v`, `t_preproc_ifexpr_bad.v`, `t_preproc_inc_fn_bad.v`), 2 bad include paths (sv2v
@@ -3496,7 +3509,9 @@ above; `.9.4` the SV front end on the expander; the (w) – (ac) findings are cl
   - **Part 3, next.** The two remaining lane readings under the tree (sv_2023, sv_2023_tolerant) on the scratch probe
     rebuilt from this commit (`rust/target/svpp93/tree_readings2.sh`; the `"1800-2023"` and triple-quoted rows read by
     their edition there), their movers held as above; the sampled identity sweep under both (`chain10b.sh`); the
-    director's word on `22.4--include_via_define.sv`; the cost's mitigation measured; THEN the switch as planned.
+    sampled sweep under sv_2017 again on the generalized per-line reading and the decided include reading
+    (`chain10s.sh`); the cost's mitigation measured; THEN the switch as planned. (The director's word on
+    `22.4--include_via_define.sv` came 2026-10-21 — above, `-0060`.)
 - **The director's open question (placement), the assumption this design builds on — measured at (a)'s commit (above):
   the doctrine refused a `systemverilog` component naming the svpp grammar, and the register now says the SystemVerilog
   family OWNS that grammar.** The expander is a module of
