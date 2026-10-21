@@ -110,7 +110,7 @@ pub fn preprocess(unit: &[&Path], ctx: &PreprocessContext) -> Result<Vec<Preproc
 pub fn preprocess_str(name: &str, text: &str, ctx: &PreprocessContext) -> Result<PreprocessedOutput, PreprocessRefusal>;
 
 pub struct PreprocessContext {              // Default: no profile, no defines, no include dirs, no options, the disk, the stage
-    pub engine: Engine,                     // Stage (the default) | Tree — the reader (`.9.3`; = the option `expander`); Tree reads sub-slices (a) + (b)'s item kinds and refuses the rest by name
+    pub engine: Engine,                     // Stage (the default) | Tree — the reader (`.9.3`; = the option `expander`); Tree reads sub-slices (a) – (c)'s item kinds and refuses the rest by name
     pub profile: Option<String>,            // sv_2017 | sv_2023 | verilog_2005 (and the svpp contract's aliases)
     pub defines: Vec<String>,               // "NAME" or "NAME=VALUE", in order
     pub include_dirs: Vec<PathBuf>,
@@ -170,7 +170,7 @@ pub fn parse(text, profile) -> SvppAst;                              // layer 1 
 pub fn expand(ast: &SvppAst, ctx: &PreprocessContext) -> Result<PreprocessedOutput, PreprocessRefusal>;   // layer 2
 // preprocess(text, ctx) == expand(&parse(text, ctx.profile), ctx)
 ```
-Sub-slices (a) and (b) landed 2026-10-21 (`PGEN-SVPP-EXPANSION-0055`, `-0056`): the expander exists in-process behind
+Sub-slices (a) – (c) landed 2026-10-21 (`PGEN-SVPP-EXPANSION-0055`, `-0056`, `-0057`): the expander exists in-process behind
 `PreprocessContext::engine = Engine::Tree` / `expander=tree` / `--expander tree` for the item kinds it reads
 (`rust/src/families/systemverilog/expander/`); `parse` / `expand` as PUBLIC names are (e), after (d)'s acceptance.
 
@@ -182,7 +182,7 @@ Sub-slices (a) and (b) landed 2026-10-21 (`PGEN-SVPP-EXPANSION-0055`, `-0056`): 
 | include directories | `include_dirs` / `--include-dir DIR` | searched in order for a relative `` `include `` |
 | the unit's earlier files | `unit` / `--unit-file FILE` | preprocessed first, in order; their macro tables and open keyword regions carry into the later files; their text is not parsed by the pipeline |
 | declared options | `options` / `--stage-opt KEY=VALUE` | the nine keys below; an undeclared key is refused by name |
-| the reader | `engine` / `--expander stage\|tree` (the declared option `expander`) | `Stage`, the line-oriented stage (the default until `.9.3`(d)); `Tree`, the expander over the svpp AST — since `.9.3`(a) + (b) it reads `define`, `undef`, plain lines, the passthrough directives and conditionals from the tree with the same macro engine, events, source map and refusals, and refuses every other item kind BY NAME with the sub-slice that brings it |
+| the reader | `engine` / `--expander stage\|tree` (the declared option `expander`) | `Stage`, the line-oriented stage (the default until `.9.3`(d)); `Tree`, the expander over the svpp AST — since `.9.3`(a) – (c) it reads `define`, `undef`, plain lines, the passthrough directives, conditionals, includes and `` `line `` from the tree with the same macro engine, events, source map and refusals, and refuses every other item kind BY NAME with the sub-slice that brings it |
 | file provider | `file_provider` / — (every CLI reads the disk) | `path → bytes` for the unit's files and every include, plus `exists` (the include search) and `canonicalize` (the spelling every output names a file by); `DiskFileProvider` is the default, `MemoryFileProvider` serves memory over an optional fallback, a consumer's own implementation serves anything |
 
 The declared options (LIVE; re-verify with `ast_pipeline --preprocess systemverilog --list-stage-options <file>`; the
@@ -201,7 +201,7 @@ table below is held equal to the stage's `STAGE_OPTIONS` by the currency gate, k
 | `expander` | `stage\|tree` | `stage` |
 
 `plain_string_substitution` is `SVPP-EXPANSION.5`(k), `undefined_macro_policy` is `SVPP-EXPANSION.6f`, `expander` is
-`SVPP-EXPANSION.9.3` (the reader; `tree` reads sub-slices (a) + (b)'s item kinds — `define`, `undef`, plain lines, the passthrough directives, conditionals — until (d) closes the set and flips the default). A new key is
+`SVPP-EXPANSION.9.3` (the reader; `tree` reads sub-slices (a) – (c)'s item kinds — `define`, `undef`, plain lines, the passthrough directives, conditionals, includes, `` `line `` — until (d) closes the set and flips the default). A new key is
 ADDITIVE; a default never moves without a service release bump.
 
 ## The outputs (preprocessed-output schema `1`, LIVE)

@@ -8,11 +8,12 @@
 
 use super::super::keyword_versions::version_for_profile;
 use super::super::preprocessor::{
-    MacroRedefinitionPolicy, PreprocessorEventKind, PreprocessorState, RefusalKind, RefusalSite,
+    IncludePathPolicy, MacroRedefinitionPolicy, PreprocessorEventKind, PreprocessorState, RefusalKind, RefusalSite,
     contains_line_start_backtick, define_leaves_block_comment_open, expand_builtin_macro,
     expand_directive_argument, expand_macros_in_text, has_unclosed_function_macro_invocation,
     line_has_continuation, macro_text_leaves_string_open, parse_define_directive,
-    parse_directive_line, parse_macro_name_token, protect_pragma_has_keyword, reads_1800_2023,
+    parse_directive_line, parse_include_directive, parse_line_directive, parse_macro_name_token,
+    preprocess_file_internal, protect_pragma_has_keyword, reads_1800_2023, resolve_include_path,
     split_lines_preserve_terminator, strip_line_continuation,
 };
 use super::fragments::{as_str, field};
@@ -20,8 +21,9 @@ use super::refusal;
 use crate::ast_pipeline::{NodeArena, ParseContent, PgenValue, runtime_logger_box};
 use crate::generated_parsers::systemverilog_preprocessor::SystemverilogPreprocessorParser;
 use anyhow::{Context, Result};
+use std::cell::RefCell;
 use std::ops::Range;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// One top-level `pp_item`: where its bytes sit in the content, its kind, its shaped body.
 pub(super) struct Item<'input> {
@@ -217,18 +219,20 @@ fn deferred(file_path: &Path, line_no: usize, kind: &str, slice: &str) -> anyhow
 /// The stage's passthrough of a directive line: expanded, one event with `detail`, one chunk.
 fn passthrough(
     state: &mut PreprocessorState,
+    walk: &Walk<'_, '_>,
     raw: &str,
     file_path: &Path,
     line_no: usize,
     detail: String,
 ) -> Result<()> {
+    let (exp_file, exp_line) = walk.expansion_site(line_no);
     let expanded = expand_macros_in_text(
         raw,
         &state.macros,
         0,
         &mut state.events,
-        file_path,
-        line_no,
+        exp_file.as_path(),
+        exp_line,
         &mut Vec::new(),
         None,
         state.config.plain_string_substitution,
@@ -242,18 +246,20 @@ fn passthrough(
 /// directive at a line start) or emitted as one chunk mapped to the line of the use.
 fn plain_line(
     state: &mut PreprocessorState,
+    walk: &Walk<'_, '_>,
     logical: &str,
     file_path: &Path,
     line_no: usize,
     depth: usize,
 ) -> Result<()> {
+    let (exp_file, exp_line) = walk.expansion_site(line_no);
     let expanded = expand_macros_in_text(
         logical,
         &state.macros,
         0,
         &mut state.events,
-        file_path,
-        line_no,
+        exp_file.as_path(),
+        exp_line,
         &mut Vec::new(),
         None,
         state.config.plain_string_substitution,
@@ -335,14 +341,16 @@ fn define_item(
 /// The stage's `undef` arm: the event, the 1800-2023 macro-usage argument, the table.
 fn undef_item(
     state: &mut PreprocessorState,
+    walk: &Walk<'_, '_>,
     rest: &str,
     file_path: &Path,
     line_no: usize,
     lrm_2023: bool,
 ) -> Result<()> {
     state.push_event(PreprocessorEventKind::Undef, file_path, line_no, true, rest.to_string());
+    let (exp_file, exp_line) = walk.expansion_site(line_no);
     let argument = if lrm_2023 && rest.trim_start().starts_with('`') {
-        Some(expand_directive_argument(rest, state, file_path, line_no)?)
+        Some(expand_directive_argument(rest, state, exp_file.as_path(), exp_line)?)
     } else {
         None
     };
@@ -351,6 +359,119 @@ fn undef_item(
         state.macros.remove(name);
     }
     Ok(())
+}
+
+/// The stage's live `include` arm over the directive's remainder: a macro usage as the path is expanded
+/// first (§22.5.1), the token read by the stage's own reader, the `relative_only` policy's warning,
+/// the path resolved through the provider's search, the file entered at `depth + 1` — through the
+/// stage's own file entry, so the included file is read by whichever reader the configuration names
+/// and `included_files` keeps its order. §22.4 lets only a comment follow the filename, which the
+/// grammar enforces, so the stage's remainder-as-next-line has nothing to carry here.
+fn include_item(
+    state: &mut PreprocessorState,
+    walk: &Walk<'_, '_>,
+    rest: &str,
+    file_path: &Path,
+    line_no: usize,
+    depth: usize,
+) -> Result<()> {
+    let (exp_file, exp_line) = walk.expansion_site(line_no);
+    let expanded_rest: Option<String> = if rest.trim_start().starts_with('`') {
+        Some(expand_macros_in_text(
+            rest,
+            &state.macros,
+            0,
+            &mut state.events,
+            exp_file.as_path(),
+            exp_line,
+            &mut Vec::new(),
+            None,
+            state.config.plain_string_substitution,
+        )?)
+    } else {
+        None
+    };
+    let rest: &str = expanded_rest.as_deref().unwrap_or(rest);
+    let (include_token, is_angle) = parse_include_directive(rest).with_context(|| {
+        RefusalSite::new(
+            RefusalKind::IncludeMalformed,
+            file_path,
+            Some(line_no),
+            format!("invalid `include directive at {}:{}", file_path.display(), line_no),
+        )
+    })?;
+    if Path::new(include_token).is_absolute() && state.config.include_path_policy == IncludePathPolicy::RelativeOnly {
+        state.push_warning(
+            "W_SVPP_ABSOLUTE_INCLUDE_PATH",
+            file_path,
+            line_no,
+            "absolute include path violates include_path_policy=relative_only",
+            include_token.to_string(),
+        )?;
+    }
+    let include_path = resolve_include_path(include_token, is_angle, file_path, state).with_context(|| {
+        RefusalSite::new(
+            RefusalKind::IncludeNotFound,
+            file_path,
+            Some(line_no),
+            format!("failed to resolve include '{}' at {}:{}", include_token, file_path.display(), line_no),
+        )
+    })?;
+    preprocess_file_internal(&include_path, state, depth + 1)
+}
+
+/// The stage's `` `line `` arm: parameters that are macro usages are expanded first (1800-2023 §22.2;
+/// their events kept only when the directive is then consumed), a well-formed directive sets the
+/// override for the FOLLOWING lines and is consumed (§22.12 — the preprocessor maintains the current
+/// line number and file name), one the stage's reader cannot read passes through as the stage passes it.
+fn line_item(
+    state: &mut PreprocessorState,
+    walk: &Walk<'_, '_>,
+    raw: &str,
+    rest: &str,
+    file_path: &Path,
+    line_no: usize,
+    active: bool,
+) -> Result<()> {
+    let (exp_file, exp_line) = walk.expansion_site(line_no);
+    let mut line_probe_events = Vec::new();
+    let line_rest_expanded: Option<String> = if active && rest.contains('`') {
+        Some(expand_macros_in_text(
+            rest,
+            &state.macros,
+            0,
+            &mut line_probe_events,
+            exp_file.as_path(),
+            exp_line,
+            &mut Vec::new(),
+            None,
+            state.config.plain_string_substitution,
+        )?)
+    } else {
+        None
+    };
+    let line_rest: &str = line_rest_expanded.as_deref().unwrap_or(rest);
+    match parse_line_directive(line_rest) {
+        Some((number, named_file)) => {
+            state.events.append(&mut line_probe_events);
+            if active {
+                *walk.line_override.borrow_mut() = Some((PathBuf::from(&named_file), number, line_no + 1));
+            }
+            state.push_event(
+                PreprocessorEventKind::LineDirective,
+                file_path,
+                line_no,
+                active,
+                format!("{} \"{}\"", number, named_file),
+            );
+            Ok(())
+        }
+        None if active => passthrough(state, walk, raw, file_path, line_no, "unknown directive `line`".to_string()),
+        None => {
+            state.push_event(PreprocessorEventKind::SkippedLine, file_path, line_no, false, "inactive unknown directive `line`".to_string());
+            Ok(())
+        }
+    }
 }
 
 /// The walk. `line_base` is `Some(use_line)` for a re-entered expansion (every line of it names
@@ -405,6 +526,7 @@ pub(super) fn expand_text(
         file_path,
         depth,
         line_base,
+        line_override: RefCell::new(None),
     };
     walk_items(state, &walk, &items, true)
 }
@@ -419,6 +541,22 @@ pub(super) struct Walk<'input, 'a> {
     pub file_path: &'a Path,
     pub depth: usize,
     pub line_base: Option<usize>,
+    /// `SVPP-EXPANSION.6b.2`(ii): the file name and line number a `` `line `` directive assigned to the
+    /// FOLLOWING physical lines — (named file, number for the first of them, that line's number);
+    /// one per walk, as the stage keeps one per `preprocess_text_internal`.
+    pub line_override: RefCell<Option<(PathBuf, usize, usize)>>,
+}
+
+impl Walk<'_, '_> {
+    /// Where an expansion on `line_no` says it is: `__FILE__` / `__LINE__` and the messages read the
+    /// `` `line ``-assigned location (IEEE 1800-2017 §22.12); the events and the source map keep the
+    /// physical one.
+    pub fn expansion_site(&self, line_no: usize) -> (PathBuf, usize) {
+        match (&*self.line_override.borrow(), self.line_base) {
+            (Some((named_file, number, start)), None) if line_no >= *start => (named_file.clone(), number + (line_no - start)),
+            _ => (self.file_path.to_path_buf(), line_no),
+        }
+    }
 }
 
 /// The shaped value under a node — its own, or the one its alternative wraps.
@@ -462,7 +600,7 @@ pub(super) fn walk_items(
                     })
                     .map(|(directive, _)| directive.to_string());
                 match (unknown, active) {
-                    (Some(directive), true) => passthrough(state, raw, file_path, line_no, format!("unknown directive `{}`", directive))?,
+                    (Some(directive), true) => passthrough(state, walk, raw, file_path, line_no, format!("unknown directive `{}`", directive))?,
                     (Some(directive), false) => skipped(state, line_no, format!("inactive unknown directive `{}`", directive)),
                     (None, true) => {
                         // the engine's notion of an invocation's extent (the stage's
@@ -475,7 +613,7 @@ pub(super) fn walk_items(
                             index += 1;
                             logical.push_str(&content[items[index].range.clone()]);
                         }
-                        plain_line(state, &logical, file_path, line_no, depth)?;
+                        plain_line(state, walk, &logical, file_path, line_no, depth)?;
                     }
                     (None, false) => skipped(state, line_no, "inactive branch".to_string()),
                 }
@@ -486,31 +624,31 @@ pub(super) fn walk_items(
                     Some((_, rest)) if active => define_item(state, &joined, rest, file_path, line_no, lrm_2023)?,
                     Some((_, rest)) => state.push_event(PreprocessorEventKind::Define, file_path, line_no, false, rest.to_string()),
                     // the grammar lets trivia precede the keyword; the stage reads such a line as text
-                    None if active => plain_line(state, raw, file_path, line_no, depth)?,
+                    None if active => plain_line(state, walk, raw, file_path, line_no, depth)?,
                     None => skipped(state, line_no, "inactive branch".to_string()),
                 }
             }
             "undef" => match parse_directive_line(trimmed) {
-                Some((_, rest)) if active => undef_item(state, rest, file_path, line_no, lrm_2023)?,
+                Some((_, rest)) if active => undef_item(state, walk, rest, file_path, line_no, lrm_2023)?,
                 Some((_, rest)) => state.push_event(PreprocessorEventKind::Undef, file_path, line_no, false, rest.to_string()),
-                None if active => plain_line(state, raw, file_path, line_no, depth)?,
+                None if active => plain_line(state, walk, raw, file_path, line_no, depth)?,
                 None => skipped(state, line_no, "inactive branch".to_string()),
             },
             "timescale" | "default_nettype" | "celldefine" | "endcelldefine" => {
                 match parse_directive_line(trimmed) {
-                    Some((directive, _)) if active => passthrough(state, raw, file_path, line_no, directive.to_string())?,
+                    Some((directive, _)) if active => passthrough(state, walk, raw, file_path, line_no, directive.to_string())?,
                     Some((directive, _)) => skipped(state, line_no, format!("inactive directive `{}`", directive)),
-                    None if active => plain_line(state, raw, file_path, line_no, depth)?,
+                    None if active => plain_line(state, walk, raw, file_path, line_no, depth)?,
                     None => skipped(state, line_no, "inactive branch".to_string()),
                 }
             }
             "resetall" | "undefineall" | "unconnected_drive" | "nounconnected_drive" => {
                 match parse_directive_line(trimmed) {
                     Some((directive, _)) if active => {
-                        passthrough(state, raw, file_path, line_no, format!("unknown directive `{}`", directive))?
+                        passthrough(state, walk, raw, file_path, line_no, format!("unknown directive `{}`", directive))?
                     }
                     Some((directive, _)) => skipped(state, line_no, format!("inactive unknown directive `{}`", directive)),
-                    None if active => plain_line(state, raw, file_path, line_no, depth)?,
+                    None if active => plain_line(state, walk, raw, file_path, line_no, depth)?,
                     None => skipped(state, line_no, "inactive branch".to_string()),
                 }
             }
@@ -520,12 +658,12 @@ pub(super) fn walk_items(
                         return Err(deferred(file_path, line_no, "pragma protect begin_protected", "(d)"));
                     }
                     if active {
-                        passthrough(state, raw, file_path, line_no, format!("unknown directive `{}`", directive))?
+                        passthrough(state, walk, raw, file_path, line_no, format!("unknown directive `{}`", directive))?
                     } else {
                         skipped(state, line_no, format!("inactive unknown directive `{}`", directive))
                     }
                 }
-                None if active => plain_line(state, raw, file_path, line_no, depth)?,
+                None if active => plain_line(state, walk, raw, file_path, line_no, depth)?,
                 None => skipped(state, line_no, "inactive branch".to_string()),
             },
             "conditional" => super::conditions::conditional_item(state, walk, item.range.clone(), active)?,
@@ -561,11 +699,25 @@ pub(super) fn walk_items(
                         }
                         _ => skipped(state, line_no, format!("inactive unknown directive `{}`", directive)),
                     },
-                    (None, true) => plain_line(state, raw, file_path, line_no, depth)?,
+                    (None, true) => plain_line(state, walk, raw, file_path, line_no, depth)?,
                     (None, false) => skipped(state, line_no, "inactive branch".to_string()),
                 }
             }
-            "include" | "line" => return Err(deferred(file_path, line_no, item.kind, "(c)")),
+            "include" => match parse_directive_line(trimmed) {
+                Some((_, rest)) => {
+                    state.push_event(PreprocessorEventKind::Include, file_path, line_no, active, rest.to_string());
+                    if active {
+                        include_item(state, walk, rest, file_path, line_no, depth)?;
+                    }
+                }
+                None if active => plain_line(state, walk, raw, file_path, line_no, depth)?,
+                None => skipped(state, line_no, "inactive branch".to_string()),
+            },
+            "line" => match parse_directive_line(trimmed) {
+                Some((_, rest)) => line_item(state, walk, raw, rest, file_path, line_no, active)?,
+                None if active => plain_line(state, walk, raw, file_path, line_no, depth)?,
+                None => skipped(state, line_no, "inactive branch".to_string()),
+            },
             "begin_keywords" | "end_keywords" => return Err(deferred(file_path, line_no, item.kind, "(d)")),
             other => {
                 return Err(refusal(
@@ -592,7 +744,7 @@ mod tests {
     use super::super::super::preprocessing_service::{
         Engine, MemoryFileProvider, PreprocessContext, preprocess_str,
     };
-    use super::super::super::preprocessor::RefusalKind;
+    use super::super::super::preprocessor::{PreprocessedOutput, RefusalKind};
     use super::*;
     use std::sync::Arc;
 
@@ -727,8 +879,6 @@ mod tests {
     #[test]
     fn a_kind_this_sub_slice_does_not_read_is_refused_by_name_with_its_sub_slice() {
         for (text, kind, slice) in [
-            ("`include \"x.svh\"\n", "include", "(c)"),
-            ("`line 3 \"f.sv\" 0\n", "line", "(c)"),
             ("`begin_keywords \"1800-2017\"\n`end_keywords\n", "begin_keywords", "(d)"),
             ("`pragma protect begin_protected\n", "pragma protect begin_protected", "(d)"),
         ] {
@@ -891,5 +1041,87 @@ mod tests {
         let (stage, tree) = both(text, "sv_2017");
         assert_eq!(stage, tree);
         assert!(tree["text"].as_str().unwrap().contains("logic [4-1:0] v;"));
+    }
+
+    // ── (c): includes and `line` ────────────────────────────────────────────────────────────
+
+    fn both_with(text: &str, profile: &str, provider: Arc<MemoryFileProvider>) -> (serde_json::Value, serde_json::Value, PreprocessedOutput) {
+        let ctx_for = |engine| {
+            PreprocessContext { profile: Some(profile.to_string()), engine, ..PreprocessContext::default() }
+                .with_file_provider(provider.clone())
+        };
+        let stage = preprocess_str("top.sv", text, &ctx_for(Engine::Stage)).expect("stage");
+        let tree = preprocess_str("top.sv", text, &ctx_for(Engine::Tree)).expect("tree");
+        let to_json = |o: PreprocessedOutput| serde_json::to_value(crate::preprocessing_stage::StageOutput::from(o)).unwrap();
+        (to_json(stage), to_json(tree.clone()), tree)
+    }
+
+    #[test]
+    fn includes_from_the_provider_match_the_stage_and_list_the_files_in_order() {
+        let provider = Arc::new(
+            MemoryFileProvider::new()
+                .with_file("inc.svh", b"`define FROM_INC 3\nlogic from_inc;\n".to_vec())
+                .with_file("deep.svh", b"`include \"inc.svh\"\nlogic deep;\n".to_vec()),
+        );
+        let text = "`include \"deep.svh\"\nlogic [`FROM_INC:0] a;\n`ifdef NOPE\n`include \"missing.svh\"\n`endif\n`define P \"inc.svh\"\n`include `P\n`include <inc.svh>\n";
+        let (stage, tree, out) = both_with(text, "sv_2017", provider);
+        assert_eq!(stage, tree);
+        assert_eq!(out.text, "logic from_inc;\nlogic deep;\nlogic [3:0] a;\nlogic from_inc;\nlogic from_inc;\n");
+        assert_eq!(out.included_files, vec!["top.sv", "deep.svh", "inc.svh"], "every file read, once, the unit file first");
+        assert!(out.events.iter().any(|e| e.kind == super::super::super::preprocessor::PreprocessorEventKind::Include && !e.active));
+    }
+
+    #[test]
+    fn a_comment_after_an_include_belongs_to_the_directive_not_to_the_text() {
+        // §22.4: only white space or a comment may follow the filename. The grammar reads the comment
+        // as the directive's tail; the stage's include arm carries anything non-blank after the
+        // filename as the NEXT logical line (`include_directive_remainder`), so it emits ` // c` as
+        // a text line AFTER the included file's output. Adjudicated for the tree: the comment is the
+        // directive's, and the included output stands where the directive stood.
+        let provider = Arc::new(MemoryFileProvider::new().with_file("inc.svh", b"logic from_inc;\n".to_vec()));
+        let ctx_for = |engine| PreprocessContext { profile: Some("sv_2017".into()), engine, ..PreprocessContext::default() }.with_file_provider(provider.clone());
+        let text = "`include \"inc.svh\" // c\nlogic q;\n";
+        let stage = preprocess_str("top.sv", text, &ctx_for(Engine::Stage)).expect("stage");
+        let tree = preprocess_str("top.sv", text, &ctx_for(Engine::Tree)).expect("tree");
+        assert_eq!(tree.text, "logic from_inc;\nlogic q;\n");
+        assert_eq!(stage.text, "logic from_inc;\n // c\nlogic q;\n", "the stage's reading, pinned so a change is seen");
+        assert_eq!(stage.included_files, tree.included_files);
+        assert_eq!(stage.events.len(), tree.events.len() + 1, "the stage's extra passthrough of the comment");
+    }
+
+    #[test]
+    fn a_guarded_self_include_nests_once_and_an_unguarded_one_is_refused_alike() {
+        let guarded = Arc::new(MemoryFileProvider::new().with_file("self.svh", b"`ifndef SELF\n`define SELF\n`include \"self.svh\"\nlogic once;\n`endif\n".to_vec()));
+        let (stage, tree, out) = both_with("`include \"self.svh\"\n", "sv_2017", guarded);
+        assert_eq!(stage, tree);
+        assert_eq!(out.text, "logic once;\n");
+        let unguarded = Arc::new(MemoryFileProvider::new().with_file("self.svh", b"`include \"self.svh\"\n".to_vec()));
+        let ctx_for = |engine| PreprocessContext { profile: Some("sv_2017".into()), engine, ..PreprocessContext::default() }.with_file_provider(unguarded.clone());
+        let stage = preprocess_str("top.sv", "`include \"self.svh\"\n", &ctx_for(Engine::Stage)).expect_err("stage nesting");
+        let tree = preprocess_str("top.sv", "`include \"self.svh\"\n", &ctx_for(Engine::Tree)).expect_err("tree nesting");
+        assert_eq!(stage.kind, RefusalKind::IncludeNesting);
+        assert_eq!((stage.kind, &stage.message), (tree.kind, &tree.message));
+        let missing = preprocess_str("top.sv", "`include \"nope.svh\"\n", &ctx(Engine::Tree, "sv_2017")).expect_err("missing");
+        assert_eq!(missing.kind, RefusalKind::IncludeNotFound);
+    }
+
+    #[test]
+    fn a_line_directive_moves_the_file_and_line_the_following_text_reports() {
+        let text = "int a = `__LINE__;\n`line 100 \"renamed.sv\" 0\nint l = `__LINE__;\nstring f = `__FILE__;\n`ifdef NOPE\n`line 5 \"x.sv\" 0\n`endif\nint m = `__LINE__;\n";
+        let (stage, tree) = both(text, "sv_2017");
+        assert_eq!(stage, tree);
+        let out = tree["text"].as_str().unwrap();
+        assert!(out.contains("int a = 1;") && out.contains("int l = 100;") && out.contains("\"renamed.sv\"") && out.contains("int m = 105;"), "{}", out);
+        assert_eq!(tree["events"][1]["kind"], "line_directive");
+        assert_eq!(tree["events"][1]["detail"], "100 \"renamed.sv\"");
+    }
+
+    #[test]
+    fn a_zero_line_number_is_refused_by_the_grammar_where_the_stage_consumed_it() {
+        // `.5`(w): §22.12 "a positive integer"; the grammar's `line_number := /0*[1-9][0-9]*/`
+        let text = "`line 0 \"f.sv\" 0\nlogic a;\n";
+        assert!(preprocess_str("t.sv", text, &ctx(Engine::Stage, "sv_2017")).is_ok(), "the stage consumes it");
+        let refused = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017")).expect_err("the grammar refuses it");
+        assert!(refused.message.contains("rejects 't.sv' at byte"), "{}", refused.message);
     }
 }

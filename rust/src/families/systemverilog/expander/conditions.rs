@@ -213,7 +213,8 @@ fn eval_expression(
             if let Some(arguments) = field(value, "arguments").and_then(as_str) {
                 text.push_str(arguments);
             }
-            let expanded = expand_directive_argument(text.trim_start(), state, walk.file_path, line_no)?;
+            let (exp_file, exp_line) = walk.expansion_site(line_no);
+            let expanded = expand_directive_argument(text.trim_start(), state, exp_file.as_path(), exp_line)?;
             let (name, _) = split_conditional_argument(&expanded);
             eval_symbol_condition(name, state, walk.file_path, line_no, "ifdef")
         }
@@ -279,7 +280,8 @@ pub(super) fn conditional_item(
                 } else {
                     // `SVPP-EXPANSION.5`(p)(iii): the 1800-2023 macro-usage argument, expanded when live
                     let argument = if lrm_2023 && active && rest.trim_start().starts_with('`') {
-                        Some(expand_directive_argument(rest, state, walk.file_path, line_no)?)
+                        let (exp_file, exp_line) = walk.expansion_site(line_no);
+                        Some(expand_directive_argument(rest, state, exp_file.as_path(), exp_line)?)
                     } else {
                         None
                     };
@@ -320,7 +322,8 @@ pub(super) fn conditional_item(
                     (value, expr.to_string())
                 } else {
                     let argument = if lrm_2023 && evaluated && rest.trim_start().starts_with('`') {
-                        Some(expand_directive_argument(rest, state, walk.file_path, line_no)?)
+                        let (exp_file, exp_line) = walk.expansion_site(line_no);
+                        Some(expand_directive_argument(rest, state, exp_file.as_path(), exp_line)?)
                     } else {
                         None
                     };

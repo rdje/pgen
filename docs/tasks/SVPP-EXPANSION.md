@@ -2855,7 +2855,7 @@ above; `.9.4` the SV front end on the expander; the (w) – (ac) findings are cl
   (`SV-CORPUS-GRAD.53`): a slice that re-derives a tracked reading on new bytes re-snapshots the ceremony dir in the
   same slice.
 
-### `.9.3` the expander over the svpp AST — 🔄 `active` — (a) ✅ DONE 2026-10-21 (`PGEN-SVPP-EXPANSION-0055`), (b) ✅ DONE 2026-10-21 (`PGEN-SVPP-EXPANSION-0056`); DESIGN 2026-10-21 (`PGEN-SVPP-EXPANSION-0054`, docs only; measured before any code; the code lands in five sub-slices (a) – (e), each committed on its own evidence)
+### `.9.3` the expander over the svpp AST — 🔄 `active` — (a) ✅ DONE 2026-10-21 (`PGEN-SVPP-EXPANSION-0055`), (b) ✅ DONE 2026-10-21 (`PGEN-SVPP-EXPANSION-0056`), (c) ✅ DONE 2026-10-21 (`PGEN-SVPP-EXPANSION-0057`); DESIGN 2026-10-21 (`PGEN-SVPP-EXPANSION-0054`, docs only; measured before any code; the code lands in five sub-slices (a) – (e), each committed on its own evidence)
 
 - **Measured 2026-10-21 — the tree the re-foundation starts from.**
   - The stage, `rust/src/families/systemverilog/preprocessor.rs`: 8,108 lines, 80 non-test functions, 125 unit tests.
@@ -3146,6 +3146,58 @@ above; `.9.4` the SV front end on the expander; the (w) – (ac) findings are cl
     `defined` followed by text; recorded, not a mover.
   - **Owed.** (c) includes and `` `line ``; (d) the rest and the harness; before (d) as (a) listed, plus the lane
     readings' movers under (ii) and (iii).
+- ✅ **(c) DONE 2026-10-21 (`PGEN-SVPP-EXPANSION-0057`; FAMILY tier): includes and `` `line `` — the provider, the stage's
+  resolver, the included file entered at `depth + 1` by the configured reader; the `` `line `` override as walk state
+  read at every expansion site; `.5`(w) read by the tree.**
+  - [x] **ROOT CAUSE (WHY + WHERE)** — tier: FAMILY. WHY: the two directives are the stage's arms whose EFFECT reaches
+    beyond their own line — an include re-enters the file entry, a `` `line `` changes what every later expansion
+    reports as its file and line — so the walk needed a shared override and a recursion through the stage's own
+    seam. WHERE: `grammars/systemverilog_preprocessor.ebnf` lines 102 and 144 — `pp_include := kw_include include_path
+    directive_comment_tail line_end` (§22.4: only white space or a comment follows the filename) and `pp_line :=
+    kw_line line_number line_filename line_level line_terminator` with `line_number := /0*[1-9][0-9]*/` (§22.12: a
+    positive integer — the `.5`(w) reading) — and the stage's `preprocess_file_internal`, already the one seam between
+    the readers (the include recursion lands in whichever reader the configuration names). Measured by the probe
+    before any code (`--parse-dump-ast-pretty`, `rust/target/svpp93/sample4.sv`): `Parser did not consume full input at
+    position 95` — a `` `line `` carrying a trailing `// comment` is refused by the grammar (§22.12: *only white space
+    may appear on the same line*) where the stage's reader returns `None` and passes the line through to the parser.
+  - [x] **FIX** — `tree.rs`: `include_item` (the macro-usage path expanded first, the stage's `parse_include_directive`,
+    the `relative_only` policy's warning, `resolve_include_path` through the provider, `preprocess_file_internal(path,
+    state, depth + 1)` — the stage's own entry, so `included_files` keeps its order and the nesting refusal its chain;
+    no remainder-as-next-line, because the grammar admits only a comment after the filename), `line_item` (parameters
+    that are macro usages expanded first with their events kept only when consumed, the stage's `parse_line_directive`,
+    the override `(named_file, number, line + 1)` on `Walk::line_override` when live, the `LineDirective` event, the
+    stage's passthrough for a line its reader cannot read), `Walk::expansion_site(line_no)` — the `` `line ``-assigned
+    file and line for `__FILE__` / `__LINE__` and the messages, the physical ones for the events and the source map
+    (§22.12) — read by `plain_line`, `passthrough`, `undef_item`, the include's path expansion and the conditions'
+    1800-2023 arguments. The inactive arms: the `include` event with `active=false` and no read; a `` `line `` sets
+    nothing. Four stage readers made `pub(super)`; nothing on the stage's path changed.
+  - [x] **ADDRESSED (verified)** — RED-first (`tree.rs` +5 tests): nested includes from the provider equal to the stage in
+    all five outputs with `included_files` in the stage's order (`top.sv`, `deep.svh`, `inc.svh` — every file once, the
+    unit file first), an inactive include recorded and not read, a macro path and an angle path; a guarded self-include
+    nests once (equal) and an unguarded one is refused alike (`IncludeNesting`, the same message), a missing include
+    `IncludeNotFound`; a `` `line `` moves the file and line the following text reports (`__LINE__` 1, then 100, then
+    105 after an ignored group's `` `line ``; the event's detail `100 "renamed.sv"`), equal to the stage; `` `line 0 ``
+    refused by the grammar where the stage consumed it (`.5`(w)). `cargo test … --lib -- families::systemverilog
+    preprocessing_stage` → `test result: ok. 184 passed; 0 failed; 2 ignored` (`rust/target/svpp93/test6.log`;
+    guard `guard.12399.marker`); the pinned debug probe `0765b2215d92…` unchanged. **The replay**
+    (`replay6_sv_2017.tsv`): `differs:refusal=9 same=223 same_refusal=4` — of the 81 fixtures (b) left to (c), 81 are identical to the
+    stage in all five outputs — none differs; no fixture is deferred any more (`deferred` has left the replay's vocabulary).
+  - [x] **NO REGRESSION** — (b)'s identical fixtures stay identical and byte-identical in all five outputs as JSON;
+    `bash scripts/check_doctrines.sh` → **ALL 47 enforced doctrines PASS** at the commit; `cargo clippy` over the lib
+    and the probe: 0 warnings in `expander/` (`rust/target/svpp93/clippy5.log`); the pinned debug probe unchanged.
+  - [x] **LOCKSTEP** — the contract, the svpp book, the option docs, `docs/TASK_TREE.md`, `MEMORY.md`, `CHANGES.md`,
+    `DEVELOPMENT_NOTES.md`.
+  - [x] **NEUTRALITY TIER** — FAMILY, as (a).
+  - **Adjudicated divergences, each a reading of the clause.** (i) `.5`(w): `` `line 0 `` — the grammar's number is
+    §22.12's positive integer, so the file is refused where the stage consumed the directive; for the tree (the
+    clause-bearing refusal is the top-level `malformed_directive` owed before (d)). (ii) A `` `line `` with a trailing
+    comment — §22.12 admits white space only; refused by the grammar, passed through by the stage. (iii) Text after an
+    `` `include ``'s filename — §22.4 admits a comment only; refused by the grammar, carried as the next logical line by
+    the stage (`SVPP-EXPANSION.6b.5`(b)). (iv) A comment after an `` `include ``'s filename — the grammar's
+    `directive_comment_tail`; the stage carries it as the next logical line and emits ` // c` as text AFTER the
+    included file's output (its include arm checks `trim().is_empty()` only) — for the tree (the comment is the
+    directive's; pinned by a test). Each lands on the lane readings under (d) as a mover with its clause.
+  - **Owed.** (d) the rest and the harness; (e) schema `2` and the intercept; before (d) as (a) and (b) listed.
 - **The director's open question (placement), the assumption this design builds on — measured at (a)'s commit (above):
   the doctrine refused a `systemverilog` component naming the svpp grammar, and the register now says the SystemVerilog
   family OWNS that grammar.** The expander is a module of
@@ -3869,6 +3921,7 @@ answer here; a silent routing is not.
 | `2026-10-21` | `.9.2`(f) (the ceremony's kept copies after the re-derivation) | `bash scripts/sv_ceremony_binaries.sh verify rust/target/svpp9` (4 breaches: arm (2) the debug probe, arm (3) the two pipeline readings and the rejects census) · `git grep -l` for `d2cdfaafb965` / `281f89bc6bb6` over the tree minus `CHANGES.md` / `DEVELOPMENT_NOTES.md` (task-tree narrative only, no tracked report) · the superseded `bin/` + `sha_final.txt` moved aside · `snapshot rust/target/svpp9` · `verify` again | ✅ `OK verify copies=3 published=3 reports=6 memo=OK recorded=2 notes=0`; `sha_final.txt` now `cce7d537…` / `0765b2…` / `098ea1a0…` / parser `aa7972…` (`PGEN-OPS-MEMSAFE-0024`) |
 | `2026-10-21` | `.9.3`(a) (the tree reader and the macro table behind `Engine::Tree`) | `cargo test … --lib -- families::systemverilog preprocessing_stage` (169 passed) · the probe's flag test (1 passed) · `harness::replay_fixtures` over the 236 `.9.2` fixtures, both readers, one context · `harness::measure_corpus` over 16,336 files × 3 profiles (`measure3.log`, `classify_defines.py`) · `shasum -a 256 rust/target/debug/parseability_probe` before and after each chain · `comm -12` of the grammar's rejections with the svpp census's | ✅ 137 of 146 read fixtures identical in all five outputs, 9 refused by both (the clause on the stage's side only), 10 + 80 deferred by name; the carrier drops the terminator on 99.36 % of text runs, the trivia of blank lines and the trivia before bodiless fragments (2,014 of 5,385 defines); svpp parse 52.3 ms per file (+13.4 % of the lane's wall); the pinned probe unchanged (`PGEN-SVPP-EXPANSION-0055`) |
 | `2026-10-21` | `.9.3`(b) (conditionals over the tree) | `cargo test … --lib -- families::systemverilog preprocessing_stage` (179 passed) · `harness::replay_fixtures` over the 236 `.9.2` fixtures, both readers, one context (`replay4_sv_2017.tsv`) · the probe's dump of `sample2.sv` / `sample3.sv` · `shasum -a 256` of the pinned probe | ✅ `deferred:(c)=81 differs:refusal=9 same=144 same_refusal=2`; of the 10 fixtures deferred to (b), 9 identical to the stage; the adjudicated divergences (the trimmed byte after `` `endif ``, `.5`(x), `.5`(y)) each pinned by a test (`PGEN-SVPP-EXPANSION-0056`) |
+| `2026-10-21` | `.9.3`(c) (includes and `` `line `` over the tree) | `cargo test … --lib -- families::systemverilog preprocessing_stage` (184 passed) · `harness::replay_fixtures` over the 236 `.9.2` fixtures (`replay6_sv_2017.tsv`) · the probe's dump of `sample4.sv` · `shasum -a 256` of the pinned probe | ✅ `differs:refusal=9 same=223 same_refusal=4`; of the 81 fixtures left to (c), 81 identical to the stage; `.5`(w) and the two §22.4 / §22.12 line-discipline readings adjudicated for the tree (`PGEN-SVPP-EXPANSION-0057`) |
 ## Commit log
 
 | Leaf | Commit subject or reference | Notes |

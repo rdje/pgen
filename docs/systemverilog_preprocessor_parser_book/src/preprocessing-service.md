@@ -1,6 +1,6 @@
 # Preprocessing as a Service — the Expander over the svpp AST
 
-> **Status (2026-10-21): contract `1.0`, `SVPP-EXPANSION.9.2`; `.9.3`(a) + (b) landed — the expander over this grammar's AST exists behind `expander=tree` for `define`, `undef`, plain lines, the passthrough directives and conditionals, and the stage stays the default reader.** This chapter describes a service whose contract
+> **Status (2026-10-21): contract `1.0`, `SVPP-EXPANSION.9.2`; `.9.3`(a) – (c) landed — the expander over this grammar's AST exists behind `expander=tree` for `define`, `undef`, plain lines, the passthrough directives, conditionals, includes and `` `line ``, and the stage stays the default reader.** This chapter describes a service whose contract
 > (`docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md`) is at `1.0`: the typed Rust API, the file
 > provider, the typed refusal and the probe's emit flags are live, and a currency gate
 > (`scripts/check_svpp_expansion_contract_currency.sh`) holds the contract's every vocabulary and version equal to the
@@ -25,8 +25,8 @@ engine, so a downstream project receives exactly what PGEN's parser consumed.
   AST-dump schema `7`. Layer 1.
 - **The expander** — the service that takes the svpp AST plus a **context** and produces the **preprocessed output**.
   Layer 2. Today its substantive logic lives in `rust/src/families/systemverilog/preprocessor.rs` as a hand-written
-  directive scanner (the *expansion stage*); `.9.3` re-points that logic at the AST — its sub-slices (a) and (b) landed 2026-10-21:
-  `expander=tree` reads `define`, `undef`, plain lines, the passthrough directives and conditionals from this grammar's tree with the
+  directive scanner (the *expansion stage*); `.9.3` re-points that logic at the AST — its sub-slices (a) – (c) landed 2026-10-21:
+  `expander=tree` reads `define`, `undef`, plain lines, the passthrough directives, conditionals, includes and `` `line `` from this grammar's tree with the
   stage's own macro engine, events, source map and refusals, and refuses every other item kind by name with the
   sub-slice that brings it; the stage stays the default reader until (d)'s acceptance harness is green.
 - **The context** — a value, never an implicit filesystem (`PreprocessContext`): the edition profile, the predefined

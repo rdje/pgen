@@ -1,5 +1,11 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-10-21 — SVPP-EXPANSION.9.3(c) (`PGEN-SVPP-EXPANSION-0057`): an effect that outlives its line is walk state, and a recursion goes through the seam that chooses the reader
+
+- **An effect that outlives its line is state of the walk, not of the item.** A `` `line `` changes what every later expansion reports; the stage kept it as a loop local, the tree keeps it on the walk (`RefCell` across the recursion into groups) and asks for it at every expansion site. The site is one function; forgetting it anywhere is a wrong `__LINE__` the stage comparison catches.
+- **Recurse through the seam that chooses the reader.** The include enters the file through `preprocess_file_internal`, the one call that dispatches on the configured reader — so a tree-read file's includes are tree-read, the nesting refusal keeps its chain, and `included_files` keeps its order without a second bookkeeping.
+- **A sample the grammar refuses before any code is written is the first measurement of a slice.** The dump of a `` `line `` with a trailing comment stopped at byte 95 and named the clause (§22.12, white space only); the stage passes that line through to the parser. Writing the sample before the walk put the divergence in the leaf's first bullet instead of the replay's last.
+
 ## 2026-10-21 — SVPP-EXPANSION.9.3(b) (`PGEN-SVPP-EXPANSION-0056`): a shaped tree is re-read by its own rules, one piece at a time
 
 - **When the tree keeps no inner spans, drive the grammar's own rules in the grammar's own order.** A conditional's branches came back as words without bytes; rather than re-tokenizing by hand, the walk calls the generated rule functions the branch rule is made of — keyword, condition, tail, newline, group items, the next keyword — each on a fresh parser over the remaining bytes, so every piece returns its span and the reading stays the grammar's. The cost is a parser construction per piece; the gain is no second reader.

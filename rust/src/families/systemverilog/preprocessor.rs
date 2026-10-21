@@ -2576,7 +2576,7 @@ fn leaves_block_comment_open(line: &str) -> bool {
 }
 
 /// `SVPP-EXPANSION.6b.5`(b): the text of an `` `include `` line after its `"filename"` / `<filename>`.
-fn include_directive_remainder(rest: &str) -> &str {
+pub(super) fn include_directive_remainder(rest: &str) -> &str {
     let trimmed = rest.trim_start();
     let close = if trimmed.starts_with('"') {
         '"'
@@ -2609,7 +2609,7 @@ pub(super) fn protect_pragma_has_keyword(rest: &str, keyword: &str) -> bool {
 /// 1800-2017 §22.12 Syntax 22-9 `` `line number "filename" level ``, the level one of 0 | 1 | 2 and
 /// only white space after — or None when the line is malformed (then it is not this stage's to
 /// consume: it passes through and the parser refuses it).
-fn parse_line_directive(rest: &str) -> Option<(usize, String)> {
+pub(super) fn parse_line_directive(rest: &str) -> Option<(usize, String)> {
     let text = rest.trim();
     let digits_end = text
         .find(|c: char| !c.is_ascii_digit())
@@ -3420,7 +3420,7 @@ fn split_macro_parameter_tokens(input: &str) -> Vec<&str> {
     tokens
 }
 
-fn parse_include_directive(input: &str) -> Result<(&str, bool)> {
+pub(super) fn parse_include_directive(input: &str) -> Result<(&str, bool)> {
     let trimmed = input.trim();
     if let Some(rest) = trimmed.strip_prefix('"') {
         let quote_end = rest
@@ -3454,7 +3454,7 @@ fn parse_include_directive(input: &str) -> Result<(&str, bool)> {
     }
 }
 
-fn resolve_include_path(
+pub(super) fn resolve_include_path(
     include_token: &str,
     is_angle: bool,
     current_file: &Path,
