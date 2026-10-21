@@ -6,15 +6,15 @@
 //! gives the words the engine needs (the kind, a macro's name). Every item kind this sub-slice
 //! does not read is refused by name ([`deferred`]) with the sub-slice that brings it.
 
-use super::super::keyword_versions::version_for_profile;
+use super::super::keyword_versions::{KeywordVersion, profile_admits_specifier, version_for_profile};
 use super::super::preprocessor::{
     IncludePathPolicy, MacroRedefinitionPolicy, PreprocessorEventKind, PreprocessorState, RefusalKind, RefusalSite,
     contains_line_start_backtick, define_leaves_block_comment_open, expand_builtin_macro,
     expand_directive_argument, expand_macros_in_text, has_unclosed_function_macro_invocation,
-    define_formal_list_unclosed, line_has_continuation, macro_text_leaves_string_open, parse_define_directive,
-    parse_directive_line, parse_include_directive, parse_line_directive, parse_macro_name_token,
-    preprocess_file_internal, protect_pragma_has_keyword, reads_1800_2023, resolve_include_path,
-    split_lines_preserve_terminator, strip_line_continuation,
+    define_formal_list_unclosed, include_directive_remainder, is_compiler_directive_name, leaves_block_comment_open,
+    line_has_continuation, macro_text_leaves_string_open, parse_define_directive, parse_directive_line, parse_include_directive,
+    parse_line_directive, parse_macro_name_token, preprocess_file_internal, protect_pragma_has_keyword,
+    reads_1800_2023, resolve_include_path, split_lines_preserve_terminator, strip_line_continuation,
 };
 use super::fragments::{as_str, field};
 use super::refusal;
@@ -175,6 +175,10 @@ impl Lines {
     pub(super) fn column_of(&self, offset: usize) -> usize {
         let line = self.line_of(offset);
         offset - self.starts[line - 1] + 1
+    }
+    /// The byte offset where the line holding `offset` starts.
+    pub(super) fn line_start(&self, offset: usize) -> usize {
+        self.starts[self.line_of(offset) - 1]
     }
 }
 
@@ -462,6 +466,76 @@ fn line_item(
     }
 }
 
+/// The stage's reading of a text item that spans PHYSICAL lines because one lexeme does — a block
+/// comment, a string literal continued by a backslash-newline (§5.9), a 1800-2023 triple-quoted
+/// string: the lexed text run carries each as one lexeme, so the item is one, where the stage's loop
+/// reads physical lines. Each line is a plain line of its own (expanded and mapped to its own line),
+/// except inside a block comment: every line inside is emitted verbatim as its own chunk with a
+/// `PassthroughLine` event detailed "block comment" (inactive: the event alone); the closing line's
+/// head up to `*/` is a chunk of its own with no event, and its tail is a plain line again (the
+/// stage's "the rest of the line is its own logical line"), or the whole line is the chunk when the
+/// tail is blank. Measured 2026-10-21 (`.9.3`(d) part 2, the identity sweep): 17 of the first 277
+/// corpus rows differed in the source map and the events alone — the text identical — because one
+/// item carried a comment's lines as one chunk and one event; five more (iverilog `string12.v`,
+/// verilator `t_display.v:175`, …) carried a continued string so. `Ok(false)`: one physical line.
+fn physical_lines_item(
+    state: &mut PreprocessorState,
+    walk: &Walk<'_, '_>,
+    raw: &str,
+    file_path: &Path,
+    line_no: usize,
+    depth: usize,
+    active: bool,
+) -> Result<bool> {
+    let lines = split_lines_preserve_terminator(raw);
+    if lines.len() < 2 {
+        return Ok(false);
+    }
+    let text_line = |state: &mut PreprocessorState, text: &str, physical: usize| -> Result<()> {
+        if active {
+            plain_line(state, walk, text, file_path, physical, depth)
+        } else {
+            state.push_event(PreprocessorEventKind::SkippedLine, file_path, physical, false, "inactive branch".to_string());
+            Ok(())
+        }
+    };
+    let mut in_block_comment = false;
+    for (offset, line) in lines.iter().enumerate() {
+        let physical = walk.line_base.unwrap_or(line_no + offset);
+        if in_block_comment {
+            match line.find("*/") {
+                None => {
+                    if active {
+                        state.append_output_chunk(line, file_path, physical, 1, line.chars().count().max(1));
+                    }
+                    state.push_event(PreprocessorEventKind::PassthroughLine, file_path, physical, active, "block comment".to_string());
+                    continue;
+                }
+                Some(close) => {
+                    in_block_comment = false;
+                    let tail = &line[close + 2..];
+                    if tail.trim().is_empty() {
+                        if active {
+                            state.append_output_chunk(line, file_path, physical, 1, line.chars().count().max(1));
+                        }
+                        continue;
+                    }
+                    let head = &line[..close + 2];
+                    if active {
+                        state.append_output_chunk(head, file_path, physical, 1, head.chars().count().max(1));
+                    }
+                    text_line(state, tail, physical)?;
+                    in_block_comment = leaves_block_comment_open(tail);
+                    continue;
+                }
+            }
+        }
+        text_line(state, line, physical)?;
+        in_block_comment = leaves_block_comment_open(line);
+    }
+    Ok(true)
+}
+
 /// The walk. `line_base` is `Some(use_line)` for a re-entered expansion (every line of it names
 /// the line of the use, as the stage's loop does).
 pub(super) fn expand_text(
@@ -503,8 +577,7 @@ pub(super) fn expand_text(
                 protected_depth: Cell::new(0),
             };
             walk_items(state, &prefix, &failure.items, true)?;
-            let stop_line = line_base.unwrap_or_else(|| lines.line_of(failure.at));
-            clause_bearing_refusal(state, content, failure.at, file_path, stop_line)?;
+            clause_bearing_refusal(state, content, &failure, &lines, file_path, line_base)?;
             return Err(grammar_refusal(content, &lines, profile, file_path, line_base, &failure));
         }
     };
@@ -547,22 +620,38 @@ fn grammar_refusal(
     failure: &ParseFailure<'_>,
 ) -> anyhow::Error {
     let _ = content;
+    // a re-entered EXPANSION (`line_base`) is read as the stage re-reads it — every line of it is
+    // the line of the use, so the position is the expanded text's, named as such (`.9.3`(d) part
+    // 2: the first lane reading named "line 1" of an expansion for sv-tests
+    // `22.4--include_via_define.sv:19`)
+    let where_ = match line_base {
+        Some(use_line) => format!(
+            "the expansion re-read on line {} of '{}' at byte {} of the expanded text (column {}; \
+             the items tiled {} bytes)",
+            use_line,
+            file_path.display(),
+            failure.furthest,
+            lines.column_of(failure.furthest),
+            failure.at
+        ),
+        None => format!(
+            "'{}' at byte {} (line {}, column {}; the items tiled {} bytes)",
+            file_path.display(),
+            failure.furthest,
+            lines.line_of(failure.furthest),
+            lines.column_of(failure.furthest),
+            failure.at
+        ),
+    };
     let line = line_base.unwrap_or_else(|| lines.line_of(failure.furthest));
     refusal(
         RefusalKind::Other,
         Some(file_path),
         Some(line),
         format!(
-            "expander=tree: the systemverilog_preprocessor grammar (profile {}) rejects \
-             '{}' at byte {} (line {}, column {}; the items tiled {} bytes): {} — \
+            "expander=tree: the systemverilog_preprocessor grammar (profile {}) rejects {}: {} — \
              expander=stage (the default) reads this file by its own rules",
-            profile,
-            file_path.display(),
-            failure.furthest,
-            lines.line_of(failure.furthest),
-            lines.column_of(failure.furthest),
-            failure.at,
-            failure.message
+            profile, where_, failure.message
         ),
     )
 }
@@ -598,17 +687,29 @@ fn collect_define(content: &str, at: usize, lrm_2023: bool) -> String {
 }
 
 /// A line the grammar rejected at the top level, read by the stage's own readers so the refusal
-/// names the CLAUSE where the stage would: a malformed `` `define `` through the stage's define reader
-/// (the 1800-2017 open-comment refusal first, as the stage orders them), then the stage's post-pass
-/// over the output — a stray macro-string or paste token, an undefined usage — over this one line.
-/// `Ok(())` means none of them refuses it, and the caller names the byte.
+/// names the CLAUSE where the stage would, in the stage's own order: a malformed `` `define ``
+/// through the stage's define reader (the 1800-2017 open-comment refusal first, as the stage orders
+/// them); then the directive the line opens, held to its production ([`directive_clause`] — an
+/// orphan `` `else `` / `` `elsif `` / `` `endif ``, a conditional left open at the end of the
+/// file, an `` `include `` / `` `line `` / `` `begin_keywords `` / `` `default_nettype `` /
+/// `` `unconnected_drive `` / `` `timescale `` / `` `pragma `` the production does not derive:
+/// `.9.3`(d) part 2 — the first lane reading moved 42 rows and re-worded 20 to refusals that named
+/// the grammar's byte and nothing else), first on the line the tiling stopped at and then on the
+/// line the grammar's own position names; then the lexical clause on that named line
+/// ([`lexical_clause`] — a string literal or a block comment left open, IEEE 1800-2017 §5.9 /
+/// §5.4, and §22.6 when the group is ignored: `.5`(x)); then the stage's post-pass over the output
+/// and these lines — a stray macro-string or paste token, an undefined usage. `Ok(())` means none
+/// of them refuses it, and the caller names the byte.
 fn clause_bearing_refusal(
     state: &mut PreprocessorState,
     content: &str,
-    at: usize,
+    failure: &ParseFailure<'_>,
+    lines: &Lines,
     file_path: &Path,
-    line_no: usize,
+    line_base: Option<usize>,
 ) -> Result<()> {
+    let at = failure.at;
+    let line_no = line_base.unwrap_or_else(|| lines.line_of(at));
     let lrm_2023 = reads_1800_2023(&state.config);
     let line_end = content[at..].find('\n').map(|k| at + k + 1).unwrap_or(content.len());
     let first = &content[at..line_end];
@@ -644,8 +745,303 @@ fn clause_bearing_refusal(
                 })?;
         }
     }
+    // the directive the first untiled line opens, then the one on the line the grammar's own
+    // position names (the failure may sit inside an untiled conditional group)
+    let named_start = lines.line_start(failure.furthest.min(content.len()));
+    let named_end = content[named_start..].find('\n').map(|k| named_start + k + 1).unwrap_or(content.len());
+    let named = &content[named_start..named_end];
+    let named_line = line_base.unwrap_or_else(|| lines.line_of(named_start));
+    directive_clause(state, content, at, trimmed, file_path, line_no, lrm_2023)?;
+    if named_start != at {
+        let named_trimmed = named.trim_start_matches([' ', '\t']);
+        directive_clause(state, content, named_start, named_trimmed, file_path, named_line, lrm_2023)?;
+    }
+    lexical_clause(&content[named_start..], named, file_path, named_line, lrm_2023)?;
     state.append_output_chunk(first, file_path, line_no, 1, first.chars().count().max(1));
+    if named_start != at {
+        state.append_output_chunk(named, file_path, named_line, 1, named.chars().count().max(1));
+    }
     state.refuse_unresolved_backticks()
+}
+
+/// The clause a top-level directive line the grammar rejects is held to — in the stage's own
+/// spelling and kind where the stage has one (`` `else without matching `ifdef/`ifndef ``,
+/// `unterminated conditional block`, `` invalid `include directive ``), and
+/// `` invalid `<directive> directive at <file>:<line>: <clause>; got '<line>' `` for the directives
+/// the stage passed to the parser unread (the parser refused them; the grammar refuses them here,
+/// by the production the clause names). `Ok(())` when `trimmed` opens no directive, or opens a
+/// conditional the grammar stopped INSIDE of (the named line then carries the clause).
+fn directive_clause(
+    state: &mut PreprocessorState,
+    content: &str,
+    at: usize,
+    trimmed: &str,
+    file_path: &Path,
+    line_no: usize,
+    lrm_2023: bool,
+) -> Result<()> {
+    let Some((directive, rest)) = parse_directive_line(trimmed) else {
+        return Ok(());
+    };
+    let profile = state.config.parse_profile.as_deref();
+    let line_text = trimmed.trim_end_matches(['\r', '\n']);
+    let invalid = |kind: RefusalKind, clause: String| -> anyhow::Error {
+        refusal(
+            kind,
+            Some(file_path),
+            Some(line_no),
+            format!(
+                "invalid `{} directive at {}:{}: {}; got '{}'",
+                directive,
+                file_path.display(),
+                line_no,
+                clause,
+                line_text
+            ),
+        )
+    };
+    match directive {
+        "else" | "elsif" | "endif" => Err(refusal(
+            RefusalKind::Other,
+            Some(file_path),
+            Some(line_no),
+            format!("`{} without matching `ifdef/`ifndef at {}:{}", directive, file_path.display(), line_no),
+        )),
+        "ifdef" | "ifndef" => {
+            if conditional_left_open(&content[at..]) {
+                return Err(refusal(
+                    RefusalKind::UnterminatedConditional,
+                    Some(file_path),
+                    None,
+                    format!("unterminated conditional block in '{}'", file_path.display()),
+                ));
+            }
+            if !lrm_2023 && rest.trim_start().starts_with('(') {
+                // `.5`(y): the parenthesized condition is IEEE 1800-2023 §22.6 syntax (Syntax 22-5's
+                // `ifdef_condition ::= text_macro_identifier | ( ifdef_expression )`); under 1800-2017
+                // and 1364-2005 the condition is a text_macro_identifier and nothing else
+                return Err(invalid(
+                    RefusalKind::Other,
+                    format!(
+                        "a parenthesized condition is IEEE 1800-2023 §22.6 syntax (Syntax 22-5: `ifdef_condition \
+                         ::= text_macro_identifier | ( ifdef_expression )`); under --profile {} the condition is a \
+                         text_macro_identifier (IEEE 1800-2017 §22.6 Syntax 22-5; IEEE 1364-2005 §19.4 Syntax 19-4)",
+                        profile.unwrap_or("sv_2017")
+                    ),
+                ));
+            }
+            Ok(())
+        }
+        "include" => {
+            // the stage's own include reader over the stage's own expansion of a macro path
+            let expanded: Option<String> = if rest.trim_start().starts_with('`') {
+                Some(expand_macros_in_text(
+                    rest,
+                    &state.macros,
+                    0,
+                    &mut state.events,
+                    file_path,
+                    line_no,
+                    &mut Vec::new(),
+                    None,
+                    state.config.plain_string_substitution,
+                )?)
+            } else {
+                None
+            };
+            let rest: &str = expanded.as_deref().unwrap_or(rest);
+            parse_include_directive(rest).map(|_| ()).with_context(|| {
+                RefusalSite::new(
+                    RefusalKind::IncludeMalformed,
+                    file_path,
+                    Some(line_no),
+                    format!("invalid `include directive at {}:{}", file_path.display(), line_no),
+                )
+            })?;
+            let tail = include_directive_remainder(rest).trim();
+            if !tail.is_empty() && !tail.starts_with("//") && !tail.starts_with("/*") {
+                // adjudicated for the tree at (c): the stage carried the text as the next line
+                return Err(invalid(
+                    RefusalKind::IncludeMalformed,
+                    "text after the filename — IEEE 1800-2017 / 1800-2023 §22.4: \"Only white space or a comment \
+                     may appear on the same line as the `include compiler directive\""
+                        .to_string(),
+                ));
+            }
+            Ok(())
+        }
+        "line" => Err(invalid(
+            RefusalKind::Other,
+            "IEEE 1800-2017 / 1800-2023 §22.12 Syntax 22-9: `line number \"filename\" level — the number a positive \
+             integer, the filename in double quotes, the level 0, 1 or 2, and nothing else on the line"
+                .to_string(),
+        )),
+        "begin_keywords" => {
+            let specifier = rest.trim().strip_prefix('"').and_then(|s| s.split_once('"')).map(|(spec, _)| spec);
+            let clause = match specifier {
+                Some(spec) if KeywordVersion::from_specifier(spec).is_none() => format!(
+                    "unrecognized version_specifier \"{}\" — IEEE 1800-2017 / 1800-2023 §22.14: \"It shall be an error \
+                     if an implementation does not recognize the version_specifier used with the `begin_keywords \
+                     directive\"; the specifiers the standards define are {}",
+                    spec,
+                    KeywordVersion::ALL.iter().map(|version| version.specifier()).collect::<Vec<_>>().join(", ")
+                ),
+                Some(spec) if !profile_admits_specifier(profile, spec) => format!(
+                    "version_specifier \"{}\" is not one this edition's Syntax 22-10 lists (IEEE 1800-2017 §22.14; \
+                     IEEE 1800-2023 §22.14 adds 1800-2023) — the reading is --profile {}",
+                    spec,
+                    profile.unwrap_or("<none>")
+                ),
+                _ => "IEEE 1800-2017 / 1800-2023 §22.14 Syntax 22-10: `begin_keywords \"version_specifier\" and \
+                      nothing else on the line"
+                    .to_string(),
+            };
+            Err(invalid(RefusalKind::KeywordsRegion, clause))
+        }
+        "default_nettype" => Err(invalid(
+            RefusalKind::Other,
+            "IEEE 1800-2017 / 1800-2023 §22.8 Syntax 22-7: default_nettype_value ::= wire | tri | tri0 | tri1 | wand | \
+             triand | wor | trior | trireg | uwire | none"
+                .to_string(),
+        )),
+        "unconnected_drive" => Err(invalid(
+            RefusalKind::Other,
+            "IEEE 1800-2017 / 1800-2023 §22.9: \"The directive `unconnected_drive takes one of two arguments—pull1 or \
+             pull0\""
+                .to_string(),
+        )),
+        "nounconnected_drive" => Err(invalid(
+            RefusalKind::Other,
+            "IEEE 1800-2017 / 1800-2023 §22.9: `nounconnected_drive takes no argument".to_string(),
+        )),
+        "timescale" => Err(invalid(
+            RefusalKind::Other,
+            "IEEE 1800-2017 / 1800-2023 §22.7 Syntax 22-6: `timescale time_unit / time_precision — each an integer 1, \
+             10 or 100 followed by s, ms, us, ns, ps or fs"
+                .to_string(),
+        )),
+        "pragma" => Err(invalid(
+            RefusalKind::Other,
+            "IEEE 1800-2017 / 1800-2023 §22.11 Syntax 22-8: `pragma pragma_name [ pragma_expression { , \
+             pragma_expression } ] — pragma_name ::= simple_identifier"
+                .to_string(),
+        )),
+        "undef" => Err(invalid(
+            RefusalKind::Other,
+            "IEEE 1800-2017 / 1800-2023 §22.5.2 Syntax 22-3: `undef text_macro_identifier".to_string(),
+        )),
+        _ if is_compiler_directive_name(directive, version_for_profile(profile)) => {
+            // the stage's spelling (`invalid `X directive at …`) so the pipeline's re-adjudication
+            // lands the refusal where the stage's land — an ENGINE refusal, not a context gap
+            let (clause, kind) = super::conditions::malformed_clause(directive);
+            Err(invalid(
+                kind,
+                format!("the directive's production (IEEE 1800-2017 / 1800-2023 {}) does not derive this line", clause),
+            ))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Does the conditional opened at the start of `rest` reach the end of the text unclosed? The
+/// stage's own structure reading — `` `ifdef `` / `` `ifndef `` open, `` `endif `` closes — over the
+/// physical lines; an `` `endif `` with nothing open stops the reading (the orphan is the clause).
+fn conditional_left_open(rest: &str) -> bool {
+    let mut depth = 0usize;
+    for line in rest.lines() {
+        match parse_directive_line(line.trim_start_matches([' ', '\t'])) {
+            Some(("ifdef" | "ifndef", _)) => depth += 1,
+            Some(("endif", _)) => {
+                if depth == 0 {
+                    return false;
+                }
+                depth -= 1;
+            }
+            _ => {}
+        }
+    }
+    depth > 0
+}
+
+/// The lexical clause on the line the grammar names: a string literal left open at the line's end
+/// (IEEE 1800-2017 / 1800-2023 §5.9 — unless the newline is escaped) or a block comment opened on it
+/// and never closed (§5.4). Outside strings and comments a `` `" `` / `` `\`" `` token and an escaped
+/// identifier are one lexeme each, as the grammar lexes them; under 1800-2023 a triple-quoted string
+/// (§5.9.1) may span lines.
+fn lexical_clause(remainder: &str, named: &str, file_path: &Path, line_no: usize, lrm_2023: bool) -> Result<()> {
+    let bytes = named.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'`' if named[i..].starts_with("`\\`\"") => i += 4,
+            b'`' if bytes.get(i + 1) == Some(&b'"') => i += 2,
+            b'\\' => {
+                let mut end = i + 1;
+                while end < bytes.len() && bytes[end] > b' ' && bytes[end] < 0x7f {
+                    end += 1;
+                }
+                i = end.max(i + 1);
+            }
+            b'/' if bytes.get(i + 1) == Some(&b'/') => break,
+            b'/' if bytes.get(i + 1) == Some(&b'*') => match remainder[i + 2..].find("*/") {
+                Some(close) => i += 2 + close + 2,
+                None => {
+                    return Err(refusal(
+                        RefusalKind::Other,
+                        Some(file_path),
+                        Some(line_no),
+                        format!(
+                            "an unterminated block comment opened at {}:{} reaches the end of the file — IEEE \
+                             1800-2017 / 1800-2023 §5.4: \"A block comment shall start with /* and end with */\"",
+                            file_path.display(),
+                            line_no
+                        ),
+                    ));
+                }
+            },
+            b'"' if lrm_2023 && named[i..].starts_with("\"\"\"") => match remainder[i + 3..].find("\"\"\"") {
+                Some(close) => i += 3 + close + 3,
+                None => break,
+            },
+            b'"' => {
+                let mut end = i + 1;
+                let mut closed = false;
+                while end < bytes.len() {
+                    match bytes[end] {
+                        b'\\' => end += 2,
+                        b'"' => {
+                            closed = true;
+                            break;
+                        }
+                        b'\n' | b'\r' => break,
+                        _ => end += 1,
+                    }
+                }
+                if !closed {
+                    let escaped_newline = named.trim_end_matches(['\r', '\n']).ends_with('\\');
+                    if escaped_newline {
+                        break;
+                    }
+                    return Err(refusal(
+                        RefusalKind::Other,
+                        Some(file_path),
+                        Some(line_no),
+                        format!(
+                            "an unterminated string literal at {}:{} — IEEE 1800-2017 / 1800-2023 §5.9: \"A string \
+                             literal shall be contained in a single line unless the newline character is immediately \
+                             preceded by a \\ (backslash)\"; §22.6: a group of lines the compiler ignores \"shall still \
+                             follow the SystemVerilog lexical conventions\"",
+                            file_path.display(),
+                            line_no
+                        ),
+                    ));
+                }
+                i = end + 1;
+            }
+            _ => i += 1,
+        }
+    }
+    Ok(())
 }
 
 /// What a walk carries besides the state: the content and its line table, the arena the parsers
@@ -742,6 +1138,10 @@ pub(super) fn walk_items(
                     (Some(directive), true) => passthrough(state, walk, raw, file_path, line_no, format!("unknown directive `{}`", directive))?,
                     (Some(directive), false) => skipped(state, line_no, format!("inactive unknown directive `{}`", directive)),
                     (None, true) => {
+                        if physical_lines_item(state, walk, raw, file_path, line_no, depth, true)? {
+                            index += 1;
+                            continue;
+                        }
                         // the engine's notion of an invocation's extent (the stage's
                         // `collect_multiline_macro_invocation`): a function-like usage whose argument
                         // list is still open at the line's end continues on the following lines
@@ -754,7 +1154,11 @@ pub(super) fn walk_items(
                         }
                         plain_line(state, walk, &logical, file_path, line_no, depth)?;
                     }
-                    (None, false) => skipped(state, line_no, "inactive branch".to_string()),
+                    (None, false) => {
+                        if !physical_lines_item(state, walk, raw, file_path, line_no, depth, false)? {
+                            skipped(state, line_no, "inactive branch".to_string());
+                        }
+                    }
                 }
             }
             "define" => {
@@ -1086,12 +1490,17 @@ mod tests {
     }
 
     #[test]
-    fn a_file_the_grammar_rejects_is_refused_with_the_position() {
-        // a bare `else is a malformed directive: `!directive_keyword` keeps it out of a text run
-        let refused = preprocess_str("t.sv", "logic a;\n`else\n", &ctx(Engine::Tree, "sv_2017")).expect_err("rejected");
-        assert_eq!(refused.kind, RefusalKind::Other);
-        assert!(refused.message.contains("rejects 't.sv' at byte"), "{}", refused.message);
-        assert_eq!(refused.line, Some(2));
+    fn an_orphan_conditional_directive_is_refused_as_the_stage_refuses_it() {
+        // (d) part 2: a bare `else / `elsif / `endif is a tiling failure (`!directive_keyword` keeps
+        // it out of a text run); the clause pass names the stage's own clause, kind and message —
+        // the stage's refusal carries no line (an untyped context), the tree's names it
+        for (text, word) in [("logic a;\n`else\n", "else"), ("logic a;\n`elsif B\n", "elsif"), ("`endif  // c\nlogic a;\n", "endif")] {
+            let stage = preprocess_str("t.sv", text, &ctx(Engine::Stage, "sv_2017")).expect_err("stage refuses");
+            let tree = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017")).expect_err("tree refuses");
+            assert_eq!((stage.kind, &stage.message), (tree.kind, &tree.message), "{:?}", text);
+            assert!(tree.message.contains(&format!("`{} without matching `ifdef/`ifndef at t.sv:", word)), "{}", tree.message);
+            assert!(tree.line.is_some(), "{:?}", text);
+        }
     }
 
     #[test]
@@ -1199,7 +1608,9 @@ mod tests {
         // `.5`(y): 1800-2017 §22.6 takes a text_macro_identifier; the grammar yields the expression
         // under the 2023 profiles only, so the tree refuses where the stage accepted
         let refused = preprocess_str("t.sv", "`ifdef (A)\nlogic a;\n`endif\n", &ctx(Engine::Tree, "sv_2017")).expect_err("refused");
-        assert!(refused.message.contains("rejects 't.sv' at byte"), "{}", refused.message);
+        // (d) part 2: with the clause naming the edition
+        assert!(refused.message.contains("invalid `ifdef directive at t.sv:1: a parenthesized condition is IEEE 1800-2023 §22.6 syntax"), "{}", refused.message);
+        assert_eq!(refused.line, Some(1));
         assert!(preprocess_str("t.sv", "`ifdef (A)\nlogic a;\n`endif\n", &ctx(Engine::Stage, "sv_2017")).is_ok());
     }
 
@@ -1220,14 +1631,148 @@ mod tests {
         let text = "`ifdef DNE\ninitial $display(\"unterminated);\n`endif\nmodule m; endmodule\n";
         assert!(preprocess_str("t.sv", text, &ctx(Engine::Stage, "sv_2017")).is_ok(), "the stage passes it");
         let refused = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017")).expect_err("the grammar refuses it");
-        assert!(refused.message.contains("rejects 't.sv' at byte"), "{}", refused.message);
+        // (d) part 2: the clause, on the line the grammar names (ispras `test_19_03_01_2.v:13`)
+        assert!(refused.message.contains("an unterminated string literal at t.sv:2"), "{}", refused.message);
+        assert!(refused.message.contains("§22.6"), "{}", refused.message);
+        assert_eq!(refused.line, Some(2));
+    }
+
+    #[test]
+    fn a_string_or_block_comment_left_open_in_live_text_is_refused_with_the_lexical_clause() {
+        // (d) part 2: sv2v `error/string_literal_eof.sv`, `error/block_comment_eof.sv`, verilator
+        // `t_preproc_cmtend_bad.v`, `t_fuzz_eof_bad.v` — the stage passed them to the parser
+        let open_string = preprocess_str("t.sv", "logic a;\n  initial $lay(*Hello!=n\");\nlogic b;\n", &ctx(Engine::Tree, "sv_2017")).expect_err("open string");
+        assert!(open_string.message.contains("an unterminated string literal at t.sv:2"), "{}", open_string.message);
+        let open_comment = preprocess_str("t.sv", "logic a;\n/* Blah\nlogic b;\n", &ctx(Engine::Tree, "sv_2017")).expect_err("open comment");
+        assert!(open_comment.message.contains("an unterminated block comment opened at t.sv:2"), "{}", open_comment.message);
+        assert!(open_comment.message.contains("§5.4"), "{}", open_comment.message);
+        // an escaped newline continues a string (§5.9), a `" token is one lexeme, a closed comment is layout
+        for text in ["logic a = \"abc \\\n def\";\n", "`define S(x) `\"x`\"\nlogic s = `S(1);\n", "/* a */ logic a; /* b\n c */\n"] {
+            assert!(preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017")).is_ok(), "{:?}", text);
+        }
+    }
+
+    #[test]
+    fn a_directive_the_production_does_not_derive_is_refused_with_its_clause() {
+        // (d) part 2: the first lane reading's movers — each a directive the stage passed to the
+        // parser unread; the tree names the production (sv-tests chapter-22 and verilator rows)
+        let refused = |text: &str, profile: &str| preprocess_str("t.sv", text, &ctx(Engine::Tree, profile)).expect_err(text);
+        let cases: [(&str, &str, &str); 9] = [
+            ("`line 1 \"somefile\" 3\n", "sv_2017", "invalid `line directive at t.sv:1: IEEE 1800-2017 / 1800-2023 §22.12 Syntax 22-9"),
+            ("`line 1 somefile 2\n", "sv_2017", "invalid `line directive at t.sv:1"),
+            ("`default_nettype invalid\n", "sv_2017", "invalid `default_nettype directive at t.sv:1: IEEE 1800-2017 / 1800-2023 §22.8 Syntax 22-7"),
+            ("`unconnected_drive pull2\n", "sv_2017", "invalid `unconnected_drive directive at t.sv:1: IEEE 1800-2017 / 1800-2023 §22.9"),
+            ("`unconnected_drive\n", "sv_2017", "invalid `unconnected_drive directive at t.sv:1"),
+            ("`timescale frump\n", "sv_2017", "invalid `timescale directive at t.sv:1: IEEE 1800-2017 / 1800-2023 §22.7 Syntax 22-6"),
+            ("`pragma\n", "sv_2017", "invalid `pragma directive at t.sv:1: IEEE 1800-2017 / 1800-2023 §22.11 Syntax 22-8"),
+            ("`begin_keywords \"VAMS-2.3\"\n", "sv_2017", "unrecognized version_specifier \"VAMS-2.3\" — IEEE 1800-2017 / 1800-2023 §22.14"),
+            ("`begin_keywords \"1800-2023\"\n", "sv_2017", "version_specifier \"1800-2023\" is not one this edition's Syntax 22-10 lists"),
+        ];
+        for (text, profile, clause) in cases {
+            let err = refused(text, profile);
+            assert!(err.message.contains(clause), "{:?}: {}", text, err.message);
+            assert_eq!(err.line, Some(1), "{:?}", text);
+        }
+        assert_eq!(refused("`begin_keywords \"VAMS-2.3\"\n", "sv_2017").kind, RefusalKind::KeywordsRegion);
+        // the edition reads: 1800-2023's own specifier is admitted under its profile (both readers)
+        for engine in [Engine::Stage, Engine::Tree] {
+            let out = preprocess_str("t.sv", "`begin_keywords \"1800-2023\"\nlogic a;\n`end_keywords\n", &ctx(engine, "sv_2023")).expect("admitted under sv_2023");
+            assert!(out.text.contains("logic a;"), "{}", out.text);
+        }
+        // `.5`(y): the parenthesized condition under 1800-2017 names its edition
+        let y = refused("`ifdef (A)\nlogic a;\n`endif\n", "sv_2017");
+        assert!(y.message.contains("a parenthesized condition is IEEE 1800-2023 §22.6 syntax"), "{}", y.message);
+    }
+
+    #[test]
+    fn text_after_an_include_filename_is_refused_by_section_22_4_also_inside_a_re_read_expansion() {
+        // (d) part 2: sv-tests `22.4--include_via_define.sv:19` — `DO_INCLUDE("f") `DO_INCLUDE("f") expands to
+        // two `include directives on ONE line; the stage read the second as the next line (the reading
+        // adjudicated for the tree at (c): §22.4), and the tree's refusal names the PHYSICAL line
+        let provider = Arc::new(MemoryFileProvider::new().with_file("inc.svh", b"logic inc;\n".to_vec()));
+        let text = "`define DO(FN) `include FN\n`DO(\"inc.svh\") `DO(\"inc.svh\")\nmodule top; endmodule\n";
+        let stage = preprocess_str("t.sv", text, &ctx(Engine::Stage, "sv_2017").with_file_provider(provider.clone())).expect("the stage reads both");
+        assert_eq!(stage.text.matches("logic inc;").count(), 2, "{}", stage.text);
+        let tree = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017").with_file_provider(provider)).expect_err("the tree refuses");
+        assert_eq!(tree.kind, RefusalKind::IncludeMalformed);
+        assert!(tree.message.contains("invalid `include directive at t.sv:2: text after the filename — IEEE 1800-2017 / 1800-2023 §22.4"), "{}", tree.message);
+        assert_eq!(tree.line, Some(2));
+        // and on a source line, under both readers' own words: the stage's include reader refuses a bad path alike
+        for text in ["`include '/dev/null'\n", "`include <foo\n"] {
+            let stage = preprocess_str("t.sv", text, &ctx(Engine::Stage, "sv_2017")).expect_err("stage");
+            let tree = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017")).expect_err("tree");
+            assert_eq!((stage.kind, &stage.message, stage.line), (tree.kind, &tree.message, tree.line), "{:?}", text);
+        }
+    }
+
+    #[test]
+    fn a_stray_macro_string_token_inside_an_untiled_group_is_refused_with_the_stages_clause() {
+        // (d) part 2: verilator `t_pp_display.v:40` — the grammar stops INSIDE the `ifndef group, so the
+        // first untiled line is the `ifndef; the stage's post-pass runs over the line the grammar names
+        let text = "logic a;\n`ifndef NC\n  $display(`\"standalone`\");\n`endif\n";
+        let stage = preprocess_str("t.sv", text, &ctx(Engine::Stage, "sv_2017")).expect_err("stage");
+        let tree = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017")).expect_err("tree");
+        assert!(stage.message.contains("outside macro text at t.sv:3"), "{}", stage.message);
+        assert_eq!((stage.kind, &stage.message), (tree.kind, &tree.message));
+    }
+
+    #[test]
+    fn an_empty_formal_list_is_refused_alike_by_both_readers() {
+        // `.5`(ab) closes for the tree: verilator `t_timing_split.v:20`, sv2v `error/macro_args_empty.sv`
+        for text in ["`define foo8() 8\nwire [`foo8():0] w;\n", "  `define foo8() \\\n  8\n"] {
+            let stage = preprocess_str("t.sv", text, &ctx(Engine::Stage, "sv_2017")).expect_err("stage");
+            let tree = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017")).expect_err("tree");
+            assert_eq!((stage.kind, &stage.message, stage.line), (tree.kind, &tree.message, tree.line), "{:?}", text);
+            assert!(tree.message.contains("an empty formal argument list `()`"), "{}", tree.message);
+            assert_eq!(tree.kind, RefusalKind::DefineMalformed);
+        }
+    }
+
+    #[test]
+    fn a_block_comment_spanning_lines_is_mapped_line_by_line_as_the_stage_maps_it() {
+        // (d) part 2, the identity sweep: the lexed text run carries a block comment as one lexeme,
+        // so one item spanned the comment's lines and the tree's source map and events were coarser
+        // than the stage's on 17 of the first 277 corpus rows (VeeR `axi_crossbar.v`, black-parrot
+        // `bp_common_core_if.svh`) — the text identical. Live, inactive, a closing line with a tail
+        // that is text, one that is a macro use, and a second comment opening in the tail.
+        let text = "`define W 8\n/* header\n * line two `W stays\n * line three\n */\nlogic [`W-1:0] a; /* b\n c */ logic [`W:0] d;\n/* e\n f */ /* g\n h */\n`ifdef DNE\n/* i\n j\n k */ logic z;\n`endif\n";
+        let (stage, tree) = both(text, "sv_2017");
+        assert_eq!(stage, tree);
+        assert!(tree["text"].as_str().unwrap().contains(" * line two `W stays\n"), "{}", tree["text"]);
+        assert!(tree["text"].as_str().unwrap().contains("logic [8:0] d;"), "{}", tree["text"]);
+        // the stage's event is for a line strictly INSIDE the comment (not the opening line, not the
+        // closing one): lines 3 – 4 of the header (live) and ` j` of the ignored comment (inactive)
+        let block: Vec<(u64, bool)> = tree["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["detail"] == "block comment")
+            .map(|e| (e["line"].as_u64().unwrap(), e["active"].as_bool().unwrap()))
+            .collect();
+        assert_eq!(block, vec![(3, true), (4, true), (13, false)], "{:?}", tree["events"]);
+        // a string continued by a backslash-newline (§5.9) and, under 1800-2023, a triple-quoted
+        // string spanning lines (§5.9.1) are one lexeme each — the stage reads their physical lines
+        // (iverilog `string12.v:4`, verilator `t_display.v:175`, the sweep's five continued-string rows)
+        let continued = "`define W 8\n  if (\"this matches\" == \"this\\\n matches\") $display(\"PASSED\");\n  x = `W;\n";
+        let (stage, tree) = both(continued, "sv_2017");
+        assert_eq!(stage, tree);
+        assert_eq!(tree["source_map"].as_array().unwrap().len(), 3, "{:?}", tree["source_map"]);
+        let triple = "`define W 8\n  $display(\"\"\"First \"quoted\"\nsecond\"\"\");\n  x = `W;\n";
+        let (stage, tree) = both(triple, "sv_2023");
+        assert_eq!(stage, tree);
+        assert!(tree["text"].as_str().unwrap().contains("x = 8;"), "{}", tree["text"]);
     }
 
     #[test]
     fn an_unterminated_conditional_is_refused_by_the_grammar() {
-        let refused = preprocess_str("t.sv", "`ifdef A\nlogic a;\n", &ctx(Engine::Tree, "sv_2017")).expect_err("unterminated");
-        assert_eq!(refused.kind, RefusalKind::Other);
-        assert!(refused.message.contains("rejects 't.sv' at byte"), "{}", refused.message);
+        // (d) part 2: with the stage's own clause, kind and message (sv2v `error/unmatched_ifdef.sv`)
+        for text in ["`ifdef A\nlogic a;\n", "`ifdef A\n`ifdef B\nlogic a;\n`endif\n", "`ifndef FOO\nlogic a;\n`else\nlogic b;\n"] {
+            let stage = preprocess_str("t.sv", text, &ctx(Engine::Stage, "sv_2017")).expect_err("stage");
+            let refused = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017")).expect_err("unterminated");
+            assert_eq!(refused.kind, RefusalKind::UnterminatedConditional);
+            assert_eq!((stage.kind, &stage.message, stage.line), (refused.kind, &refused.message, refused.line), "{:?}", text);
+            assert!(refused.message.contains("unterminated conditional block in 't.sv'"), "{}", refused.message);
+        }
     }
 
     #[test]
@@ -1317,6 +1862,8 @@ mod tests {
         let text = "`line 0 \"f.sv\" 0\nlogic a;\n";
         assert!(preprocess_str("t.sv", text, &ctx(Engine::Stage, "sv_2017")).is_ok(), "the stage consumes it");
         let refused = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017")).expect_err("the grammar refuses it");
-        assert!(refused.message.contains("rejects 't.sv' at byte"), "{}", refused.message);
+        // (d) part 2: with the clause (sv2v `error/line_level.sv`, sv-tests `22.12--line-illegal-3.sv`)
+        assert!(refused.message.contains("invalid `line directive at t.sv:1: IEEE 1800-2017 / 1800-2023 §22.12 Syntax 22-9"), "{}", refused.message);
+        assert_eq!(refused.line, Some(1));
     }
 }

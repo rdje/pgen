@@ -205,20 +205,58 @@ fn replay_fixtures() {
     let to_json = |output: &super::super::preprocessor::PreprocessedOutput| {
         serde_json::to_value(crate::preprocessing_stage::StageOutput::from(output.clone())).unwrap()
     };
+    // `.9.3`(d) part 2 — the corpus identity sweep: `PGEN_SVPP_REPLAY_CONTEXT=<tsv>` carries the
+    // lane's own per-file context (`stimuli/sv/pipeline_context_args.sh context_args` rendered as
+    // `<rel>\t<flag>\t<value>` rows: --unit-file, --include-dir, --symbol, in the lane's order), so
+    // the two readers run over every corpus file under the context the lane reads it in; without
+    // it a fixture is read from its own directory, as before.
+    let context: BTreeMap<String, Vec<(String, String)>> = env::var("PGEN_SVPP_REPLAY_CONTEXT")
+        .ok()
+        .map(|path| {
+            let mut rows: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
+            for line in fs::read_to_string(&path).expect("read the context TSV").lines() {
+                let mut cols = line.splitn(3, '\t');
+                if let (Some(rel), Some(flag), Some(value)) = (cols.next(), cols.next(), cols.next()) {
+                    rows.entry(rel.to_string()).or_default().push((flag.to_string(), value.to_string()));
+                }
+            }
+            rows
+        })
+        .unwrap_or_default();
     for rel in fs::read_to_string(&list).expect("read the list").lines().filter(|line| !line.trim().is_empty()) {
         let path = root.join(rel);
         let dir = path.parent().expect("a parent").to_path_buf();
+        let (mut unit, mut include_dirs, mut defines): (Vec<PathBuf>, Vec<PathBuf>, Vec<String>) = (Vec::new(), Vec::new(), Vec::new());
+        match context.get(rel) {
+            Some(rows) => {
+                for (flag, value) in rows {
+                    match flag.as_str() {
+                        "--unit-file" => unit.push(root.join(value)),
+                        "--include-dir" => include_dirs.push(root.join(value)),
+                        "--symbol" | "--define" => defines.push(value.clone()),
+                        _ => {}
+                    }
+                }
+            }
+            None => include_dirs.push(dir.clone()),
+        }
+        unit.push(path.clone());
+        let unit_refs: Vec<&Path> = unit.iter().map(|p| p.as_path()).collect();
         let ctx = |engine| PreprocessContext {
             profile: Some(profile.clone()),
-            include_dirs: vec![dir.clone()],
+            include_dirs: include_dirs.clone(),
+            defines: defines.clone(),
             engine,
             ..PreprocessContext::default()
         };
-        let stage = preprocess(&[path.as_path()], &ctx(Engine::Stage));
-        let tree = preprocess(&[path.as_path()], &ctx(Engine::Tree));
+        let stage = preprocess(&unit_refs, &ctx(Engine::Stage));
+        let tree = preprocess(&unit_refs, &ctx(Engine::Tree));
         let (verdict, detail) = match (&stage, &tree) {
             (Ok(stage), Ok(tree)) => {
-                let (stage, tree) = (to_json(&stage[0]), to_json(&tree[0]));
+                // the file's own output is the unit's last; a predecessor's output differing is a
+                // difference of this file's reading too
+                let last = stage.len() - 1;
+                let (stage, tree) = (to_json(&stage[last]), to_json(&tree[last]));
                 let differing: Vec<&str> = ["text", "source_map", "events", "diagnostics", "included_files"]
                     .into_iter()
                     .filter(|key| stage[key] != tree[key])

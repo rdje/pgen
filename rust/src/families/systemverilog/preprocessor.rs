@@ -2529,7 +2529,7 @@ fn collect_multiline_macro_invocation(
 
 /// `SVPP-EXPANSION.6b.5`(b): does this source line leave a block comment OPEN at its end (a `/*`
 /// outside a string literal and outside a `//` comment, with no `*/` after it)?
-fn leaves_block_comment_open(line: &str) -> bool {
+pub(super) fn leaves_block_comment_open(line: &str) -> bool {
     let bytes = line.as_bytes();
     let mut i = 0usize;
     let mut in_string = false;
@@ -3309,6 +3309,19 @@ fn parse_macro_parameter_list(input: &str) -> Result<(Vec<MacroParameter>, &str)
     }
     let close_idx = end_idx.with_context(|| "unterminated macro parameter list")?;
     let param_segment = &input[1..close_idx];
+    // `SVPP-EXPANSION.5`(ab): an EMPTY formal list is not derivable — IEEE 1800-2017 / 1800-2023 §22.5.1 Syntax 22-2
+    // `list_of_formal_arguments ::= formal_argument { , formal_argument }` (IEEE 1364-2005 §19.3.1 Syntax 19-1 the
+    // same): one formal at least. verilator `t_timing_split.v:20` (`` `define foo8() \ ``) and sv2v's own error test
+    // `test/error/macro_args_empty.sv` are the form; the `systemverilog_preprocessor` grammar refuses it by the
+    // production (`macro_formals := formals_open macro_formal …`), and the clause is named HERE so both readers
+    // refuse it alike (`.9.3`(d) part 2: the tree's clause pass runs this reader over the line the grammar rejects).
+    if param_segment.trim().is_empty() {
+        refuse!(RefusalKind::DefineMalformed, None, None;
+            "an empty formal argument list `()` — IEEE 1800-2017 / 1800-2023 §22.5.1 Syntax 22-2: \
+             `list_of_formal_arguments ::= formal_argument {{ , formal_argument }}` admits no empty list (IEEE \
+             1364-2005 §19.3.1 Syntax 19-1 the same); a macro without formals is defined without the parentheses"
+        );
+    }
     let mut params = Vec::new();
     for token in split_macro_parameter_tokens(param_segment) {
         let t = token.trim();
@@ -6954,15 +6967,16 @@ module m;\n  `FIELD_BEGIN(ID,UVM_ALL_ON)\nendmodule\n",
     fn an_empty_argument_list_is_one_empty_actual_when_the_macro_has_formals() {
         // verilator t_pp_display.v:35 `msg(`thru(),) — Verilator 5.050 and Icarus 13.0 both read
         // `thru() as ONE empty actual (`$display(": \"\"")`); before this the engine read `()` as
-        // ZERO actuals and refused it as MISSING. A formal-less macro's `()` is still its empty list
-        // (`foo8`), and a second formal without a default is still MISSING (`D`, .5(g)).
+        // ZERO actuals and refused it as MISSING. A macro defined WITHOUT formals leaves a following
+        // `()` as text (`foo8`; `.5`(ab): `` `define foo8() `` itself is refused — Syntax 22-2 admits no
+        // empty formal list), and a second formal without a default is still MISSING (`D`, .5(g)).
         let text = expand_text(
             "svpp_empty_actual",
-            "`define thru(x) x\n`define msg(x,y) `\"x: `\\`\"y`\\`\"`\"\n`define foo8() eight\nA [`thru()]\nB `msg(`thru(),)\nC `foo8()\n",
+            "`define thru(x) x\n`define msg(x,y) `\"x: `\\`\"y`\\`\"`\"\n`define foo8 eight\nA [`thru()]\nB `msg(`thru(),)\nC `foo8()\n",
         );
         assert!(text.contains("A []\n"), "{text}");
         assert!(text.contains("B \": \\\"\\\"\"\n"), "{text}");
-        assert!(text.contains("C eight\n"), "{text}");
+        assert!(text.contains("C eight()\n"), "{text}");
         let dir = create_repo_scratch_dir("svpp_empty_actual_missing");
         let input = dir.join("top.sv");
         fs::write(&input, "`define D(x, y) x y\n`D()\n").expect("write");
@@ -6972,6 +6986,28 @@ module m;\n  `FIELD_BEGIN(ID,UVM_ALL_ON)\nendmodule\n",
             .unwrap_or_default();
         assert!(err.contains("E_SVPP_MISSING_MACRO_ARGUMENT"), "{err}");
         assert!(err.contains("formal 'y'"), "{err}");
+    }
+
+    #[test]
+    fn an_empty_formal_list_is_refused_by_syntax_22_2() {
+        // `SVPP-EXPANSION.5`(ab): verilator t_timing_split.v:20 `` `define foo8() \ `` and sv2v
+        // test/error/macro_args_empty.sv — Syntax 22-2's `list_of_formal_arguments` has one formal
+        // at least (1364-2005 Syntax 19-1 the same); the stage accepted both forms before this.
+        for (name, text) in [
+            ("svpp_empty_formals_one_line", "`define foo8() 8\nwire [`foo8():0] w;\n"),
+            ("svpp_empty_formals_continued", "`define foo8() \\\n  8\nwire [`foo8():0] w;\n"),
+        ] {
+            let dir = create_repo_scratch_dir(name);
+            let input = dir.join("top.sv");
+            fs::write(&input, text).expect("write");
+            let err = preprocess_systemverilog_file(&input, &SvPreprocessorConfig::default())
+                .err()
+                .map(|e| format!("{:#}", e))
+                .unwrap_or_default();
+            assert!(err.contains("invalid `define directive"), "{err}");
+            assert!(err.contains("an empty formal argument list `()`"), "{err}");
+            assert!(err.contains("Syntax 22-2"), "{err}");
+        }
     }
 
     #[test]

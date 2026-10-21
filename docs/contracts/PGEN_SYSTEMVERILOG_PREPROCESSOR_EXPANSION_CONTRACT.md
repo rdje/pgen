@@ -170,9 +170,14 @@ pub fn parse(text, profile) -> SvppAst;                              // layer 1 
 pub fn expand(ast: &SvppAst, ctx: &PreprocessContext) -> Result<PreprocessedOutput, PreprocessRefusal>;   // layer 2
 // preprocess(text, ctx) == expand(&parse(text, ctx.profile), ctx)
 ```
-Sub-slices (a) – (d part 1) landed 2026-10-21 (`PGEN-SVPP-EXPANSION-0055` – `-0058`): the expander exists in-process behind
-`PreprocessContext::engine = Engine::Tree` / `expander=tree` / `--expander tree` for the item kinds it reads
-(`rust/src/families/systemverilog/expander/`); `parse` / `expand` as PUBLIC names are (e), after (d)'s acceptance.
+Sub-slices (a) – (d part 2) landed 2026-10-21 (`PGEN-SVPP-EXPANSION-0055` – `-0059`): the expander exists in-process behind
+`PreprocessContext::engine = Engine::Tree` / `expander=tree` / `--expander tree` for every item kind the grammar yields
+(`rust/src/families/systemverilog/expander/`), a line the grammar rejects is refused with the clause the stage names
+(part 2: every directive's production, an open string or comment, in the stage's own spellings), and the first lane
+reading under the tree is read (sv_2017: 42 of 16,336 verdicts moved, every one a refusal held to a clause; the per-file
+time 11× the stage's on the debug probe the lane pins — `SVPP-EXPANSION.9.3`(d), `ENGINE-UNIVERSAL-SERVICES.121`).
+The default stays `Stage` until that cost has a measured mitigation; `parse` / `expand` as PUBLIC names are (e), after
+(d)'s acceptance.
 
 ## The context — a value, not a filesystem
 | Member | LIVE spelling (socket / tool) | Meaning |
@@ -201,7 +206,7 @@ table below is held equal to the stage's `STAGE_OPTIONS` by the currency gate, k
 | `expander` | `stage\|tree` | `stage` |
 
 `plain_string_substitution` is `SVPP-EXPANSION.5`(k), `undefined_macro_policy` is `SVPP-EXPANSION.6f`, `expander` is
-`SVPP-EXPANSION.9.3` (the reader; `tree` reads every item kind the grammar yields — since (d) part 1 no kind is refused by name — until (d) closes the set and flips the default). A new key is
+`SVPP-EXPANSION.9.3` (the reader; `tree` reads every item kind the grammar yields — since (d) part 1 no kind is refused by name, since (d) part 2 every line the grammar rejects is refused with its clause — until (d) flips the default on a measured reading of the tree's cost). A new key is
 ADDITIVE; a default never moves without a service release bump.
 
 ## The outputs (preprocessed-output schema `1`, LIVE)

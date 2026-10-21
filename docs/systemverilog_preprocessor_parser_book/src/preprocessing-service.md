@@ -1,6 +1,6 @@
 # Preprocessing as a Service — the Expander over the svpp AST
 
-> **Status (2026-10-21): contract `1.0`, `SVPP-EXPANSION.9.2`; `.9.3`(a) – (d part 1) landed — the expander over this grammar's AST exists behind `expander=tree` for every item kind the grammar yields, and the stage stays the default reader until (d)'s acceptance harness is green.** This chapter describes a service whose contract
+> **Status (2026-10-21): contract `1.0`, `SVPP-EXPANSION.9.2`; `.9.3`(a) – (d part 2) landed — the expander over this grammar's AST exists behind `expander=tree` for every item kind the grammar yields, a line the grammar rejects is refused with the clause the stage names, and the first pipeline-lane reading under the tree is read: 42 of 16,336 verdicts moved, every one a refusal held to a clause, at a per-file cost 11× the stage's on the debug probe the lane pins (the svpp parse of every unit file — measured and routed, `ENGINE-UNIVERSAL-SERVICES.121`). The stage stays the default reader until that cost has a measured mitigation.** This chapter describes a service whose contract
 > (`docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md`) is at `1.0`: the typed Rust API, the file
 > provider, the typed refusal and the probe's emit flags are live, and a currency gate
 > (`scripts/check_svpp_expansion_contract_currency.sh`) holds the contract's every vocabulary and version equal to the
@@ -25,10 +25,16 @@ engine, so a downstream project receives exactly what PGEN's parser consumed.
   AST-dump schema `7`. Layer 1.
 - **The expander** — the service that takes the svpp AST plus a **context** and produces the **preprocessed output**.
   Layer 2. Today its substantive logic lives in `rust/src/families/systemverilog/preprocessor.rs` as a hand-written
-  directive scanner (the *expansion stage*); `.9.3` re-points that logic at the AST — its sub-slices (a) – (d part 1) landed 2026-10-21:
+  directive scanner (the *expansion stage*); `.9.3` re-points that logic at the AST — its sub-slices (a) – (d part 2) landed 2026-10-21:
   `expander=tree` reads every item kind this grammar yields from its tree with the stage's own macro engine, events,
-  source map and refusals (a line the grammar rejects is refused with the stage's clause where its readers have one);
-  the stage stays the default reader until (d)'s acceptance harness — the three lane readings under the tree — is green.
+  source map and refusals; a line the grammar rejects is refused with the CLAUSE the stage names — the define reader,
+  every directive's production (§22.4 – §22.14), a string or block comment left open (§5.9, §5.4), the stage's
+  post-pass — in the stage's own spellings. The first of the three lane readings under the tree (sv_2017) is read: 42 of
+  16,336 verdicts moved, every one a refusal held to a clause (38 the parser's rejection of the same line, now the
+  preprocessor's; 4 the `.5`(x) / (ab) readings and §22.4 on an expansion), the expanded text identical on every
+  failing row; the tree's per-file time is 11× the stage's on the lane's debug probe, because every file of a unit is
+  parsed by this grammar before it is expanded (10 rule entries per byte; the generated runtime's per-entry cost —
+  routed `ENGINE-UNIVERSAL-SERVICES.121`). The stage stays the default reader until that cost has a measured mitigation.
 - **The context** — a value, never an implicit filesystem (`PreprocessContext`): the edition profile, the predefined
   macros, the include search directories, the compilation unit's earlier files, the declared policy options, the
   reader (`engine`: the stage, or the expander over this grammar's AST), and a

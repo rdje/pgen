@@ -276,7 +276,7 @@ macro substitution, conditional resolution, and `` `include `` inlining — so t
 | ⚠️ | `.5`(y) | `todo` (opened 2026-10-18 by `SV-CORPUS-GRAD.13c.2v.13`, `PGEN-SV-CORPUS-GRAD-0460`) | a PARENTHESIZED conditional (`` `ifdef (A) ``, `` `elsif (A \|\| C) ``) passes under `sv_2017` and `verilog_2005`, whose conditions are a `text_macro_identifier`; IEEE 1800-2023 §22.6 alone adds `( ifdef_macro_expression )`; moves `sv_2017` pipeline verdicts |
 | ⚠️ | `.5`(z) | `todo` (opened 2026-10-18 by `SV-CORPUS-GRAD.13c.2v.13`, `PGEN-SV-CORPUS-GRAD-0460`) | under `verilog_2005` a formal DEFAULT (`` `define M(a=1) a ``) and the `` `" `` token pass; IEEE 1364-2005 clause 19 has neither |
 | ⚠️ | `.5`(aa) | `todo` (opened 2026-10-18 by `SV-CORPUS-GRAD.13c.2v.13`, `PGEN-SV-CORPUS-GRAD-0461`) | a directive written over several lines is read inconsistently and edition-blind: `` `timescale `` / `` `default_nettype `` / `` `ifdef `` / `` `unconnected_drive `` / a `` `define `` formal list pass under `sv_2017` AND `sv_2023`, `` `begin_keywords `` / `` `undef `` are refused under both; 1364-2005 and 1800-2017 allow it, 1800-2023 §22.2 forbids it |
-| ⚠️ | `.5`(ab) | `todo` (opened 2026-10-18 by `SV-CORPUS-GRAD.13c.2v.13`, `PGEN-SV-CORPUS-GRAD-0463`) | an EMPTY formal list (`` `define foo8() 8 ``) passes under `sv_2017` and `sv_2023`; Syntax 22-2's `list_of_formal_arguments` has at least one formal in every edition (sv2v keys the form as `test/error/macro_args_empty.sv`) |
+| ✅ | `.5`(ab) | `done` 2026-10-21 (`.9.3`(d) part 2, `PGEN-SVPP-EXPANSION-0059`; opened 2026-10-18 by `SV-CORPUS-GRAD.13c.2v.13`, `PGEN-SV-CORPUS-GRAD-0463`) | an EMPTY formal list (`` `define foo8() 8 ``) is refused by the shared define reader with Syntax 22-2 named, under both readers; the two corpus movers (`t_timing_split.v`, `macro_args_empty.sv`) and the `must_accept` key row re-read at the switch |
 | ⚠️ | `.5`(ac) | `todo` (opened 2026-10-18 by `SV-CORPUS-GRAD.13c.2v.16`, `PGEN-SV-CORPUS-GRAD-0464`) | a macro usage's ACTUAL list is closed by parenthesis depth alone: a `)` inside matched `[ ]` / `{ }` or inside an escaped identifier ends it (`` wire [`M(\x) ):0] `` refused), against §22.5.1 |
 | — | `.6c.3` | ✅ `done` | `PGEN-SVPP-EXPANSION-0042`: the 94 sv-tests `:type: preprocessing` rows the raw key deferred to the preprocessor lane BY DESIGN are judged by their own header through the key's own function in its pipeline mode (`should_fail_because` → must_reject, absent → must_accept): 86 `svpp_owned:corroborated`, 4 refused as expected (`must_reject:refused_engine`, now ADJUDICATED), 2 rejected as expected, and TWO the pipeline ACCEPTS against a should-fail header — the standard's own split-string example and `` `define define `` — on the bar under the pipeline (tuple `11270/2606/2460/1261/2`) until `.5`(s)/(t) land. Section below |
 | — | `.5`(r) | ✅ `done` (a RULING) | `PGEN-SVPP-EXPANSION-0041`: the comment-backslash continuation 1800-2023 §22.5.1 names outright (`docs/systemverilog/2023/md/section-22-compiler-directives.md:200-201`) already reads as licensed on both profiles (measured before any change); the Surelog `TestMacros/macros.v:5` line writes a TAB and spaces AFTER its backslash, which no edition licenses (2017 `docs/systemverilog/2017/md/section-22-compiler-directives.md:171-172` "preceded by a backslash", 2023 `docs/systemverilog/2023/md/section-22-compiler-directives.md:173-175` "immediately preceded", 1364-2005 `docs/verilog/2005/md/section-19-compiler-directives.md:107-108`); the corpus writes that shape at two sites, both tests (verilator's own `t_lint_bsspace_bad.v` is its lint-error test for it). Two pins, both SV profiles; no stage option; no row moved. Section below |
@@ -2204,6 +2204,16 @@ it waits on the `.5`(d) ruling.
   refuses it, the existing malformed-`` `line `` path), a RED-first unit test, the census of corpus `` `line ``
   numbers (expected none at 0). An ENGINE change to the family's own component: it rides the next build of
   the SystemVerilog binaries rather than forcing one.
+- **Measured 2026-10-21 (`.9.3`(d) part 2, the first lane reading under the tree, sv_2017).** The grammar's
+  `line_number := /0*[1-9][0-9]*/` reads the clause ((c) pinned it); the corpus census of `` `line `` rows the tree
+  refuses where the stage passed the line to the parser is eleven, every one a suite's own error test and every one a
+  parser rejection (`fail`) under the stage: sv2v `test/error/line_level.sv` (`` `line 0 "asd" 3 ``, the one at 0),
+  `line_char1.sv`, `line_char2.sv`, `line_eof.sv`, sv-tests `22.12--line-illegal-1.sv` … `-5.sv`, verilator
+  `t_pp_line_bad.v`. The refusal now names the clause — `invalid `line directive at <file>:<line>: IEEE 1800-2017 /
+  1800-2023 §22.12 Syntax 22-9: `line number "filename" level — the number a positive integer, the filename in double
+  quotes, the level 0, 1 or 2, and nothing else on the line` — where the first reading named the grammar's byte alone
+  (`a_zero_line_number_is_refused_by_the_grammar_where_the_stage_consumed_it` pins the wording). The leaf closes at
+  the switch, with the stage's `parse_line_directive`.
 
 ## `.5`(x) an ignored group is not lexed — ⚠️ `todo` (opened 2026-10-18 by `SV-CORPUS-GRAD.13c.2v.13`, `PGEN-SV-CORPUS-GRAD-0459`)
 
@@ -2219,6 +2229,17 @@ it waits on the `.5`(d) ruling.
   error the clause names) with the clause; a RED-first unit test on the snippet above; the corpus census of the
   rows it moves (expected: the suites' own error tests only). Expansion-stage Rust: it rides the SystemVerilog
   binaries the next `systemverilog_preprocessor` release rebuilds.
+- **Measured 2026-10-21 (`.9.3`(d) part 2, the first lane reading under the tree, sv_2017).** The grammar lexes the
+  ignored group ((b) pinned it); the corpus census of the rows it moves is ONE row — ispras
+  `ieee-1364-2005/test_19_03_01_2.v` (`pass` → `pp_fail`): the standard's own illegal example (1364-2005 §19.3.1
+  `` `define first_half "start of string `` / `` $display(`first_half end of string"); ``) inside its
+  `` `ifdef NEGATIVE_TEST `` group, the negative half of a `TYPE: VARYING` test, keyed `out_of_scope_with_cause:
+  v2005_profile_lane` (not a `must_accept` row of this lane; IEEE 1364-2005 §19.4 carries the same sentence: *"Any
+  group of lines that the compiler ignores shall still follow the Verilog HDL lexical conventions"*). The refusal now
+  names the clause — `an unterminated string literal at <file>:13 — IEEE 1800-2017 / 1800-2023 §5.9 …; §22.6: a group of
+  lines the compiler ignores "shall still follow the SystemVerilog lexical conventions"` — where the first reading named
+  the grammar's byte alone (`an_ignored_group_is_still_lexed_by_the_grammar` pins the wording). The leaf closes at the
+  switch, with the stage's skip scan.
 
 ## `.5`(y) a parenthesized conditional outside 1800-2023, `.5`(z) SystemVerilog macro features under 1364-2005 — ⚠️ `todo` (opened 2026-10-18 by `SV-CORPUS-GRAD.13c.2v.13`, `PGEN-SV-CORPUS-GRAD-0460`)
 
@@ -2245,6 +2266,17 @@ it waits on the `.5`(d) ruling.
   adjudicated (verilator `t_preproc_ifexpr*.v` read `pass` on the `sv_2017` lane today — under the strict profile
   they are an edition contrast, the `.12b.1` pin form). Expansion-stage Rust: rides the SystemVerilog binaries the
   next `systemverilog_preprocessor` release rebuilds.
+- **Measured 2026-10-21 (`.9.3`(d) part 2, the first lane reading under the tree, sv_2017).** The grammar yields the
+  expression under the 2023 profiles only ((b) pinned it); the refusal under 1800-2017 / 1364-2005 now names the
+  edition — `invalid `ifdef directive at <file>:<line>: a parenthesized condition is IEEE 1800-2023 §22.6 syntax
+  (Syntax 22-5: `ifdef_condition ::= text_macro_identifier | ( ifdef_expression )`); under --profile sv_2017 the
+  condition is a text_macro_identifier (IEEE 1800-2017 §22.6 Syntax 22-5; IEEE 1364-2005 §19.4 Syntax 19-4)`
+  (`a_parenthesized_condition_outside_1800_2023_is_refused_by_the_grammar` pins the wording). The verilator
+  `t_preproc_ifexpr.v` / `t_preproc_ifexpr_bad.v` rows are refused under sv_2017 EARLIER than their conditions — at
+  their `` `begin_keywords "1800-2023" `` (line 8), a specifier 1800-2017's Syntax 22-10 does not list (§22.14; the
+  tracked reading has both as `fail`, the parser's rejection of the same directive) — so the (y) movers of this lane
+  are read on the `sv_2023` reading, where the specifier and the expression are both the edition's. The leaf closes
+  at the switch, with the stage's conditional reader.
 
 ## `.5`(aa) a directive over several lines — ⚠️ `todo` (opened 2026-10-18 by `SV-CORPUS-GRAD.13c.2v.13`, `PGEN-SV-CORPUS-GRAD-0461`)
 
@@ -2273,8 +2305,31 @@ it waits on the `.5`(d) ruling.
   a fixed parameter syntax; RED-first unit tests per directive and profile; the pipeline movers adjudicated
   (iverilog `br_gh782e.v` is `pp_fail` on both lanes today). Rides the SystemVerilog binaries of the next
   `systemverilog_preprocessor` release.
+- **Measured 2026-10-21 (`.9.3`(d) part 2, the identity sweep under sv_2017).** The grammar reads a directive whose
+  parameters continue over the following lines as ONE item (iverilog `br_gh782b.v`: `` `timescale `` and its `1`, `s`,
+  `/`, `100`, `ms` on six comment-decorated lines; `br_gh782c.v`, `br_gh782d.v`, `br_gh782f.v` the same family), and the
+  tree passes it through as one chunk with one event where the stage read six text lines — the expanded TEXT is
+  byte-identical, the source map and the events carry the directive's granularity instead of the lines'. Four rows of
+  the sampled sweep differ so (`differs:source_map+events` / `differs:source_map`), none in text; a fifth is the
+  converse — sv-tests `22.9--unconnected_drive-invalid-3.sv:18` `` `nounconnected_drive pull0 ``, where the grammar ends
+  the directive at its keyword (§22.9: it takes no argument) and reads `pull0` as a text run of its own, two chunks
+  for the stage's one passthrough line, the bytes identical. The edition reading this leaf owes is unchanged (the
+  grammar's `directive_trivia` admits the newlines under every profile today). The leaf closes at the switch, with the
+  stage's line discipline.
 
-## `.5`(ab) an empty formal list — ⚠️ `todo` (opened 2026-10-18 by `SV-CORPUS-GRAD.13c.2v.13`, `PGEN-SV-CORPUS-GRAD-0463`)
+## `.5`(ab) an empty formal list — ✅ `done` 2026-10-21 (`.9.3`(d) part 2, `PGEN-SVPP-EXPANSION-0059`; opened 2026-10-18 by `SV-CORPUS-GRAD.13c.2v.13`, `PGEN-SV-CORPUS-GRAD-0463`)
+
+- **Closed 2026-10-21 (`.9.3`(d) part 2).** `parse_macro_parameter_list` — the define reader BOTH readers run — refuses an
+  empty formal list with Syntax 22-2 named (`an empty formal argument list `()` — … admits no empty list; a macro without
+  formals is defined without the parentheses`), RED-first `an_empty_formal_list_is_refused_by_syntax_22_2` (the one-line
+  and the continued form) and `an_empty_formal_list_is_refused_alike_by_both_readers` (kind, message and line equal under
+  the stage and the tree). The first lane reading under the tree (sv_2017, 2026-10-21) moved exactly the two rows this leaf
+  predicted — verilator `t_timing_split.v` (`pass` → `pp_fail`; the key's `must_accept` row, raw `fail`, readjudicated
+  `divergence:explained_svpp_macro_use`) and sv2v `test/error/macro_args_empty.sv` (`pass` → `pp_fail`; the suite's own
+  error test, keyed `deferred:svpp_owned`, readjudicated `svpp_owned:accepted_under_expansion` — the refusal is the
+  suite's intent). The stage test that defined `` `define foo8() eight `` to read `` `foo8() `` as an empty actual list
+  now defines `foo8` without formals and reads `` `foo8() `` as `eight()` (the `()` of a formal-less macro is text). The
+  key row's re-read rides the switch's re-derivation of the tracked readings (`.9.3`(d), the release-sized step).
 
 - **The finding.** The `systemverilog_preprocessor` grammar's prototype refuses `` `define foo8() \ `` (verilator
   `t_timing_split.v:20`) — `text_macro_name ::= text_macro_identifier [ ( list_of_formal_arguments ) ]` and
@@ -2855,7 +2910,7 @@ above; `.9.4` the SV front end on the expander; the (w) – (ac) findings are cl
   (`SV-CORPUS-GRAD.53`): a slice that re-derives a tracked reading on new bytes re-snapshots the ceremony dir in the
   same slice.
 
-### `.9.3` the expander over the svpp AST — 🔄 `active` — (a) ✅ DONE 2026-10-21 (`PGEN-SVPP-EXPANSION-0055`), (b) ✅ DONE 2026-10-21 (`PGEN-SVPP-EXPANSION-0056`), (c) ✅ DONE 2026-10-21 (`PGEN-SVPP-EXPANSION-0057`), (d) 🔄 part 1 DONE 2026-10-21 (`PGEN-SVPP-EXPANSION-0058`: every item kind read; the harness readings next); DESIGN 2026-10-21 (`PGEN-SVPP-EXPANSION-0054`, docs only; measured before any code; the code lands in five sub-slices (a) – (e), each committed on its own evidence)
+### `.9.3` the expander over the svpp AST — 🔄 `active` — (a) ✅ DONE 2026-10-21 (`PGEN-SVPP-EXPANSION-0055`), (b) ✅ DONE 2026-10-21 (`PGEN-SVPP-EXPANSION-0056`), (c) ✅ DONE 2026-10-21 (`PGEN-SVPP-EXPANSION-0057`), (d) 🔄 part 1 DONE 2026-10-21 (`PGEN-SVPP-EXPANSION-0058`: every item kind read), part 2 DONE 2026-10-21 (`PGEN-SVPP-EXPANSION-0059`: the sv_2017 reading under the tree read row by row — 42 movers, every one a refusal held to a clause; the clause pass; `.5`(ab) closed; the per-line block comment; the cost measured at 11× and routed — the default stays; part 3 = the two 2023 readings and the switch); DESIGN 2026-10-21 (`PGEN-SVPP-EXPANSION-0054`, docs only; measured before any code; the code lands in five sub-slices (a) – (e), each committed on its own evidence)
 
 - **Measured 2026-10-21 — the tree the re-foundation starts from.**
   - The stage, `rust/src/families/systemverilog/preprocessor.rs`: 8,108 lines, 80 non-test functions, 125 unit tests.
@@ -3253,6 +3308,195 @@ above; `.9.4` the SV front end on the expander; the (w) – (ac) findings are cl
     THEN the default flipped, the stage's recognizer deleted, the three tracked readings re-derived on the new default
     with the key rows re-adjudicated (`t_timing_split.v`'s `must_accept` among them, `.5`(ab)), and the ceremony dir
     re-snapshotted — a release-sized step with its own commit.
+- 🔄 **(d) part 2 DONE 2026-10-21 (`PGEN-SVPP-EXPANSION-0059`; FAMILY tier; the stage still the default): the first lane
+  reading under the tree (sv_2017) compared row by row — the 42 movers and the 20 re-worded refusals each held to a
+  clause; the clause pass that names them; `.5`(ab) closed; the per-line reading of a block comment; the identity sweep
+  under the lane's own context; the COST measured and routed. Part 3 (below) is the two 2023 readings and the switch.**
+  - [x] **ROOT CAUSE (WHY + WHERE)** — tier: FAMILY. WHY: the first reading exposed three things. (1) A top-level line the
+    grammar rejects for a reason the stage's define reader and backtick post-pass do not know — an orphan `` `else ``, a
+    conditional left open, an `` `include `` / `` `line `` / `` `begin_keywords `` / `` `default_nettype `` /
+    `` `unconnected_drive `` / `` `timescale `` / `` `pragma `` the production does not derive, a string or block comment
+    left open — was refused by the grammar's byte alone: every one of the 42 movers and the 20 re-worded rows read
+    `rejects '<file>' at byte …`, a message the pipeline's re-adjudication lands as a CONTEXT gap
+    (`stimuli/sv/pipeline_readjudication.py:372`: a refusal is the ENGINE's only when its message carries one of the
+    stage's spellings — `` invalid ` ``, `without matching`, `unterminated`, …). (2) The define reader both readers run
+    accepted an empty formal list (`.5`(ab)). (3) The lexed text run carries a multi-line block comment as ONE lexeme, so
+    one item spanned its lines — one chunk, one event — where the stage emits each physical line (the text identical).
+    WHERE: `clause_bearing_refusal` (`expander/tree.rs`) ran the define reader and the post-pass over the FIRST untiled
+    line only; `grammar_refusal` named "line 1" of a re-read expansion (sv-tests `22.4--include_via_define.sv:19`);
+    `parse_macro_parameter_list` (`preprocessor.rs:3272`) had no empty-list arm; `walk_items`' text arm handed the whole
+    item to `plain_line`. Measured by tool before any code: `rust/target/svpp93/compare_lane.py` over the two TSVs
+    (transitions `pass→pass 12,706 · fail→fail 3,098 · pp_fail→pp_fail 490 · fail→pp_fail 38 · pass→pp_fail 4`; 20
+    same-verdict rows whose reason changed; **0** `fail` rows whose furthest position moved — the expanded text the
+    parser saw is the same on all 3,098); the scratch probe over the 62 rows (`movers_full.txt`; `movers_lines.txt`
+    prints the grammar's line and column with the source line under it); the svpp census's 88 standalone failures
+    ∩ the 62 = 61 (27 more of the 88 were already refused with the stage's clause — defines and stray tokens; the one row
+    outside the 88 is the re-read expansion); the grammar's productions (`pp_include … line_end` (SVPP-0007),
+    `macro_formals := formals_open macro_formal …`, `version_specifier_2017`, `line_number`, `pp_malformed_directive`
+    for groups only); the LRM sentences each clause cites (§22.4, §22.5.1 Syntax 22-2, §22.6 (2017 line 453, 2023 line
+    518, 1364-2005 §19.4 line 303), §22.12 Syntax 22-9, §22.14 ("It shall be an error if an implementation does not
+    recognize the version_specifier"), §5.4, §5.9); the stage's own spellings at `preprocessor.rs:1942, 2101, 2127,
+    2150, 2351`.
+  - [x] **FIX** — `tree.rs`: `clause_bearing_refusal` now runs the stage's readers in the stage's ORDER — the define
+    reader (as before); `directive_clause` on the first untiled line and then on the line the grammar's own position
+    names (the failure may sit inside an untiled group): an orphan `` `else `` / `` `elsif `` / `` `endif `` in the
+    stage's words and kind, a conditional left open (`conditional_left_open`, the stage's structure reading over the
+    remainder) as the stage's `unterminated conditional block in '<file>'`, `.5`(y)'s parenthesized condition under
+    1800-2017 / 1364-2005 with the edition named, an `` `include `` through the stage's own reader (a macro path
+    expanded first) and §22.4's *"Only white space or a comment may appear on the same line"* for text after the
+    filename, `` `line `` (§22.12 Syntax 22-9), `` `begin_keywords `` (§22.14: unrecognized, or not this edition's
+    Syntax 22-10 list — `KeywordVersion` and `profile_admits_specifier`, the stage's own tables), `` `default_nettype ``
+    (§22.8 Syntax 22-7's eleven values), `` `unconnected_drive `` / `` `nounconnected_drive `` (§22.9), `` `timescale ``
+    (§22.7 Syntax 22-6), `` `pragma `` (§22.11 Syntax 22-8), `` `undef `` (§22.5.2 Syntax 22-3), every other directive
+    by `malformed_clause` — all spelled `` invalid `<directive> directive at <file>:<line>: <clause>; got '<line>' ``;
+    then `lexical_clause` on the named line — a string literal left open (§5.9; §22.6 when the group is ignored) or a
+    block comment opened and never closed (§5.4), with `` `" `` / `` `\`" `` and an escaped identifier one lexeme each
+    and a 2023 triple-quoted string allowed to span lines; then the post-pass over BOTH lines (verilator
+    `t_pp_display.v:40`'s stray `` `" `` inside an `` `ifndef `` group now names the stage's clause). `grammar_refusal`
+    names the physical line of a re-read expansion and the column of the expanded text. `block_comment_lines`: a text
+    item that spans lines because a block comment does is read as the stage reads it — the opening line a plain line,
+    each inner line its own chunk and `PassthroughLine` "block comment" event (inactive: the event), the closing line's
+    head up to `*/` a chunk with no event and its tail a plain line again, or the whole line when the tail is blank.
+    `Lines::line_start`. `preprocessor.rs`: `.5`(ab) — `parse_macro_parameter_list` refuses an empty formal list with
+    Syntax 22-2 named (both readers share it); `leaves_block_comment_open` `pub(super)`. `harness.rs`:
+    `PGEN_SVPP_REPLAY_CONTEXT` — the lane's own per-file context (`stimuli/sv/pipeline_context_args.sh context_args`
+    rendered as rows by `rust/target/svpp93/derive_context.sh`: 259,852 rows for the 16,336 files — unit predecessors,
+    include dirs, symbols) so the two readers run in-process over every corpus file under the context the lane reads it
+    in, the unit's last output compared.
+  - [x] **ADDRESSED (verified)** — RED-first (`tree.rs` +7 tests, 5 rewritten to the clauses; `preprocessor.rs` +1, 1
+    rewritten): an orphan `` `else `` / `` `elsif `` / `` `endif `` refused with the stage's kind and message (the stage's
+    carries no line, the tree's does); an unterminated conditional alike in all three (three shapes); an ignored group's
+    open string with the §22.6 clause on the line the grammar names; an open string and an open block comment in live
+    text with §5.9 / §5.4, and the three forms that are NOT one (an escaped newline, a `` `" `` token, a closed comment);
+    nine directive forms the production does not derive, each with its subclause and `line = Some(1)`, `"1800-2023"`
+    admitted under `sv_2023` by both readers, `.5`(y)'s edition clause; text after an include filename inside a re-read
+    expansion refused at the PHYSICAL line 2 where the stage reads both includes (the (c) adjudication, now pinned), and
+    two bad include paths refused alike on a source line; a stray `` `" `` inside an untiled group with the stage's
+    clause; an empty formal list refused alike by both readers (and by the stage's own test, both forms); a block
+    comment spanning lines equal to the stage in all five outputs (live, inactive, a closing tail that is text, a tail
+    that is a macro use, a second comment opening in the tail; five "block comment" events).
+    `cargo test --features "generated_parsers ebnf_dual_run" --lib -- families::systemverilog preprocessing_stage` →
+    `test result: ok. 194 passed; 0 failed; 2 ignored` (`rust/target/svpp93/test11.log`; the chain under the guard,
+    `chain11.log`). **The replay** (`replay11_sv_2017.tsv`): `differs:refusal=1 same=223 same_refusal=12` — unchanged
+    from part 1, the one differing fixture (`control_directive_top_level_all.sv`, the escaped `` `undef `` name the
+    grammar has no production for) now refused by the tree with the §22.5.2 clause where part 1 named the byte.
+    **The identity sweep** (`identity_sv_2017.tsv`, the SAMPLED list `corpus_sample_list.txt`: every corpus row except
+    opentitan 1-in-40 and uvm-core 1-in-6 — the rows whose unit predecessors cost the tree 11 – 28 s each in-process —
+    plus every one of the 62 rows: 12,308 of 16,336; `chain11.sh`, 52 min in-process, one thread): `same=11881
+    same_refusal=360 tree_refused=40 differs:refusal=6 differs:text+source_map+events=4 differs:text+source_map=3
+    differs:source_map+events=13 differs:source_map=1` — **11,881 rows identical in all five outputs, 360 refused alike,
+    the 40 movers refused by the tree alone with their clauses**; the 7 rows whose TEXT differs are the two readings
+    adjudicated at (b) and (c) and pinned there — the stage's trimmed white space after a same-line `` `endif `` /
+    `` `else `` (verilator `t_interface2.v`, `t_interface_modport.v`, `t_preproc_ifdef.v`) and the comment after an
+    `` `include `` filename the stage emitted as a text line (ispras `test_19_05_00_1.v`, iverilog `br_gh782a.v`,
+    `pr2215342.v`, sv-tests `22.4--include_with_comment.sv`), diffed under both readers (`diff_row.sh`); the 14 rows whose
+    MAP or EVENTS differ with identical text are one lexeme spanning physical lines — a string continued by a
+    backslash-newline (iverilog `string12.v`, verilator `t_display.v:175`, ispras `05.09_01.sv`, sv-tests
+    `5.9-string-broken-line.sv`, verible `forbid_line_continuations.sv`, Surelog `AssumeProp/dut.sv`, `svaunit_pkg.sv`,
+    verilator `uvm/uvm_pkg_all_v2017_1_0_*.svh` — the per-line reading was first written for block comments alone and
+    generalized to every item that spans physical lines after this sweep; **the 21 rows re-read in-process on the
+    generalized code (`diff21_replay.tsv`, `chain12.sh`): `same=9` — all nine continued-string rows now identical in all
+    five outputs — with the 7 text rows and 5 map rows below unchanged**), a directive whose parameters continue over
+    lines (iverilog `br_gh782b.v`, `br_gh782c.v`, `br_gh782d.v`, `br_gh782f.v` — `.5`(aa)'s note) and a directive line
+    the grammar reads as the directive and a trailing text run (sv-tests `22.9--unconnected_drive-invalid-3.sv:18`
+    `` `nounconnected_drive pull0 ``: the stage's one passthrough chunk is the tree's two — the `pull0` a text run of its
+    own; the bytes identical, both lanes `fail` at the parser; `.5`(aa)'s note); the
+    6 `differs:refusal` are the five explained above plus Surelog `PragmaProtect/top.sv` (the tree refuses
+    `` `pragma protect key_block encoding = (…) `` at line 87 by Syntax 22-8 — two pragma expressions with no comma — where
+    the stage passed the line through and its post-pass refused the vendor's `` `protected `` at line 52). **The 62 rows
+    side by side** (`movers_replay_sv_2017.tsv`): `tree_refused=40 same_refusal=17 differs:refusal=5` — the 42 movers:
+    40 refused by the tree alone with the clause named (every `` `line ``, `` `begin_keywords ``, `` `pragma ``,
+    `` `unconnected_drive ``, `` `default_nettype ``, `` `timescale `` row in the stage's `` invalid `X directive `` spelling;
+    the open strings and comments with §5.9 / §5.4; `22.4--include_via_define.sv` with §22.4 at its PHYSICAL line 19;
+    only `t_display_qqq.v` keeps the grammar's byte — a 1800-2023 triple-quoted string under sv_2017, whose refusal
+    needs no clause of 2017's) and the two `.5`(ab) rows now REFUSED ALIKE by both readers (the shared define reader);
+    the 20 re-worded rows: 15 now `same_refusal` word for word, 5 `differs:refusal` with both readers refusing —
+    `t_pp_defnettype_bad.v` (the tree at line 7 by §22.8, the stage at line 9), `t_preproc_ifexpr.v` and
+    `t_preproc_ifexpr_bad.v` (the `"1800-2023"` specifier at line 8 before the stage's lines 26 / 13),
+    `t_preproc_inc_fn_bad.v` (`` `include `else ``: the stage's mid-line conditional split named the orphan `` `else ``,
+    the tree's include reader names the path), `t_preproc.v` (the stray `` `" `` at line 119 before the stage's line 277).
+    The pinned debug probe `0765b2215d92…` unchanged before and after every chain.
+  - [x] **NO REGRESSION** — the stage's path changes in ONE reader (`.5`(ab), its own RED-first test; the stage test that
+    defined `` `define foo8() eight `` now reads the LRM's form) and nowhere else; every earlier replay verdict holds
+    (236 fixtures: `same=223 same_refusal=12 differs:refusal=1`, the same one — the escaped `` `undef `` grammar finding,
+    now with the §22.5.2 clause); `bash scripts/check_doctrines.sh` → **ALL 47 enforced doctrines PASS** at the commit;
+    `cargo clippy --lib --bin parseability_probe` (`clippy12.log`): no error, no warning in the files this slice changed
+    (the four notes in the stage's untouched regions are the same four `clippy.log` listed before it); the pinned debug
+    probe unchanged (`shasum -a 256`); the tracked readings untouched (they pin
+    the pinned probe's bytes; the sv_2017 reading under the tree lives under `rust/target/svpp93/`).
+  - [x] **LOCKSTEP** — this leaf (the `.5`(w), (x), (y), (ab) measured notes; (ab) closed), `ENGINE-UNIVERSAL-SERVICES.121`
+    (routed), the contract's status note, the svpp book's status and glossary, `docs/TASK_TREE.md`, `MEMORY.md`,
+    `CHANGES.md`, `DEVELOPMENT_NOTES.md`.
+  - [x] **NEUTRALITY TIER** — FAMILY, as (a); the per-call overhead finding routed to the engine tree with its measurement
+    on two grammars (`.121`).
+  - **The first lane reading under the tree — sv_2017, `rust/target/svpp93/lane_tree_sv_2017.tsv` (12:31 – 18:25, the
+    scratch probe `91c527f28477` built from `c75f3748f` into `rust/target/svpp93/tgt/`, `expander=tree`, the pinned probe
+    untouched): `PIPELINE-LANE: files=16336 pass=12706 fail=3098 pp_fail=532 timeout=0 crash=0 wall_s=11872` against the
+    tracked `pass=12710 fail=3136 pp_fail=490` (`stimuli/sv/characterization/pipeline_results.tsv`).** The guard's
+    six-hour timeout (sized for an idle host; a foreign archogen mutation sweep held the load average near 19) cut the
+    chain seconds into the sv_2023 lane; the sv_2017 reading is whole. Two instrument notes: the scratch launcher
+    (`rust/target/svpp93/launch_quiet.sh`) exited 0 after the guard's BREACH because its last command was the probe's
+    digest — it now exits with the chain's code; and a push-mirror run 13 launched at 18:31 and stopped five minutes
+    later (re-sequenced behind the readings, since a lane allows code work beside it and a mirror run does not) left
+    `rust/target/ci_workflow_local_gate/run.vSa6Nu` (2.7 GB) uncited — the next cleanup deletes it. Row by row
+    (`compare_sv_2017.txt`):
+    - **12,706 rows `pass` under both, 3,098 `fail` under both at the SAME furthest position** (the expanded text the
+      parser saw is identical on every failing row), 490 `pp_fail` under both — 470 with the same reason.
+    - **38 `fail` → `pp_fail`**: the grammar refuses at the preprocessor a line the stage passed to the parser, which
+      rejected it — the verdict stays a rejection, the stage moves. By clause: `` `begin_keywords `` **9** (3 ×
+      `"1800-2023"` under sv_2017 — iverilog `begin_keywords_1800_2023.v`, verilator `t_preproc_kwd.v`,
+      `t_preproc_preproczero_bad.v` — a specifier 1800-2017's Syntax 22-10 does not list, the 2023 reading's own;
+      6 × `"VAMS-2.3"` / `"1800+VAMS"` — no edition's, §22.14's "shall be an error"); `` `line `` **10** (`.5`(w)'s
+      note); a string or block comment left open **11** (sv2v `block_comment_eof.sv`, `string_literal_eof.sv`,
+      verilator `t_preproc_cmtend_bad.v`, `t_preproc_eof1_bad.v`, `t_preproc_eof4_bad.v`, `t_preproc_eof_qqq_bad.v`,
+      `t_preproc_stringend_bad.v`, `t_parse_eof_qqq_bad.v`, `t_parse_eof_str_bad.v`, `t_fuzz_eof_bad.v`,
+      `t_display_qqq.v` — §5.9 / §5.4; the three `qqq` rows are 1800-2023 §5.9.1 triple-quoted strings, the 2023
+      reading's own); `` `unconnected_drive `` **3** (§22.9: an argument that is not `pull0` / `pull1`, or none);
+      `` `pragma `` with no name **3** (§22.11); `` `default_nettype invalid `` **1** (§22.8); `` `timescale frump ``
+      **1** (§22.7).
+    - **4 `pass` → `pp_fail`**, each held to its leaf: ispras `ieee-1364-2005/test_19_03_01_2.v` — `.5`(x), the
+      standard's own illegal example inside an ignored group (keyed for the verilog_2005 lane, not a `must_accept` row
+      here); verilator `t_timing_split.v` and sv2v `test/error/macro_args_empty.sv` — `.5`(ab) (the key's `must_accept`
+      row and the suite's own error test); sv-tests `tests/chapter-22/22.4--include_via_define.sv` — the (c)
+      adjudication of §22.4 on a line that macro expansion produced (`` `DO_INCLUDE("f") `DO_INCLUDE("f") `` expands to
+      two `` `include `` directives on one line; the stage carried the second as the next line; the test says *"real
+      world code does `defines that cause includes"* and expects a pass; the key holds it `deferred:svpp_owned`,
+      readjudicated `svpp_owned:corroborated` by the stage). ⚠️ **[DBIQNP] for the director**: §22.4's sentence is about
+      the source line of an `` `include ``, and the LRM says nothing of directives a macro expansion produces; the tree
+      reads the expansion by the same grammar and refuses, the stage read each expanded directive as complete. Both
+      readings are pinned; the row's verdict under the tree is the suite's expectation refused. The switch keeps the
+      tree's reading unless the director says the expanded form is read as the stage read it.
+    - **20 `pp_fail` rows whose REASON changed**: 13 orphan / unterminated conditionals (sv2v `unmatched_*.sv` ×7,
+      Surelog `PreProcMacroFunc/dut.sv`, iverilog `ifdef_fail.v`, verilator `t_preproc_elsif_bad.v`,
+      `t_preproc_ifdefend_bad.v`, `t_preproc_ifexpr_bad.v`, `t_preproc_inc_fn_bad.v`), 2 bad include paths (sv2v
+      `include_apos.sv`, `include_filename_eof.sv`), verilator `t_pp_defnettype_bad.v` (the tree refuses
+      `` `default_nettype bad_none_such `` at line 7 where the stage reached line 9), `t_preproc_ifexpr.v` (the
+      `"1800-2023"` specifier at line 8 where the stage reached its `` `error `` line), friscv
+      `test/common/friscv_testbench.sv` and verilator `t_pp_display.v` (the stage's post-pass clause, which the first
+      reading lost on a line inside an untiled group), verilator `t_preproc.v` (the tree names the stray `` `" `` at
+      line 119 where the stage named a comment in a formal list at line 277 — the stage finds the stray token in its
+      post-pass at the end, the tree where the grammar stops; the earlier line wins). Every one of the 20 now carries a
+      clause in the stage's spelling; 15 of them read `same_refusal` word for word side by side (the side-by-side
+      replay below), the 5 others both readers refuse with the clauses named there.
+  - **The cost — measured, published, routed.** The tree reading's per-file time summed over the corpus is **69,808 s
+    against the tracked reading's 6,318 s — 11.0×** (both the DEBUG probe the lane pins): 1.1× – 1.5× on suites without
+    unit predecessors (ispras 1.1, iverilog 1.2, sv2v 1.2, verilator 1.5, Surelog 0.8), **15.6× on opentitan (median 11.4 s
+    per row against 0.20 s), 17.6× on uvm-core (28.1 s against 0.31 s), 7.6× on sv-tests, 6.7× on VeeR** — every row
+    re-reads its unit predecessors (OpenTitan's 174-file UVM unit) through the svpp grammar, where the stage's line loop
+    read them at 0.07 µs per byte. The svpp parse itself: **10.1 rule entries per byte, 0.96 µs per entry in debug,
+    0.12 µs in release** (uvm_component.svh, 122,681 bytes: 1.19 s / 0.148 s; the stage 9 ms); the SystemVerilog grammar
+    reads 10.7 entries per byte on `el2_dec.sv` — the per-ENTRY cost is the generated runtime's prologue (recursion
+    guard, atomic counter, coverage and trace tests, a semantic rule context, the memo table) before a terminal rule's
+    one regex, so it is the engine's on every grammar: routed as **`ENGINE-UNIVERSAL-SERVICES.121`** (a lean path for
+    terminal rules), with the grammar's lever (`inline_trivia`'s loop as one regex — 219,003 of the 1,245,191 entries on
+    that file — the svpp ledger's) and the lane's (the debug probe: the 174-file unit reads in 4.7 s under the release
+    probe, 31 s under the debug one) named beside it. No bound was set in advance; the number is read: **the default
+    does not flip at this cost** — the switch waits on a measured mitigation (`.121`, the grammar's lever, or a
+    unit-predecessor reading the family keeps once per unit), not on a documented limit.
+  - **Part 3, next.** The two remaining lane readings under the tree (sv_2023, sv_2023_tolerant) on the scratch probe
+    rebuilt from this commit (`rust/target/svpp93/tree_readings2.sh`; the `"1800-2023"` and triple-quoted rows read by
+    their edition there), their movers held as above; the sampled identity sweep under both (`chain10b.sh`); the
+    director's word on `22.4--include_via_define.sv`; the cost's mitigation measured; THEN the switch as planned.
 - **The director's open question (placement), the assumption this design builds on — measured at (a)'s commit (above):
   the doctrine refused a `systemverilog` component naming the svpp grammar, and the register now says the SystemVerilog
   family OWNS that grammar.** The expander is a module of
