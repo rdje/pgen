@@ -2846,6 +2846,105 @@ above; `.9.4` the SV front end on the expander; the (w) – (ac) findings are cl
   the default of `--probe`, as `run_pipeline_lane.sh` does, and `PIPELINE-LANE-CURRENCY`'s FAIL recipe should name
   the probe at every render — a small instrument slice, after the feature lanes.
 
+### `.9.3` the expander over the svpp AST — ⏳ `todo` (DESIGN 2026-10-21, `PGEN-SVPP-EXPANSION-0054`, docs only; measured before any code; the code lands in five sub-slices (a) – (e), each committed on its own evidence)
+
+- **Measured 2026-10-21 — the tree the re-foundation starts from.**
+  - The stage, `rust/src/families/systemverilog/preprocessor.rs`: 8,108 lines, 80 non-test functions, 125 unit tests.
+    The directive RECOGNIZER is the 824-line line loop `preprocess_text_internal` (lines 1500 – 2324) and the readers
+    it calls — `parse_directive_line`, `first_midline_conditional`, `split_conditional_argument` /
+    `split_conditional_expression`, `remainder_as_pending`, `parse_define_directive`, `parse_macro_parameter_list`,
+    `split_macro_parameter_tokens`, `define_formal_list_unclosed`, `collect_multiline_macro_invocation`,
+    `parse_include_directive`, `include_directive_remainder`, `parse_line_directive`, `read_version_specifier`,
+    `parse_elsif_expression`, `parse_defined_call`, and the continuation / block-comment trackers
+    (`split_lines_preserve_terminator`, `line_has_continuation`, `leaves_block_comment_open`,
+    `define_leaves_block_comment_open`, `macro_text_leaves_string_open`). Everything else is the substantive logic the
+    design KEEPS unchanged: the macro table and engine (`MacroDefinition`, `expand_macros_in_text`, `expand_usage_at`,
+    `expand_object_macro` / `expand_function_macro` / `expand_builtin_macro`, the actuals, the paste chain, the string
+    regions, the recursion guard), the condition evaluators (`eval_symbol_condition`; the expression evaluator's
+    semantics), the edition readers (`reads_1800_2023`, `is_compiler_directive_name`, `macro_text_for_edition`),
+    `resolve_include_path`, `render_keyword_regions` / `apply_renderings`, the refusals and events (`push_error`,
+    `push_warning`, `push_event` — `.9.2`'s typed `Refusal` at every site), the output and the source map
+    (`append_output_chunk`, `origin_of_output_offset`, `refuse_unresolved_backticks`), the policies of
+    `SvPreprocessorConfig`.
+  - svpp (`grammars/systemverilog_preprocessor.ebnf`, release `1.0.9`, schema `7`): 223 rules. `pp_item` dispatches
+    18 kinds. A `define` is `{name, formals, body.fragments}` over 12 fragment kinds (`text`, `macro_reference`,
+    `token_paste`, `stringize`, `escaped_quote`, `line_continuation`, `directive`, `lparen`, `rparen`, `comma`,
+    `question`, `colon`); a `conditional` is `{if_branch, elsif_branches, else_branch}`, each branch with its `items`
+    and a condition in one of THREE shapes — the identifier envelope, a `macro_usage`, an `expression` (`identifier` /
+    `not` / `binary` / `group` / `macro_usage`; the grammar yields it under `sv_2023` / `sv_2023_tolerant` only); a line
+    inside a group that does not parse is `malformed_directive`, recorded whole; a `non_directive_line` is `{text}`,
+    the LEXED run (a block comment, a string, a triple-quoted string, an escaped identifier, a macro usage are single
+    lexemes; the run ends at a newline, a mid-line directive or the input's end — ⚠️ the terminator is NOT in `text`).
+    In-process the parser is `crate::generated_parsers::systemverilog_preprocessor::SystemverilogPreprocessorParser::new(input,
+    arena, logger)` + `set_grammar_profile` + `parse_full_systemverilog_preprocessor_file()` (behind
+    `generated_parsers`, as the SV parser is); its tree is `ParseNode { rule_name, content, span: Range<usize> }` —
+    EVERY node carries its byte span; the JSON carrier is the shaped value (`-> {kind, …}`) and carries no span.
+  - The two readers disagree on seven measured forms, `.5`(w) – (ac) above — each a `todo` leaf with its clause and
+    its corpus movers, scheduled 2026-10-18 as the stage's EDITION-FIDELITY release. `.9.3` IS that release: the tree
+    reads each form once, by the profile's edition, and each of the seven closes on its own measurement.
+- **The reading — one `pp_item` at a time; what the expander does, what is kept, what is retired.**
+
+  | `pp_item` kind | the expander | kept from the stage | retired |
+  |---|---|---|---|
+  | `non_directive_line` | `expand_macros_in_text` over `text` under the live group, then the terminator the span says (none at a mid-line directive, as `.5`(b) emits today); the source map as today; inside a §34 protected envelope the run is opaque | the macro engine, the string-region renderer, the paste chain, the recursion guard, `refuse_unresolved_backticks`, `protected_depth` | `split_lines_preserve_terminator`, the continuation and block-comment trackers (`in_block_comment`, `leaves_block_comment_open`), `pending_tail` — the lexed run and the tree's split carry them |
+  | `define` | a `MacroDefinition` from `{name, formals, body.fragments}`: a FRAGMENT RENDERER joins the 12 kinds back into the macro text the engine consumes (`text` verbatim with its layout, `macro_reference` its name, `token_paste` ``` `` ```, `stringize` `` `" ``, `escaped_quote` `` `\`" ``, `line_continuation` the newline, `directive` its word, the punctuation kinds their characters); the formals and their defaults from `formals` | `MacroDefinition`, `MacroParameter`, the redefinition policy, `macro_text_for_edition`, the comment stripping, `normalize_macro_body_for_directives` | `parse_define_directive`, `parse_macro_parameter_list`, `split_macro_parameter_tokens`, `define_formal_list_unclosed`, `define_leaves_block_comment_open`, `collect_multiline_macro_invocation` — the tree holds the whole define, continued lines included |
+  | `conditional` | the condition on its SHAPE — the identifier envelope → the table; `macro_usage` → expanded, then the table; `expression` → a TREE evaluator over `identifier` / `not` / `binary` / `group` / `macro_usage` (`!` tightest, `->` / `<->` lowest, right-associative — the grammar's own precedence, so there is nothing to re-parse); then the live branch's `items` walked and the others emitted as skipped lines with `active=false`; a `malformed_directive` in an ignored group is a skipped line (§22.6: lexically valid suffices), in a live group a refusal with its clause | `eval_symbol_condition`, the policies (`conditional_symbol_policy`, `conditional_expr_policy`), `ConditionalFrame`'s events | `first_midline_conditional`, `split_conditional_argument`, `split_conditional_expression`, `remainder_as_pending`, `parse_elsif_expression`, `parse_defined_call`, the text parser inside `evaluate_elsif_expression` |
+  | `include` | the path from its shape (`quoted`, the angle form, or a `macro_usage` expanded first — `include_followed_by_a_macro_expands_the_macro_first`); `resolve_include_path` through the `FileProvider`; the bytes parsed by svpp under the SAME profile; the subtree walked at `depth + 1` under `max_include_depth`; `included_files` (the unit file first) and the events as today | `resolve_include_path`, `record_include_file`, the nesting refusal, the not-found refusal | `parse_include_directive`, `include_directive_remainder` |
+  | `line` | `{number, filename, level}` → the override the loop keeps today (`__FILE__` / `__LINE__` and the messages read it; the events and the map keep the physical line); `.5`(w) closes on the tree's reading of `level` | the override bookkeeping | `parse_line_directive` |
+  | `begin_keywords` / `end_keywords` | the `version` node → `render_keyword_regions`, as today; an unmatched `end_keywords` the same refusal | all of it | `read_version_specifier` |
+  | `undef`, `undefineall`, `resetall`, `timescale`, `default_nettype`, `celldefine` / `endcelldefine`, `unconnected_drive` / `nounconnected_drive`, `pragma` | the event, the table edit, the passthrough text — as today; `pragma protect begin_protected` / `end_protected` open and close the opaque envelope | `push_event`, the protect handling | `parse_directive_line`, `protect_pragma_has_keyword` |
+  | `blank_line` | the newline, mapped | — | — |
+
+- **Three questions the measurement settles FIRST — they decide the shape, so (a) answers them before anything else
+  is built.**
+  1. **Byte fidelity of the carrier.** `non_directive_line.text` omits its terminator and the JSON carrier omits spans,
+     so a byte-identical re-emission from the JSON carrier alone is not possible today; the in-process tree has every
+     span. Decided here: the expander walks the `ParseNode` tree — the SV front end, `preprocess`, `preprocess_str` and
+     the probe are all in-process, so that is the primary path. The intercept over the JSON carrier (`expand(ast_json,
+     ctx)`) needs the carrier to say what the expander reads; (a) measures the gap by re-emitting the corpus's 16,336
+     files from their carriers and counting the files whose bytes differ, and the field that closes it (the terminator
+     on `pp_non_directive_line`, additive, schema `7` → `8`) rides svpp's own release ceremony, not this slice.
+  2. **The fragment renderer's exactness.** For every `define` the three lane readings see, the text rendered from
+     `body.fragments` must equal the text the scanner extracts today — the engine consumes that text. (a) measures it
+     over the corpus; a disagreement is a READING to adjudicate against §22.5.1 before the switch, never a renderer
+     tweak to match the scanner.
+  3. **Cost.** A svpp parse now precedes every file and every include. The SV parser's ratchet counters do not move
+     (the expander hands the parser the same text); the lane's `wall_s` moves and is PUBLISHED, with the per-file svpp
+     parse time in the lane's dump beside the parse time it already carries. No bound is set in advance — the number
+     is measured and read.
+- **Sub-slices, each a commit with its own RED-first tests and its replay.**
+  - **(a) the tree reader and the macro table.** `rust/src/families/systemverilog/expander/` (`mod.rs` the walk,
+    `fragments.rs` the renderer, `conditions.rs` the evaluator, `splice.rs` the include): `expand_tree(&ParseNode,
+    ctx)` for `define`, `undef`, `undefineall`, `resetall`, `non_directive_line`, `blank_line` and the passthrough
+    directives; questions 1 – 3 measured and recorded. The stage's path STAYS THE DEFAULT; the expander is selected by
+    `PreprocessContext::engine` (`Engine::Stage` | `Engine::Tree`) and the probe's `--expander tree`. RED-first: the
+    renderer over the 12 kinds; the no-directive identity (a file with no directive expands to itself byte for byte);
+    the replay harness (`rust/target/svpp9/s92/replay.sh`'s shape: 236 fixtures × the two engines) on the fixtures
+    whose items are only those kinds — 0 diffs.
+  - **(b) conditionals.** The three condition shapes, the groups, `malformed_directive` (live → the refusal with its
+    clause; ignored → a skipped line), `active` on the events; `.5`(x) and `.5`(y) close here with their tests and
+    their corpus movers adjudicated; the replay on the conditional fixtures.
+  - **(c) includes and `` `line ``.** The provider → svpp → the subtree at `depth + 1`; the `` `line `` override;
+    `.5`(w) closes; `included_files` order as today; the guarded / unguarded self-include tests.
+  - **(d) the rest, the harness, the switch.** Keyword regions, protected envelopes, pragmas; `.5`(z), (aa), (ab),
+    (ac) close. THEN the acceptance harness in full: the replay 0 diffs between the engines except the adjudicated
+    movers; the three lane readings under `Engine::Tree` compared with the stage's — `REKEY-MOVERS` the (w) – (ac)
+    rows only, each pre-adjudicated with its clause; `AST-IDENTITY-SWEEP ast_moved=0`; the svpp census unchanged (the
+    AST side does not move). Only then the default flips to `Engine::Tree`, the SV front end runs on the expander
+    (`.9.4` collapses into this step unless the switch leaves something owed), the recognizer and the 824-line loop
+    are DELETED — one reader.
+  - **(e) schema `2` and the intercept.** `expansion_chain: Vec<{macro, file, line}>` on every source-map entry,
+    outermost usage first (the chain is the recursion guard's own stack, which the engine already keeps);
+    `OUTPUT_SCHEMA_VERSION` 2; the carrier, the contract (the `CONTRACTED FOR .9.3` tags cleared; the currency gate's
+    arm A moves with the constant) and the books; `expand(ast, ctx)` public with the RED-first intercept tests — a
+    define injected into the tree, an include served from memory, a group dropped; the source-map round trip (every
+    expanded byte maps; a macro-expansion diagnostic names its chain).
+- **The director's open question (placement), the assumption this design builds on.** The expander is a module of
+  the `systemverilog` family — it needs the SV editions and the keyword tables, that family's own since
+  `ENGINE-UNIVERSAL-SERVICES.113` — and the public names stay in `preprocessing_service`, one surface, as `.9.2`
+  placed them; the svpp family keeps no Rust module of its own. The module path is internal and moves without a
+  contract change if the director decides otherwise; the by-name / JSON form waits on question 1's measurement.
+
 ## Acceptance Checklist (enforced)
 
 - [x] **REPRODUCE / ISSUE** — the four `rejects_valid` bar rows and the one `accepts_invalid` row on the
