@@ -185,8 +185,41 @@ macro_rules! refuse_coded {
 }
 
 
+/// `SVPP-EXPANSION.9.3`(a) — which READER expands the text. `Stage` is the line-oriented stage
+/// this file has always been (the default until `.9.3`(d)'s acceptance harness is green); `Tree`
+/// is the expander over the `systemverilog_preprocessor` grammar's AST (`super::expander`), which
+/// reads every item ONCE by the profile's edition and hands the macro engine, the events, the
+/// source map and the refusals of this file the same work. Selected by the stage option
+/// `expander=stage|tree`, the typed API's `PreprocessContext::engine`, and the probe's
+/// `--expander`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Expander {
+    #[default]
+    Stage,
+    Tree,
+}
+
+impl Expander {
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw {
+            "stage" => Some(Self::Stage),
+            "tree" => Some(Self::Tree),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Stage => "stage",
+            Self::Tree => "tree",
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct SvPreprocessorConfig {
+    /// `SVPP-EXPANSION.9.3`(a): the reader — see [`Expander`].
+    pub expander: Expander,
     pub include_dirs: Vec<PathBuf>,
     pub max_include_depth: usize,
     pub include_path_policy: IncludePathPolicy,
@@ -221,6 +254,7 @@ pub struct SvPreprocessorConfig {
 impl Default for SvPreprocessorConfig {
     fn default() -> Self {
         Self {
+            expander: Expander::Stage,
             include_dirs: Vec::new(),
             max_include_depth: 64,
             include_path_policy: IncludePathPolicy::AllowAbsolute,
@@ -502,15 +536,15 @@ impl From<PreprocessedOutput> for crate::preprocessing_stage::StageOutput {
 }
 
 #[derive(Debug, Clone)]
-struct MacroParameter {
-    name: String,
-    default: Option<String>,
+pub(super) struct MacroParameter {
+    pub(super) name: String,
+    pub(super) default: Option<String>,
 }
 
 #[derive(Debug, Clone)]
-struct MacroDefinition {
-    params: Option<Vec<MacroParameter>>,
-    body: String,
+pub(super) struct MacroDefinition {
+    pub(super) params: Option<Vec<MacroParameter>>,
+    pub(super) body: String,
 }
 
 #[derive(Debug, Clone)]
@@ -520,18 +554,18 @@ struct ConditionalFrame {
     branch_taken: bool,
 }
 
-struct PreprocessorState {
+pub(super) struct PreprocessorState {
     /// `SVPP-EXPANSION.9.2`: where the unit's files and every `` `include `` come from.
-    provider: Arc<dyn FileProvider>,
-    config: SvPreprocessorConfig,
-    macros: HashMap<String, MacroDefinition>,
-    output: String,
-    source_map: Vec<SourceMapEntry>,
-    events: Vec<PreprocessorEvent>,
-    diagnostics: Vec<PreprocessorDiagnostic>,
-    include_stack: Vec<PathBuf>,
-    included_files: Vec<String>,
-    included_seen: HashSet<String>,
+    pub(super) provider: Arc<dyn FileProvider>,
+    pub(super) config: SvPreprocessorConfig,
+    pub(super) macros: HashMap<String, MacroDefinition>,
+    pub(super) output: String,
+    pub(super) source_map: Vec<SourceMapEntry>,
+    pub(super) events: Vec<PreprocessorEvent>,
+    pub(super) diagnostics: Vec<PreprocessorDiagnostic>,
+    pub(super) include_stack: Vec<PathBuf>,
+    pub(super) included_files: Vec<String>,
+    pub(super) included_seen: HashSet<String>,
     /// `SVPP-EXPANSION.8`: the open `` `begin_keywords `` regions, innermost last. §22.14: the
     /// directive *"affects all source code that follows the directive, even across source code file
     /// boundaries, until the matching `` `end_keywords `` directive or the end of the compilation
@@ -625,7 +659,7 @@ impl PreprocessorState {
         }
     }
 
-    fn push_event(
+    pub(super) fn push_event(
         &mut self,
         kind: PreprocessorEventKind,
         file: &Path,
@@ -642,7 +676,7 @@ impl PreprocessorState {
         });
     }
 
-    fn append_output_chunk(
+    pub(super) fn append_output_chunk(
         &mut self,
         chunk: &str,
         file: &Path,
@@ -683,7 +717,7 @@ impl PreprocessorState {
                 .contains(&code.to_ascii_uppercase())
     }
 
-    fn push_warning(
+    pub(super) fn push_warning(
         &mut self,
         code: &str,
         file: &Path,
@@ -1188,7 +1222,7 @@ impl PreprocessorState {
         }
     }
 
-    fn push_error(
+    pub(super) fn push_error(
         &mut self,
         kind: RefusalKind,
         code: &str,
@@ -1395,7 +1429,7 @@ pub fn parse_strict_warning_codes(raw: &str) -> HashSet<String> {
     codes
 }
 
-fn preprocess_file_internal(
+pub(super) fn preprocess_file_internal(
     path: &Path,
     state: &mut PreprocessorState,
     depth: usize,
@@ -1487,7 +1521,12 @@ fn preprocess_file_internal(
     let content = decoded.text;
     state.include_stack.push(canonical_path.clone());
     state.record_include_file(&canonical_path);
-    preprocess_text_internal(&content, &canonical_path, state, depth, None)?;
+    // `SVPP-EXPANSION.9.3`(a): the one seam between the two readers — the file's bytes, name,
+    // state and depth go to the stage's line loop or to the expander over the svpp tree.
+    match state.config.expander {
+        Expander::Stage => preprocess_text_internal(&content, &canonical_path, state, depth, None)?,
+        Expander::Tree => super::expander::expand_text(&content, &canonical_path, state, depth, None)?,
+    }
     state.include_stack.pop();
     Ok(())
 }
@@ -2555,7 +2594,7 @@ fn include_directive_remainder(rest: &str) -> &str {
 
 /// `SVPP-EXPANSION.6b.5`(d): does a `` `pragma protect `` line carry the envelope keyword (§34.3.1: a
 /// pragma expression's items are comma-separated; `begin_protected` / `end_protected` stand alone)?
-fn protect_pragma_has_keyword(rest: &str, keyword: &str) -> bool {
+pub(super) fn protect_pragma_has_keyword(rest: &str, keyword: &str) -> bool {
     let text = rest.trim();
     let Some(after) = text.strip_prefix("protect") else {
         return false;
@@ -2588,7 +2627,7 @@ fn parse_line_directive(rest: &str) -> Option<(usize, String)> {
     Some((number, filename.to_string()))
 }
 
-fn parse_directive_line(input: &str) -> Option<(&str, &str)> {
+pub(super) fn parse_directive_line(input: &str) -> Option<(&str, &str)> {
     if !input.starts_with('`') {
         return None;
     }
@@ -2739,7 +2778,7 @@ fn evaluate_elsif_expression(
 /// For an escaped name exactly ONE terminating white-space character is consumed, so a `(` right after it
 /// opens the formal list (1800-2023: "only the single white space character terminating the identifier
 /// name … shall separate the opening parenthesis from the macro name"). The caller trims nothing before.
-fn parse_macro_name_token(input: &str) -> Option<(&str, &str)> {
+pub(super) fn parse_macro_name_token(input: &str) -> Option<(&str, &str)> {
     if let Some(after_backslash) = input.strip_prefix('\\') {
         let end = after_backslash
             .find(|c: char| c.is_ascii_whitespace())
@@ -2781,14 +2820,14 @@ fn parse_identifier_token(input: &str) -> Option<(&str, &str)> {
 /// substituted text"; and §22.5.1 "A newline character that is not contained in … a block comment and
 /// is not preceded by a backslash shall end the macro text". The unprofiled reading is 1800-2017's,
 /// as it is for keywords.
-fn reads_1800_2023(config: &SvPreprocessorConfig) -> bool {
+pub(super) fn reads_1800_2023(config: &SvPreprocessorConfig) -> bool {
     version_for_profile(config.parse_profile.as_deref()) == KeywordVersion::Sv2023
 }
 
 /// `SVPP-EXPANSION.5`(p)(i): does this LOGICAL `` `define `` line — physical lines already joined by
 /// `\n` — end inside a block comment? Unlike [`leaves_block_comment_open`], a `//` comment hides only
 /// the rest of ITS physical line.
-fn define_leaves_block_comment_open(text: &str) -> bool {
+pub(super) fn define_leaves_block_comment_open(text: &str) -> bool {
     let bytes = text.as_bytes();
     let mut i = 0usize;
     let (mut in_string, mut escaped, mut open) = (false, false, false);
@@ -2910,7 +2949,7 @@ fn drop_block_comments_from_macro_text(text: &str) -> String {
 /// `SVPP-EXPANSION.5`(p)(iii): IEEE 1800-2023 §22.2 — "Macro expansion shall occur within a compiler
 /// directive." The argument of a conditional directive (or of `` `undef ``) that is written as a macro
 /// USAGE is expanded, and what it yields is the text the directive reads.
-fn expand_directive_argument(
+pub(super) fn expand_directive_argument(
     rest: &str,
     state: &mut PreprocessorState,
     exp_file: &Path,
@@ -2964,7 +3003,7 @@ fn is_compiler_directive_name(name: &str, version: KeywordVersion) -> bool {
 /// string is not a delimiter, `\"` inside a string is an escape, and a backslash-newline inside a string continues
 /// it (1800-2023 :176-177 names that exception). Macro strings (`` `" ``) have their own rules (`.5`(i)) and are
 /// not judged here.
-fn macro_text_leaves_string_open(text: &str) -> bool {
+pub(super) fn macro_text_leaves_string_open(text: &str) -> bool {
     let bytes = text.as_bytes();
     let mut i = 0usize;
     let (mut in_string, mut escaped, mut in_macro_string) = (false, false, false);
@@ -3017,7 +3056,7 @@ fn macro_text_leaves_string_open(text: &str) -> bool {
     in_string
 }
 
-fn macro_text_for_edition(text: &str, lrm_2023: bool) -> String {
+pub(super) fn macro_text_for_edition(text: &str, lrm_2023: bool) -> String {
     if lrm_2023 {
         drop_block_comments_from_macro_text(text)
     } else {
@@ -3025,7 +3064,7 @@ fn macro_text_for_edition(text: &str, lrm_2023: bool) -> String {
     }
 }
 
-fn parse_define_directive(
+pub(super) fn parse_define_directive(
     input: &str,
     lrm_2023: bool,
     version: KeywordVersion,
@@ -3088,7 +3127,7 @@ fn parse_define_directive(
 /// comments stay: the standard excludes one-line comments only, and `/* … */` is white space to the
 /// parser. Before this, sv2v `macro.sv`'s `` `define NUMBER_12 21 */* foo */2//foo `` expanded with
 /// its comment and the `)` of every use was commented out.
-fn strip_line_comments_from_macro_text(text: &str) -> String {
+pub(super) fn strip_line_comments_from_macro_text(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut in_block = false;
     for raw in split_lines_preserve_terminator(text) {
@@ -3168,7 +3207,7 @@ fn strip_line_comments_from_macro_text(text: &str) -> String {
     out
 }
 
-fn normalize_macro_body_for_directives(body: &str) -> String {
+pub(super) fn normalize_macro_body_for_directives(body: &str) -> String {
     let mut normalized = Vec::new();
 
     for raw_line in split_lines_preserve_terminator(body) {
@@ -3454,7 +3493,7 @@ fn resolve_include_path(
     )
 }
 
-fn split_lines_preserve_terminator(content: &str) -> Vec<String> {
+pub(super) fn split_lines_preserve_terminator(content: &str) -> Vec<String> {
     if content.is_empty() {
         return Vec::new();
     }
@@ -3472,18 +3511,18 @@ fn split_lines_preserve_terminator(content: &str) -> Vec<String> {
     lines
 }
 
-fn line_has_continuation(raw_line: &str) -> bool {
+pub(super) fn line_has_continuation(raw_line: &str) -> bool {
     raw_line.trim_end_matches(['\r', '\n']).ends_with('\\')
 }
 
-fn strip_line_continuation(raw_line: &str) -> &str {
+pub(super) fn strip_line_continuation(raw_line: &str) -> &str {
     raw_line
         .trim_end_matches(['\r', '\n'])
         .strip_suffix('\\')
         .unwrap_or(raw_line)
 }
 
-fn contains_line_start_backtick(text: &str) -> bool {
+pub(super) fn contains_line_start_backtick(text: &str) -> bool {
     split_lines_preserve_terminator(text)
         .iter()
         .map(|line| line.trim_start_matches([' ', '\t']))
@@ -3507,7 +3546,7 @@ fn contains_line_start_backtick(text: &str) -> bool {
 /// since the `` `A `` handed to `B` is A's own body text. Before this leaf a recursive macro was
 /// expanded until the depth guard, and one naming itself twice expanded exponentially (verilator
 /// `t_pp_circdef_bad.v` timed out at 60 s).
-fn expand_macros_in_text(
+pub(super) fn expand_macros_in_text(
     text: &str,
     macros: &HashMap<String, MacroDefinition>,
     depth: usize,
@@ -4134,7 +4173,7 @@ fn join_paste_chain(
     Ok((suffix, j, operand_expanded))
 }
 
-fn has_unclosed_function_macro_invocation(
+pub(super) fn has_unclosed_function_macro_invocation(
     text: &str,
     macros: &HashMap<String, MacroDefinition>,
 ) -> bool {
@@ -4605,7 +4644,7 @@ fn expand_function_macro(
     )
 }
 
-fn expand_builtin_macro(name: &str, file: &Path, line: usize) -> Option<String> {
+pub(super) fn expand_builtin_macro(name: &str, file: &Path, line: usize) -> Option<String> {
     match name {
         "__FILE__" => Some(encode_sv_string_literal(&file.display().to_string())),
         "__LINE__" => Some(line.to_string()),

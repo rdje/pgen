@@ -1,6 +1,6 @@
 # Preprocessing as a Service — the Expander over the svpp AST
 
-> **Status (2026-10-20): contract `1.0`, `SVPP-EXPANSION.9.2`.** This chapter describes a service whose contract
+> **Status (2026-10-21): contract `1.0`, `SVPP-EXPANSION.9.2`; `.9.3`(a) landed — the expander over this grammar's AST exists behind `expander=tree` for `define`, `undef`, plain lines and the passthrough directives, and the stage stays the default reader.** This chapter describes a service whose contract
 > (`docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md`) is at `1.0`: the typed Rust API, the file
 > provider, the typed refusal and the probe's emit flags are live, and a currency gate
 > (`scripts/check_svpp_expansion_contract_currency.sh`) holds the contract's every vocabulary and version equal to the
@@ -25,9 +25,13 @@ engine, so a downstream project receives exactly what PGEN's parser consumed.
   AST-dump schema `7`. Layer 1.
 - **The expander** — the service that takes the svpp AST plus a **context** and produces the **preprocessed output**.
   Layer 2. Today its substantive logic lives in `rust/src/families/systemverilog/preprocessor.rs` as a hand-written
-  directive scanner (the *expansion stage*); `.9.3` re-points that logic at the AST.
+  directive scanner (the *expansion stage*); `.9.3` re-points that logic at the AST — its sub-slice (a) landed 2026-10-21:
+  `expander=tree` reads `define`, `undef`, plain lines and the passthrough directives from this grammar's tree with the
+  stage's own macro engine, events, source map and refusals, and refuses every other item kind by name with the
+  sub-slice that brings it; the stage stays the default reader until (d)'s acceptance harness is green.
 - **The context** — a value, never an implicit filesystem (`PreprocessContext`): the edition profile, the predefined
-  macros, the include search directories, the compilation unit's earlier files, the declared policy options, and a
+  macros, the include search directories, the compilation unit's earlier files, the declared policy options, the
+  reader (`engine`: the stage, or the expander over this grammar's AST), and a
   **file provider** (`FileProvider`, the engine's neutral trait) that answers *path → bytes* — plus *does this path
   exist* for the include search and *what is this path's canonical spelling* for every output that names a file. The
   default (`DiskFileProvider`) reads the disk; `MemoryFileProvider` serves memory over an optional fallback; a
@@ -129,7 +133,10 @@ let origin = top.origin_of_position(1234);        // Option<&SourceLocation> —
 The declared option keys (`ast_pipeline --preprocess systemverilog --list-stage-options <file>` prints them with their
 defaults) are the contract's: `include_max_depth`, `include_path_policy`, `macro_redefine_policy`,
 `conditional_symbol_policy`, `conditional_expr_policy`, `plain_string_substitution`, `strict_warning_codes`,
-`undefined_macro_policy`. An undeclared key is refused by name.
+`undefined_macro_policy`, `expander`. An undeclared key is refused by name. `expander=tree` (the typed context's
+`engine: Engine::Tree`, the probe's `--expander tree`) selects the expander over this grammar's AST
+(`SVPP-EXPANSION.9.3`): one reader of the directives — the generated parser, by the profile's edition — in front of the
+same macro engine; a kind the current sub-slice does not read is a refusal naming the sub-slice, never a silent skip.
 
 ## What the output means
 

@@ -100,7 +100,7 @@ Re-verify: `grep -n 'pub fn stage_for\|pub fn execute\|pub fn origin_of_position
 ### LIVE — in-process, the typed API (`.9.2`; `pgen::families::systemverilog::preprocessing_service`)
 ```rust
 use pgen::families::systemverilog::preprocessing_service::{
-    preprocess, preprocess_str, PreprocessContext, PreprocessRefusal, PreprocessedOutput,   // the service
+    preprocess, preprocess_str, PreprocessContext, Engine, PreprocessRefusal, PreprocessedOutput,   // the service
     FileProvider, DiskFileProvider, MemoryFileProvider, ProviderError,                        // the engine's neutral provider, re-exported
     PREPROCESSING_SERVICE_VERSION, PREPROCESSED_OUTPUT_SCHEMA_VERSION, refusal_code,          // the two axes, the code table
 };
@@ -109,7 +109,8 @@ use pgen::families::systemverilog::preprocessor::RefusalKind;                   
 pub fn preprocess(unit: &[&Path], ctx: &PreprocessContext) -> Result<Vec<PreprocessedOutput>, PreprocessRefusal>;
 pub fn preprocess_str(name: &str, text: &str, ctx: &PreprocessContext) -> Result<PreprocessedOutput, PreprocessRefusal>;
 
-pub struct PreprocessContext {              // Default: no profile, no defines, no include dirs, no options, the disk
+pub struct PreprocessContext {              // Default: no profile, no defines, no include dirs, no options, the disk, the stage
+    pub engine: Engine,                     // Stage (the default) | Tree — the reader (`.9.3`; = the option `expander`); Tree reads sub-slice (a)'s item kinds and refuses the rest by name
     pub profile: Option<String>,            // sv_2017 | sv_2023 | verilog_2005 (and the svpp contract's aliases)
     pub defines: Vec<String>,               // "NAME" or "NAME=VALUE", in order
     pub include_dirs: Vec<PathBuf>,
@@ -142,7 +143,7 @@ ast_pipeline INPUT.sv --preprocess systemverilog [--profile P] [--include-dir DI
     [--unit-file FILE]... [--stage-opt KEY=VALUE]...
     --output OUT.sv --source-map-json MAP.json --event-log-json EVENTS.json --diagnostics-json DIAG.json
 ast_pipeline INPUT.sv --preprocess systemverilog --list-stage-options     # the declared option table, with defaults
-parseability_probe --parse systemverilog INPUT.sv --profile P --preprocess [the same context flags]   # expand THEN parse
+parseability_probe --parse systemverilog INPUT.sv --profile P --preprocess [the same context flags] [--expander stage|tree]   # expand THEN parse
 ```
 ```bash
 parseability_probe --parse systemverilog INPUT.sv --profile P --preprocess [the same context flags] \
@@ -169,6 +170,9 @@ pub fn parse(text, profile) -> SvppAst;                              // layer 1 
 pub fn expand(ast: &SvppAst, ctx: &PreprocessContext) -> Result<PreprocessedOutput, PreprocessRefusal>;   // layer 2
 // preprocess(text, ctx) == expand(&parse(text, ctx.profile), ctx)
 ```
+Sub-slice (a) landed 2026-10-21 (`PGEN-SVPP-EXPANSION-0055`): the expander exists in-process behind
+`PreprocessContext::engine = Engine::Tree` / `expander=tree` / `--expander tree` for the item kinds it reads
+(`rust/src/families/systemverilog/expander/`); `parse` / `expand` as PUBLIC names are (e), after (d)'s acceptance.
 
 ## The context — a value, not a filesystem
 | Member | LIVE spelling (socket / tool) | Meaning |
@@ -177,7 +181,8 @@ pub fn expand(ast: &SvppAst, ctx: &PreprocessContext) -> Result<PreprocessedOutp
 | predefined macros | `symbols` / `--symbol NAME[=VALUE]` (alias `--define`) | seeded as `` `define NAME VALUE `` before the first line; the redefinition policy, `` `undef `` and `` `ifdef `` see an ordinary definition |
 | include directories | `include_dirs` / `--include-dir DIR` | searched in order for a relative `` `include `` |
 | the unit's earlier files | `unit` / `--unit-file FILE` | preprocessed first, in order; their macro tables and open keyword regions carry into the later files; their text is not parsed by the pipeline |
-| declared options | `options` / `--stage-opt KEY=VALUE` | the eight keys below; an undeclared key is refused by name |
+| declared options | `options` / `--stage-opt KEY=VALUE` | the nine keys below; an undeclared key is refused by name |
+| the reader | `engine` / `--expander stage\|tree` (the declared option `expander`) | `Stage`, the line-oriented stage (the default until `.9.3`(d)); `Tree`, the expander over the svpp AST — since `.9.3`(a) it reads `define`, `undef`, plain lines and the passthrough directives from the tree with the same macro engine, events, source map and refusals, and refuses every other item kind BY NAME with the sub-slice that brings it |
 | file provider | `file_provider` / — (every CLI reads the disk) | `path → bytes` for the unit's files and every include, plus `exists` (the include search) and `canonicalize` (the spelling every output names a file by); `DiskFileProvider` is the default, `MemoryFileProvider` serves memory over an optional fallback, a consumer's own implementation serves anything |
 
 The declared options (LIVE; re-verify with `ast_pipeline --preprocess systemverilog --list-stage-options <file>`; the
@@ -193,8 +198,10 @@ table below is held equal to the stage's `STAGE_OPTIONS` by the currency gate, k
 | `plain_string_substitution` | `standard\|paste_delimited\|all` | `standard` |
 | `strict_warning_codes` | `all\|none\|CODE[,CODE…]` | `none (or PGEN_SVPP_STRICT_WARNING_CODES)` |
 | `undefined_macro_policy` | `error\|keep` | `error` |
+| `expander` | `stage\|tree` | `stage` |
 
-`plain_string_substitution` is `SVPP-EXPANSION.5`(k), `undefined_macro_policy` is `SVPP-EXPANSION.6f`. A new key is
+`plain_string_substitution` is `SVPP-EXPANSION.5`(k), `undefined_macro_policy` is `SVPP-EXPANSION.6f`, `expander` is
+`SVPP-EXPANSION.9.3` (the reader; `tree` reads sub-slice (a)'s item kinds until (d) closes the set and flips the default). A new key is
 ADDITIVE; a default never moves without a service release bump.
 
 ## The outputs (preprocessed-output schema `1`, LIVE)

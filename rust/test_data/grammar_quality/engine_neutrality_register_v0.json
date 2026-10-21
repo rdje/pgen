@@ -23,6 +23,10 @@
     "json": "meta"
   },
   "_grammar_classes_note": "language = a parser PGEN builds for users (its name, @profiles, kw_* tokens and multi-word rule names are forbidden in the engine); meta = the engine's own languages (the EBNF meta-grammar, the two annotation languages, the example grammars regex and json whose words — `regex`, `number`, `quoted_string` — are engine vocabulary by construction).",
+  "grammar_families": {
+    "systemverilog_preprocessor": "systemverilog"
+  },
+  "_grammar_families_note": "a language grammar a FAMILY OWNS beside its own: that family's components may name the owned grammar (its name, its @profiles, its rules) as they name their own — the owned grammar is a fact of the same language, not of another. SVPP-EXPANSION.9.3(a), 2026-10-21: the SystemVerilog preprocessor grammar (IEEE 1800-2017 / 1800-2023 §22, a clause of the SystemVerilog LRM) is the SystemVerilog family's own — its expander under rust/src/families/systemverilog/expander/ reads that grammar's tree in front of the family's macro engine, and the doctrine refused the first commit that named the grammar from the component (5 breaches, `PGEN-SVPP-EXPANSION-0055`). Ownership is declared HERE, derived by the gate on every run, and proven by two self-test arms; it is not an allow-list row.",
   "meta_token_types": [
     "quoted_string",
     "number",

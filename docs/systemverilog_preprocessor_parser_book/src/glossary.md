@@ -186,6 +186,10 @@ The single comprehensive typing slice (landed 2026-05-14, parser release `1.0.1`
 
 The second layer over this family's AST: it takes the directive AST plus a **context** (edition profile, predefined macros, include directories, the unit's earlier files, the declared policy options, and a **file provider** — `FileProvider`, *path → bytes* with `exists` and `canonicalize`, the disk by default or the consumer's own store, since `SVPP-EXPANSION.9.2`) and produces the **preprocessed output** (`text`, `source_map`, `events`, `diagnostics`, `included_files`). Today its logic is the hand-written expansion stage in `rust/src/families/systemverilog/preprocessor.rs`; `SVPP-EXPANSION.9.3` re-points it at this AST. Contract: `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md`; chapter: [Preprocessing as a Service](preprocessing-service.md).
 
+## Reader (`engine`; the option `expander`)
+
+Which code reads the directives for the expander: the **stage** (`expander=stage`, `Engine::Stage` — the line-oriented scanner in `preprocessor.rs`, the default) or the **tree** (`expander=tree`, `Engine::Tree`, the probe's `--expander tree` — `SVPP-EXPANSION.9.3`: this grammar's generated parser reads each item once by the profile's edition, and the macro engine, the events, the source map and the refusals are the stage's own). Sub-slice (a) (2026-10-21) reads `define`, `undef`, plain lines and the passthrough directives from the tree; every other item kind is refused by name with the sub-slice that brings it — never skipped. The default flips to the tree when (d)'s acceptance harness is green.
+
 ## Consumption mode
 
 One of the three first-class ways a downstream project uses this family together with the expander: **AST only** (the project expands itself or never expands), **PGEN expands** (the project compiles against the preprocessed output), **intercept** (the project edits the AST — injects a define, serves an include from its own store — and hands it to the expander). The first two are live; the third is contracted for `SVPP-EXPANSION.9.3`.

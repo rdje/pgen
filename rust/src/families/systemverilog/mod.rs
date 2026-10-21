@@ -36,12 +36,13 @@ use crate::preprocessing_stage::{
 use anyhow::Context;
 use std::sync::Arc;
 
+pub mod expander;
 pub mod keyword_versions;
 pub mod preprocessing_service;
 pub mod preprocessor;
 
 use preprocessor::{
-    ConditionalExprPolicy, ConditionalSymbolPolicy, IncludePathPolicy, MacroRedefinitionPolicy,
+    ConditionalExprPolicy, ConditionalSymbolPolicy, Expander, IncludePathPolicy, MacroRedefinitionPolicy,
     PlainStringSubstitutionPolicy, PredefinedMacro, PreprocessedOutput, Refusal, RefusalKind,
     SvPreprocessorConfig, UndefinedMacroPolicy, parse_strict_warning_codes,
     preprocess_systemverilog_file_with, preprocess_systemverilog_unit_with,
@@ -58,6 +59,7 @@ const STAGE_OPTIONS: &[StageOptionSpec] = &[
     StageOptionSpec { key: "plain_string_substitution", values: "standard|paste_delimited|all", default: "standard", doc: "what a formal's name inside a plain \"…\" string in macro text means (SVPP-EXPANSION.5 (k))" },
     StageOptionSpec { key: "strict_warning_codes", values: "all|none|CODE[,CODE…]", default: "none (or PGEN_SVPP_STRICT_WARNING_CODES)", doc: "warning codes promoted to errors" },
     StageOptionSpec { key: "undefined_macro_policy", values: "error|keep", default: "error", doc: "what a backtick that survives expansion outside a comment or string means — an undefined macro, a function-like macro without its argument list, a stray macro-string token or an unknown directive: refused with its clause (SVPP-EXPANSION.6f), or kept as written for a consumer that resolves the rest itself" },
+    StageOptionSpec { key: "expander", values: "stage|tree", default: "stage", doc: "which reader expands the text: the line-oriented stage, or the expander over the systemverilog_preprocessor grammar's AST (SVPP-EXPANSION.9.3; sub-slice (a) reads define / undef / plain lines / the passthrough directives and refuses every other item kind by name until its sub-slice lands)" },
 ];
 
 /// The pre-`.113` spellings, accepted one release: the family's own prefix on the universal
@@ -139,6 +141,11 @@ pub(crate) fn config_from_request(request: &StageRequest) -> anyhow::Result<SvPr
             "undefined_macro_policy" => {
                 config.undefined_macro_policy = UndefinedMacroPolicy::parse(value).ok_or_else(|| {
                     invalid_context(format!("invalid undefined_macro_policy '{}'; expected error|keep", value))
+                })?;
+            }
+            "expander" => {
+                config.expander = Expander::parse(value).ok_or_else(|| {
+                    invalid_context(format!("invalid expander '{}'; expected stage|tree", value))
                 })?;
             }
             other => return Err(invalid_context(format!("unknown stage option '{}'", other))),

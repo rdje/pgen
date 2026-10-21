@@ -26,7 +26,7 @@
 //! This module is a COMPONENT of the SystemVerilog family (`ENGINE-NEUTRALITY`): it names its own
 //! family and the engine's neutral socket, nothing else.
 
-use super::preprocessor::{PreprocessedOutput, Refusal, RefusalKind, RefusalSite};
+use super::preprocessor::{Expander, PreprocessedOutput, Refusal, RefusalKind, RefusalSite};
 use super::{PREPROCESSING, run_unit};
 pub use crate::preprocessing_stage::{
     DiskFileProvider, FileProvider, MemoryFileProvider, OUTPUT_SCHEMA_VERSION, ProviderError,
@@ -48,9 +48,33 @@ pub const PREPROCESSING_SERVICE_VERSION: &str = "1.0.0";
 /// source-map entry. Carried by the probe's `--emit-source-map` JSON carrier.
 pub const PREPROCESSED_OUTPUT_SCHEMA_VERSION: u32 = OUTPUT_SCHEMA_VERSION;
 
+/// `SVPP-EXPANSION.9.3` — which READER expands the text: the line-oriented stage (`Stage`, the
+/// default until `.9.3`(d)'s acceptance harness is green) or the expander over the
+/// `systemverilog_preprocessor` grammar's AST (`Tree`; sub-slice (a) reads `define` / `undef` /
+/// plain lines / the passthrough directives and refuses every other item kind by name until its
+/// sub-slice lands). The same choice is the stage option `expander=stage|tree` and the probe's
+/// `--expander`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Engine {
+    #[default]
+    Stage,
+    Tree,
+}
+
+impl Engine {
+    fn as_expander(self) -> Expander {
+        match self {
+            Self::Stage => Expander::Stage,
+            Self::Tree => Expander::Tree,
+        }
+    }
+}
+
 /// The context — a VALUE, never an implicit filesystem (the contract's "The context" table).
 #[derive(Clone)]
 pub struct PreprocessContext {
+    /// `SVPP-EXPANSION.9.3`: the reader — see [`Engine`]. `Stage` unless asked otherwise.
+    pub engine: Engine,
     /// The edition profile the EXPANDED text will be parsed under (`sv_2017`, `sv_2023`,
     /// `verilog_2005`, or an alias the svpp contract lists); `None` is the unprofiled reading.
     pub profile: Option<String>,
@@ -69,6 +93,7 @@ pub struct PreprocessContext {
 impl Default for PreprocessContext {
     fn default() -> Self {
         Self {
+            engine: Engine::Stage,
             profile: None,
             defines: Vec::new(),
             include_dirs: Vec::new(),
@@ -81,6 +106,7 @@ impl Default for PreprocessContext {
 impl fmt::Debug for PreprocessContext {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("PreprocessContext")
+            .field("engine", &self.engine)
             .field("profile", &self.profile)
             .field("defines", &self.defines)
             .field("include_dirs", &self.include_dirs)
@@ -197,14 +223,20 @@ impl fmt::Display for PreprocessRefusal {
 
 impl std::error::Error for PreprocessRefusal {}
 
-/// The stage's request for a typed call: the unit and the context's four value members.
+/// The stage's request for a typed call: the unit and the context's value members. The engine
+/// rides as the declared option `expander` (appended last, so it overrides a caller's own
+/// `expander=` option exactly as the typed field says).
 fn request_for(unit: &[PathBuf], ctx: &PreprocessContext) -> StageRequest {
+    let mut options = ctx.options.clone();
+    if ctx.engine != Engine::Stage {
+        options.push(("expander".to_string(), ctx.engine.as_expander().as_str().to_string()));
+    }
     StageRequest {
         unit: unit.to_vec(),
         include_dirs: ctx.include_dirs.clone(),
         symbols: ctx.defines.clone(),
         parse_profile: ctx.profile.clone(),
-        options: ctx.options.clone(),
+        options,
     }
 }
 

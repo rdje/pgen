@@ -1,0 +1,262 @@
+//! `SVPP-EXPANSION.9.3`(a)'s two instruments, run by hand (`--ignored`), in-process — no probe
+//! build, so the pinned debug probe never moves:
+//!
+//! - [`measure_corpus`] answers the design's three questions over a file list: (1) what the JSON
+//!   carrier can re-emit of a text run, item by item; (2) where the fragment renderer's macro text
+//!   differs from the scanner's over every `define`; (3) the cost of a svpp parse in front of every
+//!   file. `PGEN_SVPP_MEASURE_LIST` (one path per line), `PGEN_SVPP_MEASURE_PROFILE`
+//!   (default `sv_2017`), `PGEN_SVPP_MEASURE_OUT` (the TSV; `<OUT>.defines.tsv` holds every
+//!   renderer / scanner disagreement).
+//! - [`replay_fixtures`] runs the stage and the tree over the same fixtures under the same
+//!   context and classifies each: `same`, `differs:<outputs>`, `deferred:<sub-slice>` (a kind this
+//!   sub-slice refuses by name), `tree_refused`, `stage_refused`, `same_refusal`.
+//!   `PGEN_SVPP_REPLAY_LIST` (repo-relative paths), `PGEN_SVPP_REPLAY_PROFILE`,
+//!   `PGEN_SVPP_REPLAY_OUT`.
+
+use super::super::keyword_versions::version_for_profile;
+use super::super::preprocessing_service::{Engine, PreprocessContext, preprocess};
+use super::super::preprocessor::{
+    macro_text_for_edition, normalize_macro_body_for_directives, parse_define_directive,
+    parse_directive_line, strip_line_comments_from_macro_text,
+};
+use super::fragments::{as_array, field, render_fragments, render_value};
+use super::tree::{Lines, join_physical_lines, parse_items, svpp_profile};
+use crate::ast_pipeline::NodeArena;
+use std::collections::BTreeMap;
+use std::env;
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("rust/ sits in the repo").to_path_buf()
+}
+
+fn escape(text: &str) -> String {
+    text.replace('\\', "\\\\").replace('\n', "\\n").replace('\r', "\\r").replace('\t', "\\t")
+}
+
+#[test]
+#[ignore = "an instrument: PGEN_SVPP_MEASURE_LIST / _PROFILE / _OUT, run by hand under the guard"]
+fn measure_corpus() {
+    let list = env::var("PGEN_SVPP_MEASURE_LIST").expect("PGEN_SVPP_MEASURE_LIST=<one path per line>");
+    let profile = env::var("PGEN_SVPP_MEASURE_PROFILE").unwrap_or_else(|_| "sv_2017".to_string());
+    let out = env::var("PGEN_SVPP_MEASURE_OUT").expect("PGEN_SVPP_MEASURE_OUT=<tsv path>");
+    let svpp = svpp_profile(Some(&profile)).expect("a svpp profile");
+    let lrm_2023 = profile.starts_with("sv_2023");
+    let version = version_for_profile(Some(&profile));
+    let mut tsv = fs::File::create(&out).expect("create the TSV");
+    let mut defines_tsv = fs::File::create(format!("{}.defines.tsv", out)).expect("create the defines TSV");
+    writeln!(tsv, "file\tsvpp\tms\titems\truns\truns_exact\truns_terminator_only\truns_other\tdefines\tdefines_equal\tdefines_differ\tdefines_scan_refused\tkinds").unwrap();
+    writeln!(defines_tsv, "file\tline\tscanner\trendered").unwrap();
+    let (mut files, mut parsed, mut failed, mut undecodable) = (0usize, 0usize, 0usize, 0usize);
+    let mut total_ms = 0u128;
+    let mut items_total = 0usize;
+    let (mut runs, mut runs_exact, mut runs_term, mut runs_other) = (0usize, 0usize, 0usize, 0usize);
+    let (mut defs, mut defs_eq, mut defs_ne, mut defs_refused) = (0usize, 0usize, 0usize, 0usize);
+    let mut kinds_total: BTreeMap<String, usize> = BTreeMap::new();
+    let root = repo_root();
+    for path in fs::read_to_string(&list).expect("read the list").lines().filter(|line| !line.trim().is_empty()) {
+        files += 1;
+        // the list is repo-relative (the lane's `find` output); a test's cwd is `rust/`
+        let resolved = if Path::new(path).is_absolute() { PathBuf::from(path) } else { root.join(path) };
+        let bytes = match fs::read(&resolved) {
+            Ok(bytes) => bytes,
+            Err(err) => {
+                writeln!(tsv, "{}\tunreadable:{}\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t", path, err).unwrap();
+                continue;
+            }
+        };
+        let text = match crate::source_text::decode_source_bytes(bytes) {
+            Ok(decoded) => decoded.text,
+            Err(_) => {
+                undecodable += 1;
+                writeln!(tsv, "{}\tundecodable\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t", path).unwrap();
+                continue;
+            }
+        };
+        let started = Instant::now();
+        let arena = NodeArena::new();
+        let items = parse_items(&text, &arena, svpp);
+        let ms = started.elapsed().as_millis();
+        total_ms += ms;
+        let items = match items {
+            Ok(items) => items,
+            Err(failure) => {
+                failed += 1;
+                let lines = Lines::new(&text);
+                writeln!(
+                    tsv,
+                    "{}\tfail@{}:{}\t{}\t0\t0\t0\t0\t0\t0\t0\t0\t0\t{}",
+                    path,
+                    lines.line_of(failure.furthest),
+                    lines.column_of(failure.furthest),
+                    ms,
+                    escape(&failure.message)
+                )
+                .unwrap();
+                continue;
+            }
+        };
+        parsed += 1;
+        items_total += items.len();
+        let lines = Lines::new(&text);
+        let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
+        let (mut f_runs, mut f_exact, mut f_term, mut f_other) = (0usize, 0usize, 0usize, 0usize);
+        let (mut f_defs, mut f_eq, mut f_ne, mut f_refused) = (0usize, 0usize, 0usize, 0usize);
+        for item in &items {
+            *kinds.entry(item.kind).or_default() += 1;
+            let raw = &text[item.range.clone()];
+            match item.kind {
+                // question 1 — the carrier's re-emission of a text run
+                "non_directive_line" | "blank_line" => {
+                    f_runs += 1;
+                    let mut rendered = String::new();
+                    if let Some(body) = &item.body
+                        && let Some(run) = field(body, "text")
+                    {
+                        render_value(run, &mut rendered);
+                    }
+                    if rendered == raw {
+                        f_exact += 1;
+                    } else if raw.strip_suffix("\r\n").or_else(|| raw.strip_suffix('\n')) == Some(rendered.as_str()) {
+                        f_term += 1;
+                    } else {
+                        f_other += 1;
+                    }
+                }
+                // question 2 — the renderer against the scanner, over every define
+                "define" => {
+                    f_defs += 1;
+                    let joined = join_physical_lines(raw.trim_start_matches([' ', '\t']), lrm_2023);
+                    let line_no = lines.line_of(item.range.start);
+                    let Some((_, rest)) = parse_directive_line(&joined) else {
+                        f_refused += 1;
+                        continue;
+                    };
+                    let scanned = match parse_define_directive(rest, lrm_2023, version) {
+                        Ok((_, definition)) => definition.body,
+                        Err(_) => {
+                            f_refused += 1;
+                            continue;
+                        }
+                    };
+                    let fragments = item
+                        .body
+                        .as_ref()
+                        .and_then(|body| field(body, "body"))
+                        .and_then(|inner| field(inner, "fragments"))
+                        .and_then(as_array)
+                        .unwrap_or(&[]);
+                    let rendered_text = render_fragments(fragments, lrm_2023);
+                    let rendered = normalize_macro_body_for_directives(&strip_line_comments_from_macro_text(
+                        &macro_text_for_edition(rendered_text.trim_start(), lrm_2023),
+                    ));
+                    if rendered == scanned {
+                        f_eq += 1;
+                    } else {
+                        f_ne += 1;
+                        writeln!(defines_tsv, "{}\t{}\t{}\t{}", path, line_no, escape(&scanned), escape(&rendered)).unwrap();
+                    }
+                }
+                _ => {}
+            }
+        }
+        for (kind, count) in &kinds {
+            *kinds_total.entry(kind.to_string()).or_default() += count;
+        }
+        runs += f_runs;
+        runs_exact += f_exact;
+        runs_term += f_term;
+        runs_other += f_other;
+        defs += f_defs;
+        defs_eq += f_eq;
+        defs_ne += f_ne;
+        defs_refused += f_refused;
+        let kinds_text = kinds.iter().map(|(kind, count)| format!("{}={}", kind, count)).collect::<Vec<_>>().join(",");
+        writeln!(
+            tsv,
+            "{}\tok\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            path, ms, items.len(), f_runs, f_exact, f_term, f_other, f_defs, f_eq, f_ne, f_refused, kinds_text
+        )
+        .unwrap();
+    }
+    let kinds_text = kinds_total.iter().map(|(kind, count)| format!("{}={}", kind, count)).collect::<Vec<_>>().join(",");
+    println!(
+        "SVPP-EXPANDER-MEASURE profile={} files={} parsed={} failed={} undecodable={} items={} svpp_ms_total={} \
+         runs={} runs_exact={} runs_terminator_only={} runs_other={} defines={} defines_equal={} defines_differ={} \
+         defines_scan_refused={} kinds={}",
+        profile, files, parsed, failed, undecodable, items_total, total_ms, runs, runs_exact, runs_term, runs_other,
+        defs, defs_eq, defs_ne, defs_refused, kinds_text
+    );
+}
+
+#[test]
+#[ignore = "an instrument: PGEN_SVPP_REPLAY_LIST / _PROFILE / _OUT, run by hand"]
+fn replay_fixtures() {
+    let list = env::var("PGEN_SVPP_REPLAY_LIST").expect("PGEN_SVPP_REPLAY_LIST=<repo-relative paths>");
+    let profile = env::var("PGEN_SVPP_REPLAY_PROFILE").unwrap_or_else(|_| "sv_2017".to_string());
+    let out = env::var("PGEN_SVPP_REPLAY_OUT").expect("PGEN_SVPP_REPLAY_OUT=<tsv path>");
+    let root = repo_root();
+    let mut tsv = fs::File::create(&out).expect("create the TSV");
+    writeln!(tsv, "fixture\tverdict\tdetail").unwrap();
+    let mut verdicts: BTreeMap<String, usize> = BTreeMap::new();
+    let to_json = |output: &super::super::preprocessor::PreprocessedOutput| {
+        serde_json::to_value(crate::preprocessing_stage::StageOutput::from(output.clone())).unwrap()
+    };
+    for rel in fs::read_to_string(&list).expect("read the list").lines().filter(|line| !line.trim().is_empty()) {
+        let path = root.join(rel);
+        let dir = path.parent().expect("a parent").to_path_buf();
+        let ctx = |engine| PreprocessContext {
+            profile: Some(profile.clone()),
+            include_dirs: vec![dir.clone()],
+            engine,
+            ..PreprocessContext::default()
+        };
+        let stage = preprocess(&[path.as_path()], &ctx(Engine::Stage));
+        let tree = preprocess(&[path.as_path()], &ctx(Engine::Tree));
+        let (verdict, detail) = match (&stage, &tree) {
+            (Ok(stage), Ok(tree)) => {
+                let (stage, tree) = (to_json(&stage[0]), to_json(&tree[0]));
+                let differing: Vec<&str> = ["text", "source_map", "events", "diagnostics", "included_files"]
+                    .into_iter()
+                    .filter(|key| stage[key] != tree[key])
+                    .collect();
+                if differing.is_empty() {
+                    ("same".to_string(), String::new())
+                } else {
+                    let detail = if differing.contains(&"text") {
+                        let (a, b) = (stage["text"].as_str().unwrap_or(""), tree["text"].as_str().unwrap_or(""));
+                        let at = a.bytes().zip(b.bytes()).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
+                        format!("text differs at byte {} (stage {} B, tree {} B)", at, a.len(), b.len())
+                    } else {
+                        format!(
+                            "stage {} / tree {} entries",
+                            stage[differing[0]].as_array().map(|v| v.len()).unwrap_or(0),
+                            tree[differing[0]].as_array().map(|v| v.len()).unwrap_or(0)
+                        )
+                    };
+                    (format!("differs:{}", differing.join("+")), detail)
+                }
+            }
+            (_, Err(tree)) if tree.message.contains("before SVPP-EXPANSION.9.3(") => {
+                let slice = tree.message.split("before SVPP-EXPANSION.9.3").nth(1).map(|s| s[..3].to_string()).unwrap_or_default();
+                (format!("deferred:{}", slice), escape(&tree.message))
+            }
+            (Err(stage), Err(tree)) => {
+                if stage.kind == tree.kind && stage.message == tree.message {
+                    ("same_refusal".to_string(), escape(&tree.message))
+                } else {
+                    ("differs:refusal".to_string(), format!("stage {} | tree {}", escape(&stage.message), escape(&tree.message)))
+                }
+            }
+            (Ok(_), Err(tree)) => ("tree_refused".to_string(), format!("{}: {}", tree.code, escape(&tree.message))),
+            (Err(stage), Ok(_)) => ("stage_refused".to_string(), format!("{}: {}", stage.code, escape(&stage.message))),
+        };
+        *verdicts.entry(verdict.clone()).or_default() += 1;
+        writeln!(tsv, "{}\t{}\t{}", rel, verdict, detail).unwrap();
+    }
+    let summary = verdicts.iter().map(|(verdict, count)| format!("{}={}", verdict, count)).collect::<Vec<_>>().join(" ");
+    println!("SVPP-EXPANDER-REPLAY profile={} fixtures={} {}", profile, verdicts.values().sum::<usize>(), summary);
+}

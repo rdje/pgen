@@ -80,6 +80,12 @@ def derive_vocabulary(grammar_dir, reg):
             fam_profiles |= {x.strip().strip('"') for x in m.split(",") if x.strip()}
         profiles |= fam_profiles
         own[n] = fam_profiles | names([g])
+    # SVPP-EXPANSION.9.3(a): a family may OWN another language grammar (`grammar_families`: owned -> owner); the owner's
+    # components may then name the owned grammar as they name their own. Declared in the register, derived here, never a row per file.
+    for owned_g, owner in (reg.get("grammar_families") or {}).items():
+        if owned_g not in language: problems.append(f"{REGISTER} grammar_families names `{owned_g}`, which is not a language grammar on disk")
+        elif owner not in language: problems.append(f"{REGISTER} grammar_families gives `{owned_g}` to `{owner}`, which is not a language grammar on disk")
+        else: own.setdefault(owner, set()).update(own.get(owned_g, set()) | {owned_g})
     rules = {r for r in names(language.values()) if not r.startswith("kw_") and len(r) >= 8 and "_" in r} - meta_names
     return dict(families=sorted(language), profiles=sorted(profiles), rules=rules, own=own, problems=problems)
 
@@ -176,7 +182,7 @@ def tree_files(root):
     return sorted(glob.glob(os.path.join(root, "rust/src/**/*.rs"), recursive=True)) + [os.path.join(root, "rust/build.rs")]
 
 def self_test():
-    """Thirteen arms on synthetic inputs: every refusal is driven for real, and the own-family exemption is proven green."""
+    """Fifteen arms on synthetic inputs: every refusal is driven for real, and the own-family exemption is proven green (an OWNED grammar included)."""
     arms = []
     with tempfile.TemporaryDirectory(dir=os.path.join(ROOT, "rust/target") if os.path.isdir(os.path.join(ROOT, "rust/target")) else None) as d:
         os.makedirs(os.path.join(d, "grammars")); os.makedirs(os.path.join(d, "rust/src/bin")); os.makedirs(os.path.join(d, "rust/test_data/grammar_quality"))
@@ -209,6 +215,12 @@ def self_test():
         reg2 = json.loads(json.dumps(base_reg)); reg2["file_classes"]["per-family"] = [{"path": "rust/src/sv_thing.rs", "family": "other"}]; reg2["grammar_classes"]["other"] = "language"
         open(os.path.join(d, "grammars/other.ebnf"), "w").write('other_top_rule := "z"\n')
         arm("RED: a per-family component names ANOTHER language family", 1, reg2)
+        # SVPP-EXPANSION.9.3(a): a grammar the component's family OWNS (`grammar_families`) is its own vocabulary
+        reg2b = json.loads(json.dumps(base_reg)); reg2b["grammar_classes"]["other"] = "language"; reg2b["grammar_families"] = {"other": "lang"}
+        arm("GREEN: a per-family component names a grammar its family OWNS (register grammar_families)", 0, reg2b, ("rust/src/sv_thing.rs", 'fn f() { let a = "other other_top_rule"; }\n'))
+        reg2c = json.loads(json.dumps(reg2b)); reg2c["grammar_families"] = {"missing": "lang"}
+        arm("RED: grammar_families names a grammar that is not on disk", 1, reg2c, ("rust/src/sv_thing.rs", 'fn f() { let a = "x"; }\n'))
+        open(os.path.join(d, "rust/src/sv_thing.rs"), "w").write('fn f() { let a = "lang"; }\n')   # the row's file again (the arms above removed their plant)
         os.remove(os.path.join(d, "grammars/other.ebnf"))
         reg3 = json.loads(json.dumps(base_reg)); reg3["ceilings"]["rust/src/lib.rs"]["ceiling"] = 0
         arm("RED: a non-engine file ROSE above its ceiling", 1, reg3)

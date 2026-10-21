@@ -2855,7 +2855,7 @@ above; `.9.4` the SV front end on the expander; the (w) – (ac) findings are cl
   (`SV-CORPUS-GRAD.53`): a slice that re-derives a tracked reading on new bytes re-snapshots the ceremony dir in the
   same slice.
 
-### `.9.3` the expander over the svpp AST — ⏳ `todo` (DESIGN 2026-10-21, `PGEN-SVPP-EXPANSION-0054`, docs only; measured before any code; the code lands in five sub-slices (a) – (e), each committed on its own evidence)
+### `.9.3` the expander over the svpp AST — 🔄 `active` — (a) ✅ DONE 2026-10-21 (`PGEN-SVPP-EXPANSION-0055`); DESIGN 2026-10-21 (`PGEN-SVPP-EXPANSION-0054`, docs only; measured before any code; the code lands in five sub-slices (a) – (e), each committed on its own evidence)
 
 - **Measured 2026-10-21 — the tree the re-foundation starts from.**
   - The stage, `rust/src/families/systemverilog/preprocessor.rs`: 8,108 lines, 80 non-test functions, 125 unit tests.
@@ -2948,7 +2948,139 @@ above; `.9.4` the SV front end on the expander; the (w) – (ac) findings are cl
     arm A moves with the constant) and the books; `expand(ast, ctx)` public with the RED-first intercept tests — a
     define injected into the tree, an include served from memory, a group dropped; the source-map round trip (every
     expanded byte maps; a macro-expansion diagnostic names its chain).
-- **The director's open question (placement), the assumption this design builds on.** The expander is a module of
+- ✅ **(a) DONE 2026-10-21 (`PGEN-SVPP-EXPANSION-0055`; FAMILY tier — a module of the `systemverilog` family behind its own
+  declared option; the stage stays the default reader): the tree reader and the macro table behind `Engine::Tree`, the three
+  questions measured.**
+  - [x] **ROOT CAUSE (WHY + WHERE)** — tier: FAMILY. WHY: the stage's 824-line line loop is the ONE place the directives are
+    recognized, by hand, in a second reading of what the svpp grammar already reads by the profile's edition — the seven
+    `.5`(w) – (ac) divergences are two readers disagreeing. WHERE: `rust/src/families/systemverilog/preprocessor.rs`
+    `preprocess_text_internal` (lines 1500 – 2324 of 8,108 before this slice); the seam is `preprocess_file_internal`'s one
+    call into it. Measured by tool before any code: (1) `rust/target/release/parseability_probe --parse-dump-ast-pretty
+    systemverilog_preprocessor rust/target/svpp93/sample1.sv --profile sv_2017` → the shaped items
+    (`{"kind":"define","body":{"name":[[" "],"A"],"formals":[…],"body":{"fragments":[{"kind":"text","body":[[" "],"x + "]},{"kind":"line_continuation"},…]}}}`,
+    `{"kind":"non_directive_line","body":{"text":[["  "],"module m; `A(1) endmodule"]}}`, `{"kind":"blank_line"}`): a text
+    fragment carries its trivia and its run, a BODILESS fragment carries nothing, a run omits its terminator, a blank line its
+    trivia; (2) `grep -n "ParseContent::Shaped(" generated/systemverilog_preprocessor_parser.rs` → the first site (line 2309)
+    builds the root's `items` from the children's CONTENT and drops their nodes — a shaped node keeps its own `span` and no
+    child's, so the root's items carry no spans at all; `grep -n "pub fn parse_pp_item\b\|pub fn furthest_position\|^    position:"`
+    → `pub fn parse_pp_item` (line 2406) is callable one item at a time and every node it returns carries its span;
+    `position` is private, `furthest_position()` public; (3) `grep -n "^undef_name\|^p_identifier"
+    grammars/systemverilog_preprocessor.ebnf` → `undef_name := p_identifier | p_macro_usage`, `p_identifier` a simple
+    identifier (the escaped-name finding below); (4) `sed -n "$n,$((n+40))p"` of `fn consume_layout_for_terminal` in the
+    generated parser → the entry rule skips white space and comments before its full-consumption check (the trailing-layout
+    finding below).
+  - [x] **FIX** — `rust/src/families/systemverilog/expander/` (new: `mod.rs`, `tree.rs`, `fragments.rs`, `harness.rs`).
+    `tree.rs` drives `parse_pp_item` until the content is tiled (`parse_items`: a gap, an empty item or a rejected item is a
+    `ParseFailure` at the furthest byte; the entry rule's end-of-input skipper is mirrored — a trailing comment or white space
+    with no terminator is one more text run), then walks the items: a `non_directive_line` / `blank_line` is the stage's plain
+    line (`expand_macros_in_text` over the item's BYTES; the stage's unknown-directive passthrough by name when a backtick word
+    opens it; the engine's own multi-line invocation extent through `has_unclosed_function_macro_invocation`; the re-entry on a
+    line-start backtick); a `define` is the stage's arm over the item's bytes joined as the stage joins physical lines
+    (`join_physical_lines`: a backslash-newline → the scanner's newline, nothing inside a string under 1800-2023; a formal-list
+    or 2023-comment newline → `\n`), the Define event, the definition, the redefinition policy; `undef` the same with the 2023
+    macro-usage argument; `timescale` / `default_nettype` / `celldefine` / `endcelldefine` the passthrough by name; `resetall`
+    / `undefineall` / `unconnected_drive` / `nounconnected_drive` / a non-protecting `pragma` the stage's unknown-directive
+    passthrough (as today — the stage edits no table for `undefineall` either); `conditional`, `include`, `line`,
+    `begin_keywords` / `end_keywords`, a protecting `pragma` are REFUSED by name with the sub-slice that brings them ((b),
+    (c), (d)) — never skipped. `fragments.rs` renders a `define`'s twelve fragment kinds into macro text (`render_fragments`,
+    unit-tested over every kind, the 2023 in-string continuation included). `mod.rs` is the seam (`expand_text`; without the
+    generated parser an `InvalidContext` refusal naming the feature). `preprocessor.rs`: `Expander { Stage, Tree }` on
+    `SvPreprocessorConfig`, the dispatch in `preprocess_file_internal`, the state, the macro types and 19 helpers made
+    `pub(super)` — no behaviour of the stage path changed. `mod.rs`: the declared option `expander` (`stage|tree`, default
+    `stage`). `preprocessing_service.rs`: `PreprocessContext::engine: Engine` (`Stage` by default), pushed as the option. The
+    probe: `--expander stage|tree` (= `--stage-opt expander=`). The macro TEXT the engine consumes comes from the item's
+    bytes (the kept `parse_define_directive` over the joined remainder), not from the fragment renderer — question 2 says why.
+  - [x] **ADDRESSED (verified)** — RED-first (`tree.rs` 16 tests, `fragments.rs` 7): the no-directive identity (a file with
+    no directive expands to itself byte for byte); plain and blank lines, a define and its use, a continued define, undef and
+    the eight passthrough directives, an unknown backtick word, a multi-line invocation, a re-entered expansion, the 1800-2023
+    string continuation, trailing layout without a terminator — each equal to the stage in ALL FIVE OUTPUTS (`StageOutput` as
+    JSON); the five deferred kinds refused by name with their sub-slice; a grammar rejection refused with its byte, line and
+    column; an unknown profile an `InvalidContext` naming the grammar's four; the stage the default. `cargo test --features
+    "generated_parsers ebnf_dual_run" --lib -- families::systemverilog preprocessing_stage` → `test result: ok. 169 passed;
+    0 failed; 2 ignored` (`rust/target/svpp93/test3.log`); the probe's flag test `test result: ok. 1 passed` (`test_probe.log`,
+    the bin's test harness — the pinned debug probe `0765b2215d92…` unchanged before and after every chain, `shasum -a 256`).
+    **The replay** (`harness::replay_fixtures`, in-process, the 236 `.9.2` fixtures under `sv_2017`, both readers over the same
+    context, `rust/target/svpp93/replay_sv_2017.tsv`): `same=135 same_refusal=2 differs:refusal=9
+    deferred:(b)=10 deferred:(c)=80` — of the 146 fixtures this sub-slice reads, 137 are identical in all five
+    outputs and 9 are files BOTH readers refuse: 8 malformed `define`s and a stray macro-string token where the stage names
+    the §22.5.1 clause and the grammar names the byte it rejects (the grammar has no top-level `malformed_directive`; a
+    clause-bearing refusal from the tree is owed before (d)), and `control_directive_top_level_all.sv`, where the grammar
+    rejects `` `undef \esc*ape `` under every profile (`undef_name := p_identifier | p_macro_usage`) while the stage reads
+    the escaped name — IEEE 1800-2017 §22.5.2 takes a `text_macro_identifier`, which A.9.3 lets be an escaped identifier:
+    a svpp grammar finding, routed to `SV-CORPUS-GRAD` (the svpp ledger) with this clause.
+  - [x] **The three questions, measured** (`harness::measure_corpus`, in-process, the lane's 16,336 files under each of the
+    three lane profiles — `rust/target/svpp93/measure_{sv_2017,sv_2023,sv_2023_tolerant}.tsv`, `measure3.log`; guard
+    `guard.46839.marker`: peak 8,067 MB, 46 min, no host pressure):
+    1. **Byte fidelity of the carrier.** The in-process items TILE every parsed file (16,248 of 16,336 under
+       `sv_2017`; the loop asserts it; the 88 the grammar rejects are the svpp census's 88 rejections exactly,
+       `comm -12`; the 16 trailing-layout tails the item rule could not tile before this slice are read now). The JSON
+       carrier does not: of 2,044,028 text runs, 2,030,897 re-emit as the carrier's `text` plus the terminator the carrier
+       omits (99.36 %), 97 re-emit exactly (a last line with no terminator), and 13,034
+       (0.64 %) differ otherwise — comment-only and white-space-only lines, which the grammar reads as
+       `blank_line` with the comment in a trivia the shaped value drops, and the trailing-layout tails. Decided as designed:
+       the expander walks the in-process items; the intercept form waits on two ADDITIVE carrier fields (the terminator on
+       `pp_non_directive_line`, the trivia on `pp_blank_line`), svpp's own release.
+    2. **The fragment renderer's exactness.** Of 5,385 `define`s under `sv_2017` the renderer's text equals the scanner's
+       for 3,352 and differs for 2,032 (37.7 %; `measure_sv_2017.tsv.defines.tsv` holds every disagreement
+       with both texts). Classified by tool (`rust/target/svpp93/classify_defines.py`): **2,014** are the carrier gap the
+       renderer cannot close — trivia before a BODILESS fragment (1,880 white space only: the spaces after a `,` and before
+       a backslash-newline of every formatted multi-line macro; 134 with a block comment in that trivia, a
+       comment-only body among them), 16 the same gap compounded by the scanner's leading trim, and 2 READINGS
+       to adjudicate, one file each: `escaped_macro_name.v:5` (an escaped name followed by `(x)` — the grammar reads the
+       escaped identifier to the white space, A.9.3, so no formals; the stage reads formals) and `br979.v:1` (a continuation at
+       the end of the file); one of the 134 is a reading as well, `macro_comment_multiline.v:4` (a backslash-newline inside a
+       block comment in macro text — the grammar keeps the comment's bytes, the stage joins). So the renderer is exact where the carrier is, and the engine's
+       macro text comes from the item's bytes until the carrier carries the trivia on every fragment (additive, with the two
+       fields above). The three readings are `.5`-class items, listed under Owed.
+    3. **Cost.** The svpp parse in front of every file: 849,501 ms over 16,248 files under `sv_2017`
+       (52.3 ms per file; `sv_2023` 854,444 ms, `sv_2023_tolerant` 848,920 ms), against the lane's own per-file
+       wall of 6,318 s for the same files (`pipeline_results.tsv` column 4 summed, 387 ms per file): **+13.4 %** if the
+       parse were added in front of the stage, less once the stage's loop is gone. Published, no bound.
+  - [x] **NO REGRESSION** — the stage's path is untouched by construction (`git diff` of `preprocessor.rs`: the enum, the
+    field, the dispatch and visibility only; its 125 tests pass unchanged inside the 169); `bash
+    scripts/check_doctrines.sh` → **ALL 47 enforced doctrines PASS** at the commit (`SVPP-EXPANSION-CONTRACT-CURRENCY` with
+    the option table grown by `expander`); the pinned debug probe `0765b2215d92…` unchanged (no lane re-derivation owed);
+    the svpp census's 88 rejections are exactly the files the item loop rejects.
+    `cargo clippy --features "generated_parsers ebnf_dual_run" --lib --bin parseability_probe` → **clippy: 0 warnings in
+    `expander/`** and in this slice's other files (`rust/target/svpp93/clippy2.log`; the lib's total fell 86,596 → 86,592 —
+    the four dead-code notes the instrument-only renderer and item body raised, now attributed with their reason; the
+    probe's 3 and `preprocessor.rs`'s 4 are the `.9.2` run's own). The no-directive identity test is **byte-identical** (a
+    file with no directive expands to itself, every byte), and the replay's 137 fixtures are byte-identical in all five
+    outputs serialized as the socket's JSON.
+  - [x] **LOCKSTEP** — the contract (the `expander` option row, the `engine` member, the `--expander` flag, the (a) note under
+    `CONTRACTED FOR .9.3`), the svpp book (`preprocessing-service.md` status and options, `glossary.md` *Reader*), the
+    neutrality register and gate (`grammar_families`, two arms), `DOCTRINE_ENFORCEMENT.md` and the main book's doctrines
+    chapter (re-spliced), `docs/TASK_TREE.md`, `MEMORY.md`, `CHANGES.md`, `DEVELOPMENT_NOTES.md`.
+  - [x] **NEUTRALITY TIER** — FAMILY: a module of the `systemverilog` family reading that family's own preprocessor grammar;
+    the engine's neutral socket gains nothing but a declared option value.
+  - **Found at the hook, fixed in the same slice — the placement, measured.** `ENGINE-NEUTRALITY` refused the first commit:
+    5 breaches — the expander, a component of the `systemverilog` family by its path, named the `systemverilog_preprocessor`
+    grammar (the `use` of its generated parser, two refusal strings, one fragment-kind string that is also a svpp rule name,
+    the option's doc string), and the probe's usage line rose its `bin` ceiling 0 → 1. The design's placement assumption
+    (a module of the `systemverilog` family) met the rule *a component may name its own family only*, and the
+    alternative placement (under `families/systemverilog_preprocessor/`) would name the `systemverilog` family's macro
+    engine instead — layer 2 bridges the two by construction. Resolved as a fact of the language, not an exemption: the
+    register gains `grammar_families` (`systemverilog_preprocessor` → `systemverilog`: IEEE 1800 §22 is a clause of the
+    SystemVerilog LRM), the gate derives the owned grammar's name, profiles and rules into the owner's vocabulary on every
+    run, two self-test arms prove it (GREEN: a component names a grammar its family owns; RED: `grammar_families` names a
+    grammar not on disk; 15 / 15), the probe's usage line names the grammar no more (`bin` stays at 0), and
+    `bash scripts/check_engine_neutrality.sh` → `OK (engine: 0 language tokens … 10 family-component files classed by
+    path)`. The director's placement question is thereby answered by measurement for this slice and stays open as a
+    choice: the module path moves without a contract change.
+  - **Found on the way, routed, none hidden.** (i) My own chain launcher printed "census clear" unconditionally and launched
+    beside a foreign `cargo` (two live PIDs at 09:11; no pressure followed, peak 9,492 MB) — replaced by
+    `rust/target/svpp93/launch_quiet.sh`, which waits for a quiet minute (three polls) before the guard; the host-shared rule
+    holds by tool now. (ii) The measurement's first run read ZERO files (16,336 `unreadable` rows: a test's cwd is `rust/`,
+    the list is repo-relative) and the summary said so plainly — fixed by resolving against the repo root; an instrument
+    that reports its own zero is read, not trusted. (iii) The grammar's `undef_name` has no escaped form (above). (iv) The
+    entry rule accepts trailing layout the item rule cannot tile (above, mirrored).
+  - **Owed.** (b) – (e) as designed. Before (d): a clause-bearing refusal from the tree for a top-level malformed directive
+    (the grammar's `malformed_directive` at top level — svpp's release — or the clause read from the item's keyword); the
+    three readings of question 2 adjudicated (`.5`-class leaves); the two carrier fields of question 1 and the fragment
+    trivia (svpp's release, additive); the `undef` escaped-name finding (svpp's release).
+- **The director's open question (placement), the assumption this design builds on — measured at (a)'s commit (above):
+  the doctrine refused a `systemverilog` component naming the svpp grammar, and the register now says the SystemVerilog
+  family OWNS that grammar.** The expander is a module of
   the `systemverilog` family — it needs the SV editions and the keyword tables, that family's own since
   `ENGINE-UNIVERSAL-SERVICES.113` — and the public names stay in `preprocessing_service`, one surface, as `.9.2`
   placed them; the svpp family keeps no Rust module of its own. The module path is internal and moves without a
@@ -3667,6 +3799,7 @@ answer here; a silent routing is not.
 | `2026-10-17` | `.4c.6` | `pipeline_context.py --self-test` 44/44 (four arms for the fragment chain), `--check` OK over five tables; the probe measured on the open-conditional pair (rc 3 → rc 0); `rom.sv` rc 0 under its includer's context; the 2,270 fragment rows with a lane row pre-registered by verdict; the three readings re-run on the restored `1.0.253` binaries (`sv_2017` 47 min / 7,931 MB peak, `sv_2023` 51 min / 7,201 MB, `sv_2023_tolerant` 60 min / 7,846 MB, `timeout=0 crash=0`, `fragment_fallbacks=279` on each): **143 movers on each of the three readings, all fragment files, all `pp_fail` at HEAD, none moved down** — 138 `pp_fail → fail` (the macro barrier removed, the declaration barrier exposed: 113 at a class header) and 5 `pp_fail → pass` (`rom.sv` among them); 279 rows per reading fell back to their standalone reading on their includer's own gap, recorded; the pipeline and raw tuples re-derived and anchored; `PIPELINE-LANE-CURRENCY` OK | ✅ |
 | `2026-10-21` | `.9.2` (the lane re-derived on the rebuilt debug probe, `0765b2215d92…`) | `rust/target/svpp9/s92/rederive_lane.sh` under the guard (budget 16,384 MB; 22:49 → 01:45, 2 h 56 min; peak 11,279 MB; one host-pressure sample at 7,595 pages/s with the tree at 2,672 MB, `unowned_top=-`): the three readings at `jobs=6 timeout_s=600` over 16,336 files (`sv_2017` 53 min, `sv_2023` 55 min, `sv_2023_tolerant` 66 min), then `pipeline_vs_raw.py`, `pipeline_readjudication.py`, the rejects-own-file census, the two profile censuses, `check_pipeline_lane_currency.sh`; the two renders re-run with `--probe rust/target/debug/parseability_probe` (`rerender_lane.sh`, 60 s) after the bare renders named the release probe and arms (5)(6) refused; `git diff` of the five tracked renders read line by line | ✅ **nothing moved**: `sv_2017` `pass=12710 fail=3136 pp_fail=490`, `sv_2023` `pass=12751 fail=3095 pp_fail=490`, `sv_2023_tolerant` `pass=12769 fail=3077 pp_fail=490`, `timeout=0 crash=0 fragment_fallbacks=279` on each; the censuses `both_pass=12710 2023_only_pass=41 2017_only_pass=0` and `both_pass=12751 tolerant_only_pass=18 2023_only_pass=0`, `population_breaches=0`; the renders differ from HEAD in provenance rows only (the probe digest, the `ast_pipeline` digest, the dump digests — per-file wall-clock seconds — and the `HEAD` line), the four tables byte-identical; `PIPELINE-LANE-CURRENCY: OK` |
 | `2026-10-21` | `.9.2`(f) (the ceremony's kept copies after the re-derivation) | `bash scripts/sv_ceremony_binaries.sh verify rust/target/svpp9` (4 breaches: arm (2) the debug probe, arm (3) the two pipeline readings and the rejects census) · `git grep -l` for `d2cdfaafb965` / `281f89bc6bb6` over the tree minus `CHANGES.md` / `DEVELOPMENT_NOTES.md` (task-tree narrative only, no tracked report) · the superseded `bin/` + `sha_final.txt` moved aside · `snapshot rust/target/svpp9` · `verify` again | ✅ `OK verify copies=3 published=3 reports=6 memo=OK recorded=2 notes=0`; `sha_final.txt` now `cce7d537…` / `0765b2…` / `098ea1a0…` / parser `aa7972…` (`PGEN-OPS-MEMSAFE-0024`) |
+| `2026-10-21` | `.9.3`(a) (the tree reader and the macro table behind `Engine::Tree`) | `cargo test … --lib -- families::systemverilog preprocessing_stage` (169 passed) · the probe's flag test (1 passed) · `harness::replay_fixtures` over the 236 `.9.2` fixtures, both readers, one context · `harness::measure_corpus` over 16,336 files × 3 profiles (`measure3.log`, `classify_defines.py`) · `shasum -a 256 rust/target/debug/parseability_probe` before and after each chain · `comm -12` of the grammar's rejections with the svpp census's | ✅ 137 of 146 read fixtures identical in all five outputs, 9 refused by both (the clause on the stage's side only), 10 + 80 deferred by name; the carrier drops the terminator on 99.36 % of text runs, the trivia of blank lines and the trivia before bodiless fragments (2,014 of 5,385 defines); svpp parse 52.3 ms per file (+13.4 % of the lane's wall); the pinned probe unchanged (`PGEN-SVPP-EXPANSION-0055`) |
 ## Commit log
 
 | Leaf | Commit subject or reference | Notes |
