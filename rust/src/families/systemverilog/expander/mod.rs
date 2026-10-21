@@ -9,9 +9,11 @@
 //! Sub-slice (a), 2026-10-21 — what this module reads: `define`, `undef`, `non_directive_line`,
 //! `blank_line`, and the passthrough directives (`timescale`, `default_nettype`, `celldefine`,
 //! `endcelldefine`, `resetall`, `undefineall`, `unconnected_drive`, `nounconnected_drive`, a
-//! `pragma` that opens no protected envelope). Every other item kind — `conditional` ((b)),
-//! `include` and `line` ((c)), `begin_keywords` / `end_keywords` and a protecting `pragma` ((d)) —
-//! is REFUSED by name with the sub-slice that brings it, never silently skipped.
+//! `pragma` that opens no protected envelope). Sub-slice (b) — `conditional` ([`conditions`]: the
+//! groups, the three condition shapes, a `malformed_directive` inside a group, liveness on every
+//! event). Every other item kind — `include` and `line` ((c)), `begin_keywords` / `end_keywords`
+//! and a protecting `pragma` ((d)) — is REFUSED by name with the sub-slice that brings it, never
+//! silently skipped.
 //!
 //! How the items are read, and why (measured 2026-10-21, `SVPP-EXPANSION.9.3`(a)):
 //! - A rule with a return annotation yields a node whose content is the SHAPED value and whose
@@ -33,6 +35,8 @@ use std::path::Path;
 
 pub mod fragments;
 
+#[cfg(all(feature = "generated_parsers", has_generated_systemverilog_preprocessor_parser))]
+mod conditions;
 #[cfg(all(feature = "generated_parsers", has_generated_systemverilog_preprocessor_parser))]
 mod tree;
 

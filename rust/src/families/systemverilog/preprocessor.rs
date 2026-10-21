@@ -2428,7 +2428,7 @@ fn first_midline_conditional(line: &str) -> Option<usize> {
 /// the rest of the line. Measured before this: `` `ifdef X // a trailing comment `` read the symbol
 /// as `X // a trailing comment`, found it undefined, and took the `` `else `` branch with `X`
 /// defined — silently, under the default policy. Returns `(symbol, remainder)`.
-fn split_conditional_argument(rest: &str) -> (&str, &str) {
+pub(super) fn split_conditional_argument(rest: &str) -> (&str, &str) {
     let trimmed = rest.trim_start();
     match parse_macro_name_token(trimmed) {
         Some((name, remainder)) => (name, remainder),
@@ -2438,7 +2438,7 @@ fn split_conditional_argument(rest: &str) -> (&str, &str) {
 
 /// `SVPP-EXPANSION.5`(b): an `` `elsif `` expression is a symbol, `defined(SYM)` or `!defined(SYM)`;
 /// what follows it on the line is text (or a comment). Returns `(expression, remainder)`.
-fn split_conditional_expression(rest: &str) -> (&str, &str) {
+pub(super) fn split_conditional_expression(rest: &str) -> (&str, &str) {
     let trimmed = rest.trim_start();
     for prefix in ["!defined(", "defined("] {
         if let Some(after) = trimmed.strip_prefix(prefix)
@@ -2654,7 +2654,7 @@ enum ParsedConditionalExpr {
     NotDefined(String),
 }
 
-fn is_valid_macro_symbol(symbol: &str) -> bool {
+pub(super) fn is_valid_macro_symbol(symbol: &str) -> bool {
     let bytes = symbol.as_bytes();
     if bytes.is_empty() || !is_ident_start(bytes[0]) {
         return false;
@@ -2662,7 +2662,7 @@ fn is_valid_macro_symbol(symbol: &str) -> bool {
     bytes[1..].iter().all(|b| is_ident_continue(*b))
 }
 
-fn eval_symbol_condition(
+pub(super) fn eval_symbol_condition(
     symbol: &str,
     state: &mut PreprocessorState,
     file: &Path,
@@ -2739,7 +2739,7 @@ fn parse_defined_call(expr: &str, negated: bool) -> Option<&str> {
     }
 }
 
-fn evaluate_elsif_expression(
+pub(super) fn evaluate_elsif_expression(
     expr: &str,
     state: &mut PreprocessorState,
     file: &Path,
@@ -2984,7 +2984,7 @@ const DIRECTIVES_1364_2005: &[&str] = &[
 ];
 const DIRECTIVES_1800_ONLY: &[&str] = &["undefineall", "__FILE__", "__LINE__"];
 
-fn is_compiler_directive_name(name: &str, version: KeywordVersion) -> bool {
+pub(super) fn is_compiler_directive_name(name: &str, version: KeywordVersion) -> bool {
     let sv = !matches!(
         version,
         KeywordVersion::Verilog1995

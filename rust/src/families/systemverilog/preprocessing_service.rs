@@ -50,9 +50,9 @@ pub const PREPROCESSED_OUTPUT_SCHEMA_VERSION: u32 = OUTPUT_SCHEMA_VERSION;
 
 /// `SVPP-EXPANSION.9.3` — which READER expands the text: the line-oriented stage (`Stage`, the
 /// default until `.9.3`(d)'s acceptance harness is green) or the expander over the
-/// `systemverilog_preprocessor` grammar's AST (`Tree`; sub-slice (a) reads `define` / `undef` /
-/// plain lines / the passthrough directives and refuses every other item kind by name until its
-/// sub-slice lands). The same choice is the stage option `expander=stage|tree` and the probe's
+/// `systemverilog_preprocessor` grammar's AST (`Tree`; sub-slices (a) + (b) read `define` / `undef` /
+/// plain lines / the passthrough directives / conditionals and refuse every other item kind by name
+/// until its sub-slice lands). The same choice is the stage option `expander=stage|tree` and the probe's
 /// `--expander`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Engine {

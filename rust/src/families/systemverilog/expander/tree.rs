@@ -397,11 +397,58 @@ pub(super) fn expand_text(
             ),
         )
     })?;
+    let walk = Walk {
+        content,
+        arena: &arena,
+        lines: &lines,
+        profile,
+        file_path,
+        depth,
+        line_base,
+    };
+    walk_items(state, &walk, &items, true)
+}
+
+/// What a walk carries besides the state: the content and its line table, the arena the parsers
+/// allocate in, the svpp profile, the file's name, the include depth and the re-entry line.
+pub(super) struct Walk<'input, 'a> {
+    pub content: &'input str,
+    pub arena: &'input NodeArena<'input>,
+    pub lines: &'a Lines,
+    pub profile: &'a str,
+    pub file_path: &'a Path,
+    pub depth: usize,
+    pub line_base: Option<usize>,
+}
+
+/// The shaped value under a node — its own, or the one its alternative wraps.
+pub(super) fn shaped_of<'input>(content: &ParseContent<'input>) -> Option<PgenValue<'input>> {
+    match content {
+        ParseContent::Shaped(value) => Some(*value),
+        ParseContent::Alternative(node) => shaped_of(&node.content),
+        _ => None,
+    }
+}
+
+/// Walk `items` under `active` — the stage's live arms when the group is live, its inactive arms
+/// (the event with `active=false`, a skipped line, no output and no table edit) when it is not.
+pub(super) fn walk_items(
+    state: &mut PreprocessorState,
+    walk: &Walk<'_, '_>,
+    items: &[Item<'_>],
+    active: bool,
+) -> Result<()> {
+    let content = walk.content;
+    let file_path = walk.file_path;
+    let depth = walk.depth;
     let lrm_2023 = reads_1800_2023(&state.config);
+    let skipped = |state: &mut PreprocessorState, line_no: usize, detail: String| {
+        state.push_event(PreprocessorEventKind::SkippedLine, file_path, line_no, false, detail);
+    };
     let mut index = 0usize;
     while index < items.len() {
         let item = &items[index];
-        let line_no = line_base.unwrap_or_else(|| lines.line_of(item.range.start));
+        let line_no = walk.line_base.unwrap_or_else(|| walk.lines.line_of(item.range.start));
         let raw = &content[item.range.clone()];
         let trimmed = raw.trim_start_matches([' ', '\t']);
         match item.kind {
@@ -414,46 +461,57 @@ pub(super) fn expand_text(
                             && expand_builtin_macro(directive, file_path, line_no).is_none()
                     })
                     .map(|(directive, _)| directive.to_string());
-                if let Some(directive) = unknown {
-                    passthrough(state, raw, file_path, line_no, format!("unknown directive `{}`", directive))?;
-                } else {
-                    // the engine's notion of an invocation's extent (the stage's
-                    // `collect_multiline_macro_invocation`): a function-like usage whose argument
-                    // list is still open at the line's end continues on the following lines
-                    let mut logical = raw.to_string();
-                    while has_unclosed_function_macro_invocation(&logical, &state.macros)
-                        && index + 1 < items.len()
-                    {
-                        index += 1;
-                        logical.push_str(&content[items[index].range.clone()]);
+                match (unknown, active) {
+                    (Some(directive), true) => passthrough(state, raw, file_path, line_no, format!("unknown directive `{}`", directive))?,
+                    (Some(directive), false) => skipped(state, line_no, format!("inactive unknown directive `{}`", directive)),
+                    (None, true) => {
+                        // the engine's notion of an invocation's extent (the stage's
+                        // `collect_multiline_macro_invocation`): a function-like usage whose argument
+                        // list is still open at the line's end continues on the following lines
+                        let mut logical = raw.to_string();
+                        while has_unclosed_function_macro_invocation(&logical, &state.macros)
+                            && index + 1 < items.len()
+                        {
+                            index += 1;
+                            logical.push_str(&content[items[index].range.clone()]);
+                        }
+                        plain_line(state, &logical, file_path, line_no, depth)?;
                     }
-                    plain_line(state, &logical, file_path, line_no, depth)?;
+                    (None, false) => skipped(state, line_no, "inactive branch".to_string()),
                 }
             }
             "define" => {
                 let joined = join_physical_lines(trimmed, lrm_2023);
                 match parse_directive_line(&joined) {
-                    Some((_, rest)) => define_item(state, &joined, rest, file_path, line_no, lrm_2023)?,
+                    Some((_, rest)) if active => define_item(state, &joined, rest, file_path, line_no, lrm_2023)?,
+                    Some((_, rest)) => state.push_event(PreprocessorEventKind::Define, file_path, line_no, false, rest.to_string()),
                     // the grammar lets trivia precede the keyword; the stage reads such a line as text
-                    None => plain_line(state, raw, file_path, line_no, depth)?,
+                    None if active => plain_line(state, raw, file_path, line_no, depth)?,
+                    None => skipped(state, line_no, "inactive branch".to_string()),
                 }
             }
             "undef" => match parse_directive_line(trimmed) {
-                Some((_, rest)) => undef_item(state, rest, file_path, line_no, lrm_2023)?,
-                None => plain_line(state, raw, file_path, line_no, depth)?,
+                Some((_, rest)) if active => undef_item(state, rest, file_path, line_no, lrm_2023)?,
+                Some((_, rest)) => state.push_event(PreprocessorEventKind::Undef, file_path, line_no, false, rest.to_string()),
+                None if active => plain_line(state, raw, file_path, line_no, depth)?,
+                None => skipped(state, line_no, "inactive branch".to_string()),
             },
             "timescale" | "default_nettype" | "celldefine" | "endcelldefine" => {
                 match parse_directive_line(trimmed) {
-                    Some((directive, _)) => passthrough(state, raw, file_path, line_no, directive.to_string())?,
-                    None => plain_line(state, raw, file_path, line_no, depth)?,
+                    Some((directive, _)) if active => passthrough(state, raw, file_path, line_no, directive.to_string())?,
+                    Some((directive, _)) => skipped(state, line_no, format!("inactive directive `{}`", directive)),
+                    None if active => plain_line(state, raw, file_path, line_no, depth)?,
+                    None => skipped(state, line_no, "inactive branch".to_string()),
                 }
             }
             "resetall" | "undefineall" | "unconnected_drive" | "nounconnected_drive" => {
                 match parse_directive_line(trimmed) {
-                    Some((directive, _)) => {
+                    Some((directive, _)) if active => {
                         passthrough(state, raw, file_path, line_no, format!("unknown directive `{}`", directive))?
                     }
-                    None => plain_line(state, raw, file_path, line_no, depth)?,
+                    Some((directive, _)) => skipped(state, line_no, format!("inactive unknown directive `{}`", directive)),
+                    None if active => plain_line(state, raw, file_path, line_no, depth)?,
+                    None => skipped(state, line_no, "inactive branch".to_string()),
                 }
             }
             "pragma" => match parse_directive_line(trimmed) {
@@ -461,11 +519,52 @@ pub(super) fn expand_text(
                     if protect_pragma_has_keyword(rest, "begin_protected") {
                         return Err(deferred(file_path, line_no, "pragma protect begin_protected", "(d)"));
                     }
-                    passthrough(state, raw, file_path, line_no, format!("unknown directive `{}`", directive))?
+                    if active {
+                        passthrough(state, raw, file_path, line_no, format!("unknown directive `{}`", directive))?
+                    } else {
+                        skipped(state, line_no, format!("inactive unknown directive `{}`", directive))
+                    }
                 }
-                None => plain_line(state, raw, file_path, line_no, depth)?,
+                None if active => plain_line(state, raw, file_path, line_no, depth)?,
+                None => skipped(state, line_no, "inactive branch".to_string()),
             },
-            "conditional" => return Err(deferred(file_path, line_no, item.kind, "(b)")),
+            "conditional" => super::conditions::conditional_item(state, walk, item.range.clone(), active)?,
+            "malformed_directive" => {
+                // the grammar records a directive line inside a group that its production does not
+                // derive: live, a refusal with the clause; ignored, what the stage does with the
+                // keyword's inactive arm (IEEE 1800-2017 §22.6: an ignored group need only be lexical)
+                let directive = parse_directive_line(trimmed).map(|(directive, rest)| (directive.to_string(), rest.to_string()));
+                match (directive, active) {
+                    (Some((directive, _)), true) => {
+                        let (clause, kind) = super::conditions::malformed_clause(&directive);
+                        return Err(refusal(
+                            kind,
+                            Some(file_path),
+                            Some(line_no),
+                            format!(
+                                "malformed `{} directive at {}:{} inside a live conditional group — the directive's production \
+                                 (IEEE 1800-2017 / 1800-2023 {}) does not derive this line: {}",
+                                directive,
+                                file_path.display(),
+                                line_no,
+                                clause,
+                                trimmed.trim_end_matches(['\r', '\n'])
+                            ),
+                        ));
+                    }
+                    (Some((directive, rest)), false) => match directive.as_str() {
+                        "define" => state.push_event(PreprocessorEventKind::Define, file_path, line_no, false, rest),
+                        "undef" => state.push_event(PreprocessorEventKind::Undef, file_path, line_no, false, rest),
+                        "include" => state.push_event(PreprocessorEventKind::Include, file_path, line_no, false, rest),
+                        "timescale" | "default_nettype" | "celldefine" | "endcelldefine" => {
+                            skipped(state, line_no, format!("inactive directive `{}`", directive))
+                        }
+                        _ => skipped(state, line_no, format!("inactive unknown directive `{}`", directive)),
+                    },
+                    (None, true) => plain_line(state, raw, file_path, line_no, depth)?,
+                    (None, false) => skipped(state, line_no, "inactive branch".to_string()),
+                }
+            }
             "include" | "line" => return Err(deferred(file_path, line_no, item.kind, "(c)")),
             "begin_keywords" | "end_keywords" => return Err(deferred(file_path, line_no, item.kind, "(d)")),
             other => {
@@ -628,7 +727,6 @@ mod tests {
     #[test]
     fn a_kind_this_sub_slice_does_not_read_is_refused_by_name_with_its_sub_slice() {
         for (text, kind, slice) in [
-            ("`ifdef A\nlogic a;\n`endif\n", "conditional", "(b)"),
             ("`include \"x.svh\"\n", "include", "(c)"),
             ("`line 3 \"f.sv\" 0\n", "line", "(c)"),
             ("`begin_keywords \"1800-2017\"\n`end_keywords\n", "begin_keywords", "(d)"),
@@ -684,5 +782,114 @@ mod tests {
         assert_eq!(join_physical_lines("`define S \"a\\\nb\"\n", true), "`define S \"ab\"\n");
         assert_eq!(join_physical_lines("`define S \"a\\\nb\"\n", false), "`define S \"a\nb\"\n");
         assert_eq!(join_physical_lines("`define L 1", false), "`define L 1");
+    }
+
+    // ── (b): conditionals — the groups, the shapes, liveness, the readings ────────────────────
+
+    #[test]
+    fn ifdef_elsif_else_endif_match_the_stage_in_all_five_outputs() {
+        let text = "`define A\n`ifdef A\nlogic a;\n`else\nlogic b;\n`endif\n`ifdef Z\nlogic z;\n`elsif A\nlogic e;\n`else\nlogic o;\n`endif\n`ifndef A\nlogic na;\n`endif\n";
+        let (stage, tree) = both(text, "sv_2017");
+        assert_eq!(stage, tree);
+        let out = tree["text"].as_str().unwrap();
+        assert!(out.contains("logic a;") && out.contains("logic e;"), "{}", out);
+        assert!(!out.contains("logic b;") && !out.contains("logic z;") && !out.contains("logic o;") && !out.contains("logic na;"), "{}", out);
+        let kinds: Vec<&str> = tree["events"].as_array().unwrap().iter().map(|e| e["kind"].as_str().unwrap()).collect();
+        assert_eq!(&kinds[..6], &["define", "ifdef", "passthrough_line", "else", "skipped_line", "endif"]);
+    }
+
+    #[test]
+    fn an_inactive_group_records_its_directives_without_touching_the_table() {
+        let text = "`ifdef B\n`define C 2\n`undef C\n`timescale 1ns/1ps\n`resetall\n`ifdef C\nlogic n;\n`endif\n`endif\nlogic q;\n";
+        let (stage, tree) = both(text, "sv_2017");
+        assert_eq!(stage, tree);
+        assert_eq!(tree["text"], "logic q;\n");
+        let events = tree["events"].as_array().unwrap();
+        assert_eq!(events[1]["kind"], "define");
+        assert_eq!(events[1]["active"], false);
+        assert_eq!(events[3]["detail"], "inactive directive `timescale`");
+        assert_eq!(events[4]["detail"], "inactive unknown directive `resetall`");
+    }
+
+    #[test]
+    fn a_mid_line_conditional_and_a_commented_endif_keep_every_byte_the_stage_trimmed_one() {
+        // `.5`(b)'s form. The stage trims the white space between `` `endif `` (or `` `else ``) and
+        // the text that follows on the same line (its `rest` is `trim_start`ed before it becomes
+        // the next logical line), so it emits `;` where the source has ` ;`; the tree keeps the
+        // byte. Adjudicated for the tree: the source's bytes, not the scanner's trim.
+        let text = "`define X\nx `ifdef X y `endif ;\n`ifdef X\n`endif // X\nlogic q;\n";
+        let (stage, tree) = both(text, "sv_2017");
+        assert_eq!(tree["text"], "x  y  ;\nlogic q;\n");
+        assert_eq!(stage["text"], "x  y ;\nlogic q;\n", "the stage's lost byte, pinned so a change is seen");
+        assert_eq!(stage["events"], tree["events"]);
+        assert_eq!(stage["diagnostics"], tree["diagnostics"]);
+        assert_eq!(tree["source_map"].as_array().unwrap().len(), 3 + 1, "x, y, ; and the last line");
+    }
+
+    #[test]
+    fn a_macro_usage_condition_is_expanded_under_1800_2023_and_read_as_written_under_2017() {
+        let text = "`define M(x) A\n`define A\n`ifdef `M(1)\nlogic y;\n`endif\n";
+        let (stage, tree) = both(text, "sv_2023");
+        assert_eq!(stage, tree);
+        assert!(tree["text"].as_str().unwrap().contains("logic y;"));
+        let (stage17, tree17) = both(text, "sv_2017");
+        assert_eq!(stage17, tree17);
+        assert!(!tree17["text"].as_str().unwrap().contains("logic y;"), "2017 reads the usage as an (undefined) symbol");
+    }
+
+    #[test]
+    fn an_ifdef_expression_is_evaluated_under_1800_2023_where_the_stage_read_a_symbol() {
+        // `.5`(y): the stage reads `(A && !B)` as one undefined symbol; the grammar yields the
+        // expression under sv_2023 and the tree evaluates it — an adjudicated mover
+        let text = "`define A\n`ifdef (A && !B)\nlogic y;\n`endif\n`ifdef (B || !A)\nlogic n;\n`endif\n`ifdef (A -> B)\nlogic imp;\n`endif\n`ifdef (A <-> A)\nlogic iff;\n`endif\n`ifndef (A)\nlogic nn;\n`elsif (!A)\nlogic ne;\n`else\nlogic ee;\n`endif\n";
+        let tree = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2023")).expect("tree");
+        assert_eq!(tree.text, "logic y;\nlogic iff;\nlogic ee;\n");
+        let stage = preprocess_str("t.sv", text, &ctx(Engine::Stage, "sv_2023")).expect("stage");
+        assert_ne!(stage.text, tree.text, "the stage's reading of a parenthesized condition is the `.5`(y) finding");
+        assert_eq!(tree.events[1].detail, "(A && !B)", "the event names the condition as written");
+    }
+
+    #[test]
+    fn a_parenthesized_condition_outside_1800_2023_is_refused_by_the_grammar() {
+        // `.5`(y): 1800-2017 §22.6 takes a text_macro_identifier; the grammar yields the expression
+        // under the 2023 profiles only, so the tree refuses where the stage accepted
+        let refused = preprocess_str("t.sv", "`ifdef (A)\nlogic a;\n`endif\n", &ctx(Engine::Tree, "sv_2017")).expect_err("refused");
+        assert!(refused.message.contains("rejects 't.sv' at byte"), "{}", refused.message);
+        assert!(preprocess_str("t.sv", "`ifdef (A)\nlogic a;\n`endif\n", &ctx(Engine::Stage, "sv_2017")).is_ok());
+    }
+
+    #[test]
+    fn a_malformed_directive_in_a_live_group_is_refused_with_its_clause_and_skipped_in_an_ignored_one() {
+        let refused = preprocess_str("t.sv", "`define A\n`ifdef A\n`timescale 1ns\n`endif\n", &ctx(Engine::Tree, "sv_2017")).expect_err("live");
+        assert!(refused.message.contains("§22.7") && refused.message.contains("malformed `timescale"), "{}", refused.message);
+        assert_eq!(refused.line, Some(3));
+        let (stage, tree) = both("`ifdef A\n`timescale 1ns\n`endif\n", "sv_2017");
+        assert_eq!(stage, tree, "ignored: the stage's inactive arm by keyword");
+        assert_eq!(tree["events"][1]["detail"], "inactive directive `timescale`");
+    }
+
+    #[test]
+    fn an_ignored_group_is_still_lexed_by_the_grammar() {
+        // `.5`(x): IEEE 1800-2017 §22.6 — an ignored group "shall still follow the SystemVerilog
+        // lexical conventions"; the stage skips without lexing, the grammar refuses an open string
+        let text = "`ifdef DNE\ninitial $display(\"unterminated);\n`endif\nmodule m; endmodule\n";
+        assert!(preprocess_str("t.sv", text, &ctx(Engine::Stage, "sv_2017")).is_ok(), "the stage passes it");
+        let refused = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017")).expect_err("the grammar refuses it");
+        assert!(refused.message.contains("rejects 't.sv' at byte"), "{}", refused.message);
+    }
+
+    #[test]
+    fn an_unterminated_conditional_is_refused_by_the_grammar() {
+        let refused = preprocess_str("t.sv", "`ifdef A\nlogic a;\n", &ctx(Engine::Tree, "sv_2017")).expect_err("unterminated");
+        assert_eq!(refused.kind, RefusalKind::Other);
+        assert!(refused.message.contains("rejects 't.sv' at byte"), "{}", refused.message);
+    }
+
+    #[test]
+    fn nested_conditionals_with_defines_inside_match_the_stage() {
+        let text = "`ifndef G\n`define G\n`ifdef G\n`define W 4\n`else\n`define W 8\n`endif\n`endif\nlogic [`W-1:0] v;\n";
+        let (stage, tree) = both(text, "sv_2017");
+        assert_eq!(stage, tree);
+        assert!(tree["text"].as_str().unwrap().contains("logic [4-1:0] v;"));
     }
 }

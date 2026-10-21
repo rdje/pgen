@@ -1,5 +1,11 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-10-21 — SVPP-EXPANSION.9.3(b) (`PGEN-SVPP-EXPANSION-0056`): a shaped tree is re-read by its own rules, one piece at a time
+
+- **When the tree keeps no inner spans, drive the grammar's own rules in the grammar's own order.** A conditional's branches came back as words without bytes; rather than re-tokenizing by hand, the walk calls the generated rule functions the branch rule is made of — keyword, condition, tail, newline, group items, the next keyword — each on a fresh parser over the remaining bytes, so every piece returns its span and the reading stays the grammar's. The cost is a parser construction per piece; the gain is no second reader.
+- **A dump's envelope is not a shaped value.** The AST dump prints an identifier as `[[" "], "A"]`, which looks like the shaped envelopes elsewhere; in-process it is an unshaped `Sequence`, and the first run refused every identifier condition. Read the content variant, not the dump's rendering of it.
+- **A divergence the test pins is an adjudication, not a failure.** The stage drops the white space after `` `endif `` before the text that follows; the tree keeps the byte. The test now asserts both readings and names the winner, so the next change to either is seen for what it is.
+
 ## 2026-10-21 — SVPP-EXPANSION.9.3(a) (`PGEN-SVPP-EXPANSION-0055`): a shaped node is a leaf, the carrier keeps words and the span keeps bytes
 
 - **A shaped node is a leaf.** A rule with a return annotation hands back its shaped value and drops its children's nodes, so "every node carries its span" is true of the nodes you hold and false of the ones you never receive: the root's `items` had no spans at all. The expander drives the item rule itself, one `parse_pp_item` per item, and each node it is handed carries its span. Read the generated code at the first `ParseContent::Shaped(` before designing a walk over a shaped tree.
