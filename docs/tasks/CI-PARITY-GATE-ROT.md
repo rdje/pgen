@@ -6439,3 +6439,16 @@ asserting it is affordable; (d) state the honest bound: this closes the *reporti
   green at 21:19, `lib-unit-test-gate` green at 21:44 (27 min) — five of five hosted jobs. The hosted doctrine gate is GREEN — the first fully green hosted doctrine run of the three read
   since `.121`. `.120`(a) is satisfied; every later push's hosted run is read at cadence, and `.120`(b) /
   `.119`(c) stand.
+- **Read (2026-10-21, 08:14–08:58).** Push-mirror run 12 (`run.DTGIir`, started 01:59:59 on `1173ff102`, 6 h 14 min,
+  `rust/target/svpp9/ci_gate12.log`): 12 replayed jobs `ok`, the run dir removed on success, `CI-GATE rc=0`, the guard's
+  marker written and read (`OPS-MEMSAFE.6`, the third full-run marker — the episode rule's first firing) — GREEN; pushed
+  `2abfaf026..1173ff102` (`-0128`, `-0053`) to `origin/main` at 08:14:42. `.120`(a)'s read, the hosted run of `1173ff102`:
+  `memory-architecture-gate` (run `39554228432`, 06:14:44–06:16:04 UTC, `rust/target/svpp9/hosted/run_39554228432.log`)
+  **`doctrines: ALL 47 enforced doctrines PASS`** — the 47th, `SVPP-EXPANSION-CONTRACT-CURRENCY`, green on the runner at
+  its first hosted evaluation; `branch-protection-contract-gate` green at 06:15:01, `fixed-point-gate` 06:15:42,
+  `mdbook-docs-gate` 06:16:23, `lib-unit-test-gate` 06:37:08 (22 min, `hosted/watch_39554228469.log`) — five of five hosted
+  jobs, the second fully green hosted run in a row. The runner ran `Image: ubuntu-24.04` and annotated the jobs: *"The
+  ubuntu-latest label will migrate to Ubuntu 26 beginning October 19, 2026"* — the next hosted reads watch for the image
+  change (a collation, tool or version difference would surface there first; `.120`(a) stays at cadence, `.120`(b) /
+  `.119`(c) stand). `abda418fa` (`-0054`, docs only) and this record were committed after run 12's export and wait for
+  run 13 before the next push.

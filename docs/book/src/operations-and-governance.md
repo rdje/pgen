@@ -81,6 +81,16 @@ the host swapped out at up to 14 264 pages/s in six isolated 5 s samples while t
 episode rule attributes nothing to it, so the marker names no unowned process; recording the
 largest unowned process at the peak sample itself is the next change to the guard
 (`OPS-MEMSAFE.6`(f)). The reading says again what the incident said: the job was not the cause.
+The next run through the target (run 12, 2026-10-21, 6 h 14 min, green) read differently in one
+respect: among its twelve pressure samples were three pairs of consecutive samples, all during the
+last job, and the episode rule named the largest process outside the job's tree each time — a
+session process of 230 MB, a Python process of 1 047 MB, a session process of 417 MB — while the
+tree held 34 to 40 % of its budget and the host had 43 to 51 % free. No single process held much
+memory while the host swapped. That run's peak sample, 18 165 pages/s with the tree at 15 %, was
+again a lone burst, so the process the marker names belongs to the last episode and not to the
+peak, and the marker does not yet say which sample each field came from; that is the second half
+of the same change. The tree itself peaked at 11 231 MB, 91 % of the 12 288 MB budget and above
+the 10 943 MB the budget was derived from, with 1 057 MB of headroom left.
 
 ⛔ **The guard was not the only supervisor on the host, and the other one had a lower line**
 (re-measured 2026-10-20, `OPS-MEMSAFE.6`: that launchd job, `com.user.memwatch`, is no longer
