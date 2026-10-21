@@ -11,7 +11,7 @@ use super::super::preprocessor::{
     IncludePathPolicy, MacroRedefinitionPolicy, PreprocessorEventKind, PreprocessorState, RefusalKind, RefusalSite,
     contains_line_start_backtick, define_leaves_block_comment_open, expand_builtin_macro,
     expand_directive_argument, expand_macros_in_text, has_unclosed_function_macro_invocation,
-    line_has_continuation, macro_text_leaves_string_open, parse_define_directive,
+    define_formal_list_unclosed, line_has_continuation, macro_text_leaves_string_open, parse_define_directive,
     parse_directive_line, parse_include_directive, parse_line_directive, parse_macro_name_token,
     preprocess_file_internal, protect_pragma_has_keyword, reads_1800_2023, resolve_include_path,
     split_lines_preserve_terminator, strip_line_continuation,
@@ -21,7 +21,7 @@ use super::refusal;
 use crate::ast_pipeline::{NodeArena, ParseContent, PgenValue, runtime_logger_box};
 use crate::generated_parsers::systemverilog_preprocessor::SystemverilogPreprocessorParser;
 use anyhow::{Context, Result};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
@@ -36,8 +36,10 @@ pub(super) struct Item<'input> {
 }
 
 /// Why the grammar did not tile the content into items.
-#[derive(Debug)]
-pub(super) struct ParseFailure {
+pub(super) struct ParseFailure<'input> {
+    /// The items that DID tile, in order — the walk reads them first, so a refusal the stage would
+    /// raise on an earlier line is raised there, before the failing line is named.
+    pub items: Vec<Item<'input>>,
     /// Where the tiling stopped (the end of the last item read).
     pub at: usize,
     /// The furthest byte the parser reached.
@@ -64,7 +66,7 @@ pub(super) fn parse_items<'input>(
     content: &'input str,
     arena: &'input NodeArena<'input>,
     profile: &str,
-) -> Result<Vec<Item<'input>>, ParseFailure> {
+) -> Result<Vec<Item<'input>>, ParseFailure<'input>> {
     let mut parser =
         SystemverilogPreprocessorParser::new(content, arena, runtime_logger_box("svpp.expander"));
     parser.set_grammar_profile(Some(profile));
@@ -77,6 +79,7 @@ pub(super) fn parse_items<'input>(
                 let end = node.span.end as usize;
                 if start != at || end <= start {
                     return Err(ParseFailure {
+                        items,
                         at,
                         furthest: parser.furthest_position(),
                         message: format!(
@@ -87,6 +90,7 @@ pub(super) fn parse_items<'input>(
                 }
                 let ParseContent::Shaped(value) = node.content else {
                     return Err(ParseFailure {
+                        items,
                         at,
                         furthest: parser.furthest_position(),
                         message: "pp_item yielded no shaped value".to_string(),
@@ -117,6 +121,7 @@ pub(super) fn parse_items<'input>(
                     break;
                 }
                 return Err(ParseFailure {
+                    items,
                     at,
                     furthest: parser.furthest_position(),
                     message: err.to_string(),
@@ -197,23 +202,6 @@ pub(super) fn join_physical_lines(text: &str, lrm_2023: bool) -> String {
         }
     }
     joined
-}
-
-/// A kind this sub-slice does not read: refused by name, with the sub-slice that brings it.
-fn deferred(file_path: &Path, line_no: usize, kind: &str, slice: &str) -> anyhow::Error {
-    refusal(
-        RefusalKind::Other,
-        Some(file_path),
-        Some(line_no),
-        format!(
-            "expander=tree does not read `{}` items before SVPP-EXPANSION.9.3{} — {}:{} holds \
-             one; expander=stage (the default) reads it",
-            kind,
-            slice,
-            file_path.display(),
-            line_no
-        ),
-    )
 }
 
 /// The stage's passthrough of a directive line: expanded, one event with `detail`, one chunk.
@@ -498,26 +486,28 @@ pub(super) fn expand_text(
     })?;
     let lines = Lines::new(content);
     let arena = NodeArena::new();
-    let items = parse_items(content, &arena, profile).map_err(|failure| {
-        let line = line_base.unwrap_or_else(|| lines.line_of(failure.furthest));
-        refusal(
-            RefusalKind::Other,
-            Some(file_path),
-            Some(line),
-            format!(
-                "expander=tree: the systemverilog_preprocessor grammar (profile {}) rejects \
-                 '{}' at byte {} (line {}, column {}; the items tiled {} bytes): {} — \
-                 expander=stage (the default) reads this file by its own rules",
+    let items = match parse_items(content, &arena, profile) {
+        Ok(items) => items,
+        Err(failure) => {
+            // the stage refuses in LINE ORDER: the items that tiled are walked first (a define the
+            // stage would refuse, an include it cannot find, …), then the failing line is read
+            let prefix = Walk {
+                content,
+                arena: &arena,
+                lines: &lines,
                 profile,
-                file_path.display(),
-                failure.furthest,
-                lines.line_of(failure.furthest),
-                lines.column_of(failure.furthest),
-                failure.at,
-                failure.message
-            ),
-        )
-    })?;
+                file_path,
+                depth,
+                line_base,
+                line_override: RefCell::new(None),
+                protected_depth: Cell::new(0),
+            };
+            walk_items(state, &prefix, &failure.items, true)?;
+            let stop_line = line_base.unwrap_or_else(|| lines.line_of(failure.at));
+            clause_bearing_refusal(state, content, failure.at, file_path, stop_line)?;
+            return Err(grammar_refusal(content, &lines, profile, file_path, line_base, &failure));
+        }
+    };
     let walk = Walk {
         content,
         arena: &arena,
@@ -527,8 +517,135 @@ pub(super) fn expand_text(
         depth,
         line_base,
         line_override: RefCell::new(None),
+        protected_depth: Cell::new(0),
     };
-    walk_items(state, &walk, &items, true)
+    walk_items(state, &walk, &items, true)?;
+    if walk.protected_depth.get() > 0 {
+        return Err(refusal(
+            RefusalKind::UnterminatedProtectedEnvelope,
+            Some(file_path),
+            None,
+            format!(
+                "E_SVPP_UNTERMINATED_PROTECTED_ENVELOPE in {}: a `pragma protect begin_protected has no \
+                 matching end_protected — IEEE 1800-2017 §34.3: \"The end_protected pragma expression … \
+                 shall be associated with the most recent begin_protected that has not already been closed\"",
+                file_path.display()
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// The grammar's own refusal of a file: the profile, the byte, the line and column, how far the items
+/// tiled, and the parser's message — after the clause-bearing readers found nothing to name.
+fn grammar_refusal(
+    content: &str,
+    lines: &Lines,
+    profile: &str,
+    file_path: &Path,
+    line_base: Option<usize>,
+    failure: &ParseFailure<'_>,
+) -> anyhow::Error {
+    let _ = content;
+    let line = line_base.unwrap_or_else(|| lines.line_of(failure.furthest));
+    refusal(
+        RefusalKind::Other,
+        Some(file_path),
+        Some(line),
+        format!(
+            "expander=tree: the systemverilog_preprocessor grammar (profile {}) rejects \
+             '{}' at byte {} (line {}, column {}; the items tiled {} bytes): {} — \
+             expander=stage (the default) reads this file by its own rules",
+            profile,
+            file_path.display(),
+            failure.furthest,
+            lines.line_of(failure.furthest),
+            lines.column_of(failure.furthest),
+            failure.at,
+            failure.message
+        ),
+    )
+}
+
+/// The stage's collection of a `` `define ``'s physical lines — its continuation, formal-list and
+/// 1800-2023 block-comment rules — used on the REFUSAL path only: when the grammar rejects a file at
+/// a line that opens a define, the stage's own reader names the clause the line breaks.
+fn collect_define(content: &str, at: usize, lrm_2023: bool) -> String {
+    let lines = split_lines_preserve_terminator(&content[at..]);
+    let mut raw = lines.first().cloned().unwrap_or_default();
+    let mut index = 0usize;
+    loop {
+        if define_formal_list_unclosed(&raw) && index + 1 < lines.len() {
+            raw = format!("{}\n{}", raw.trim_end_matches(['\r', '\n']), lines[index + 1]);
+            index += 1;
+            continue;
+        }
+        if line_has_continuation(&raw) && index + 1 < lines.len() {
+            let stripped = strip_line_continuation(&raw).to_string();
+            let joiner = if lrm_2023 && macro_text_leaves_string_open(&stripped) { "" } else { "\n" };
+            raw = format!("{}{}{}", stripped, joiner, lines[index + 1]);
+            index += 1;
+            continue;
+        }
+        if lrm_2023 && define_leaves_block_comment_open(&raw) && index + 1 < lines.len() {
+            raw = format!("{}\n{}", raw.trim_end_matches(['\r', '\n']), lines[index + 1]);
+            index += 1;
+            continue;
+        }
+        break;
+    }
+    raw
+}
+
+/// A line the grammar rejected at the top level, read by the stage's own readers so the refusal
+/// names the CLAUSE where the stage would: a malformed `` `define `` through the stage's define reader
+/// (the 1800-2017 open-comment refusal first, as the stage orders them), then the stage's post-pass
+/// over the output — a stray macro-string or paste token, an undefined usage — over this one line.
+/// `Ok(())` means none of them refuses it, and the caller names the byte.
+fn clause_bearing_refusal(
+    state: &mut PreprocessorState,
+    content: &str,
+    at: usize,
+    file_path: &Path,
+    line_no: usize,
+) -> Result<()> {
+    let lrm_2023 = reads_1800_2023(&state.config);
+    let line_end = content[at..].find('\n').map(|k| at + k + 1).unwrap_or(content.len());
+    let first = &content[at..line_end];
+    let trimmed = first.trim_start_matches([' ', '\t']);
+    if let Some(("define", _)) = parse_directive_line(trimmed) {
+        let joined = collect_define(content, at, lrm_2023);
+        if !lrm_2023 && define_leaves_block_comment_open(&joined) {
+            return Err(refusal(
+                RefusalKind::DefineMalformed,
+                Some(file_path),
+                Some(line_no),
+                format!(
+                    "invalid `define directive at {}:{}: a block comment opened in the macro text is \
+                     not closed before the text ends (IEEE 1800-2017 §22.5.1: the first newline not \
+                     preceded by a backslash ends the macro text, and the text \"shall not be split \
+                     across\" a comment; IEEE 1800-2023 §22.5.1 lets a block comment carry the text \
+                     across its newlines — that reading is selected by --profile sv_2023)",
+                    file_path.display(),
+                    line_no
+                ),
+            ));
+        }
+        if let Some((_, rest)) = parse_directive_line(joined.trim_start_matches([' ', '\t'])) {
+            parse_define_directive(rest, lrm_2023, version_for_profile(state.config.parse_profile.as_deref()))
+                .map(|_| ())
+                .with_context(|| {
+                    RefusalSite::new(
+                        RefusalKind::DefineMalformed,
+                        file_path,
+                        Some(line_no),
+                        format!("invalid `define directive at {}:{}", file_path.display(), line_no),
+                    )
+                })?;
+        }
+    }
+    state.append_output_chunk(first, file_path, line_no, 1, first.chars().count().max(1));
+    state.refuse_unresolved_backticks()
 }
 
 /// What a walk carries besides the state: the content and its line table, the arena the parsers
@@ -545,6 +662,9 @@ pub(super) struct Walk<'input, 'a> {
     /// FOLLOWING physical lines — (named file, number for the first of them, that line's number);
     /// one per walk, as the stage keeps one per `preprocess_text_internal`.
     pub line_override: RefCell<Option<(PathBuf, usize, usize)>>,
+    /// `SVPP-EXPANSION.6b.5`(d): the nesting depth of IEEE 1800-2017 §34 protected envelopes being
+    /// consumed — inside one, every item is the envelope's until the `end_protected` that closes it.
+    pub protected_depth: Cell<usize>,
 }
 
 impl Walk<'_, '_> {
@@ -589,6 +709,25 @@ pub(super) fn walk_items(
         let line_no = walk.line_base.unwrap_or_else(|| walk.lines.line_of(item.range.start));
         let raw = &content[item.range.clone()];
         let trimmed = raw.trim_start_matches([' ', '\t']);
+        // `SVPP-EXPANSION.6b.5`(d): inside a §34 protected envelope every item is the envelope's,
+        // consumed until the `pragma protect … end_protected` that closes it; the payload is not
+        // source text until decrypted, and this stage does not decrypt
+        if walk.protected_depth.get() > 0 {
+            if item.kind == "pragma"
+                && let Some(("pragma", rest)) = parse_directive_line(trimmed)
+            {
+                if protect_pragma_has_keyword(rest, "end_protected") {
+                    walk.protected_depth.set(walk.protected_depth.get() - 1);
+                    if walk.protected_depth.get() == 0 {
+                        state.push_event(PreprocessorEventKind::ProtectedEnvelope, file_path, line_no, active, "end_protected".to_string());
+                    }
+                } else if protect_pragma_has_keyword(rest, "begin_protected") {
+                    walk.protected_depth.set(walk.protected_depth.get() + 1);
+                }
+            }
+            index += 1;
+            continue;
+        }
         match item.kind {
             "non_directive_line" | "blank_line" => {
                 // the stage's `directive_parse`: a line opening with a backtick word that is neither
@@ -642,7 +781,10 @@ pub(super) fn walk_items(
                     None => skipped(state, line_no, "inactive branch".to_string()),
                 }
             }
-            "resetall" | "undefineall" | "unconnected_drive" | "nounconnected_drive" => {
+            // `SVPP-EXPANSION.8`: a keyword region is rendered by the stage's pass over the EXPANDED text
+            // (`render_keyword_regions`, after the walk), so its two directives pass through as the stage
+            // passes every directive it does not consume
+            "resetall" | "undefineall" | "unconnected_drive" | "nounconnected_drive" | "begin_keywords" | "end_keywords" => {
                 match parse_directive_line(trimmed) {
                     Some((directive, _)) if active => {
                         passthrough(state, walk, raw, file_path, line_no, format!("unknown directive `{}`", directive))?
@@ -655,7 +797,13 @@ pub(super) fn walk_items(
             "pragma" => match parse_directive_line(trimmed) {
                 Some((directive, rest)) => {
                     if protect_pragma_has_keyword(rest, "begin_protected") {
-                        return Err(deferred(file_path, line_no, "pragma protect begin_protected", "(d)"));
+                        // the envelope opens on this line (§34.3); the stage sets the depth to ONE
+                        if active {
+                            walk.protected_depth.set(1);
+                        }
+                        state.push_event(PreprocessorEventKind::ProtectedEnvelope, file_path, line_no, active, "begin_protected".to_string());
+                        index += 1;
+                        continue;
                     }
                     if active {
                         passthrough(state, walk, raw, file_path, line_no, format!("unknown directive `{}`", directive))?
@@ -718,7 +866,6 @@ pub(super) fn walk_items(
                 None if active => plain_line(state, walk, raw, file_path, line_no, depth)?,
                 None => skipped(state, line_no, "inactive branch".to_string()),
             },
-            "begin_keywords" | "end_keywords" => return Err(deferred(file_path, line_no, item.kind, "(d)")),
             other => {
                 return Err(refusal(
                     RefusalKind::Other,
@@ -877,16 +1024,64 @@ mod tests {
     // ── RED-first: the refusals of this sub-slice, by name ──────────────────────────────────
 
     #[test]
-    fn a_kind_this_sub_slice_does_not_read_is_refused_by_name_with_its_sub_slice() {
-        for (text, kind, slice) in [
-            ("`begin_keywords \"1800-2017\"\n`end_keywords\n", "begin_keywords", "(d)"),
-            ("`pragma protect begin_protected\n", "pragma protect begin_protected", "(d)"),
+    fn every_item_kind_the_grammar_yields_is_read_and_matches_the_stage() {
+        // (d): no kind is deferred any more — one file with all eighteen
+        let provider = Arc::new(MemoryFileProvider::new().with_file("inc.svh", b"logic inc;\n".to_vec()));
+        let text = "`define A 1\n`undef A\n`include \"inc.svh\"\n`timescale 1ns/1ps\n`default_nettype none\n`celldefine\n`endcelldefine\n`resetall\n`undefineall\n`unconnected_drive pull1\n`nounconnected_drive\n`pragma once\n`line 7 \"f.sv\" 0\n`begin_keywords \"1364-2001\"\nreg logic;\n`end_keywords\n`ifdef Z\n`elsif Y\n`else\nlogic e;\n`endif\nlogic q;\n\n";
+        let (stage, tree, out) = both_with(text, "sv_2017", provider);
+        assert_eq!(stage, tree);
+        assert!(out.text.contains("reg \\logic ;") && out.text.contains("logic inc;") && out.text.contains("logic e;"), "{}", out.text);
+    }
+
+    // ── (d): keyword regions, protected envelopes, the clause on a top-level refusal ─────────
+
+    #[test]
+    fn keyword_regions_are_rendered_by_the_stages_pass_under_both_readers() {
+        let text = "`begin_keywords \"1364-2001\"\nmodule top;\n  reg [63:0] logic;\nendmodule\n`end_keywords\nlogic after;\n";
+        let (stage, tree) = both(text, "sv_2017");
+        assert_eq!(stage, tree);
+        assert!(tree["text"].as_str().unwrap().contains("reg [63:0] \\logic ;"));
+        let ctx_for = |engine| ctx(engine, "sv_2017");
+        let stage = preprocess_str("t.sv", "`end_keywords\n", &ctx_for(Engine::Stage)).expect_err("unmatched");
+        let tree = preprocess_str("t.sv", "`end_keywords\n", &ctx_for(Engine::Tree)).expect_err("unmatched");
+        assert_eq!((stage.kind, &stage.message), (tree.kind, &tree.message));
+    }
+
+    #[test]
+    fn a_protected_envelope_is_consumed_as_opaque_under_both_readers() {
+        let text = "module top;\n`pragma protect encoding=(enctype=\"raw\")\n`pragma protect data_method=\"x\", begin_protected\nsecret line;\n`pragma protect begin_protected\n`ifdef INSIDE\ndeeper;\n`endif\n`pragma protect end_protected\nstill secret;\n`pragma protect end_protected\n`pragma reset protect\nendmodule\n";
+        let (stage, tree) = both(text, "sv_2017");
+        assert_eq!(stage, tree);
+        let out = tree["text"].as_str().unwrap();
+        assert!(!out.contains("secret") && !out.contains("deeper") && out.contains("`pragma reset protect") && out.contains("endmodule"), "{}", out);
+        let envelopes = tree["events"].as_array().unwrap().iter().filter(|e| e["kind"] == "protected_envelope").count();
+        assert_eq!(envelopes, 2, "begin and the matching end");
+        let (stage_i, tree_i) = both("`ifdef NOPE\n`pragma protect begin_protected\n`endif\nlogic q;\n", "sv_2017");
+        assert_eq!(stage_i, tree_i, "an inactive begin opens nothing and is recorded");
+        assert_eq!(tree_i["text"], "logic q;\n");
+        let ctx_for = |engine| ctx(engine, "sv_2017");
+        let stage = preprocess_str("t.sv", "`pragma protect begin_protected\nx\n", &ctx_for(Engine::Stage)).expect_err("unterminated");
+        let tree = preprocess_str("t.sv", "`pragma protect begin_protected\nx\n", &ctx_for(Engine::Tree)).expect_err("unterminated");
+        assert_eq!(stage.kind, RefusalKind::UnterminatedProtectedEnvelope);
+        assert_eq!((stage.kind, &stage.message), (tree.kind, &tree.message));
+    }
+
+    #[test]
+    fn a_top_level_line_the_grammar_rejects_is_refused_with_the_stages_clause() {
+        // (a) owed it: the grammar has no top-level `malformed_directive`, so the stage's own readers
+        // name the clause before the byte is named
+        let ctx_for = |engine| ctx(engine, "sv_2017");
+        for text in [
+            "`define define 1\n",
+            "`define first_half \"start of string\n",
+            "`define M(a /* c */) a\n",
+            "`define X /* open\nlogic a;\n",
+            "logic a;\n`define __FILE__ 1\n",
+            "logic a;\n`\" stray\n",
         ] {
-            let refused = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017")).expect_err(kind);
-            assert_eq!(refused.kind, RefusalKind::Other, "{}", refused.message);
-            assert!(refused.message.contains(&format!("`{}` items before SVPP-EXPANSION.9.3{}", kind, slice)), "{}", refused.message);
-            assert_eq!(refused.file.as_deref(), Some("t.sv"));
-            assert_eq!(refused.line, Some(1));
+            let stage = preprocess_str("t.sv", text, &ctx_for(Engine::Stage)).expect_err("stage refuses");
+            let tree = preprocess_str("t.sv", text, &ctx_for(Engine::Tree)).expect_err("tree refuses");
+            assert_eq!((stage.kind, &stage.message, stage.line), (tree.kind, &tree.message, tree.line), "{:?}", text);
         }
     }
 

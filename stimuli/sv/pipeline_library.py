@@ -41,6 +41,13 @@ import pathlib
 import re
 import shutil
 import subprocess
+
+
+def stage_opt_flags():
+    """SVPP-EXPANSION.9.3: `PGEN_PIPELINE_STAGE_OPTS` (space-separated KEY=VALUE) as `--stage-opt` flags — the
+    lane's own knob, read here too so the library pass reads under the same reader as every row."""
+    import os
+    return [flag for opt in os.environ.get("PGEN_PIPELINE_STAGE_OPTS", "").split() for flag in ("--stage-opt", opt)]
 import sys
 import time
 
@@ -71,7 +78,7 @@ def expansion(ast_pipeline: pathlib.Path, rel: str, flags: list[str], timeout_s:
               source_map: pathlib.Path | None = None) -> tuple[str | None, list[str]]:
     """(the preprocessed text — the unit the parser sees — or None when the preprocessor refuses,
     the distinct repo-relative files the text came from, in first-appearance order)."""
-    cmd = [str(ast_pipeline), rel, "--preprocess", "systemverilog", *flags]
+    cmd = [str(ast_pipeline), rel, "--preprocess", "systemverilog", *flags, *stage_opt_flags()]
     if source_map is not None:
         cmd += ["--source-map-json", str(source_map)]
     try:
@@ -200,7 +207,7 @@ def main() -> int:
         suite, names = files[rel]
         out_dir = work / f"{k:04d}"
         out_dir.mkdir()
-        cmd = [str(probe), "--parse", "systemverilog", rel, "--profile", args.profile, "--preprocess", *flags_of[rel],
+        cmd = [str(probe), "--parse", "systemverilog", rel, "--profile", args.profile, "--preprocess", *flags_of[rel], *stage_opt_flags(),
                "--lib-in", str(lib), "--lib-out", str(out_dir)]
         t0 = time.monotonic()
         try:

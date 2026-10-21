@@ -1,5 +1,12 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-10-21 — SVPP-EXPANSION.9.3(d) part 1 (`PGEN-SVPP-EXPANSION-0058`): a refusal without a clause is read again by the readers that have one
+
+- **When the grammar can only say where, the readers that know why run over that line.** A top-level malformed define is a tiling failure to the grammar; the stage's define reader and its backtick post-pass name the clause. Running them over the one line the tiling stopped at gives the tree the stage's refusal, kind, message and line — the retired recognizer is not revived, its error readers are reused on the error path only.
+- **Refuse in the stage's order: walk what tiled before naming what did not.** The grammar tiles the whole file before the walk, so a failure at line 6 was being named while a define the stage would have refused at line 4 sat unread; the walk now reads the tiled prefix first, and the first refusal is the stage's.
+- **A pass that reads the output needs no arm in the reader.** Keyword regions are rendered over the expanded text after the walk; the tree only has to pass the two directives through as the stage does. Before adding an arm, check what the stage does AFTER its loop.
+- **A knob the measurement needs is a tracked knob.** The lane could not read under the tree without a way to pass a stage option; `PGEN_PIPELINE_STAGE_OPTS` on the runner and the library pass is the honest form — not a copied script with the flag hard-coded.
+
 ## 2026-10-21 — SVPP-EXPANSION.9.3(c) (`PGEN-SVPP-EXPANSION-0057`): an effect that outlives its line is walk state, and a recursion goes through the seam that chooses the reader
 
 - **An effect that outlives its line is state of the walk, not of the item.** A `` `line `` changes what every later expansion reports; the stage kept it as a loop local, the tree keeps it on the walk (`RefCell` across the recursion into groups) and asks for it at every expansion site. The site is one function; forgetting it anywhere is a wrong `__LINE__` the stage comparison catches.

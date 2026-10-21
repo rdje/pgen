@@ -38,6 +38,9 @@
 #                            the canonical dump)
 #   PGEN_PIPELINE_MAX_FILES  cap for a smoke run (0 = all)
 #   PGEN_PIPELINE_PROFILE    the edition every row and every package file is read under
+#   PGEN_PIPELINE_STAGE_OPTS  (SVPP-EXPANSION.9.3) stage options for every probe run, space-separated KEY=VALUE
+#                            (`expander=tree` reads every row under the expander over the svpp AST); the
+#                            library pass reads the same variable
 #                            (SV-CORPUS-GRAD.38): `sv_2017` (default — the PRIMARY reading, the one the
 #                            verdict-coverage tuple is defined over), `sv_2023` (the second reading:
 #                            its dump, library and membership table carry the `_sv2023` suffix, so the
@@ -56,6 +59,7 @@ PROBE="${PGEN_PARSE_PROBE_BIN:-rust/target/release/parseability_probe}"
 TIMEOUT_S="${PGEN_PIPELINE_TIMEOUT_S:-60}"
 JOBS="${PGEN_PIPELINE_JOBS:-8}"
 PROFILE="${PGEN_PIPELINE_PROFILE:-sv_2017}"
+STAGE_OPTS="${PGEN_PIPELINE_STAGE_OPTS:-}"
 case "$PROFILE" in
   sv_2017) PROFILE_SUFFIX="" ;;
   sv_2023) PROFILE_SUFFIX="_sv2023" ;;
@@ -104,7 +108,7 @@ suite_root() {
 suite_of() {  # the raw lane's own mapping, so the two lanes join on the suite column
   printf '%s' "$1" | sed -E 's#.*/subs/([^/]+)/.*#\1#; s#.*/stimuli/sv/uvm/.*#uvm-core#'
 }
-export ROOT PROBE TIMEOUT_S PROFILE
+export ROOT PROBE TIMEOUT_S PROFILE STAGE_OPTS
 export -f suite_of
 
 # milliseconds without a subprocess (the raw lane's helper): bash 5's EPOCHREALTIME, else seconds
@@ -125,6 +129,7 @@ parse_one() {
   rel="${f#"$ROOT"/}"
   local -a args=()
   while IFS=$'\t' read -r flag value; do [ -n "$flag" ] && args+=("$flag" "$value"); done < <(context_args "$suite" "$rel")
+  local opt; for opt in $STAGE_OPTS; do args+=("--stage-opt" "$opt"); done   # SVPP-EXPANSION.9.3: the reader, among others
   t0="$(_now_ms)"
   err="$(timeout "$TIMEOUT_S" "$PROBE" --parse systemverilog "$f" --profile "$PROFILE" --preprocess "${args[@]}" 2>&1 >/dev/null)"
   rc=$?
@@ -134,6 +139,7 @@ parse_one() {
     local reason="${err#*failed to preprocess: }"; reason="${reason%%$'\n'*}"; reason="${reason//$'\t'/ }"
     local -a args2=()
     while IFS=$'\t' read -r flag value; do [ -n "$flag" ] && args2+=("$flag" "$value"); done < <(PGEN_PIPELINE_NO_FRAGMENTS=1 context_args "$suite" "$rel")
+    for opt in $STAGE_OPTS; do args2+=("--stage-opt" "$opt"); done
     err="$(timeout "$TIMEOUT_S" "$PROBE" --parse systemverilog "$f" --profile "$PROFILE" --preprocess "${args2[@]}" 2>&1 >/dev/null)"
     rc=$?
     printf '%s\t%s\t%s\n' "$suite" "$rel" "${reason:0:240}" >> "$FALLBACKS"

@@ -84,9 +84,10 @@ pub(super) fn read_conditional<'input>(
     arena: &'input NodeArena<'input>,
     range: Range<usize>,
     profile: &str,
-) -> Result<Conditional<'input>, ParseFailure> {
+) -> Result<Conditional<'input>, ParseFailure<'input>> {
     let end = range.end;
     let fail = |at: usize, what: &str| ParseFailure {
+        items: Vec::new(),
         at,
         furthest: at,
         message: format!("the conditional's {} did not re-read at byte {}", what, at),

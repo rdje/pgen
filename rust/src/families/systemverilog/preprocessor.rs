@@ -1071,7 +1071,7 @@ impl PreprocessorState {
     /// one; and a backtick before white space, a line end, the end of the text, a digit or punctuation begins
     /// neither a directive (§22.2) nor a usage (Syntax 22-3) and is refused — through 1.0.251 it reached the
     /// parser, which accepted it as the same opaque line.
-    fn refuse_unresolved_backticks(&self) -> Result<()> {
+    pub(super) fn refuse_unresolved_backticks(&self) -> Result<()> {
         if self.config.undefined_macro_policy == UndefinedMacroPolicy::Keep {
             return Ok(());
         }
@@ -2470,7 +2470,7 @@ fn remainder_as_pending(remainder: &str) -> Option<String> {
 }
 
 /// `SVPP-EXPANSION.5`(a): does this `` `define `` line open a formal-argument list it has not closed?
-fn define_formal_list_unclosed(line: &str) -> bool {
+pub(super) fn define_formal_list_unclosed(line: &str) -> bool {
     let trimmed = line.trim_start_matches([' ', '\t']);
     let Some(rest) = trimmed.strip_prefix("`define") else {
         return false;

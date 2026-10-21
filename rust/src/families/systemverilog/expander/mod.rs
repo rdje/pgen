@@ -13,8 +13,9 @@
 //! groups, the three condition shapes, a `malformed_directive` inside a group, liveness on every
 //! event). Sub-slice (c) — `include` (the provider, the stage's resolver, the file entered at
 //! `depth + 1` by the configured reader) and `line` (the override every expansion site reads).
-//! Every other item kind — `begin_keywords` / `end_keywords` and a protecting `pragma` ((d)) — is
-//! REFUSED by name with the sub-slice that brings it, never silently skipped.
+//! Sub-slice (d) part 1 — keyword regions (the stage's pass renders them after the walk),
+//! protected envelopes (walk state), every pragma, and the stage's clause on a top-level line the
+//! grammar rejects. No item kind is refused by name any more.
 //!
 //! How the items are read, and why (measured 2026-10-21, `SVPP-EXPANSION.9.3`(a)):
 //! - A rule with a return annotation yields a node whose content is the SHAPED value and whose
