@@ -1,5 +1,10 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-10-22 — SVPP-EXPANSION.9.3(d) part 3 (`PGEN-SVPP-EXPANSION-0061`): stop a guarded chain by signalling the guard
+
+- **The guard owns what it watches only while it is the one stopping.** I stopped the overnight chain at a step boundary by killing the guarded child; the guard saw a normal exit (143) and completed without touching the tree, and the next step's library pass, started seconds earlier, ran on as an orphan until a census caught it. A chain under the guard is stopped through the guard's pid — the launcher should print it — and a "stop between steps" needs a hook the chain honours, not a watcher racing the next step.
+- **A measured reading is a checkpoint even when the chain is not done.** The lane's result was on disk at the boundary; recording it (the tuple, the transitions, every mover by class and row, the owed adjudication) made the stop a handoff rather than a loss, and the two readings that did not run are listed as owed, not implied.
+
 ## 2026-10-22 — SV-CORPUS-GRAD.13c.2v.22 (`PGEN-SV-CORPUS-GRAD-0473`): a routing is a row in the receiving tree
 
 - **"Routed to X" is a claim about X.** Five grammar findings over four slices each said "routed to `SV-CORPUS-GRAD` (the svpp ledger)" in the sending leaf, and the receiving tree had no row — the next reader of `SV-CORPUS-GRAD` would never have seen them. A routing is written where it will be read: the receiving leaf, with the clause and the measurement, in the same commit as the sentence.

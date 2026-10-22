@@ -3519,6 +3519,42 @@ above; `.9.4` the SV front end on the expander; the (w) – (ac) findings are cl
     sampled sweep under sv_2017 again on the generalized per-line reading and the decided include reading
     (`chain10s.sh`); the cost's mitigation measured; THEN the switch as planned. (The director's word on
     `22.4--include_via_define.sv` came 2026-10-21 — above, `-0060`.)
+  - **Part 3, the sv_2023 reading — MEASURED 2026-10-22 (`PGEN-SVPP-EXPANSION-0061`; docs only).** `overnight.sh`
+    (`tree_readings2.sh` → `chain10b.sh` → `chain10s.sh`), launched 2026-10-21 23:20 through `launch_quiet_long.sh`,
+    waited 5 h 20 min for two foreign CI loops (the host-shared rule) and ran from 04:43 on the scratch probe
+    `6f913813dee7` (HEAD `0cd401c27`; the pinned `0765b2215d92` untouched). The sv_2023 lane ended 09:31:16
+    (`rust/target/svpp93/lane_tree_sv_2023.tsv`, `lane_tree_sv_2023.log`, `compare_sv_2023.txt`; `guard.82380.marker`:
+    17,310 s, peak 6,702 MB, two pressure samples) and the chain was STOPPED there at the director's handoff
+    checkpoint — the sv_2023_tolerant reading and the three sweeps did NOT run. `PIPELINE-LANE: files=16336
+    pass=12739 fail=3052 pp_fail=545 timeout=0 crash=0 wall_s=9518` against the tracked sv_2023 `12751 / 3095 / 490`.
+    Row by row (`compare_lane.py`): pass→pass 12,739, fail→fail 3,052, pp_fail→pp_fail 490; **55 movers, every one a
+    refusal** — 43 `fail`→`pp_fail`: the sv_2017 clause classes again (`` `line `` 10, `` `begin_keywords `` 7, an
+    open string 5, an open block comment 3, `` `pragma `` 3, `` `unconnected_drive `` 3, `` `default_nettype `` 1,
+    `` `timescale `` 1) and the 2023 edition's own — 4 defines refused by the 1800-2023 production (OpenTitan
+    `cip_base_vseq.sv`, `cip_seq_list.sv` and `cip_base_vseq__tl_errors.svh` itself — its `:8` multi-line formal
+    list, the director's open sv_2023_tolerant question — and verilator `t_preproc_def09.v:12`), 4 OpenTitan rows
+    downstream of a unit define the tree refused (`dv_base_reg.sv`, `uart_scoreboard.sv` "used without a complete
+    argument list"; `uart_base_vseq.sv`, `uart_vseq_list.sv` "neither a defined macro"), 2 grammar refusals without a
+    clause (`t_parse_eof_qqq_bad.v`, `t_preproc_eof_qqq_bad.v`: a 1800-2023 triple-quoted string open at the end of
+    the file, §5.9.1); 12 `pass`→`pp_fail`: `.5`(x) ispras `test_19_03_01_2.v`; `.5`(ab) `t_timing_split.v`,
+    `macro_args_empty.sv`; 4 defines refused by the 2023 production — OpenTitan `cip_base_pkg.sv` (through
+    `tl_errors.svh`), sv2v `core/dimensions.v:13`, verilator `t_array_pattern_concat.v:8`, `t_property_until.v:8`;
+    2 downstream OpenTitan rows `dv_base_reg_pkg.sv`, `uart_env_pkg.sv`; 3 grammar refusals without a clause —
+    iverilog `br_gh782b/c/f.v`, the `.5`(aa) multi-line directives under the 2023 line discipline; 7 rows refused by
+    both at a different position or reason (`PragmaProtect/top.sv`, `br_gh782e.v`, sv2v `lex/macro.sv`,
+    `t_pp_defnettype_bad.v`, `t_preproc.v`, `t_preproc_ifexpr.v`, `t_preproc_inc_fn_bad.v`). The
+    `22.4--include_via_define.sv` row is pass→pass (the `-0060` reading holds under sv_2023).
+    **Owed for part 3 (next session)**: (i) the clause pass under `lrm_2023` for the 5 clause-less grammar refusals
+    (a triple-quoted string left open, §5.9.1; the (aa) multi-line directive under the 2023 line discipline, §22.2);
+    (ii) the 8 define rows adjudicated against 1800-2023 §22.5.1 by hand (the multi-line formal list is the director's
+    tolerant question; `dimensions.v:13`, `t_array_pattern_concat.v:8`, `t_property_until.v:8`, `t_preproc_def09.v:12`
+    read line by line) and the 4 OpenTitan rows downstream of them; (iii) the sv_2023_tolerant reading and the three
+    sweeps (`tree_readings2.sh` for the tolerant profile alone, then `chain10b.sh`, `chain10s.sh`); (iv) `.5`(ac) by
+    `rust/target/svpp93/ac/chain_ac.sh` (prepared, RED-first, under the guard). **Instrument note**: the stop was a
+    `kill -TERM` of the GUARDED CHILD (`bash overnight.sh`, pid 82380) and not of the guard — the guard then completed
+    with `exit=143` without terminating the tree it watched (`terminate_tree` runs on the guard's own signal or a
+    breach only), and the tolerant lane's `pipeline_library.py`, started seconds earlier, survived as an orphan until
+    killed by hand two minutes later (the census read 0 after it); routed `OPS-MEMSAFE.6`(g).
 - **The director's open question (placement), the assumption this design builds on — measured at (a)'s commit (above):
   the doctrine refused a `systemverilog` component naming the svpp grammar, and the register now says the SystemVerilog
   family OWNS that grammar.** The expander is a module of
