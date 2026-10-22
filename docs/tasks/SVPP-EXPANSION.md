@@ -3505,7 +3505,14 @@ above; `.9.4` the SV front end on the expander; the (w) – (ac) findings are cl
     that file — the svpp ledger's) and the lane's (the debug probe: the 174-file unit reads in 4.7 s under the release
     probe, 31 s under the debug one) named beside it. No bound was set in advance; the number is read: **the default
     does not flip at this cost** — the switch waits on a measured mitigation (`.121`, the grammar's lever, or a
-    unit-predecessor reading the family keeps once per unit), not on a documented limit.
+    unit-predecessor reading the family keeps once per unit), not on a documented limit. **Sharpened 2026-10-22
+    (`PGEN-SV-CORPUS-GRAD-0473`)**: the generated svpp parser already carries a fused bare path that elides the
+    per-rule frame on the three hottest rules, and the expander's direct `parse_pp_item()` calls never take it;
+    measured on the same file it is worth ~20 % (1.31 s bare against 1.61 s protocol, debug), so the mitigation
+    `.121` owes is the body's cost (the memo round trip, speculation, node construction), not the frame's. The six
+    svpp GRAMMAR findings of `.9.3` (the escaped `` `undef `` name, the top-level `malformed_directive`, the entry
+    rule's trailing layout, the carrier's trivia, a default's matched pairs, `inline_trivia`'s loop) now have their
+    row on the receiving side: `SV-CORPUS-GRAD.13c.2v.22`, the `1.0.10` release.
   - **Part 3, next.** The two remaining lane readings under the tree (sv_2023, sv_2023_tolerant) on the scratch probe
     rebuilt from this commit (`rust/target/svpp93/tree_readings2.sh`; the `"1800-2023"` and triple-quoted rows read by
     their edition there), their movers held as above; the sampled identity sweep under both (`chain10b.sh`); the

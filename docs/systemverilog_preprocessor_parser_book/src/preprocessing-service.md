@@ -36,7 +36,10 @@ engine, so a downstream project receives exactly what PGEN's parser consumed.
   of the line is the next logical line, as the stage read it, while §22.4's "only white space or a comment" governs
   a source line), the expanded text identical on every failing row; the tree's per-file time is 11× the stage's on the lane's debug probe, because every file of a unit is
   parsed by this grammar before it is expanded (10 rule entries per byte; the generated runtime's per-entry cost —
-  routed `ENGINE-UNIVERSAL-SERVICES.121`). The stage stays the default reader until that cost has a measured mitigation.
+  routed `ENGINE-UNIVERSAL-SERVICES.121`; measured 2026-10-22: the generated parser's
+  [bare parse](glossary.md#bare-parse-the-fused-cascade-twin-of-the-generated-parser), which the expander's item-by-item
+  parses do not take, is worth about a fifth of that time, so the mitigation owed is the runtime body's cost, not its
+  per-rule frame's). The stage stays the default reader until that cost has a measured mitigation.
 - **The context** — a value, never an implicit filesystem (`PreprocessContext`): the edition profile, the predefined
   macros, the include search directories, the compilation unit's earlier files, the declared policy options, the
   reader (`engine`: the stage, or the expander over this grammar's AST), and a

@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-acb6e23f.js";
+            window.path_to_searchindex_js = "searchindex-96c9c709.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c629bd36.js"></script>
@@ -761,7 +761,7 @@ three consumption modes; the contract (<code>1.0</code>, held to the code by <co
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="preprocessing-as-a-service--the-expander-over-the-svpp-ast"><a class="header" href="#preprocessing-as-a-service--the-expander-over-the-svpp-ast">Preprocessing as a Service — the Expander over the svpp AST</a></h1>
 <blockquote>
-<p><strong>Status (2026-10-20): contract <code>1.0</code>, <code>SVPP-EXPANSION.9.2</code>.</strong> This chapter describes a service whose contract
+<p><strong>Status (2026-10-21): contract <code>1.0</code>, <code>SVPP-EXPANSION.9.2</code>; <code>.9.3</code>(a) – (d part 2) landed — the expander over this grammar’s AST exists behind <code>expander=tree</code> for every item kind the grammar yields, a line the grammar rejects is refused with the clause the stage names, and the first pipeline-lane reading under the tree is read: 42 of 16,336 verdicts moved, every one a refusal held to a clause, at a per-file cost 11× the stage’s on the debug probe the lane pins (the svpp parse of every unit file — measured and routed, <code>ENGINE-UNIVERSAL-SERVICES.121</code>). The stage stays the default reader until that cost has a measured mitigation.</strong> This chapter describes a service whose contract
 (<code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md</code>) is at <code>1.0</code>: the typed Rust API, the file
 provider, the typed refusal and the probe’s emit flags are live, and a currency gate
 (<code>scripts/check_svpp_expansion_contract_currency.sh</code>) holds the contract’s every vocabulary and version equal to the
@@ -784,9 +784,24 @@ engine, so a downstream project receives exactly what PGEN’s parser consumed.<
 AST-dump schema <code>7</code>. Layer 1.</li>
 <li><strong>The expander</strong> — the service that takes the svpp AST plus a <strong>context</strong> and produces the <strong>preprocessed output</strong>.
 Layer 2. Today its substantive logic lives in <code>rust/src/families/systemverilog/preprocessor.rs</code> as a hand-written
-directive scanner (the <em>expansion stage</em>); <code>.9.3</code> re-points that logic at the AST.</li>
+directive scanner (the <em>expansion stage</em>); <code>.9.3</code> re-points that logic at the AST — its sub-slices (a) – (d part 2) landed 2026-10-21:
+<code>expander=tree</code> reads every item kind this grammar yields from its tree with the stage’s own macro engine, events,
+source map and refusals; a line the grammar rejects is refused with the CLAUSE the stage names — the define reader,
+every directive’s production (§22.4 – §22.14), a string or block comment left open (§5.9, §5.4), the stage’s
+post-pass — in the stage’s own spellings. The first of the three lane readings under the tree (sv_2017) is read: 42 of
+16,336 verdicts moved, every one a refusal held to a clause (38 the parser’s rejection of the same line, now the
+preprocessor’s; 4 the <code>.5</code>(x) / (ab) readings and one macro-expanded line holding two <code>`include</code> directives —
+decided by the director 2026-10-21: a directive an expansion produced ends where its own syntax ends and the rest
+of the line is the next logical line, as the stage read it, while §22.4’s “only white space or a comment” governs
+a source line), the expanded text identical on every failing row; the tree’s per-file time is 11× the stage’s on the lane’s debug probe, because every file of a unit is
+parsed by this grammar before it is expanded (10 rule entries per byte; the generated runtime’s per-entry cost —
+routed <code>ENGINE-UNIVERSAL-SERVICES.121</code>; measured 2026-10-22: the generated parser’s
+<a href="#bare-parse-the-fused-cascade-twin-of-the-generated-parser">bare parse</a>, which the expander’s item-by-item
+parses do not take, is worth about a fifth of that time, so the mitigation owed is the runtime body’s cost, not its
+per-rule frame’s). The stage stays the default reader until that cost has a measured mitigation.</li>
 <li><strong>The context</strong> — a value, never an implicit filesystem (<code>PreprocessContext</code>): the edition profile, the predefined
-macros, the include search directories, the compilation unit’s earlier files, the declared policy options, and a
+macros, the include search directories, the compilation unit’s earlier files, the declared policy options, the
+reader (<code>engine</code>: the stage, or the expander over this grammar’s AST), and a
 <strong>file provider</strong> (<code>FileProvider</code>, the engine’s neutral trait) that answers <em>path → bytes</em> — plus <em>does this path
 exist</em> for the include search and <em>what is this path’s canonical spelling</em> for every output that names a file. The
 default (<code>DiskFileProvider</code>) reads the disk; <code>MemoryFileProvider</code> serves memory over an optional fallback; a
@@ -883,7 +898,10 @@ let origin = top.origin_of_position(1234);        // Option&lt;&amp;SourceLocati
 <p>The declared option keys (<code>ast_pipeline --preprocess systemverilog --list-stage-options &lt;file&gt;</code> prints them with their
 defaults) are the contract’s: <code>include_max_depth</code>, <code>include_path_policy</code>, <code>macro_redefine_policy</code>,
 <code>conditional_symbol_policy</code>, <code>conditional_expr_policy</code>, <code>plain_string_substitution</code>, <code>strict_warning_codes</code>,
-<code>undefined_macro_policy</code>. An undeclared key is refused by name.</p>
+<code>undefined_macro_policy</code>, <code>expander</code>. An undeclared key is refused by name. <code>expander=tree</code> (the typed context’s
+<code>engine: Engine::Tree</code>, the probe’s <code>--expander tree</code>) selects the expander over this grammar’s AST
+(<code>SVPP-EXPANSION.9.3</code>): one reader of the directives — the generated parser, by the profile’s edition — in front of the
+same macro engine; a kind the current sub-slice does not read is a refusal naming the sub-slice, never a silent skip.</p>
 <h2 id="what-the-output-means"><a class="header" href="#what-the-output-means">What the output means</a></h2>
 <ul>
 <li><strong><code>text</code></strong> — the expanded compilation-unit file. Under the default <code>undefined_macro_policy=error</code>, no backtick survives
@@ -3010,12 +3028,24 @@ the error is the expansion stage’s or SystemVerilog’s, not the directive str
 <p>The single comprehensive typing slice (landed 2026-05-14, parser release <code>1.0.1</code>, schema version <code>1</code>) that typed the entire <code>grammars/systemverilog_preprocessor.ebnf</code> directive surface at once — the <code>systemverilog_preprocessor_file</code> root; the 10-kind <code>pp_item</code> dispatch; the 7 per-directive shapes (<code>define</code> / <code>undef</code> / <code>include</code> / <code>timescale</code> / <code>default_nettype</code> / <code>celldefine</code> / <code>endcelldefine</code>); <code>include_path</code> / <code>nettype_value</code> / <code>time_literal</code>; the 5-node conditional-compilation tree; <code>condition_expr</code> / <code>condition_atom</code> (12 kinds); <code>macro_formals</code> / <code>macro_formal</code> / <code>macro_default_value</code> / <code>macro_default_atom</code> (8 kinds); <code>macro_body</code> / <code>macro_body_fragment</code> (9 kinds); and the passthrough lines — <strong>64 return annotations across 27 distinct rules</strong>, on top of the pre-typing baseline of one root annotation. Unlike the main SystemVerilog and regex parsers, whose return annotations were added rule-by-rule over a long per-slice campaign (each slice bumping the schema version), sv_preprocessor was typed in one pass. The slice shipped one annotation defect, <code>SVPP-0001</code> (above) — <strong>since fixed in parser release <code>1.0.2</code> / schema <code>2</code></strong>, which lifted the inline <code>(kw_ifdef | kw_ifndef)</code> alternation into the named <code>pp_if_keyword</code> rule and took the surface to 66 annotations / 28 distinct rules. A subsequent POST-SV-AUDIT Category-A correction (parser release <code>1.0.3</code> / schema <code>3</code>, <code>PGEN-POST-SV-AUDIT-0002</code>) then corrected <code>macro_formals</code> from the raw <code>{first, rest}</code> envelope to the clean <code>[$2, $3::2*]</code> flat list (count unchanged at 66 / 28; only that rule’s annotation form changed <code>return_object</code> → <code>return_array</code>). This batch-plus-two-fix history is why the sv_preprocessor <a href="#changelog-index">Changelog Index</a> and <a href="#schema-versioning">Schema Versioning</a> timeline are short by design. Subsequent shape-affecting slices, if any, each get their own contract row and changelog entry.</p>
 <h2 id="expander-the-preprocessing-service"><a class="header" href="#expander-the-preprocessing-service">Expander (the preprocessing service)</a></h2>
 <p>The second layer over this family’s AST: it takes the directive AST plus a <strong>context</strong> (edition profile, predefined macros, include directories, the unit’s earlier files, the declared policy options, and a <strong>file provider</strong> — <code>FileProvider</code>, <em>path → bytes</em> with <code>exists</code> and <code>canonicalize</code>, the disk by default or the consumer’s own store, since <code>SVPP-EXPANSION.9.2</code>) and produces the <strong>preprocessed output</strong> (<code>text</code>, <code>source_map</code>, <code>events</code>, <code>diagnostics</code>, <code>included_files</code>). Today its logic is the hand-written expansion stage in <code>rust/src/families/systemverilog/preprocessor.rs</code>; <code>SVPP-EXPANSION.9.3</code> re-points it at this AST. Contract: <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md</code>; chapter: <a href="#preprocessing-as-a-service--the-expander-over-the-svpp-ast">Preprocessing as a Service</a>.</p>
+<h2 id="reader-engine-the-option-expander"><a class="header" href="#reader-engine-the-option-expander">Reader (<code>engine</code>; the option <code>expander</code>)</a></h2>
+<p>Which code reads the directives for the expander: the <strong>stage</strong> (<code>expander=stage</code>, <code>Engine::Stage</code> — the line-oriented scanner in <code>preprocessor.rs</code>, the default) or the <strong>tree</strong> (<code>expander=tree</code>, <code>Engine::Tree</code>, the probe’s <code>--expander tree</code> — <code>SVPP-EXPANSION.9.3</code>: this grammar’s generated parser reads each item once by the profile’s edition, and the macro engine, the events, the source map and the refusals are the stage’s own). Since sub-slice (d) part 1 (2026-10-21) every item kind the grammar yields is read from the tree (a conditional’s branches are re-read piece by piece by the grammar’s own rules, since a shaped node keeps no inner spans; keyword regions are rendered by the stage’s own pass over the expanded text; a protected envelope is consumed as opaque); nothing is skipped silently. Since (d) part 2 a line the grammar rejects is refused with the clause the stage names (every directive’s production, an open string or comment, the stage’s post-pass — in the stage’s own spellings), and the first lane reading under the tree is published (sv_2017: 42 of 16,336 verdicts moved, every one a refusal held to a clause; the per-file cost 11× the stage’s on the lane’s debug probe, the svpp parse of every unit file). The default flips to the tree when that cost has a measured mitigation and the remaining two readings are read.</p>
 <h2 id="consumption-mode"><a class="header" href="#consumption-mode">Consumption mode</a></h2>
 <p>One of the three first-class ways a downstream project uses this family together with the expander: <strong>AST only</strong> (the project expands itself or never expands), <strong>PGEN expands</strong> (the project compiles against the preprocessed output), <strong>intercept</strong> (the project edits the AST — injects a define, serves an include from its own store — and hands it to the expander). The first two are live; the third is contracted for <code>SVPP-EXPANSION.9.3</code>.</p>
 <h2 id="file-provider"><a class="header" href="#file-provider">File provider</a></h2>
 <p>The context member that answers <em>path → bytes</em> for an <code>`include</code> and for the unit’s files. Its default reads the disk; a consumer’s implementation serves memory, which is what makes the service usable in-process without a filesystem. Contracted for <code>SVPP-EXPANSION.9.2</code>.</p>
 <h2 id="preprocessed-output-schema"><a class="header" href="#preprocessed-output-schema">Preprocessed-output schema</a></h2>
 <p>The version axis of the expander’s output, independent of this family’s AST-dump schema: schema <code>1</code> is today’s five-field output; schema <code>2</code> (<code>SVPP-EXPANSION.9.3</code>) adds the macro-expansion chain to every source-map entry. A change to one axis never silently changes the other.</p>
+<h2 id="bare-parse-the-fused-cascade-twin-of-the-generated-parser"><a class="header" href="#bare-parse-the-fused-cascade-twin-of-the-generated-parser">Bare parse (the fused cascade twin of the generated parser)</a></h2>
+<p>The generated parser carries two forms of every rule the engine’s cascade plan covers: the PROTOCOL form (the
+<code>parse_&lt;rule&gt;</code> method with its per-entry frame — recursion guard, entry counter, coverage push, trace scope, rule
+context, memo round trip) and a FUSED form (<code>cascade_match_&lt;rule&gt;</code> / <code>cascade_build_&lt;rule&gt;</code>, the same parse logic with
+the frame elided). <code>parse()</code> takes the fused form when nothing observes the frame (no coverage, no trace, no counter
+reader, no memo statistics) — a <em>bare parse</em>; <code>parse_from(entry)</code> and a direct rule-method call always run the
+protocol form. The <a href="#expander-the-preprocessing-service">expander</a> drives <code>parse_pp_item</code> directly, so its item parses
+are never bare. Measured on <code>uvm_component.svh</code> (122,681 bytes, the debug probe): a bare parse reads the file in
+1.31 s, the protocol form in 1.61 s — the frame is about a fifth of the per-entry cost; the rest is the runtime body’s
+(<code>ENGINE-UNIVERSAL-SERVICES.121</code>).</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="changelog-index"><a class="header" href="#changelog-index">Changelog Index</a></h1>
 <p>This chapter is an index — pointers into the documents that carry the full changelog detail, plus the short list of releases relevant to this book. Use it to find what changed in a given release.</p>

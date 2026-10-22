@@ -201,3 +201,15 @@ The context member that answers *path → bytes* for an `` `include `` and for t
 ## Preprocessed-output schema
 
 The version axis of the expander's output, independent of this family's AST-dump schema: schema `1` is today's five-field output; schema `2` (`SVPP-EXPANSION.9.3`) adds the macro-expansion chain to every source-map entry. A change to one axis never silently changes the other.
+
+## Bare parse (the fused cascade twin of the generated parser)
+
+The generated parser carries two forms of every rule the engine's cascade plan covers: the PROTOCOL form (the
+`parse_<rule>` method with its per-entry frame — recursion guard, entry counter, coverage push, trace scope, rule
+context, memo round trip) and a FUSED form (`cascade_match_<rule>` / `cascade_build_<rule>`, the same parse logic with
+the frame elided). `parse()` takes the fused form when nothing observes the frame (no coverage, no trace, no counter
+reader, no memo statistics) — a *bare parse*; `parse_from(entry)` and a direct rule-method call always run the
+protocol form. The [expander](#expander-the-preprocessing-service) drives `parse_pp_item` directly, so its item parses
+are never bare. Measured on `uvm_component.svh` (122,681 bytes, the debug probe): a bare parse reads the file in
+1.31 s, the protocol form in 1.61 s — the frame is about a fifth of the per-entry cost; the rest is the runtime body's
+(`ENGINE-UNIVERSAL-SERVICES.121`).

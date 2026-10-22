@@ -1,5 +1,10 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-10-22 — SV-CORPUS-GRAD.13c.2v.22 (`PGEN-SV-CORPUS-GRAD-0473`): a routing is a row in the receiving tree
+
+- **"Routed to X" is a claim about X.** Five grammar findings over four slices each said "routed to `SV-CORPUS-GRAD` (the svpp ledger)" in the sending leaf, and the receiving tree had no row — the next reader of `SV-CORPUS-GRAD` would never have seen them. A routing is written where it will be read: the receiving leaf, with the clause and the measurement, in the same commit as the sentence.
+- **Before designing a lean path, find the one the engine already has — and measure what it is worth.** The `.121` ask was written from the prologue's shape; the generator already emits a frame-less twin of the hottest rules, dispatched on a flag the expander's entry never sets. Two probe runs settled its value at a fifth of the file's time, which moved the ask from "the frame" to "the body" before a line of codegen was touched.
+
 ## 2026-10-21 — SVPP-EXPANSION.9.3(d) part 2 (`PGEN-SVPP-EXPANSION-0060`): a sentence about source lines does not govern what an expansion yields
 
 - **Read the sentence's subject before extending it.** IEEE 1800-2017 §22.4 says only white space or a comment may appear on the same line as an `` `include `` — a rule about the line a person writes. The tree read a macro-expanded line holding two includes by the same grammar and refused it; the stage had read each expanded directive as complete, the suite expects a pass, and no sentence of either edition speaks of directives an expansion produces. Put to the director with both readings ([DBIQNP]); decided for the stage's reading, the strict one kept in mind. The mechanism is a re-lining of the expansion before the grammar reads it, not a second grammar: a directive an expansion produced ends where its own syntax ends, and the rest is the next logical line — the line numbers cannot move, since every line of a re-read names the line of the use.

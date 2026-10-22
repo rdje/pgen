@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-acb6e23f.js";
+            window.path_to_searchindex_js = "searchindex-96c9c709.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c629bd36.js"></script>
@@ -182,7 +182,7 @@
                     <main>
                         <h1 id="preprocessing-as-a-service--the-expander-over-the-svpp-ast"><a class="header" href="#preprocessing-as-a-service--the-expander-over-the-svpp-ast">Preprocessing as a Service — the Expander over the svpp AST</a></h1>
 <blockquote>
-<p><strong>Status (2026-10-20): contract <code>1.0</code>, <code>SVPP-EXPANSION.9.2</code>.</strong> This chapter describes a service whose contract
+<p><strong>Status (2026-10-21): contract <code>1.0</code>, <code>SVPP-EXPANSION.9.2</code>; <code>.9.3</code>(a) – (d part 2) landed — the expander over this grammar’s AST exists behind <code>expander=tree</code> for every item kind the grammar yields, a line the grammar rejects is refused with the clause the stage names, and the first pipeline-lane reading under the tree is read: 42 of 16,336 verdicts moved, every one a refusal held to a clause, at a per-file cost 11× the stage’s on the debug probe the lane pins (the svpp parse of every unit file — measured and routed, <code>ENGINE-UNIVERSAL-SERVICES.121</code>). The stage stays the default reader until that cost has a measured mitigation.</strong> This chapter describes a service whose contract
 (<code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md</code>) is at <code>1.0</code>: the typed Rust API, the file
 provider, the typed refusal and the probe’s emit flags are live, and a currency gate
 (<code>scripts/check_svpp_expansion_contract_currency.sh</code>) holds the contract’s every vocabulary and version equal to the
@@ -205,9 +205,24 @@ engine, so a downstream project receives exactly what PGEN’s parser consumed.<
 AST-dump schema <code>7</code>. Layer 1.</li>
 <li><strong>The expander</strong> — the service that takes the svpp AST plus a <strong>context</strong> and produces the <strong>preprocessed output</strong>.
 Layer 2. Today its substantive logic lives in <code>rust/src/families/systemverilog/preprocessor.rs</code> as a hand-written
-directive scanner (the <em>expansion stage</em>); <code>.9.3</code> re-points that logic at the AST.</li>
+directive scanner (the <em>expansion stage</em>); <code>.9.3</code> re-points that logic at the AST — its sub-slices (a) – (d part 2) landed 2026-10-21:
+<code>expander=tree</code> reads every item kind this grammar yields from its tree with the stage’s own macro engine, events,
+source map and refusals; a line the grammar rejects is refused with the CLAUSE the stage names — the define reader,
+every directive’s production (§22.4 – §22.14), a string or block comment left open (§5.9, §5.4), the stage’s
+post-pass — in the stage’s own spellings. The first of the three lane readings under the tree (sv_2017) is read: 42 of
+16,336 verdicts moved, every one a refusal held to a clause (38 the parser’s rejection of the same line, now the
+preprocessor’s; 4 the <code>.5</code>(x) / (ab) readings and one macro-expanded line holding two <code>`include</code> directives —
+decided by the director 2026-10-21: a directive an expansion produced ends where its own syntax ends and the rest
+of the line is the next logical line, as the stage read it, while §22.4’s “only white space or a comment” governs
+a source line), the expanded text identical on every failing row; the tree’s per-file time is 11× the stage’s on the lane’s debug probe, because every file of a unit is
+parsed by this grammar before it is expanded (10 rule entries per byte; the generated runtime’s per-entry cost —
+routed <code>ENGINE-UNIVERSAL-SERVICES.121</code>; measured 2026-10-22: the generated parser’s
+<a href="glossary.html#bare-parse-the-fused-cascade-twin-of-the-generated-parser">bare parse</a>, which the expander’s item-by-item
+parses do not take, is worth about a fifth of that time, so the mitigation owed is the runtime body’s cost, not its
+per-rule frame’s). The stage stays the default reader until that cost has a measured mitigation.</li>
 <li><strong>The context</strong> — a value, never an implicit filesystem (<code>PreprocessContext</code>): the edition profile, the predefined
-macros, the include search directories, the compilation unit’s earlier files, the declared policy options, and a
+macros, the include search directories, the compilation unit’s earlier files, the declared policy options, the
+reader (<code>engine</code>: the stage, or the expander over this grammar’s AST), and a
 <strong>file provider</strong> (<code>FileProvider</code>, the engine’s neutral trait) that answers <em>path → bytes</em> — plus <em>does this path
 exist</em> for the include search and <em>what is this path’s canonical spelling</em> for every output that names a file. The
 default (<code>DiskFileProvider</code>) reads the disk; <code>MemoryFileProvider</code> serves memory over an optional fallback; a
@@ -304,7 +319,10 @@ let origin = top.origin_of_position(1234);        // Option&lt;&amp;SourceLocati
 <p>The declared option keys (<code>ast_pipeline --preprocess systemverilog --list-stage-options &lt;file&gt;</code> prints them with their
 defaults) are the contract’s: <code>include_max_depth</code>, <code>include_path_policy</code>, <code>macro_redefine_policy</code>,
 <code>conditional_symbol_policy</code>, <code>conditional_expr_policy</code>, <code>plain_string_substitution</code>, <code>strict_warning_codes</code>,
-<code>undefined_macro_policy</code>. An undeclared key is refused by name.</p>
+<code>undefined_macro_policy</code>, <code>expander</code>. An undeclared key is refused by name. <code>expander=tree</code> (the typed context’s
+<code>engine: Engine::Tree</code>, the probe’s <code>--expander tree</code>) selects the expander over this grammar’s AST
+(<code>SVPP-EXPANSION.9.3</code>): one reader of the directives — the generated parser, by the profile’s edition — in front of the
+same macro engine; a kind the current sub-slice does not read is a refusal naming the sub-slice, never a silent skip.</p>
 <h2 id="what-the-output-means"><a class="header" href="#what-the-output-means">What the output means</a></h2>
 <ul>
 <li><strong><code>text</code></strong> — the expanded compilation-unit file. Under the default <code>undefined_macro_policy=error</code>, no backtick survives
