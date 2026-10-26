@@ -274,7 +274,8 @@ restate them with a different meaning, and a disagreement between the two is a d
   places, each adjudicated: `SVPP-EXPANSION.5`(w) `` `line 0 `` consumed (§22.12 wants a positive integer); (x) an
   ignored group not held to the lexical conventions (§22.6); (y) a parenthesized conditional passing under `sv_2017` /
   `verilog_2005` (1800-2023-only); (z) a formal default and `` `" `` passing under `verilog_2005` (1364-2005 clause 19
-  has neither); (aa) a directive over several lines read inconsistently and edition-blind; (ab) an empty formal list
+  has neither); (aa) a directive over several lines read inconsistently and edition-blind (under the tree the 2023 line discipline
+  is the grammar's and the refusal names §22.2 — `PGEN-SVPP-EXPANSION-0063`; the stage's reading closes at the switch); (ab) an empty formal list
   passing (Syntax 22-2 has at least one formal); (ac) an actual list closed by parenthesis depth alone (§22.5.1) — CLOSED 2026-10-26 (`PGEN-SVPP-EXPANSION-0062`:
   one scanner for actuals, defaults and the continuation question). Each
   is an EXPECTED MOVER of `.9.3`'s reading — the pipeline re-key on the same corpus must move exactly these rows and

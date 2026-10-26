@@ -1,5 +1,10 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-10-26 — SVPP-EXPANSION.9.3(d) part 3 slice A (`PGEN-SVPP-EXPANSION-0063`): a reading that splits one item into lines inherits every question the line loop asks
+
+- **Splitting is not reading.** `-0059` taught the tree to read a lexeme-spanning item line by line "as the stage reads it" — and the stage's loop asks, after every physical line, whether a function-like usage is still open. The split reproduced the lines and not the question, so the first line of a usage whose actual held a continued string was judged alone. When a reading is re-shaped to match another's granularity, the other's per-step questions come with the shape; the identity sweep that blessed the per-line reading measured text, source map and events, and a usage inside a continued string was in none of the 12,308 sampled rows under sv_2017. The sv_2023 lane found six.
+- **The clause is the grammar's reason, not the nearest production.** `` `timescale `` with its arguments on the next line was refused by the grammar under the 2023 profiles for §22.2's one-line sentence; the clause pass, reaching the `timescale` arm, named Syntax 22-6 and `got '`timescale'` — a true sentence about the wrong rule. A clause names why THIS reader refused THIS line; where an edition's sentence is the reason, it comes before the production's.
+
 ## 2026-10-26 — SVPP-EXPANSION.5(ac) (`PGEN-SVPP-EXPANSION-0062`): three scanners for one sentence are three readings
 
 - **One sentence, one scanner.** §22.5.1 says what delimits "actual arguments and defaults" in one sentence; the stage had grown three scanners for it — the usage's actuals, the define's formal list, the formals' splitter — each with its own closing rule (parenthesis depth; depth outside a string; brackets for commas only), and each wrong in a different place. The fix is not three patches: the define reader and the continuation question now call the actuals scanner, and the splitter is gone. A rule the standard states once is implemented once.

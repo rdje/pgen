@@ -23,6 +23,7 @@ use crate::generated_parsers::systemverilog_preprocessor::SystemverilogPreproces
 use anyhow::{Context, Result};
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
@@ -467,38 +468,96 @@ fn line_item(
     }
 }
 
-/// The stage's reading of a text item that spans PHYSICAL lines because one lexeme does — a block
-/// comment, a string literal continued by a backslash-newline (§5.9), a 1800-2023 triple-quoted
-/// string: the lexed text run carries each as one lexeme, so the item is one, where the stage's loop
-/// reads physical lines. Each line is a plain line of its own (expanded and mapped to its own line),
-/// except inside a block comment: every line inside is emitted verbatim as its own chunk with a
-/// `PassthroughLine` event detailed "block comment" (inactive: the event alone); the closing line's
-/// head up to `*/` is a chunk of its own with no event, and its tail is a plain line again (the
-/// stage's "the rest of the line is its own logical line"), or the whole line is the chunk when the
-/// tail is blank. Measured 2026-10-21 (`.9.3`(d) part 2, the identity sweep): 17 of the first 277
-/// corpus rows differed in the source map and the events alone — the text identical — because one
-/// item carried a comment's lines as one chunk and one event; five more (iverilog `string12.v`,
-/// verilator `t_display.v:175`, …) carried a continued string so. `Ok(false)`: one physical line.
-fn physical_lines_item(
+/// The stage's loop over the PHYSICAL lines of the text an active group holds: the lines of this item —
+/// one lexeme may span several (a block comment, a string continued by a backslash-newline, §5.9, a
+/// 1800-2023 triple-quoted string), where the stage's loop reads physical lines — and, while a
+/// function-like usage's actual list is still open at a line's end, the lines of the items that
+/// follow (the stage's `collect_multiline_macro_invocation`). Each logical line is expanded and mapped
+/// to its first physical line. Inside a block comment every line is emitted verbatim as its own chunk
+/// with a `PassthroughLine` event detailed "block comment"; the closing line's head up to `*/` is a
+/// chunk of its own with no event, and its tail is a logical line again (the stage's "the rest of the
+/// line is its own logical line"), or the whole line is the chunk when the tail is blank. `index` is
+/// left on the last item consumed. Measured 2026-10-21 (`.9.3`(d) part 2, the identity sweep): 17 of
+/// the first 277 corpus rows differed in the source map and the events alone — the text identical —
+/// because one item carried a comment's lines as one chunk and one event; five more (iverilog
+/// `string12.v`, verilator `t_display.v:175`, …) carried a continued string so. ⛔ `.9.3`(d) part 3
+/// (v): that first per-line reading asked no continuation question between the lines of one item, so
+/// a usage whose actual held a continued string was refused "used without a complete argument list"
+/// (OpenTitan `dv_base_reg.sv:178`, `uart_scoreboard.sv:490` under the sv_2023 lane reading, both
+/// editions on the reproducer); the question is now asked after every physical line, as the stage asks it.
+fn plain_text_item(
     state: &mut PreprocessorState,
     walk: &Walk<'_, '_>,
-    raw: &str,
-    file_path: &Path,
-    line_no: usize,
+    items: &[Item<'_>],
+    index: &mut usize,
     depth: usize,
-    active: bool,
-) -> Result<bool> {
+) -> Result<()> {
+    let content = walk.content;
+    let file_path = walk.file_path;
+    // the physical lines still to read, each with its line number (a re-entered expansion names the
+    // line of the use for every one of them)
+    let queue_item = |pending: &mut VecDeque<(String, usize)>, item: &Item<'_>| {
+        let first = walk.line_base.unwrap_or_else(|| walk.lines.line_of(item.range.start));
+        for (offset, line) in split_lines_preserve_terminator(&content[item.range.clone()]).into_iter().enumerate() {
+            let physical = if walk.line_base.is_some() { first } else { first + offset };
+            pending.push_back((line, physical));
+        }
+    };
+    let mut pending: VecDeque<(String, usize)> = VecDeque::new();
+    queue_item(&mut pending, &items[*index]);
+    let mut in_block_comment = false;
+    while let Some((line, physical)) = pending.pop_front() {
+        let mut logical = line;
+        if in_block_comment {
+            match logical.find("*/") {
+                None => {
+                    state.append_output_chunk(&logical, file_path, physical, 1, logical.chars().count().max(1));
+                    state.push_event(PreprocessorEventKind::PassthroughLine, file_path, physical, true, "block comment".to_string());
+                    continue;
+                }
+                Some(close) => {
+                    in_block_comment = false;
+                    if logical[close + 2..].trim().is_empty() {
+                        state.append_output_chunk(&logical, file_path, physical, 1, logical.chars().count().max(1));
+                        continue;
+                    }
+                    let head = &logical[..close + 2];
+                    state.append_output_chunk(head, file_path, physical, 1, head.chars().count().max(1));
+                    logical = logical[close + 2..].to_string();
+                }
+            }
+        }
+        // the continuation question, after every physical line: a function-like usage whose argument
+        // list is still open continues on the next line — of this item, or of the next one
+        while has_unclosed_function_macro_invocation(&logical, &state.macros) {
+            if pending.is_empty() {
+                if *index + 1 >= items.len() {
+                    break;
+                }
+                *index += 1;
+                queue_item(&mut pending, &items[*index]);
+            }
+            let (next, _) = pending.pop_front().expect("a queued line");
+            logical.push_str(&next);
+        }
+        plain_line(state, walk, &logical, file_path, physical, depth)?;
+        in_block_comment = leaves_block_comment_open(&logical);
+    }
+    Ok(())
+}
+
+/// The stage's reading of a text item an INACTIVE group holds when one lexeme spans physical lines:
+/// every line inside a block comment carries a `PassthroughLine` event detailed "block comment" and
+/// every other line a `SkippedLine` event, as its own line (the stage's loop reads physical lines);
+/// the closing line of a comment with nothing after `*/` carries no event. `false`: one physical line
+/// (the caller records the one event).
+fn skipped_lines_item(state: &mut PreprocessorState, walk: &Walk<'_, '_>, raw: &str, file_path: &Path, line_no: usize) -> bool {
     let lines = split_lines_preserve_terminator(raw);
     if lines.len() < 2 {
-        return Ok(false);
+        return false;
     }
-    let text_line = |state: &mut PreprocessorState, text: &str, physical: usize| -> Result<()> {
-        if active {
-            plain_line(state, walk, text, file_path, physical, depth)
-        } else {
-            state.push_event(PreprocessorEventKind::SkippedLine, file_path, physical, false, "inactive branch".to_string());
-            Ok(())
-        }
+    let skipped = |state: &mut PreprocessorState, physical: usize| {
+        state.push_event(PreprocessorEventKind::SkippedLine, file_path, physical, false, "inactive branch".to_string());
     };
     let mut in_block_comment = false;
     for (offset, line) in lines.iter().enumerate() {
@@ -506,35 +565,25 @@ fn physical_lines_item(
         if in_block_comment {
             match line.find("*/") {
                 None => {
-                    if active {
-                        state.append_output_chunk(line, file_path, physical, 1, line.chars().count().max(1));
-                    }
-                    state.push_event(PreprocessorEventKind::PassthroughLine, file_path, physical, active, "block comment".to_string());
+                    state.push_event(PreprocessorEventKind::PassthroughLine, file_path, physical, false, "block comment".to_string());
                     continue;
                 }
                 Some(close) => {
                     in_block_comment = false;
                     let tail = &line[close + 2..];
                     if tail.trim().is_empty() {
-                        if active {
-                            state.append_output_chunk(line, file_path, physical, 1, line.chars().count().max(1));
-                        }
                         continue;
                     }
-                    let head = &line[..close + 2];
-                    if active {
-                        state.append_output_chunk(head, file_path, physical, 1, head.chars().count().max(1));
-                    }
-                    text_line(state, tail, physical)?;
+                    skipped(state, physical);
                     in_block_comment = leaves_block_comment_open(tail);
                     continue;
                 }
             }
         }
-        text_line(state, line, physical)?;
+        skipped(state, physical);
         in_block_comment = leaves_block_comment_open(line);
     }
-    Ok(true)
+    true
 }
 
 /// The walk. `line_base` is `Some(use_line)` for a re-entered expansion (every line of it names
@@ -732,6 +781,49 @@ fn collect_define(content: &str, at: usize, lrm_2023: bool) -> String {
     raw
 }
 
+/// The line past its inline trivia — spaces, tabs and block comments closed on the line — as the
+/// grammar's `inline_trivia` reads it before a directive keyword (`.9.3`(d) part 3: iverilog's
+/// `br_gh782*.v` write `` /* comment */ `timescale … ``, and the clause pass had looked for the
+/// backtick at the line's first byte). A block comment the line does not close is not trivia: the
+/// lexical clause names it.
+fn after_inline_trivia(line: &str) -> &str {
+    let mut rest = line;
+    loop {
+        let stripped = rest.trim_start_matches([' ', '\t']);
+        match stripped.strip_prefix("/*").and_then(|after| after.find("*/").map(|close| &after[close + 2..])) {
+            Some(after_comment) => rest = after_comment,
+            None => return stripped,
+        }
+    }
+}
+
+/// Does `rest` — the bytes after a directive keyword, to the end of the file — hold nothing but
+/// white space and comments before its line ends? A block comment may run over the line's end
+/// (iverilog `br_gh782c.v:33`, `` `unconnected_drive/* `` ⏎ `comment */`); a `//` comment runs to it.
+fn only_trivia_to_line_end(rest: &str) -> bool {
+    let mut s = rest;
+    loop {
+        s = s.trim_start_matches([' ', '\t', '\r']);
+        if s.is_empty() || s.starts_with('\n') || s.starts_with("//") {
+            return true;
+        }
+        match s.strip_prefix("/*").and_then(|after| after.find("*/").map(|close| &after[close + 2..])) {
+            Some(after) => s = after,
+            None => return false,
+        }
+    }
+}
+
+/// The directives whose production takes an argument on the directive's line — the ones IEEE
+/// 1800-2023 §22.2's "all on one line" can refuse when the line carries none of it.
+fn directive_takes_arguments(directive: &str) -> bool {
+    matches!(
+        directive,
+        "ifdef" | "ifndef" | "elsif" | "define" | "undef" | "include" | "line" | "begin_keywords" | "default_nettype"
+            | "unconnected_drive" | "timescale" | "pragma"
+    )
+}
+
 /// A line the grammar rejected at the top level, read by the stage's own readers so the refusal
 /// names the CLAUSE where the stage would, in the stage's own order: a malformed `` `define ``
 /// through the stage's define reader (the 1800-2017 open-comment refusal first, as the stage orders
@@ -759,7 +851,7 @@ fn clause_bearing_refusal(
     let lrm_2023 = reads_1800_2023(&state.config);
     let line_end = content[at..].find('\n').map(|k| at + k + 1).unwrap_or(content.len());
     let first = &content[at..line_end];
-    let trimmed = first.trim_start_matches([' ', '\t']);
+    let trimmed = after_inline_trivia(first);
     if let Some(("define", _)) = parse_directive_line(trimmed) {
         let joined = collect_define(content, at, lrm_2023);
         if !lrm_2023 && define_leaves_block_comment_open(&joined) {
@@ -778,7 +870,7 @@ fn clause_bearing_refusal(
                 ),
             ));
         }
-        if let Some((_, rest)) = parse_directive_line(joined.trim_start_matches([' ', '\t'])) {
+        if let Some((_, rest)) = parse_directive_line(after_inline_trivia(&joined)) {
             parse_define_directive(rest, lrm_2023, version_for_profile(state.config.parse_profile.as_deref()))
                 .map(|_| ())
                 .with_context(|| {
@@ -799,7 +891,7 @@ fn clause_bearing_refusal(
     let named_line = line_base.unwrap_or_else(|| lines.line_of(named_start));
     directive_clause(state, content, at, trimmed, file_path, line_no, lrm_2023)?;
     if named_start != at {
-        let named_trimmed = named.trim_start_matches([' ', '\t']);
+        let named_trimmed = after_inline_trivia(named);
         directive_clause(state, content, named_start, named_trimmed, file_path, named_line, lrm_2023)?;
     }
     lexical_clause(&content[named_start..], named, file_path, named_line, lrm_2023)?;
@@ -846,6 +938,11 @@ fn directive_clause(
             ),
         )
     };
+    // `.9.3`(d) part 3 (i): where the keyword ends in `content` — `rest` is a suffix of `trimmed`, which
+    // ends at the line's end, so the bytes after the keyword (to the end of the file, for a block
+    // comment that runs over the line) start there
+    let line_end = content[at..].find('\n').map(|k| at + k + 1).unwrap_or(content.len());
+    let after_keyword = &content[line_end - trimmed.len() + 1 + directive.len()..];
     match directive {
         "else" | "elsif" | "endif" => Err(refusal(
             RefusalKind::Other,
@@ -853,15 +950,31 @@ fn directive_clause(
             Some(line_no),
             format!("`{} without matching `ifdef/`ifndef at {}:{}", directive, file_path.display(), line_no),
         )),
+        "ifdef" | "ifndef" if conditional_left_open(&content[at..]) => Err(refusal(
+            RefusalKind::UnterminatedConditional,
+            Some(file_path),
+            None,
+            format!("unterminated conditional block in '{}'", file_path.display()),
+        )),
+        // `.9.3`(d) part 3 (i): IEEE 1800-2023 §22.2 — "Unless specified below as supporting multiple
+        // lines, compiler directives shall be all on one line" (a `define's macro text and a
+        // conditional's block of text are the directives so specified). The grammar holds a directive
+        // to its line under the 2023 profiles and not under 1800-2017 / 1364-2005, which have no such
+        // sentence (iverilog `br_gh782b/c/f.v`: `` /* comment */ `timescale /* comment */ // comment ``
+        // with `1`, `s`, `/`, `100`, `ms` on the five lines after it); a directive whose line carries
+        // none of its arguments is refused by that sentence, not by its production.
+        _ if lrm_2023 && directive_takes_arguments(directive) && only_trivia_to_line_end(after_keyword) => {
+            let (_, kind) = super::conditions::malformed_clause(directive);
+            Err(invalid(
+                kind,
+                "the directive's line carries none of its arguments — IEEE 1800-2023 §22.2: \"Unless specified below as \
+                 supporting multiple lines, compiler directives shall be all on one line\" (a `define's macro text and a \
+                 conditional's block of text are the directives so specified); IEEE 1800-2017 and 1364-2005 have no such \
+                 sentence, and --profile sv_2017 / verilog_2005 read the following line as the directive's"
+                    .to_string(),
+            ))
+        }
         "ifdef" | "ifndef" => {
-            if conditional_left_open(&content[at..]) {
-                return Err(refusal(
-                    RefusalKind::UnterminatedConditional,
-                    Some(file_path),
-                    None,
-                    format!("unterminated conditional block in '{}'", file_path.display()),
-                ));
-            }
             if !lrm_2023 && rest.trim_start().starts_with('(') {
                 // `.5`(y): the parenthesized condition is IEEE 1800-2023 §22.6 syntax (Syntax 22-5's
                 // `ifdef_condition ::= text_macro_identifier | ( ifdef_expression )`); under 1800-2017
@@ -976,6 +1089,23 @@ fn directive_clause(
             RefusalKind::Other,
             "IEEE 1800-2017 / 1800-2023 §22.5.2 Syntax 22-3: `undef text_macro_identifier".to_string(),
         )),
+        "define" if lrm_2023 && define_formal_list_unclosed(line_text) => {
+            // `.9.3`(d) part 3 (ii): the grammar refuses a formal list that continues past the line under
+            // the 2023 profiles — §22.2 above, and §22.5.1 lets the MACRO TEXT alone continue ("the
+            // newline character shall be immediately preceded by a backslash") and says nothing of the
+            // list; the stage's define reader joins the lines under every edition (`.5`(a)). Eight corpus
+            // rows write the form (OpenTitan `cip_base_vseq__tl_errors.svh:8`, sv2v `dimensions.v:13`,
+            // verilator `t_array_pattern_concat.v:8`, `t_property_until.v:8`, `t_preproc_def09.v:61`, …);
+            // whether `sv_2023_tolerant` admits it is the director's open question.
+            Err(invalid(
+                RefusalKind::DefineMalformed,
+                "the formal argument list continues on the next line — IEEE 1800-2023 §22.2: \"Unless specified below as \
+                 supporting multiple lines, compiler directives shall be all on one line\"; §22.5.1 lets the macro text \
+                 alone continue, each newline immediately preceded by a backslash; IEEE 1800-2017 has no such sentence, \
+                 and --profile sv_2017 reads the list to its closing parenthesis"
+                    .to_string(),
+            ))
+        }
         _ if is_compiler_directive_name(directive, version_for_profile(profile)) => {
             // the stage's spelling (`invalid `X directive at …`) so the pipeline's re-adjudication
             // lands the refusal where the stage's land — an ENGINE refusal, not a context gap
@@ -1047,7 +1177,21 @@ fn lexical_clause(remainder: &str, named: &str, file_path: &Path, line_no: usize
             },
             b'"' if lrm_2023 && named[i..].starts_with("\"\"\"") => match remainder[i + 3..].find("\"\"\"") {
                 Some(close) => i += 3 + close + 3,
-                None => break,
+                None => {
+                    // `.9.3`(d) part 3 (i): verilator `t_parse_eof_qqq_bad.v` — the clause-less path was this `break`
+                    return Err(refusal(
+                        RefusalKind::Other,
+                        Some(file_path),
+                        Some(line_no),
+                        format!(
+                            "an unterminated triple-quoted string literal opened at {}:{} reaches the end of the file — IEEE \
+                             1800-2023 §5.9 Syntax 5-3: triple_quoted_string ::= \"\"\" {{ triple_quoted_string_item | \
+                             string_escape_seq }} \"\"\"",
+                            file_path.display(),
+                            line_no
+                        ),
+                    ));
+                }
             },
             b'"' => {
                 let mut end = i + 1;
@@ -1183,25 +1327,12 @@ pub(super) fn walk_items(
                 match (unknown, active) {
                     (Some(directive), true) => passthrough(state, walk, raw, file_path, line_no, format!("unknown directive `{}`", directive))?,
                     (Some(directive), false) => skipped(state, line_no, format!("inactive unknown directive `{}`", directive)),
-                    (None, true) => {
-                        if physical_lines_item(state, walk, raw, file_path, line_no, depth, true)? {
-                            index += 1;
-                            continue;
-                        }
-                        // the engine's notion of an invocation's extent (the stage's
-                        // `collect_multiline_macro_invocation`): a function-like usage whose argument
-                        // list is still open at the line's end continues on the following lines
-                        let mut logical = raw.to_string();
-                        while has_unclosed_function_macro_invocation(&logical, &state.macros)
-                            && index + 1 < items.len()
-                        {
-                            index += 1;
-                            logical.push_str(&content[items[index].range.clone()]);
-                        }
-                        plain_line(state, walk, &logical, file_path, line_no, depth)?;
-                    }
+                    // the stage's loop over physical lines: a logical line is joined while a function-like
+                    // usage's argument list is open (`collect_multiline_macro_invocation`), over the lines
+                    // of this item and of the items after it
+                    (None, true) => plain_text_item(state, walk, items, &mut index, depth)?,
                     (None, false) => {
-                        if !physical_lines_item(state, walk, raw, file_path, line_no, depth, false)? {
+                        if !skipped_lines_item(state, walk, raw, file_path, line_no) {
                             skipped(state, line_no, "inactive branch".to_string());
                         }
                     }
@@ -1815,6 +1946,105 @@ mod tests {
         assert!(out.contains("A 3[)] {x)} \")\"\n"), "{out}");
         assert!(out.contains("B 0 x[)] \\y) 0 1 \\y)\n"), "{out}");
         assert!(out.contains("C 1 2[)] \\y)"), "{out}");
+    }
+
+    #[test]
+    fn a_usage_whose_actual_holds_a_lexeme_spanning_lines_is_one_logical_line_under_both_readers() {
+        // (d) part 3 (v): the grammar's text run lexes a continued string, a block comment and a 1800-2023
+        // triple-quoted string as ONE lexeme, so the item spans physical lines; the per-line reading fed
+        // each line to `plain_line` without the stage's continuation question, and a function-like usage
+        // whose actual held one was refused "used without a complete argument list" — OpenTitan
+        // `dv_base_reg.sv:178`, `uart_scoreboard.sv:490` under the sv_2023 lane reading (`-0061`)
+        let define = "`define M(a, b) $display(a, b)\n`define T(a, b, c) $display(a, b, c)\n";
+        let cases: [(&str, &str, &str); 5] = [
+            // a string continued by a backslash-newline (§5.9), both editions
+            ("initial `M(\"x\", \"abc\\\ndef\");\n", "sv_2017", "initial $display(\"x\", \"abc\\\ndef\");\n"),
+            ("initial `M(\"x\", \"abc\\\ndef\");\n", "sv_2023", "initial $display(\"x\", \"abc\\\ndef\");\n"),
+            // the OpenTitan shape: the continued string is the third actual, an apostrophe and parentheses in it
+            ("`T(m.size(), 1, \"more than one field.\\\n  use field's add() instead.\")\n", "sv_2023", "$display(m.size(), 1, \"more than one field.\\\n  use field's add() instead.\")\n"),
+            // a block comment spanning lines inside the actuals
+            ("initial `M(x, /* c\n d */ y);\n", "sv_2017", "initial $display(x, /* c\n d */ y);\n"),
+            // a 1800-2023 triple-quoted string spanning lines inside the actuals
+            ("initial `M(\"x\", \"\"\"ab\ncd\"\"\");\n", "sv_2023", "initial $display(\"x\", \"\"\"ab\ncd\"\"\");\n"),
+        ];
+        for (text, profile, expected) in cases {
+            let (stage, tree) = both(&format!("{define}{text}"), profile);
+            assert_eq!(stage, tree, "{text:?} under {profile}");
+            assert!(tree["text"].as_str().unwrap().contains(expected), "{text:?}: {}", tree["text"]);
+        }
+        // the usage closes on the first line of the next item, and that item's other line is read on its
+        // own, as the stage's physical-line loop reads it
+        let (stage, tree) = both("`define M(a, b) a b\n`M(x,\n  y) \"p\\\nq\"\nlogic z;\n", "sv_2017");
+        assert_eq!(stage, tree);
+    }
+
+    #[test]
+    fn a_directive_whose_arguments_follow_on_the_next_line_is_refused_by_section_22_2_under_1800_2023() {
+        // (d) part 3 (i): the grammar holds a directive to its line under the 2023 profiles (§22.2) and not
+        // under 1800-2017; the clause pass named the grammar's byte alone for iverilog `br_gh782b/c/f.v`,
+        // whose directives follow a leading block comment with their arguments on the next lines
+        let refused = |text: &str| preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2023")).expect_err(text);
+        let cases: [(&str, &str); 7] = [
+            ("`timescale\n1ns / 1ps\nmodule m; endmodule\n", "invalid `timescale directive at t.sv:1: the directive's line carries none of its arguments — IEEE 1800-2023 §22.2"),
+            ("/* comment */ `timescale /* comment */ // comment\n/* comment */ 1          /* comment */ // comment\ns / 100 ms\nmodule m; endmodule\n", "invalid `timescale directive at t.sv:1: the directive's line carries none of its arguments"),
+            ("`default_nettype\nwire\nmodule m; endmodule\n", "invalid `default_nettype directive at t.sv:1: the directive's line carries none of its arguments"),
+            ("/* comment */`unconnected_drive/*\n   comment */\n/* comment */pull1/*\n   comment */\nmodule m; endmodule\n", "invalid `unconnected_drive directive at t.sv:1: the directive's line carries none of its arguments"),
+            ("`begin_keywords\n\"1800-2017\"\nmodule m; endmodule\n`end_keywords\n", "invalid `begin_keywords directive at t.sv:1: the directive's line carries none of its arguments"),
+            ("`define X 1\n`undef\nX\n", "invalid `undef directive at t.sv:2: the directive's line carries none of its arguments"),
+            ("`ifdef\nX\nlogic a;\n`endif\n", "invalid `ifdef directive at t.sv:1: the directive's line carries none of its arguments"),
+        ];
+        for (text, clause) in cases {
+            let err = refused(text);
+            assert!(err.message.contains(clause), "{text:?}: {}", err.message);
+            assert!(err.message.contains("shall be all on one line"), "{}", err.message);
+        }
+        // 1800-2017 has no such sentence: the clause never fires, and the three directives the stage passes
+        // to the parser unread expand to the stage's text under the tree
+        for (text, _) in cases {
+            if let Err(err) = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017")) {
+                assert!(!err.message.contains("shall be all on one line"), "{text:?}: {}", err.message);
+            }
+        }
+        for (text, _) in &cases[..4] {
+            let stage = preprocess_str("t.sv", text, &ctx(Engine::Stage, "sv_2017")).expect("stage");
+            let tree = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017")).expect("tree under sv_2017");
+            assert_eq!(stage.text, tree.text, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_formal_list_that_continues_on_the_next_line_names_section_22_2_under_1800_2023() {
+        // (d) part 3 (ii): the eight sv_2023 define rows — OpenTitan `cip_base_vseq__tl_errors.svh:8`, sv2v
+        // `dimensions.v:13`, verilator `t_array_pattern_concat.v:8`, `t_property_until.v:8`,
+        // `t_preproc_def09.v:61` — are one class: a formal list over physical lines without the macro text's
+        // backslash continuation; 1800-2023 §22.2 refuses it, 1800-2017 (no such sentence) reads it
+        let text = "`define checkh(gotv,\n               expv) do if ((gotv) !== (expv)) $stop; while(0)\n`checkh(1, 2)\n";
+        let err = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2023")).expect_err("sv_2023 refuses");
+        assert!(
+            err.message.contains("invalid `define directive at t.sv:1: the formal argument list continues on the next line — IEEE 1800-2023 §22.2"),
+            "{}",
+            err.message
+        );
+        assert_eq!(err.kind, RefusalKind::DefineMalformed);
+        let (stage, tree) = both(text, "sv_2017");
+        assert_eq!(stage, tree);
+        assert!(tree["text"].as_str().unwrap().contains("do if ((1) !== (2)) $stop; while(0)\n"), "{}", tree["text"]);
+    }
+
+    #[test]
+    fn a_triple_quoted_string_left_open_reaches_the_end_of_the_file_with_its_clause() {
+        // (d) part 3 (i): verilator `t_parse_eof_qqq_bad.v`, `t_preproc_eof_qqq_bad.v` — the lexical clause
+        // broke out of the line on an unclosed `"""` (it may span lines) and the refusal named the byte alone
+        let err = preprocess_str("t.sv", "logic a;\n\"\"\"str\n", &ctx(Engine::Tree, "sv_2023")).expect_err("open");
+        assert!(
+            err.message.contains("an unterminated triple-quoted string literal opened at t.sv:2 reaches the end of the file — IEEE 1800-2023 §5.9 Syntax 5-3"),
+            "{}",
+            err.message
+        );
+        assert!(preprocess_str("t.sv", "logic a;\n\"\"\"str\nmore\"\"\"\nlogic b;\n", &ctx(Engine::Tree, "sv_2023")).is_ok());
+        // under 1800-2017 `"""` is `""` and an unterminated `"`: the §5.9 single-line clause
+        let err17 = preprocess_str("t.sv", "logic a;\n\"\"\"str\n", &ctx(Engine::Tree, "sv_2017")).expect_err("open");
+        assert!(err17.message.contains("an unterminated string literal at t.sv:2"), "{}", err17.message);
     }
 
     #[test]
