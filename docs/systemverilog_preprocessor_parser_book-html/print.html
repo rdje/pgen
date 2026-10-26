@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-4ec0311c.js";
+            window.path_to_searchindex_js = "searchindex-42664ff5.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c629bd36.js"></script>
@@ -761,13 +761,34 @@ three consumption modes; the contract (<code>1.0</code>, held to the code by <co
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="preprocessing-as-a-service--the-expander-over-the-svpp-ast"><a class="header" href="#preprocessing-as-a-service--the-expander-over-the-svpp-ast">Preprocessing as a Service — the Expander over the svpp AST</a></h1>
 <blockquote>
-<p><strong>Status (2026-10-21): contract <code>1.0</code>, <code>SVPP-EXPANSION.9.2</code>; <code>.9.3</code>(a) – (d part 2) landed — the expander over this grammar’s AST exists behind <code>expander=tree</code> for every item kind the grammar yields, a line the grammar rejects is refused with the clause the stage names, and the first pipeline-lane reading under the tree is read: 42 of 16,336 verdicts moved, every one a refusal held to a clause, at a per-file cost 11× the stage’s on the debug probe the lane pins (the svpp parse of every unit file — measured and routed, <code>ENGINE-UNIVERSAL-SERVICES.121</code>). The stage stays the default reader until that cost has a measured mitigation.</strong> The first of part 3’s two 1800-2023 readings is measured (2026-10-22, sv_2023: 55 movers, every one a refusal — the 2023 edition’s define production and line discipline are the classes the 2017 reading did not have; their adjudication and the sv_2023_tolerant reading are next). This chapter describes a service whose contract
+<p><strong>Status (2026-10-26): contract <code>1.0</code> (<code>SVPP-EXPANSION.9.2</code>). The expander over this grammar’s AST exists behind
+<code>expander=tree</code> for every item kind the grammar yields (<code>.9.3</code>(a) – (d)); a line the grammar rejects is refused with the
+clause the stage names; two of the three pipeline-lane readings under the tree are read and adjudicated row by row
+(sv_2017, sv_2023 — the sv_2023_tolerant reading is running). The stage stays the default reader until the tree’s
+per-file cost — 11× the stage’s on the debug probe the lane pins, the svpp parse of every unit file, routed
+<code>ENGINE-UNIVERSAL-SERVICES.121</code> — has a measured mitigation.</strong> This chapter describes a service whose contract
 (<code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md</code>) is at <code>1.0</code>: the typed Rust API, the file
 provider, the typed refusal and the probe’s emit flags are live, and a currency gate
 (<code>scripts/check_svpp_expansion_contract_currency.sh</code>) holds the contract’s every vocabulary and version equal to the
 code at every commit. The remaining surfaces land in two measured steps (<code>.9.3</code>, <code>.9.4</code>). Every paragraph below says
 which of its statements is <strong>live today</strong> and which is <strong>contracted for</strong> a named step. Nothing here is a promise
 without a step.</p>
+<p><strong>Measured so far, newest first</strong> (each line is one commit; its leaf in <code>docs/tasks/SVPP-EXPANSION.md</code> holds every number):</p>
+<ul>
+<li>2026-10-26, <code>PGEN-SVPP-EXPANSION-0063</code>: the six OpenTitan rows the sv_2023 reading had refused were the tree’s own — a
+usage whose actual held a continued string, read line by line without the continuation question — and read identically
+to the stage now; the 13 other adjudicated rows of that reading hold their clause (§22.2’s one-line discipline under the
+2023 profiles, for a directive and for a <code>define</code>’s formal list; §5.9 Syntax 5-3 for an open triple-quoted string); the
+eight define rows are one class, whose <code>sv_2023_tolerant</code> reading is the director’s open question.</li>
+<li>2026-10-26, <code>PGEN-SVPP-EXPANSION-0062</code>: <code>.5</code>(ac) — one scanner delimits a usage’s actuals, a <code>define</code>’s formal list with
+its defaults and the continuation question to §22.5.1’s sentence (matched <code>()</code> <code>[]</code> <code>{}</code>, strings, comments, escaped
+identifiers), both readers alike.</li>
+<li>2026-10-22, <code>PGEN-SVPP-EXPANSION-0061</code>: the sv_2023 reading — 55 of 16,336 verdicts moved, every one a refusal; the 2023
+edition’s define production and line discipline are the classes the 2017 reading did not have.</li>
+<li>2026-10-21, <code>PGEN-SVPP-EXPANSION-0059</code> / <code>-0060</code>: the sv_2017 reading — 42 of 16,336 verdicts moved, every one a refusal
+held to a clause; the per-file cost measured and routed; the director’s reading of an <code>`include</code> an expansion
+produced — it ends at its filename, and the rest of the line is the next logical line.</li>
+</ul>
 </blockquote>
 <h2 id="why-this-chapter-exists"><a class="header" href="#why-this-chapter-exists">Why this chapter exists</a></h2>
 <p>The <code>systemverilog_preprocessor</code> parser (svpp) reads IEEE 1800 clause-22 <strong>directives</strong> into an AST. It does not execute
@@ -787,7 +808,9 @@ Layer 2. Today its substantive logic lives in <code>rust/src/families/systemveri
 directive scanner (the <em>expansion stage</em>); <code>.9.3</code> re-points that logic at the AST — its sub-slices (a) – (d part 2) landed 2026-10-21:
 <code>expander=tree</code> reads every item kind this grammar yields from its tree with the stage’s own macro engine, events,
 source map and refusals; a line the grammar rejects is refused with the CLAUSE the stage names — the define reader,
-every directive’s production (§22.4 – §22.14), a string or block comment left open (§5.9, §5.4), the stage’s
+every directive’s production (§22.4 – §22.14), under the 2023 profiles §22.2’s one-line discipline (a directive whose
+line carries none of its arguments; a <code>define</code> whose formal list continues on the next line), a string, block comment
+or 1800-2023 triple-quoted string left open (§5.9, §5.4), the stage’s
 post-pass — in the stage’s own spellings. The first of the three lane readings under the tree (sv_2017) is read: 42 of
 16,336 verdicts moved, every one a refusal held to a clause (38 the parser’s rejection of the same line, now the
 preprocessor’s; 4 the <code>.5</code>(x) / (ab) readings and one macro-expanded line holding two <code>`include</code> directives —
