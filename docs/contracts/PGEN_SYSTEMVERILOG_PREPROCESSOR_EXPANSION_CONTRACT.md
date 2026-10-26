@@ -256,7 +256,9 @@ The serde form of `StageOutput` — the same bytes the tool's `--output` / `--*-
 
 ## Semantics a consumer may rely on (LIVE; each with its clause and a corpus reproducer in `docs/tasks/SVPP-EXPANSION.md`)
 Object and function-like macros with actuals and defaults (§22.5.1), a missing or extra actual refused
-(`E_SVPP_MISSING_MACRO_ARGUMENT` / `E_SVPP_EXTRA_MACRO_ARGUMENT`), recursion refused by provenance; the ```` `` ````
+(`E_SVPP_MISSING_MACRO_ARGUMENT` / `E_SVPP_EXTRA_MACRO_ARGUMENT`), an actual list and a formal list delimited to
+§22.5.1's sentence — a `,` or a `)` inside matched `()` `[]` `{}`, a string, a comment or an escaped identifier is the
+argument's own byte, one scanner for both and for the continuation question (`.5`(ac)); recursion refused by provenance; the ```` `` ````
 paste with the order §22.5.1 implies (`.5`(i)), the `` `" `` region rendered once in the rescan (`.5`(j)), a plain
 `"…"` string in macro text opaque by default (`.5`(k)); `//` comments stripped from macro text, block comments spanning
 lines; a well-formed `` `line `` consumed (`line_directive`), a `` `pragma protect `` envelope consumed
@@ -273,7 +275,8 @@ restate them with a different meaning, and a disagreement between the two is a d
   ignored group not held to the lexical conventions (§22.6); (y) a parenthesized conditional passing under `sv_2017` /
   `verilog_2005` (1800-2023-only); (z) a formal default and `` `" `` passing under `verilog_2005` (1364-2005 clause 19
   has neither); (aa) a directive over several lines read inconsistently and edition-blind; (ab) an empty formal list
-  passing (Syntax 22-2 has at least one formal); (ac) an actual list closed by parenthesis depth alone (§22.5.1). Each
+  passing (Syntax 22-2 has at least one formal); (ac) an actual list closed by parenthesis depth alone (§22.5.1) — CLOSED 2026-10-26 (`PGEN-SVPP-EXPANSION-0062`:
+  one scanner for actuals, defaults and the continuation question). Each
   is an EXPECTED MOVER of `.9.3`'s reading — the pipeline re-key on the same corpus must move exactly these rows and
   `AST-IDENTITY-SWEEP ast_moved=0` elsewhere — and none is a documented limit: each is fixed, by `.9.3` or before it.
 - No expansion chain in the source map (`.9.3`, schema `2`); no by-name / JSON in-process form (a director question);

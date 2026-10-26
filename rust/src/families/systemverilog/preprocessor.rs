@@ -2470,6 +2470,8 @@ fn remainder_as_pending(remainder: &str) -> Option<String> {
 }
 
 /// `SVPP-EXPANSION.5`(a): does this `` `define `` line open a formal-argument list it has not closed?
+/// (`.5`(ac): answered by the one scanner that delimits every list — a `)` inside a string, a comment, an
+/// open `[ ]` / `{ }` pair or an escaped identifier does not close it.)
 pub(super) fn define_formal_list_unclosed(line: &str) -> bool {
     let trimmed = line.trim_start_matches([' ', '\t']);
     let Some(rest) = trimmed.strip_prefix("`define") else {
@@ -2481,33 +2483,7 @@ pub(super) fn define_formal_list_unclosed(line: &str) -> bool {
     if !after_name.starts_with('(') {
         return false;
     }
-    let mut depth = 0usize;
-    let mut in_string = false;
-    let mut escaped = false;
-    for ch in after_name.chars() {
-        if in_string {
-            if escaped {
-                escaped = false;
-            } else if ch == '\\' {
-                escaped = true;
-            } else if ch == '"' {
-                in_string = false;
-            }
-            continue;
-        }
-        match ch {
-            '"' => in_string = true,
-            '(' => depth += 1,
-            ')' => {
-                depth = depth.saturating_sub(1);
-                if depth == 0 {
-                    return false;
-                }
-            }
-            _ => {}
-        }
-    }
-    depth > 0
+    parse_macro_invocation_arg_ranges(after_name, 0).is_none()
 }
 
 fn collect_multiline_macro_invocation(
@@ -3273,41 +3249,14 @@ fn parse_macro_parameter_list(input: &str) -> Result<(Vec<MacroParameter>, &str)
     if !input.starts_with('(') {
         refuse!(RefusalKind::DefineMalformed, None, None; "macro parameter list must start with '('");
     }
-    // `SVPP-EXPANSION.5`(v): the list closes at the `)` matching its `(` OUTSIDE any string literal — a default
-    // argument may be a string holding `)` or `(` (verilator t_preproc_def09.v:56 `(a="==)",b="((((",c=() )`);
-    // the two sibling scanners were string-aware already, this one closed inside "==)" and handed the rest of
-    // the list to the macro text.
-    let mut depth = 0usize;
-    let mut end_idx = None;
-    let (mut in_string, mut escaped) = (false, false);
-    for (idx, ch) in input.char_indices() {
-        if in_string {
-            if escaped {
-                escaped = false;
-            } else if ch == '\\' {
-                escaped = true;
-            } else if ch == '"' {
-                in_string = false;
-            }
-            continue;
-        }
-        match ch {
-            '"' => in_string = true,
-            '(' => depth += 1,
-            ')' => {
-                if depth == 0 {
-                    refuse!(RefusalKind::DefineMalformed, None, None; "unexpected ')' while parsing macro parameter list");
-                }
-                depth -= 1;
-                if depth == 0 {
-                    end_idx = Some(idx);
-                    break;
-                }
-            }
-            _ => {}
-        }
-    }
-    let close_idx = end_idx.with_context(|| "unterminated macro parameter list")?;
+    // `SVPP-EXPANSION.5`(v) / (ac): the list closes at the `)` matching its `(` OUTSIDE any string literal, open
+    // `[ ]` / `{ }` pair or escaped identifier, and the formals split at the commas outside them — the ONE scanner
+    // that delimits a usage's actuals (IEEE 1800-2017 / 1800-2023 §22.5.1 names "actual arguments and defaults" in
+    // one sentence). (v)'s case, verilator t_preproc_def09.v:56 `(a="==)",b="((((",c=() )`, closed inside "==)"
+    // and handed the rest of the list to the macro text; (ac)'s, `(p, a = x[)], b = \y) )`, closed inside `x[)]`.
+    let (ranges, next) = parse_macro_invocation_arg_ranges(input, 0)
+        .with_context(|| "unterminated macro parameter list")?;
+    let close_idx = next - 1;
     let param_segment = &input[1..close_idx];
     // `SVPP-EXPANSION.5`(ab): an EMPTY formal list is not derivable — IEEE 1800-2017 / 1800-2023 §22.5.1 Syntax 22-2
     // `list_of_formal_arguments ::= formal_argument { , formal_argument }` (IEEE 1364-2005 §19.3.1 Syntax 19-1 the
@@ -3323,8 +3272,8 @@ fn parse_macro_parameter_list(input: &str) -> Result<(Vec<MacroParameter>, &str)
         );
     }
     let mut params = Vec::new();
-    for token in split_macro_parameter_tokens(param_segment) {
-        let t = token.trim();
+    for &(s, e) in &ranges {
+        let t = input[s..e].trim();
         if t.is_empty() {
             continue;
         }
@@ -3366,71 +3315,6 @@ fn formal_list_comment_refusal(at: &str) -> String {
          comment\" where it admits one, §22.4); got '{}'",
         at.lines().next().unwrap_or(at).trim_end()
     )
-}
-
-fn split_macro_parameter_tokens(input: &str) -> Vec<&str> {
-    let bytes = input.as_bytes();
-    let mut tokens = Vec::new();
-    let mut start = 0usize;
-    let mut paren_depth = 0usize;
-    let mut bracket_depth = 0usize;
-    let mut brace_depth = 0usize;
-    // `SVPP-EXPANSION.5`(g′): NO single-quote state. SystemVerilog has no single-quoted string
-    // (§5.9: string literals are double-quoted); an apostrophe in a formal's default is a based
-    // literal's (`COND_ = 1'b1`) or an assignment pattern's (`'{…}`), and treating it as a quote
-    // swallowed every comma after it — OpenTitan's `DV_FCOV_INSTANTIATE_CG(NAME_, COND_ = 1'b1,
-    // ARGS_ = ())` was read as TWO formals with a garbage default, and the third actual was silently
-    // dropped since this scanner's first commit, 2026-03-17 (surfaced the moment extra actuals were refused).
-    let mut in_double_quote = false;
-    let mut escaped = false;
-    let mut i = 0usize;
-
-    while i < bytes.len() {
-        // SV-CORPUS-GRAD.12c.2 — `bytes[i] as char` is a Latin-1 promotion, and it stays here
-        // deliberately: this scanner never EMITS a character, it only compares against ASCII
-        // literals and slices `&input[..]` at the ASCII delimiters it finds. A promoted
-        // U+0080..=U+00FF matches none of those literals, so a multi-byte character is skipped a
-        // byte at a time and both slice endpoints stay on character boundaries. Examined, correct
-        // — unlike the six emitting sites this leaf fixed.
-        let ch = bytes[i] as char;
-        if escaped {
-            escaped = false;
-            i += 1;
-            continue;
-        }
-        if ch == '\\' && in_double_quote {
-            escaped = true;
-            i += 1;
-            continue;
-        }
-        if ch == '"' {
-            in_double_quote = !in_double_quote;
-            i += 1;
-            continue;
-        }
-        if in_double_quote {
-            i += 1;
-            continue;
-        }
-        match ch {
-            '(' => paren_depth += 1,
-            ')' => paren_depth = paren_depth.saturating_sub(1),
-            '[' => bracket_depth += 1,
-            ']' => bracket_depth = bracket_depth.saturating_sub(1),
-            '{' => brace_depth += 1,
-            '}' => brace_depth = brace_depth.saturating_sub(1),
-            ',' if paren_depth == 0 && bracket_depth == 0 && brace_depth == 0 => {
-                tokens.push(&input[start..i]);
-                i += 1;
-                start = i;
-                continue;
-            }
-            _ => {}
-        }
-        i += 1;
-    }
-    tokens.push(&input[start..]);
-    tokens
 }
 
 pub(super) fn parse_include_directive(input: &str) -> Result<(&str, bool)> {
@@ -4410,6 +4294,21 @@ fn trimmed_range(input: &str, start: usize, end: usize) -> (usize, usize) {
 /// `SVPP-EXPANSION.5`(h): the actuals of a function-like macro usage as BYTE RANGES of `input`
 /// (trimmed), so the rescan can carry each byte's provenance — whether the caller wrote it or a
 /// macro body produced it — into the expansion.
+///
+/// `SVPP-EXPANSION.5`(ac): the ONE scanner that delimits a usage's actuals, a `` `define ``'s formal
+/// list with its defaults, and the continuation question of both (`define_formal_list_unclosed`,
+/// `has_unclosed_function_macro_invocation`) — IEEE 1800-2017 / 1800-2023 §22.5.1: "Actual arguments
+/// and defaults shall not contain comma or right parenthesis characters outside matched pairs of left
+/// and right parentheses (), square brackets [], braces {}, double quotes "", or an escaped identifier".
+/// A `,` splits and a `)` closes only outside every open pair, outside a string literal and outside an
+/// escaped identifier (§5.6.1: from the backslash to the next white space); a `)` inside an open `[ ]`
+/// or `{ }` is the actual's own byte; a comment is read as the stage reads it everywhere, so a comma or
+/// a `)` inside one is the comment's. Before this the list closed by PARENTHESIS depth alone (strings
+/// and comments honoured, `[ ]` / `{ }` for commas only, an escaped identifier not at all):
+/// `` wire [`M(\x) ):0] `` closed inside `\x)`, `` `M(3[)]) `` at the `)` inside the brackets.
+/// NO single-quote state (`.5`(g′): SystemVerilog has no single-quoted string — an apostrophe is a
+/// based literal's or an assignment pattern's, and a quote state once swallowed every comma after
+/// `COND_ = 1'b1`, dropping OpenTitan's third actual since the scanner's first commit).
 fn parse_macro_invocation_arg_ranges(
     input: &str,
     open_paren_idx: usize,
@@ -4418,9 +4317,8 @@ fn parse_macro_invocation_arg_ranges(
     if open_paren_idx >= bytes.len() || bytes[open_paren_idx] != b'(' {
         return None;
     }
-    let mut paren_depth = 1usize;
-    let mut brace_depth = 0usize;
-    let mut bracket_depth = 0usize;
+    // the pairs open inside the list, innermost last (the list's own `(` is not among them)
+    let mut open: Vec<u8> = Vec::new();
     let mut i = open_paren_idx + 1;
     let mut start = open_paren_idx + 1;
     let mut args = Vec::new();
@@ -4430,18 +4328,19 @@ fn parse_macro_invocation_arg_ranges(
     let mut escaped = false;
 
     while i < bytes.len() {
-        // SV-CORPUS-GRAD.12c.2 — compare-only, like `split_macro_parameter_tokens`: this scanner
-        // emits nothing and slices at ASCII delimiters, so the Latin-1 promotion is harmless here.
-        let ch = bytes[i] as char;
+        // SV-CORPUS-GRAD.12c.2 — compare-only: this scanner emits nothing and slices at the ASCII
+        // delimiters it finds, so a multi-byte character is skipped a byte at a time and both slice
+        // endpoints stay on character boundaries.
+        let b = bytes[i];
         if in_line_comment {
-            if ch == '\n' {
+            if b == b'\n' {
                 in_line_comment = false;
             }
             i += 1;
             continue;
         }
         if in_block_comment {
-            if i + 1 < bytes.len() && bytes[i] == b'*' && bytes[i + 1] == b'/' {
+            if b == b'*' && bytes.get(i + 1) == Some(&b'/') {
                 in_block_comment = false;
                 i += 2;
             } else {
@@ -4454,12 +4353,12 @@ fn parse_macro_invocation_arg_ranges(
             i += 1;
             continue;
         }
-        if ch == '\\' && in_double_quote {
+        if b == b'\\' && in_double_quote {
             escaped = true;
             i += 1;
             continue;
         }
-        if ch == '"' {
+        if b == b'"' {
             in_double_quote = !in_double_quote;
             i += 1;
             continue;
@@ -4468,52 +4367,59 @@ fn parse_macro_invocation_arg_ranges(
             i += 1;
             continue;
         }
-        if i + 1 < bytes.len() && bytes[i] == b'/' && bytes[i + 1] == b'/' {
+        if b == b'/' && bytes.get(i + 1) == Some(&b'/') {
             in_line_comment = true;
             i += 2;
             continue;
         }
-        if i + 1 < bytes.len() && bytes[i] == b'/' && bytes[i + 1] == b'*' {
+        if b == b'/' && bytes.get(i + 1) == Some(&b'*') {
             in_block_comment = true;
             i += 2;
             continue;
         }
-        match ch {
-            '(' => {
-                paren_depth += 1;
+        match b {
+            b'\\' => {
+                // an escaped identifier: from the backslash to the next white space (§5.6.1), every
+                // byte of it the identifier's — a `)` or a `,` inside it delimits nothing
+                i += 1;
+                while i < bytes.len() && !bytes[i].is_ascii_whitespace() {
+                    i += 1;
+                }
+            }
+            b'(' | b'[' | b'{' => {
+                open.push(b);
                 i += 1;
             }
-            ')' => {
-                if paren_depth == 0 {
-                    return None;
-                }
-                paren_depth -= 1;
-                if paren_depth == 0 {
-                    let (s, e) = trimmed_range(input, start, i);
-                    if s < e || !args.is_empty() {
-                        args.push((s, e));
+            b')' => {
+                match open.last() {
+                    None => {
+                        let (s, e) = trimmed_range(input, start, i);
+                        if s < e || !args.is_empty() {
+                            args.push((s, e));
+                        }
+                        return Some((args, i + 1));
                     }
-                    return Some((args, i + 1));
+                    Some(b'(') => {
+                        open.pop();
+                    }
+                    // inside an open `[ ]` / `{ }` pair: the actual's own byte
+                    Some(_) => {}
                 }
                 i += 1;
             }
-            '{' => {
-                brace_depth += 1;
+            b']' => {
+                if open.last() == Some(&b'[') {
+                    open.pop();
+                }
                 i += 1;
             }
-            '}' => {
-                brace_depth = brace_depth.saturating_sub(1);
+            b'}' => {
+                if open.last() == Some(&b'{') {
+                    open.pop();
+                }
                 i += 1;
             }
-            '[' => {
-                bracket_depth += 1;
-                i += 1;
-            }
-            ']' => {
-                bracket_depth = bracket_depth.saturating_sub(1);
-                i += 1;
-            }
-            ',' if paren_depth == 1 && brace_depth == 0 && bracket_depth == 0 => {
+            b',' if open.is_empty() => {
                 args.push(trimmed_range(input, start, i));
                 i += 1;
                 start = i;
@@ -7011,6 +6917,46 @@ module m;\n  `FIELD_BEGIN(ID,UVM_ALL_ON)\nendmodule\n",
     }
 
     #[test]
+    fn an_actual_list_is_closed_outside_matched_pairs_strings_and_escaped_identifiers() {
+        // `SVPP-EXPANSION.5`(ac): IEEE 1800-2017 / 1800-2023 §22.5.1 — "Actual arguments and defaults shall
+        // not contain comma or right parenthesis characters outside matched pairs of left and right
+        // parentheses (), square brackets [], braces {}, double quotes "", or an escaped identifier";
+        // §5.6.1: an escaped identifier runs from the backslash to the next white space. The usage
+        // scanner closed the list by parenthesis depth alone (strings and comments honoured, `[ ]` /
+        // `{ }` for commas only, an escaped identifier not at all): `` wire [`M(\x) ):0] `` closed inside
+        // `\x)` and `` `M(3[)]) `` at the `)` inside the brackets. `H` opens the list on one line and
+        // closes it on the next, the `)` inside brackets on the second line (the continuation question
+        // is the same scanner's).
+        let text = expand_text(
+            "svpp_actuals_matched_pairs",
+            "`define M(a) a\n`define P(a,b) a-b\nA wire [`M(\\x) ):0] w;\nB `M(3[)])\nC `M({x)})\nD `P(\\x,y ,2)\nE `P(a[,],{1,2})\nF `M(\")\")\nG `M((1,2))\nH `P(1,\n  2[)])\n",
+        );
+        assert!(text.contains("A wire [\\x):0] w;\n"), "{text}");
+        assert!(text.contains("B 3[)]\n"), "{text}");
+        assert!(text.contains("C {x)}\n"), "{text}");
+        assert!(text.contains("D \\x,y-2\n"), "{text}");
+        assert!(text.contains("E a[,]-{1,2}\n"), "{text}");
+        assert!(text.contains("F \")\"\n"), "{text}");
+        assert!(text.contains("G (1,2)\n"), "{text}");
+        assert!(text.contains("H 1-2[)]"), "{text}");
+    }
+
+    #[test]
+    fn a_default_is_closed_outside_matched_pairs_and_escaped_identifiers() {
+        // `SVPP-EXPANSION.5`(ac), the defaults' half of the sentence: in `(p, a = x[)], b = \y) )` the `)`
+        // inside the brackets and the one inside the escaped identifier `\y)` are the defaults' own, and
+        // the list closes at the last `)`. The define reader closed it at the `)` inside `x[)]`, read
+        // `a`'s default as `x[` and `], b = \y) ) p a b` as the macro text.
+        let text = expand_text(
+            "svpp_defaults_matched_pairs",
+            "`define D(p, a = x[)], b = \\y) ) p a b\n`define E(p, a = {1)}, b = \"(\") p a b\nA `D(0)\nB `D(0, 1)\nC `E(0)\n",
+        );
+        assert!(text.contains("A 0 x[)] \\y)\n"), "{text}");
+        assert!(text.contains("B 0 1 \\y)\n"), "{text}");
+        assert!(text.contains("C 0 {1)} \"(\"\n"), "{text}");
+    }
+
+    #[test]
     fn a_multi_line_expansion_inside_a_string_region_is_one_line() {
         // verilator t_preproc.v: `define twoline first \ / second, then `msg(twoline, `twoline) —
         // its .out reads $display("twoline: \"first        second\""): the continuation's newline is
@@ -7499,8 +7445,8 @@ module m;\n  `FIELD_BEGIN(ID,UVM_ALL_ON)\nendmodule\n",
         // (IEEE 1800-2017 §22.5.1 Syntax 22-2: `default_text`; §5.9: a string literal is one token). The closing
         // scan read `(a="==)",b="((((",c=() )` as closing inside "==)" and handed the rest to the macro text — a
         // mis-split since the scanner's first commit, surfaced by `.5`(s)'s check on the text it left behind
-        // (verilator t_preproc_def09.v:56). The sibling scanners (`define_formal_list_unclosed`,
-        // `split_macro_parameter_tokens`) were already string-aware.
+        // (verilator t_preproc_def09.v:56). The sibling scanners (`define_formal_list_unclosed`, the
+        // formal splitter) were already string-aware; since `.5`(ac) the three are one scanner.
         let dir = create_repo_scratch_dir("svpp_default_arg_string_parens");
         let input = dir.join("top.sv");
         fs::write(

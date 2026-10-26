@@ -1802,6 +1802,22 @@ mod tests {
     }
 
     #[test]
+    fn an_actual_list_is_delimited_alike_by_both_readers() {
+        // `.5`(ac) for the tree: one scanner delimits a usage's actuals, a define's defaults and the
+        // continuation question under both readers (§22.5.1's matched pairs, strings and escaped
+        // identifiers; the svpp grammar lexes a usage's actuals to the same sentence, ledger `SVPP-0015`,
+        // and only TILES the define — both readers read its formals with the stage's define reader).
+        let text = "`define M(a) a\n`define P(p, a = x[)], b = \\y) ) p a b\nwire [`M(\\x) ):0] w;\nA `M(3[)]) `M({x)}) `M(\")\")\nB `P(0) `P(0, 1)\nC `P(1,\n  2[)])\n";
+        let (stage, tree) = both(text, "sv_2017");
+        assert_eq!(stage, tree);
+        let out = tree["text"].as_str().unwrap();
+        assert!(out.contains("wire [\\x):0] w;\n"), "{out}");
+        assert!(out.contains("A 3[)] {x)} \")\"\n"), "{out}");
+        assert!(out.contains("B 0 x[)] \\y) 0 1 \\y)\n"), "{out}");
+        assert!(out.contains("C 1 2[)] \\y)"), "{out}");
+    }
+
+    #[test]
     fn a_block_comment_spanning_lines_is_mapped_line_by_line_as_the_stage_maps_it() {
         // (d) part 2, the identity sweep: the lexed text run carries a block comment as one lexeme,
         // so one item spanned the comment's lines and the tree's source map and events were coarser

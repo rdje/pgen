@@ -1,5 +1,10 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-10-26 — SVPP-EXPANSION.5(ac) (`PGEN-SVPP-EXPANSION-0062`): three scanners for one sentence are three readings
+
+- **One sentence, one scanner.** §22.5.1 says what delimits "actual arguments and defaults" in one sentence; the stage had grown three scanners for it — the usage's actuals, the define's formal list, the formals' splitter — each with its own closing rule (parenthesis depth; depth outside a string; brackets for commas only), and each wrong in a different place. The fix is not three patches: the define reader and the continuation question now call the actuals scanner, and the splitter is gone. A rule the standard states once is implemented once.
+- **An adjudication is a measurement, not a classification.** `-0061` filed six OpenTitan rows as "downstream of a unit define the tree refused" from the lane's messages alone. Re-read with the probe today, the messages name a usage whose actual holds a continued string, the two-line reproducer refuses under BOTH editions, and the cause is the per-line reading `-0059` added after the sv_2017 lane had run — a defect, not a downstream effect. The rows looked explained because a plausible class was to hand; the reproducer took two lines.
+
 ## 2026-10-22 — SVPP-EXPANSION.9.3(d) part 3 (`PGEN-SVPP-EXPANSION-0061`): stop a guarded chain by signalling the guard
 
 - **The guard owns what it watches only while it is the one stopping.** I stopped the overnight chain at a step boundary by killing the guarded child; the guard saw a normal exit (143) and completed without touching the tree, and the next step's library pass, started seconds earlier, ran on as an orphan until a census caught it. A chain under the guard is stopped through the guard's pid — the launcher should print it — and a "stop between steps" needs a hook the chain honours, not a watcher racing the next step.
