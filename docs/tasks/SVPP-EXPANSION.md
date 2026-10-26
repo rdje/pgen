@@ -277,7 +277,8 @@ macro substitution, conditional resolution, and `` `include `` inlining — so t
 | ⚠️ | `.5`(z) | `todo` (opened 2026-10-18 by `SV-CORPUS-GRAD.13c.2v.13`, `PGEN-SV-CORPUS-GRAD-0460`) | under `verilog_2005` a formal DEFAULT (`` `define M(a=1) a ``) and the `` `" `` token pass; IEEE 1364-2005 clause 19 has neither |
 | ⚠️ | `.5`(aa) | `todo` (opened 2026-10-18 by `SV-CORPUS-GRAD.13c.2v.13`, `PGEN-SV-CORPUS-GRAD-0461`) | a directive written over several lines is read inconsistently and edition-blind: `` `timescale `` / `` `default_nettype `` / `` `ifdef `` / `` `unconnected_drive `` / a `` `define `` formal list pass under `sv_2017` AND `sv_2023`, `` `begin_keywords `` / `` `undef `` are refused under both; 1364-2005 and 1800-2017 allow it, 1800-2023 §22.2 forbids it |
 | ✅ | `.5`(ab) | `done` 2026-10-21 (`.9.3`(d) part 2, `PGEN-SVPP-EXPANSION-0059`; opened 2026-10-18 by `SV-CORPUS-GRAD.13c.2v.13`, `PGEN-SV-CORPUS-GRAD-0463`) | an EMPTY formal list (`` `define foo8() 8 ``) is refused by the shared define reader with Syntax 22-2 named, under both readers; the two corpus movers (`t_timing_split.v`, `macro_args_empty.sv`) and the `must_accept` key row re-read at the switch |
-| ⚠️ | `.5`(ac) | `todo` (opened 2026-10-18 by `SV-CORPUS-GRAD.13c.2v.16`, `PGEN-SV-CORPUS-GRAD-0464`) | a macro usage's ACTUAL list is closed by parenthesis depth alone: a `)` inside matched `[ ]` / `{ }` or inside an escaped identifier ends it (`` wire [`M(\x) ):0] `` refused), against §22.5.1 |
+| ✅ | `.5`(ac) | `done` 2026-10-26 (`PGEN-SVPP-EXPANSION-0062`; opened 2026-10-18 by `SV-CORPUS-GRAD.13c.2v.16`, `PGEN-SV-CORPUS-GRAD-0464`; this row's status was left at `todo` by `-0062` and corrected by `-0066`) | a macro usage's ACTUAL list was closed by parenthesis depth alone: a `)` inside matched `[ ]` / `{ }` or inside an escaped identifier ended it (`` wire [`M(\x) ):0] `` refused), against §22.5.1 — ONE scanner now delimits it to the sentence; its one corpus consequence is `.5`(ad) |
+| ⚠️ | `.5`(ad) | `todo` (opened 2026-10-26 by the sv_2023_tolerant tree reading, `PGEN-SVPP-EXPANSION-0066`; RED-first, before the `.121` slice) | the refusal of a usage whose actual list never closes names §22.5.1's parentheses sentence but not WHY the list did not close. sv2v `test/lex/macro_arg_escape.sv:4` `` `PRINT(\\) ``: `\\)` is an escaped identifier (§5.6.1 — a backslash, then any printable characters, to white space), so the `)` is the identifier's and the actual runs to the end of the file. The verdict is the LRM's and stays under every profile: 1800-2017 and 1800-2023 §22.5.1 both shield a `)` inside *"an escaped identifier"*, Surelog's `SimpleIncludeAndMacros/top_4.v:50` `\escaped,here ` writes the sentence, and `-0062`'s RED `` `M(\x) ) `` tests it. Verilator 5.050 and Icarus 13.0 print `$display("\\");` by applying NO escaped-identifier rule inside an actual at all (they split `\x,y` at its comma and close `\a)` at its paren, so they also refuse Surelog's conforming line) — a different lexer, not a tolerated spelling (no rule admits `\\)` and keeps the sentence; the corpus's only writer is the tool's own lexer test). OWED: the message names the escaped identifier, where it ends, and the conforming spelling `` `PRINT(\\ ) `` (white space ends the identifier; the actual is `\\`, the text the tools print); the scanner returns its reason to the three call sites. Verdicts move nowhere (the fixture replay and the raw lanes identical in verdict and position; only the unclosed-list class's message text changes); the row re-adjudicates at `1.0.10` as `.5`(ab)'s two did |
 | — | `.6c.3` | ✅ `done` | `PGEN-SVPP-EXPANSION-0042`: the 94 sv-tests `:type: preprocessing` rows the raw key deferred to the preprocessor lane BY DESIGN are judged by their own header through the key's own function in its pipeline mode (`should_fail_because` → must_reject, absent → must_accept): 86 `svpp_owned:corroborated`, 4 refused as expected (`must_reject:refused_engine`, now ADJUDICATED), 2 rejected as expected, and TWO the pipeline ACCEPTS against a should-fail header — the standard's own split-string example and `` `define define `` — on the bar under the pipeline (tuple `11270/2606/2460/1261/2`) until `.5`(s)/(t) land. Section below |
 | — | `.5`(r) | ✅ `done` (a RULING) | `PGEN-SVPP-EXPANSION-0041`: the comment-backslash continuation 1800-2023 §22.5.1 names outright (`docs/systemverilog/2023/md/section-22-compiler-directives.md:200-201`) already reads as licensed on both profiles (measured before any change); the Surelog `TestMacros/macros.v:5` line writes a TAB and spaces AFTER its backslash, which no edition licenses (2017 `docs/systemverilog/2017/md/section-22-compiler-directives.md:171-172` "preceded by a backslash", 2023 `docs/systemverilog/2023/md/section-22-compiler-directives.md:173-175` "immediately preceded", 1364-2005 `docs/verilog/2005/md/section-19-compiler-directives.md:107-108`); the corpus writes that shape at two sites, both tests (verilator's own `t_lint_bsspace_bad.v` is its lint-error test for it). Two pins, both SV profiles; no stage option; no row moved. Section below |
 | — | `.4d` | ✅ `done` | `PGEN-SVPP-EXPANSION-0038`: the lane's refused-context rows grouped by what the context fails to supply — 168 black-parrot rows name BaseJump STL (not vendored; honestly absent), the rest top-specific files, build outputs and error tests, AND 25 rows name a file the tree holds: the derivation's include-candidate population was the SOURCE suffixes only (a `.vi` / `.vams` header held once was "absent"), and a tie of byte-identical copies was "ambiguous". Both fixed in `stimuli/sv/pipeline_context.py`; the fix's first cut was REFUSED by the shadow guard written beside it (a suite directory chosen for one name held two ambiguous ones) and redesigned per file. Five rows left `pp_fail` under each of the three readings — four to `pass` (two HardFloat `specialize.v`, iverilog `test_va_math.v` / `test_vams_math.v`), one to `fail` (the friscv testbench) — the five named in writing before the chain, none the other way; the 20 HardFloat `source` rows now stop at the honest three-way tie behind the resolved header. Section below |
@@ -2406,7 +2407,11 @@ it waits on the `.5`(d) ruling.
   profile=sv_2017 fixtures=62 differs:events=1 differs:refusal=5 same_refusal=17 tree_refused=39`, byte-identical;
   `make -C rust SHELL=/opt/homebrew/bin/bash clippy_on_rust_change` ✅ (strict source lint, generated lint strict); the
   pinned debug probe untouched (`0765b2215d92`), so the tracked lane readings and the certificate's seeds are unmoved by
-  construction (the stage's Rust is not a generated parser; the switch's re-key re-derives them).
+  construction (the stage's Rust is not a generated parser; the switch's re-key re-derives them). ⚠️ **Incomplete as
+  measured — found the same day by the sv_2023_tolerant tree reading (`-0066`)**: the scanner serves the STAGE too, and
+  the stage's corpus verdicts were not re-read; ONE of 16,336 moved, sv2v `lex/macro_arg_escape.sv` `pass`→`pp_fail`
+  (`` `PRINT(\\) ``: an escaped identifier by §5.6.1 swallows the `)` — the LRM's reading; the tools' is a lexer without
+  the rule); owned by `.5`(ad) (the message) and by the `.121` chain's HEAD-vs-tracked raw-lane baseline (the attribution).
 - [x] **LOCKSTEP** — the expansion contract's honest-boundary row (ac) marked closed and its consumer-semantics
   paragraph names the delimiting rule; the svpp book's chapter status; `CHANGES.md`; `DEVELOPMENT_NOTES.md`; no ledger
   row (the stage is not a released parser; the grammar's row `SVPP-0015` stands).
@@ -3614,8 +3619,9 @@ above; `.9.4` the SV front end on the expander; the (w) – (ac) findings are cl
     (a triple-quoted string left open, §5.9.1; the (aa) multi-line directive under the 2023 line discipline, §22.2);
     (ii) ✅ `-0063` the 8 define rows adjudicated against 1800-2023 §22.5.1 by hand (the multi-line formal list is the director's
     tolerant question; `dimensions.v:13`, `t_array_pattern_concat.v:8`, `t_property_until.v:8`, `t_preproc_def09.v:12`
-    read line by line) and the 4 OpenTitan rows downstream of them; (iii) ⏭ NEXT the sv_2023_tolerant reading and the three
-    sweeps (`tree_readings2.sh` for the tolerant profile alone, then `chain10b.sh`, `chain10s.sh`); (iv) ✅ `.5`(ac) DONE 2026-10-26
+    read line by line) and the 4 OpenTitan rows downstream of them; (iii) ✅ `-0066` the sv_2023_tolerant reading MEASURED (below: 50 movers, the eight predicted rows among them, one row new to
+    any reading — `.5`(ad) opened); ⏳ the three sweeps launched 2026-10-26 16:35 on the committed tree `f9e8ca5d9` (`launch_sweeps.sh` →
+    `chain_sweeps.sh` → `chain10b.sh`, `chain10s.sh`, guard 12,288 MB) — their movers to adjudicate and record; (iv) ✅ `.5`(ac) DONE 2026-10-26
     (`PGEN-SVPP-EXPANSION-0062`, by `rust/target/svpp93/ac/chain_ac.sh`); **(v) ✅ `-0063` (opened 2026-10-26 by `-0062`, found re-reading (ii)'s
     "downstream" rows with the probe): the per-line reading's CONTINUATION QUESTION.** A function-like usage whose actual
     list holds a lexeme that spans physical lines — a string continued by a backslash-newline (§5.9), a block comment, a
@@ -3701,7 +3707,58 @@ above; `.9.4` the SV front end on the expander; the (w) – (ac) findings are cl
     DECIDED 2026-10-26 by the director's delegation (`PGEN-SV-CORPUS-GRAD-0474`, the addendum of
     [[project_sv_opt_in_tolerance_profile]]): ADMITTED as the family's sixth tolerated spelling — one gated rule
     `tolerated_formal_newline`, pre-screened in scratch — shipping in svpp release `1.0.10` (`SV-CORPUS-GRAD.13c.2v.22`);
-    the tolerant lane reading running at the time reads `1.0.9`'s grammar and refuses the eight rows, as its record says. The six "downstream" rows of `-0061` were (v) — corrected in `-0062`.
+    the tolerant lane reading running at the time read `1.0.9`'s grammar and refused exactly the eight rows (measured below, `-0066`). The six "downstream" rows of `-0061` were (v) — corrected in `-0062`.
+  - **Part 3, the sv_2023_tolerant reading — MEASURED 2026-10-26 (`PGEN-SVPP-EXPANSION-0066`; docs only).** `launch_lane.sh`
+    (the §8 cleanup's deletions first, then `lane_tolerant.sh` → `tree_readings3.sh` under the guard, budget 8,100 MB) ran
+    from 11:15:06 to 16:27:56 on the scratch probe `91d71aab5465` (HEAD `5e179ff99`, `-0063`'s tree; the pinned
+    `0765b2215d92` untouched): the library pass to 13:43 (`PIPELINE-LIBRARY … opentitan=381/396 … published_packages=282
+    … member_rows=2199`; against the tracked tolerant library's 407 rows ONE mover — OpenTitan `cip_base_pkg.sv`
+    `pass`→`pp_fail`, refused at `cip_base_vseq__tl_errors.svh:8`'s formal list), the lane pass from 13:43
+    (`PIPELINE-LANE: files=16336 pass=12758 fail=3038 pp_fail=540 timeout=0 crash=0 wall_s=9860` against the tracked
+    tolerant `12769 / 3077 / 490`; `guard.46104.marker`: 18,770 s, peak 5,186 MB, four pressure samples;
+    `rust/target/svpp93/lane_tree_sv_2023_tolerant.tsv`, `lane_tree_sv_2023_tolerant.log`, `compare_sv_2023_tolerant.txt`).
+    Row by row (`compare_lane.py`): pass→pass 12,758, fail→fail 3,038, pp_fail→pp_fail 490; **50 movers, every one a
+    refusal, 49 of them rows of the sv_2023 reading** (`-0061`'s 55 less the six OpenTitan rows (v) corrected —
+    `dv_base_reg.sv`, `dv_base_reg_pkg.sv`, `uart_base_vseq.sv`, `uart_vseq_list.sv`, `uart_scoreboard.sv`,
+    `uart_env_pkg.sv` read `same` here, as `-0063` predicted) — 39 `fail`→`pp_fail`: the clause classes again
+    (`` `line `` 10, sv2v's `line_char1/2`, `line_eof`, `line_level` among them; `` `begin_keywords `` 7; an open string 5;
+    an open block comment 3; `` `pragma `` 3; `` `unconnected_drive `` 3; `` `default_nettype `` 1; `` `timescale `` 1;
+    the two open triple-quoted strings now WITH §5.9 Syntax 5-3) and the four 2023-production defines
+    (`cip_base_vseq.sv:21:47`, `cip_base_vseq__tl_errors.svh:32:64`, `cip_seq_list.sv` at `cip_tl_seq_item.sv:6:42`,
+    `t_preproc_def09.v:12:1`); 11 `pass`→`pp_fail`: `.5`(x) ispras `test_19_03_01_2.v`; `.5`(ab) `t_timing_split.v`,
+    `macro_args_empty.sv`; the four 2023-production defines (`cip_base_pkg.sv`, `dimensions.v:13`,
+    `t_array_pattern_concat.v:8`, `t_property_until.v:8`); the three `.5`(aa) split directives `br_gh782b/c/f.v` now WITH
+    §22.2 (not admitted, `-0474`); and ONE row new to any reading — sv2v `lex/macro_arg_escape.sv` (below). The 7 rows
+    refused by both at a different position or reason are `-0061`'s seven, with their rulings there. **`-0474`'s
+    prediction holds on `1.0.9`'s side: the eight rows of the sixth tolerated spelling are refused, each `pp_fail`
+    naming the formal list's continuation, and no other row of that class is in the lane.**
+    **The one new row, read TOOLBOX-FIRST (`.5`(ad) opened).** sv2v `test/lex/macro_arg_escape.sv:4` `` `PRINT(\\) `` —
+    tracked `pass` under every profile (the key's `must_accept` row, `divergence:explained_svpp_macro_use`), `pp_fail`
+    here: *"the function-like macro `PRINT is used without a complete argument list"*. Not the tree's and not the
+    profile's: the scratch probe refuses it under `--stage-opt expander=tree` AND the stage, sv_2017, sv_2023 and
+    sv_2023_tolerant alike — it is `.5`(ac)'s shared scanner (`parse_macro_invocation_arg_ranges`, `-0062`), which steps
+    over an escaped identifier from its backslash to the next white space (§5.6.1) so that a `)` inside it delimits
+    nothing (§22.5.1). `\\)` IS an escaped identifier by that letter (a backslash, then the printable `\` and `)`, then
+    the newline), so the list never closes and the actual runs through `endmodule` to the end of the file. The reading
+    is the LRM's: 1800-2017 §22.5.1 and 1800-2023 §22.5.1 both name *"an escaped identifier"* among the pairs a comma or
+    a right parenthesis is shielded inside, `-0062`'s RED `` `M(\x) ) `` tests exactly that, and the corpus writes the
+    sentence — Surelog `SimpleIncludeAndMacros/top_4.v:50` `` `TOTO([a,b], (300,400), {500,600}, "400,600", \escaped,here ) ``
+    (a comma INSIDE the identifier; the row is `pp_fail` for its missing `bar.vh` under both readings) and verilator
+    `t_constraint_dyn_queue_basic.v:96` `` `checkh(\array_w[ith_es]cape [0][0], 6) `` (`pass` under both); a
+    parser-aware census over the corpus finds no other writer of a backslash inside an actual. Measured on this host:
+    Verilator 5.050 and Icarus 13.0 read `` `PRINT(\\) `` as `$display("\\");` — and they do so by applying NO
+    escaped-identifier rule inside an actual at all: `` `TWO(\x,y z, w) `` and `` `TWO(\x,y, w) `` are *"Define passed too
+    many arguments"* / *"too many arguments for `TWO"* in both, `` `PRINT(\a)) `` closes at the first `)` in both. That
+    is a different lexer, one that refuses Surelog's conforming line; it is not a spelling a tolerated rule can admit
+    without giving up the sentence (a rule for `\\` alone has no text and no tool behind it), and the corpus's only
+    writer of the form is the tool's own lexer test — by `-0474`'s own criteria the form is NOT admitted. What is owed is
+    the MESSAGE: the scanner knows why the list did not close and the refusal does not say it — `.5`(ad). The row
+    re-adjudicates at `1.0.10` exactly as `.5`(ab)'s `t_timing_split.v` and `macro_args_empty.sv` did. **Defect in
+    `-0062`'s verification, owned:** the scanner serves the STAGE too, and the slice measured the fixture bank and the
+    62 rows but not the stage's 16,336 corpus verdicts — this lane did, the same day. The `.121` chain now runs the
+    three raw lanes on a HEAD scratch probe BEFORE its patch (`chain_121.sh`): `.121`'s `CORPUS-VERDICT-DIFF moved=0` is
+    read against the stage as it is, and the HEAD-vs-tracked diff attributes `-0062`'s movers by name (this row is the
+    predicted one).
 
 #### Acceptance Checklist (enforced) — `.9.3`(d) part 3 slice A, `PGEN-SVPP-EXPANSION-0063`
 - [x] **REPRODUCE / ISSUE** — the 19 rows under sv_2023 with the lane's context on `78ffd3b52`
@@ -4465,6 +4522,7 @@ answer here; a silent routing is not.
 | `2026-10-26` | `.5`(ac) | `rust/target/svpp93/ac/chain_ac.sh` under the guard (12,288 MB, 459 s, peak 7,976 MB): RED on the parent scanner (`0 passed; 3 failed`), GREEN with the fix (`197 passed; 0 failed; 2 ignored`), clippy 0 errors, the fixture replay and the 62 rows (both `SVPP-EXPANDER-REPLAY` lines byte-identical to `-0060`'s), the scratch probe rebuilt `8bd1318c94d3` and the two (ac) forms `parse_full passed` under both readers; `make clippy_on_rust_change` ✅; the pinned debug probe untouched | ✅ |
 
 | `2026-10-26` | `.9.3`(d) part 3 slice A | `rust/target/svpp93/p3/chain_p3a.sh` under the guard (9,600 MB, 605 s, peak 8,653 MB): RED on the parent (`0 passed; 4 failed`, the pre-fix messages quoted in the leaf), GREEN with the fix (`201 passed; 0 failed; 2 ignored`), clippy 0 errors, the fixture replay and the 62 rows byte-identical to `-0060`'s, the 19 rows in-process under the lane's context (sv_2023 `tree_refused=19` → `same=6 tree_refused=13`, sv_2017 `same=14 differs:source_map+events=3 tree_refused=2`), the scratch probe rebuilt `91d71aab5465` and the reproducers + the five clause-less rows read on it; `make clippy_on_rust_change` ✅; the pinned debug probe untouched | ✅ |
+| `2026-10-26` | `.9.3`(d) part 3 (iii), the sv_2023_tolerant reading | `rust/target/svpp93/p3/launch_lane.sh` → `lane_tolerant.sh` → `tree_readings3.sh` under the guard (8,100 MB; 11:15:06 → 16:27:56, 18,770 s, peak 5,186 MB, four pressure samples) on the scratch probe `91d71aab5465`; `compare_lane.py` on the library (407 rows) and the lane (16,336 rows); the one new row read on the scratch probe under both expanders × three profiles, `verilator -E` / `iverilog -E` on it and on eight variants, a parser-aware census of backslashes inside actuals over the corpus (three files beyond the row's own); `shasum -a 256` of the pinned probe | ✅ `files=16336 pass=12758 fail=3038 pp_fail=540 timeout=0 crash=0`; 50 movers, every one a refusal — the eight predicted rows among them, the six (v) rows `same`, one row new (`.5`(ad)); the library: 1 mover (`cip_base_pkg.sv`); the pinned debug probe untouched `0765b2215d92` |
 
 ## Commit log
 
@@ -4493,6 +4551,7 @@ answer here; a silent routing is not.
 | `.6g` | `PGEN-SVPP-EXPANSION-0047` | the SV stimuli quality gate's three generated-text preprocess stages run under `undefined_macro_policy=keep` by the contract's `preprocess.generated_text_undefined_macro_policy`; both SV umbrellas green again; `.6h` opened (a backtick the strict scan does not refuse) |
 | `.6h` | `PGEN-SVPP-EXPANSION-0048` | the stage's scan refuses a backtick that begins no name (§22.2, Syntax 22-3), steps over an escaped identifier as one token (§5.6.1) and reads an escaped usage by its name; three tests, three pins; the three readings moved nothing, as the expanded-text census predicted |
 | `.5`(ac) | `PGEN-SVPP-EXPANSION-0062` | ONE scanner delimits a usage's actuals, a define's formal list with its defaults and the continuation question (§22.5.1's matched pairs, strings, comments, escaped identifiers); the splitter deleted; riding: the per-line reading's continuation question found and owned (`.9.3`(d) part 3 (v)), the six OpenTitan rows of `-0061` re-attributed |
+| `.9.3`(d) part 3 (iii) + `.5`(ad) opened | `PGEN-SVPP-EXPANSION-0066` | the sv_2023_tolerant tree reading measured on `1.0.9`'s grammar — 50 of 16,336 verdicts moved, every one a refusal; the eight rows of the sixth tolerated spelling refused as `-0474` predicted; the six (v) rows identical to the stage; one row new to any reading (sv2v `lex/macro_arg_escape.sv`: an escaped identifier by §5.6.1 swallows the `)` — the LRM's verdict under every profile, the message owed); the `.5`(ac) row's status corrected; docs only |
 | `.9.3`(d) part 3 slice A | `PGEN-SVPP-EXPANSION-0063` | the per-line reading's continuation question (one queue of physical lines, the stage's question after each) and the `lrm_2023` clause pass (leading inline trivia; §22.2's one-line discipline for a directive and for a `define`'s formal list; an open triple-quoted string, §5.9 Syntax 5-3); (ii) adjudicated — the eight define rows one class; `MEMORY.md` demoted inside its cap |
 
 ## Changelog

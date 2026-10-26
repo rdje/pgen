@@ -224,5 +224,17 @@ rules=1: tolerated_formal_newline)`, on the tracked grammar `tolerant-only rules
 **What this does not do.** It does not open the list to "what a file needs": the backslash-continued list and the split
 directives were candidates by the same measurement and are refused on the tools' disagreement and the corpus's silence;
 the next candidate still needs its own ruling of the `.41` kind. The tolerant lane reading running at the time of this
-call reads `1.0.9`'s grammar and refuses the eight rows; its record says so, and `1.0.10`'s re-run is the measurement
-check 5 names.
+call (measured 16:28 the same day, `PGEN-SVPP-EXPANSION-0066`) reads `1.0.9`'s grammar and refuses exactly the eight
+rows, each naming the formal list's continuation; `1.0.10`'s re-run is the measurement check 5 names.
+
+**A seventh candidate, ruled the same day — NOT admitted** (`SVPP-EXPANSION.9.3`(d) part 3 (iii); `.5`(ad)): a backslash
+that begins an escaped identifier inside a macro ACTUAL, sv2v `test/lex/macro_arg_escape.sv:4` `` `PRINT(\\) ``. By
+1800-2017 / 1800-2023 §22.5.1 (*"… outside matched pairs of … double quotes "", or an escaped identifier"*) and §5.6.1
+(a backslash, then any printable characters, to white space), `\\)` is one escaped identifier and the list never closes;
+the preprocessor refuses it under every profile, as it did `-0062`'s RED `` `M(\x) ) ``. Verilator 5.050 and Icarus 13.0
+print `$display("\\");` — by applying NO escaped-identifier rule inside an actual (`` `TWO(\x,y z, w) `` is "too many
+arguments" in both; `` `PRINT(\a)) `` closes at the first `)`), a lexer that also refuses Surelog's conforming
+`SimpleIncludeAndMacros/top_4.v:50` `` `TOTO(…, \escaped,here ) ``. There is no tolerated rule to write: admitting `\\)`
+means dropping the sentence, and a rule for `\\` alone has no text and no tool behind it; the corpus writes the form in
+that one lexer test. What is owed is the refusal's message — the escaped identifier, where it ends, the conforming
+`` `PRINT(\\ ) `` — `SVPP-EXPANSION.5`(ad).
