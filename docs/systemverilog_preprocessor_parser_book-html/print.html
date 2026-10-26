@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a12c857d.js";
+            window.path_to_searchindex_js = "searchindex-9c32005b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c629bd36.js"></script>
@@ -775,6 +775,9 @@ which of its statements is <strong>live today</strong> and which is <strong>cont
 without a step.</p>
 <p><strong>Measured so far, newest first</strong> (each line is one commit; its leaf in <code>docs/tasks/SVPP-EXPANSION.md</code> holds every number):</p>
 <ul>
+<li>2026-10-26, <code>PGEN-SVPP-EXPANSION-0068</code>: <code>.5</code>(ad) — a usage whose actual list never closes is refused with its cause under both
+readers (an open string, comment or pair, the escaped identifier that holds the <code>)</code>, or the end of the input); sv2v’s
+<code>`PRINT(\\)</code> now names the escaped identifier, where it ends, and the conforming <code>`PRINT(\\ )</code>; no verdict moved.</li>
 <li>2026-10-26, <code>PGEN-SVPP-EXPANSION-0067</code>: the three sampled identity sweeps — 12,308 corpus rows under sv_2017, sv_2023
 and sv_2023_tolerant, both readers in-process: 11,887–11,889 rows identical in all five outputs, 360–361 refused
 alike, the two 2023 lines byte-identical; the 64 rows that differ somewhere are each a recorded adjudication (the
@@ -784,7 +787,8 @@ clause-bearing refusals, the 2023 line discipline, §22.6’s parenthesized cond
 moved, every one a refusal; the eight rows of the sixth tolerated spelling refused as the ruling predicted (they return
 with <code>1.0.10</code>); one row new to any reading, sv2v’s <code>`PRINT(\\)</code>, where <code>\\)</code> is an escaped identifier by §5.6.1
 and the list never closes — the LRM’s verdict under every profile (the reference tools apply no escaped-identifier
-rule inside an actual, which is a different lexer, not a spelling to tolerate); its message owed (<code>.5</code>(ad)).</li>
+rule inside an actual, which is a different lexer, not a spelling to tolerate); its message owed (<code>.5</code>(ad), delivered by
+<code>PGEN-SVPP-EXPANSION-0068</code>).</li>
 <li>2026-10-26, <code>PGEN-SVPP-EXPANSION-0063</code>: the six OpenTitan rows the sv_2023 reading had refused were the tree’s own — a
 usage whose actual held a continued string, read line by line without the continuation question — and read identically
 to the stage now; the 13 other adjudicated rows of that reading hold their clause (§22.2’s one-line discipline under the
@@ -966,11 +970,11 @@ the service are the same code. Today that code is the hand-written stage; after 
 AST, and the SystemVerilog front end runs on it (<code>.9.4</code>). The consequence a downstream project relies on: the text and
 the verdict it receives are the ones PGEN’s own corpus lanes measure
 (<code>docs/systemverilog_parser_book/src/preprocess-parse-pipeline.md</code>), and a disagreement between the directive parser and
-the expander — the class <code>SVPP-EXPANSION.5</code>(w) – (ac) names today — closes structurally rather than ticket by ticket.</p>
+the expander — the class <code>SVPP-EXPANSION.5</code>(w) – (ad) names today — closes structurally rather than ticket by ticket.</p>
 <h2 id="what-is-not-yet-true-said-plainly"><a class="header" href="#what-is-not-yet-true-said-plainly">What is not yet true, said plainly</a></h2>
 <ul>
 <li>The expander does not yet read svpp’s AST, so there is no <code>expand(ast, ctx)</code> and no AST-level intercept (<code>.9.3</code>); the
-divergences between the two readers are the ledgered rows <code>SVPP-EXPANSION.5</code>(w) – (ac), each adjudicated with its
+divergences between the two readers are the ledgered rows <code>SVPP-EXPANSION.5</code>(w) – (ad), each adjudicated with its
 clause and expected to move under <code>.9.3</code>’s reading.</li>
 <li>The source map has no expansion chain yet (schema <code>1</code>); schema <code>2</code> adds it (<code>.9.3</code>).</li>
 <li>The by-name / JSON in-process form and the module path of the typed API (a service of this family, or a third family

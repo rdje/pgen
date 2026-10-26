@@ -1151,16 +1151,21 @@ impl PreprocessorState {
                         continue;
                     }
                     match self.macros.get(name) {
-                        Some(def) if def.params.is_some() => refuse!(
-                            RefusalKind::UnresolvedBacktick, Some(file.as_path()), Some(line);
-                            "the function-like macro `{} is used without a complete argument list at {}:{} — IEEE \
-                             1800-2017 §22.5.1: \"For a macro with arguments, the parentheses are always required in \
-                             the macro call, even if all the arguments have defaults\" (Syntax 22-3: the closing \
-                             parenthesis is part of the usage)",
-                            name,
-                            file.display(),
-                            line
-                        ),
+                        Some(def) if def.params.is_some() => {
+                            // `SVPP-EXPANSION.5`(ad): WHY the list did not close, from the scanner's own state
+                            let detail = self.unclosed_usage_detail(e);
+                            refuse!(
+                                RefusalKind::UnresolvedBacktick, Some(file.as_path()), Some(line);
+                                "the function-like macro `{} is used without a complete argument list at {}:{} — IEEE \
+                                 1800-2017 §22.5.1: \"For a macro with arguments, the parentheses are always required in \
+                                 the macro call, even if all the arguments have defaults\" (Syntax 22-3: the closing \
+                                 parenthesis is part of the usage){}",
+                                name,
+                                file.display(),
+                                line,
+                                detail
+                            )
+                        }
                         Some(_) => refuse!(
                             RefusalKind::UnresolvedBacktick, Some(file.as_path()), Some(line);
                             "the macro `{} survived expansion at {}:{} — an internal expansion gap, please report it",
@@ -1208,6 +1213,66 @@ impl PreprocessorState {
             i += 1;
         }
         Ok(())
+    }
+
+    /// `SVPP-EXPANSION.5`(ad): why a function-like usage's argument list did not close — the scanner's
+    /// own state at the end of the input, each cause placed by the source map. `after_name` is the output
+    /// offset just past the usage's name; the result is appended to the §22.5.1 sentence of
+    /// `refuse_unresolved_backticks` and is empty when no `(` follows the name (the sentence says it all).
+    /// sv2v `lex/macro_arg_escape.sv:4` `` `PRINT(\\) `` is the founding case: `\\)` is an escaped
+    /// identifier (IEEE 1800-2023 §5.6.1, `docs/systemverilog/2023/md/section-5-lexical-conventions.md:93`),
+    /// so §22.5.1 keeps the `)` inside it and the list never closes — the LRM's verdict under every profile
+    /// (the tolerant lane reading, `PGEN-SVPP-EXPANSION-0066`); Verilator 5.050 and Icarus 13.0 apply no
+    /// escaped-identifier rule inside an actual at all, which is a different lexer, not a tolerated spelling.
+    fn unclosed_usage_detail(&self, after_name: usize) -> String {
+        let text: &str = &self.output;
+        let bytes = text.as_bytes();
+        let mut j = after_name;
+        while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+            j += 1;
+        }
+        let place = |offset: usize| -> String {
+            match self.origin_of_output_offset(offset.min(bytes.len().saturating_sub(1))) {
+                Some((file, line)) => format!("{}:{}", file.display(), line),
+                None => "<expanded>".to_string(),
+            }
+        };
+        let cause = match scan_macro_invocation_arg_list(text, j) {
+            ArgListScan::Closed { .. } | ArgListScan::Unclosed(UnclosedArgList::NoList) => return String::new(),
+            ArgListScan::Unclosed(UnclosedArgList::OpenString { at }) => format!(
+                "the string literal opened at {} is not closed before the end of the input (§22.5.1: a `)` \
+                 inside double quotes delimits nothing)",
+                place(at)
+            ),
+            ArgListScan::Unclosed(UnclosedArgList::OpenBlockComment { at }) => format!(
+                "the block comment opened at {} is not closed before the end of the input",
+                place(at)
+            ),
+            ArgListScan::Unclosed(UnclosedArgList::OpenPair { open, at }) => format!(
+                "the `{}` opened at {} is not closed before the end of the input (§22.5.1: a `)` inside a \
+                 matched pair delimits nothing)",
+                open as char,
+                place(at)
+            ),
+            ArgListScan::Unclosed(UnclosedArgList::EscapedIdentifierHoldsDelimiter { start, end }) => {
+                let ident = &text[start..end];
+                let split = ident.find(|c: char| c == ')' || c == ',').unwrap_or(ident.len());
+                let (head, tail) = ident.split_at(split);
+                format!(
+                    "the escaped identifier `{ident}` at {} runs from its backslash to white space (IEEE 1800-2023 \
+                     §5.6.1: \"Escaped identifiers shall start with the backslash character (\\) and end with white \
+                     space\"; 1800-2017 §5.6.1 the same) and the `{}` inside it is the identifier's, not the list's \
+                     (§22.5.1: \"… outside matched pairs of … double quotes, or an escaped identifier\"); white space \
+                     ends the identifier — write `{head} {tail}`, and the actual is `{head}`",
+                    place(start),
+                    &tail[..tail.len().min(1)]
+                )
+            }
+            ArgListScan::Unclosed(UnclosedArgList::EndOfInput) => {
+                format!("the input ends at {} before its `)`", place(bytes.len().saturating_sub(1)))
+            }
+        };
+        format!("; the list opened at {} never closes: {}", place(j), cause)
     }
 
     fn origin_of_output_offset(&self, offset: usize) -> Option<(PathBuf, usize)> {
@@ -4295,6 +4360,46 @@ fn trimmed_range(input: &str, start: usize, end: usize) -> (usize, usize) {
 /// (trimmed), so the rescan can carry each byte's provenance — whether the caller wrote it or a
 /// macro body produced it — into the expansion.
 ///
+/// `SVPP-EXPANSION.5`(ad): why a usage's argument list did not close before the end of the input — the
+/// detail `refuse_unresolved_backticks` appends to "used without a complete argument list". Byte offsets
+/// index the scanned text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum UnclosedArgList {
+    /// no `(` at the scan's start (a bare usage)
+    NoList,
+    /// a string literal opened at this byte is still open at the end of the input
+    OpenString { at: usize },
+    /// a block comment opened at this byte is still open at the end of the input
+    OpenBlockComment { at: usize },
+    /// an inner `(` / `[` / `{` opened at this byte is still open at the end of the input
+    OpenPair { open: u8, at: usize },
+    /// nothing is open at the end of the input, and the LAST escaped identifier that carried a `)` or
+    /// a `,` is the reason — §5.6.1 runs it to white space, §22.5.1 keeps the delimiter inside it
+    /// (sv2v `lex/macro_arg_escape.sv:4` `` `PRINT(\\) ``)
+    EscapedIdentifierHoldsDelimiter { start: usize, end: usize },
+    /// the input simply ends
+    EndOfInput,
+}
+
+/// The scanner's answer: the actuals' byte ranges and the offset past the closing `)`, or why there is none.
+#[derive(Debug)]
+enum ArgListScan {
+    Closed { ranges: Vec<(usize, usize)>, next: usize },
+    Unclosed(UnclosedArgList),
+}
+
+/// The `.5`(ac) API over [`scan_macro_invocation_arg_list`]: the ranges and the offset past the `)`, or
+/// `None` when the list does not close (the callers' continuation question and expansion fallback).
+fn parse_macro_invocation_arg_ranges(
+    input: &str,
+    open_paren_idx: usize,
+) -> Option<(Vec<(usize, usize)>, usize)> {
+    match scan_macro_invocation_arg_list(input, open_paren_idx) {
+        ArgListScan::Closed { ranges, next } => Some((ranges, next)),
+        ArgListScan::Unclosed(_) => None,
+    }
+}
+
 /// `SVPP-EXPANSION.5`(ac): the ONE scanner that delimits a usage's actuals, a `` `define ``'s formal
 /// list with its defaults, and the continuation question of both (`define_formal_list_unclosed`,
 /// `has_unclosed_function_macro_invocation`) — IEEE 1800-2017 / 1800-2023 §22.5.1: "Actual arguments
@@ -4309,23 +4414,24 @@ fn trimmed_range(input: &str, start: usize, end: usize) -> (usize, usize) {
 /// NO single-quote state (`.5`(g′): SystemVerilog has no single-quoted string — an apostrophe is a
 /// based literal's or an assignment pattern's, and a quote state once swallowed every comma after
 /// `COND_ = 1'b1`, dropping OpenTitan's third actual since the scanner's first commit).
-fn parse_macro_invocation_arg_ranges(
-    input: &str,
-    open_paren_idx: usize,
-) -> Option<(Vec<(usize, usize)>, usize)> {
+fn scan_macro_invocation_arg_list(input: &str, open_paren_idx: usize) -> ArgListScan {
     let bytes = input.as_bytes();
     if open_paren_idx >= bytes.len() || bytes[open_paren_idx] != b'(' {
-        return None;
+        return ArgListScan::Unclosed(UnclosedArgList::NoList);
     }
-    // the pairs open inside the list, innermost last (the list's own `(` is not among them)
-    let mut open: Vec<u8> = Vec::new();
+    // the pairs open inside the list, innermost last (the list's own `(` is not among them), each
+    // with the byte it opened at (`.5`(ad): the cause an unclosed list names)
+    let mut open: Vec<(u8, usize)> = Vec::new();
     let mut i = open_paren_idx + 1;
     let mut start = open_paren_idx + 1;
     let mut args = Vec::new();
-    let mut in_double_quote = false;
+    let mut in_double_quote: Option<usize> = None;
     let mut in_line_comment = false;
-    let mut in_block_comment = false;
+    let mut in_block_comment: Option<usize> = None;
     let mut escaped = false;
+    // `.5`(ad): the last escaped identifier that carried a `)` or a `,` — the reason a list that
+    // nothing else holds open never closes (sv2v `lex/macro_arg_escape.sv:4` `` `PRINT(\\) ``)
+    let mut last_escaped_with_delimiter: Option<(usize, usize)> = None;
 
     while i < bytes.len() {
         // SV-CORPUS-GRAD.12c.2 — compare-only: this scanner emits nothing and slices at the ASCII
@@ -4339,9 +4445,9 @@ fn parse_macro_invocation_arg_ranges(
             i += 1;
             continue;
         }
-        if in_block_comment {
+        if in_block_comment.is_some() {
             if b == b'*' && bytes.get(i + 1) == Some(&b'/') {
-                in_block_comment = false;
+                in_block_comment = None;
                 i += 2;
             } else {
                 i += 1;
@@ -4353,17 +4459,17 @@ fn parse_macro_invocation_arg_ranges(
             i += 1;
             continue;
         }
-        if b == b'\\' && in_double_quote {
+        if b == b'\\' && in_double_quote.is_some() {
             escaped = true;
             i += 1;
             continue;
         }
         if b == b'"' {
-            in_double_quote = !in_double_quote;
+            in_double_quote = if in_double_quote.is_some() { None } else { Some(i) };
             i += 1;
             continue;
         }
-        if in_double_quote {
+        if in_double_quote.is_some() {
             i += 1;
             continue;
         }
@@ -4373,7 +4479,7 @@ fn parse_macro_invocation_arg_ranges(
             continue;
         }
         if b == b'/' && bytes.get(i + 1) == Some(&b'*') {
-            in_block_comment = true;
+            in_block_comment = Some(i);
             i += 2;
             continue;
         }
@@ -4381,13 +4487,17 @@ fn parse_macro_invocation_arg_ranges(
             b'\\' => {
                 // an escaped identifier: from the backslash to the next white space (§5.6.1), every
                 // byte of it the identifier's — a `)` or a `,` inside it delimits nothing
+                let s = i;
                 i += 1;
                 while i < bytes.len() && !bytes[i].is_ascii_whitespace() {
                     i += 1;
                 }
+                if bytes[s + 1..i].iter().any(|&c| c == b')' || c == b',') {
+                    last_escaped_with_delimiter = Some((s, i));
+                }
             }
             b'(' | b'[' | b'{' => {
-                open.push(b);
+                open.push((b, i));
                 i += 1;
             }
             b')' => {
@@ -4397,9 +4507,9 @@ fn parse_macro_invocation_arg_ranges(
                         if s < e || !args.is_empty() {
                             args.push((s, e));
                         }
-                        return Some((args, i + 1));
+                        return ArgListScan::Closed { ranges: args, next: i + 1 };
                     }
-                    Some(b'(') => {
+                    Some((b'(', _)) => {
                         open.pop();
                     }
                     // inside an open `[ ]` / `{ }` pair: the actual's own byte
@@ -4408,13 +4518,13 @@ fn parse_macro_invocation_arg_ranges(
                 i += 1;
             }
             b']' => {
-                if open.last() == Some(&b'[') {
+                if matches!(open.last(), Some((b'[', _))) {
                     open.pop();
                 }
                 i += 1;
             }
             b'}' => {
-                if open.last() == Some(&b'{') {
+                if matches!(open.last(), Some((b'{', _))) {
                     open.pop();
                 }
                 i += 1;
@@ -4427,7 +4537,17 @@ fn parse_macro_invocation_arg_ranges(
             _ => i += 1,
         }
     }
-    None
+    ArgListScan::Unclosed(if let Some(at) = in_double_quote {
+        UnclosedArgList::OpenString { at }
+    } else if let Some(at) = in_block_comment {
+        UnclosedArgList::OpenBlockComment { at }
+    } else if let Some(&(open, at)) = open.last() {
+        UnclosedArgList::OpenPair { open, at }
+    } else if let Some((start, end)) = last_escaped_with_delimiter {
+        UnclosedArgList::EscapedIdentifierHoldsDelimiter { start, end }
+    } else {
+        UnclosedArgList::EndOfInput
+    })
 }
 
 fn expand_object_macro(

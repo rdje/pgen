@@ -14,6 +14,9 @@
 > without a step.
 >
 > **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-10-26, `PGEN-SVPP-EXPANSION-0068`: `.5`(ad) — a usage whose actual list never closes is refused with its cause under both
+>   readers (an open string, comment or pair, the escaped identifier that holds the `)`, or the end of the input); sv2v's
+>   `` `PRINT(\\) `` now names the escaped identifier, where it ends, and the conforming `` `PRINT(\\ ) ``; no verdict moved.
 > - 2026-10-26, `PGEN-SVPP-EXPANSION-0067`: the three sampled identity sweeps — 12,308 corpus rows under sv_2017, sv_2023
 >   and sv_2023_tolerant, both readers in-process: 11,887–11,889 rows identical in all five outputs, 360–361 refused
 >   alike, the two 2023 lines byte-identical; the 64 rows that differ somewhere are each a recorded adjudication (the
@@ -23,7 +26,8 @@
 >   moved, every one a refusal; the eight rows of the sixth tolerated spelling refused as the ruling predicted (they return
 >   with `1.0.10`); one row new to any reading, sv2v's `` `PRINT(\\) ``, where `\\)` is an escaped identifier by §5.6.1
 >   and the list never closes — the LRM's verdict under every profile (the reference tools apply no escaped-identifier
->   rule inside an actual, which is a different lexer, not a spelling to tolerate); its message owed (`.5`(ad)).
+>   rule inside an actual, which is a different lexer, not a spelling to tolerate); its message owed (`.5`(ad), delivered by
+>   `PGEN-SVPP-EXPANSION-0068`).
 > - 2026-10-26, `PGEN-SVPP-EXPANSION-0063`: the six OpenTitan rows the sv_2023 reading had refused were the tree's own — a
 >   usage whose actual held a continued string, read line by line without the continuation question — and read identically
 >   to the stage now; the 13 other adjudicated rows of that reading hold their clause (§22.2's one-line discipline under the
@@ -213,12 +217,12 @@ the service are the same code. Today that code is the hand-written stage; after 
 AST, and the SystemVerilog front end runs on it (`.9.4`). The consequence a downstream project relies on: the text and
 the verdict it receives are the ones PGEN's own corpus lanes measure
 (`docs/systemverilog_parser_book/src/preprocess-parse-pipeline.md`), and a disagreement between the directive parser and
-the expander — the class `SVPP-EXPANSION.5`(w) – (ac) names today — closes structurally rather than ticket by ticket.
+the expander — the class `SVPP-EXPANSION.5`(w) – (ad) names today — closes structurally rather than ticket by ticket.
 
 ## What is not yet true, said plainly
 
 - The expander does not yet read svpp's AST, so there is no `expand(ast, ctx)` and no AST-level intercept (`.9.3`); the
-  divergences between the two readers are the ledgered rows `SVPP-EXPANSION.5`(w) – (ac), each adjudicated with its
+  divergences between the two readers are the ledgered rows `SVPP-EXPANSION.5`(w) – (ad), each adjudicated with its
   clause and expected to move under `.9.3`'s reading.
 - The source map has no expansion chain yet (schema `1`); schema `2` adds it (`.9.3`).
 - The by-name / JSON in-process form and the module path of the typed API (a service of this family, or a third family

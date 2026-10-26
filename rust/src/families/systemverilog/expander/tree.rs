@@ -1949,6 +1949,51 @@ mod tests {
     }
 
     #[test]
+    fn a_usage_whose_list_never_closes_says_why_under_both_readers() {
+        // `.5`(ad): "used without a complete argument list" names WHY the list did not close, from the
+        // scanner's own state, at the one site both readers share. sv2v `lex/macro_arg_escape.sv:4`
+        // `` `PRINT(\\) `` is the LRM's escaped identifier — §5.6.1 runs it from the backslash to white
+        // space, §22.5.1 keeps the `)` inside it — so the list never closes; an open inner pair and a
+        // plain end of input are the other causes. The verdict is unchanged (the tolerant lane reading,
+        // `-0066`): the LRM's, under every profile; Verilator and Icarus apply no such rule in an actual.
+        let define = "`define PRINT(str) initial $display(`\"str`\");\n";
+        for (text, needles) in [
+            (
+                "`PRINT(\\\\)\nendmodule\n",
+                vec![
+                    "the escaped identifier `\\\\)` at t.sv:2 runs from its backslash to white space",
+                    "the `)` inside it is the identifier's, not the list's",
+                    "write `\\\\ )`, and the actual is `\\\\`",
+                ],
+            ),
+            ("`PRINT([1,2)\n", vec!["the `[` opened at t.sv:2 is not closed before the end of the input"]),
+            ("`PRINT(1,\n", vec!["the input ends at t.sv:2 before its `)`"]),
+        ] {
+            let text = format!("{define}{text}");
+            let stage = preprocess_str("t.sv", &text, &ctx(Engine::Stage, "sv_2017")).expect_err("stage refuses");
+            let tree = preprocess_str("t.sv", &text, &ctx(Engine::Tree, "sv_2017")).expect_err("tree refuses");
+            assert_eq!((stage.kind, &stage.message, stage.line), (tree.kind, &tree.message, tree.line), "{text:?}");
+            assert!(tree.message.contains("is used without a complete argument list at t.sv:2"), "{}", tree.message);
+            assert!(tree.message.contains("; the list opened at t.sv:2 never closes: "), "{}", tree.message);
+            for needle in needles {
+                assert!(tree.message.contains(needle), "{text:?}: {}", tree.message);
+            }
+        }
+        // a string literal left open inside an actual: the tree's lexeme reader refuses it first (§5.9,
+        // `-0063`), the stage reaches the shared site and names the open string — the same verdict
+        // (`pp_fail`) for a different reason, the class of `-0061`'s seven rows
+        let text = format!("{define}`PRINT(\"abc)\n");
+        let stage = preprocess_str("t.sv", &text, &ctx(Engine::Stage, "sv_2017")).expect_err("stage refuses");
+        let tree = preprocess_str("t.sv", &text, &ctx(Engine::Tree, "sv_2017")).expect_err("tree refuses");
+        assert!(stage.message.contains("the string literal opened at t.sv:2 is not closed before the end of the input"), "{}", stage.message);
+        assert!(tree.message.contains("an unterminated string literal at t.sv:2"), "{}", tree.message);
+        // the spelling the message points to reads the actual `\\`, the text Verilator and Icarus print
+        let (stage, tree) = both(&format!("{define}module top;\n`PRINT(\\\\ )\nendmodule\n"), "sv_2017");
+        assert_eq!(stage, tree);
+        assert!(tree["text"].as_str().unwrap().contains("initial $display(\"\\\\\");\n"), "{}", tree["text"]);
+    }
+
+    #[test]
     fn a_usage_whose_actual_holds_a_lexeme_spanning_lines_is_one_logical_line_under_both_readers() {
         // (d) part 3 (v): the grammar's text run lexes a continued string, a block comment and a 1800-2023
         // triple-quoted string as ONE lexeme, so the item spans physical lines; the per-line reading fed

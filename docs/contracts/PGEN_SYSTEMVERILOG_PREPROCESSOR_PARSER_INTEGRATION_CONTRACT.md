@@ -1130,7 +1130,7 @@ The PIPELINE's expansion stage carries seven edition and lexical findings made
 while designing this release — `SVPP-EXPANSION.5`(w) (`` `line 0 `` consumed), (x) (an ignored group not lexed), (y) (a
 parenthesized conditional outside 1800-2023), (z) (1800 macro features under `verilog_2005`), (aa) (the line discipline
 read per directive, not per edition), (ab) (an empty formal list accepted), (ac) (a macro usage's actuals closed at a
-`)` inside `[ ]` / `{ }` or an escaped identifier) — each ordered fixed in the stage's own release next, which measures
+`)` inside `[ ]` / `{ }` or an escaped identifier), (ad) (a never-closing actual list refused without its cause) — each ordered fixed in the stage's own release next, which measures
 the SystemVerilog pipeline movers they cause.
 
 ## Scope / Non-Goals

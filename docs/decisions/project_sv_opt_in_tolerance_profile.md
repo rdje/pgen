@@ -243,4 +243,5 @@ arguments" in both; `` `PRINT(\a)) `` closes at the first `)`), a lexer that als
 `PGEN-SVPP-EXPANSION-0067`) — a hang, not a reading. There is no tolerated rule to write: admitting `\\)`
 means dropping the sentence, and a rule for `\\` alone has no text and no tool behind it; the corpus writes the form in
 that one lexer test. What is owed is the refusal's message — the escaped identifier, where it ends, the conforming
-`` `PRINT(\\ ) `` — `SVPP-EXPANSION.5`(ad).
+`` `PRINT(\\ ) `` — `SVPP-EXPANSION.5`(ad), delivered 2026-10-26 (`PGEN-SVPP-EXPANSION-0068`: the refusal names the escaped identifier, where it
+ends, and the conforming spelling, under both readers; no verdict moved).

@@ -258,7 +258,9 @@ The serde form of `StageOutput` — the same bytes the tool's `--output` / `--*-
 Object and function-like macros with actuals and defaults (§22.5.1), a missing or extra actual refused
 (`E_SVPP_MISSING_MACRO_ARGUMENT` / `E_SVPP_EXTRA_MACRO_ARGUMENT`), an actual list and a formal list delimited to
 §22.5.1's sentence — a `,` or a `)` inside matched `()` `[]` `{}`, a string, a comment or an escaped identifier is the
-argument's own byte, one scanner for both and for the continuation question (`.5`(ac)); recursion refused by provenance; the ```` `` ````
+argument's own byte, one scanner for both and for the continuation question (`.5`(ac)), and a list that never closes refused
+WITH its cause — the open string, comment or pair, the escaped identifier that holds the `)`, or the end of the input — under
+both readers (`.5`(ad)); recursion refused by provenance; the ```` `` ````
 paste with the order §22.5.1 implies (`.5`(i)), the `` `" `` region rendered once in the rescan (`.5`(j)), a plain
 `"…"` string in macro text opaque by default (`.5`(k)); `//` comments stripped from macro text, block comments spanning
 lines; a well-formed `` `line `` consumed (`line_directive`), a `` `pragma protect `` envelope consumed
@@ -277,7 +279,8 @@ restate them with a different meaning, and a disagreement between the two is a d
   has neither); (aa) a directive over several lines read inconsistently and edition-blind (under the tree the 2023 line discipline
   is the grammar's and the refusal names §22.2 — `PGEN-SVPP-EXPANSION-0063`; the stage's reading closes at the switch); (ab) an empty formal list
   passing (Syntax 22-2 has at least one formal); (ac) an actual list closed by parenthesis depth alone (§22.5.1) — CLOSED 2026-10-26 (`PGEN-SVPP-EXPANSION-0062`:
-  one scanner for actuals, defaults and the continuation question). Each
+  one scanner for actuals, defaults and the continuation question); (ad) a never-closing actual list refused without its cause —
+  CLOSED 2026-10-26 (`PGEN-SVPP-EXPANSION-0068`: the scanner returns why, the one shared site says it; verdicts unmoved). Each
   is an EXPECTED MOVER of `.9.3`'s reading — the pipeline re-key on the same corpus must move exactly these rows and
   `AST-IDENTITY-SWEEP ast_moved=0` elsewhere — and none is a documented limit: each is fixed, by `.9.3` or before it.
 - No expansion chain in the source map (`.9.3`, schema `2`); no by-name / JSON in-process form (a director question);
@@ -308,7 +311,7 @@ restate them with a different meaning, and a disagreement between the two is a d
   emit flags refused without `--preprocess`. The AST-level intercept and the both-arms walk stay `.9.3`.
 - Source-map round trip: every expanded byte maps to a location; after `.9.3` a macro-expansion diagnostic names the chain.
 - The pipeline re-key on the SAME corpus: `REKEY-MOVERS` identical on the three readings except the adjudicated
-  (w) – (ac) rows; the svpp census unchanged (the AST side does not move); the parse-cost ratchet unmoved.
+  (w) – (ad) rows; the svpp census unchanged (the AST side does not move); the parse-cost ratchet unmoved.
 
 ## Open for the director (not decided here)
 - The name and placement of layer 2 (a service of the `systemverilog_preprocessor` family, or a third family name).
