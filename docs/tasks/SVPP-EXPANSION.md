@@ -2316,6 +2316,18 @@ it waits on the `.5`(d) ruling.
   for the stage's one passthrough line, the bytes identical. The edition reading this leaf owes is unchanged (the
   grammar's `directive_trivia` admits the newlines under every profile today). The leaf closes at the switch, with the
   stage's line discipline.
+- **Measured 2026-10-26 (`.9.3`(d) part 3 slice A, `PGEN-SVPP-EXPANSION-0063`).** The grammar's line discipline IS per
+  edition: under `sv_2023` / `sv_2023_tolerant` it holds `` `timescale ``, `` `default_nettype ``, `` `unconnected_drive ``,
+  `` `begin_keywords ``, `` `undef ``, `` `ifdef `` and a `` `define ``'s formal list to one line (a block comment spilling
+  to the next line included), under `sv_2017` it admits the newlines — the 2026-10-21 note's `directive_trivia` reading is
+  the 2017 profile's; `` `include ``, `` `line `` and `` `pragma `` over two lines are refused under both (scratch probe
+  `6f913813dee7`, the two-line forms, `--parse systemverilog_preprocessor --profile sv_2023` / `sv_2017`). Under the tree
+  the refusal now names the sentence (`-0063`): iverilog `br_gh782b.v:1`, `br_gh782c.v:33`, `br_gh782f.v:3` read
+  `the directive's line carries none of its arguments — IEEE 1800-2023 §22.2 …` under sv_2023 — rows the stage passes to
+  the parser (`parse_full passed`), the edition-blind half of this finding; under sv_2017 the three rows read identically
+  to the stage in text and differ in the source map and events alone (the item's granularity, above). What this leaf
+  still owes is the STAGE's side, which reads every edition alike; it closes at the switch, when the stage's reading is
+  retired.
 
 ## `.5`(ab) an empty formal list — ✅ `done` 2026-10-21 (`.9.3`(d) part 2, `PGEN-SVPP-EXPANSION-0059`; opened 2026-10-18 by `SV-CORPUS-GRAD.13c.2v.13`, `PGEN-SV-CORPUS-GRAD-0463`)
 

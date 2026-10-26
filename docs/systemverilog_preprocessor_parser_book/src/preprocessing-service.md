@@ -1,12 +1,32 @@
 # Preprocessing as a Service — the Expander over the svpp AST
 
-> **Status (2026-10-21): contract `1.0`, `SVPP-EXPANSION.9.2`; `.9.3`(a) – (d part 2) landed — the expander over this grammar's AST exists behind `expander=tree` for every item kind the grammar yields, a line the grammar rejects is refused with the clause the stage names, and the first pipeline-lane reading under the tree is read: 42 of 16,336 verdicts moved, every one a refusal held to a clause, at a per-file cost 11× the stage's on the debug probe the lane pins (the svpp parse of every unit file — measured and routed, `ENGINE-UNIVERSAL-SERVICES.121`). The stage stays the default reader until that cost has a measured mitigation.** The first of part 3's two 1800-2023 readings is measured (2026-10-22, sv_2023: 55 movers, every one a refusal — the 2023 edition's define production and line discipline are the classes the 2017 reading did not have; their adjudication and the sv_2023_tolerant reading are next). `.5`(ac) closed 2026-10-26 (`PGEN-SVPP-EXPANSION-0062`): one scanner delimits a usage's actuals, a `define`'s formal list with its defaults and the continuation question to §22.5.1's sentence — matched `()` `[]` `{}`, strings, comments, escaped identifiers — both readers alike. Part 3 slice A (2026-10-26, `PGEN-SVPP-EXPANSION-0063`): the six OpenTitan rows the sv_2023 reading refused were the tree's own — a usage whose actual held a continued string, read line by line without the continuation question — and read identically to the stage now; the 13 other adjudicated rows of that reading hold their clause (§22.2's one-line discipline under the 2023 profiles, for a directive and for a `define`'s formal list; §5.9 Syntax 5-3 for an open triple-quoted string); the eight define rows are one class, whose `sv_2023_tolerant` reading is the director's open question. This chapter describes a service whose contract
+> **Status (2026-10-26): contract `1.0` (`SVPP-EXPANSION.9.2`). The expander over this grammar's AST exists behind
+> `expander=tree` for every item kind the grammar yields (`.9.3`(a) – (d)); a line the grammar rejects is refused with the
+> clause the stage names; two of the three pipeline-lane readings under the tree are read and adjudicated row by row
+> (sv_2017, sv_2023 — the sv_2023_tolerant reading is running). The stage stays the default reader until the tree's
+> per-file cost — 11× the stage's on the debug probe the lane pins, the svpp parse of every unit file, routed
+> `ENGINE-UNIVERSAL-SERVICES.121` — has a measured mitigation.** This chapter describes a service whose contract
 > (`docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md`) is at `1.0`: the typed Rust API, the file
 > provider, the typed refusal and the probe's emit flags are live, and a currency gate
 > (`scripts/check_svpp_expansion_contract_currency.sh`) holds the contract's every vocabulary and version equal to the
 > code at every commit. The remaining surfaces land in two measured steps (`.9.3`, `.9.4`). Every paragraph below says
 > which of its statements is **live today** and which is **contracted for** a named step. Nothing here is a promise
 > without a step.
+>
+> **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-10-26, `PGEN-SVPP-EXPANSION-0063`: the six OpenTitan rows the sv_2023 reading had refused were the tree's own — a
+>   usage whose actual held a continued string, read line by line without the continuation question — and read identically
+>   to the stage now; the 13 other adjudicated rows of that reading hold their clause (§22.2's one-line discipline under the
+>   2023 profiles, for a directive and for a `define`'s formal list; §5.9 Syntax 5-3 for an open triple-quoted string); the
+>   eight define rows are one class, whose `sv_2023_tolerant` reading is the director's open question.
+> - 2026-10-26, `PGEN-SVPP-EXPANSION-0062`: `.5`(ac) — one scanner delimits a usage's actuals, a `define`'s formal list with
+>   its defaults and the continuation question to §22.5.1's sentence (matched `()` `[]` `{}`, strings, comments, escaped
+>   identifiers), both readers alike.
+> - 2026-10-22, `PGEN-SVPP-EXPANSION-0061`: the sv_2023 reading — 55 of 16,336 verdicts moved, every one a refusal; the 2023
+>   edition's define production and line discipline are the classes the 2017 reading did not have.
+> - 2026-10-21, `PGEN-SVPP-EXPANSION-0059` / `-0060`: the sv_2017 reading — 42 of 16,336 verdicts moved, every one a refusal
+>   held to a clause; the per-file cost measured and routed; the director's reading of an `` `include `` an expansion
+>   produced — it ends at its filename, and the rest of the line is the next logical line.
 
 ## Why this chapter exists
 

@@ -1,5 +1,9 @@
 # CHANGES.md
 
+## 2026-10-26 - PGEN-SVPP-EXPANSION-0064 (docs only — the svpp book's *Preprocessing as a Service* chapter re-shaped: one status paragraph and a dated measured-so-far list, where one sentence had grown to 1,857 characters across four commits; the `.5`(aa) leaf's measured note — the grammar's line discipline is per edition (the 2023 profiles hold a directive and a `define`'s formal list to one line, the 2017 profile admits the newlines) and the tree names §22.2 for it since `-0063`; the stage's edition-blind half closes at the switch)
+
+- **Lockstep**: `docs/systemverilog_preprocessor_parser_book/src/preprocessing-service.md`, `docs/tasks/SVPP-EXPANSION.md`.
+
 ## 2026-10-26 - PGEN-OPS-MEMSAFE-0025 (leaf OPS-MEMSAFE.5 recurring — the §8 artifact cleanup, five days overdue: 557 MB removed (the superseded `1.0.9` ceremony copies the previous cleanup set aside for one cycle), 0 of 13,183 stale `*.log` / `*.bin` uncited, 12 of 12 mirror run dirs cited, the ceremony copies `verify` OK before and after; the one-day `cargo sweep` DEFERRED to after today's builds (the identity sweeps' `cargo test` still ahead) and owed before the handoff; docs only)
 
 - **Measured** (`rust/target/svpp93/p3/cleanup_census.sh`, `cleanup_0025.sh`): the citation set 1,402 `rust/target/…` paths; stale candidates 13,183 (1.8 GB), uncited 0, KEEP-marked 413; every run dir cited (1–6 citers); `du -sm rust/target` 232,741 → 232,184; `SV-CEREMONY-BINARIES: OK verify copies=3 published=3 reports=6 memo=OK recorded=2 notes=0`; `cargo sweep --time 1 --dry-run` `Would clean: 589.49 GiB` (the over-count as before); disk 33 % used, 2.5 TB free. The deletion step refuses while a cargo job is live.
