@@ -1,5 +1,10 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-10-26 — ENGINE-UNIVERSAL-SERVICES.121 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0197`): the work is a tenth of the parse
+
+- **Measure the body before designing the lean path.** The ask named a per-rule frame; the sampler says the frame is the smaller part. On both grammars the regex engine — the only work a terminal rule has to do — is at most 11 % of a bare release parse; a string hashed twice to find an already-compiled regex and an error message formatted for a failure nobody reads are 30–40 %. A "lean path for terminals" built around the frame would have left both in place.
+- **A cost can be found twice under two names.** `.84` met `create_contextual_error` as memory (a rule stack materialised per failed alternative, held live per frame); `.121` meets it as time (four allocations and two formattings per failed terminal attempt, 308,008 of them on one 123 KB file). The one O(1) error channel discharges both; the second finding is owned by the first's leaf so the fix is not written twice.
+
 ## 2026-10-26 — SVPP-EXPANSION.9.3(d) part 3 slice A (`PGEN-SVPP-EXPANSION-0063`): a reading that splits one item into lines inherits every question the line loop asks
 
 - **Splitting is not reading.** `-0059` taught the tree to read a lexeme-spanning item line by line "as the stage reads it" — and the stage's loop asks, after every physical line, whether a function-like usage is still open. The split reproduced the lines and not the question, so the first line of a usage whose actual held a continued string was judged alone. When a reading is re-shaped to match another's granularity, the other's per-step questions come with the shape; the identity sweep that blessed the per-line reading measured text, source map and events, and a usage inside a continued string was in none of the 12,308 sampled rows under sv_2017. The sv_2023 lane found six.
