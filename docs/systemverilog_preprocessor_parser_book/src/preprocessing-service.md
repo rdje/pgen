@@ -14,6 +14,11 @@
 > without a step.
 >
 > **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-10-26, `PGEN-SVPP-EXPANSION-0067`: the three sampled identity sweeps — 12,308 corpus rows under sv_2017, sv_2023
+>   and sv_2023_tolerant, both readers in-process: 11,887–11,889 rows identical in all five outputs, 360–361 refused
+>   alike, the two 2023 lines byte-identical; the 64 rows that differ somewhere are each a recorded adjudication (the
+>   clause-bearing refusals, the 2023 line discipline, §22.6's parenthesized condition read by the edition, the
+>   `` `include `` reading, the sixth spelling's five sampled rows awaiting `1.0.10`) — no new finding.
 > - 2026-10-26, `PGEN-SVPP-EXPANSION-0066`: the sv_2023_tolerant reading on the `1.0.9` grammar — 50 of 16,336 verdicts
 >   moved, every one a refusal; the eight rows of the sixth tolerated spelling refused as the ruling predicted (they return
 >   with `1.0.10`); one row new to any reading, sv2v's `` `PRINT(\\) ``, where `\\)` is an escaped identifier by §5.6.1

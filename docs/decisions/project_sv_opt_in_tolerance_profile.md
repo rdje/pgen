@@ -216,7 +216,11 @@ rules=1: tolerated_formal_newline)`, on the tracked grammar `tolerant-only rules
    `t_array_pattern_concat.v`, `t_preproc_def09.v`, `t_property_until.v` — each returning to the stage's tracked tolerant
    verdict: 4 `pass` (`cip_base_pkg.sv`, `dimensions.v`, `t_array_pattern_concat.v`, `t_property_until.v`) and 4 `fail` at
    the stage's positions (`cip_base_vseq.sv:21:47`, `cip_base_vseq__tl_errors.svh:32:64`, `cip_tl_seq_item.sv:6:42` for
-   `cip_seq_list.sv`, `t_preproc_def09.v:12:1`); a further barrier behind the construct is reported, not hidden.
+   `cip_seq_list.sv`, `t_preproc_def09.v:12:1`); a further barrier behind the construct is reported, not hidden. The
+   sampled identity sweeps' half (`PGEN-SVPP-EXPANSION-0067`, 2026-10-26): the `1.0.10` sv_2023_tolerant sweep reads the
+   sample's four rows of the class (`dimensions.v`, `t_array_pattern_concat.v`, `t_preproc_def09.v`, `t_property_until.v`)
+   `same` and sv2v `lex/macro.sv` refused by both readers at `:100`, no other row moves, and the sv_2023 sweep's line
+   stays `1.0.9`'s.
 6. **The books, the contract and this record's list change in the release commit** ("five" becomes "six"; the
    preprocessor book's profile table and the preprocessor contract's row stop saying *"no directive is tolerated beyond
    1800-2023"*); until then those surfaces carry a dated forward note, written with this addendum.
@@ -234,7 +238,9 @@ that begins an escaped identifier inside a macro ACTUAL, sv2v `test/lex/macro_ar
 the preprocessor refuses it under every profile, as it did `-0062`'s RED `` `M(\x) ) ``. Verilator 5.050 and Icarus 13.0
 print `$display("\\");` — by applying NO escaped-identifier rule inside an actual (`` `TWO(\x,y z, w) `` is "too many
 arguments" in both; `` `PRINT(\a)) `` closes at the first `)`), a lexer that also refuses Surelog's conforming
-`SimpleIncludeAndMacros/top_4.v:50` `` `TOTO(…, \escaped,here ) ``. There is no tolerated rule to write: admitting `\\)`
+`SimpleIncludeAndMacros/top_4.v:50` `` `TOTO(…, \escaped,here ) ``. Yosys 0.68+post, asked the same question
+(`read_verilog -sv`), never answered: 165 CPU-minutes on the four-line file before it was stopped (2026-10-26,
+`PGEN-SVPP-EXPANSION-0067`) — a hang, not a reading. There is no tolerated rule to write: admitting `\\)`
 means dropping the sentence, and a rule for `\\` alone has no text and no tool behind it; the corpus writes the form in
 that one lexer test. What is owed is the refusal's message — the escaped identifier, where it ends, the conforming
 `` `PRINT(\\ ) `` — `SVPP-EXPANSION.5`(ad).

@@ -3620,8 +3620,9 @@ above; `.9.4` the SV front end on the expander; the (w) – (ac) findings are cl
     (ii) ✅ `-0063` the 8 define rows adjudicated against 1800-2023 §22.5.1 by hand (the multi-line formal list is the director's
     tolerant question; `dimensions.v:13`, `t_array_pattern_concat.v:8`, `t_property_until.v:8`, `t_preproc_def09.v:12`
     read line by line) and the 4 OpenTitan rows downstream of them; (iii) ✅ `-0066` the sv_2023_tolerant reading MEASURED (below: 50 movers, the eight predicted rows among them, one row new to
-    any reading — `.5`(ad) opened); ⏳ the three sweeps launched 2026-10-26 16:35 on the committed tree `f9e8ca5d9` (`launch_sweeps.sh` →
-    `chain_sweeps.sh` → `chain10b.sh`, `chain10s.sh`, guard 12,288 MB) — their movers to adjudicate and record; (iv) ✅ `.5`(ac) DONE 2026-10-26
+    any reading — `.5`(ad) opened); ✅ `-0067` the three sampled identity sweeps MEASURED 2026-10-26 (below: 12,308 rows under each profile; 64 rows
+    differ somewhere, every one a recorded adjudication, no new finding; the sixth spelling's five sampled rows are
+    `1.0.10`'s sweep prediction); (iv) ✅ `.5`(ac) DONE 2026-10-26
     (`PGEN-SVPP-EXPANSION-0062`, by `rust/target/svpp93/ac/chain_ac.sh`); **(v) ✅ `-0063` (opened 2026-10-26 by `-0062`, found re-reading (ii)'s
     "downstream" rows with the probe): the per-line reading's CONTINUATION QUESTION.** A function-like usage whose actual
     list holds a lexeme that spans physical lines — a string continued by a backslash-newline (§5.9), a block comment, a
@@ -3759,6 +3760,63 @@ above; `.9.4` the SV front end on the expander; the (w) – (ac) findings are cl
     three raw lanes on a HEAD scratch probe BEFORE its patch (`chain_121.sh`): `.121`'s `CORPUS-VERDICT-DIFF moved=0` is
     read against the stage as it is, and the HEAD-vs-tracked diff attributes `-0062`'s movers by name (this row is the
     predicted one).
+  - **Part 3, the three sampled identity sweeps — MEASURED 2026-10-26 (`PGEN-SVPP-EXPANSION-0067`; docs only).**
+    `launch_sweeps.sh` → `chain_sweeps.sh` (guard 12,288 MB) → `chain10b.sh`, `chain10s.sh` ran 16:35:05 → 19:17:22 on the
+    committed tree (`f9e8ca5d9` for the two 2023 sweeps, `f4d1b94e8` — the docs-only `-0066` — for the sv_2017 one;
+    `guard.69578.marker`: 9,741 s, peak 1,478 MB, one pressure sample; the pinned `0765b2215d92` untouched — the sweeps
+    run in-process, `harness::replay_fixtures` over `corpus_sample_list.txt`, 12,308 rows, under `context_rows.tsv`):
+    `SVPP-EXPANDER-REPLAY profile=sv_2023 fixtures=12308 differs:events=1 differs:refusal=7 differs:source_map=1
+    differs:source_map+events=1 differs:text+source_map=3 differs:text+source_map+events=4
+    differs:text+source_map+events+diagnostics=1 same=11887 same_refusal=360 tree_refused=43` (3,150 s), the
+    sv_2023_tolerant line BYTE-IDENTICAL to it (3,209 s; `1.0.9`'s preprocessor grammar has no tolerant rule, and the one
+    row whose detail differs between the two, `t_preproc_ifexpr.v`, differs by the profile's name inside the grammar's
+    refusal), `profile=sv_2017 fixtures=12308 differs:events=1 differs:refusal=6 differs:source_map=1
+    differs:source_map+events=4 differs:text+source_map=3 differs:text+source_map+events=4 same=11889 same_refusal=361
+    tree_refused=39` (3,363 s), and the 62 rows `fixtures=62 differs:events=1 differs:refusal=5 same_refusal=17
+    tree_refused=39` — `-0060`'s line; the one text change against `movers_replay13_sv_2017.tsv` is the stage's `got`
+    excerpt on `t_preproc.v:277`, the whole comment `// Hello, comments MIGHT not be legal` where it printed `// Hello`
+    (`rust/target/svpp93/identity_{sv_2017,sv_2023,sv_2023_tolerant}.tsv`, `movers_replay_sv_2017.tsv`,
+    `p3/chain_sweeps.log`). **Against the 2026-10-21 sv_2017 sweep** (`same=11881 same_refusal=360 tree_refused=40
+    differs:refusal=6 … differs:source_map+events=13 …`) three things moved, each a slice since: the nine continued-string
+    rows read `same` (13 → 4 map rows, as `diff21_replay.tsv` predicted); `22.4--include_via_define.sv` `tree_refused` →
+    `differs:events` (`-0060`'s reading); sv2v `macro_arg_escape.sv` `same` → `same_refusal` — the Oct-21 sv_2017 and
+    Oct-22 sv_2023 tree lanes read it `pass`, `-0062`'s shared scanner refuses it under both readers: the attribution the
+    tolerant lane made, confirmed from the tree's side. **The 64 rows not identical under every profile, joined across the
+    three sweeps (`sw/join.py`), each a recorded adjudication — no new finding.** 36 `tree_refused` under all three, the
+    clause-bearing refusals of the 62: `` `line `` 10 (sv-tests `22.12--line-illegal-1…5`, sv2v `line_char1/2`, `line_eof`,
+    `line_level`, verilator `t_pp_line_bad.v`), `` `begin_keywords `` 7 (`E_SVPP_KEYWORDS_REGION`: the `VAMS-2.3`
+    specifiers of `begin_keywords_vams_2_3.v`, `t_dpi_vams.v`, `t_split_var_3_wreal.v`, `t_vams_basic.v`,
+    `t_vams_kwd_bad.v`, `t_vams_wreal.v`, and `t_preproc_kwd.v:83`), an open string 8, an open block comment 3,
+    `` `pragma `` 3, `` `unconnected_drive `` 3, `` `default_nettype `` 1, `` `timescale `` 1. 5 `differs:refusal` under
+    all three: `PragmaProtect/top.sv`, `t_pp_defnettype_bad.v`, `t_preproc.v`, `t_preproc_ifexpr.v`,
+    `t_preproc_inc_fn_bad.v` — `-0059`'s rulings (under the 2023 profiles the tree's half of `t_preproc_ifexpr.v` is
+    `-0061`'s clause-less grammar refusal at line 69, `` `ifdef ( ZERO `` with its `->` on the next line). 4
+    `differs:text+source_map+events` — the comment after an `` `include `` filename, (c); 3 `differs:text+source_map` —
+    the white space after a same-line `` `endif ``, (b)(i); `br_gh782d.v` (`differs:source_map`) and
+    `22.9--unconnected_drive-invalid-3.sv` (`differs:source_map+events`), `.5`(aa)'s map notes.
+    `22.4--include_via_define.sv` `differs:events` under all three: text, map and included files identical, ONE event's
+    `detail` — the stage's first `include` event carries the rest of the logical line (`"dummy_include.sv" `include
+    "dummy_include.sv"`), the tree's the one filename — `-0060`'s reading seen in the events channel, for the tree; its pin
+    `an_include_an_expansion_produced_ends_at_its_filename_and_a_source_line_keeps_section_22_4` asserts the text and the
+    line, and `.5`(ad)'s chain adds the event's `detail` to it. The 12 rows that read differently by EDITION: the sixth
+    spelling's four sampled rows, `same` under sv_2017 and `tree_refused` under both 2023 profiles (`dimensions.v`,
+    `t_array_pattern_concat.v`, `t_preproc_def09.v`, `t_property_until.v`; the OpenTitan four are not in the sample), and
+    sv2v `lex/macro.sv`, `same_refusal` under sv_2017 and `differs:refusal` under 2023 (the tree at `:40` `MACRO_A_06( str`,
+    the stage at `:100`'s split string) — **the five rows `1.0.10`'s sweep moves, the prediction now in
+    `SV-CORPUS-GRAD.13c.2v.22`**; `br_gh782b/c/f.v`, map rows under 2017 and `tree_refused` under 2023 by §22.2 (not
+    admitted, `-0474`); `br_gh782e.v`, `same_refusal` under 2017 and `differs:refusal` under 2023 (the tree at `:3`, a
+    `` `begin_keywords `` whose specifier is on the next line, §22.2; the stage at `:7`); `begin_keywords_1800_2023.v` and
+    `t_display_qqq.v`, `tree_refused` under 2017 and `same` under 2023 (`.5`(y)'s edition clause; the triple-quoted string);
+    `t_preproc_ifexpr_bad.v`, `differs:refusal` under 2017 (the `"1800-2023"` specifier at `:8`) and `same_refusal` under
+    2023 (both at `:13`); and `t_preproc_preproczero_bad.v`, `tree_refused` under 2017 (`:8`, the specifier) and
+    `differs:text+source_map+events+diagnostics` under both 2023 profiles — (b)(ii), `.5`(y), measured under a 2023 profile
+    for the first time: `` `ifdef ( ZERO ) `` with `ZERO` defined is `W_SVPP_INVALID_CONDITIONAL_SYMBOL` and a SKIPPED group
+    for the stage, an `expression` evaluated by 1800-2023 §22.6 and an active group for the tree; the text differs by the
+    group's one line `// ...` (256 → 263 B), the map by one entry (10 → 11), the events by the `ifdef` event's `active`,
+    the diagnostics by the stage's one warning (`sw/diff_row_p.sh` on the scratch probe `91d71aab5465`, current: no code
+    commit since `5e179ff99`). The third reference tool asked about `macro_arg_escape.sv` the same day never answered:
+    Yosys 0.68+post (`read_verilog -sv`) ran 165 CPU-minutes on the four-line file (2 h 48 min wall) and was stopped — a
+    hang, not a reading; the `.5`(ad) ruling stands on the two tools that answered.
 
 #### Acceptance Checklist (enforced) — `.9.3`(d) part 3 slice A, `PGEN-SVPP-EXPANSION-0063`
 - [x] **REPRODUCE / ISSUE** — the 19 rows under sv_2023 with the lane's context on `78ffd3b52`
@@ -4523,6 +4581,7 @@ answer here; a silent routing is not.
 
 | `2026-10-26` | `.9.3`(d) part 3 slice A | `rust/target/svpp93/p3/chain_p3a.sh` under the guard (9,600 MB, 605 s, peak 8,653 MB): RED on the parent (`0 passed; 4 failed`, the pre-fix messages quoted in the leaf), GREEN with the fix (`201 passed; 0 failed; 2 ignored`), clippy 0 errors, the fixture replay and the 62 rows byte-identical to `-0060`'s, the 19 rows in-process under the lane's context (sv_2023 `tree_refused=19` → `same=6 tree_refused=13`, sv_2017 `same=14 differs:source_map+events=3 tree_refused=2`), the scratch probe rebuilt `91d71aab5465` and the reproducers + the five clause-less rows read on it; `make clippy_on_rust_change` ✅; the pinned debug probe untouched | ✅ |
 | `2026-10-26` | `.9.3`(d) part 3 (iii), the sv_2023_tolerant reading | `rust/target/svpp93/p3/launch_lane.sh` → `lane_tolerant.sh` → `tree_readings3.sh` under the guard (8,100 MB; 11:15:06 → 16:27:56, 18,770 s, peak 5,186 MB, four pressure samples) on the scratch probe `91d71aab5465`; `compare_lane.py` on the library (407 rows) and the lane (16,336 rows); the one new row read on the scratch probe under both expanders × three profiles, `verilator -E` / `iverilog -E` on it and on eight variants, a parser-aware census of backslashes inside actuals over the corpus (three files beyond the row's own); `shasum -a 256` of the pinned probe | ✅ `files=16336 pass=12758 fail=3038 pp_fail=540 timeout=0 crash=0`; 50 movers, every one a refusal — the eight predicted rows among them, the six (v) rows `same`, one row new (`.5`(ad)); the library: 1 mover (`cip_base_pkg.sv`); the pinned debug probe untouched `0765b2215d92` |
+| `2026-10-26` | `.9.3`(d) part 3, the three sampled identity sweeps | `rust/target/svpp93/p3/launch_sweeps.sh` → `chain_sweeps.sh` → `chain10b.sh`, `chain10s.sh` under the guard (12,288 MB; 16:35:05 → 19:17:22, 9,741 s, peak 1,478 MB, one pressure sample) on the committed tree, in-process (the pinned `0765b2215d92` untouched): `SVPP-EXPANDER-REPLAY profile=sv_2023 fixtures=12308 … same=11887 same_refusal=360 tree_refused=43 differs:refusal=7` (3,150 s), the sv_2023_tolerant line byte-identical (3,209 s), `profile=sv_2017 … same=11889 same_refusal=361 tree_refused=39 differs:refusal=6` (3,363 s), the 62 rows `differs:events=1 differs:refusal=5 same_refusal=17 tree_refused=39`; the 64 rows not identical under every profile joined (`sw/join.py`) and each placed on a recorded adjudication; `t_preproc_preproczero_bad.v` re-read under sv_2023 with `sw/diff_row_p.sh` (the §22.6 expression, `.5`(y)); `22.4--include_via_define.sv`'s one differing event shown | ✅ no new finding; the sixth spelling's five sampled rows recorded as `1.0.10`'s sweep prediction |
 
 ## Commit log
 
@@ -4552,6 +4611,7 @@ answer here; a silent routing is not.
 | `.6h` | `PGEN-SVPP-EXPANSION-0048` | the stage's scan refuses a backtick that begins no name (§22.2, Syntax 22-3), steps over an escaped identifier as one token (§5.6.1) and reads an escaped usage by its name; three tests, three pins; the three readings moved nothing, as the expanded-text census predicted |
 | `.5`(ac) | `PGEN-SVPP-EXPANSION-0062` | ONE scanner delimits a usage's actuals, a define's formal list with its defaults and the continuation question (§22.5.1's matched pairs, strings, comments, escaped identifiers); the splitter deleted; riding: the per-line reading's continuation question found and owned (`.9.3`(d) part 3 (v)), the six OpenTitan rows of `-0061` re-attributed |
 | `.9.3`(d) part 3 (iii) + `.5`(ad) opened | `PGEN-SVPP-EXPANSION-0066` | the sv_2023_tolerant tree reading measured on `1.0.9`'s grammar — 50 of 16,336 verdicts moved, every one a refusal; the eight rows of the sixth tolerated spelling refused as `-0474` predicted; the six (v) rows identical to the stage; one row new to any reading (sv2v `lex/macro_arg_escape.sv`: an escaped identifier by §5.6.1 swallows the `)` — the LRM's verdict under every profile, the message owed); the `.5`(ac) row's status corrected; docs only |
+| `.9.3`(d) part 3, the sampled identity sweeps | `PGEN-SVPP-EXPANSION-0067` | the three sampled identity sweeps measured on the committed tree — 12,308 corpus rows under sv_2017, sv_2023 and sv_2023_tolerant, both readers in-process: 11,887–11,889 identical in all five outputs, 360–361 refused alike, the two 2023 lines byte-identical; the 64 rows that differ somewhere each a recorded adjudication, no new finding; against the Oct-21 sv_2017 sweep exactly the three slices since moved rows (the nine continued strings, the `include` reading, `-0062`'s scanner on `macro_arg_escape.sv`); the sixth spelling's five sampled rows recorded as `1.0.10`'s sweep prediction; Yosys hangs on `macro_arg_escape.sv`; docs only |
 | `.9.3`(d) part 3 slice A | `PGEN-SVPP-EXPANSION-0063` | the per-line reading's continuation question (one queue of physical lines, the stage's question after each) and the `lrm_2023` clause pass (leading inline trivia; §22.2's one-line discipline for a directive and for a `define`'s formal list; an open triple-quoted string, §5.9 Syntax 5-3); (ii) adjudicated — the eight define rows one class; `MEMORY.md` demoted inside its cap |
 
 ## Changelog
