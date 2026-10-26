@@ -10,7 +10,7 @@ on every directive, and the parser no longer pretends they do.
 |---|---|---|
 | `sv_2017` (**the default**) | IEEE 1800-2017 clause 22 | `2017`, `ieee1800-2017`, `ieee_1800_2017` |
 | `sv_2023` | IEEE 1800-2023 clause 22 | `2023`, `ieee1800-2023`, `ieee_1800_2023` |
-| `sv_2023_tolerant` | as `sv_2023` (the SystemVerilog family's opt-in tolerant profile; no directive is tolerated beyond 1800-2023) | — |
+| `sv_2023_tolerant` | as `sv_2023` (the SystemVerilog family's opt-in tolerant profile; in `1.0.9` no directive is tolerated beyond 1800-2023 — decided 2026-10-26 and shipping in `1.0.10`: a `` `define ``'s formal argument list continued over physical lines, the family's sixth tolerated spelling; `sv_2023` keeps refusing it by §22.2) | — |
 | `verilog_2005` | IEEE 1364-2005 clause 19 | `1364-2005`, `ieee1364-2005`, `ieee_1364_2005` |
 
 These are the SystemVerilog family's profile names, so the profile you hand the SystemVerilog parser is the one you

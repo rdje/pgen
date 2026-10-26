@@ -1,5 +1,10 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-10-26 — the sixth tolerated spelling (`PGEN-SV-CORPUS-GRAD-0474`): a delegated decision follows the charter's own procedure
+
+- **A delegation changes who decides, not how.** The tolerance list is closed by a director decision and a spelling joins it only with a ruling of the `.41` kind. Being handed the call did not shorten that: the LRM text in both editions, the corpus count, the reference tools measured on this host, the reproducer pair and a scratch pre-screen on four profiles came first, and the two neighbouring candidates the same measurement surfaced (a backslash inside the list, a directive split over lines) were refused on their own evidence rather than admitted by proximity.
+- **The doctrine's shape is the production shape.** The one-line change (`formal_newline` riding the tolerant name) was the obvious edit and would have breached the closed-list doctrine's own arms on the day the doctrine's scope reaches this grammar; a tolerant-only rule named `tolerated_…` costs one more line and is what the check greps for. Reading the enforcer before the edit is cheaper than reading it after.
+
 ## 2026-10-26 — ENGINE-UNIVERSAL-SERVICES.121 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0197`): the work is a tenth of the parse
 
 - **Measure the body before designing the lean path.** The ask named a per-rule frame; the sampler says the frame is the smaller part. On both grammars the regex engine — the only work a terminal rule has to do — is at most 11 % of a bare release parse; a string hashed twice to find an already-compiled regex and an error message formatted for a failure nobody reads are 30–40 %. A "lean path for terminals" built around the frame would have left both in place.

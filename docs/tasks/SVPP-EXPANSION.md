@@ -3697,9 +3697,11 @@ above; `.9.4` the SV front end on the expander; the (w) – (ac) findings are cl
     `t_preproc.v:277`, whose row the stage refuses for its comment inside the list; 0 with a backslash) — refused by
     1800-2023 §22.2 and read by 1800-2017, which has no such sentence (the stage's `.5`(a) continuation); the four
     `pass`→`pp_fail` (`cip_base_pkg.sv`, `dimensions.v`, `t_array_pattern_concat.v`, `t_property_until.v`) and four
-    `fail`→`pp_fail` of `-0061` stand as the 2023 reading's own; whether `sv_2023_tolerant` admits the form stays the
-    director's open question (the grammar's `@profiles` pair the two 2023 profiles, so the tolerant lane will refuse
-    them alike until the director decides). The six "downstream" rows of `-0061` were (v) — corrected in `-0062`.
+    `fail`→`pp_fail` of `-0061` stand as the 2023 reading's own; whether `sv_2023_tolerant` admits the form was
+    DECIDED 2026-10-26 by the director's delegation (`PGEN-SV-CORPUS-GRAD-0474`, the addendum of
+    [[project_sv_opt_in_tolerance_profile]]): ADMITTED as the family's sixth tolerated spelling — one gated rule
+    `tolerated_formal_newline`, pre-screened in scratch — shipping in svpp release `1.0.10` (`SV-CORPUS-GRAD.13c.2v.22`);
+    the tolerant lane reading running at the time reads `1.0.9`'s grammar and refuses the eight rows, as its record says. The six "downstream" rows of `-0061` were (v) — corrected in `-0062`.
 
 #### Acceptance Checklist (enforced) — `.9.3`(d) part 3 slice A, `PGEN-SVPP-EXPANSION-0063`
 - [x] **REPRODUCE / ISSUE** — the 19 rows under sv_2023 with the lane's context on `78ffd3b52`

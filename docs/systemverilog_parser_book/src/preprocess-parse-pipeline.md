@@ -828,7 +828,9 @@ uses one of these is rejected at that line under `sv_2017` and `sv_2023` alike.
 **Since `1.0.249` there is an opt-in profile that accepts exactly these spellings: `sv_2023_tolerant`**
 (`SV-CORPUS-GRAD.43`, by director decision; the fifth row joined in `1.0.250` by a call the director delegated,
 `SV-CORPUS-GRAD.45` — it is the reference form of the third row, the only way a select expression can name a dotted
-cross item). It is `sv_2023` plus the five spellings and nothing else; the edition
+cross item). It is `sv_2023` plus the five spellings and nothing else — a sixth is decided (2026-10-26, a second delegated call,
+`docs/decisions/project_sv_opt_in_tolerance_profile.md`): a `` `define ``'s formal argument list continued over physical
+lines, in the preprocessor grammar, shipping with preprocessor release `1.0.10`; the edition
 profiles are unchanged and remain the default. Ask for it by name — `--profile sv_2023_tolerant` on the probe,
 `PGEN_PIPELINE_PROFILE=sv_2023_tolerant` for a reading of the lane — and each tolerated spelling comes back under
 its own AST `kind` ([The Json Carrier](json-carrier.md), *The Opt-In Tolerance Profile*). Measured on release `1.0.250`'s own reading (`PGEN_PIPELINE_PROFILE=sv_2023_tolerant`, the census at

@@ -211,7 +211,7 @@ the SystemVerilog family's own names, so a consumer hands this parser the profil
 |---|---|---|
 | `sv_2017` — **the default** (`@default_profile`) | IEEE 1800-2017 clause 22 | `2017`, `ieee1800-2017`, `ieee_1800_2017` |
 | `sv_2023` | IEEE 1800-2023 clause 22 | `2023`, `ieee1800-2023`, `ieee_1800_2023` |
-| `sv_2023_tolerant` | as `sv_2023` (no directive is tolerated beyond 1800-2023) | — |
+| `sv_2023_tolerant` | as `sv_2023` (in `1.0.9` no directive is tolerated beyond 1800-2023; decided 2026-10-26 for `1.0.10`: a `` `define ``'s formal argument list continued over physical lines — the SystemVerilog family's sixth tolerated spelling, `docs/decisions/project_sv_opt_in_tolerance_profile.md`) | — |
 | `verilog_2005` | IEEE 1364-2005 clause 19 | `1364-2005`, `ieee1364-2005`, `ieee_1364_2005` |
 
 An unspecified profile reads IEEE 1800-2017, as the expansion stage's unprofiled reading does; the generated parser
