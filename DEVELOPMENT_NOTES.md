@@ -15,6 +15,16 @@
 - **Splitting is not reading.** `-0059` taught the tree to read a lexeme-spanning item line by line "as the stage reads it" — and the stage's loop asks, after every physical line, whether a function-like usage is still open. The split reproduced the lines and not the question, so the first line of a usage whose actual held a continued string was judged alone. When a reading is re-shaped to match another's granularity, the other's per-step questions come with the shape; the identity sweep that blessed the per-line reading measured text, source map and events, and a usage inside a continued string was in none of the 12,308 sampled rows under sv_2017. The sv_2023 lane found six.
 - **The clause is the grammar's reason, not the nearest production.** `` `timescale `` with its arguments on the next line was refused by the grammar under the 2023 profiles for §22.2's one-line sentence; the clause pass, reaching the `timescale` arm, named Syntax 22-6 and `got '`timescale'` — a true sentence about the wrong rule. A clause names why THIS reader refused THIS line; where an edition's sentence is the reason, it comes before the production's.
 
+## 2026-10-27 — ENGINE-UNIVERSAL-SERVICES.121 L3 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0200`): a lever measured and left un-built
+
+- **Measure the lever's ceiling before writing it, on the graph it would serve.** L3 reads well on paper — half of the svpp
+  parse's rule entries are one-terminal rules paying a memo round trip. Measured, the round trip is 13 % of the protocol
+  graph's self time, so the lever caps near 6.5 % there, nothing on SystemVerilog, and since L0 nothing but an instrumented
+  run takes that graph at all. Six hours of regeneration and cascade are not bought by that; the leaf says so with the numbers.
+- **The same measurement names the next lever.** The entries that made L3 look attractive are failures of a regex that could
+  not have matched at that byte; a first-byte guard pays on both graphs and is what `.121` builds next — after ITS own
+  measurement (the fail share per rule), the order this leaf has kept since `-0197`.
+
 ## 2026-10-27 — ENGINE-UNIVERSAL-SERVICES.121 L0 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0199`): one emitted entry, and the price of an emission change
 
 - **A consumer that drives rule methods directly needs the same door `parse()` walks through.** The expander's item loop was the
