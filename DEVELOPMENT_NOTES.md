@@ -15,6 +15,17 @@
 - **Splitting is not reading.** `-0059` taught the tree to read a lexeme-spanning item line by line "as the stage reads it" — and the stage's loop asks, after every physical line, whether a function-like usage is still open. The split reproduced the lines and not the question, so the first line of a usage whose actual held a continued string was judged alone. When a reading is re-shaped to match another's granularity, the other's per-step questions come with the shape; the identity sweep that blessed the per-line reading measured text, source map and events, and a usage inside a continued string was in none of the 12,308 sampled rows under sv_2017. The sv_2023 lane found six.
 - **The clause is the grammar's reason, not the nearest production.** `` `timescale `` with its arguments on the next line was refused by the grammar under the 2023 profiles for §22.2's one-line sentence; the clause pass, reaching the `timescale` arm, named Syntax 22-6 and `got '`timescale'` — a true sentence about the wrong rule. A clause names why THIS reader refused THIS line; where an edition's sentence is the reason, it comes before the production's.
 
+## 2026-10-27 — ENGINE-UNIVERSAL-SERVICES.121 L0 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0199`): one emitted entry, and the price of an emission change
+
+- **A consumer that drives rule methods directly needs the same door `parse()` walks through.** The expander's item loop was the
+  one caller of a generated parser that never entered the fused twin — not by decision but because only `parse()` computed the
+  predicate. One emitted method with that predicate's own token stream closes it for every parser; the family's reader calls it
+  once. The measurement that resolves such a change is the one that isolates it: the slice's whole-pipeline debug clock could not (the untouched stage path drifted a tenth between runs), the release clock on two pinned probes of ONE build profile could (a scratch `lowmem` build read 19 % slower than the pinned one on the untouched path and would have been booked as the gain), and the sampler's `cascade_<rule>` frames said directly which graph ran.
+- **An emission change's commit budget is the chain AND the cascade.** `-0198` paid for the lesson; this slice planned for it:
+  the slice's own chain, then `chain_cascade.sh` (both pinned probes rebuilt, the three pipeline readings, the lane's surfaces,
+  the parse-cost baseline, the identity re-key, the gates) before the first commit attempt — about five hours, none of it
+  optional under the registered doctrines, and every reading identical.
+
 ## 2026-10-27 — ENGINE-UNIVERSAL-SERVICES.121 L1 + L2 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0198`): the cost was around the regex engine, not in it
 
 - **Attribute before you optimise, then optimise exactly what was attributed.** The ask was "a lean path for terminal rules"; the sampler said the regex engine was at most 11 % of a bare release parse and the two costs around it — a string-keyed cache probed twice per match and a formatted error built for every failed terminal attempt and thrown away — were 30–45 %. Both are in the one emission every grammar gets, so the fix is two small changes to the generator rather than a new codegen shape; the shares and the clock, re-read with the same instrument on the same files, are the acceptance.

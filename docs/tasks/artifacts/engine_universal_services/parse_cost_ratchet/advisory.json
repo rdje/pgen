@@ -4,211 +4,211 @@
   "note": "ADVISORY ONLY \u2014 machine-dependent, measured on the FUSED cascade_* graph that the BINDING entry counters cannot see. Compared with a wide band; a breach warns, never fails.",
   "per_file": [
     {
-      "median_ms": 1059.6,
-      "parse_ms": 1051.79,
+      "median_ms": 1075.77,
+      "parse_ms": 1068.03,
       "path": "stimuli/sv/subs/Surelog/tests/BlackBePipeInt/dut.sv"
     },
     {
-      "median_ms": 390.07,
-      "parse_ms": 382.26,
+      "median_ms": 403.32,
+      "parse_ms": 395.58,
       "path": "stimuli/sv/subs/iverilog/ivtest/ivltests/br_gh330.v"
     },
     {
-      "median_ms": 658.15,
-      "parse_ms": 650.34,
+      "median_ms": 650.7,
+      "parse_ms": 642.96,
       "path": "stimuli/sv/subs/iverilog/ivtest/ivltests/comp1000.v"
     },
     {
-      "median_ms": 667.22,
-      "parse_ms": 659.4,
+      "median_ms": 675.19,
+      "parse_ms": 667.45,
       "path": "stimuli/sv/subs/iverilog/ivtest/ivltests/comp1001.v"
     },
     {
-      "median_ms": 269.17,
-      "parse_ms": 261.35,
+      "median_ms": 266.2,
+      "parse_ms": 258.47,
       "path": "stimuli/sv/subs/opentitan/hw/ip/adc_ctrl/rtl/adc_ctrl_reg_top.sv"
     },
     {
-      "median_ms": 236.61,
-      "parse_ms": 228.79,
+      "median_ms": 232.53,
+      "parse_ms": 224.79,
       "path": "stimuli/sv/subs/opentitan/hw/ip/bkdr_loader/rtl/bkdr_loader_regs_reg_top.sv"
     },
     {
-      "median_ms": 261.43,
-      "parse_ms": 253.62,
+      "median_ms": 252.09,
+      "parse_ms": 244.36,
       "path": "stimuli/sv/subs/opentitan/hw/ip/dma/rtl/dma_reg_top.sv"
     },
     {
-      "median_ms": 245.96,
-      "parse_ms": 238.14,
+      "median_ms": 240.17,
+      "parse_ms": 232.43,
       "path": "stimuli/sv/subs/opentitan/hw/ip/entropy_src/rtl/entropy_src_reg_top.sv"
     },
     {
-      "median_ms": 245.69,
-      "parse_ms": 237.87,
+      "median_ms": 236.37,
+      "parse_ms": 228.63,
       "path": "stimuli/sv/subs/opentitan/hw/ip/hmac/rtl/hmac_reg_top.sv"
     },
     {
-      "median_ms": 242.62,
-      "parse_ms": 234.81,
+      "median_ms": 237.05,
+      "parse_ms": 229.31,
       "path": "stimuli/sv/subs/opentitan/hw/ip/i2c/rtl/i2c_reg_top.sv"
     },
     {
-      "median_ms": 257.25,
-      "parse_ms": 249.44,
+      "median_ms": 244.73,
+      "parse_ms": 236.99,
       "path": "stimuli/sv/subs/opentitan/hw/ip/keymgr/rtl/keymgr_reg_top.sv"
     },
     {
-      "median_ms": 239.69,
-      "parse_ms": 231.88,
+      "median_ms": 233.49,
+      "parse_ms": 225.75,
       "path": "stimuli/sv/subs/opentitan/hw/ip/keymgr_dpe/rtl/keymgr_dpe_reg_top.sv"
     },
     {
-      "median_ms": 260.08,
-      "parse_ms": 252.26,
+      "median_ms": 244.75,
+      "parse_ms": 237.01,
       "path": "stimuli/sv/subs/opentitan/hw/ip/kmac/rtl/kmac_reg_top.sv"
     },
     {
-      "median_ms": 434.0,
-      "parse_ms": 426.18,
+      "median_ms": 415.73,
+      "parse_ms": 407.99,
       "path": "stimuli/sv/subs/opentitan/hw/ip/prim/rtl/prim_secded_pkg.sv"
     },
     {
-      "median_ms": 443.24,
-      "parse_ms": 435.42,
+      "median_ms": 408.72,
+      "parse_ms": 400.98,
       "path": "stimuli/sv/subs/opentitan/hw/ip/rram_ctrl/rtl/rram_ctrl_core_reg_top.sv"
     },
     {
-      "median_ms": 749.56,
-      "parse_ms": 741.74,
+      "median_ms": 648.52,
+      "parse_ms": 640.78,
       "path": "stimuli/sv/subs/opentitan/hw/ip/rv_dm/rtl/rv_dm_mem_reg_top.sv"
     },
     {
-      "median_ms": 1128.37,
-      "parse_ms": 1120.55,
+      "median_ms": 1038.8,
+      "parse_ms": 1031.07,
       "path": "stimuli/sv/subs/opentitan/hw/ip/spi_device/rtl/spi_device_reg_top.sv"
     },
     {
-      "median_ms": 400.33,
-      "parse_ms": 392.51,
+      "median_ms": 379.83,
+      "parse_ms": 372.1,
       "path": "stimuli/sv/subs/opentitan/hw/ip/sysrst_ctrl/rtl/sysrst_ctrl_reg_top.sv"
     },
     {
-      "median_ms": 519.77,
-      "parse_ms": 511.95,
+      "median_ms": 492.18,
+      "parse_ms": 484.44,
       "path": "stimuli/sv/subs/opentitan/hw/ip/usbdev/rtl/usbdev_reg_top.sv"
     },
     {
-      "median_ms": 951.78,
-      "parse_ms": 943.96,
+      "median_ms": 889.62,
+      "parse_ms": 881.88,
       "path": "stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/ac_range_check/rtl/ac_range_check_reg_top.sv"
     },
     {
-      "median_ms": 1578.38,
-      "parse_ms": 1570.57,
+      "median_ms": 1486.31,
+      "parse_ms": 1478.57,
       "path": "stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/alert_handler/rtl/alert_handler_reg_top.sv"
     },
     {
-      "median_ms": 311.86,
-      "parse_ms": 304.04,
+      "median_ms": 299.16,
+      "parse_ms": 291.42,
       "path": "stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/otp_ctrl/rtl/otp_ctrl_core_reg_top.sv"
     },
     {
-      "median_ms": 258.88,
-      "parse_ms": 251.06,
+      "median_ms": 250.51,
+      "parse_ms": 242.78,
       "path": "stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_pkg.sv"
     },
     {
-      "median_ms": 3316.58,
-      "parse_ms": 3308.76,
+      "median_ms": 3121.84,
+      "parse_ms": 3114.1,
       "path": "stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv"
     },
     {
-      "median_ms": 1079.06,
-      "parse_ms": 1071.25,
+      "median_ms": 1014.91,
+      "parse_ms": 1007.17,
       "path": "stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/rv_core_ibex/rtl/rv_core_ibex_cfg_reg_top.sv"
     },
     {
-      "median_ms": 792.09,
-      "parse_ms": 784.28,
+      "median_ms": 753.28,
+      "parse_ms": 745.54,
       "path": "stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/rv_plic/rtl/rv_plic_reg_top.sv"
     },
     {
-      "median_ms": 246.19,
-      "parse_ms": 238.37,
+      "median_ms": 240.98,
+      "parse_ms": 233.24,
       "path": "stimuli/sv/subs/opentitan/hw/top_darjeeling/rtl/autogen/top_darjeeling.sv"
     },
     {
-      "median_ms": 1345.47,
-      "parse_ms": 1337.66,
+      "median_ms": 1273.12,
+      "parse_ms": 1265.38,
       "path": "stimuli/sv/subs/opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_reg_top.sv"
     },
     {
-      "median_ms": 794.34,
-      "parse_ms": 786.53,
+      "median_ms": 748.86,
+      "parse_ms": 741.12,
       "path": "stimuli/sv/subs/opentitan/hw/top_earlgrey/ip_autogen/flash_ctrl/rtl/flash_ctrl_core_reg_top.sv"
     },
     {
-      "median_ms": 241.3,
-      "parse_ms": 233.48,
+      "median_ms": 233.53,
+      "parse_ms": 225.79,
       "path": "stimuli/sv/subs/opentitan/hw/top_earlgrey/ip_autogen/pinmux/rtl/pinmux_reg_pkg.sv"
     },
     {
-      "median_ms": 3134.07,
-      "parse_ms": 3126.25,
+      "median_ms": 2922.22,
+      "parse_ms": 2914.48,
       "path": "stimuli/sv/subs/opentitan/hw/top_earlgrey/ip_autogen/pinmux/rtl/pinmux_reg_top.sv"
     },
     {
-      "median_ms": 1225.91,
-      "parse_ms": 1218.1,
+      "median_ms": 1186.55,
+      "parse_ms": 1178.81,
       "path": "stimuli/sv/subs/opentitan/hw/top_earlgrey/ip_autogen/rv_plic/rtl/rv_plic_reg_top.sv"
     },
     {
-      "median_ms": 276.2,
-      "parse_ms": 268.39,
+      "median_ms": 282.17,
+      "parse_ms": 274.43,
       "path": "stimuli/sv/subs/opentitan/hw/top_earlgrey/rtl/autogen/top_earlgrey.sv"
     },
     {
-      "median_ms": 852.5,
-      "parse_ms": 844.69,
+      "median_ms": 856.67,
+      "parse_ms": 848.93,
       "path": "stimuli/sv/subs/opentitan/hw/top_englishbreakfast/ip_autogen/flash_ctrl/rtl/flash_ctrl_core_reg_top.sv"
     },
     {
-      "median_ms": 234.75,
-      "parse_ms": 226.94,
+      "median_ms": 242.88,
+      "parse_ms": 235.14,
       "path": "stimuli/sv/subs/opentitan/hw/top_englishbreakfast/ip_autogen/pinmux/rtl/pinmux_reg_pkg.sv"
     },
     {
-      "median_ms": 3062.12,
-      "parse_ms": 3054.31,
+      "median_ms": 3278.42,
+      "parse_ms": 3270.68,
       "path": "stimuli/sv/subs/opentitan/hw/top_englishbreakfast/ip_autogen/pinmux/rtl/pinmux_reg_top.sv"
     },
     {
-      "median_ms": 553.36,
-      "parse_ms": 545.54,
+      "median_ms": 607.05,
+      "parse_ms": 599.31,
       "path": "stimuli/sv/subs/opentitan/hw/top_englishbreakfast/ip_autogen/rv_plic/rtl/rv_plic_reg_top.sv"
     },
     {
-      "median_ms": 841.58,
-      "parse_ms": 833.77,
+      "median_ms": 940.33,
+      "parse_ms": 932.59,
       "path": "stimuli/sv/subs/verilator/test_regress/t/t_case_write1_tasks.v"
     },
     {
-      "median_ms": 1850.02,
-      "parse_ms": 1842.2,
+      "median_ms": 2235.5,
+      "parse_ms": 2227.76,
       "path": "stimuli/sv/subs/verilator/test_regress/t/t_math_synmul_mul.v"
     },
     {
-      "median_ms": 200.24,
-      "parse_ms": 192.42,
+      "median_ms": 238.6,
+      "parse_ms": 230.86,
       "path": "stimuli/sv/subs/verilator/test_regress/t/t_math_wallace_mul.v"
     }
   ],
   "probe": "rust/target/release/parseability_probe",
   "probe_parser_matches_generated": true,
-  "probe_parser_sha256": "d8c1d0df0bd638ac4a72ce882db8bdab49ced071ba9dc17c857387e62ed21244",
-  "process_floor_ms": 7.816,
+  "probe_parser_sha256": "842b71e52c0d93225b9a16a8248e106536c88db5bb6f4d0fbf8503bd3a6a1937",
+  "process_floor_ms": 7.739,
   "repeats": 3,
-  "total_parse_ms": 31542.9,
-  "total_raw_ms": 31855.5
+  "total_parse_ms": 31169.1,
+  "total_raw_ms": 31478.6
 }

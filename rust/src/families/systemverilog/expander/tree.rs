@@ -72,6 +72,12 @@ pub(super) fn parse_items<'input>(
     let mut parser =
         SystemverilogPreprocessorParser::new(content, arena, runtime_logger_box("svpp.expander"));
     parser.set_grammar_profile(Some(profile));
+    // `ENGINE-UNIVERSAL-SERVICES.121` L0: this loop drives `parse_pp_item` directly, which ran the
+    // protocol graph (the per-rule frame, the memo round trip on every entry) because only `parse()`
+    // set the flag; the expander asks for the fused twin under `parse()`'s own predicate — false under
+    // a trace logger or an observed counter, and then the protocol graph as before. `furthest_position`
+    // parity is exact by construction (`cascade.rs`), so every refusal names the byte it did.
+    parser.enter_bare_parse();
     let mut items = Vec::new();
     let mut at = 0usize;
     while at < content.len() {
@@ -1946,6 +1952,24 @@ mod tests {
         assert!(out.contains("A 3[)] {x)} \")\"\n"), "{out}");
         assert!(out.contains("B 0 x[)] \\y) 0 1 \\y)\n"), "{out}");
         assert!(out.contains("C 1 2[)] \\y)"), "{out}");
+    }
+
+    #[test]
+    fn the_item_loop_enters_the_fused_twin_under_the_expanders_own_configuration() {
+        // `ENGINE-UNIVERSAL-SERVICES.121` L0: with the expander's logger (a no-op unless a trace
+        // verbosity is set) and no instrument observed, `parse()`'s predicate holds and the item loop
+        // runs the fused twin; the readings are identical by construction — the replay bank, the 62 rows
+        // and the sampled sv_2017 sweep re-read in the slice's chain say so for the corpus.
+        let arena = NodeArena::new();
+        let content = "`define A 1\nA\n";
+        let mut parser = SystemverilogPreprocessorParser::new(content, &arena, runtime_logger_box("svpp.expander"));
+        parser.set_grammar_profile(Some("sv_2017"));
+        assert!(parser.enter_bare_parse(), "the expander's configuration admits the twin");
+        let items = match parse_items(content, &arena, "sv_2017") {
+            Ok(items) => items,
+            Err(_) => panic!("the two lines tile"),
+        };
+        assert_eq!(items.last().map(|item| item.range.end), Some(content.len()));
     }
 
     #[test]

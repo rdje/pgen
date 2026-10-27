@@ -24,14 +24,14 @@ Per-file parse via `parseability_probe --parse systemverilog <file> --profile sv
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| parse binary | `rust/target/release/parseability_probe` | `0f689f8afb224ee4368a32201f4b5a14bcc4eacdd45e650ed6123bd77e850790` |
+| parse binary | `rust/target/release/parseability_probe` | `14323e77c004892c0c332ad97d20743431c5d167bef1514f2650d5d0a9ea8a3c` |
 | grammar | `grammars/systemverilog.ebnf` | `782a81ac7348d479dcd36ad4719d5c2e8b4a5df38cee78ff09232f0d8b2e1bf6` |
 | grammar raw ast | `grammars/systemverilog.ebnf` | `e880d4d69928f48d2241c644b461285015741317a849009b39c92cd4da9779d6` |
-| generated parser | `generated/systemverilog_parser.rs` | `d8c1d0df0bd638ac4a72ce882db8bdab49ced071ba9dc17c857387e62ed21244` |
+| generated parser | `generated/systemverilog_parser.rs` | `842b71e52c0d93225b9a16a8248e106536c88db5bb6f4d0fbf8503bd3a6a1937` |
 | results (output) | `stimuli/sv/characterization/results.tsv` | `fec95e7aafee542958110601e65367085c1c750c2fabb3f83b50047d5abdc67f` |
 | positions (output) | `stimuli/sv/characterization/positions.tsv` | `2570f719f50b930057e0bfa79e39ba64d104ff8571939837e675a43cb801d0ad` |
 
-Measured at `HEAD` = `312b34406+dirty` (2026-10-26).
+Measured at `HEAD` = `9edb86224+dirty` (2026-10-27).
 
 ## Measurement parameters (BINDING — the next run is held to them)
 
@@ -65,7 +65,7 @@ Measured at `HEAD` = `312b34406+dirty` (2026-10-26).
 | **not** re-confirmed (cap `64`) | 0 |
 | completed within 2x of the 60s deadline | 0 |
 
-Slowest completing file: `5.14` s — `stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv`.
+Slowest completing file: `4.48` s — `stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv`.
 
 ## Totals
 

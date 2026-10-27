@@ -2328,6 +2328,20 @@ impl AstBasedGenerator {
         } else {
             quote! {}
         };
+        // `ENGINE-UNIVERSAL-SERVICES.121` L0 — the body of the emitted `enter_bare_parse`: the twin's predicate
+        // where a cascade plan exists (the field `bare_parse` exists only then); `false` for a parser without one —
+        // the parse-harness probes' small grammars carry no plan and have no twin to enter (the first L0 launch
+        // emitted `self.bare_parse` unconditionally and the harness gate failed to compile them).
+        let enter_bare_parse_body: TokenStream = if self.cascade_plan_active() {
+            quote! {
+                #bare_parse_compute
+                self.bare_parse
+            }
+        } else {
+            quote! {
+                false
+            }
+        };
 
         // `DEFAULT-PROFILE.2`: a directive-bearing grammar's parser CARRIES its
         // declared default profile (`@default_profile`) — an associated const
@@ -2685,6 +2699,18 @@ impl AstBasedGenerator {
                     self.report_memo_stats();
                 }
                 parse_outcome
+            }
+
+            /// `ENGINE-UNIVERSAL-SERVICES.121` L0 — a consumer that drives rule methods DIRECTLY (the
+            /// svpp expander's item loop calls `parse_pp_item` once per item on one parser) enters the
+            /// fused cascade twin under the SAME predicate `parse()` applies: no coverage, no logger, no
+            /// counter observed, no memo-stats consumer. `parse_from` clears the flag by design
+            /// (entry-relative, every instrument on); a rule method on a fresh parser ran the protocol
+            /// graph with no way to ask for the twin. Returns the flag — false when this parser carries no
+            /// cascade plan or an instrument is on, and then every rule method runs the protocol graph
+            /// as before. `furthest_position` parity between the two graphs is exact by construction.
+            pub fn enter_bare_parse(&mut self) -> bool {
+                #enter_bare_parse_body
             }
 
             /// FINAL-PHASE-PREDICATE.2: discharge whole-input `phase: final`
@@ -15017,6 +15043,26 @@ mod semantic_usage_tests {
         let rendered = generator.generate_helper_methods(&HashMap::new()).to_string();
         assert!(rendered.contains("PGEN_REGEX_PATTERNS : [& 'static str ; 2usize]") || rendered.contains("PGEN_REGEX_PATTERNS : [& 'static str ; 2]"), "{}", rendered);
         assert_eq!(rendered.matches("\"[ \\\\t]+\"").count(), 1, "{}", rendered);
+    }
+
+    #[test]
+    fn a_direct_rule_driver_enters_the_bare_parse_under_parse_s_own_predicate() {
+        // `ENGINE-UNIVERSAL-SERVICES.121` L0: a consumer that drives rule methods directly (the svpp
+        // expander's item loop calls `parse_pp_item` once per item on one parser) can enter the fused
+        // twin under the SAME predicate `parse()` applies. `parse_from` clears the flag by design
+        // (entry-relative, every instrument on); a rule method on a fresh parser ran the protocol graph
+        // with no way to ask for the twin. The entry is emitted beside `parse_from` and returns the flag.
+        // The body is decided at codegen: a parser WITHOUT a cascade plan has no twin and no `bare_parse`
+        // field, so its entry returns `false` (the parse-harness probes' grammars; this test's generator,
+        // whose plan is never computed — only `generate_parser_tokens` sets it); a parser WITH a plan
+        // returns the predicate's verdict — the regenerated svpp parser's tree test asserts that side.
+        let generator = h115_generator();
+        assert!(!generator.cascade_plan_active(), "the test generator carries no cascade plan");
+        let rendered = generator.generate_parse_method("start", &HashMap::new(), &[]).to_string();
+        let at = rendered.find("fn enter_bare_parse").expect("the entry is emitted beside parse_from");
+        let body = &rendered[at..(at + 200).min(rendered.len())];
+        assert!(body.contains("-> bool { false }"), "without a plan the entry returns false: {body}");
+        assert!(!body.contains("self . bare_parse"), "without a plan the `bare_parse` field is not read: {body}");
     }
 
     #[test]
