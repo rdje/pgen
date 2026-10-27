@@ -241,6 +241,11 @@ pub struct AstBasedGenerator {
     /// does not link Rust's `regex` crate. Interior-mutable so it can be set behind `&self` during
     /// codegen; computed once after the rule methods are generated, before imports/helpers are emitted.
     pub uses_match_regex: std::cell::Cell<bool>,
+    /// `ENGINE-UNIVERSAL-SERVICES.121` L1 — the regex patterns the emitted rule bodies match, interned in
+    /// FIRST-USE order during rule emission, so every `match_regex_slot(N, …)` call site names a slot of the
+    /// table `PGEN_REGEX_PATTERNS` the helper emits afterwards (one regex per slot, compiled once per thread
+    /// on first use; no pattern string is hashed at match time). Interior-mutable like `uses_match_regex`.
+    pub regex_slots: std::cell::RefCell<Vec<String>>,
     /// RGX-0078.5.c.2 — snapshot of the normalized (post-LR-elimination) gen-AST
     /// `grammar_tree`, taken at the `&self` generation entry
     /// (`generate_parser` / `generate_parser_tokens`) so `generate_or_logic` can
@@ -649,6 +654,7 @@ impl AstBasedGenerator {
             enable_debug: true,
             emit_typed_entry_skeleton: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -6421,6 +6427,7 @@ impl AstBasedGenerator {
                             self.regex_atom_skips_leading_layout(rule_name, token_value_str)?;
                         let effective_regex_pattern =
                             self.effective_regex_pattern(rule_name, token_value_str);
+                        let regex_slot = self.regex_slot(&effective_regex_pattern);
                         // Check for semantic annotations that should transform the matched string
                         if let Some(annotations) = &self.annotations {
                             if let Some(semantic_annotations) =
@@ -6458,7 +6465,7 @@ impl AstBasedGenerator {
                                                     );
                                                 if self.enable_debug {
                                                     return Ok(quote! {
-                                                        let matched_str = parser.match_regex(#effective_regex_pattern, #skip_leading_whitespace)?;
+                                                        let matched_str = parser.match_regex_slot(#regex_slot, #skip_leading_whitespace)?;
                                                         #constraint_guards
                                                         let transformed = matched_str.parse::<#target_type>().unwrap_or(#default_expr);
                                                         if parser.trace_enabled() {
@@ -6477,7 +6484,7 @@ impl AstBasedGenerator {
                                                     });
                                                 } else {
                                                     return Ok(quote! {
-                                                        let matched_str = parser.match_regex(#effective_regex_pattern, #skip_leading_whitespace)?;
+                                                        let matched_str = parser.match_regex_slot(#regex_slot, #skip_leading_whitespace)?;
                                                         #constraint_guards
                                                         let transformed = matched_str.parse::<#target_type>().unwrap_or(#default_expr);
                                                         let result = ParseContent::TransformedTerminal(transformed.to_string())
@@ -6494,7 +6501,7 @@ impl AstBasedGenerator {
                                             );
                                         if self.enable_debug {
                                             return Ok(quote! {
-                                                let matched_str = parser.match_regex(#effective_regex_pattern, #skip_leading_whitespace)?;
+                                                let matched_str = parser.match_regex_slot(#regex_slot, #skip_leading_whitespace)?;
                                                 #constraint_guards
                                                 if parser.trace_enabled() {
                                                     parser.logger.log_debug(
@@ -6512,7 +6519,7 @@ impl AstBasedGenerator {
                                             });
                                         } else {
                                             return Ok(quote! {
-                                                let matched_str = parser.match_regex(#effective_regex_pattern, #skip_leading_whitespace)?;
+                                                let matched_str = parser.match_regex_slot(#regex_slot, #skip_leading_whitespace)?;
                                                 #constraint_guards
                                                 let result = ParseContent::TransformedTerminal(#expression.to_string())
                                             });
@@ -6526,7 +6533,7 @@ impl AstBasedGenerator {
                         let constraint_guards =
                             self.semantic_value_constraint_tokens(rule_name, &value_constraints);
                         Ok(quote! {
-                            let matched_str = parser.match_regex(#effective_regex_pattern, #skip_leading_whitespace)?;
+                            let matched_str = parser.match_regex_slot(#regex_slot, #skip_leading_whitespace)?;
                             #constraint_guards
                             let result = ParseContent::Terminal(matched_str)
                         })
@@ -8172,112 +8179,96 @@ impl AstBasedGenerator {
         };
         // Shared by both prelude forms: compile the pattern once per thread and
         // cache it together with its precomputed `can_match_empty`.
-        let regex_cache_prime = quote! {
-            let mut cache = cache.borrow_mut();
-            if !cache.contains_key(pattern) {
-                // PARSE-TERMINATION.7.1: ANCHOR the terminal match at the parse position.
-                // match_regex only ever accepts a match at offset 0 (it filters
-                // m.start()==0), but an UNANCHORED `find` scans the ENTIRE remaining
-                // haystack (up to MBs) on every FAILING terminal attempt (the common PEG
-                // ordered-choice case) looking for the pattern elsewhere, then discards it
-                // — O(remaining input) per call = the dominant parse-time root (uvm). A
-                // leading `\A` (with `(?:..)` to preserve the pattern's precedence) makes
-                // `find` anchored => O(match length), no haystack scan. Semantically
-                // identical (same start-0 match or None). The cache key stays the ORIGINAL
-                // pattern so call sites still share the compiled instance.
-                let compiled = regex::Regex::new(&format!(r"\A(?:{})", pattern))?;
-                let empties = compiled
-                    .find("")
-                    .map(|m| m.start() == 0 && m.end() == 0)
-                    .unwrap_or(false);
-                cache.insert(pattern.to_string(), (compiled, empties));
-            }
-        };
-        let regex_layout_skip_prelude = if allow_layout_skip_for_regexes {
+        // `ENGINE-UNIVERSAL-SERVICES.121` (L1 + L2). The rule bodies name a regex by the SLOT of its pattern in
+        // the table interned during their emission; `match_regex_slot` compiles a slot once per thread on first
+        // use (anchored at the parse position, PARSE-TERMINATION.7.1, with `can_match_empty` precomputed,
+        // PARSE-TERMINATION.7) and searches in place, so no pattern string is hashed at match time — the
+        // previous `thread_local! HashMap<String, (Regex, bool)>` was probed TWICE per terminal match and its
+        // SipHash passes were the top self-time class of a bare release parse on both shipped grammars
+        // (18–21 %). A miss is a plain `Backtrack`: the previous contextual error — a `format!`, a `to_string`,
+        // the whole rule stack and a lossy input window — was built for the parse's commonest event and
+        // discarded by every caller (the cascade parked it, the memo cached the position), 12 % of the svpp
+        // parse's self time in formatting alone. The regex engine's own work was ≤ 11 % of either parse.
+        let regex_slot_patterns: Vec<String> = self.regex_slots.borrow().clone();
+        let regex_slot_count = regex_slot_patterns.len();
+        let regex_phase_one: TokenStream = if allow_layout_skip_for_regexes {
             quote! {
-                // Phase 1: ensure pattern is compiled + cached (with its precomputed
-                // can_match_empty) and read the cached bool — no per-call regex execution.
-                let can_match_empty: bool = REGEX_CACHE.with(|cache| -> Result<bool, regex::Error> {
-                    #regex_cache_prime
-                    let (_re, empties) = cache.get(pattern).expect("just inserted");
-                    Ok(*empties)
-                }).map_err(|e| self.create_contextual_error(&format!(
-                    "Invalid regex pattern '{}': {}",
-                    pattern, e
-                )))?;
-
+                let can_match_empty: bool = REGEX_SLOTS
+                    .with(|slots| {
+                        slots[slot]
+                            .get_or_init(|| Self::compile_regex_slot(pattern))
+                            .as_ref()
+                            .map(|(_, empties)| *empties)
+                            .map_err(|e| e.clone())
+                    })
+                    .map_err(|e| self.create_contextual_error(&format!(
+                        "Invalid regex pattern '{}': {}",
+                        pattern, e
+                    )))?;
                 if skip_leading_whitespace {
                     self.consume_layout_for_regex(can_match_empty, pattern);
                 }
             }
         } else {
             quote! {
-                // Phase 1: ensure the pattern is compiled + cached. This grammar's
-                // regex tokens are whitespace-sensitive, so NO leading layout is
-                // ever skipped and the cached `can_match_empty` flag has no
-                // consumer — only the compile-and-cache side effect matters here.
-                // Phase 2 below reads the entry back.
-                REGEX_CACHE.with(|cache| -> Result<(), regex::Error> {
-                    #regex_cache_prime
-                    Ok(())
-                }).map_err(|e| self.create_contextual_error(&format!(
-                    "Invalid regex pattern '{}': {}",
-                    pattern, e
-                )))?;
+                // This grammar's regex tokens are whitespace-sensitive: no leading layout is ever skipped and
+                // the slot's `can_match_empty` has no consumer — phase 1 only compiles the slot once.
+                REGEX_SLOTS
+                    .with(|slots| {
+                        slots[slot]
+                            .get_or_init(|| Self::compile_regex_slot(pattern))
+                            .as_ref()
+                            .map(|_| ())
+                            .map_err(|e| e.clone())
+                    })
+                    .map_err(|e| self.create_contextual_error(&format!(
+                        "Invalid regex pattern '{}': {}",
+                        pattern, e
+                    )))?;
             }
         };
-        // The layout skipper is reachable only from the prelude above, so a
-        // whitespace-sensitive grammar must not emit it at all — otherwise the
-        // fold would trade one lint for a `dead_code` warning.
+        // The layout skipper is reachable only from phase 1 above, so a whitespace-sensitive grammar must not
+        // emit it at all — otherwise the fold would trade one lint for a `dead_code` warning.
         let layout_skip_regex_fns = if allow_layout_skip_for_regexes {
             layout_skip_regex_fns
         } else {
             quote! {}
         };
-
         let match_regex_helper = if self.uses_match_regex.get() {
             quote! {
-            fn match_regex(&mut self, pattern: &str, #regex_skip_param: bool) -> ParseResult<&'input str> {
-                use std::cell::RefCell;
-                use std::collections::HashMap;
-                // Thread-local cache: each pattern is compiled once per thread,
-                // and the resulting `regex::Regex` instance is **borrowed in
-                // place** for every subsequent match. The instance carries its
-                // own internal `Cache` pool (the lazy-DFA scratch space the
-                // regex crate uses across searches); reusing the same instance
-                // means that pool warms up once and is kept hot. The previous
-                // shape cloned the cached `Regex` out of the closure on every
-                // call; even though `Regex::clone()` is an O(1) Arc bump,
-                // Cargo profiles of PGEN-RGX-0073 (samply, post-Optim-#8)
-                // show 5.55% of self-time inside
-                // `regex_automata::hybrid::dfa::Lazy::init_cache` —
-                // i.e. the lazy DFA cache being re-initialized on first use
-                // of each fresh borrow of the cloned instance, defeating the
-                // regex crate's internal cache pool. Doing the search in
-                // place fixes it.
-                // PARSE-TERMINATION.7: cache (Regex, can_match_empty) together. `can_match_empty`
-                // is a STATIC property of the pattern (does it match ""), so it is computed ONCE
-                // at compile/insert — NOT recomputed per call (the former `re.find("")` on every
-                // match_regex call was millions of redundant regex executions on large inputs).
-                thread_local! {
-                    static REGEX_CACHE: RefCell<HashMap<String, (regex::Regex, bool)>> =
-                        RefCell::new(HashMap::new());
-                }
+            /// `ENGINE-UNIVERSAL-SERVICES.121` L1 — every regex a rule body matches, by slot, in first-use order.
+            const PGEN_REGEX_PATTERNS: [&'static str; #regex_slot_count] = [#(#regex_slot_patterns),*];
 
-                #regex_layout_skip_prelude
+            /// One slot's regex, anchored at the parse position (a leading `\A` with `(?:..)` keeps the pattern's
+            /// precedence; an UNANCHORED `find` scanned the whole remaining input on every failing attempt), and
+            /// whether it matches the empty string — a STATIC property, computed once with the compile.
+            fn compile_regex_slot(pattern: &'static str) -> Result<(regex::Regex, bool), String> {
+                let compiled = regex::Regex::new(&format!(r"\A(?:{})", pattern)).map_err(|e| e.to_string())?;
+                let empties = compiled
+                    .find("")
+                    .map(|m| m.start() == 0 && m.end() == 0)
+                    .unwrap_or(false);
+                Ok((compiled, empties))
+            }
+
+            fn match_regex_slot(&mut self, slot: usize, #regex_skip_param: bool) -> ParseResult<&'input str> {
+                thread_local! {
+                    static REGEX_SLOTS: Vec<std::cell::OnceCell<Result<(regex::Regex, bool), String>>> =
+                        (0..#regex_slot_count).map(|_| std::cell::OnceCell::new()).collect();
+                }
+                let pattern: &'static str = Self::PGEN_REGEX_PATTERNS[slot];
+
+                // Phase 1: the slot compiled once per thread; the layout skip where the grammar allows it.
+                #regex_phase_one
 
                 let Some(haystack) = self.input.get(self.position..) else {
                     return Err(self.create_contextual_error("Parser position is not on a UTF-8 boundary"));
                 };
 
-                // Phase 2: do the actual `find` inside the cache closure
-                // — no Regex clone, internal Cache pool stays hot. Returns
-                // just the byte length of the matched prefix; we re-borrow
-                // self.input outside the closure for the typed return.
-                let match_end: Option<usize> = REGEX_CACHE.with(|cache| {
-                    let cache = cache.borrow();
-                    let (re, _empties) = cache.get(pattern).expect("compiled in phase 1");
-                    re.find(haystack).filter(|m| m.start() == 0).map(|m| m.end())
+                // Phase 2: the search in place — no clone, the regex's internal cache pool stays hot.
+                let match_end: Option<usize> = REGEX_SLOTS.with(|slots| match slots[slot].get() {
+                    Some(Ok((re, _))) => re.find(haystack).filter(|m| m.start() == 0).map(|m| m.end()),
+                    _ => None,
                 });
 
                 if let Some(end_offset) = match_end {
@@ -8305,10 +8296,8 @@ impl AstBasedGenerator {
                     self.logger.log_error(#file_label, self.position as u32, &format!("❌ Regex '{}' no match at position {} (next: '{}')", pattern, self.position, preview));
                 }
 
-                Err(self.create_contextual_error(&format!(
-                    "No match for regex pattern '{}'",
-                    pattern
-                )))
+                // L2: a failed terminal attempt is a backtrack, not a message.
+                Err(ParseError::Backtrack { position: self.position })
             }
             #layout_skip_regex_fns
             }
@@ -11242,6 +11231,18 @@ impl AstBasedGenerator {
         policy
     }
 
+    /// `ENGINE-UNIVERSAL-SERVICES.121` L1 — the slot of `pattern` in the emitted `PGEN_REGEX_PATTERNS` table,
+    /// interning it on first use (the table is small — hundreds of patterns at most — so a linear scan at
+    /// codegen time costs nothing measurable and keeps the order deterministic).
+    fn regex_slot(&self, pattern: &str) -> usize {
+        let mut slots = self.regex_slots.borrow_mut();
+        if let Some(index) = slots.iter().position(|known| known == pattern) {
+            return index;
+        }
+        slots.push(pattern.to_string());
+        slots.len() - 1
+    }
+
     fn effective_regex_pattern(&self, rule_name: &str, grammar_pattern: &str) -> String {
         let mut effective = if self.grammar_name == "semantic_annotation"
             && rule_name == "identifier_literal"
@@ -12040,6 +12041,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -12048,6 +12050,34 @@ mod semantic_usage_tests {
             cascade_emission_plan: std::cell::OnceCell::new(),
             scan_emission_plan: std::cell::OnceCell::new(),
         }
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.121` L1 — the pattern a rendered node logic matches: the rule body names the
+    /// regex by its SLOT (`match_regex_slot (Nusize , …)`), and the text lives in the generator's interned table,
+    /// emitted as the parser's `PGEN_REGEX_PATTERNS`. A steering test reads the slot the logic names and looks
+    /// the pattern up where the parser will.
+    fn regex_pattern_the_logic_matches(generator: &AstBasedGenerator, rendered: &str) -> String {
+        let at = rendered
+            .find("match_regex_slot")
+            .unwrap_or_else(|| panic!("the node logic matches a regex by slot, got: {rendered}"));
+        let after_paren = rendered[at..]
+            .find('(')
+            .map(|open| at + open + 1)
+            .unwrap_or_else(|| panic!("the slot call opens a parenthesis, got: {}", &rendered[at..]));
+        let digits: String = rendered[after_paren..]
+            .chars()
+            .skip_while(|c| c.is_whitespace())
+            .take_while(|c| c.is_ascii_digit())
+            .collect();
+        let slot: usize = digits
+            .parse()
+            .unwrap_or_else(|_| panic!("the slot is a literal, got: {}", &rendered[at..]));
+        generator
+            .regex_slots
+            .borrow()
+            .get(slot)
+            .cloned()
+            .unwrap_or_else(|| panic!("slot {slot} is interned"))
     }
 
     fn generator_with_named_semantic(
@@ -12078,6 +12108,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -12134,6 +12165,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -12192,6 +12224,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -12254,6 +12287,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -12346,6 +12380,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -12463,6 +12498,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -12534,6 +12570,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -12610,6 +12647,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -12707,6 +12745,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -13079,6 +13118,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -13114,8 +13154,11 @@ mod semantic_usage_tests {
             .expect("regex atom logic generation should succeed");
         let rendered = logic.to_string();
 
-        assert!(
-            rendered.contains("[A-Za-z_][A-Za-z0-9_]*"),
+        // `ENGINE-UNIVERSAL-SERVICES.121` L1: the body names the regex by slot; the steered pattern is
+        // the slot's, in the table the parser matches from.
+        assert_eq!(
+            regex_pattern_the_logic_matches(&generator, &rendered),
+            "[A-Za-z_][A-Za-z0-9_]*",
             "token_class steering should replace grammar regex with token-class matcher, got: {}",
             rendered
         );
@@ -14248,8 +14291,10 @@ mod semantic_usage_tests {
             .expect("regex atom logic generation should succeed");
         let rendered = logic.to_string();
 
-        assert!(
-            rendered.contains("[A-F0-9]+"),
+        // `ENGINE-UNIVERSAL-SERVICES.121` L1: by slot — see the token_class test.
+        assert_eq!(
+            regex_pattern_the_logic_matches(&generator, &rendered),
+            "[A-F0-9]+",
             "charset steering should override token_class matcher, got: {}",
             rendered
         );
@@ -14271,8 +14316,10 @@ mod semantic_usage_tests {
             .expect("regex atom logic generation should succeed");
         let rendered = logic.to_string();
 
-        assert!(
-            rendered.contains("^[A-Z]{2}$"),
+        // `ENGINE-UNIVERSAL-SERVICES.121` L1: by slot — see the token_class test.
+        assert_eq!(
+            regex_pattern_the_logic_matches(&generator, &rendered),
+            "^[A-Z]{2}$",
             "pattern steering should take precedence over charset/token_class, got: {}",
             rendered
         );
@@ -14301,6 +14348,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -14339,6 +14387,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -14374,6 +14423,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -14444,6 +14494,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -14524,6 +14575,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -14592,6 +14644,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -14653,6 +14706,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -14686,6 +14740,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -14720,6 +14775,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -14779,6 +14835,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -14932,6 +14989,37 @@ mod semantic_usage_tests {
     }
 
     #[test]
+    fn a_terminal_regex_is_matched_by_slot_and_a_miss_is_a_cheap_backtrack() {
+        // `ENGINE-UNIVERSAL-SERVICES.121` L1 + L2: the helper matches a terminal by the slot of its pattern in
+        // the parser's own table (no pattern string hashed per match) and a miss is `Backtrack`, never a
+        // formatted contextual error — the two costs the sampler attributed on both grammars (`-0197`).
+        let generator = h115_generator();
+        generator.uses_match_regex.set(true);
+        let rendered = generator.generate_helper_methods(&HashMap::new()).to_string();
+        assert!(rendered.contains("fn match_regex_slot"), "the slot matcher is emitted");
+        assert!(rendered.contains("PGEN_REGEX_PATTERNS"), "the pattern table is emitted");
+        // the guard's own `GUARD_REGEX_CACHE` (an `@enum` guard's regex, not a terminal match) stays; the
+        // terminal matcher's `static REGEX_CACHE` and the pattern-keyed `fn match_regex(` must be gone
+        assert!(!rendered.contains("static REGEX_CACHE"), "no pattern-keyed cache remains: {}", &rendered[..200]);
+        assert!(!rendered.contains("fn match_regex ("), "the pattern-keyed matcher is gone");
+        assert!(!rendered.contains("No match for regex pattern"), "a miss builds no message");
+    }
+
+    #[test]
+    fn regex_slots_are_interned_in_first_use_order_and_emitted_once() {
+        // `ENGINE-UNIVERSAL-SERVICES.121` L1: two sites with one pattern share a slot; the table lists each
+        // pattern once, in first-use order, so a slot number in a rule body names exactly one regex.
+        let generator = h115_generator();
+        generator.uses_match_regex.set(true);
+        assert_eq!(generator.regex_slot("[ \\t]+"), 0);
+        assert_eq!(generator.regex_slot("x|y"), 1);
+        assert_eq!(generator.regex_slot("[ \\t]+"), 0);
+        let rendered = generator.generate_helper_methods(&HashMap::new()).to_string();
+        assert!(rendered.contains("PGEN_REGEX_PATTERNS : [& 'static str ; 2usize]") || rendered.contains("PGEN_REGEX_PATTERNS : [& 'static str ; 2]"), "{}", rendered);
+        assert_eq!(rendered.matches("\"[ \\\\t]+\"").count(), 1, "{}", rendered);
+    }
+
+    #[test]
     fn claimed_introducers_suppress_their_comment_arms_in_both_skippers() {
         let generator = h115_generator();
         generator.uses_match_regex.set(true);
@@ -15023,6 +15111,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -15086,6 +15175,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -15112,6 +15202,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -15182,6 +15273,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -15230,6 +15322,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -15292,6 +15385,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -15318,6 +15412,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -15383,6 +15478,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -15428,6 +15524,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -15484,6 +15581,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -15510,6 +15608,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -15590,6 +15689,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -15634,6 +15734,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -15709,6 +15810,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -15755,6 +15857,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -15805,6 +15908,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -15852,6 +15956,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -15899,6 +16004,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -15975,6 +16081,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -16029,6 +16136,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -16087,6 +16195,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -16139,6 +16248,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -16197,6 +16307,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -16247,6 +16358,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),
@@ -16288,6 +16400,7 @@ mod semantic_usage_tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),

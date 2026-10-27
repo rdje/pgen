@@ -10,18 +10,18 @@
 | explained_svpp audit | `docs/tasks/artifacts/sv_corpus_grad/explained_svpp_audit/after/audit.tsv` | `e30149eb2dc125d24f0a27c537984fc2e11b6ba13062e0e62f162e7d02dfeded` |
 | dark chained_only audit | `docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/audit.tsv` | `5204c2b0481a07752469a1ac98ae3a300963421f39d07c8c53abb2794306846a` |
 | dark chained_only adjudication | `docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/adjudication.tsv` | `92b86d2086aee7f08a6cd70c9d85320a1749eebc1e6fd89760744acdaa604814` |
-| pipeline results (input) | `stimuli/sv/characterization/pipeline_results.tsv` | `60c46f49a0425fdab85982d61900ce5513226cd6a9308db0e07a20d8396f3c76` |
+| pipeline results (input) | `stimuli/sv/characterization/pipeline_results.tsv` | `19699ce316358cff65df67fc3f0915199800cfd71e375175790d9a386469dc2b` |
 | refuted dispositions (`.6b`) | `stimuli/sv/characterization/refuted_dispositions.tsv` | `88eb52df31416d515c25ead49d4a64780d40b81632dcd390934e6b6fc62b698e` |
-| parse binary | `rust/target/debug/parseability_probe` | `0765b2215d922d696e8b52fb9c4654562bb2109ac173181aa2505454f876f5a4` |
+| parse binary | `rust/target/debug/parseability_probe` | `b835e4bb36bb53361a317f05f2d413133635bd0237be03b50010483e36be92d8` |
 
-Measured at `HEAD` = `20bd3cac0+dirty`; the parse binary is a **debug** build (the probe row and this line are provenance, masked by `--check`).
+Measured at `HEAD` = `312b34406+dirty`; the parse binary is a **debug** build (the probe row and this line are provenance, masked by `--check`).
 
 ## The headline
 
 - rows re-read: **6,724** (manifest rows in the three populations that the lane ran; 0 such rows have no lane row)
-- **explained_svpp** — must-accept rows the raw lane explained away by preprocessing (`divergence:explained_svpp_*`; `.12a`'s position test, `.12b`'s 263): 1,366 rows → `corroborated` 1,334, `refused_context` 22, `refuted:vendor_identity_branch` 5, `refused_engine` 4, `refuted:preprocessor_item` 1
+- **explained_svpp** — must-accept rows the raw lane explained away by preprocessing (`divergence:explained_svpp_*`; `.12a`'s position test, `.12b`'s 263): 1,366 rows → `corroborated` 1,332, `refused_context` 22, `refused_engine` 6, `refuted:vendor_identity_branch` 5, `refuted:preprocessor_item` 1
 - **chained_only** — multi-file design rows the raw lane could not judge (`deferred:chained_only`; a `deferred:no_unit` row — SV-CORPUS-GRAD.59, a file no unit compiles — is NOT re-read: there is no unit to read it through; `.13c`'s strata, `.13d`'s expansion-owned rows): 4,715 rows → `chained:accepted_under_expansion` 2,314, `chained:accepted_in_unit` 1,492, `chained:refused_context` 364, `chained:unreached_in_unit` 261, `chained:rejects_own_file` 249, `chained:refused_engine` 15, `chained:hollow` 14, `chained:explained_store_gate` 6
-- **svpp_owned** — rows whose conformance the raw lane routed to the preprocessor lane (`deferred:svpp_owned`) and for which this lane derives no expectation yet: 34 rows → `svpp_owned:refused_engine` 22, `svpp_owned:rejects_own_file` 7, `svpp_owned:refused_context` 3, `svpp_owned:accepted_under_expansion` 2
+- **svpp_owned** — rows whose conformance the raw lane routed to the preprocessor lane (`deferred:svpp_owned`) and for which this lane derives no expectation yet: 34 rows → `svpp_owned:refused_engine` 23, `svpp_owned:rejects_own_file` 7, `svpp_owned:refused_context` 3, `svpp_owned:accepted_under_expansion` 1
 - **svpp_owned_expected** — svpp_owned rows whose own suite convention this lane reads as must_accept — sv-tests `:type: preprocessing` tests without `:should_fail_because:` (`.6c.3`), verilator preprocessor tests whose driver expects success or whose golden is a lint verdict (`.6c.4`; a `-E` driver's must_accept is "must preprocess") — the answer key's own functions in their pipeline mode; a should-fail header, a preprocessor- or parse-stage golden, or sv2v's `error/` contract joins must_reject: 107 rows → `svpp_owned:corroborated` 94, `svpp_owned:preprocess_only_output` 5, `svpp_owned:refused_context` 4, `svpp_owned:refused_engine` 2, `svpp_owned:refuted:key_question` 2
 - **must_reject** — rows the answer key expects REJECTED — the manifest's `expected`, or a pin the raw lane demoted (`.6b.1`); a pipeline pass here is an over-acceptance candidate: 502 rows → `must_reject:match_under_expansion` 466, `must_reject:refused_engine` 22, `must_reject:refused_context` 13, `must_reject:hollow` 1
 
@@ -32,7 +32,7 @@ A `STUCK-ON-SVPP-TOKEN` row was one the raw parse stopped ON the directive; `IN-
 | position verdict (`.12a`) | rows | `corroborated` | `accepted_in_unit` | `refuted` | `hollow` | `unreached_in_unit` | `refused_context` | `refused_engine` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `IN-WINDOW` | 208 | 203 | 0 | 1 | 0 | 0 | 2 | 2 |
-| `STUCK-ON-SVPP-TOKEN` | 1139 | 1114 | 0 | 5 | 0 | 0 | 18 | 2 |
+| `STUCK-ON-SVPP-TOKEN` | 1139 | 1112 | 0 | 5 | 0 | 0 | 18 | 4 |
 | `not-in-audit` | 19 | 17 | 0 | 0 | 0 | 0 | 2 | 0 |
 
 **The refuted rows, by disposition** (`.6b`; `stimuli/sv/characterization/refuted_dispositions.tsv` — a row keeps `refuted` until someone has looked at it and written down what it is):
@@ -74,12 +74,12 @@ A `STUCK-ON-SVPP-TOKEN` row was one the raw parse stopped ON the directive; `IN-
 | sv-tests | `divergence:explained_svpp_macro_use` | 0 | 3 |
 | sv2v | `divergence:explained_svpp_include` | 0 | 14 |
 | sv2v | `divergence:explained_svpp_keywords_region` | 0 | 1 |
-| sv2v | `divergence:explained_svpp_macro_use` | 0 | 54 |
+| sv2v | `divergence:explained_svpp_macro_use` | 0 | 53 |
 | verible | `divergence:explained_svpp_conditional` | 0 | 1 |
 | verible | `divergence:explained_svpp_macro_use` | 0 | 3 |
 | verilator | `divergence:explained_svpp_conditional` | 1 | 159 |
 | verilator | `divergence:explained_svpp_include` | 0 | 4 |
-| verilator | `divergence:explained_svpp_macro_use` | 4 | 706 |
+| verilator | `divergence:explained_svpp_macro_use` | 4 | 705 |
 | verilator | `divergence:explained_svpp_protected_envelope` | 1 | 1 |
 
 ## chained_only — the `.13c` strata against the parse under the derived context
@@ -141,10 +141,10 @@ Every row whose expected verdict is `must_reject` — the manifest's column, or 
 
 | verdict | rows |
 |---|---:|
-| `svpp_owned:refused_engine` | 22 |
+| `svpp_owned:refused_engine` | 23 |
 | `svpp_owned:rejects_own_file` | 7 |
 | `svpp_owned:refused_context` | 3 |
-| `svpp_owned:accepted_under_expansion` | 2 |
+| `svpp_owned:accepted_under_expansion` | 1 |
 
 ## Reading this report
 

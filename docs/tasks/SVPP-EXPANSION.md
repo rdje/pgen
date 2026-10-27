@@ -3656,7 +3656,10 @@ above; `.9.4` the SV front end on the expander; the (w) – (ac) findings are cl
     rebuilt from this commit (`rust/target/svpp93/tree_readings2.sh`; the `"1800-2023"` and triple-quoted rows read by
     their edition there), their movers held as above; the sampled identity sweep under both (`chain10b.sh`); the
     sampled sweep under sv_2017 again on the generalized per-line reading and the decided include reading
-    (`chain10s.sh`); the cost's mitigation measured; THEN the switch as planned. (The director's word on
+    (`chain10s.sh`); the cost's mitigation measured (✅ `ENGINE-UNIVERSAL-SERVICES.121` L1 + L2 landed 2026-10-27,
+    `PGEN-ENGINE-UNIVERSAL-SERVICES-0198`: the svpp debug bare parse of `uvm_component.svh` 1.20 s → 0.85 / 0.79 s, the
+    release 1.9 MB parse 3.13 / 3.13 s → 1.28 / 1.24 s; L0 next; the pipeline lane re-derived on the rebuilt debug probe `b835e4bb36bb`, the same 16,333 rows on each of the three profiles and the three stage movers `-0059` and `-0062`/`-0068` had predicted — `t_timing_split.v`, `macro_args_empty.sv`, `macro_arg_escape.sv` `pass` → `pp_fail`, refused identically by the committed tree's probe before this patch; the release probe rebuilt for the ratchet; the TREE
+    readings re-read on the rebuilt debug probe next); THEN the switch as planned. (The director's word on
     `22.4--include_via_define.sv` came 2026-10-21 — above, `-0060`.)
   - **Part 3, the sv_2023 reading — MEASURED 2026-10-22 (`PGEN-SVPP-EXPANSION-0061`; docs only).** `overnight.sh`
     (`tree_readings2.sh` → `chain10b.sh` → `chain10s.sh`), launched 2026-10-21 23:20 through `launch_quiet_long.sh`,

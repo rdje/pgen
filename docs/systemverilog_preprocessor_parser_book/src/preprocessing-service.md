@@ -5,7 +5,7 @@
 > clause the stage names; two of the three pipeline-lane readings under the tree are read and adjudicated row by row
 > (sv_2017, sv_2023 — the sv_2023_tolerant reading is running). The stage stays the default reader until the tree's
 > per-file cost — 11× the stage's on the debug probe the lane pins, the svpp parse of every unit file, routed
-> `ENGINE-UNIVERSAL-SERVICES.121` — has a measured mitigation.** This chapter describes a service whose contract
+> `ENGINE-UNIVERSAL-SERVICES.121` — has a measured mitigation (its first two levers landed 2026-10-27, `PGEN-ENGINE-UNIVERSAL-SERVICES-0198`: the svpp debug bare parse of `uvm_component.svh` 1.20 s → 0.85 / 0.79 s; the third, the expander's item parses under the fused twin, is the next short chain; the lane's per-file cost re-reads on the `1.0.10` ceremony's rebuilt pinned probe).** This chapter describes a service whose contract
 > (`docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md`) is at `1.0`: the typed Rust API, the file
 > provider, the typed refusal and the probe's emit flags are live, and a currency gate
 > (`scripts/check_svpp_expansion_contract_currency.sh`) holds the contract's every vocabulary and version equal to the
@@ -75,7 +75,7 @@ engine, so a downstream project receives exactly what PGEN's parser consumed.
   routed `ENGINE-UNIVERSAL-SERVICES.121`; measured 2026-10-22: the generated parser's
   [bare parse](glossary.md#bare-parse-the-fused-cascade-twin-of-the-generated-parser), which the expander's item-by-item
   parses do not take, is worth about a fifth of that time, so the mitigation owed is the runtime body's cost, not its
-  per-rule frame's). The stage stays the default reader until that cost has a measured mitigation.
+  per-rule frame's; landed 2026-10-27, `PGEN-ENGINE-UNIVERSAL-SERVICES-0198`: a regex per call site and a cheap failure path in every grammar's emission — the svpp debug bare parse 1.20 s → 0.85 / 0.79 s, the release 1.9 MB parse 3.13 / 3.13 s → 1.28 / 1.24 s, nothing about what is parsed moved; the expander's item parses under the fused twin are the next lever). The stage stays the default reader until the lane's per-file cost has been re-read on the ceremony's rebuilt pinned probe.
 - **The context** — a value, never an implicit filesystem (`PreprocessContext`): the edition profile, the predefined
   macros, the include search directories, the compilation unit's earlier files, the declared policy options, the
   reader (`engine`: the stage, or the expander over this grammar's AST), and a

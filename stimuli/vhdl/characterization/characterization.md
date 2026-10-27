@@ -24,14 +24,14 @@ Per-file parse via `parseability_probe --parse vhdl <file> `, timeout 60s, 8-way
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| parse binary | `rust/target/release/parseability_probe` | `6a3f077e9085b9f540177c53f9a3f398e57c3b834ae83a8fb9ff4fa19ab8f203` |
+| parse binary | `rust/target/release/parseability_probe` | `0f689f8afb224ee4368a32201f4b5a14bcc4eacdd45e650ed6123bd77e850790` |
 | grammar | `grammars/vhdl.ebnf` | `5bd5a096926703ee6033b3cea352212860df38379e9c2ac06200cbcce998081b` |
 | grammar raw ast | `grammars/vhdl.ebnf` | `b561581f0f37e70ecf138b4ebbee25162f8f4c803543f2c260c7d582e39e8031` |
-| generated parser | `generated/vhdl_parser.rs` | `e6bcd4c4e69c3d4143629a73c7814b4f616be611ea557cc090c1d19a02d2e8ed` |
+| generated parser | `generated/vhdl_parser.rs` | `e9dfcea34ce3c8c5f9bd915315b40a4a907e5719aebaafc30215859059b5ee69` |
 | results (output) | `stimuli/vhdl/characterization/results.tsv` | `0211dcec87a4b5704b3d8c507c4b3f899412b5e0e8514986158a3f029de87f77` |
 | positions (output) | `stimuli/vhdl/characterization/positions.tsv` | `07fd90c163597ce3ed111ef210a4112a168656c26da3b77ee1eca9e80b29d59a` |
 
-Measured at `HEAD` = `f04f5b807+dirty` (2026-09-28).
+Measured at `HEAD` = `312b34406+dirty` (2026-10-26).
 
 ## Measurement parameters (BINDING — the next run is held to them)
 
@@ -47,7 +47,7 @@ Measured at `HEAD` = `f04f5b807+dirty` (2026-09-28).
 | per-file timeout | 60 s | caller |
 | parallel jobs | 8 | caller |
 | max files | 0 (no cap) | caller |
-| parse binary | `rust/target/release/parseability_probe` | caller |
+| parse binary | `rust/target/release/parseability_probe` | provenance |
 
 ## Deadline proximity and serial re-confirmation
 
@@ -65,7 +65,7 @@ Measured at `HEAD` = `f04f5b807+dirty` (2026-09-28).
 | **not** re-confirmed (cap `64`) | 0 |
 | completed within 2x of the 60s deadline | 0 |
 
-Slowest completing file: `1.19` s — `stimuli/vhdl/subs/ghdl/testsuite/gna/issue2051/repro.vhdl`.
+Slowest completing file: `0.08` s — `stimuli/vhdl/subs/ghdl/testsuite/gna/issue2051/repro.vhdl`.
 
 ## Totals
 

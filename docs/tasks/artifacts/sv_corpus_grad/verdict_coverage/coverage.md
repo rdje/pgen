@@ -360,18 +360,18 @@ A file containing no `` ` `` byte anywhere cannot be altered by macro expansion,
 
 ## Under the PIPELINE — the same rows re-read through preprocess→parse (SVPP-EXPANSION.6c.1)
 
-> Input: `stimuli/sv/characterization/pipeline_readjudication.tsv` (`4b28995d2649a697e01e7651d5b926e7362aec423385a954a1d62741590aae9d`) — the re-adjudication table (`stimuli/sv/pipeline_readjudication.py`, held current by PIPELINE-LANE-CURRENCY). A row the pipeline re-read takes its verdict from there; every other row keeps its raw bucket. ⛔ Expected verdicts still come from the spec and the suite convention: a chained-only row testifies only in a DESIGN corpus, and a `parser_question` row is a defect CANDIDATE on the bar until the corpus tree rules it.
+> Input: `stimuli/sv/characterization/pipeline_readjudication.tsv` (`7e08737c68a2b3c3084147a84c7b5afa2cafb8975e3c827a49e765086b40867a`) — the re-adjudication table (`stimuli/sv/pipeline_readjudication.py`, held current by PIPELINE-LANE-CURRENCY). A row the pipeline re-read takes its verdict from there; every other row keeps its raw bucket. ⛔ Expected verdicts still come from the spec and the suite convention: a chained-only row testifies only in a DESIGN corpus, and a `parser_question` row is a defect CANDIDATE on the bar until the corpus tree rules it.
 
-**Live verdict-coverage tuple under the pipeline — `adjudicated/routed/no-verdict/dark/axis-2-bar` = `11585/2943/1808/1098/0`** (raw: `7733/2943/5660/3640/0`).
+**Live verdict-coverage tuple under the pipeline — `adjudicated/routed/no-verdict/dark/axis-2-bar` = `11583/2943/1810/1101/0`** (raw: `7733/2943/5660/3640/0`).
 
-- **ADJUDICATED: 11,585 rows (70.9 %)** (raw 7,733, +3,852)
+- **ADJUDICATED: 11,583 rows (70.9 %)** (raw 7,733, +3,850)
 - **ROUTED: 2,943 rows (18.0 %)** (raw 2,943, +0)
-- **NO VERDICT: 1,808 rows (11.1 %)** (raw 5,660, -3,852)
+- **NO VERDICT: 1,810 rows (11.1 %)** (raw 5,660, -3,850)
 
 | bucket | class under the pipeline | rows | % | why |
 |---|---|---:|---:|---|
 | ADJUDICATED | `match` | 5,931 | 36.3 % | expected and observed agree - the row testifies FOR the parser |
-| ADJUDICATED | `pipeline:corroborated` | 1,334 | 8.2 % | a must-accept row the raw lane explained away by preprocessing PASSES once preprocessed — the explanation held; the row testifies FOR the parser |
+| ADJUDICATED | `pipeline:corroborated` | 1,332 | 8.2 % | a must-accept row the raw lane explained away by preprocessing PASSES once preprocessed — the explanation held; the row testifies FOR the parser |
 | ADJUDICATED | `pipeline:must_reject:match_under_expansion` | 466 | 2.9 % | a row the key expects rejected IS rejected in its own text under the pipeline — the raw lane could not reach the construct |
 | ADJUDICATED | `pipeline:svpp_owned:corroborated` | 94 | 0.6 % | a svpp-owned row whose own header says must_accept (sv-tests :type: preprocessing, no :should_fail_because:) PASSES under the pipeline — the preprocessor lane answering the question the raw key deferred to it by design (SVPP-EXPANSION.6c.3) |
 | ADJUDICATED | `divergence:explained_store_gate` | 54 | 0.3 % | the sound store gate refuses a provably-undeclared type identifier (SV-PARSE-STRICT boundary); proven per row: the file parses once the demanded name is declared (.13w) |
@@ -385,7 +385,7 @@ A file containing no `` ` `` byte anywhere cannot be altered by macro expansion,
 | NO VERDICT | `deferred:no_unit` | 205 | 1.3 % | an OpenTitan file the suite's own compile declarations compile NOWHERE - a template copy under hw/ip_templates/ (only `.core.tpl` templates, rendered elsewhere) or an include file a core lists that nothing includes - so the design convention's must-accept has no subject; a CORPUS-COMPOSITION fact, derived per row from the tree (SV-CORPUS-GRAD.59) |
 | NO VERDICT | `deferred:impl_varying` | 90 | 0.6 % | LRM leaves the behaviour implementation-defined |
 | NO VERDICT | `deferred:verilog_ams_lane` | 25 | 0.2 % | Verilog-AMS, a different language family |
-| NO VERDICT | `pipeline:svpp_owned:refused_engine` | 24 | 0.1 % | conformance owned by the preprocessor lane |
+| NO VERDICT | `pipeline:svpp_owned:refused_engine` | 25 | 0.2 % | conformance owned by the preprocessor lane |
 | NO VERDICT | `pipeline:refused_context` | 22 | 0.1 % | the preprocessor could not supply an include the derived context lacks |
 | NO VERDICT | `pipeline:chained:refused_engine` | 15 | 0.1 % | refused by the preprocessor |
 | NO VERDICT | `pipeline:chained:hollow` | 14 | 0.1 % | the rejection lands in an included file |
@@ -393,11 +393,11 @@ A file containing no `` ` `` byte anywhere cannot be altered by macro expansion,
 | NO VERDICT | `pipeline:must_reject:refused_context` | 13 | 0.1 % | refused for a context gap |
 | NO VERDICT | `pipeline:svpp_owned:refused_context` | 7 | 0.0 % | conformance owned by the preprocessor lane |
 | NO VERDICT | `pipeline:svpp_owned:rejects_own_file` | 7 | 0.0 % | conformance owned by the preprocessor lane; rejected |
+| NO VERDICT | `pipeline:refused_engine` | 6 | 0.0 % | the preprocessor refused the row (E_SVPP_* / a malformed directive) |
 | NO VERDICT | `pipeline:refuted:vendor_identity_branch` | 5 | 0.0 % | the file's portable branch is the vendor's own `` `error `` stub behind its identity macro — a fact about the row's context |
 | NO VERDICT | `pipeline:svpp_owned:preprocess_only_output` | 5 | 0.0 % | a verilator -E test the preprocessor expanded as its driver asks; the expanded text is compared, not parsed, so its parse rejection is no claim either way (.6c.4) |
-| NO VERDICT | `pipeline:refused_engine` | 4 | 0.0 % | the preprocessor refused the row (E_SVPP_* / a malformed directive) |
-| NO VERDICT | `pipeline:svpp_owned:accepted_under_expansion` | 2 | 0.0 % | conformance owned by the preprocessor lane; accepted — and no expectation derived yet for this suite (.6c.3 derives sv-tests'; the rest keep NO VERDICT) |
 | NO VERDICT | `pipeline:svpp_owned:refuted:key_question` | 2 | 0.0 % | the stage or the parser is right to refuse; the svpp-owned row's expectation (its suite's own convention) is what needs a ruling (.6c.4) |
+| NO VERDICT | `pipeline:svpp_owned:accepted_under_expansion` | 1 | 0.0 % | conformance owned by the preprocessor lane; accepted — and no expectation derived yet for this suite (.6c.3 derives sv-tests'; the rest keep NO VERDICT) |
 | NO VERDICT | `pipeline:refuted:preprocessor_item` | 1 | 0.0 % | an expansion-stage rule not yet implemented (named per row) |
 | NO VERDICT | `pipeline:must_reject:hollow` | 1 | 0.0 % | the rejection lands in an included file |
 | ADJUDICATED | `pipeline:chained:accepted_under_expansion` (key: must-accept as part of its unit) | 2,186 | 13.4 % | a file ACCEPTED under its derived context that the key expects must-accept AS PART OF ITS UNIT (`chained_must_accept`: a shipping design's file, or a Surelog multi-source unit whose golden log completes clean and whose driver names the file — .57); with no per-file expectation the row keeps NO VERDICT |

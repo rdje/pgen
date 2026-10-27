@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-9c32005b.js";
+            window.path_to_searchindex_js = "searchindex-5cc2e2be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c629bd36.js"></script>
@@ -312,7 +312,7 @@ reader, no memo statistics) — a <em>bare parse</em>; <code>parse_from(entry)</
 protocol form. The <a href="#expander-the-preprocessing-service">expander</a> drives <code>parse_pp_item</code> directly, so its item parses
 are never bare. Measured on <code>uvm_component.svh</code> (122,681 bytes, the debug probe): a bare parse reads the file in
 1.31 s, the protocol form in 1.61 s — the frame is about a fifth of the per-entry cost; the rest is the runtime body’s
-(<code>ENGINE-UNIVERSAL-SERVICES.121</code>).</p>
+(<code>ENGINE-UNIVERSAL-SERVICES.121</code>; its first two levers landed 2026-10-27, <code>PGEN-ENGINE-UNIVERSAL-SERVICES-0198</code>: the same bare parse 1.20 s → 0.85 / 0.79 s, the regex looked up by slot instead of by pattern text and a miss that builds no error).</p>
 
                     </main>
 

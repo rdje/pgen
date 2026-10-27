@@ -1,19 +1,19 @@
 {
   "_comment": "GENERATED-REPRODUCIBILITY baseline. DERIVED — never hand-edit. Rewrite with: bash scripts/check_generated_reproducibility.sh --rebaseline",
   "_what_this_proves": "every artifact below re-derived BYTE-IDENTICALLY from HEAD at the recorded commit. Tier 1 re-hashes these three fields and demands a re-verify the moment any of them moves.",
-  "verified_at_commit": "a0bec1ab697e4b0beb2b4097185bc17a9bb9618e",
-  "emission_sha": "967c1396402bcdbb60ffc37fb2ff9e9b3c6607bf5d1949a8e5d62b8c2ef4a4f9",
+  "verified_at_commit": "312b344066af7c2c513e602e24f45f955eff6dea",
+  "emission_sha": "32bc0fe98e05db8b7b5ecf86088a6d72f0fb1958c0cabbd8092f3a03bee7f359",
   "artifacts": {
-    "return_annotation": { "parser_sha": "2beeb1aba74832b41f6f9a2195ea1a4e372105ffe5d3da78e85d48116738babd", "input_sha": "6c360912aa3624c01330b55b111a3580544855a667e60ecd1ed6bf396987de75" },
-    "semantic_annotation": { "parser_sha": "7f11ebeb3d56997a4f60a16c5cfdbb37be885543baa27242dba21c33f09ff754", "input_sha": "e51390f621ca2caa15d323c8a79505c1ca862929a3981ef5f3d0b2674eb61dde" },
-    "json": { "parser_sha": "23771e6d31c00ed09ae97ede46c66858f8335e1f4f4549a1f9d391d08084a428", "input_sha": "2578ef6980256902c85297d2e023d979efe0da870c1f11d0fc5fe986ceef7186" },
+    "return_annotation": { "parser_sha": "29765cd55e542ec323990f55d1962cf341133f069377768de3547d9fd2758eb2", "input_sha": "6c360912aa3624c01330b55b111a3580544855a667e60ecd1ed6bf396987de75" },
+    "semantic_annotation": { "parser_sha": "97c9bf3342369f6b2c05a88fec85d62ed1b3a7338deaf0b8b3379699163cb589", "input_sha": "e51390f621ca2caa15d323c8a79505c1ca862929a3981ef5f3d0b2674eb61dde" },
+    "json": { "parser_sha": "2ca1cbe3960aa0066a81636a40eb62964d7051ca63e0ac9e90f6e8697ffeedb2", "input_sha": "2578ef6980256902c85297d2e023d979efe0da870c1f11d0fc5fe986ceef7186" },
     "regex": { "parser_sha": "493a66344948525ff1807e60e3fcc2669a7eaf8d4209e483eb2a61ab839ba318", "input_sha": "9cffc7ba9f9bd27e8015382654c3a23ba14457fe5202776a1da84653fbd3d026" },
-    "systemverilog": { "parser_sha": "aa7972eda83778061bb6df0fd938a3441ca728308217c30111ff5a2c8296c09d", "input_sha": "d765fcd4e07ccef4d6c7c6dfece308e2e322fc2d39054505204b5c2bfb2efd2f" },
-    "systemverilog_preprocessor": { "parser_sha": "0aca5ffe7813dd1cc845502d2475e95f56e3cc2126d6f6fd1af01bc8473c85a2", "input_sha": "8dfb983b3cb6e1f4fac462becf943b193bae83d749a96b66aae65ca90748df7d" },
-    "vhdl": { "parser_sha": "0d2ec815c30d6de57a786e5b715708443c240b50ab507813dc74f0da4fd01967", "input_sha": "563eaa37db51b6d29eccfad49ed114a7c3ae9ee479fd636b88c13fa070bfd8b1" },
-    "rtl_const_expr": { "parser_sha": "e2b0c139159f9f9242ff8f24231545fcdce91e579c4bb42cc1c71d7d633c2a53", "input_sha": "a69e6eef2bf136a3dcd1e7ace7a11da0b44e977a5de7e0fa0781fa6ea5fe023e" },
-    "rtl_frontend": { "parser_sha": "c83b63eb1bcc458ba62b5f3013bfb14c87ffd978cdba0388e4eb5e36aa63df74", "input_sha": "5194686e4424ac6b72c1c24b839402b3e586c2ccf9b7438d60a39246f5f6efc3" },
+    "systemverilog": { "parser_sha": "d8c1d0df0bd638ac4a72ce882db8bdab49ced071ba9dc17c857387e62ed21244", "input_sha": "d765fcd4e07ccef4d6c7c6dfece308e2e322fc2d39054505204b5c2bfb2efd2f" },
+    "systemverilog_preprocessor": { "parser_sha": "bbaaee9666cff7813f3cf5bca395581048084e64068dbe6df910234f9370927e", "input_sha": "8dfb983b3cb6e1f4fac462becf943b193bae83d749a96b66aae65ca90748df7d" },
+    "vhdl": { "parser_sha": "e9dfcea34ce3c8c5f9bd915315b40a4a907e5719aebaafc30215859059b5ee69", "input_sha": "563eaa37db51b6d29eccfad49ed114a7c3ae9ee479fd636b88c13fa070bfd8b1" },
+    "rtl_const_expr": { "parser_sha": "e3452d5f145551551e494c654cafb3ad57d98cd22367ab9ce5813fe8741db1f6", "input_sha": "a69e6eef2bf136a3dcd1e7ace7a11da0b44e977a5de7e0fa0781fa6ea5fe023e" },
+    "rtl_frontend": { "parser_sha": "67c262c4f8fc43b5901d8878e5aa1c7b653b1f883c645d309655c83387a69322", "input_sha": "5194686e4424ac6b72c1c24b839402b3e586c2ccf9b7438d60a39246f5f6efc3" },
     "scratch": { "parser_sha": "c6ed90c5f973235e50c5cf7085f8d9c31e0fae7b96adfe81a55218b4ec64904b", "input_sha": "748500644900b1aba46910821aa084574d8b6be27c96cdac38a5e8eadd76ae14" },
-    "ebnf": { "parser_sha": "70e1b921930ec36b12443bb97d94b16234ab4f3f8f9fed8dee440883e02a4150", "input_sha": "d370fb6986f522144ef6e653f34ff81578ba707a7c2cc0c3f0561c4e473247bd" }
+    "ebnf": { "parser_sha": "fda0479611483991691545080c2bee3e15e9dded1084bdbe014ce0eae98067b2", "input_sha": "d370fb6986f522144ef6e653f34ff81578ba707a7c2cc0c3f0561c4e473247bd" }
   }
 }

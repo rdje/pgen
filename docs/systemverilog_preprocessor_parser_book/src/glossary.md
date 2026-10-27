@@ -212,4 +212,4 @@ reader, no memo statistics) — a *bare parse*; `parse_from(entry)` and a direct
 protocol form. The [expander](#expander-the-preprocessing-service) drives `parse_pp_item` directly, so its item parses
 are never bare. Measured on `uvm_component.svh` (122,681 bytes, the debug probe): a bare parse reads the file in
 1.31 s, the protocol form in 1.61 s — the frame is about a fifth of the per-entry cost; the rest is the runtime body's
-(`ENGINE-UNIVERSAL-SERVICES.121`).
+(`ENGINE-UNIVERSAL-SERVICES.121`; its first two levers landed 2026-10-27, `PGEN-ENGINE-UNIVERSAL-SERVICES-0198`: the same bare parse 1.20 s → 0.85 / 0.79 s, the regex looked up by slot instead of by pattern text and a miss that builds no error).

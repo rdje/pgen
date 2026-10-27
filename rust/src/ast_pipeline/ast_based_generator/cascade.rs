@@ -1568,6 +1568,7 @@ impl AstBasedGenerator {
                             self.regex_atom_skips_leading_layout(rule_name, token_value)?;
                         let effective_regex_pattern =
                             self.effective_regex_pattern(rule_name, token_value);
+                        let regex_slot = self.regex_slot(&effective_regex_pattern);
                         // The emitted `match_regex` skips layout iff the site
                         // requests it AND the grammar's regex tokens are
                         // layout-insensitive — mirror that static product for
@@ -1581,7 +1582,7 @@ impl AstBasedGenerator {
                         if start_dynamic {
                             Ok(quote! {
                                 let __pgen_matched = match parser
-                                    .match_regex(#effective_regex_pattern, #skip_leading_whitespace)
+                                    .match_regex_slot(#regex_slot, #skip_leading_whitespace)
                                 {
                                     Ok(__pgen_v) => __pgen_v,
                                     Err(__pgen_e) => {
@@ -1602,7 +1603,7 @@ impl AstBasedGenerator {
                         } else {
                             Ok(quote! {
                                 if let Err(__pgen_e) = parser
-                                    .match_regex(#effective_regex_pattern, #skip_leading_whitespace)
+                                    .match_regex_slot(#regex_slot, #skip_leading_whitespace)
                                 {
                                     return Err(parser.cascade_error_from_parse(__pgen_e));
                                 }
@@ -2431,6 +2432,7 @@ mod tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),

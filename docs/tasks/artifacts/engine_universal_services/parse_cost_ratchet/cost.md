@@ -42,7 +42,7 @@ tier still reported `fresh`.
 | input | repo-root-relative path | sha256 |
 |---|---|---|
 | grammar raw ast | `grammars/systemverilog.ebnf` | `e880d4d69928f48d2241c644b461285015741317a849009b39c92cd4da9779d6` |
-| generated parser | `generated/systemverilog_parser.rs` | `aa7972eda83778061bb6df0fd938a3441ca728308217c30111ff5a2c8296c09d` |
+| generated parser | `generated/systemverilog_parser.rs` | `d8c1d0df0bd638ac4a72ce882db8bdab49ced071ba9dc17c857387e62ed21244` |
 | instrument | `stimuli/sv/corpus_parse_cost.py` | `e8d13fb724f1195fefad22f5dd28c3b10b017303aa0b341e8fc343af47fa1b3d` |
 | sample inputs | `stimuli/sv/parse_cost_sample.tsv` | `c3e01f2d29714af9bb15e977e3ca52c48045616d1cf157a8c13e5bd645016205` |
 

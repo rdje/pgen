@@ -3041,6 +3041,15 @@ mod tests {
     /// `.78` — the climb COST CAP, per MiB of RESERVATION, for an arm that does NOT require the
     /// ladder to reach the ceiling.
     ///
+    /// ⛔ **THE CAP IS ONLY AS GOOD AS THE PREDICTION THAT STOPS BEFORE IT** (`.121`, 2026-10-27): a cap
+    /// checked between rungs cannot interrupt a rung, so the climb must never START a rung it cannot
+    /// afford. The prediction assumes [`CEILING_LADDER_WORST_MEASURED_GROWTH`] (46x) for the next rung
+    /// rather than the ratio of the last two: when the parser got ~18x cheaper per rung (`.121` L1 + L2)
+    /// the old ratio let this arm climb from 2048 to a rung beyond 8192 — another regime (the guard's
+    /// linear cycle scan gone quadratic, the ceiling contacted on the fused graph for the first time) that
+    /// ran past 900 s and held the whole suite. VHDL's evidence depth is what the law allows, and the
+    /// paragraph below still holds: shrinking it cannot make this arm wrongly pass.
+    ///
     /// ⛔ **WHY A SECOND, SMALLER NUMBER IS THE HONEST DESIGN AND NOT A FUDGE.** The two arms
     /// lock different properties and are entitled to different things. SystemVerilog's arm
     /// asserts the ceiling is REACHED, so its budget must be far above the measured cost of
@@ -3058,6 +3067,36 @@ mod tests {
     /// more than half the 2 920.7 s this leaf exists to remove.
     #[cfg(feature = "generated_parsers")]
     const CEILING_CLIMB_CAP_SECONDS_PER_RESERVED_MIB: u64 = 1;
+
+    /// `ENGINE-UNIVERSAL-SERVICES.121` (2026-10-27) — the WORST law this module ever measured for one rung
+    /// against its predecessor: the REJECTING rung, 512: 4.512 s -> 1024: 207.524 s (`.78`, this host, debug,
+    /// SystemVerilog). The ladder's prediction assumes it for every next rung, because the ratio of the last two
+    /// rungs says nothing about a rung that enters another regime — the ceiling contacted for the first time, or
+    /// the recursion guard's linear cycle scan gone quadratic at ~100k frames — and a rung that has started cannot
+    /// be interrupted. `.121` L1 + L2 made the fused VHDL parse ~18x cheaper per rung; the unchanged climb then ran
+    /// two to three doublings deeper than it ever had, into exactly such a rung, and the suite held for 3.6 h with
+    /// three ladder tests alive. Under this law a rung costing more than budget/46 is the last one climbed.
+    #[cfg(feature = "generated_parsers")]
+    const CEILING_LADDER_WORST_MEASURED_GROWTH: f64 = 46.0;
+
+    /// `.78` / `.121` — the next rung's predicted cost from the rung just climbed and its predecessor: the measured
+    /// ratio of the two, never below [`CEILING_LADDER_WORST_MEASURED_GROWTH`] (a steeper ratio the host already
+    /// shows is believed; a flatter one is not, see the constant); no predecessor predicts nothing — one rung of
+    /// the seed's size cannot be the expensive one.
+    #[cfg(feature = "generated_parsers")]
+    fn predict_next_rung(
+        rung_elapsed: std::time::Duration,
+        previous_rung: Option<std::time::Duration>,
+    ) -> std::time::Duration {
+        match previous_rung {
+            Some(previous) if previous > std::time::Duration::ZERO => {
+                let growth = (rung_elapsed.as_secs_f64() / previous.as_secs_f64())
+                    .max(CEILING_LADDER_WORST_MEASURED_GROWTH);
+                rung_elapsed.mul_f64(growth)
+            }
+            _ => std::time::Duration::ZERO,
+        }
+    }
 
     /// `.78` — a wall-clock budget DERIVED from the reservation in force.
     #[cfg(feature = "generated_parsers")]
@@ -3279,18 +3318,7 @@ mod tests {
             // measurement is for. What the rule prevents is spending minutes on ever-deeper
             // ACCEPTING rungs in a family whose ceiling is out of reach.
             let elapsed = ladder_started.elapsed();
-            let predicted_next = match previous_rung {
-                // Growth is clamped at 1.0: a rung that ran FASTER than its predecessor is host
-                // noise, and letting the ratio fall below one would predict the ladder getting
-                // cheaper as it deepens, which nothing measured here does.
-                Some(previous) if previous > std::time::Duration::ZERO => {
-                    let growth = (rung_elapsed.as_secs_f64() / previous.as_secs_f64()).max(1.0);
-                    rung_elapsed.mul_f64(growth)
-                }
-                // No ratio yet (or an unmeasurably fast predecessor): climb. One rung of the
-                // seed's size cannot be the expensive one.
-                _ => std::time::Duration::ZERO,
-            };
+            let predicted_next = predict_next_rung(rung_elapsed, previous_rung);
             // ⛔ Reaching the cap WITHOUT crossing is reported, never asserted on — see the
             // `observation` field. A caller that needs the crossing says so at its own site,
             // where it can also say why it is entitled to expect one.
@@ -3315,6 +3343,28 @@ mod tests {
             previous_rung = Some(rung_elapsed);
             source_depth *= CEILING_LADDER_GROWTH;
         }
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.121` surfaced it (2026-10-27): the ladder predicts the next rung at the ratio of
+    /// the last two, and a slice that made every rung cheaper let the climb run into a rung of ANOTHER regime that
+    /// no ratio of cheap rungs foresees and nothing can interrupt. The prediction must assume the worst law this
+    /// module measured for a rung — the rejecting rung's 46x (`.78`).
+    #[cfg(feature = "generated_parsers")]
+    #[test]
+    fn the_ladder_predicts_the_next_rung_by_the_worst_measured_law_not_the_last_ratio() {
+        use std::time::Duration;
+        let previous = Duration::from_millis(1000);
+        let rung = Duration::from_millis(4000);
+        let predicted = predict_next_rung(rung, Some(previous));
+        assert!(
+            predicted >= rung.mul_f64(CEILING_LADDER_WORST_MEASURED_GROWTH),
+            "a 4x ratio must not predict a 4x next rung: predicted {predicted:?} for rung {rung:?}"
+        );
+        // a ratio ABOVE the measured worst is kept — a host that already shows a steeper law is believed
+        let steep = predict_next_rung(Duration::from_millis(100_000), Some(Duration::from_millis(1000)));
+        assert_eq!(steep, Duration::from_millis(100_000).mul_f64(100.0));
+        // no predecessor: climb (one rung of the seed's size cannot be the expensive one)
+        assert_eq!(predict_next_rung(rung, None), Duration::ZERO);
     }
 
     /// `.78` — the measured crossing for one family/profile, computed at most once per process.

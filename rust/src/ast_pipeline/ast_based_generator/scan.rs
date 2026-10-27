@@ -471,8 +471,9 @@ impl AstBasedGenerator {
                             self.regex_atom_skips_leading_layout(rule_name, token_value)?;
                         let effective_regex_pattern =
                             self.effective_regex_pattern(rule_name, token_value);
+                        let regex_slot = self.regex_slot(&effective_regex_pattern);
                         Ok(quote! {
-                            parser.match_regex(#effective_regex_pattern, #skip_leading_whitespace)?;
+                            parser.match_regex_slot(#regex_slot, #skip_leading_whitespace)?;
                         })
                     }
                     other => anyhow::bail!(
@@ -1154,6 +1155,7 @@ mod tests {
             emit_typed_entry_skeleton: false,
             enable_debug: false,
             uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
             first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
             profile_gate_bypass_needed: std::cell::RefCell::new(None),
             analysis_runtime_annotations: std::cell::OnceCell::new(),

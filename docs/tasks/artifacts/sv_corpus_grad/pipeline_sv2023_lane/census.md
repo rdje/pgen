@@ -10,14 +10,14 @@ Both readings run the SAME rows — every `.sv` / `.svh` / `.v` file under `stim
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| parse binary | `rust/target/debug/parseability_probe` | `0765b2215d922d696e8b52fb9c4654562bb2109ac173181aa2505454f876f5a4` |
+| parse binary | `rust/target/debug/parseability_probe` | `b835e4bb36bb53361a317f05f2d413133635bd0237be03b50010483e36be92d8` |
 | grammar raw ast | `grammars/systemverilog.ebnf` | `e880d4d69928f48d2241c644b461285015741317a849009b39c92cd4da9779d6` |
-| sv_2017 pipeline results | `stimuli/sv/characterization/pipeline_results.tsv` | `60c46f49a0425fdab85982d61900ce5513226cd6a9308db0e07a20d8396f3c76` |
-| sv_2017 library pass dump | `stimuli/sv/characterization/pipeline_library.tsv` | `6866fb0734874857b5e888b1f683fc468cec8d1242d6ab9f5b0e14c17029424e` |
-| sv_2023 pipeline results | `stimuli/sv/characterization/pipeline_results_sv2023.tsv` | `1fcb9dada6167cf880cdb0a06fa19f58df37fdef7118e008f0c32a6cff89cfb1` |
-| sv_2023 library pass dump | `stimuli/sv/characterization/pipeline_library_sv2023.tsv` | `6aac0e2d1520a81c229bb645d9d29110b8ce93c5a4ca0b0d258814cc5e192473` |
+| sv_2017 pipeline results | `stimuli/sv/characterization/pipeline_results.tsv` | `19699ce316358cff65df67fc3f0915199800cfd71e375175790d9a386469dc2b` |
+| sv_2017 library pass dump | `stimuli/sv/characterization/pipeline_library.tsv` | `3826498932428c02a7613b11ce67c13ae4ed8e256fc9e491f7755e3ac593c413` |
+| sv_2023 pipeline results | `stimuli/sv/characterization/pipeline_results_sv2023.tsv` | `80e152fd21b15f9cb98a5ecb274e16d7aafdb91e117bd84bdbd920cc443616b7` |
+| sv_2023 library pass dump | `stimuli/sv/characterization/pipeline_library_sv2023.tsv` | `02adda0be8afd5d9031ac6976606f5e2e482b56e8a60169ac27137265c504e85` |
 | unit membership (both readings, byte-identical) | `stimuli/sv/characterization/pipeline_library_members_sv2023.tsv` | `acac7a118b3cfe26a207b0d1bf64e5758093b730c825a75122d3c7fb1b6c3c6c` |
-| sv_2017 re-adjudication table | `stimuli/sv/characterization/pipeline_readjudication.tsv` | `4b28995d2649a697e01e7651d5b926e7362aec423385a954a1d62741590aae9d` |
+| sv_2017 re-adjudication table | `stimuli/sv/characterization/pipeline_readjudication.tsv` | `7e08737c68a2b3c3084147a84c7b5afa2cafb8975e3c827a49e765086b40867a` |
 | sv_2023 answer key | `stimuli/sv/characterization/adjudication_manifest_sv2023.tsv` | `5140d532e67ada90d29283e18fdef83c79be605b7fb04d42851f3b219f7ec33c` |
 
 The 2023 run's own parameters (its provenance sidecar): `timeout_s=600` `jobs=6` `files=16336`.
@@ -26,15 +26,15 @@ The 2023 run's own parameters (its provenance sidecar): `timeout_s=600` `jobs=6`
 
 | reading | `pass` | `fail` | `pp_fail` | `timeout` | `crash` |
 |---|---:|---:|---:|---:|---:|
-| `sv_2017` | 12710 | 3136 | 490 | 0 | 0 |
-| `sv_2023` | 12751 | 3095 | 490 | 0 | 0 |
+| `sv_2017` | 12707 | 3136 | 493 | 0 | 0 |
+| `sv_2023` | 12748 | 3095 | 493 | 0 | 0 |
 
 Rows joined: **16336**; only in the sv_2017 reading: **0**; only in the sv_2023 reading: **0** (a non-zero here is a population breach, not a verdict).
 
 | cell | rows | meaning |
 |---|---:|---|
-| `both_pass` | 12710 | parses under both editions |
-| `both_nonpass` | 3585 | parses under neither |
+| `both_pass` | 12707 | parses under both editions |
+| `both_nonpass` | 3588 | parses under neither |
 | `2023_only_pass` | 41 | text the 2017 profile rejects and the 2023 profile accepts — adjudicated where the standard admits it |
 | `2017_only_pass` | 0 | a 2023-profile REGRESSION candidate — a parser question until adjudicated |
 
@@ -42,9 +42,9 @@ Rows joined: **16336**; only in the sv_2017 reading: **0**; only in the sv_2023 
 
 | sv_2017 | sv_2023 | rows |
 |---|---|---:|
-| `pass` | `pass` | 12710 |
+| `pass` | `pass` | 12707 |
 | `fail` | `fail` | 3095 |
-| `pp_fail` | `pp_fail` | 490 |
+| `pp_fail` | `pp_fail` | 493 |
 | `fail` | `pass` | 41 |
 
 ### Every row whose verdict differs

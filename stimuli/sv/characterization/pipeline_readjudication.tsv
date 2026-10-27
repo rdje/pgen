@@ -5202,7 +5202,7 @@ sv2v	test/error/localparam_no_default.sv	match	match	fail	own file		other	must_r
 sv2v	test/error/localparam_type_no_default.sv	match	match	fail	own file		other	must_reject:match_under_expansion	stimuli/sv/subs/sv2v/test/error/localparam_type_no_default.sv:3:22
 sv2v	test/error/macro_arg_bad_eq.sv	deferred:svpp_owned	-	pp_fail	engine		-	svpp_owned:refused_engine	invalid `define directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/sv2v/test/error/macro_arg_bad_eq.sv:2: invalid macro parameter list: invalid trailing text in macro parameter 'a#'
 sv2v	test/error/macro_arg_bad_name.sv	deferred:svpp_owned	-	pp_fail	engine		-	svpp_owned:refused_engine	invalid `define directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/sv2v/test/error/macro_arg_bad_name.sv:2: invalid macro parameter list: invalid macro parameter token '#'
-sv2v	test/error/macro_args_empty.sv	deferred:svpp_owned	-	pass	-		-	svpp_owned:accepted_under_expansion	
+sv2v	test/error/macro_args_empty.sv	deferred:svpp_owned	-	pp_fail	engine		-	svpp_owned:refused_engine	invalid `define directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/sv2v/test/error/macro_args_empty.sv:2: invalid macro parameter list: an empty formal argument list `()` — IEEE 1800-20
 sv2v	test/error/macro_illegal_name.sv	deferred:svpp_owned	-	pp_fail	engine		-	svpp_owned:refused_engine	"invalid `define directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/sv2v/test/error/macro_illegal_name.sv:2: the macro name 'define' is a compiler directive — IEEE 1800-2017 §22.5.1: ""A"
 sv2v	test/error/macro_overapplied.sv	deferred:svpp_owned	-	pp_fail	engine		-	svpp_owned:refused_engine	E_SVPP_EXTRA_MACRO_ARGUMENT at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/sv2v/test/error/macro_overapplied.sv:3: `MACRO invoked with 3 arguments for 2 formals — IEEE 1800-2017 §22.5.1: it 
 sv2v	test/error/macro_unapplied.sv	deferred:svpp_owned	-	pp_fail	engine		-	svpp_owned:refused_engine	"the function-like macro `MACRO is used without a complete argument list at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/sv2v/test/error/macro_unapplied.sv:3 — IEEE 1800-2017 §22.5.1: ""For a m"
@@ -5254,7 +5254,7 @@ sv2v	test/lex/file_line.sv	divergence:explained_svpp_include	STUCK-ON-SVPP-TOKEN
 sv2v	test/lex/line.sv	divergence:explained_svpp_include	STUCK-ON-SVPP-TOKEN	pass	-		-	corroborated	
 sv2v	test/lex/macro.sv	deferred:svpp_owned	pinned, raw lane demoted	pp_fail	engine		-	must_reject:refused_engine	"invalid `define directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/sv2v/test/lex/macro.sv:100: the macro text is split across a string literal — IEEE 1800-2017 §22.5.1: ""The text speci"
 sv2v	test/lex/macro_arg_comment.sv	divergence:explained_svpp_macro_use	IN-WINDOW	pp_fail	engine		-	refused_engine	invalid `define directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/sv2v/test/lex/macro_arg_comment.sv:1: invalid macro parameter list: a comment inside a macro formal argument list is not
-sv2v	test/lex/macro_arg_escape.sv	divergence:explained_svpp_macro_use	STUCK-ON-SVPP-TOKEN	pass	-		-	corroborated	
+sv2v	test/lex/macro_arg_escape.sv	divergence:explained_svpp_macro_use	STUCK-ON-SVPP-TOKEN	pp_fail	engine		-	refused_engine	"the function-like macro `PRINT is used without a complete argument list at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/sv2v/test/lex/macro_arg_escape.sv:4 — IEEE 1800-2017 §22.5.1: ""For a ma"
 sv2v	test/lex/macro_boundary.sv	divergence:explained_svpp_macro_use	STUCK-ON-SVPP-TOKEN	pass	-		-	corroborated	
 sv2v	test/lex/macro_ifdef.sv	divergence:explained_svpp_macro_use	IN-WINDOW	pass	-		-	corroborated	
 sv2v	test/lex/macro_iv.sv	divergence:explained_svpp_macro_use	IN-WINDOW	pass	-		-	corroborated	
@@ -6575,7 +6575,7 @@ verilator	test_regress/t/t_timing_pong.v	divergence:explained_svpp_conditional	S
 verilator	test_regress/t/t_timing_sched.v	divergence:explained_svpp_conditional	STUCK-ON-SVPP-TOKEN	pass	-		-	corroborated	
 verilator	test_regress/t/t_timing_sched_if.v	divergence:explained_svpp_conditional	STUCK-ON-SVPP-TOKEN	pass	-		-	corroborated	
 verilator	test_regress/t/t_timing_sched_nba.v	divergence:explained_svpp_conditional	STUCK-ON-SVPP-TOKEN	pass	-		-	corroborated	
-verilator	test_regress/t/t_timing_split.v	divergence:explained_svpp_macro_use	STUCK-ON-SVPP-TOKEN	pass	-		-	corroborated	
+verilator	test_regress/t/t_timing_split.v	divergence:explained_svpp_macro_use	STUCK-ON-SVPP-TOKEN	pp_fail	engine		-	refused_engine	invalid `define directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/verilator/test_regress/t/t_timing_split.v:20: invalid macro parameter list: an empty formal argument list `()` — IEEE 
 verilator	test_regress/t/t_timing_wait1.v	divergence:explained_svpp_macro_use	STUCK-ON-SVPP-TOKEN	pass	-		-	corroborated	
 verilator	test_regress/t/t_to_string_emitted.v	divergence:explained_svpp_conditional	STUCK-ON-SVPP-TOKEN	pass	-		-	corroborated	
 verilator	test_regress/t/t_to_string_emitted_class_hierarchy.v	divergence:explained_svpp_macro_use	STUCK-ON-SVPP-TOKEN	pp_fail	context		-	refused_context	`OBJ_TYPE is neither a defined macro nor a compiler directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/verilator/test_regress/t/t_to_string_emitted_class_hierarchy.v:61 — IEEE 1800-2017

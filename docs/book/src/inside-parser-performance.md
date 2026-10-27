@@ -1932,5 +1932,34 @@ generated parser carries its own fused regions, sized by its own census plan at 
 cyclic-spine increment — the VHDL parser folds into a single region rooted at its entry
 rule, 216 rules of fused descent.
 
+## The big-grammar rung: the per-entry cost on SystemVerilog and svpp
+
+The latency campaign above priced the regex grammar; the two large grammars pay the same emission's per-entry cost
+at ten rule entries per input byte (`ENGINE-UNIVERSAL-SERVICES.121`). Sampled on bare release parses (self time by
+class, `/usr/bin/sample` at 1 ms), the cost was not in the regex engine (at most 11 %) but around it: a terminal match
+looked its compiled regex up in a thread-local map keyed by the pattern's TEXT, twice per call (hashing 18–21 % of both
+grammars' parses), and every failed terminal attempt — 308,008 of them against 13,999 successes on one 123 KB svpp
+file — built a contextual error (a `format!`, the whole rule stack, a lossy input window) that the cascade and the memo
+then discarded (formatting 12 % on svpp, and a large part of the 16–23 % allocation share).
+
+Two levers, one emission, every grammar (`PGEN-ENGINE-UNIVERSAL-SERVICES-0198`): **a regex per call site** — the patterns are interned at codegen into
+the parser's own table and each call site names its slot, compiled once per thread, so a match hashes nothing — and
+**a cheap failure path** — a miss returns `Backtrack { position }` and the contextual error is built once, where a
+failure is reported. Nothing about WHAT is parsed moves: the raw corpus lanes on both grammars read `moved=0` against
+the same tree built before the patch, every furthest position and origin equal, the SystemVerilog AST identity sweep
+`ast_moved=0`, the rule-entry count on the 123 KB file unchanged. The clock and the sampler, same files as the
+attribution:
+
+| parse | before | after |
+|---|---|---|
+| svpp debug, 123 KB, bare | 1.20 s | 0.85 / 0.79 s |
+| svpp release, 1.9 MB, bare | 3.13 / 3.13 s | 1.28 / 1.24 s |
+| SystemVerilog `sv_2017` release, 1.2 MB, bare | 7.61 / 7.96 s | 4.87 / 4.67 s |
+| svpp release self-time: fmt / alloc / hash / regex / memmove / frames / other | 12.5 / 24.5 / 21.6 / 10.8 / 9.3 / 9.2 / 3.6 % | 0.5 / 7.0 / 18.3 / 24.2 / 1.7 / 26.6 / 3.1 % |
+| SystemVerilog release self-time, the same classes | 3.4 / 19.7 / 18.4 / 2.2 / 6.6 / 20.7 / 5.1 % | 0.5 / 5.9 / 16.0 / 3.5 / 4.2 / 34.3 / 6.5 % |
+
+The svpp release parse of the 1.9 MB file went from 3.13 s to 1.26 s and the SystemVerilog release parse of the 1.2 MB file from 7.8 s to 4.8 s on the same host and run; the formatting, allocation and memmove classes all but vanished, and what remains is the parser's own frames, the memo's hashing (the next attribution) and, on svpp, the regex engine itself — now the largest single class because everything around it shrank. The next rungs are named in the leaf: the expander's direct rule calls under the fused twin, and a
+one-terminal rule that skips the memo round trip on the protocol graph.
+
 The campaign's story so far, including every refuted road,
 is told in [The Speed Journey](speed-journey.md).
