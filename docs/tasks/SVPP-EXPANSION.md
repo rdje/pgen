@@ -3659,8 +3659,30 @@ above; `.9.4` the SV front end on the expander; the (w) – (ac) findings are cl
     (`chain10s.sh`); the cost's mitigation measured (✅ `ENGINE-UNIVERSAL-SERVICES.121` L1 + L2 landed 2026-10-27,
     `PGEN-ENGINE-UNIVERSAL-SERVICES-0198`: the svpp debug bare parse of `uvm_component.svh` 1.20 s → 0.85 / 0.79 s, the
     release 1.9 MB parse 3.13 / 3.13 s → 1.28 / 1.24 s; L0 landed 2026-10-27 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0199`: the chain's debug whole-pipeline clock does not resolve L0 (tree 107.75 / 113.96 → 75.52 / 80.34 → 90.64 / 79.39 s user, while the stage reader L0 cannot touch read 86.16 / 85.69 → 63.38 / 63.95 → 71.29 / 70.18 s — the instrument's noise is above L0's share); the RELEASE clock on the two pinned probes of one build profile (`0f689f8afb22` = B1, `14323e77c004` = L0, five runs each at a quiet host): tree 7.46–7.79 s → 6.94–7.50 s user, the stage control 6.40–6.71 → 6.65–6.78 s, the svpp phase being ~1.3 s of that pipeline; the DIRECT witness, `sample` over the whole preprocessing phase: under B1 the svpp parser's 1,166 sampled frames carry 0 `cascade_<rule>` frames (the protocol graph only), under L0 the 1,201 frames carry 184 `cascade_<rule>` frames — the fused twin runs on the expander's path); the pipeline lane re-derived on the rebuilt debug probe `b835e4bb36bb` and again on `e68250c42f9b`, the same 16,333 rows on each of the three profiles and the three stage movers `-0059` and `-0062`/`-0068` had predicted — `t_timing_split.v`, `macro_args_empty.sv`, `macro_arg_escape.sv` `pass` → `pp_fail`, refused identically by the committed tree's probe before this patch; the release probe rebuilt for the ratchet; the TREE
-    readings re-read on the rebuilt debug probe next); THEN the switch as planned. (The director's word on
+    readings re-read on the rebuilt pinned debug probe — ✅ MEASURED 2026-10-28, `PGEN-SVPP-EXPANSION-0069`, the bullet below); THEN svpp `1.0.10`, THEN the switch as planned. (The director's word on
     `22.4--include_via_define.sv` came 2026-10-21 — above, `-0060`.)
+  - **Part 3, the three TREE readings RE-READ on the pinned probe after `.121` — MEASURED 2026-10-28 (`PGEN-SVPP-EXPANSION-0069`; docs only).**
+    the three preprocess→parse readings under `expander=tree` on the PINNED debug probe `e68250c42f9b` (the L0 tree,
+    rebuilt by `-0199`'s digest cascade; the first tree readings taken on a pinned probe, the earlier ones ran on scratch
+    builds; `rust/target/svpp93/l0/chain_tree_l0.sh`, jobs 6, timeout 600 s, each lane under the guard, every output in
+    scratch, nothing tracked moved): sv_2017 `files=16336 pass=12706 fail=3098 pp_fail=532`, sv_2023 `pass=12740 fail=3056 pp_fail=540`, sv_2023_tolerant `pass=12758 fail=3038 pp_fail=540`. **Against the previous tree readings** (2026-10-21, -22, -26, pre-`.121`
+    scratch probes) 2 / 7 / 0 rows moved, each the work of a recorded slice: sv-tests `22.4--include_via_define.sv`
+    `pp_fail` → `pass` (`-0060`'s decided include reading), sv2v `lex/macro_arg_escape.sv` `pass` → `pp_fail` under
+    sv_2017 and sv_2023 (`-0062`'s scanner, `-0066`'s §5.6.1 reading), and under sv_2023 the six OpenTitan rows `-0063`
+    corrected (`dv_base_reg.sv`, `uart_base_vseq.sv`, `uart_vseq_list.sv`, `uart_scoreboard.sv` → `fail`;
+    `dv_base_reg_pkg.sv`, `uart_env_pkg.sv` → `pass`; each now the stage's verdict); sv_2023_tolerant reads every
+    verdict as `-0066` did. **Against the tracked stage readings** 39 / 47 / 47 movers, every one INTO `pp_fail`
+    (sv_2017 38 `fail` → `pp_fail` and 1 `pass` → `pp_fail`; each 2023 profile 39 and 8). The `pass` → `pp_fail` rows are
+    ispras `test_19_03_01_2.v` on all three profiles (`.5`(x)), iverilog `br_gh782b.v`, `br_gh782c.v`, `br_gh782f.v` on
+    both 2023 profiles (§22.2 by edition, `-0067`), and the sixth tolerated spelling's four rows `cip_base_pkg.sv`,
+    `dimensions.v`, `t_array_pattern_concat.v`, `t_property_until.v` on both 2023 profiles (the strict profile's §22.2;
+    under sv_2023_tolerant svpp `1.0.10` admits them, `SV-CORPUS-GRAD.13c.2v.22` check 5). **The cost after `.121`:**
+    the per-file seconds summed over the 16,336 rows 69,808 / 55,687 / 57,663 s → 37,586 / 28,754 / 29,984 s (−46 % / −48 % / −48 %); against the tracked stage readings on the same probe (7,630 / 7,129 / 9,842 s, read 2026-10-27 13:00–16:15
+    while the host carried desktop load) the tree is 4.9× / 4.0× / 3.0× the stage per file; the per-file phase's wall
+    clock 6,504 / 4,980 / 5,193 s against the stage's 1,491 / 1,393 / 1,905 s; the whole lane 3 h 50 / 2 h 41 / 2 h 50
+    against 59 / 56 / 80 min (the tree's library phase about two hours of it). **Still owed by the switch:** the row-by-row
+    reconciliation of the 39 / 47 / 47 against the recorded rulings (the earlier readings' sets moved only by the rows
+    above and the three stage movers of `-0198`), on svpp `1.0.10`'s grammar.
   - **Part 3, the sv_2023 reading — MEASURED 2026-10-22 (`PGEN-SVPP-EXPANSION-0061`; docs only).** `overnight.sh`
     (`tree_readings2.sh` → `chain10b.sh` → `chain10s.sh`), launched 2026-10-21 23:20 through `launch_quiet_long.sh`,
     waited 5 h 20 min for two foreign CI loops (the host-shared rule) and ran from 04:43 on the scratch probe
