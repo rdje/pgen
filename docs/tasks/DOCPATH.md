@@ -60,7 +60,7 @@ still carry.
   Status: `active`
   Goal: mechanical guarantee that live/maintained surfaces carry no repo-internal
   absolute paths
-  Children: `DOCPATH.1`, `DOCPATH.2`
+  Children: `DOCPATH.1`, `DOCPATH.2`, `DOCPATH.3`
 
 - ID: `DOCPATH.1`
   Status: `done`
@@ -84,14 +84,34 @@ still carry.
   Verification: `pending`
   Commit: `pending`
 
+- ID: `DOCPATH.3`
+  Status: `done` (2026-11-02)
+  Goal: every mdBook's links to the project's GitHub repository name the repository's real
+  account — `rdje/pgen`, the `origin` remote (`git@github.com:rdje/pgen.git`) — not `richarddje`
+  Origin: DIRECT DIRECTOR REPORT, 2026-11-02 — the GitHub icon at the top right of the
+  top-level book points at the wrong account. Measured before the fix
+  (`git grep -n 'github\.com[:/]richarddje' -- ':!*-html/*'`): ALL ELEVEN books carry it —
+  `git-repository-url` (the icon) and `edit-url-template` (the "suggest an edit" link) in every
+  `docs/*/book.toml` (22 lines), plus the clone command in five parser books' `build-recipe.md`
+  (2 lines each) and `quickstart.md` (1 line each) — and 188 files of the ten tracked parser-book
+  renders carry it from those sources. No script, template or Rust source emits it (`git grep`
+  over `scripts`, `rust`, `tools`: only local home-directory paths, `DOCPATH.2`'s class).
+  Acceptance: no book source or render names the old account —
+  `git grep -n 'github\.com[:/]richarddje' -- ':!docs/tasks/DOCPATH.md'` prints nothing (this record
+  names it on purpose); the ten tracked renders rebuilt from their sources by `mdbook build`
+  (never hand-edited); the doctrine enforcer green
+  Verification: see Verification Log
+  Commit: `PGEN-DOCPATH-0003, leaf DOCPATH.3`
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | — | `DOCPATH.1` | `done` | completed 2026-06-07 |
 | (deferred) | `DOCPATH.2` | `deferred` | director scoped out for now; activate on demand |
+| — | `DOCPATH.3` | `done` | completed 2026-11-02 (director report: the books' GitHub account) |
 
-The frontier is empty for active work: `.1` is `done`, `.2` is `deferred` by director
+The frontier is empty for active work: `.1` and `.3` are `done`, `.2` is `deferred` by director
 decision. The tree stays `active` only as the home for `.2` should it be prioritized.
 
 ## Decisions
@@ -125,15 +145,19 @@ decision. The tree stays `active` only as the home for `.2` should it be priorit
 | `2026-06-07` | `DOCPATH.1` | `scripts/check_diagnostics_and_docpaths.sh` over expanded scope | `diagnostics+docpaths: OK` |
 | `2026-06-07` | `DOCPATH.1` | `scripts/check_memory_architecture.sh` | `pending → recorded at commit` |
 | `2026-06-07` | `DOCPATH.1` | guard grep over the 9 live surfaces shows 0 repo-internal `/pgen/` paths post-fix | `pending → recorded at commit` |
+| `2026-11-02` | `DOCPATH.3` | before: `git grep -n 'github\.com[:/]richarddje' -- ':!*-html/*'` → 37 lines in 21 sources (11 `book.toml` × 2, five parser books' `build-recipe.md` × 2 and `quickstart.md` × 1); 188 render files | after: 0 outside this record; `mdbook build` of all eleven books; 188 modified render pages byte-identical to HEAD once the URL and the content-hashed `searchindex-*.js` name are substituted (`residual=0`); the five renamed search indexes differ by one token (`richarddje` → `rdje`); `make -C rust SHELL=/bin/bash mdbook_docs_gate` rc 0 (`✅ mdBook docs gate passed.`) |
 
 ## Commit Log
 
 | Leaf | Commit subject or reference | Notes |
 | --- | --- | --- |
 | `DOCPATH.1` | `PGEN-DOCPATH-0002, leaf DOCPATH.1` | guard scope + 2 leak fixes + book lockstep |
+| `DOCPATH.3` | `PGEN-DOCPATH-0003, leaf DOCPATH.3` | every book's GitHub links → `rdje/pgen`; ten tracked renders rebuilt |
 
 ## Changelog
 
 - `2026-06-07`: Created task tree; promoted the `PGEN-DOCPATH-0001` bare-slice family to a
   tree so the guard-script extension is task-tree-owned. Implemented `DOCPATH.1`; deferred
   `DOCPATH.2` per director scope decision.
+- `2026-11-02`: `DOCPATH.3` opened and closed on a direct director report — every book's GitHub
+  repository and edit links named the wrong account (`richarddje`); now `rdje/pgen`, the `origin` remote.

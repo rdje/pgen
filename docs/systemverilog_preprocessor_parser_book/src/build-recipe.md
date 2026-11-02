@@ -10,10 +10,10 @@ Downstream consumers receive the parser via one of these mechanisms:
 
 ## Cold-clone build
 
-From a fresh clone of `github.com/richarddje/pgen`:
+From a fresh clone of `github.com/rdje/pgen`:
 
 ```bash
-git clone https://github.com/richarddje/pgen.git
+git clone https://github.com/rdje/pgen.git
 cd pgen
 cd rust && cargo build --release --features ebnf_dual_run --bin ast_pipeline
 ./target/release/ast_pipeline ../grammars/systemverilog_preprocessor.ebnf \

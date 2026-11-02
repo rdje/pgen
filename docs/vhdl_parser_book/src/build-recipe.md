@@ -10,10 +10,10 @@ This is intentional — the generated VHDL parser is a large file (~MB scale) an
 
 ## Cold-clone build
 
-From a fresh clone of `github.com/richarddje/pgen`:
+From a fresh clone of `github.com/rdje/pgen`:
 
 ```bash
-git clone https://github.com/richarddje/pgen.git
+git clone https://github.com/rdje/pgen.git
 cd pgen
 cd rust && cargo build --release --features ebnf_dual_run --bin ast_pipeline
 ./target/release/ast_pipeline ../grammars/vhdl.ebnf \

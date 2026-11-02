@@ -10,10 +10,10 @@ This is intentional — the generated SV parser is a large file (~MB scale) and 
 
 ## Cold-clone build
 
-From a fresh clone of `github.com/richarddje/pgen`:
+From a fresh clone of `github.com/rdje/pgen`:
 
 ```bash
-git clone https://github.com/richarddje/pgen.git
+git clone https://github.com/rdje/pgen.git
 cd pgen
 make -C rust SHELL=/opt/homebrew/bin/bash sv_stimuli_quality_gate
 ```

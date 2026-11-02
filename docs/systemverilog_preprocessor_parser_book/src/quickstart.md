@@ -5,7 +5,7 @@ A minimal "compile this, walk that" recipe for embedding the PGEN sv_preprocesso
 ## 1. Cold-clone build
 
 ```bash
-git clone https://github.com/richarddje/pgen.git
+git clone https://github.com/rdje/pgen.git
 cd pgen
 # Regenerate the sv_preprocessor parser from the EBNF source:
 cd rust && cargo build --release --features ebnf_dual_run --bin ast_pipeline

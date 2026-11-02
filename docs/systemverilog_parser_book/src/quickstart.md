@@ -7,7 +7,7 @@ A minimal "compile this, walk that" recipe for embedding the PGEN SystemVerilog 
 ## 1. Cold-clone build
 
 ```bash
-git clone https://github.com/richarddje/pgen.git
+git clone https://github.com/rdje/pgen.git
 cd pgen
 make -C rust SHELL=/opt/homebrew/bin/bash sv_stimuli_quality_gate
 ```
