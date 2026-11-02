@@ -1,0 +1,245 @@
+diff --git a/rust/src/ast_pipeline/ast_based_generator.rs b/rust/src/ast_pipeline/ast_based_generator.rs
+index 22d5c428c..1ef484364 100644
+--- a/rust/src/ast_pipeline/ast_based_generator.rs
++++ b/rust/src/ast_pipeline/ast_based_generator.rs
+@@ -8217,6 +8217,20 @@ impl AstBasedGenerator {
+         // parse's self time in formatting alone. The regex engine's own work was ≤ 11 % of either parse.
+         let regex_slot_patterns: Vec<String> = self.regex_slots.borrow().clone();
+         let regex_slot_count = regex_slot_patterns.len();
++        // `ENGINE-UNIVERSAL-SERVICES.121` L4. Per slot, the bytes a non-empty match can begin with, derived here from
++        // the pattern's HIR by the shared FIRST-set analysis (`first_set::regex_first_byte_guard`, the same dialect
++        // the slot compiles); `None` for a slot that can match empty or whose first set is not derived. The terminal
++        // attempts of a parse overwhelmingly FAIL (measured on the PROTOCOL graph: 750,998 of 820,468 on the svpp
++        // grammar over `uvm_component.svh`, 394,794 of 407,763 on the SystemVerilog grammar over `top_earlgrey.sv`),
++        // and the regex engine was the largest single self-time class of the bare svpp parse after L1 + L2; a byte
++        // test refuses most of those misses before the engine is entered, on both graphs, in every grammar.
++        let regex_slot_first_bytes: Vec<TokenStream> = regex_slot_patterns
++            .iter()
++            .map(|pattern| match super::first_set::regex_first_byte_guard(pattern) {
++                Some([w0, w1, w2, w3]) => quote! { Some([#w0, #w1, #w2, #w3]) },
++                None => quote! { None },
++            })
++            .collect();
+         let regex_phase_one: TokenStream = if allow_layout_skip_for_regexes {
+             quote! {
+                 let can_match_empty: bool = REGEX_SLOTS
+@@ -8265,6 +8279,25 @@ impl AstBasedGenerator {
+             /// `ENGINE-UNIVERSAL-SERVICES.121` L1 — every regex a rule body matches, by slot, in first-use order.
+             const PGEN_REGEX_PATTERNS: [&'static str; #regex_slot_count] = [#(#regex_slot_patterns),*];
+ 
++            /// `ENGINE-UNIVERSAL-SERVICES.121` L4 — per slot, the bytes a NON-EMPTY match can begin with (bit
++            /// `b & 63` of word `b >> 6`), derived at codegen from the pattern; `None` where the slot can match the
++            /// empty string or its first set is not derived — the engine decides those.
++            const PGEN_REGEX_FIRST_BYTES: [Option<[u64; 4]>; #regex_slot_count] = [#(#regex_slot_first_bytes),*];
++
++            /// `ENGINE-UNIVERSAL-SERVICES.121` L4 — the slot's regex cannot match at the start of `rest`: the byte
++            /// under the cursor is outside its first set, or the input ended and the pattern needs a byte. The slot is
++            /// anchored at the parse position, so this is exactly a miss the engine would report.
++            #[inline(always)]
++            fn regex_slot_cannot_start(slot: usize, rest: &[u8]) -> bool {
++                match Self::PGEN_REGEX_FIRST_BYTES[slot] {
++                    None => false,
++                    Some(first) => match rest.first() {
++                        None => true,
++                        Some(&byte) => first[usize::from(byte >> 6)] & (1u64 << (byte & 63)) == 0,
++                    },
++                }
++            }
++
+             /// One slot's regex, anchored at the parse position (a leading `\A` with `(?:..)` keeps the pattern's
+             /// precedence; an UNANCHORED `find` scanned the whole remaining input on every failing attempt), and
+             /// whether it matches the empty string — a STATIC property, computed once with the compile.
+@@ -8291,11 +8324,17 @@ impl AstBasedGenerator {
+                     return Err(self.create_contextual_error("Parser position is not on a UTF-8 boundary"));
+                 };
+ 
+-                // Phase 2: the search in place — no clone, the regex's internal cache pool stays hot.
+-                let match_end: Option<usize> = REGEX_SLOTS.with(|slots| match slots[slot].get() {
+-                    Some(Ok((re, _))) => re.find(haystack).filter(|m| m.start() == 0).map(|m| m.end()),
+-                    _ => None,
+-                });
++                // Phase 2: the search in place — no clone, the regex's internal cache pool stays hot. L4: a slot that
++                // cannot start at the byte under the cursor misses here, before the engine; the miss then takes the
++                // same path an engine miss takes (the trace line, the `Backtrack`).
++                let match_end: Option<usize> = if Self::regex_slot_cannot_start(slot, haystack.as_bytes()) {
++                    None
++                } else {
++                    REGEX_SLOTS.with(|slots| match slots[slot].get() {
++                        Some(Ok((re, _))) => re.find(haystack).filter(|m| m.start() == 0).map(|m| m.end()),
++                        _ => None,
++                    })
++                };
+ 
+                 if let Some(end_offset) = match_end {
+                     let start = self.position;
+@@ -15045,6 +15084,39 @@ mod semantic_usage_tests {
+         assert_eq!(rendered.matches("\"[ \\\\t]+\"").count(), 1, "{}", rendered);
+     }
+ 
++    #[test]
++    fn a_regex_slot_refuses_a_byte_its_pattern_cannot_start_with_before_the_engine_runs() {
++        // `ENGINE-UNIVERSAL-SERVICES.121` L4: almost every terminal attempt of a parse fails (91.5 % of the svpp
++        // grammar's on `uvm_component.svh`, 96.8 % of the SystemVerilog grammar's on `top_earlgrey.sv`, the protocol
++        // graph's trace), and each paid the regex engine. The helper emits, per slot, the bytes a non-empty match
++        // can begin with and consults them BEFORE the engine: `[ \t]+` is the set {TAB, SPACE} (bits 9 and 32 of
++        // word 0); `\z` can match empty, so the engine decides it.
++        let generator = h115_generator();
++        generator.uses_match_regex.set(true);
++        assert_eq!(generator.regex_slot("[ \\t]+"), 0);
++        assert_eq!(generator.regex_slot("\\z"), 1);
++        let rendered: String = generator
++            .generate_helper_methods(&HashMap::new())
++            .to_string()
++            .chars()
++            .filter(|c| !c.is_whitespace())
++            .collect();
++        let table = (1u64 << 9) | (1u64 << 32);
++        assert!(
++            rendered.contains(&format!(
++                "constPGEN_REGEX_FIRST_BYTES:[Option<[u64;4]>;2usize]=[Some([{table}u64,0u64,0u64,0u64]),None]"
++            )),
++            "the first-byte table is emitted per slot: {rendered}"
++        );
++        let helper = rendered.find("fnmatch_regex_slot(").expect("the slot matcher is emitted");
++        let body = &rendered[helper..];
++        let guard = body
++            .find("Self::regex_slot_cannot_start(slot,haystack.as_bytes())")
++            .expect("the matcher consults the guard");
++        let engine = body.find("re.find(haystack)").expect("the matcher still runs the engine");
++        assert!(guard < engine, "the guard is consulted before the regex engine runs");
++    }
++
+     #[test]
+     fn a_direct_rule_driver_enters_the_bare_parse_under_parse_s_own_predicate() {
+         // `ENGINE-UNIVERSAL-SERVICES.121` L0: a consumer that drives rule methods directly (the svpp
+diff --git a/rust/src/ast_pipeline/first_set.rs b/rust/src/ast_pipeline/first_set.rs
+index e476e6c3b..cde607724 100644
+--- a/rust/src/ast_pipeline/first_set.rs
++++ b/rust/src/ast_pipeline/first_set.rs
+@@ -511,6 +511,34 @@ fn regex_token_prefix(pattern: &str) -> Option<RegexTokenPrefix> {
+     regex_hir_prefix(&hir)
+ }
+ 
++/// `ENGINE-UNIVERSAL-SERVICES.121` L4 — the first-byte GUARD of one regex terminal: the bytes a NON-EMPTY match of
++/// `pattern` can begin with, as a 256-bit set (bit `b & 63` of word `b >> 6`), or `None` when the guard must not
++/// decide — the pattern can match the empty string, or its first set is not derived (it does not parse here).
++///
++/// The emitted `match_regex_slot` consults the set before the regex engine runs: the slot's regex is compiled ANCHORED
++/// (`\A(?:…)`, PARSE-TERMINATION.7.1) and searched on the input from the parse position (after any layout skip), so a
++/// match's first byte IS the byte under the cursor, and a byte outside the set — or the end of the input, for a pattern
++/// that cannot match empty — is a miss the engine would have reported. Sound by the same argument as every other
++/// consumer of [`regex_token_prefix`]: the byte set over-approximates (a multi-byte class contributes the whole
++/// lead-byte range of each scalar band; a zero-width look is transparent) and nullability over-approximates (a look
++/// counts as possibly empty). The whole-pattern emptiness probe is kept beside the structural one, as the FIRST-set
++/// summary keeps it, so a pattern either analysis says may match empty is never guarded.
++pub(crate) fn regex_first_byte_guard(pattern: &str) -> Option<[u64; 4]> {
++    let prefix = regex_token_prefix(pattern)?;
++    if prefix.nullable {
++        return None;
++    }
++    let compiled = Regex::new(&format!(r"\A(?:{pattern})")).ok()?;
++    if compiled.find("").is_some() {
++        return None;
++    }
++    let mut words = [0u64; 4];
++    for byte in prefix.bytes {
++        words[usize::from(byte >> 6)] |= 1u64 << (byte & 63);
++    }
++    Some(words)
++}
++
+ fn regex_hir_prefix(hir: &regex_syntax::hir::Hir) -> Option<RegexTokenPrefix> {
+     use regex_syntax::hir::{Class, HirKind};
+     match hir.kind() {
+@@ -3180,4 +3208,91 @@ mod tests {
+         .expect("licensed");
+         assert_eq!(after.root, fresh.root, "cache order must not change the guard");
+     }
++
++    fn guard_bytes(pattern: &str) -> Option<BTreeSet<u8>> {
++        regex_first_byte_guard(pattern).map(|words| {
++            (0u8..=255)
++                .filter(|byte| words[usize::from(byte >> 6)] & (1u64 << (byte & 63)) != 0)
++                .collect()
++        })
++    }
++
++    #[test]
++    fn regex_first_byte_guard_is_the_first_set_of_a_pattern_that_cannot_match_empty() {
++        // `ENGINE-UNIVERSAL-SERVICES.121` L4: the hottest terminals of the shipped grammars, by their own shape.
++        assert_eq!(guard_bytes(r"[ \t]+"), Some(BTreeSet::from([b'\t', b' '])), "space_or_tab");
++        assert_eq!(guard_bytes(r"\/\*([^*]|\*+[^*\/])*\*+\/"), Some(BTreeSet::from([b'/'])), "block_comment");
++        assert_eq!(guard_bytes(r"\r?\n"), Some(BTreeSet::from([b'\n', b'\r'])), "an optional head adds its follower");
++        assert_eq!(guard_bytes("`define\\b"), Some(BTreeSet::from([b'`'])), "a trailing look leaves the head");
++        assert_eq!(guard_bytes(r"\bfoo"), Some(BTreeSet::from([b'f'])), "a leading look is transparent");
++        assert_eq!(guard_bytes(r"a|\("), Some(BTreeSet::from([b'(', b'a'])), "an alternation is the union");
++        let identifier = guard_bytes(r"[a-zA-Z_][a-zA-Z0-9_$]*").expect("an identifier is guarded");
++        assert_eq!(identifier.len(), 53, "52 letters and `_`: {identifier:?}");
++        // a non-ASCII class contributes the lead bytes of its scalars, never fewer
++        assert_eq!(guard_bytes("é"), Some(BTreeSet::from([0xC3])));
++        assert!(guard_bytes(r"[^\r\n]+").expect("a negated class is guarded").contains(&0xF0));
++        // the guard never decides a pattern that can match empty, nor one it cannot read
++        for unguarded in [r"\z", r"[a-z]*", "(?:x)?", r"\b", "", "x|", r"(?:[ \t]|\b)", "("] {
++            assert_eq!(guard_bytes(unguarded), None, "{unguarded:?} is decided by the engine");
++        }
++    }
++
++    #[test]
++    fn a_guarded_pattern_matches_only_at_a_byte_of_its_set_and_never_empty() {
++        // `ENGINE-UNIVERSAL-SERVICES.121` L4 — the property the emitted guard relies on, checked against the regex
++        // engine itself (the slot's own compile, `\A(?:…)`): wherever a guarded pattern matches at the start of an
++        // input, the match is non-empty and the input's first byte is in the set — so a byte outside the set, or the
++        // end of the input, is a miss the engine would have reported.
++        let patterns = [
++            r"[ \t]+",
++            r"\/\*([^*]|\*+[^*\/])*\*+\/",
++            r"\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/",
++            r"\r?\n",
++            r"\(",
++            "0*[1-9][0-9]*",
++            r#""([^"\\\r\n]|\\.)*""#,
++            r"[012]\b",
++            r"[a-zA-Z_][a-zA-Z0-9_$]*",
++            r"[0-9][0-9_]*\.[0-9][0-9_]*(?:[eE][+-]?[0-9][0-9_]*)?|[0-9][0-9_]*[eE][+-]?[0-9][0-9_]*|(?:[1-9][0-9_]*[ \t]*)?'[sS]?(?:[dD][ \t]*(?:[0-9][0-9_]*|[xXzZ?]_*)|[bB][ \t]*[01xXzZ?][01xXzZ?_]*|[oO][ \t]*[0-7xXzZ?][0-7xXzZ?_]*|[hH][ \t]*[0-9a-fA-FxXzZ?][0-9a-fA-FxXzZ?_]*)|[0-9][0-9_]*",
++            r"[^()\[\]{}\x22\\\/\r\n]+",
++            r"\\[^ \t\r\n]*",
++            r"(?:[^`\x22\\\/\r\n]|\/[^\/*`\x22\\\r\n])+",
++            "`define\\b",
++            r"(?i)endmodule",
++            r"\w+",
++            r"[^\x00-\x7F]+",
++            r"\p{Greek}+",
++            r"(?:\b|x)y",
++            r"\/\/[^\n]*(\n|$)",
++            "é|€",
++            r"(?m)^\s*#",
++        ];
++        let heads: Vec<String> = (0u32..0x80)
++            .filter_map(char::from_u32)
++            .map(String::from)
++            .chain(["é", "€", "😀", "λ", "Ω", "\u{80}"].map(String::from))
++            .collect();
++        let tails = ["", "a", "*/", "* x */", "\n", "\r\n", " x", "1", "\"", "(", ")", "define", "ndmodule", "/ c\n", "'h1F"];
++        let mut guarded = 0;
++        for pattern in patterns {
++            let Some(words) = regex_first_byte_guard(pattern) else { continue };
++            guarded += 1;
++            let compiled = Regex::new(&format!(r"\A(?:{pattern})")).expect("every listed pattern compiles");
++            assert!(compiled.find("").is_none(), "{pattern:?} is guarded yet matches the empty input");
++            for head in &heads {
++                for tail in tails {
++                    let input = format!("{head}{tail}");
++                    if let Some(found) = compiled.find(&input) {
++                        assert!(found.end() > 0, "{pattern:?} is guarded yet matches empty at the start of {input:?}");
++                        let first = input.as_bytes()[0];
++                        assert!(
++                            words[usize::from(first >> 6)] & (1u64 << (first & 63)) != 0,
++                            "{pattern:?} matches {input:?} but its guard refuses byte {first:#04x}"
++                        );
++                    }
++                }
++            }
++        }
++        assert!(guarded >= 20, "the probe set exercises the guard on most patterns, got {guarded}");
++    }
+ }
