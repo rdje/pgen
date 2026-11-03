@@ -511,6 +511,34 @@ fn regex_token_prefix(pattern: &str) -> Option<RegexTokenPrefix> {
     regex_hir_prefix(&hir)
 }
 
+/// `ENGINE-UNIVERSAL-SERVICES.121` L4 — the first-byte GUARD of one regex terminal: the bytes a NON-EMPTY match of
+/// `pattern` can begin with, as a 256-bit set (bit `b & 63` of word `b >> 6`), or `None` when the guard must not
+/// decide — the pattern can match the empty string, or its first set is not derived (it does not parse here).
+///
+/// The emitted `match_regex_slot` consults the set before the regex engine runs: the slot's regex is compiled ANCHORED
+/// (`\A(?:…)`, PARSE-TERMINATION.7.1) and searched on the input from the parse position (after any layout skip), so a
+/// match's first byte IS the byte under the cursor, and a byte outside the set — or the end of the input, for a pattern
+/// that cannot match empty — is a miss the engine would have reported. Sound by the same argument as every other
+/// consumer of [`regex_token_prefix`]: the byte set over-approximates (a multi-byte class contributes the whole
+/// lead-byte range of each scalar band; a zero-width look is transparent) and nullability over-approximates (a look
+/// counts as possibly empty). The whole-pattern emptiness probe is kept beside the structural one, as the FIRST-set
+/// summary keeps it, so a pattern either analysis says may match empty is never guarded.
+pub(crate) fn regex_first_byte_guard(pattern: &str) -> Option<[u64; 4]> {
+    let prefix = regex_token_prefix(pattern)?;
+    if prefix.nullable {
+        return None;
+    }
+    let compiled = Regex::new(&format!(r"\A(?:{pattern})")).ok()?;
+    if compiled.find("").is_some() {
+        return None;
+    }
+    let mut words = [0u64; 4];
+    for byte in prefix.bytes {
+        words[usize::from(byte >> 6)] |= 1u64 << (byte & 63);
+    }
+    Some(words)
+}
+
 fn regex_hir_prefix(hir: &regex_syntax::hir::Hir) -> Option<RegexTokenPrefix> {
     use regex_syntax::hir::{Class, HirKind};
     match hir.kind() {
@@ -3179,5 +3207,92 @@ mod tests {
         )
         .expect("licensed");
         assert_eq!(after.root, fresh.root, "cache order must not change the guard");
+    }
+
+    fn guard_bytes(pattern: &str) -> Option<BTreeSet<u8>> {
+        regex_first_byte_guard(pattern).map(|words| {
+            (0u8..=255)
+                .filter(|byte| words[usize::from(byte >> 6)] & (1u64 << (byte & 63)) != 0)
+                .collect()
+        })
+    }
+
+    #[test]
+    fn regex_first_byte_guard_is_the_first_set_of_a_pattern_that_cannot_match_empty() {
+        // `ENGINE-UNIVERSAL-SERVICES.121` L4: the hottest terminals of the shipped grammars, by their own shape.
+        assert_eq!(guard_bytes(r"[ \t]+"), Some(BTreeSet::from([b'\t', b' '])), "space_or_tab");
+        assert_eq!(guard_bytes(r"\/\*([^*]|\*+[^*\/])*\*+\/"), Some(BTreeSet::from([b'/'])), "block_comment");
+        assert_eq!(guard_bytes(r"\r?\n"), Some(BTreeSet::from([b'\n', b'\r'])), "an optional head adds its follower");
+        assert_eq!(guard_bytes("`define\\b"), Some(BTreeSet::from([b'`'])), "a trailing look leaves the head");
+        assert_eq!(guard_bytes(r"\bfoo"), Some(BTreeSet::from([b'f'])), "a leading look is transparent");
+        assert_eq!(guard_bytes(r"a|\("), Some(BTreeSet::from([b'(', b'a'])), "an alternation is the union");
+        let identifier = guard_bytes(r"[a-zA-Z_][a-zA-Z0-9_$]*").expect("an identifier is guarded");
+        assert_eq!(identifier.len(), 53, "52 letters and `_`: {identifier:?}");
+        // a non-ASCII class contributes the lead bytes of its scalars, never fewer
+        assert_eq!(guard_bytes("é"), Some(BTreeSet::from([0xC3])));
+        assert!(guard_bytes(r"[^\r\n]+").expect("a negated class is guarded").contains(&0xF0));
+        // the guard never decides a pattern that can match empty, nor one it cannot read
+        for unguarded in [r"\z", r"[a-z]*", "(?:x)?", r"\b", "", "x|", r"(?:[ \t]|\b)", "("] {
+            assert_eq!(guard_bytes(unguarded), None, "{unguarded:?} is decided by the engine");
+        }
+    }
+
+    #[test]
+    fn a_guarded_pattern_matches_only_at_a_byte_of_its_set_and_never_empty() {
+        // `ENGINE-UNIVERSAL-SERVICES.121` L4 — the property the emitted guard relies on, checked against the regex
+        // engine itself (the slot's own compile, `\A(?:…)`): wherever a guarded pattern matches at the start of an
+        // input, the match is non-empty and the input's first byte is in the set — so a byte outside the set, or the
+        // end of the input, is a miss the engine would have reported.
+        let patterns = [
+            r"[ \t]+",
+            r"\/\*([^*]|\*+[^*\/])*\*+\/",
+            r"\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/",
+            r"\r?\n",
+            r"\(",
+            "0*[1-9][0-9]*",
+            r#""([^"\\\r\n]|\\.)*""#,
+            r"[012]\b",
+            r"[a-zA-Z_][a-zA-Z0-9_$]*",
+            r"[0-9][0-9_]*\.[0-9][0-9_]*(?:[eE][+-]?[0-9][0-9_]*)?|[0-9][0-9_]*[eE][+-]?[0-9][0-9_]*|(?:[1-9][0-9_]*[ \t]*)?'[sS]?(?:[dD][ \t]*(?:[0-9][0-9_]*|[xXzZ?]_*)|[bB][ \t]*[01xXzZ?][01xXzZ?_]*|[oO][ \t]*[0-7xXzZ?][0-7xXzZ?_]*|[hH][ \t]*[0-9a-fA-FxXzZ?][0-9a-fA-FxXzZ?_]*)|[0-9][0-9_]*",
+            r"[^()\[\]{}\x22\\\/\r\n]+",
+            r"\\[^ \t\r\n]*",
+            r"(?:[^`\x22\\\/\r\n]|\/[^\/*`\x22\\\r\n])+",
+            "`define\\b",
+            r"(?i)endmodule",
+            r"\w+",
+            r"[^\x00-\x7F]+",
+            r"\p{Greek}+",
+            r"(?:\b|x)y",
+            r"\/\/[^\n]*(\n|$)",
+            "é|€",
+            r"(?m)^\s*#",
+        ];
+        let heads: Vec<String> = (0u32..0x80)
+            .filter_map(char::from_u32)
+            .map(String::from)
+            .chain(["é", "€", "😀", "λ", "Ω", "\u{80}"].map(String::from))
+            .collect();
+        let tails = ["", "a", "*/", "* x */", "\n", "\r\n", " x", "1", "\"", "(", ")", "define", "ndmodule", "/ c\n", "'h1F"];
+        let mut guarded = 0;
+        for pattern in patterns {
+            let Some(words) = regex_first_byte_guard(pattern) else { continue };
+            guarded += 1;
+            let compiled = Regex::new(&format!(r"\A(?:{pattern})")).expect("every listed pattern compiles");
+            assert!(compiled.find("").is_none(), "{pattern:?} is guarded yet matches the empty input");
+            for head in &heads {
+                for tail in tails {
+                    let input = format!("{head}{tail}");
+                    if let Some(found) = compiled.find(&input) {
+                        assert!(found.end() > 0, "{pattern:?} is guarded yet matches empty at the start of {input:?}");
+                        let first = input.as_bytes()[0];
+                        assert!(
+                            words[usize::from(first >> 6)] & (1u64 << (first & 63)) != 0,
+                            "{pattern:?} matches {input:?} but its guard refuses byte {first:#04x}"
+                        );
+                    }
+                }
+            }
+        }
+        assert!(guarded >= 20, "the probe set exercises the guard on most patterns, got {guarded}");
     }
 }

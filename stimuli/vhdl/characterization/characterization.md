@@ -24,14 +24,14 @@ Per-file parse via `parseability_probe --parse vhdl <file> `, timeout 60s, 8-way
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| parse binary | `rust/target/release/parseability_probe` | `14323e77c004892c0c332ad97d20743431c5d167bef1514f2650d5d0a9ea8a3c` |
+| parse binary | `rust/target/release/parseability_probe` | `f873ebba3fec0580f4775ad55151b0e30b0493b7efd35e2cd88f0371a97e09fb` |
 | grammar | `grammars/vhdl.ebnf` | `5bd5a096926703ee6033b3cea352212860df38379e9c2ac06200cbcce998081b` |
 | grammar raw ast | `grammars/vhdl.ebnf` | `b561581f0f37e70ecf138b4ebbee25162f8f4c803543f2c260c7d582e39e8031` |
-| generated parser | `generated/vhdl_parser.rs` | `d1755e998e37aa5d187d6d42721678d418b67832abb6fa8517fc69ac2c3f3ea4` |
+| generated parser | `generated/vhdl_parser.rs` | `82f0f728345e82f8a5862e8c8f2e33e88e126100e22a3718ff9832c8baeb22b4` |
 | results (output) | `stimuli/vhdl/characterization/results.tsv` | `0211dcec87a4b5704b3d8c507c4b3f899412b5e0e8514986158a3f029de87f77` |
 | positions (output) | `stimuli/vhdl/characterization/positions.tsv` | `07fd90c163597ce3ed111ef210a4112a168656c26da3b77ee1eca9e80b29d59a` |
 
-Measured at `HEAD` = `9edb86224+dirty` (2026-10-27).
+Measured at `HEAD` = `44a128150+dirty` (2026-11-02).
 
 ## Measurement parameters (BINDING — the next run is held to them)
 
@@ -65,7 +65,7 @@ Measured at `HEAD` = `9edb86224+dirty` (2026-10-27).
 | **not** re-confirmed (cap `64`) | 0 |
 | completed within 2x of the 60s deadline | 0 |
 
-Slowest completing file: `0.08` s — `stimuli/vhdl/subs/ghdl/testsuite/gna/issue2051/repro.vhdl`.
+Slowest completing file: `0.06` s — `stimuli/vhdl/subs/ghdl/testsuite/gna/issue2051/repro.vhdl`.
 
 ## Totals
 

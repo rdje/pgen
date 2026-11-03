@@ -6452,3 +6452,37 @@ asserting it is affordable; (d) state the honest bound: this closes the *reporti
   change (a collation, tool or version difference would surface there first; `.120`(a) stays at cadence, `.120`(b) /
   `.119`(c) stand). `abda418fa` (`-0054`, docs only) and this record were committed after run 12's export and wait for
   run 13 before the next push.
+
+### `.123` — `regenerate_generated_parsers` is not restartable: `regex_parser_bootstrap` writes a feature-less `ast_pipeline` onto the path `.24` slice 2 gave to ONE rule, so a re-run after the annotation pair is fresh runs the under-featured binary and REFUSES (`todo`, opened 2026-11-03 by `ENGINE-UNIVERSAL-SERVICES.121` L4's resume, which hit it)
+
+- **What happened, in one run.** `.121` L4's resume chain was stopped through its guard ~1 min into
+  `make -C rust regenerate_generated_parsers` (a budget correction), after that run had refreshed the EBNF frontend
+  binary, `generated/regex.json` and the annotation pair. The relaunch failed in 10 s:
+  ``Error: REFUSED: semantic annotation '@whitespace_sensitive: true' needs the generated annotation backend, but this binary was built WITHOUT `--features generated_parsers` ``
+  at `make regex_parser` (`rust/target/svpp93/l4/regenerate_failed_restart.log`).
+- **WHERE, measured.** `regex_parser_bootstrap`'s `ebnf.rs`-present branch verifies the seed with
+  `cargo build --features ebnf_dual_run --bin ast_pipeline` (`rust/Makefile` line 1013; the seed branch's Step A and its
+  rebuild, lines 999 and 1009, do the same). Cargo uplifts that build to `rust/target/debug/ast_pipeline`, the path whose
+  rule (`$(RUST_AST_PIPELINE)`, line 267) `.24` slice 2 declared the OWNER with the FULL feature set. The mtimes at the
+  refusal (`/usr/bin/stat`): the binary `18:34:00` (the verify build), its rule's prerequisites older — the sources
+  `18:30:54`, `semantic_annotation_parser.rs` `18:33:32`, `return_annotation_parser.rs` `18:33:33` — so Make holds the
+  feature-less binary fresh and `regex_parser` runs it.
+- **WHY a normal run escapes.** Only by a cascade: when a source is newer than the EBNF frontend binary, Step D rebuilds the
+  frontend (`rust/target/svpp93/l4/regenerate_restore.log` line 12336), which re-derives the annotation JSONs (24668) and
+  parsers (25085 / 25093), which are then newer than the verify build, so `$(RUST_AST_PIPELINE)` rebuilds with full
+  features (25098) before the regex parser is generated (327964). A run with nothing newer than the frontend — an
+  interrupted run's relaunch, and by the same mechanism a plain back-to-back re-run — has no cascade.
+- **Workaround used (not the fix):** `touch rust/src/ast_pipeline/first_set.rs` (content unchanged) restores the cascade.
+- **Owed.** (a) RED: two back-to-back `regenerate_generated_parsers` runs on a clean tree, the second refusing as above (the
+  plain re-run is predicted, not yet observed). (b) The fix keeps `.24`'s invariant whole: every feature-less build in
+  `regex_parser_bootstrap` goes to the frontend's own target dir (`--target-dir target/ebnf_frontend_build`, the
+  `$(RUST_EBNF_FRONTEND_BIN)` recipe's exact feature set) and Steps B / C run `$(RUST_EBNF_FRONTEND_BIN)`, so
+  `rust/target/debug/ast_pipeline` is written by its one rule only; census every other recipe that builds
+  `--bin ast_pipeline` without `--target-dir`. (c) GREEN: the same two runs, both rc 0, and the cold-clone path (an
+  export without `generated/`) still seeds.
+
+**ROUTING EVIDENCE** (`ROUTING-EVIDENCE` doctrine) — opened here from `ENGINE-UNIVERSAL-SERVICES.121` L4, whose slice did
+not cause it: the refusal fired on HEAD's own Makefile with only the binary's mtime ordering changed. It does not depend on
+the patch under test (the two edited files are generator sources, both older than the binary) or on a grammar family:
+the first family Step D generates (regex) refused because the binary lacks the annotation backend, so every
+non-bootstrap grammar with a semantic annotation would refuse the same way. This is the build flow's defect.

@@ -22902,7 +22902,7 @@ cross) and a new blocking doctrine.
 - **Outside the SystemVerilog family: NOT MEASURED, and why.** A family-neutral synthetic (`rust/target/sv45/synth/lookahead_guard.ebnf`: `start := guarded | plain`, `guarded := &( item comma item ) list`) lints and interprets (`a,b` → `accepted=true`), but `--report-certificate-coverage` refuses it — `certificate-coverage: no generated parser is registered for grammar 'lookahead_guard'` — so the certificate cannot be asked of a grammar that has no registered parser. The mechanism sits in the planner (`rust/src/ast_pipeline/stimuli_generator.rs`), which has no per-family code; the four measured customers are all SystemVerilog's.
 - **The ask.** When a witness target's rule begins with a positive lookahead, plan the body so the lookahead holds: force the quantifier sites the lookahead's own sequence names (two leading path segments here; a `solve` item there), or fall back to the rule's literal hint when one is declared. RED-first on a synthetic grammar with a registered scratch parser; then the SV tolerant base should read `UNKNOWN=5` (the five residuals `sv_2023` shares) at seeds 0 / 7 / 42.
 
-### ⛔ `.121` — `todo` (✅ **L1 + L2 DONE 2026-10-27, `PGEN-ENGINE-UNIVERSAL-SERVICES-0198`** — the regex per call site and the cheap failure path, every grammar's emission, scratch-evidenced; the pipeline lane re-derived on it with BOTH pinned probes rebuilt — this heading said the release probe stayed untouched; the parse-cost ratchet needed it rebuilt in that same commit, corrected forward by `PGEN-ENGINE-UNIVERSAL-SERVICES-0199`; ✅ **L0 DONE 2026-10-27, `PGEN-ENGINE-UNIVERSAL-SERVICES-0199`** — the expander's item loop enters the fused twin under `parse()`'s own predicate (the chain's debug whole-pipeline clock does not resolve L0 (tree 107.75 / 113.96 → 75.52 / 80.34 → 90.64 / 79.39 s user, while the stage reader L0 cannot touch read 86.16 / 85.69 → 63.38 / 63.95 → 71.29 / 70.18 s — the instrument's noise is above L0's share); the RELEASE clock on the two pinned probes of one build profile (`0f689f8afb22` = B1, `14323e77c004` = L0, five runs each at a quiet host): tree 7.46–7.79 s → 6.94–7.50 s user, the stage control 6.40–6.71 → 6.65–6.78 s, the svpp phase being ~1.3 s of that pipeline; the DIRECT witness, `sample` over the whole preprocessing phase: under B1 the svpp parser's 1,166 sampled frames carry 0 `cascade_<rule>` frames (the protocol graph only), under L0 the 1,201 frames carry 184 `cascade_<rule>` frames — the fused twin runs on the expander's path), the digest cascade run again; ⏭ L3 measured on the result; ROUTED — ENGINE (generated-parser runtime) tier; opened 2026-10-21 by `SVPP-EXPANSION.9.3`(d) part 2, `PGEN-SVPP-EXPANSION-0059`) — **THE GENERATED PARSER'S PER-CALL OVERHEAD: ~1 µs per rule entry in the debug build, ~0.12 µs in release, at ten rule entries per input byte — measured on two grammars, it is the engine's, not a grammar's**
+### ⛔ `.121` — `todo` (✅ **L1 + L2 DONE 2026-10-27, `PGEN-ENGINE-UNIVERSAL-SERVICES-0198`** — the regex per call site and the cheap failure path, every grammar's emission, scratch-evidenced; the pipeline lane re-derived on it with BOTH pinned probes rebuilt — this heading said the release probe stayed untouched; the parse-cost ratchet needed it rebuilt in that same commit, corrected forward by `PGEN-ENGINE-UNIVERSAL-SERVICES-0199`; ✅ **L0 DONE 2026-10-27, `PGEN-ENGINE-UNIVERSAL-SERVICES-0199`** — the expander's item loop enters the fused twin under `parse()`'s own predicate (the chain's debug whole-pipeline clock does not resolve L0 (tree 107.75 / 113.96 → 75.52 / 80.34 → 90.64 / 79.39 s user, while the stage reader L0 cannot touch read 86.16 / 85.69 → 63.38 / 63.95 → 71.29 / 70.18 s — the instrument's noise is above L0's share); the RELEASE clock on the two pinned probes of one build profile (`0f689f8afb22` = B1, `14323e77c004` = L0, five runs each at a quiet host): tree 7.46–7.79 s → 6.94–7.50 s user, the stage control 6.40–6.71 → 6.65–6.78 s, the svpp phase being ~1.3 s of that pipeline; the DIRECT witness, `sample` over the whole preprocessing phase: under B1 the svpp parser's 1,166 sampled frames carry 0 `cascade_<rule>` frames (the protocol graph only), under L0 the 1,201 frames carry 184 `cascade_<rule>` frames — the fused twin runs on the expander's path), the digest cascade run again; 📐 L3 MEASURED and NOT built, `-0200` (parked on its measurement — the leaf's one open lever); ✅ **L4 DONE 2026-11-03, `PGEN-ENGINE-UNIVERSAL-SERVICES-0202`** — the regex slot's first-byte guard in every grammar's emission, every identity reading unmoved, the svpp parse −25 % (debug) / −28 % (release) on the pinned pair with the control row flat; ROUTED — ENGINE (generated-parser runtime) tier; opened 2026-10-21 by `SVPP-EXPANSION.9.3`(d) part 2, `PGEN-SVPP-EXPANSION-0059`) — **THE GENERATED PARSER'S PER-CALL OVERHEAD: ~1 µs per rule entry in the debug build, ~0.12 µs in release, at ten rule entries per input byte — measured on two grammars, it is the engine's, not a grammar's**
 
 - **Measured (the scratch debug probe built from `c75f3748f`, `--dump-rule-entry-counts-json`; `rust/target/svpp93/rc_svpp.json`, `rc_sv.json`).** The `systemverilog_preprocessor` grammar over `stimuli/sv/uvm/uvm-core-2020.3.1/src/base/uvm_component.svh` (122,681 bytes, 3,780 lines): **1,245,191 rule entries = 10.1 per byte**, the top three `space_or_tab` 282,156 / `block_comment` 275,805 / `inline_trivia` 219,003 (`inline_trivia := (space_or_tab | block_comment)*` is entered at every lexeme boundary of a text run — 58 entries per line), then every `kw_*` directive keyword at 13,493 – 17,274 each (one attempt per item per alternative); `time` → **1.19 s user (debug), 0.148 s (the release probe `cce7d537f2d3`)** = **0.96 µs / 0.12 µs per rule entry**, 9.7 µs / 1.2 µs per byte. The `systemverilog` grammar over `stimuli/sv/subs/Cores-VeeR-EL2/design/dec/el2_dec.sv` under the lane's own context (22,040 bytes): **235,887 entries = 10.7 per byte**, 0.356 s user (debug) = 1.5 µs per entry (the preprocess included). The same engine, the same cost class on both grammars: a line-oriented directive grammar spends what the full SystemVerilog grammar spends, per byte, because the cost is per rule ENTRY — `rust/src/.../generated/systemverilog_preprocessor_parser.rs` `parse_<rule>` enters the recursion guard, bumps an atomic counter, tests the coverage flag, tests the trace set, pushes a semantic rule context and goes through `memoized_call` before a terminal rule's one regex match (`parse_space_or_tab`, lines 173901 ff.).
 - **What it costs where it is felt.** The expander over the svpp AST (`SVPP-EXPANSION.9.3`) parses every file of a compilation unit with this grammar before expanding it; the stage's line loop read the same bytes at 0.07 µs per byte (9 ms vs 1,419 ms on the file above, both debug). The pipeline lane's first reading under the tree (sv_2017, 2026-10-21, the pinned DEBUG probe by design): the per-file time summed over the corpus **69,808 s against the tracked 6,318 s — 11.0×** — 1.1× – 1.5× on suites without unit predecessors (iverilog 1.2×, sv2v 1.2×, verilator 1.5×) and **15.6× on opentitan (median 11.4 s per row), 17.6× on uvm-core (28 s)**, where every row re-reads its 174-file UVM unit; the release probe reads that unit in 4.7 s (27 ms per file), the debug probe in 31 s.
@@ -23098,7 +23098,7 @@ cross) and a new blocking doctrine.
   entry said the pinned release probe stayed untouched; it was rebuilt in that commit for the parse-cost ratchet (the record's
   verification paragraph and its checklist said so correctly). **What this leaves:** the `1.0.10` ceremony (the svpp lane's TREE readings were re-read on the rebuilt pinned debug probe on 2026-10-28, `PGEN-SVPP-EXPANSION-0069`: the per-file seconds summed over the 16,336 rows 69,808 / 55,687 / 57,663 s → 37,586 / 28,754 / 29,984 s (−46 % / −48 % / −48 %), verdicts unchanged but for recorded slices).
 - **📐 L3 MEASURED on the L0 result, 2026-10-27 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0200`; docs only) — and NOT written, by that measurement.** `rust/target/svpp93/l3/measure_l3.sh`, the pinned release probe `14323e77c004` (the L0 tree), the protocol graph forced by `PGEN_REPORT_MEMO_STATS=1` (the predicate's fourth clause), `--dump-rule-entry-counts-json`, one-terminal rules read off the raw AST (`generated/<grammar>.json`: a body of one `regex` or `quoted_string`, annotations allowed): the svpp grammar has 32 such rules of 223 and they take **9,483,131 of the 19,500,487 entries (48.6 %)** of the 1.9 MB `uvm_pkg_all_v2020_3_1_nodpi.svh` parse — `space_or_tab` 4,499,263, `block_comment` 4,022,053, `macro_block_comment_line` 385,287, `text_string` / `text_line_comment` / `text_escaped_identifier` 101,552 each; the SystemVerilog grammar has 7 of 1,721 and they take **119,210 of 10,950,871 entries (1.1 %)** of the lane's largest accepted file (`Surelog/tests/BlackBePipeInt/dut.sv`, 669 KB: `line_comment` / `block_comment` 50,779 each, `unsigned_number` 17,652); the memo-stats report's top rules by memo KEYS are `directive_keyword` and fourteen `kw_*` rules at 141,234 keys each, every one-terminal rule below them — so their 9.5 M entries fall on far fewer positions and most are HITS, and on the protocol graph a hit costs a hash, two probes and a node replay where re-matching `[ \t]+` costs a byte test; the sampled self time of the svpp protocol-graph parse thread (`sample`, 763 leaf samples): the regex engine 32.6 %, hash / memo 13.4 %, alloc / memmove 9.3 %. **The ceiling:** L3 removes the memo round trip of the one-terminal entries only, at most their share of the hash / memo class — about 48.6 % × 13.4 % ≈ **6.5 % of the svpp parse ON THE PROTOCOL GRAPH** and ≈ 0.1 % on SystemVerilog — and since L0 the protocol graph serves only the instrumented consumers (a trace logger, coverage, an observed counter, the memo-stats report): the expander, the probe and every embedding run the fused twin, which has no round trip to skip. A regeneration plus the digest cascade (~6 h of host time per emission change) is not bought by a ≤ 6.5 % saving on the diagnostic path; L3 stays as written, un-built, until a consumer on the protocol graph is measured to need it.
-- **🔄 L4 `in progress` (MEASURED, BUILT and partly verified in scratch 2026-11-02, PARKED before its digest cascade at the director's pause — `PGEN-ENGINE-UNIVERSAL-SERVICES-0201`, the bullet below) — the terminal FIRST-BYTE guard (the lever the L3 measurement surfaced; pays on BOTH graphs).** The same 9.5 M one-terminal entries pay the regex engine on the twin as on the protocol graph (the engine is 32.6 % of the protocol-graph self time here and was 24.2 % of the twin's in `-0198`'s classes), and almost all of them fail: `block_comment` is tried 4.0 M times in a 1.9 MB file that holds a few thousand `/*`, `space_or_tab` 4.5 M times. A rule whose terminal cannot start with the byte under the cursor (a regex whose first set is a literal or a class — `/` for `block_comment`, space / tab for `space_or_tab`) can fail before the frame, the memo and the regex are touched, in the emission every grammar gets (ENGINE tier, ZERO grammar bytes): the generator derives the first set from the pattern's leading literal / class where that is decidable and emits the byte test ahead of `match_regex_slot`; where it is not decidable the site is emitted as today. OWES, measured first: the FAIL share per one-terminal rule on both grammars (the entry dump counts entries, the memo report counts keys — a per-rule fail counter on the scratch probe), the first-set derivation's coverage over the 32 + 7 patterns, then RED-first, the twin's and the protocol graph's clocks on the two pinned probes of one build profile with the stage control (`rust/target/svpp93/l0/clock_release.sh`), the raw lanes and AST sweeps `moved=0`, the ratchet and the cascade.
+- **✅ L4 DONE 2026-11-03 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0202`, the LANDED bullet below; measured and built in scratch 2026-11-02 and parked before its digest cascade at the director's pause, `PGEN-ENGINE-UNIVERSAL-SERVICES-0201`) — the terminal FIRST-BYTE guard (the lever the L3 measurement surfaced; pays on BOTH graphs).** The same 9.5 M one-terminal entries pay the regex engine on the twin as on the protocol graph (the engine is 32.6 % of the protocol-graph self time here and was 24.2 % of the twin's in `-0198`'s classes), and almost all of them fail: `block_comment` is tried 4.0 M times in a 1.9 MB file that holds a few thousand `/*`, `space_or_tab` 4.5 M times. A rule whose terminal cannot start with the byte under the cursor (a regex whose first set is a literal or a class — `/` for `block_comment`, space / tab for `space_or_tab`) can fail before the frame, the memo and the regex are touched, in the emission every grammar gets (ENGINE tier, ZERO grammar bytes): the generator derives the first set from the pattern's leading literal / class where that is decidable and emits the byte test ahead of `match_regex_slot`; where it is not decidable the site is emitted as today. OWES, measured first: the FAIL share per one-terminal rule on both grammars (the entry dump counts entries, the memo report counts keys — a per-rule fail counter on the scratch probe), the first-set derivation's coverage over the 32 + 7 patterns, then RED-first, the twin's and the protocol graph's clocks on the two pinned probes of one build profile with the stage control (`rust/target/svpp93/l0/clock_release.sh`), the raw lanes and AST sweeps `moved=0`, the ratchet and the cascade.
 - **📐🔄 L4 MEASURED and BUILT in scratch, 2026-11-02 — PARKED before its digest cascade (`PGEN-ENGINE-UNIVERSAL-SERVICES-0201`; docs only — the code is the tracked patch, NOT in `rust/src`).**
   **The fail share, measured first as owed** (`docs/tasks/artifacts/engine_universal_services/l4_first_byte_guard/agg_trace.py`:
   the pinned release probe `14323e77c004`'s PROTOCOL-graph trace at `PGEN_TRACE_VERBOSITY=medium`, piped, every `Regex '…'`
@@ -23150,6 +23150,82 @@ cross) and a new blocking doctrine.
   (checked to re-apply cleanly on this commit's parent), copy the two patched files to `rust/target/svpp93/l4/after/`
   (the chain refuses to start unless `rust/src` equals them), then `chain_l4.sh` → `chain_cascade.sh` → the quiet-host
   clocks → the leaf's acceptance checklist, the books, the commit.
+- **✅ L4 LANDED 2026-11-03 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0202`) — resumed on a quiet host, the director having paused the other projects' sessions for the window.**
+  The tracked patch re-applied (`git apply docs/tasks/artifacts/engine_universal_services/l4_first_byte_guard/l4_first_byte_guard.patch`,
+  `rust/src` byte-equal to `rust/target/svpp93/l4/after/`, which the chain checks before it starts);
+  `rust/target/svpp93/l4/chain_l4_resume.sh` under the guard (budget 12,288 MB — derived `min(max peak × 1.2, half RAM)` —
+  timeout 36,000 s; `status=completed exit=0`, 12,767 s, `peak_tree_rss=12278MB`), every step capped by `timeout`.
+  **Launches:** the first was stopped through its GUARD (budget correction 16,384 → the derived 12,288; I first signalled the
+  harness wrapper, which left the guard running, then the guard itself); the second refused in 10 s at `make regex_parser`
+  — `REFUSED: … this binary was built WITHOUT --features generated_parsers` — the build flow's restartability defect,
+  NOT this slice's (the refusal fires on HEAD's Makefile by mtime order alone): **`CI-PARITY-GATE-ROT.123` OPENED** by this
+  commit with its WHERE, the owed RED / fix / GREEN and its routing evidence; worked around by `touch rust/src/ast_pipeline/first_set.rs`
+  (content unchanged), which restores the cascade that rebuilds `ast_pipeline` with full features; the third ran whole.
+  - **Regenerate rc 0** (505 s); the emitted table read off the ten regenerated parsers is `-0201`'s exactly — slots guarded / total
+    svpp 85 / 86, SystemVerilog 356 / 359, VHDL 105 / 105, `rtl_frontend` 47 / 47, `semantic_annotation` 21 / 23, json 13 / 13,
+    `return_annotation` 4 / 6, `rtl_const_expr` 3 / 4, no table in the regex and scratch parsers (no regex terminal).
+  - **Lib suite** `ok. 1414 passed; 0 failed; 30 ignored; 0 measured; 0 filtered out` (130.91 s); `cargo clippy --lib` 0 errors
+    (86,599 warnings, the tree's standing count); `make clippy_on_rust_change` ✅ (`Generated-parser clippy stage: pass`);
+    `ast_shape_contract_gate` rc 0 (`✅ AST-shape contract gate passed.`); `generated_reproducibility_gate` rc 0 —
+    `TIER 2 OK — every checked artifact is what HEAD produces`, the stale baseline RECORDED by the gate itself
+    (`rust/test_data/grammar_quality/generated_reproducibility_v0.json`).
+  - **The digest cascade** (`rust/target/svpp93/l4/chain_cascade.sh`, 19:01:17 → 22:06:50, 11,133 s): the old pinned pair kept as
+    `rust/target/svpp93/l4/cascade/{debug,release}_probe_before`; the pinned DEBUG probe rebuilt `e68250c42f9b` → **`f72a98f806a2`**;
+    the three preprocess→parse readings (jobs 6, timeout 600 s; 41 / 46 / 54 min, against L0's 59 / 56 / 80) IDENTICAL —
+    sv_2017 `fail=3136 pass=12707 pp_fail=493`, sv_2023 `fail=3095 pass=12748 pp_fail=493`, sv_2023_tolerant
+    `fail=3077 pass=12766 pp_fail=493`, each `moved 0 (only_prev 0 only_new 0)` against the dumps it replaced; the lane's
+    surfaces re-published (`PIPELINE-READJUDICATION: rows=6724 missing_lane_rows=0`); the pinned RELEASE probe rebuilt
+    `14323e77c004` → **`f873ebba3fec`**; the LR-family share re-derived, 2.633 % (25,748,896 of 978,075,732 entries over 16,336
+    files), unchanged, its identity re-keyed; the parse-cost baseline promoted (`make sv_parse_cost_rebaseline` rc 0 — the
+    BINDING metric unchanged; the ADVISORY floor-adjusted wall clock 31,169 ms → 30,562 ms, −1.9 %, within the ±50 % band);
+    the SystemVerilog identity re-key, A = `14323e77c004`, B = `f873ebba3fec`: the four raw lanes re-run (sv `16336 parsed —
+    pass=10022 fail=6314`, sv2023 `pass=10048 fail=6288`, sv2005 `2943 parsed — pass=2548 fail=395`, vhdl `13720 parsed —
+    pass=4370 fail=9350`), `REKEY-MOVERS: IDENTICAL` on all six dumps with positions, VHDL `moved=0 position_or_origin_moved=0`,
+    the AST identity sweeps `ast_moved=0 verdict_moved=0` on sv_2017 (10,022 accepted), sv_2023 (10,048) and verilog_2005
+    (2,548), adjudication `match=6313 unexplained=0` / sv2023 `match=6305` / v2005 `match=2691`, `PASS2: unchanged` and the
+    three manifests byte-identical, the sv_2023 census `both_pass=10022 2023_only_pass=26 2017_only_pass=0 population_breaches=0`,
+    the dark, provenance, keyword, rejects and intended-invalid censuses re-published, the verdict-coverage tuple unchanged
+    (`11583/2943/1810/1101/0`), `report_family_status --check-all` OK; the gates `PIPELINE-LANE-CURRENCY: OK`,
+    `parse-cost-ratchet: OK`, `corpus-key-integrity: OK`, `IDENTITY-CARRIERS: OK (live=19 frozen=7 rows_equal=98 notes=4 not_evaluated=0)`,
+    `sv-corpus-denominator: OK`, `family-status: OK`.
+  - **Rule entries unchanged:** `uvm_component.svh` under the old and the rebuilt pinned debug probe, `--dump-rule-entry-counts-json`:
+    1,245,191 before, 1,245,191 after, every rule's count identical — the guard decides misses earlier, it does not change
+    which rules are entered.
+  - **The clocks** (`rust/target/svpp93/l4/clock_l4_pinned2.sh`, under the guard, 166 s, peak 4,851 MB; load 2.98 → 3.33,
+    no foreign cargo / rustc; B0 = the pinned probes before, B1 = the pinned probes rebuilt, ONE build profile per row, five
+    interleaved runs, `user` s):
+
+    | row | B0 | B1 |
+    |---|---|---|
+    | debug svpp bare `uvm_component.svh` (123 KB) | 0.64 0.62 0.61 0.63 0.62 | 0.47 0.47 0.47 0.47 0.47 |
+    | release svpp bare `uvm_pkg_all_v2020_3_1_nodpi.svh` (1.9 MB) | 0.79 0.79 0.77 0.80 0.78 | 0.58 0.56 0.56 0.56 0.56 |
+    | release SV `sv_2017` bare `Surelog/tests/BlackBePipeInt/dut.sv` (669 KB, accepted) | 0.93 0.93 0.93 0.92 0.93 | 0.91 0.91 0.90 0.91 0.90 |
+    | release SV `sv_2017` bare `pinmux_reg_top.sv` (1.2 MB, REJECTED at byte 251) | 2.57 2.58 2.56 2.59 2.58 | 2.53 2.57 2.54 2.52 2.52 |
+    | release tree pipeline, the 1.9 MB file | 6.50 6.51 6.44 6.46 6.49 | 6.15 6.19 6.15 6.17 6.20 |
+    | CONTROL: release regex grammar, 4.35 MB (no regex slot ⇒ no L4 code) | 0.85 0.84 0.84 0.84 0.84 | 0.84 0.84 0.85 0.84 0.83 |
+
+    The control did not move, so the other rows are read: svpp −25 % (debug) and −28 % (release), the accepted SystemVerilog
+    file −2 %, the tree pipeline −5 %. Every verdict the same on both probes. The sampler (`/usr/bin/sample <name> 8 1 -wait`
+    armed before the launch; `rust/target/svpp93/e121/shares.py`, the `-0197` classes, the worker thread the denominator):
+    svpp regex engine **33.2 % → 14.0 %** (171 of 515 → 57 of 408 worker samples), SystemVerilog `dut.sv` 2.1 % → 0.7 %.
+  - **The first clock run was void, three defects of my scratch script** (`clock_l4_pinned.sh`, run as the chain's step 6):
+    every cell empty — `u()` redirected the probe's stderr inside `/usr/bin/time`'s braces, which discards time's own report
+    too (one stderr); the SystemVerilog verdict empty — the grep looked for `passed|failed` and `pinmux_reg_top.sv` prints
+    `parse_full rejected`; one sampler file without a worker thread — `sample <pid>` attached after the 0.6 s parse ended.
+    Fixed in `clock_l4_pinned2.sh` (the probe's output redirected by an exec'ing `sh`, so time's report alone reaches `awk`;
+    `sample <name> -wait` armed first, `-0198`'s method) and re-run on the same quiet host; the void log is kept beside it.
+  - ⛔ **A published row corrected forward.** `-0198`'s clock table (this leaf's L1 + L2 record and the main book's *Inside the
+    Parser* page) and its sentence read *"the SystemVerilog release parse of the 1.2 MB file went from 7.8 s to 4.8 s"*. That
+    file is REJECTED by a bare parse on every probe of the record (`0f689f8afb22`, `14323e77c004`, `f873ebba3fec`:
+    `parse_full rejected … position 251`, the start of `module pinmux_reg_top`, whose body uses `prim_assert.sv`'s macros; the
+    raw lane's tracked `fail` row): the row timed the parser's work up to its backtrack, not an accepted parse. The page now
+    says so beside the row, and L4's clock reads an accepted file next to it.
+  - ⚠️ **A guard near-miss, recorded in `OPS-MEMSAFE.4`.** The sv_2017 reading's own lane guard (`guard.5220.marker`) peaked
+    at **12,244 MB of its 12,288 MB budget** (44 MB of headroom; the sv_2023 and tolerant readings 9,236 / 10,104 MB), at the
+    jobs 6 every cascade uses, while L0's whole cascade peaked at 8,551 MB with the same settings — `run_pipeline_lane.sh`'s
+    tracked default is jobs 8.
+  - **Neutrality:** ENGINE tier, zero grammar bytes; every grammar with a regex terminal got its table from the same
+    derivation, and the control row is the grammar without one.
 
 
 #### Acceptance Checklist (enforced) — `.121` L0 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0199`)
@@ -23174,6 +23250,47 @@ cross) and a new blocking doctrine.
   book's *Inside the Parser* page; `SVPP-EXPANSION.9.3`(d)'s cost sentence; `docs/TASK_TREE.md`; `MEMORY.md`; `CHANGES.md`
   (with the forward correction); `DEVELOPMENT_NOTES.md`; the cascade's re-published surfaces.
 - [x] **NEUTRALITY TIER** — N/A: no capability added; an engine entry a family consumer calls.
+
+#### Acceptance Checklist (enforced) — `.121` L4 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0202`)
+- [x] **REPRODUCE / ISSUE** — the regex engine was the largest self-time class of the svpp parse (32.6 % of the protocol graph's,
+  24.2 % of the twin's in `-0198`'s classes) and the trace showed what it was doing: 91.5 % of the svpp grammar's regex attempts
+  on `uvm_component.svh` and 96.8 % of SystemVerilog's on `top_earlgrey.sv` FAIL (`agg_trace.py`, the pinned release probe's
+  protocol-graph trace, `-0201`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — every regex call of every generated parser goes through the emitted `match_regex_slot`, which
+  ran the compiled pattern (`Regex::find` over the haystack) on every attempt, even where the byte under the cursor cannot
+  begin any match: `space_or_tab` (`[ \t]+`) was tried 4.5 M times and `block_comment` (`/` first) 4.0 M times on the 1.9 MB
+  file. Nothing in the emission knew a pattern's first bytes, though the shared FIRST-set analysis's `regex_token_prefix`
+  (`rust/src/ast_pipeline/first_set.rs`) already derived them for the dispatch prune guard.
+- [x] **FIX** — ENGINE tier, zero grammar bytes: `regex_first_byte_guard` (`first_set.rs`) derives per pattern the 256-bit set of
+  bytes a NON-EMPTY match can begin with (`None` where the pattern can match empty — `regex_token_prefix`'s nullability plus
+  the whole-pattern emptiness probe — or does not parse); the generator (`ast_based_generator.rs`) emits it per slot as
+  `PGEN_REGEX_FIRST_BYTES` and `regex_slot_cannot_start`, consulted in `match_regex_slot` after the layout skip and before the
+  engine; a refused byte takes the engine miss's own path. Why no lower tier: no grammar directive can name a regex engine's
+  entry, and the set is a fact of the pattern every grammar already writes.
+- [x] **ADDRESSED (verified)** — the clocks on the pinned pair of one build profile, quiet host, five interleaved runs, with a
+  control row the change cannot touch: svpp debug 0.61–0.64 → 0.47 s (−25 %), svpp release 1.9 MB 0.77–0.80 → 0.56–0.58 s
+  (−28 %), SystemVerilog `dut.sv` 0.92–0.93 → 0.90–0.91 s (−2 %), the tree pipeline 6.44–6.51 → 6.15–6.20 s (−5 %), the
+  CONTROL (regex grammar, 4.35 MB, no slot) 0.84–0.85 → 0.83–0.85 s; the sampler's svpp regex class 33.2 % → 14.0 %; the
+  share the guard refuses, joined from the trace and the EMITTED table, `refused_by_guard=686807` of 750,998 svpp failures
+  (91.5 %) and 372,827 of 394,794 SystemVerilog ones (94.4 %) (`guard_share.py`, `-0201`); RED → GREEN on the parent
+  generator (`-0201`: `FAILED. 0 passed; 1 failed` → `ok. 5 passed; 0 failed`), including the soundness property against
+  the regex engine itself (23 patterns × 134 heads × 15 tails).
+- [x] **NO REGRESSION** — the full lib suite `ok. 1414 passed; 0 failed; 30 ignored; 0 measured; 0 filtered out`; clippy 0
+  errors (86,599 warnings, the standing count), `make clippy_on_rust_change` ✅; `ast_shape_contract_gate` rc 0; the
+  reproducibility gate `TIER 2 OK`, baseline recorded; the rule-entry counts 1,245,191 = 1,245,191, every rule identical; the
+  cascade: the three preprocess→parse readings each `moved 0 (only_prev 0 only_new 0)`, `REKEY-MOVERS: IDENTICAL` on all six
+  dumps with positions, VHDL `moved=0 position_or_origin_moved=0`, `ast_moved=0 verdict_moved=0` on sv_2017 / sv_2023 /
+  verilog_2005, adjudication `unexplained=0` on all three lanes and the manifests byte-identical across two passes, the
+  coverage tuple `11583/2943/1810/1101/0` unchanged, the parse-cost ratchet's BINDING metric unchanged (ADVISORY −1.9 %),
+  and `PIPELINE-LANE-CURRENCY`, `parse-cost-ratchet`, `corpus-key-integrity`, `IDENTITY-CARRIERS`, `sv-corpus-denominator`,
+  `family-status` all OK; every verdict of the clock rows the same on both probes.
+- [x] **LOCKSTEP** — the main book's *Inside the Parser* page (the L4 clock, and the `-0198` row corrected forward) and its
+  glossary (the first-byte guard's status; *pinned-pair clock* and *control row* defined); `docs/TASK_TREE.md`; `MEMORY.md`;
+  `CHANGES.md`; `DEVELOPMENT_NOTES.md`; `CI-PARITY-GATE-ROT.123` opened; `OPS-MEMSAFE.4`'s near-miss row; the cascade's
+  re-published surfaces (the parse-cost advisory / cost / family share, the censuses, the characterization pages, the store-gate
+  cache, the reproducibility baseline). No parser book changes: no grammar or family behaviour moved.
+- [x] **NEUTRALITY TIER** — ENGINE: one derivation in the shared FIRST-set analysis and one emitted table, the same for every
+  grammar; no family code, no grammar byte.
 
 ### ⛔ `.122` — `todo` (ROUTED — ENGINE (`RecursionGuard`) tier; opened 2026-10-27 by `.121`, `PGEN-ENGINE-UNIVERSAL-SERVICES-0198`) — the recursion guard's cycle check scans the whole id stack on EVERY rule entry: Θ(depth) per entry, Θ(depth²) per deep parse
 

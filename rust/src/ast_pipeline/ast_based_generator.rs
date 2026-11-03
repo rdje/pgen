@@ -8217,6 +8217,20 @@ impl AstBasedGenerator {
         // parse's self time in formatting alone. The regex engine's own work was ≤ 11 % of either parse.
         let regex_slot_patterns: Vec<String> = self.regex_slots.borrow().clone();
         let regex_slot_count = regex_slot_patterns.len();
+        // `ENGINE-UNIVERSAL-SERVICES.121` L4. Per slot, the bytes a non-empty match can begin with, derived here from
+        // the pattern's HIR by the shared FIRST-set analysis (`first_set::regex_first_byte_guard`, the same dialect
+        // the slot compiles); `None` for a slot that can match empty or whose first set is not derived. The terminal
+        // attempts of a parse overwhelmingly FAIL (measured on the PROTOCOL graph: 750,998 of 820,468 on the svpp
+        // grammar over `uvm_component.svh`, 394,794 of 407,763 on the SystemVerilog grammar over `top_earlgrey.sv`),
+        // and the regex engine was the largest single self-time class of the bare svpp parse after L1 + L2; a byte
+        // test refuses most of those misses before the engine is entered, on both graphs, in every grammar.
+        let regex_slot_first_bytes: Vec<TokenStream> = regex_slot_patterns
+            .iter()
+            .map(|pattern| match super::first_set::regex_first_byte_guard(pattern) {
+                Some([w0, w1, w2, w3]) => quote! { Some([#w0, #w1, #w2, #w3]) },
+                None => quote! { None },
+            })
+            .collect();
         let regex_phase_one: TokenStream = if allow_layout_skip_for_regexes {
             quote! {
                 let can_match_empty: bool = REGEX_SLOTS
@@ -8265,6 +8279,25 @@ impl AstBasedGenerator {
             /// `ENGINE-UNIVERSAL-SERVICES.121` L1 — every regex a rule body matches, by slot, in first-use order.
             const PGEN_REGEX_PATTERNS: [&'static str; #regex_slot_count] = [#(#regex_slot_patterns),*];
 
+            /// `ENGINE-UNIVERSAL-SERVICES.121` L4 — per slot, the bytes a NON-EMPTY match can begin with (bit
+            /// `b & 63` of word `b >> 6`), derived at codegen from the pattern; `None` where the slot can match the
+            /// empty string or its first set is not derived — the engine decides those.
+            const PGEN_REGEX_FIRST_BYTES: [Option<[u64; 4]>; #regex_slot_count] = [#(#regex_slot_first_bytes),*];
+
+            /// `ENGINE-UNIVERSAL-SERVICES.121` L4 — the slot's regex cannot match at the start of `rest`: the byte
+            /// under the cursor is outside its first set, or the input ended and the pattern needs a byte. The slot is
+            /// anchored at the parse position, so this is exactly a miss the engine would report.
+            #[inline(always)]
+            fn regex_slot_cannot_start(slot: usize, rest: &[u8]) -> bool {
+                match Self::PGEN_REGEX_FIRST_BYTES[slot] {
+                    None => false,
+                    Some(first) => match rest.first() {
+                        None => true,
+                        Some(&byte) => first[usize::from(byte >> 6)] & (1u64 << (byte & 63)) == 0,
+                    },
+                }
+            }
+
             /// One slot's regex, anchored at the parse position (a leading `\A` with `(?:..)` keeps the pattern's
             /// precedence; an UNANCHORED `find` scanned the whole remaining input on every failing attempt), and
             /// whether it matches the empty string — a STATIC property, computed once with the compile.
@@ -8291,11 +8324,17 @@ impl AstBasedGenerator {
                     return Err(self.create_contextual_error("Parser position is not on a UTF-8 boundary"));
                 };
 
-                // Phase 2: the search in place — no clone, the regex's internal cache pool stays hot.
-                let match_end: Option<usize> = REGEX_SLOTS.with(|slots| match slots[slot].get() {
-                    Some(Ok((re, _))) => re.find(haystack).filter(|m| m.start() == 0).map(|m| m.end()),
-                    _ => None,
-                });
+                // Phase 2: the search in place — no clone, the regex's internal cache pool stays hot. L4: a slot that
+                // cannot start at the byte under the cursor misses here, before the engine; the miss then takes the
+                // same path an engine miss takes (the trace line, the `Backtrack`).
+                let match_end: Option<usize> = if Self::regex_slot_cannot_start(slot, haystack.as_bytes()) {
+                    None
+                } else {
+                    REGEX_SLOTS.with(|slots| match slots[slot].get() {
+                        Some(Ok((re, _))) => re.find(haystack).filter(|m| m.start() == 0).map(|m| m.end()),
+                        _ => None,
+                    })
+                };
 
                 if let Some(end_offset) = match_end {
                     let start = self.position;
@@ -15043,6 +15082,39 @@ mod semantic_usage_tests {
         let rendered = generator.generate_helper_methods(&HashMap::new()).to_string();
         assert!(rendered.contains("PGEN_REGEX_PATTERNS : [& 'static str ; 2usize]") || rendered.contains("PGEN_REGEX_PATTERNS : [& 'static str ; 2]"), "{}", rendered);
         assert_eq!(rendered.matches("\"[ \\\\t]+\"").count(), 1, "{}", rendered);
+    }
+
+    #[test]
+    fn a_regex_slot_refuses_a_byte_its_pattern_cannot_start_with_before_the_engine_runs() {
+        // `ENGINE-UNIVERSAL-SERVICES.121` L4: almost every terminal attempt of a parse fails (91.5 % of the svpp
+        // grammar's on `uvm_component.svh`, 96.8 % of the SystemVerilog grammar's on `top_earlgrey.sv`, the protocol
+        // graph's trace), and each paid the regex engine. The helper emits, per slot, the bytes a non-empty match
+        // can begin with and consults them BEFORE the engine: `[ \t]+` is the set {TAB, SPACE} (bits 9 and 32 of
+        // word 0); `\z` can match empty, so the engine decides it.
+        let generator = h115_generator();
+        generator.uses_match_regex.set(true);
+        assert_eq!(generator.regex_slot("[ \\t]+"), 0);
+        assert_eq!(generator.regex_slot("\\z"), 1);
+        let rendered: String = generator
+            .generate_helper_methods(&HashMap::new())
+            .to_string()
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        let table = (1u64 << 9) | (1u64 << 32);
+        assert!(
+            rendered.contains(&format!(
+                "constPGEN_REGEX_FIRST_BYTES:[Option<[u64;4]>;2usize]=[Some([{table}u64,0u64,0u64,0u64]),None]"
+            )),
+            "the first-byte table is emitted per slot: {rendered}"
+        );
+        let helper = rendered.find("fnmatch_regex_slot(").expect("the slot matcher is emitted");
+        let body = &rendered[helper..];
+        let guard = body
+            .find("Self::regex_slot_cannot_start(slot,haystack.as_bytes())")
+            .expect("the matcher consults the guard");
+        let engine = body.find("re.find(haystack)").expect("the matcher still runs the engine");
+        assert!(guard < engine, "the guard is consulted before the regex engine runs");
     }
 
     #[test]

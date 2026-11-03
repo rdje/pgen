@@ -297,6 +297,23 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
     documented budget did not breach on either sample. But 8% headroom on the SV stage is a number
     §2 (*the budget doctrine on this host*) should decide against deliberately rather than inherit.
 
+- 📌 **ROUTED IN 2026-11-03 (`ENGINE-UNIVERSAL-SERVICES.121` L4, `PGEN-ENGINE-UNIVERSAL-SERVICES-0202`) — a 44 MB near-miss on
+  the preprocess→parse lane.** Recorded here rather than worked; the slice completed and no guard fired.
+
+| marker | command | budget_mb | peak_rss_mb | util | elapsed_s | exit |
+|---|---|---|---|---|---|---|
+| `guard.5220` | `run_pipeline_lane.sh all`, sv_2017, the pinned DEBUG probe, `PGEN_PIPELINE_JOBS=6` | 12288 | **12,244** | **99.6 %** | 2,473 | 0 |
+| `guard.11921` | the same, sv_2023 | 12288 | 9,236 | 75 % | 2,771 | 0 |
+| `guard.99533` | the same, sv_2023_tolerant | 12288 | 10,104 | 82 % | 3,255 | 0 |
+| `guard.82434` | the whole L4 chain around them (regenerate, lib suite, clippy, the cascade, the clocks) | 12288 | 12,278 | 99.9 % | 12,767 | 0 |
+
+  - **The same three readings at the same jobs 6 peaked at 8,551 MB in L0's cascade** (`-0199`, the whole cascade's marker),
+    so the lane's peak is not a property of the build: it is which large rows six workers hold at once, a schedule fact.
+  - ⚠️ `stimuli/run_pipeline_lane.sh`'s tracked default is **jobs 8** (`PGEN_PIPELINE_JOBS`, line 60); every cascade on record
+    runs 6. Question 3's lever (*reduce the peak*) applies as-is: the lane's parallelism is the knob, and the guard's budget
+    is not to be raised for it (this leaf's interim guidance). Owed, when this leaf is worked: the peak per row (which rows
+    coincide at the peak — the lane's per-row RSS is not recorded today) and the jobs default derived from it.
+
 ### The real questions this leaf owns
 
 1. **Make the guard SEE spikes, or say it cannot.** `--interval-s` defaults to 5 s and a

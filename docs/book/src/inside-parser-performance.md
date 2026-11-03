@@ -1954,11 +1954,11 @@ attribution:
 |---|---|---|
 | svpp debug, 123 KB, bare | 1.20 s | 0.85 / 0.79 s |
 | svpp release, 1.9 MB, bare | 3.13 / 3.13 s | 1.28 / 1.24 s |
-| SystemVerilog `sv_2017` release, 1.2 MB, bare | 7.61 / 7.96 s | 4.87 / 4.67 s |
+| SystemVerilog `sv_2017` release, 1.2 MB, bare (a rejected parse, see below) | 7.61 / 7.96 s | 4.87 / 4.67 s |
 | svpp release self-time: fmt / alloc / hash / regex / memmove / frames / other | 12.5 / 24.5 / 21.6 / 10.8 / 9.3 / 9.2 / 3.6 % | 0.5 / 7.0 / 18.3 / 24.2 / 1.7 / 26.6 / 3.1 % |
 | SystemVerilog release self-time, the same classes | 3.4 / 19.7 / 18.4 / 2.2 / 6.6 / 20.7 / 5.1 % | 0.5 / 5.9 / 16.0 / 3.5 / 4.2 / 34.3 / 6.5 % |
 
-The svpp release parse of the 1.9 MB file went from 3.13 s to 1.26 s and the SystemVerilog release parse of the 1.2 MB file from 7.8 s to 4.8 s on the same host and run; the formatting, allocation and memmove classes all but vanished, and what remains is the parser's own frames, the memo's hashing (the next attribution) and, on svpp, the regex engine itself — now the largest single class because everything around it shrank. The expander's direct rule calls entered the fused twin the same day (`PGEN-ENGINE-UNIVERSAL-SERVICES-0199`, one emitted entry `enter_bare_parse()` under
+The svpp release parse of the 1.9 MB file went from 3.13 s to 1.26 s and the SystemVerilog release parse of the 1.2 MB file from 7.8 s to 4.8 s on the same host and run (corrected 2026-11-03: that file, OpenTitan's `pinmux_reg_top.sv`, is REJECTED by a bare parse — its module uses `prim_assert.sv`'s macros, which only preprocessing expands, so the parser reads most of the module and then backtracks to byte 251, where `module` begins, the raw lane's `fail` row; the row timed that work, not an accepted parse, and the L4 clock below reads an accepted file beside it); the formatting, allocation and memmove classes all but vanished, and what remains is the parser's own frames, the memo's hashing (the next attribution) and, on svpp, the regex engine itself — now the largest single class because everything around it shrank. The expander's direct rule calls entered the fused twin the same day (`PGEN-ENGINE-UNIVERSAL-SERVICES-0199`, one emitted entry `enter_bare_parse()` under
 `parse()`'s own predicate; the 1.9 MB svpp file under the tree reader: the chain's debug whole-pipeline clock does not resolve L0 (tree 107.75 / 113.96 → 75.52 / 80.34 → 90.64 / 79.39 s user, while the stage reader L0 cannot touch read 86.16 / 85.69 → 63.38 / 63.95 → 71.29 / 70.18 s — the instrument's noise is above L0's share); the RELEASE clock on the two pinned probes of one build profile (`0f689f8afb22` = B1, `14323e77c004` = L0, five runs each at a quiet host): tree 7.46–7.79 s → 6.94–7.50 s user, the stage control 6.40–6.71 → 6.65–6.78 s, the svpp phase being ~1.3 s of that pipeline; the DIRECT witness, `sample` over the whole preprocessing phase: under B1 the svpp parser's 1,166 sampled frames carry 0 `cascade_<rule>` frames (the protocol graph only), under L0 the 1,201 frames carry 184 `cascade_<rule>` frames — the fused twin runs on the expander's path); the third lever the leaf named, a one-terminal rule that skips the memo round trip on the protocol graph, was MEASURED on this result and not built (`PGEN-ENGINE-UNIVERSAL-SERVICES-0200`): the one-terminal rules take 48.6 % of the svpp parse's entries (`space_or_tab` 4.5 M and `block_comment` 4.0 M of 19.5 M on the 1.9 MB file) but only 1.1 % of the SystemVerilog parse's, the round trip is 13.4 % of the protocol graph's self time, so the lever's ceiling is about 6.5 % of the svpp parse under instruments and nothing elsewhere — and since L0 only the instrumented consumers run that graph. What the measurement surfaced instead is the next rung: those same entries pay the regex engine on both graphs (32.6 % of the self time here) and nearly all fail, so a terminal FIRST-BYTE guard — a terminal that cannot start with the byte under the cursor fails before the regex engine is entered — is `.121` L4.
 
 **L4, measured (2026-11-02, `PGEN-ENGINE-UNIVERSAL-SERVICES-0201`) — not yet in the shipped emission.** A parse's regex
@@ -1971,9 +1971,26 @@ syntax tree by the same FIRST-set analysis the dispatch prune guard already trus
 A slot whose pattern can match the empty string is never guarded — the engine decides it. Read off the regenerated
 parsers, the derivation guards 85 of the svpp grammar's 86 slots and 356 of SystemVerilog's 359, and joined with the
 traces it refuses **91.5 % of the svpp failures and 94.4 % of the SystemVerilog failures** before the engine is touched.
-The change is built and its unit and library tests are green; it lands with its corpus identity checks, its digest
-cascade and a quiet-host clock (two pinned probes of one build profile), and this page will carry the clock then — no
-speed-up is claimed before it is measured.
+**L4 landed on 2026-11-03 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0202`)**: every generated parser's emission carries the
+table now, and no verdict, AST or rule-entry count moved anywhere — the three preprocess→parse readings, the four raw
+lanes with positions, the AST identity sweeps of three profiles and the per-rule entry counts all read identical before
+and after. The clock is a [pinned-pair clock](glossary.md) on a quiet host: the pinned probes before the change against
+the pinned probes rebuilt from it, one build profile per row, five interleaved runs, `user` seconds:
+
+| row (bare parses unless named) | before (B0) | after (B1) | change |
+|---|---|---|---|
+| svpp debug, `uvm_component.svh`, 123 KB | 0.61–0.64 s | 0.47 s (five runs) | −25 % |
+| svpp release, the 1.9 MB UVM file | 0.77–0.80 s | 0.56–0.58 s | −28 % |
+| SystemVerilog `sv_2017` release, `dut.sv`, 669 KB, accepted | 0.92–0.93 s | 0.90–0.91 s | −2 % |
+| SystemVerilog `sv_2017` release, `pinmux_reg_top.sv`, 1.2 MB, rejected | 2.56–2.59 s | 2.52–2.57 s | −1 to −2 % |
+| the tree pipeline (preprocess + parse), the 1.9 MB UVM file | 6.44–6.51 s | 6.15–6.20 s | −5 % |
+| [control row](glossary.md): the regex grammar, 4.35 MB (no regex slot, so no guard) | 0.84–0.85 s | 0.83–0.85 s | none |
+
+The sampler agrees with where the time went: the regex engine's share of the svpp parse thread fell from 33.2 % to
+14.0 % of its samples, and the samples themselves from 515 to 408; on the accepted SystemVerilog file from 2.1 % to
+0.7 %. The svpp grammar gains most because its hot terminals are whitespace and comments tried at every lexeme
+boundary; SystemVerilog's regex share was already small after L1 and L2 (2 to 4 %), so the guard can move it little —
+what remains there is the parser's own frames, the arena and the semantic runtime's copies.
 
 The campaign's story so far, including every refuted road,
 is told in [The Speed Journey](speed-journey.md).
