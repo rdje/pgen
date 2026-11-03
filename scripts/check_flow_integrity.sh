@@ -47,6 +47,8 @@
 #      prerequisite rewritten in the same second as its target is invisible, so the rule is skipped
 #      at exit 0 and the build consumes a STALE artifact. Measured (`.32`): 5 of 10 families exposed
 #      on the grammar→json edge and 10 of 10 on the json→parser edge (`.32` (d))
+#  12. the owned `ast_pipeline` path is written only at its FULL feature set — the bootstrap wrote
+#      it with `ebnf_dual_run` alone, so every warm-tree regenerate refused in 15 s (`.30`)
 #
 # Usage:
 #   bash scripts/check_flow_integrity.sh            # gate mode
@@ -381,6 +383,64 @@ for (mf, fam), lineno in sorted(json_rules.items()):
             f"                --tools $(RUST_EBNF_FRONTEND_BIN) $(RUST_AST_PIPELINE)\n"
             f"          (or `rm -f` both artifacts there, the stronger focus_scratch shape).")
 
+# --------------------------------------------------------------- (12) the owned ast_pipeline path is written FULL
+# ⭐ `.30` (fixed 2026-11-03): `.24` slice 2 gave `$(RUST_AST_PIPELINE)` — `rust/target/debug/ast_pipeline` —
+# ONE owning rule with the FULL feature set, so "the path's capability is a property of the path". The
+# bootstrap then wrote that same path with `--features ebnf_dual_run` alone, three times, 90 lines below
+# the comment explaining why it must not: the downgraded binary was the newest file in sight, make skipped
+# the owning rule, and every warm-tree `regenerate_generated_parsers` refused in 15 s. A cold clone (CI)
+# never saw it, because the owning rule's prerequisites did not exist yet.
+# ⛔ DERIVED BOTH WAYS: the owner's feature set is read off the owning rule's own recipe line, and every
+# OTHER uncommented `cargo build … --bin ast_pipeline` in a tracked Makefile is a writer of that path
+# unless it names its own `--target-dir`. A writer whose features do not include the owner's is the defect.
+# An `echo`'d build line is a hint, not a build. ⚠️ SCOPE: tracked Makefiles only — a gate script's own
+# narrower build is healed at the regenerate's entry point (the bootstrap removes an under-featured binary
+# at the path before Step D), not refused here.
+def _features(cmd):
+    m = re.search(r'--features\s+(?:"([^"]*)"|\\"([^"\\]*)\\"|(\S+))', cmd)
+    if not m:
+        return set()
+    return set((m.group(1) or m.group(2) or m.group(3) or "").replace(",", " ").split())
+owner_features, owner_where, ap_writers, ap_narrow = None, None, 0, []
+for mf in makefiles:
+    lines = read(mf).splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith("$(RUST_AST_PIPELINE):"):
+            for j in range(i + 1, min(i + 6, len(lines))):
+                if re.search(r"cargo build\b.*--bin ast_pipeline\b(?!_)", lines[j]):
+                    owner_features, owner_where = _features(lines[j]), f"{mf}:{j + 1}"
+                    break
+if owner_features is None:
+    bad("(12) no tracked Makefile declares a `$(RUST_AST_PIPELINE):` rule whose recipe builds\n"
+        "    `--bin ast_pipeline` — the owner of rust/target/debug/ast_pipeline cannot be derived, and a\n"
+        "    check that cannot find its subject must refuse, not pass.")
+else:
+    for mf in makefiles:
+        for lineno, line in enumerate(read(mf).splitlines(), 1):
+            if f"{mf}:{lineno}" == owner_where:
+                continue
+            if not re.search(r"cargo build\b.*--bin ast_pipeline\b(?!_)", line):
+                continue
+            head = line.lstrip().lstrip("@-").lstrip()
+            # a make comment, a recipe's `@#` shell comment, or an echo'd hint builds nothing
+            if head.startswith("#") or head.startswith("echo") or head.startswith("printf"):
+                continue
+            if "--target-dir" in line:
+                continue
+            ap_writers += 1
+            missing = owner_features - _features(line)
+            if missing:
+                ap_narrow.append((mf, lineno, line.strip(), sorted(missing)))
+    for mf, lineno, text, missing in ap_narrow:
+        bad(f"(12) {mf}:{lineno} writes rust/target/debug/ast_pipeline WITHOUT {', '.join(missing)}:\n"
+            f"      {text[:150]}\n"
+            f"    That path is OWNED by `$(RUST_AST_PIPELINE)` ({owner_where}), which builds it with\n"
+            f"    --features \"{' '.join(sorted(owner_features))}\". A narrower build leaves the newest file in\n"
+            f"    sight under-featured: make skips the owning rule and the next consumer runs the wrong binary\n"
+            f"    (measured `.30`: every warm-tree regenerate refused at `make regex_parser` in 15 s).\n"
+            f"    fix:  build into its own target dir, as $(RUST_EBNF_FRONTEND_BIN)'s rule does:\n"
+            f"            cargo build --target-dir target/ebnf_frontend_build --features ebnf_dual_run --bin ast_pipeline")
+
 # --------------------------------------------------------------- report / verdict
 if REPORT:
     print("=" * 78)
@@ -402,8 +462,11 @@ if REPORT:
     print(f"tracked Makefiles scanned             : {len(makefiles)}")
     print(f"  ├─ generator invocations w/ --debug|--trace : "
           f"{'⛔ present' if noisy_recipe else '0 (shipping path quiet)'}")
-    print(f"  └─ EBNF→json rules                  : {len(json_rules)}, "
+    print(f"  ├─ EBNF→json rules                  : {len(json_rules)}, "
           f"{len([k for k in json_rules if k in guarded])} guarded against make-3.81 whole seconds")
+    print(f"  └─ other writers of the owned ast_pipeline path : {ap_writers}, "
+          f"{ap_writers - len(ap_narrow)} at the owner's full feature set "
+          f"({' '.join(sorted(owner_features or []))}, {owner_where})")
     print("-" * 78)
     if unverified_now:
         print("⚠️  ACCEPTED RISK — these are handed artifacts they do not verify. The ratchet stops")
@@ -424,5 +487,6 @@ print(f"flow-integrity: OK ({len(need)} workflow(s) regenerate, {len(exempt_seen
       f"all {len(enforcers)} doctrines on the automatic lane via the driver, "
       f"0 guards testing an artifact they do not read, "
       f"shipping generation recipe quiet across {len(makefiles)} Makefile(s), "
-      f"{len(json_rules)}/{len(json_rules)} EBNF→json rules guarded against make-3.81 whole seconds)")
+      f"{len(json_rules)}/{len(json_rules)} EBNF→json rules guarded against make-3.81 whole seconds, "
+      f"the owned ast_pipeline path written only at its full feature set by {ap_writers} other build line(s))")
 PYEOF

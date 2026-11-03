@@ -1595,7 +1595,7 @@ bash scripts/check_flow_integrity.sh --report
 `FLOW-INTEGRITY` is an enforced doctrine, run by `.githooks/pre-commit` on **every
 commit**. It is deliberately cheap — file reads and greps, no cargo, no build, no
 network — because a check nobody minds running is a check that keeps running. It
-enforces eleven invariants, each traced to something that actually happened:
+enforces twelve invariants, each traced to something that actually happened:
 
 | # | invariant | the incident |
 |---|---|---|
@@ -1610,6 +1610,7 @@ enforces eleven invariants, each traced to something that actually happened:
 | 9 | a guard tests the artifact it actually **reads** | 6 blocks guarded on `summary.txt` then read `summary.json`; a sub-gate dying mid-run left a 0-byte `summary.txt`, so the guard read false and a 5-hour run ended on a missing-file error four lines below the real cause |
 | 10 | no tracked Makefile line invokes `--generate-parser` carrying `--debug` or `--trace` | the shipping recipe asked the generator to narrate itself: **6.89 GB** per regeneration, local and streamed into the Actions log of the 11 workflows that reach it, for artifacts the flags cannot change |
 | 11 | every `$(<FAM>_JSON): $(<FAM>_EBNF)` rule is guarded against GNU Make 3.81's **whole-second** mtime comparison | a grammar rewritten in the same second as the previous build's output was invisible to make: the rule was skipped at exit 0 and a probe judged the *previous* grammar. Measured across the ten families: 5 exposed on the `json ← grammar` edge, **10 of 10** on `parser ← json` |
+| 12 | `rust/target/debug/ast_pipeline` is written only at its owning rule's FULL feature set (`generated_parsers ebnf_dual_run`); any narrower build in a tracked Makefile names its own `--target-dir` | the bootstrap rebuilt that path with `ebnf_dual_run` alone, so the under-featured binary was the newest file in sight, make skipped the owning rule, and on every WARM tree `regenerate_generated_parsers` — the quick-start recipe — refused in 15 s (`CI-PARITY-GATE-ROT.30`); a cold clone, which is all CI ever runs, escaped because the owning rule's prerequisites did not exist yet |
 
 ### Invariant 11 in detail — and the premise it refuted
 
@@ -1657,7 +1658,12 @@ gate's audit — read the exemption set from the same
 `flow_integrity_register_v0.json`. Two lists that must agree are two lists that can
 disagree; twelve assertions once rotted on exactly that shape.
 
-> ⚠️ **Honest limits.** Invariant 7 is a ratchet over an accepted risk: 22 of 23
+> ⚠️ **Honest limits.** Invariant 12 reads tracked Makefiles only. Four gate scripts still build
+> `ast_pipeline` at a narrower feature set onto the same path for their own immediate use (one
+> `ebnf_dual_run` alone, three `generated_parsers` alone — `CI-PARITY-GATE-ROT.124`); the regeneration recipe is protected from
+> them at its entry point instead, where the bootstrap removes an under-featured binary at the path
+> before the chain runs, so the owning rule rebuilds it (`scripts/require_ast_pipeline_features.sh`
+> reads the binary's own feature surface). Invariant 7 is a ratchet over an accepted risk: 22 of 23
 > hand-off consumers still do not verify what they are handed. The ratchet stops
 > that number growing and forces it down one gate at a time; it does not pretend
 > the gap is closed. And a pre-commit hook is bypassable (`--no-verify`) — CI is

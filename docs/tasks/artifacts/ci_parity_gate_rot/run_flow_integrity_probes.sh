@@ -320,6 +320,41 @@ arm "CTRL-9  removing the rm UNCOVERS scratch" FAIL "SCRATCH_JSON) is generated 
 restore
 arm "CTRL-9b scratch is covered by its rm, guard-free" PASS "10/10 EBNF→json rules guarded"
 
+# ---------------------------------------------------------------- invariant (12), CI-PARITY-GATE-ROT.30
+# ⭐ RED-20 IS THE VERBATIM INCIDENT, replayed from the last commit whose bootstrap wrote the owned path
+# with `--features ebnf_dual_run` alone (PINNED, as RED-15 is: `HEAD` re-points the moment the fix lands).
+DOWNGRADE_MAKEFILE_SHA="aefb1f5a1"
+if git -C "$ROOT" cat-file -e "$DOWNGRADE_MAKEFILE_SHA:rust/Makefile" 2>/dev/null; then
+  git -C "$ROOT" show "$DOWNGRADE_MAKEFILE_SHA:rust/Makefile" > "$ROOT/rust/Makefile"
+  arm "RED-20 the pre-fix bootstrap (aefb1f5a1)" FAIL "WITHOUT generated_parsers"
+  restore
+else
+  fail=$((fail+1))
+  printf '✗ %-46s %s:rust/Makefile is unreachable — the arm tested NOTHING\n' \
+    "RED-20 the pre-fix bootstrap" "$DOWNGRADE_MAKEFILE_SHA"
+fi
+
+# RED-21 — the OTHER narrower set: `generated_parsers` alone (the shape three gate scripts build, `.124`) written
+# by a Makefile recipe would leave the path without the .ebnf frontend.
+printf '\n.PHONY: zz_probe_narrow\nzz_probe_narrow:\n\tcd $(RUST_DIR) && cargo build --features generated_parsers --bin ast_pipeline\n' \
+  >> "$ROOT/rust/Makefile"
+arm "RED-21 a generated_parsers-only writer" FAIL "WITHOUT ebnf_dual_run"
+restore
+
+# CTRL-10 — a hint, a recipe comment and an own-target-dir build write nothing at the owned path.
+printf '\n.PHONY: zz_probe_ok\nzz_probe_ok:\n\t@echo "cd rust && cargo build --features ebnf_dual_run --bin ast_pipeline"\n\t@# cargo build --features ebnf_dual_run --bin ast_pipeline\n\tcd $(RUST_DIR) && cargo build --target-dir target/zz --features ebnf_dual_run --bin ast_pipeline\n' \
+  >> "$ROOT/rust/Makefile"
+arm "CTRL-10 echo, @# comment, own target dir" PASS "full feature set"
+restore
+
+# CTRL-11 — the owner must be FOUND: a Makefile whose owning rule is gone is a refusal, not a pass.
+python3 - "$ROOT/rust/Makefile" <<'PY'
+import sys; p=sys.argv[1]; s=open(p).read()
+open(p,"w").write(s.replace("$(RUST_AST_PIPELINE): $(AST_PIPELINE_SOURCES)", "$(ZZ_RENAMED_PIPELINE): $(AST_PIPELINE_SOURCES)", 1))
+PY
+arm "CTRL-11 owning rule absent ⇒ refuse" FAIL "the owner of rust/target/debug/ast_pipeline cannot be derived"
+restore
+
 printf '%s\n' "------------------------------------------------------------------------------"
 printf 'arms=%d  PASS=%d  FAIL=%d\n' "$((pass + fail))" "$pass" "$fail"
 [ "$fail" -eq 0 ]

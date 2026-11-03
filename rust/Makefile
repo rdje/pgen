@@ -183,6 +183,12 @@ RUST_FRONTEND_TO_JSON = $(RUST_EBNF_FRONTEND_BIN)
 # covered by a guard invocation or by an unconditional `rm`.
 FRESHNESS_GUARD = bash ../scripts/make_freshness_guard.sh
 
+# CI-PARITY-GATE-ROT.30: reads an `ast_pipeline` binary's own feature surface; the bootstrap removes an under-featured
+# binary at $(RUST_AST_PIPELINE) with it before Step D. A repo-root GUARD helper, called through a variable as
+# FRESHNESS_GUARD is (a literal `../scripts/x.sh` in a named target reads as a rust/scripts proof script to
+# GATE-REACHABILITY's classifier, which would make the bootstrap a gate).
+AST_PIPELINE_FEATURE_GUARD = bash ../scripts/require_ast_pipeline_features.sh
+
 # Default target
 .PHONY: all
 all: $(REGEX_PARSER)
@@ -988,29 +994,36 @@ regex_parser_fresh:
 	$(MAKE) regex_parser_bootstrap
 	@echo "✅ Fresh rebuild complete. generated/regex_parser.rs is ready."
 
+# CI-PARITY-GATE-ROT.30 (2026-11-03): every feature-less build here goes to the FRONTEND's own target dir
+# (`$(RUST_EBNF_FRONTEND_BIN)`, the exact `--features ebnf_dual_run` set its rule builds) and Steps B / C run
+# that binary. Until then these three builds wrote `$(RUST_AST_PIPELINE)` — the path `.24` slice 2 gave to ONE
+# rule with the FULL feature set — so the downgraded binary was the newest file in sight, Step D's
+# `regex_parser` skipped the owning rule, and every warm-tree `regenerate_generated_parsers` refused
+# (`… built WITHOUT --features generated_parsers`). A cold clone escaped only because the annotation pair
+# did not exist yet. FLOW-INTEGRITY arm (12) refuses a third instance.
 .PHONY: regex_parser_bootstrap
 regex_parser_bootstrap:
 	@echo "🚀 Bootstrap regex parser from cold clone..."
 	@mkdir -p $(GENERATED_DIR)
 	@set -e; if [ ! -f $(GENERATED_DIR)/ebnf.rs ]; then \
 		echo "🌱 Seeding generated/ebnf.rs (one-time bootstrap, Rust frontend)..."; \
-		echo "  Step A: build ast_pipeline (compiles without generated/ebnf.rs"; \
+		echo "  Step A: build the EBNF frontend binary (compiles without generated/ebnf.rs"; \
 		echo "          because the cross-check is gated on has_generated_ebnf_parser)..."; \
-		cd $(RUST_DIR) && cargo build --features ebnf_dual_run --bin ast_pipeline; \
+		cd $(RUST_DIR) && cargo build --target-dir target/ebnf_frontend_build --features ebnf_dual_run --bin ast_pipeline; \
 		echo "  Step B: Rust EBNF frontend (grammars/ebnf.ebnf -> generated/ebnf.json)"; \
-		$(RUST_AST_PIPELINE) $(GRAMMARS_DIR)/ebnf.ebnf --emit-raw-ast-json $(GENERATED_DIR)/ebnf.json; \
+		$(RUST_EBNF_FRONTEND_BIN) $(GRAMMARS_DIR)/ebnf.ebnf --emit-raw-ast-json $(GENERATED_DIR)/ebnf.json; \
 		echo "  Step C: ast_pipeline JSON -> generated/ebnf.rs (bootstrap-mode seed:"; \
 		echo "          the annotation pair does not exist yet, so annotations route"; \
 		echo "          through the hand-rolled bootstrap surface BY DESIGN here —"; \
 		echo "          without the flag the RGX-0078.5.i.1.t2 guard refuses, see PGEN-RGX-0090)"; \
-		$(RUST_AST_PIPELINE) $(GENERATOR_FLAGS_BOOTSTRAP) $(GENERATED_DIR)/ebnf.json -o $(GENERATED_DIR)/ebnf.rs; \
+		$(RUST_EBNF_FRONTEND_BIN) $(GENERATOR_FLAGS_BOOTSTRAP) $(GENERATED_DIR)/ebnf.json -o $(GENERATED_DIR)/ebnf.rs; \
 		echo "🌱 generated/ebnf.rs seeded."; \
-		echo "  Rebuilding ast_pipeline now that has_generated_ebnf_parser is set..."; \
-		cd $(RUST_DIR) && cargo build --features ebnf_dual_run --bin ast_pipeline; \
+		echo "  Rebuilding the EBNF frontend binary now that has_generated_ebnf_parser is set..."; \
+		cd $(RUST_DIR) && cargo build --target-dir target/ebnf_frontend_build --features ebnf_dual_run --bin ast_pipeline; \
 	else \
 		echo "✓ generated/ebnf.rs already present — skipping seed step."; \
 		echo "  (verifying it still compiles against these sources...)"; \
-		( cd $(RUST_DIR) && cargo build --features ebnf_dual_run --bin ast_pipeline ) || { \
+		( cd $(RUST_DIR) && cargo build --target-dir target/ebnf_frontend_build --features ebnf_dual_run --bin ast_pipeline ) || { \
 			echo ""; \
 			echo "⚠️  generated/ebnf.rs exists but no longer compiles against the current sources."; \
 			echo "    This is the STALE-ARTIFACT trap (PGEN-RGX-0090): the artifact was generated"; \
@@ -1020,6 +1033,13 @@ regex_parser_bootstrap:
 			echo "      make -C rust regex_parser_bootstrap"; \
 			exit 1; \
 		}; \
+	fi
+	@# CI-PARITY-GATE-ROT.30: a binary at the owned path that a NARROWER build wrote (a gate's own
+	@# `cargo build --features <subset> --bin ast_pipeline`, or a tree the pre-fix bootstrap left) has the
+	@# newest mtime in sight, so make would run it; remove it and the owning rule rebuilds it full.
+	@if [ -e $(RUST_AST_PIPELINE) ] && ! $(AST_PIPELINE_FEATURE_GUARD) $(RUST_AST_PIPELINE) generated_parsers ebnf_dual_run > /dev/null 2>&1; then \
+		echo "  $(RUST_AST_PIPELINE) is under-featured ($$($(RUST_AST_PIPELINE) --report-feature-surface 2>&1 | head -1)) — removed so its own rule rebuilds it (CI-PARITY-GATE-ROT.30)"; \
+		rm -f $(RUST_AST_PIPELINE); \
 	fi
 	@echo "🔁 Step D: standard regex_parser chain..."
 	$(MAKE) regex_parser

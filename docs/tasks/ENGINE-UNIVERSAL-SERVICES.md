@@ -23159,7 +23159,8 @@ cross) and a new blocking doctrine.
   harness wrapper, which left the guard running, then the guard itself); the second refused in 10 s at `make regex_parser`
   — `REFUSED: … this binary was built WITHOUT --features generated_parsers` — the build flow's restartability defect,
   NOT this slice's (the refusal fires on HEAD's Makefile by mtime order alone): **`CI-PARITY-GATE-ROT.123` OPENED** by this
-  commit with its WHERE, the owed RED / fix / GREEN and its routing evidence; worked around by `touch rust/src/ast_pipeline/first_set.rs`
+  commit with its WHERE, the owed RED / fix / GREEN and its routing evidence (⛔ corrected forward by `PGEN-CI-PARITY-GATE-ROT-0130`:
+  `.123` duplicated `CI-PARITY-GATE-ROT.30`, open since 2026-08-14 — closed into it, and `.30` fixed there); worked around by `touch rust/src/ast_pipeline/first_set.rs`
   (content unchanged), which restores the cascade that rebuilds `ast_pipeline` with full features; the third ran whole.
   - **Regenerate rc 0** (505 s); the emitted table read off the ten regenerated parsers is `-0201`'s exactly — slots guarded / total
     svpp 85 / 86, SystemVerilog 356 / 359, VHDL 105 / 105, `rtl_frontend` 47 / 47, `semantic_annotation` 21 / 23, json 13 / 13,
@@ -23286,7 +23287,7 @@ cross) and a new blocking doctrine.
   `family-status` all OK; every verdict of the clock rows the same on both probes.
 - [x] **LOCKSTEP** — the main book's *Inside the Parser* page (the L4 clock, and the `-0198` row corrected forward) and its
   glossary (the first-byte guard's status; *pinned-pair clock* and *control row* defined); `docs/TASK_TREE.md`; `MEMORY.md`;
-  `CHANGES.md`; `DEVELOPMENT_NOTES.md`; `CI-PARITY-GATE-ROT.123` opened; `OPS-MEMSAFE.4`'s near-miss row; the cascade's
+  `CHANGES.md`; `DEVELOPMENT_NOTES.md`; `CI-PARITY-GATE-ROT.123` opened (a duplicate of `.30`, closed into it by `-0130`); `OPS-MEMSAFE.4`'s near-miss row; the cascade's
   re-published surfaces (the parse-cost advisory / cost / family share, the censuses, the characterization pages, the store-gate
   cache, the reproducibility baseline). No parser book changes: no grammar or family behaviour moved.
 - [x] **NEUTRALITY TIER** — ENGINE: one derivation in the shared FIRST-set analysis and one emitted table, the same for every

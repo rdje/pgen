@@ -5036,7 +5036,7 @@ source:** it scans tracked `Makefile`s — the shipping recipe's only home — a
   changes what the build PRINTS, not what any parser accepts.
 
 
-### `.30` NEW `todo` — `regenerate_generated_parsers` DOWNGRADES the binary it declares fully-featured, so the repository's own quick-start recipe fails on any warm tree (opened 2026-08-14 session #231 by `ENGINE-UNIVERSAL-SERVICES.17` slice 8; ⛔ PARKED behind the SV lane lock)
+### `.30` ✅ `done` 2026-11-03 (`PGEN-CI-PARITY-GATE-ROT-0130`; was NEW `todo`) — `regenerate_generated_parsers` DOWNGRADES the binary it declares fully-featured, so the repository's own quick-start recipe fails on any warm tree (opened 2026-08-14 session #231 by `ENGINE-UNIVERSAL-SERVICES.17` slice 8; ⛔ PARKED behind the SV lane lock)
 
 **ROUTING EVIDENCE** (`ROUTING-EVIDENCE` doctrine — what was MEASURED before routing, and whether it
 reproduces outside the family it is being sent to):
@@ -5120,6 +5120,87 @@ instance.
 invoking `annotation_parsers` + the per-family `focus_*` targets directly, which is the same sequence
 `regenerate_generated_parsers` runs minus the downgrading bootstrap step — stated in that slice's NO
 REGRESSION box rather than left as an unexplained deviation from the documented recipe.
+
+#### ✅ RESOLVED 2026-11-03 (`PGEN-CI-PARITY-GATE-ROT-0130`) — re-met by `ENGINE-UNIVERSAL-SERVICES.121` L4's resume, then worked
+
+- **Re-met, and first logged twice.** `.121` L4's resume chain (`PGEN-ENGINE-UNIVERSAL-SERVICES-0202`) was relaunched after
+  its guard stopped it ~1 min into the regenerate, and the relaunch refused in 10 s with this leaf's exact error at
+  `make regex_parser`. I logged it as a NEW leaf, `.123`, without searching this tree: `.30` had recorded the same defect
+  with the same mechanism on 2026-08-14. `.123` is closed as this leaf's duplicate; its one new observation — that an
+  INTERRUPTED regenerate's relaunch is the same warm-tree case — is folded in here.
+- **RED, on HEAD `aefb1f5a1`, twice** (`rust/target/svpp93/l4/red123_*.log`): (1) the bootstrap's verify build alone,
+  `cargo build --features ebnf_dual_run --bin ast_pipeline` (18.12 s), re-linked `rust/target/debug/ast_pipeline` as a new
+  inode with mtime 22:29:25 against the annotation pair's 18:40:41 and the newest source's 18:36:28; the regenerate after it
+  refused at `make regex_parser` in 5 s, rc 2. (2) From a CLEAN state — the full binary rebuilt by its own command
+  (`generated_parsers ebnf_dual_run`, 22:31:01), nothing else in between — one `regenerate_generated_parsers` re-linked it
+  feature-less at 22:31:14 (9.55 s) and refused the same way, rc 2 (`peak_tree_rss=1094MB`, 15 s). So EVERY regenerate
+  after any full build refuses unless a source is newer than the frontend binary — the cascade that rebuilds the owning
+  rule is the only escape, which is why a fresh edit (and every cold clone) never showed it.
+- **FIX (b), the class removed, then healed at the point of use** (`rust/Makefile`, `regex_parser_bootstrap`):
+  (1) the three feature-less builds — Step A, the post-seed rebuild and the verify build — go to the frontend's own target
+  dir (`--target-dir target/ebnf_frontend_build --features ebnf_dual_run`, the exact set `$(RUST_EBNF_FRONTEND_BIN)`'s rule
+  builds), and Steps B / C run `$(RUST_EBNF_FRONTEND_BIN)`, so no Makefile recipe but the owner writes the owned path;
+  (2) before Step D, a binary at `$(RUST_AST_PIPELINE)` that `scripts/require_ast_pipeline_features.sh … generated_parsers
+  ebnf_dual_run` refuses is removed, so the owning rule rebuilds it — the protection against a writer OUTSIDE the Makefile
+  (`.124`) and against a tree the pre-fix bootstrap left, the `rm` shape `.32` gave `focus_scratch`. The checker is called
+  through `AST_PIPELINE_FEATURE_GUARD`, as `FRESHNESS_GUARD` is: the first commit attempt wrote the literal
+  `bash ../scripts/require_ast_pipeline_features.sh` and `GATE-REACHABILITY` refused it — its classifier's `SCRIPT_RE`
+  reads `../scripts/x.sh` as `./scripts/x.sh`, a `rust/scripts` proof script, which made `regex_parser_bootstrap` an
+  un-invoked GATE (`FAMILY-STATUS-CURRENCY` failed behind it, `audit_done_bar.sh` refusing without the reachability
+  check). The bootstrap is not a gate; the variable form classifies it correctly, and no other named target carries a
+  literal `../scripts/` (line 354's is inside the variable-named `$(SCRATCH_JSON):` rule the classifier does not parse).
+  Re-verified on the final bytes: `regex_parser_bootstrap` rc 0 (91 s), the flow checks and the bank 33 / 33, the
+  reproducibility verify `TIER 2 OK` with the header re-stamped once more (`rust/Makefile` moved). Candidate one
+  ("build the FULL set in the verify step") was not taken: on a partly cold tree the full set needs the annotation pair
+  before the bootstrap has made it.
+- **(c), the mechanizable half — `FLOW-INTEGRITY` invariant (12)** (`scripts/check_flow_integrity.sh`): the owner's
+  feature set is DERIVED from the `$(RUST_AST_PIPELINE):` rule's recipe line, and every other uncommented
+  `cargo build … --bin ast_pipeline` in a tracked Makefile without its own `--target-dir` must carry it (an `echo`'d hint
+  or a recipe's `@#` comment builds nothing; an underivable owner is a refusal). The first run on the fixed tree flagged
+  the fix's own `@#` comment line, and the arm was corrected to read a recipe comment as one. The probe bank
+  (`docs/tasks/artifacts/ci_parity_gate_rot/run_flow_integrity_probes.sh`) gains four arms — RED-20 replays the pre-fix
+  bootstrap from `aefb1f5a1` verbatim (pinned, as RED-15 is), RED-21 a `generated_parsers`-only writer, CTRL-10 a hint +
+  a `@#` comment + an own-target-dir build pass, CTRL-11 an absent owning rule refuses: `arms=33  PASS=33  FAIL=0`. Its tracked record
+  (`flow_integrity_probes.txt`) is re-written from this run; it held 24 arms — `.32`'s five had never been recorded.
+- **GREEN (a).** Two back-to-back `regenerate_generated_parsers` runs on this warm tree, under the guard: run 1 rc 0
+  (418 s, peak 7,885 MB) — it found the downgraded binary RED (2) had left and healed it,
+  `./target/debug/ast_pipeline is under-featured (AST-PIPELINE-FEATURE-SURFACE: ebnf_dual_run=true generated_parsers=false) — removed so its own rule rebuilds it`;
+  run 2 rc 0 (570 s, peak 9,420 MB), no heal needed. In both logs the owned path was written only by its rule (3 owning-rule
+  builds, 1 frontend-dir build, 0 default-dir feature-less builds each); the binary after reads
+  `ebnf_dual_run=true generated_parsers=true`; the pinned probes `f72a98f806a2` / `f873ebba3fec` the same bytes before and
+  after; `check_generated_reproducibility.sh --verify` `TIER 2 OK — every checked artifact is what HEAD produces`, the
+  baseline's header re-stamped by the gate (`rust/Makefile` is inside `emission_sha`) with every `parser_sha` unchanged —
+  the fix moved no emitted byte. **The cold-clone seed path:** an export of every tracked non-submodule file of the
+  working tree WITHOUT `generated/` (`target/ci30_cold/`, `Cargo.lock` copied, `CARGO_NET_OFFLINE=true`), `make -C target/ci30_cold/rust
+  regex_parser_bootstrap` under the guard rc 0 (126 s, peak 3,018 MB): Steps A–C seeded `ebnf.rs` on the frontend binary, Step D
+  generated `regex_parser.rs`; the owned path `ebnf_dual_run=true generated_parsers=true`, the frontend binary
+  `ebnf_dual_run=true generated_parsers=false`; `ebnf.rs`, `regex_parser.rs` and the annotation pair BYTE-IDENTICAL to the warm
+  tree's, the two JSONs differing only in `generated_at`. (The first export copied `rust/`, `grammars/` and `scripts/`
+  only and failed in Step A on the crate's `parser_libs/` include — my export's defect; the second copied every tracked
+  file.)
+
+#### Acceptance Checklist (enforced) — `.30` (`PGEN-CI-PARITY-GATE-ROT-0130`)
+- [x] **REPRODUCE / ISSUE** — on HEAD `aefb1f5a1`, a warm tree, `make -C rust SHELL=/bin/bash regenerate_generated_parsers`
+  refuses at `make regex_parser` (`REFUSED: semantic annotation '@whitespace_sensitive: true' needs the generated annotation
+  backend, but this binary was built WITHOUT --features generated_parsers`), rc 2, from a clean full-binary state.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `regex_parser_bootstrap` (`rust/Makefile`, the seed branch's Step A and rebuild, the
+  verify branch) ran `cargo build --features ebnf_dual_run --bin ast_pipeline` onto `rust/target/debug/ast_pipeline`, the
+  path `$(RUST_AST_PIPELINE)` owns with `generated_parsers ebnf_dual_run`; measured by `/usr/bin/stat`, the re-link gives the
+  binary the newest mtime (22:31:14 against prerequisites at 18:36–18:40), so make skips the owning rule and Step D runs the
+  under-featured binary.
+- [x] **FIX** — build-flow tier: the bootstrap's three builds and Steps B / C moved to `$(RUST_EBNF_FRONTEND_BIN)`'s own target
+  dir; an under-featured binary at the owned path removed before Step D; `FLOW-INTEGRITY` invariant (12) refuses a narrower
+  writer in any tracked Makefile. Why no other tier: the defect is in the recipe, and no engine or grammar code moved.
+- [x] **ADDRESSED (verified)** — the same command rc 0 twice back to back (418 s / 570 s), the first healing the downgraded
+  binary; the owned path written only by its rule in both; the cold-clone seed path rc 0 in an export without `generated/`, its four parsers byte-identical to the warm tree's; invariant (12) RED on the
+  pre-fix Makefile and GREEN on the fixed one.
+- [x] **NO REGRESSION** — `check_generated_reproducibility.sh --verify` TIER 2 OK with every `parser_sha` unchanged; the pinned
+  probes the same bytes; the flow-integrity probe bank `arms=33  PASS=33  FAIL=0` (the 29 earlier arms unchanged);
+  `scripts/check_doctrines.sh` — all 47 doctrines.
+- [x] **LOCKSTEP** — the *Gate Flow* page (invariant 12, its honest limit); the doctrine row and *The Enforced Doctrines*
+  page (re-derived, `--check` rc 0); this leaf, `.123` closed as its duplicate, `.124` opened; `docs/TASK_TREE.md`;
+  `MEMORY.md`; `CHANGES.md`; `DEVELOPMENT_NOTES.md`; the ENGINE leaf's `.123` mentions corrected forward.
+- [x] **NEUTRALITY TIER** — N/A: a build recipe and a flow check; no engine, family or grammar code.
 
 ---
 
@@ -6453,7 +6534,13 @@ asserting it is affordable; (d) state the honest bound: this closes the *reporti
   `.119`(c) stand). `abda418fa` (`-0054`, docs only) and this record were committed after run 12's export and wait for
   run 13 before the next push.
 
-### `.123` — `regenerate_generated_parsers` is not restartable: `regex_parser_bootstrap` writes a feature-less `ast_pipeline` onto the path `.24` slice 2 gave to ONE rule, so a re-run after the annotation pair is fresh runs the under-featured binary and REFUSES (`todo`, opened 2026-11-03 by `ENGINE-UNIVERSAL-SERVICES.121` L4's resume, which hit it)
+### `.123` — `regenerate_generated_parsers` is not restartable: `regex_parser_bootstrap` writes a feature-less `ast_pipeline` onto the path `.24` slice 2 gave to ONE rule, so a re-run after the annotation pair is fresh runs the under-featured binary and REFUSES (⛔ `closed` 2026-11-03 — a DUPLICATE of `.30`, `PGEN-CI-PARITY-GATE-ROT-0130`; opened 2026-11-03 by `ENGINE-UNIVERSAL-SERVICES.121` L4's resume, which hit it)
+
+⛔ **CLOSED 2026-11-03 as a DUPLICATE of `.30` (`PGEN-CI-PARITY-GATE-ROT-0130`).** I opened this leaf without searching the
+tree it went into: `.30` (opened 2026-08-14) records this defect — the same refusal, the same verify build, the same
+mtime mechanism — with acceptance already written. A RE-MEASURE failure of
+`docs/decisions/feedback_read_prior_art_before_designing.md`, the second in this tree. Its one new observation (an
+interrupted regenerate's relaunch is the same warm-tree case) is folded into `.30`'s resolution; nothing below is owed.
 
 - **What happened, in one run.** `.121` L4's resume chain was stopped through its guard ~1 min into
   `make -C rust regenerate_generated_parsers` (a budget correction), after that run had refreshed the EBNF frontend
@@ -6486,3 +6573,21 @@ not cause it: the refusal fired on HEAD's own Makefile with only the binary's mt
 the patch under test (the two edited files are generator sources, both older than the binary) or on a grammar family:
 the first family Step D generates (regex) refused because the binary lacks the annotation backend, so every
 non-bootstrap grammar with a semantic annotation would refuse the same way. This is the build flow's defect.
+
+### `.124` — four gate scripts still build `ast_pipeline` at a NARROWER feature set onto the owned path (`todo`, opened 2026-11-03 by `.30`; governance, parked)
+
+- **Census** (`grep -rn -- '--bin ast_pipeline' rust/scripts scripts | grep 'cargo build'`, 2026-11-03): of the tracked gate
+  scripts, four write `rust/target/debug/ast_pipeline` with less than the owner's `generated_parsers ebnf_dual_run` —
+  `rust/scripts/fixed_point_bootstrap_gate.sh:71` (`ebnf_dual_run` alone) and three with `generated_parsers` alone:
+  `rust/scripts/ast_dump_contract_gate.sh:175`, `rust/scripts/annotation_stimuli_quality_gate.sh:556`,
+  `rust/scripts/return_annotation_exhaustiveness_gate.sh:72`. The parity gate PINS the second one's line verbatim
+  (`rust/scripts/ci_workflow_local_gate.sh:3344`-`3345`, `assert_file_contains`), so that site moves with its assertion.
+  Every other gate build names the full set.
+- **What it costs, bounded.** Each gate builds what it then runs, so the gate itself is sound. The binary it leaves is the
+  newest file at the owned path, so the next consumer that trusts the path's mtime runs it: the regeneration recipe is
+  protected since `.30` (the bootstrap removes an under-featured binary before Step D), but 15 Makefile rules list
+  `$(RUST_AST_PIPELINE)` as a prerequisite and trust its mtime alone, and `.24`'s founding incident is what a `generated_parsers`-only binary does to
+  a measurement — `Error: EBNF input … requires building with --features ebnf_dual_run` on stderr, empty rows that diff
+  clean.
+- **Owed.** Each site builds the full set or its own `--target-dir` (the pinned site moves with the parity gate's assertion);
+  then invariant (12)'s scope widens from tracked Makefiles to tracked gate scripts, RED-first on these four.
