@@ -1,5 +1,9 @@
 # CHANGES.md
 
+## 2026-11-04 - PGEN-SV-CORPUS-GRAD-0477 (leaf SV-CORPUS-GRAD.13c.2v.22 — the svpp `1.0.10` release's full CI: mirror run 13 GREEN on `5f3f4fadd`; docs only)
+
+- `ci_workflow_local_gate_guarded`: prepare + 12 workflow replays ok, the surface audits OK, guard exit 0 in 20,834 s; peak 12,004 MB of 12,288 (97.7 %), routed to `OPS-MEMSAFE.4`. It covers the release, `PARSER-BOOK-LOCKSTEP.2`–`.4` and the sweep record. No push: the cadence is 400 unpushed (36).
+
 ## 2026-11-04 - PGEN-PARSER-BOOK-LOCKSTEP-0002 (leaf PARSER-BOOK-LOCKSTEP.4 DONE — every worked example in every book replayed on the release probe; three stale examples re-taken; the replay is the doctrine's tier 3; the tree done)
 
 - `scripts/replay_book_examples.py`: each example page's input is parsed with the release probe, and each published JSON block is looked up in the dump (envelope, typed tree, any subtree, a key-value fragment). An elided block is counted, never passed. With `--require-current-probe` a stale probe's family is NOT EVALUATED, by name.

@@ -328,6 +328,9 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
   - The sv_2017 peak fell only from 12,244 MB (jobs 6) to 11,981 MB (jobs 5), while sv_2023 ROSE from 9,236 to 10,708 MB with
     a worker fewer. Job count alone does not set this peak: which large rows overlap does. That is the per-row
     measurement this leaf already owes, before a jobs default is derived.
+  - The same day's mirror run 13 (`ci_workflow_local_gate_guarded`, budget 12,288 MB) peaked at **12,004 MB (97.7 %)**, swap-out
+    peak 5,075/s, one pressure sample, 20,834 s, exit 0, with the director's other project running alongside. That is the
+    fourth reading above 97 % on this host since 2026-11-03.
 
 ### The real questions this leaf owns
 
