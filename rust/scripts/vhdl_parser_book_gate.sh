@@ -43,9 +43,22 @@ for repo_file in \
   "${BOOK_ROOT}/src/examples-minimal-entity.md" \
   "${BOOK_ROOT}/src/schema-versioning.md" \
   "${BOOK_ROOT}/src/glossary.md" \
+  "${BOOK_ROOT}/src/grammar-reference.md" \
   "${BOOK_ROOT}/src/changelog-index.md"; do
   [[ -f "${repo_file}" ]] || fail "required vhdl parser book surface missing: ${repo_file}"
 done
+
+# PARSER-BOOK-LOCKSTEP.2 (2026-11-04, the director: every parser book in lockstep with its EBNF): the Grammar
+# Reference chapter is a DERIVATION of grammars/vhdl.ebnf — tier 1 (the grammar bytes it names equal the
+# file's), tier 2 (re-derive and diff, when the debug ast_pipeline exists).
+echo "==> grammar_reference_lockstep" | tee -a "${SUMMARY_TXT}"
+if bash "${ROOT_DIR}/scripts/report_grammar_reference.sh" vhdl --check 2>>"${SUMMARY_TXT}"; then
+  echo "pass: grammar_reference_lockstep ($(tail -n 1 "${SUMMARY_TXT}" | cut -c1-160))" | tee -a "${SUMMARY_TXT}"
+else
+  echo "fail: grammar_reference_lockstep — the Grammar Reference does not describe grammars/vhdl.ebnf (see ${SUMMARY_TXT})" | tee -a "${SUMMARY_TXT}" >&2
+  tail -n 20 "${SUMMARY_TXT}" >&2 || true
+  exit 1
+fi
 
 echo "==> mdbook_build" | tee -a "${SUMMARY_TXT}"
 if (

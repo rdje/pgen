@@ -1,0 +1,1563 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Grammar Reference — Every Rule, Derived from the EBNF - PGEN Semantic-Annotation Parser — Integration Reference</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-2459343d.css">
+        <link rel="stylesheet" href="css/chrome-ae938929.css">
+        <link rel="stylesheet" href="css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-20502f8e.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-e0af0751.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">PGEN Semantic-Annotation Parser — Integration Reference</h1>
+
+                    <div class="right-buttons">
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/rdje/pgen" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/rdje/pgen/edit/main/docs/semantic_annotation_parser_book/src/grammar-reference.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <span class=fa-svg id="git-edit-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M421.7 220.3l-11.3 11.3-22.6 22.6-205 205c-6.6 6.6-14.8 11.5-23.8 14.1L30.8 511c-8.4 2.5-17.5 .2-23.7-6.1S-1.5 489.7 1 481.2L38.7 353.1c2.6-9 7.5-17.2 14.1-23.8l205-205 22.6-22.6 11.3-11.3 33.9 33.9 62.1 62.1 33.9 33.9zM96 353.9l-9.3 9.3c-.9 .9-1.6 2.1-2 3.4l-25.3 86 86-25.3c1.3-.4 2.5-1.1 3.4-2l9.3-9.3H112c-8.8 0-16-7.2-16-16V353.9zM453.3 19.3l39.4 39.4c25 25 25 65.5 0 90.5l-14.5 14.5-22.6 22.6-11.3 11.3-33.9-33.9-62.1-62.1L314.3 67.7l11.3-11.3 22.6-22.6 14.5-14.5c25-25 65.5-25 90.5 0z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="grammar-reference--every-rule-derived-from-the-ebnf"><a class="header" href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference — Every Rule, Derived from the EBNF</a></h1>
+<p>This chapter lists <strong>every rule</strong> of <code>grammars/semantic_annotation.ebnf</code>, the grammar this parser is generated from, so a downstream consumer
+can see everything the parser offers: each rule, each profile-gated form and each typed AST shape. The chapters before it explain the shapes a consumer meets; this page is exhaustive and explains nothing it cannot derive.</p>
+<h2 id="how-this-page-is-kept-true"><a class="header" href="#how-this-page-is-kept-true">How this page is kept true</a></h2>
+<p>Everything between the <code>BEGIN DERIVED</code> and <code>END DERIVED</code> markers below is <strong>generated</strong> by
+<code>scripts/report_grammar_reference.sh semantic_annotation --write</code> from the grammar’s raw AST, which is what the code generator reads.
+It is never edited by hand. The parser book gate checks it in two tiers:</p>
+<ol>
+<li><strong>Tier 1</strong> compares the sha256 of the grammar file’s bytes with the one the page names. Any edit to the grammar, even a
+comment, makes the page stale, so a grammar change cannot be committed without this page.</li>
+<li><strong>Tier 2</strong> runs when the debug <code>ast_pipeline</code> binary is present. It re-derives the page and diffs it against what is
+published.</li>
+</ol>
+<p>The doctrine and its history are in the leaf <code>PARSER-BOOK-LOCKSTEP</code> (<code>docs/tasks/PARSER-BOOK-LOCKSTEP.md</code>).</p>
+<h2 id="how-to-read-an-entry"><a class="header" href="#how-to-read-an-entry">How to read an entry</a></h2>
+<ul>
+<li><strong>live under</strong> — the profiles the rule exists in. A rule with no <code>@profiles</code> line exists under every profile; a gated
+rule exists only under the profiles it lists.</li>
+<li><strong>referenced by</strong> — the rules whose definitions name this one. A rule no other rule names is a root.</li>
+<li><strong>emits</strong> — <code>a typed shape</code> when an alternative carries a <code>-&gt;</code> return annotation (an object, an array or a scalar); <code>the default envelope</code>
+when none does, the recursive shape described in <a href="ast-envelope.html">AST Envelope Structure</a>.</li>
+<li><strong>the definition</strong> — rendered back from the raw AST: rule-level annotations (<code>@…</code>, and <code>[&gt;! …]</code>, the characters that
+may not follow the token) above the rule, each top-level alternative on its own line, an alternative’s <code>-&gt;</code>
+annotation at its end. Comments never reach the raw AST, so the rationale the grammar file gives in comments is in
+the grammar file itself, linked in the first table.</li>
+</ul>
+<!-- BEGIN DERIVED: scripts/report_grammar_reference.sh semantic_annotation --markdown -->
+<h2 id="at-a-glance"><a class="header" href="#at-a-glance">At a glance</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>fact</th><th>value</th></tr>
+</thead>
+<tbody>
+<tr><td>grammar file</td><td><a href="https://github.com/rdje/pgen/blob/main/grammars/semantic_annotation.ebnf"><code>grammars/semantic_annotation.ebnf</code></a></td></tr>
+<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>3a2bfbca35bc785e3565bfaddb7ed5e6fbbb9ea4ac22111029b819a8d2081b7d</code></td></tr>
+<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>1ef95d532f12e90559459716e2e192876088ae783812416e024e146b56cde9a2</code></td></tr>
+<tr><td>rules</td><td>124</td></tr>
+<tr><td>first rule</td><td><a href="#semantic_annotation"><code>semantic_annotation</code></a></td></tr>
+<tr><td>rules marked <code>@entry: true</code></td><td><a href="#semantic_annotation"><code>semantic_annotation</code></a></td></tr>
+<tr><td><code>@default_profile</code></td><td>— (the grammar declares none)</td></tr>
+<tr><td>profiles a rule is gated to (<code>@profiles</code>)</td><td>— (no rule is profile-gated)</td></tr>
+<tr><td>profile-gated rules</td><td>0</td></tr>
+<tr><td>rules with a return annotation (<code>-&gt;</code>)</td><td>119</td></tr>
+<tr><td><code>-&gt;</code> annotations written in the grammar</td><td>124: 72 <code>return_object</code>, 2 <code>return_array</code>, 50 <code>return_scalar</code> (one per <code>-&gt;</code>; the generator’s per-branch inventory lists one entry per alternative an annotation types, so it can count more)</td></tr>
+<tr><td>AST <code>type</code> / <code>kind</code> values the annotations emit</td><td>62</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="ast-shapes-every-type--kind-value-and-the-rules-that-emit-it"><a class="header" href="#ast-shapes-every-type--kind-value-and-the-rules-that-emit-it">AST shapes: every <code>type</code> / <code>kind</code> value and the rules that emit it</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>value</th><th>field</th><th>emitted by</th></tr>
+</thead>
+<tbody>
+<tr><td><code>absolute_path</code></td><td><code>type</code></td><td><a href="#absolute_path"><code>absolute_path</code></a></td></tr>
+<tr><td><code>arithmetic</code></td><td><code>type</code></td><td><a href="#arithmetic_expression"><code>arithmetic_expression</code></a>, <a href="#additive_comparison_expr"><code>additive_comparison_expr</code></a></td></tr>
+<tr><td><code>array</code></td><td><code>type</code></td><td><a href="#array_value"><code>array_value</code></a></td></tr>
+<tr><td><code>array_type</code></td><td><code>type</code></td><td><a href="#array_type"><code>array_type</code></a></td></tr>
+<tr><td><code>boolean</code></td><td><code>type</code></td><td><a href="#boolean_literal"><code>boolean_literal</code></a></td></tr>
+<tr><td><code>comparison</code></td><td><code>type</code></td><td><a href="#comparison_expression"><code>comparison_expression</code></a></td></tr>
+<tr><td><code>complexity</code></td><td><code>type</code></td><td><a href="#complexity_spec"><code>complexity_spec</code></a></td></tr>
+<tr><td><code>computed_key</code></td><td><code>type</code></td><td><a href="#computed_key"><code>computed_key</code></a></td></tr>
+<tr><td><code>computed_property</code></td><td><code>type</code></td><td><a href="#computed_property"><code>computed_property</code></a></td></tr>
+<tr><td><code>conditional</code></td><td><code>type</code></td><td><a href="#conditional_expression"><code>conditional_expression</code></a></td></tr>
+<tr><td><code>constraint</code></td><td><code>type</code></td><td><a href="#constraint_value"><code>constraint_value</code></a></td></tr>
+<tr><td><code>custom_annotation</code></td><td><code>type</code></td><td><a href="#custom_annotation"><code>custom_annotation</code></a></td></tr>
+<tr><td><code>decimal</code></td><td><code>type</code></td><td><a href="#decimal_literal"><code>decimal_literal</code></a></td></tr>
+<tr><td><code>destructuring</code></td><td><code>type</code></td><td><a href="#destructuring_parameter"><code>destructuring_parameter</code></a></td></tr>
+<tr><td><code>exception_spec</code></td><td><code>type</code></td><td><a href="#exception_spec"><code>exception_spec</code></a></td></tr>
+<tr><td><code>function_call</code></td><td><code>type</code></td><td><a href="#function_call"><code>function_call</code></a></td></tr>
+<tr><td><code>function_type</code></td><td><code>type</code></td><td><a href="#function_type"><code>function_type</code></a></td></tr>
+<tr><td><code>generic_type</code></td><td><code>type</code></td><td><a href="#generic_type"><code>generic_type</code></a></td></tr>
+<tr><td><code>home_path</code></td><td><code>type</code></td><td><a href="#home_path"><code>home_path</code></a></td></tr>
+<tr><td><code>identifier</code></td><td><code>type</code></td><td><a href="#identifier_literal"><code>identifier_literal</code></a></td></tr>
+<tr><td><code>integer</code></td><td><code>type</code></td><td><a href="#integer_literal"><code>integer_literal</code></a>, <a href="#hexadecimal_literal"><code>hexadecimal_literal</code></a>, <a href="#binary_literal"><code>binary_literal</code></a>, <a href="#octal_literal"><code>octal_literal</code></a></td></tr>
+<tr><td><code>intersection_type</code></td><td><code>type</code></td><td><a href="#intersection_type"><code>intersection_type</code></a></td></tr>
+<tr><td><code>lambda</code></td><td><code>type</code></td><td><a href="#lambda_expression"><code>lambda_expression</code></a></td></tr>
+<tr><td><code>logical_and</code></td><td><code>type</code></td><td><a href="#logical_and_expr"><code>logical_and_expr</code></a></td></tr>
+<tr><td><code>logical_not</code></td><td><code>type</code></td><td><a href="#logical_not_expr"><code>logical_not_expr</code></a></td></tr>
+<tr><td><code>logical_or</code></td><td><code>type</code></td><td><a href="#logical_or_expr"><code>logical_or_expr</code></a></td></tr>
+<tr><td><code>map</code></td><td><code>type</code></td><td><a href="#map_value"><code>map_value</code></a></td></tr>
+<tr><td><code>map_entry</code></td><td><code>type</code></td><td><a href="#map_entry"><code>map_entry</code></a></td></tr>
+<tr><td><code>memory</code></td><td><code>type</code></td><td><a href="#memory_spec"><code>memory_spec</code></a></td></tr>
+<tr><td><code>multiline_string</code></td><td><code>type</code></td><td><a href="#multiline_string"><code>multiline_string</code></a></td></tr>
+<tr><td><code>multiplicative</code></td><td><code>type</code></td><td><a href="#multiplicative_expr"><code>multiplicative_expr</code></a></td></tr>
+<tr><td><code>named</code></td><td><code>type</code></td><td><a href="#named_argument"><code>named_argument</code></a></td></tr>
+<tr><td><code>named_element</code></td><td><code>type</code></td><td><a href="#named_tuple_element"><code>named_tuple_element</code></a></td></tr>
+<tr><td><code>null</code></td><td><code>type</code></td><td><a href="#null_literal"><code>null_literal</code></a></td></tr>
+<tr><td><code>object</code></td><td><code>type</code></td><td><a href="#object_value"><code>object_value</code></a></td></tr>
+<tr><td><code>optional_type</code></td><td><code>type</code></td><td><a href="#optional_type"><code>optional_type</code></a></td></tr>
+<tr><td><code>platform_spec</code></td><td><code>type</code></td><td><a href="#platform_spec"><code>platform_spec</code></a></td></tr>
+<tr><td><code>positional</code></td><td><code>type</code></td><td><a href="#positional_argument"><code>positional_argument</code></a></td></tr>
+<tr><td><code>power</code></td><td><code>type</code></td><td><a href="#power_expr"><code>power_expr</code></a></td></tr>
+<tr><td><code>precedence</code></td><td><code>type</code></td><td><a href="#precedence_value"><code>precedence_value</code></a></td></tr>
+<tr><td><code>primitive_type</code></td><td><code>type</code></td><td><a href="#primitive_type"><code>primitive_type</code></a></td></tr>
+<tr><td><code>property</code></td><td><code>type</code></td><td><a href="#object_property"><code>object_property</code></a></td></tr>
+<tr><td><code>qualified_name</code></td><td><code>type</code></td><td><a href="#qualified_name"><code>qualified_name</code></a></td></tr>
+<tr><td><code>raw_string</code></td><td><code>type</code></td><td><a href="#raw_string"><code>raw_string</code></a></td></tr>
+<tr><td><code>relative_path</code></td><td><code>type</code></td><td><a href="#relative_path"><code>relative_path</code></a></td></tr>
+<tr><td><code>rule_reference</code></td><td><code>type</code></td><td><a href="#rule_reference"><code>rule_reference</code></a></td></tr>
+<tr><td><code>scientific</code></td><td><code>type</code></td><td><a href="#scientific_literal"><code>scientific_literal</code></a></td></tr>
+<tr><td><code>semantic_annotation</code></td><td><code>type</code></td><td><a href="#semantic_annotation"><code>semantic_annotation</code></a>, <a href="#annotation"><code>annotation</code></a></td></tr>
+<tr><td><code>semantic_version</code></td><td><code>type</code></td><td><a href="#semantic_version"><code>semantic_version</code></a></td></tr>
+<tr><td><code>set</code></td><td><code>type</code></td><td><a href="#set_value"><code>set_value</code></a></td></tr>
+<tr><td><code>shorthand_property</code></td><td><code>type</code></td><td><a href="#shorthand_property"><code>shorthand_property</code></a></td></tr>
+<tr><td><code>spread</code></td><td><code>type</code></td><td><a href="#spread_element"><code>spread_element</code></a>, <a href="#spread_argument"><code>spread_argument</code></a></td></tr>
+<tr><td><code>spread_property</code></td><td><code>type</code></td><td><a href="#spread_property"><code>spread_property</code></a></td></tr>
+<tr><td><code>string</code></td><td><code>type</code></td><td><a href="#double_quoted_string"><code>double_quoted_string</code></a>, <a href="#single_quoted_string"><code>single_quoted_string</code></a></td></tr>
+<tr><td><code>symbol_reference</code></td><td><code>type</code></td><td><a href="#symbol_reference"><code>symbol_reference</code></a></td></tr>
+<tr><td><code>template_string</code></td><td><code>type</code></td><td><a href="#template_string"><code>template_string</code></a></td></tr>
+<tr><td><code>timing</code></td><td><code>type</code></td><td><a href="#timing_spec"><code>timing_spec</code></a></td></tr>
+<tr><td><code>tuple</code></td><td><code>type</code></td><td><a href="#tuple_value"><code>tuple_value</code></a></td></tr>
+<tr><td><code>unary</code></td><td><code>type</code></td><td><a href="#unary_expr"><code>unary_expr</code></a></td></tr>
+<tr><td><code>union_type</code></td><td><code>type</code></td><td><a href="#union_type"><code>union_type</code></a></td></tr>
+<tr><td><code>url_reference</code></td><td><code>type</code></td><td><a href="#url_reference"><code>url_reference</code></a></td></tr>
+<tr><td><code>version_range</code></td><td><code>type</code></td><td><a href="#version_range"><code>version_range</code></a></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="every-rule-in-grammar-order"><a class="header" href="#every-rule-in-grammar-order">Every rule, in grammar order</a></h2>
+<p>Each definition below is rendered from the raw AST, so it shows what the code generator reads: rule-level annotations above the rule (<code>@…</code>, <code>[&gt;! …]</code>), each top-level alternative on its own line, and the <code>-&gt;</code> return annotation that types an alternative’s output. A rule without <code>-&gt;</code> emits the default envelope. A rule the grammar writes as several statements shows each statement, in order.</p>
+<h3 id="semantic_annotation"><a class="header" href="#semantic_annotation"><code>semantic_annotation</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@entry: true
+semantic_annotation := "@" /\s*/ annotation_name /\s*/ ":" /\s*/ annotation_value -&gt; {type: "semantic_annotation", name: $3, value: $7}
+</code></pre>
+<h3 id="annotation"><a class="header" href="#annotation"><code>annotation</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">annotation := "@" /\s*/ annotation_name /\s*/ ":" /\s*/ annotation_value -&gt; {type: "semantic_annotation", name: $3, value: $7}
+</code></pre>
+<h3 id="annotation_name"><a class="header" href="#annotation_name"><code>annotation_name</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#semantic_annotation"><code>semantic_annotation</code></a>, <a href="#annotation"><code>annotation</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">annotation_name := (predefined_annotation | custom_annotation) -&gt; $1
+</code></pre>
+<h3 id="predefined_annotation"><a class="header" href="#predefined_annotation"><code>predefined_annotation</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#annotation_name"><code>annotation_name</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">predefined_annotation := "type"
+                      | "category"
+                      | "kind"
+                      | "class"
+                      | "interface"
+                      | "effect"
+                      | "pure"
+                      | "side_effect"
+                      | "idempotent"
+                      | "deterministic"
+                      | "throws"
+                      | "catches"
+                      | "handles"
+                      | "propagates"
+                      | "precondition"
+                      | "postcondition"
+                      | "invariant"
+                      | "constraint"
+                      | "contract"
+                      | "precedence"
+                      | "associativity"
+                      | "binding"
+                      | "priority"
+                      | "weight"
+                      | "left_assoc"
+                      | "right_assoc"
+                      | "non_assoc"
+                      | "scope"
+                      | "visibility"
+                      | "access"
+                      | "binding_time"
+                      | "lifetime"
+                      | "mutability"
+                      | "immutable"
+                      | "mutable"
+                      | "readonly"
+                      | "constant"
+                      | "public"
+                      | "private"
+                      | "protected"
+                      | "internal"
+                      | "export"
+                      | "performance"
+                      | "complexity"
+                      | "time_complexity"
+                      | "space_complexity"
+                      | "memory"
+                      | "memory_usage"
+                      | "cache_behavior"
+                      | "optimization"
+                      | "inline"
+                      | "tail_recursive"
+                      | "lazy"
+                      | "eager"
+                      | "memoized"
+                      | "deprecated"
+                      | "experimental"
+                      | "stable"
+                      | "beta"
+                      | "alpha"
+                      | "tested"
+                      | "verified"
+                      | "proved"
+                      | "coverage"
+                      | "quality"
+                      | "thread_safe"
+                      | "reentrant"
+                      | "async"
+                      | "sync"
+                      | "blocking"
+                      | "description"
+                      | "summary"
+                      | "example"
+                      | "usage"
+                      | "note"
+                      | "warning"
+                      | "see_also"
+                      | "since"
+                      | "version"
+                      | "author"
+                      | "copyright"
+                      | "license"
+                      | "todo"
+                      | "fixme"
+                      | "bug"
+                      | "issue"
+                      | "feature"
+                      | "language"
+                      | "dialect"
+                      | "target"
+                      | "platform"
+                      | "architecture"
+                      | "runtime"
+                      | "framework"
+                      | "library"
+                      | "dependency"
+                      | "requires"
+                      | "extension"
+                      | "capability"
+                      | "standard"
+                      | "specification"
+                      | "generate"
+                      | "emit"
+                      | "output"
+                      | "format"
+                      | "template"
+                      | "transform"
+                      | "optimize"
+                      | "debug"
+                      | "trace"
+                      | "log"
+                      | "profile"
+                      | "benchmark"
+                      | "role"
+                      | "purpose"
+                      | "intent"
+                      | "pattern"
+                      | "strategy"
+                      | "principle"
+                      | "abstraction"
+                      | "implementation"
+                      | "protocol" -&gt; $1
+</code></pre>
+<h3 id="custom_annotation"><a class="header" href="#custom_annotation"><code>custom_annotation</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#annotation_name"><code>annotation_name</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">custom_annotation := /([a-zA-Z_][a-zA-Z0-9_]*)/ -&gt; {type: "custom_annotation", name: $1}
+</code></pre>
+<h3 id="annotation_value"><a class="header" href="#annotation_value"><code>annotation_value</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#semantic_annotation"><code>semantic_annotation</code></a>, <a href="#annotation"><code>annotation</code></a>, <a href="#array_element"><code>array_element</code></a>, <a href="#spread_element"><code>spread_element</code></a>, <a href="#object_property"><code>object_property</code></a>, <a href="#computed_key"><code>computed_key</code></a>, <a href="#computed_property"><code>computed_property</code></a>, <a href="#spread_property"><code>spread_property</code></a>, <a href="#tuple_element"><code>tuple_element</code></a>, <a href="#named_tuple_element"><code>named_tuple_element</code></a>, <a href="#set_element"><code>set_element</code></a>, <a href="#map_entry"><code>map_entry</code></a>, <a href="#conditional_expression"><code>conditional_expression</code></a>, <a href="#positional_argument"><code>positional_argument</code></a>, <a href="#named_argument"><code>named_argument</code></a>, <a href="#spread_argument"><code>spread_argument</code></a>, <a href="#lambda_expression"><code>lambda_expression</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">annotation_value := (primitive_value | structured_value | expression_value | reference_value) -&gt; $1
+</code></pre>
+<h3 id="primitive_value"><a class="header" href="#primitive_value"><code>primitive_value</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#annotation_value"><code>annotation_value</code></a>, <a href="#map_key"><code>map_key</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">primitive_value := (string_literal | numeric_literal | boolean_literal | null_literal | identifier_literal) -&gt; $1
+</code></pre>
+<h3 id="structured_value"><a class="header" href="#structured_value"><code>structured_value</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#annotation_value"><code>annotation_value</code></a>, <a href="#map_key"><code>map_key</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">structured_value := (array_value | object_value | tuple_value | set_value | map_value) -&gt; $1
+</code></pre>
+<h3 id="expression_value"><a class="header" href="#expression_value"><code>expression_value</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#annotation_value"><code>annotation_value</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">expression_value := (arithmetic_expression | logical_expression | comparison_expression | conditional_expression | function_call | lambda_expression) -&gt; $1
+</code></pre>
+<h3 id="reference_value"><a class="header" href="#reference_value"><code>reference_value</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#annotation_value"><code>annotation_value</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">reference_value := (type_reference | rule_reference | symbol_reference | path_reference | url_reference) -&gt; $1
+</code></pre>
+<h3 id="string_literal"><a class="header" href="#string_literal"><code>string_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primitive_value"><code>primitive_value</code></a>, <a href="#property_key"><code>property_key</code></a>, <a href="#constraint_expression"><code>constraint_expression</code></a>, <a href="#exception_type"><code>exception_type</code></a>, <a href="#platform_name"><code>platform_name</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">string_literal := (double_quoted_string | single_quoted_string | raw_string | multiline_string | template_string) -&gt; $1
+</code></pre>
+<h3 id="double_quoted_string"><a class="header" href="#double_quoted_string"><code>double_quoted_string</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#string_literal"><code>string_literal</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">double_quoted_string := /"([^"\\]|\\.)*"/ -&gt; {type: "string", value: $1, quote_style: "double"}
+</code></pre>
+<h3 id="single_quoted_string"><a class="header" href="#single_quoted_string"><code>single_quoted_string</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#string_literal"><code>string_literal</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">single_quoted_string := /'([^'\\]|\\.)*'/ -&gt; {type: "string", value: $1, quote_style: "single"}
+</code></pre>
+<h3 id="raw_string"><a class="header" href="#raw_string"><code>raw_string</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#string_literal"><code>string_literal</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">raw_string := /r"([^"]*)"/ -&gt; {type: "raw_string", value: $1}
+</code></pre>
+<h3 id="multiline_string"><a class="header" href="#multiline_string"><code>multiline_string</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#string_literal"><code>string_literal</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">multiline_string := "\"\"\"" multiline_string_content "\"\"\"" -&gt; {type: "multiline_string", value: $2}
+</code></pre>
+<h3 id="multiline_string_content"><a class="header" href="#multiline_string_content"><code>multiline_string_content</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#multiline_string"><code>multiline_string</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">multiline_string_content := (!"\"\"\"" builtin_any_char)* -&gt; $text
+</code></pre>
+<h3 id="template_string"><a class="header" href="#template_string"><code>template_string</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#string_literal"><code>string_literal</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">template_string := /`([^`\\]|\\.)*`/ -&gt; {type: "template_string", value: $1}
+</code></pre>
+<h3 id="numeric_literal"><a class="header" href="#numeric_literal"><code>numeric_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primitive_value"><code>primitive_value</code></a>, <a href="#primary_expr"><code>primary_expr</code></a>, <a href="#memory_amount"><code>memory_amount</code></a>, <a href="#time_amount"><code>time_amount</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">numeric_literal := (integer_literal | decimal_literal | scientific_literal | hexadecimal_literal | binary_literal | octal_literal) -&gt; $1
+</code></pre>
+<h3 id="integer_literal"><a class="header" href="#integer_literal"><code>integer_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#numeric_literal"><code>numeric_literal</code></a>, <a href="#precedence_level"><code>precedence_level</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">integer_literal := /([+-]?\d+)/ -&gt; {type: "integer", value: $1, base: 10}
+</code></pre>
+<h3 id="decimal_literal"><a class="header" href="#decimal_literal"><code>decimal_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#numeric_literal"><code>numeric_literal</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">decimal_literal := /([+-]?\d*\.\d+)/ -&gt; {type: "decimal", value: $1}
+</code></pre>
+<h3 id="scientific_literal"><a class="header" href="#scientific_literal"><code>scientific_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#numeric_literal"><code>numeric_literal</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">scientific_literal := /([+-]?\d+(?:\.\d+)?[eE][+-]?\d+)/ -&gt; {type: "scientific", value: $1}
+</code></pre>
+<h3 id="hexadecimal_literal"><a class="header" href="#hexadecimal_literal"><code>hexadecimal_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#numeric_literal"><code>numeric_literal</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">hexadecimal_literal := /(0[xX][0-9a-fA-F]+)/ -&gt; {type: "integer", value: $1, base: 16}
+</code></pre>
+<h3 id="binary_literal"><a class="header" href="#binary_literal"><code>binary_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#numeric_literal"><code>numeric_literal</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">binary_literal := /(0[bB][01]+)/ -&gt; {type: "integer", value: $1, base: 2}
+</code></pre>
+<h3 id="octal_literal"><a class="header" href="#octal_literal"><code>octal_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#numeric_literal"><code>numeric_literal</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">octal_literal := /(0[oO][0-7]+)/ -&gt; {type: "integer", value: $1, base: 8}
+</code></pre>
+<h3 id="boolean_literal"><a class="header" href="#boolean_literal"><code>boolean_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primitive_value"><code>primitive_value</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">boolean_literal := ("true" | "false" | "yes" | "no" | "on" | "off" | "enabled" | "disabled" | "active" | "inactive") -&gt; {type: "boolean", value: $1}
+</code></pre>
+<h3 id="null_literal"><a class="header" href="#null_literal"><code>null_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primitive_value"><code>primitive_value</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">null_literal := ("null" | "nil" | "none" | "undefined" | "void") -&gt; {type: "null", value: $1}
+</code></pre>
+<h3 id="identifier_literal"><a class="header" href="#identifier_literal"><code>identifier_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primitive_value"><code>primitive_value</code></a>, <a href="#property_key"><code>property_key</code></a>, <a href="#shorthand_property"><code>shorthand_property</code></a>, <a href="#named_tuple_element"><code>named_tuple_element</code></a>, <a href="#primary_expr"><code>primary_expr</code></a>, <a href="#function_name"><code>function_name</code></a>, <a href="#qualified_name"><code>qualified_name</code></a>, <a href="#named_argument"><code>named_argument</code></a>, <a href="#lambda_parameter"><code>lambda_parameter</code></a>, <a href="#destructuring_parameter"><code>destructuring_parameter</code></a>, <a href="#symbol_reference"><code>symbol_reference</code></a>, <a href="#platform_name"><code>platform_name</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">identifier_literal := /([a-zA-Z_][a-zA-Z0-9_]*)/ -&gt; {type: "identifier", name: $1}
+</code></pre>
+<h3 id="array_value"><a class="header" href="#array_value"><code>array_value</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#structured_value"><code>structured_value</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">array_value := "[" /\s*/ (array_element (/\s*/ "," /\s*/ array_element)*)? /\s*/ "]" -&gt; {type: "array", elements: [$3, $4*]}
+</code></pre>
+<h3 id="array_element"><a class="header" href="#array_element"><code>array_element</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#array_value"><code>array_value</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">array_element := annotation_value
+              | spread_element -&gt; $1
+</code></pre>
+<h3 id="spread_element"><a class="header" href="#spread_element"><code>spread_element</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#array_element"><code>array_element</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">spread_element := "..." /\s*/ annotation_value -&gt; {type: "spread", value: $3}
+</code></pre>
+<h3 id="object_value"><a class="header" href="#object_value"><code>object_value</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#structured_value"><code>structured_value</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">object_value := "{" /\s*/ (object_property (/\s*/ "," /\s*/ object_property)*)? /\s*/ "}" -&gt; {type: "object", properties: [$3, $4*]}
+</code></pre>
+<h3 id="object_property"><a class="header" href="#object_property"><code>object_property</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#object_value"><code>object_value</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">object_property := (property_key /\s*/ ":" /\s*/ annotation_value) -&gt; {type: "property", key: $1, value: $5}
+                | computed_property
+                | shorthand_property
+                | spread_property
+</code></pre>
+<h3 id="property_key"><a class="header" href="#property_key"><code>property_key</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#object_property"><code>object_property</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">property_key := string_literal
+             | identifier_literal
+             | computed_key -&gt; $1
+</code></pre>
+<h3 id="computed_key"><a class="header" href="#computed_key"><code>computed_key</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#property_key"><code>property_key</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">computed_key := "[" /\s*/ annotation_value /\s*/ "]" -&gt; {type: "computed_key", expression: $3}
+</code></pre>
+<h3 id="computed_property"><a class="header" href="#computed_property"><code>computed_property</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#object_property"><code>object_property</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">computed_property := "[" /\s*/ annotation_value /\s*/ "]" /\s*/ ":" /\s*/ annotation_value -&gt; {type: "computed_property", key: $3, value: $9}
+</code></pre>
+<h3 id="shorthand_property"><a class="header" href="#shorthand_property"><code>shorthand_property</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#object_property"><code>object_property</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">shorthand_property := identifier_literal -&gt; {type: "shorthand_property", name: $1}
+</code></pre>
+<h3 id="spread_property"><a class="header" href="#spread_property"><code>spread_property</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#object_property"><code>object_property</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">spread_property := "..." /\s*/ annotation_value -&gt; {type: "spread_property", value: $3}
+</code></pre>
+<h3 id="tuple_value"><a class="header" href="#tuple_value"><code>tuple_value</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#structured_value"><code>structured_value</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">tuple_value := "(" /\s*/ (tuple_element (/\s*/ "," /\s*/ tuple_element)*)? /\s*/ ")" -&gt; {type: "tuple", elements: [$3, $4*]}
+</code></pre>
+<h3 id="tuple_element"><a class="header" href="#tuple_element"><code>tuple_element</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#tuple_value"><code>tuple_value</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">tuple_element := annotation_value
+              | named_tuple_element -&gt; $1
+</code></pre>
+<h3 id="named_tuple_element"><a class="header" href="#named_tuple_element"><code>named_tuple_element</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#tuple_element"><code>tuple_element</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">named_tuple_element := identifier_literal /\s*/ ":" /\s*/ annotation_value -&gt; {type: "named_element", name: $1, value: $5}
+</code></pre>
+<h3 id="set_value"><a class="header" href="#set_value"><code>set_value</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#structured_value"><code>structured_value</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">set_value := "#{" /\s*/ (set_element (/\s*/ "," /\s*/ set_element)*)? /\s*/ "}" -&gt; {type: "set", elements: [$3, $4*]}
+</code></pre>
+<h3 id="set_element"><a class="header" href="#set_element"><code>set_element</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#set_value"><code>set_value</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">set_element := annotation_value -&gt; $1
+</code></pre>
+<h3 id="map_value"><a class="header" href="#map_value"><code>map_value</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#structured_value"><code>structured_value</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">map_value := "{" /\s*/ (map_entry (/\s*/ "," /\s*/ map_entry)*)? /\s*/ "}" -&gt; {type: "map", entries: [$3, $4*]}
+</code></pre>
+<h3 id="map_entry"><a class="header" href="#map_entry"><code>map_entry</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#map_value"><code>map_value</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">map_entry := map_key /\s*/ "=&gt;" /\s*/ annotation_value -&gt; {type: "map_entry", key: $1, value: $5}
+</code></pre>
+<h3 id="map_key"><a class="header" href="#map_key"><code>map_key</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#map_entry"><code>map_entry</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">map_key := (primitive_value | structured_value | map_key_expression | map_key_reference) -&gt; $1
+</code></pre>
+<h3 id="map_key_expression"><a class="header" href="#map_key_expression"><code>map_key_expression</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#map_key"><code>map_key</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">map_key_expression := (arithmetic_expression | logical_or_expr | comparison_expression | conditional_expression | function_call) -&gt; $1
+</code></pre>
+<h3 id="map_key_reference"><a class="header" href="#map_key_reference"><code>map_key_reference</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#map_key"><code>map_key</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">map_key_reference := (map_key_type_reference | rule_reference | symbol_reference | path_reference | url_reference) -&gt; $1
+</code></pre>
+<h3 id="map_key_type_reference"><a class="header" href="#map_key_type_reference"><code>map_key_type_reference</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#map_key_reference"><code>map_key_reference</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">map_key_type_reference := (generic_type | array_type | optional_type | primitive_type) -&gt; $1
+</code></pre>
+<h3 id="arithmetic_expression"><a class="header" href="#arithmetic_expression"><code>arithmetic_expression</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#expression_value"><code>expression_value</code></a>, <a href="#map_key_expression"><code>map_key_expression</code></a>, <a href="#primary_expr"><code>primary_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">arithmetic_expression := multiplicative_expr (additive_op multiplicative_expr)* -&gt; {type: "arithmetic", left: $1, operations: [$2*]}
+</code></pre>
+<h3 id="multiplicative_expr"><a class="header" href="#multiplicative_expr"><code>multiplicative_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#arithmetic_expression"><code>arithmetic_expression</code></a>, <a href="#additive_comparison_expr"><code>additive_comparison_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">multiplicative_expr := power_expr (multiplicative_op power_expr)* -&gt; {type: "multiplicative", left: $1, operations: [$2*]}
+</code></pre>
+<h3 id="power_expr"><a class="header" href="#power_expr"><code>power_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#multiplicative_expr"><code>multiplicative_expr</code></a></li>
+<li>emits: a typed shape (return_object, return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">power_expr := unary_expr "**" unary_expr -&gt; {type: "power", base: $1, exponent: $3}
+           | unary_expr -&gt; $1
+</code></pre>
+<h3 id="unary_expr"><a class="header" href="#unary_expr"><code>unary_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#power_expr"><code>power_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">unary_expr := unary_op? primary_expr -&gt; {type: "unary", operator: $1, operand: $2}
+</code></pre>
+<h3 id="additive_op"><a class="header" href="#additive_op"><code>additive_op</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#arithmetic_expression"><code>arithmetic_expression</code></a>, <a href="#additive_comparison_expr"><code>additive_comparison_expr</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">additive_op := "+"
+            | "-" -&gt; $1
+</code></pre>
+<h3 id="multiplicative_op"><a class="header" href="#multiplicative_op"><code>multiplicative_op</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#multiplicative_expr"><code>multiplicative_expr</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">multiplicative_op := "*"
+                  | "/"
+                  | "%"
+                  | "//" -&gt; $1
+</code></pre>
+<h3 id="unary_op"><a class="header" href="#unary_op"><code>unary_op</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#unary_expr"><code>unary_expr</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">unary_op := "+"
+         | "-"
+         | "!"
+         | "~" -&gt; $1
+</code></pre>
+<h3 id="primary_expr"><a class="header" href="#primary_expr"><code>primary_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#unary_expr"><code>unary_expr</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">primary_expr := numeric_literal
+             | qualified_name
+             | rule_reference
+             | identifier_literal
+             | "(" arithmetic_expression ")"
+             | function_call -&gt; $1
+</code></pre>
+<h3 id="logical_expression"><a class="header" href="#logical_expression"><code>logical_expression</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#expression_value"><code>expression_value</code></a>, <a href="#conditional_expression"><code>conditional_expression</code></a>, <a href="#constraint_expression"><code>constraint_expression</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">logical_expression := implication_expr -&gt; $1
+</code></pre>
+<h3 id="implication_expr"><a class="header" href="#implication_expr"><code>implication_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#logical_expression"><code>logical_expression</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">implication_expr := logical_or_expr (/\s*/ "=&gt;" /\s*/ logical_or_expr)? -&gt; $1
+</code></pre>
+<h3 id="logical_or_expr"><a class="header" href="#logical_or_expr"><code>logical_or_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#map_key_expression"><code>map_key_expression</code></a>, <a href="#implication_expr"><code>implication_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">logical_or_expr := logical_and_expr ("||" logical_and_expr)* -&gt; {type: "logical_or", operands: [$1, $2*]}
+</code></pre>
+<h3 id="logical_and_expr"><a class="header" href="#logical_and_expr"><code>logical_and_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#logical_or_expr"><code>logical_or_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">logical_and_expr := logical_not_expr ("&amp;&amp;" logical_not_expr)* -&gt; {type: "logical_and", operands: [$1, $2*]}
+</code></pre>
+<h3 id="logical_not_expr"><a class="header" href="#logical_not_expr"><code>logical_not_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#logical_and_expr"><code>logical_and_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">logical_not_expr := "!"? comparison_expression -&gt; {type: "logical_not", negated: $1, operand: $2}
+</code></pre>
+<h3 id="comparison_expression"><a class="header" href="#comparison_expression"><code>comparison_expression</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#expression_value"><code>expression_value</code></a>, <a href="#map_key_expression"><code>map_key_expression</code></a>, <a href="#logical_not_expr"><code>logical_not_expr</code></a></li>
+<li>emits: a typed shape (return_object, return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">comparison_expression := additive_comparison_expr comparison_op additive_comparison_expr -&gt; {type: "comparison", left: $1, operator: $2, right: $3}
+                      | additive_comparison_expr -&gt; $1
+</code></pre>
+<h3 id="additive_comparison_expr"><a class="header" href="#additive_comparison_expr"><code>additive_comparison_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#comparison_expression"><code>comparison_expression</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">additive_comparison_expr := multiplicative_expr (additive_op multiplicative_expr)* -&gt; {type: "arithmetic", left: $1, operations: [$2*]}
+</code></pre>
+<h3 id="comparison_op"><a class="header" href="#comparison_op"><code>comparison_op</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#comparison_expression"><code>comparison_expression</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">comparison_op := "=="
+              | "!="
+              | "&lt;"
+              | "&gt;"
+              | "&lt;="
+              | "&gt;="
+              | "==="
+              | "!=="
+              | "&lt;=&gt;"
+              | "~="
+              | "=~"
+              | "!~" -&gt; $1
+</code></pre>
+<h3 id="conditional_expression"><a class="header" href="#conditional_expression"><code>conditional_expression</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#expression_value"><code>expression_value</code></a>, <a href="#map_key_expression"><code>map_key_expression</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">conditional_expression := logical_expression /\s*/ "?" /\s*/ annotation_value /\s*/ ":" /\s*/ annotation_value -&gt; {type: "conditional", condition: $1, true_value: $5, false_value: $9}
+</code></pre>
+<h3 id="function_call"><a class="header" href="#function_call"><code>function_call</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#expression_value"><code>expression_value</code></a>, <a href="#map_key_expression"><code>map_key_expression</code></a>, <a href="#primary_expr"><code>primary_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">function_call := function_name /\s*/ "(" /\s*/ (function_argument (/\s*/ "," /\s*/ function_argument)*)? /\s*/ ")" -&gt; {type: "function_call", name: $1, arguments: [$5, $6*]}
+</code></pre>
+<h3 id="function_name"><a class="header" href="#function_name"><code>function_name</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#function_call"><code>function_call</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">function_name := identifier_literal
+              | qualified_name -&gt; $1
+</code></pre>
+<h3 id="qualified_name"><a class="header" href="#qualified_name"><code>qualified_name</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_expr"><code>primary_expr</code></a>, <a href="#function_name"><code>function_name</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">qualified_name := identifier_literal (/\s*/ "." /\s*/ identifier_literal)+ -&gt; {type: "qualified_name", parts: [$1, $2*]}
+</code></pre>
+<h3 id="function_argument"><a class="header" href="#function_argument"><code>function_argument</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#function_call"><code>function_call</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">function_argument := positional_argument
+                  | named_argument
+                  | spread_argument -&gt; $1
+</code></pre>
+<h3 id="positional_argument"><a class="header" href="#positional_argument"><code>positional_argument</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#function_argument"><code>function_argument</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">positional_argument := annotation_value -&gt; {type: "positional", value: $1}
+</code></pre>
+<h3 id="named_argument"><a class="header" href="#named_argument"><code>named_argument</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#function_argument"><code>function_argument</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">named_argument := identifier_literal /\s*/ ":" /\s*/ annotation_value -&gt; {type: "named", name: $1, value: $5}
+</code></pre>
+<h3 id="spread_argument"><a class="header" href="#spread_argument"><code>spread_argument</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#function_argument"><code>function_argument</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">spread_argument := "..." /\s*/ annotation_value -&gt; {type: "spread", value: $3}
+</code></pre>
+<h3 id="lambda_expression"><a class="header" href="#lambda_expression"><code>lambda_expression</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#expression_value"><code>expression_value</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">lambda_expression := "(" /\s*/ lambda_parameter_list /\s*/ ")" /\s*/ "=&gt;" /\s*/ annotation_value -&gt; {type: "lambda", parameters: $3, body: $9}
+                  | "(" /\s*/ ")" /\s*/ "=&gt;" /\s*/ annotation_value -&gt; {type: "lambda", parameters: [], body: $7}
+                  | lambda_parameter /\s*/ "=&gt;" /\s*/ annotation_value -&gt; {type: "lambda", parameters: [$1], body: $5}
+</code></pre>
+<h3 id="lambda_parameter_list"><a class="header" href="#lambda_parameter_list"><code>lambda_parameter_list</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#lambda_expression"><code>lambda_expression</code></a></li>
+<li>emits: a typed shape (return_array)</li>
+</ul>
+<pre><code class="language-ebnf">lambda_parameter_list := lambda_parameter lambda_parameter_more* -&gt; [$1, $2*]
+</code></pre>
+<h3 id="lambda_parameter_more"><a class="header" href="#lambda_parameter_more"><code>lambda_parameter_more</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#lambda_parameter_list"><code>lambda_parameter_list</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">lambda_parameter_more := /\s*/ "," /\s*/ lambda_parameter -&gt; $4
+</code></pre>
+<h3 id="lambda_parameter"><a class="header" href="#lambda_parameter"><code>lambda_parameter</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#lambda_expression"><code>lambda_expression</code></a>, <a href="#lambda_parameter_list"><code>lambda_parameter_list</code></a>, <a href="#lambda_parameter_more"><code>lambda_parameter_more</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">lambda_parameter := identifier_literal
+                 | destructuring_parameter -&gt; $1
+</code></pre>
+<h3 id="destructuring_parameter"><a class="header" href="#destructuring_parameter"><code>destructuring_parameter</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#lambda_parameter"><code>lambda_parameter</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">destructuring_parameter := "[" /\s*/ (identifier_literal (/\s*/ "," /\s*/ identifier_literal)*)? /\s*/ "]"
+                        | "{" /\s*/ (identifier_literal (/\s*/ "," /\s*/ identifier_literal)*)? /\s*/ "}" -&gt; {type: "destructuring", pattern: $1}
+</code></pre>
+<h3 id="type_reference"><a class="header" href="#type_reference"><code>type_reference</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#reference_value"><code>reference_value</code></a>, <a href="#generic_type"><code>generic_type</code></a>, <a href="#union_type"><code>union_type</code></a>, <a href="#intersection_type"><code>intersection_type</code></a>, <a href="#function_type"><code>function_type</code></a>, <a href="#function_type_parameter_list"><code>function_type_parameter_list</code></a>, <a href="#function_type_parameter_more"><code>function_type_parameter_more</code></a>, <a href="#array_type"><code>array_type</code></a>, <a href="#optional_type"><code>optional_type</code></a>, <a href="#exception_type"><code>exception_type</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">type_reference := primitive_type
+               | generic_type
+               | union_type
+               | intersection_type
+               | function_type
+               | array_type
+               | optional_type -&gt; $1
+</code></pre>
+<h3 id="primitive_type"><a class="header" href="#primitive_type"><code>primitive_type</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#map_key_type_reference"><code>map_key_type_reference</code></a>, <a href="#type_reference"><code>type_reference</code></a>, <a href="#generic_type"><code>generic_type</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">primitive_type := /([A-Z][a-zA-Z0-9_]*)/ -&gt; {type: "primitive_type", name: $1}
+</code></pre>
+<h3 id="generic_type"><a class="header" href="#generic_type"><code>generic_type</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#map_key_type_reference"><code>map_key_type_reference</code></a>, <a href="#type_reference"><code>type_reference</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">generic_type := primitive_type /\s*/ "&lt;" /\s*/ (type_reference (/\s*/ "," /\s*/ type_reference)*)? /\s*/ "&gt;" -&gt; {type: "generic_type", base: $1, parameters: [$5, $6*]}
+</code></pre>
+<h3 id="union_type"><a class="header" href="#union_type"><code>union_type</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#type_reference"><code>type_reference</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">union_type := type_reference (/\s*/ "|" /\s*/ type_reference)+ -&gt; {type: "union_type", types: [$1, $2*]}
+</code></pre>
+<h3 id="intersection_type"><a class="header" href="#intersection_type"><code>intersection_type</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#type_reference"><code>type_reference</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">intersection_type := type_reference (/\s*/ "&amp;" /\s*/ type_reference)+ -&gt; {type: "intersection_type", types: [$1, $2*]}
+</code></pre>
+<h3 id="function_type"><a class="header" href="#function_type"><code>function_type</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#type_reference"><code>type_reference</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">function_type := "(" /\s*/ function_type_parameter_list /\s*/ ")" /\s*/ "=&gt;" /\s*/ type_reference -&gt; {type: "function_type", parameters: $3, return_type: $9}
+              | "(" /\s*/ ")" /\s*/ "=&gt;" /\s*/ type_reference -&gt; {type: "function_type", parameters: [], return_type: $7}
+</code></pre>
+<h3 id="function_type_parameter_list"><a class="header" href="#function_type_parameter_list"><code>function_type_parameter_list</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#function_type"><code>function_type</code></a></li>
+<li>emits: a typed shape (return_array)</li>
+</ul>
+<pre><code class="language-ebnf">function_type_parameter_list := type_reference function_type_parameter_more* -&gt; [$1, $2*]
+</code></pre>
+<h3 id="function_type_parameter_more"><a class="header" href="#function_type_parameter_more"><code>function_type_parameter_more</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#function_type_parameter_list"><code>function_type_parameter_list</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">function_type_parameter_more := /\s*/ "," /\s*/ type_reference -&gt; $4
+</code></pre>
+<h3 id="array_type"><a class="header" href="#array_type"><code>array_type</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#map_key_type_reference"><code>map_key_type_reference</code></a>, <a href="#type_reference"><code>type_reference</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">array_type := type_reference /\s*/ "[" /\s*/ "]" -&gt; {type: "array_type", element_type: $1}
+</code></pre>
+<h3 id="optional_type"><a class="header" href="#optional_type"><code>optional_type</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#map_key_type_reference"><code>map_key_type_reference</code></a>, <a href="#type_reference"><code>type_reference</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">optional_type := type_reference /\s*/ "?" -&gt; {type: "optional_type", base_type: $1}
+</code></pre>
+<h3 id="rule_reference"><a class="header" href="#rule_reference"><code>rule_reference</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#reference_value"><code>reference_value</code></a>, <a href="#map_key_reference"><code>map_key_reference</code></a>, <a href="#primary_expr"><code>primary_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">rule_reference := "$" rule_reference_name -&gt; {type: "rule_reference", name: $2}
+</code></pre>
+<h3 id="rule_reference_name"><a class="header" href="#rule_reference_name"><code>rule_reference_name</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#rule_reference"><code>rule_reference</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">rule_reference_name := /([a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*|\[[0-9]+\])*|[0-9]+(\.[a-zA-Z_][a-zA-Z0-9_]*|\[[0-9]+\])*)/ -&gt; $1
+</code></pre>
+<h3 id="symbol_reference"><a class="header" href="#symbol_reference"><code>symbol_reference</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#reference_value"><code>reference_value</code></a>, <a href="#map_key_reference"><code>map_key_reference</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">symbol_reference := "%" identifier_literal -&gt; {type: "symbol_reference", name: $2}
+</code></pre>
+<h3 id="path_reference"><a class="header" href="#path_reference"><code>path_reference</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#reference_value"><code>reference_value</code></a>, <a href="#map_key_reference"><code>map_key_reference</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">path_reference := absolute_path
+               | relative_path
+               | home_path -&gt; $1
+</code></pre>
+<h3 id="absolute_path"><a class="header" href="#absolute_path"><code>absolute_path</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#path_reference"><code>path_reference</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">absolute_path := /\/(([^\s,\]\}\)&gt;\\]|\\.)*([^\s,\]\}\)&gt;=\\]|\\.))?/ -&gt; {type: "absolute_path", path: $1}
+</code></pre>
+<h3 id="relative_path"><a class="header" href="#relative_path"><code>relative_path</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#path_reference"><code>path_reference</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">relative_path := /\.\.?\/(([^\s,\]\}\)&gt;\\]|\\.)*([^\s,\]\}\)&gt;=\\]|\\.))?/ -&gt; {type: "relative_path", path: $1}
+</code></pre>
+<h3 id="home_path"><a class="header" href="#home_path"><code>home_path</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#path_reference"><code>path_reference</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">home_path := /~\/(([^\s,\]\}\)&gt;\\]|\\.)*([^\s,\]\}\)&gt;=\\]|\\.))?/ -&gt; {type: "home_path", path: $1}
+</code></pre>
+<h3 id="url_reference"><a class="header" href="#url_reference"><code>url_reference</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#reference_value"><code>reference_value</code></a>, <a href="#map_key_reference"><code>map_key_reference</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">url_reference := /(https?|ftp|file):\/\/([^\s,\]\}\)&gt;\\]|\\.)*([^\s,\]\}\)&gt;=\\]|\\.)/ -&gt; {type: "url_reference", url: $1}
+</code></pre>
+<h3 id="precedence_value"><a class="header" href="#precedence_value"><code>precedence_value</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">precedence_value := precedence_level /\s+/ precedence_associativity? -&gt; {type: "precedence", level: $1, associativity: $3}
+</code></pre>
+<h3 id="precedence_level"><a class="header" href="#precedence_level"><code>precedence_level</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#precedence_value"><code>precedence_value</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">precedence_level := integer_literal -&gt; $1
+</code></pre>
+<h3 id="precedence_associativity"><a class="header" href="#precedence_associativity"><code>precedence_associativity</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#precedence_value"><code>precedence_value</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">precedence_associativity := "left"
+                         | "right"
+                         | "none"
+                         | "nonassoc" -&gt; $1
+</code></pre>
+<h3 id="constraint_value"><a class="header" href="#constraint_value"><code>constraint_value</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">constraint_value := constraint_type /\s+/ constraint_expression -&gt; {type: "constraint", constraint_type: $1, expression: $3}
+</code></pre>
+<h3 id="constraint_type"><a class="header" href="#constraint_type"><code>constraint_type</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#constraint_value"><code>constraint_value</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">constraint_type := "requires"
+                | "ensures"
+                | "invariant"
+                | "assert"
+                | "assume" -&gt; $1
+</code></pre>
+<h3 id="constraint_expression"><a class="header" href="#constraint_expression"><code>constraint_expression</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#constraint_value"><code>constraint_value</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">constraint_expression := logical_expression
+                      | string_literal -&gt; $1
+</code></pre>
+<h3 id="performance_value"><a class="header" href="#performance_value"><code>performance_value</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">performance_value := complexity_spec
+                  | memory_spec
+                  | timing_spec -&gt; $1
+</code></pre>
+<h3 id="complexity_spec"><a class="header" href="#complexity_spec"><code>complexity_spec</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#performance_value"><code>performance_value</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">complexity_spec := "O(" /\s*/ complexity_expr /\s*/ ")" -&gt; {type: "complexity", expression: $3}
+</code></pre>
+<h3 id="complexity_expr"><a class="header" href="#complexity_expr"><code>complexity_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#complexity_spec"><code>complexity_spec</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">complexity_expr := /([^)]+)/ -&gt; $1
+</code></pre>
+<h3 id="memory_spec"><a class="header" href="#memory_spec"><code>memory_spec</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#performance_value"><code>performance_value</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">memory_spec := memory_amount /\s*/ memory_unit? -&gt; {type: "memory", amount: $1, unit: $3}
+</code></pre>
+<h3 id="memory_amount"><a class="header" href="#memory_amount"><code>memory_amount</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#memory_spec"><code>memory_spec</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">memory_amount := numeric_literal -&gt; $1
+</code></pre>
+<h3 id="memory_unit"><a class="header" href="#memory_unit"><code>memory_unit</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#memory_spec"><code>memory_spec</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">memory_unit := "B"
+            | "KB"
+            | "MB"
+            | "GB"
+            | "TB"
+            | "bytes"
+            | "words"
+            | "pages" -&gt; $1
+</code></pre>
+<h3 id="timing_spec"><a class="header" href="#timing_spec"><code>timing_spec</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#performance_value"><code>performance_value</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">timing_spec := time_amount /\s*/ time_unit? -&gt; {type: "timing", amount: $1, unit: $3}
+</code></pre>
+<h3 id="time_amount"><a class="header" href="#time_amount"><code>time_amount</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#timing_spec"><code>timing_spec</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">time_amount := numeric_literal -&gt; $1
+</code></pre>
+<h3 id="time_unit"><a class="header" href="#time_unit"><code>time_unit</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#timing_spec"><code>timing_spec</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">time_unit := "ns"
+          | "μs"
+          | "ms"
+          | "s"
+          | "m"
+          | "h"
+          | "nanoseconds"
+          | "microseconds"
+          | "milliseconds"
+          | "seconds"
+          | "minutes"
+          | "hours" -&gt; $1
+</code></pre>
+<h3 id="version_value"><a class="header" href="#version_value"><code>version_value</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">version_value := semantic_version
+              | version_range -&gt; $1
+</code></pre>
+<h3 id="semantic_version"><a class="header" href="#semantic_version"><code>semantic_version</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#version_value"><code>version_value</code></a>, <a href="#version_range"><code>version_range</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">semantic_version := version_number "." version_number "." version_number version_prerelease? version_build? -&gt; {type: "semantic_version", major: $1, minor: $3, patch: $5, prerelease: $6, build: $7}
+</code></pre>
+<h3 id="version_number"><a class="header" href="#version_number"><code>version_number</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#semantic_version"><code>semantic_version</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">version_number := /\d+/
+</code></pre>
+<h3 id="version_prerelease"><a class="header" href="#version_prerelease"><code>version_prerelease</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#semantic_version"><code>semantic_version</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">version_prerelease := "-" /[a-zA-Z0-9.-]+/ -&gt; $2
+</code></pre>
+<h3 id="version_build"><a class="header" href="#version_build"><code>version_build</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#semantic_version"><code>semantic_version</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">version_build := "+" /[a-zA-Z0-9.-]+/ -&gt; $2
+</code></pre>
+<h3 id="version_range"><a class="header" href="#version_range"><code>version_range</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#version_value"><code>version_value</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">version_range := "&gt;=" semantic_version
+              | "&lt;=" semantic_version
+              | "&gt;" semantic_version
+              | "&lt;" semantic_version
+              | "^" semantic_version
+              | "~" semantic_version
+              | semantic_version ".." semantic_version -&gt; {type: "version_range", operator: $1, version: $2}
+</code></pre>
+<h3 id="exception_spec"><a class="header" href="#exception_spec"><code>exception_spec</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">exception_spec := "[" /\s*/ (exception_type (/\s*/ "," /\s*/ exception_type)*)? /\s*/ "]" -&gt; {type: "exception_spec", exceptions: [$3, $4*]}
+</code></pre>
+<h3 id="exception_type"><a class="header" href="#exception_type"><code>exception_type</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#exception_spec"><code>exception_spec</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">exception_type := type_reference
+               | string_literal -&gt; $1
+</code></pre>
+<h3 id="platform_spec"><a class="header" href="#platform_spec"><code>platform_spec</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">platform_spec := "[" /\s*/ (platform_name (/\s*/ "," /\s*/ platform_name)*)? /\s*/ "]" -&gt; {type: "platform_spec", platforms: [$3, $4*]}
+</code></pre>
+<h3 id="platform_name"><a class="header" href="#platform_name"><code>platform_name</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#platform_spec"><code>platform_spec</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">platform_name := string_literal
+              | identifier_literal -&gt; $1
+</code></pre>
+<h3 id="whitespace"><a class="header" href="#whitespace"><code>whitespace</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">whitespace := /\s+/
+</code></pre>
+<h3 id="line_comment"><a class="header" href="#line_comment"><code>line_comment</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">line_comment := "//" /[^\r\n]*/
+</code></pre>
+<h3 id="block_comment"><a class="header" href="#block_comment"><code>block_comment</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">block_comment := "/*" (!"*/" builtin_any_char)* "*/"
+</code></pre>
+<h3 id="doc_comment"><a class="header" href="#doc_comment"><code>doc_comment</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">doc_comment := "///" /[^\r\n]*/
+</code></pre>
+<!-- END DERIVED -->
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="schema-and-versioning.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="glossary.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="schema-and-versioning.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="glossary.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-c2a407aa.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-a0b12cfe.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

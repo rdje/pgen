@@ -49,7 +49,8 @@ The doctrine and its history are in the leaf `PARSER-BOOK-LOCKSTEP` (`docs/tasks
 | `@default_profile` | `sv_2017` |
 | profiles a rule is gated to (`@profiles`) | `sv_2017`, `sv_2023`, `sv_2023_tolerant`, `verilog_2005` |
 | profile-gated rules | 42 |
-| rules with a return annotation (`->`) | 60 — 112 annotations: 95 `return_object`, 3 `return_array`, 14 `return_scalar` |
+| rules with a return annotation (`->`) | 60 |
+| `->` annotations written in the grammar | 112: 95 `return_object`, 3 `return_array`, 14 `return_scalar` (one per `->`; the generator's per-branch inventory lists one entry per alternative an annotation types, so it can count more) |
 | AST `type` / `kind` values the annotations emit | 53 |
 
 ## Profiles
@@ -168,7 +169,7 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 
 ## Every rule, in grammar order
 
-Each definition below is rendered from the raw AST, so it shows what the code generator reads: rule-level annotations above the rule (`@…`, `[>! …]`), each top-level alternative on its own line, and the `->` return annotation that types an alternative's output. A rule without `->` emits the default envelope.
+Each definition below is rendered from the raw AST, so it shows what the code generator reads: rule-level annotations above the rule (`@…`, `[>! …]`), each top-level alternative on its own line, and the `->` return annotation that types an alternative's output. A rule without `->` emits the default envelope. A rule the grammar writes as several statements shows each statement, in order.
 
 ### `systemverilog_preprocessor_file`
 

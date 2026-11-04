@@ -58,7 +58,7 @@ In VHDL, the recursive-envelope shape is what you reach when you descend below t
 | Object `{...}` | A typed return annotation that is an object literal (`{kind: ...}`, `{name: ..., subtype: ...}`, `{type: "binop_chain", ...}`, etc.). |
 | Array `[...]` | A recursive-envelope sequence/quantified shape, **or** an un-matched optional field (`[]`), **or** a clean flat separated-list rule value (schema `3`; the 14 bare-list Category-A rules are top-level arrays), **or** the trailing `rest` iteration of an `aggregate` / `target`-aggregate list. |
 | String `"..."` | A matched terminal or regex leaf (identifier text, literal text, keyword text reached through an envelope). |
-| `true` / `false` | A `BooleanLiteral` in a typed annotation. VHDL's current 256-annotation surface uses no boolean literals; all annotations are object literals. |
+| `true` / `false` | A `BooleanLiteral` in a typed annotation. VHDL's 263-annotation surface (at `1.0.8`) uses no boolean literals: 249 annotations are object literals and 14 are array literals (counted in the [Grammar Reference](grammar-reference.md)). |
 | Number | A `NumberLiteral` typed transform. Not used by the current VHDL surface. |
 | `null` | A `NullLiteral`. Not used by the current VHDL surface — absent optional fields are carried as the empty array `[]`, not `null`. |
 

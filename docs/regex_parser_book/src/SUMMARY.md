@@ -30,6 +30,7 @@
 - [Modifier and Inline-Modifier Subtree](rules-modifiers.md)
 - [Escape Subtree](rules-escape.md)
 - [Anchors, Backreferences, and Misc](rules-misc.md)
+- [Grammar Reference — Every Rule, Derived from the EBNF](grammar-reference.md)
 
 # Worked Examples
 

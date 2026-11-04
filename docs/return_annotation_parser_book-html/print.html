@@ -36,10 +36,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-18fe19d2.js";
+            window.path_to_searchindex_js = "searchindex-b6abbf48.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-2fd0a2b5.js"></script>
+        <script src="toc-9653ab62.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -1015,6 +1015,381 @@ shipped return-annotation shape relied on branch-level <code>$text</code>).</p>
 If you adopted a parser regenerated inside the 2026-05-14 → 2026-06-10 regression window and special-
 cased the single-quoted <code>Sequence</code>, drop that workaround.</p>
 <div style="break-before: page; page-break-before: always;"></div>
+<h1 id="grammar-reference--every-rule-derived-from-the-ebnf"><a class="header" href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference — Every Rule, Derived from the EBNF</a></h1>
+<p>This chapter lists <strong>every rule</strong> of <code>grammars/return_annotation.ebnf</code>, the grammar this parser is generated from, so a downstream consumer
+can see everything the parser offers: each rule, each profile-gated form and each typed AST shape. The chapters before it explain the shapes a consumer meets; this page is exhaustive and explains nothing it cannot derive.</p>
+<h2 id="how-this-page-is-kept-true"><a class="header" href="#how-this-page-is-kept-true">How this page is kept true</a></h2>
+<p>Everything between the <code>BEGIN DERIVED</code> and <code>END DERIVED</code> markers below is <strong>generated</strong> by
+<code>scripts/report_grammar_reference.sh return_annotation --write</code> from the grammar’s raw AST, which is what the code generator reads.
+It is never edited by hand. The parser book gate checks it in two tiers:</p>
+<ol>
+<li><strong>Tier 1</strong> compares the sha256 of the grammar file’s bytes with the one the page names. Any edit to the grammar, even a
+comment, makes the page stale, so a grammar change cannot be committed without this page.</li>
+<li><strong>Tier 2</strong> runs when the debug <code>ast_pipeline</code> binary is present. It re-derives the page and diffs it against what is
+published.</li>
+</ol>
+<p>The doctrine and its history are in the leaf <code>PARSER-BOOK-LOCKSTEP</code> (<code>docs/tasks/PARSER-BOOK-LOCKSTEP.md</code>).</p>
+<h2 id="how-to-read-an-entry"><a class="header" href="#how-to-read-an-entry">How to read an entry</a></h2>
+<ul>
+<li><strong>live under</strong> — the profiles the rule exists in. A rule with no <code>@profiles</code> line exists under every profile; a gated
+rule exists only under the profiles it lists.</li>
+<li><strong>referenced by</strong> — the rules whose definitions name this one. A rule no other rule names is a root.</li>
+<li><strong>emits</strong> — <code>a typed shape</code> when an alternative carries a <code>-&gt;</code> return annotation (an object, an array or a scalar); <code>the default envelope</code>
+when none does, the recursive shape described in <a href="#ast-envelope-structure">AST Envelope Structure</a>.</li>
+<li><strong>the definition</strong> — rendered back from the raw AST: rule-level annotations (<code>@…</code>, and <code>[&gt;! …]</code>, the characters that
+may not follow the token) above the rule, each top-level alternative on its own line, an alternative’s <code>-&gt;</code>
+annotation at its end. Comments never reach the raw AST, so the rationale the grammar file gives in comments is in
+the grammar file itself, linked in the first table.</li>
+</ul>
+<!-- BEGIN DERIVED: scripts/report_grammar_reference.sh return_annotation --markdown -->
+<h2 id="at-a-glance"><a class="header" href="#at-a-glance">At a glance</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>fact</th><th>value</th></tr>
+</thead>
+<tbody>
+<tr><td>grammar file</td><td><a href="https://github.com/rdje/pgen/blob/main/grammars/return_annotation.ebnf"><code>grammars/return_annotation.ebnf</code></a></td></tr>
+<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>2bc4b8cf7ca8cb51d7f9056d58b769cde26b7c59afff38636238128a93c61652</code></td></tr>
+<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>44ef9139d3af7b835fa1c5013503fcaeed73a848b3b2eaa336dcf681cecd6ad4</code></td></tr>
+<tr><td>rules</td><td>33</td></tr>
+<tr><td>first rule</td><td><a href="#return_annotation"><code>return_annotation</code></a></td></tr>
+<tr><td>rules marked <code>@entry: true</code></td><td><a href="#return_annotation"><code>return_annotation</code></a></td></tr>
+<tr><td><code>@default_profile</code></td><td>— (the grammar declares none)</td></tr>
+<tr><td>profiles a rule is gated to (<code>@profiles</code>)</td><td>— (no rule is profile-gated)</td></tr>
+<tr><td>profile-gated rules</td><td>0</td></tr>
+<tr><td>rules with a return annotation (<code>-&gt;</code>)</td><td>19</td></tr>
+<tr><td><code>-&gt;</code> annotations written in the grammar</td><td>19: 12 <code>return_object</code>, 2 <code>return_array</code>, 5 <code>return_scalar</code> (one per <code>-&gt;</code>; the generator’s per-branch inventory lists one entry per alternative an annotation types, so it can count more)</td></tr>
+<tr><td>AST <code>type</code> / <code>kind</code> values the annotations emit</td><td>11</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="ast-shapes-every-type--kind-value-and-the-rules-that-emit-it"><a class="header" href="#ast-shapes-every-type--kind-value-and-the-rules-that-emit-it">AST shapes: every <code>type</code> / <code>kind</code> value and the rules that emit it</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>value</th><th>field</th><th>emitted by</th></tr>
+</thead>
+<tbody>
+<tr><td><code>array</code></td><td><code>type</code></td><td><a href="#array_literal"><code>array_literal</code></a></td></tr>
+<tr><td><code>array_access</code></td><td><code>type</code></td><td><a href="#array_access_expression"><code>array_access_expression</code></a></td></tr>
+<tr><td><code>extraction</code></td><td><code>type</code></td><td><a href="#extraction_expression"><code>extraction_expression</code></a></td></tr>
+<tr><td><code>flat_spread</code></td><td><code>type</code></td><td><a href="#flat_spread_expression"><code>flat_spread_expression</code></a></td></tr>
+<tr><td><code>matched_text</code></td><td><code>type</code></td><td><a href="#matched_text_reference"><code>matched_text_reference</code></a></td></tr>
+<tr><td><code>null</code></td><td><code>type</code></td><td><a href="#null_literal"><code>null_literal</code></a></td></tr>
+<tr><td><code>object</code></td><td><code>type</code></td><td><a href="#object_literal"><code>object_literal</code></a></td></tr>
+<tr><td><code>positional</code></td><td><code>type</code></td><td><a href="#positional_reference"><code>positional_reference</code></a></td></tr>
+<tr><td><code>property_access</code></td><td><code>type</code></td><td><a href="#property_access_expression"><code>property_access_expression</code></a></td></tr>
+<tr><td><code>spread</code></td><td><code>type</code></td><td><a href="#spread_expression"><code>spread_expression</code></a></td></tr>
+<tr><td><code>string</code></td><td><code>type</code></td><td><a href="#string_literal"><code>string_literal</code></a></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="every-rule-in-grammar-order"><a class="header" href="#every-rule-in-grammar-order">Every rule, in grammar order</a></h2>
+<p>Each definition below is rendered from the raw AST, so it shows what the code generator reads: rule-level annotations above the rule (<code>@…</code>, <code>[&gt;! …]</code>), each top-level alternative on its own line, and the <code>-&gt;</code> return annotation that types an alternative’s output. A rule without <code>-&gt;</code> emits the default envelope. A rule the grammar writes as several statements shows each statement, in order.</p>
+<h3 id="return_annotation"><a class="header" href="#return_annotation"><code>return_annotation</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@entry: true
+return_annotation := arrow expression
+                  | arrow
+                  | expression
+</code></pre>
+<h3 id="arrow"><a class="header" href="#arrow"><code>arrow</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#return_annotation"><code>return_annotation</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">arrow := "-&gt;"
+</code></pre>
+<h3 id="expression"><a class="header" href="#expression"><code>expression</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#return_annotation"><code>return_annotation</code></a>, <a href="#primary_expression"><code>primary_expression</code></a>, <a href="#spreadable_expression"><code>spreadable_expression</code></a>, <a href="#array_access_expression"><code>array_access_expression</code></a>, <a href="#accessor_base"><code>accessor_base</code></a>, <a href="#object_property"><code>object_property</code></a>, <a href="#array_element"><code>array_element</code></a>, <a href="#parenthesized"><code>parenthesized</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">expression := flat_spread_expression
+           | spread_expression
+           | extraction_expression
+           | property_access_expression
+           | array_access_expression
+           | primary_expression
+</code></pre>
+<h3 id="primary_expression"><a class="header" href="#primary_expression"><code>primary_expression</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#expression"><code>expression</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">primary_expression := object_literal
+                   | array_literal
+                   | matched_text_reference
+                   | positional_reference
+                   | string_literal
+                   | number_literal
+                   | boolean_literal
+                   | null_literal
+                   | identifier
+                   | "(" expression ")" -&gt; $2
+</code></pre>
+<h3 id="extraction_expression"><a class="header" href="#extraction_expression"><code>extraction_expression</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#expression"><code>expression</code></a>, <a href="#spreadable_expression"><code>spreadable_expression</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">extraction_expression := positional_reference "::" extraction_target spread_suffix? -&gt; {
+    type: "extraction",
+    base: $1,
+    target: $3,
+    spread: $4
+}
+</code></pre>
+<h3 id="extraction_target"><a class="header" href="#extraction_target"><code>extraction_target</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#extraction_expression"><code>extraction_expression</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">extraction_target := positive_integer
+                  | "first"
+                  | "last"
+</code></pre>
+<h3 id="positive_integer"><a class="header" href="#positive_integer"><code>positive_integer</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#extraction_target"><code>extraction_target</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@transform: str::parse::&lt;usize&gt;().unwrap_or(1)
+positive_integer := /[1-9][0-9]*/
+</code></pre>
+<h3 id="flat_spread_expression"><a class="header" href="#flat_spread_expression"><code>flat_spread_expression</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#expression"><code>expression</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">flat_spread_expression := spreadable_expression "**" -&gt; {type: "flat_spread", base: $1}
+</code></pre>
+<h3 id="spread_expression"><a class="header" href="#spread_expression"><code>spread_expression</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#expression"><code>expression</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">spread_expression := spreadable_expression "*" -&gt; {type: "spread", base: $1}
+</code></pre>
+<h3 id="spreadable_expression"><a class="header" href="#spreadable_expression"><code>spreadable_expression</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#flat_spread_expression"><code>flat_spread_expression</code></a>, <a href="#spread_expression"><code>spread_expression</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">spreadable_expression := extraction_expression
+                      | positional_reference
+                      | property_access_expression
+                      | array_access_expression
+                      | "(" expression ")" -&gt; $2
+</code></pre>
+<h3 id="spread_suffix"><a class="header" href="#spread_suffix"><code>spread_suffix</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#extraction_expression"><code>extraction_expression</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">spread_suffix := "*" -&gt; "true"
+</code></pre>
+<h3 id="property_access_expression"><a class="header" href="#property_access_expression"><code>property_access_expression</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#expression"><code>expression</code></a>, <a href="#spreadable_expression"><code>spreadable_expression</code></a>, <a href="#accessor_base"><code>accessor_base</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">property_access_expression := accessor_base "." identifier -&gt; {type: "property_access", base: $1, property: $3}
+</code></pre>
+<h3 id="array_access_expression"><a class="header" href="#array_access_expression"><code>array_access_expression</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#expression"><code>expression</code></a>, <a href="#spreadable_expression"><code>spreadable_expression</code></a>, <a href="#accessor_base"><code>accessor_base</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">array_access_expression := accessor_base "[" expression "]" -&gt; {type: "array_access", base: $1, index: $3}
+</code></pre>
+<h3 id="accessor_base"><a class="header" href="#accessor_base"><code>accessor_base</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#property_access_expression"><code>property_access_expression</code></a>, <a href="#array_access_expression"><code>array_access_expression</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">accessor_base := positional_reference
+              | property_access_expression
+              | array_access_expression
+              | "(" expression ")" -&gt; $2
+</code></pre>
+<h3 id="positional_reference"><a class="header" href="#positional_reference"><code>positional_reference</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_expression"><code>primary_expression</code></a>, <a href="#extraction_expression"><code>extraction_expression</code></a>, <a href="#spreadable_expression"><code>spreadable_expression</code></a>, <a href="#accessor_base"><code>accessor_base</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">positional_reference := "$" integer -&gt; {type: "positional", index: $2}
+</code></pre>
+<h3 id="matched_text_reference"><a class="header" href="#matched_text_reference"><code>matched_text_reference</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_expression"><code>primary_expression</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">matched_text_reference := "$" "text" -&gt; {type: "matched_text"}
+</code></pre>
+<h3 id="string_literal"><a class="header" href="#string_literal"><code>string_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_expression"><code>primary_expression</code></a>, <a href="#property_key"><code>property_key</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">string_literal := ("\"" string_content_double "\"" | "'" string_content_single "'") -&gt; {type: "string", value: $2}
+</code></pre>
+<h3 id="string_content_double"><a class="header" href="#string_content_double"><code>string_content_double</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#string_literal"><code>string_literal</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">string_content_double := /[^"]*/
+</code></pre>
+<h3 id="string_content_single"><a class="header" href="#string_content_single"><code>string_content_single</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#string_literal"><code>string_literal</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">string_content_single := /[^']*/
+</code></pre>
+<h3 id="number_literal"><a class="header" href="#number_literal"><code>number_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_expression"><code>primary_expression</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">number_literal := float
+               | integer
+</code></pre>
+<h3 id="float"><a class="header" href="#float"><code>float</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#number_literal"><code>number_literal</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@transform: str::parse::&lt;f64&gt;().unwrap_or(0.0)
+float := /[-+]?[0-9]+\.[0-9]+(?:[eE][-+]?[0-9]+)?/
+</code></pre>
+<h3 id="integer"><a class="header" href="#integer"><code>integer</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#positional_reference"><code>positional_reference</code></a>, <a href="#number_literal"><code>number_literal</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@transform: str::parse::&lt;i64&gt;().unwrap_or(0)
+integer := /[-+]?[0-9]+/
+</code></pre>
+<h3 id="boolean_literal"><a class="header" href="#boolean_literal"><code>boolean_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_expression"><code>primary_expression</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">boolean_literal := "true"
+                | "false"
+</code></pre>
+<h3 id="null_literal"><a class="header" href="#null_literal"><code>null_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_expression"><code>primary_expression</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">null_literal := "null" -&gt; {type: "null"}
+</code></pre>
+<h3 id="identifier"><a class="header" href="#identifier"><code>identifier</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_expression"><code>primary_expression</code></a>, <a href="#property_access_expression"><code>property_access_expression</code></a>, <a href="#property_key"><code>property_key</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">identifier := /[a-zA-Z_][a-zA-Z0-9_]*/
+</code></pre>
+<h3 id="object_literal"><a class="header" href="#object_literal"><code>object_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_expression"><code>primary_expression</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">object_literal := "{" object_properties? "}" -&gt; {type: "object", properties: $2}
+</code></pre>
+<h3 id="object_properties"><a class="header" href="#object_properties"><code>object_properties</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#object_literal"><code>object_literal</code></a></li>
+<li>emits: a typed shape (return_array)</li>
+</ul>
+<pre><code class="language-ebnf">object_properties := object_property ("," object_property)* -&gt; [$1, $2::2*]
+</code></pre>
+<h3 id="object_property"><a class="header" href="#object_property"><code>object_property</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#object_properties"><code>object_properties</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">object_property := property_key ":" expression -&gt; {key: $1, value: $3}
+</code></pre>
+<h3 id="property_key"><a class="header" href="#property_key"><code>property_key</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#object_property"><code>object_property</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">property_key := identifier
+             | string_literal
+</code></pre>
+<h3 id="array_literal"><a class="header" href="#array_literal"><code>array_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_expression"><code>primary_expression</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">array_literal := "[" array_elements? "]" -&gt; {type: "array", elements: $2}
+</code></pre>
+<h3 id="array_elements"><a class="header" href="#array_elements"><code>array_elements</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#array_literal"><code>array_literal</code></a></li>
+<li>emits: a typed shape (return_array)</li>
+</ul>
+<pre><code class="language-ebnf">array_elements := array_element ("," array_element)* -&gt; [$1, $2::2*]
+</code></pre>
+<h3 id="array_element"><a class="header" href="#array_element"><code>array_element</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#array_elements"><code>array_elements</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">array_element := expression
+</code></pre>
+<h3 id="parenthesized"><a class="header" href="#parenthesized"><code>parenthesized</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">parenthesized := "(" expression ")" -&gt; $2
+</code></pre>
+<!-- END DERIVED -->
+<div style="break-before: page; page-break-before: always;"></div>
 <h1 id="glossary"><a class="header" href="#glossary">Glossary</a></h1>
 <ul>
 <li><strong>Return annotation</strong> — the <code>-&gt; …</code> payload on a grammar rule that says how the rule’s match is
@@ -1053,6 +1428,7 @@ always part of the contract.</li>
 return-annotation language; its sibling is the semantic-annotation family.</li>
 <li><strong><code>UnifiedReturnAST</code></strong> — the internal runtime model the annotation AST lowers into; an implementation
 detail behind the embedding API, not part of the downstream contract.</li>
+<li><strong>Grammar Reference (derived)</strong> — the chapter <a href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference</a>: every rule of <code>grammars/return_annotation.ebnf</code> in grammar order, with the profiles it is live under, the rules that reference it, whether it emits a typed shape, and its definition rendered from the raw AST the code generator reads; above them, the profile-gated rules and every AST <code>type</code> / <code>kind</code> value with the rules that emit it. GENERATED by <code>scripts/report_grammar_reference.sh</code>, never edited by hand; the parser book gate holds it to the grammar in two tiers (the grammar bytes’ sha256 it names equals the file’s; a fresh derivation equals what is published when the debug <code>ast_pipeline</code> exists). Added 2026-11-04 (<code>PARSER-BOOK-LOCKSTEP.2</code>) on the director’s order that every PGEN parser’s book stay in lockstep with its EBNF.</li>
 </ul>
 
                     </main>

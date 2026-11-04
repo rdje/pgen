@@ -35,10 +35,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7c53ab7c.js";
+            window.path_to_searchindex_js = "searchindex-0128a7e5.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-78b8fb87.js"></script>
+        <script src="toc-67855521.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -287,7 +287,7 @@ restatement of this for consumers.</p>
 </ul>
 <p>For a 3-element sequence rule like <code>a b c</code>, the envelope shape is <code>[&lt;a-shape&gt;, &lt;b-shape&gt;, &lt;c-shape&gt;]</code>.</p>
 <h2 id="mixing-typed-and-envelope-shapes"><a class="header" href="#mixing-typed-and-envelope-shapes">Mixing typed and envelope shapes</a></h2>
-<p>The 256-annotation surface (as of contract 1.0.3) covers the most-load-bearing rules — design_unit dispatch, the 5-level expression hierarchy (<code>expression</code> → <code>relation</code> → <code>simple_expression</code> → <code>term</code> → <code>factor</code>, including the named <code>adding_operator</code> / <code>multiplying_operator</code> op rules added by the <code>1.0.2</code> <code>VHDL-0001</code> fix), entity/architecture/package internals, statement family, the separated-list rules (clean flat arrays as of the <code>1.0.3</code> POST-SV-AUDIT.2.3 Category-A batch — schema <code>3</code>), and the data-type dispatch. The remaining rules still produce recursive-envelope arrays.</p>
+<p>The typed surface (256 annotations as of contract <code>1.0.3</code>, 263 at <code>1.0.8</code>, counted in the <a href="grammar-reference.html">Grammar Reference</a>) covers the most-load-bearing rules — design_unit dispatch, the 5-level expression hierarchy (<code>expression</code> → <code>relation</code> → <code>simple_expression</code> → <code>term</code> → <code>factor</code>, including the named <code>adding_operator</code> / <code>multiplying_operator</code> op rules added by the <code>1.0.2</code> <code>VHDL-0001</code> fix), entity/architecture/package internals, statement family, the separated-list rules (clean flat arrays as of the <code>1.0.3</code> POST-SV-AUDIT.2.3 Category-A batch — schema <code>3</code>), and the data-type dispatch. The remaining rules still produce recursive-envelope arrays.</p>
 <p>Consumers need to handle both:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {

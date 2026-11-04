@@ -6,17 +6,17 @@ This chapter explains how the PGEN VHDL parser's AST shape is versioned, what gu
 
 The VHDL parser carries **two** version numbers:
 
-1. **Parser release version** — currently `1.0.4`. Tracks the parser library's release identity. Bumped on every functional change to the parser, including bug fixes, perf work, and grammar changes.
+1. **Parser release version** — currently `1.0.8`. Tracks the parser library's release identity. Bumped on every functional change to the parser, including bug fixes, perf work, and grammar changes.
 2. **AST-dump schema version** — currently `3`. Tracks the AST output shape. Bumped only when the output shape changes in a way consumers may need to adapt to.
 
 A single parser release can carry the same schema version as the previous release (no shape change) or a bumped schema version (shape changed). The two numbers move independently.
 
 These numbers are taken from the integration contract's "Contract Identity" section, which records:
 
-- Contract version: `1.0.4`
-- Parser release version: `1.0.4`
+- Contract version: `1.0.6`
+- Parser release version: `1.0.8`
 - VHDL AST-dump schema version: `3`
-- Annotation count: **256** (VHDL-Slice-1's 249-annotation baseline plus the `1.0.2` `VHDL-0001` correctness fix's 7 new operator-rule branches; the `1.0.3` POST-SV-AUDIT Category-A batch — 17 list-shape corrections — did **not** change this count: the 14 bare-list rules flip `return_object` → `return_array` and the `target`-aggregate + `aggregate` rules change `normalized_text` only. On 112 distinct rules)
+- Annotation count: **263** at `1.0.8` (249 `return_object` + 14 `return_array` across 117 rules, counted on every release in the [Grammar Reference](grammar-reference.md); the `wait` clauses and the waveform of `CORPUS-GRAD-ALL.2.2` / `.2.3`, 2026-08-08, took it from 256). The 256: VHDL-Slice-1's 249-annotation baseline plus the `1.0.2` `VHDL-0001` correctness fix's 7 new operator-rule branches; the `1.0.3` POST-SV-AUDIT Category-A batch — 17 list-shape corrections — did **not** change this count: the 14 bare-list rules flip `return_object` → `return_array` and the `target`-aggregate + `aggregate` rules change `normalized_text` only. On 112 distinct rules)
 
 The contract document `docs/contracts/PGEN_VHDL_PARSER_INTEGRATION_CONTRACT.md` is the authoritative source for all of these per release.
 

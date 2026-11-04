@@ -45,11 +45,10 @@ left to discipline: the svpp book's own history shows a hand-written count rotti
   Children:
   - `.1` ✅ `done` (2026-11-04, `PGEN-SV-CORPUS-GRAD-0476`, the svpp `1.0.10` release commit) — the instrument, and the
     `systemverilog_preprocessor` book in lockstep with its EBNF.
-  - `.2` `todo` — the other nine books: each gets its derived chapter, its book-gate wiring and a present-tense facts
-    audit (the drift table in `.1` is the starting measurement).
-  - `.3` `todo` — the pre-commit doctrine `PARSER-BOOK-LOCKSTEP` over the closed population (tier 1 always, tier 2 when
-    the binary is present), registered in `scripts/check_doctrines.sh`, `DOCTRINE_ENFORCEMENT.md` and the platform
-    book's doctrine chapter.
+  - `.2` ✅ `done` (2026-11-04, `PGEN-PARSER-BOOK-LOCKSTEP-0001`) — the other nine books: each derived chapter, its
+    book-gate wiring, a glossary term, and the present-tense facts audit.
+  - `.3` ✅ `done` (2026-11-04, `PGEN-PARSER-BOOK-LOCKSTEP-0001`) — the pre-commit doctrine `PARSER-BOOK-LOCKSTEP` over the
+    closed population, registered in `scripts/check_doctrines.sh`, `DOCTRINE_ENFORCEMENT.md` §10 and the platform book.
   - `.4` `todo` — worked-example replay: every worked example's JSON in every book re-derived on the current release
     probe; a mismatch is either re-taken or labelled with the release it shows.
 
@@ -116,9 +115,73 @@ left to discipline: the svpp book's own history shows a hand-written count rotti
 - [x] **LOCKSTEP** — this tree, `docs/TASK_TREE.md`, the svpp book (`grammar-reference.md`, `SUMMARY.md`, `glossary.md`
   and the six corrected pages) with its HTML render, `CHANGES.md`, `DEVELOPMENT_NOTES.md`, `MEMORY.md`.
 
+### `.2` — the other nine books (✅ `done` 2026-11-04)
+
+- **Each book**: `grammar-reference.md` (hand introduction + the derived block; listed in `SUMMARY.md` after the last
+  `rules-*.md` chapter, else before the glossary), a glossary term in the book's own format, and the book gate wired
+  as svpp's (the page required, `--check` before the mdBook build). Rules per page: ebnf 138, json 9, regex 276,
+  return_annotation 33, rtl_const_expr 48, rtl_frontend 169, semantic_annotation 124, systemverilog 1,721, vhdl 225.
+- **Three defects of the producer, found by its first derivation of these grammars and fixed before anything was
+  committed:**
+  1. **A rule written as several statements.** grammars/json.ebnf defines `value` in 7 `name := …` statements and
+     grammars/rtl_const_expr.ebnf defines `unary_expr` in 5, read as alternatives. The first rendering gave each
+     statement its own heading, so anchors collided, and counted statements as rules (json "19", rtl_const_expr "56").
+     Rules are now grouped by name, every statement shown in order: 9 and 48 rules, and 18 annotated rules for
+     rtl_const_expr, which is the generator's own inventory count.
+  2. **A raw control character.** grammars/regex.ebnf's `whitespace` holds `'\r'`, `'\f'`, `'\v'`. Written raw, the
+     carriage return became a newline on the page's read-back, and tier 2 reported a difference on no visible line. Every
+     character a page cannot carry literally is now escaped as the grammars write it.
+  3. **What an annotation count counts.** The page counted `->` annotations as written (regex 223), the generator's
+     per-branch inventory (`generated/regex_return_annotations.json`) 240. The 17 extra are `short_prop_letter`'s one
+     annotation over 14 alternatives and `ascii_restrict_modifier`'s over 5. The row now says it counts one per `->`.
+- **The present-tense audit.** Release and schema claims were checked against each family's contract, annotation
+  counts against the derived numbers and the generator's inventory, and profile names against `@profiles`. The vhdl book
+  was four releases behind and is corrected: `currently 1.0.4` (glossary, schema-versioning) is now `1.0.8`, the identity
+  block's contract `1.0.4` is now `1.0.6`, the "256-annotation surface" is now 263 (the `wait` clauses and the waveform of
+  `CORPUS-GRAD-ALL.2.2` / `.2.3`), and "all annotations are object literals" is now 249 objects and 14 arrays.
+  rtl_frontend's "156 annotations" and rtl_const_expr's "26 annotations / 18 rules" were measured correct and left alone.
+
+#### Acceptance Checklist (`.2`)
+
+- [x] **ROOT CAUSE (WHY + WHERE)** — WHERE: the nine books' hand pages, and the producer's first rendering. WHY (books): no
+  instrument compared a book with its grammar; `git log -S'currently `1.0.4`' -- docs/vhdl_parser_book/src` names the
+  `1.0.4` commit, and four releases since did not touch the line. WHY (producer): the raw AST repeats a rule's name once per
+  statement, and carries literals unescaped.
+- [x] **FIX** — the nine chapters and gate wirings; the producer groups statements, escapes control characters and labels
+  its count; the vhdl corrections.
+- [x] **ADDRESSED (verified)** — `--check` OK tiers 1+2 for all ten books; `make -C rust mdbook_docs_gate`: all 10 book gates
+  pass the new `grammar_reference_lockstep` step; the self-test 12 arms, including the two-statement rule and the control
+  characters.
+- [x] **NO REGRESSION** — the svpp page re-derived byte-identical apart from its re-labelled count rows (one row split in two) and the one sentence on rules written as several statements (`git diff` of the page: two lines out, three in); the generated
+  inventories agree with the grouped counts (rtl_const_expr 26 / 18, vhdl 263 / 117, rtl_frontend 157 / 74, svpp 112 / 60);
+  `report_family_status.sh --check-all` and `check_parser_book_currency.sh` OK.
+- [x] **LOCKSTEP** — nine books (chapter, `SUMMARY.md`, glossary, HTML), nine book gates, the vhdl pages, the platform book.
+
+### `.3` — the doctrine (✅ `done` 2026-11-04)
+
+- `scripts/check_parser_book_lockstep.sh`: it first asks the producer to refuse an unknown family (rc 2) before trusting any
+  verdict, then runs `--check` for every listed family. A missing page fails, and there is no pending class. ~1.1 s for the
+  ten books. Registered as `PARSER-BOOK-LOCKSTEP` (registry, `DOCTRINE_ENFORCEMENT.md` §10, the doctrine chapter
+  re-derived, *Gate Flow*'s count 47 → 48).
+
+#### Acceptance Checklist (`.3`)
+
+- [x] **ROOT CAUSE (WHY + WHERE)** — the book gates run in `mdbook_docs_gate` only, not at commit: a grammar edit committed
+  without its book would be caught by CI, not refused. `make -n -C rust mdbook_docs_gate` names the book gates, and
+  `.githooks/pre-commit` runs `scripts/check_doctrines.sh` alone.
+- [x] **FIX** — the enforcer and its registration.
+- [x] **ADDRESSED (verified)** — GREEN on the tree (`OK — all 10 per-parser books …`); RED: the json page's grammar sha
+  altered → rc 1; the json page removed → `REFUSED (2)` from the producer, the doctrine `FAILED (2 → 1)`, rc 1; restored →
+  rc 0.
+- [x] **NO REGRESSION** — `report_doctrines.sh --check` equals a fresh derivation; the 48 doctrines PASS at the commit
+  (the pre-commit hook); the svpp release's gates were not re-run, as nothing they read moved: their inputs are byte-identical
+  apart from these docs.
+- [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md`, `docs/book/src/the-enforced-doctrines.md`, `docs/book/src/gate-flow.md`,
+  `docs/book/src/parser-families.md`, this tree, `docs/TASK_TREE.md`, `CHANGES.md`, `DEVELOPMENT_NOTES.md`, `MEMORY.md`.
+
 ## Current Frontier
 
-`.2` (the other nine books) and `.3` (the doctrine), then `.4`.
+`.4`: worked-example replay over every book.
 
 ## Decisions
 
@@ -139,13 +202,17 @@ left to discipline: the svpp book's own history shows a hand-written count rotti
 | date | leaf | evidence |
 |---|---|---|
 | `2026-11-04` | `.1` | `--check` OK tiers 1+2 (224 rules); RED arms BREACHED / STALE / REFUSED / tier-2 NOT EVALUATED; self-test 10/10; the svpp book gate passes with the new step; the single-define example byte-identical on the 1.0.10 probe |
+| `2026-11-04` | `.2` | ten pages OK tiers 1+2; three producer defects found by the first derivation, fixed; self-test 12/12; the vhdl book four releases behind, corrected |
+| `2026-11-04` | `.3` | the doctrine GREEN (1.06 s), RED on a stale page and on a missing page, restored GREEN |
 
 ## Commit Log
 
 | date | slice | leaf | summary |
 |---|---|---|---|
 | `2026-11-04` | `PGEN-SV-CORPUS-GRAD-0476` | `.1` | the instrument + the svpp book in lockstep, in the svpp `1.0.10` release commit |
+| `2026-11-04` | `PGEN-PARSER-BOOK-LOCKSTEP-0001` | `.2` `.3` | the nine other books, the producer's three fixes, the vhdl audit, the doctrine |
 
 ## Changelog
 
 - `2026-11-04`: tree created on the director's order; `.1` done in the svpp `1.0.10` release commit; `.2` – `.4` opened.
+- `2026-11-04`: `.2` and `.3` done (`PGEN-PARSER-BOOK-LOCKSTEP-0001`); `.4` the frontier.

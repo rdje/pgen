@@ -1,5 +1,12 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-04 — PARSER-BOOK-LOCKSTEP.2 + .3 (`PGEN-PARSER-BOOK-LOCKSTEP-0001`): what a grammar's raw AST holds that a renderer must not assume away
+
+- **A rule name is not a key.** The raw AST holds one entry per `name := …` STATEMENT; json and rtl_const_expr write a rule as several. Group by name before counting or anchoring: one heading per name, every statement under it.
+- **A literal arrives unescaped.** `'\r'` in the grammar is a raw carriage return in the raw AST; written raw into markdown, any line-ending translation changes it, and a derive-and-diff then disagrees on no visible line (`splitlines` hides it). Escape every character a page cannot carry literally.
+- **Say what a count counts.** "Annotations" was 223 (one per `->`) on the page and 240 in the generator's inventory (one per alternative an annotation types). Both are right; a row that does not name its unit reads as a contradiction.
+- **Run the derivation over the whole population before trusting it.** Each of the three surfaced only on a grammar svpp does not exercise; the svpp page alone passed both tiers.
+
 ## 2026-11-04 — SV-CORPUS-GRAD.13c.2v.22 (`PGEN-SV-CORPUS-GRAD-0476`): a gated rule's release owes its closure contracts, and a before binary is read like for like
 
 - **A profile-gated rule is a new branch "unreachable from the entry" under the default profile.** The syntax-closure ceiling (9) and the zero-gap proof's pinned list name every such branch, so adding `tolerated_formal_newline` turned both gates RED with the branch's id and reason in the gap report. That is the contracts working: the fix is to re-pin by name, with the rule's `@profiles` verified by the gate. A release that adds a gated rule should carry the re-pin in its prepared apply script; this one discovered it in phase S.

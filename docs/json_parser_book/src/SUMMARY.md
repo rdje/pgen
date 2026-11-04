@@ -24,4 +24,5 @@
 
 # Reference
 
+- [Grammar Reference — Every Rule, Derived from the EBNF](grammar-reference.md)
 - [Glossary](glossary.md)

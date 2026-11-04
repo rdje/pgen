@@ -109,8 +109,25 @@ def raw_ast_of(grammar):
 
 
 # ── rendering the code generator's view back to EBNF ─────────────────────────────────────────────────────────────
+# Every character a page could not carry literally is escaped the way the grammars write it (`'\\f'`, `'\\v'` in
+# grammars/regex.ebnf's `whitespace`): a raw carriage return in the page is turned into a newline by any reader that
+# translates line endings, and the re-derived block then differs from the published one on no visible line (measured on
+# the regex grammar's first derivation, 2026-11-04).
+ESCAPES = {"\\": "\\\\", '"': '\\"', "\n": "\\n", "\t": "\\t", "\r": "\\r", "\x0c": "\\f", "\x0b": "\\v"}
+
+
 def quoted(text):
-    return '"' + text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\t", "\\t") + '"'
+    out = []
+    for c in text:
+        if c in ESCAPES:
+            out.append(ESCAPES[c])
+        elif ord(c) < 0x20 or ord(c) == 0x7f:
+            out.append("\\x%02x" % ord(c))
+        elif c in "\x85\u2028\u2029":
+            out.append("\\u{%04x}" % ord(c))
+        else:
+            out.append(c)
+    return '"' + "".join(out) + '"'
 
 
 def lexical_item(item):
@@ -206,80 +223,119 @@ def cell(text):
     return text.replace("|", "\\|")
 
 
+def group_rules(raw):
+    """[(name, [statement, …])] in order of first appearance. A grammar may define one rule by several `name := …`
+    statements, read as alternatives in order (grammars/json.ebnf's `value` has 7, grammars/rtl_const_expr.ebnf's
+    `unary_expr` 5); the reference shows ONE entry per rule with every statement as written."""
+    order, by = [], {}
+    for r in raw:
+        n = r[0][1]
+        if n not in by:
+            by[n] = []
+            order.append(n)
+        by[n].append(r)
+    return [(n, by[n]) for n in order]
+
+
 def render(family, raw, grammar_sha):
-    names = [r[0][1] for r in raw]
+    rules = group_rules(raw)
+    names = [n for n, _ in rules]
     defined = set(names)
     referenced_by = {n: [] for n in names}
     for r in raw:
         for el in r[1:]:
             if el[0] == "rule_reference" and el[1] in defined and r[0][1] not in referenced_by[el[1]]:
                 referenced_by[el[1]].append(r[0][1])
-    gated = [(r[0][1], profiles_of(r)) for r in raw if profiles_of(r) is not None]
-    profiles = sorted({p for _, ps in gated for p in ps})
+    # a statement's @profiles gate; a rule is gated when any of its statements is
+    gated = []
+    for n, stmts in rules:
+        gates = [profiles_of(st) for st in stmts]
+        if any(g is not None for g in gates):
+            union = []
+            for g in gates:
+                for q in g or []:
+                    if q not in union:
+                        union.append(q)   # the grammar's own order, first statement first
+            gated.append((n, union if all(g is not None for g in gates) else None, gates))
+    profiles = sorted({p for _, _, gates in gated for g in gates if g for p in g})
     default_profile = next((semantic(r, "default_profile") for r in raw if semantic(r, "default_profile")), None)
-    entries = [r[0][1] for r in raw if semantic(r, "entry") == "true"]
+    entries = [n for n, stmts in rules if any(semantic(st, "entry") == "true" for st in stmts)]
     counts = {"return_object": 0, "return_array": 0, "return_scalar": 0}
     annotated = 0
     kinds = {}
-    for r in raw:
-        anns = annotations_of(r)
+    for n, stmts in rules:
+        anns = [el for st in stmts for el in annotations_of(st)]
         annotated += bool(anns)
         for el in anns:
             counts[el[0]] += 1
             for field, value in KIND_RE.findall(el[1]):
                 kinds.setdefault((value, field), [])
-                if r[0][1] not in kinds[(value, field)]:
-                    kinds[(value, field)].append(r[0][1])
+                if n not in kinds[(value, field)]:
+                    kinds[(value, field)].append(n)
     canonical = json.dumps(raw, sort_keys=True, separators=(",", ":"))
     grammar = FAMILIES[family]
+    statements = "" if len(raw) == len(rules) else f" (defined by {len(raw):,} statements: a rule may be written as several `name := …` statements, read as alternatives)"
+
+    def gate_text(names_ps, gates, suffix=""):
+        if names_ps is not None:
+            return ", ".join(f"`{p}`" for p in names_ps) + suffix
+        return "; ".join(f"statement {k + 1}: " + ("every profile" if g is None else ", ".join(f"`{p}`" for p in g)) for k, g in enumerate(gates))
+
     L = [begin_of(family), "",
          "## At a glance", "",
          "| fact | value |", "|---|---|",
          f"| grammar file | [`{grammar}`](https://github.com/rdje/pgen/blob/main/{grammar}) |",
          f"{SHA_ROW} `{grammar_sha}` |",
          f"| raw AST (sha256 of what the code generator reads; comments never reach it) | `{hashlib.sha256(canonical.encode()).hexdigest()}` |",
-         f"| rules | {len(raw):,} |",
+         f"| rules | {len(rules):,}{statements} |",
          f"| first rule | [`{names[0]}`](#{anchor(names[0])}) |" if names else "| first rule | — |",
          "| rules marked `@entry: true` | " + (", ".join(f"[`{n}`](#{anchor(n)})" for n in entries) or "—") + " |",
          "| `@default_profile` | " + (f"`{default_profile}`" if default_profile else "— (the grammar declares none)") + " |",
          "| profiles a rule is gated to (`@profiles`) | " + (", ".join(f"`{p}`" for p in profiles) or "— (no rule is profile-gated)") + " |",
          f"| profile-gated rules | {len(gated):,} |",
-         f"| rules with a return annotation (`->`) | {annotated:,} — {sum(counts.values()):,} annotations: "
-         f"{counts['return_object']:,} `return_object`, {counts['return_array']:,} `return_array`, {counts['return_scalar']:,} `return_scalar` |",
+         f"| rules with a return annotation (`->`) | {annotated:,} |",
+         f"| `->` annotations written in the grammar | {sum(counts.values()):,}: {counts['return_object']:,} `return_object`, "
+         f"{counts['return_array']:,} `return_array`, {counts['return_scalar']:,} `return_scalar` (one per `->`; the generator's "
+         "per-branch inventory lists one entry per alternative an annotation types, so it can count more) |",
          f"| AST `type` / `kind` values the annotations emit | {len(kinds):,} |", ""]
     if profiles:
         L += ["## Profiles", "",
               "A rule with no `@profiles` line is live under every profile. A gated rule is live only under the profiles it "
               "lists; under any other profile the parser behaves as if the rule did not exist.", "",
               "| profile | gated rules that list it |", "|---|---:|"]
-        L += [f"| `{p}`{' (the default)' if p == default_profile else ''} | {sum(p in ps for _, ps in gated):,} |" for p in profiles]
+        L += [f"| `{p}`{' (the default)' if p == default_profile else ''} | "
+              f"{sum(any(g and p in g for g in gates) for _, _, gates in gated):,} |" for p in profiles]
         L += ["", "| gated rule | live only under |", "|---|---|"]
-        L += [f"| [`{n}`](#{anchor(n)}) | " + ", ".join(f"`{p}`" for p in ps) + " |" for n, ps in gated]
+        L += [f"| [`{n}`](#{anchor(n)}) | {gate_text(ps, gates)} |" for n, ps, gates in gated]
         L.append("")
     if kinds:
         L += ["## AST shapes: every `type` / `kind` value and the rules that emit it", "",
               "| value | field | emitted by |", "|---|---|---|"]
-        for (value, field), rules in sorted(kinds.items()):
-            L.append(f"| `{cell(value)}` | `{field}` | " + ", ".join(f"[`{n}`](#{anchor(n)})" for n in rules) + " |")
+        for (value, field), rs in sorted(kinds.items()):
+            L.append(f"| `{cell(value)}` | `{field}` | " + ", ".join(f"[`{n}`](#{anchor(n)})" for n in rs) + " |")
         L.append("")
     L += ["## Every rule, in grammar order", "",
           "Each definition below is rendered from the raw AST, so it shows what the code generator reads: rule-level "
           "annotations above the rule (`@…`, `[>! …]`), each top-level alternative on its own line, and the `->` return "
-          "annotation that types an alternative's output. A rule without `->` emits the default envelope.", ""]
-    for r in raw:
-        n = r[0][1]
-        ps = profiles_of(r)
+          "annotation that types an alternative's output. A rule without `->` emits the default envelope. A rule the "
+          "grammar writes as several statements shows each statement, in order.", ""]
+    gate_of = {n: (ps, gates) for n, ps, gates in gated}
+    for n, stmts in rules:
         refs = referenced_by[n]
         shown = ", ".join(f"[`{x}`](#{anchor(x)})" for x in refs[:REF_CAP])
         if len(refs) > REF_CAP:
             shown += f", … and {len(refs) - REF_CAP:,} more"
-        anns = annotations_of(r)
-        pre, lines = render_rule(r)
+        anns = [el for st in stmts for el in annotations_of(st)]
+        body = []
+        for st in stmts:
+            pre, lines = render_rule(st)
+            body += pre + lines
         L += [f"### `{n}`", "",
-              "- live under: " + ("every profile (no `@profiles` gate)" if ps is None else ", ".join(f"`{p}`" for p in ps) + " only"),
+              "- live under: " + ("every profile (no `@profiles` gate)" if n not in gate_of else gate_text(*gate_of[n], suffix=" only")),
               "- referenced by: " + (shown or "no rule (a root of the grammar)"),
               "- emits: " + (f"a typed shape ({', '.join(sorted({a[0] for a in anns}))})" if anns else "the default envelope (no `->` annotation)"),
-              "", "```ebnf", *pre, *lines, "```", ""]
+              *([f"- written as {len(stmts)} statements, read as alternatives in this order"] if len(stmts) > 1 else []),
+              "", "```ebnf", *body, "```", ""]
     L.append(END)
     return "\n".join(L) + "\n"
 
@@ -326,7 +382,7 @@ def check(family):
         for line in diff[:40]:
             print("  " + line, file=sys.stderr)
         return 1
-    say(f"OK tiers 1+2 — {family}: {page_of(family)} equals a fresh derivation of {grammar} ({len(raw):,} rules)")
+    say(f"OK tiers 1+2 — {family}: {page_of(family)} equals a fresh derivation of {grammar} ({len(group_rules(raw)):,} rules)")
     return 0
 
 
@@ -346,7 +402,7 @@ def write(family):
     new = text.replace(block, fresh, 1)
     if new != text:
         open(page, "w", encoding="utf-8").write(new)
-    say(f"{'wrote' if new != text else 'unchanged'} {page_of(family)} ({len(raw):,} rules)")
+    say(f"{'wrote' if new != text else 'unchanged'} {page_of(family)} ({len(group_rules(raw)):,} rules)")
     return 0
 
 
@@ -373,6 +429,12 @@ def self_test():
     arm("a gated rule is listed under its profile, the default is marked", "| `b` | 1 |" in out and "`a`" in out)
     arm("every emitted kind is indexed to its rule", "| `top` | `type` | [`top`](#top) |" in out)
     arm("a reverse reference is published", "- referenced by: [`x`](#x)" in out)
+    arm("a control character is escaped as the grammars write it, never written raw",
+        quoted("\t\n\r\x0c\x0b\x01\u2028\\\"") == '"\\t\\n\\r\\f\\v\\x01\\u{2028}\\\\\\""')
+    two = render("selftest2", [[["rule", "v"], ["rule_reference", "x"]], [["rule", "v"], ["rule_reference", "y"]], [["rule", "x"], ["regex", "a"]], [["rule", "y"], ["regex", "b"]]], "0" * 64) if FAMILIES.setdefault("selftest2", "grammars/json.ebnf") else ""
+    del FAMILIES["selftest2"]
+    arm("a rule written as two statements is ONE entry, both statements shown, counted once",
+        two.count("### `v`") == 1 and "v := x\nv := y" in two and "| rules | 3 (defined by 4 statements" in two)
     arm("an unknown element is SHOWN, never dropped", "<mystery: " in render_rule([["rule", "z"], ["mystery", 1]])[1][0])
     import io
     held, sys.stderr = sys.stderr, io.StringIO()

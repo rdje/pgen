@@ -119,9 +119,9 @@ Steps 4 and 5 are enforced, not suggested. That is the whole point.
 
 <!-- BEGIN DERIVED: scripts/report_doctrines.sh --markdown -->
 
-**47 doctrines are registered and enforced.** By archetype: artifact-consistency + oracle **1**, evidence **7**, evidence + structural **2**, oracle **8**, oracle + structural **1**, structural **23**, structural + oracle **5**.
+**48 doctrines are registered and enforced.** By archetype: artifact-consistency + oracle **1**, evidence **7**, evidence + structural **2**, oracle **8**, oracle + structural **1**, structural **24**, structural + oracle **5**.
 
-**Depth, derived:** median **2083** bytes per description, thinnest **660** (`SVPP-EXPANSION-CONTRACT-CURRENCY`) — every one of the 47 clears the 500-byte one-clause floor. ⚠️ Length is a proxy for depth, not a measure of it; that this floor is clear does not make any single description complete.
+**Depth, derived:** median **2083** bytes per description, thinnest **660** (`SVPP-EXPANSION-CONTRACT-CURRENCY`) — every one of the 48 clears the 500-byte one-clause floor. ⚠️ Length is a proxy for depth, not a measure of it; that this floor is clear does not make any single description complete.
 
 Rows are in **registration order**, oldest first — so the bottom of this table is what the repository learned most recently.
 
@@ -142,38 +142,39 @@ Rows are in **registration order**, oldest first — so the bottom of this table
 | 13 | [`GATE-REACHABILITY`](#gate-reachability) | structural | `scripts/check_gate_reachability.sh` |
 | 14 | [`FLOW-INTEGRITY`](#flow-integrity) | structural | `scripts/check_flow_integrity.sh` |
 | 15 | [`PARSER-BOOK-CURRENCY`](#parser-book-currency) | structural | `scripts/check_parser_book_currency.sh` |
-| 16 | [`PUBLISHED-VERSION-CURRENCY`](#published-version-currency) | structural | `scripts/check_published_version_currency.sh` |
-| 17 | [`LIVE-DOC-CURRENCY`](#live-doc-currency) | structural | `scripts/check_live_document_currency.sh` |
-| 18 | [`SV-CORPUS-DENOMINATOR`](#sv-corpus-denominator) | evidence | `scripts/check_sv_corpus_denominator.sh` |
-| 19 | [`PARSE-COST-RATCHET`](#parse-cost-ratchet) | structural + oracle | `scripts/check_parse_cost_ratchet.sh` |
-| 20 | [`SV-RULE-FIRE-PARTITION`](#sv-rule-fire-partition) | artifact-consistency + oracle | `scripts/check_sv_rule_fire_partition.sh` |
-| 21 | [`ENGINE-NEUTRALITY`](#engine-neutrality) | structural | `scripts/check_engine_neutrality.sh` |
-| 22 | [`SCRATCH-SLOT-HEADER`](#scratch-slot-header) | structural | `scripts/check_scratch_slot_header.sh` |
-| 23 | [`GENERATED-REPRODUCIBILITY`](#generated-reproducibility) | structural + oracle | `scripts/check_generated_reproducibility.sh` |
-| 24 | [`README-STABILITY`](#readme-stability) | structural | `scripts/check_readme_stability.sh` |
-| 25 | [`SV-CONTRACT-CURRENCY`](#sv-contract-currency) | structural + oracle | `scripts/check_sv_contract_currency.sh` |
-| 26 | [`LOOKAHEAD-SLOT-TEMPLATES`](#lookahead-slot-templates) | structural | `scripts/check_lookahead_slot_templates.sh` |
-| 27 | [`GRAMMAR-CERT-CURRENCY`](#grammar-cert-currency) | structural + oracle | `scripts/check_grammar_certification.sh` |
-| 28 | [`BASELINE-IDENTITY`](#baseline-identity) | structural | `scripts/check_baseline_identity.sh` |
-| 29 | [`CORPUS-KEY-INTEGRITY`](#corpus-key-integrity) | structural | `scripts/check_corpus_key_integrity.sh` |
-| 30 | [`SAMPLE-PROFILE-PARITY`](#sample-profile-parity) | oracle | `scripts/check_sample_profile_parity.sh` |
-| 31 | [`LR-ELIMINATION-RATCHET`](#lr-elimination-ratchet) | oracle | `scripts/check_lr_elimination_ratchet.sh` |
-| 32 | [`GAP-CLAIM-CENSUS`](#gap-claim-census) | evidence | `scripts/check_gap_claims.sh` |
-| 33 | [`TABLE-ARITY-RATCHET`](#table-arity-ratchet) | oracle | `scripts/check_table_arity.sh` |
-| 34 | [`FAMILY-STATUS-CURRENCY`](#family-status-currency) | oracle | `scripts/check_family_status.sh` |
-| 35 | [`CORPUS-CENSUS-CURRENCY`](#corpus-census-currency) | evidence + structural | `scripts/check_corpus_census.sh` |
-| 36 | [`LRM-CLAUSE-CITATION`](#lrm-clause-citation) | oracle + structural | `scripts/check_lrm_clause_citation.sh` |
-| 37 | [`IDENTITY-CARRIER-CURRENCY`](#identity-carrier-currency) | structural | `scripts/check_identity_carriers.sh` |
-| 38 | [`SV-STORE-GATE-BANK`](#sv-store-gate-bank) | oracle | `scripts/check_sv_store_gate_bank.sh` |
-| 39 | [`EBNF-ALTERNATIVE-PARITY`](#ebnf-alternative-parity) | structural + oracle | `scripts/check_ebnf_alternative_parity.sh` |
-| 40 | [`SV-RESERVED-WORDS`](#sv-reserved-words) | oracle | `scripts/check_sv_reserved_words.sh` |
-| 41 | [`SV-KEYWORD-VERSIONS`](#sv-keyword-versions) | oracle | `scripts/check_sv_keyword_versions.sh` |
-| 42 | [`DATA-LOCALITY`](#data-locality) | structural | `scripts/check_data_locality.sh` |
-| 43 | [`PIPELINE-LANE-CURRENCY`](#pipeline-lane-currency) | structural | `scripts/check_pipeline_lane_currency.sh` |
-| 44 | [`PER-FRAME-CENSUS-CURRENCY`](#per-frame-census-currency) | evidence + structural | `scripts/check_per_frame_census_currency.sh` |
-| 45 | [`SVPP-EXPANSION-CONTRACT-CURRENCY`](#svpp-expansion-contract-currency) | structural | `scripts/check_svpp_expansion_contract_currency.sh` |
-| 46 | [`SV-TOLERANT-PROFILE-SUPERSET`](#sv-tolerant-profile-superset) | structural | `scripts/check_sv_tolerant_profile.sh` |
-| 47 | [`CI-MIRROR-DOCS-SURFACES`](#ci-mirror-docs-surfaces) | structural | `scripts/check_ci_mirror_docs_surfaces.sh` |
+| 16 | [`PARSER-BOOK-LOCKSTEP`](#parser-book-lockstep) | structural | `scripts/check_parser_book_lockstep.sh` |
+| 17 | [`PUBLISHED-VERSION-CURRENCY`](#published-version-currency) | structural | `scripts/check_published_version_currency.sh` |
+| 18 | [`LIVE-DOC-CURRENCY`](#live-doc-currency) | structural | `scripts/check_live_document_currency.sh` |
+| 19 | [`SV-CORPUS-DENOMINATOR`](#sv-corpus-denominator) | evidence | `scripts/check_sv_corpus_denominator.sh` |
+| 20 | [`PARSE-COST-RATCHET`](#parse-cost-ratchet) | structural + oracle | `scripts/check_parse_cost_ratchet.sh` |
+| 21 | [`SV-RULE-FIRE-PARTITION`](#sv-rule-fire-partition) | artifact-consistency + oracle | `scripts/check_sv_rule_fire_partition.sh` |
+| 22 | [`ENGINE-NEUTRALITY`](#engine-neutrality) | structural | `scripts/check_engine_neutrality.sh` |
+| 23 | [`SCRATCH-SLOT-HEADER`](#scratch-slot-header) | structural | `scripts/check_scratch_slot_header.sh` |
+| 24 | [`GENERATED-REPRODUCIBILITY`](#generated-reproducibility) | structural + oracle | `scripts/check_generated_reproducibility.sh` |
+| 25 | [`README-STABILITY`](#readme-stability) | structural | `scripts/check_readme_stability.sh` |
+| 26 | [`SV-CONTRACT-CURRENCY`](#sv-contract-currency) | structural + oracle | `scripts/check_sv_contract_currency.sh` |
+| 27 | [`LOOKAHEAD-SLOT-TEMPLATES`](#lookahead-slot-templates) | structural | `scripts/check_lookahead_slot_templates.sh` |
+| 28 | [`GRAMMAR-CERT-CURRENCY`](#grammar-cert-currency) | structural + oracle | `scripts/check_grammar_certification.sh` |
+| 29 | [`BASELINE-IDENTITY`](#baseline-identity) | structural | `scripts/check_baseline_identity.sh` |
+| 30 | [`CORPUS-KEY-INTEGRITY`](#corpus-key-integrity) | structural | `scripts/check_corpus_key_integrity.sh` |
+| 31 | [`SAMPLE-PROFILE-PARITY`](#sample-profile-parity) | oracle | `scripts/check_sample_profile_parity.sh` |
+| 32 | [`LR-ELIMINATION-RATCHET`](#lr-elimination-ratchet) | oracle | `scripts/check_lr_elimination_ratchet.sh` |
+| 33 | [`GAP-CLAIM-CENSUS`](#gap-claim-census) | evidence | `scripts/check_gap_claims.sh` |
+| 34 | [`TABLE-ARITY-RATCHET`](#table-arity-ratchet) | oracle | `scripts/check_table_arity.sh` |
+| 35 | [`FAMILY-STATUS-CURRENCY`](#family-status-currency) | oracle | `scripts/check_family_status.sh` |
+| 36 | [`CORPUS-CENSUS-CURRENCY`](#corpus-census-currency) | evidence + structural | `scripts/check_corpus_census.sh` |
+| 37 | [`LRM-CLAUSE-CITATION`](#lrm-clause-citation) | oracle + structural | `scripts/check_lrm_clause_citation.sh` |
+| 38 | [`IDENTITY-CARRIER-CURRENCY`](#identity-carrier-currency) | structural | `scripts/check_identity_carriers.sh` |
+| 39 | [`SV-STORE-GATE-BANK`](#sv-store-gate-bank) | oracle | `scripts/check_sv_store_gate_bank.sh` |
+| 40 | [`EBNF-ALTERNATIVE-PARITY`](#ebnf-alternative-parity) | structural + oracle | `scripts/check_ebnf_alternative_parity.sh` |
+| 41 | [`SV-RESERVED-WORDS`](#sv-reserved-words) | oracle | `scripts/check_sv_reserved_words.sh` |
+| 42 | [`SV-KEYWORD-VERSIONS`](#sv-keyword-versions) | oracle | `scripts/check_sv_keyword_versions.sh` |
+| 43 | [`DATA-LOCALITY`](#data-locality) | structural | `scripts/check_data_locality.sh` |
+| 44 | [`PIPELINE-LANE-CURRENCY`](#pipeline-lane-currency) | structural | `scripts/check_pipeline_lane_currency.sh` |
+| 45 | [`PER-FRAME-CENSUS-CURRENCY`](#per-frame-census-currency) | evidence + structural | `scripts/check_per_frame_census_currency.sh` |
+| 46 | [`SVPP-EXPANSION-CONTRACT-CURRENCY`](#svpp-expansion-contract-currency) | structural | `scripts/check_svpp_expansion_contract_currency.sh` |
+| 47 | [`SV-TOLERANT-PROFILE-SUPERSET`](#sv-tolerant-profile-superset) | structural | `scripts/check_sv_tolerant_profile.sh` |
+| 48 | [`CI-MIRROR-DOCS-SURFACES`](#ci-mirror-docs-surfaces) | structural | `scripts/check_ci_mirror_docs_surfaces.sh` |
 
 ### `MEMORY-ARCH`
 
@@ -264,6 +265,12 @@ the gate flow cannot drift back. Ten invariants, **each traced to an incident th
 *structural* · enforced by `scripts/check_parser_book_currency.sh`
 
 a per-parser **BOOK** publishes the release its family actually SHIPS, in **both directions**, over a **CLOSED** population of all ten books. ⭐ The book is the director's stated review surface — *"my only window into the project — I review the book, not the code"* — and it sat in the seam between the three existing currency doctrines: `PUBLISHED-VERSION-CURRENCY` holds the regex identity pair and the per-family STATUS row, `LIVE-DOC-CURRENCY` classifies by date spread against a charter, `SV-CONTRACT-CURRENCY` holds the CONTRACT current with the GRAMMAR — and none compares a family book against its family's release. Measured 2026-08-21 (`SV-CORPUS-GRAD.13c.2z`): the SystemVerilog book published `1.0.183` against a shipped `1.0.192`, and schema `20` against `25` — nine releases and five schemas invisible on that surface. ⛔⛔ It was the **SECOND** occurrence: the same table had skipped schemas `17`–`19`, been hand-reconstructed, and been given a prose warning naming the contract as the winner — which bought exactly ONE cycle, and the warning sentence itself had drifted a THIRD time by the time this checker was written. **A prose warning is not an instrument.** ⛔ The population is CLOSED and every book CLASSIFIED (`release_sections` / `date_keyed` / `no_contract`), an unclassified book being a hard failure, because sizing it first is what found the other two: `vhdl` was a release stale and `systemverilog_preprocessor` uses a heading convention a SystemVerilog-shaped regex reads as an EMPTY book. `--self-test` proves **6** refusals fire, including the founding defect in both directions
+
+### `PARSER-BOOK-LOCKSTEP`
+
+*structural* · enforced by `scripts/check_parser_book_lockstep.sh`
+
+every per-parser **BOOK** carries a **Grammar Reference DERIVED** from its grammar (`scripts/report_grammar_reference.sh`: every rule in grammar order with its profiles, reverse references and typed or default shape; the profile-gated rules; every `type` / `kind` value with the rules that emit it), and it describes the grammar **as it is**, over a **CLOSED** population of all ten books. The director, 2026-11-04: *"make sure sv pp specific mdbook is synced, in lockstep with svpp parser's EBNF … This is true for all PGEN parsers."* **Tier 1** (no binary): the sha256 of the grammar **bytes** the chapter names equals the file's, so a grammar edit cannot be committed without its book. **Tier 2** (`rust/target/debug/ast_pipeline` present): a fresh derivation from the raw AST equals what is published; absent, it says **NOT EVALUATED**. Measured first: only the json and rtl_const_expr books named every rule; the SystemVerilog book left 708 of 1,721 unnamed; the svpp book said release `1.0.8`, schema `6` and "the only profile" two releases late, a sentence already hand-fixed once (`PGEN-BOOK-DRIFT-0001`). A missing page **fails**; the producer must refuse an unknown family before any verdict is trusted. ~1 s for the ten books.
 
 ### `PUBLISHED-VERSION-CURRENCY`
 

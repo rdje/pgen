@@ -15,6 +15,7 @@
 - [Grammar File Structure](grammar-file-structure.md)
 - [Terminals](terminals.md)
 - [Rules and Expressions](rules-and-expressions.md)
+- [Grammar Reference — Every Rule, Derived from the EBNF](grammar-reference.md)
 - [Quantifiers](quantifiers.md)
 - [Lookaheads](lookaheads.md)
 

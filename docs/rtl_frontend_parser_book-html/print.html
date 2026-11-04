@@ -36,10 +36,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-41e6cfbd.js";
+            window.path_to_searchindex_js = "searchindex-4ad0ec47.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-d84330d8.js"></script>
+        <script src="toc-8a885aee.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -1372,6 +1372,1601 @@ captured schema-<code>2</code> shape and the kept pre-fix history; tracked
 <h2 id="how-to-follow-per-slice-changes"><a class="header" href="#how-to-follow-per-slice-changes">How to follow per-slice changes</a></h2>
 <p>Each shape-affecting slice after RTL-FE-Slice-7 gets a row in <a href="#schema-versioning">Schema Versioning</a> and a Highlights section in <code>docs/contracts/PGEN_RTL_FRONTEND_PARSER_INTEGRATION_CONTRACT.md</code>. The <a href="#changelog-index">Changelog Index</a> ties them together.</p>
 <div style="break-before: page; page-break-before: always;"></div>
+<h1 id="grammar-reference--every-rule-derived-from-the-ebnf"><a class="header" href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference — Every Rule, Derived from the EBNF</a></h1>
+<p>This chapter lists <strong>every rule</strong> of <code>grammars/rtl_frontend.ebnf</code>, the grammar this parser is generated from, so a downstream consumer
+can see everything the parser offers: each rule, each profile-gated form and each typed AST shape. <a href="#top-level-rules">Top-Level Rules</a> is the curated companion: it groups the shapes a walker dispatches on and explains them. This page is exhaustive and explains nothing it cannot derive.</p>
+<h2 id="how-this-page-is-kept-true"><a class="header" href="#how-this-page-is-kept-true">How this page is kept true</a></h2>
+<p>Everything between the <code>BEGIN DERIVED</code> and <code>END DERIVED</code> markers below is <strong>generated</strong> by
+<code>scripts/report_grammar_reference.sh rtl_frontend --write</code> from the grammar’s raw AST, which is what the code generator reads.
+It is never edited by hand. The parser book gate checks it in two tiers:</p>
+<ol>
+<li><strong>Tier 1</strong> compares the sha256 of the grammar file’s bytes with the one the page names. Any edit to the grammar, even a
+comment, makes the page stale, so a grammar change cannot be committed without this page.</li>
+<li><strong>Tier 2</strong> runs when the debug <code>ast_pipeline</code> binary is present. It re-derives the page and diffs it against what is
+published.</li>
+</ol>
+<p>The doctrine and its history are in the leaf <code>PARSER-BOOK-LOCKSTEP</code> (<code>docs/tasks/PARSER-BOOK-LOCKSTEP.md</code>).</p>
+<h2 id="how-to-read-an-entry"><a class="header" href="#how-to-read-an-entry">How to read an entry</a></h2>
+<ul>
+<li><strong>live under</strong> — the profiles the rule exists in. A rule with no <code>@profiles</code> line exists under every profile; a gated
+rule exists only under the profiles it lists.</li>
+<li><strong>referenced by</strong> — the rules whose definitions name this one. A rule no other rule names is a root.</li>
+<li><strong>emits</strong> — <code>a typed shape</code> when an alternative carries a <code>-&gt;</code> return annotation (an object, an array or a scalar, see <a href="#the-json-carrier">The Json Carrier</a>); <code>the default envelope</code>
+when none does, the recursive shape described in <a href="#ast-envelope-structure">AST Envelope Structure</a>.</li>
+<li><strong>the definition</strong> — rendered back from the raw AST: rule-level annotations (<code>@…</code>, and <code>[&gt;! …]</code>, the characters that
+may not follow the token) above the rule, each top-level alternative on its own line, an alternative’s <code>-&gt;</code>
+annotation at its end. Comments never reach the raw AST, so the rationale the grammar file gives in comments is in
+the grammar file itself, linked in the first table.</li>
+</ul>
+<!-- BEGIN DERIVED: scripts/report_grammar_reference.sh rtl_frontend --markdown -->
+<h2 id="at-a-glance"><a class="header" href="#at-a-glance">At a glance</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>fact</th><th>value</th></tr>
+</thead>
+<tbody>
+<tr><td>grammar file</td><td><a href="https://github.com/rdje/pgen/blob/main/grammars/rtl_frontend.ebnf"><code>grammars/rtl_frontend.ebnf</code></a></td></tr>
+<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>d732d894999344a4039f1b7902fa09750b38f604e2d1d7d3110f79d26c51fe39</code></td></tr>
+<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>453aefe78e54f0c3b577f33ed1e3a36965d686255ebb108268f1a951e8ef6661</code></td></tr>
+<tr><td>rules</td><td>169</td></tr>
+<tr><td>first rule</td><td><a href="#rtl_frontend_file"><code>rtl_frontend_file</code></a></td></tr>
+<tr><td>rules marked <code>@entry: true</code></td><td><a href="#rtl_frontend_file"><code>rtl_frontend_file</code></a></td></tr>
+<tr><td><code>@default_profile</code></td><td>— (the grammar declares none)</td></tr>
+<tr><td>profiles a rule is gated to (<code>@profiles</code>)</td><td>— (no rule is profile-gated)</td></tr>
+<tr><td>profile-gated rules</td><td>0</td></tr>
+<tr><td>rules with a return annotation (<code>-&gt;</code>)</td><td>74</td></tr>
+<tr><td><code>-&gt;</code> annotations written in the grammar</td><td>157: 149 <code>return_object</code>, 6 <code>return_array</code>, 2 <code>return_scalar</code> (one per <code>-&gt;</code>; the generator’s per-branch inventory lists one entry per alternative an annotation types, so it can count more)</td></tr>
+<tr><td>AST <code>type</code> / <code>kind</code> values the annotations emit</td><td>70</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="ast-shapes-every-type--kind-value-and-the-rules-that-emit-it"><a class="header" href="#ast-shapes-every-type--kind-value-and-the-rules-that-emit-it">AST shapes: every <code>type</code> / <code>kind</code> value and the rules that emit it</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>value</th><th>field</th><th>emitted by</th></tr>
+</thead>
+<tbody>
+<tr><td><code>always</code></td><td><code>kind</code></td><td><a href="#procedural_block"><code>procedural_block</code></a></td></tr>
+<tr><td><code>always_comb</code></td><td><code>kind</code></td><td><a href="#procedural_block"><code>procedural_block</code></a></td></tr>
+<tr><td><code>always_ff</code></td><td><code>kind</code></td><td><a href="#procedural_block"><code>procedural_block</code></a></td></tr>
+<tr><td><code>always_latch</code></td><td><code>kind</code></td><td><a href="#procedural_block"><code>procedural_block</code></a></td></tr>
+<tr><td><code>assignment</code></td><td><code>kind</code></td><td><a href="#statement"><code>statement</code></a>, <a href="#always_ff_statement"><code>always_ff_statement</code></a></td></tr>
+<tr><td><code>at_paren_star</code></td><td><code>kind</code></td><td><a href="#always_star_event"><code>always_star_event</code></a></td></tr>
+<tr><td><code>bare_star</code></td><td><code>kind</code></td><td><a href="#always_star_event"><code>always_star_event</code></a></td></tr>
+<tr><td><code>based</code></td><td><code>kind</code></td><td><a href="#literal"><code>literal</code></a></td></tr>
+<tr><td><code>binop_chain</code></td><td><code>type</code></td><td><a href="#logical_or_expr"><code>logical_or_expr</code></a>, <a href="#logical_and_expr"><code>logical_and_expr</code></a>, <a href="#bit_or_expr"><code>bit_or_expr</code></a>, <a href="#bit_xor_expr"><code>bit_xor_expr</code></a>, <a href="#bit_and_expr"><code>bit_and_expr</code></a>, <a href="#equality_expr"><code>equality_expr</code></a>, <a href="#relational_expr"><code>relational_expr</code></a>, <a href="#shift_expr"><code>shift_expr</code></a>, <a href="#additive_expr"><code>additive_expr</code></a>, <a href="#multiplicative_expr"><code>multiplicative_expr</code></a></td></tr>
+<tr><td><code>bit</code></td><td><code>kind</code></td><td><a href="#builtin_data_type"><code>builtin_data_type</code></a></td></tr>
+<tr><td><code>block</code></td><td><code>kind</code></td><td><a href="#generate_body"><code>generate_body</code></a>, <a href="#statement"><code>statement</code></a>, <a href="#always_ff_statement"><code>always_ff_statement</code></a></td></tr>
+<tr><td><code>blocking</code></td><td><code>kind</code></td><td><a href="#assignment_operator"><code>assignment_operator</code></a></td></tr>
+<tr><td><code>builtin</code></td><td><code>kind</code></td><td><a href="#data_type"><code>data_type</code></a>, <a href="#enum_base_type"><code>enum_base_type</code></a></td></tr>
+<tr><td><code>byte</code></td><td><code>kind</code></td><td><a href="#builtin_data_type"><code>builtin_data_type</code></a>, <a href="#struct_union_field_name"><code>struct_union_field_name</code></a></td></tr>
+<tr><td><code>concat</code></td><td><code>kind</code></td><td><a href="#assignment_target"><code>assignment_target</code></a></td></tr>
+<tr><td><code>concatenation</code></td><td><code>kind</code></td><td><a href="#primary_expr"><code>primary_expr</code></a></td></tr>
+<tr><td><code>continuous_assign</code></td><td><code>kind</code></td><td><a href="#module_item"><code>module_item</code></a>, <a href="#generate_item"><code>generate_item</code></a></td></tr>
+<tr><td><code>decimal</code></td><td><code>kind</code></td><td><a href="#literal"><code>literal</code></a></td></tr>
+<tr><td><code>enum</code></td><td><code>kind</code></td><td><a href="#data_type"><code>data_type</code></a></td></tr>
+<tr><td><code>generate_for</code></td><td><code>kind</code></td><td><a href="#generate_item"><code>generate_item</code></a></td></tr>
+<tr><td><code>generate_if</code></td><td><code>kind</code></td><td><a href="#generate_item"><code>generate_item</code></a></td></tr>
+<tr><td><code>generate_region</code></td><td><code>kind</code></td><td><a href="#module_item"><code>module_item</code></a></td></tr>
+<tr><td><code>genvar</code></td><td><code>kind</code></td><td><a href="#module_item"><code>module_item</code></a>, <a href="#generate_item"><code>generate_item</code></a></td></tr>
+<tr><td><code>identifier</code></td><td><code>kind</code></td><td><a href="#struct_union_field_name"><code>struct_union_field_name</code></a></td></tr>
+<tr><td><code>if</code></td><td><code>kind</code></td><td><a href="#statement"><code>statement</code></a>, <a href="#always_ff_statement"><code>always_ff_statement</code></a></td></tr>
+<tr><td><code>import</code></td><td><code>kind</code></td><td><a href="#module_item"><code>module_item</code></a>, <a href="#generate_item"><code>generate_item</code></a></td></tr>
+<tr><td><code>index</code></td><td><code>kind</code></td><td><a href="#signal_path_op"><code>signal_path_op</code></a></td></tr>
+<tr><td><code>inout</code></td><td><code>kind</code></td><td><a href="#port_direction"><code>port_direction</code></a>, <a href="#port_direction_token"><code>port_direction_token</code></a></td></tr>
+<tr><td><code>input</code></td><td><code>kind</code></td><td><a href="#port_direction"><code>port_direction</code></a>, <a href="#port_direction_token"><code>port_direction_token</code></a></td></tr>
+<tr><td><code>int</code></td><td><code>kind</code></td><td><a href="#builtin_data_type"><code>builtin_data_type</code></a></td></tr>
+<tr><td><code>integer</code></td><td><code>kind</code></td><td><a href="#builtin_data_type"><code>builtin_data_type</code></a></td></tr>
+<tr><td><code>literal</code></td><td><code>kind</code></td><td><a href="#primary_expr"><code>primary_expr</code></a></td></tr>
+<tr><td><code>localparam</code></td><td><code>kind</code></td><td><a href="#parameter_flavor"><code>parameter_flavor</code></a></td></tr>
+<tr><td><code>logic</code></td><td><code>kind</code></td><td><a href="#builtin_data_type"><code>builtin_data_type</code></a></td></tr>
+<tr><td><code>longint</code></td><td><code>kind</code></td><td><a href="#builtin_data_type"><code>builtin_data_type</code></a></td></tr>
+<tr><td><code>member</code></td><td><code>kind</code></td><td><a href="#signal_path_op"><code>signal_path_op</code></a></td></tr>
+<tr><td><code>module</code></td><td><code>kind</code></td><td><a href="#design_item"><code>design_item</code></a></td></tr>
+<tr><td><code>module_instantiation</code></td><td><code>kind</code></td><td><a href="#module_item"><code>module_item</code></a>, <a href="#generate_item"><code>generate_item</code></a></td></tr>
+<tr><td><code>named</code></td><td><code>kind</code></td><td><a href="#parameter_override_list"><code>parameter_override_list</code></a>, <a href="#parameter_override"><code>parameter_override</code></a>, <a href="#port_connection_list"><code>port_connection_list</code></a>, <a href="#port_connection"><code>port_connection</code></a>, <a href="#data_type"><code>data_type</code></a>, <a href="#enum_base_type"><code>enum_base_type</code></a></td></tr>
+<tr><td><code>negedge</code></td><td><code>kind</code></td><td><a href="#event_edge"><code>event_edge</code></a></td></tr>
+<tr><td><code>net</code></td><td><code>kind</code></td><td><a href="#module_item"><code>module_item</code></a>, <a href="#generate_item"><code>generate_item</code></a></td></tr>
+<tr><td><code>nonblocking</code></td><td><code>kind</code></td><td><a href="#assignment_operator"><code>assignment_operator</code></a></td></tr>
+<tr><td><code>output</code></td><td><code>kind</code></td><td><a href="#port_direction"><code>port_direction</code></a>, <a href="#port_direction_token"><code>port_direction_token</code></a></td></tr>
+<tr><td><code>package</code></td><td><code>kind</code></td><td><a href="#design_item"><code>design_item</code></a>, <a href="#data_type"><code>data_type</code></a>, <a href="#enum_base_type"><code>enum_base_type</code></a></td></tr>
+<tr><td><code>parameter</code></td><td><code>kind</code></td><td><a href="#package_item"><code>package_item</code></a>, <a href="#module_item"><code>module_item</code></a>, <a href="#generate_item"><code>generate_item</code></a>, <a href="#parameter_flavor"><code>parameter_flavor</code></a></td></tr>
+<tr><td><code>parens</code></td><td><code>kind</code></td><td><a href="#primary_expr"><code>primary_expr</code></a></td></tr>
+<tr><td><code>posedge</code></td><td><code>kind</code></td><td><a href="#event_edge"><code>event_edge</code></a></td></tr>
+<tr><td><code>positional</code></td><td><code>kind</code></td><td><a href="#parameter_override_list"><code>parameter_override_list</code></a>, <a href="#parameter_override"><code>parameter_override</code></a>, <a href="#port_connection_list"><code>port_connection_list</code></a>, <a href="#port_connection"><code>port_connection</code></a></td></tr>
+<tr><td><code>procedural_block</code></td><td><code>kind</code></td><td><a href="#module_item"><code>module_item</code></a>, <a href="#generate_item"><code>generate_item</code></a></td></tr>
+<tr><td><code>ranged</code></td><td><code>kind</code></td><td><a href="#assignment_target"><code>assignment_target</code></a></td></tr>
+<tr><td><code>ranged_signal</code></td><td><code>kind</code></td><td><a href="#primary_expr"><code>primary_expr</code></a></td></tr>
+<tr><td><code>real</code></td><td><code>kind</code></td><td><a href="#literal"><code>literal</code></a></td></tr>
+<tr><td><code>reg</code></td><td><code>kind</code></td><td><a href="#builtin_data_type"><code>builtin_data_type</code></a></td></tr>
+<tr><td><code>repetition</code></td><td><code>kind</code></td><td><a href="#primary_expr"><code>primary_expr</code></a></td></tr>
+<tr><td><code>rtl_frontend_file</code></td><td><code>type</code></td><td><a href="#rtl_frontend_file"><code>rtl_frontend_file</code></a></td></tr>
+<tr><td><code>semi</code></td><td><code>kind</code></td><td><a href="#design_item"><code>design_item</code></a>, <a href="#package_item"><code>package_item</code></a>, <a href="#module_item"><code>module_item</code></a>, <a href="#generate_item"><code>generate_item</code></a>, <a href="#statement"><code>statement</code></a>, <a href="#always_ff_statement"><code>always_ff_statement</code></a></td></tr>
+<tr><td><code>shortint</code></td><td><code>kind</code></td><td><a href="#builtin_data_type"><code>builtin_data_type</code></a></td></tr>
+<tr><td><code>signal</code></td><td><code>kind</code></td><td><a href="#assignment_target"><code>assignment_target</code></a>, <a href="#primary_expr"><code>primary_expr</code></a></td></tr>
+<tr><td><code>single</code></td><td><code>kind</code></td><td><a href="#generate_body"><code>generate_body</code></a></td></tr>
+<tr><td><code>struct</code></td><td><code>kind</code></td><td><a href="#data_type"><code>data_type</code></a></td></tr>
+<tr><td><code>ternary</code></td><td><code>type</code></td><td><a href="#conditional_expr"><code>conditional_expr</code></a></td></tr>
+<tr><td><code>typed</code></td><td><code>kind</code></td><td><a href="#parameter_declaration_head"><code>parameter_declaration_head</code></a>, <a href="#parameter_declaration_tail"><code>parameter_declaration_tail</code></a></td></tr>
+<tr><td><code>typed_with_flavor</code></td><td><code>kind</code></td><td><a href="#parameter_declaration_tail"><code>parameter_declaration_tail</code></a></td></tr>
+<tr><td><code>typedef</code></td><td><code>kind</code></td><td><a href="#design_item"><code>design_item</code></a>, <a href="#package_item"><code>package_item</code></a>, <a href="#module_item"><code>module_item</code></a>, <a href="#generate_item"><code>generate_item</code></a></td></tr>
+<tr><td><code>unary</code></td><td><code>type</code></td><td><a href="#unary_expr"><code>unary_expr</code></a></td></tr>
+<tr><td><code>union</code></td><td><code>kind</code></td><td><a href="#data_type"><code>data_type</code></a></td></tr>
+<tr><td><code>untyped</code></td><td><code>kind</code></td><td><a href="#parameter_declaration_head"><code>parameter_declaration_head</code></a>, <a href="#parameter_declaration_tail"><code>parameter_declaration_tail</code></a></td></tr>
+<tr><td><code>untyped_with_flavor</code></td><td><code>kind</code></td><td><a href="#parameter_declaration_tail"><code>parameter_declaration_tail</code></a></td></tr>
+<tr><td><code>wildcard</code></td><td><code>kind</code></td><td><a href="#port_connection"><code>port_connection</code></a></td></tr>
+<tr><td><code>wire</code></td><td><code>kind</code></td><td><a href="#builtin_data_type"><code>builtin_data_type</code></a></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="every-rule-in-grammar-order"><a class="header" href="#every-rule-in-grammar-order">Every rule, in grammar order</a></h2>
+<p>Each definition below is rendered from the raw AST, so it shows what the code generator reads: rule-level annotations above the rule (<code>@…</code>, <code>[&gt;! …]</code>), each top-level alternative on its own line, and the <code>-&gt;</code> return annotation that types an alternative’s output. A rule without <code>-&gt;</code> emits the default envelope. A rule the grammar writes as several statements shows each statement, in order.</p>
+<h3 id="rtl_frontend_file"><a class="header" href="#rtl_frontend_file"><code>rtl_frontend_file</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@branch_policy: priority_first
+@entry: true
+rtl_frontend_file := trivia design_item* trivia -&gt; {type: "rtl_frontend_file", items: $2}
+</code></pre>
+<h3 id="design_item"><a class="header" href="#design_item"><code>design_item</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#rtl_frontend_file"><code>rtl_frontend_file</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@branch_policy: priority_first
+design_item := typedef_declaration -&gt; {kind: "typedef",  body: $1}
+            | package_declaration -&gt; {kind: "package",  body: $1}
+            | module_declaration -&gt; {kind: "module",   body: $1}
+            | semi -&gt; {kind: "semi"}
+</code></pre>
+<h3 id="package_declaration"><a class="header" href="#package_declaration"><code>package_declaration</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#design_item"><code>design_item</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">package_declaration := kw_package identifier semi package_item* kw_endpackage -&gt; {name: $2, items: $4}
+</code></pre>
+<h3 id="package_item"><a class="header" href="#package_item"><code>package_item</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#package_declaration"><code>package_declaration</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@branch_policy: priority_first
+package_item := typedef_declaration -&gt; {kind: "typedef", body: $1}
+             | parameter_declaration_statement -&gt; {kind: "parameter", body: $1}
+             | semi -&gt; {kind: "semi"}
+</code></pre>
+<h3 id="module_declaration"><a class="header" href="#module_declaration"><code>module_declaration</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#design_item"><code>design_item</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">module_declaration := kw_module identifier import_declaration* (hash lparen (parameter_declaration_sequence)? rparen)? import_declaration* (lparen (port_list)? rparen)? semi module_item* kw_endmodule -&gt; {name: $2, imports_pre: $3, parameters: $4, imports_post: $5, ports: $6, items: $8}
+</code></pre>
+<h3 id="module_item"><a class="header" href="#module_item"><code>module_item</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#module_declaration"><code>module_declaration</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@branch_policy: priority_first
+module_item := parameter_declaration_statement -&gt; {kind: "parameter",           body: $1}
+            | import_declaration -&gt; {kind: "import",              body: $1}
+            | typedef_declaration -&gt; {kind: "typedef",             body: $1}
+            | genvar_declaration -&gt; {kind: "genvar",              body: $1}
+            | module_instantiation -&gt; {kind: "module_instantiation", body: $1}
+            | net_declaration -&gt; {kind: "net",                 body: $1}
+            | continuous_assign -&gt; {kind: "continuous_assign",   body: $1}
+            | procedural_block -&gt; {kind: "procedural_block",    body: $1}
+            | generate_region -&gt; {kind: "generate_region",     body: $1}
+            | semi -&gt; {kind: "semi"}
+</code></pre>
+<h3 id="generate_region"><a class="header" href="#generate_region"><code>generate_region</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#module_item"><code>module_item</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">generate_region := kw_generate generate_item* kw_endgenerate -&gt; {items: $2}
+</code></pre>
+<h3 id="generate_item"><a class="header" href="#generate_item"><code>generate_item</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#generate_region"><code>generate_region</code></a>, <a href="#generate_body"><code>generate_body</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@branch_policy: priority_first
+generate_item := parameter_declaration_statement -&gt; {kind: "parameter",           body: $1}
+              | import_declaration -&gt; {kind: "import",              body: $1}
+              | typedef_declaration -&gt; {kind: "typedef",             body: $1}
+              | genvar_declaration -&gt; {kind: "genvar",              body: $1}
+              | module_instantiation -&gt; {kind: "module_instantiation", body: $1}
+              | net_declaration -&gt; {kind: "net",                 body: $1}
+              | continuous_assign -&gt; {kind: "continuous_assign",   body: $1}
+              | procedural_block -&gt; {kind: "procedural_block",    body: $1}
+              | generate_if -&gt; {kind: "generate_if",         body: $1}
+              | generate_for -&gt; {kind: "generate_for",        body: $1}
+              | semi -&gt; {kind: "semi"}
+</code></pre>
+<h3 id="generate_if"><a class="header" href="#generate_if"><code>generate_if</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#generate_item"><code>generate_item</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">generate_if := kw_if lparen rtl_expr rparen generate_body (kw_else generate_body)? -&gt; {cond: $3, then_body: $5, else_body: $6}
+</code></pre>
+<h3 id="generate_for"><a class="header" href="#generate_for"><code>generate_for</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#generate_item"><code>generate_item</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">generate_for := kw_for lparen (kw_genvar)? identifier equals rtl_expr semi rtl_expr semi identifier equals rtl_expr rparen generate_body -&gt; {genvar: $3, init_var: $4, init_value: $6, condition: $8, step_var: $10, step_value: $12, body: $14}
+</code></pre>
+<h3 id="generate_body"><a class="header" href="#generate_body"><code>generate_body</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#generate_if"><code>generate_if</code></a>, <a href="#generate_for"><code>generate_for</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@branch_policy: priority_first
+generate_body := kw_begin (colon identifier)? generate_item* kw_end -&gt; {kind: "block",  label: $2, items: $3}
+              | generate_item -&gt; {kind: "single", body: $1}
+</code></pre>
+<h3 id="parameter_declaration_statement"><a class="header" href="#parameter_declaration_statement"><code>parameter_declaration_statement</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#package_item"><code>package_item</code></a>, <a href="#module_item"><code>module_item</code></a>, <a href="#generate_item"><code>generate_item</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">parameter_declaration_statement := parameter_declaration_sequence semi -&gt; {body: $1}
+</code></pre>
+<h3 id="parameter_declaration_sequence"><a class="header" href="#parameter_declaration_sequence"><code>parameter_declaration_sequence</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#module_declaration"><code>module_declaration</code></a>, <a href="#parameter_declaration_statement"><code>parameter_declaration_statement</code></a></li>
+<li>emits: a typed shape (return_array)</li>
+</ul>
+<pre><code class="language-ebnf">parameter_declaration_sequence := parameter_declaration_group (comma parameter_declaration_group)* -&gt; [$1, $2::2*]
+</code></pre>
+<h3 id="parameter_declaration_group"><a class="header" href="#parameter_declaration_group"><code>parameter_declaration_group</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#parameter_declaration_sequence"><code>parameter_declaration_sequence</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">parameter_declaration_group := parameter_declaration_head (comma parameter_declaration_tail)* -&gt; {head: $1, tail: $2}
+</code></pre>
+<h3 id="parameter_declaration_head"><a class="header" href="#parameter_declaration_head"><code>parameter_declaration_head</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#parameter_declaration_group"><code>parameter_declaration_group</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@branch_policy: priority_first
+parameter_declaration_head := parameter_flavor &amp;(data_type identifier) data_type identifier (equals rtl_expr)? -&gt; {kind: "typed",   flavor: $1, data_type: $3, name: $4, default: $5}
+                           | parameter_flavor identifier (equals rtl_expr)? -&gt; {kind: "untyped", flavor: $1, name: $2, default: $3}
+</code></pre>
+<h3 id="parameter_declaration_tail"><a class="header" href="#parameter_declaration_tail"><code>parameter_declaration_tail</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#parameter_declaration_group"><code>parameter_declaration_group</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@branch_policy: priority_first
+parameter_declaration_tail := parameter_flavor &amp;(data_type identifier) data_type identifier (equals rtl_expr)? -&gt; {kind: "typed_with_flavor",   flavor: $1, data_type: $3, name: $4, default: $5}
+                           | parameter_flavor identifier (equals rtl_expr)? -&gt; {kind: "untyped_with_flavor", flavor: $1, name: $2, default: $3}
+                           | &amp;(data_type identifier) data_type identifier (equals rtl_expr)? -&gt; {kind: "typed",   data_type: $2, name: $3, default: $4}
+                           | identifier (equals rtl_expr)? -&gt; {kind: "untyped", name: $1, default: $2}
+</code></pre>
+<h3 id="parameter_flavor"><a class="header" href="#parameter_flavor"><code>parameter_flavor</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#parameter_declaration_head"><code>parameter_declaration_head</code></a>, <a href="#parameter_declaration_tail"><code>parameter_declaration_tail</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">parameter_flavor := kw_parameter -&gt; {kind: "parameter"}
+                 | kw_localparam -&gt; {kind: "localparam"}
+</code></pre>
+<h3 id="port_list"><a class="header" href="#port_list"><code>port_list</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#module_declaration"><code>module_declaration</code></a></li>
+<li>emits: a typed shape (return_array)</li>
+</ul>
+<pre><code class="language-ebnf">port_list := port_group (comma port_group)* -&gt; [$1, $2::2*]
+</code></pre>
+<h3 id="port_group"><a class="header" href="#port_group"><code>port_group</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#port_list"><code>port_list</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@branch_policy: priority_first
+port_group := port_direction &amp;(data_type packed_range? port_item) data_type packed_range? port_item (comma !port_direction_token port_item)* -&gt; {direction: $1, data_type: $3, packed_range: $4, ports: [$5, $6::3*]}
+           | port_direction packed_range? port_item (comma !port_direction_token port_item)* -&gt; {direction: $1, data_type: [], packed_range: $2, ports: [$3, $4::3*]}
+</code></pre>
+<h3 id="port_item"><a class="header" href="#port_item"><code>port_item</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#port_group"><code>port_group</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">port_item := identifier unpacked_dimension* -&gt; {name: $1, dims: $2}
+</code></pre>
+<h3 id="port_direction"><a class="header" href="#port_direction"><code>port_direction</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#port_group"><code>port_group</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">port_direction := kw_input -&gt; {kind: "input"}
+               | kw_output -&gt; {kind: "output"}
+               | kw_inout -&gt; {kind: "inout"}
+</code></pre>
+<h3 id="port_direction_token"><a class="header" href="#port_direction_token"><code>port_direction_token</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#port_group"><code>port_group</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">port_direction_token := kw_input -&gt; {kind: "input"}
+                     | kw_output -&gt; {kind: "output"}
+                     | kw_inout -&gt; {kind: "inout"}
+</code></pre>
+<h3 id="import_declaration"><a class="header" href="#import_declaration"><code>import_declaration</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#module_declaration"><code>module_declaration</code></a>, <a href="#module_item"><code>module_item</code></a>, <a href="#generate_item"><code>generate_item</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">import_declaration := kw_import identifier scope_resolution (star | identifier) semi -&gt; {package: $2, member: $4}
+</code></pre>
+<h3 id="typedef_declaration"><a class="header" href="#typedef_declaration"><code>typedef_declaration</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#design_item"><code>design_item</code></a>, <a href="#package_item"><code>package_item</code></a>, <a href="#module_item"><code>module_item</code></a>, <a href="#generate_item"><code>generate_item</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">typedef_declaration := kw_typedef data_type packed_range? identifier semi -&gt; {data_type: $2, packed_range: $3, name: $4}
+</code></pre>
+<h3 id="genvar_declaration"><a class="header" href="#genvar_declaration"><code>genvar_declaration</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#module_item"><code>module_item</code></a>, <a href="#generate_item"><code>generate_item</code></a></li>
+<li>emits: a typed shape (return_array)</li>
+</ul>
+<pre><code class="language-ebnf">genvar_declaration := kw_genvar identifier (comma identifier)* semi -&gt; [$2, $3::2*]
+</code></pre>
+<h3 id="module_instantiation"><a class="header" href="#module_instantiation"><code>module_instantiation</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#module_item"><code>module_item</code></a>, <a href="#generate_item"><code>generate_item</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">module_instantiation := identifier (hash lparen (parameter_override_list)? rparen)? instance_item (comma instance_item)* semi -&gt; {module_name: $1, parameters: $2, instances: [$3, $4::2*]}
+</code></pre>
+<h3 id="instance_item"><a class="header" href="#instance_item"><code>instance_item</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#module_instantiation"><code>module_instantiation</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">instance_item := identifier unpacked_dimension? lparen (port_connection_list)? rparen -&gt; {name: $1, dims: $2, connections: $4}
+</code></pre>
+<h3 id="parameter_override_list"><a class="header" href="#parameter_override_list"><code>parameter_override_list</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#module_instantiation"><code>module_instantiation</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">parameter_override_list := &amp;dot parameter_override (comma &amp;dot parameter_override)* -&gt; {kind: "named",      items: [$2, $3::3*]}
+                        | !dot parameter_override (comma !dot parameter_override)* -&gt; {kind: "positional", items: [$2, $3::3*]}
+</code></pre>
+<h3 id="parameter_override"><a class="header" href="#parameter_override"><code>parameter_override</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#parameter_override_list"><code>parameter_override_list</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@branch_policy: priority_first
+parameter_override := dot identifier lparen rtl_expr rparen -&gt; {kind: "named",     name: $2, value: $4}
+                   | rtl_expr -&gt; {kind: "positional", value: $1}
+</code></pre>
+<h3 id="port_connection_list"><a class="header" href="#port_connection_list"><code>port_connection_list</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#instance_item"><code>instance_item</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">port_connection_list := &amp;dot port_connection (comma &amp;dot port_connection)* -&gt; {kind: "named",      items: [$2, $3::3*]}
+                     | !dot port_connection (comma !dot port_connection)* -&gt; {kind: "positional", items: [$2, $3::3*]}
+</code></pre>
+<h3 id="port_connection"><a class="header" href="#port_connection"><code>port_connection</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#port_connection_list"><code>port_connection_list</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@branch_policy: priority_first
+port_connection := dot star -&gt; {kind: "wildcard"}
+                | dot identifier lparen (value_expr)? rparen -&gt; {kind: "named",      name: $2, value: $4}
+                | value_expr -&gt; {kind: "positional", value: $1}
+</code></pre>
+<h3 id="net_declaration"><a class="header" href="#net_declaration"><code>net_declaration</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#module_item"><code>module_item</code></a>, <a href="#generate_item"><code>generate_item</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">net_declaration := data_type packed_range? net_item (comma net_item)* semi -&gt; {data_type: $1, packed_range: $2, items: [$3, $4::2*]}
+</code></pre>
+<h3 id="net_item"><a class="header" href="#net_item"><code>net_item</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#net_declaration"><code>net_declaration</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">net_item := identifier unpacked_dimension* -&gt; {name: $1, dims: $2}
+</code></pre>
+<h3 id="continuous_assign"><a class="header" href="#continuous_assign"><code>continuous_assign</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#module_item"><code>module_item</code></a>, <a href="#generate_item"><code>generate_item</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">continuous_assign := kw_assign assignment_target equals value_expr semi -&gt; {lvalue: $2, value: $4}
+</code></pre>
+<h3 id="procedural_block"><a class="header" href="#procedural_block"><code>procedural_block</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#module_item"><code>module_item</code></a>, <a href="#generate_item"><code>generate_item</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@branch_policy: priority_first
+procedural_block := kw_always_comb statement -&gt; {kind: "always_comb",  statement: $2}
+                 | kw_always_latch statement -&gt; {kind: "always_latch", statement: $2}
+                 | kw_always_ff event_control_list always_ff_statement -&gt; {kind: "always_ff",    event_control: $2, statement: $3}
+                 | kw_always always_star_event statement -&gt; {kind: "always",       event: $2, statement: $3}
+</code></pre>
+<h3 id="always_star_event"><a class="header" href="#always_star_event"><code>always_star_event</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#procedural_block"><code>procedural_block</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">always_star_event := at lparen star rparen -&gt; {kind: "at_paren_star"}
+                  | star -&gt; {kind: "bare_star"}
+</code></pre>
+<h3 id="event_separator"><a class="header" href="#event_separator"><code>event_separator</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#event_control_list"><code>event_control_list</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">event_separator := comma
+                | kw_or
+</code></pre>
+<h3 id="event_control_list"><a class="header" href="#event_control_list"><code>event_control_list</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#procedural_block"><code>procedural_block</code></a></li>
+<li>emits: a typed shape (return_array)</li>
+</ul>
+<pre><code class="language-ebnf">event_control_list := at lparen event_control_item (event_separator event_control_item)* rparen -&gt; [$3, $4::2*]
+</code></pre>
+<h3 id="event_control_item"><a class="header" href="#event_control_item"><code>event_control_item</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#event_control_list"><code>event_control_list</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">event_control_item := event_edge? rtl_expr -&gt; {edge: $1, expr: $2}
+</code></pre>
+<h3 id="event_edge"><a class="header" href="#event_edge"><code>event_edge</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#event_control_item"><code>event_control_item</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">event_edge := kw_posedge -&gt; {kind: "posedge"}
+           | kw_negedge -&gt; {kind: "negedge"}
+</code></pre>
+<h3 id="statement"><a class="header" href="#statement"><code>statement</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#procedural_block"><code>procedural_block</code></a>, <a href="#statement"><code>statement</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@branch_policy: priority_first
+statement := semi -&gt; {kind: "semi"}
+          | kw_begin (colon identifier)? statement* kw_end -&gt; {kind: "block",      label: $2, items: $3}
+          | kw_if lparen rtl_expr rparen statement (kw_else statement)? -&gt; {kind: "if",         cond: $3, then_body: $5, else_body: $6}
+          | assignment_target assignment_operator value_expr semi -&gt; {kind: "assignment", lvalue: $1, operator: $2, value: $3}
+</code></pre>
+<h3 id="always_ff_statement"><a class="header" href="#always_ff_statement"><code>always_ff_statement</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#procedural_block"><code>procedural_block</code></a>, <a href="#always_ff_statement"><code>always_ff_statement</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@branch_policy: priority_first
+always_ff_statement := semi -&gt; {kind: "semi"}
+                    | kw_begin (colon identifier)? always_ff_statement* kw_end -&gt; {kind: "block",      label: $2, items: $3}
+                    | kw_if lparen rtl_expr rparen always_ff_statement (kw_else always_ff_statement)? -&gt; {kind: "if",         cond: $3, then_body: $5, else_body: $6}
+                    | assignment_target always_ff_assignment_operator value_expr semi -&gt; {kind: "assignment", lvalue: $1, operator: $2, value: $3}
+</code></pre>
+<h3 id="always_ff_assignment_operator"><a class="header" href="#always_ff_assignment_operator"><code>always_ff_assignment_operator</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#always_ff_statement"><code>always_ff_statement</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">always_ff_assignment_operator := less_equal
+</code></pre>
+<h3 id="assignment_operator"><a class="header" href="#assignment_operator"><code>assignment_operator</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#statement"><code>statement</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">assignment_operator := equals -&gt; {kind: "blocking"}
+                    | less_equal -&gt; {kind: "nonblocking"}
+</code></pre>
+<h3 id="assignment_target"><a class="header" href="#assignment_target"><code>assignment_target</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#continuous_assign"><code>continuous_assign</code></a>, <a href="#statement"><code>statement</code></a>, <a href="#always_ff_statement"><code>always_ff_statement</code></a>, <a href="#assignment_target"><code>assignment_target</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@branch_policy: priority_first
+assignment_target := lbrace assignment_target (comma assignment_target)+ rbrace -&gt; {kind: "concat",  items: [$2, $3::2*]}
+                  | ranged_signal_reference -&gt; {kind: "ranged",  body: $1}
+                  | signal_reference -&gt; {kind: "signal",  body: $1}
+</code></pre>
+<h3 id="value_expr"><a class="header" href="#value_expr"><code>value_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#port_connection"><code>port_connection</code></a>, <a href="#continuous_assign"><code>continuous_assign</code></a>, <a href="#statement"><code>statement</code></a>, <a href="#always_ff_statement"><code>always_ff_statement</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">value_expr := rtl_expr
+</code></pre>
+<h3 id="rtl_expr"><a class="header" href="#rtl_expr"><code>rtl_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#generate_if"><code>generate_if</code></a>, <a href="#generate_for"><code>generate_for</code></a>, <a href="#parameter_declaration_head"><code>parameter_declaration_head</code></a>, <a href="#parameter_declaration_tail"><code>parameter_declaration_tail</code></a>, <a href="#parameter_override"><code>parameter_override</code></a>, <a href="#event_control_item"><code>event_control_item</code></a>, <a href="#statement"><code>statement</code></a>, <a href="#always_ff_statement"><code>always_ff_statement</code></a>, <a href="#value_expr"><code>value_expr</code></a>, <a href="#primary_expr"><code>primary_expr</code></a>, <a href="#repetition_expr"><code>repetition_expr</code></a>, <a href="#concatenation_expr"><code>concatenation_expr</code></a>, <a href="#ranged_signal_reference"><code>ranged_signal_reference</code></a>, <a href="#signal_path_op"><code>signal_path_op</code></a>, <a href="#enum_item"><code>enum_item</code></a>, <a href="#packed_range"><code>packed_range</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">rtl_expr := conditional_expr
+</code></pre>
+<h3 id="conditional_expr"><a class="header" href="#conditional_expr"><code>conditional_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#rtl_expr"><code>rtl_expr</code></a>, <a href="#conditional_expr"><code>conditional_expr</code></a></li>
+<li>emits: a typed shape (return_object, return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">conditional_expr := logical_or_expr question conditional_expr colon conditional_expr -&gt; {type: "ternary",  condition: $1, then_expr: $3, else_expr: $5}
+                 | logical_or_expr -&gt; $1
+</code></pre>
+<h3 id="logical_or_expr"><a class="header" href="#logical_or_expr"><code>logical_or_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#conditional_expr"><code>conditional_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">logical_or_expr := logical_and_expr (logical_or logical_and_expr)* -&gt; {type: "binop_chain", level: "logical_or",   lhs: $1, rest: $2}
+</code></pre>
+<h3 id="logical_and_expr"><a class="header" href="#logical_and_expr"><code>logical_and_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#logical_or_expr"><code>logical_or_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">logical_and_expr := bit_or_expr (logical_and bit_or_expr)* -&gt; {type: "binop_chain", level: "logical_and",  lhs: $1, rest: $2}
+</code></pre>
+<h3 id="bit_or_expr"><a class="header" href="#bit_or_expr"><code>bit_or_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#logical_and_expr"><code>logical_and_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">bit_or_expr := bit_xor_expr (bit_or bit_xor_expr)* -&gt; {type: "binop_chain", level: "bit_or",       lhs: $1, rest: $2}
+</code></pre>
+<h3 id="bit_xor_expr"><a class="header" href="#bit_xor_expr"><code>bit_xor_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#bit_or_expr"><code>bit_or_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">bit_xor_expr := bit_and_expr (bit_xor bit_and_expr)* -&gt; {type: "binop_chain", level: "bit_xor",      lhs: $1, rest: $2}
+</code></pre>
+<h3 id="bit_and_expr"><a class="header" href="#bit_and_expr"><code>bit_and_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#bit_xor_expr"><code>bit_xor_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">bit_and_expr := equality_expr (bit_and equality_expr)* -&gt; {type: "binop_chain", level: "bit_and",      lhs: $1, rest: $2}
+</code></pre>
+<h3 id="equality_expr"><a class="header" href="#equality_expr"><code>equality_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#bit_and_expr"><code>bit_and_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">equality_expr := relational_expr (equality_op relational_expr)* -&gt; {type: "binop_chain", level: "equality",    lhs: $1, rest: $2}
+</code></pre>
+<h3 id="relational_expr"><a class="header" href="#relational_expr"><code>relational_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#equality_expr"><code>equality_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">relational_expr := shift_expr (relational_op shift_expr)* -&gt; {type: "binop_chain", level: "relational",  lhs: $1, rest: $2}
+</code></pre>
+<h3 id="shift_expr"><a class="header" href="#shift_expr"><code>shift_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#relational_expr"><code>relational_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">shift_expr := additive_expr (shift_op additive_expr)* -&gt; {type: "binop_chain", level: "shift",        lhs: $1, rest: $2}
+</code></pre>
+<h3 id="additive_expr"><a class="header" href="#additive_expr"><code>additive_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#shift_expr"><code>shift_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">additive_expr := multiplicative_expr (additive_op multiplicative_expr)* -&gt; {type: "binop_chain", level: "additive",     lhs: $1, rest: $2}
+</code></pre>
+<h3 id="multiplicative_expr"><a class="header" href="#multiplicative_expr"><code>multiplicative_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#additive_expr"><code>additive_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">multiplicative_expr := unary_expr (multiplicative_op unary_expr)* -&gt; {type: "binop_chain", level: "multiplicative", lhs: $1, rest: $2}
+</code></pre>
+<h3 id="equality_op"><a class="header" href="#equality_op"><code>equality_op</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#equality_expr"><code>equality_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">equality_op := eqeq
+            | ne
+</code></pre>
+<h3 id="relational_op"><a class="header" href="#relational_op"><code>relational_op</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#relational_expr"><code>relational_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">relational_op := less_equal
+              | lt
+              | ge
+              | gt
+</code></pre>
+<h3 id="shift_op"><a class="header" href="#shift_op"><code>shift_op</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#shift_expr"><code>shift_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">shift_op := shl
+         | shr
+</code></pre>
+<h3 id="additive_op"><a class="header" href="#additive_op"><code>additive_op</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#additive_expr"><code>additive_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">additive_op := plus
+            | minus
+</code></pre>
+<h3 id="multiplicative_op"><a class="header" href="#multiplicative_op"><code>multiplicative_op</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#multiplicative_expr"><code>multiplicative_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">multiplicative_op := star
+                  | slash
+                  | percent
+</code></pre>
+<h3 id="unary_expr"><a class="header" href="#unary_expr"><code>unary_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#multiplicative_expr"><code>multiplicative_expr</code></a>, <a href="#unary_expr"><code>unary_expr</code></a></li>
+<li>emits: a typed shape (return_object, return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">unary_expr := plus unary_expr -&gt; {type: "unary", op: "plus",        expr: $2}
+           | minus unary_expr -&gt; {type: "unary", op: "minus",       expr: $2}
+           | bang unary_expr -&gt; {type: "unary", op: "logical_not", expr: $2}
+           | tilde unary_expr -&gt; {type: "unary", op: "bit_not",     expr: $2}
+           | primary_expr -&gt; $1
+</code></pre>
+<h3 id="primary_expr"><a class="header" href="#primary_expr"><code>primary_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#unary_expr"><code>unary_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@branch_policy: priority_first
+primary_expr := repetition_expr -&gt; {kind: "repetition",    body: $1}
+             | concatenation_expr -&gt; {kind: "concatenation", body: $1}
+             | ranged_signal_reference -&gt; {kind: "ranged_signal", body: $1}
+             | signal_reference -&gt; {kind: "signal",        body: $1}
+             | literal -&gt; {kind: "literal",       body: $1}
+             | lparen rtl_expr rparen -&gt; {kind: "parens",        expr: $2}
+</code></pre>
+<h3 id="repetition_expr"><a class="header" href="#repetition_expr"><code>repetition_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_expr"><code>primary_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">repetition_expr := lbrace rtl_expr lbrace rtl_expr (comma rtl_expr)* rbrace rbrace -&gt; {count: $2, items: [$4, $5::2*]}
+</code></pre>
+<h3 id="concatenation_expr"><a class="header" href="#concatenation_expr"><code>concatenation_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_expr"><code>primary_expr</code></a></li>
+<li>emits: a typed shape (return_array)</li>
+</ul>
+<pre><code class="language-ebnf">concatenation_expr := lbrace rtl_expr (comma rtl_expr)+ rbrace -&gt; [$2, $3::2*]
+</code></pre>
+<h3 id="ranged_signal_reference"><a class="header" href="#ranged_signal_reference"><code>ranged_signal_reference</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#assignment_target"><code>assignment_target</code></a>, <a href="#primary_expr"><code>primary_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">ranged_signal_reference := scoped_identifier signal_path_op* lbrack rtl_expr colon rtl_expr rbrack -&gt; {name: $1, path: $2, msb: $4, lsb: $6}
+</code></pre>
+<h3 id="signal_reference"><a class="header" href="#signal_reference"><code>signal_reference</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#assignment_target"><code>assignment_target</code></a>, <a href="#primary_expr"><code>primary_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">signal_reference := scoped_identifier signal_path_op* -&gt; {name: $1, path: $2}
+</code></pre>
+<h3 id="scoped_identifier"><a class="header" href="#scoped_identifier"><code>scoped_identifier</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#ranged_signal_reference"><code>ranged_signal_reference</code></a>, <a href="#signal_reference"><code>signal_reference</code></a></li>
+<li>emits: a typed shape (return_array)</li>
+</ul>
+<pre><code class="language-ebnf">scoped_identifier := identifier (scope_resolution identifier)* -&gt; [$1, $2::2*]
+</code></pre>
+<h3 id="signal_path_op"><a class="header" href="#signal_path_op"><code>signal_path_op</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#ranged_signal_reference"><code>ranged_signal_reference</code></a>, <a href="#signal_reference"><code>signal_reference</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">signal_path_op := dot identifier -&gt; {kind: "member", name: $2}
+               | lbrack rtl_expr rbrack -&gt; {kind: "index",  index: $2}
+</code></pre>
+<h3 id="data_type"><a class="header" href="#data_type"><code>data_type</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#parameter_declaration_head"><code>parameter_declaration_head</code></a>, <a href="#parameter_declaration_tail"><code>parameter_declaration_tail</code></a>, <a href="#port_group"><code>port_group</code></a>, <a href="#typedef_declaration"><code>typedef_declaration</code></a>, <a href="#net_declaration"><code>net_declaration</code></a>, <a href="#struct_union_field"><code>struct_union_field</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">data_type := enum_type -&gt; {kind: "enum",     body: $1}
+          | union_type -&gt; {kind: "union",    body: $1}
+          | struct_type -&gt; {kind: "struct",   body: $1}
+          | builtin_data_type -&gt; {kind: "builtin",  body: $1}
+          | package_qualified_type -&gt; {kind: "package",  body: $1}
+          | named_data_type -&gt; {kind: "named",    body: $1}
+</code></pre>
+<h3 id="package_qualified_type"><a class="header" href="#package_qualified_type"><code>package_qualified_type</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#data_type"><code>data_type</code></a>, <a href="#enum_base_type"><code>enum_base_type</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">package_qualified_type := identifier scope_resolution identifier -&gt; {package: $1, name: $3}
+</code></pre>
+<h3 id="named_data_type"><a class="header" href="#named_data_type"><code>named_data_type</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#data_type"><code>data_type</code></a>, <a href="#enum_base_type"><code>enum_base_type</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">named_data_type := identifier
+</code></pre>
+<h3 id="builtin_data_type"><a class="header" href="#builtin_data_type"><code>builtin_data_type</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#data_type"><code>data_type</code></a>, <a href="#enum_base_type"><code>enum_base_type</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">builtin_data_type := kw_bit -&gt; {kind: "bit"}
+                  | kw_byte -&gt; {kind: "byte"}
+                  | kw_shortint -&gt; {kind: "shortint"}
+                  | kw_int -&gt; {kind: "int"}
+                  | kw_integer -&gt; {kind: "integer"}
+                  | kw_longint -&gt; {kind: "longint"}
+                  | kw_logic -&gt; {kind: "logic"}
+                  | kw_reg -&gt; {kind: "reg"}
+                  | kw_wire -&gt; {kind: "wire"}
+</code></pre>
+<h3 id="enum_type"><a class="header" href="#enum_type"><code>enum_type</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#data_type"><code>data_type</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">enum_type := kw_enum (enum_base_type)? packed_range? lbrace enum_item (comma enum_item)* (comma)? rbrace -&gt; {base: $2, packed_range: $3, items: [$5, $6::2*]}
+</code></pre>
+<h3 id="enum_base_type"><a class="header" href="#enum_base_type"><code>enum_base_type</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#enum_type"><code>enum_type</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">enum_base_type := builtin_data_type -&gt; {kind: "builtin", body: $1}
+               | package_qualified_type -&gt; {kind: "package", body: $1}
+               | named_data_type -&gt; {kind: "named",   body: $1}
+</code></pre>
+<h3 id="enum_item"><a class="header" href="#enum_item"><code>enum_item</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#enum_type"><code>enum_type</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">enum_item := identifier (equals rtl_expr)? -&gt; {name: $1, value: $2}
+</code></pre>
+<h3 id="union_type"><a class="header" href="#union_type"><code>union_type</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#data_type"><code>data_type</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">union_type := kw_union (kw_packed)? lbrace struct_union_field* rbrace -&gt; {packed: $2, fields: $4}
+</code></pre>
+<h3 id="struct_type"><a class="header" href="#struct_type"><code>struct_type</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#data_type"><code>data_type</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">struct_type := kw_struct (kw_packed)? lbrace struct_union_field* rbrace -&gt; {packed: $2, fields: $4}
+</code></pre>
+<h3 id="struct_union_field"><a class="header" href="#struct_union_field"><code>struct_union_field</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#union_type"><code>union_type</code></a>, <a href="#struct_type"><code>struct_type</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">struct_union_field := data_type packed_range? struct_union_field_name (comma struct_union_field_name)* semi -&gt; {data_type: $1, packed_range: $2, names: [$3, $4::2*]}
+</code></pre>
+<h3 id="struct_union_field_name"><a class="header" href="#struct_union_field_name"><code>struct_union_field_name</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#struct_union_field"><code>struct_union_field</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">struct_union_field_name := identifier -&gt; {kind: "identifier", body: $1}
+                        | kw_byte -&gt; {kind: "byte"}
+</code></pre>
+<h3 id="packed_range"><a class="header" href="#packed_range"><code>packed_range</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#port_group"><code>port_group</code></a>, <a href="#typedef_declaration"><code>typedef_declaration</code></a>, <a href="#net_declaration"><code>net_declaration</code></a>, <a href="#enum_type"><code>enum_type</code></a>, <a href="#struct_union_field"><code>struct_union_field</code></a>, <a href="#unpacked_dimension"><code>unpacked_dimension</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">packed_range := lbrack rtl_expr colon rtl_expr rbrack -&gt; {msb: $2, lsb: $4}
+</code></pre>
+<h3 id="unpacked_dimension"><a class="header" href="#unpacked_dimension"><code>unpacked_dimension</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#port_item"><code>port_item</code></a>, <a href="#instance_item"><code>instance_item</code></a>, <a href="#net_item"><code>net_item</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">unpacked_dimension := packed_range
+</code></pre>
+<h3 id="literal"><a class="header" href="#literal"><code>literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_expr"><code>primary_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">literal := based_integer -&gt; {kind: "based",   text: $1}
+        | decimal_integer -&gt; {kind: "decimal", text: $1}
+        | real_number -&gt; {kind: "real",    body: $1}
+</code></pre>
+<h3 id="based_integer"><a class="header" href="#based_integer"><code>based_integer</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#literal"><code>literal</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">based_integer := trivia /[0-9][0-9_]*'[sS]?[bBoOdDhH][0-9a-fA-FxXzZ?_]+/
+</code></pre>
+<h3 id="decimal_integer"><a class="header" href="#decimal_integer"><code>decimal_integer</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#literal"><code>literal</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">decimal_integer := trivia /[0-9][0-9_]*/
+</code></pre>
+<h3 id="real_number"><a class="header" href="#real_number"><code>real_number</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#literal"><code>literal</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">real_number := trivia /[0-9][0-9_]*\.[0-9][0-9_]*([eE][+-]?[0-9][0-9_]*)?/
+            | trivia /[0-9][0-9_]*([eE][+-]?[0-9][0-9_]*)/
+</code></pre>
+<h3 id="identifier"><a class="header" href="#identifier"><code>identifier</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#package_declaration"><code>package_declaration</code></a>, <a href="#module_declaration"><code>module_declaration</code></a>, <a href="#generate_for"><code>generate_for</code></a>, <a href="#generate_body"><code>generate_body</code></a>, <a href="#parameter_declaration_head"><code>parameter_declaration_head</code></a>, <a href="#parameter_declaration_tail"><code>parameter_declaration_tail</code></a>, <a href="#port_item"><code>port_item</code></a>, <a href="#import_declaration"><code>import_declaration</code></a>, <a href="#typedef_declaration"><code>typedef_declaration</code></a>, <a href="#genvar_declaration"><code>genvar_declaration</code></a>, <a href="#module_instantiation"><code>module_instantiation</code></a>, <a href="#instance_item"><code>instance_item</code></a>, <a href="#parameter_override"><code>parameter_override</code></a>, <a href="#port_connection"><code>port_connection</code></a>, <a href="#net_item"><code>net_item</code></a>, <a href="#statement"><code>statement</code></a>, <a href="#always_ff_statement"><code>always_ff_statement</code></a>, <a href="#scoped_identifier"><code>scoped_identifier</code></a>, <a href="#signal_path_op"><code>signal_path_op</code></a>, <a href="#package_qualified_type"><code>package_qualified_type</code></a>, <a href="#named_data_type"><code>named_data_type</code></a>, <a href="#enum_item"><code>enum_item</code></a>, <a href="#struct_union_field_name"><code>struct_union_field_name</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">identifier := non_keyword_identifier
+</code></pre>
+<h3 id="non_keyword_identifier"><a class="header" href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#identifier"><code>identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">non_keyword_identifier := !kw_always !kw_always_comb !kw_always_ff !kw_always_latch !kw_assign !kw_begin !kw_bit !kw_byte !kw_else !kw_end !kw_endgenerate !kw_endmodule !kw_endpackage !kw_enum !kw_for !kw_generate !kw_genvar !kw_if !kw_import !kw_inout !kw_input !kw_int !kw_integer !kw_localparam !kw_logic !kw_longint !kw_module !kw_negedge !kw_or !kw_output !kw_package !kw_packed !kw_parameter !kw_posedge !kw_reg !kw_shortint !kw_struct !kw_typedef !kw_union !kw_wire simple_identifier
+</code></pre>
+<h3 id="simple_identifier"><a class="header" href="#simple_identifier"><code>simple_identifier</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">simple_identifier := trivia /[A-Za-z_][A-Za-z0-9_$]*/
+</code></pre>
+<h3 id="trivia"><a class="header" href="#trivia"><code>trivia</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#rtl_frontend_file"><code>rtl_frontend_file</code></a>, <a href="#based_integer"><code>based_integer</code></a>, <a href="#decimal_integer"><code>decimal_integer</code></a>, <a href="#real_number"><code>real_number</code></a>, <a href="#simple_identifier"><code>simple_identifier</code></a>, <a href="#kw_module"><code>kw_module</code></a>, <a href="#kw_endmodule"><code>kw_endmodule</code></a>, <a href="#kw_package"><code>kw_package</code></a>, <a href="#kw_endpackage"><code>kw_endpackage</code></a>, <a href="#kw_import"><code>kw_import</code></a>, <a href="#kw_typedef"><code>kw_typedef</code></a>, <a href="#kw_parameter"><code>kw_parameter</code></a>, <a href="#kw_localparam"><code>kw_localparam</code></a>, <a href="#kw_genvar"><code>kw_genvar</code></a>, <a href="#kw_assign"><code>kw_assign</code></a>, <a href="#kw_generate"><code>kw_generate</code></a>, <a href="#kw_endgenerate"><code>kw_endgenerate</code></a>, <a href="#kw_if"><code>kw_if</code></a>, <a href="#kw_else"><code>kw_else</code></a>, <a href="#kw_for"><code>kw_for</code></a>, <a href="#kw_begin"><code>kw_begin</code></a>, <a href="#kw_end"><code>kw_end</code></a>, <a href="#kw_always"><code>kw_always</code></a>, <a href="#kw_always_comb"><code>kw_always_comb</code></a>, <a href="#kw_always_ff"><code>kw_always_ff</code></a>, … and 55 more</li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">trivia := (line_comment | block_comment)*
+</code></pre>
+<h3 id="line_comment"><a class="header" href="#line_comment"><code>line_comment</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#trivia"><code>trivia</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">line_comment := /\/\/[^\r\n]*/
+</code></pre>
+<h3 id="block_comment"><a class="header" href="#block_comment"><code>block_comment</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#trivia"><code>trivia</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">block_comment := /\/\*([^*]|\*+[^*\/])*\*+\//
+</code></pre>
+<h3 id="kw_module"><a class="header" href="#kw_module"><code>kw_module</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#module_declaration"><code>module_declaration</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_module := trivia /module\b/
+</code></pre>
+<h3 id="kw_endmodule"><a class="header" href="#kw_endmodule"><code>kw_endmodule</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#module_declaration"><code>module_declaration</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_endmodule := trivia /endmodule\b/
+</code></pre>
+<h3 id="kw_package"><a class="header" href="#kw_package"><code>kw_package</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#package_declaration"><code>package_declaration</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_package := trivia /package\b/
+</code></pre>
+<h3 id="kw_endpackage"><a class="header" href="#kw_endpackage"><code>kw_endpackage</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#package_declaration"><code>package_declaration</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_endpackage := trivia /endpackage\b/
+</code></pre>
+<h3 id="kw_import"><a class="header" href="#kw_import"><code>kw_import</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#import_declaration"><code>import_declaration</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_import := trivia /import\b/
+</code></pre>
+<h3 id="kw_typedef"><a class="header" href="#kw_typedef"><code>kw_typedef</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#typedef_declaration"><code>typedef_declaration</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_typedef := trivia /typedef\b/
+</code></pre>
+<h3 id="kw_parameter"><a class="header" href="#kw_parameter"><code>kw_parameter</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#parameter_flavor"><code>parameter_flavor</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_parameter := trivia /parameter\b/
+</code></pre>
+<h3 id="kw_localparam"><a class="header" href="#kw_localparam"><code>kw_localparam</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#parameter_flavor"><code>parameter_flavor</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_localparam := trivia /localparam\b/
+</code></pre>
+<h3 id="kw_genvar"><a class="header" href="#kw_genvar"><code>kw_genvar</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#generate_for"><code>generate_for</code></a>, <a href="#genvar_declaration"><code>genvar_declaration</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_genvar := trivia /genvar\b/
+</code></pre>
+<h3 id="kw_assign"><a class="header" href="#kw_assign"><code>kw_assign</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#continuous_assign"><code>continuous_assign</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_assign := trivia /assign\b/
+</code></pre>
+<h3 id="kw_generate"><a class="header" href="#kw_generate"><code>kw_generate</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#generate_region"><code>generate_region</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_generate := trivia /generate\b/
+</code></pre>
+<h3 id="kw_endgenerate"><a class="header" href="#kw_endgenerate"><code>kw_endgenerate</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#generate_region"><code>generate_region</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_endgenerate := trivia /endgenerate\b/
+</code></pre>
+<h3 id="kw_if"><a class="header" href="#kw_if"><code>kw_if</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#generate_if"><code>generate_if</code></a>, <a href="#statement"><code>statement</code></a>, <a href="#always_ff_statement"><code>always_ff_statement</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_if := trivia /if\b/
+</code></pre>
+<h3 id="kw_else"><a class="header" href="#kw_else"><code>kw_else</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#generate_if"><code>generate_if</code></a>, <a href="#statement"><code>statement</code></a>, <a href="#always_ff_statement"><code>always_ff_statement</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_else := trivia /else\b/
+</code></pre>
+<h3 id="kw_for"><a class="header" href="#kw_for"><code>kw_for</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#generate_for"><code>generate_for</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_for := trivia /for\b/
+</code></pre>
+<h3 id="kw_begin"><a class="header" href="#kw_begin"><code>kw_begin</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#generate_body"><code>generate_body</code></a>, <a href="#statement"><code>statement</code></a>, <a href="#always_ff_statement"><code>always_ff_statement</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_begin := trivia /begin\b/
+</code></pre>
+<h3 id="kw_end"><a class="header" href="#kw_end"><code>kw_end</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#generate_body"><code>generate_body</code></a>, <a href="#statement"><code>statement</code></a>, <a href="#always_ff_statement"><code>always_ff_statement</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_end := trivia /end\b/
+</code></pre>
+<h3 id="kw_always"><a class="header" href="#kw_always"><code>kw_always</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#procedural_block"><code>procedural_block</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_always := trivia /always\b/
+</code></pre>
+<h3 id="kw_always_comb"><a class="header" href="#kw_always_comb"><code>kw_always_comb</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#procedural_block"><code>procedural_block</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_always_comb := trivia /always_comb\b/
+</code></pre>
+<h3 id="kw_always_ff"><a class="header" href="#kw_always_ff"><code>kw_always_ff</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#procedural_block"><code>procedural_block</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_always_ff := trivia /always_ff\b/
+</code></pre>
+<h3 id="kw_always_latch"><a class="header" href="#kw_always_latch"><code>kw_always_latch</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#procedural_block"><code>procedural_block</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_always_latch := trivia /always_latch\b/
+</code></pre>
+<h3 id="kw_posedge"><a class="header" href="#kw_posedge"><code>kw_posedge</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#event_edge"><code>event_edge</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_posedge := trivia /posedge\b/
+</code></pre>
+<h3 id="kw_negedge"><a class="header" href="#kw_negedge"><code>kw_negedge</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#event_edge"><code>event_edge</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_negedge := trivia /negedge\b/
+</code></pre>
+<h3 id="kw_or"><a class="header" href="#kw_or"><code>kw_or</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#event_separator"><code>event_separator</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_or := trivia /or\b/
+</code></pre>
+<h3 id="kw_input"><a class="header" href="#kw_input"><code>kw_input</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#port_direction"><code>port_direction</code></a>, <a href="#port_direction_token"><code>port_direction_token</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_input := trivia /input\b/
+</code></pre>
+<h3 id="kw_output"><a class="header" href="#kw_output"><code>kw_output</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#port_direction"><code>port_direction</code></a>, <a href="#port_direction_token"><code>port_direction_token</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_output := trivia /output\b/
+</code></pre>
+<h3 id="kw_inout"><a class="header" href="#kw_inout"><code>kw_inout</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#port_direction"><code>port_direction</code></a>, <a href="#port_direction_token"><code>port_direction_token</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_inout := trivia /inout\b/
+</code></pre>
+<h3 id="kw_struct"><a class="header" href="#kw_struct"><code>kw_struct</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#struct_type"><code>struct_type</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_struct := trivia /struct\b/
+</code></pre>
+<h3 id="kw_union"><a class="header" href="#kw_union"><code>kw_union</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#union_type"><code>union_type</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_union := trivia /union\b/
+</code></pre>
+<h3 id="kw_enum"><a class="header" href="#kw_enum"><code>kw_enum</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#enum_type"><code>enum_type</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_enum := trivia /enum\b/
+</code></pre>
+<h3 id="kw_packed"><a class="header" href="#kw_packed"><code>kw_packed</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#union_type"><code>union_type</code></a>, <a href="#struct_type"><code>struct_type</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_packed := trivia /packed\b/
+</code></pre>
+<h3 id="kw_bit"><a class="header" href="#kw_bit"><code>kw_bit</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#builtin_data_type"><code>builtin_data_type</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_bit := trivia /bit\b/
+</code></pre>
+<h3 id="kw_byte"><a class="header" href="#kw_byte"><code>kw_byte</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#builtin_data_type"><code>builtin_data_type</code></a>, <a href="#struct_union_field_name"><code>struct_union_field_name</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_byte := trivia /byte\b/
+</code></pre>
+<h3 id="kw_shortint"><a class="header" href="#kw_shortint"><code>kw_shortint</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#builtin_data_type"><code>builtin_data_type</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_shortint := trivia /shortint\b/
+</code></pre>
+<h3 id="kw_int"><a class="header" href="#kw_int"><code>kw_int</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#builtin_data_type"><code>builtin_data_type</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_int := trivia /int\b/
+</code></pre>
+<h3 id="kw_integer"><a class="header" href="#kw_integer"><code>kw_integer</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#builtin_data_type"><code>builtin_data_type</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_integer := trivia /integer\b/
+</code></pre>
+<h3 id="kw_longint"><a class="header" href="#kw_longint"><code>kw_longint</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#builtin_data_type"><code>builtin_data_type</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_longint := trivia /longint\b/
+</code></pre>
+<h3 id="kw_logic"><a class="header" href="#kw_logic"><code>kw_logic</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#builtin_data_type"><code>builtin_data_type</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_logic := trivia /logic\b/
+</code></pre>
+<h3 id="kw_reg"><a class="header" href="#kw_reg"><code>kw_reg</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#builtin_data_type"><code>builtin_data_type</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_reg := trivia /reg\b/
+</code></pre>
+<h3 id="kw_wire"><a class="header" href="#kw_wire"><code>kw_wire</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#builtin_data_type"><code>builtin_data_type</code></a>, <a href="#non_keyword_identifier"><code>non_keyword_identifier</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">kw_wire := trivia /wire\b/
+</code></pre>
+<h3 id="scope_resolution"><a class="header" href="#scope_resolution"><code>scope_resolution</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#import_declaration"><code>import_declaration</code></a>, <a href="#scoped_identifier"><code>scoped_identifier</code></a>, <a href="#package_qualified_type"><code>package_qualified_type</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">scope_resolution := trivia "::"
+</code></pre>
+<h3 id="dot"><a class="header" href="#dot"><code>dot</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#parameter_override_list"><code>parameter_override_list</code></a>, <a href="#parameter_override"><code>parameter_override</code></a>, <a href="#port_connection_list"><code>port_connection_list</code></a>, <a href="#port_connection"><code>port_connection</code></a>, <a href="#signal_path_op"><code>signal_path_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">dot := trivia "."
+</code></pre>
+<h3 id="hash"><a class="header" href="#hash"><code>hash</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#module_declaration"><code>module_declaration</code></a>, <a href="#module_instantiation"><code>module_instantiation</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">hash := trivia "#"
+</code></pre>
+<h3 id="lparen"><a class="header" href="#lparen"><code>lparen</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#module_declaration"><code>module_declaration</code></a>, <a href="#generate_if"><code>generate_if</code></a>, <a href="#generate_for"><code>generate_for</code></a>, <a href="#module_instantiation"><code>module_instantiation</code></a>, <a href="#instance_item"><code>instance_item</code></a>, <a href="#parameter_override"><code>parameter_override</code></a>, <a href="#port_connection"><code>port_connection</code></a>, <a href="#always_star_event"><code>always_star_event</code></a>, <a href="#event_control_list"><code>event_control_list</code></a>, <a href="#statement"><code>statement</code></a>, <a href="#always_ff_statement"><code>always_ff_statement</code></a>, <a href="#primary_expr"><code>primary_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">lparen := trivia "("
+</code></pre>
+<h3 id="rparen"><a class="header" href="#rparen"><code>rparen</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#module_declaration"><code>module_declaration</code></a>, <a href="#generate_if"><code>generate_if</code></a>, <a href="#generate_for"><code>generate_for</code></a>, <a href="#module_instantiation"><code>module_instantiation</code></a>, <a href="#instance_item"><code>instance_item</code></a>, <a href="#parameter_override"><code>parameter_override</code></a>, <a href="#port_connection"><code>port_connection</code></a>, <a href="#always_star_event"><code>always_star_event</code></a>, <a href="#event_control_list"><code>event_control_list</code></a>, <a href="#statement"><code>statement</code></a>, <a href="#always_ff_statement"><code>always_ff_statement</code></a>, <a href="#primary_expr"><code>primary_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">rparen := trivia ")"
+</code></pre>
+<h3 id="lbrace"><a class="header" href="#lbrace"><code>lbrace</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#assignment_target"><code>assignment_target</code></a>, <a href="#repetition_expr"><code>repetition_expr</code></a>, <a href="#concatenation_expr"><code>concatenation_expr</code></a>, <a href="#enum_type"><code>enum_type</code></a>, <a href="#union_type"><code>union_type</code></a>, <a href="#struct_type"><code>struct_type</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">lbrace := trivia "{"
+</code></pre>
+<h3 id="rbrace"><a class="header" href="#rbrace"><code>rbrace</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#assignment_target"><code>assignment_target</code></a>, <a href="#repetition_expr"><code>repetition_expr</code></a>, <a href="#concatenation_expr"><code>concatenation_expr</code></a>, <a href="#enum_type"><code>enum_type</code></a>, <a href="#union_type"><code>union_type</code></a>, <a href="#struct_type"><code>struct_type</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">rbrace := trivia "}"
+</code></pre>
+<h3 id="lbrack"><a class="header" href="#lbrack"><code>lbrack</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#ranged_signal_reference"><code>ranged_signal_reference</code></a>, <a href="#signal_path_op"><code>signal_path_op</code></a>, <a href="#packed_range"><code>packed_range</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">lbrack := trivia "["
+</code></pre>
+<h3 id="rbrack"><a class="header" href="#rbrack"><code>rbrack</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#ranged_signal_reference"><code>ranged_signal_reference</code></a>, <a href="#signal_path_op"><code>signal_path_op</code></a>, <a href="#packed_range"><code>packed_range</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">rbrack := trivia "]"
+</code></pre>
+<h3 id="comma"><a class="header" href="#comma"><code>comma</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#parameter_declaration_sequence"><code>parameter_declaration_sequence</code></a>, <a href="#parameter_declaration_group"><code>parameter_declaration_group</code></a>, <a href="#port_list"><code>port_list</code></a>, <a href="#port_group"><code>port_group</code></a>, <a href="#genvar_declaration"><code>genvar_declaration</code></a>, <a href="#module_instantiation"><code>module_instantiation</code></a>, <a href="#parameter_override_list"><code>parameter_override_list</code></a>, <a href="#port_connection_list"><code>port_connection_list</code></a>, <a href="#net_declaration"><code>net_declaration</code></a>, <a href="#event_separator"><code>event_separator</code></a>, <a href="#assignment_target"><code>assignment_target</code></a>, <a href="#repetition_expr"><code>repetition_expr</code></a>, <a href="#concatenation_expr"><code>concatenation_expr</code></a>, <a href="#enum_type"><code>enum_type</code></a>, <a href="#struct_union_field"><code>struct_union_field</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">comma := trivia ","
+</code></pre>
+<h3 id="colon"><a class="header" href="#colon"><code>colon</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#generate_body"><code>generate_body</code></a>, <a href="#statement"><code>statement</code></a>, <a href="#always_ff_statement"><code>always_ff_statement</code></a>, <a href="#conditional_expr"><code>conditional_expr</code></a>, <a href="#ranged_signal_reference"><code>ranged_signal_reference</code></a>, <a href="#packed_range"><code>packed_range</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">colon := trivia ":"
+</code></pre>
+<h3 id="semi"><a class="header" href="#semi"><code>semi</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#design_item"><code>design_item</code></a>, <a href="#package_declaration"><code>package_declaration</code></a>, <a href="#package_item"><code>package_item</code></a>, <a href="#module_declaration"><code>module_declaration</code></a>, <a href="#module_item"><code>module_item</code></a>, <a href="#generate_item"><code>generate_item</code></a>, <a href="#generate_for"><code>generate_for</code></a>, <a href="#parameter_declaration_statement"><code>parameter_declaration_statement</code></a>, <a href="#import_declaration"><code>import_declaration</code></a>, <a href="#typedef_declaration"><code>typedef_declaration</code></a>, <a href="#genvar_declaration"><code>genvar_declaration</code></a>, <a href="#module_instantiation"><code>module_instantiation</code></a>, <a href="#net_declaration"><code>net_declaration</code></a>, <a href="#continuous_assign"><code>continuous_assign</code></a>, <a href="#statement"><code>statement</code></a>, <a href="#always_ff_statement"><code>always_ff_statement</code></a>, <a href="#struct_union_field"><code>struct_union_field</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">semi := trivia ";"
+</code></pre>
+<h3 id="question"><a class="header" href="#question"><code>question</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#conditional_expr"><code>conditional_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">question := trivia "?"
+</code></pre>
+<h3 id="at"><a class="header" href="#at"><code>at</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#always_star_event"><code>always_star_event</code></a>, <a href="#event_control_list"><code>event_control_list</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">at := trivia "@"
+</code></pre>
+<h3 id="logical_or"><a class="header" href="#logical_or"><code>logical_or</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#logical_or_expr"><code>logical_or_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">logical_or := trivia "||"
+</code></pre>
+<h3 id="logical_and"><a class="header" href="#logical_and"><code>logical_and</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#logical_and_expr"><code>logical_and_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">logical_and := trivia "&amp;&amp;"
+</code></pre>
+<h3 id="bit_or"><a class="header" href="#bit_or"><code>bit_or</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#bit_or_expr"><code>bit_or_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">bit_or := trivia "|"
+</code></pre>
+<h3 id="bit_xor"><a class="header" href="#bit_xor"><code>bit_xor</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#bit_xor_expr"><code>bit_xor_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">bit_xor := trivia "^"
+</code></pre>
+<h3 id="bit_and"><a class="header" href="#bit_and"><code>bit_and</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#bit_and_expr"><code>bit_and_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">bit_and := trivia "&amp;"
+</code></pre>
+<h3 id="eqeq"><a class="header" href="#eqeq"><code>eqeq</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#equality_op"><code>equality_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">eqeq := trivia "=="
+</code></pre>
+<h3 id="ne"><a class="header" href="#ne"><code>ne</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#equality_op"><code>equality_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">ne := trivia "!="
+</code></pre>
+<h3 id="less_equal"><a class="header" href="#less_equal"><code>less_equal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#always_ff_assignment_operator"><code>always_ff_assignment_operator</code></a>, <a href="#assignment_operator"><code>assignment_operator</code></a>, <a href="#relational_op"><code>relational_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">less_equal := trivia "&lt;="
+</code></pre>
+<h3 id="lt"><a class="header" href="#lt"><code>lt</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#relational_op"><code>relational_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">lt := trivia "&lt;"
+</code></pre>
+<h3 id="ge"><a class="header" href="#ge"><code>ge</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#relational_op"><code>relational_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">ge := trivia "&gt;="
+</code></pre>
+<h3 id="gt"><a class="header" href="#gt"><code>gt</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#relational_op"><code>relational_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">gt := trivia "&gt;"
+</code></pre>
+<h3 id="shl"><a class="header" href="#shl"><code>shl</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#shift_op"><code>shift_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">shl := trivia "&lt;&lt;"
+</code></pre>
+<h3 id="shr"><a class="header" href="#shr"><code>shr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#shift_op"><code>shift_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">shr := trivia "&gt;&gt;"
+</code></pre>
+<h3 id="plus"><a class="header" href="#plus"><code>plus</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#additive_op"><code>additive_op</code></a>, <a href="#unary_expr"><code>unary_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">plus := trivia "+"
+</code></pre>
+<h3 id="minus"><a class="header" href="#minus"><code>minus</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#additive_op"><code>additive_op</code></a>, <a href="#unary_expr"><code>unary_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">minus := trivia "-"
+</code></pre>
+<h3 id="star"><a class="header" href="#star"><code>star</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#import_declaration"><code>import_declaration</code></a>, <a href="#port_connection"><code>port_connection</code></a>, <a href="#always_star_event"><code>always_star_event</code></a>, <a href="#multiplicative_op"><code>multiplicative_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">star := trivia "*"
+</code></pre>
+<h3 id="slash"><a class="header" href="#slash"><code>slash</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#multiplicative_op"><code>multiplicative_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">slash := trivia "/"
+</code></pre>
+<h3 id="percent"><a class="header" href="#percent"><code>percent</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#multiplicative_op"><code>multiplicative_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">percent := trivia "%"
+</code></pre>
+<h3 id="bang"><a class="header" href="#bang"><code>bang</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#unary_expr"><code>unary_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">bang := trivia "!"
+</code></pre>
+<h3 id="tilde"><a class="header" href="#tilde"><code>tilde</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#unary_expr"><code>unary_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">tilde := trivia "~"
+</code></pre>
+<h3 id="equals"><a class="header" href="#equals"><code>equals</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#generate_for"><code>generate_for</code></a>, <a href="#parameter_declaration_head"><code>parameter_declaration_head</code></a>, <a href="#parameter_declaration_tail"><code>parameter_declaration_tail</code></a>, <a href="#continuous_assign"><code>continuous_assign</code></a>, <a href="#assignment_operator"><code>assignment_operator</code></a>, <a href="#enum_item"><code>enum_item</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">equals := trivia "="
+</code></pre>
+<!-- END DERIVED -->
+<div style="break-before: page; page-break-before: always;"></div>
 <h1 id="worked-example-empty-module"><a class="header" href="#worked-example-empty-module">Worked Example: Empty Module</a></h1>
 <p>A “what does the AST actually look like” walkthrough for the simplest
 rtl_frontend input that produces a complete design item. Every JSON
@@ -1941,6 +3536,8 @@ walk_schema_v3(&amp;root);
 <p>A field bound to an un-annotated rule — most importantly every identifier-valued field (<code>name</code>, <code>module_name</code>, <code>genvar</code>, …) — surfaces as that rule’s <strong>recursive envelope</strong>, not a bare JSON string. The identifier text is nested inside the envelope, reached by walking to the terminal. Do not assume <code>obj["name"]</code> is a string: the rtl_frontend <code>identifier</code> rule is a large alternation, so its envelope carries one <code>[]</code> slot per unmatched alternative and the matched text near the end. The robust consumer rule is to walk to the single non-<code>[]</code> element and read its trailing string rather than indexing a fixed depth/offset. See <a href="#the-json-carrier">The Json Carrier</a> and the worked walkthrough in <a href="#worked-example-empty-module">Empty Module</a>.</p>
 <h2 id="rtl-fe-slice-17"><a class="header" href="#rtl-fe-slice-17">RTL-FE-Slice-1..7</a></h2>
 <p>The seven typing slices that landed the entire <code>grammars/rtl_frontend.ebnf</code> typed surface — <strong>156 return annotations on 74 distinct rules</strong>, all landed on 2026-05-14 (then at parser release <code>1.0.1</code> / schema version <code>1</code>). Unlike the VHDL grammar, which was typed in a single comprehensive batch (<code>VHDL-Slice-1</code>), and unlike the SystemVerilog and regex parsers, whose return annotations were added rule-by-rule over a long per-slice campaign (each slice bumping the schema version), rtl_frontend was typed across a small number of grouped slices: dispatch wrappers (slice 1), keyword/operator leaves (slice 2), expression dispatch + procedural (slice 3), the ten-rule <code>binop_chain</code> hierarchy (slice 4), declarations + module structure (slice 5), parameter/port rules (slice 6), and the module-instantiation / ports / statements / signals / datatypes mass batch (slice 7). A follow-up correctness fix — <code>RTL-FE-0001</code>, parser release <code>1.0.2</code> / schema version <code>2</code>, landed 2026-05-16 — corrected the ten <code>binop_chain</code> levels’ <code>rest</code> shape (inventory unchanged at 156 / 74), and the <code>1.0.3</code> / schema version <code>3</code> POST-SV-AUDIT batch (landed 2026-05-17) corrected 15 Category-A list-shape rules + the <code>RTL-FE-0002</code> <code>event_control_list</code> inline-alternation defect (inventory again unchanged at 156 / 74). A later closure fix outside the slice campaign — <code>RTL-FE-CLOSURE.9</code>, parser release <code>1.0.4</code> / schema version <code>3</code> (additive), landed 2026-06-13 — accepted bare ANSI ports by giving <code>port_group</code> a second branch, taking the inventory to <strong>157 / 74</strong>. This is why the rtl_frontend <a href="#changelog-index">Changelog Index</a> and <a href="#schema-versioning">Schema Versioning</a> timeline are short by design. Subsequent shape-affecting slices, if any, each get their own contract row and changelog entry.</p>
+<h2 id="grammar-reference-derived"><a class="header" href="#grammar-reference-derived">Grammar Reference (derived)</a></h2>
+<p>The chapter <a href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference</a>: every rule of <code>grammars/rtl_frontend.ebnf</code> in grammar order, with the profiles it is live under, the rules that reference it, whether it emits a typed shape, and its definition rendered from the raw AST the code generator reads; above them, the profile-gated rules and every AST <code>type</code> / <code>kind</code> value with the rules that emit it. GENERATED by <code>scripts/report_grammar_reference.sh</code>, never edited by hand; the parser book gate holds it to the grammar in two tiers (the grammar bytes’ sha256 it names equals the file’s; a fresh derivation equals what is published when the debug <code>ast_pipeline</code> exists). Added 2026-11-04 (<code>PARSER-BOOK-LOCKSTEP.2</code>) on the director’s order that every PGEN parser’s book stay in lockstep with its EBNF.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="changelog-index"><a class="header" href="#changelog-index">Changelog Index</a></h1>
 <p>This chapter is an index — pointers into the documents that carry the full changelog detail, plus the short list of releases relevant to this book. Use it to find what changed in a given release.</p>

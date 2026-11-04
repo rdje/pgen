@@ -24,6 +24,7 @@
 # Per-Rule Shape Reference
 
 - [Top-Level Rules](rules-top-level.md)
+- [Grammar Reference — Every Rule, Derived from the EBNF](grammar-reference.md)
 
 # Worked Examples
 

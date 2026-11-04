@@ -42,9 +42,22 @@ for repo_file in \
   "${BOOK_ROOT}/src/backends.md" \
   "${BOOK_ROOT}/src/public-api.md" \
   "${BOOK_ROOT}/src/schema-and-versioning.md" \
+  "${BOOK_ROOT}/src/grammar-reference.md" \
   "${BOOK_ROOT}/src/glossary.md"; do
   [[ -f "${repo_file}" ]] || fail "required semantic_annotation parser book surface missing: ${repo_file}"
 done
+
+# PARSER-BOOK-LOCKSTEP.2 (2026-11-04, the director: every parser book in lockstep with its EBNF): the Grammar
+# Reference chapter is a DERIVATION of grammars/semantic_annotation.ebnf — tier 1 (the grammar bytes it names equal the
+# file's), tier 2 (re-derive and diff, when the debug ast_pipeline exists).
+echo "==> grammar_reference_lockstep" | tee -a "${SUMMARY_TXT}"
+if bash "${ROOT_DIR}/scripts/report_grammar_reference.sh" semantic_annotation --check 2>>"${SUMMARY_TXT}"; then
+  echo "pass: grammar_reference_lockstep ($(tail -n 1 "${SUMMARY_TXT}" | cut -c1-160))" | tee -a "${SUMMARY_TXT}"
+else
+  echo "fail: grammar_reference_lockstep — the Grammar Reference does not describe grammars/semantic_annotation.ebnf (see ${SUMMARY_TXT})" | tee -a "${SUMMARY_TXT}" >&2
+  tail -n 20 "${SUMMARY_TXT}" >&2 || true
+  exit 1
+fi
 
 echo "==> mdbook_build" | tee -a "${SUMMARY_TXT}"
 if (

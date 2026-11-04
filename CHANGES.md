@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-04 - PGEN-PARSER-BOOK-LOCKSTEP-0001 (leaves PARSER-BOOK-LOCKSTEP.2 + .3 DONE — every per-parser book carries a Grammar Reference derived from its grammar, and the doctrine PARSER-BOOK-LOCKSTEP refuses a grammar commit without its book)
+
+- **The nine other books** (ebnf, json, regex, return_annotation, rtl_const_expr, rtl_frontend, semantic_annotation, systemverilog, vhdl): `grammar-reference.md` derived by `scripts/report_grammar_reference.sh`, listed in `SUMMARY.md`, a glossary term, and the book gate's `grammar_reference_lockstep` step. All ten books pass tiers 1 and 2.
+- **Three producer defects found by the first derivation, fixed**: a rule written as several statements (json's `value` ×7, rtl_const_expr's `unary_expr` ×5) got one heading per statement and was counted as several rules, so rules are now grouped by name; a raw `'\r'` in regex's `whitespace` read back as a newline, so control characters are now escaped as the grammars write them; the annotation row now says it counts one per `->`, whereas the generator's per-branch inventory can count more (regex 223 vs 240).
+- **The vhdl book was four releases behind**: `currently 1.0.4` → `1.0.8`, contract `1.0.6`, 256 → 263 annotations, and "all object literals" → 249 objects and 14 arrays.
+- **The doctrine** `PARSER-BOOK-LOCKSTEP` (`scripts/check_parser_book_lockstep.sh`, ~1.1 s): GREEN on the tree; RED on a stale page and on a missing page. The registry, `DOCTRINE_ENFORCEMENT.md` §10, the doctrine chapter and *Gate Flow*'s count (47 → 48).
+
 ## 2026-11-04 - PGEN-SV-CORPUS-GRAD-0476 (leaf SV-CORPUS-GRAD.13c.2v.22 — svpp release `1.0.10`: the SystemVerilog family's SIXTH tolerated spelling, a `` `define ``'s formal argument list continued over physical lines, read under `sv_2023_tolerant` alone; the SystemVerilog identity re-key IDENTICAL; + PARSER-BOOK-LOCKSTEP.1, the director's order that every parser book stay in lockstep with its EBNF: the svpp book's derived Grammar Reference)
 
 - **Grammar**: one gated rule, `tolerated_formal_newline := /\r?\n/` under `@profiles: ["sv_2023_tolerant"]`, an alternative of `formal_ws`; the tree's `define` arm is the strict profile's alone; `SV-TOLERANT-PROFILE-SUPERSET` reads both of the family's grammars (`tolerant-only rules=1` here; its RED control, the rule renamed, refused by arm 2). Contract `1.0.10`, schema `7` unchanged; ledger `SVPP-0016`.

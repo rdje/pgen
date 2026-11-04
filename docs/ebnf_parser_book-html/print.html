@@ -36,10 +36,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e2ecb8af.js";
+            window.path_to_searchindex_js = "searchindex-df4bd07b.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-0000b412.js"></script>
+        <script src="toc-c945d7c5.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -852,6 +852,1261 @@ these — they are silently inert (or a defect) in a real grammar:</p>
 <a href="#semantic-annotations">semantic annotation</a>, which the codegen genuinely consumes;</li>
 <li>to compose grammars, do <strong>not</strong> use <code>extends</code> / <code>import</code> — use the <a href="#the-include-system">include system</a>.</li>
 </ul>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="grammar-reference--every-rule-derived-from-the-ebnf"><a class="header" href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference — Every Rule, Derived from the EBNF</a></h1>
+<p>This chapter lists <strong>every rule</strong> of <code>grammars/ebnf.ebnf</code>, the grammar this parser is generated from, so a downstream consumer
+can see everything the parser offers: each rule, each profile-gated form and each typed AST shape. The chapters before it explain the shapes a consumer meets; this page is exhaustive and explains nothing it cannot derive.</p>
+<h2 id="how-this-page-is-kept-true"><a class="header" href="#how-this-page-is-kept-true">How this page is kept true</a></h2>
+<p>Everything between the <code>BEGIN DERIVED</code> and <code>END DERIVED</code> markers below is <strong>generated</strong> by
+<code>scripts/report_grammar_reference.sh ebnf --write</code> from the grammar’s raw AST, which is what the code generator reads.
+It is never edited by hand. The parser book gate checks it in two tiers:</p>
+<ol>
+<li><strong>Tier 1</strong> compares the sha256 of the grammar file’s bytes with the one the page names. Any edit to the grammar, even a
+comment, makes the page stale, so a grammar change cannot be committed without this page.</li>
+<li><strong>Tier 2</strong> runs when the debug <code>ast_pipeline</code> binary is present. It re-derives the page and diffs it against what is
+published.</li>
+</ol>
+<p>The doctrine and its history are in the leaf <code>PARSER-BOOK-LOCKSTEP</code> (<code>docs/tasks/PARSER-BOOK-LOCKSTEP.md</code>).</p>
+<h2 id="how-to-read-an-entry"><a class="header" href="#how-to-read-an-entry">How to read an entry</a></h2>
+<ul>
+<li><strong>live under</strong> — the profiles the rule exists in. A rule with no <code>@profiles</code> line exists under every profile; a gated
+rule exists only under the profiles it lists.</li>
+<li><strong>referenced by</strong> — the rules whose definitions name this one. A rule no other rule names is a root.</li>
+<li><strong>emits</strong> — <code>a typed shape</code> when an alternative carries a <code>-&gt;</code> return annotation (an object, an array or a scalar); <code>the default envelope</code>
+when none does, the recursive default shape.</li>
+<li><strong>the definition</strong> — rendered back from the raw AST: rule-level annotations (<code>@…</code>, and <code>[&gt;! …]</code>, the characters that
+may not follow the token) above the rule, each top-level alternative on its own line, an alternative’s <code>-&gt;</code>
+annotation at its end. Comments never reach the raw AST, so the rationale the grammar file gives in comments is in
+the grammar file itself, linked in the first table.</li>
+</ul>
+<!-- BEGIN DERIVED: scripts/report_grammar_reference.sh ebnf --markdown -->
+<h2 id="at-a-glance"><a class="header" href="#at-a-glance">At a glance</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>fact</th><th>value</th></tr>
+</thead>
+<tbody>
+<tr><td>grammar file</td><td><a href="https://github.com/rdje/pgen/blob/main/grammars/ebnf.ebnf"><code>grammars/ebnf.ebnf</code></a></td></tr>
+<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>4c270ad83908a2f636bc1692696fba9bd8ae1ac518833e585d1a766761cec075</code></td></tr>
+<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>e9fd580967e99e0901cf3adaeac05af6fdf4e985fb2856df7f22e9a5dc77e199</code></td></tr>
+<tr><td>rules</td><td>138</td></tr>
+<tr><td>first rule</td><td><a href="#grammar_file"><code>grammar_file</code></a></td></tr>
+<tr><td>rules marked <code>@entry: true</code></td><td><a href="#grammar_file"><code>grammar_file</code></a></td></tr>
+<tr><td><code>@default_profile</code></td><td>— (the grammar declares none)</td></tr>
+<tr><td>profiles a rule is gated to (<code>@profiles</code>)</td><td>— (no rule is profile-gated)</td></tr>
+<tr><td>profile-gated rules</td><td>0</td></tr>
+<tr><td>rules with a return annotation (<code>-&gt;</code>)</td><td>137</td></tr>
+<tr><td><code>-&gt;</code> annotations written in the grammar</td><td>137: 87 <code>return_object</code>, 7 <code>return_array</code>, 43 <code>return_scalar</code> (one per <code>-&gt;</code>; the generator’s per-branch inventory lists one entry per alternative an annotation types, so it can count more)</td></tr>
+<tr><td>AST <code>type</code> / <code>kind</code> values the annotations emit</td><td>85</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="ast-shapes-every-type--kind-value-and-the-rules-that-emit-it"><a class="header" href="#ast-shapes-every-type--kind-value-and-the-rules-that-emit-it">AST shapes: every <code>type</code> / <code>kind</code> value and the rules that emit it</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>value</th><th>field</th><th>emitted by</th></tr>
+</thead>
+<tbody>
+<tr><td><code>action_block</code></td><td><code>type</code></td><td><a href="#action_block"><code>action_block</code></a></td></tr>
+<tr><td><code>alternation</code></td><td><code>type</code></td><td><a href="#alternation"><code>alternation</code></a></td></tr>
+<tr><td><code>annotation_key</code></td><td><code>type</code></td><td><a href="#annotation_key"><code>annotation_key</code></a></td></tr>
+<tr><td><code>arithmetic_expression</code></td><td><code>type</code></td><td><a href="#arithmetic_return"><code>arithmetic_return</code></a></td></tr>
+<tr><td><code>array_return</code></td><td><code>type</code></td><td><a href="#array_return"><code>array_return</code></a></td></tr>
+<tr><td><code>binary</code></td><td><code>type</code></td><td><a href="#binary_literal"><code>binary_literal</code></a></td></tr>
+<tr><td><code>block_comment</code></td><td><code>type</code></td><td><a href="#block_comment"><code>block_comment</code></a></td></tr>
+<tr><td><code>boolean</code></td><td><code>type</code></td><td><a href="#boolean_literal"><code>boolean_literal</code></a></td></tr>
+<tr><td><code>bounded_quantifier</code></td><td><code>type</code></td><td><a href="#bounded_quantifier"><code>bounded_quantifier</code></a></td></tr>
+<tr><td><code>braced_payload</code></td><td><code>type</code></td><td><a href="#braced_payload"><code>braced_payload</code></a></td></tr>
+<tr><td><code>case_control</code></td><td><code>type</code></td><td><a href="#case_control"><code>case_control</code></a></td></tr>
+<tr><td><code>character</code></td><td><code>type</code></td><td><a href="#normal_character"><code>normal_character</code></a></td></tr>
+<tr><td><code>character_class</code></td><td><code>type</code></td><td><a href="#character_class"><code>character_class</code></a></td></tr>
+<tr><td><code>character_range</code></td><td><code>type</code></td><td><a href="#character_range_item"><code>character_range_item</code></a>, <a href="#character_range"><code>character_range</code></a></td></tr>
+<tr><td><code>computed_property</code></td><td><code>type</code></td><td><a href="#computed_property_return"><code>computed_property_return</code></a></td></tr>
+<tr><td><code>conditional_expression</code></td><td><code>type</code></td><td><a href="#conditional_return"><code>conditional_return</code></a></td></tr>
+<tr><td><code>decimal</code></td><td><code>type</code></td><td><a href="#decimal_literal"><code>decimal_literal</code></a></td></tr>
+<tr><td><code>documentation_comment</code></td><td><code>type</code></td><td><a href="#documentation_comment"><code>documentation_comment</code></a></td></tr>
+<tr><td><code>epsilon</code></td><td><code>type</code></td><td><a href="#epsilon"><code>epsilon</code></a></td></tr>
+<tr><td><code>error_production</code></td><td><code>type</code></td><td><a href="#error_production"><code>error_production</code></a></td></tr>
+<tr><td><code>escaped_character</code></td><td><code>type</code></td><td><a href="#escaped_character"><code>escaped_character</code></a></td></tr>
+<tr><td><code>exact</code></td><td><code>type</code></td><td><a href="#exact_count"><code>exact_count</code></a></td></tr>
+<tr><td><code>exception_rule</code></td><td><code>type</code></td><td><a href="#exception_rule"><code>exception_rule</code></a></td></tr>
+<tr><td><code>extraction</code></td><td><code>type</code></td><td><a href="#extraction_reference"><code>extraction_reference</code></a></td></tr>
+<tr><td><code>flatten_reference</code></td><td><code>type</code></td><td><a href="#flatten_reference"><code>flatten_reference</code></a></td></tr>
+<tr><td><code>function_call</code></td><td><code>type</code></td><td><a href="#function_call_return"><code>function_call_return</code></a></td></tr>
+<tr><td><code>grammar_file</code></td><td><code>type</code></td><td><a href="#grammar_file"><code>grammar_file</code></a></td></tr>
+<tr><td><code>grammar_inheritance</code></td><td><code>type</code></td><td><a href="#grammar_inheritance"><code>grammar_inheritance</code></a></td></tr>
+<tr><td><code>grammar_rule</code></td><td><code>type</code></td><td><a href="#grammar_rule"><code>grammar_rule</code></a></td></tr>
+<tr><td><code>grouped</code></td><td><code>type</code></td><td><a href="#grouped_expression"><code>grouped_expression</code></a></td></tr>
+<tr><td><code>hexadecimal</code></td><td><code>type</code></td><td><a href="#hexadecimal_literal"><code>hexadecimal_literal</code></a></td></tr>
+<tr><td><code>identifier</code></td><td><code>type</code></td><td><a href="#identifier_literal"><code>identifier_literal</code></a></td></tr>
+<tr><td><code>import</code></td><td><code>type</code></td><td><a href="#import_statement"><code>import_statement</code></a></td></tr>
+<tr><td><code>include</code></td><td><code>type</code></td><td><a href="#include_short_form"><code>include_short_form</code></a></td></tr>
+<tr><td><code>include_dir</code></td><td><code>type</code></td><td><a href="#include_directories"><code>include_directories</code></a></td></tr>
+<tr><td><code>include_file</code></td><td><code>type</code></td><td><a href="#include_files"><code>include_files</code></a></td></tr>
+<tr><td><code>integer</code></td><td><code>type</code></td><td><a href="#integer_literal"><code>integer_literal</code></a></td></tr>
+<tr><td><code>lexer_mode</code></td><td><code>type</code></td><td><a href="#lexer_mode"><code>lexer_mode</code></a></td></tr>
+<tr><td><code>line_comment</code></td><td><code>type</code></td><td><a href="#line_comment"><code>line_comment</code></a></td></tr>
+<tr><td><code>line_payload</code></td><td><code>type</code></td><td><a href="#line_payload"><code>line_payload</code></a></td></tr>
+<tr><td><code>literal_return</code></td><td><code>type</code></td><td><a href="#literal_return"><code>literal_return</code></a></td></tr>
+<tr><td><code>lookahead</code></td><td><code>type</code></td><td><a href="#lookahead_assertion"><code>lookahead_assertion</code></a></td></tr>
+<tr><td><code>maximum</code></td><td><code>type</code></td><td><a href="#max_count"><code>max_count</code></a></td></tr>
+<tr><td><code>member_access</code></td><td><code>type</code></td><td><a href="#member_access_return"><code>member_access_return</code></a></td></tr>
+<tr><td><code>minimum</code></td><td><code>type</code></td><td><a href="#min_count"><code>min_count</code></a></td></tr>
+<tr><td><code>named_capture</code></td><td><code>type</code></td><td><a href="#named_capture"><code>named_capture</code></a></td></tr>
+<tr><td><code>named_character</code></td><td><code>type</code></td><td><a href="#named_character"><code>named_character</code></a></td></tr>
+<tr><td><code>named_reference</code></td><td><code>type</code></td><td><a href="#named_reference"><code>named_reference</code></a></td></tr>
+<tr><td><code>non_terminal</code></td><td><code>type</code></td><td><a href="#non_terminal"><code>non_terminal</code></a></td></tr>
+<tr><td><code>null</code></td><td><code>type</code></td><td><a href="#null_literal"><code>null_literal</code></a></td></tr>
+<tr><td><code>object_return</code></td><td><code>type</code></td><td><a href="#object_return"><code>object_return</code></a></td></tr>
+<tr><td><code>octal</code></td><td><code>type</code></td><td><a href="#octal_literal"><code>octal_literal</code></a></td></tr>
+<tr><td><code>optimization_hint</code></td><td><code>type</code></td><td><a href="#optimization_hint"><code>optimization_hint</code></a></td></tr>
+<tr><td><code>optional</code></td><td><code>type</code></td><td><a href="#optional_element"><code>optional_element</code></a></td></tr>
+<tr><td><code>panic_mode</code></td><td><code>type</code></td><td><a href="#panic_mode"><code>panic_mode</code></a></td></tr>
+<tr><td><code>parametric_rule</code></td><td><code>type</code></td><td><a href="#parametric_rule"><code>parametric_rule</code></a></td></tr>
+<tr><td><code>positional_reference</code></td><td><code>type</code></td><td><a href="#positional_reference"><code>positional_reference</code></a></td></tr>
+<tr><td><code>probability</code></td><td><code>type</code></td><td><a href="#probability_quantifier"><code>probability_quantifier</code></a></td></tr>
+<tr><td><code>property</code></td><td><code>type</code></td><td><a href="#simple_property"><code>simple_property</code></a></td></tr>
+<tr><td><code>property_access</code></td><td><code>type</code></td><td><a href="#reference_property_access"><code>reference_property_access</code></a></td></tr>
+<tr><td><code>property_access_suffix</code></td><td><code>type</code></td><td><a href="#property_access_suffix"><code>property_access_suffix</code></a></td></tr>
+<tr><td><code>quantified</code></td><td><code>type</code></td><td><a href="#quantified_element"><code>quantified_element</code></a></td></tr>
+<tr><td><code>quantified_reference</code></td><td><code>type</code></td><td><a href="#quantified_reference"><code>quantified_reference</code></a></td></tr>
+<tr><td><code>quoted_string</code></td><td><code>type</code></td><td><a href="#double_quoted_string"><code>double_quoted_string</code></a>, <a href="#single_quoted_string"><code>single_quoted_string</code></a></td></tr>
+<tr><td><code>range</code></td><td><code>type</code></td><td><a href="#range_count"><code>range_count</code></a></td></tr>
+<tr><td><code>raw_string</code></td><td><code>type</code></td><td><a href="#raw_quoted_string"><code>raw_quoted_string</code></a></td></tr>
+<tr><td><code>regex</code></td><td><code>type</code></td><td><a href="#regex_pattern"><code>regex_pattern</code></a></td></tr>
+<tr><td><code>return_annotation</code></td><td><code>type</code></td><td><a href="#return_annotation"><code>return_annotation</code></a></td></tr>
+<tr><td><code>rule_definition</code></td><td><code>type</code></td><td><a href="#rule_definition"><code>rule_definition</code></a></td></tr>
+<tr><td><code>rule_modifier</code></td><td><code>type</code></td><td><a href="#rule_modifier"><code>rule_modifier</code></a></td></tr>
+<tr><td><code>rule_name</code></td><td><code>type</code></td><td><a href="#rule_name"><code>rule_name</code></a></td></tr>
+<tr><td><code>rule_operator</code></td><td><code>type</code></td><td><a href="#rule_operator"><code>rule_operator</code></a></td></tr>
+<tr><td><code>scientific</code></td><td><code>type</code></td><td><a href="#scientific_literal"><code>scientific_literal</code></a></td></tr>
+<tr><td><code>semantic_annotation</code></td><td><code>type</code></td><td><a href="#semantic_annotation"><code>semantic_annotation</code></a></td></tr>
+<tr><td><code>semantic_predicate</code></td><td><code>type</code></td><td><a href="#semantic_predicate"><code>semantic_predicate</code></a></td></tr>
+<tr><td><code>sequence</code></td><td><code>type</code></td><td><a href="#sequence"><code>sequence</code></a></td></tr>
+<tr><td><code>simple_quantifier</code></td><td><code>type</code></td><td><a href="#simple_quantifier"><code>simple_quantifier</code></a></td></tr>
+<tr><td><code>skip_to</code></td><td><code>type</code></td><td><a href="#skip_to"><code>skip_to</code></a></td></tr>
+<tr><td><code>spread_property</code></td><td><code>type</code></td><td><a href="#spread_property_return"><code>spread_property_return</code></a></td></tr>
+<tr><td><code>spread_reference</code></td><td><code>type</code></td><td><a href="#spread_reference"><code>spread_reference</code></a></td></tr>
+<tr><td><code>string_return</code></td><td><code>type</code></td><td><a href="#string_return"><code>string_return</code></a></td></tr>
+<tr><td><code>sync_to</code></td><td><code>type</code></td><td><a href="#sync_to"><code>sync_to</code></a></td></tr>
+<tr><td><code>template_instantiation</code></td><td><code>type</code></td><td><a href="#template_instantiation"><code>template_instantiation</code></a></td></tr>
+<tr><td><code>unicode_character</code></td><td><code>type</code></td><td><a href="#unicode_character"><code>unicode_character</code></a></td></tr>
+<tr><td><code>whitespace</code></td><td><code>type</code></td><td><a href="#whitespace-1"><code>whitespace</code></a></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="every-rule-in-grammar-order"><a class="header" href="#every-rule-in-grammar-order">Every rule, in grammar order</a></h2>
+<p>Each definition below is rendered from the raw AST, so it shows what the code generator reads: rule-level annotations above the rule (<code>@…</code>, <code>[&gt;! …]</code>), each top-level alternative on its own line, and the <code>-&gt;</code> return annotation that types an alternative’s output. A rule without <code>-&gt;</code> emits the default envelope. A rule the grammar writes as several statements shows each statement, in order.</p>
+<h3 id="grammar_file"><a class="header" href="#grammar_file"><code>grammar_file</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@entry: true
+grammar_file := (include_directive | semantic_annotation | grammar_rule | comment | whitespace)* -&gt; {type: "grammar_file", elements: [$1*]}
+</code></pre>
+<h3 id="include_directive"><a class="header" href="#include_directive"><code>include_directive</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#grammar_file"><code>grammar_file</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">include_directive := (include_files | include_directories | include_short_form) -&gt; $1
+</code></pre>
+<h3 id="include_files"><a class="header" href="#include_files"><code>include_files</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#include_directive"><code>include_directive</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">include_files := "include_file" "(" string_list ")" -&gt; {type: "include_file", files: $3}
+</code></pre>
+<h3 id="include_directories"><a class="header" href="#include_directories"><code>include_directories</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#include_directive"><code>include_directive</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">include_directories := "include_dir" "(" string_list ")" -&gt; {type: "include_dir", directories: $3}
+</code></pre>
+<h3 id="include_short_form"><a class="header" href="#include_short_form"><code>include_short_form</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#include_directive"><code>include_directive</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">include_short_form := ("include" "(" include_item_list ")" | "file" "(" include_item_list ")" | "dir" "(" include_item_list ")") -&gt; {type: "include", form: $1, items: $3}
+</code></pre>
+<h3 id="include_item_list"><a class="header" href="#include_item_list"><code>include_item_list</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#include_short_form"><code>include_short_form</code></a></li>
+<li>emits: a typed shape (return_array)</li>
+</ul>
+<pre><code class="language-ebnf">include_item_list := include_item ("," include_item)* -&gt; [$1, $2*]
+</code></pre>
+<h3 id="include_item"><a class="header" href="#include_item"><code>include_item</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#include_item_list"><code>include_item_list</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">include_item := quoted_string
+             | rule_name -&gt; $1
+</code></pre>
+<h3 id="string_list"><a class="header" href="#string_list"><code>string_list</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#include_files"><code>include_files</code></a>, <a href="#include_directories"><code>include_directories</code></a></li>
+<li>emits: a typed shape (return_array)</li>
+</ul>
+<pre><code class="language-ebnf">string_list := quoted_string ("," quoted_string)* -&gt; [$1, $2*]
+</code></pre>
+<h3 id="grammar_rule"><a class="header" href="#grammar_rule"><code>grammar_rule</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#grammar_file"><code>grammar_file</code></a>, <a href="#lexer_mode"><code>lexer_mode</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">grammar_rule := annotation_list? rule_definition -&gt; {type: "grammar_rule", annotations: $1, rule: $2}
+</code></pre>
+<h3 id="annotation_list"><a class="header" href="#annotation_list"><code>annotation_list</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#grammar_rule"><code>grammar_rule</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">annotation_list := semantic_annotation+ -&gt; $1
+</code></pre>
+<h3 id="rule_definition"><a class="header" href="#rule_definition"><code>rule_definition</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#grammar_rule"><code>grammar_rule</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">rule_definition := rule_name rule_operator rule_expression return_annotation? -&gt; {type: "rule_definition", name: $1, operator: $2, expression: $3, return_annotation: $4}
+</code></pre>
+<h3 id="rule_name"><a class="header" href="#rule_name"><code>rule_name</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#include_item"><code>include_item</code></a>, <a href="#rule_definition"><code>rule_definition</code></a>, <a href="#non_terminal"><code>non_terminal</code></a>, <a href="#named_reference"><code>named_reference</code></a>, <a href="#parametric_rule"><code>parametric_rule</code></a>, <a href="#template_instantiation"><code>template_instantiation</code></a>, <a href="#type_argument"><code>type_argument</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">rule_name := /([a-zA-Z_][a-zA-Z0-9_]*)/ -&gt; {type: "rule_name", name: $1}
+</code></pre>
+<h3 id="rule_operator"><a class="header" href="#rule_operator"><code>rule_operator</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#rule_definition"><code>rule_definition</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">rule_operator := (":=" | "::=" | "=" | ":-") -&gt; {type: "rule_operator", symbol: $1}
+</code></pre>
+<h3 id="rule_expression"><a class="header" href="#rule_expression"><code>rule_expression</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#rule_definition"><code>rule_definition</code></a>, <a href="#grouped_expression"><code>grouped_expression</code></a>, <a href="#optional_element"><code>optional_element</code></a>, <a href="#exception_rule"><code>exception_rule</code></a>, <a href="#exception_list"><code>exception_list</code></a>, <a href="#sync_to"><code>sync_to</code></a>, <a href="#skip_to"><code>skip_to</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">rule_expression := alternation -&gt; $1
+</code></pre>
+<h3 id="alternation"><a class="header" href="#alternation"><code>alternation</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#rule_expression"><code>rule_expression</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">alternation := sequence (return_annotation? "|" sequence)* -&gt; {type: "alternation", alternatives: [$1, $2*]}
+</code></pre>
+<h3 id="sequence"><a class="header" href="#sequence"><code>sequence</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#alternation"><code>alternation</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@stop_at_rule_boundary: true
+sequence := sequence_element+ -&gt; {type: "sequence", elements: [$1*]}
+</code></pre>
+<h3 id="sequence_element"><a class="header" href="#sequence_element"><code>sequence_element</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#sequence"><code>sequence</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">sequence_element := (inline_semantic_annotation | quantified_element | primary_element) -&gt; $1
+</code></pre>
+<h3 id="inline_semantic_annotation"><a class="header" href="#inline_semantic_annotation"><code>inline_semantic_annotation</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#sequence_element"><code>sequence_element</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">inline_semantic_annotation := semantic_annotation -&gt; $1
+</code></pre>
+<h3 id="quantified_element"><a class="header" href="#quantified_element"><code>quantified_element</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#sequence_element"><code>sequence_element</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">quantified_element := primary_element quantifier -&gt; {type: "quantified", element: $1, quantifier: $2}
+</code></pre>
+<h3 id="primary_element"><a class="header" href="#primary_element"><code>primary_element</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#sequence_element"><code>sequence_element</code></a>, <a href="#quantified_element"><code>quantified_element</code></a>, <a href="#lookahead_assertion"><code>lookahead_assertion</code></a>, <a href="#named_capture"><code>named_capture</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">primary_element := (terminal | non_terminal | grouped_expression | optional_element | lookahead_assertion | epsilon) -&gt; $1
+</code></pre>
+<h3 id="quantifier"><a class="header" href="#quantifier"><code>quantifier</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#quantified_element"><code>quantified_element</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">quantifier := (simple_quantifier | bounded_quantifier | probability_quantifier) -&gt; $1
+</code></pre>
+<h3 id="simple_quantifier"><a class="header" href="#simple_quantifier"><code>simple_quantifier</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#quantifier"><code>quantifier</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">simple_quantifier := ("?" | "*" | "+") -&gt; {type: "simple_quantifier", symbol: $1}
+</code></pre>
+<h3 id="bounded_quantifier"><a class="header" href="#bounded_quantifier"><code>bounded_quantifier</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#quantifier"><code>quantifier</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">bounded_quantifier := "{" quantifier_bounds "}" -&gt; {type: "bounded_quantifier", bounds: $2}
+</code></pre>
+<h3 id="quantifier_bounds"><a class="header" href="#quantifier_bounds"><code>quantifier_bounds</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#bounded_quantifier"><code>bounded_quantifier</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">quantifier_bounds := (exact_count | min_count | max_count | range_count) -&gt; $1
+</code></pre>
+<h3 id="exact_count"><a class="header" href="#exact_count"><code>exact_count</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#quantifier_bounds"><code>quantifier_bounds</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">exact_count := /(\d+)/ -&gt; {type: "exact", count: $1}
+</code></pre>
+<h3 id="min_count"><a class="header" href="#min_count"><code>min_count</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#quantifier_bounds"><code>quantifier_bounds</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">min_count := /(\d+)/ "," -&gt; {type: "minimum", count: $1}
+</code></pre>
+<h3 id="max_count"><a class="header" href="#max_count"><code>max_count</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#quantifier_bounds"><code>quantifier_bounds</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">max_count := "," /(\d+)/ -&gt; {type: "maximum", count: $2}
+</code></pre>
+<h3 id="range_count"><a class="header" href="#range_count"><code>range_count</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#quantifier_bounds"><code>quantifier_bounds</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">range_count := /(\d+)/ "," /(\d+)/ -&gt; {type: "range", min: $1, max: $3}
+</code></pre>
+<h3 id="probability_quantifier"><a class="header" href="#probability_quantifier"><code>probability_quantifier</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#quantifier"><code>quantifier</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">probability_quantifier := "@" /(\d+)/ "%"? -&gt; {type: "probability", percentage: $2}
+</code></pre>
+<h3 id="terminal"><a class="header" href="#terminal"><code>terminal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_element"><code>primary_element</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">terminal := (quoted_string | regex_pattern | character_class | character_range | special_character) -&gt; $1
+</code></pre>
+<h3 id="quoted_string"><a class="header" href="#quoted_string"><code>quoted_string</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#include_item"><code>include_item</code></a>, <a href="#string_list"><code>string_list</code></a>, <a href="#terminal"><code>terminal</code></a>, <a href="#literal_return"><code>literal_return</code></a>, <a href="#property_name"><code>property_name</code></a>, <a href="#string_return"><code>string_return</code></a>, <a href="#case_control"><code>case_control</code></a>, <a href="#type_argument"><code>type_argument</code></a>, <a href="#import_statement"><code>import_statement</code></a>, <a href="#optimization_parameter"><code>optimization_parameter</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">quoted_string := (double_quoted_string | single_quoted_string | raw_quoted_string) -&gt; $1
+</code></pre>
+<h3 id="double_quoted_string"><a class="header" href="#double_quoted_string"><code>double_quoted_string</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#quoted_string"><code>quoted_string</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">double_quoted_string := /"([^"\\]|\\.)*"/ -&gt; {type: "quoted_string", value: $1, quote_style: "double"}
+</code></pre>
+<h3 id="single_quoted_string"><a class="header" href="#single_quoted_string"><code>single_quoted_string</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#quoted_string"><code>quoted_string</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">single_quoted_string := /'([^'\\]|\\.)*'/ -&gt; {type: "quoted_string", value: $1, quote_style: "single"}
+</code></pre>
+<h3 id="raw_quoted_string"><a class="header" href="#raw_quoted_string"><code>raw_quoted_string</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#quoted_string"><code>quoted_string</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">raw_quoted_string := /r"([^"]*)"/ -&gt; {type: "raw_string", value: $1}
+</code></pre>
+<h3 id="regex_pattern"><a class="header" href="#regex_pattern"><code>regex_pattern</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#terminal"><code>terminal</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">regex_pattern := "/" regex_content "/" regex_flags? -&gt; {type: "regex", pattern: $2, flags: $3}
+</code></pre>
+<h3 id="regex_content"><a class="header" href="#regex_content"><code>regex_content</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#regex_pattern"><code>regex_pattern</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">regex_content := /([^\/\\]|\\.)*/ -&gt; $1
+</code></pre>
+<h3 id="regex_flags"><a class="header" href="#regex_flags"><code>regex_flags</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#regex_pattern"><code>regex_pattern</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">regex_flags := /([gimsuyx]*)/ -&gt; $1
+</code></pre>
+<h3 id="character_class"><a class="header" href="#character_class"><code>character_class</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#terminal"><code>terminal</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">character_class := "[" character_class_negation? character_class_content "]" -&gt; {type: "character_class", negated: $2, content: $3}
+</code></pre>
+<h3 id="character_class_negation"><a class="header" href="#character_class_negation"><code>character_class_negation</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#character_class"><code>character_class</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">character_class_negation := "^" -&gt; true
+</code></pre>
+<h3 id="character_class_content"><a class="header" href="#character_class_content"><code>character_class_content</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#character_class"><code>character_class</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">character_class_content := character_class_item+ -&gt; $1
+</code></pre>
+<h3 id="character_class_item"><a class="header" href="#character_class_item"><code>character_class_item</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#character_class_content"><code>character_class_content</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">character_class_item := (character_range_item | escaped_character | normal_character) -&gt; $1
+</code></pre>
+<h3 id="character_range_item"><a class="header" href="#character_range_item"><code>character_range_item</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#character_class_item"><code>character_class_item</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">character_range_item := normal_character "-" normal_character -&gt; {type: "character_range", start: $1, end: $3}
+</code></pre>
+<h3 id="character_range"><a class="header" href="#character_range"><code>character_range</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#terminal"><code>terminal</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">character_range := /([a-zA-Z0-9])-([a-zA-Z0-9])/ -&gt; {type: "character_range", start: $1, end: $2}
+</code></pre>
+<h3 id="special_character"><a class="header" href="#special_character"><code>special_character</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#terminal"><code>terminal</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">special_character := (escaped_character | unicode_character | named_character) -&gt; $1
+</code></pre>
+<h3 id="escaped_character"><a class="header" href="#escaped_character"><code>escaped_character</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#character_class_item"><code>character_class_item</code></a>, <a href="#special_character"><code>special_character</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">escaped_character := /\\(.)/ -&gt; {type: "escaped_character", character: $1}
+</code></pre>
+<h3 id="unicode_character"><a class="header" href="#unicode_character"><code>unicode_character</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#special_character"><code>special_character</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">unicode_character := /\\u([0-9a-fA-F]{4})|\\U([0-9a-fA-F]{8})/ -&gt; {type: "unicode_character", codepoint: $1}
+</code></pre>
+<h3 id="named_character"><a class="header" href="#named_character"><code>named_character</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#special_character"><code>special_character</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">named_character := ("\\n" | "\\t" | "\\r" | "\\s" | "\\d" | "\\w" | "\\N" | "\\T" | "\\R" | "\\S" | "\\D" | "\\W") -&gt; {type: "named_character", name: $1}
+</code></pre>
+<h3 id="normal_character"><a class="header" href="#normal_character"><code>normal_character</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#character_class_item"><code>character_class_item</code></a>, <a href="#character_range_item"><code>character_range_item</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">normal_character := /([^\[\]\\^-])/ -&gt; {type: "character", value: $1}
+</code></pre>
+<h3 id="non_terminal"><a class="header" href="#non_terminal"><code>non_terminal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_element"><code>primary_element</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">non_terminal := rule_name -&gt; {type: "non_terminal", name: $1}
+</code></pre>
+<h3 id="grouped_expression"><a class="header" href="#grouped_expression"><code>grouped_expression</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_element"><code>primary_element</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">grouped_expression := "(" rule_expression ")" -&gt; {type: "grouped", expression: $2}
+</code></pre>
+<h3 id="optional_element"><a class="header" href="#optional_element"><code>optional_element</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_element"><code>primary_element</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">optional_element := "[" rule_expression "]" -&gt; {type: "optional", expression: $2}
+</code></pre>
+<h3 id="epsilon"><a class="header" href="#epsilon"><code>epsilon</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_element"><code>primary_element</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">epsilon := ("ε" | "epsilon" | "empty" | "λ") -&gt; {type: "epsilon"}
+</code></pre>
+<h3 id="return_annotation"><a class="header" href="#return_annotation"><code>return_annotation</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#rule_definition"><code>rule_definition</code></a>, <a href="#alternation"><code>alternation</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">return_annotation := "-&gt;" return_expression -&gt; {type: "return_annotation", expression: $2}
+</code></pre>
+<h3 id="return_expression"><a class="header" href="#return_expression"><code>return_expression</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#return_annotation"><code>return_annotation</code></a>, <a href="#simple_property"><code>simple_property</code></a>, <a href="#computed_property_return"><code>computed_property_return</code></a>, <a href="#spread_property_return"><code>spread_property_return</code></a>, <a href="#arithmetic_return"><code>arithmetic_return</code></a>, <a href="#conditional_return"><code>conditional_return</code></a>, <a href="#function_call_return"><code>function_call_return</code></a>, <a href="#member_access_return"><code>member_access_return</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">return_expression := (scalar_return | array_return | object_return | expression_return | string_return) -&gt; $1
+</code></pre>
+<h3 id="scalar_return"><a class="header" href="#scalar_return"><code>scalar_return</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#return_expression"><code>return_expression</code></a>, <a href="#array_element_return"><code>array_element_return</code></a>, <a href="#spread_reference"><code>spread_reference</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">scalar_return := (extraction_reference | reference_property_access | positional_reference | named_reference | literal_return) -&gt; $1
+</code></pre>
+<h3 id="positional_reference"><a class="header" href="#positional_reference"><code>positional_reference</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#scalar_return"><code>scalar_return</code></a>, <a href="#reference_base"><code>reference_base</code></a>, <a href="#flatten_reference"><code>flatten_reference</code></a>, <a href="#quantified_reference"><code>quantified_reference</code></a>, <a href="#extraction_reference"><code>extraction_reference</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">positional_reference := "$" /(\d+)/ -&gt; {type: "positional_reference", index: $2}
+</code></pre>
+<h3 id="named_reference"><a class="header" href="#named_reference"><code>named_reference</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#scalar_return"><code>scalar_return</code></a>, <a href="#reference_base"><code>reference_base</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">named_reference := "$" rule_name -&gt; {type: "named_reference", name: $2}
+</code></pre>
+<h3 id="literal_return"><a class="header" href="#literal_return"><code>literal_return</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#scalar_return"><code>scalar_return</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">literal_return := (quoted_string | numeric_literal | boolean_literal | null_literal) -&gt; {type: "literal_return", value: $1}
+</code></pre>
+<h3 id="reference_property_access"><a class="header" href="#reference_property_access"><code>reference_property_access</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#scalar_return"><code>scalar_return</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">reference_property_access := reference_base property_access_suffix property_access_suffix* -&gt; {type: "property_access", base: $1, accessors: [$2, $3*]}
+</code></pre>
+<h3 id="reference_base"><a class="header" href="#reference_base"><code>reference_base</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#reference_property_access"><code>reference_property_access</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">reference_base := (positional_reference | named_reference) -&gt; $1
+</code></pre>
+<h3 id="property_access_suffix"><a class="header" href="#property_access_suffix"><code>property_access_suffix</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#reference_property_access"><code>reference_property_access</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">property_access_suffix := "." identifier_literal -&gt; {type: "property_access_suffix", property: $2}
+</code></pre>
+<h3 id="array_return"><a class="header" href="#array_return"><code>array_return</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#return_expression"><code>return_expression</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">array_return := "[" (array_element_return ("," array_element_return)*)? "]" -&gt; {type: "array_return", elements: [$2, $3*]}
+</code></pre>
+<h3 id="array_element_return"><a class="header" href="#array_element_return"><code>array_element_return</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#array_return"><code>array_return</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">array_element_return := (flatten_reference | quantified_reference | object_return | scalar_return | spread_reference) -&gt; $1
+</code></pre>
+<h3 id="flatten_reference"><a class="header" href="#flatten_reference"><code>flatten_reference</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#array_element_return"><code>array_element_return</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">flatten_reference := positional_reference "**" -&gt; {type: "flatten_reference", reference: $1}
+</code></pre>
+<h3 id="quantified_reference"><a class="header" href="#quantified_reference"><code>quantified_reference</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#array_element_return"><code>array_element_return</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">quantified_reference := positional_reference quantified_marker -&gt; {type: "quantified_reference", reference: $1, quantifier: $2}
+</code></pre>
+<h3 id="quantified_marker"><a class="header" href="#quantified_marker"><code>quantified_marker</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#quantified_reference"><code>quantified_reference</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">quantified_marker := ("*" | "+" | "?") -&gt; $1
+</code></pre>
+<h3 id="spread_reference"><a class="header" href="#spread_reference"><code>spread_reference</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#array_element_return"><code>array_element_return</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">spread_reference := "..." scalar_return -&gt; {type: "spread_reference", reference: $2}
+</code></pre>
+<h3 id="extraction_reference"><a class="header" href="#extraction_reference"><code>extraction_reference</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#scalar_return"><code>scalar_return</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">extraction_reference := positional_reference "::" extraction_target spread_marker? -&gt; {type: "extraction", base: $1, target: $3, spread: $4}
+</code></pre>
+<h3 id="extraction_target"><a class="header" href="#extraction_target"><code>extraction_target</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#extraction_reference"><code>extraction_reference</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">extraction_target := (extraction_index | "first" | "last") -&gt; $1
+</code></pre>
+<h3 id="extraction_index"><a class="header" href="#extraction_index"><code>extraction_index</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#extraction_target"><code>extraction_target</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">extraction_index := /([1-9][0-9]*)/
+</code></pre>
+<h3 id="spread_marker"><a class="header" href="#spread_marker"><code>spread_marker</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#extraction_reference"><code>extraction_reference</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">spread_marker := "*" -&gt; $1
+</code></pre>
+<h3 id="object_return"><a class="header" href="#object_return"><code>object_return</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#return_expression"><code>return_expression</code></a>, <a href="#array_element_return"><code>array_element_return</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">object_return := "{" (object_property_return ("," object_property_return)*)? "}" -&gt; {type: "object_return", properties: [$2, $3*]}
+</code></pre>
+<h3 id="object_property_return"><a class="header" href="#object_property_return"><code>object_property_return</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#object_return"><code>object_return</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">object_property_return := (simple_property | computed_property_return | spread_property_return) -&gt; $1
+</code></pre>
+<h3 id="simple_property"><a class="header" href="#simple_property"><code>simple_property</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#object_property_return"><code>object_property_return</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">simple_property := property_name ":" return_expression -&gt; {type: "property", key: $1, value: $3}
+</code></pre>
+<h3 id="computed_property_return"><a class="header" href="#computed_property_return"><code>computed_property_return</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#object_property_return"><code>object_property_return</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">computed_property_return := "[" return_expression "]" ":" return_expression -&gt; {type: "computed_property", key: $2, value: $5}
+</code></pre>
+<h3 id="spread_property_return"><a class="header" href="#spread_property_return"><code>spread_property_return</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#object_property_return"><code>object_property_return</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">spread_property_return := "..." return_expression -&gt; {type: "spread_property", expression: $2}
+</code></pre>
+<h3 id="property_name"><a class="header" href="#property_name"><code>property_name</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#simple_property"><code>simple_property</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">property_name := (identifier_literal | quoted_string) -&gt; $1
+</code></pre>
+<h3 id="expression_return"><a class="header" href="#expression_return"><code>expression_return</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#return_expression"><code>return_expression</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">expression_return := (arithmetic_return | conditional_return | function_call_return | member_access_return) -&gt; $1
+</code></pre>
+<h3 id="arithmetic_return"><a class="header" href="#arithmetic_return"><code>arithmetic_return</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#expression_return"><code>expression_return</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">arithmetic_return := return_expression arithmetic_operator return_expression -&gt; {type: "arithmetic_expression", left: $1, operator: $2, right: $3}
+</code></pre>
+<h3 id="arithmetic_operator"><a class="header" href="#arithmetic_operator"><code>arithmetic_operator</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#arithmetic_return"><code>arithmetic_return</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">arithmetic_operator := ("+" | "-" | "*" | "/" | "%" | "**") -&gt; $1
+</code></pre>
+<h3 id="conditional_return"><a class="header" href="#conditional_return"><code>conditional_return</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#expression_return"><code>expression_return</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">conditional_return := return_expression "?" return_expression ":" return_expression -&gt; {type: "conditional_expression", condition: $1, true_value: $3, false_value: $5}
+</code></pre>
+<h3 id="function_call_return"><a class="header" href="#function_call_return"><code>function_call_return</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#expression_return"><code>expression_return</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">function_call_return := function_name_return "(" (return_expression ("," return_expression)*)? ")" -&gt; {type: "function_call", name: $1, arguments: [$3, $4*]}
+</code></pre>
+<h3 id="function_name_return"><a class="header" href="#function_name_return"><code>function_name_return</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#function_call_return"><code>function_call_return</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">function_name_return := identifier_literal -&gt; $1
+</code></pre>
+<h3 id="member_access_return"><a class="header" href="#member_access_return"><code>member_access_return</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#expression_return"><code>expression_return</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">member_access_return := return_expression "." identifier_literal -&gt; {type: "member_access", object: $1, property: $3}
+</code></pre>
+<h3 id="string_return"><a class="header" href="#string_return"><code>string_return</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#return_expression"><code>return_expression</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">string_return := quoted_string -&gt; {type: "string_return", value: $1}
+</code></pre>
+<h3 id="numeric_literal"><a class="header" href="#numeric_literal"><code>numeric_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#literal_return"><code>literal_return</code></a>, <a href="#type_argument"><code>type_argument</code></a>, <a href="#optimization_parameter"><code>optimization_parameter</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">numeric_literal := (integer_literal | decimal_literal | scientific_literal | hexadecimal_literal | binary_literal | octal_literal) -&gt; $1
+</code></pre>
+<h3 id="integer_literal"><a class="header" href="#integer_literal"><code>integer_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#numeric_literal"><code>numeric_literal</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">integer_literal := /([+-]?\d+)/ -&gt; {type: "integer", value: $1}
+</code></pre>
+<h3 id="decimal_literal"><a class="header" href="#decimal_literal"><code>decimal_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#numeric_literal"><code>numeric_literal</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">decimal_literal := /([+-]?\d*\.\d+)/ -&gt; {type: "decimal", value: $1}
+</code></pre>
+<h3 id="scientific_literal"><a class="header" href="#scientific_literal"><code>scientific_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#numeric_literal"><code>numeric_literal</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">scientific_literal := /([+-]?\d+(?:\.\d+)?[eE][+-]?\d+)/ -&gt; {type: "scientific", value: $1}
+</code></pre>
+<h3 id="hexadecimal_literal"><a class="header" href="#hexadecimal_literal"><code>hexadecimal_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#numeric_literal"><code>numeric_literal</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">hexadecimal_literal := /(0[xX][0-9a-fA-F]+)/ -&gt; {type: "hexadecimal", value: $1}
+</code></pre>
+<h3 id="binary_literal"><a class="header" href="#binary_literal"><code>binary_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#numeric_literal"><code>numeric_literal</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">binary_literal := /(0[bB][01]+)/ -&gt; {type: "binary", value: $1}
+</code></pre>
+<h3 id="octal_literal"><a class="header" href="#octal_literal"><code>octal_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#numeric_literal"><code>numeric_literal</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">octal_literal := /(0[oO][0-7]+)/ -&gt; {type: "octal", value: $1}
+</code></pre>
+<h3 id="boolean_literal"><a class="header" href="#boolean_literal"><code>boolean_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#literal_return"><code>literal_return</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">boolean_literal := ("true" | "false") -&gt; {type: "boolean", value: $1}
+</code></pre>
+<h3 id="null_literal"><a class="header" href="#null_literal"><code>null_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#literal_return"><code>literal_return</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">null_literal := "null" -&gt; {type: "null"}
+</code></pre>
+<h3 id="identifier_literal"><a class="header" href="#identifier_literal"><code>identifier_literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#property_access_suffix"><code>property_access_suffix</code></a>, <a href="#property_name"><code>property_name</code></a>, <a href="#function_name_return"><code>function_name_return</code></a>, <a href="#member_access_return"><code>member_access_return</code></a>, <a href="#named_capture"><code>named_capture</code></a>, <a href="#rule_modifier"><code>rule_modifier</code></a>, <a href="#parameter_list"><code>parameter_list</code></a>, <a href="#lexer_mode"><code>lexer_mode</code></a>, <a href="#grammar_inheritance"><code>grammar_inheritance</code></a>, <a href="#import_statement"><code>import_statement</code></a>, <a href="#optimization_parameter"><code>optimization_parameter</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">identifier_literal := /([a-zA-Z_][a-zA-Z0-9_]*)/ -&gt; {type: "identifier", name: $1}
+</code></pre>
+<h3 id="exception_rule"><a class="header" href="#exception_rule"><code>exception_rule</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">exception_rule := rule_expression "except" exception_list -&gt; {type: "exception_rule", expression: $1, exceptions: $3}
+</code></pre>
+<h3 id="exception_list"><a class="header" href="#exception_list"><code>exception_list</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#exception_rule"><code>exception_rule</code></a></li>
+<li>emits: a typed shape (return_array)</li>
+</ul>
+<pre><code class="language-ebnf">exception_list := "(" rule_expression ("," rule_expression)* ")" -&gt; [$2, $3*]
+</code></pre>
+<h3 id="lookahead_assertion"><a class="header" href="#lookahead_assertion"><code>lookahead_assertion</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_element"><code>primary_element</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">lookahead_assertion := lookahead_operator primary_element -&gt; {type: "lookahead", operator: $1, expression: $2}
+</code></pre>
+<h3 id="lookahead_operator"><a class="header" href="#lookahead_operator"><code>lookahead_operator</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#lookahead_assertion"><code>lookahead_assertion</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">lookahead_operator := ("&amp;" | "!") -&gt; $1
+</code></pre>
+<h3 id="case_control"><a class="header" href="#case_control"><code>case_control</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">case_control := case_modifier quoted_string -&gt; {type: "case_control", modifier: $1, string: $2}
+</code></pre>
+<h3 id="case_modifier"><a class="header" href="#case_modifier"><code>case_modifier</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#case_control"><code>case_control</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">case_modifier := ("~" | "~i") -&gt; $1
+</code></pre>
+<h3 id="named_capture"><a class="header" href="#named_capture"><code>named_capture</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">named_capture := identifier_literal ":" primary_element -&gt; {type: "named_capture", name: $1, pattern: $3}
+</code></pre>
+<h3 id="rule_modifier"><a class="header" href="#rule_modifier"><code>rule_modifier</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">rule_modifier := "@" identifier_literal -&gt; {type: "rule_modifier", name: $2}
+</code></pre>
+<h3 id="comment"><a class="header" href="#comment"><code>comment</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#grammar_file"><code>grammar_file</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">comment := (line_comment | block_comment | documentation_comment) -&gt; $1
+</code></pre>
+<h3 id="line_comment"><a class="header" href="#line_comment"><code>line_comment</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#comment"><code>comment</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">line_comment := (("#" | "//") comment_content) -&gt; {type: "line_comment", content: $2}
+</code></pre>
+<h3 id="comment_content"><a class="header" href="#comment_content"><code>comment_content</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#line_comment"><code>line_comment</code></a>, <a href="#documentation_comment"><code>documentation_comment</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">comment_content := /([^\r\n]*)/ -&gt; $1
+</code></pre>
+<h3 id="block_comment"><a class="header" href="#block_comment"><code>block_comment</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#comment"><code>comment</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">block_comment := "/*" block_comment_content "*/" -&gt; {type: "block_comment", content: $2}
+</code></pre>
+<h3 id="block_comment_content"><a class="header" href="#block_comment_content"><code>block_comment_content</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#block_comment"><code>block_comment</code></a>, <a href="#documentation_comment"><code>documentation_comment</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">block_comment_content := (!"*/" builtin_any_char)* -&gt; $text
+</code></pre>
+<h3 id="documentation_comment"><a class="header" href="#documentation_comment"><code>documentation_comment</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#comment"><code>comment</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">documentation_comment := ("/**" block_comment_content "*/" | "///" comment_content) -&gt; {type: "documentation_comment", content: $2}
+</code></pre>
+<h3 id="whitespace-1"><a class="header" href="#whitespace-1"><code>whitespace</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#grammar_file"><code>grammar_file</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">whitespace := /(\s+)/ -&gt; {type: "whitespace", content: $1}
+</code></pre>
+<h3 id="semantic_predicate"><a class="header" href="#semantic_predicate"><code>semantic_predicate</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">semantic_predicate := "{?" predicate_content "?}" -&gt; {type: "semantic_predicate", condition: $2}
+</code></pre>
+<h3 id="predicate_content"><a class="header" href="#predicate_content"><code>predicate_content</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#semantic_predicate"><code>semantic_predicate</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">predicate_content := (/[^?}]/ | "?" !"}")* -&gt; $text
+</code></pre>
+<h3 id="action_block"><a class="header" href="#action_block"><code>action_block</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">action_block := "{" action_content "}" -&gt; {type: "action_block", code: $2}
+</code></pre>
+<h3 id="action_content"><a class="header" href="#action_content"><code>action_content</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#action_block"><code>action_block</code></a>, <a href="#action_content"><code>action_content</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">action_content := (/[^{}]/ | "{" action_content "}")* -&gt; $text
+</code></pre>
+<h3 id="parametric_rule"><a class="header" href="#parametric_rule"><code>parametric_rule</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">parametric_rule := rule_name "[" parameter_list "]" -&gt; {type: "parametric_rule", name: $1, parameters: $3}
+</code></pre>
+<h3 id="parameter_list"><a class="header" href="#parameter_list"><code>parameter_list</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#parametric_rule"><code>parametric_rule</code></a></li>
+<li>emits: a typed shape (return_array)</li>
+</ul>
+<pre><code class="language-ebnf">parameter_list := identifier_literal ("," identifier_literal)* -&gt; [$1, $2*]
+</code></pre>
+<h3 id="template_instantiation"><a class="header" href="#template_instantiation"><code>template_instantiation</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">template_instantiation := rule_name "&lt;" type_argument_list "&gt;" -&gt; {type: "template_instantiation", name: $1, arguments: $3}
+</code></pre>
+<h3 id="type_argument_list"><a class="header" href="#type_argument_list"><code>type_argument_list</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#template_instantiation"><code>template_instantiation</code></a></li>
+<li>emits: a typed shape (return_array)</li>
+</ul>
+<pre><code class="language-ebnf">type_argument_list := type_argument ("," type_argument)* -&gt; [$1, $2*]
+</code></pre>
+<h3 id="type_argument"><a class="header" href="#type_argument"><code>type_argument</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#type_argument_list"><code>type_argument_list</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">type_argument := (rule_name | quoted_string | numeric_literal) -&gt; $1
+</code></pre>
+<h3 id="lexer_mode"><a class="header" href="#lexer_mode"><code>lexer_mode</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">lexer_mode := "mode" identifier_literal "{" grammar_rule* "}" -&gt; {type: "lexer_mode", name: $2, rules: $4}
+</code></pre>
+<h3 id="grammar_inheritance"><a class="header" href="#grammar_inheritance"><code>grammar_inheritance</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">grammar_inheritance := "grammar" identifier_literal "extends" identifier_literal -&gt; {type: "grammar_inheritance", name: $2, parent: $4}
+</code></pre>
+<h3 id="import_statement"><a class="header" href="#import_statement"><code>import_statement</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">import_statement := "import" quoted_string ("as" identifier_literal)? -&gt; {type: "import", path: $2, alias: $4}
+</code></pre>
+<h3 id="optimization_hint"><a class="header" href="#optimization_hint"><code>optimization_hint</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">optimization_hint := optimization_directive "(" optimization_parameters? ")" -&gt; {type: "optimization_hint", directive: $1, parameters: $3}
+</code></pre>
+<h3 id="optimization_directive"><a class="header" href="#optimization_directive"><code>optimization_directive</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#optimization_hint"><code>optimization_hint</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">optimization_directive := ("memoize" | "inline" | "fragment" | "skip" | "channel" | "pushMode" | "popMode" | "more" | "type") -&gt; $1
+</code></pre>
+<h3 id="optimization_parameters"><a class="header" href="#optimization_parameters"><code>optimization_parameters</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#optimization_hint"><code>optimization_hint</code></a></li>
+<li>emits: a typed shape (return_array)</li>
+</ul>
+<pre><code class="language-ebnf">optimization_parameters := optimization_parameter ("," optimization_parameter)* -&gt; [$1, $2*]
+</code></pre>
+<h3 id="optimization_parameter"><a class="header" href="#optimization_parameter"><code>optimization_parameter</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#optimization_parameters"><code>optimization_parameters</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">optimization_parameter := (identifier_literal | quoted_string | numeric_literal) -&gt; $1
+</code></pre>
+<h3 id="error_production"><a class="header" href="#error_production"><code>error_production</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">error_production := "error" error_recovery_action? -&gt; {type: "error_production", action: $2}
+</code></pre>
+<h3 id="error_recovery_action"><a class="header" href="#error_recovery_action"><code>error_recovery_action</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#error_production"><code>error_production</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">error_recovery_action := ":" (sync_to | skip_to | panic_mode) -&gt; $1
+</code></pre>
+<h3 id="sync_to"><a class="header" href="#sync_to"><code>sync_to</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#error_recovery_action"><code>error_recovery_action</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">sync_to := "sync" rule_expression -&gt; {type: "sync_to", target: $2}
+</code></pre>
+<h3 id="skip_to"><a class="header" href="#skip_to"><code>skip_to</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#error_recovery_action"><code>error_recovery_action</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">skip_to := "skip" rule_expression -&gt; {type: "skip_to", target: $2}
+</code></pre>
+<h3 id="panic_mode"><a class="header" href="#panic_mode"><code>panic_mode</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#error_recovery_action"><code>error_recovery_action</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">panic_mode := "panic" -&gt; {type: "panic_mode"}
+</code></pre>
+<h3 id="semantic_annotation"><a class="header" href="#semantic_annotation"><code>semantic_annotation</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#grammar_file"><code>grammar_file</code></a>, <a href="#annotation_list"><code>annotation_list</code></a>, <a href="#inline_semantic_annotation"><code>inline_semantic_annotation</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">semantic_annotation := "@" annotation_key ":" annotation_payload -&gt; {type: "semantic_annotation", name: $2, value: $4}
+</code></pre>
+<h3 id="annotation_key"><a class="header" href="#annotation_key"><code>annotation_key</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#semantic_annotation"><code>semantic_annotation</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">annotation_key := /([a-zA-Z_][a-zA-Z0-9_]*)/ -&gt; {type: "annotation_key", name: $1}
+</code></pre>
+<h3 id="annotation_payload"><a class="header" href="#annotation_payload"><code>annotation_payload</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#semantic_annotation"><code>semantic_annotation</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">annotation_payload := (braced_payload | line_payload) -&gt; $1
+</code></pre>
+<h3 id="braced_payload"><a class="header" href="#braced_payload"><code>braced_payload</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#annotation_payload"><code>annotation_payload</code></a>, <a href="#brace_body"><code>brace_body</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">braced_payload := "{" brace_body "}" -&gt; {type: "braced_payload", body: $2}
+</code></pre>
+<h3 id="brace_body"><a class="header" href="#brace_body"><code>brace_body</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#braced_payload"><code>braced_payload</code></a></li>
+<li>emits: a typed shape (return_array)</li>
+</ul>
+<pre><code class="language-ebnf">brace_body := (braced_payload | brace_text)* -&gt; [$1*]
+</code></pre>
+<h3 id="brace_text"><a class="header" href="#brace_text"><code>brace_text</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#brace_body"><code>brace_body</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">brace_text := /([^{}]+)/ -&gt; $1
+</code></pre>
+<h3 id="line_payload"><a class="header" href="#line_payload"><code>line_payload</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#annotation_payload"><code>annotation_payload</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">line_payload := /([^\r\n]*)/ -&gt; {type: "line_payload", text: $1}
+</code></pre>
+<!-- END DERIVED -->
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="quantifiers"><a class="header" href="#quantifiers">Quantifiers</a></h1>
 <p>A quantifier repeats the element immediately to its left. PGEN implements a <strong>single, unified quantifier
@@ -1909,6 +3164,9 @@ seeds <code>0/7/42</code> is the objective trust number. See <a href="#codegen-m
 <p><strong>Aspirational construct</strong> — a construct the meta-grammar self-describes but the codegen does <strong>not</strong>
 implement (parametric rules, templates, lexer modes, inheritance, import, error productions, <code>{? ?}</code>,
 action blocks, <code>~</code> case control, <code>@N%</code>). Do not use them. See <a href="#rules-and-expressions">Rules and Expressions</a>.</p>
+</li>
+<li>
+<p><strong>Grammar Reference (derived)</strong> — the chapter <a href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference</a>: every rule of <code>grammars/ebnf.ebnf</code> in grammar order, with the profiles it is live under, the rules that reference it, whether it emits a typed shape, and its definition rendered from the raw AST the code generator reads; above them, the profile-gated rules and every AST <code>type</code> / <code>kind</code> value with the rules that emit it. GENERATED by <code>scripts/report_grammar_reference.sh</code>, never edited by hand; the parser book gate holds it to the grammar in two tiers (the grammar bytes’ sha256 it names equals the file’s; a fresh derivation equals what is published when the debug <code>ast_pipeline</code> exists). Added 2026-11-04 (<code>PARSER-BOOK-LOCKSTEP.2</code>) on the director’s order that every PGEN parser’s book stay in lockstep with its EBNF.</p>
 </li>
 </ul>
 

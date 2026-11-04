@@ -36,10 +36,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-55d74abe.js";
+            window.path_to_searchindex_js = "searchindex-f56b4143.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-3c8bdf1c.js"></script>
+        <script src="toc-f797e937.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -1252,6 +1252,482 @@ primary_expr := lparen conditional_expr rparen -&gt; $2
 <h2 id="how-to-follow-per-slice-changes"><a class="header" href="#how-to-follow-per-slice-changes">How to follow per-slice changes</a></h2>
 <p>Each shape-affecting slice after RTL-CE-Slice-1 gets a row in <a href="#schema-versioning">Schema Versioning</a> and a Highlights section in <code>docs/contracts/PGEN_RTL_CONST_EXPR_PARSER_INTEGRATION_CONTRACT.md</code>. The <a href="#changelog-index">Changelog Index</a> ties them together. For two end-to-end captured shapes, see <a href="#worked-example-literal-42">Literal 42</a> and <a href="#worked-example-binary-addition-a--b">Binary Addition</a>.</p>
 <div style="break-before: page; page-break-before: always;"></div>
+<h1 id="grammar-reference--every-rule-derived-from-the-ebnf"><a class="header" href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference — Every Rule, Derived from the EBNF</a></h1>
+<p>This chapter lists <strong>every rule</strong> of <code>grammars/rtl_const_expr.ebnf</code>, the grammar this parser is generated from, so a downstream consumer
+can see everything the parser offers: each rule, each profile-gated form and each typed AST shape. <a href="#top-level-rules">Top-Level Rules</a> is the curated companion: it groups the shapes a walker dispatches on and explains them. This page is exhaustive and explains nothing it cannot derive.</p>
+<h2 id="how-this-page-is-kept-true"><a class="header" href="#how-this-page-is-kept-true">How this page is kept true</a></h2>
+<p>Everything between the <code>BEGIN DERIVED</code> and <code>END DERIVED</code> markers below is <strong>generated</strong> by
+<code>scripts/report_grammar_reference.sh rtl_const_expr --write</code> from the grammar’s raw AST, which is what the code generator reads.
+It is never edited by hand. The parser book gate checks it in two tiers:</p>
+<ol>
+<li><strong>Tier 1</strong> compares the sha256 of the grammar file’s bytes with the one the page names. Any edit to the grammar, even a
+comment, makes the page stale, so a grammar change cannot be committed without this page.</li>
+<li><strong>Tier 2</strong> runs when the debug <code>ast_pipeline</code> binary is present. It re-derives the page and diffs it against what is
+published.</li>
+</ol>
+<p>The doctrine and its history are in the leaf <code>PARSER-BOOK-LOCKSTEP</code> (<code>docs/tasks/PARSER-BOOK-LOCKSTEP.md</code>).</p>
+<h2 id="how-to-read-an-entry"><a class="header" href="#how-to-read-an-entry">How to read an entry</a></h2>
+<ul>
+<li><strong>live under</strong> — the profiles the rule exists in. A rule with no <code>@profiles</code> line exists under every profile; a gated
+rule exists only under the profiles it lists.</li>
+<li><strong>referenced by</strong> — the rules whose definitions name this one. A rule no other rule names is a root.</li>
+<li><strong>emits</strong> — <code>a typed shape</code> when an alternative carries a <code>-&gt;</code> return annotation (an object, an array or a scalar, see <a href="#the-json-carrier">The Json Carrier</a>); <code>the default envelope</code>
+when none does, the recursive shape described in <a href="#ast-envelope-structure">AST Envelope Structure</a>.</li>
+<li><strong>the definition</strong> — rendered back from the raw AST: rule-level annotations (<code>@…</code>, and <code>[&gt;! …]</code>, the characters that
+may not follow the token) above the rule, each top-level alternative on its own line, an alternative’s <code>-&gt;</code>
+annotation at its end. Comments never reach the raw AST, so the rationale the grammar file gives in comments is in
+the grammar file itself, linked in the first table.</li>
+</ul>
+<!-- BEGIN DERIVED: scripts/report_grammar_reference.sh rtl_const_expr --markdown -->
+<h2 id="at-a-glance"><a class="header" href="#at-a-glance">At a glance</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>fact</th><th>value</th></tr>
+</thead>
+<tbody>
+<tr><td>grammar file</td><td><a href="https://github.com/rdje/pgen/blob/main/grammars/rtl_const_expr.ebnf"><code>grammars/rtl_const_expr.ebnf</code></a></td></tr>
+<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>3910a558101f5fabf4bf2f59f349b68958e71e08500d11748bc2ff0e5b24e239</code></td></tr>
+<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>9b0d94a3f8d68894bb9a23251468a109af1b36864d22f1c4823650808a92173f</code></td></tr>
+<tr><td>rules</td><td>48 (defined by 56 statements: a rule may be written as several <code>name := …</code> statements, read as alternatives)</td></tr>
+<tr><td>first rule</td><td><a href="#rtl_const_expr"><code>rtl_const_expr</code></a></td></tr>
+<tr><td>rules marked <code>@entry: true</code></td><td><a href="#rtl_const_expr"><code>rtl_const_expr</code></a></td></tr>
+<tr><td><code>@default_profile</code></td><td>— (the grammar declares none)</td></tr>
+<tr><td>profiles a rule is gated to (<code>@profiles</code>)</td><td>— (no rule is profile-gated)</td></tr>
+<tr><td>profile-gated rules</td><td>0</td></tr>
+<tr><td>rules with a return annotation (<code>-&gt;</code>)</td><td>18</td></tr>
+<tr><td><code>-&gt;</code> annotations written in the grammar</td><td>26: 19 <code>return_object</code>, 0 <code>return_array</code>, 7 <code>return_scalar</code> (one per <code>-&gt;</code>; the generator’s per-branch inventory lists one entry per alternative an annotation types, so it can count more)</td></tr>
+<tr><td>AST <code>type</code> / <code>kind</code> values the annotations emit</td><td>8</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="ast-shapes-every-type--kind-value-and-the-rules-that-emit-it"><a class="header" href="#ast-shapes-every-type--kind-value-and-the-rules-that-emit-it">AST shapes: every <code>type</code> / <code>kind</code> value and the rules that emit it</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>value</th><th>field</th><th>emitted by</th></tr>
+</thead>
+<tbody>
+<tr><td><code>based</code></td><td><code>kind</code></td><td><a href="#literal"><code>literal</code></a></td></tr>
+<tr><td><code>binop_chain</code></td><td><code>type</code></td><td><a href="#logical_or_expr"><code>logical_or_expr</code></a>, <a href="#logical_and_expr"><code>logical_and_expr</code></a>, <a href="#bit_or_expr"><code>bit_or_expr</code></a>, <a href="#bit_xor_expr"><code>bit_xor_expr</code></a>, <a href="#bit_and_expr"><code>bit_and_expr</code></a>, <a href="#equality_expr"><code>equality_expr</code></a>, <a href="#relational_expr"><code>relational_expr</code></a>, <a href="#shift_expr"><code>shift_expr</code></a>, <a href="#additive_expr"><code>additive_expr</code></a>, <a href="#multiplicative_expr"><code>multiplicative_expr</code></a></td></tr>
+<tr><td><code>decimal</code></td><td><code>kind</code></td><td><a href="#literal"><code>literal</code></a></td></tr>
+<tr><td><code>identifier</code></td><td><code>type</code></td><td><a href="#identifier"><code>identifier</code></a></td></tr>
+<tr><td><code>literal</code></td><td><code>type</code></td><td><a href="#literal"><code>literal</code></a></td></tr>
+<tr><td><code>rtl_const_expr</code></td><td><code>type</code></td><td><a href="#rtl_const_expr"><code>rtl_const_expr</code></a></td></tr>
+<tr><td><code>ternary</code></td><td><code>type</code></td><td><a href="#conditional_expr"><code>conditional_expr</code></a></td></tr>
+<tr><td><code>unary</code></td><td><code>type</code></td><td><a href="#unary_expr"><code>unary_expr</code></a></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="every-rule-in-grammar-order"><a class="header" href="#every-rule-in-grammar-order">Every rule, in grammar order</a></h2>
+<p>Each definition below is rendered from the raw AST, so it shows what the code generator reads: rule-level annotations above the rule (<code>@…</code>, <code>[&gt;! …]</code>), each top-level alternative on its own line, and the <code>-&gt;</code> return annotation that types an alternative’s output. A rule without <code>-&gt;</code> emits the default envelope. A rule the grammar writes as several statements shows each statement, in order.</p>
+<h3 id="rtl_const_expr"><a class="header" href="#rtl_const_expr"><code>rtl_const_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: no rule (a root of the grammar)</li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">@entry: true
+rtl_const_expr := conditional_expr -&gt; {type: "rtl_const_expr", expr: $1}
+</code></pre>
+<h3 id="conditional_expr"><a class="header" href="#conditional_expr"><code>conditional_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#rtl_const_expr"><code>rtl_const_expr</code></a>, <a href="#conditional_expr"><code>conditional_expr</code></a>, <a href="#primary_expr"><code>primary_expr</code></a></li>
+<li>emits: a typed shape (return_object, return_scalar)</li>
+<li>written as 2 statements, read as alternatives in this order</li>
+</ul>
+<pre><code class="language-ebnf">conditional_expr := logical_or_expr question conditional_expr colon conditional_expr -&gt; {type: "ternary", condition: $1, then_expr: $3, else_expr: $5}
+conditional_expr := logical_or_expr -&gt; $1
+</code></pre>
+<h3 id="logical_or_expr"><a class="header" href="#logical_or_expr"><code>logical_or_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#conditional_expr"><code>conditional_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">logical_or_expr := logical_and_expr (logical_or logical_and_expr)* -&gt; {type: "binop_chain", level: "logical_or", lhs: $1, rest: $2}
+</code></pre>
+<h3 id="logical_and_expr"><a class="header" href="#logical_and_expr"><code>logical_and_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#logical_or_expr"><code>logical_or_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">logical_and_expr := bit_or_expr (logical_and bit_or_expr)* -&gt; {type: "binop_chain", level: "logical_and", lhs: $1, rest: $2}
+</code></pre>
+<h3 id="bit_or_expr"><a class="header" href="#bit_or_expr"><code>bit_or_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#logical_and_expr"><code>logical_and_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">bit_or_expr := bit_xor_expr (bit_or bit_xor_expr)* -&gt; {type: "binop_chain", level: "bit_or", lhs: $1, rest: $2}
+</code></pre>
+<h3 id="bit_xor_expr"><a class="header" href="#bit_xor_expr"><code>bit_xor_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#bit_or_expr"><code>bit_or_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">bit_xor_expr := bit_and_expr (bit_xor bit_and_expr)* -&gt; {type: "binop_chain", level: "bit_xor", lhs: $1, rest: $2}
+</code></pre>
+<h3 id="bit_and_expr"><a class="header" href="#bit_and_expr"><code>bit_and_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#bit_xor_expr"><code>bit_xor_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">bit_and_expr := equality_expr (bit_and equality_expr)* -&gt; {type: "binop_chain", level: "bit_and", lhs: $1, rest: $2}
+</code></pre>
+<h3 id="equality_expr"><a class="header" href="#equality_expr"><code>equality_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#bit_and_expr"><code>bit_and_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">equality_expr := relational_expr (equality_op relational_expr)* -&gt; {type: "binop_chain", level: "equality", lhs: $1, rest: $2}
+</code></pre>
+<h3 id="relational_expr"><a class="header" href="#relational_expr"><code>relational_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#equality_expr"><code>equality_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">relational_expr := shift_expr (relational_op shift_expr)* -&gt; {type: "binop_chain", level: "relational", lhs: $1, rest: $2}
+</code></pre>
+<h3 id="shift_expr"><a class="header" href="#shift_expr"><code>shift_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#relational_expr"><code>relational_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">shift_expr := additive_expr (shift_op additive_expr)* -&gt; {type: "binop_chain", level: "shift", lhs: $1, rest: $2}
+</code></pre>
+<h3 id="additive_expr"><a class="header" href="#additive_expr"><code>additive_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#shift_expr"><code>shift_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">additive_expr := multiplicative_expr (additive_op multiplicative_expr)* -&gt; {type: "binop_chain", level: "additive", lhs: $1, rest: $2}
+</code></pre>
+<h3 id="multiplicative_expr"><a class="header" href="#multiplicative_expr"><code>multiplicative_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#additive_expr"><code>additive_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">multiplicative_expr := unary_expr (multiplicative_op unary_expr)* -&gt; {type: "binop_chain", level: "multiplicative", lhs: $1, rest: $2}
+</code></pre>
+<h3 id="equality_op"><a class="header" href="#equality_op"><code>equality_op</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#equality_expr"><code>equality_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">equality_op := eqeq
+            | ne
+</code></pre>
+<h3 id="relational_op"><a class="header" href="#relational_op"><code>relational_op</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#relational_expr"><code>relational_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">relational_op := le
+              | lt
+              | ge
+              | gt
+</code></pre>
+<h3 id="shift_op"><a class="header" href="#shift_op"><code>shift_op</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#shift_expr"><code>shift_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">shift_op := shl
+         | shr
+</code></pre>
+<h3 id="additive_op"><a class="header" href="#additive_op"><code>additive_op</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#additive_expr"><code>additive_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">additive_op := plus
+            | minus
+</code></pre>
+<h3 id="multiplicative_op"><a class="header" href="#multiplicative_op"><code>multiplicative_op</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#multiplicative_expr"><code>multiplicative_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">multiplicative_op := star
+                  | slash
+                  | percent
+</code></pre>
+<h3 id="unary_expr"><a class="header" href="#unary_expr"><code>unary_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#multiplicative_expr"><code>multiplicative_expr</code></a>, <a href="#unary_expr"><code>unary_expr</code></a></li>
+<li>emits: a typed shape (return_object, return_scalar)</li>
+<li>written as 5 statements, read as alternatives in this order</li>
+</ul>
+<pre><code class="language-ebnf">unary_expr := plus unary_expr -&gt; {type: "unary", op: "plus", expr: $2}
+unary_expr := minus unary_expr -&gt; {type: "unary", op: "minus", expr: $2}
+unary_expr := bang unary_expr -&gt; {type: "unary", op: "logical_not", expr: $2}
+unary_expr := tilde unary_expr -&gt; {type: "unary", op: "bit_not", expr: $2}
+unary_expr := primary_expr -&gt; $1
+</code></pre>
+<h3 id="primary_expr"><a class="header" href="#primary_expr"><code>primary_expr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#unary_expr"><code>unary_expr</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+<li>written as 3 statements, read as alternatives in this order</li>
+</ul>
+<pre><code class="language-ebnf">primary_expr := literal -&gt; $1
+primary_expr := identifier -&gt; $1
+primary_expr := lparen conditional_expr rparen -&gt; $2
+</code></pre>
+<h3 id="literal"><a class="header" href="#literal"><code>literal</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_expr"><code>primary_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+<li>written as 2 statements, read as alternatives in this order</li>
+</ul>
+<pre><code class="language-ebnf">literal := based_integer -&gt; {type: "literal", kind: "based", text: $1}
+literal := decimal_integer -&gt; {type: "literal", kind: "decimal", text: $1}
+</code></pre>
+<h3 id="based_integer"><a class="header" href="#based_integer"><code>based_integer</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#literal"><code>literal</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">based_integer := trivia /[0-9][0-9_]*'[sS]?[bBoOdDhH][0-9a-fA-F_]+/ -&gt; $2
+</code></pre>
+<h3 id="decimal_integer"><a class="header" href="#decimal_integer"><code>decimal_integer</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#literal"><code>literal</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">decimal_integer := trivia /[0-9][0-9_]*/ -&gt; $2
+</code></pre>
+<h3 id="identifier"><a class="header" href="#identifier"><code>identifier</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_expr"><code>primary_expr</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">identifier := trivia /[_A-Za-z][_A-Za-z0-9$]*(?:(?:\.)[_A-Za-z][_A-Za-z0-9$]*|::[_A-Za-z][_A-Za-z0-9$]*)*/ -&gt; {type: "identifier", text: $2}
+</code></pre>
+<h3 id="trivia"><a class="header" href="#trivia"><code>trivia</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#based_integer"><code>based_integer</code></a>, <a href="#decimal_integer"><code>decimal_integer</code></a>, <a href="#identifier"><code>identifier</code></a>, <a href="#question"><code>question</code></a>, <a href="#colon"><code>colon</code></a>, <a href="#logical_or"><code>logical_or</code></a>, <a href="#logical_and"><code>logical_and</code></a>, <a href="#bit_or"><code>bit_or</code></a>, <a href="#bit_xor"><code>bit_xor</code></a>, <a href="#bit_and"><code>bit_and</code></a>, <a href="#eqeq"><code>eqeq</code></a>, <a href="#ne"><code>ne</code></a>, <a href="#le"><code>le</code></a>, <a href="#lt"><code>lt</code></a>, <a href="#ge"><code>ge</code></a>, <a href="#gt"><code>gt</code></a>, <a href="#shl"><code>shl</code></a>, <a href="#shr"><code>shr</code></a>, <a href="#plus"><code>plus</code></a>, <a href="#minus"><code>minus</code></a>, <a href="#star"><code>star</code></a>, <a href="#slash"><code>slash</code></a>, <a href="#percent"><code>percent</code></a>, <a href="#bang"><code>bang</code></a>, <a href="#tilde"><code>tilde</code></a>, … and 2 more</li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">trivia := /[ \t\r\n]*/
+</code></pre>
+<h3 id="question"><a class="header" href="#question"><code>question</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#conditional_expr"><code>conditional_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">question := trivia "?"
+</code></pre>
+<h3 id="colon"><a class="header" href="#colon"><code>colon</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#conditional_expr"><code>conditional_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">colon := trivia ":"
+</code></pre>
+<h3 id="logical_or"><a class="header" href="#logical_or"><code>logical_or</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#logical_or_expr"><code>logical_or_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">logical_or := trivia "||"
+</code></pre>
+<h3 id="logical_and"><a class="header" href="#logical_and"><code>logical_and</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#logical_and_expr"><code>logical_and_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">logical_and := trivia "&amp;&amp;"
+</code></pre>
+<h3 id="bit_or"><a class="header" href="#bit_or"><code>bit_or</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#bit_or_expr"><code>bit_or_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">bit_or := trivia "|"
+</code></pre>
+<h3 id="bit_xor"><a class="header" href="#bit_xor"><code>bit_xor</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#bit_xor_expr"><code>bit_xor_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">bit_xor := trivia "^"
+</code></pre>
+<h3 id="bit_and"><a class="header" href="#bit_and"><code>bit_and</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#bit_and_expr"><code>bit_and_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">bit_and := trivia "&amp;"
+</code></pre>
+<h3 id="eqeq"><a class="header" href="#eqeq"><code>eqeq</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#equality_op"><code>equality_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">eqeq := trivia "=="
+</code></pre>
+<h3 id="ne"><a class="header" href="#ne"><code>ne</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#equality_op"><code>equality_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">ne := trivia "!="
+</code></pre>
+<h3 id="le"><a class="header" href="#le"><code>le</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#relational_op"><code>relational_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">le := trivia "&lt;="
+</code></pre>
+<h3 id="lt"><a class="header" href="#lt"><code>lt</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#relational_op"><code>relational_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">lt := trivia "&lt;"
+</code></pre>
+<h3 id="ge"><a class="header" href="#ge"><code>ge</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#relational_op"><code>relational_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">ge := trivia "&gt;="
+</code></pre>
+<h3 id="gt"><a class="header" href="#gt"><code>gt</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#relational_op"><code>relational_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">gt := trivia "&gt;"
+</code></pre>
+<h3 id="shl"><a class="header" href="#shl"><code>shl</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#shift_op"><code>shift_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">shl := trivia "&lt;&lt;"
+</code></pre>
+<h3 id="shr"><a class="header" href="#shr"><code>shr</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#shift_op"><code>shift_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">shr := trivia "&gt;&gt;"
+</code></pre>
+<h3 id="plus"><a class="header" href="#plus"><code>plus</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#additive_op"><code>additive_op</code></a>, <a href="#unary_expr"><code>unary_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">plus := trivia "+"
+</code></pre>
+<h3 id="minus"><a class="header" href="#minus"><code>minus</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#additive_op"><code>additive_op</code></a>, <a href="#unary_expr"><code>unary_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">minus := trivia "-"
+</code></pre>
+<h3 id="star"><a class="header" href="#star"><code>star</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#multiplicative_op"><code>multiplicative_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">star := trivia "*"
+</code></pre>
+<h3 id="slash"><a class="header" href="#slash"><code>slash</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#multiplicative_op"><code>multiplicative_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">slash := trivia "/"
+</code></pre>
+<h3 id="percent"><a class="header" href="#percent"><code>percent</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#multiplicative_op"><code>multiplicative_op</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">percent := trivia "%"
+</code></pre>
+<h3 id="bang"><a class="header" href="#bang"><code>bang</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#unary_expr"><code>unary_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">bang := trivia "!"
+</code></pre>
+<h3 id="tilde"><a class="header" href="#tilde"><code>tilde</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#unary_expr"><code>unary_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">tilde := trivia "~"
+</code></pre>
+<h3 id="lparen"><a class="header" href="#lparen"><code>lparen</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_expr"><code>primary_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">lparen := trivia "("
+</code></pre>
+<h3 id="rparen"><a class="header" href="#rparen"><code>rparen</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#primary_expr"><code>primary_expr</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">rparen := trivia ")"
+</code></pre>
+<!-- END DERIVED -->
+<div style="break-before: page; page-break-before: always;"></div>
 <h1 id="worked-example-literal-42"><a class="header" href="#worked-example-literal-42">Worked Example: Literal <code>42</code></a></h1>
 <p>A “what does the AST actually look like” walkthrough for the smallest
 rtl_const_expr input — a single decimal literal. Every JSON value here
@@ -1661,6 +2137,8 @@ multiplicative_op := star | slash | percent
 <p>The single comprehensive typing slice (landed 2026-05-14, parser release <code>1.0.1</code>, schema version <code>1</code>) that typed the entire <code>grammars/rtl_const_expr.ebnf</code> expression surface at once — conditional head, the ten-rule <code>binop_chain</code> hierarchy, the unary prefix tier, the primary tier, <code>literal</code> (two kinds), and <code>identifier</code>. Unlike the SystemVerilog and regex parsers, whose return annotations were added rule-by-rule over a long per-slice campaign (each slice bumping the schema version), rtl_const_expr was typed in one pass. The initial slice shipped a 24-annotation baseline whose <code>binop_chain</code> <code>rest</code>, <code>identifier.text</code>, and <code>literal.text</code> shapes were defective; the <strong>RTL-CE-Slice-2</strong> correctness fix corrected them (see below). This single-batch-then-correction history is why the rtl_const_expr <a href="#changelog-index">Changelog Index</a> and <a href="#schema-versioning">Schema Versioning</a> timeline are short by design.</p>
 <h2 id="rtl-ce-slice-2"><a class="header" href="#rtl-ce-slice-2">RTL-CE-Slice-2</a></h2>
 <p>The follow-up correctness fix (landed 2026-05-16, parser release <code>1.0.2</code>, schema version <code>2</code>) that corrected the three return-annotation defects shipped by RTL-CE-Slice-1: (a) the ten <code>binop_chain</code> levels no longer emit <code>"&lt;invalid_sequence_access&gt;"</code> — the five multi-token inner operator alternations were lifted into the <strong>named operator rules</strong> and each level’s <code>rest</code> is now a clean <code>[ &lt;op-envelope&gt;, &lt;operand&gt; ]</code> array via bare <code>rest: $2</code>; (b) <code>identifier.text</code> was <code>$1</code> (the empty leading <code>trivia</code>) → <code>$2</code>, the real name; (c) <code>based_integer</code> / <code>decimal_integer</code> were unannotated (surfacing the <code>["", "42"]</code> envelope) → annotated <code>-&gt; $2</code>, so <code>literal.text</code> is a clean string. Annotation inventory <code>24 → 26</code> (the two new leaf scalar captures). Same accept set — purely annotation shaping. Subsequent shape-affecting slices, if any, each get their own contract row and changelog entry.</p>
+<h2 id="grammar-reference-derived"><a class="header" href="#grammar-reference-derived">Grammar Reference (derived)</a></h2>
+<p>The chapter <a href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference</a>: every rule of <code>grammars/rtl_const_expr.ebnf</code> in grammar order, with the profiles it is live under, the rules that reference it, whether it emits a typed shape, and its definition rendered from the raw AST the code generator reads; above them, the profile-gated rules and every AST <code>type</code> / <code>kind</code> value with the rules that emit it. GENERATED by <code>scripts/report_grammar_reference.sh</code>, never edited by hand; the parser book gate holds it to the grammar in two tiers (the grammar bytes’ sha256 it names equals the file’s; a fresh derivation equals what is published when the debug <code>ast_pipeline</code> exists). Added 2026-11-04 (<code>PARSER-BOOK-LOCKSTEP.2</code>) on the director’s order that every PGEN parser’s book stay in lockstep with its EBNF.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="changelog-index"><a class="header" href="#changelog-index">Changelog Index</a></h1>
 <p>This chapter is an index — pointers into the documents that carry the full changelog detail, plus the short list of releases relevant to this book. Use it to find what changed in a given release.</p>
