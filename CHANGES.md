@@ -1,5 +1,9 @@
 # CHANGES.md
 
+## 2026-11-04 - PGEN-OPS-MEMSAFE-0028 (leaf OPS-MEMSAFE.5 recurring — the deferred `cargo sweep --time 1` of the 2026-11-03 pass, run once the svpp `1.0.10` build chain was done: 17,643 MB freed; docs only)
+
+- `rust/target/` 256,288 → 238,645 MB; cargo's artifacts older than a day only; the pinned probes the same bytes; the ceremony snapshot verifies after a `restore` of the re-uplifted debug `ast_pipeline`. The next full pass is due after 2026-11-04 23:24.
+
 ## 2026-11-04 - PGEN-PARSER-BOOK-LOCKSTEP-0001 (leaves PARSER-BOOK-LOCKSTEP.2 + .3 DONE — every per-parser book carries a Grammar Reference derived from its grammar, and the doctrine PARSER-BOOK-LOCKSTEP refuses a grammar commit without its book)
 
 - **The nine other books** (ebnf, json, regex, return_annotation, rtl_const_expr, rtl_frontend, semantic_annotation, systemverilog, vhdl): `grammar-reference.md` derived by `scripts/report_grammar_reference.sh`, listed in `SUMMARY.md`, a glossary term, and the book gate's `grammar_reference_lockstep` step. All ten books pass tiers 1 and 2.
