@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-cbb43b51.js";
+            window.path_to_searchindex_js = "searchindex-9a74101e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-6a6680ac.js"></script>
@@ -245,7 +245,7 @@
 <pre><code class="language-json">{
   "content": {
     "Json": {
-      "pattern": [],
+      "pattern": [[], []],
       "type": "regex"
     }
   },
@@ -253,7 +253,10 @@
   "span": { "start": 0, "end": 0 }
 }
 </code></pre>
-<p>Empty <code>pattern?</code> slot. The <code>Quantified-?</code> carrier with no match becomes <code>[]</code> after the Json conversion.</p>
+<p>The pattern keeps the <code>[first, rest]</code> shape every pattern has (<code>entry_alternation = entry_alternative ("|" alternative)*</code>):
+the first alternative is the empty optional concatenation, <code>[]</code>, and there is no further alternative, <code>[]</code>. Replayed on the
+release probe on 2026-11-04 (<code>PARSER-BOOK-LOCKSTEP.4</code>); this page earlier showed <code>"pattern": []</code>, a shape the parser does
+not emit.</p>
 <h2 id="a-literal-with-escaped-char--a"><a class="header" href="#a-literal-with-escaped-char--a">A literal with escaped char — <code>a\.</code></a></h2>
 <pre><code class="language-json">{
   "content": {

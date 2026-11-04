@@ -1,5 +1,11 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-04 — PARSER-BOOK-LOCKSTEP.4 (`PGEN-PARSER-BOOK-LOCKSTEP-0002`): a worked example is a claim, so replay it against a probe that is current
+
+- **A hand-captured output rots silently.** Three of 58 checkable example blocks showed trees the parser stopped emitting, and one page's walker code read the old shape. No reader could see it, because each page was internally consistent with its own JSON.
+- **Bind only against a probe that embeds the parser on disk.** The release probe lags the generated parser between a regeneration and the next ceremony build. Comparing a probe's `--parser-fingerprint` with the parser file's sha256 tells a stale probe from a stale page; without that, a correctly updated example would fail against an old binary.
+- **Classify the block before parsing the input.** An elided block (`...`, `<target>`) is not a claim about the tree; the first cut parsed inputs first and reported refusals for blocks that made no checkable claim.
+
 ## 2026-11-04 — PARSER-BOOK-LOCKSTEP.2 + .3 (`PGEN-PARSER-BOOK-LOCKSTEP-0001`): what a grammar's raw AST holds that a renderer must not assume away
 
 - **A rule name is not a key.** The raw AST holds one entry per `name := …` STATEMENT; json and rtl_const_expr write a rule as several. Group by name before counting or anchoring: one heading per name, every statement under it.

@@ -76,13 +76,13 @@ Three pieces: `a`, `b`, `*` with `{2,}`. The `*` here is a literal asterisk (the
 
 Two pieces: `a` (no quantifier — `quantifier: []`) and `b` (with typed `{3}` quantifier).
 
-## `\Qa\E{3}` — degenerate single-char (1 piece via atom-fallback)
+## `\Qa\E{3}` — degenerate single-char (1 piece, the quantifier on the character)
 
 ```json
 "pattern": [
   [[
     {
-      "atom": {"type": "atom", "kind": "quoted_literal", "body": ["a"]},
+      "atom": "a",
       "quantifier": {"type": "quantifier", "min": 3, "max": 3, "greediness": []},
       "type": "piece"
     }
@@ -91,7 +91,7 @@ Two pieces: `a` (no quantifier — `quantifier: []`) and `b` (with typed `{3}` q
 ]
 ```
 
-ONE piece. The `piece_quoted_run_quantified` branch requires at least one prefix char BEFORE the trailing char, so for single-char quoted runs it fails and the parser falls through to `piece`'s branch 1 (`atom quantifier?` matching the whole `\Qa\E` as a `quoted_literal` atom). Post-slice-18 the atom is the typed `{type:"atom", kind:"quoted_literal", body:["a"]}` object instead of the pre-slice 3-element `["\\Q", ["a"], "\\E"]` Sequence. Semantically correct: "quantify the only char in `\Qa\E`" is exactly the same as "quantify the whole 1-char block."
+ONE piece, and its atom is the plain character `a`, not a `quoted_literal`. `piece_quoted_run_quantified` fires even for a single-character run: zero inner pieces, and the one character is the trailing `quoted_literal_char` (see below). So the quantifier applies to the character. "Quantify the only char in `\Qa\E`" means the same as "quantify the whole 1-char block", and the tree states it the first way. Replayed on the release probe on 2026-11-04 (`PARSER-BOOK-LOCKSTEP.4`): this page earlier showed a `{type:"atom", kind:"quoted_literal", body:["a"]}` atom here, a shape the parser does not emit for this input.
 
 ## `\Q\E{2}` — empty quoted run with quantifier → REJECT (since `1.1.89`, `REGEX-PCRE2-FIDELITY.3.23`)
 
@@ -145,18 +145,14 @@ piece_quoted_run_quantified
 
 Fires only when:
 1. `\Q` is matched.
-2. At least zero `quoted_run_inner_piece`s (could be zero for the trailing-only-char case... wait, see below).
+2. Zero or more `quoted_run_inner_piece`s (zero for a single-character run).
 3. Exactly one `quoted_literal_char` (the trailing char, distinct from the inner-piece chars).
 4. `\E` is matched.
 5. A `quantifier` is matched.
 
 If any of these fail, the rule fails and the parser tries `piece`'s next branch.
 
-For `\Qa\E{3}`: step 2 matches zero inner pieces (with the negative lookahead `!"\\E"` blocking `a` from matching as inner piece, because the next 2 chars are `\E`); step 3 matches `a` as the trailing char; steps 4-5 match. So the rule actually FIRES even for single-char runs. But — wait, that contradicts the family table above showing `\Qa\E{3}` as 1-piece.
-
-Let me re-check. Actually for single-char input: `quoted_run_inner_piece*` might match zero times, then `quoted_literal_char` matches the single char, then `\E`. The annotation produces `[$2**, {atom: $3, quantifier: $5}]` = `[<empty array>**, {atom: "a", quantifier: {3}}]` = `[{atom: "a", quantifier: {3}}]` — a 1-element array. After concatenation's flatten-spread, that becomes ONE piece. Same result as the atom-fallback path semantically.
-
-So both paths produce the same single-piece output for the degenerate case. The book entry above is correct.
+For `\Qa\E{3}`: step 2 matches zero inner pieces (the negative lookahead `!"\\E"` stops `a` from being an inner piece, because `\E` follows it); step 3 matches `a` as the trailing character; steps 4–5 match. The rule FIRES, and its annotation `[$2**, {type: "piece", atom: $3, quantifier: $5}]` yields `[{type: "piece", atom: "a", quantifier: {3}}]`, which the concatenation spreads into ONE piece: the family table's "1 piece".
 
 ## Why this matters for downstream consumers
 

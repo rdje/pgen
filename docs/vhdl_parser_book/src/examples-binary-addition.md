@@ -65,58 +65,77 @@ dump emits it):
 
 ```json
 {
-  "type": "binop_chain",
   "level": "additive",
-  "sign": [],
   "lhs": {
-    "type": "binop_chain",
     "level": "multiplicative",
-    "rest": [],
     "lhs": {
-      "type": "binop_chain",
       "level": "power",
-      "rest": [],
       "lhs": {
         "kind": "function_call",
-        "name": { "first": [ [], "b" ], "rest": [] },
+        "name": [
+          [
+            [],
+            "b"
+          ]
+        ],
         "params": []
-      }
-    }
+      },
+      "rest": [],
+      "type": "binop_chain"
+    },
+    "rest": [],
+    "type": "binop_chain"
   },
   "rest": [
     [
-      { "kind": "plus" },
       {
-        "type": "binop_chain",
+        "kind": "plus"
+      },
+      {
         "level": "multiplicative",
         "lhs": {
-          "type": "binop_chain",
           "level": "power",
-          "rest": [],
           "lhs": {
             "kind": "function_call",
-            "name": { "first": [ [], "c" ], "rest": [] },
+            "name": [
+              [
+                [],
+                "c"
+              ]
+            ],
             "params": []
-          }
+          },
+          "rest": [],
+          "type": "binop_chain"
         },
         "rest": [
           [
-            { "kind": "mul" },
             {
-              "type": "binop_chain",
+              "kind": "mul"
+            },
+            {
               "level": "power",
-              "rest": [],
               "lhs": {
                 "kind": "function_call",
-                "name": { "first": [ [], "d" ], "rest": [] },
+                "name": [
+                  [
+                    [],
+                    "d"
+                  ]
+                ],
                 "params": []
-              }
+              },
+              "rest": [],
+              "type": "binop_chain"
             }
           ]
-        ]
+        ],
+        "type": "binop_chain"
       }
     ]
-  ]
+  ],
+  "sign": [],
+  "type": "binop_chain"
 }
 ```
 
@@ -180,8 +199,9 @@ fn fold(node: &serde_json::Value) -> String {
     if node["type"] != "binop_chain" {
         // a typed `primary` leaf: dispatch on its `kind`.
         return match node["kind"].as_str() {
-            // bare name -> {kind:"function_call", name:{first:[_,txt],rest:[]}, params:[]}
-            Some("function_call") => node["name"]["first"][1]
+            // bare name -> {kind:"function_call", name:[[_, txt]], params:[]} (a flat list of name parts since
+            // the 1.0.3 list-shape corrections; this walker read the old {first, rest} envelope until 2026-11-04)
+            Some("function_call") => node["name"][0][1]
                 .as_str().unwrap_or("?").to_string(),
             Some("name") => node["body"][1].as_str().unwrap_or("?").to_string(),
             _ => "<primary>".to_string(),

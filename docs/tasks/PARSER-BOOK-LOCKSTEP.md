@@ -3,7 +3,7 @@
 ## Metadata
 
 - Tree ID: `PARSER-BOOK-LOCKSTEP`
-- Status: `active`
+- Status: `done` (all four leaves, 2026-11-04)
 - Roadmap lane: documentation, every per-parser mdBook; a DIRECT DIRECTOR ORDER (2026-11-04)
 - Created: `2026-11-04`
 - Owner: repo-local workflow
@@ -41,7 +41,7 @@ left to discipline: the svpp book's own history shows a hand-written count rotti
 ## Task Tree
 
 - ID: `PARSER-BOOK-LOCKSTEP`
-  Status: `active`
+  Status: `done`
   Children:
   - `.1` ✅ `done` (2026-11-04, `PGEN-SV-CORPUS-GRAD-0476`, the svpp `1.0.10` release commit) — the instrument, and the
     `systemverilog_preprocessor` book in lockstep with its EBNF.
@@ -49,8 +49,9 @@ left to discipline: the svpp book's own history shows a hand-written count rotti
     book-gate wiring, a glossary term, and the present-tense facts audit.
   - `.3` ✅ `done` (2026-11-04, `PGEN-PARSER-BOOK-LOCKSTEP-0001`) — the pre-commit doctrine `PARSER-BOOK-LOCKSTEP` over the
     closed population, registered in `scripts/check_doctrines.sh`, `DOCTRINE_ENFORCEMENT.md` §10 and the platform book.
-  - `.4` `todo` — worked-example replay: every worked example's JSON in every book re-derived on the current release
-    probe; a mismatch is either re-taken or labelled with the release it shows.
+  - `.4` ✅ `done` (2026-11-04, `PGEN-PARSER-BOOK-LOCKSTEP-0002`) — worked-example replay: every worked example's JSON
+    in every book re-derived on the current release probe, the three stale ones re-taken, and the replay is the
+    doctrine's tier 3.
 
 ### `.1` — the instrument, and the svpp book in lockstep (✅ `done` 2026-11-04)
 
@@ -179,9 +180,45 @@ left to discipline: the svpp book's own history shows a hand-written count rotti
 - [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md`, `docs/book/src/the-enforced-doctrines.md`, `docs/book/src/gate-flow.md`,
   `docs/book/src/parser-families.md`, this tree, `docs/TASK_TREE.md`, `CHANGES.md`, `DEVELOPMENT_NOTES.md`, `MEMORY.md`.
 
+### `.4` — worked-example replay (✅ `done` 2026-11-04)
+
+- **The tool** `scripts/replay_book_examples.py` parses each example page's input (a `## Input` block, with the page's own
+  `--profile`, with and without a trailing newline; the regex book's code spans in the heading and the prose above the
+  block) with `rust/target/release/parseability_probe --parse-dump-ast`. It then looks for each published JSON block in the
+  dump: as the envelope, as the typed tree, as any subtree, or, for a `"key": value` fragment, as an object carrying those
+  pairs. A block that elides part of the tree (`...`, a `"..."` key, `<target>`) is counted as abbreviated and never passed.
+  `--require-current-probe` replays a family only when the probe's `--parser-fingerprint` equals the sha256 of
+  `generated/<family>_parser.rs`. The 1.0.9 probe reads all six families NOT EVALUATED, by name.
+- **Measured first, on the `1.0.10` probe** (18 example pages in six books): 107 JSON blocks, 49 elided, 58 checkable. Of
+  those, 55 reproduce and 3 show a tree the parser does not emit:
+  1. regex *Empty regex*: published `"pattern": []`; the parser emits `"pattern": [[], []]`, the `[first, rest]` shape every
+     pattern has.
+  2. regex `\Qa\E{3}`: published a `quoted_literal` atom; the parser emits the plain atom `"a"` with its `{3}`. The page's
+     own derivation reached that shape, then concluded *"the book entry above is correct"*. It is rewritten without the
+     contradiction or the thinking aloud (*"Let me re-check. Actually…"*).
+  3. vhdl *binary addition*: `name` published as `{"first": [[], "b"], "rest": []}`; the parser emits `[[[], "b"]]` (the
+     list-shape corrections). The node is re-taken, and the page's walker, which read `node["name"]["first"][1]`, now reads
+     `node["name"][0][1]`.
+- **The replay is the doctrine's tier 3** (`scripts/check_parser_book_lockstep.sh`): an example that DIFFERS breaches; a
+  stale probe or no probe is NOT EVALUATED, by name. RED: the vhdl node's old `{first, rest}` restored → `REPLAY-EXAMPLES:
+  DIFFERS=1`, the doctrine rc 1 with the examples message alone; restored → rc 0.
+
+#### Acceptance Checklist (`.4`)
+
+- [x] **ROOT CAUSE (WHY + WHERE)** — WHERE: three example pages. WHY: a worked example is captured once by hand, and no
+  instrument replays it; each of the three was captured before a shape change (the vhdl one before the `1.0.3` list-shape
+  corrections) and never re-taken. Diagnosed by `--parse-dump-ast` on each page's input, the subtree diff naming the field
+  (`.lhs.lhs.lhs.name`: published `{"first": …}`, parsed `[[…]]`).
+- [x] **FIX** — the three blocks re-taken from the probe, their prose and the vhdl walker corrected; the replay tool; tier 3.
+- [x] **ADDRESSED (verified)** — `REPLAY-EXAMPLES: abbreviated=49 reproduces=58`, 0 DIFFERS; the RED arm above.
+- [x] **NO REGRESSION** — the 55 blocks that reproduced before the fixes still reproduce (the svpp single-define example
+  byte-identical as in `.1`); every grammar-reference page OK tiers 1+2; the doctrine chapter equals a fresh derivation.
+- [x] **LOCKSTEP** — the regex and vhdl pages and HTML, `DOCTRINE_ENFORCEMENT.md`, the registry row, the doctrine chapter,
+  this tree, `docs/TASK_TREE.md`, `CHANGES.md`, `DEVELOPMENT_NOTES.md`, `MEMORY.md`.
+
 ## Current Frontier
 
-`.4`: worked-example replay over every book.
+None open. A follow-up worth its own leaf: the 49 elided example blocks are not machine-checkable; writing them in full, or as checkable fragments, would bring them under tier 3.
 
 ## Decisions
 
@@ -204,6 +241,7 @@ left to discipline: the svpp book's own history shows a hand-written count rotti
 | `2026-11-04` | `.1` | `--check` OK tiers 1+2 (224 rules); RED arms BREACHED / STALE / REFUSED / tier-2 NOT EVALUATED; self-test 10/10; the svpp book gate passes with the new step; the single-define example byte-identical on the 1.0.10 probe |
 | `2026-11-04` | `.2` | ten pages OK tiers 1+2; three producer defects found by the first derivation, fixed; self-test 12/12; the vhdl book four releases behind, corrected |
 | `2026-11-04` | `.3` | the doctrine GREEN (1.06 s), RED on a stale page and on a missing page, restored GREEN |
+| `2026-11-04` | `.4` | 58 checkable example blocks: 55 reproduced, 3 re-taken, then 58 / 58; 49 elided counted; tier 3 RED on a restored stale node |
 
 ## Commit Log
 
@@ -211,8 +249,10 @@ left to discipline: the svpp book's own history shows a hand-written count rotti
 |---|---|---|---|
 | `2026-11-04` | `PGEN-SV-CORPUS-GRAD-0476` | `.1` | the instrument + the svpp book in lockstep, in the svpp `1.0.10` release commit |
 | `2026-11-04` | `PGEN-PARSER-BOOK-LOCKSTEP-0001` | `.2` `.3` | the nine other books, the producer's three fixes, the vhdl audit, the doctrine |
+| `2026-11-04` | `PGEN-PARSER-BOOK-LOCKSTEP-0002` | `.4` | worked-example replay; three stale examples re-taken; the doctrine's tier 3 |
 
 ## Changelog
 
 - `2026-11-04`: tree created on the director's order; `.1` done in the svpp `1.0.10` release commit; `.2` – `.4` opened.
 - `2026-11-04`: `.2` and `.3` done (`PGEN-PARSER-BOOK-LOCKSTEP-0001`); `.4` the frontier.
+- `2026-11-04`: `.4` done (`PGEN-PARSER-BOOK-LOCKSTEP-0002`); the tree's leaves are all done.

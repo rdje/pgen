@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-cbb43b51.js";
+            window.path_to_searchindex_js = "searchindex-9a74101e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-6a6680ac.js"></script>
@@ -250,11 +250,11 @@
 ]
 </code></pre>
 <p>Two pieces: <code>a</code> (no quantifier — <code>quantifier: []</code>) and <code>b</code> (with typed <code>{3}</code> quantifier).</p>
-<h2 id="qae3--degenerate-single-char-1-piece-via-atom-fallback"><a class="header" href="#qae3--degenerate-single-char-1-piece-via-atom-fallback"><code>\Qa\E{3}</code> — degenerate single-char (1 piece via atom-fallback)</a></h2>
+<h2 id="qae3--degenerate-single-char-1-piece-the-quantifier-on-the-character"><a class="header" href="#qae3--degenerate-single-char-1-piece-the-quantifier-on-the-character"><code>\Qa\E{3}</code> — degenerate single-char (1 piece, the quantifier on the character)</a></h2>
 <pre><code class="language-json">"pattern": [
   [[
     {
-      "atom": {"type": "atom", "kind": "quoted_literal", "body": ["a"]},
+      "atom": "a",
       "quantifier": {"type": "quantifier", "min": 3, "max": 3, "greediness": []},
       "type": "piece"
     }
@@ -262,7 +262,7 @@
   []
 ]
 </code></pre>
-<p>ONE piece. The <code>piece_quoted_run_quantified</code> branch requires at least one prefix char BEFORE the trailing char, so for single-char quoted runs it fails and the parser falls through to <code>piece</code>’s branch 1 (<code>atom quantifier?</code> matching the whole <code>\Qa\E</code> as a <code>quoted_literal</code> atom). Post-slice-18 the atom is the typed <code>{type:"atom", kind:"quoted_literal", body:["a"]}</code> object instead of the pre-slice 3-element <code>["\\Q", ["a"], "\\E"]</code> Sequence. Semantically correct: “quantify the only char in <code>\Qa\E</code>” is exactly the same as “quantify the whole 1-char block.”</p>
+<p>ONE piece, and its atom is the plain character <code>a</code>, not a <code>quoted_literal</code>. <code>piece_quoted_run_quantified</code> fires even for a single-character run: zero inner pieces, and the one character is the trailing <code>quoted_literal_char</code> (see below). So the quantifier applies to the character. “Quantify the only char in <code>\Qa\E</code>” means the same as “quantify the whole 1-char block”, and the tree states it the first way. Replayed on the release probe on 2026-11-04 (<code>PARSER-BOOK-LOCKSTEP.4</code>): this page earlier showed a <code>{type:"atom", kind:"quoted_literal", body:["a"]}</code> atom here, a shape the parser does not emit for this input.</p>
 <h2 id="qe2--empty-quoted-run-with-quantifier--reject-since-1189-regex-pcre2-fidelity323"><a class="header" href="#qe2--empty-quoted-run-with-quantifier--reject-since-1189-regex-pcre2-fidelity323"><code>\Q\E{2}</code> — empty quoted run with quantifier → REJECT (since <code>1.1.89</code>, <code>REGEX-PCRE2-FIDELITY.3.23</code>)</a></h2>
 <p><code>\Q\E{2}</code> (and <code>\Q\E*</code>, <code>\Q\E+</code>, <code>\Q\E?</code>, <code>\Q\E{2,}</code>, <code>\Q\E{,2}</code>) <strong>REJECT</strong> — <code>pcre2test</code> 10.47 errs 109 “quantifier does not follow a repeatable item” (an empty quoted literal is zero-width, exactly like a stray <code>\E</code>, and zero-width is unrepeatable).</p>
 <p>⚠️ Corrected in release <code>1.1.89</code>. Before <code>1.1.89</code>, PGEN wrongly ACCEPTED <code>\Q\E{2}</code> (parsing empty <code>\Q\E</code> as one quantifiable <code>quoted_literal</code> atom and emitting <code>{"atom":{"kind":"quoted_literal","body":[]}, "quantifier":{min:2,max:2}}</code>) — an accepts-invalid divergence. This prose earlier claimed PCRE2 “matches the empty string twice”; that was wrong — <code>pcre2test</code> rejects it. Empty <code>\Q\E</code> is now the non-quantifiable <code>empty_quoted_literal</code> <code>zero_width</code> (see <a href="rules-piece.html#zero_width--the-transparent-stray-e-and-empty-qe">piece</a>), so the standalone-branch <code>!quantifier</code> lookahead fails and no other branch matches ⇒ REJECT. A bare <code>\Q\E</code> (no quantifier) still accepts, byte-unchanged. A quantifier absorbs THROUGH an empty <code>\Q\E</code> onto a preceding atom: <code>a\Q\E*</code> = <code>a*</code>.</p>
@@ -301,15 +301,13 @@
 <p>Fires only when:</p>
 <ol>
 <li><code>\Q</code> is matched.</li>
-<li>At least zero <code>quoted_run_inner_piece</code>s (could be zero for the trailing-only-char case… wait, see below).</li>
+<li>Zero or more <code>quoted_run_inner_piece</code>s (zero for a single-character run).</li>
 <li>Exactly one <code>quoted_literal_char</code> (the trailing char, distinct from the inner-piece chars).</li>
 <li><code>\E</code> is matched.</li>
 <li>A <code>quantifier</code> is matched.</li>
 </ol>
 <p>If any of these fail, the rule fails and the parser tries <code>piece</code>’s next branch.</p>
-<p>For <code>\Qa\E{3}</code>: step 2 matches zero inner pieces (with the negative lookahead <code>!"\\E"</code> blocking <code>a</code> from matching as inner piece, because the next 2 chars are <code>\E</code>); step 3 matches <code>a</code> as the trailing char; steps 4-5 match. So the rule actually FIRES even for single-char runs. But — wait, that contradicts the family table above showing <code>\Qa\E{3}</code> as 1-piece.</p>
-<p>Let me re-check. Actually for single-char input: <code>quoted_run_inner_piece*</code> might match zero times, then <code>quoted_literal_char</code> matches the single char, then <code>\E</code>. The annotation produces <code>[$2**, {atom: $3, quantifier: $5}]</code> = <code>[&lt;empty array&gt;**, {atom: "a", quantifier: {3}}]</code> = <code>[{atom: "a", quantifier: {3}}]</code> — a 1-element array. After concatenation’s flatten-spread, that becomes ONE piece. Same result as the atom-fallback path semantically.</p>
-<p>So both paths produce the same single-piece output for the degenerate case. The book entry above is correct.</p>
+<p>For <code>\Qa\E{3}</code>: step 2 matches zero inner pieces (the negative lookahead <code>!"\\E"</code> stops <code>a</code> from being an inner piece, because <code>\E</code> follows it); step 3 matches <code>a</code> as the trailing character; steps 4–5 match. The rule FIRES, and its annotation <code>[$2**, {type: "piece", atom: $3, quantifier: $5}]</code> yields <code>[{type: "piece", atom: "a", quantifier: {3}}]</code>, which the concatenation spreads into ONE piece: the family table’s “1 piece”.</p>
 <h2 id="why-this-matters-for-downstream-consumers"><a class="header" href="#why-this-matters-for-downstream-consumers">Why this matters for downstream consumers</a></h2>
 <p>The PGEN-RGX-0074 fix means downstream consumers like RGX get the <strong>correct</strong> PCRE2-equivalent piece structure for free — they don’t need to know about <code>\Q...\E</code> semantics or implement special “split last char” logic. They just walk the flat piece array under concatenation, where each piece is a normal independent literal-or-quantified-literal.</p>
 <p>Pre-fix, RGX would have had to either:</p>

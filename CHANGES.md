@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-11-04 - PGEN-PARSER-BOOK-LOCKSTEP-0002 (leaf PARSER-BOOK-LOCKSTEP.4 DONE — every worked example in every book replayed on the release probe; three stale examples re-taken; the replay is the doctrine's tier 3; the tree done)
+
+- `scripts/replay_book_examples.py`: each example page's input is parsed with the release probe, and each published JSON block is looked up in the dump (envelope, typed tree, any subtree, a key-value fragment). An elided block is counted, never passed. With `--require-current-probe` a stale probe's family is NOT EVALUATED, by name.
+- **Measured first** (18 pages, six books): 107 blocks, 49 elided, 58 checkable, of which 55 reproduced. The three that did not: the regex empty pattern (`[]` → `[[], []]`); the regex `\Qa\E{3}` (a `quoted_literal` atom → the plain `"a"`, the page's self-contradicting derivation rewritten); the vhdl binary addition (`name` in the old `{first, rest}` envelope → the flat list, and its walker's `node["name"]["first"][1]` → `node["name"][0][1]`). After: 58 / 58.
+- **The doctrine's tier 3**: `check_parser_book_lockstep.sh` runs the replay. RED on a restored stale node (rc 1, the examples message alone), GREEN after. ~3 s in all.
+
 ## 2026-11-04 - PGEN-OPS-MEMSAFE-0028 (leaf OPS-MEMSAFE.5 recurring — the deferred `cargo sweep --time 1` of the 2026-11-03 pass, run once the svpp `1.0.10` build chain was done: 17,643 MB freed; docs only)
 
 - `rust/target/` 256,288 → 238,645 MB; cargo's artifacts older than a day only; the pinned probes the same bytes; the ceremony snapshot verifies after a `restore` of the re-uplifted debug `ast_pipeline`. The next full pass is due after 2026-11-04 23:24.

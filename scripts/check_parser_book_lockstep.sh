@@ -31,12 +31,31 @@ for f in $fams; do
   bash "$R" "$f" --check; rc=$?
   [ "$rc" -gt "$worst" ] && worst=$rc
 done
-if [ "$worst" -eq 0 ]; then
-  echo "$TAG: OK — all $n per-parser books carry a Grammar Reference describing their grammar's current bytes"
-elif [ "$worst" -eq 1 ]; then
-  echo "$TAG: BREACHED (1) — a book does not describe its grammar (above); re-derive with: bash $R FAMILY --write" >&2
+# TIER 3 (PARSER-BOOK-LOCKSTEP.4): every worked example's JSON, replayed on the release probe, for each family whose
+# probe embeds the generated parser on disk (a stale probe's family is NOT EVALUATED, by name — never a pass, never a
+# false failure); no probe at all is NOT EVALUATED too. A block that DIFFERS shows a tree the parser no longer emits.
+ex_line=""; ex_breach=0
+if [ -x rust/target/release/parseability_probe ]; then
+  ex_out="$(python3 -I scripts/replay_book_examples.py --require-current-probe 2>&1)"; ex_rc=$?
+  ex_line="$(printf '%s\n' "$ex_out" | grep -E '^REPLAY-EXAMPLES' | tail -1)"
+  if [ "$ex_rc" -eq 1 ]; then
+    printf '%s\n' "$ex_out" | grep -E 'DIFFERS' >&2
+    echo "$TAG: BREACHED (1) — a worked example shows a tree the parser no longer emits (above): re-take it from the probe" >&2
+    ex_breach=1
+  elif [ "$ex_rc" -ne 0 ]; then
+    ex_line="worked examples NOT EVALUATED (replay rc $ex_rc)"
+  fi
 else
-  echo "$TAG: FAILED (2 → 1) — a book has no Grammar Reference page or block (above)" >&2
-  worst=1
+  ex_line="worked examples NOT EVALUATED (no rust/target/release/parseability_probe)"
 fi
-exit "$worst"
+# the verdict: each failing tier names its own cause (the examples tier printed its own line above)
+if [ "$worst" -eq 0 ] && [ "$ex_breach" -eq 0 ]; then
+  echo "$TAG: OK — all $n per-parser books carry a Grammar Reference describing their grammar's current bytes; $ex_line"
+  exit 0
+fi
+if [ "$worst" -eq 1 ]; then
+  echo "$TAG: BREACHED (1) — a book does not describe its grammar (above); re-derive with: bash $R FAMILY --write" >&2
+elif [ "$worst" -ge 2 ]; then
+  echo "$TAG: FAILED (2 → 1) — a book has no Grammar Reference page or block (above)" >&2
+fi
+exit 1

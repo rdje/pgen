@@ -80,7 +80,7 @@ Three pieces. The `.` piece's atom is `"."` — the `dot` rule's `Terminal(".")`
 {
   "content": {
     "Json": {
-      "pattern": [],
+      "pattern": [[], []],
       "type": "regex"
     }
   },
@@ -89,7 +89,10 @@ Three pieces. The `.` piece's atom is `"."` — the `dot` rule's `Terminal(".")`
 }
 ```
 
-Empty `pattern?` slot. The `Quantified-?` carrier with no match becomes `[]` after the Json conversion.
+The pattern keeps the `[first, rest]` shape every pattern has (`entry_alternation = entry_alternative ("|" alternative)*`):
+the first alternative is the empty optional concatenation, `[]`, and there is no further alternative, `[]`. Replayed on the
+release probe on 2026-11-04 (`PARSER-BOOK-LOCKSTEP.4`); this page earlier showed `"pattern": []`, a shape the parser does
+not emit.
 
 ## A literal with escaped char — `a\.`
 

@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-0128a7e5.js";
+            window.path_to_searchindex_js = "searchindex-939aff4d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-67855521.js"></script>
@@ -3792,58 +3792,77 @@ wrappers (unwrap to <code>lhs</code>). The operators appear at the <code>additiv
 levels. This is the <strong>real captured shape</strong> (key-sorted, as the canonical
 dump emits it):</p>
 <pre><code class="language-json">{
-  "type": "binop_chain",
   "level": "additive",
-  "sign": [],
   "lhs": {
-    "type": "binop_chain",
     "level": "multiplicative",
-    "rest": [],
     "lhs": {
-      "type": "binop_chain",
       "level": "power",
-      "rest": [],
       "lhs": {
         "kind": "function_call",
-        "name": { "first": [ [], "b" ], "rest": [] },
+        "name": [
+          [
+            [],
+            "b"
+          ]
+        ],
         "params": []
-      }
-    }
+      },
+      "rest": [],
+      "type": "binop_chain"
+    },
+    "rest": [],
+    "type": "binop_chain"
   },
   "rest": [
     [
-      { "kind": "plus" },
       {
-        "type": "binop_chain",
+        "kind": "plus"
+      },
+      {
         "level": "multiplicative",
         "lhs": {
-          "type": "binop_chain",
           "level": "power",
-          "rest": [],
           "lhs": {
             "kind": "function_call",
-            "name": { "first": [ [], "c" ], "rest": [] },
+            "name": [
+              [
+                [],
+                "c"
+              ]
+            ],
             "params": []
-          }
+          },
+          "rest": [],
+          "type": "binop_chain"
         },
         "rest": [
           [
-            { "kind": "mul" },
             {
-              "type": "binop_chain",
+              "kind": "mul"
+            },
+            {
               "level": "power",
-              "rest": [],
               "lhs": {
                 "kind": "function_call",
-                "name": { "first": [ [], "d" ], "rest": [] },
+                "name": [
+                  [
+                    [],
+                    "d"
+                  ]
+                ],
                 "params": []
-              }
+              },
+              "rest": [],
+              "type": "binop_chain"
             }
           ]
-        ]
+        ],
+        "type": "binop_chain"
       }
     ]
-  ]
+  ],
+  "sign": [],
+  "type": "binop_chain"
 }
 </code></pre>
 <p>(<code>b</code> / <code>c</code> / <code>d</code> are bare names; VHDL’s <code>primary</code> resolves a name with
@@ -3902,8 +3921,9 @@ fn fold(node: &amp;serde_json::Value) -&gt; String {
     if node["type"] != "binop_chain" {
         // a typed `primary` leaf: dispatch on its `kind`.
         return match node["kind"].as_str() {
-            // bare name -&gt; {kind:"function_call", name:{first:[_,txt],rest:[]}, params:[]}
-            Some("function_call") =&gt; node["name"]["first"][1]
+            // bare name -&gt; {kind:"function_call", name:[[_, txt]], params:[]} (a flat list of name parts since
+            // the 1.0.3 list-shape corrections; this walker read the old {first, rest} envelope until 2026-11-04)
+            Some("function_call") =&gt; node["name"][0][1]
                 .as_str().unwrap_or("?").to_string(),
             Some("name") =&gt; node["body"][1].as_str().unwrap_or("?").to_string(),
             _ =&gt; "&lt;primary&gt;".to_string(),
