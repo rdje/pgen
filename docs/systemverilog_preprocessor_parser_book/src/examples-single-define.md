@@ -171,9 +171,11 @@ groups them readably; the JSON *value* is identical.)
     - **`fragments[0]: { "kind": "text", "body": [ [ " " ], "1" ] }`** —
       the `macro_body_fragment` `"text"` branch
       (`macro_body_text -> {kind: "text", body: $1}`). `macro_body_fragment`
-      is a 9-kind dispatcher (`token_paste`, `stringize`,
+      was a 9-kind dispatcher at `1.0.3` (`token_paste`, `stringize`,
       `macro_reference`, `text`, `lparen`, `rparen`, `comma`, `question`,
-      `colon`); only `"macro_reference"` and `"text"` carry a `body`. Its
+      `colon`) and has 12 kinds at `1.0.10` (adding `line_continuation`,
+      `escaped_quote`, `directive`; see the
+      [Grammar Reference](grammar-reference.md#macro_body_fragment)); only `"macro_reference"` and `"text"` carry a `body`. Its
       `body` is the un-annotated `macro_body_text` envelope
       `[ [ " " ], "1" ]` — same `[ <trivia-prefix>, "<text>" ]` shape as
       `name`; the replacement text `"1"` is at index `[1]`.

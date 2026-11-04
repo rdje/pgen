@@ -34,6 +34,8 @@ Each per-parser book is paired with the matching downstream **integration contra
 `rust/test_data/ast_shape_contract/`. The per-family sections below link the relevant book again next to
 that family's primary sources.
 
+**Each book is held in lockstep with its grammar (`PARSER-BOOK-LOCKSTEP`, the director's order of 2026-11-04).** A book's *Grammar Reference* chapter is GENERATED from the grammar's raw AST — the input the code generator reads — by `scripts/report_grammar_reference.sh`. It lists every rule, the profiles each rule is live under, the rules that reference it, whether it emits a typed shape, and every AST `type` / `kind` value with the rules that emit it. The book gate checks the chapter in two tiers. Tier 1 needs no binary: the sha256 of the grammar bytes the chapter names must equal the file's, so a grammar edit cannot be committed without its book. Tier 2 runs when the debug `ast_pipeline` is present: a fresh derivation must equal what is published. The `systemverilog_preprocessor` book carries it since release `1.0.10` (224 rules); the other nine books follow in `PARSER-BOOK-LOCKSTEP.2`. Measured on 2026-11-04, before the chapter existed, only the `json` and `rtl_const_expr` books named every rule of their grammar, and the SystemVerilog book left 708 of 1,721 rules unnamed.
+
 ## Mature Or Near-Mature Families
 
 ### Regex

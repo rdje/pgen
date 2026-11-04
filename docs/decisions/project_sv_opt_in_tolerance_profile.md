@@ -223,7 +223,9 @@ rules=1: tolerated_formal_newline)`, on the tracked grammar `tolerant-only rules
    stays `1.0.9`'s.
 6. **The books, the contract and this record's list change in the release commit** ("five" becomes "six"; the
    preprocessor book's profile table and the preprocessor contract's row stop saying *"no directive is tolerated beyond
-   1800-2023"*); until then those surfaces carry a dated forward note, written with this addendum.
+   1800-2023"*); until then those surfaces carry a dated forward note, written with this addendum. ✅ DONE in release
+   `1.0.10` (PGEN-SV-CORPUS-GRAD-0476, 2026-11-04; ledger `SVPP-0016`): every check above measured — the strict censuses: 0 transitions and 0 moved trees in each reading, read like for like: 16,248, 16,241 and 2,887 accepted files byte-identical, every rejection table byte-identical;
+   the bank: 141 cases — 85 accept, 56 reject, 27 under a named profile, 0 failures — the three new cases among them; the eight rows: 4 pass (`cip_base_pkg.sv`, `dimensions.v`, `t_array_pattern_concat.v`, `t_property_until.v`) and 4 fail at the stage's own positions (`cip_base_vseq.sv:21:47`, `cip_base_vseq__tl_errors.svh:32:64`, `cip_tl_seq_item.sv:6:42` reached from `cip_seq_list.sv`, `t_preproc_def09.v:12:1`), the stage and the tree agreeing on all eight, while under `sv_2023` the tree refuses all eight by §22.2.
 
 **What this does not do.** It does not open the list to "what a file needs": the backslash-continued list and the split
 directives were candidates by the same measurement and are refused on the tools' disagreement and the corpus's silence;

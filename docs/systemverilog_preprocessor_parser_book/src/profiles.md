@@ -10,11 +10,30 @@ on every directive, and the parser no longer pretends they do.
 |---|---|---|
 | `sv_2017` (**the default**) | IEEE 1800-2017 clause 22 | `2017`, `ieee1800-2017`, `ieee_1800_2017` |
 | `sv_2023` | IEEE 1800-2023 clause 22 | `2023`, `ieee1800-2023`, `ieee_1800_2023` |
-| `sv_2023_tolerant` | as `sv_2023` (the SystemVerilog family's opt-in tolerant profile; in `1.0.9` no directive is tolerated beyond 1800-2023 — decided 2026-10-26 and shipping in `1.0.10`: a `` `define ``'s formal argument list continued over physical lines, the family's sixth tolerated spelling; `sv_2023` keeps refusing it by §22.2) | — |
+| `sv_2023_tolerant` | as `sv_2023` plus ONE tolerated spelling since `1.0.10` — a `` `define ``'s formal argument list continued over physical lines, no backslash (the SystemVerilog family's sixth tolerated spelling and its first in this grammar, `docs/decisions/project_sv_opt_in_tolerance_profile.md`; `sv_2023` keeps refusing it by §22.2 and names this profile) | — |
 | `verilog_2005` | IEEE 1364-2005 clause 19 | `1364-2005`, `ieee1364-2005`, `ieee_1364_2005` |
 
 These are the SystemVerilog family's profile names, so the profile you hand the SystemVerilog parser is the one you
 hand this one. An unspecified profile reads IEEE 1800-2017, as the expansion stage's unprofiled reading does.
+
+### The one tolerated spelling (`1.0.10`)
+
+A `` `define ``'s formal argument list may continue over physical lines with no backslash:
+
+```systemverilog
+`define CHECK(a,
+              b) if (a) b
+```
+
+`sv_2017` and `verilog_2005` read it (their clause 22 has no one-line sentence); `sv_2023` refuses it at the newline,
+naming IEEE 1800-2023 §22.2 (*"Unless specified below as supporting multiple lines, compiler directives shall be all on one line"*) and this profile; `sv_2023_tolerant` reads it through ONE gated rule,
+`tolerated_formal_newline`, inside the formal list's white space and nowhere else. The list is CLOSED: a formal list
+continued by a backslash and a directive split over lines stay refused under both 2023 profiles, and a comment inside
+the list is refused everywhere (the charter record's 2026-10-26 addendum rules on each; the bank's pair
+`acc_formals_multiline_tolerant.sv` / `rej_formals_backslash_tolerant.sv`, with `rej_formals_comment_tolerant.sv`). The
+SystemVerilog family's five earlier tolerated spellings are the SystemVerilog grammar's ([the SV book's pipeline
+chapter](../../systemverilog_parser_book/src/preprocess-parse-pipeline.md)); the doctrine `SV-TOLERANT-PROFILE-SUPERSET`
+reads BOTH grammars and refuses a tolerated rule under any other name.
 
 ```bash
 # the default reading (IEEE 1800-2017)

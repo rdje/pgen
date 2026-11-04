@@ -35,10 +35,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e9e9e235.js";
+            window.path_to_searchindex_js = "searchindex-f2ab0f39.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c629bd36.js"></script>
+        <script src="toc-d3bdd3f2.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -201,6 +201,29 @@
 <p>The main SystemVerilog parser’s changelog index is long because its return-annotation campaign landed rule-by-rule across 115 slices, each bumping the schema version and getting its own row. <strong>The sv_preprocessor parser is different: it has a small, line-oriented directive grammar that was typed in a single comprehensive slice — SVPP-Slice-1 — plus a follow-up correctness fix (<code>SVPP-0001</code>, release <code>1.0.2</code> / schema <code>2</code>), a POST-SV-AUDIT Category-A shape correction (<code>macro_formals</code>, release <code>1.0.3</code> / schema <code>3</code>), a schema-neutral macro-comment correctness fix (<code>SVPP-0002</code>, release <code>1.0.4</code>, schema <strong>stays</strong> <code>3</code>), the <code>condition_text -&gt; $text</code> annotation (release <code>1.0.5</code> / schema <code>4</code>, <code>GRAMMAR-WELLFORMED.H.5.1.3.2</code>), and a schema-neutral condition-comment correctness fix (<code>SVPP-0003</code>, release <code>1.0.6</code>, schema <strong>stays</strong> <code>4</code>, <code>GRAMMAR-WELLFORMED.H.5.5</code>), so the sv_preprocessor schema timeline has a short list of entries (<code>SVPP-0002</code>/<code>1.0.4</code> and <code>SVPP-0003</code>/<code>1.0.6</code> are release bumps with no new schema row — schema <code>3</code> spans <code>1.0.3</code>–<code>1.0.4</code>, schema <code>4</code> spans <code>1.0.5</code>–<code>1.0.6</code>).</strong> This is the intended state, not an incomplete index. Subsequent shape-affecting slices, if any, will each add a contract Highlights section, a <a href="schema-versioning.html">Schema Versioning</a> row, and an entry below.</p>
 <h2 id="releases-relevant-to-this-book"><a class="header" href="#releases-relevant-to-this-book">Releases relevant to this book</a></h2>
 <p>This book is <strong>live</strong> and tracks current main HEAD. The schema entries below mirror the “Schema Versioning” table in <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code>; the contract is authoritative for the live state. The newest release (<code>1.0.6</code>, <code>SVPP-0003</code>) is schema-neutral — it shares schema <code>4</code> with <code>1.0.5</code> (no new schema row), recorded as the <code>1.0.6</code> addendum to the schema-<code>4</code> entry; <code>1.0.5</code> was the release that bumped the AST-dump schema to <code>4</code>.</p>
+<h3 id="release-1010--the-systemverilog-familys-sixth-tolerated-spelling-under-sv_2023_tolerant-alone-ast-dump-schema-7-unchanged-112-annotations--60-rules"><a class="header" href="#release-1010--the-systemverilog-familys-sixth-tolerated-spelling-under-sv_2023_tolerant-alone-ast-dump-schema-7-unchanged-112-annotations--60-rules">Release 1.0.10 — the SystemVerilog family’s sixth tolerated spelling, under <code>sv_2023_tolerant</code> alone (AST-dump schema <code>7</code> unchanged; 112 annotations / 60 rules)</a></h3>
+<p>Landed 2026-11-04 (PGEN-SV-CORPUS-GRAD-0476, leaf <code>SV-CORPUS-GRAD.13c.2v.22</code>; decided 2026-10-26 by a call the director delegated —
+the 2026-10-26 addendum of <code>docs/decisions/project_sv_opt_in_tolerance_profile.md</code>).</p>
+<ul>
+<li><strong>Release:</strong> parser release <code>1.0.10</code>, contract <code>1.0.10</code>. <strong>AST-dump schema: <code>7</code></strong> (unchanged — a layout rule, no AST kind).</li>
+<li><strong>New — ONE tolerated spelling, under <code>sv_2023_tolerant</code> only:</strong> a <code>`define</code>’s formal argument list continued over
+physical lines with no backslash (<code>tolerated_formal_newline</code>, an alternative of <code>formal_ws</code>). IEEE 1800-2023 §22.2 puts a
+directive on one line, so <code>sv_2023</code> keeps refusing it and names this profile; IEEE 1800-2017 has no such sentence, so
+<code>sv_2017</code> read it already; Verilator and Icarus accept it; OpenTitan’s CIP header writes it. See <a href="profiles.html">Editions and
+Profiles</a>, <em>The one tolerated spelling</em>.</li>
+<li><strong>Unchanged — the strict profiles:</strong> the corpus census against <code>1.0.9</code> moved no <code>sv_2017</code> / <code>sv_2023</code> / <code>verilog_2005</code>
+row (0 transitions and 0 moved trees in each reading, read like for like: 16,248, 16,241 and 2,887 accepted files byte-identical, every rejection table byte-identical); the bank reads 141 cases — 85 accept, 56 reject, 27 under a named profile, 0 failures — the three new cases among them; the doctrine <code>SV-TOLERANT-PROFILE-SUPERSET</code> now reads both of the family’s grammars.</li>
+<li><strong>The expander’s reading:</strong> the tree reading of the corpus under <code>sv_2023_tolerant</code> returns the eight rows the spelling had
+refused under <code>1.0.9</code> — 4 pass (<code>cip_base_pkg.sv</code>, <code>dimensions.v</code>, <code>t_array_pattern_concat.v</code>, <code>t_property_until.v</code>) and 4 fail at the stage’s own positions (<code>cip_base_vseq.sv:21:47</code>, <code>cip_base_vseq__tl_errors.svh:32:64</code>, <code>cip_tl_seq_item.sv:6:42</code> reached from <code>cip_seq_list.sv</code>, <code>t_preproc_def09.v:12:1</code>), the stage and the tree agreeing on all eight, while under <code>sv_2023</code> the tree refuses all eight by §22.2.</li>
+<li><strong>Not admitted:</strong> a formal list continued by a backslash, a directive split over lines, a comment inside the list.</li>
+<li><strong>Ledger:</strong> <code>SVPP-0016</code>.</li>
+<li><strong>This book, in lockstep with the grammar</strong> (<code>PARSER-BOOK-LOCKSTEP.1</code>, the director’s order of 2026-11-04): a new
+chapter, <a href="grammar-reference.html">Grammar Reference</a>, is GENERATED from the grammar’s raw AST. It covers every one of the 224 rules,
+with its profiles, the rules that reference it, its typed or default shape, and every AST <code>type</code> / <code>kind</code> value with the
+rules that emit it. The book gate holds it to the grammar’s bytes. Twenty-four present-tense facts that two releases had
+left behind were corrected: the release and schema identity, the annotation counts (112 across 60 rules), the three
+<code>return_array</code>s, <code>macro_body_fragment</code>’s 12 kinds, and the four profiles where <em>Top-Level Rules</em> still named one.</li>
+</ul>
 <h3 id="release-109--per-edition-profiles-lexed-text-directives-anywhere-on-a-line-five-corrected-trees-ast-dump-schema-6--7-112-annotations--60-rules"><a class="header" href="#release-109--per-edition-profiles-lexed-text-directives-anywhere-on-a-line-five-corrected-trees-ast-dump-schema-6--7-112-annotations--60-rules">Release 1.0.9 — per-edition profiles, lexed text, directives anywhere on a line, five corrected trees (AST-dump schema <code>6</code> → <code>7</code>; 112 annotations / 60 rules)</a></h3>
 <p>Landed 2026-10-18 (<code>PGEN-SV-CORPUS-GRAD-0464</code>, leaves <code>SV-CORPUS-GRAD.13c.2v.8</code> – <code>.16</code>), the release the director
 ordered on 2026-10-18 (<code>docs/decisions/feedback_every_parser_meets_its_full_requirements_no_documented_limits.md</code>).</p>

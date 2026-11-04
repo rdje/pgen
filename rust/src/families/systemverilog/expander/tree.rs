@@ -928,6 +928,8 @@ fn directive_clause(
         return Ok(());
     };
     let profile = state.config.parse_profile.as_deref();
+    // the opt-in tolerance profile: 1800-2023's directives plus the family's closed list of tolerated spellings
+    let tolerant = profile == Some("sv_2023_tolerant");
     let line_text = trimmed.trim_end_matches(['\r', '\n']);
     let invalid = |kind: RefusalKind, clause: String| -> anyhow::Error {
         refusal(
@@ -1095,20 +1097,23 @@ fn directive_clause(
             RefusalKind::Other,
             "IEEE 1800-2017 / 1800-2023 §22.5.2 Syntax 22-3: `undef text_macro_identifier".to_string(),
         )),
-        "define" if lrm_2023 && define_formal_list_unclosed(line_text) => {
+        "define" if lrm_2023 && !tolerant && define_formal_list_unclosed(line_text) => {
             // `.9.3`(d) part 3 (ii): the grammar refuses a formal list that continues past the line under
             // the 2023 profiles — §22.2 above, and §22.5.1 lets the MACRO TEXT alone continue ("the
             // newline character shall be immediately preceded by a backslash") and says nothing of the
             // list; the stage's define reader joins the lines under every edition (`.5`(a)). Eight corpus
             // rows write the form (OpenTitan `cip_base_vseq__tl_errors.svh:8`, sv2v `dimensions.v:13`,
             // verilator `t_array_pattern_concat.v:8`, `t_property_until.v:8`, `t_preproc_def09.v:61`, …);
-            // whether `sv_2023_tolerant` admits it is the director's open question.
+            // `sv_2023_tolerant` admits it since svpp release 1.0.10 — the family's sixth tolerated spelling,
+            // decided 2026-10-26 (`PGEN-SV-CORPUS-GRAD-0474`): the grammar's `tolerated_formal_newline` reads
+            // the list under that profile, so this arm is the strict profile's alone.
             Err(invalid(
                 RefusalKind::DefineMalformed,
                 "the formal argument list continues on the next line — IEEE 1800-2023 §22.2: \"Unless specified below as \
                  supporting multiple lines, compiler directives shall be all on one line\"; §22.5.1 lets the macro text \
                  alone continue, each newline immediately preceded by a backslash; IEEE 1800-2017 has no such sentence, \
-                 and --profile sv_2017 reads the list to its closing parenthesis"
+                 and --profile sv_2017 reads the list to its closing parenthesis, as does --profile sv_2023_tolerant (the \
+                 SystemVerilog family's sixth tolerated spelling, svpp release 1.0.10)"
                     .to_string(),
             ))
         }
@@ -2114,6 +2119,25 @@ mod tests {
         // under 1800-2017 `"""` is `""` and an unterminated `"`: the §5.9 single-line clause
         let err17 = preprocess_str("t.sv", "logic a;\n\"\"\"str\n", &ctx(Engine::Tree, "sv_2017")).expect_err("open");
         assert!(err17.message.contains("an unterminated string literal at t.sv:2"), "{}", err17.message);
+    }
+
+    #[test]
+    fn a_formal_list_over_lines_is_admitted_under_the_tolerant_profile_and_refused_under_sv_2023() {
+        // SV-CORPUS-GRAD.13c.2v.22 / PGEN-SV-CORPUS-GRAD-0474: the family's sixth tolerated spelling — a `define`'s
+        // formal argument list continued over physical lines is read under `sv_2023_tolerant` as 1800-2017 reads
+        // it (the grammar's `tolerated_formal_newline`), and the strict `sv_2023` keeps refusing it by §22.2, the
+        // refusal naming the profile that admits it. RED on the 1.0.9 generated parser (the tolerant profile refused).
+        let text = "`define checkh(gotv,\n               expv) do if ((gotv) !== (expv)) $stop; while(0)\n`checkh(1, 2)\n";
+        let (stage, tree) = both(text, "sv_2023_tolerant");
+        assert_eq!(stage, tree);
+        assert!(tree["text"].as_str().unwrap().contains("do if ((1) !== (2)) $stop; while(0)\n"), "{}", tree["text"]);
+        let err = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2023")).expect_err("sv_2023 refuses");
+        assert!(err.message.contains("IEEE 1800-2023 §22.2"), "{}", err.message);
+        assert!(err.message.contains("--profile sv_2023_tolerant"), "{}", err.message);
+        // the boundary: a backslash inside the list and a comment inside it stay refused under the tolerant profile
+        for form in ["`define M(a, \\\n  b) a+b\n", "`define M(a,\n  /* c */ b) a+b\n"] {
+            assert!(preprocess_str("t.sv", form, &ctx(Engine::Tree, "sv_2023_tolerant")).is_err(), "{form:?}");
+        }
     }
 
     #[test]

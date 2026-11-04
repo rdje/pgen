@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-03cc3848.js";
+            window.path_to_searchindex_js = "searchindex-f45345fc.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d19d7c2c.js"></script>
@@ -282,7 +282,7 @@ inapplicable one.</li>
 </table>
 </div>
 <p>The three row counts sum to the denominator (14 479 + 717 + 1 140 = 16 336). <strong>1 140 rows still stand between this corpus and leg 3</strong> — every one in a named class with an owning leaf; the permanently unadjudicable rows stay in the raw table above as no-verdict rows and are never relabelled. The re-adjudication table is current with the raw classes (0 stale rows). The pre-<code>.3f</code> bit (<code>no_verdict == 0</code> on the raw lane, unreachable by construction) reads <code>false</code> and is kept by name as <code>full_pass_raw_lane</code>.</p>
-<p><strong>What remains between here and <code>Done</code>.</strong> Derived from the task-tree index: the trees still OPEN whose work is attributed to this family, out of the 116 trees the index carries. <strong>5 trees own this family’s remaining work</strong>, and <strong>27</strong> cross-cutting trees can gate any family.</p>
+<p><strong>What remains between here and <code>Done</code>.</strong> Derived from the task-tree index: the trees still OPEN whose work is attributed to this family, out of the 117 trees the index carries. <strong>5 trees own this family’s remaining work</strong>, and <strong>27</strong> cross-cutting trees can gate any family.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -1498,10 +1498,10 @@ under BOTH readings (37 of them testbench tops, <code>tb.sv</code>) and none the
 OpenTitan package files still failing: 21 under <code>sv_2017</code>, 18 under <code>sv_2023</code>. Five testbench tops advanced
 without passing — each now stops at a per-IP define (<code>`EN_MASKING</code>, <code>`SRAM_TYPE</code>, <code>`INSTR_EXEC</code>,
 <code>`SEC_VOLATILE_RAW_UNLOCK_EN</code>).</p>
-<p><strong>Tool tolerances: five spellings the big simulators accept and this parser rejects, under both editions.</strong> Each
+<p><strong>Tool tolerances: six spellings the big simulators accept and this parser rejects, under both editions.</strong> Each
 was asked of the standard’s TEXT, not only of Annex A, and each has a reproducer pin that must keep rejecting
-(<code>stimuli/sv/adjudication_repros/</code>), so a widening can only happen as a decision. All five are accepted by the
-opt-in profile below — the first four since <code>1.0.249</code>, the fifth since <code>1.0.250</code> (<code>SV-CORPUS-GRAD.45</code>):</p>
+(<code>stimuli/sv/adjudication_repros/</code>; the sixth, a preprocessor spelling, has its pair in the preprocessor census bank), so a widening can only happen as a decision. All six are accepted by the
+opt-in profile below — the first four since <code>1.0.249</code>, the fifth since <code>1.0.250</code> (<code>SV-CORPUS-GRAD.45</code>), the sixth since preprocessor release <code>1.0.10</code> (2026-11-04, <code>SV-CORPUS-GRAD.13c.2v.22</code>):</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -1513,17 +1513,20 @@ opt-in profile below — the first four since <code>1.0.249</code>, the fifth si
 <tr><td><code>cross cp_a, cfg.vif.sig;</code> — a dotted name as a cross item</td><td><code>sysrst_ctrl_in_out_inverted_vseq.sv:49</code></td><td>§19.6: <em>“Expressions cannot be used directly in a cross; a coverage point must be explicitly defined first”</em></td><td style="text-align: right">3</td></tr>
 <tr><td><code>pure virtual task automatic t();</code> / <code>extern function automatic T f();</code> — a lifetime in a prototype</td><td><code>sec_cm_base_if_proxy.sv:21</code>, <code>tl_seq_item.sv:190</code></td><td>A.2.6 / A.2.7 prototypes have no lifetime; §8.24 lists what a prototype declares, and §8.6 makes every class method automatic already</td><td style="text-align: right">2</td></tr>
 <tr><td><code>binsof(cfg.vif.sig)</code> — a name of THREE or more parts inside <code>binsof(…)</code> (a two-part name is <code>cover_point.bin</code> and parses)</td><td><code>sysrst_ctrl_in_out_inverted_vseq.sv:60</code></td><td>§19.6.1: <code>binsof</code> <em>“yields the bins of its expression, which can be either a coverage point … or a coverage point bin”</em>; Syntax 19-4 <code>bins_expression ::= variable_identifier | cover_point_identifier [ . bin_identifier ]</code>; declare a coverpoint for the variable and name it</td><td style="text-align: right">4</td></tr>
+<tr><td>a <code>`define</code>’s formal argument list continued over physical lines with no backslash (<code>`define M(a,</code> ⏎ <code>b) a b</code>) — a PREPROCESSOR spelling, read by the preprocessor grammar’s gated rule <code>tolerated_formal_newline</code></td><td><code>cip_base_vseq__tl_errors.svh:8</code> (the CIP library’s header, so every CIP package and sequence behind it)</td><td>IEEE 1800-2023 §22.2: <em>“Unless specified below as supporting multiple lines, compiler directives shall be all on one line”</em>; IEEE 1800-2017 has no such sentence and reads it (Syntax 22-2 neither derives nor forbids the newline); Verilator and Icarus accept it</td><td style="text-align: right">9</td></tr>
 </tbody>
 </table>
 </div>
-<p>The corpus counts are a text scan (<code>docs/tasks/artifacts/sv_corpus_grad/dialect_constructs/scan.py</code>). A file that
-uses one of these is rejected at that line under <code>sv_2017</code> and <code>sv_2023</code> alike.</p>
+<p>The corpus counts are a text scan (<code>docs/tasks/artifacts/sv_corpus_grad/dialect_constructs/scan.py</code>; the sixth row’s is the
+define census of the charter’s 2026-10-26 addendum). A file that uses one of the first five is rejected at that line under
+<code>sv_2017</code> and <code>sv_2023</code> alike; the sixth is refused under <code>sv_2023</code> only — 1800-2017 reads it.</p>
 <p><strong>Since <code>1.0.249</code> there is an opt-in profile that accepts exactly these spellings: <code>sv_2023_tolerant</code></strong>
 (<code>SV-CORPUS-GRAD.43</code>, by director decision; the fifth row joined in <code>1.0.250</code> by a call the director delegated,
 <code>SV-CORPUS-GRAD.45</code> — it is the reference form of the third row, the only way a select expression can name a dotted
-cross item). It is <code>sv_2023</code> plus the five spellings and nothing else — a sixth is decided (2026-10-26, a second delegated call,
-<code>docs/decisions/project_sv_opt_in_tolerance_profile.md</code>): a <code>`define</code>’s formal argument list continued over physical
-lines, in the preprocessor grammar, shipping with preprocessor release <code>1.0.10</code>; the edition
+cross item; the sixth joined with preprocessor release <code>1.0.10</code> on 2026-11-04 by a second delegated call,
+<code>docs/decisions/project_sv_opt_in_tolerance_profile.md</code> — a <code>`define</code>’s formal argument list continued over physical
+lines, read in the preprocessor grammar; the expander’s tree reading of the corpus returns the eight rows that spelling
+had refused under <code>1.0.9</code>: 4 pass (<code>cip_base_pkg.sv</code>, <code>dimensions.v</code>, <code>t_array_pattern_concat.v</code>, <code>t_property_until.v</code>) and 4 fail at the stage’s own positions (<code>cip_base_vseq.sv:21:47</code>, <code>cip_base_vseq__tl_errors.svh:32:64</code>, <code>cip_tl_seq_item.sv:6:42</code> reached from <code>cip_seq_list.sv</code>, <code>t_preproc_def09.v:12:1</code>), the stage and the tree agreeing on all eight, while under <code>sv_2023</code> the tree refuses all eight by §22.2). It is <code>sv_2023</code> plus the six spellings and nothing else; the edition
 profiles are unchanged and remain the default. Ask for it by name — <code>--profile sv_2023_tolerant</code> on the probe,
 <code>PGEN_PIPELINE_PROFILE=sv_2023_tolerant</code> for a reading of the lane — and each tolerated spelling comes back under
 its own AST <code>kind</code> (<a href="#the-json-carrier">The Json Carrier</a>, <em>The Opt-In Tolerance Profile</em>). Measured on release <code>1.0.250</code>’s own reading (<code>PGEN_PIPELINE_PROFILE=sv_2023_tolerant</code>, the census at
@@ -2822,7 +2825,7 @@ down by design).</p>
 <p><code>sv_2017</code>, <code>sv_2023</code> and <code>verilog_2005</code> are strict: text the standard does not derive is rejected. Real
 verification code also contains a few spellings the commercial simulators accept and the standard does not. By
 director decision (2026-10-02) the parser carries ONE opt-in profile for them: <code>sv_2023_tolerant</code> is <code>sv_2023</code>
-plus a closed list of five spellings (four since <code>1.0.249</code>, the fifth since <code>1.0.250</code>), and nothing else. Nothing selects it unless the caller names it; there is no
+plus a closed list of six spellings (four since <code>1.0.249</code>, the fifth since <code>1.0.250</code>, the sixth — a <code>`define</code>’s formal argument list continued over physical lines, read by the preprocessor grammar — since preprocessor release <code>1.0.10</code>), and nothing else. Nothing selects it unless the caller names it; there is no
 alias and no convenience entry point — use the generic named entry (<code>parse_grammar_profile_named("systemverilog", "sv_2023_tolerant", …)</code>) or <code>--profile sv_2023_tolerant</code>.</p>
 <h3 id="what-it-accepts-that-sv_2023-does-not"><a class="header" href="#what-it-accepts-that-sv_2023-does-not">What it accepts that <code>sv_2023</code> does not</a></h3>
 <div class="table-wrapper">

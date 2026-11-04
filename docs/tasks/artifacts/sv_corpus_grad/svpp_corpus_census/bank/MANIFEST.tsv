@@ -137,3 +137,6 @@ rej_timescale_comment_lines_2023.sv	REJECT	1800-2023 §22.2 a directive all on o
 rej_define_name_comment_lines_2023.sv	REJECT	1800-2023 §22.2 a comment crossing a line between `define and its name	`define /* a	sv_2023
 rej_ifdef_expr_comment_lines_2023.sv	REJECT	1800-2023 §22.2 a comment crossing a line inside an ifdef_macro_expression	`ifdef (A /* a	sv_2023
 acc_include_comment_multiline_2023.sv	ACCEPT	1800-2023 §22.4 a comment AFTER the directive may cross the line (iverilog br_gh782a.v; SV-CORPUS-GRAD.13c.2v.16)	`include "a.vi"  /* a comment	sv_2023
+acc_formals_multiline_tolerant.sv	ACCEPT	the family's sixth tolerated spelling (2026-10-26, SV-CORPUS-GRAD.13c.2v.22): a formal list over physical lines, read as 1800-2017 reads it	`define M(a,	sv_2023_tolerant
+rej_formals_backslash_tolerant.sv	REJECT	not tolerated: a backslash-newline continues the MACRO TEXT (§22.5.1), not the formal list; Icarus 13.0 refuses it	`define M(a, \	sv_2023_tolerant
+rej_formals_comment_tolerant.sv	REJECT	not tolerated: a comment inside the formal list (§22.5.1 "separated by commas and optionally white space"; SVPP-EXPANSION.5(o))	`define M(a,	sv_2023_tolerant

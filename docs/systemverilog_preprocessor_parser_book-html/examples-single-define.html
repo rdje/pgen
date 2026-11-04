@@ -35,10 +35,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e9e9e235.js";
+            window.path_to_searchindex_js = "searchindex-f2ab0f39.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c629bd36.js"></script>
+        <script src="toc-d3bdd3f2.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -333,9 +333,11 @@ recursive-envelope iteration), one element here.</li>
 <li><strong><code>fragments[0]: { "kind": "text", "body": [ [ " " ], "1" ] }</code></strong> —
 the <code>macro_body_fragment</code> <code>"text"</code> branch
 (<code>macro_body_text -&gt; {kind: "text", body: $1}</code>). <code>macro_body_fragment</code>
-is a 9-kind dispatcher (<code>token_paste</code>, <code>stringize</code>,
+was a 9-kind dispatcher at <code>1.0.3</code> (<code>token_paste</code>, <code>stringize</code>,
 <code>macro_reference</code>, <code>text</code>, <code>lparen</code>, <code>rparen</code>, <code>comma</code>, <code>question</code>,
-<code>colon</code>); only <code>"macro_reference"</code> and <code>"text"</code> carry a <code>body</code>. Its
+<code>colon</code>) and has 12 kinds at <code>1.0.10</code> (adding <code>line_continuation</code>,
+<code>escaped_quote</code>, <code>directive</code>; see the
+<a href="grammar-reference.html#macro_body_fragment">Grammar Reference</a>); only <code>"macro_reference"</code> and <code>"text"</code> carry a <code>body</code>. Its
 <code>body</code> is the un-annotated <code>macro_body_text</code> envelope
 <code>[ [ " " ], "1" ]</code> — same <code>[ &lt;trivia-prefix&gt;, "&lt;text&gt;" ]</code> shape as
 <code>name</code>; the replacement text <code>"1"</code> is at index <code>[1]</code>.</li>
@@ -455,7 +457,7 @@ reference.</p>
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="rules-top-level.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="grammar-reference.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
@@ -469,7 +471,7 @@ reference.</p>
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="rules-top-level.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="grammar-reference.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 

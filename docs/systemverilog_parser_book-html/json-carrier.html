@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-03cc3848.js";
+            window.path_to_searchindex_js = "searchindex-f45345fc.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d19d7c2c.js"></script>
@@ -1112,7 +1112,7 @@ down by design).</p>
 <p><code>sv_2017</code>, <code>sv_2023</code> and <code>verilog_2005</code> are strict: text the standard does not derive is rejected. Real
 verification code also contains a few spellings the commercial simulators accept and the standard does not. By
 director decision (2026-10-02) the parser carries ONE opt-in profile for them: <code>sv_2023_tolerant</code> is <code>sv_2023</code>
-plus a closed list of five spellings (four since <code>1.0.249</code>, the fifth since <code>1.0.250</code>), and nothing else. Nothing selects it unless the caller names it; there is no
+plus a closed list of six spellings (four since <code>1.0.249</code>, the fifth since <code>1.0.250</code>, the sixth — a <code>`define</code>’s formal argument list continued over physical lines, read by the preprocessor grammar — since preprocessor release <code>1.0.10</code>), and nothing else. Nothing selects it unless the caller names it; there is no
 alias and no convenience entry point — use the generic named entry (<code>parse_grammar_profile_named("systemverilog", "sv_2023_tolerant", …)</code>) or <code>--profile sv_2023_tolerant</code>.</p>
 <h3 id="what-it-accepts-that-sv_2023-does-not"><a class="header" href="#what-it-accepts-that-sv_2023-does-not">What it accepts that <code>sv_2023</code> does not</a></h3>
 <div class="table-wrapper">

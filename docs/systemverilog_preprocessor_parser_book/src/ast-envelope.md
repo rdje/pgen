@@ -134,7 +134,7 @@ directive. A walker that matches `pp_item` kinds needs no new arm; one that walk
 
 ## macro_body fragment dispatch
 
-`pp_define` bodies (the macro replacement text) are tokenized into a `macro_body_fragment` list with **9** `kind`-tagged kinds: `token_paste`, `stringize`, `macro_reference` (`{kind, body}`), `text` (`{kind, body}`), `lparen`, `rparen`, `comma`, `question`, `colon`. The separate `macro_default_atom` dispatcher (macro-formal default values) has **8** kinds. The 66-annotation surface (contract 1.0.3; 65 `return_object` + 1 `return_array`) covers all of these; the authoritative per-branch enumeration is in [Top-Level Rules](rules-top-level.md) and the live inventory `generated/systemverilog_preprocessor_return_annotations.json`.
+`pp_define` bodies (the macro replacement text) are tokenized into a `macro_body_fragment` list with **12** `kind`-tagged kinds: `line_continuation`, `token_paste`, `stringize`, `escaped_quote`, `directive`, `macro_reference` (`{kind, body}`), `text` (`{kind, body}`), `lparen`, `rparen`, `comma`, `question`, `colon`. The separate `macro_default_atom` dispatcher (macro-formal default values) has **7** alternatives: six `kind`-tagged atoms and the balanced `macro_default_paren_group` (`{kind: "paren_group", atoms}`). The typed surface (112 annotations across 60 rules at `1.0.10`, counted in the [Grammar Reference](grammar-reference.md)) covers all of these; the authoritative per-branch enumeration is in [Top-Level Rules](rules-top-level.md) and the live inventory `generated/systemverilog_preprocessor_return_annotations.json`.
 
 ## Two carrier kinds: typed and recursive-envelope
 
@@ -143,7 +143,7 @@ Per-rule, the AST dump produces JSON in one of two shapes:
 - **Typed shape** — rules with `-> {...}` annotations (pp_item dispatch, all directive bodies, conditional-compilation tree, macro_body fragments).
 - **Recursive-envelope shape** — rules without annotations produce a JSON value derived from grammar shape (sequence → array, alternation → matched-branch shape, etc.).
 
-The 66-annotation surface covers all load-bearing dispatchers. Identifier-leaf and whitespace-leaf rules remain envelope-shaped strings.
+The typed surface covers all load-bearing dispatchers. Identifier-leaf and whitespace-leaf rules remain envelope-shaped strings.
 
 ```rust
 fn walk(node: &serde_json::Value) {

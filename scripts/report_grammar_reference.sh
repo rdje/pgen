@@ -1,0 +1,422 @@
+#!/usr/bin/env bash
+# scripts/report_grammar_reference.sh — PARSER-BOOK-LOCKSTEP: every per-parser book carries a GRAMMAR REFERENCE that
+# is a DERIVATION of the grammar it documents, so the book can never describe a grammar the parser no longer is.
+#
+# Provenance: the director, 2026-11-04 — "make sure sv pp specific mdbook is synced, in lockstep with svpp parser's EBNF
+# to help any downstream consumer fully understand all the capabilities svpp has to offer. This is true for all PGEN
+# parsers." Measured that day, before this script: only the json and rtl_const_expr books named every rule of their
+# grammar; the systemverilog book left 708 of 1,721 rules unnamed, ebnf 121 of 138, semantic_annotation 93 of 124, vhdl
+# 87 of 225, systemverilog_preprocessor 86 of 224 (among them every edition-gated form and the new tolerated spelling),
+# rtl_frontend 53 of 169; the svpp book's per-rule chapter still said release 1.0.8, schema 6 and "the only profile"
+# two releases after the grammar gained four profiles. No gate tied a book to its grammar: each book gate checks that
+# named pages exist and that mdBook builds, and PARSER-BOOK-CURRENCY pins only the newest changelog release.
+#
+# ⭐ WHAT IS DERIVED, AND FROM WHAT. The page is rendered from the EBNF frontend's `raw_ast` — what the code generator
+# reads (`ast_pipeline GRAMMAR --emit-raw-ast-json`, the envelope BASELINE-IDENTITY's `ebnf_raw_ast` digest is taken
+# over) — never from a text scan of the grammar file, which would be a second reader of the language that can disagree
+# with the first (a text scan read 0 rules in grammars/regex.ebnf, whose rules are written `name = …`; the raw AST
+# holds 276). For every rule, in grammar order: the profiles it is live under (`@profiles`), the rules that reference
+# it, whether it emits a typed shape (a `->` annotation) or the default envelope, and its definition rendered back to
+# EBNF with every annotation the generator sees. Above them: the grammar's facts at a glance, the profile-gated rules,
+# and every AST `type` / `kind` value with the rules that emit it. Comments never reach the raw AST, so the rationale
+# the grammar file carries in comments stays there; the page links the file.
+#
+# ⭐ TWO TIERS, because the cheap one must run where no binary exists (the docs CI job builds none):
+#   TIER 1 (no binary): the published block names the sha256 of the grammar BYTES it describes; a grammar file whose
+#          bytes moved since is STALE. This is what makes a grammar edit carry its book in the same commit — the
+#          director's lockstep — and it costs a hash.
+#   TIER 2 (the debug ast_pipeline present): re-derive the block and DIFF it against what is published.
+#   A missing binary is reported as tier 2 NOT EVALUATED, loudly — never as a pass of tier 2.
+#
+# CONTRACT (DOCTRINE_ENFORCEMENT.md §4): the exit code is the verdict; explains on stderr; deterministic; mutates
+# tracked state only under --write; path-agnostic; no cargo, no network.
+#   0 = rendered / written, or (--check) the published block is current
+#   1 = evaluated and BREACHED (stale or different)
+#   2 = could not evaluate (unknown family, no page, no block / two blocks, no binary for a render) — never a pass
+#
+# usage:
+#   bash scripts/report_grammar_reference.sh FAMILY [--markdown]  # the derived block on stdout
+#   bash scripts/report_grammar_reference.sh FAMILY --write       # splice a fresh block into the family's page
+#   bash scripts/report_grammar_reference.sh FAMILY --check       # tier 1, then tier 2 when the binary is present
+#   bash scripts/report_grammar_reference.sh --list               # the closed population: family -> grammar -> page
+#   bash scripts/report_grammar_reference.sh --self-test
+set -uo pipefail
+ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)" || exit 2; cd "$ROOT" || exit 2
+exec python3 -I - "$@" <<'PY'
+import difflib, hashlib, json, os, re, subprocess, sys, tempfile
+
+TAG = "grammar-reference"
+ROOT = os.getcwd()
+AST_PIPELINE = os.environ.get("PGEN_GRAMMAR_REFERENCE_AST_PIPELINE", "rust/target/debug/ast_pipeline")
+# ⛔ THE POPULATION IS CLOSED: every docs/*_parser_book must appear here (the self-test refuses an unlisted book), and a
+# family whose book does not yet carry its page is listed in PENDING by name — never silently skipped.
+FAMILIES = {
+    "ebnf": "grammars/ebnf.ebnf",
+    "json": "grammars/json.ebnf",
+    "regex": "grammars/regex.ebnf",
+    "return_annotation": "grammars/return_annotation.ebnf",
+    "rtl_const_expr": "grammars/rtl_const_expr.ebnf",
+    "rtl_frontend": "grammars/rtl_frontend.ebnf",
+    "semantic_annotation": "grammars/semantic_annotation.ebnf",
+    "systemverilog": "grammars/systemverilog.ebnf",
+    "systemverilog_preprocessor": "grammars/systemverilog_preprocessor.ebnf",
+    "vhdl": "grammars/vhdl.ebnf",
+}
+END = "<!-- END DERIVED -->"
+REF_CAP = 25          # "referenced by" lists at most this many rules, then says how many more (deterministic)
+SHA_ROW = "| grammar bytes (sha256) — tier 1 compares this with the file |"
+
+
+def page_of(family):
+    return f"docs/{family}_parser_book/src/grammar-reference.md"
+
+
+def begin_of(family):
+    return f"<!-- BEGIN DERIVED: scripts/report_grammar_reference.sh {family} --markdown -->"
+
+
+def say(msg):
+    print(f"{TAG}: {msg}", file=sys.stderr)
+
+
+def sha256_bytes(path):
+    with open(path, "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
+
+
+def raw_ast_of(grammar):
+    """(raw_ast, None) or (None, reason). On-volume scratch (CLAUDE.md §13), never $TMPDIR."""
+    binary = os.path.join(ROOT, AST_PIPELINE)
+    if not (os.path.isfile(binary) and os.access(binary, os.X_OK)):
+        return None, f"no executable {AST_PIPELINE}"
+    scratch = os.path.join(ROOT, "rust", "target", "grammar_reference")
+    os.makedirs(scratch, exist_ok=True)
+    fd, out = tempfile.mkstemp(prefix="raw_ast.", suffix=".json", dir=scratch)
+    os.close(fd)
+    try:
+        proc = subprocess.run([binary, os.path.join(ROOT, grammar), "--emit-raw-ast-json", out], capture_output=True)
+        if proc.returncode != 0:
+            return None, f"{AST_PIPELINE} refused {grammar} (rc {proc.returncode})"
+        with open(out, encoding="utf-8") as fh:
+            return json.load(fh)["raw_ast"], None
+    except (OSError, ValueError, KeyError) as exc:
+        return None, f"could not read the raw AST of {grammar}: {exc}"
+    finally:
+        try:
+            os.remove(out)
+        except OSError:
+            pass
+
+
+# ── rendering the code generator's view back to EBNF ─────────────────────────────────────────────────────────────
+def quoted(text):
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\t", "\\t") + '"'
+
+
+def lexical_item(item):
+    return f"/{item['value']}/" if item.get("kind") == "regex" else quoted(str(item.get("value", "")))
+
+
+def render_rule(rule):
+    """(pre-lines, definition-lines) for one raw-AST rule: the rule-level annotations as the grammar writes them above
+    the rule, then `name := alt` with each top-level alternative on its own line."""
+    name = rule[0][1]
+    pre, alts, depth, prefix = [], [[]], 0, ""
+    for el in rule[1:]:
+        kind, val = el[0], el[1]
+        if kind == "semantic_annotation":
+            pre.append(f"@{val[0]}: {val[1]}")
+            continue
+        if kind == "lexical_annotation":
+            pol = "!" if val.get("polarity") == "forbid" else ""
+            pre.append(f"[>{pol} " + ", ".join(lexical_item(i) for i in val.get("items", [])) + "]")
+            continue
+        cur = alts[-1]
+        if kind == "operator":
+            if val == "|" and depth == 0:
+                alts.append([])
+            elif val in ("*", "+", "?") and cur:
+                cur[-1] += val
+            elif val in ("!", "&"):
+                prefix += val
+            else:
+                cur.append(val)
+            continue
+        if kind == "quantifier":
+            if cur:
+                cur[-1] += "{" + str(val) + "}"
+            continue
+        if kind == "group_open":
+            depth += 1
+            tok = "("
+        elif kind == "group_close":
+            depth -= 1
+            tok = ")"
+        elif kind == "rule_reference":
+            tok = str(val)
+        elif kind == "regex":
+            tok = f"/{val}/"
+        elif kind == "quoted_string":
+            tok = quoted(str(val))
+        elif kind in ("return_object", "return_array", "return_scalar"):
+            tok = f"-> {val}"
+        elif kind == "semantic_annotation_inline":
+            tok = f"@{val[0]}: {val[1]}"
+        else:
+            tok = f"<{kind}: {json.dumps(val, sort_keys=True)}>"   # an element this renderer has not met: shown, never dropped
+        cur.append(prefix + tok)
+        prefix = ""
+    lines = []
+    for i, alt in enumerate(alts):
+        body = " ".join(alt).replace("( ", "(").replace(" )", ")")
+        lines.append((f"{name} := " if i == 0 else " " * (len(name) + 1) + "| ") + body)
+    return pre, lines
+
+
+def annotations_of(rule):
+    return [el for el in rule[1:] if el[0] in ("return_object", "return_array", "return_scalar")]
+
+
+def profiles_of(rule):
+    for el in rule[1:]:
+        if el[0] == "semantic_annotation" and el[1][0] == "profiles":
+            try:
+                return [str(p) for p in json.loads(el[1][1])]
+            except ValueError:
+                return [el[1][1]]
+    return None
+
+
+def semantic(rule, key):
+    for el in rule[1:]:
+        if el[0] == "semantic_annotation" and el[1][0] == key:
+            return el[1][1]
+    return None
+
+
+KIND_RE = re.compile(r'\b(type|kind)\s*:\s*"((?:[^"\\]|\\.)+)"')
+
+
+def anchor(name):
+    """mdBook's heading id for `### \\`name\\``: lower-case, alphanumerics, `_` and `-` kept."""
+    return "".join(c for c in name.lower() if c.isalnum() or c in "_-")
+
+
+def cell(text):
+    return text.replace("|", "\\|")
+
+
+def render(family, raw, grammar_sha):
+    names = [r[0][1] for r in raw]
+    defined = set(names)
+    referenced_by = {n: [] for n in names}
+    for r in raw:
+        for el in r[1:]:
+            if el[0] == "rule_reference" and el[1] in defined and r[0][1] not in referenced_by[el[1]]:
+                referenced_by[el[1]].append(r[0][1])
+    gated = [(r[0][1], profiles_of(r)) for r in raw if profiles_of(r) is not None]
+    profiles = sorted({p for _, ps in gated for p in ps})
+    default_profile = next((semantic(r, "default_profile") for r in raw if semantic(r, "default_profile")), None)
+    entries = [r[0][1] for r in raw if semantic(r, "entry") == "true"]
+    counts = {"return_object": 0, "return_array": 0, "return_scalar": 0}
+    annotated = 0
+    kinds = {}
+    for r in raw:
+        anns = annotations_of(r)
+        annotated += bool(anns)
+        for el in anns:
+            counts[el[0]] += 1
+            for field, value in KIND_RE.findall(el[1]):
+                kinds.setdefault((value, field), [])
+                if r[0][1] not in kinds[(value, field)]:
+                    kinds[(value, field)].append(r[0][1])
+    canonical = json.dumps(raw, sort_keys=True, separators=(",", ":"))
+    grammar = FAMILIES[family]
+    L = [begin_of(family), "",
+         "## At a glance", "",
+         "| fact | value |", "|---|---|",
+         f"| grammar file | [`{grammar}`](https://github.com/rdje/pgen/blob/main/{grammar}) |",
+         f"{SHA_ROW} `{grammar_sha}` |",
+         f"| raw AST (sha256 of what the code generator reads; comments never reach it) | `{hashlib.sha256(canonical.encode()).hexdigest()}` |",
+         f"| rules | {len(raw):,} |",
+         f"| first rule | [`{names[0]}`](#{anchor(names[0])}) |" if names else "| first rule | — |",
+         "| rules marked `@entry: true` | " + (", ".join(f"[`{n}`](#{anchor(n)})" for n in entries) or "—") + " |",
+         "| `@default_profile` | " + (f"`{default_profile}`" if default_profile else "— (the grammar declares none)") + " |",
+         "| profiles a rule is gated to (`@profiles`) | " + (", ".join(f"`{p}`" for p in profiles) or "— (no rule is profile-gated)") + " |",
+         f"| profile-gated rules | {len(gated):,} |",
+         f"| rules with a return annotation (`->`) | {annotated:,} — {sum(counts.values()):,} annotations: "
+         f"{counts['return_object']:,} `return_object`, {counts['return_array']:,} `return_array`, {counts['return_scalar']:,} `return_scalar` |",
+         f"| AST `type` / `kind` values the annotations emit | {len(kinds):,} |", ""]
+    if profiles:
+        L += ["## Profiles", "",
+              "A rule with no `@profiles` line is live under every profile. A gated rule is live only under the profiles it "
+              "lists; under any other profile the parser behaves as if the rule did not exist.", "",
+              "| profile | gated rules that list it |", "|---|---:|"]
+        L += [f"| `{p}`{' (the default)' if p == default_profile else ''} | {sum(p in ps for _, ps in gated):,} |" for p in profiles]
+        L += ["", "| gated rule | live only under |", "|---|---|"]
+        L += [f"| [`{n}`](#{anchor(n)}) | " + ", ".join(f"`{p}`" for p in ps) + " |" for n, ps in gated]
+        L.append("")
+    if kinds:
+        L += ["## AST shapes: every `type` / `kind` value and the rules that emit it", "",
+              "| value | field | emitted by |", "|---|---|---|"]
+        for (value, field), rules in sorted(kinds.items()):
+            L.append(f"| `{cell(value)}` | `{field}` | " + ", ".join(f"[`{n}`](#{anchor(n)})" for n in rules) + " |")
+        L.append("")
+    L += ["## Every rule, in grammar order", "",
+          "Each definition below is rendered from the raw AST, so it shows what the code generator reads: rule-level "
+          "annotations above the rule (`@…`, `[>! …]`), each top-level alternative on its own line, and the `->` return "
+          "annotation that types an alternative's output. A rule without `->` emits the default envelope.", ""]
+    for r in raw:
+        n = r[0][1]
+        ps = profiles_of(r)
+        refs = referenced_by[n]
+        shown = ", ".join(f"[`{x}`](#{anchor(x)})" for x in refs[:REF_CAP])
+        if len(refs) > REF_CAP:
+            shown += f", … and {len(refs) - REF_CAP:,} more"
+        anns = annotations_of(r)
+        pre, lines = render_rule(r)
+        L += [f"### `{n}`", "",
+              "- live under: " + ("every profile (no `@profiles` gate)" if ps is None else ", ".join(f"`{p}`" for p in ps) + " only"),
+              "- referenced by: " + (shown or "no rule (a root of the grammar)"),
+              "- emits: " + (f"a typed shape ({', '.join(sorted({a[0] for a in anns}))})" if anns else "the default envelope (no `->` annotation)"),
+              "", "```ebnf", *pre, *lines, "```", ""]
+    L.append(END)
+    return "\n".join(L) + "\n"
+
+
+# ── the published block ──────────────────────────────────────────────────────────────────────────────────────────
+def published_block(family):
+    """(block, None) or (None, reason)."""
+    page = os.path.join(ROOT, page_of(family))
+    if not os.path.isfile(page):
+        return None, f"no published page at {page_of(family)}"
+    text = open(page, encoding="utf-8").read()
+    b = begin_of(family)
+    if text.count(b) != 1 or text.count("\n" + END + "\n") < 1:
+        return None, f"{page_of(family)} must carry exactly one `{b}` … `{END}` block (found {text.count(b)} begin markers)"
+    i = text.index(b)
+    j = text.index("\n" + END + "\n", i) + len(END) + 2
+    return text[i:j], None
+
+
+def check(family):
+    grammar = FAMILIES[family]
+    block, why = published_block(family)
+    if block is None:
+        say(f"REFUSED (2) — {family}: {why}")
+        return 2
+    m = re.search(re.escape(SHA_ROW) + r" `([0-9a-f]{64})` \|", block)
+    if not m:
+        say(f"REFUSED (2) — {family}: the block carries no grammar-bytes row; re-derive it with --write")
+        return 2
+    now = sha256_bytes(os.path.join(ROOT, grammar))
+    if m.group(1) != now:
+        say(f"STALE (1) — {family}: {grammar} is {now[:12]}…, the page describes {m.group(1)[:12]}…; the grammar moved "
+            f"and its book did not. Re-derive: bash scripts/report_grammar_reference.sh {family} --write")
+        return 1
+    raw, why = raw_ast_of(grammar)
+    if raw is None:
+        say(f"OK tier 1 — {family}: the page describes the grammar's current bytes; tier 2 NOT EVALUATED ({why})")
+        return 0
+    fresh = render(family, raw, now)
+    if fresh != block:
+        diff = list(difflib.unified_diff(block.splitlines(), fresh.splitlines(), "published", "fresh", lineterm="", n=1))
+        say(f"BREACHED (1) — {family}: the published block differs from a fresh derivation ({len(diff)} diff lines); "
+            f"re-derive: bash scripts/report_grammar_reference.sh {family} --write")
+        for line in diff[:40]:
+            print("  " + line, file=sys.stderr)
+        return 1
+    say(f"OK tiers 1+2 — {family}: {page_of(family)} equals a fresh derivation of {grammar} ({len(raw):,} rules)")
+    return 0
+
+
+def write(family):
+    grammar = FAMILIES[family]
+    raw, why = raw_ast_of(grammar)
+    if raw is None:
+        say(f"REFUSED (2) — {family}: {why}")
+        return 2
+    block, why = published_block(family)
+    if block is None:
+        say(f"REFUSED (2) — {family}: {why} (write the page's hand-written introduction and an empty block first)")
+        return 2
+    page = os.path.join(ROOT, page_of(family))
+    text = open(page, encoding="utf-8").read()
+    fresh = render(family, raw, sha256_bytes(os.path.join(ROOT, grammar)))
+    new = text.replace(block, fresh, 1)
+    if new != text:
+        open(page, "w", encoding="utf-8").write(new)
+    say(f"{'wrote' if new != text else 'unchanged'} {page_of(family)} ({len(raw):,} rules)")
+    return 0
+
+
+def self_test():
+    ok = True
+
+    def arm(label, cond):
+        nonlocal ok
+        print(f"  {'ok ' if cond else 'BAD'} {label}")
+        ok = ok and cond
+
+    raw = [[["rule", "top"], ["semantic_annotation", ["default_profile", "a"]], ["rule_reference", "x"], ["operator", "*"],
+            ["return_object", '{type: "top", items: $1}']],
+           [["rule", "x"], ["semantic_annotation", ["profiles", '["b"]']], ["lexical_annotation", {"items": [{"kind": "regex", "value": "\\w"}], "polarity": "forbid"}],
+            ["operator", "!"], ["quoted_string", 'q"'], ["regex", "[a-z]"], ["quantifier", "1,3"], ["operator", "|"],
+            ["group_open", "("], ["rule_reference", "top"], ["operator", "|"], ["regex", "y"], ["group_close", ")"], ["operator", "?"]]]
+    pre, lines = render_rule(raw[1])
+    arm("rule-level annotations render above the rule", pre == ['@profiles: ["b"]', "[>! /\\w/]"])
+    arm("alternatives, prefix/postfix operators, bounded quantifier and an inner | render as written",
+        lines == ['x := !"q\\"" /[a-z]/{1,3}', "  | (top | /y/)?"])
+    FAMILIES["selftest"] = "grammars/json.ebnf"
+    out = render("selftest", raw, "0" * 64)
+    arm("the block opens and closes with its markers", out.startswith(begin_of("selftest")) and out.rstrip().endswith(END))
+    arm("a gated rule is listed under its profile, the default is marked", "| `b` | 1 |" in out and "`a`" in out)
+    arm("every emitted kind is indexed to its rule", "| `top` | `type` | [`top`](#top) |" in out)
+    arm("a reverse reference is published", "- referenced by: [`x`](#x)" in out)
+    arm("an unknown element is SHOWN, never dropped", "<mystery: " in render_rule([["rule", "z"], ["mystery", 1]])[1][0])
+    import io
+    held, sys.stderr = sys.stderr, io.StringIO()
+    try:
+        refused = check("selftest")
+        said = sys.stderr.getvalue()
+    finally:
+        sys.stderr = held
+    arm("--check REFUSES (2) a family whose page does not exist, and says why", refused == 2 and "no published page" in said)
+    del FAMILIES["selftest"]
+    books = sorted(os.path.basename(p)[: -len("_parser_book")] for p in
+                   [os.path.join("docs", d) for d in os.listdir(os.path.join(ROOT, "docs"))] if p.endswith("_parser_book")
+                   and os.path.isdir(os.path.join(ROOT, p)))
+    arm(f"the population is closed: every docs/*_parser_book is a listed family ({len(books)} books)", sorted(FAMILIES) == books)
+    arm("every listed family's grammar file exists", all(os.path.isfile(os.path.join(ROOT, g)) for g in FAMILIES.values()))
+    print(f"{TAG}-SELF-TEST: {'pass' if ok else 'FAIL'}")
+    return 0 if ok else 1
+
+
+def main(argv):
+    if argv[:1] == ["--self-test"]:
+        return self_test()
+    if argv[:1] == ["--list"]:
+        for f, g in sorted(FAMILIES.items()):
+            print(f"{f}\t{g}\t{page_of(f)}\t{'present' if os.path.isfile(os.path.join(ROOT, page_of(f))) else 'ABSENT'}")
+        return 0
+    if not argv or argv[0] not in FAMILIES:
+        say(f"REFUSED (2) — the first argument must be one of: {', '.join(sorted(FAMILIES))} (got {argv[:1]})")
+        return 2
+    family, mode = argv[0], (argv[1] if len(argv) > 1 else "--markdown")
+    if mode == "--check":
+        return check(family)
+    if mode == "--write":
+        return write(family)
+    if mode == "--markdown":
+        raw, why = raw_ast_of(FAMILIES[family])
+        if raw is None:
+            say(f"REFUSED (2) — {family}: {why}")
+            return 2
+        sys.stdout.write(render(family, raw, sha256_bytes(os.path.join(ROOT, FAMILIES[family]))))
+        return 0
+    say(f"REFUSED (2) — unknown mode {mode!r} (--markdown, --write, --check)")
+    return 2
+
+
+sys.exit(main(sys.argv[1:]))
+PY

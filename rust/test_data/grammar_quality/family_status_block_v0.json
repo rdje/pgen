@@ -301,6 +301,7 @@
       "DEFAULT-PROFILE": "cross-cutting",
       "DIAG-SEVERITY": "cross-cutting",
       "DOCPATH": "process",
+      "PARSER-BOOK-LOCKSTEP": "process",
       "DOCTRINE-GAP-OWNERSHIP": "process",
       "DONE-BAR": "process",
       "DONE-BAR-VISIBILITY": "process",

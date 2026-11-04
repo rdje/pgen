@@ -33,6 +33,7 @@ for repo_file in \
   "${BOOK_ROOT}/src/json-carrier.md" \
   "${BOOK_ROOT}/src/walking-the-ast.md" \
   "${BOOK_ROOT}/src/rules-top-level.md" \
+  "${BOOK_ROOT}/src/grammar-reference.md" \
   "${BOOK_ROOT}/src/examples-single-define.md" \
   "${BOOK_ROOT}/src/examples-conditional.md" \
   "${BOOK_ROOT}/src/schema-versioning.md" \
@@ -40,6 +41,18 @@ for repo_file in \
   "${BOOK_ROOT}/src/changelog-index.md"; do
   [[ -f "${repo_file}" ]] || fail "required systemverilog_preprocessor parser book surface missing: ${repo_file}"
 done
+
+# PARSER-BOOK-LOCKSTEP.1 (2026-11-04, the director: the book in lockstep with the parser's EBNF, every capability
+# documented): the Grammar Reference chapter is a DERIVATION of grammars/systemverilog_preprocessor.ebnf — tier 1
+# (the grammar bytes it names equal the file's), tier 2 (re-derive and diff, when the debug ast_pipeline exists).
+echo "==> grammar_reference_lockstep" | tee -a "${SUMMARY_TXT}"
+if bash "${ROOT_DIR}/scripts/report_grammar_reference.sh" systemverilog_preprocessor --check 2>>"${SUMMARY_TXT}"; then
+  echo "pass: grammar_reference_lockstep ($(tail -n 1 "${SUMMARY_TXT}" | cut -c1-160))" | tee -a "${SUMMARY_TXT}"
+else
+  echo "fail: grammar_reference_lockstep — the Grammar Reference does not describe grammars/systemverilog_preprocessor.ebnf (see ${SUMMARY_TXT})" | tee -a "${SUMMARY_TXT}" >&2
+  tail -n 20 "${SUMMARY_TXT}" >&2 || true
+  exit 1
+fi
 
 echo "==> mdbook_build" | tee -a "${SUMMARY_TXT}"
 if (cd "${ROOT_DIR}" && mdbook build docs/systemverilog_preprocessor_parser_book) >"${BUILD_LOG}" 2>&1; then

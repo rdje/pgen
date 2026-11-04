@@ -35,10 +35,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e9e9e235.js";
+            window.path_to_searchindex_js = "searchindex-f2ab0f39.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c629bd36.js"></script>
+        <script src="toc-d3bdd3f2.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -185,14 +185,14 @@
 <h2 id="two-versioning-axes"><a class="header" href="#two-versioning-axes">Two versioning axes</a></h2>
 <p>The sv_preprocessor parser carries <strong>two</strong> version numbers:</p>
 <ol>
-<li><strong>Parser release version</strong> — currently <code>1.0.9</code>. Tracks the parser library’s release identity. Bumped on every functional change to the parser, including bug fixes, perf work, and grammar changes.</li>
+<li><strong>Parser release version</strong> — currently <code>1.0.10</code>. Tracks the parser library’s release identity. Bumped on every functional change to the parser, including bug fixes, perf work, and grammar changes.</li>
 <li><strong>AST-dump schema version</strong> — currently <code>7</code>. Tracks the AST output shape. Bumped only when the output shape changes in a way consumers may need to adapt to. (Schema <code>4</code> lands at release <code>1.0.5</code>: <code>condition_text</code> gained a <code>-&gt; $text</code> annotation, so a <code>condition_atom</code> “text” atom’s <code>body</code> is now a flat matched-text string instead of the raw envelope — see the timeline’s schema-<code>4</code> row. <strong>Release <code>1.0.6</code> keeps schema <code>4</code></strong>: the <code>SVPP-0003</code> <code>condition_text</code> comment-awareness fix accepted strictly more input — a block comment with an operator char inside an <code> `ifdef</code>/<code> `elsif</code> condition now parses — without changing any observable output shape, so it did <strong>not</strong> bump the schema. Schema <code>3</code> spanned releases <code>1.0.3</code>–<code>1.0.4</code>: the <code>1.0.4</code> <code>SVPP-0002</code> macro-comment correctness fix was the same shape-neutral kind.)</li>
 </ol>
 <p>A single parser release can carry the same schema version as the previous release (no shape change) or a bumped schema version (shape changed). The two numbers move independently.</p>
 <p>These numbers are taken from the integration contract’s “Contract Identity” section, which records:</p>
 <ul>
-<li>Contract version: <code>1.0.9</code></li>
-<li>Parser release version: <code>1.0.9</code></li>
+<li>Contract version: <code>1.0.10</code></li>
+<li>Parser release version: <code>1.0.10</code></li>
 <li>systemverilog_preprocessor AST-dump schema version: <code>7</code> (first release <code>1.0.9</code> — per-edition profiles, lexed passthrough text, directives anywhere on a line, a conditional group’s unparsable line recorded, the <code>`elsif</code> condition an identifier; see the contract’s schema-<code>7</code> row)</li>
 <li>Annotation count: <strong>112</strong> (across 60 distinct rules — 95 <code>return_object</code> + 14 <code>return_scalar</code> + 3 <code>return_array</code>)</li>
 </ul>
@@ -243,7 +243,7 @@
 <h2 id="how-to-pin-to-a-known-shape"><a class="header" href="#how-to-pin-to-a-known-shape">How to pin to a known shape</a></h2>
 <ol>
 <li>
-<p><strong>Record the parser-release version</strong> your downstream code was written against — <code>1.0.9</code> as of this writing. It is recorded in <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity”.</p>
+<p><strong>Record the parser-release version</strong> your downstream code was written against — <code>1.0.10</code> as of this writing. It is recorded in <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity”.</p>
 </li>
 <li>
 <p><strong>Pin the AST-dump schema version you built against</strong> — currently <code>7</code>, from <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity”. This is a <em>compile-time constant in your consumer</em>, <strong>not</strong> a field of <code>AstDumpPayload</code> (that struct exposes only <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code>). Check <code>truncated</code>, parse <code>dump_json</code>, then walk against the schema you pinned; re-validate the pin against the contract whenever you bump PGEN:</p>

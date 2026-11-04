@@ -35,10 +35,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e9e9e235.js";
+            window.path_to_searchindex_js = "searchindex-f2ab0f39.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-c629bd36.js"></script>
+        <script src="toc-d3bdd3f2.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -193,13 +193,27 @@ on every directive, and the parser no longer pretends they do.</p>
 <tbody>
 <tr><td><code>sv_2017</code> (<strong>the default</strong>)</td><td>IEEE 1800-2017 clause 22</td><td><code>2017</code>, <code>ieee1800-2017</code>, <code>ieee_1800_2017</code></td></tr>
 <tr><td><code>sv_2023</code></td><td>IEEE 1800-2023 clause 22</td><td><code>2023</code>, <code>ieee1800-2023</code>, <code>ieee_1800_2023</code></td></tr>
-<tr><td><code>sv_2023_tolerant</code></td><td>as <code>sv_2023</code> (the SystemVerilog family’s opt-in tolerant profile; in <code>1.0.9</code> no directive is tolerated beyond 1800-2023 — decided 2026-10-26 and shipping in <code>1.0.10</code>: a <code>`define</code>’s formal argument list continued over physical lines, the family’s sixth tolerated spelling; <code>sv_2023</code> keeps refusing it by §22.2)</td><td>—</td></tr>
+<tr><td><code>sv_2023_tolerant</code></td><td>as <code>sv_2023</code> plus ONE tolerated spelling since <code>1.0.10</code> — a <code>`define</code>’s formal argument list continued over physical lines, no backslash (the SystemVerilog family’s sixth tolerated spelling and its first in this grammar, <code>docs/decisions/project_sv_opt_in_tolerance_profile.md</code>; <code>sv_2023</code> keeps refusing it by §22.2 and names this profile)</td><td>—</td></tr>
 <tr><td><code>verilog_2005</code></td><td>IEEE 1364-2005 clause 19</td><td><code>1364-2005</code>, <code>ieee1364-2005</code>, <code>ieee_1364_2005</code></td></tr>
 </tbody>
 </table>
 </div>
 <p>These are the SystemVerilog family’s profile names, so the profile you hand the SystemVerilog parser is the one you
 hand this one. An unspecified profile reads IEEE 1800-2017, as the expansion stage’s unprofiled reading does.</p>
+<h3 id="the-one-tolerated-spelling-1010"><a class="header" href="#the-one-tolerated-spelling-1010">The one tolerated spelling (<code>1.0.10</code>)</a></h3>
+<p>A <code>`define</code>’s formal argument list may continue over physical lines with no backslash:</p>
+<pre><code class="language-systemverilog">`define CHECK(a,
+              b) if (a) b
+</code></pre>
+<p><code>sv_2017</code> and <code>verilog_2005</code> read it (their clause 22 has no one-line sentence); <code>sv_2023</code> refuses it at the newline,
+naming IEEE 1800-2023 §22.2 (<em>“Unless specified below as supporting multiple lines, compiler directives shall be all on one line”</em>) and this profile; <code>sv_2023_tolerant</code> reads it through ONE gated rule,
+<code>tolerated_formal_newline</code>, inside the formal list’s white space and nowhere else. The list is CLOSED: a formal list
+continued by a backslash and a directive split over lines stay refused under both 2023 profiles, and a comment inside
+the list is refused everywhere (the charter record’s 2026-10-26 addendum rules on each; the bank’s pair
+<code>acc_formals_multiline_tolerant.sv</code> / <code>rej_formals_backslash_tolerant.sv</code>, with <code>rej_formals_comment_tolerant.sv</code>). The
+SystemVerilog family’s five earlier tolerated spellings are the SystemVerilog grammar’s (<a href="../../systemverilog_parser_book/src/preprocess-parse-pipeline.html">the SV book’s pipeline
+chapter</a>); the doctrine <code>SV-TOLERANT-PROFILE-SUPERSET</code>
+reads BOTH grammars and refuses a tolerated rule under any other name.</p>
 <pre><code class="language-bash"># the default reading (IEEE 1800-2017)
 rust/target/release/parseability_probe --parse systemverilog_preprocessor top.sv
 # a named edition

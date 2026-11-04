@@ -29,11 +29,14 @@
 #   bash scripts/check_sv_tolerant_profile.sh --self-test  # prove each arm can fail
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT" || exit 2
-GRAMMAR="${PGEN_SV_TOLERANT_GRAMMAR:-grammars/systemverilog.ebnf}"
-exec python3 - "$GRAMMAR" "${1:-}" <<'PY'
+# SV-CORPUS-GRAD.13c.2v.22 (2026-10-26): BOTH of the family's grammars — the sixth tolerated spelling lives in the
+# preprocessor grammar, and the invariant is the profile's, not one file's. `PGEN_SV_TOLERANT_GRAMMAR` narrows the
+# run to one grammar (the self-test and a scratch pre-screen).
+GRAMMARS="${PGEN_SV_TOLERANT_GRAMMAR:-grammars/systemverilog.ebnf grammars/systemverilog_preprocessor.ebnf}"
+exec python3 - "$GRAMMARS" "${1:-}" <<'PY'
 import re, sys, tempfile, os, subprocess
 TAG = "sv-tolerant-profile"; BASE = "sv_2023"; TOL = "sv_2023_tolerant"
-grammar, mode = sys.argv[1], sys.argv[2]
+grammars, mode = sys.argv[1].split(), sys.argv[2]
 DIRECTIVE = re.compile(r'^@profiles:\s*\[([^\]\n]*)\]\s*$')
 RULE = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)\s*:=')
 
@@ -81,7 +84,7 @@ def run(path):
               "the list (a standard construct), or name the rule `tolerated_…` and pin it both ways "
               "(a director-admitted spelling).", file=sys.stderr)
         return 1
-    print(f"{TAG}: OK ({st['widened']} of {st['lists']} `@profiles` lists name `{BASE}` and every one names `{TOL}`; "
+    print(f"{TAG}: OK {path}: ({st['widened']} of {st['lists']} `@profiles` lists name `{BASE}` and every one names `{TOL}`; "
           f"tolerant-only rules={len(st['tolerant_only_rules'])}: {', '.join(st['tolerant_only_rules'])})")
     return 0
 
@@ -116,5 +119,9 @@ def self_test():
     print(f"{TAG}: self-test arms=8 failed={len(fails)}")
     return 1 if fails else 0
 
-sys.exit(self_test() if mode == "--self-test" else run(grammar) if mode == "" else (print(f"{TAG}: REFUSED (2) — unknown argument '{mode}'", file=sys.stderr) or 2))
+def run_all(paths):
+    """Every grammar of the family; the worst verdict wins (2 refuses before 1 breaches before 0 holds)."""
+    return max(run(p) for p in paths)
+
+sys.exit(self_test() if mode == "--self-test" else run_all(grammars) if mode == "" else (print(f"{TAG}: REFUSED (2) — unknown argument '{mode}'", file=sys.stderr) or 2))
 PY

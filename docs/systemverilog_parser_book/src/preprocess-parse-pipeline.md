@@ -809,10 +809,10 @@ OpenTitan package files still failing: 21 under `sv_2017`, 18 under `sv_2023`. F
 without passing — each now stops at a per-IP define (`` `EN_MASKING ``, `` `SRAM_TYPE ``, `` `INSTR_EXEC ``,
 `` `SEC_VOLATILE_RAW_UNLOCK_EN ``).
 
-**Tool tolerances: five spellings the big simulators accept and this parser rejects, under both editions.** Each
+**Tool tolerances: six spellings the big simulators accept and this parser rejects, under both editions.** Each
 was asked of the standard's TEXT, not only of Annex A, and each has a reproducer pin that must keep rejecting
-(`stimuli/sv/adjudication_repros/`), so a widening can only happen as a decision. All five are accepted by the
-opt-in profile below — the first four since `1.0.249`, the fifth since `1.0.250` (`SV-CORPUS-GRAD.45`):
+(`stimuli/sv/adjudication_repros/`; the sixth, a preprocessor spelling, has its pair in the preprocessor census bank), so a widening can only happen as a decision. All six are accepted by the
+opt-in profile below — the first four since `1.0.249`, the fifth since `1.0.250` (`SV-CORPUS-GRAD.45`), the sixth since preprocessor release `1.0.10` (2026-11-04, `SV-CORPUS-GRAD.13c.2v.22`):
 
 | spelling | where OpenTitan writes it | what the standard says | corpus files |
 |---|---|---|---:|
@@ -821,16 +821,19 @@ opt-in profile below — the first four since `1.0.249`, the fifth since `1.0.25
 | `cross cp_a, cfg.vif.sig;` — a dotted name as a cross item | `sysrst_ctrl_in_out_inverted_vseq.sv:49` | §19.6: *"Expressions cannot be used directly in a cross; a coverage point must be explicitly defined first"* | 3 |
 | `pure virtual task automatic t();` / `extern function automatic T f();` — a lifetime in a prototype | `sec_cm_base_if_proxy.sv:21`, `tl_seq_item.sv:190` | A.2.6 / A.2.7 prototypes have no lifetime; §8.24 lists what a prototype declares, and §8.6 makes every class method automatic already | 2 |
 | `binsof(cfg.vif.sig)` — a name of THREE or more parts inside `binsof(…)` (a two-part name is `cover_point.bin` and parses) | `sysrst_ctrl_in_out_inverted_vseq.sv:60` | §19.6.1: `binsof` *"yields the bins of its expression, which can be either a coverage point … or a coverage point bin"*; Syntax 19-4 `bins_expression ::= variable_identifier \| cover_point_identifier [ . bin_identifier ]`; declare a coverpoint for the variable and name it | 4 |
+| a `` `define ``'s formal argument list continued over physical lines with no backslash (`` `define M(a, `` ⏎ `` b) a b ``) — a PREPROCESSOR spelling, read by the preprocessor grammar's gated rule `tolerated_formal_newline` | `cip_base_vseq__tl_errors.svh:8` (the CIP library's header, so every CIP package and sequence behind it) | IEEE 1800-2023 §22.2: *"Unless specified below as supporting multiple lines, compiler directives shall be all on one line"*; IEEE 1800-2017 has no such sentence and reads it (Syntax 22-2 neither derives nor forbids the newline); Verilator and Icarus accept it | 9 |
 
-The corpus counts are a text scan (`docs/tasks/artifacts/sv_corpus_grad/dialect_constructs/scan.py`). A file that
-uses one of these is rejected at that line under `sv_2017` and `sv_2023` alike.
+The corpus counts are a text scan (`docs/tasks/artifacts/sv_corpus_grad/dialect_constructs/scan.py`; the sixth row's is the
+define census of the charter's 2026-10-26 addendum). A file that uses one of the first five is rejected at that line under
+`sv_2017` and `sv_2023` alike; the sixth is refused under `sv_2023` only — 1800-2017 reads it.
 
 **Since `1.0.249` there is an opt-in profile that accepts exactly these spellings: `sv_2023_tolerant`**
 (`SV-CORPUS-GRAD.43`, by director decision; the fifth row joined in `1.0.250` by a call the director delegated,
 `SV-CORPUS-GRAD.45` — it is the reference form of the third row, the only way a select expression can name a dotted
-cross item). It is `sv_2023` plus the five spellings and nothing else — a sixth is decided (2026-10-26, a second delegated call,
-`docs/decisions/project_sv_opt_in_tolerance_profile.md`): a `` `define ``'s formal argument list continued over physical
-lines, in the preprocessor grammar, shipping with preprocessor release `1.0.10`; the edition
+cross item; the sixth joined with preprocessor release `1.0.10` on 2026-11-04 by a second delegated call,
+`docs/decisions/project_sv_opt_in_tolerance_profile.md` — a `` `define ``'s formal argument list continued over physical
+lines, read in the preprocessor grammar; the expander's tree reading of the corpus returns the eight rows that spelling
+had refused under `1.0.9`: 4 pass (`cip_base_pkg.sv`, `dimensions.v`, `t_array_pattern_concat.v`, `t_property_until.v`) and 4 fail at the stage's own positions (`cip_base_vseq.sv:21:47`, `cip_base_vseq__tl_errors.svh:32:64`, `cip_tl_seq_item.sv:6:42` reached from `cip_seq_list.sv`, `t_preproc_def09.v:12:1`), the stage and the tree agreeing on all eight, while under `sv_2023` the tree refuses all eight by §22.2). It is `sv_2023` plus the six spellings and nothing else; the edition
 profiles are unchanged and remain the default. Ask for it by name — `--profile sv_2023_tolerant` on the probe,
 `PGEN_PIPELINE_PROFILE=sv_2023_tolerant` for a reading of the lane — and each tolerated spelling comes back under
 its own AST `kind` ([The Json Carrier](json-carrier.md), *The Opt-In Tolerance Profile*). Measured on release `1.0.250`'s own reading (`PGEN_PIPELINE_PROFILE=sv_2023_tolerant`, the census at

@@ -29,7 +29,10 @@ grammar's `@default_profile`, IEEE 1800-2017, over the SV raw lane's population;
 population under 1800-2023; `--profile verilog_2005` reads the `verilog_2005` lane's own population
 (`results_v2005.tsv`). Each reading has its own rejections, movers, report and disposition table
 (`rejections_<P>.tsv`, `movers_<P>.tsv`, `census_<P>.md`, `residual_dispositions_<P>.tsv`). `--before` is read
-unprofiled (a release without profiles).
+under the SAME profile, like for like (SV-CORPUS-GRAD.13c.2v.22, 2026-11-04: every release since 1.0.9 carries the
+profiles; reading a 1.0.9 before UNPROFILED published edition differences — sv_2017 against sv_2023 — as release
+transitions). `--before-unprofiled` reads it without one, for a before release that predates the profiles (1.0.8 and
+earlier, which ignore `--profile`); the report names the reading the before binary got.
 
 ⭐ THE OVER-ACCEPTANCE HALF (SV-CORPUS-GRAD.13c.2v.12). A census of refusals cannot see a file the parser wrongly
 ACCEPTS. Every reading also selects the corpus's PREPROCESSOR-THEMED SUITE ERROR TESTS by a stated convention
@@ -199,6 +202,8 @@ def measure(args) -> int:
     probe = args.probe
     before = args.before
     profile = args.profile
+    # like for like: the before binary is read under the reading's own profile unless it predates the profiles
+    before_profile = None if args.before_unprofiled else profile
     files = reading_files(profile)
     for binary in [probe] + ([before] if before else []):
         if not (ROOT / binary).is_file():
@@ -218,9 +223,9 @@ def measure(args) -> int:
             shape, line, text = classify((ROOT / path).read_bytes(), pos)
         old = tree = ""
         if before:
-            old, _ = parse(before, path)
+            old, _ = parse(before, path, before_profile)
             if old == "pass" and verdict == "pass":
-                same = tree_digest(probe, path, scratch, "new", profile) == tree_digest(before, path, scratch, "old")
+                same = tree_digest(probe, path, scratch, "new", profile) == tree_digest(before, path, scratch, "old", before_profile)
                 tree = "same" if same else "MOVED"
         return path, verdict, shape, line, text, old, tree
 
@@ -250,7 +255,8 @@ def measure(args) -> int:
             out.write(f"{path}\t{verdict}\n")
     digest = subprocess.run(["bash", DIGESTER, "--digest", "ebnf_raw_ast", GRAMMAR], capture_output=True,
                             text=True, cwd=ROOT).stdout.strip()
-    write_report(rows, probe, before, digest, table, missing, stale, profile, files, selected, etable, e_missing)
+    write_report(rows, probe, before, digest, table, missing, stale, profile, files, selected, etable, e_missing,
+                 before_unprofiled=bool(before) and args.before_unprofiled)
     verdicts = Counter(r[1] for r in rows)
     sel = Counter(v for _, v in selected)
     print(f"{TAG}: profile={profile or 'default'} files={len(rows)} "
@@ -262,7 +268,7 @@ def measure(args) -> int:
 
 
 def write_report(rows, probe, before, digest, table, missing, stale, profile, files, selected, etable,
-                 e_missing) -> None:
+                 e_missing, before_unprofiled: bool = False) -> None:
     verdicts = Counter(r[1] for r in rows)
     rejected = [r for r in rows if r[1] != "pass"]
     shapes = Counter(r[2] for r in rejected)
@@ -284,6 +290,9 @@ def write_report(rows, probe, before, digest, table, missing, stale, profile, fi
     ]
     if before:
         lines.append(f"| parse binary (before) | `{before}` | `{sha256(ROOT / before)}` |")
+        reading = ("UNPROFILED (`--before-unprofiled`: a release that predates the profiles)" if before_unprofiled
+                   else (f"`--profile {profile}`, like for like" if profile else "the default profile, like for like"))
+        lines.append(f"| the before binary's reading | {reading} | — |")
     lines += [
         "",
         f"Population: every path in `{population_file(profile)}` (a gitignored lane dump) — **{len(rows):,} files**,",
@@ -317,7 +326,7 @@ def write_report(rows, probe, before, digest, table, missing, stale, profile, fi
         lines += ["## Transitions against the `before` binary", "", "| before → after | files |", "|---|---:|"]
         lines += [f"| `{k}` | {v:,} |" for k, v in sorted(trans.items())]
         lines += ["", f"AST identity over the {sum(trees.values()):,} files both binaries accept: "
-                  f"**{trees['same']:,} byte-identical**, **{trees['MOVED']:,} moved** (each listed in `movers.tsv`).", ""]
+                  f"**{trees['same']:,} byte-identical**, **{trees['MOVED']:,} moved** (each listed in `{files['movers'].name}`).", ""]
     classes = Counter(shape_class(r[2]) for r in rejected)
     lines += ["## Rejections by the line that stops the parse", "",
               "| what opens the stopping line | files |", "|---|---:|"]
@@ -424,6 +433,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--probe", help="the parseability_probe to measure (repo-root-relative)")
     ap.add_argument("--before", help="a second parseability_probe: transitions + AST identity")
+    ap.add_argument("--before-unprofiled", action="store_true",
+                    help="read --before WITHOUT --profile (a before release that predates the profiles, 1.0.8 and earlier)")
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--profile", help="the reading's profile (sv_2017 / sv_2023 / sv_2023_tolerant / verilog_2005); "
                     "default: the grammar's @default_profile")

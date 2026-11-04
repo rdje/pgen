@@ -6,15 +6,15 @@ This chapter explains how the PGEN sv_preprocessor parser's AST shape is version
 
 The sv_preprocessor parser carries **two** version numbers:
 
-1. **Parser release version** — currently `1.0.9`. Tracks the parser library's release identity. Bumped on every functional change to the parser, including bug fixes, perf work, and grammar changes.
+1. **Parser release version** — currently `1.0.10`. Tracks the parser library's release identity. Bumped on every functional change to the parser, including bug fixes, perf work, and grammar changes.
 2. **AST-dump schema version** — currently `7`. Tracks the AST output shape. Bumped only when the output shape changes in a way consumers may need to adapt to. (Schema `4` lands at release `1.0.5`: `condition_text` gained a `-> $text` annotation, so a `condition_atom` "text" atom's `body` is now a flat matched-text string instead of the raw envelope — see the timeline's schema-`4` row. **Release `1.0.6` keeps schema `4`**: the `SVPP-0003` `condition_text` comment-awareness fix accepted strictly more input — a block comment with an operator char inside an `` `ifdef``/`` `elsif`` condition now parses — without changing any observable output shape, so it did **not** bump the schema. Schema `3` spanned releases `1.0.3`–`1.0.4`: the `1.0.4` `SVPP-0002` macro-comment correctness fix was the same shape-neutral kind.)
 
 A single parser release can carry the same schema version as the previous release (no shape change) or a bumped schema version (shape changed). The two numbers move independently.
 
 These numbers are taken from the integration contract's "Contract Identity" section, which records:
 
-- Contract version: `1.0.9`
-- Parser release version: `1.0.9`
+- Contract version: `1.0.10`
+- Parser release version: `1.0.10`
 - systemverilog_preprocessor AST-dump schema version: `7` (first release `1.0.9` — per-edition profiles, lexed passthrough text, directives anywhere on a line, a conditional group's unparsable line recorded, the `` `elsif `` condition an identifier; see the contract's schema-`7` row)
 - Annotation count: **112** (across 60 distinct rules — 95 `return_object` + 14 `return_scalar` + 3 `return_array`)
 
@@ -67,7 +67,7 @@ This table mirrors the "Schema Versioning" table in `docs/contracts/PGEN_SYSTEMV
 
 ## How to pin to a known shape
 
-1. **Record the parser-release version** your downstream code was written against — `1.0.9` as of this writing. It is recorded in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md` § "Contract Identity".
+1. **Record the parser-release version** your downstream code was written against — `1.0.10` as of this writing. It is recorded in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md` § "Contract Identity".
 2. **Pin the AST-dump schema version you built against** — currently `7`, from `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md` § "Contract Identity". This is a *compile-time constant in your consumer*, **not** a field of `AstDumpPayload` (that struct exposes only `dump_json`/`truncated`/`full_bytes`/`emitted_bytes`). Check `truncated`, parse `dump_json`, then walk against the schema you pinned; re-validate the pin against the contract whenever you bump PGEN:
 
    ```rust

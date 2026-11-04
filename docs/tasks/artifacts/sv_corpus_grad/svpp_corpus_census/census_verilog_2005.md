@@ -10,9 +10,10 @@ Reading: **verilog_2005** (`--profile verilog_2005`)
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| systemverilog_preprocessor raw ast | `grammars/systemverilog_preprocessor.ebnf` | `2b4676115650df761744354fe266c44c545cb38e0b0a1825935dd4a359beffcc` |
-| parse binary | `rust/target/release/parseability_probe` | `cce7d537f2d365ca47882d53b4786b0df0d084651559d85dc128e6e6fed3b851` |
-| parse binary (before) | `rust/target/svpp8/bin/release/parseability_probe` | `c6eccad4cc2eb5b10d9de607dff1c587fe9451d857463e2d531b9ff9c88e518d` |
+| systemverilog_preprocessor raw ast | `grammars/systemverilog_preprocessor.ebnf` | `e36738e2cfce988cfadddd5bf91e7e56d63d98a04e7dbec61a2a12bd8180173f` |
+| parse binary | `rust/target/release/parseability_probe` | `d321647c4776e59d858e78604b76446e2f8e8f6304f9bc6b0d3692525b1ee9ca` |
+| parse binary (before) | `rust/target/svpp9/bin/release/parseability_probe` | `cce7d537f2d365ca47882d53b4786b0df0d084651559d85dc128e6e6fed3b851` |
+| the before binary's reading | `--profile verilog_2005`, like for like | — |
 
 Population: every path in `stimuli/sv/characterization/results_v2005.tsv` (a gitignored lane dump) — **2,943 files**,
 the corpus the SystemVerilog lanes read (each is a preprocessor input whatever its SystemVerilog verdict);
@@ -31,12 +32,10 @@ Selected by each suite's naming convention (`ERROR_TESTS` in the script): **0** 
 
 | before → after | files |
 |---|---:|
-| `fail → fail` | 1 |
-| `fail → pass` | 3 |
-| `pass → fail` | 55 |
-| `pass → pass` | 2,884 |
+| `fail → fail` | 56 |
+| `pass → pass` | 2,887 |
 
-AST identity over the 2,884 files both binaries accept: **2,880 byte-identical**, **4 moved** (each listed in `movers.tsv`).
+AST identity over the 2,887 files both binaries accept: **2,887 byte-identical**, **0 moved** (each listed in `movers_verilog_2005.tsv`).
 
 ## Rejections by the line that stops the parse
 

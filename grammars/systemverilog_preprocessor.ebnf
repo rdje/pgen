@@ -14,7 +14,8 @@
 #   (`__FILE__` / `__LINE__` among them, §22.13)
 #
 # - Per-edition PROFILES (SV-CORPUS-GRAD.13c.2v.9, release 1.0.9): `sv_2017` (the default), `sv_2023`,
-#   `sv_2023_tolerant` (as `sv_2023` for every directive) and `verilog_2005`, the SystemVerilog family's own profile
+#   `sv_2023_tolerant` (as `sv_2023`, plus the family's sixth tolerated spelling — a `define's formal argument list
+#   continued over physical lines, release 1.0.10) and `verilog_2005`, the SystemVerilog family's own profile
 #   names — each derives its edition's directive forms and refuses the others'.
 #
 # Notes:
@@ -761,9 +762,18 @@ condition_name := p_identifier
 
 # The formal list: white space only between its tokens (§22.5.1 "separated by commas and optionally white
 # space" — a comment there is refused, SVPP-EXPANSION.5(o)), newlines included under 1364-2005 / 1800-2017.
-formal_ws := (space_or_tab | formal_newline)*
+formal_ws := (space_or_tab | formal_newline | tolerated_formal_newline)*
 @profiles: ["verilog_2005", "sv_2017"]
 formal_newline := /\r?\n/
+# SV-CORPUS-GRAD.13c.2v.22 (release 1.0.10) — the SystemVerilog family's SIXTH tolerated spelling, a delegated call of
+# 2026-10-26 (docs/decisions/project_sv_opt_in_tolerance_profile.md): a `define's formal argument list continued over
+# physical lines, read under `sv_2023_tolerant` as IEEE 1800-2017 reads it (§5.3: a newline is white space; §22.5.1:
+# "separated by commas and optionally white space"). 1800-2023 §22.2 holds the directive to one line and `sv_2023`
+# keeps refusing it. ONE gated rule, named for the closed list (SV-TOLERANT-PROFILE-SUPERSET arm 2) and never riding
+# a strict list (arm 3); the strict profiles ask nothing for it. Verilator 5.050 and Icarus 13.0 accept the form;
+# OpenTitan's `cip_base_vseq__tl_errors.svh:8`, sv2v's `dimensions.v:13` and verilator's tests write it.
+@profiles: ["sv_2023_tolerant"]
+tolerated_formal_newline := /\r?\n/
 formal_name := formal_ws /[a-zA-Z_][a-zA-Z0-9_$]*/
 formal_comma := formal_ws /,/
 formal_rparen := formal_ws /\)/

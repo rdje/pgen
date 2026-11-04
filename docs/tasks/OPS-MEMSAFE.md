@@ -315,6 +315,19 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
     runs 6. Question 3's lever (*reduce the peak*) applies as-is: the lane's parallelism is the knob, and the guard's budget
     is not to be raised for it (this leaf's interim guidance). Owed, when this leaf is worked: the peak per row (which rows
     coincide at the peak — the lane's per-row RSS is not recorded today) and the jobs default derived from it.
+- 📌 **ROUTED IN 2026-11-04 (svpp `1.0.10`, `SV-CORPUS-GRAD.13c.2v.22`, `PGEN-SV-CORPUS-GRAD-0476`) — one job fewer bought 263 MB.**
+  The release re-ran the three readings on the rebuilt pinned debug probe at `PGEN_PIPELINE_JOBS=5` (lowered from 6 for
+  the 2026-11-03 near-miss). Recorded, not worked; no guard fired.
+
+| reading | jobs | budget_mb | peak_rss_mb | util | elapsed_s | exit |
+|---|---|---|---|---|---|---|
+| sv_2017 | 5 | 12288 | **11,981** | **97.5 %** | 2,654 | 0 |
+| sv_2023 | 5 | 12288 | 10,708 | 87 % | 2,886 | 0 |
+| sv_2023_tolerant | 5 | 12288 | 10,335 | 84 % | 3,439 | 0 |
+
+  - The sv_2017 peak fell only from 12,244 MB (jobs 6) to 11,981 MB (jobs 5), while sv_2023 ROSE from 9,236 to 10,708 MB with
+    a worker fewer. Job count alone does not set this peak: which large rows overlap does. That is the per-row
+    measurement this leaf already owes, before a jobs default is derived.
 
 ### The real questions this leaf owns
 

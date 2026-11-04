@@ -21,6 +21,30 @@ The main SystemVerilog parser's changelog index is long because its return-annot
 
 This book is **live** and tracks current main HEAD. The schema entries below mirror the "Schema Versioning" table in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state. The newest release (`1.0.6`, `SVPP-0003`) is schema-neutral — it shares schema `4` with `1.0.5` (no new schema row), recorded as the `1.0.6` addendum to the schema-`4` entry; `1.0.5` was the release that bumped the AST-dump schema to `4`.
 
+### Release 1.0.10 — the SystemVerilog family's sixth tolerated spelling, under `sv_2023_tolerant` alone (AST-dump schema `7` unchanged; 112 annotations / 60 rules)
+
+Landed 2026-11-04 (PGEN-SV-CORPUS-GRAD-0476, leaf `SV-CORPUS-GRAD.13c.2v.22`; decided 2026-10-26 by a call the director delegated —
+the 2026-10-26 addendum of `docs/decisions/project_sv_opt_in_tolerance_profile.md`).
+
+- **Release:** parser release `1.0.10`, contract `1.0.10`. **AST-dump schema: `7`** (unchanged — a layout rule, no AST kind).
+- **New — ONE tolerated spelling, under `sv_2023_tolerant` only:** a `` `define ``'s formal argument list continued over
+  physical lines with no backslash (`tolerated_formal_newline`, an alternative of `formal_ws`). IEEE 1800-2023 §22.2 puts a
+  directive on one line, so `sv_2023` keeps refusing it and names this profile; IEEE 1800-2017 has no such sentence, so
+  `sv_2017` read it already; Verilator and Icarus accept it; OpenTitan's CIP header writes it. See [Editions and
+  Profiles](profiles.md), *The one tolerated spelling*.
+- **Unchanged — the strict profiles:** the corpus census against `1.0.9` moved no `sv_2017` / `sv_2023` / `verilog_2005`
+  row (0 transitions and 0 moved trees in each reading, read like for like: 16,248, 16,241 and 2,887 accepted files byte-identical, every rejection table byte-identical); the bank reads 141 cases — 85 accept, 56 reject, 27 under a named profile, 0 failures — the three new cases among them; the doctrine `SV-TOLERANT-PROFILE-SUPERSET` now reads both of the family's grammars.
+- **The expander's reading:** the tree reading of the corpus under `sv_2023_tolerant` returns the eight rows the spelling had
+  refused under `1.0.9` — 4 pass (`cip_base_pkg.sv`, `dimensions.v`, `t_array_pattern_concat.v`, `t_property_until.v`) and 4 fail at the stage's own positions (`cip_base_vseq.sv:21:47`, `cip_base_vseq__tl_errors.svh:32:64`, `cip_tl_seq_item.sv:6:42` reached from `cip_seq_list.sv`, `t_preproc_def09.v:12:1`), the stage and the tree agreeing on all eight, while under `sv_2023` the tree refuses all eight by §22.2.
+- **Not admitted:** a formal list continued by a backslash, a directive split over lines, a comment inside the list.
+- **Ledger:** `SVPP-0016`.
+- **This book, in lockstep with the grammar** (`PARSER-BOOK-LOCKSTEP.1`, the director's order of 2026-11-04): a new
+  chapter, [Grammar Reference](grammar-reference.md), is GENERATED from the grammar's raw AST. It covers every one of the 224 rules,
+  with its profiles, the rules that reference it, its typed or default shape, and every AST `type` / `kind` value with the
+  rules that emit it. The book gate holds it to the grammar's bytes. Twenty-four present-tense facts that two releases had
+  left behind were corrected: the release and schema identity, the annotation counts (112 across 60 rules), the three
+  `return_array`s, `macro_body_fragment`'s 12 kinds, and the four profiles where *Top-Level Rules* still named one.
+
 ### Release 1.0.9 — per-edition profiles, lexed text, directives anywhere on a line, five corrected trees (AST-dump schema `6` → `7`; 112 annotations / 60 rules)
 
 Landed 2026-10-18 (`PGEN-SV-CORPUS-GRAD-0464`, leaves `SV-CORPUS-GRAD.13c.2v.8` – `.16`), the release the director

@@ -998,7 +998,7 @@ down by design).
 `sv_2017`, `sv_2023` and `verilog_2005` are strict: text the standard does not derive is rejected. Real
 verification code also contains a few spellings the commercial simulators accept and the standard does not. By
 director decision (2026-10-02) the parser carries ONE opt-in profile for them: `sv_2023_tolerant` is `sv_2023`
-plus a closed list of five spellings (four since `1.0.249`, the fifth since `1.0.250`), and nothing else. Nothing selects it unless the caller names it; there is no
+plus a closed list of six spellings (four since `1.0.249`, the fifth since `1.0.250`, the sixth — a `` `define ``'s formal argument list continued over physical lines, read by the preprocessor grammar — since preprocessor release `1.0.10`), and nothing else. Nothing selects it unless the caller names it; there is no
 alias and no convenience entry point — use the generic named entry (`parse_grammar_profile_named("systemverilog",
 "sv_2023_tolerant", …)`) or `--profile sv_2023_tolerant`.
 
