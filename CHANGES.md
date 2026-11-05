@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-11-05 - PGEN-OPS-MEMSAFE-0032 (leaf OPS-MEMSAFE.8 DONE — the guard's Memory Used levels moved to the director's RAM policy, §23)
+
+- **The guard** (`scripts/run_with_memory_guard.sh`): a launch refused at 86 %; a stop after 5 minutes in all at 86 %, 2 minutes in all at 88 %, or one sample at 90 %; `--used-launch-pct 80` for a restart after exit 93.
+- **Measured**: through the seam, launch rows rc 0, 96, 96, 0, 96, 0; in-flight rows rc 93, 0, 93, 93, 0, each with its `peak_used` read back; live rc 0 at 58 %.
+- **Records**: the decision record's second addendum holds the policy; the book's operations chapter has the table and the quiet-window procedure.
+
 ## 2026-11-05 - PGEN-OPS-MEMSAFE-0031 (leaf OPS-MEMSAFE.7 DONE — the director's RAM order: the guard holds Memory Used under 88 %, 90 % only briefly, never for hours)
 
 - **The guard** (`scripts/run_with_memory_guard.sh`): `memory_used_pct()` from `vm_stat`; an account of seconds per level, paid back while under it: 88 % for 900 s, 90 % for 120 s, one sample at 95 %. Breach: exit 93 `used-ceiling`, its own tree only. A launch at or over 88 %: exit 96. Marker fields `used_levels`, `last_used_pct`, `peak_used_pct`; the completion line carries `peak_used`.

@@ -1,5 +1,10 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-05 — OPS-MEMSAFE.8 (`PGEN-OPS-MEMSAFE-0032`): one level was doing two jobs
+
+- **The launch level and the running level were one variable.** That was fine until the policy asked for a restart at 80 % with the job then allowed to run up to 86 %. Tightening the soft level for a restart would also have tightened the stop. `--used-launch-pct` separates them, defaulting to the soft level so nothing else changes.
+- **The room shrank.** Under 86 % a 24 GB host has 20.6 GB, and it read about 14 GB held at the start of this session, so about 6.6 GB is free for a job. A chain sized for 88 % needs re-sizing or a quiet window; the policy now names the request.
+
 ## 2026-11-05 — OPS-MEMSAFE.7 (`PGEN-OPS-MEMSAFE-0031`): a rule about time needs a reading of time
 
 - **The guard's one host-wide reading could not answer the question.** `memory_pressure -Q` read 25 % used at 52 % Memory Used, because it counts cache as free. The director's figure is the one Activity Monitor shows, so that is the one the guard reads now.

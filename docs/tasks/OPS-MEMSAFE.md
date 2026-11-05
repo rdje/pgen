@@ -54,7 +54,7 @@ and gates any heavy job.
 - ID: `OPS-MEMSAFE`
   Status: `complete`
   Goal: mechanical host-resource (RAM + disk) budget enforcement for spawned jobs
-  Children: `OPS-MEMSAFE.1`, `OPS-MEMSAFE.2`, `OPS-MEMSAFE.3`, `OPS-MEMSAFE.4`, `OPS-MEMSAFE.5`, `OPS-MEMSAFE.6`
+  Children: `OPS-MEMSAFE.1`, `OPS-MEMSAFE.2`, `OPS-MEMSAFE.3`, `OPS-MEMSAFE.4`, `OPS-MEMSAFE.5`, `OPS-MEMSAFE.6`, `OPS-MEMSAFE.7`, `OPS-MEMSAFE.8`
 
 - ID: `OPS-MEMSAFE.6`
   Status: `done`
@@ -83,6 +83,7 @@ and gates any heavy job.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
+| — | `OPS-MEMSAFE.8` | `done` 2026-11-05 (`PGEN-OPS-MEMSAFE-0032`) | The director's RAM policy, session directive §23: a launch refused at 86 %, a stop after 5 min at 86 % or 2 min at 88 %, one sample at 90 %, a restart at 80 %. |
 | — | `OPS-MEMSAFE.7` | `done` 2026-11-05 (`PGEN-OPS-MEMSAFE-0031`) | The director's order: Memory Used under 88 %, 90 % only briefly, never for hours. A seconds account per level, exit 93 `used-ceiling`, and a launch at 88 % exit 96. |
 | — | `OPS-MEMSAFE.6` | `done` 2026-10-20 (`PGEN-OPS-MEMSAFE-0022`) | The 2026-10-20 host incident: host-hazard + host-pressure pre-flight, in-flight observation (never a kill), the over-half-RAM warning, the mirror's derived budget pinned, parse-before-run after run 10's guard died under an outside in-place rewrite. Owed: the kill rule (exit 94) once the markers' `tree_mb_at_peak_swapout` say what rule is right. |
 | — | `OPS-MEMSAFE.5` | `done` (recurring — re-run when `docs/ARTIFACT_CLEANUP.md` is older than a day) | The §8 artifact cleanup of 2026-09-29: 54.0 GB freed under the decision record's safe inventory; `debug/incremental` kept as the active lane's hot cache. |
@@ -223,11 +224,13 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 | `OPS-MEMSAFE.2` | `PGEN-OPS-MEMSAFE-0003 (leaf OPS-MEMSAFE.2)` | disk-floor axis (pre-flight + in-flight exit 95) + T10/T11 + regression green + disk-hygiene decision record + docs lockstep |
 | `OPS-MEMSAFE.3` | `PGEN-OPS-MEMSAFE-0004 (leaf OPS-MEMSAFE.3)` | destructive-target guard (refuse-by-default `clean` family, exit 96) + doctrine check registered + `preserved_probes/` relocation + decision record + docs lockstep |
 | `OPS-MEMSAFE.5` | `PGEN-OPS-MEMSAFE-0009 (leaf OPS-MEMSAFE.5)` | the §8 recurring artifact cleanup of 2026-09-29 + the new `docs/ARTIFACT_CLEANUP.md` record (latest run only) |
+| `OPS-MEMSAFE.8` | `PGEN-OPS-MEMSAFE-0032 (leaf OPS-MEMSAFE.8)` | the guard's Memory Used levels moved to the director's §23 policy, `--used-launch-pct` |
 | `OPS-MEMSAFE.7` | `PGEN-OPS-MEMSAFE-0031 (leaf OPS-MEMSAFE.7)` | the sustained Memory Used axis (exit 93 `used-ceiling`, pre-flight exit 96), three marker fields, the seam `PGEN_MEMORY_GUARD_FAKE_USED_PCT_FILE` |
 | `OPS-MEMSAFE.6` | `PGEN-OPS-MEMSAFE-0022 (leaf OPS-MEMSAFE.6)` | host-hazard + host-pressure pre-flight (exit 96, `reason=host-hazard` / `host-pressure`), in-flight pressure observation recorded in eight marker fields (never a kill; exit 94 reserved), the over-half-RAM budget warning, `ci_workflow_local_gate_guarded` pinned at the derived 12,288, parse-before-run (the whole body one function) after run 10's guard died under an outside in-place rewrite, battery T12–T21 + T20c + replays 15 / 15, the decision card amended, book + Makefile lockstep |
 
 ## Changelog
 
+- `2026-11-05`: Leaf `.8` opened and closed on the director's RAM policy (§23).
 - `2026-11-05`: Leaf `.7` opened and closed on the director's RAM order, installed under the running svpp `1.0.11` chain; no chain step breached it (peak 89 %).
 - `2026-11-03` (23:24): the `.5` recurring cleanup (`PGEN-OPS-MEMSAFE-0027`) — 7,852 MB: the three `parse_harness_*` targets, `ebnf_frontend_build`, two `incremental/` caches, the root `target/coldprobe`; `rust/target/debug/incremental` (34.6 GB) kept for the `1.0.10` ceremony's build; the pinned probes the same bytes after.
 - `2026-10-21` (08:20): the `.5` recurring cleanup — 2 MB (two uncited aborted mirror launches); 12,677 stale logs, every one under a cited path, kept; the one-day sweep empty (`debug/` is the day's `.9.2` builds); the post-check `sv_ceremony_binaries.sh verify` found the ceremony's kept copies lagging the `.9.2` re-derivation (4 breaches) — re-snapshotted, `verify` OK, the superseded copies aside for one cycle; `SVPP-EXPANSION.9.2`(f) closed, the ceremony rule extended at `SV-CORPUS-GRAD.53`.
@@ -653,3 +656,19 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 - [x] **NO REGRESSION** — the guard's other axes and exit codes are untouched, and the option parser's validation list carries the new values. Every svpp `1.0.11` chain step launched after 08:46 ran under it, and none breached: the highest `peak_used` was 89 % (`sv_parser_family_status_gate`), then 86 %, 85 % and 82 % (the three pipeline lanes at jobs 4), the rest 41–84 %. The only non-zero markers since the install are the seam tests above. The gates under it kept their verdicts: the re-key's three manifests read byte-identical (`rekey_chain.log`).
 - [x] **LOCKSTEP** — the decision record's addendum and its index row, this leaf, `docs/TASK_TREE.md`, `docs/book/src/operations-and-governance.md`, `TOOLBOX.md`, `CHANGES.md`, `DEVELOPMENT_NOTES.md`, `MEMORY.md`. The README is not touched: its policy sends operational procedure to the book.
 - promotion: declined (the durable rule is in `docs/decisions/feedback_host_ram_budget_all_jobs.md`'s addendum; the notes are this slice's history).
+## Leaf `.8` — the guard's levels were looser than the director's RAM policy (`done` 2026-11-05, `PGEN-OPS-MEMSAFE-0032`, session directive §23)
+
+- **The policy**, verbatim in `docs/decisions/feedback_host_ram_budget_all_jobs.md`'s second addendum: at 86 % defer more memory-intensive work and reduce what runs, 90 % a hard ceiling acted on at once, 80 % or less before a restart, across total host usage.
+- **The levels.** A launch refused at 86 %; 86 % for 300 s in all; 88 % for 120 s in all; one sample at 90 %. The account mechanism of `.7` is unchanged. `--used-launch-pct` separates the launch level from the soft level, so a restart can ask for 80 % without tightening the running job's levels.
+- **Why 88 % keeps a level.** The policy says that when usage is rising toward 90 % and cannot be brought down quickly, stop the jobs driving it. A guard cannot reduce concurrency, so the middle level is what stops a job before the ceiling.
+
+### Acceptance Checklist (enforced) — `.8` (`PGEN-OPS-MEMSAFE-0032`)
+
+- [x] **REPRODUCE / ISSUE** — the guard as it stood, through its seam `PGEN_MEMORY_GUARD_FAKE_USED_PCT_FILE`: a launch at 86 % rc 0 and at 87 % rc 0, where §23 defers at 86 %; and 90 % reached after launch and held 7 s rc 0, `peak_used=90`, where §23 acts at once.
+- [x] **ROOT CAUSE (WHY + WHERE)** — WHERE: `scripts/run_with_memory_guard.sh`, the defaults `USED_SOFT_PCT=88`, `USED_SOFT_S=900`, `USED_HARD_PCT=90`, `USED_CRIT_PCT=95`, and the pre-flight test on `USED_SOFT_PCT`. WHY: `.7` encoded the director's order of that morning; §23 is a later, stricter statement, and the launch level had no value of its own, so a restart at 80 % could not be asked for.
+- [x] **FIX** — the four defaults moved, `USED_LAUNCH_PCT` added (default the soft level, 0 off), the marker's `used_levels` names it. Tier: the family-neutral guard script, no engine or grammar byte.
+- [x] **ADDRESSED (verified)** — through the seam, each by its exit code, with the moved reading placed 5 s after launch, past the pre-flight window, so no case is vacuous (`peak_used` read back): launch at 85 % rc 0; at 86 % and 87 % rc 96; `--used-launch-pct 80` at 79 % rc 0 and at 80 % rc 96; `--used-launch-pct 0` at 87 % rc 0; one sample at 90 % after launch rc 93, `peak_used=90`; a brief 89 % rc 0, `peak_used=89`; 88 % held past a 5 s hard account rc 93; 86 % held past a 5 s soft account rc 93; 85 % held rc 0. Live, no seam: rc 0, `last_used_pct=58`, against an independent `vm_stat` reading of 56.4 % minutes earlier.
+- [x] **NO REGRESSION** — `bash -n` clean; the guard's other axes and exit codes untouched; the option parser's validation list carries the new value. Focused check only (directive §22): nothing above touches a gate's verdict, and every later chain step runs under these levels.
+- [x] **LOCKSTEP** — the decision record's second addendum and its index row, this leaf, `docs/TASK_TREE.md`, `docs/book/src/operations-and-governance.md`, `CHANGES.md`, `DEVELOPMENT_NOTES.md`, `MEMORY.md`. `TOOLBOX.md` needs no change: its row names the reason `used-ceiling`, not the levels.
+- promotion: declined (the durable rule is the decision record's second addendum).
+

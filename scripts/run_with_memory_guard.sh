@@ -45,6 +45,12 @@
 #      account and each sample under it takes them back, so a brief peak costs nothing and a
 #      level the host keeps returning to still adds up. It stops the guard's OWN tree, whoever
 #      caused the load, and never touches anything outside it.
+#      THE LEVELS (OPS-MEMSAFE.8, the director's RAM policy, session directive §23): at 86 %
+#      additional memory-intensive work is deferred and running jobs reduced, 90 % is a hard
+#      ceiling acted on at once, and a job stopped for high memory restarts at 80 % or less.
+#      A guard cannot shrink a running job, so it holds the policy as: refuse a launch at 86 %,
+#      stop after 5 minutes in all at 86 % or 2 minutes in all at 88 %, stop on one sample at
+#      90 %. A restart after exit 93 passes --used-launch-pct 80.
 #
 # Exit codes (mechanically branchable by callers):
 #   child's own exit code   — the job completed on its own (guard transparent)
@@ -68,9 +74,11 @@
 #   --budget-mb N     process-tree RSS budget in MB        (default 12288)
 #   --floor-pct N     minimum system-wide free memory %    (default 10)
 #   --used-soft-pct N / --used-soft-s S  Memory Used at or over N % for S seconds in all stops
-#                     the tree; a launch at or over N % is refused   (defaults 88, 900)
-#   --used-hard-pct N / --used-hard-s S  the same at a higher level  (defaults 90, 120)
-#   --used-crit-pct N one sample at or over N % stops the tree       (default 95)
+#                     the tree                                       (defaults 86, 300)
+#   --used-hard-pct N / --used-hard-s S  the same at a higher level  (defaults 88, 120)
+#   --used-crit-pct N one sample at or over N % stops the tree       (default 90)
+#   --used-launch-pct N  a launch at or over N % is refused          (default: the soft level)
+#                     a restart after exit 93 passes 80
 #                     (0 turns a level off)
 #   --disk-floor-gb N minimum free disk (GB) on the guard's working filesystem,
 #                     0=disable the disk axis               (default 8)
@@ -123,11 +131,12 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 BUDGET_MB=12288
 FLOOR_PCT=10
-USED_SOFT_PCT=88
-USED_SOFT_S=900
-USED_HARD_PCT=90
+USED_SOFT_PCT=86
+USED_SOFT_S=300
+USED_HARD_PCT=88
 USED_HARD_S=120
-USED_CRIT_PCT=95
+USED_CRIT_PCT=90
+USED_LAUNCH_PCT=""
 USED_SOFT_ACCOUNT=0
 USED_HARD_ACCOUNT=0
 USED_PREV_S=""
@@ -168,6 +177,7 @@ while [ $# -gt 0 ]; do
     --used-hard-pct) USED_HARD_PCT="${2:-}"; shift 2 ;;
     --used-hard-s) USED_HARD_S="${2:-}"; shift 2 ;;
     --used-crit-pct) USED_CRIT_PCT="${2:-}"; shift 2 ;;
+    --used-launch-pct) USED_LAUNCH_PCT="${2:-}"; shift 2 ;;
     --disk-floor-gb) DISK_FLOOR_GB="${2:-}"; shift 2 ;;
     --interval-s) INTERVAL_S="${2:-}"; shift 2 ;;
     --timeout-s)  TIMEOUT_S="${2:-}"; shift 2 ;;
@@ -181,7 +191,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 if [ $# -eq 0 ]; then echo "memory-guard: no command given (usage: $0 [options] -- cmd args...)" >&2; exit 2; fi
-for v in "$USED_SOFT_PCT" "$USED_SOFT_S" "$USED_HARD_PCT" "$USED_HARD_S" "$USED_CRIT_PCT" "$BUDGET_MB" "$FLOOR_PCT" "$DISK_FLOOR_GB" "$INTERVAL_S" "$TIMEOUT_S" "$FSEVENTSD_LIMIT_MB" "$SWAPOUT_FLOOR_PS"; do
+USED_LAUNCH_PCT="${USED_LAUNCH_PCT:-$USED_SOFT_PCT}"
+for v in "$USED_SOFT_PCT" "$USED_SOFT_S" "$USED_HARD_PCT" "$USED_HARD_S" "$USED_CRIT_PCT" "$USED_LAUNCH_PCT" "$BUDGET_MB" "$FLOOR_PCT" "$DISK_FLOOR_GB" "$INTERVAL_S" "$TIMEOUT_S" "$FSEVENTSD_LIMIT_MB" "$SWAPOUT_FLOOR_PS"; do
   is_uint "$v" || { echo "memory-guard: option values must be non-negative integers (got '$v')" >&2; exit 2; }
 done
 [ "$INTERVAL_S" -ge 1 ] || { echo "memory-guard: --interval-s must be >= 1" >&2; exit 2; }
@@ -224,7 +235,7 @@ write_marker() { # write_marker <status> <reason> <exit> <peak_rss_kb> <last_fre
     printf 'peak_rss_mb=%s\n'   "$(( ${4:-0} / 1024 ))"
     printf 'last_free_pct=%s\n' "${5:--}"
     printf 'last_disk_free_gb=%s\n' "${7:--}"
-    printf 'used_levels=%s\n' "soft=${USED_SOFT_PCT}%/${USED_SOFT_S}s hard=${USED_HARD_PCT}%/${USED_HARD_S}s crit=${USED_CRIT_PCT}%"
+    printf 'used_levels=%s\n' "launch=${USED_LAUNCH_PCT}% soft=${USED_SOFT_PCT}%/${USED_SOFT_S}s hard=${USED_HARD_PCT}%/${USED_HARD_S}s crit=${USED_CRIT_PCT}%"
     printf 'last_used_pct=%s\n' "${LAST_USED:--}"
     printf 'peak_used_pct=%s\n' "${PEAK_USED:--}"
     printf 'host_pressure_axis=%s\n' "$SWAP_AXIS_STATE"
@@ -417,10 +428,10 @@ terminate_tree() { # terminate_tree <root-pid>
 PRE_FREE="$(free_pct)"
 PRE_DISK="$(free_disk_gb)"
 PRE_USED="$(memory_used_pct)"
-if [ -n "$PRE_USED" ] && [ "$USED_SOFT_PCT" -gt 0 ] && [ "$PRE_USED" -ge "$USED_SOFT_PCT" ]; then
+if [ -n "$PRE_USED" ] && [ "$USED_LAUNCH_PCT" -gt 0 ] && [ "$PRE_USED" -ge "$USED_LAUNCH_PCT" ]; then
   LAST_USED="$PRE_USED"; PEAK_USED="$PRE_USED"
   MARKER="${MARKER:-$ROOT/rust/target/generated_logs/memory_guard/guard.$$.marker}"
-  emit "PRE-FLIGHT REFUSED: the host's Memory Used ${PRE_USED}% >= ${USED_SOFT_PCT}% — NOT launching: $CMD_STR"
+  emit "PRE-FLIGHT REFUSED: the host's Memory Used ${PRE_USED}% >= ${USED_LAUNCH_PCT}% — NOT launching: $CMD_STR"
   write_marker "preflight-refused" "used-ceiling" "-" 0 "${PRE_FREE:--}" 0 "${PRE_DISK:--}"
   emit "marker written: $MARKER"
   exit 96
