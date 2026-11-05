@@ -617,3 +617,8 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
   so, so a reader pairing the two fields pairs two moments. (f)'s change stands as stated (capture at the peak,
   stamp `peak_swapout_at=`) plus: stamp which sample `unowned_top` came from, and a `peak_rss_at=`. Still parked
   behind the feature lanes; no verdict depends on it.
+
+- **Recurring pass 2026-11-05 01:06 (`PGEN-OPS-MEMSAFE-0029`).** `rust/target/` 249,603 → 209,720 MB (39,883 MB): the 16 leftover
+  `ci_workflow_local_gate/run.*` directories, the four gate-local cargo targets, 12,793 stale gate logs. The pinned probes the same
+  bytes; `sv_ceremony_binaries.sh verify` OK, no notes. `debug/incremental` and the sweep (2.27 GiB) deferred to after the svpp
+  `1.0.11` build chain. `docs/ARTIFACT_CLEANUP.md` holds the run.

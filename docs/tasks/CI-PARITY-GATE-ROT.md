@@ -6591,3 +6591,17 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   clean.
 - **Owed.** Each site builds the full set or its own `--target-dir` (the pinned site moves with the parity gate's assertion);
   then invariant (12)'s scope widens from tracked Makefiles to tracked gate scripts, RED-first on these four.
+
+### `.125` — the deferred-verification register: full CI after the agreed feature set (`todo`, DEFERRED, opened 2026-11-05 by the director's session directive §22, `PGEN-OPS-MEMSAFE-0029`)
+
+- **Why.** Directive §22 (`docs/decisions/feedback_small_checks_per_slice_full_verification_after_feature_completion.md`):
+  no full CI, broad regression suite, exhaustive audit or verification matrix between implementation slices, and deferred
+  verification tracked in a separate task. This leaf is that task.
+- **Activates** when the agreed feature set is implemented, or before a push (the cadence of 400 unpushed or the director's
+  explicit order, `docs/decisions/feedback_push_pacing.md`), whichever comes first.
+- **What it runs.** `make -C rust SHELL=/bin/bash ci_workflow_local_gate_guarded` on the HEAD of that moment, and
+  `sota_exit_gate` if the mirror's replay does not already carry it end to end.
+- **What is owed to it so far.** Everything after mirror run 13 (GREEN 2026-11-04 23:57 on `5f3f4fadd`), starting with svpp
+  release `1.0.11` (`SV-CORPUS-GRAD.13c.2v.22`). Until it runs, each of those commits reads "implemented, focused checks
+  passing", never "fully verified".
+- **Not a push trigger** by itself: a green mirror is not one (`feedback_push_pacing`).

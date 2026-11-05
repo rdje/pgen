@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-11-05 - PGEN-OPS-MEMSAFE-0029 (leaf OPS-MEMSAFE.5 recurring — the §8 artifact cleanup: 39,883 MB freed; + the director's directive §22 on file, its deferred-verification task `CI-PARITY-GATE-ROT.125` opened; docs only)
+
+- `rust/target/` 249,603 → 209,720 MB: the 16 leftover mirror `run.*` directories, the gate-local cargo targets, 12,793 stale gate logs; the pinned probes the same bytes, `sv_ceremony_binaries.sh verify` OK. `debug/incremental` and `cargo sweep` wait for the `1.0.11` build chain.
+- `docs/decisions/feedback_small_checks_per_slice_full_verification_after_feature_completion.md`: small checks per slice, full verification after the agreed feature set; it supersedes the mirror-on-every-grammar-release rule; commit-integrity checks stay.
+
 ## 2026-11-04 - PGEN-SV-CORPUS-GRAD-0477 (leaf SV-CORPUS-GRAD.13c.2v.22 — the svpp `1.0.10` release's full CI: mirror run 13 GREEN on `5f3f4fadd`; docs only)
 
 - `ci_workflow_local_gate_guarded`: prepare + 12 workflow replays ok, the surface audits OK, guard exit 0 in 20,834 s; peak 12,004 MB of 12,288 (97.7 %), routed to `OPS-MEMSAFE.4`. It covers the release, `PARSER-BOOK-LOCKSTEP.2`–`.4` and the sweep record. No push: the cadence is 400 unpushed (36).
