@@ -2672,10 +2672,39 @@ fn filter_annotations_by_profile(
     }
 }
 
+/// `ENGINE-UNIVERSAL-SERVICES.123` — the grammar without its `@refusal` rules and whatever only they
+/// reach: those rules derive nothing in the language, so generation and the certificate never see them.
+/// Returned untouched for a grammar with no `@refusal`.
+fn strip_refusal_surface(grammar: LoadedGrammar) -> LoadedGrammar {
+    let surface = pgen::ast_pipeline::grammar_wellformedness::refusal_surface_rules(
+        &grammar.grammar_tree,
+        &grammar.rule_order,
+        grammar.annotations.as_ref(),
+    );
+    if surface.is_empty() {
+        return grammar;
+    }
+    let rule_order: Vec<String> =
+        grammar.rule_order.into_iter().filter(|rule| !surface.contains(rule)).collect();
+    let retained: HashSet<String> = rule_order.iter().cloned().collect();
+    LoadedGrammar {
+        grammar_name: grammar.grammar_name,
+        grammar_tree: grammar
+            .grammar_tree
+            .into_iter()
+            .filter(|(rule, _)| retained.contains(rule))
+            .collect(),
+        rule_order,
+        annotations: grammar.annotations.map(|entries| filter_annotations_by_profile(entries, &retained)),
+        left_recursion_elimination: grammar.left_recursion_elimination,
+    }
+}
+
 fn apply_grammar_profile_filter(
     grammar: LoadedGrammar,
     grammar_profile: Option<&str>,
 ) -> Result<LoadedGrammar> {
+    let grammar = strip_refusal_surface(grammar);
     // REGEX-PCRE2-FIDELITY.3.1 / DEFAULT-PROFILE.2: an unspecified profile resolves to the
     // grammar's DECLARED `@default_profile` (e.g. regex → strict `pcre2`) on the GENERATION side
     // too — the generation twin of the parse-side default the generated constructor now carries.
@@ -4679,6 +4708,24 @@ fn run_interpret_parse(
             println!("INTERPRET-PARSE: typed AST written to {path}");
         }
         return Ok(());
+    }
+
+    // `ENGINE-UNIVERSAL-SERVICES.123`: what the grammar names for this refusal, if anything.
+    let refusal = pgen::parse_harness_interpreter::interpret_read_refusal(
+        &grammar.grammar_name,
+        profile,
+        &grammar.grammar_tree,
+        &grammar.rule_order,
+        grammar.annotations.as_ref(),
+        entry,
+        &input,
+    )
+    .map_err(|err| anyhow::anyhow!("refusal pass on grammar '{}': {err}", grammar.grammar_name))?;
+    if let Some(refusal) = refusal {
+        println!(
+            "INTERPRET-REFUSAL: code='{}' rule='{}' start={} end={} clause={:?}",
+            refusal.code, refusal.rule, refusal.start, refusal.end, refusal.clause
+        );
     }
 
     Err(anyhow::anyhow!(

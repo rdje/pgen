@@ -217,6 +217,70 @@ or `\X`) before comparing — for constraints like a character-class range order
 where a textual comparison would mis-order an escape spelling against a bare character. See the same
 Semantic Store section.
 
+#### Naming a refusal: `@refusal`
+
+A generated parser refuses an input by naming the byte it reached. That is true and often not enough: a
+reader of the language wants the sentence the input breaks. `@refusal` lets a grammar write that sentence
+as a rule, without touching what the grammar accepts.
+
+```ebnf
+@entry: true
+pattern := item+ unterminated_class? -> {items: $1}
+item := class | literal
+class := "[" /[a-z]+/ "]"
+literal := /[a-z]/
+
+@refusal: { code: "class_unterminated", clause: "a character class is closed by ]" }
+unterminated_class := "[" /[a-z]*/
+```
+
+`ab[cd]e` is accepted. `ab[cd` is refused, exactly as it would be with the two refusal lines deleted. Asked
+why, the parser answers `class_unterminated` at byte 2, with that sentence.
+
+**How it works.** An ordinary parse never enters a `@refusal` rule: its method returns a backtrack as its
+first statement, before the rule's recursion frame, call counter, coverage record or furthest position. So
+the rule cannot change a verdict, a furthest position or an accepted tree. Only a second pass, run when a
+consumer asks, opens them, and the first one that matches is the answer. Python's parser reads its
+`invalid_` rules the same way.
+
+```rust
+// `parser` refused the input; build one more over the same input and ask.
+let reader = Parser::new(input, &arena, logger);
+if let Some(refusal) = reader.read_refusal() {
+    println!("{} at byte {}: {}", refusal.code, refusal.start, refusal.clause);
+}
+```
+
+`read_refusal` is emitted only for a grammar that declares the directive, so every other grammar's parser
+is byte-identical. It costs a parse of the input and runs only when called: neither an accepted input nor a
+refusal nobody asks about pays for it. Set the same profile on the reader as on the parser it follows.
+
+**Where to put the rule.** The grammar places it by referencing it, at the point the refusal belongs:
+
+- after a repetition, so it is tried where the repetition stopped (`item+ unterminated_class?`);
+- as a last alternative, in context, so it is tried where the real alternatives failed
+  (`end_tail := "entity" id? | id | end_wrong_keyword`).
+
+Write a rule that only matches when you are sure of the reading, and put it after the real alternatives. The
+first match wins, and a match inside a branch the parse later abandons still counts. A rule that references
+a `@refusal` rule gains a child in its raw tree, so shape that rule's value with `->` when the tree matters.
+
+**The rules, each refused at generation by rule name:** `code` is snake_case and `clause` is a non-empty
+sentence; the directive sits on a rule, not a branch; the rule is not the entry, is referenced by another
+rule, and cannot match nothing. `@profiles` on the same rule makes the clause one edition's.
+
+**Generation and the certificate read the language without these rules.** Every `@refusal` rule, and
+whatever only those rules reach, is left out of stimuli and of the certificate's rule count. `ast_pipeline
+<grammar> --interpret-parse <file>` prints `INTERPRET-REFUSAL: code=… rule=… start=… end=… clause=…` on a
+refused input, so a clause can be tried on a candidate grammar with no build.
+
+**Measured** (`ENGINE-UNIVERSAL-SERVICES.123`). All eight grammars emitted through the patched generator are
+byte-identical to their previous parsers. The first-pass property and the two second passes are held
+differentially on the generated parser and the interpreter (`rust/src/parse_harness_refusal_suite.rs`). On
+copies of the real VHDL and regex grammars, a refusal rule moved no verdict and no furthest position on
+twelve inputs, and named `entity_missing_end` on `entity a is` and `class_unterminated` on `[abc`. Deleting
+the directive from the regex copy makes `[abc` accepted, so the gate is what holds the verdict.
+
 ## Semantic Seeds, Linters, And Front-End Workbenches
 
 The next major widening for semantic annotations is not "more random annotation flexibility." It is a disciplined semantic-seed layer that downstream tools can trust.

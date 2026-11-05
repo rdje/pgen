@@ -68,6 +68,9 @@ pub struct ParseOutcome {
     /// byte-for-byte the shape [`crate::parser_registry::parse_sample_ast_json`] returns for a
     /// registered grammar.
     pub ast_json: Option<serde_json::Value>,
+    /// `ENGINE-UNIVERSAL-SERVICES.123`: the clause a second pass named. Only a caller that asked
+    /// (`CompileAndParseOptions::read_refusal`, the interpreter's `interpret_read_refusal`) gets one.
+    pub refusal: Option<crate::ast_pipeline::semantic_runtime::GrammarRefusal>,
 }
 
 /// Knobs for [`compile_and_parse`]. All optional; [`Default`] mirrors the standard PGEN working tree.
@@ -98,6 +101,9 @@ pub struct CompileAndParseOptions {
     /// `@profiles` rules. `None` (default) = the artifact's constructor posture (the declared
     /// `@default_profile` if any, else unset/permissive).
     pub requested_profile: Option<String>,
+    /// `ENGINE-UNIVERSAL-SERVICES.123`: after the parse, build a second parser over the input and call
+    /// its `read_refusal`. Only for a grammar that declares `@refusal`: no other parser has the method.
+    pub read_refusal: bool,
 }
 
 impl Default for CompileAndParseOptions {
@@ -110,6 +116,7 @@ impl Default for CompileAndParseOptions {
             keep_workdir: false,
             eliminate_left_recursion: true,
             requested_profile: None,
+            read_refusal: false,
         }
     }
 }
@@ -346,7 +353,7 @@ fn run_in_workdir(
     )?;
     std::fs::write(
         src_dir.join("main.rs"),
-        render_probe_main(&parser_src, &struct_name),
+        render_probe_main(&parser_src, &struct_name, opts.read_refusal),
     )?;
 
     // ── Step 4: compile the throwaway (isolated CARGO_TARGET_DIR → no lock contention with an outer build).
@@ -442,7 +449,21 @@ serde_json = "1.0"
     )
 }
 
-fn render_probe_main(parser_src: &Path, struct_name: &str) -> String {
+fn render_probe_main(parser_src: &Path, struct_name: &str, read_refusal: bool) -> String {
+    let refusal_expr = if read_refusal {
+        format!(
+            r#"{{
+        let refusal_arena = pgen::NodeArena::new();
+        let mut reader = generated::{struct_name}::new(&input, &refusal_arena, Box::new(pgen::NoOpLogger));
+        if let Some(requested) = profile {{
+            reader.set_grammar_profile(Some(requested));
+        }}
+        serde_json::to_value(reader.read_refusal()).expect("serialize refusal")
+    }}"#
+        )
+    } else {
+        "serde_json::Value::Null".to_string()
+    };
     // The shim `use pgen::ast_pipeline;` makes the generated file's `crate::ast_pipeline::…` paths resolve
     // to `pgen`'s module — the load-bearing trick that lets the parser compile OUTSIDE `pgen`.
     format!(
@@ -478,18 +499,21 @@ fn main() {{
         None => parser.parse_full(),
     }};
     let furthest = parser.furthest_position();
+    let refusal = {refusal_expr};
     let outcome = match result {{
         Ok(node) => serde_json::json!({{
             "accepted": true,
             "furthest_position": furthest,
             "error": serde_json::Value::Null,
             "ast": serde_json::to_value(&node).expect("serialize typed AST"),
+            "refusal": refusal,
         }}),
         Err(err) => serde_json::json!({{
             "accepted": false,
             "furthest_position": furthest,
             "error": err.to_string(),
             "ast": serde_json::Value::Null,
+            "refusal": refusal,
         }}),
     }};
 
@@ -543,12 +567,22 @@ fn parse_probe_stdout(stdout: &str) -> Result<ParseOutcome, HarnessError> {
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
     let ast_json = value.get("ast").cloned().filter(|v| !v.is_null());
+    let refusal = value
+        .get("refusal")
+        .filter(|v| !v.is_null())
+        .map(|v| serde_json::from_value(v.clone()))
+        .transpose()
+        .map_err(|err| HarnessError::OutputParse {
+            detail: format!("malformed `refusal`: {err}"),
+            stdout: stdout.to_string(),
+        })?;
 
     Ok(ParseOutcome {
         accepted,
         furthest_position,
         error,
         ast_json,
+        refusal,
     })
 }
 

@@ -43,6 +43,10 @@ pub mod parse_harness_equivalence;
 /// module docs.
 #[cfg(feature = "ebnf_dual_run")]
 pub mod parse_harness_combinator_suite;
+/// `ENGINE-UNIVERSAL-SERVICES.123` — the `@refusal` directive, differentially: the first pass cannot
+/// tell the rules exist, and the second pass names the clause, on the generated parser and the interpreter.
+#[cfg(all(test, feature = "ebnf_dual_run"))]
+mod parse_harness_refusal_suite;
 /// PARSE-HARNESS.6.2 — the semantic-directive orchestration isolating suite: the `.6.1` sibling for the
 /// store-gated-outcome surface (`@predicate` pre/branch/post gates, `@emit_fact` + the query vocabulary,
 /// the scope tree, C3-B rollback, `$reference` resolution, branch-start inline actions, library no-op

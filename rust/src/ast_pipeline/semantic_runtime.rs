@@ -816,6 +816,111 @@ pub struct QuantifiedSeparatorPolicy {
 /// rule's compile error. A BRANCH-level occurrence is rejected (per-branch
 /// separator cohesion is not a meaningful property — the directive describes
 /// the rule's whole rendering).
+/// `ENGINE-UNIVERSAL-SERVICES.123` — the clause a grammar named for an input it refused, read by a
+/// second pass over that input with the grammar's `@refusal` rules live (a generated parser's
+/// `read_refusal`, the interpreter's `interpret_read_refusal`). The first pass never enters those
+/// rules, so a refusal reading can only label a verdict, never move one.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct GrammarRefusal {
+    /// The grammar's stable name for this refusal (`@refusal: { code: "…" }`).
+    pub code: String,
+    /// The sentence the grammar wrote for it (`@refusal: { clause: "…" }`).
+    pub clause: String,
+    /// The `@refusal` rule that matched.
+    pub rule: String,
+    /// Where it matched, as byte offsets of the input.
+    pub start: usize,
+    pub end: usize,
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.123`: the payload of one `@refusal:` directive.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RefusalDirective {
+    pub code: String,
+    pub clause: String,
+}
+
+pub const REFUSAL_DIRECTIVE_NAME: &str = "refusal";
+
+/// `ENGINE-UNIVERSAL-SERVICES.123`: every rule carrying `@refusal:` and its payload, in rule-name
+/// order. A rule-level directive only: on a branch it is an `Err` under that rule, because the
+/// directive gates a whole rule and its position is what the grammar chooses by referencing it.
+pub fn compile_refusal_directives(
+    annotations: &Annotations,
+) -> BTreeMap<String, Result<RefusalDirective, String>> {
+    let mut compiled: BTreeMap<String, Result<RefusalDirective, String>> = BTreeMap::new();
+    for (rule, list) in &annotations.semantic_annotations {
+        for annotation in list {
+            let Some(name) = annotation.name() else {
+                continue;
+            };
+            if name.trim().to_ascii_lowercase() != REFUSAL_DIRECTIVE_NAME {
+                continue;
+            }
+            let parsed = parse_refusal_payload(annotation.ast());
+            let value = match compiled.get(rule) {
+                Some(Ok(prior)) if parsed.as_ref().is_ok_and(|current| current != prior) => {
+                    Err(format!("@{REFUSAL_DIRECTIVE_NAME}: rule '{rule}' declares conflicting payloads"))
+                }
+                Some(Err(prior)) => Err(prior.clone()),
+                _ => parsed,
+            };
+            compiled.insert(rule.clone(), value);
+        }
+    }
+    for (rule, branches) in &annotations.branch_semantic_annotations {
+        let on_branch = branches.iter().flatten().any(|annotation| {
+            annotation
+                .name()
+                .is_some_and(|name| name.trim().to_ascii_lowercase() == REFUSAL_DIRECTIVE_NAME)
+        });
+        if on_branch {
+            compiled.insert(
+                rule.clone(),
+                Err(format!(
+                    "@{REFUSAL_DIRECTIVE_NAME}: rule '{rule}' attaches the directive to a branch; it is rule-level"
+                )),
+            );
+        }
+    }
+    compiled
+}
+
+/// Parses one `@refusal:` payload, `{ code: "snake_case_name", clause: "the sentence" }`. `pub(crate)`
+/// so the annotation validator lints it through the same parser codegen compiles it with.
+pub(crate) fn parse_refusal_payload(ast: &UnifiedSemanticAST) -> Result<RefusalDirective, String> {
+    const USAGE: &str =
+        "Directive '@refusal' expects { code: \"snake_case_name\", clause: \"the sentence the refusal names\" }";
+    let payload = ast
+        .structured_value()
+        .ok_or_else(|| format!("{USAGE} (payload is not a structured value)"))?;
+    let properties =
+        object_properties(payload).ok_or_else(|| format!("{USAGE} (got {payload:?})"))?;
+    let mut code: Option<String> = None;
+    let mut clause: Option<String> = None;
+    for prop in properties {
+        let UnifiedSemanticValue::String(text) = &prop.value else {
+            return Err(format!("{USAGE} (field '{}' must be a quoted string)", prop.key));
+        };
+        match prop.key.trim().to_ascii_lowercase().as_str() {
+            "code" => code = Some(text.clone()),
+            "clause" => clause = Some(text.clone()),
+            other => return Err(format!("{USAGE} (unknown field '{other}')")),
+        }
+    }
+    let code = code.ok_or_else(|| format!("{USAGE} (code is missing)"))?;
+    let clause = clause.ok_or_else(|| format!("{USAGE} (clause is missing)"))?;
+    let well_named = code.starts_with(|c: char| c.is_ascii_lowercase())
+        && code.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+    if !well_named {
+        return Err(format!("{USAGE} (code '{code}' is not snake_case)"));
+    }
+    if clause.trim().is_empty() {
+        return Err(format!("{USAGE} (clause is empty)"));
+    }
+    Ok(RefusalDirective { code, clause })
+}
+
 pub fn compile_quantified_separators(
     annotations: &Annotations,
 ) -> BTreeMap<String, Result<QuantifiedSeparatorPolicy, String>> {

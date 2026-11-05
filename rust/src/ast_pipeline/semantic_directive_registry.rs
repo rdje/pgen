@@ -433,6 +433,13 @@ const DIRECTIVES: &[SemanticDirectiveSpec] = &[
         name: "quantified_separator",
         capability: SemanticDirectiveCapability::StimuliSteering,
     },
+    // `ENGINE-UNIVERSAL-SERVICES.123`: a rule that derives nothing in the language and names the
+    // clause of a refusal. Live only in the second pass a consumer asks for after a parse failed
+    // (`read_refusal`); compiled by `semantic_runtime::compile_refusal_directives`.
+    SemanticDirectiveSpec {
+        name: "refusal",
+        capability: SemanticDirectiveCapability::ParserSteering,
+    },
 ];
 
 pub fn semantic_directive_spec(name: &str) -> Option<SemanticDirectiveSpec> {

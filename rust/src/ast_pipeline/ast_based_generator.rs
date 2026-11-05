@@ -1043,6 +1043,16 @@ impl AstBasedGenerator {
         // RGX-0078.5.i.7 (D2-A) — the observability-twin routing state, emitted only
         // when the cascade plan is active so plan-inactive grammars stay
         // byte-identical to the pre-D2-A emission.
+        // `ENGINE-UNIVERSAL-SERVICES.123` — emitted only for a grammar that declares `@refusal`, so
+        // every other grammar's parser is byte-identical.
+        let refusal_struct_fields: TokenStream = if self.grammar_declares_refusal() {
+            quote! {
+                refusal_pass: bool,
+                refusal_hit: Option<crate::ast_pipeline::semantic_runtime::GrammarRefusal>,
+            }
+        } else {
+            quote! {}
+        };
         let cascade_struct_fields: TokenStream = if self.cascade_plan_active() {
             quote! {
                 // RGX-0078.5.i.7 (D2-A) — BARE-PARSE ROUTING. Cached once at
@@ -1338,6 +1348,7 @@ impl AstBasedGenerator {
                 coverage_deltas: Vec<Vec<u32>>,
                 coverage_enabled: bool,
                 #cascade_struct_fields
+                #refusal_struct_fields
             }
         }
     }
@@ -1354,6 +1365,16 @@ impl AstBasedGenerator {
         // rustc by CONSTANT NAME: two rules equal under `rule_constant_key` collapse onto one
         // `RULE_…` identifier (`error[E0592]`). `--lint-grammar` has the same arm; this is the belt
         // for a grammar that reaches generation past an older lint or a caller that never linted.
+        // `ENGINE-UNIVERSAL-SERVICES.123` — a `@refusal` rule that could never do its job is refused here.
+        crate::ast_pipeline::grammar_wellformedness::check_refusal_rules(
+            grammar_tree,
+            rule_order,
+            self.annotations.as_ref(),
+            entry_rule,
+        )
+        .map_err(|err| {
+            anyhow::anyhow!("codegen REFUSED for grammar '{}': {err}", self.grammar_name)
+        })?;
         let collisions =
             crate::ast_pipeline::grammar_wellformedness::detect_case_colliding_rule_names(rule_order);
         if !collisions.is_empty() {
@@ -1393,6 +1414,9 @@ impl AstBasedGenerator {
                     is_recursive,
                 )?;
                 rule_methods.push(method);
+                if let Some(wrapper) = self.generate_refusal_rule_wrapper(rule_name) {
+                    rule_methods.push(wrapper);
+                }
                 crate::pgen_trace_debug!("        ✓   Completed - File: {}:{}", file!(), line!());
                 crate::pgen_trace_debug!();
                 crate::pgen_trace_debug!();
@@ -1428,17 +1452,105 @@ impl AstBasedGenerator {
 
         // Generate helper methods
         let helpers = self.generate_helper_methods(grammar_tree);
+        let refusal_reader = self.generate_refusal_reader(entry_rule);
 
         Ok(quote! {
             impl<'input> #parser_name<'input> {
                 #rule_constants
                 #constructor
                 #parse_method
+                #refusal_reader
                 #(#rule_methods)*
                 #(#unresolved_reference_methods)*
                 #helpers
             }
         })
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.123` — does this grammar declare any `@refusal` rule?
+    fn grammar_declares_refusal(&self) -> bool {
+        self.annotations.as_ref().is_some_and(|annotations| {
+            !crate::ast_pipeline::semantic_runtime::compile_refusal_directives(annotations)
+                .is_empty()
+        })
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.123` — this rule's `@refusal` payload, if it carries one. A
+    /// malformed payload reads as `None` here because `check_refusal_rules` has refused the grammar
+    /// by the time any rule is emitted.
+    fn rule_refusal(
+        &self,
+        rule_name: &str,
+    ) -> Option<crate::ast_pipeline::semantic_runtime::RefusalDirective> {
+        let annotations = self.annotations.as_ref()?;
+        let entries = annotations.semantic_annotations.get(rule_name)?;
+        entries
+            .iter()
+            .find(|annotation| {
+                annotation.name().is_some_and(|name| {
+                    name.trim().to_ascii_lowercase()
+                        == crate::ast_pipeline::semantic_runtime::REFUSAL_DIRECTIVE_NAME
+                })
+            })
+            .and_then(|annotation| {
+                crate::ast_pipeline::semantic_runtime::parse_refusal_payload(annotation.ast()).ok()
+            })
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.123` — the public `parse_<rule>` of a `@refusal` rule. It stands in
+    /// front of the ordinary rule method, which is emitted under `__pgen_refusal_body_<rule>`.
+    ///
+    /// ⛔ THE GATE COMES BEFORE EVERYTHING ELSE, so the first pass cannot tell the rule exists: no
+    /// recursion frame, no call counter, no coverage push, no `furthest_position` bump. Its own guard
+    /// and not a `@profiles` entry, because a `@profiles` gate is bypassed inside a negative lookahead
+    /// (`.46`) and is open under an unnamed profile; this one is closed unless a consumer asked.
+    fn generate_refusal_rule_wrapper(&self, rule_name: &str) -> Option<TokenStream> {
+        let directive = self.rule_refusal(rule_name)?;
+        let method = format_ident!("parse_{}", rule_name);
+        let body = format_ident!("__pgen_refusal_body_{}", rule_name);
+        let code = directive.code.as_str();
+        let clause = directive.clause.as_str();
+        Some(quote! {
+            pub fn #method(&mut self) -> ParseResult<ParseNode<'input>> {
+                if !self.refusal_pass {
+                    return Err(ParseError::Backtrack { position: self.position });
+                }
+                let outcome = self.#body();
+                if let Ok(node) = &outcome
+                    && self.refusal_hit.is_none()
+                {
+                    self.refusal_hit = Some(crate::ast_pipeline::semantic_runtime::GrammarRefusal {
+                        code: #code.to_string(),
+                        clause: #clause.to_string(),
+                        rule: #rule_name.to_string(),
+                        start: node.span.start as usize,
+                        end: node.span.end as usize,
+                    });
+                }
+                outcome
+            }
+        })
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.123` — the second pass, emitted only for a grammar that declares
+    /// `@refusal`. It consumes the parser, so it always reads a fresh memo: build one more parser over
+    /// the input, under the same profile, after the first one refused. Nothing runs unless a consumer
+    /// calls it, so neither a successful parse nor an ordinary refusal pays for it.
+    fn generate_refusal_reader(&self, entry_rule: &str) -> TokenStream {
+        if !self.grammar_declares_refusal() {
+            return quote! {};
+        }
+        quote! {
+            /// The clause the grammar names for this input: the first `@refusal` rule that matches
+            /// when the input is parsed with those rules live. `None` when none matches. Call it on
+            /// a fresh parser for an input a parse refused; it never changes that verdict.
+            pub fn read_refusal(mut self) -> Option<crate::ast_pipeline::semantic_runtime::GrammarRefusal> {
+                self.refusal_pass = true;
+                // the protocol graph (`parse_from` clears `bare_parse`): this path is for a refusal
+                let _ = self.parse_from(#entry_rule);
+                self.refusal_hit.take()
+            }
+        }
     }
 
     fn generate_rule_constants(&self, rule_order: &[String]) -> TokenStream {
@@ -1818,6 +1930,14 @@ impl AstBasedGenerator {
         // directive emit today's exact `None` (byte-identical regeneration).
         // ENGINE-UNIVERSAL-SERVICES.46 (c) — paired with `profile_gate_bypass_field`; a grammar
         // that emits no such field must emit no initializer for it.
+        let refusal_field_init: TokenStream = if self.grammar_declares_refusal() {
+            quote! {
+                refusal_pass: false,
+                refusal_hit: None,
+            }
+        } else {
+            quote! {}
+        };
         let profile_gate_bypass_init = if self.grammar_needs_profile_gate_bypass() {
             quote! { profile_gate_bypass_depth: 0, }
         } else {
@@ -1910,6 +2030,7 @@ impl AstBasedGenerator {
                     // SV-CORPUS-GRAD.3.12 — see the field's doc comment.
                     recursion_block_floor: usize::MAX,
                     #profile_gate_bypass_init
+                    #refusal_field_init
                     // ENGINE-UNIVERSAL-SERVICES.43 — see the field's comment.
                     recursion_depth_block_events: 0,
                     #grammar_profile_init
@@ -4359,7 +4480,12 @@ impl AstBasedGenerator {
         // ENGINE-UNIVERSAL-SERVICES.31 (b)/(c) — the `Logger::log_*` `file` argument is the ONE
         // emitted module constant, not a fresh copy of the `-o` path at every site.
         let file_label = source_label_ident();
-        let method_name = format_ident!("parse_{}", rule_name);
+        // `ENGINE-UNIVERSAL-SERVICES.123`: a `@refusal` rule's public `parse_<rule>` is its wrapper
+        let method_name = if self.rule_refusal(rule_name).is_some() {
+            format_ident!("__pgen_refusal_body_{}", rule_name)
+        } else {
+            format_ident!("parse_{}", rule_name)
+        };
         let rule_const = format_ident!("RULE_{}", crate::ast_pipeline::grammar_wellformedness::rule_constant_key(rule_name));
 
         crate::pgen_trace_debug!(

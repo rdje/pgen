@@ -1,5 +1,12 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-05 — ENGINE-UNIVERSAL-SERVICES.123 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0203`): how to add a refusal without adding it to the language
+
+- **The verdict property is structural, not tested into place.** The gate is the wrapper's first statement, ahead of every piece of state a parse leaves behind, so the first pass has nothing to differ by. The suite then checks it, and the emission diff proves the other grammars have no gate at all.
+- **Reusing `@profiles` looked free and would have been wrong.** A `@profiles` gate opens inside a negative lookahead and under an unnamed profile, both on purpose (`.46`). Either would have let a refusal rule run in a first pass.
+- **My suite's first red was my test, not the engine.** Adding `x?` to a sequence adds a child to the raw tree, so the "with" and "without" grammars differed in shape on accepted inputs. The fix belongs in how a grammar uses the directive (shape the value), and the book says so.
+- **A small build tree changes what a slice costs.** Symlink the crate, keep only the meta parsers in `generated/`, and `build.rs` turns the family parsers off: 38 s and 2.7 GB for `ast_pipeline`, against a build that does not fit beside the other sessions under the RAM policy.
+
 ## 2026-11-05 — OPS-MEMSAFE.8 (`PGEN-OPS-MEMSAFE-0032`): one level was doing two jobs
 
 - **The launch level and the running level were one variable.** That was fine until the policy asked for a restart at 80 % with the job then allowed to run up to 86 %. Tightening the soft level for a restart would also have tightened the stop. `--used-launch-pct` separates them, defaulting to the soft level so nothing else changes.

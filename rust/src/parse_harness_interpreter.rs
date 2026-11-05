@@ -212,7 +212,7 @@ pub fn interpret_parse_with_selections(
 /// whitespace-sensitive grammar).
 #[cfg(feature = "ebnf_dual_run")]
 #[allow(clippy::type_complexity)]
-fn load_normalized_gen_ast_for_interpret(
+pub(crate) fn load_normalized_gen_ast_for_interpret(
     grammar_ebnf: &Path,
 ) -> Result<(HashMap<String, ASTNode>, Vec<String>, Option<Annotations>, String), InterpretError> {
     if !grammar_ebnf.is_file() {
@@ -274,8 +274,42 @@ pub fn interpret_parse_gen_ast(
         entry,
         input,
         None,
+        false,
     )
     .map(|(outcome, _)| outcome)
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.123`: the interpreter's mirror of a generated parser's `read_refusal`:
+/// parse `input` with the grammar's `@refusal` rules live and return the first one that matched. Call
+/// it for an input a first pass refused; it never changes that verdict. `None`, at no cost, for a
+/// grammar with no `@refusal`.
+pub fn interpret_read_refusal(
+    grammar_name: &str,
+    active_profile: Option<&str>,
+    grammar_tree: &HashMap<String, ASTNode>,
+    rule_order: &[String],
+    annotations: Option<&Annotations>,
+    entry: Option<&str>,
+    input: &str,
+) -> Result<Option<crate::ast_pipeline::semantic_runtime::GrammarRefusal>, InterpretError> {
+    let declares = annotations.is_some_and(|annotations| {
+        !crate::ast_pipeline::semantic_runtime::compile_refusal_directives(annotations).is_empty()
+    });
+    if !declares {
+        return Ok(None);
+    }
+    interpret_parse_gen_ast_core(
+        grammar_name,
+        active_profile,
+        grammar_tree,
+        rule_order,
+        annotations,
+        entry,
+        input,
+        None,
+        true,
+    )
+    .map(|(outcome, _)| outcome.refusal)
 }
 
 /// STIMULI-SIGNOFF.4.3 (design §3.2 front-end (b)): like [`interpret_parse_gen_ast`], but with the
@@ -305,6 +339,7 @@ pub fn interpret_parse_gen_ast_with_selections(
         entry,
         input,
         Some(SelectionRecorder::for_grammar(grammar_tree)),
+        false,
     )
 }
 
@@ -318,6 +353,7 @@ fn interpret_parse_gen_ast_core(
     entry: Option<&str>,
     input: &str,
     selection_recorder: Option<SelectionRecorder>,
+    refusal_pass: bool,
 ) -> Result<(ParseOutcome, Vec<BranchSelectionLogEntry>), InterpretError> {
     let entry_rule = match entry {
         Some(e) => {
@@ -381,8 +417,19 @@ fn interpret_parse_gen_ast_core(
     // this function returns (the arena drops here = mass free + runs each leaf's
     // String/Value destructor). Nothing carrying `'i` escapes (`ParseOutcome` is
     // fully owned).
+    let mut refusal_rules = std::collections::BTreeMap::new();
+    if let Some(annotations) = annotations {
+        for (rule, payload) in crate::ast_pipeline::semantic_runtime::compile_refusal_directives(annotations) {
+            let directive = payload
+                .map_err(|e| InterpretError::Load(format!("rule '{rule}': {e}")))?;
+            refusal_rules.insert(rule, directive);
+        }
+    }
     let node_arena = NodeArena::new();
     let mut interp = Interp {
+        refusal_rules,
+        refusal_pass,
+        refusal_hit: None,
         arena: &node_arena,
         grammar: grammar_tree,
         // ENGINE-UNIVERSAL-SERVICES.46 (c) — see the fields' doc comments.
@@ -416,7 +463,7 @@ fn interpret_parse_gen_ast_core(
     // was consumed. A prefix-only parse is a REJECT (accepted == false), not an error. The trailing
     // consume is gated by the layout policy — a whitespace-sensitive grammar (regex) treats trailing
     // whitespace as significant (`allow_trailing_layout`, ast_based_generator.rs:1144).
-    let outcome = match interp.parse_rule(&entry_rule) {
+    let mut outcome = match interp.parse_rule(&entry_rule) {
         Ok(node) => {
             if interp.layout.allow_trailing_layout {
                 interp.consume_layout_for_terminal("<EOF>");
@@ -442,6 +489,7 @@ fn interpret_parse_gen_ast_core(
                             furthest_position: interp.furthest_position,
                             error: None,
                             ast_json: Some(ast_json),
+                            refusal: None,
                         }
                     }
                     Err((_position, message)) => ParseOutcome {
@@ -449,6 +497,7 @@ fn interpret_parse_gen_ast_core(
                         furthest_position: interp.furthest_position,
                         error: Some(message),
                         ast_json: None,
+                        refusal: None,
                     },
                 }
             } else {
@@ -460,6 +509,7 @@ fn interpret_parse_gen_ast_core(
                         interp.position
                     )),
                     ast_json: None,
+                    refusal: None,
                 }
             }
         }
@@ -468,8 +518,10 @@ fn interpret_parse_gen_ast_core(
             furthest_position: interp.furthest_position,
             error: Some(format!("{e:?}")),
             ast_json: None,
+            refusal: None,
         },
     };
+    outcome.refusal = interp.refusal_hit.take();
     // STIMULI-SIGNOFF.4.3: only an ACCEPTED parse yields a derivation — a rejected/prefix parse's
     // residual entries are not a derivation and are dropped.
     let selections = if outcome.accepted {
@@ -760,6 +812,11 @@ struct Interp<'g, 'i> {
     /// active profile is not among its allowed profiles (PARSE-HARNESS.5.1) — mirrors codegen's
     /// `rule_profile_is_enabled`. `None` ⇒ all rules active (matches codegen's `None` case).
     active_profile: Option<String>,
+    /// `ENGINE-UNIVERSAL-SERVICES.123`: the `@refusal` rules, the second-pass switch, and the first
+    /// rule that matched. Mirrors the generated `parse_<rule>` wrapper.
+    refusal_rules: std::collections::BTreeMap<String, crate::ast_pipeline::semantic_runtime::RefusalDirective>,
+    refusal_pass: bool,
+    refusal_hit: Option<crate::ast_pipeline::semantic_runtime::GrammarRefusal>,
     input: &'i str,
     position: usize,
     /// The deepest input byte any branch reached (even after backtracking) — updated monotonically at
@@ -951,6 +1008,17 @@ impl<'g, 'i> Interp<'g, 'i> {
             return self.parse_unresolved_reference(rule_name, start_pos);
         };
 
+        // `ENGINE-UNIVERSAL-SERVICES.123`: before everything else, as in the generated wrapper, so the
+        // first pass cannot tell a `@refusal` rule exists.
+        let refusal = if self.refusal_rules.is_empty() {
+            None
+        } else {
+            self.refusal_rules.get(rule_name).cloned()
+        };
+        if refusal.is_some() && !self.refusal_pass {
+            return Err(ParseError::Backtrack { position: start_pos });
+        }
+
         // furthest_position is updated at rule entry, monotonically (never decremented on backtrack).
         if self.position > self.furthest_position {
             self.furthest_position = self.position;
@@ -978,7 +1046,7 @@ impl<'g, 'i> Interp<'g, 'i> {
         // only the BODY's `(node, raw, semantic_delta)`.
         let interned_rule_ref = intern_ref(rule_name);
         let interned_rule = *interned_rule_ref;
-        self.with_rule_transaction(interned_rule, |s| {
+        let outcome = self.with_rule_transaction(interned_rule, |s| {
             s.memoized_call(interned_rule, |s| {
                 // FINAL-PHASE-PREDICATE.2: a raw-view `phase: final` predicate
                 // resolves against the rule's raw body exactly like a raw-view
@@ -1014,7 +1082,19 @@ impl<'g, 'i> Interp<'g, 'i> {
                     semantic_raw_content,
                 ))
             })
-        })
+        });
+        if let (Some(directive), Ok(node)) = (refusal, &outcome)
+            && self.refusal_hit.is_none()
+        {
+            self.refusal_hit = Some(crate::ast_pipeline::semantic_runtime::GrammarRefusal {
+                code: directive.code,
+                clause: directive.clause,
+                rule: rule_name.to_string(),
+                start: node.span.start as usize,
+                end: node.span.end as usize,
+            });
+        }
+        outcome
     }
 
     // ── The semantic-directive orchestration mirror (PARSE-HARNESS.6.2) ────────────────────────────

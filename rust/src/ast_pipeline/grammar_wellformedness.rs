@@ -758,6 +758,110 @@ pub fn detect_case_colliding_rule_names(rule_order: &[String]) -> Vec<Wellformed
         .collect()
 }
 
+/// `ENGINE-UNIVERSAL-SERVICES.123` — the rules that exist only to name a refusal: every `@refusal`
+/// rule, and whatever only those rules reach. They derive nothing in the language, so generation and
+/// the certificate read the grammar without them (`apply_grammar_profile_filter`). Empty, at no cost,
+/// for a grammar with no `@refusal`.
+pub fn refusal_surface_rules(
+    grammar: &HashMap<String, ASTNode>,
+    rule_order: &[String],
+    annotations: Option<&crate::ast_pipeline::Annotations>,
+) -> HashSet<String> {
+    let Some(annotations) = annotations else {
+        return HashSet::new();
+    };
+    let refused: HashSet<String> =
+        crate::ast_pipeline::semantic_runtime::compile_refusal_directives(annotations)
+            .into_keys()
+            .filter(|rule| grammar.contains_key(rule))
+            .collect();
+    if refused.is_empty() {
+        return HashSet::new();
+    }
+    let mut refs_of: HashMap<&str, HashSet<String>> = HashMap::new();
+    let mut referenced: HashSet<String> = HashSet::new();
+    for (rule, body) in grammar {
+        let mut refs = HashSet::new();
+        collect_node_rule_refs(body, &mut refs);
+        refs.retain(|r| grammar.contains_key(r));
+        referenced.extend(refs.iter().cloned());
+        refs_of.insert(rule.as_str(), refs);
+    }
+    let walk = |roots: Vec<String>, blocked: &HashSet<String>| -> HashSet<String> {
+        let mut seen: HashSet<String> = roots.iter().cloned().collect();
+        let mut stack = roots;
+        while let Some(rule) = stack.pop() {
+            for next in refs_of.get(rule.as_str()).into_iter().flatten() {
+                if !blocked.contains(next) && seen.insert(next.clone()) {
+                    stack.push(next.clone());
+                }
+            }
+        }
+        seen
+    };
+    // the language's roots are the entry and every rule nothing references, as `reachable_rules` reads them
+    let roots: Vec<String> = rule_order
+        .iter()
+        .enumerate()
+        .filter(|(index, rule)| {
+            grammar.contains_key(rule.as_str())
+                && !refused.contains(rule.as_str())
+                && (*index == 0 || !referenced.contains(rule.as_str()))
+        })
+        .map(|(_, rule)| rule.clone())
+        .collect();
+    let live = walk(roots, &refused);
+    walk(refused.iter().cloned().collect(), &HashSet::new())
+        .into_iter()
+        .filter(|rule| !live.contains(rule))
+        .collect()
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.123` — what makes a `@refusal` rule able to do its one job, refused at
+/// codegen by rule name: a well-formed payload; not the entry (the first pass could then accept
+/// nothing); referenced (a rule nothing reaches can never name anything); not nullable (an empty
+/// match names no input and would loop inside a repetition).
+pub fn check_refusal_rules(
+    grammar: &HashMap<String, ASTNode>,
+    rule_order: &[String],
+    annotations: Option<&crate::ast_pipeline::Annotations>,
+    entry_rule: &str,
+) -> Result<(), String> {
+    let Some(annotations) = annotations else {
+        return Ok(());
+    };
+    let compiled = crate::ast_pipeline::semantic_runtime::compile_refusal_directives(annotations);
+    if compiled.is_empty() {
+        return Ok(());
+    }
+    let nullable = compute_nullable(grammar, rule_order);
+    let mut referenced: HashSet<String> = HashSet::new();
+    for (rule, body) in grammar {
+        let mut refs = HashSet::new();
+        collect_node_rule_refs(body, &mut refs);
+        refs.remove(rule);
+        referenced.extend(refs);
+    }
+    for (rule, payload) in &compiled {
+        payload.as_ref().map_err(|err| format!("rule '{rule}': {err}"))?;
+        if !grammar.contains_key(rule) {
+            return Err(format!("rule '{rule}': @refusal on a rule the grammar does not define"));
+        }
+        if rule == entry_rule {
+            return Err(format!("rule '{rule}': @refusal on the entry rule"));
+        }
+        if !referenced.contains(rule) {
+            return Err(format!(
+                "rule '{rule}': @refusal on a rule nothing references, so no parse can reach it"
+            ));
+        }
+        if nullable.get(rule).copied().unwrap_or(false) {
+            return Err(format!("rule '{rule}': @refusal on a rule that can match nothing"));
+        }
+    }
+    Ok(())
+}
+
 pub fn detect_unreachable_rules(
     grammar: &HashMap<String, ASTNode>,
     rule_order: &[String],

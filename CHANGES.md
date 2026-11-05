@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-11-05 - PGEN-ENGINE-UNIVERSAL-SERVICES-0203 (leaf ENGINE-UNIVERSAL-SERVICES.123 DONE — `@refusal`: a grammar names the clause of a refusal, and the verdict cannot move)
+
+- **The directive**: a rule that derives nothing in the language and names a clause, live only in a second pass a consumer asks for (`read_refusal`, emitted only for a grammar that declares it; `interpret_read_refusal`; `--interpret-parse` prints `INTERPRET-REFUSAL:`). Taken from CPython's `invalid_` rules, after reading labeled failures, error productions and `.messages` tables.
+- **Measured**: every shipped grammar's emission byte-identical (eight digests in the leaf), so no parser moved; `parse_harness_refusal_suite` green on the generated parser and the interpreter; on copies of the real VHDL and regex grammars 0 first-pass differences on 12 inputs and the clause named; deleting the directive makes `[abc` accepted.
+- **Book**: the annotation-system chapter, with a worked example.
+
 ## 2026-11-05 - PGEN-OPS-MEMSAFE-0032 (leaf OPS-MEMSAFE.8 DONE — the guard's Memory Used levels moved to the director's RAM policy, §23)
 
 - **The guard** (`scripts/run_with_memory_guard.sh`): a launch refused at 86 %; a stop after 5 minutes in all at 86 %, 2 minutes in all at 88 %, or one sample at 90 %; `--used-launch-pct 80` for a restart after exit 93.

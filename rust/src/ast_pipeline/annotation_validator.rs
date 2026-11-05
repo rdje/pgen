@@ -632,6 +632,22 @@ impl AnnotationValidator {
             // payload through the SAME parser the stimuli generator compiles
             // it with (`semantic_runtime::parse_quantified_separator_payload`),
             // so the lint and the generation-time error can never disagree.
+            // `ENGINE-UNIVERSAL-SERVICES.123`: the same parser codegen compiles the directive with.
+            "refusal" => {
+                if let Err(err) = crate::ast_pipeline::semantic_runtime::parse_refusal_payload(
+                    semantic_annotation.ast(),
+                ) {
+                    report.diagnostics.push(AnnotationDiagnostic {
+                        code: "W_SEM_INVALID_REFUSAL_PAYLOAD",
+                        severity: AnnotationSeverity::Warning,
+                        kind: AnnotationKind::Semantic,
+                        rule_name: rule_name.to_string(),
+                        annotation_index: Some(annotation_index),
+                        message: err,
+                        annotation: Some(raw_annotation),
+                    });
+                }
+            }
             "quantified_separator" => {
                 if let Err(err) = crate::ast_pipeline::semantic_runtime::parse_quantified_separator_payload(
                     semantic_annotation.ast(),

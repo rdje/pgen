@@ -895,6 +895,7 @@ impl<'a> Classifier<'a> {
                 match name.as_str() {
                     "transform" => reasons.push("matched-text @transform".to_string()),
                     "profiles" => reasons.push("@profiles dialect gate".to_string()),
+                    "refusal" => reasons.push("@refusal second-pass gate".to_string()),
                     _ => {}
                 }
             }
@@ -1582,6 +1583,7 @@ pub fn rule_inline_verdict(
                 // Gate (d) — a profile-gated rule must resolve identically at
                 // every call site under every declared profile; blocked.
                 "profiles" => blockers.push("@profiles dialect gate".to_string()),
+                "refusal" => blockers.push("@refusal second-pass gate".to_string()),
                 _ => {}
             }
         }
@@ -4103,6 +4105,9 @@ impl<'a> ScanAudit<'a> {
                     "transform" => {}
                     "profiles" => {
                         return Err(format!("interior rule '{rule}' has a @profiles gate"))
+                    }
+                    "refusal" => {
+                        return Err(format!("interior rule '{rule}' has a @refusal gate"))
                     }
                     _ => {}
                 }
