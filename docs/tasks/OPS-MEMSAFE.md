@@ -622,3 +622,11 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
   `ci_workflow_local_gate/run.*` directories, the four gate-local cargo targets, 12,793 stale gate logs. The pinned probes the same
   bytes; `sv_ceremony_binaries.sh verify` OK, no notes. `debug/incremental` and the sweep (2.27 GiB) deferred to after the svpp
   `1.0.11` build chain. `docs/ARTIFACT_CLEANUP.md` holds the run.
+
+- **Deep pass 2026-11-05 01:17, a direct director order (`PGEN-OPS-MEMSAFE-0030`).** `rust/target/` 209,714 → 22,484 MB, `tmp/` 27,930 → 311 MB,
+  214,849 MB freed: `debug/{deps,incremental,.fingerprint,build}` plus 2,309 bulk files (`docs/ARTIFACT_CLEANUP.md` lists the classes and what
+  was never touched). The pinned probes the same bytes; `sv_ceremony_binaries.sh verify` OK, no notes. ⚠️ The command's two preconditions did
+  not gate: the census read `cargo=2 rustc=1`, `cargo fetch --offline` failed, and the deletion ran. Checked afterwards: the jobs were
+  `archogen`'s and held nothing here; the fetch failed on other platforms' crates (`--target aarch64-apple-darwin` rc 0); a cold offline
+  `cargo check` into a scratch target finished in 6 min 19 s at 4,591 MB. The lesson is the addendum of
+  `docs/decisions/feedback_disk_hygiene_proactive.md`.

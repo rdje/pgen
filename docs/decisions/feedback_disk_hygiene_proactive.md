@@ -62,3 +62,19 @@ instruments all verified intact afterwards).
   director is treated as a discipline failure, not a normal trigger.
 - The safe-delete/keep inventory above turns future cleanups into a mechanical sweep
   instead of a risk assessment under pressure.
+
+## Addendum 2026-11-05 — a precondition that does not gate is decoration (`PGEN-OPS-MEMSAFE-0030`)
+
+The deep pass the director ordered ran as one chained shell command: a job census, `cargo fetch --offline`, then the deletion.
+The census printed `cargo=2 rustc=1` and the fetch failed, and the deletion ran anyway, because nothing gated on either; the fetch's
+printed `rc=0` was the exit code of the `tail | cut` after it. Nothing was lost, and that was luck, measured afterwards: the cargo
+processes were another repository's (`archogen`; no process held a file under this repo's `rust/target`), and the fetch's failure
+was two crates for other platforms. **Rules from it:**
+
+1. A check that precedes a deletion stops the deletion: `set -e` with `pipefail`, or `&&`, and never a `| tail` in front of the rc.
+2. A census of `cargo` / `rustc` by name counts other repositories' jobs on this shared host. Ask what holds a file UNDER THE PATH
+   being deleted (`lsof`, `check_no_background_jobs.sh`), not what is running.
+3. `cargo fetch --offline` and `cargo metadata --offline` resolve EVERY platform and fail here on `windows-sys` / `android-tzdata`,
+   which this host never downloaded. The question "can a cold build run offline?" is answered by
+   `cargo fetch --offline --target aarch64-apple-darwin`, and finally by a cold `cargo check --offline` into a scratch `--target-dir`.
+4. `CARGO_HOME` is `/Volumes/SSD/claude-scratch/pgen/cargo-home`, not `~/.cargo`: that is the load-bearing offline cache to keep.

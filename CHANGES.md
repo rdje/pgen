@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-11-05 - PGEN-OPS-MEMSAFE-0030 (leaf OPS-MEMSAFE.5 recurring — the director's deep cleanup: 214,849 MB freed, rust/target 209,714 → 22,484 MB, tmp 27,930 → 311 MB; docs only)
+
+- `rust/target/debug/{deps,incremental,.fingerprint,build}` and 2,309 bulk files (old logs, lane-library facts, copied binaries, generated parser copies). The pinned probes the same bytes; the ceremony snapshot verifies; a cold offline `cargo check` proved afterwards (6 min 19 s, 4,591 MB). The next ceremony pays one cold debug build.
+- The command's preconditions did not gate. Nothing was lost; the disk-hygiene record's addendum says why, and what stops it next time.
+
 ## 2026-11-05 - PGEN-OPS-MEMSAFE-0029 (leaf OPS-MEMSAFE.5 recurring — the §8 artifact cleanup: 39,883 MB freed; + the director's directive §22 on file, its deferred-verification task `CI-PARITY-GATE-ROT.125` opened; docs only)
 
 - `rust/target/` 249,603 → 209,720 MB: the 16 leftover mirror `run.*` directories, the gate-local cargo targets, 12,793 stale gate logs; the pinned probes the same bytes, `sv_ceremony_binaries.sh verify` OK. `debug/incremental` and `cargo sweep` wait for the `1.0.11` build chain.
