@@ -83,6 +83,7 @@ and gates any heavy job.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
+| — | `OPS-MEMSAFE.7` | `done` 2026-11-05 (`PGEN-OPS-MEMSAFE-0031`) | The director's order: Memory Used under 88 %, 90 % only briefly, never for hours. A seconds account per level, exit 93 `used-ceiling`, and a launch at 88 % exit 96. |
 | — | `OPS-MEMSAFE.6` | `done` 2026-10-20 (`PGEN-OPS-MEMSAFE-0022`) | The 2026-10-20 host incident: host-hazard + host-pressure pre-flight, in-flight observation (never a kill), the over-half-RAM warning, the mirror's derived budget pinned, parse-before-run after run 10's guard died under an outside in-place rewrite. Owed: the kill rule (exit 94) once the markers' `tree_mb_at_peak_swapout` say what rule is right. |
 | — | `OPS-MEMSAFE.5` | `done` (recurring — re-run when `docs/ARTIFACT_CLEANUP.md` is older than a day) | The §8 artifact cleanup of 2026-09-29: 54.0 GB freed under the decision record's safe inventory; `debug/incremental` kept as the active lane's hot cache. |
 | — | `OPS-MEMSAFE.2` | `done` | Disk-floor axis delivered (T10/T11 + regression green); tree complete again. |
@@ -222,10 +223,12 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 | `OPS-MEMSAFE.2` | `PGEN-OPS-MEMSAFE-0003 (leaf OPS-MEMSAFE.2)` | disk-floor axis (pre-flight + in-flight exit 95) + T10/T11 + regression green + disk-hygiene decision record + docs lockstep |
 | `OPS-MEMSAFE.3` | `PGEN-OPS-MEMSAFE-0004 (leaf OPS-MEMSAFE.3)` | destructive-target guard (refuse-by-default `clean` family, exit 96) + doctrine check registered + `preserved_probes/` relocation + decision record + docs lockstep |
 | `OPS-MEMSAFE.5` | `PGEN-OPS-MEMSAFE-0009 (leaf OPS-MEMSAFE.5)` | the §8 recurring artifact cleanup of 2026-09-29 + the new `docs/ARTIFACT_CLEANUP.md` record (latest run only) |
+| `OPS-MEMSAFE.7` | `PGEN-OPS-MEMSAFE-0031 (leaf OPS-MEMSAFE.7)` | the sustained Memory Used axis (exit 93 `used-ceiling`, pre-flight exit 96), three marker fields, the seam `PGEN_MEMORY_GUARD_FAKE_USED_PCT_FILE` |
 | `OPS-MEMSAFE.6` | `PGEN-OPS-MEMSAFE-0022 (leaf OPS-MEMSAFE.6)` | host-hazard + host-pressure pre-flight (exit 96, `reason=host-hazard` / `host-pressure`), in-flight pressure observation recorded in eight marker fields (never a kill; exit 94 reserved), the over-half-RAM budget warning, `ci_workflow_local_gate_guarded` pinned at the derived 12,288, parse-before-run (the whole body one function) after run 10's guard died under an outside in-place rewrite, battery T12–T21 + T20c + replays 15 / 15, the decision card amended, book + Makefile lockstep |
 
 ## Changelog
 
+- `2026-11-05`: Leaf `.7` opened and closed on the director's RAM order, installed under the running svpp `1.0.11` chain; no chain step breached it (peak 89 %).
 - `2026-11-03` (23:24): the `.5` recurring cleanup (`PGEN-OPS-MEMSAFE-0027`) — 7,852 MB: the three `parse_harness_*` targets, `ebnf_frontend_build`, two `incremental/` caches, the root `target/coldprobe`; `rust/target/debug/incremental` (34.6 GB) kept for the `1.0.10` ceremony's build; the pinned probes the same bytes after.
 - `2026-10-21` (08:20): the `.5` recurring cleanup — 2 MB (two uncited aborted mirror launches); 12,677 stale logs, every one under a cited path, kept; the one-day sweep empty (`debug/` is the day's `.9.2` builds); the post-check `sv_ceremony_binaries.sh verify` found the ceremony's kept copies lagging the `.9.2` re-derivation (4 breaches) — re-snapshotted, `verify` OK, the superseded copies aside for one cycle; `SVPP-EXPANSION.9.2`(f) closed, the ceremony rule extended at `SV-CORPUS-GRAD.53`.
 - `2026-10-22` (09:31): `guard.82380.marker` — the `SVPP-EXPANSION.9.3` overnight chain (the sv_2023 lane under the tree: 17,310 s, peak 6,702 MB, two pressure samples, peak swap-out 7,914 pages/s) stopped at a step boundary for the director's handoff checkpoint by `kill -TERM` of the GUARDED CHILD (pid 82380, `bash overnight.sh`), not of the guard: the guard completed `exit=143` without terminating the tree it watched (`terminate_tree` runs on the guard's own signal or a breach only), and the next step's `pipeline_library.py`, started seconds earlier, survived as an orphan until killed by hand two minutes later. **`.6`(g) OPENED**: when the child exits while descendants of it still live, the guard should census the tree it watched and either terminate the survivors or name them in the marker; the documented stop is a signal to the GUARD's pid (`launch_quiet*.sh` prints neither pid — print both).
@@ -257,6 +260,8 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
   kill: `reason=none` in both, both peaks BELOW their budget, and system-free 82–83%, so
   the RSS budget AND the `--floor-pct` system-free floor both saw nothing. The child rustc
   received `signal: 15` from outside the guard.
+
+  **A third, 2026-11-05 08:04:37** (svpp `1.0.11`, `SV-CORPUS-GRAD.13c.2v.22`): `rustc` `signal: 15` inside `sv_preprocessor_formal_exhaustive_closure_gate`'s `preprocessor_quality_gate` stage, no `error[E…]` in the log, no guard breach, no `pkill` or `killall` in this repo's scripts. The sender is still not established. The gate passed when resumed.
 
 - **Measured host state (2026-07-27):** `hw.memsize` 24.0 GB; `vm.swapusage` total
   4096.00M / **used 2509.75M** / free 1586.25M. ⇒ the binding constraint is RAM plus
@@ -630,3 +635,21 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
   `archogen`'s and held nothing here; the fetch failed on other platforms' crates (`--target aarch64-apple-darwin` rc 0); a cold offline
   `cargo check` into a scratch target finished in 6 min 19 s at 4,591 MB. The lesson is the addendum of
   `docs/decisions/feedback_disk_hygiene_proactive.md`.
+
+## Leaf `.7` — the guard could not see Memory Used, and the host is shared: the sustained axis (`done` 2026-11-05, `PGEN-OPS-MEMSAFE-0031`, the director's order)
+
+- **The order**, verbatim in `docs/decisions/feedback_host_ram_budget_all_jobs.md`'s addendum: usage should stay under 88 %, may peak at 90 % briefly, and must not stay high for hours, because the host might crash.
+- **What the guard had.** A free-memory floor of 10 % on `memory_pressure -Q`, which counts cached pages as free. Measured together during svpp `1.0.11`'s chain: that metric's 25 % used against 52 % Memory Used and 65 % not-free pages. So nothing in the guard answered the question the director asked.
+- **The axis.** `memory_used_pct()`: app + wired + compressed over physical RAM, from `vm_stat`, the same figure Activity Monitor shows. Per level, an account of seconds at or over it, paid back while under it: 88 % for 900 s, 90 % for 120 s, a single sample at 95 %. Breach: exit 93, marker `reason=used-ceiling`, the guard's own tree only. A launch at or over 88 %: exit 96. Every marker and completion line carries `peak_used`.
+- **Why an account and not a timer.** A timer that restarts on one low sample lets usage sit at 87–90 % for hours, which is the case the director named. Paying back at the same rate keeps a brief peak free.
+- **Installed under a running chain.** The file was renamed into place, so no bash can read a half-written guard, and each later chain step takes the new one. Each running guard keeps the logic it parsed at launch (`.6`, PARSE-BEFORE-RUN). The chain's own re-key lowered `PGEN_PIPELINE_JOBS` from 5 to 4, and it stops when the guard stops a step.
+
+### Acceptance Checklist (enforced) — `.7` (`PGEN-OPS-MEMSAFE-0031`)
+
+- [x] **REPRODUCE / ISSUE** — measured live during a guarded chain: `memory_pressure -Q` free 75 % (25 % used) at Memory Used 52 %, so the 10 % floor would trip far from what the director means; the guard had no option or marker field for Memory Used.
+- [x] **ROOT CAUSE (WHY + WHERE)** — WHERE: `scripts/run_with_memory_guard.sh` `free_pct()`, its only system-wide RAM reading; `guard.33958.marker` of that chain reads `reason=none`, `last_free_pct=76`, and has no Memory Used field. WHY: that figure counts cached and purgeable pages as free (`.6` had already recorded it reading 51 % with swap full), and the axis it feeds is a single line, where the director's rule is about time.
+- [x] **FIX** — `memory_used_pct()` and the per-level accounts; tier: the family-neutral guard script, no engine or grammar byte. Test seam `PGEN_MEMORY_GUARD_FAKE_USED_PCT_FILE`. The diagnosis-evidence vocabulary (`check_diagnosis_evidence.sh`) and `TOOLBOX.md`'s row gain `reason=used-ceiling`, which the guard really emits.
+- [x] **ADDRESSED (verified)** — through the seam, each by its exit code: under the levels rc 0; a launch at 89 % rc 96; one sample at 96 % rc 93; 91 % held rc 93; a brief peak at 91 % rc 0 with `peak_used=91%`; returning to 91 % again and again rc 93; 89 % held rc 93. The first brief-peak run was vacuous (`peak_used=50%`: the peak fell inside the 3 s pre-flight window) and was redone with the peak after launch. The live reading matched an independent `vm_stat` computation (75 % and 76 % within a minute).
+- [x] **NO REGRESSION** — the guard's other axes and exit codes are untouched, and the option parser's validation list carries the new values. Every svpp `1.0.11` chain step launched after 08:46 ran under it, and none breached: the highest `peak_used` was 89 % (`sv_parser_family_status_gate`), then 86 %, 85 % and 82 % (the three pipeline lanes at jobs 4), the rest 41–84 %. The only non-zero markers since the install are the seam tests above. The gates under it kept their verdicts: the re-key's three manifests read byte-identical (`rekey_chain.log`).
+- [x] **LOCKSTEP** — the decision record's addendum and its index row, this leaf, `docs/TASK_TREE.md`, `docs/book/src/operations-and-governance.md`, `TOOLBOX.md`, `CHANGES.md`, `DEVELOPMENT_NOTES.md`, `MEMORY.md`. The README is not touched: its policy sends operational procedure to the book.
+- promotion: declined (the durable rule is in `docs/decisions/feedback_host_ram_budget_all_jobs.md`'s addendum; the notes are this slice's history).

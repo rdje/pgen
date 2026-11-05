@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-11-05 - PGEN-OPS-MEMSAFE-0031 (leaf OPS-MEMSAFE.7 DONE — the director's RAM order: the guard holds Memory Used under 88 %, 90 % only briefly, never for hours)
+
+- **The guard** (`scripts/run_with_memory_guard.sh`): `memory_used_pct()` from `vm_stat`; an account of seconds per level, paid back while under it: 88 % for 900 s, 90 % for 120 s, one sample at 95 %. Breach: exit 93 `used-ceiling`, its own tree only. A launch at or over 88 %: exit 96. Marker fields `used_levels`, `last_used_pct`, `peak_used_pct`; the completion line carries `peak_used`.
+- **Measured**: the seam `PGEN_MEMORY_GUARD_FAKE_USED_PCT_FILE`, each case by its exit code (rc 0, 96, 93, 93, 0, 93, 93); the live reading against an independent `vm_stat` computation. svpp `1.0.11`'s chain ran under it with no breach, peak 89 %.
+- **Records**: the decision record's addendum holds the order verbatim; `OPS-MEMSAFE.4` gains the third external `signal: 15`, its sender not established. The README is not touched: its policy sends operational procedure to the book.
+
 ## 2026-11-05 - PGEN-SV-CORPUS-GRAD-0478 (leaf SV-CORPUS-GRAD.13c.2v.22 DONE — svpp release `1.0.11`: an escaped macro name read everywhere, the file's end in the grammar, the carrier holds its bytes, a macro default closes where §22.5.1 says, the guard and the layout cheaper; schema 7 → 8)
 
 - **The grammar** (`grammars/systemverilog_preprocessor.ebnf`): findings 1, 3, 4, 5, 6, ledger `SVPP-0017` – `SVPP-0021`; 125 annotations on 68 rules, 245 rules. Finding 2 is `.13c.2v.23`: as written it would turn refusals into accepts.

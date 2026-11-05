@@ -1,5 +1,12 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-05 — OPS-MEMSAFE.7 (`PGEN-OPS-MEMSAFE-0031`): a rule about time needs a reading of time
+
+- **The guard's one host-wide reading could not answer the question.** `memory_pressure -Q` read 25 % used at 52 % Memory Used, because it counts cache as free. The director's figure is the one Activity Monitor shows, so that is the one the guard reads now.
+- **The order was about time, and my first draft was a line.** "It can peak at 90 % for a short period of time, but not for hours." A timer that restarts on one low sample lets usage sit at 87–90 % for hours, so each level has an account of seconds, paid back while under it.
+- **A budget is the job's ceiling, not its room.** At 9.7 GB held outside the chain, 88 % left about 11.4 GB, under the 11,981 MB the pipeline lane took at jobs 5. Lowering it to jobs 4 cost time and left the peak at 86 %. Read what other work holds before a heavy step.
+- **A test of a peak has to place the peak where the code looks.** My first brief-peak run read `peak_used=50%`: the peak fell inside the 3 s pre-flight window. It passed by not testing anything; the marker showed it.
+
 ## 2026-11-05 — SV-CORPUS-GRAD.13c.2v.22 (`PGEN-SV-CORPUS-GRAD-0478`): what release `1.0.11` paid for
 
 - **An exit code is not a gate's verdict when the gate prints one.** `sv_preprocessor_formal_exhaustive_closure_gate` exits 0 and prints the surface; it said `false` at 03:57, the chain read `rc=0`, and the status gate said the same 2 h later. A chain step that binds nothing is decoration: read the line.

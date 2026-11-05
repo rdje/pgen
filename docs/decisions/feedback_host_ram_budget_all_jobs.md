@@ -98,3 +98,12 @@ Consequences (binding, additive to 1–4 above):
 | 12288 | 9,564 · 9,639 | completed |
 | 14336 | 5,967 · 8,135 · 8,878 · 9,620 · 9,873 · 10,014 · 10,419 | six completed; 10,419 `guard-interrupted`, not a breach |
 | 16384 | 5,010 · 5,090 · 10,943 | completed |
+
+## Addendum 2026-11-05 — the host is shared: Memory Used may peak, and must not stay high (`OPS-MEMSAFE.7`)
+
+The director, verbatim: *"Be careful, the RAM i shared, make sure the RAM usage doesn't past 88%. the host might crash otherwise"*, and then: *"It can peak at 90% for a short period of time, but not for hours, that is what I mean. The bottom line is be careful."*
+
+- **What is measured.** Memory Used, Activity Monitor's figure: app + wired + compressed over physical RAM. The guard's older free % (`memory_pressure -Q`) counts cached pages as free: it read 25 % used at 52 % Memory Used, so it cannot carry this rule. It stays as the last line.
+- **What is enforced**, by every guarded job (`scripts/run_with_memory_guard.sh`, exit 93): at or over 88 % for 15 minutes in all, at or over 90 % for 2 minutes in all, or one sample at 95 %, stops the guard's own tree. A launch at or over 88 % is refused (exit 96). Seconds under a level are paid back, so a brief peak costs nothing and a level the host keeps returning to still adds up. The durations are my reading of "short" and "not for hours", and the director can change them.
+- **What it cannot do.** It stops only what it owns, so it cannot lower usage that other work on the host causes. A job stopped this way waits for room rather than being relaunched into the same load.
+- **What a chain owes.** The budget of 12,288 MB is a ceiling for the job alone; what the job can really use is what the other work leaves. Measured 2026-11-05: 9.7 GB held outside the chain leaves about 11.4 GB under 88 %, so the pipeline lane (11,981 MB at jobs 5) runs at jobs 4. Read the room before a heavy step, and stop a chain on a guard refusal rather than feeding later steps a partial reading.

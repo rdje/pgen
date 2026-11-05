@@ -18,7 +18,8 @@
 #        - the tree's summed RSS exceeds the budget (default 12288 MB ≈ half RAM), or
 #        - system-wide free memory drops below the floor (default 10%), or
 #        - free disk on the working filesystem drops below --disk-floor-gb (default 8), or
-#        - the optional wall-clock timeout expires.
+#        - the optional wall-clock timeout expires, or
+#        - the HOST's Memory Used stays high for too long (OPS-MEMSAFE.7, below).
 #   4. Always writes a completion marker (composes with the background-job
 #      observability doctrine: completion marker + bounded timeout + liveness).
 #   5. HOST HAZARD + HOST PRESSURE (OPS-MEMSAFE.6, after the 2026-10-20 incident): the
@@ -35,6 +36,16 @@
 #      and what it records is exactly what a kill rule would need (the tree's RSS at
 #      the pressure peak, the unowned consumer) — see docs/tasks/OPS-MEMSAFE.md leaf .6.
 #
+#   6. SUSTAINED MEMORY USED (OPS-MEMSAFE.7, the director 2026-11-05: *"make sure the RAM
+#      usage doesn't past 88%"*, then *"It can peak at 90% for a short period of time, but
+#      not for hours"*). Memory Used is what Activity Monitor shows: app + wired + compressed
+#      over physical RAM. `memory_pressure -Q`'s free % cannot see it: it read 25 % used
+#      at 52 % Memory Used, because it counts cached pages as free. The axis is TIME above a
+#      level, not a line: each sample at or over a level adds its seconds to that level's
+#      account and each sample under it takes them back, so a brief peak costs nothing and a
+#      level the host keeps returning to still adds up. It stops the guard's OWN tree, whoever
+#      caused the load, and never touches anything outside it.
+#
 # Exit codes (mechanically branchable by callers):
 #   child's own exit code   — the job completed on its own (guard transparent)
 #   96  preflight-refused   — free RAM or free disk already below its floor, or a host
@@ -46,6 +57,7 @@
 #   95  disk-floor breach   — free disk dropped below --disk-floor-gb mid-run
 #   99  timeout             — --timeout-s expired
 #   130 guard-interrupted   — the guard itself received INT/TERM (tree killed too)
+#   93  used-ceiling breach — the host's Memory Used stayed high for too long (item 6)
 #   94  (reserved)          — a swap-out breach kill; NOT implemented: OPS-MEMSAFE.6
 #                             observes and records, the kill rule waits on that data
 #   2   usage error
@@ -55,6 +67,11 @@
 # Options:
 #   --budget-mb N     process-tree RSS budget in MB        (default 12288)
 #   --floor-pct N     minimum system-wide free memory %    (default 10)
+#   --used-soft-pct N / --used-soft-s S  Memory Used at or over N % for S seconds in all stops
+#                     the tree; a launch at or over N % is refused   (defaults 88, 900)
+#   --used-hard-pct N / --used-hard-s S  the same at a higher level  (defaults 90, 120)
+#   --used-crit-pct N one sample at or over N % stops the tree       (default 95)
+#                     (0 turns a level off)
 #   --disk-floor-gb N minimum free disk (GB) on the guard's working filesystem,
 #                     0=disable the disk axis               (default 8)
 #   --interval-s N    sampling interval in seconds         (default 5)
@@ -77,6 +94,8 @@
 # Test seams (deterministic floor-path testing only):
 #   PGEN_MEMORY_GUARD_FAKE_FREE_PCT_FILE=<file>     — read the free RAM % from <file>
 #   (re-read every sample) instead of `memory_pressure -Q`.
+#   PGEN_MEMORY_GUARD_FAKE_USED_PCT_FILE=<file>     — read Memory Used % from <file>
+#   (re-read every sample) instead of `vm_stat`.
 #   PGEN_MEMORY_GUARD_FAKE_DISK_FREE_GB_FILE=<file> — read the free disk GB from
 #   <file> (re-read every sample) instead of `df -Pk .`.
 #   PGEN_MEMORY_GUARD_FAKE_SWAPOUTS_FILE=<file>     — read the cumulative swap-out page
@@ -104,6 +123,16 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 BUDGET_MB=12288
 FLOOR_PCT=10
+USED_SOFT_PCT=88
+USED_SOFT_S=900
+USED_HARD_PCT=90
+USED_HARD_S=120
+USED_CRIT_PCT=95
+USED_SOFT_ACCOUNT=0
+USED_HARD_ACCOUNT=0
+USED_PREV_S=""
+LAST_USED=""
+PEAK_USED=""
 DISK_FLOOR_GB=8
 INTERVAL_S=5
 TIMEOUT_S=0
@@ -134,6 +163,11 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --budget-mb)  BUDGET_MB="${2:-}"; shift 2 ;;
     --floor-pct)  FLOOR_PCT="${2:-}"; shift 2 ;;
+    --used-soft-pct) USED_SOFT_PCT="${2:-}"; shift 2 ;;
+    --used-soft-s) USED_SOFT_S="${2:-}"; shift 2 ;;
+    --used-hard-pct) USED_HARD_PCT="${2:-}"; shift 2 ;;
+    --used-hard-s) USED_HARD_S="${2:-}"; shift 2 ;;
+    --used-crit-pct) USED_CRIT_PCT="${2:-}"; shift 2 ;;
     --disk-floor-gb) DISK_FLOOR_GB="${2:-}"; shift 2 ;;
     --interval-s) INTERVAL_S="${2:-}"; shift 2 ;;
     --timeout-s)  TIMEOUT_S="${2:-}"; shift 2 ;;
@@ -147,7 +181,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 if [ $# -eq 0 ]; then echo "memory-guard: no command given (usage: $0 [options] -- cmd args...)" >&2; exit 2; fi
-for v in "$BUDGET_MB" "$FLOOR_PCT" "$DISK_FLOOR_GB" "$INTERVAL_S" "$TIMEOUT_S" "$FSEVENTSD_LIMIT_MB" "$SWAPOUT_FLOOR_PS"; do
+for v in "$USED_SOFT_PCT" "$USED_SOFT_S" "$USED_HARD_PCT" "$USED_HARD_S" "$USED_CRIT_PCT" "$BUDGET_MB" "$FLOOR_PCT" "$DISK_FLOOR_GB" "$INTERVAL_S" "$TIMEOUT_S" "$FSEVENTSD_LIMIT_MB" "$SWAPOUT_FLOOR_PS"; do
   is_uint "$v" || { echo "memory-guard: option values must be non-negative integers (got '$v')" >&2; exit 2; }
 done
 [ "$INTERVAL_S" -ge 1 ] || { echo "memory-guard: --interval-s must be >= 1" >&2; exit 2; }
@@ -190,6 +224,9 @@ write_marker() { # write_marker <status> <reason> <exit> <peak_rss_kb> <last_fre
     printf 'peak_rss_mb=%s\n'   "$(( ${4:-0} / 1024 ))"
     printf 'last_free_pct=%s\n' "${5:--}"
     printf 'last_disk_free_gb=%s\n' "${7:--}"
+    printf 'used_levels=%s\n' "soft=${USED_SOFT_PCT}%/${USED_SOFT_S}s hard=${USED_HARD_PCT}%/${USED_HARD_S}s crit=${USED_CRIT_PCT}%"
+    printf 'last_used_pct=%s\n' "${LAST_USED:--}"
+    printf 'peak_used_pct=%s\n' "${PEAK_USED:--}"
     printf 'host_pressure_axis=%s\n' "$SWAP_AXIS_STATE"
     printf 'swapout_floor_ps=%s\n' "$SWAPOUT_FLOOR_PS"
     printf 'last_swapout_ps=%s\n'  "${LAST_SWAP_PS:--}"
@@ -211,6 +248,25 @@ free_pct() {
     out="$(cat "$PGEN_MEMORY_GUARD_FAKE_FREE_PCT_FILE" 2>/dev/null | tr -d '[:space:]')"
   else
     out="$(memory_pressure -Q 2>/dev/null | sed -n 's/^System-wide memory free percentage: \([0-9][0-9]*\)%$/\1/p')"
+  fi
+  if is_uint "${out:-}"; then printf '%s\n' "$out"; else printf '\n'; fi
+}
+
+# ---- Memory Used % (OPS-MEMSAFE.7): app + wired + compressed over physical RAM, what
+# Activity Monitor shows. Empty where there is no vm_stat (a Linux runner) — then NOT
+# EVALUATED, never a verdict.
+memory_used_pct() {
+  local out
+  if [ -n "${PGEN_MEMORY_GUARD_FAKE_USED_PCT_FILE:-}" ]; then
+    out="$(cat "$PGEN_MEMORY_GUARD_FAKE_USED_PCT_FILE" 2>/dev/null | tr -d '[:space:]')"
+  else
+    out="$(vm_stat 2>/dev/null | awk -v mem="$(sysctl -n hw.memsize 2>/dev/null)" '
+      /page size of/                 { for (i = 1; i <= NF; i++) if ($i == "of") ps = $(i + 1) }
+      /^Anonymous pages:/            { gsub(/[^0-9]/, "", $3); a = $3 }
+      /^Pages purgeable:/            { gsub(/[^0-9]/, "", $3); p = $3 }
+      /^Pages wired down:/           { gsub(/[^0-9]/, "", $4); w = $4 }
+      /^Pages occupied by compressor:/ { gsub(/[^0-9]/, "", $5); c = $5 }
+      END { if (mem > 0 && ps > 0 && a > 0) printf "%d", (a - p + w + c) * ps * 100 / mem }')"
   fi
   if is_uint "${out:-}"; then printf '%s\n' "$out"; else printf '\n'; fi
 }
@@ -360,6 +416,15 @@ terminate_tree() { # terminate_tree <root-pid>
 # ---- pre-flight ------------------------------------------------------------
 PRE_FREE="$(free_pct)"
 PRE_DISK="$(free_disk_gb)"
+PRE_USED="$(memory_used_pct)"
+if [ -n "$PRE_USED" ] && [ "$USED_SOFT_PCT" -gt 0 ] && [ "$PRE_USED" -ge "$USED_SOFT_PCT" ]; then
+  LAST_USED="$PRE_USED"; PEAK_USED="$PRE_USED"
+  MARKER="${MARKER:-$ROOT/rust/target/generated_logs/memory_guard/guard.$$.marker}"
+  emit "PRE-FLIGHT REFUSED: the host's Memory Used ${PRE_USED}% >= ${USED_SOFT_PCT}% — NOT launching: $CMD_STR"
+  write_marker "preflight-refused" "used-ceiling" "-" 0 "${PRE_FREE:--}" 0 "${PRE_DISK:--}"
+  emit "marker written: $MARKER"
+  exit 96
+fi
 if [ -z "$PRE_FREE" ]; then
   emit "WARNING: could not read system free memory (memory_pressure) — pre-flight check skipped"
 elif [ "$PRE_FREE" -lt "$FLOOR_PCT" ]; then
@@ -501,6 +566,32 @@ while kill -0 "$CHILD" 2>/dev/null; do
     emit "WARNING: could not read system free memory this interval — floor check skipped"
   fi
 
+  # sustained Memory Used (OPS-MEMSAFE.7): seconds at or over a level are an account, paid
+  # back while under it, so a brief peak costs nothing and repeated returns still add up.
+  u="$(memory_used_pct)"
+  if [ -n "$u" ]; then
+    LAST_USED="$u"
+    if [ -z "$PEAK_USED" ] || [ "$u" -gt "$PEAK_USED" ]; then PEAK_USED="$u"; fi
+    now_s=$SECONDS; used_dt=$(( now_s - ${USED_PREV_S:-$now_s} )); USED_PREV_S=$now_s
+    if [ "$USED_CRIT_PCT" -gt 0 ] && [ "$u" -ge "$USED_CRIT_PCT" ]; then
+      breach "used-ceiling" "the host's Memory Used ${u}% >= ${USED_CRIT_PCT}%" 93
+    fi
+    if [ "$USED_HARD_PCT" -gt 0 ]; then
+      if [ "$u" -ge "$USED_HARD_PCT" ]; then USED_HARD_ACCOUNT=$(( USED_HARD_ACCOUNT + used_dt ))
+      else USED_HARD_ACCOUNT=$(( USED_HARD_ACCOUNT > used_dt ? USED_HARD_ACCOUNT - used_dt : 0 )); fi
+      if [ "$USED_HARD_ACCOUNT" -ge "$USED_HARD_S" ]; then
+        breach "used-ceiling" "the host's Memory Used stayed at or over ${USED_HARD_PCT}% for ${USED_HARD_ACCOUNT}s (now ${u}%, tree $(( ${rss_kb:-0} / 1024 ))MB)" 93
+      fi
+    fi
+    if [ "$USED_SOFT_PCT" -gt 0 ]; then
+      if [ "$u" -ge "$USED_SOFT_PCT" ]; then USED_SOFT_ACCOUNT=$(( USED_SOFT_ACCOUNT + used_dt ))
+      else USED_SOFT_ACCOUNT=$(( USED_SOFT_ACCOUNT > used_dt ? USED_SOFT_ACCOUNT - used_dt : 0 )); fi
+      if [ "$USED_SOFT_ACCOUNT" -ge "$USED_SOFT_S" ]; then
+        breach "used-ceiling" "the host's Memory Used stayed at or over ${USED_SOFT_PCT}% for ${USED_SOFT_ACCOUNT}s (now ${u}%, tree $(( ${rss_kb:-0} / 1024 ))MB)" 93
+      fi
+    fi
+  fi
+
   if [ "$DISK_FLOOR_GB" -gt 0 ]; then
     d="$(free_disk_gb)"
     if [ -n "$d" ]; then
@@ -549,7 +640,7 @@ wait "$CHILD"
 RC=$?
 trap - INT TERM
 write_marker "completed" "none" "$RC" "$PEAK_RSS_KB" "${LAST_FREE:--}" "$(( SECONDS - START_S ))" "${LAST_DISK:--}"
-info 1 "completed exit=$RC peak_tree_rss=$(( PEAK_RSS_KB / 1024 ))MB elapsed=$(( SECONDS - START_S ))s peak_swapout=${PEAK_SWAP_PS:--}/s pressure_samples=${PRESSURE_SAMPLES}; marker: $MARKER"
+info 1 "completed exit=$RC peak_tree_rss=$(( PEAK_RSS_KB / 1024 ))MB elapsed=$(( SECONDS - START_S ))s peak_used=${PEAK_USED:--}% peak_swapout=${PEAK_SWAP_PS:--}/s pressure_samples=${PRESSURE_SAMPLES}; marker: $MARKER"
 exit "$RC"
 }
 
