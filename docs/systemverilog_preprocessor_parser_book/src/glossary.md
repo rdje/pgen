@@ -28,7 +28,7 @@ The literal sentinel string PGEN's emit-time machinery substitutes when a bare p
 
 ## macro_body_fragment (12 kinds)
 
-The `kind`-tagged dispatch for the tokenized `` `define`` replacement text (`macro_body := macro_body_fragment+ -> {fragments: $1}`). The **12** kinds are `line_continuation`, `token_paste`, `stringize`, `escaped_quote`, `directive` (`{kind, body}`), `macro_reference` (`{kind, body}`), `text` (`{kind, body}`), `lparen`, `rparen`, `comma`, `question`, `colon` (9 through `1.0.7`; `line_continuation` and `escaped_quote` since `1.0.8`; `directive` since `1.0.9` — a directive inside macro text, through `1.0.8` a `macro_reference`). `"macro_reference"` and `"text"` carry a `body`; the rest are bare `{kind}` atoms. `"token_paste"` is the SystemVerilog ``` `` ``` operator, `"stringize"` the `` `" `` operator, `"escaped_quote"` the `` `\`" `` escape. A `"text"` fragment keeps a plain string literal and a `//` comment whole (since `1.0.8`). See [Top-Level Rules](rules-top-level.md#family-macro-body-12-kind-fragment).
+The `kind`-tagged dispatch for the tokenized `` `define`` replacement text (`macro_body := macro_body_fragment+ -> {fragments: $1}`). The **12** kinds are `line_continuation`, `token_paste`, `stringize`, `escaped_quote`, `directive`, `macro_reference`, `text`, `lparen`, `rparen`, `comma`, `question`, `colon`, each `{kind, body}` since `1.0.11`, `body` being `[trivia, spelling]` (9 through `1.0.7`; `line_continuation` and `escaped_quote` since `1.0.8`; `directive` since `1.0.9` — a directive inside macro text, through `1.0.8` a `macro_reference`). `"macro_reference"` and `"text"` carry a `body`; the rest are bare `{kind}` atoms. `"token_paste"` is the SystemVerilog ``` `` ``` operator, `"stringize"` the `` `" `` operator, `"escaped_quote"` the `` `\`" `` escape. A `"text"` fragment keeps a plain string literal and a `//` comment whole (since `1.0.8`). See [Top-Level Rules](rules-top-level.md#family-macro-body-12-kind-fragment).
 
 ## macro_default_atom (7 kinds + the balanced group)
 
@@ -68,11 +68,11 @@ Measuring it needs an answer key that says which files must be refused: the next
 
 ## Parser release version
 
-The parser library's release identity, currently `1.0.10`. Bumped on every functional change to the parser, including bug fixes, performance work, and grammar changes. It moves independently of the schema version: a release can carry the same schema version as the previous one (no shape change) or a bumped one (shape changed) — the `1.0.2` `SVPP-0001` fix carries schema `2`, the `1.0.3` POST-SV-AUDIT `macro_formals` Category-A fix carries schema `3`, `1.0.5` (`condition_text -> $text`) carries schema `4`, the `1.0.6` `SVPP-0003` acceptance fix keeps schema `4`, the `1.0.7` `SVPP-0004` macro-default correction carries schema `5`, `1.0.8` (every IEEE 1800 clause-22 directive) carries schema `6`, `1.0.9` (per-edition profiles, lexed passthrough text) carries schema `7`, and `1.0.10` (the tolerated multi-line formal list under `sv_2023_tolerant`) keeps schema `7`. Recorded in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md` § "Contract Identity". See [Schema Versioning](schema-versioning.md).
+The parser library's release identity, currently `1.0.11`. Bumped on every functional change to the parser, including bug fixes, performance work, and grammar changes. It moves independently of the schema version: a release can carry the same schema version as the previous one (no shape change) or a bumped one (shape changed) — the `1.0.2` `SVPP-0001` fix carries schema `2`, the `1.0.3` POST-SV-AUDIT `macro_formals` Category-A fix carries schema `3`, `1.0.5` (`condition_text -> $text`) carries schema `4`, the `1.0.6` `SVPP-0003` acceptance fix keeps schema `4`, the `1.0.7` `SVPP-0004` macro-default correction carries schema `5`, `1.0.8` (every IEEE 1800 clause-22 directive) carries schema `6`, `1.0.9` (per-edition profiles, lexed passthrough text) carries schema `7`, and `1.0.10` (the tolerated multi-line formal list under `sv_2023_tolerant`) keeps schema `7`. Recorded in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md` § "Contract Identity". See [Schema Versioning](schema-versioning.md).
 
 ## pp_item dispatch
 
-The primary top-level dispatcher of the sv_preprocessor AST. `pp_item` is an **18-branch** `kind`-tagged shape — `"define"`, `"undef"`, `"include"`, `"timescale"`, `"default_nettype"`, `"celldefine"`, `"endcelldefine"`, `"resetall"`, `"undefineall"`, `"unconnected_drive"`, `"nounconnected_drive"`, `"pragma"`, `"line"`, `"begin_keywords"`, `"end_keywords"`, `"conditional"`, `"non_directive_line"`, `"blank_line"` (10 through `1.0.7`) — each carrying a `body` except the bodyless `"celldefine"` / `"endcelldefine"` / `"blank_line"`. Every parse roots at `{type: "systemverilog_preprocessor_file", items}`. Dispatch on `kind`; the branch indices shifted in `1.0.8`. See [Top-Level Rules](rules-top-level.md#pp_item-dispatch).
+The primary top-level dispatcher of the sv_preprocessor AST. `pp_item` is an **18-branch** `kind`-tagged shape — `"define"`, `"undef"`, `"include"`, `"timescale"`, `"default_nettype"`, `"celldefine"`, `"endcelldefine"`, `"resetall"`, `"undefineall"`, `"unconnected_drive"`, `"nounconnected_drive"`, `"pragma"`, `"line"`, `"begin_keywords"`, `"end_keywords"`, `"conditional"`, `"non_directive_line"`, `"blank_line"` (10 through `1.0.7`) — each carrying a `body` since `1.0.11` (the `"celldefine"`, `"endcelldefine"` and `"blank_line"` branches had none through `1.0.10`). Every parse roots at `{type: "systemverilog_preprocessor_file", items}`. Dispatch on `kind`; the branch indices shifted in `1.0.8`. See [Top-Level Rules](rules-top-level.md#pp_item-dispatch).
 
 ## Profile
 
@@ -131,9 +131,10 @@ published bar is seed 0, 40 samples, the base configuration (`docs/book/src/gram
 
 ## Sample parse failure
 
-A sample the certificate's generator wrote from the grammar that the generated parser then refuses. It is one of two
+A sample the certificate's generator wrote from the grammar that the generated parser then refuses. It is one of three
 things, never discounted: a LEXICAL BOUNDARY the grammar never declared for generation (the parser is right; the
-generator concatenated two tokens that re-read differently), or a parser DEFECT (the text is valid and refused).
+generator concatenated two tokens that re-read differently), a READING generation cannot make (the parser is right; see
+*Generation sample* below), or a parser DEFECT (the text is valid and refused).
 Release `1.0.9`'s first build had 101 over 32 seeds; reading each one found three parser defects no corpus file
 holds. See *Follow restriction* below.
 
@@ -143,6 +144,14 @@ A grammar annotation on a rule: its match must not be followed by the listed pat
 rule's own regex already holds the boundary); the stimuli generator appends the separator the pattern cannot start.
 This grammar declares with it that a `/` before `/` or `*` is a comment opener, that an escaped identifier ends at white
 space, that a `//` comment ends its line, and that an object-like macro's name is not followed by `(`.
+
+## Generation sample (`@sample`)
+
+A grammar annotation on a rule: what the stimuli generator writes for it, instead of drawing from its body. The parser
+ignores it. This grammar declares with it (release `1.0.11`) that a bracket or brace written as a character, in a macro's
+actuals or default, is a closer or a parenthesis. The parser accepts an opener there too, because it reads one as a
+character only after its pair rule failed on the rest of the line. Generation cannot see the rest of the line: a generated
+stray `{` and a later stray `}` read as a pair, and the list's `)` moved.
 
 ## End-of-input anchor
 
@@ -219,3 +228,11 @@ predicate, so its item parses are bare whenever nothing observes the frame (the 
 verbosity is set) — the 1.9 MB file under `--preprocess --expander tree` on the debug probe: the chain's debug whole-pipeline clock does not resolve L0 (tree 107.75 / 113.96 → 75.52 / 80.34 → 90.64 / 79.39 s user, while the stage reader L0 cannot touch read 86.16 / 85.69 → 63.38 / 63.95 → 71.29 / 70.18 s — the instrument's noise is above L0's share); the RELEASE clock on the two pinned probes of one build profile (`0f689f8afb22` = B1, `14323e77c004` = L0, five runs each at a quiet host): tree 7.46–7.79 s → 6.94–7.50 s user, the stage control 6.40–6.71 → 6.65–6.78 s, the svpp phase being ~1.3 s of that pipeline; the DIRECT witness, `sample` over the whole preprocessing phase: under B1 the svpp parser's 1,166 sampled frames carry 0 `cascade_<rule>` frames (the protocol graph only), under L0 the 1,201 frames carry 184 `cascade_<rule>` frames — the fused twin runs on the expander's path. Measured on `uvm_component.svh` (122,681 bytes, the debug probe): a bare parse reads the file in
 1.31 s, the protocol form in 1.61 s — the frame is about a fifth of the per-entry cost; the rest is the runtime body's
 (`ENGINE-UNIVERSAL-SERVICES.121`; its first two levers landed 2026-10-27, `PGEN-ENGINE-UNIVERSAL-SERVICES-0198`: the same bare parse 1.20 s → 0.85 / 0.79 s, the regex looked up by slot instead of by pattern text and a miss that builds no error).
+
+## Unterminated layout
+
+White space and comments after the last item of a file, with no newline (`pp_unterminated_layout`, release `1.0.11`). They read as a final `blank_line` whose `text` holds them: `x` then a newline then `/* tail */` is two items. Through `1.0.10` the engine's end-of-input skipper took these bytes before its full-consumption check, so they parsed as part of a file and refused as an item. The grammar's `@whitespace_sensitive: { regex_tokens: true, trailing: true }` turns that skipper off, so what a file accepts is what its items tile.
+
+## Declared deltas
+
+The shape changes a release states it makes, removed from a tree so a census can read what is left (`docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/declared_deltas.py`). Release `1.0.11` moves every tree on purpose, because a text run now carries its terminator, so comparing trees byte for byte reads 100 % movers and says nothing. `census.py --declared-deltas` compares them with exactly those fields removed. Any other move still counts as a move, which the census's self-test proves.

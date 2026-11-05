@@ -21,6 +21,20 @@ The main SystemVerilog parser's changelog index is long because its return-annot
 
 This book is **live** and tracks current main HEAD. The schema entries below mirror the "Schema Versioning" table in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state. The newest release (`1.0.6`, `SVPP-0003`) is schema-neutral — it shares schema `4` with `1.0.5` (no new schema row), recorded as the `1.0.6` addendum to the schema-`4` entry; `1.0.5` was the release that bumped the AST-dump schema to `4`.
 
+### Release 1.0.11 — the carrier holds the bytes it dropped, the file's end belongs to the grammar, a macro default closes where §22.5.1 says, an escaped name is read everywhere (AST-dump schema `8`; 125 annotations / 68 rules)
+
+Landed 2026-11-05 (PGEN-SV-CORPUS-GRAD-0478, leaf `SV-CORPUS-GRAD.13c.2v.22`; ledger `SVPP-0017` – `SVPP-0021`).
+
+- **Release:** parser release `1.0.11`, contract `1.0.11`. **AST-dump schema: `8`** (was `7`).
+- **An escaped macro name** is read by `` `undef ``, `` `ifdef ``, `` `ifndef ``, `` `elsif `` and inside 1800-2023's `` `ifdef ( … ) ``, as `` `define `` already read it. White space ends it, so `` `ifdef (\esc) `` stays refused.
+- **The file's end belongs to the grammar.** White space and comments after the last item, with no newline, are a final `blank_line` whose `text` holds them. The engine's end-of-input skipper is off for this grammar (`trailing: true`), so what the file accepts is what the items tile.
+- **The carrier holds the bytes.** New: `end` on a text run, a `malformed_directive` and a `define`; `text` on a blank line; `body` on `celldefine`, `endcelldefine`, `blank_line`, on the nine fragment kinds and four default-atom kinds that had none; `open` / `close` on a default's `paren_group`.
+- **A macro default closes where §22.5.1 says.** A `)` or a comma inside `[ ]`, `{ }` or an escaped identifier is the default's own: `` `define P(p, a = x[)], b = \y) ) p a b `` has three formals. New atoms `square_group` and `curly_group`.
+- **Cheaper.** `inline_trivia` and `directive_keyword` are one regex each. Rule entries on `uvm_component.svh`: 1,245,191 → 590,769. The clock: `uvm_pkg_all_v2020_3_1_dpi.svh` (1.9 MB) 0.63 s → 0.37 s of CPU (median of 7, −41 %); `uvm_component.svh` 0.03 s → 0.01 s, at the timer's 10 ms; the control path, the SystemVerilog parser whose bytes did not move, 4.17 s → 4.14 s; load about 3.7, the two probes alternating.
+- **What generation writes (no parse change).** `@sample` on six character rules of a macro's actuals and defaults: generation writes a closer or a parenthesis there, so it no longer writes a stray `{` and a later stray `}` that the parser reads as a pair. See *Generation sample* in the [Glossary](glossary.md).
+- **The corpus:** no file changed verdict in any reading: 16,248 accepted and 88 refused of 16,336 (`sv_2017`), 16,241 accepted and 95 refused of 16,336 (`sv_2023`), 2,887 accepted and 56 refused of 2,943 (`verilog_2005`).
+- **Not in this release:** a top-level malformed directive naming its clause (`SV-CORPUS-GRAD.13c.2v.23`). Read as first written it would make the parser accept what it refuses today, so it keeps the verdict and takes a neutral grammar directive instead.
+
 ### Release 1.0.10 — the SystemVerilog family's sixth tolerated spelling, under `sv_2023_tolerant` alone (AST-dump schema `7` unchanged; 112 annotations / 60 rules)
 
 Landed 2026-11-04 (PGEN-SV-CORPUS-GRAD-0476, leaf `SV-CORPUS-GRAD.13c.2v.22`; decided 2026-10-26 by a call the director delegated —

@@ -14,7 +14,7 @@ use super::super::keyword_versions::version_for_profile;
 use super::super::preprocessor::{
     PreprocessorEventKind, PreprocessorState, RefusalKind, eval_symbol_condition,
     evaluate_elsif_expression, expand_directive_argument, is_compiler_directive_name,
-    is_valid_macro_symbol, reads_1800_2023, split_conditional_argument,
+    is_conditional_symbol_as_written, reads_1800_2023, split_conditional_argument,
     split_conditional_expression,
 };
 use super::fragments::{as_str, field, render_value};
@@ -204,9 +204,17 @@ fn eval_expression(
             }
         }
         "identifier" => {
-            let mut name = String::new();
-            render_value(inner("name")?, &mut name);
-            eval_symbol_condition(name.trim(), state, walk.file_path, line_no, "ifdef")
+            // the name's own token, the envelope's last string: its layout may hold a comment
+            // (`( /*c*/ A )`). An escaped name is one key with its simple spelling, as the stage's reader
+            // keys it (`parse_macro_name_token`; 1800-2023 §22.5.1), so the backslash goes here too.
+            let name = inner("name")?;
+            let token = match name {
+                PgenValue::Array(parts) => parts.last().and_then(as_str),
+                other => as_str(other),
+            }
+            .unwrap_or("");
+            let (symbol, _) = split_conditional_argument(token);
+            eval_symbol_condition(symbol, state, walk.file_path, line_no, "ifdef")
         }
         "macro_usage" => {
             let mut text = String::new();
@@ -288,7 +296,7 @@ pub(super) fn conditional_item(
                     };
                     let rest: &str = argument.as_deref().unwrap_or(rest);
                     let (name, _) = split_conditional_argument(rest);
-                    if !is_valid_macro_symbol(name) {
+                    if !is_conditional_symbol_as_written(rest, name) {
                         state.push_warning(
                             "W_SVPP_INVALID_CONDITIONAL_SYMBOL",
                             walk.file_path,

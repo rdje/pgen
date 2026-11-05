@@ -1,0 +1,2 @@
+logic a;
+/* tail */

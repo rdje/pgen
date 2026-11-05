@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-988af8f7.js";
+            window.path_to_searchindex_js = "searchindex-f539786b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -272,16 +272,17 @@ fn walk(node: &amp;JsonValue) {
         "include"            =&gt; handle_include(body),          // {path, comment}
         "timescale"          =&gt; handle_timescale(body),        // {unit, precision, comment}
         "default_nettype"    =&gt; handle_default_nettype(body),  // {nettype, comment}
-        "celldefine"         =&gt; set_celldefine_state(true),    // bodyless
-        "endcelldefine"      =&gt; set_celldefine_state(false),   // bodyless
+        "celldefine"         =&gt; set_celldefine_state(true),    // {comment}
+        "endcelldefine"      =&gt; set_celldefine_state(false),   // {comment}
         "conditional"        =&gt; handle_conditional(body),      // {if_branch, elsif_branches, else_branch}
-        "non_directive_line" =&gt; handle_non_directive(body),    // {text}
-        "blank_line"         =&gt; { /* bodyless */ }
+        "non_directive_line" =&gt; handle_non_directive(body),    // {text, end}
+        "blank_line"         =&gt; { /* {kind: "blank", text} */ }
         _                    =&gt; { /* unknown — degrade gracefully */ }
     }
 }
 <span class="boring">}</span></code></pre>
-<p>The bodyless branches (<code>"celldefine"</code>, <code>"endcelldefine"</code>, <code>"blank_line"</code>) have no <code>body</code> key — do not <code>unwrap()</code> it. Note that the <code>pp_celldefine</code> / <code>pp_endcelldefine</code> rules are themselves typed (<code>{comment}</code>), but the <code>pp_item</code> annotation drops that body, so a consumer that needs the celldefine comment text must re-scan the source line; the AST only carries the marker.</p>
+<p>Every branch has a <code>body</code> since <code>1.0.11</code> (schema <code>8</code>). Through <code>1.0.10</code> <code>"celldefine"</code>, <code>"endcelldefine"</code> and <code>"blank_line"</code> had none, so a walker pinned to an older schema must not <code>unwrap()</code> it.</p>
+<p><strong>Re-emitting the source.</strong> Since <code>1.0.11</code> the text the tree holds re-emits its bytes: a <code>non_directive_line</code> is its <code>text</code> joined and then its <code>end</code>, a <code>blank_line</code> is its <code>text</code>, a <code>define</code>’s macro text is each fragment’s <code>body</code> joined and then its <code>end</code>. Measured over the corpus under <code>sv_2017</code>: 2,044,028 of 2,044,028 text runs exact. A trivia slot is a list of strings: join it, its element count carries no meaning (<code>[" /* c */ "]</code> since <code>1.0.11</code>, <code>[" ", "/* c */", " "]</code> before).</p>
 <h2 id="walking-the-conditional-compilation-tree"><a class="header" href="#walking-the-conditional-compilation-tree">Walking the conditional-compilation tree</a></h2>
 <p><code>pp_conditional</code> is the one recursive structure. Its body is <code>{if_branch, elsif_branches, else_branch}</code>; each branch’s <code>items</code> is itself a <code>pp_item*</code> array, so the same <code>handle_pp_item</code> dispatcher recurses:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
@@ -352,7 +353,7 @@ fn walk(node: &amp;JsonValue) {
     }
 }
 <span class="boring">}</span></code></pre>
-<p>The admitted <code>kind</code> set differs by container: <code>condition_atom</code> has all 12 (<code>+ "comma" "logical_or" "logical_and" "bang"</code>), <code>macro_body_fragment</code> has 9 (<code>+ "comma"</code>), <code>macro_default_atom</code> has the shared 8 only. Walking with a <code>_ =&gt;</code> catch-all keeps the same routine correct across all three.</p>
+<p>The admitted <code>kind</code> set differs by container: <code>macro_body_fragment</code> has 12, <code>macro_default_atom</code> has 6 leaf kinds and the three matched pairs. Walking with a <code>_ =&gt;</code> catch-all keeps the same routine correct across both.</p>
 <h2 id="identifier-and-text-extraction"><a class="header" href="#identifier-and-text-extraction">Identifier and text extraction</a></h2>
 <p>sv_preprocessor identifiers (macro names) and literal-text runs are bound to <strong>un-annotated</strong> leaf rules, so they surface as a recursive envelope, <strong>not</strong> a bare JSON string. The text is the terminal string nested inside that envelope (in practice <code>[ &lt;trivia-prefix&gt;, "&lt;text&gt;" ]</code>, text at index <code>[1]</code>). Walk to the terminal rather than indexing a fixed depth:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]

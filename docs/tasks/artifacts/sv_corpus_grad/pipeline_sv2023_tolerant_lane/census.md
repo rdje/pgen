@@ -10,17 +10,17 @@ Both readings run the SAME rows — every `.sv` / `.svh` / `.v` file under `stim
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| parse binary | `rust/target/debug/parseability_probe` | `4aedb3fa9098c9d426eafc6070a96e55eda0798e71aa62a9c66ea37a408bba6e` |
+| parse binary | `rust/target/debug/parseability_probe` | `d56d80a891ae9e800d874df3b0601d5b8add47d5faddd0854fe0f97ed420e3bb` |
 | grammar raw ast | `grammars/systemverilog.ebnf` | `e880d4d69928f48d2241c644b461285015741317a849009b39c92cd4da9779d6` |
-| sv_2023 pipeline results | `stimuli/sv/characterization/pipeline_results_sv2023.tsv` | `edf83138c9e57be8d6df35443b33a17e4bf76ef033675d7ef6bd4f3d92a0aeb8` |
-| sv_2023 library pass dump | `stimuli/sv/characterization/pipeline_library_sv2023.tsv` | `b7e2bb1779dd979986909157487555f1db279c7b5e2246d1475ae600584153f0` |
-| sv_2023_tolerant pipeline results | `stimuli/sv/characterization/pipeline_results_sv2023_tolerant.tsv` | `aa2056a1dc7c96094b414da9d5d1a052ccd2e7aa138ab48df3bf328632d32ab3` |
-| sv_2023_tolerant library pass dump | `stimuli/sv/characterization/pipeline_library_sv2023_tolerant.tsv` | `6afa00dde8c940763c8ce8853b4516b66cf254aa370f4a3116accc4dca75fa4a` |
+| sv_2023 pipeline results | `stimuli/sv/characterization/pipeline_results_sv2023.tsv` | `5da5f7b67f0feda8033228e46b92e109a4fd92a385d240fa3c9a486c62778b86` |
+| sv_2023 library pass dump | `stimuli/sv/characterization/pipeline_library_sv2023.tsv` | `52681a30f4a5aeb86eaaed91b48ded026082bac3dfca37efa3e66843de3855b9` |
+| sv_2023_tolerant pipeline results | `stimuli/sv/characterization/pipeline_results_sv2023_tolerant.tsv` | `9609631759fddc7e24aa4237b33a4455e5a46f823023c56ce71b4a8de4a6a330` |
+| sv_2023_tolerant library pass dump | `stimuli/sv/characterization/pipeline_library_sv2023_tolerant.tsv` | `e26420d6e0b35d9808336c9726071da64f538021500104ff929b16f93748d72f` |
 | unit membership (both readings, byte-identical) | `stimuli/sv/characterization/pipeline_library_members_sv2023_tolerant.tsv` | `acac7a118b3cfe26a207b0d1bf64e5758093b730c825a75122d3c7fb1b6c3c6c` |
 | sv_2017 re-adjudication table | `stimuli/sv/characterization/pipeline_readjudication.tsv` | `7e08737c68a2b3c3084147a84c7b5afa2cafb8975e3c827a49e765086b40867a` |
 | sv_2023 answer key | `stimuli/sv/characterization/adjudication_manifest_sv2023.tsv` | `5140d532e67ada90d29283e18fdef83c79be605b7fb04d42851f3b219f7ec33c` |
 
-The tolerant run's own parameters (its provenance sidecar): `timeout_s=600` `jobs=5` `files=16336`.
+The tolerant run's own parameters (its provenance sidecar): `timeout_s=600` `jobs=4` `files=16336`.
 
 ## The per-file matrix
 

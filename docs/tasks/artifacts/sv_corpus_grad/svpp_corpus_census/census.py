@@ -11,6 +11,9 @@ For each corpus file (the path column of `stimuli/sv/characterization/results.ts
 population) it records the verdict and, for a rejection, the line holding the furthest position, bucketed
 by the backtick word that opens it (`` `resetall ``, a macro usage, …) or OTHER.
 
+`--declared-deltas` (svpp `1.0.11`): a release that moves every tree ON PURPOSE compares them with its declared shape
+changes removed (`declared_deltas.py`), so what the report lists as moved is what the release did not declare wholesale.
+
 With `--before BIN` it also reads every file under a second binary and publishes the TRANSITIONS
 (`fail -> pass`, `pass -> fail`, …) and the AST IDENTITY of every file both accept (`--parse-dump-ast`
 under each binary, compared byte for byte): a previously accepted file whose tree moved is a shape change
@@ -59,6 +62,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures as cf
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -69,6 +73,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[5]
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from declared_deltas import classify as classify_deltas, declared, tree_of  # noqa: E402
 POPULATION = "stimuli/sv/characterization/results.tsv"
 POPULATION_V2005 = "stimuli/sv/characterization/results_v2005.tsv"
 GRAMMAR = "grammars/systemverilog_preprocessor.ebnf"
@@ -160,14 +166,21 @@ def parse(probe: str, path: str, profile: str | None = None) -> tuple[str, int]:
     return ("fail", int(m.group(1))) if m else ("error", -1)
 
 
-def tree_digest(probe: str, path: str, scratch: str, tag: str, profile: str | None = None) -> str:
+def tree_digest(probe: str, path: str, scratch: str, tag: str, profile: str | None = None, deltas: bool = False) -> str:
+    """The tree's digest, byte for byte; `deltas`: of the tree with the release's declared shape changes removed
+    (`declared_deltas.py`), for a release that moves every tree on purpose."""
     out = os.path.join(scratch, f"{hashlib.sha1(path.encode()).hexdigest()}.{tag}.json")
     prof = ["--profile", profile] if profile else []
     proc = subprocess.run([probe, "--parse-dump-ast", FAMILY, path, out, *prof], capture_output=True, cwd=ROOT,
                           timeout=600)
     if proc.returncode != 0 or not os.path.exists(out):
         return "unavailable"
-    digest = hashlib.sha256(Path(out).read_bytes()).hexdigest()
+    if deltas:
+        with open(out, encoding="utf-8", errors="surrogateescape") as handle:
+            text = json.dumps(declared(tree_of(json.load(handle))), sort_keys=True, ensure_ascii=True)
+        digest = hashlib.sha256(text.encode("ascii")).hexdigest()
+    else:
+        digest = hashlib.sha256(Path(out).read_bytes()).hexdigest()
     os.remove(out)
     return digest
 
@@ -225,7 +238,8 @@ def measure(args) -> int:
         if before:
             old, _ = parse(before, path, before_profile)
             if old == "pass" and verdict == "pass":
-                same = tree_digest(probe, path, scratch, "new", profile) == tree_digest(before, path, scratch, "old", before_profile)
+                same = (tree_digest(probe, path, scratch, "new", profile, args.declared_deltas)
+                        == tree_digest(before, path, scratch, "old", before_profile, args.declared_deltas))
                 tree = "same" if same else "MOVED"
         return path, verdict, shape, line, text, old, tree
 
@@ -256,7 +270,7 @@ def measure(args) -> int:
     digest = subprocess.run(["bash", DIGESTER, "--digest", "ebnf_raw_ast", GRAMMAR], capture_output=True,
                             text=True, cwd=ROOT).stdout.strip()
     write_report(rows, probe, before, digest, table, missing, stale, profile, files, selected, etable, e_missing,
-                 before_unprofiled=bool(before) and args.before_unprofiled)
+                 before_unprofiled=bool(before) and args.before_unprofiled, deltas=args.declared_deltas)
     verdicts = Counter(r[1] for r in rows)
     sel = Counter(v for _, v in selected)
     print(f"{TAG}: profile={profile or 'default'} files={len(rows)} "
@@ -268,7 +282,7 @@ def measure(args) -> int:
 
 
 def write_report(rows, probe, before, digest, table, missing, stale, profile, files, selected, etable,
-                 e_missing, before_unprofiled: bool = False) -> None:
+                 e_missing, before_unprofiled: bool = False, deltas: bool = False) -> None:
     verdicts = Counter(r[1] for r in rows)
     rejected = [r for r in rows if r[1] != "pass"]
     shapes = Counter(r[2] for r in rejected)
@@ -326,7 +340,8 @@ def write_report(rows, probe, before, digest, table, missing, stale, profile, fi
         lines += ["## Transitions against the `before` binary", "", "| before → after | files |", "|---|---:|"]
         lines += [f"| `{k}` | {v:,} |" for k, v in sorted(trans.items())]
         lines += ["", f"AST identity over the {sum(trees.values()):,} files both binaries accept: "
-                  f"**{trees['same']:,} byte-identical**, **{trees['MOVED']:,} moved** (each listed in `{files['movers'].name}`).", ""]
+                  f"**{trees['same']:,} {'identical with the declared shape changes removed (`declared_deltas.py`)' if deltas else 'byte-identical'}**, "
+                  f"**{trees['MOVED']:,} moved** (each listed in `{files['movers'].name}`).", ""]
     classes = Counter(shape_class(r[2]) for r in rejected)
     lines += ["## Rejections by the line that stops the parse", "",
               "| what opens the stopping line | files |", "|---|---:|"]
@@ -425,7 +440,17 @@ def self_test() -> int:
            ["t_preproc_x_bad.v", "unmatched_else.sv"])
     expect("an accepted error test needs a disposition", [p.split("/")[-1] for p in miss], ["t_preproc_x_bad.v"])
     expect("the v2005 reading reads its own lane", population_file("verilog_2005"), POPULATION_V2005)
-    print(f"{TAG}-SELF-TEST: {'pass' if not failures else 'FAIL'} ({11 - failures}/11)")
+    # the declared deltas: each removes what its release declares and NOTHING else, so an undeclared move stays a move
+    dump = lambda items: {"content": {"Json": {"type": "f", "items": items}}, "span": {"start": 0, "end": 1}}
+    run = {"kind": "non_directive_line", "body": {"text": [[" ", "/*c*/"], "x"]}}
+    run_new = {"kind": "non_directive_line", "body": {"text": [[" /*c*/"], "x"], "end": "\n"}}
+    expect("deltas: the end field and the coalesced trivia are the declared change", classify_deltas(dump([run]), dump([run_new])), "same")
+    tail = {"kind": "blank_line", "body": {"kind": "blank", "text": "/* t */"}}
+    expect("deltas: one added final blank line is finding 3", classify_deltas(dump([run]), dump([run_new, tail])), "end_layout")
+    moved = {"kind": "non_directive_line", "body": {"text": [[], "y"], "end": "\n"}}
+    expect("deltas: changed text is a MOVE, whatever else is declared", classify_deltas(dump([run]), dump([moved])), "moved")
+    expect("deltas: a dropped item is a MOVE", classify_deltas(dump([run, run]), dump([run_new])), "moved")
+    print(f"{TAG}-SELF-TEST: {'pass' if not failures else 'FAIL'} ({15 - failures}/15)")
     return 1 if failures else 0
 
 
@@ -435,6 +460,8 @@ def main() -> int:
     ap.add_argument("--before", help="a second parseability_probe: transitions + AST identity")
     ap.add_argument("--before-unprofiled", action="store_true",
                     help="read --before WITHOUT --profile (a before release that predates the profiles, 1.0.8 and earlier)")
+    ap.add_argument("--declared-deltas", action="store_true",
+                    help="compare trees with the release's DECLARED shape changes removed (declared_deltas.py), for a release that moves every tree on purpose")
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--profile", help="the reading's profile (sv_2017 / sv_2023 / sv_2023_tolerant / verilog_2005); "
                     "default: the grammar's @default_profile")

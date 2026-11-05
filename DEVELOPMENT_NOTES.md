@@ -1,5 +1,13 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-05 — SV-CORPUS-GRAD.13c.2v.22 (`PGEN-SV-CORPUS-GRAD-0478`): what release `1.0.11` paid for
+
+- **An exit code is not a gate's verdict when the gate prints one.** `sv_preprocessor_formal_exhaustive_closure_gate` exits 0 and prints the surface; it said `false` at 03:57, the chain read `rc=0`, and the status gate said the same 2 h later. A chain step that binds nothing is decoration: read the line.
+- **A grammar edit moves the generator's stream.** A pinned seed answers "does this stream refuse", not "can the generator write what the parser refuses". The refused sample was refused by `1.0.10` too. Only a stress tells a new defect from an old one the stream finally met: `closed_loop_stress.py`, 3 of 16,000, and each row read by position.
+- **PEG and left-to-right generation disagree wherever the parser's choice needs the future.** The parser tries a bracket pair and falls back to a character; generation draws the character and writes the closer later. The cheap declaration is to make generation write only what reads the same either way. Nothing in the language moved.
+- **A reason goes in after its measurement.** I wrote a grammar comment saying generation drew a chunk regex's `\z` branch. The sampler never draws it (0 of 400). Thirty seconds on a scratch grammar would have saved a build, and a false sentence nearly shipped in the grammar's own comments.
+- **Grep the leaves when a defect feels new.** `.13c.2v.18` had named both hazards in October, and one candidate cause was right. I read it only after writing the fix.
+
 ## 2026-11-04 — PARSER-BOOK-LOCKSTEP.4 (`PGEN-PARSER-BOOK-LOCKSTEP-0002`): a worked example is a claim, so replay it against a probe that is current
 
 - **A hand-captured output rots silently.** Three of 58 checkable example blocks showed trees the parser stopped emitting, and one page's walker code read the old shape. No reader could see it, because each page was internally consistent with its own JSON.

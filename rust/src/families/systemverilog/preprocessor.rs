@@ -2065,7 +2065,7 @@ fn preprocess_text_internal(
                     let rest: &str = argument.as_deref().unwrap_or(rest);
                     let (name, remainder) = split_conditional_argument(rest);
                     pending_tail = remainder_as_pending(remainder);
-                    if !is_valid_macro_symbol(name) {
+                    if !is_conditional_symbol_as_written(rest, name) {
                         state.push_warning(
                             "W_SVPP_INVALID_CONDITIONAL_SYMBOL",
                             file_path,
@@ -2108,7 +2108,7 @@ fn preprocess_text_internal(
                     let rest: &str = argument.as_deref().unwrap_or(rest);
                     let (name, remainder) = split_conditional_argument(rest);
                     pending_tail = remainder_as_pending(remainder);
-                    if !is_valid_macro_symbol(name) {
+                    if !is_conditional_symbol_as_written(rest, name) {
                         state.push_warning(
                             "W_SVPP_INVALID_CONDITIONAL_SYMBOL",
                             file_path,
@@ -2693,6 +2693,15 @@ enum ParsedConditionalExpr {
     Symbol(String),
     Defined(String),
     NotDefined(String),
+}
+
+/// `SVPP-EXPANSION.5`(ae): is the name a conditional directive read a text_macro_identifier as WRITTEN? `name` is
+/// [`split_conditional_argument`]'s, whose escaped name has lost its backslash (`\\esc*ape` reads `esc*ape`, one key with
+/// `esc*ape`'s spelling), so an escaped name is judged by what follows the backslash: A.9.3 admits any printable
+/// character, where [`is_valid_macro_symbol`] holds the simple form.
+pub(super) fn is_conditional_symbol_as_written(rest: &str, name: &str) -> bool {
+    let escaped = !name.is_empty() && rest.trim_start().strip_prefix('\\').is_some_and(|after| after.starts_with(name));
+    escaped || is_valid_macro_symbol(name)
 }
 
 pub(super) fn is_valid_macro_symbol(symbol: &str) -> bool {

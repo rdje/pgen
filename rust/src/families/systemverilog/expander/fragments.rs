@@ -1,21 +1,12 @@
 //! `SVPP-EXPANSION.9.3`(a) — the FRAGMENT RENDERER: a `define`'s shaped `body.fragments` (svpp
 //! `1.0.9`, schema `7`: twelve kinds) joined back into the macro TEXT the engine consumes.
 //!
-//! What the carrier holds, per kind (measured on the released grammar, 2026-10-21):
-//! - `text`, `macro_reference`, `directive` carry `body: [trivia, "…"]` — the trivia before the
-//!   run (spaces, tabs, block comments, as strings) and the run itself; both are rendered.
-//! - `line_continuation`, `token_paste`, `stringize`, `escaped_quote`, `lparen`, `rparen`,
-//!   `comma`, `question`, `colon` carry NO body: the grammar's `macro_trivia` before them is
-//!   dropped by the shaped value, and so is the flavour of a continuation's newline (`\n` /
-//!   `\r\n`). They are rendered as the characters the stage's scanner yields for them: a
-//!   continuation as the newline the scanner substitutes (or nothing inside a string literal under
-//!   IEEE 1800-2023 §22.5.1 — the same `macro_text_leaves_string_open` test the stage applies), the
-//!   rest as their own spelling.
-//!
-//! So the renderer is EXACT where no trivia precedes a bodiless fragment, and short of the bytes
-//! where one does. That gap is a carrier fact, not a reading: `.9.3`(a)'s measurement harness
-//! counts it over every corpus `define` (`harness::measure_corpus`), and closing it is a field on
-//! the fragment (additive, schema `7` → `8`) that rides svpp's own release — not this slice.
+//! What the carrier holds, per kind (schema `8`, svpp `1.0.11`): every fragment carries `body: [trivia, "…"]`,
+//! the trivia before it (spaces, tabs, block comments, as strings) and its spelling. Through schema `7` nine kinds
+//! carried no body and the trivia before them was dropped (measured 2026-10-21: 2,014 of the corpus's 5,385
+//! defines; `SV-CORPUS-GRAD.13c.2v.22` finding 4). A continuation is rendered as the newline the stage's
+//! scanner substitutes (or nothing inside a string literal under IEEE 1800-2023 §22.5.1 — the same
+//! `macro_text_leaves_string_open` test the stage applies), after its trivia.
 
 use super::super::preprocessor::macro_text_leaves_string_open;
 use crate::ast_pipeline::PgenValue;
@@ -23,10 +14,8 @@ use crate::ast_pipeline::PgenValue;
 /// Render `fragments` (the shaped array under `body.fragments`) into macro text. `lrm_2023`
 /// selects the 1800-2023 reading of a backslash-newline inside a string literal.
 ///
-/// Measured 2026-10-21 (`.9.3`(a), question 2): the carrier drops the trivia before a bodiless
-/// fragment on 2,014 of 5,385 corpus defines, so the ENGINE reads macro text from the item's bytes
-/// and this renderer is the measurement's instrument (`harness::measure_corpus`) until the carrier
-/// carries that trivia — hence not dead, not yet live.
+/// The ENGINE reads macro text from the item's bytes; this renderer is the measurement's instrument
+/// (`harness::measure_corpus`), which holds it against the scanner over every corpus `define`.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn render_fragments(fragments: &[PgenValue<'_>], lrm_2023: bool) -> String {
     let mut out = String::new();
@@ -39,20 +28,16 @@ pub(crate) fn render_fragments(fragments: &[PgenValue<'_>], lrm_2023: bool) -> S
                 }
             }
             "line_continuation" => {
+                // the trivia before the backslash, then what the scanner substitutes for the backslash-newline
+                if let Some(trivia) = field(fragment, "body").and_then(as_array).and_then(|parts| parts.first()) {
+                    render_value(trivia, &mut out);
+                }
                 let joiner = if lrm_2023 && macro_text_leaves_string_open(&out) { "" } else { "\n" };
                 out.push_str(joiner);
             }
-            "token_paste" => out.push_str("``"),
-            "stringize" => out.push_str("`\""),
-            "escaped_quote" => out.push_str("`\\`\""),
-            "lparen" => out.push('('),
-            "rparen" => out.push(')'),
-            "comma" => out.push(','),
-            "question" => out.push('?'),
-            "colon" => out.push(':'),
+            // every other kind carries `[trivia, spelling]` (schema 8); an unknown kind is rendered too
+            // rather than dropped silently, so a diff names the place
             _ => {
-                // an unknown kind is a carrier the renderer was not written for: render what it
-                // carries rather than drop it silently, so a diff names the place
                 if let Some(body) = field(fragment, "body") {
                     render_value(body, &mut out);
                 }
@@ -163,9 +148,9 @@ mod tests {
 
     #[test]
     fn the_bodiless_kinds_render_their_own_spelling() {
-        let json = r#"[{"kind":"lparen"},{"kind":"text","body":[[],"a"]},{"kind":"comma"},{"kind":"text","body":[[" "],"b"]},{"kind":"rparen"},{"kind":"question"},{"kind":"colon"}]"#;
+        let json = r#"[{"kind":"lparen","body":[[],"("]},{"kind":"text","body":[[],"a"]},{"kind":"comma","body":[[],","]},{"kind":"text","body":[[" "],"b"]},{"kind":"rparen","body":[[],")"]},{"kind":"question","body":[[],"?"]},{"kind":"colon","body":[[],":"]}]"#;
         assert_eq!(render(json, false), "(a, b)?:");
-        let json = r#"[{"kind":"stringize"},{"kind":"text","body":[[],"v="]},{"kind":"token_paste"},{"kind":"text","body":[[],"x"]},{"kind":"escaped_quote"}]"#;
+        let json = r#"[{"kind":"stringize","body":[[],"`\""]},{"kind":"text","body":[[],"v="]},{"kind":"token_paste","body":[[],"``"]},{"kind":"text","body":[[],"x"]},{"kind":"escaped_quote","body":[[],"`\\`\""]}]"#;
         assert_eq!(render(json, false), "`\"v=``x`\\`\"");
     }
 
@@ -175,13 +160,13 @@ mod tests {
         assert_eq!(render(r#"[{"kind":"future","body":[[],"kept"]}]"#, false), "kept");
     }
 
-    // ── the carrier's measured gap, pinned as a fact: trivia before a bodiless fragment is gone ─
+    // ── the carrier's former gap, closed by schema `8`: the trivia before every fragment is held ─
 
     #[test]
-    fn trivia_before_a_bodiless_fragment_is_not_in_the_carrier() {
-        // The source `(/*c*/)` parses to lparen, rparen — the comment sat in the rparen's
-        // `macro_trivia`, which the shaped value drops. The renderer cannot restore what the
-        // carrier never held; the harness counts how often the corpus does this.
-        assert_eq!(render(r#"[{"kind":"lparen"},{"kind":"rparen"}]"#, false), "()");
+    fn trivia_before_every_fragment_is_in_the_carrier() {
+        // The source `(/*c*/)` parses to lparen, rparen, the comment in the rparen's `macro_trivia`.
+        assert_eq!(render(r#"[{"kind":"lparen","body":[[],"("]},{"kind":"rparen","body":[["/*c*/"],")"]}]"#, false), "(/*c*/)");
+        // a continuation renders its trivia and the scanner's newline, never its own backslash
+        assert_eq!(render(r#"[{"kind":"text","body":[[],"a"]},{"kind":"line_continuation","body":[[" "],"\\\n"]},{"kind":"text","body":[[],"b"]}]"#, false), "a \nb");
     }
 }

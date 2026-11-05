@@ -36,7 +36,11 @@
 # grammar-NAME gate; the policy now lives here, in the grammar, per the
 # EBNF-single-source-of-truth doctrine.)
 
-@whitespace_sensitive: { regex_tokens: true }
+# SV-CORPUS-GRAD.13c.2v.22 finding 3 (release 1.0.11; ledger SVPP-0018) — `trailing: true`: the GRAMMAR owns the end of the file,
+# so what the entry rule accepts is exactly what `pp_item` tiles (`pp_unterminated_layout`). Through 1.0.10 the engine's
+# end-of-input skipper took white space and comments the item rule could not tile, so bytes that parsed as a FILE refused as an
+# ITEM and the expander mirrored the skipper.
+@whitespace_sensitive: { regex_tokens: true, trailing: true }
 # SV-CORPUS-GRAD.13c.2v.9: the SystemVerilog family's editions, spelled as grammars/systemverilog.ebnf spells them;
 # an unspecified profile reads IEEE 1800-2017, as the expansion stage's unprofiled reading does.
 @profile_alias: { "2017": sv_2017, "ieee1800-2017": sv_2017, "ieee_1800_2017": sv_2017 }
@@ -63,8 +67,8 @@ pp_item := pp_define              -> {kind: "define",              body: $1}
          | pp_include             -> {kind: "include",             body: $1}
          | pp_timescale           -> {kind: "timescale",           body: $1}
          | pp_default_nettype     -> {kind: "default_nettype",     body: $1}
-         | pp_celldefine          -> {kind: "celldefine"}
-         | pp_endcelldefine       -> {kind: "endcelldefine"}
+         | pp_celldefine          -> {kind: "celldefine",          body: $1}
+         | pp_endcelldefine       -> {kind: "endcelldefine",       body: $1}
          | pp_resetall            -> {kind: "resetall",            body: $1}
          | pp_undefineall         -> {kind: "undefineall",         body: $1}
          | pp_unconnected_drive   -> {kind: "unconnected_drive",   body: $1}
@@ -75,7 +79,7 @@ pp_item := pp_define              -> {kind: "define",              body: $1}
          | pp_end_keywords        -> {kind: "end_keywords",        body: $1}
          | pp_conditional         -> {kind: "conditional",         body: $1}
          | pp_non_directive_line  -> {kind: "non_directive_line",  body: $1}
-         | pp_blank_line          -> {kind: "blank_line"}
+         | pp_blank_line          -> {kind: "blank_line",          body: $1}
 
 # ---------------------------------------------------------------------------
 # Core directives
@@ -92,9 +96,9 @@ pp_item := pp_define              -> {kind: "define",              body: $1}
 # Through the first 1.0.9 build the alternative named `macro_name`, and generation rendered the underivable form.
 pp_define := pp_define_escaped_formals
            | kw_define macro_simple_name macro_formals macro_body? define_end
-          -> {name: $2, formals: $3, body: $4}
+          -> {name: $2, formals: $3, body: $4, end: $5}
            | kw_define macro_object_name !formals_open macro_body? define_end
-          -> {name: $2, formals: [], body: $4}
+          -> {name: $2, formals: [], body: $4, end: $5}
 pp_undef := kw_undef undef_name directive_comment_tail newline?
          -> {name: $2, comment: $3}
 # SV-CORPUS-GRAD.13c.2v.4 (SVPP-0007) — §22.4 (both editions): "Only white space or a comment may appear on
@@ -225,9 +229,18 @@ macro_argument_group := lparen macro_argument_atom* rparen
 macro_argument_square := /\[/ macro_argument_in_square* /\]/
 macro_argument_curly := /\{/ macro_argument_in_curly* /\}/
 macro_argument_in_square := macro_argument_text | macro_argument_square | macro_argument_curly
-                          | macro_argument_lexeme | /[(){}]/
+                          | macro_argument_lexeme | macro_argument_square_char
 macro_argument_in_curly := macro_argument_text | macro_argument_square | macro_argument_curly
-                         | macro_argument_lexeme | /[()\[\]]/
+                         | macro_argument_lexeme | macro_argument_curly_char
+# SV-CORPUS-GRAD.13c.2v.22 (release 1.0.11) — the parser reads a bracket or brace as a character only AFTER its pair rule failed, which takes the
+# rest of the line to know. Generation writes left to right and cannot know: it drew a stray `{` here and a stray `}` further on, and the parser
+# rightly read those two as a pair, with whatever parenthesis lay between them inside it — so the list's `)` moved, and the generator's own
+# text was refused (`include `M({ ([{}{}} ) ) ). The language is what the regexes below say; `@sample` declares only what GENERATION writes:
+# a closer or a parenthesis, which is the same character on every reading, so every opener in a generated text is one a pair rule opened.
+@sample: ")"
+macro_argument_square_char := /[(){}]/
+@sample: ")"
+macro_argument_curly_char := /[()\[\]]/
 macro_argument_lexeme := macro_argument_string
                        | directive_block_comment
                        | macro_argument_escaped
@@ -245,6 +258,7 @@ macro_argument_escaped := /\\[^ \t\r\n]*/
 # restriction declares it for GENERATION, which otherwise rendered `/` + `/*c*/` as `//*c*/`, one line comment.
 [>! "/", "*"]
 macro_argument_slash := /\// !comment_opener_tail
+@sample: "}"
 macro_argument_stray := /[\[\]{}]/
 
 # Syntax 22-7 default_nettype_value (identical in all three editions); through 1.0.8 any identifier passed.
@@ -307,13 +321,17 @@ formal_default := formal_assign macro_default_value?
 
 macro_default_value := macro_default_atom+
                     -> {atoms: $1}
-macro_default_atom := macro_token_paste -> {kind: "token_paste"}
-                    | macro_stringize   -> {kind: "stringize"}
+macro_default_atom := macro_default_leaf
+                    | macro_default_paren_group
+                    | macro_default_square_group
+                    | macro_default_curly_group
+                    | macro_default_stray -> {kind: "text", body: $1}
+macro_default_leaf := macro_token_paste -> {kind: "token_paste", body: $1}
+                    | macro_stringize   -> {kind: "stringize", body: $1}
                     | macro_reference   -> {kind: "macro_reference", body: $1}
                     | macro_default_text -> {kind: "text",  body: $1}
-                    | macro_default_paren_group
-                    | question          -> {kind: "question"}
-                    | colon             -> {kind: "colon"}
+                    | question          -> {kind: "question", body: $1}
+                    | colon             -> {kind: "colon", body: $1}
 
 # GRAMMAR-WELLFORMED.H.9 (SVPP-0004): IEEE 1800 §22.5.1 — a macro default may contain a
 # comma or right parenthesis only INSIDE "a balanced pair of parentheses". The former
@@ -325,9 +343,38 @@ macro_default_atom := macro_token_paste -> {kind: "token_paste"}
 # there), per the same LRM sentence. Found by the H.7.2 plannable-rule reach pass
 # (the parsed-but-routed-elsewhere verdict on `macro_default_text`).
 macro_default_paren_group := lparen macro_default_group_atom* rparen
-                          -> {kind: "paren_group", atoms: $2}
+                          -> {kind: "paren_group", open: $1, atoms: $2, close: $3}
 macro_default_group_atom := macro_default_atom -> $1
-                         | comma -> {kind: "comma"}
+                         | comma -> {kind: "comma", body: $1}
+# SV-CORPUS-GRAD.13c.2v.22 finding 5 (release 1.0.11; ledger SVPP-0020) — §22.5.1 (1800-2017 and 1800-2023): "Actual arguments and defaults
+# shall not contain comma or right parenthesis characters outside matched pairs of left and right parentheses (), square brackets [], braces
+# {}, double quotes "", or an escaped identifier". Release 1.0.9 lexed the ACTUALS to it (SVPP-0015); the DEFAULTS kept parentheses, strings
+# and comments only, so `define P(p, a = x[)], b = \y) ) read `a`'s default as `x[` and the rest as macro text. Inside [ ] or { } a
+# parenthesis and a comma are characters; a bracket or brace no pair closes is a character too; an escaped identifier is one atom of the
+# text (macro_default_chunk), to the white space that ends it.
+macro_default_square_group := macro_default_square_open macro_default_in_square* macro_default_square_close
+                           -> {kind: "square_group", open: $1, atoms: $2, close: $3}
+macro_default_curly_group := macro_default_curly_open macro_default_in_curly* macro_default_curly_close
+                          -> {kind: "curly_group", open: $1, atoms: $2, close: $3}
+macro_default_square_open := space_or_tab_opt /\[/
+macro_default_square_close := space_or_tab_opt /\]/
+macro_default_curly_open := space_or_tab_opt /\{/
+macro_default_curly_close := space_or_tab_opt /\}/
+macro_default_in_square := macro_default_leaf
+                         | macro_default_square_group
+                         | macro_default_curly_group
+                         | macro_default_in_square_char -> {kind: "text", body: $1}
+macro_default_in_curly := macro_default_leaf
+                        | macro_default_square_group
+                        | macro_default_curly_group
+                        | macro_default_in_curly_char -> {kind: "text", body: $1}
+# Generation writes no opener a pair rule did not open — the reason is at macro_argument_square_char.
+@sample: ")"
+macro_default_in_square_char := space_or_tab_opt /[(){},]/
+@sample: ")"
+macro_default_in_curly_char := space_or_tab_opt /[()\[\],]/
+@sample: "}"
+macro_default_stray := space_or_tab_opt /[\[\]{}]/
 
 # Comment-aware (SV-EXH-PROOF.2.3.1, PGEN-SV-EXH-PROOF-0008): a run of
 # allowed chars, but a `/* ... */` block comment is matched ATOMICALLY
@@ -351,8 +398,8 @@ macro_default_text := space_or_tab_opt macro_default_chunk
 macro_default_chunk := macro_default_chunk_multiline
                      | macro_default_chunk_line
 @profiles: ["verilog_2005", "sv_2017"]
-macro_default_chunk_multiline := /(?:\/\*([^*]|\*+[^*\/])*\*+\/|"(?:[^"\\\r\n]|\\.)*"|[^`(),?:\r\n])+/
-macro_default_chunk_line := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|"(?:[^"\\\r\n]|\\.)*"|[^`(),?:\r\n])+/
+macro_default_chunk_multiline := /(?:\/\*([^*]|\*+[^*\/])*\*+\/|"(?:[^"\\\r\n]|\\.)*"|\\[^ \t\r\n]*|[^`(),?:\[\]{}\\\r\n])+/
+macro_default_chunk_line := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|"(?:[^"\\\r\n]|\\.)*"|\\[^ \t\r\n]*|[^`(),?:\[\]{}\\\r\n])+/
 space_or_tab_opt := space_or_tab*
 
 macro_body := macro_body_fragment+
@@ -363,18 +410,20 @@ macro_body := macro_body_fragment+
 # reading as a separate passthrough line. A backslash followed by white space is NOT a continuation
 # (SVPP-EXPANSION.5(r): no edition licenses it).
 # SV-CORPUS-GRAD.13c.2v.6 — `\`" (§22.5.1: "The `define macro text can also include `", `\`", and ``").
-macro_body_fragment := macro_line_continuation -> {kind: "line_continuation"}
-                     | macro_token_paste -> {kind: "token_paste"}
-                     | macro_stringize   -> {kind: "stringize"}
-                     | macro_escaped_quote -> {kind: "escaped_quote"}
+# SV-CORPUS-GRAD.13c.2v.22 finding 4 — every fragment carries its `body`, the trivia before it included: through 1.0.10 the trivia before a
+# bodiless fragment was dropped, in 2,014 of the corpus's 5,385 defines.
+macro_body_fragment := macro_line_continuation -> {kind: "line_continuation", body: $1}
+                     | macro_token_paste -> {kind: "token_paste", body: $1}
+                     | macro_stringize   -> {kind: "stringize", body: $1}
+                     | macro_escaped_quote -> {kind: "escaped_quote", body: $1}
                      | macro_directive_word -> {kind: "directive", body: $1}
                      | macro_reference   -> {kind: "macro_reference", body: $1}
                      | macro_body_text   -> {kind: "text",   body: $1}
-                     | macro_lparen      -> {kind: "lparen"}
-                     | macro_rparen      -> {kind: "rparen"}
-                     | macro_comma       -> {kind: "comma"}
-                     | macro_question    -> {kind: "question"}
-                     | macro_colon       -> {kind: "colon"}
+                     | macro_lparen      -> {kind: "lparen", body: $1}
+                     | macro_rparen      -> {kind: "rparen", body: $1}
+                     | macro_comma       -> {kind: "comma", body: $1}
+                     | macro_question    -> {kind: "question", body: $1}
+                     | macro_colon       -> {kind: "colon", body: $1}
 
 # Comment-aware — same fix + rationale as macro_default_text above
 # (SV-EXH-PROOF.2.3.1, PGEN-SV-EXH-PROOF-0008).
@@ -428,9 +477,14 @@ macro_escaped_quote := macro_trivia /`\\`"/
 # directive refused (`timescale 1ns, a stray `else), which would otherwise re-read as a macro-usage line;
 # `{text: $2}` because the lookahead occupies the first slot.
 pp_non_directive_line := !directive_keyword non_directive_text text_run_end
-                      -> {text: $2}
-pp_blank_line := newline
-              -> {kind: "blank"}
+                      -> {text: $2, end: $3}
+# A line holding only layout. Its text is carried (finding 4), and the file's last line may have no terminator: white space and
+# comments after the last item, which the corpus writes (16 of its 16,336 files end in a comment with no newline).
+pp_blank_line := blank_line_text
+              -> {kind: "blank", text: $1}
+blank_line_text := newline -> $text
+                 | pp_unterminated_layout -> $text
+pp_unterminated_layout := /(?:[ \t\r]+|\/\*([^*]|\*+[^*\/])*\*+\/|\/\/[^\r\n]*)+/ end_of_input
 non_directive_text := inline_trivia text_run
 # GRAMMAR-WELLFORMED.H.5.3 — WITNESSING sample steering. The older `@sample: " "` short-circuited
 # the whole rule to a space, so the inner `line_comment?` was never expanded and `line_comment`
@@ -494,7 +548,11 @@ angle_path := directive_trivia /<[^>\r\n]+>/
 # Trivia and punctuation
 # ---------------------------------------------------------------------------
 
-inline_trivia := (space_or_tab | block_comment)*
+# SV-CORPUS-GRAD.13c.2v.22 finding 6 (release 1.0.11) — one regex for the loop: this rule is entered at every lexeme boundary of a text run and
+# before every directive keyword, and on uvm_component.svh `space_or_tab`, `block_comment` and `inline_trivia` were 776,964 of the parse's
+# 1,245,191 rule entries. The tree's slot stays a list of strings whose join is the layout.
+inline_trivia := inline_trivia_run*
+inline_trivia_run := /(?:[ \t]+|\/\*([^*]|\*+[^*\/])*\*+\/)+/
 space_or_tab := /[ \t]+/
 # SV-CORPUS-GRAD.13c.2v.16 — a `//` comment ends its line (1800-2017 §5.4): nothing follows it there. The regex already
 # takes the rest of the line; the restriction declares it for GENERATION, which otherwise put the next item (an
@@ -593,13 +651,16 @@ kw_begin_keywords := inline_trivia /`begin_keywords\b/
 [>! /\w/]
 kw_end_keywords := inline_trivia /`end_keywords\b/
 # The twenty §22.1 directive keywords (`__FILE__` / `__LINE__` are predefined MACROS, §22.13) — read only by
-# the negative lookaheads of `pp_non_directive_line` and `include_macro_usage`. A new directive keyword joins
-# this list in the same edit, or a malformed use of it would be accepted as a macro-usage line.
-directive_keyword := kw_define | kw_undef | kw_undefineall | kw_include
-                   | kw_ifdef | kw_ifndef | kw_elsif | kw_else | kw_endif
-                   | kw_timescale | kw_default_nettype | kw_celldefine | kw_endcelldefine
-                   | kw_resetall | kw_unconnected_drive | kw_nounconnected_drive
-                   | kw_pragma | kw_line_word | kw_begin_keywords | kw_end_keywords
+# the lookaheads of `pp_non_directive_line`, `text_macro_usage`, `include_macro_usage` and `mid_line_directive`. A new directive
+# keyword joins this list in the same edit, or a malformed use of it would be accepted as a macro-usage line.
+# SV-CORPUS-GRAD.13c.2v.22 finding 6 — one regex per edition: nothing but a lookahead reads this rule, and twenty alternatives each
+# with its own layout ran at every lexeme boundary of a text run.
+directive_keyword := inline_trivia directive_keyword_word
+directive_keyword_word := directive_keyword_word_common
+                        | directive_keyword_word_sv
+directive_keyword_word_common := /`(?:define|undef|include|ifdef|ifndef|elsif|else|endif|timescale|default_nettype|celldefine|endcelldefine|resetall|unconnected_drive|nounconnected_drive|pragma|line|begin_keywords|end_keywords)\b/
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+directive_keyword_word_sv := /`undefineall\b/
 
 
 # ---------------------------------------------------------------------------
@@ -620,7 +681,7 @@ pp_group_item := pp_item
                | pp_malformed_directive -> {kind: "malformed_directive", body: $1}
 
 pp_malformed_directive := !conditional_keyword group_lexical_line text_run_end
-                       -> {text: $2}
+                       -> {text: $2, end: $3}
 group_lexical_line := group_lexeme+ -> $text
 group_lexeme := text_lexeme
               | group_directive_word
@@ -643,9 +704,11 @@ conditional_tail := inline_trivia line_comment
 # A passthrough run ends at a line end, at the end of input, or before a directive that may stand mid-line (1800-2023
 # §22.2: "A language element is allowed on the same line before a directive"); `include (§22.4) and `line (§22.12)
 # own their line in every edition.
-text_run_end := newline
-              | &mid_line_directive
-              | end_of_input
+# SV-CORPUS-GRAD.13c.2v.22 finding 4 (release 1.0.11; ledger SVPP-0019) — the run's terminator is carried, as a string: the layout and
+# the newline, or empty before a mid-line directive or at the end of the file. Through 1.0.10 the tree dropped it on 99.36 % of runs.
+text_run_end := newline -> $text
+              | &mid_line_directive -> $text
+              | end_of_input -> $text
 mid_line_directive := !kw_include !kw_line_word directive_keyword
 end_of_input := /\z/
 
@@ -756,9 +819,18 @@ p_pull_drive := p_kw_pull0 -> {kind: "pull0"}
 version_param := version_specifier
                | p_macro_usage
 undef_name := p_identifier
+            | p_escaped_identifier
             | p_macro_usage
 condition_name := p_identifier
+                | p_escaped_identifier
                 | p_macro_usage
+# SV-CORPUS-GRAD.13c.2v.22 finding 1 (release 1.0.11; ledger SVPP-0017) — `undef and the `ifdef family take a
+# text_macro_identifier (1800-2017 / 1800-2023 §22.5.2 Syntax 22-3 and §22.6 Syntax 22-5; 1364-2005 §19.3.2 and §19.4), and
+# A.9.3 makes that an identifier, which may be ESCAPED. Through 1.0.10 `define \esc*ape 1 was read and `undef \esc*ape refused.
+# Terminated by white space (A.9.3); the restriction declares that for GENERATION, which would otherwise render `\a` + `)`
+# as `\a)`, one identifier.
+[>! /\S/]
+p_escaped_identifier := p_layout /\\[^ \t\r\n]+/
 
 # The formal list: white space only between its tokens (§22.5.1 "separated by commas and optionally white
 # space" — a comment there is refused, SVPP-EXPANSION.5(o)), newlines included under 1364-2005 / 1800-2017.
@@ -802,13 +874,14 @@ ifdef_unary := bang ifdef_unary -> {kind: "not", operand: $2}
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 ifdef_primary := lparen ifdef_implication rparen -> {kind: "group", expression: $2}
                | identifier -> {kind: "identifier", name: $1}
+               | p_escaped_identifier -> {kind: "identifier", name: $1}
                | p_macro_usage -> $1
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 implication_op := directive_trivia /<->/ -> "<->"
                 | directive_trivia /->/ -> "->"
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 pp_define_escaped_formals := kw_define macro_escaped_formals_name escaped_name_end macro_formals macro_body? define_end
-                          -> {name: $2, formals: $4, body: $5}
+                          -> {name: $2, formals: $4, body: $5, end: $6}
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 escaped_name_end := /[ \t]/
 macro_directive_word := macro_trivia macro_directive_word_text
@@ -825,8 +898,10 @@ macro_directive_word_2005 := /`(?:begin_keywords|celldefine|default_nettype|defi
 macro_text_slash := /\// !comment_opener_tail
 # §22.5.1: the macro text runs to the first newline not preceded by a backslash, so a define ends at a line end —
 # never mid-line, where an unlexable remainder (an unclosed comment) would otherwise re-read as a following item.
-define_end := newline
-           | macro_trivia end_of_input   # SV-CORPUS-GRAD.13c.2v.16: white space or a comment may end the file
+# SV-CORPUS-GRAD.13c.2v.22 finding 4 — carried as a string, as a text run's end is: the layout after the last fragment (a comment after a
+# continuation, a space after a macro usage) and the newline. SV-CORPUS-GRAD.13c.2v.16: white space or a comment may end the file.
+define_end := newline -> $text
+           | macro_trivia end_of_input -> $text
 # Macro TEXT's own layout: a block comment there may span lines only under IEEE 1800-2023 (S23:175-179: "If the
 # macro text contains a multi-line block comment, the newline characters in the block comment are not required to be
 # preceded by a backslash"); 1364-2005 / 1800-2017 end the macro text at the first newline not preceded by one.

@@ -6602,6 +6602,6 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
 - **What it runs.** `make -C rust SHELL=/bin/bash ci_workflow_local_gate_guarded` on the HEAD of that moment, and
   `sota_exit_gate` if the mirror's replay does not already carry it end to end.
 - **What is owed to it so far.** Everything after mirror run 13 (GREEN 2026-11-04 23:57 on `5f3f4fadd`), starting with svpp
-  release `1.0.11` (`SV-CORPUS-GRAD.13c.2v.22`). Until it runs, each of those commits reads "implemented, focused checks
+  release `1.0.11` (`SV-CORPUS-GRAD.13c.2v.22`, `PGEN-SV-CORPUS-GRAD-0478`: focused checks only, the mirror-only gates among them). Until it runs, each of those commits reads "implemented, focused checks
   passing", never "fully verified".
 - **Not a push trigger** by itself: a green mirror is not one (`feedback_push_pacing`).

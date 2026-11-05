@@ -19,7 +19,7 @@ use super::super::preprocessor::{
     macro_text_for_edition, normalize_macro_body_for_directives, parse_define_directive,
     parse_directive_line, strip_line_comments_from_macro_text,
 };
-use super::fragments::{as_array, field, render_fragments, render_value};
+use super::fragments::{as_array, as_str, field, render_fragments, render_value};
 use super::tree::{Lines, join_physical_lines, parse_items, svpp_profile};
 use crate::ast_pipeline::NodeArena;
 use std::collections::BTreeMap;
@@ -113,10 +113,13 @@ fn measure_corpus() {
                 "non_directive_line" | "blank_line" => {
                     f_runs += 1;
                     let mut rendered = String::new();
-                    if let Some(body) = &item.body
-                        && let Some(run) = field(body, "text")
-                    {
-                        render_value(run, &mut rendered);
+                    if let Some(body) = &item.body {
+                        // schema 8: a run's `text` + its `end`; a blank line's `text` holds its terminator
+                        for key in ["text", "end"] {
+                            if let Some(part) = field(body, key) {
+                                render_value(part, &mut rendered);
+                            }
+                        }
                     }
                     if rendered == raw {
                         f_exact += 1;
@@ -149,7 +152,11 @@ fn measure_corpus() {
                         .and_then(|inner| field(inner, "fragments"))
                         .and_then(as_array)
                         .unwrap_or(&[]);
-                    let rendered_text = render_fragments(fragments, lrm_2023);
+                    let mut rendered_text = render_fragments(fragments, lrm_2023);
+                    // schema 8: the layout after the last fragment sits in the define's `end`, before its terminator
+                    if let Some(end) = item.body.as_ref().and_then(|body| field(body, "end")).and_then(as_str) {
+                        rendered_text.push_str(end.trim_end_matches(['\r', '\n']));
+                    }
                     let rendered = normalize_macro_body_for_directives(&strip_line_comments_from_macro_text(
                         &macro_text_for_edition(rendered_text.trim_start(), lrm_2023),
                     ));

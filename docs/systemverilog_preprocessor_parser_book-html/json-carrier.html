@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-988af8f7.js";
+            window.path_to_searchindex_js = "searchindex-f539786b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -208,7 +208,7 @@
 <p><code>name</code> is <code>$2</code> of the <code>pp_define</code> sequence, bound to the <strong>un-annotated</strong> <code>macro_name</code> → <code>identifier</code> rule, so it carries that rule’s recursive envelope <code>[ &lt;trivia-prefix&gt;, "&lt;text&gt;" ]</code> rather than a bare string. The text is at index <code>[1]</code>.</p>
 </li>
 </ol>
-<p>There is <strong>no</strong> <code>binop_chain</code>-style expression carrier (the grammar is directive/line-oriented, not expression-precedence-oriented). As of release <code>1.0.7</code> / schema <code>5</code> the 68-annotation surface is <strong>65 <code>return_object</code> + 1 <code>return_array</code></strong> (<code>macro_formals</code>, since <code>1.0.3</code>) <strong>+ 2 <code>return_scalar</code></strong> (<code>condition_text -&gt; $text</code> since <code>1.0.5</code>; <code>macro_default_group_atom</code> since the <code>1.0.7</code> <code>SVPP-0004</code> fix, which also added the <code>macro_default_paren_group</code> <code>return_object</code>). Since <code>1.0.9</code> it is <strong>95 <code>return_object</code> + 3 <code>return_array</code> + 14 <code>return_scalar</code></strong> — 112 annotations on 60 rules, listed rule by rule in the <a href="grammar-reference.html">Grammar Reference</a>.</p>
+<p>There is <strong>no</strong> <code>binop_chain</code>-style expression carrier (the grammar is directive/line-oriented, not expression-precedence-oriented). As of release <code>1.0.7</code> / schema <code>5</code> the 68-annotation surface is <strong>65 <code>return_object</code> + 1 <code>return_array</code></strong> (<code>macro_formals</code>, since <code>1.0.3</code>) <strong>+ 2 <code>return_scalar</code></strong> (<code>condition_text -&gt; $text</code> since <code>1.0.5</code>; <code>macro_default_group_atom</code> since the <code>1.0.7</code> <code>SVPP-0004</code> fix, which also added the <code>macro_default_paren_group</code> <code>return_object</code>). Since <code>1.0.11</code> it is <strong>101 <code>return_object</code> + 21 <code>return_scalar</code> + 3 <code>return_array</code></strong>, 125 annotations. Through <code>1.0.10</code>, from <code>1.0.9</code>, it was <strong>95 <code>return_object</code> + 3 <code>return_array</code> + 14 <code>return_scalar</code></strong> — 112 annotations on 60 rules, listed rule by rule in the <a href="grammar-reference.html">Grammar Reference</a>.</p>
 <h3 id="recursive-envelope-shape-rules-without-annotations"><a class="header" href="#recursive-envelope-shape-rules-without-annotations">Recursive-envelope shape (rules without annotations)</a></h3>
 <p>When a rule has no return annotation, the parser emits a JSON value derived mechanically from the rule’s grammar shape:</p>
 <ul>

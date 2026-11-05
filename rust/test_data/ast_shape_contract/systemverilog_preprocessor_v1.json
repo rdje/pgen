@@ -468,13 +468,209 @@
       "expected_json_pointer_absent": [
         "/items/1"
       ]
+    },
+    {
+      "name": "undef_escaped_name",
+      "input": "`undef \\esc*ape \n",
+      "rule_under_test": "systemverilog_preprocessor_file",
+      "declared_annotation": "{type: \"systemverilog_preprocessor_file\", items: $1}",
+      "expected_content_kind": "json_object",
+      "expected_json_object_keys_present": [
+        "type",
+        "items"
+      ],
+      "expected_json_object_string_values": {
+        "type": "systemverilog_preprocessor_file"
+      },
+      "current_content_kind": "json_object",
+      "drift_status": "aligned",
+      "expected_json_pointer_values": {
+        "/items/0/kind": "undef",
+        "/items/0/body/name/1": "\\esc*ape"
+      },
+      "drift_tracked_in": "PGEN-SV-CORPUS-GRAD-0478 / SV-CORPUS-GRAD.13c.2v.22: svpp release 1.0.11, schema 8; finding 1, SVPP-0017: `undef takes an escaped text_macro_identifier (§22.5.2, A.9.3)."
+    },
+    {
+      "name": "ifdef_escaped_name",
+      "input": "`ifdef \\esc*ape \nx\n`endif\n",
+      "rule_under_test": "systemverilog_preprocessor_file",
+      "declared_annotation": "{type: \"systemverilog_preprocessor_file\", items: $1}",
+      "expected_content_kind": "json_object",
+      "expected_json_object_keys_present": [
+        "type",
+        "items"
+      ],
+      "expected_json_object_string_values": {
+        "type": "systemverilog_preprocessor_file"
+      },
+      "current_content_kind": "json_object",
+      "drift_status": "aligned",
+      "expected_json_pointer_values": {
+        "/items/0/kind": "conditional",
+        "/items/0/body/if_branch/macro/1": "\\esc*ape"
+      },
+      "drift_tracked_in": "PGEN-SV-CORPUS-GRAD-0478 / SV-CORPUS-GRAD.13c.2v.22: svpp release 1.0.11, schema 8; finding 1, SVPP-0017: the `ifdef family takes an escaped text_macro_identifier (§22.6, A.9.3)."
+    },
+    {
+      "name": "text_run_carries_its_end",
+      "input": "x\r\n",
+      "rule_under_test": "systemverilog_preprocessor_file",
+      "declared_annotation": "{type: \"systemverilog_preprocessor_file\", items: $1}",
+      "expected_content_kind": "json_object",
+      "expected_json_object_keys_present": [
+        "type",
+        "items"
+      ],
+      "expected_json_object_string_values": {
+        "type": "systemverilog_preprocessor_file"
+      },
+      "current_content_kind": "json_object",
+      "drift_status": "aligned",
+      "expected_json_pointer_values": {
+        "/items/0/kind": "non_directive_line",
+        "/items/0/body/text/1": "x",
+        "/items/0/body/end": "\r\n"
+      },
+      "drift_tracked_in": "PGEN-SV-CORPUS-GRAD-0478 / SV-CORPUS-GRAD.13c.2v.22: svpp release 1.0.11, schema 8; finding 4, SVPP-0019: a text run's terminator is carried."
+    },
+    {
+      "name": "blank_line_carries_its_text",
+      "input": "  /* c */\n",
+      "rule_under_test": "systemverilog_preprocessor_file",
+      "declared_annotation": "{type: \"systemverilog_preprocessor_file\", items: $1}",
+      "expected_content_kind": "json_object",
+      "expected_json_object_keys_present": [
+        "type",
+        "items"
+      ],
+      "expected_json_object_string_values": {
+        "type": "systemverilog_preprocessor_file"
+      },
+      "current_content_kind": "json_object",
+      "drift_status": "aligned",
+      "expected_json_pointer_values": {
+        "/items/0/kind": "blank_line",
+        "/items/0/body/kind": "blank",
+        "/items/0/body/text": "  /* c */\n"
+      },
+      "drift_tracked_in": "PGEN-SV-CORPUS-GRAD-0478 / SV-CORPUS-GRAD.13c.2v.22: svpp release 1.0.11, schema 8; finding 4, SVPP-0019: a blank line's layout is carried."
+    },
+    {
+      "name": "unterminated_layout_is_a_blank_line",
+      "input": "x\n/* tail */",
+      "rule_under_test": "systemverilog_preprocessor_file",
+      "declared_annotation": "{type: \"systemverilog_preprocessor_file\", items: $1}",
+      "expected_content_kind": "json_object",
+      "expected_json_object_keys_present": [
+        "type",
+        "items"
+      ],
+      "expected_json_object_string_values": {
+        "type": "systemverilog_preprocessor_file"
+      },
+      "current_content_kind": "json_object",
+      "drift_status": "aligned",
+      "expected_json_pointer_values": {
+        "/items/1/kind": "blank_line",
+        "/items/1/body/text": "/* tail */"
+      },
+      "drift_tracked_in": "PGEN-SV-CORPUS-GRAD-0478 / SV-CORPUS-GRAD.13c.2v.22: svpp release 1.0.11, schema 8; finding 3, SVPP-0018: the grammar tiles the layout after the last item."
+    },
+    {
+      "name": "celldefine_carries_its_comment",
+      "input": "`celldefine // c\n",
+      "rule_under_test": "systemverilog_preprocessor_file",
+      "declared_annotation": "{type: \"systemverilog_preprocessor_file\", items: $1}",
+      "expected_content_kind": "json_object",
+      "expected_json_object_keys_present": [
+        "type",
+        "items"
+      ],
+      "expected_json_object_string_values": {
+        "type": "systemverilog_preprocessor_file"
+      },
+      "current_content_kind": "json_object",
+      "drift_status": "aligned",
+      "expected_json_pointer_values": {
+        "/items/0/kind": "celldefine",
+        "/items/0/body/comment/1": "// c"
+      },
+      "drift_tracked_in": "PGEN-SV-CORPUS-GRAD-0478 / SV-CORPUS-GRAD.13c.2v.22: svpp release 1.0.11, schema 8; finding 4, SVPP-0019: the dispatch no longer drops the directive's comment."
+    },
+    {
+      "name": "fragment_carries_its_trivia",
+      "input": "`define M /*c*/ (\n",
+      "rule_under_test": "systemverilog_preprocessor_file",
+      "declared_annotation": "{type: \"systemverilog_preprocessor_file\", items: $1}",
+      "expected_content_kind": "json_object",
+      "expected_json_object_keys_present": [
+        "type",
+        "items"
+      ],
+      "expected_json_object_string_values": {
+        "type": "systemverilog_preprocessor_file"
+      },
+      "current_content_kind": "json_object",
+      "drift_status": "aligned",
+      "expected_json_pointer_values": {
+        "/items/0/body/body/fragments/0/kind": "lparen",
+        "/items/0/body/body/fragments/0/body/0/1": "/*c*/",
+        "/items/0/body/body/fragments/0/body/1": "("
+      },
+      "drift_tracked_in": "PGEN-SV-CORPUS-GRAD-0478 / SV-CORPUS-GRAD.13c.2v.22: svpp release 1.0.11, schema 8; finding 4, SVPP-0019: a bodiless fragment carries the trivia before it."
+    },
+    {
+      "name": "default_square_group",
+      "input": "`define P(a = x[)], b = 2) a b\n",
+      "rule_under_test": "systemverilog_preprocessor_file",
+      "declared_annotation": "{type: \"systemverilog_preprocessor_file\", items: $1}",
+      "expected_content_kind": "json_object",
+      "expected_json_object_keys_present": [
+        "type",
+        "items"
+      ],
+      "expected_json_object_string_values": {
+        "type": "systemverilog_preprocessor_file"
+      },
+      "current_content_kind": "json_object",
+      "drift_status": "aligned",
+      "expected_json_pointer_values": {
+        "/items/0/body/formals/1/name/1": "b",
+        "/items/0/body/formals/0/default/1/atoms/1/kind": "square_group",
+        "/items/0/body/formals/0/default/1/atoms/1/atoms/0/body/1": ")"
+      },
+      "drift_tracked_in": "PGEN-SV-CORPUS-GRAD-0478 / SV-CORPUS-GRAD.13c.2v.22: svpp release 1.0.11, schema 8; finding 5, SVPP-0020: a `)` inside a matched [ ] is the default's (§22.5.1)."
     }
   ],
   "declared_annotation_inventory": {
     "pipeline_inventory_artifact": "generated/systemverilog_preprocessor_return_annotations.json",
     "optional_grammar_json_crosscheck": "generated/systemverilog_preprocessor.json",
-    "extracted_at": "2026-10-18",
+    "extracted_at": "2026-11-05",
     "annotations": [
+      {
+        "annotation_type": "return_scalar",
+        "branch_index": 0,
+        "normalized_text": "$text",
+        "rule": "blank_line_text"
+      },
+      {
+        "annotation_type": "return_scalar",
+        "branch_index": 1,
+        "normalized_text": "$text",
+        "rule": "blank_line_text"
+      },
+      {
+        "annotation_type": "return_scalar",
+        "branch_index": 0,
+        "normalized_text": "$text",
+        "rule": "define_end"
+      },
+      {
+        "annotation_type": "return_scalar",
+        "branch_index": 1,
+        "normalized_text": "$text",
+        "rule": "define_end"
+      },
       {
         "annotation_type": "return_scalar",
         "branch_index": 0,
@@ -536,8 +732,14 @@
         "rule": "ifdef_primary"
       },
       {
-        "annotation_type": "return_scalar",
+        "annotation_type": "return_object",
         "branch_index": 2,
+        "normalized_text": "{kind: \"identifier\", name: $1}",
+        "rule": "ifdef_primary"
+      },
+      {
+        "annotation_type": "return_scalar",
+        "branch_index": 3,
         "normalized_text": "$1",
         "rule": "ifdef_primary"
       },
@@ -604,25 +806,25 @@
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{kind: \"line_continuation\"}",
+        "normalized_text": "{kind: \"line_continuation\", body: $1}",
         "rule": "macro_body_fragment"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 1,
-        "normalized_text": "{kind: \"token_paste\"}",
+        "normalized_text": "{kind: \"token_paste\", body: $1}",
         "rule": "macro_body_fragment"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 2,
-        "normalized_text": "{kind: \"stringize\"}",
+        "normalized_text": "{kind: \"stringize\", body: $1}",
         "rule": "macro_body_fragment"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 3,
-        "normalized_text": "{kind: \"escaped_quote\"}",
+        "normalized_text": "{kind: \"escaped_quote\", body: $1}",
         "rule": "macro_body_fragment"
       },
       {
@@ -646,68 +848,44 @@
       {
         "annotation_type": "return_object",
         "branch_index": 7,
-        "normalized_text": "{kind: \"lparen\"}",
+        "normalized_text": "{kind: \"lparen\", body: $1}",
         "rule": "macro_body_fragment"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 8,
-        "normalized_text": "{kind: \"rparen\"}",
+        "normalized_text": "{kind: \"rparen\", body: $1}",
         "rule": "macro_body_fragment"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 9,
-        "normalized_text": "{kind: \"comma\"}",
+        "normalized_text": "{kind: \"comma\", body: $1}",
         "rule": "macro_body_fragment"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 10,
-        "normalized_text": "{kind: \"question\"}",
+        "normalized_text": "{kind: \"question\", body: $1}",
         "rule": "macro_body_fragment"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 11,
-        "normalized_text": "{kind: \"colon\"}",
+        "normalized_text": "{kind: \"colon\", body: $1}",
         "rule": "macro_body_fragment"
       },
       {
         "annotation_type": "return_object",
-        "branch_index": 0,
-        "normalized_text": "{kind: \"token_paste\"}",
-        "rule": "macro_default_atom"
-      },
-      {
-        "annotation_type": "return_object",
-        "branch_index": 1,
-        "normalized_text": "{kind: \"stringize\"}",
-        "rule": "macro_default_atom"
-      },
-      {
-        "annotation_type": "return_object",
-        "branch_index": 2,
-        "normalized_text": "{kind: \"macro_reference\", body: $1}",
-        "rule": "macro_default_atom"
-      },
-      {
-        "annotation_type": "return_object",
-        "branch_index": 3,
+        "branch_index": 4,
         "normalized_text": "{kind: \"text\", body: $1}",
         "rule": "macro_default_atom"
       },
       {
         "annotation_type": "return_object",
-        "branch_index": 5,
-        "normalized_text": "{kind: \"question\"}",
-        "rule": "macro_default_atom"
-      },
-      {
-        "annotation_type": "return_object",
-        "branch_index": 6,
-        "normalized_text": "{kind: \"colon\"}",
-        "rule": "macro_default_atom"
+        "branch_index": 0,
+        "normalized_text": "{kind: \"curly_group\", open: $1, atoms: $2, close: $3}",
+        "rule": "macro_default_curly_group"
       },
       {
         "annotation_type": "return_scalar",
@@ -718,14 +896,68 @@
       {
         "annotation_type": "return_object",
         "branch_index": 1,
-        "normalized_text": "{kind: \"comma\"}",
+        "normalized_text": "{kind: \"comma\", body: $1}",
         "rule": "macro_default_group_atom"
       },
       {
         "annotation_type": "return_object",
+        "branch_index": 3,
+        "normalized_text": "{kind: \"text\", body: $1}",
+        "rule": "macro_default_in_curly"
+      },
+      {
+        "annotation_type": "return_object",
+        "branch_index": 3,
+        "normalized_text": "{kind: \"text\", body: $1}",
+        "rule": "macro_default_in_square"
+      },
+      {
+        "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{kind: \"paren_group\", atoms: $2}",
+        "normalized_text": "{kind: \"token_paste\", body: $1}",
+        "rule": "macro_default_leaf"
+      },
+      {
+        "annotation_type": "return_object",
+        "branch_index": 1,
+        "normalized_text": "{kind: \"stringize\", body: $1}",
+        "rule": "macro_default_leaf"
+      },
+      {
+        "annotation_type": "return_object",
+        "branch_index": 2,
+        "normalized_text": "{kind: \"macro_reference\", body: $1}",
+        "rule": "macro_default_leaf"
+      },
+      {
+        "annotation_type": "return_object",
+        "branch_index": 3,
+        "normalized_text": "{kind: \"text\", body: $1}",
+        "rule": "macro_default_leaf"
+      },
+      {
+        "annotation_type": "return_object",
+        "branch_index": 4,
+        "normalized_text": "{kind: \"question\", body: $1}",
+        "rule": "macro_default_leaf"
+      },
+      {
+        "annotation_type": "return_object",
+        "branch_index": 5,
+        "normalized_text": "{kind: \"colon\", body: $1}",
+        "rule": "macro_default_leaf"
+      },
+      {
+        "annotation_type": "return_object",
+        "branch_index": 0,
+        "normalized_text": "{kind: \"paren_group\", open: $1, atoms: $2, close: $3}",
         "rule": "macro_default_paren_group"
+      },
+      {
+        "annotation_type": "return_object",
+        "branch_index": 0,
+        "normalized_text": "{kind: \"square_group\", open: $1, atoms: $2, close: $3}",
+        "rule": "macro_default_square_group"
       },
       {
         "annotation_type": "return_object",
@@ -808,7 +1040,7 @@
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{kind: \"blank\"}",
+        "normalized_text": "{kind: \"blank\", text: $1}",
         "rule": "pp_blank_line"
       },
       {
@@ -832,19 +1064,19 @@
       {
         "annotation_type": "return_object",
         "branch_index": 1,
-        "normalized_text": "{name: $2, formals: $3, body: $4}",
+        "normalized_text": "{name: $2, formals: $3, body: $4, end: $5}",
         "rule": "pp_define"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 2,
-        "normalized_text": "{name: $2, formals: [], body: $4}",
+        "normalized_text": "{name: $2, formals: [], body: $4, end: $5}",
         "rule": "pp_define"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{name: $2, formals: $4, body: $5}",
+        "normalized_text": "{name: $2, formals: $4, body: $5, end: $6}",
         "rule": "pp_define_escaped_formals"
       },
       {
@@ -940,13 +1172,13 @@
       {
         "annotation_type": "return_object",
         "branch_index": 5,
-        "normalized_text": "{kind: \"celldefine\"}",
+        "normalized_text": "{kind: \"celldefine\", body: $1}",
         "rule": "pp_item"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 6,
-        "normalized_text": "{kind: \"endcelldefine\"}",
+        "normalized_text": "{kind: \"endcelldefine\", body: $1}",
         "rule": "pp_item"
       },
       {
@@ -1012,7 +1244,7 @@
       {
         "annotation_type": "return_object",
         "branch_index": 17,
-        "normalized_text": "{kind: \"blank_line\"}",
+        "normalized_text": "{kind: \"blank_line\", body: $1}",
         "rule": "pp_item"
       },
       {
@@ -1024,13 +1256,13 @@
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{text: $2}",
+        "normalized_text": "{text: $2, end: $3}",
         "rule": "pp_malformed_directive"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{text: $2}",
+        "normalized_text": "{text: $2, end: $3}",
         "rule": "pp_non_directive_line"
       },
       {
@@ -1146,6 +1378,24 @@
         "branch_index": 0,
         "normalized_text": "$text",
         "rule": "text_run"
+      },
+      {
+        "annotation_type": "return_scalar",
+        "branch_index": 0,
+        "normalized_text": "$text",
+        "rule": "text_run_end"
+      },
+      {
+        "annotation_type": "return_scalar",
+        "branch_index": 1,
+        "normalized_text": "$text",
+        "rule": "text_run_end"
+      },
+      {
+        "annotation_type": "return_scalar",
+        "branch_index": 2,
+        "normalized_text": "$text",
+        "rule": "text_run_end"
       }
     ]
   }

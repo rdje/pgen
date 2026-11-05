@@ -63,7 +63,7 @@ today and may PLAN against a CONTRACTED one; it must not assume a contracted sur
 
 ## The two layers and the one boundary
 1. **Layer 1 — svpp**: text → the directive AST. Contracted by
-   `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md` (release `1.0.9`, AST-dump schema `7`,
+   `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md` (release `1.0.11`, AST-dump schema `8`,
    per-edition profiles). It decides no liveness, substitutes nothing, resolves no include.
 2. **Layer 2 — the expander**: the AST + a context → the preprocessed output. LIVE: the expansion stage reads the TEXT
    with its own hand-written directive recognizer (it does not consume svpp's AST); CONTRACTED FOR `.9.3`: it consumes

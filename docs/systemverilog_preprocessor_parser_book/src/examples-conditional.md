@@ -99,7 +99,8 @@ explained in
                         " "
                       ],
                       "B"
-                    ]
+                    ],
+                    "end": "\n"
                   },
                   "kind": "define"
                 }
@@ -130,7 +131,8 @@ explained in
                         " "
                       ],
                       "A"
-                    ]
+                    ],
+                    "end": "\n"
                   },
                   "kind": "define"
                 }
@@ -183,16 +185,41 @@ the fixed `keyword: {"kind": "ifdef"}` shape included):
       "kind": "conditional",
       "body": {
         "if_branch": {
-          "keyword": { "kind": "ifdef" },
-          "macro": [ [ " " ], "X" ],
+          "keyword": {
+            "kind": "ifdef"
+          },
+          "macro": [
+            [
+              " "
+            ],
+            "X"
+          ],
           "tail": [],
           "items": [
             {
               "kind": "define",
               "body": {
-                "name": [ [ " " ], "A" ],
+                "name": [
+                  [
+                    " "
+                  ],
+                  "A"
+                ],
                 "formals": [],
-                "body": { "fragments": [ { "kind": "text", "body": [ [ " " ], "1" ] } ] }
+                "body": {
+                  "fragments": [
+                    {
+                      "kind": "text",
+                      "body": [
+                        [
+                          " "
+                        ],
+                        "1"
+                      ]
+                    }
+                  ]
+                },
+                "end": "\n"
               }
             }
           ]
@@ -204,9 +231,27 @@ the fixed `keyword: {"kind": "ifdef"}` shape included):
             {
               "kind": "define",
               "body": {
-                "name": [ [ " " ], "B" ],
+                "name": [
+                  [
+                    " "
+                  ],
+                  "B"
+                ],
                 "formals": [],
-                "body": { "fragments": [ { "kind": "text", "body": [ [ " " ], "2" ] } ] }
+                "body": {
+                  "fragments": [
+                    {
+                      "kind": "text",
+                      "body": [
+                        [
+                          " "
+                        ],
+                        "2"
+                      ]
+                    }
+                  ]
+                },
+                "end": "\n"
               }
             }
           ]

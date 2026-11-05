@@ -75,7 +75,8 @@ content of `/tmp/sd.json`:
                 " "
               ],
               "FOO"
-            ]
+            ],
+            "end": "\n"
           },
           "kind": "define"
         }
@@ -112,13 +113,27 @@ below — the shape every per-rule chapter in this book describes:
     {
       "kind": "define",
       "body": {
-        "name": [ [ " " ], "FOO" ],
+        "name": [
+          [
+            " "
+          ],
+          "FOO"
+        ],
         "formals": [],
         "body": {
           "fragments": [
-            { "kind": "text", "body": [ [ " " ], "1" ] }
+            {
+              "kind": "text",
+              "body": [
+                [
+                  " "
+                ],
+                "1"
+              ]
+            }
           ]
-        }
+        },
+        "end": "\n"
       }
     }
   ]
@@ -173,9 +188,9 @@ groups them readably; the JSON *value* is identical.)
       (`macro_body_text -> {kind: "text", body: $1}`). `macro_body_fragment`
       was a 9-kind dispatcher at `1.0.3` (`token_paste`, `stringize`,
       `macro_reference`, `text`, `lparen`, `rparen`, `comma`, `question`,
-      `colon`) and has 12 kinds at `1.0.10` (adding `line_continuation`,
+      `colon`) and has 12 kinds at `1.0.11` (adding `line_continuation`,
       `escaped_quote`, `directive`; see the
-      [Grammar Reference](grammar-reference.md#macro_body_fragment)); only `"macro_reference"` and `"text"` carry a `body`. Its
+      [Grammar Reference](grammar-reference.md#macro_body_fragment)); every kind carries a `body` since `1.0.11`. Its
       `body` is the un-annotated `macro_body_text` envelope
       `[ [ " " ], "1" ]` — same `[ <trivia-prefix>, "<text>" ]` shape as
       `name`; the replacement text `"1"` is at index `[1]`.

@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-988af8f7.js";
+            window.path_to_searchindex_js = "searchindex-f539786b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -260,7 +260,8 @@ explained in
                         " "
                       ],
                       "B"
-                    ]
+                    ],
+                    "end": "\n"
                   },
                   "kind": "define"
                 }
@@ -291,7 +292,8 @@ explained in
                         " "
                       ],
                       "A"
-                    ]
+                    ],
+                    "end": "\n"
                   },
                   "kind": "define"
                 }
@@ -339,16 +341,41 @@ the fixed <code>keyword: {"kind": "ifdef"}</code> shape included):</p>
       "kind": "conditional",
       "body": {
         "if_branch": {
-          "keyword": { "kind": "ifdef" },
-          "macro": [ [ " " ], "X" ],
+          "keyword": {
+            "kind": "ifdef"
+          },
+          "macro": [
+            [
+              " "
+            ],
+            "X"
+          ],
           "tail": [],
           "items": [
             {
               "kind": "define",
               "body": {
-                "name": [ [ " " ], "A" ],
+                "name": [
+                  [
+                    " "
+                  ],
+                  "A"
+                ],
                 "formals": [],
-                "body": { "fragments": [ { "kind": "text", "body": [ [ " " ], "1" ] } ] }
+                "body": {
+                  "fragments": [
+                    {
+                      "kind": "text",
+                      "body": [
+                        [
+                          " "
+                        ],
+                        "1"
+                      ]
+                    }
+                  ]
+                },
+                "end": "\n"
               }
             }
           ]
@@ -360,9 +387,27 @@ the fixed <code>keyword: {"kind": "ifdef"}</code> shape included):</p>
             {
               "kind": "define",
               "body": {
-                "name": [ [ " " ], "B" ],
+                "name": [
+                  [
+                    " "
+                  ],
+                  "B"
+                ],
                 "formals": [],
-                "body": { "fragments": [ { "kind": "text", "body": [ [ " " ], "2" ] } ] }
+                "body": {
+                  "fragments": [
+                    {
+                      "kind": "text",
+                      "body": [
+                        [
+                          " "
+                        ],
+                        "2"
+                      ]
+                    }
+                  ]
+                },
+                "end": "\n"
               }
             }
           ]

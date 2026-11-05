@@ -140,3 +140,19 @@ acc_include_comment_multiline_2023.sv	ACCEPT	1800-2023 §22.4 a comment AFTER th
 acc_formals_multiline_tolerant.sv	ACCEPT	the family's sixth tolerated spelling (2026-10-26, SV-CORPUS-GRAD.13c.2v.22): a formal list over physical lines, read as 1800-2017 reads it	`define M(a,	sv_2023_tolerant
 rej_formals_backslash_tolerant.sv	REJECT	not tolerated: a backslash-newline continues the MACRO TEXT (§22.5.1), not the formal list; Icarus 13.0 refuses it	`define M(a, \	sv_2023_tolerant
 rej_formals_comment_tolerant.sv	REJECT	not tolerated: a comment inside the formal list (§22.5.1 "separated by commas and optionally white space"; SVPP-EXPANSION.5(o))	`define M(a,	sv_2023_tolerant
+acc_undef_escaped.sv	ACCEPT	§22.5.2 Syntax 22-3 + A.9.3 an escaped text_macro_identifier	`define \esc*ape 1	
+acc_undef_escaped_2005.sv	ACCEPT	1364-2005 §19.3.2 + A.9.3 an escaped text_macro_identifier	`define \esc*ape 1	verilog_2005
+acc_ifdef_escaped.sv	ACCEPT	§22.6 Syntax 22-5 + A.9.3 an escaped text_macro_identifier	`ifdef \esc*ape 	
+acc_ifdef_escaped_2005.sv	ACCEPT	1364-2005 §19.4 + A.9.3 an escaped text_macro_identifier	`ifdef \esc*ape 	verilog_2005
+acc_ifdef_paren_escaped_2023.sv	ACCEPT	1800-2023 §22.6 Syntax 22-5 ifdef_macro_expression + A.9.3	`ifdef (\esc && !\b+c )	sv_2023
+rej_ifdef_paren_escaped_unended_2023.sv	REJECT	A.9.3 white space ends an escaped identifier, so `\esc)` holds the parenthesis	`ifdef (\esc)	sv_2023
+acc_end_layout_comment.sv	ACCEPT	the file's last line, a comment with no newline	logic a;	
+acc_end_layout_mixed.sv	ACCEPT	the file's last line, white space and comments with no newline	logic a;	
+acc_end_layout_cr.sv	ACCEPT	the file's last line, a carriage return with no newline	logic a;	
+rej_cr_inside_the_file.sv	REJECT	a lone carriage return is no line end (the grammar's newline is /\r?\n/) and no layout inside the file	x	
+acc_default_square_paren.sv	ACCEPT	§22.5.1 a `)` inside a matched [ ] is the default's	`define P(p, a = x[)], b = 2) p a b	
+acc_default_curly_paren.sv	ACCEPT	§22.5.1 a `)` inside a matched { } is the default's	`define Q(a = {1)}, b = "(") a b	
+acc_default_escaped_paren.sv	ACCEPT	§22.5.1 a `)` inside an escaped identifier is the default's	`define R(a = \y) ) a	
+acc_default_pair_comma.sv	ACCEPT	§22.5.1 a comma inside a matched pair is the default's	`define S(a = x[1,2], b = {3,4}, c = f(x[1,(])) a b c	
+acc_default_stray_bracket.sv	ACCEPT	§22.5.1 a bracket or brace no pair closes is a character	`define T(a = [) a	
+rej_default_pair_takes_the_close.sv	REJECT	§22.5.1 the `)` inside the matched [ ] does not close the list, and nothing else does	`define W(a = x[1) ]	

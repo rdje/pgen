@@ -67,8 +67,8 @@ pp_item := pp_define              -> {kind: "define",              body: $1}
          | pp_include             -> {kind: "include",             body: $1}
          | pp_timescale           -> {kind: "timescale",           body: $1}
          | pp_default_nettype     -> {kind: "default_nettype",     body: $1}
-         | pp_celldefine          -> {kind: "celldefine"}
-         | pp_endcelldefine       -> {kind: "endcelldefine"}
+         | pp_celldefine          -> {kind: "celldefine",          body: $1}
+         | pp_endcelldefine       -> {kind: "endcelldefine",       body: $1}
          | pp_resetall            -> {kind: "resetall",            body: $1}
          | pp_undefineall         -> {kind: "undefineall",         body: $1}
          | pp_unconnected_drive   -> {kind: "unconnected_drive",   body: $1}
@@ -79,13 +79,13 @@ pp_item := pp_define              -> {kind: "define",              body: $1}
          | pp_end_keywords        -> {kind: "end_keywords",        body: $1}
          | pp_conditional         -> {kind: "conditional",         body: $1}
          | pp_non_directive_line  -> {kind: "non_directive_line",  body: $1}
-         | pp_blank_line          -> {kind: "blank_line"}
+         | pp_blank_line          -> {kind: "blank_line",          body: $1}
 ```
 
 Each branch produces an object with:
 
 - `kind` — one of: `"define"`, `"undef"`, `"include"`, `"timescale"`, `"default_nettype"`, `"celldefine"`, `"endcelldefine"`, `"resetall"`, `"undefineall"`, `"unconnected_drive"`, `"nounconnected_drive"`, `"pragma"`, `"line"`, `"begin_keywords"`, `"end_keywords"`, `"conditional"`, `"non_directive_line"`, `"blank_line"`.
-- `body` — the child shape for that branch (absent for `"celldefine"`, `"endcelldefine"`, and `"blank_line"`, which carry only the kind).
+- `body` — the child shape for that branch, on every branch since `1.0.11`.
 
 A typical consumer dispatch:
 
@@ -134,7 +134,7 @@ directive. A walker that matches `pp_item` kinds needs no new arm; one that walk
 
 ## macro_body fragment dispatch
 
-`pp_define` bodies (the macro replacement text) are tokenized into a `macro_body_fragment` list with **12** `kind`-tagged kinds: `line_continuation`, `token_paste`, `stringize`, `escaped_quote`, `directive`, `macro_reference` (`{kind, body}`), `text` (`{kind, body}`), `lparen`, `rparen`, `comma`, `question`, `colon`. The separate `macro_default_atom` dispatcher (macro-formal default values) has **7** alternatives: six `kind`-tagged atoms and the balanced `macro_default_paren_group` (`{kind: "paren_group", atoms}`). The typed surface (112 annotations across 60 rules at `1.0.10`, counted in the [Grammar Reference](grammar-reference.md)) covers all of these; the authoritative per-branch enumeration is in [Top-Level Rules](rules-top-level.md) and the live inventory `generated/systemverilog_preprocessor_return_annotations.json`.
+`pp_define` bodies (the macro replacement text) are tokenized into a `macro_body_fragment` list with **12** `kind`-tagged kinds: `line_continuation`, `token_paste`, `stringize`, `escaped_quote`, `directive`, `macro_reference`, `text`, `lparen`, `rparen`, `comma`, `question`, `colon`, each `{kind, body}` since `1.0.11`. The separate `macro_default_atom` dispatcher (macro-formal default values) has six `kind`-tagged leaf atoms and three matched pairs, `paren_group`, `square_group` and `curly_group` (`{kind, open, atoms, close}`). The typed surface (125 annotations across 68 rules at `1.0.11`, counted in the [Grammar Reference](grammar-reference.md)) covers all of these; the authoritative per-branch enumeration is in [Top-Level Rules](rules-top-level.md) and the live inventory `generated/systemverilog_preprocessor_return_annotations.json`.
 
 ## Two carrier kinds: typed and recursive-envelope
 

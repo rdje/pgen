@@ -64,20 +64,151 @@ filename keeps its quotes. Level `1` means *the next line is the first after ent
 **4 — the continued define (§22.5.1)**
 
 ```json
-{"kind": "define", "body": {
-  "name": [[" "], "CHECK"],
-  "formals": [{"name": [[], "v"], "default": []}],
-  "body": {"fragments": [
-    {"kind": "line_continuation"},
-    {"kind": "text", "body": [["  "], "if "]},
-    {"kind": "lparen"}, {"kind": "text", "body": [[], "!"]}, {"kind": "lparen"},
-    {"kind": "text", "body": [[], "v"]}, {"kind": "rparen"}, {"kind": "rparen"},
-    {"kind": "text", "body": [[" "], "$display"]},
-    {"kind": "lparen"},
-    {"kind": "text", "body": [[], "\"FAILED: `%s`\""]},
-    {"kind": "comma"},
-    {"kind": "stringize"}, {"kind": "text", "body": [[], "v"]}, {"kind": "stringize"},
-    {"kind": "rparen"}]}}}
+{
+  "kind": "define",
+  "body": {
+    "name": [
+      [
+        " "
+      ],
+      "CHECK"
+    ],
+    "formals": [
+      {
+        "name": [
+          [],
+          "v"
+        ],
+        "default": []
+      }
+    ],
+    "body": {
+      "fragments": [
+        {
+          "kind": "line_continuation",
+          "body": [
+            [
+              " "
+            ],
+            "\\\n"
+          ]
+        },
+        {
+          "kind": "text",
+          "body": [
+            [
+              "  "
+            ],
+            "if "
+          ]
+        },
+        {
+          "kind": "lparen",
+          "body": [
+            [],
+            "("
+          ]
+        },
+        {
+          "kind": "text",
+          "body": [
+            [],
+            "!"
+          ]
+        },
+        {
+          "kind": "lparen",
+          "body": [
+            [],
+            "("
+          ]
+        },
+        {
+          "kind": "text",
+          "body": [
+            [],
+            "v"
+          ]
+        },
+        {
+          "kind": "rparen",
+          "body": [
+            [],
+            ")"
+          ]
+        },
+        {
+          "kind": "rparen",
+          "body": [
+            [],
+            ")"
+          ]
+        },
+        {
+          "kind": "text",
+          "body": [
+            [
+              " "
+            ],
+            "$display"
+          ]
+        },
+        {
+          "kind": "lparen",
+          "body": [
+            [],
+            "("
+          ]
+        },
+        {
+          "kind": "text",
+          "body": [
+            [],
+            "\"FAILED: `%s`\""
+          ]
+        },
+        {
+          "kind": "comma",
+          "body": [
+            [],
+            ","
+          ]
+        },
+        {
+          "kind": "stringize",
+          "body": [
+            [
+              " "
+            ],
+            "`\""
+          ]
+        },
+        {
+          "kind": "text",
+          "body": [
+            [],
+            "v"
+          ]
+        },
+        {
+          "kind": "stringize",
+          "body": [
+            [],
+            "`\""
+          ]
+        },
+        {
+          "kind": "rparen",
+          "body": [
+            [],
+            ")"
+          ]
+        }
+      ]
+    },
+    "end": "\n"
+  }
+}
 ```
 
 Three things to read here:
@@ -92,7 +223,7 @@ Three things to read here:
 **5 — a line that opens with a macro usage (§22.5.1 Syntax 22-3)**
 
 ```json
-{"kind": "non_directive_line", "body": {"text": [[], "`uvm_object_utils(my_item)"]}}
+{"kind": "non_directive_line", "body": {"text": [[], "`uvm_object_utils(my_item)"], "end": "\n"}}
 ```
 
 The usage is source text to this parser. Recording directive structure is its job; expanding the usage is the

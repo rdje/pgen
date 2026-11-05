@@ -2,7 +2,7 @@
 
 This chapter is the per-rule shape reference for the PGEN sv_preprocessor parser. It documents the `systemverilog_preprocessor_file` root, the `pp_item` dispatch, the fifteen directive shapes (every clause-22 directive since release `1.0.8`), the conditional-compilation tree, the condition / macro-formal / macro-body atom families, and the passthrough lines — grouped by rule family.
 
-> **Status:** release `1.0.10` (AST-dump schema `7`, unchanged since `1.0.9`). `1.0.10` adds the SystemVerilog family's sixth tolerated spelling — a `` `define ``'s formal argument list continued over physical lines, read under `sv_2023_tolerant` alone by the gated rule [`tolerated_formal_newline`](grammar-reference.md#tolerated_formal_newline); `1.0.9` added the four edition profiles and lexed passthrough text; release `1.0.8` (AST-dump schema `6`) derives every clause-22 directive, a line that opens with a macro usage, the backslash continuation and the `` `include `` macro path — see [Schema Versioning](schema-versioning.md). Earlier: SVPP-Slice-1 landed the full grammar typing in one comprehensive batch; the `1.0.2` `SVPP-0001` correctness fix then lifted the inline `(kw_ifdef | kw_ifndef)` alternation into the named `pp_if_keyword` rule; the `1.0.3` POST-SV-AUDIT Category-A fix corrected `macro_formals` from the raw `{first, rest}` envelope to the clean `[$2, $3::2*]` list; `1.0.5`/schema `4` added `condition_text -> $text`; and the `1.0.7` `SVPP-0004` macro-default balanced-parentheses correction (schema `5`) added `macro_default_paren_group` + `macro_default_group_atom`. As of parser release `1.0.7` / AST-dump schema version `5` the surface is **68 return annotations across 31 distinct rules** in `grammars/systemverilog_preprocessor.ebnf` (65 `return_object` + 1 `return_array` [`macro_formals`] + 2 `return_scalar` [`condition_text`, `macro_default_group_atom`]). At `1.0.10` it is **112 return annotations across 60 distinct rules** (95 `return_object` + 3 `return_array` + 14 `return_scalar`, unchanged since `1.0.9`), counted on every release in the derived [Grammar Reference](grammar-reference.md), which also lists every rule this chapter does not group. Every shape in this chapter is drawn from the live inventory at `generated/systemverilog_preprocessor_return_annotations.json` (cross-checked against the embedded inventory in `rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json` — identical content; the contract-embedded copy omits only the cosmetic `raw_text` field, the `(rule, branch_index, annotation_type, normalized_text)` tuples are byte-identical, 112 entries at `1.0.10`). That artifact, not this prose, is the machine-checkable source of truth.
+> **Status:** release `1.0.11` (AST-dump schema `8`). `1.0.11` carries the bytes the tree dropped (`end`, `text`, a `body` on every dispatch branch and every fragment), hands the file's end to the grammar, closes a macro default where §22.5.1 says and reads an escaped name in `` `undef `` and the `` `ifdef `` family. `1.0.10` added the SystemVerilog family's sixth tolerated spelling — a `` `define ``'s formal argument list continued over physical lines, read under `sv_2023_tolerant` alone by the gated rule [`tolerated_formal_newline`](grammar-reference.md#tolerated_formal_newline); `1.0.9` added the four edition profiles and lexed passthrough text; release `1.0.8` (AST-dump schema `6`) derives every clause-22 directive, a line that opens with a macro usage, the backslash continuation and the `` `include `` macro path — see [Schema Versioning](schema-versioning.md). Earlier: SVPP-Slice-1 landed the full grammar typing in one comprehensive batch; the `1.0.2` `SVPP-0001` correctness fix then lifted the inline `(kw_ifdef | kw_ifndef)` alternation into the named `pp_if_keyword` rule; the `1.0.3` POST-SV-AUDIT Category-A fix corrected `macro_formals` from the raw `{first, rest}` envelope to the clean `[$2, $3::2*]` list; `1.0.5`/schema `4` added `condition_text -> $text`; and the `1.0.7` `SVPP-0004` macro-default balanced-parentheses correction (schema `5`) added `macro_default_paren_group` + `macro_default_group_atom`. As of parser release `1.0.7` / AST-dump schema version `5` the surface is **68 return annotations across 31 distinct rules** in `grammars/systemverilog_preprocessor.ebnf` (65 `return_object` + 1 `return_array` [`macro_formals`] + 2 `return_scalar` [`condition_text`, `macro_default_group_atom`]). At `1.0.10` it is **112 return annotations across 60 distinct rules** (95 `return_object` + 3 `return_array` + 14 `return_scalar`, unchanged since `1.0.9`), counted on every release in the derived [Grammar Reference](grammar-reference.md), which also lists every rule this chapter does not group. Every shape in this chapter is drawn from the live inventory at `generated/systemverilog_preprocessor_return_annotations.json` (cross-checked against the embedded inventory in `rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json` — identical content; the contract-embedded copy omits only the cosmetic `raw_text` field, the `(rule, branch_index, annotation_type, normalized_text)` tuples are byte-identical, 112 entries at `1.0.10`). That artifact, not this prose, is the machine-checkable source of truth.
 
 ## How to read this chapter
 
@@ -10,7 +10,7 @@ This is a **curated, grouped** reference — not a raw 64-line dump and not a co
 
 Two conventions appear throughout:
 
-- **Dispatch rules** emit `{kind: "<branch>", body: $N}` (or just `{kind: "<branch>"}` for bodyless branches). Consumers dispatch on `obj["kind"]`.
+- **Dispatch rules** emit `{kind: "<branch>", body: $N}`, every branch since `1.0.11`. Consumers dispatch on `obj["kind"]`.
 - **Absent optionals are `[]`, never `null`.** An un-matched optional grammar element (`macro_formals?`, `macro_body?`, `directive_tail?`, the optional comment tail, …) surfaces as the empty array `[]`. This was verified empirically against the live parser — see [The Json Carrier](json-carrier.md).
 
 This grammar is **directive- and line-oriented**. Unlike the VHDL and rtl_frontend grammars, it has **no** operator-precedence cascade and **no** `binop_chain` carrier. `condition_expr` is a flat atom list (`condition_atom+`), not a precedence tree — the `||` / `&&` / `!` / `? :` tokens are carried as individual untyped atoms, not as a parsed expression.
@@ -60,8 +60,8 @@ pp_item := pp_define              -> {kind: "define",              body: $1}
          | pp_include             -> {kind: "include",             body: $1}
          | pp_timescale           -> {kind: "timescale",           body: $1}
          | pp_default_nettype     -> {kind: "default_nettype",     body: $1}
-         | pp_celldefine          -> {kind: "celldefine"}
-         | pp_endcelldefine       -> {kind: "endcelldefine"}
+         | pp_celldefine          -> {kind: "celldefine",          body: $1}
+         | pp_endcelldefine       -> {kind: "endcelldefine",       body: $1}
          | pp_resetall            -> {kind: "resetall",            body: $1}
          | pp_undefineall         -> {kind: "undefineall",         body: $1}
          | pp_unconnected_drive   -> {kind: "unconnected_drive",   body: $1}
@@ -72,18 +72,18 @@ pp_item := pp_define              -> {kind: "define",              body: $1}
          | pp_end_keywords        -> {kind: "end_keywords",        body: $1}
          | pp_conditional         -> {kind: "conditional",         body: $1}
          | pp_non_directive_line  -> {kind: "non_directive_line",  body: $1}
-         | pp_blank_line          -> {kind: "blank_line"}
+         | pp_blank_line          -> {kind: "blank_line",          body: $1}
 ```
 
 | `kind` | `body` shape |
 |---|---|
-| `"define"` | `pp_define` — `{name, formals, body}` |
+| `"define"` | `pp_define` — `{name, formals, body, end}` |
 | `"undef"` | `pp_undef` — `{name, comment}` |
 | `"include"` | `pp_include` — `{path, comment}` |
 | `"timescale"` | `pp_timescale` — `{unit, precision, comment}` |
 | `"default_nettype"` | `pp_default_nettype` — `{nettype, comment}` |
-| `"celldefine"` | _(no body — `` `celldefine`` marker)_ |
-| `"endcelldefine"` | _(no body — `` `endcelldefine`` marker)_ |
+| `"celldefine"` | `pp_celldefine` — `{comment}` (`1.0.11`) |
+| `"endcelldefine"` | `pp_endcelldefine` — `{comment}` (`1.0.11`) |
 | `"resetall"` | `pp_resetall` — `{comment}` (`1.0.8`) |
 | `"undefineall"` | `pp_undefineall` — `{comment}` (`1.0.8`) |
 | `"unconnected_drive"` | `pp_unconnected_drive` — `{drive, comment}`, `drive` `{kind: "pull0"}` / `{kind: "pull1"}` (`1.0.8`) |
@@ -93,10 +93,10 @@ pp_item := pp_define              -> {kind: "define",              body: $1}
 | `"begin_keywords"` | `pp_begin_keywords` — `{version, comment}` (`1.0.8`) |
 | `"end_keywords"` | `pp_end_keywords` — `{comment}` (`1.0.8`) |
 | `"conditional"` | `pp_conditional` — `{if_branch, elsif_branches, else_branch}` |
-| `"non_directive_line"` | `pp_non_directive_line` — `{text}` |
-| `"blank_line"` | _(no body — blank line)_ |
+| `"non_directive_line"` | `pp_non_directive_line` — `{text, end}`; `end` is the terminator as a string (`1.0.11`) |
+| `"blank_line"` | `pp_blank_line` — `{kind: "blank", text}`; `text` is the line's bytes, its layout and terminator (`1.0.11`). The file's last line may have no terminator |
 
-The `"celldefine"`, `"endcelldefine"`, and `"blank_line"` branches are bodyless (`{kind: ...}` only); every other branch carries a `body`. Note that `pp_celldefine` / `pp_endcelldefine` / `pp_blank_line` are themselves typed rules (`{comment}` / `{comment}` / `{kind: "blank"}` — see below): their `body` is dropped at the `pp_item` dispatch level by the annotation, so a consumer that needs the celldefine comment must re-parse the line or treat the directive as state-only.
+Every branch carries a `body` since `1.0.11` (schema `8`). Through `1.0.10` the `"celldefine"`, `"endcelldefine"` and `"blank_line"` branches were bodyless, and a consumer that needed the celldefine comment had to re-parse the line.
 
 ## Family: core directives (7 shapes)
 
@@ -272,17 +272,25 @@ macro_formal := formal_name formal_default?
 formal_default := formal_assign macro_default_value?   # @profiles: the IEEE 1800 editions
 macro_default_value := macro_default_atom+
                     -> {atoms: $1}
-macro_default_atom := macro_token_paste -> {kind: "token_paste"}
-                    | macro_stringize   -> {kind: "stringize"}
+macro_default_atom := macro_default_leaf
+                    | macro_default_paren_group
+                    | macro_default_square_group
+                    | macro_default_curly_group
+                    | macro_default_stray -> {kind: "text", body: $1}
+macro_default_leaf := macro_token_paste -> {kind: "token_paste", body: $1}
+                    | macro_stringize   -> {kind: "stringize", body: $1}
                     | macro_reference   -> {kind: "macro_reference", body: $1}
                     | macro_default_text -> {kind: "text",  body: $1}
-                    | macro_default_paren_group
-                    | question          -> {kind: "question"}
-                    | colon             -> {kind: "colon"}
+                    | question          -> {kind: "question", body: $1}
+                    | colon             -> {kind: "colon", body: $1}
 macro_default_paren_group := lparen macro_default_group_atom* rparen
-                          -> {kind: "paren_group", atoms: $2}
+                          -> {kind: "paren_group", open: $1, atoms: $2, close: $3}
 macro_default_group_atom := macro_default_atom -> $1
-                         | comma -> {kind: "comma"}
+                         | comma -> {kind: "comma", body: $1}
+macro_default_square_group := macro_default_square_open macro_default_in_square* macro_default_square_close
+                           -> {kind: "square_group", open: $1, atoms: $2, close: $3}
+macro_default_curly_group := macro_default_curly_open macro_default_in_curly* macro_default_curly_close
+                          -> {kind: "curly_group", open: $1, atoms: $2, close: $3}
 ```
 
 | Rule | Shape | Notes |
@@ -290,7 +298,7 @@ macro_default_group_atom := macro_default_atom -> $1
 | `macro_formals` | `[macro_formal, …]` | A **clean flat list** of typed `macro_formal` objects, in source order — the canonical `[$2, $3::2*]` extraction-spread (`object_properties` idiom), `annotation_type: "return_array"`. At ≤ release `1.0.2` / schema `2` this was the raw `{first, rest}` separator envelope — a Category-A raw-envelope misuse corrected in `1.0.3` / schema `3` (POST-SV-AUDIT.2.1, `PGEN-POST-SV-AUDIT-0002`). See [Walking the AST](walking-the-ast.md#iterating-the-macro_formals-list) and [Schema Versioning](schema-versioning.md). ⛔ **`formals_open` skips nothing** (since `1.0.8`, ledger `SVPP-0008`): IEEE 1800-2017 §22.5.1 *"The left parenthesis shall follow the text macro name immediately, with no space in between"*. So `` `define M(x) y `` is function-like (`formals: [x]`), and `` `define M (x) y `` is OBJECT-like — `formals: []`, the body fragments `lparen`, `text "x"`, `rparen`, `text " y"`. Through `1.0.7` both read as function-like. |
 | `macro_formal` | `{name, default}` | `name` is the macro-name envelope; `default` is the typed `macro_default_value` or `[]` when there is no `= <default>`. |
 | `macro_default_value` | `{atoms}` | `atoms` is the recursive-envelope `macro_default_atom+` array. |
-| `macro_default_atom` (7 kinds + the group) | `{kind, body}` for `"macro_reference"` / `"text"`; bare `{kind}` for `"token_paste"`, `"stringize"`, `"question"`, `"colon"`; `{kind: "paren_group", atoms}` for a balanced `( … )`, inside which (and only there) a comma surfaces as `{kind: "comma"}` (since `1.0.7`, ledger `SVPP-0004`; §22.5.1: a default may contain a comma or right parenthesis only inside *"a balanced pair of parentheses"*). A `"text"` atom keeps a string literal whole since `1.0.8` (`` `define M(a="x,y") `` — the same sentence allows a comma inside *"double quotes"*). |
+| `macro_default_atom` (6 leaf kinds + 3 groups) | `{kind, body}` for `"token_paste"`, `"stringize"`, `"macro_reference"`, `"text"`, `"question"`, `"colon"` and, inside a `paren_group`, `"comma"`; `{kind, open, atoms, close}` for the three matched pairs `"paren_group"`, `"square_group"`, `"curly_group"`. §22.5.1: a comma or `)` inside a matched pair or an escaped identifier is the default's own, so `` `define P(p, a = x[)], b = \y) ) p a b `` has three formals. Inside `[ ]` or `{ }` a parenthesis and a comma are characters (`"text"`). A bracket or brace no pair closes is a character too: `` `define T(a = [) a `` has one formal. Release `1.0.11`; ledger `SVPP-0020`. |
 
 ⭐ **Release `1.0.9`** (ledger `SVPP-0013`): a `(` right after the name ALWAYS opens the list — a list that does not
 parse makes the define malformed, never object-like (through `1.0.8` it fell back to an object-like define whose text
@@ -304,24 +312,24 @@ default (`b=)`) is a default with no atoms; a default of any kind is IEEE 1800 o
 ```ebnf
 macro_body := macro_body_fragment+
            -> {fragments: $1}
-macro_body_fragment := macro_line_continuation -> {kind: "line_continuation"}
-                     | macro_token_paste -> {kind: "token_paste"}
-                     | macro_stringize   -> {kind: "stringize"}
-                     | macro_escaped_quote -> {kind: "escaped_quote"}
+macro_body_fragment := macro_line_continuation -> {kind: "line_continuation", body: $1}
+                     | macro_token_paste -> {kind: "token_paste", body: $1}
+                     | macro_stringize   -> {kind: "stringize", body: $1}
+                     | macro_escaped_quote -> {kind: "escaped_quote", body: $1}
                      | macro_directive_word -> {kind: "directive", body: $1}
                      | macro_reference   -> {kind: "macro_reference", body: $1}
                      | macro_body_text   -> {kind: "text",   body: $1}
-                     | macro_lparen      -> {kind: "lparen"}
-                     | macro_rparen      -> {kind: "rparen"}
-                     | macro_comma       -> {kind: "comma"}
-                     | macro_question    -> {kind: "question"}
-                     | macro_colon       -> {kind: "colon"}
+                     | macro_lparen      -> {kind: "lparen", body: $1}
+                     | macro_rparen      -> {kind: "rparen", body: $1}
+                     | macro_comma       -> {kind: "comma", body: $1}
+                     | macro_question    -> {kind: "question", body: $1}
+                     | macro_colon       -> {kind: "colon", body: $1}
 ```
 
 | Rule | Shape | Notes |
 |---|---|---|
 | `macro_body` | `{fragments}` | `fragments` is the recursive-envelope `macro_body_fragment+` array (the macro replacement text, tokenized). |
-| `macro_body_fragment` (12 kinds) | `{kind, body}` for `"macro_reference"` / `"text"`; bare `{kind}` for `"line_continuation"`, `"token_paste"`, `"stringize"`, `"escaped_quote"`, `"lparen"`, `"rparen"`, `"comma"`, `"question"`, `"colon"`. The macro-body atom set adds `"comma"`, `"line_continuation"` and `"escaped_quote"` (vs the 8-kind `macro_default_atom`) but, like the default-atom set, has no `"logical_or"` / `"logical_and"` / `"bang"`. |
+| `macro_body_fragment` (12 kinds) | `{kind, body}` for every kind since `1.0.11`, `body` being `[trivia, spelling]`: the spaces, tabs and block comments before the fragment and its own text, so a join re-emits the macro text (for `"line_continuation"` the spelling is the backslash-newline). Through `1.0.10` nine kinds carried no body and the trivia before them was lost (2,014 of the corpus's 5,385 defines). The macro-body atom set adds `"comma"`, `"line_continuation"` and `"escaped_quote"` (vs the 8-kind `macro_default_atom`) but, like the default-atom set, has no `"logical_or"` / `"logical_and"` / `"bang"`. |
 
 The `"token_paste"` fragment is the SystemVerilog `` `` `` paste operator; `"stringize"` is the `` `" `` stringize operator; `"escaped_quote"` is `` `\`" `` (§22.5.1: *"The `` `define `` macro text can also include `` `" ``, `` `\`" ``, and ``` `` ```"*; `1.0.8`). Each `"text"` fragment carries the un-annotated `macro_body_text` envelope (a run of literal replacement characters).
 
@@ -344,19 +352,19 @@ line opening with `(` (`SVPP-0014`). `` `" ``, `` `\`" `` and ``` `` ``` are IEE
 ## Family: passthrough text (release `1.0.9`)
 
 ```ebnf
-pp_non_directive_line := !directive_keyword non_directive_text text_run_end -> {text: $2}
+pp_non_directive_line := !directive_keyword non_directive_text text_run_end -> {text: $2, end: $3}
 non_directive_text := inline_trivia text_run
 text_run := text_lexeme+ -> $text
 text_lexeme := text_block_comment | text_triple_string | text_line_comment | text_string
              | text_escaped_identifier | text_macro_usage | text_chars | text_slash
-text_run_end := newline | &mid_line_directive | end_of_input
-pp_blank_line := newline -> {kind: "blank"}
+text_run_end := newline -> $text | &mid_line_directive -> $text | end_of_input -> $text
+pp_blank_line := blank_line_text -> {kind: "blank", text: $1}
 ```
 
 | Rule | Shape | Notes |
 |---|---|---|
-| `pp_non_directive_line` | `{text}` | Text that is not a directive, LEXED: a block comment (it may span lines), a line comment, a string (one line, or continued by a backslash-newline, §5.9), a triple-quoted string (`sv_2023`), an escaped identifier (A.9.3; the empty one included), a text macro usage, other characters. A directive word inside a comment or string is text; an unclosed string or comment refuses the file. The item ends at a line end, at the end of input, or before a directive that may stand mid-line — so `` assign a = `ifdef X 1 `else 0 `endif ; `` is a `non_directive_line` (`"assign a = "`), a `conditional`, and another `non_directive_line` (`" ;"`). `` `include `` and `` `line `` own their line. `text` is still ONE string (`$text`), as the `1.0.8` line was. |
-| `pp_blank_line` | `{kind: "blank"}` | A blank line; `{kind: "blank_line"}` at the `pp_item` dispatch. |
+| `pp_non_directive_line` | `{text, end}` | `end` is the run's terminator as a string: the newline, or empty before a mid-line directive and at the end of the file (`1.0.11`). The text is not a directive, LEXED: a block comment (it may span lines), a line comment, a string (one line, or continued by a backslash-newline, §5.9), a triple-quoted string (`sv_2023`), an escaped identifier (A.9.3; the empty one included), a text macro usage, other characters. A directive word inside a comment or string is text; an unclosed string or comment refuses the file. The item ends at a line end, at the end of input, or before a directive that may stand mid-line — so `` assign a = `ifdef X 1 `else 0 `endif ; `` is a `non_directive_line` (`"assign a = "`), a `conditional`, and another `non_directive_line` (`" ;"`). `` `include `` and `` `line `` own their line. `text` is still ONE string (`$text`), as the `1.0.8` line was. |
+| `pp_blank_line` | `{kind: "blank", text}` | A line of layout only, `text` its bytes; the body of `{kind: "blank_line"}` at the `pp_item` dispatch. Since `1.0.11` it also takes the white space and comments after the file's last item, with no newline (`pp_unterminated_layout`), so what the file accepts is what the items tile. |
 | `pp_group_item` → `malformed_directive` | `{kind: "malformed_directive", body: {text}}` | Inside a conditional group only: a line that does not parse, recorded whole (§22.6; see the conditional family above). |
 
 ## Atom-set summary
@@ -364,16 +372,16 @@ pp_blank_line := newline -> {kind: "blank"}
 | Rule | Branches |
 |---|---|
 | `macro_body_fragment` | 12 — `line_continuation`, `token_paste`, `stringize`, `escaped_quote`, `directive`, `macro_reference`, `text`, `lparen`, `rparen`, `comma`, `question`, `colon` |
-| `macro_default_atom` | 6 kinds + the balanced `paren_group` |
+| `macro_default_atom` | 6 leaf kinds + the matched pairs `paren_group`, `square_group`, `curly_group` |
 
 (`condition_atom`, the third atom family through schema `6`, is gone: the `` `elsif `` condition is an identifier, a
 macro usage or a 2023 expression.)
 
 ## Total surface and the machine-checkable source
 
-The full typed surface as of contract `1.0.9` is **112 return annotations across 60 distinct rules** — **95 `annotation_type: "return_object"` + 14 `return_scalar` + 3 `return_array`** (the arrays are `macro_formals`, `pragma_expression_list` since `1.0.8`, and `macro_simple_name` since `1.0.9` — its `[$1, $3]` rebuilds the name envelope around the lookahead that refuses a directive's name; the 14 scalars are `$text` / passthrough results: `text_run`, `group_lexical_line`, `macro_text_run_line`, `macro_text_run_2023`, `macro_usage_arguments`, `pragma_value_list`, `macro_default_group_atom`, the five `ifdef_*` levels and `implication_op`'s two). The history: 64 / 27 at SVPP-Slice-1, 66 / 28 after `1.0.2`'s `pp_if_keyword`, 67 / 29 at `1.0.5`, 68 / 31 at `1.0.7`, **+32 / +15 at `1.0.8`** — the eight new `pp_item` branches, the eight directive rules and their `pull_drive` / `pragma_*` value grammar, `include_macro_usage`, and the two new `macro_body_fragment` kinds — and **+12 / +14 at `1.0.9`** (19 rules added — the group fallback, the text run, the 2023 expression, the parameter macro usages, the escaped-formals define, `macro_simple_name` — and 5 removed: `condition_expr` / `condition_atom` / `condition_text`, `pull_drive`, `time_literal`). This chapter is a curated grouping; the authoritative, machine-checkable enumeration of every `(rule, branch_index, annotation_type, normalized_text)` tuple is:
+The full typed surface as of contract `1.0.11` is **125 return annotations across 68 distinct rules** — **101 `annotation_type: "return_object"` + 21 `return_scalar` + 3 `return_array`** (the arrays are `macro_formals`, `pragma_expression_list` since `1.0.8`, and `macro_simple_name` since `1.0.9` — its `[$1, $3]` rebuilds the name envelope around the lookahead that refuses a directive's name; the 21 scalars are `$text` / passthrough results: `text_run`, `group_lexical_line`, `macro_text_run_line`, `macro_text_run_2023`, `macro_usage_arguments`, `pragma_value_list`, `macro_default_group_atom`, the five `ifdef_*` levels, `implication_op`'s two, and since `1.0.11` `blank_line_text`'s two, `text_run_end`'s three and `define_end`'s two). The history: 64 / 27 at SVPP-Slice-1, 66 / 28 after `1.0.2`'s `pp_if_keyword`, 67 / 29 at `1.0.5`, 68 / 31 at `1.0.7`, **+32 / +15 at `1.0.8`** — the eight new `pp_item` branches, the eight directive rules and their `pull_drive` / `pragma_*` value grammar, `include_macro_usage`, and the two new `macro_body_fragment` kinds — and **+12 / +14 at `1.0.9`** (19 rules added — the group fallback, the text run, the 2023 expression, the parameter macro usages, the escaped-formals define, `macro_simple_name` — and 5 removed: `condition_expr` / `condition_atom` / `condition_text`, `pull_drive`, `time_literal`). This chapter is a curated grouping; the authoritative, machine-checkable enumeration of every `(rule, branch_index, annotation_type, normalized_text)` tuple is:
 
-- `generated/systemverilog_preprocessor_return_annotations.json` — the live return-annotation inventory (`version: 1`, `grammar: "systemverilog_preprocessor"`, `annotation_count: 112`).
+- `generated/systemverilog_preprocessor_return_annotations.json` — the live return-annotation inventory (`version: 1`, `grammar: "systemverilog_preprocessor"`, `annotation_count: 125`).
 - `rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json` — the embedded inventory used by the AST shape-contract regression lock (`declared_annotation_inventory.annotations`, 112 entries; identical tuples — the contract-embedded copy omits only the cosmetic `raw_text` field), beside thirteen samples whose JSON-pointer claims pin the trees `1.0.8` changed or added.
 
 If this chapter and either artifact disagree, the artifact wins — and the integration contract `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md` wins over both.

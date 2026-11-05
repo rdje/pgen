@@ -99,17 +99,19 @@ fn handle_pp_item(node: &serde_json::Value) {
         "include"            => handle_include(body),          // {path, comment}
         "timescale"          => handle_timescale(body),        // {unit, precision, comment}
         "default_nettype"    => handle_default_nettype(body),  // {nettype, comment}
-        "celldefine"         => set_celldefine_state(true),    // bodyless
-        "endcelldefine"      => set_celldefine_state(false),   // bodyless
+        "celldefine"         => set_celldefine_state(true),    // {comment}
+        "endcelldefine"      => set_celldefine_state(false),   // {comment}
         "conditional"        => handle_conditional(body),      // {if_branch, elsif_branches, else_branch}
-        "non_directive_line" => handle_non_directive(body),    // {text}
-        "blank_line"         => { /* bodyless */ }
+        "non_directive_line" => handle_non_directive(body),    // {text, end}
+        "blank_line"         => { /* {kind: "blank", text} */ }
         _                    => { /* unknown — degrade gracefully */ }
     }
 }
 ```
 
-The bodyless branches (`"celldefine"`, `"endcelldefine"`, `"blank_line"`) have no `body` key — do not `unwrap()` it. Note that the `pp_celldefine` / `pp_endcelldefine` rules are themselves typed (`{comment}`), but the `pp_item` annotation drops that body, so a consumer that needs the celldefine comment text must re-scan the source line; the AST only carries the marker.
+Every branch has a `body` since `1.0.11` (schema `8`). Through `1.0.10` `"celldefine"`, `"endcelldefine"` and `"blank_line"` had none, so a walker pinned to an older schema must not `unwrap()` it.
+
+**Re-emitting the source.** Since `1.0.11` the text the tree holds re-emits its bytes: a `non_directive_line` is its `text` joined and then its `end`, a `blank_line` is its `text`, a `define`'s macro text is each fragment's `body` joined and then its `end`. Measured over the corpus under `sv_2017`: 2,044,028 of 2,044,028 text runs exact. A trivia slot is a list of strings: join it, its element count carries no meaning (`[" /* c */ "]` since `1.0.11`, `[" ", "/* c */", " "]` before).
 
 ## Walking the conditional-compilation tree
 
@@ -186,7 +188,7 @@ fn handle_atoms(container: &serde_json::Value, key: &str) {
 }
 ```
 
-The admitted `kind` set differs by container: `condition_atom` has all 12 (`+ "comma" "logical_or" "logical_and" "bang"`), `macro_body_fragment` has 9 (`+ "comma"`), `macro_default_atom` has the shared 8 only. Walking with a `_ =>` catch-all keeps the same routine correct across all three.
+The admitted `kind` set differs by container: `macro_body_fragment` has 12, `macro_default_atom` has 6 leaf kinds and the three matched pairs. Walking with a `_ =>` catch-all keeps the same routine correct across both.
 
 ## Identifier and text extraction
 

@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-988af8f7.js";
+            window.path_to_searchindex_js = "searchindex-f539786b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -221,20 +221,151 @@ filename keeps its quotes. Level <code>1</code> means <em>the next line is the f
 <p><code>expressions</code> is the comma-separated <code>pragma_expression</code> list. A bare word is a <code>keyword</code>; <code>key = value</code> is a
 <code>keyword_value</code> whose <code>value</code> is a <code>number</code>, a <code>string</code>, an <code>identifier</code> or a nested <code>list</code>.</p>
 <p><strong>4 — the continued define (§22.5.1)</strong></p>
-<pre><code class="language-json">{"kind": "define", "body": {
-  "name": [[" "], "CHECK"],
-  "formals": [{"name": [[], "v"], "default": []}],
-  "body": {"fragments": [
-    {"kind": "line_continuation"},
-    {"kind": "text", "body": [["  "], "if "]},
-    {"kind": "lparen"}, {"kind": "text", "body": [[], "!"]}, {"kind": "lparen"},
-    {"kind": "text", "body": [[], "v"]}, {"kind": "rparen"}, {"kind": "rparen"},
-    {"kind": "text", "body": [[" "], "$display"]},
-    {"kind": "lparen"},
-    {"kind": "text", "body": [[], "\"FAILED: `%s`\""]},
-    {"kind": "comma"},
-    {"kind": "stringize"}, {"kind": "text", "body": [[], "v"]}, {"kind": "stringize"},
-    {"kind": "rparen"}]}}}
+<pre><code class="language-json">{
+  "kind": "define",
+  "body": {
+    "name": [
+      [
+        " "
+      ],
+      "CHECK"
+    ],
+    "formals": [
+      {
+        "name": [
+          [],
+          "v"
+        ],
+        "default": []
+      }
+    ],
+    "body": {
+      "fragments": [
+        {
+          "kind": "line_continuation",
+          "body": [
+            [
+              " "
+            ],
+            "\\\n"
+          ]
+        },
+        {
+          "kind": "text",
+          "body": [
+            [
+              "  "
+            ],
+            "if "
+          ]
+        },
+        {
+          "kind": "lparen",
+          "body": [
+            [],
+            "("
+          ]
+        },
+        {
+          "kind": "text",
+          "body": [
+            [],
+            "!"
+          ]
+        },
+        {
+          "kind": "lparen",
+          "body": [
+            [],
+            "("
+          ]
+        },
+        {
+          "kind": "text",
+          "body": [
+            [],
+            "v"
+          ]
+        },
+        {
+          "kind": "rparen",
+          "body": [
+            [],
+            ")"
+          ]
+        },
+        {
+          "kind": "rparen",
+          "body": [
+            [],
+            ")"
+          ]
+        },
+        {
+          "kind": "text",
+          "body": [
+            [
+              " "
+            ],
+            "$display"
+          ]
+        },
+        {
+          "kind": "lparen",
+          "body": [
+            [],
+            "("
+          ]
+        },
+        {
+          "kind": "text",
+          "body": [
+            [],
+            "\"FAILED: `%s`\""
+          ]
+        },
+        {
+          "kind": "comma",
+          "body": [
+            [],
+            ","
+          ]
+        },
+        {
+          "kind": "stringize",
+          "body": [
+            [
+              " "
+            ],
+            "`\""
+          ]
+        },
+        {
+          "kind": "text",
+          "body": [
+            [],
+            "v"
+          ]
+        },
+        {
+          "kind": "stringize",
+          "body": [
+            [],
+            "`\""
+          ]
+        },
+        {
+          "kind": "rparen",
+          "body": [
+            [],
+            ")"
+          ]
+        }
+      ]
+    },
+    "end": "\n"
+  }
+}
 </code></pre>
 <p>Three things to read here:</p>
 <ul>
@@ -246,7 +377,7 @@ inside it are characters, not tokens. Through <code>1.0.7</code> the backtick en
 <li><code>`"v`"</code> is a stringize region: <code>stringize</code>, the formal <code>v</code> as text, <code>stringize</code>.</li>
 </ul>
 <p><strong>5 — a line that opens with a macro usage (§22.5.1 Syntax 22-3)</strong></p>
-<pre><code class="language-json">{"kind": "non_directive_line", "body": {"text": [[], "`uvm_object_utils(my_item)"]}}
+<pre><code class="language-json">{"kind": "non_directive_line", "body": {"text": [[], "`uvm_object_utils(my_item)"], "end": "\n"}}
 </code></pre>
 <p>The usage is source text to this parser. Recording directive structure is its job; expanding the usage is the
 <a href="status-and-distance.html#the-expansion-stage-is-a-sibling-deliverable">expansion stage’s</a>. This was the dominant

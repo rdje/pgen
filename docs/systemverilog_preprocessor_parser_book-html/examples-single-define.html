@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-988af8f7.js";
+            window.path_to_searchindex_js = "searchindex-f539786b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -242,7 +242,8 @@ content of <code>/tmp/sd.json</code>:</p>
                 " "
               ],
               "FOO"
-            ]
+            ],
+            "end": "\n"
           },
           "kind": "define"
         }
@@ -274,13 +275,27 @@ below — the shape every per-rule chapter in this book describes:</p>
     {
       "kind": "define",
       "body": {
-        "name": [ [ " " ], "FOO" ],
+        "name": [
+          [
+            " "
+          ],
+          "FOO"
+        ],
         "formals": [],
         "body": {
           "fragments": [
-            { "kind": "text", "body": [ [ " " ], "1" ] }
+            {
+              "kind": "text",
+              "body": [
+                [
+                  " "
+                ],
+                "1"
+              ]
+            }
           ]
-        }
+        },
+        "end": "\n"
       }
     }
   ]
@@ -335,9 +350,9 @@ the <code>macro_body_fragment</code> <code>"text"</code> branch
 (<code>macro_body_text -&gt; {kind: "text", body: $1}</code>). <code>macro_body_fragment</code>
 was a 9-kind dispatcher at <code>1.0.3</code> (<code>token_paste</code>, <code>stringize</code>,
 <code>macro_reference</code>, <code>text</code>, <code>lparen</code>, <code>rparen</code>, <code>comma</code>, <code>question</code>,
-<code>colon</code>) and has 12 kinds at <code>1.0.10</code> (adding <code>line_continuation</code>,
+<code>colon</code>) and has 12 kinds at <code>1.0.11</code> (adding <code>line_continuation</code>,
 <code>escaped_quote</code>, <code>directive</code>; see the
-<a href="grammar-reference.html#macro_body_fragment">Grammar Reference</a>); only <code>"macro_reference"</code> and <code>"text"</code> carry a <code>body</code>. Its
+<a href="grammar-reference.html#macro_body_fragment">Grammar Reference</a>); every kind carries a <code>body</code> since <code>1.0.11</code>. Its
 <code>body</code> is the un-annotated <code>macro_body_text</code> envelope
 <code>[ [ " " ], "1" ]</code> — same <code>[ &lt;trivia-prefix&gt;, "&lt;text&gt;" ]</code> shape as
 <code>name</code>; the replacement text <code>"1"</code> is at index <code>[1]</code>.</li>

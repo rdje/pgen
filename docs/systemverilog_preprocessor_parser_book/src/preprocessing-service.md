@@ -58,7 +58,7 @@ engine, so a downstream project receives exactly what PGEN's parser consumed.
 ## Terms
 
 - **svpp** — the `systemverilog_preprocessor` parser family: text → the directive AST (`pp_item`s). Release `1.0.9`,
-  AST-dump schema `7`. Layer 1.
+  AST-dump schema `8`. Layer 1.
 - **The expander** — the service that takes the svpp AST plus a **context** and produces the **preprocessed output**.
   Layer 2. Today its substantive logic lives in `rust/src/families/systemverilog/preprocessor.rs` as a hand-written
   directive scanner (the *expansion stage*); `.9.3` re-points that logic at the AST — its sub-slices (a) – (d part 2) landed 2026-10-21:

@@ -17,7 +17,7 @@ Suites covered by the pipeline dump: **Cores-VeeR-EL2, Surelog, black-parrot, fr
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| parse binary | `rust/target/debug/parseability_probe` | `4aedb3fa9098c9d426eafc6070a96e55eda0798e71aa62a9c66ea37a408bba6e` |
+| parse binary | `rust/target/debug/parseability_probe` | `d56d80a891ae9e800d874df3b0601d5b8add47d5faddd0854fe0f97ed420e3bb` |
 | grammar | `grammars/systemverilog.ebnf` | `782a81ac7348d479dcd36ad4719d5c2e8b4a5df38cee78ff09232f0d8b2e1bf6` |
 | grammar raw ast | `grammars/systemverilog.ebnf` | `e880d4d69928f48d2241c644b461285015741317a849009b39c92cd4da9779d6` |
 | generated parser | `generated/systemverilog_parser.rs` | `1af34c190df0ad5aeae9be84b6204aaad51628b2043a29ab40dff2825ed59ca0` |
@@ -25,11 +25,11 @@ Suites covered by the pipeline dump: **Cores-VeeR-EL2, Surelog, black-parrot, fr
 | context (per-file defines) | `stimuli/sv/pipeline_context_defines.tsv` | `72d1969494e96fbcec75e3a6504a57f2d86ac45fa397a65b10c700b17b6a8384` |
 | context (per-file unit predecessors) | `stimuli/sv/pipeline_context_units.tsv` | `b074739dca938b719b7d8d389b63e694efd01b757386a06fd5d6bbe28d2485cd` |
 | context (per-file include fragments) | `stimuli/sv/pipeline_context_fragments.tsv` | `375ff910bce93b1c2f677d9396718ef2ee0f1f59576df3eef55ebc47848bc727` |
-| library pass dump | `stimuli/sv/characterization/pipeline_library.tsv` | `db6feb0ce95030c91f422d1c180c921a2c4d424bfd2a5fc6e1e45a1d8acabffa` |
-| pipeline results (output) | `stimuli/sv/characterization/pipeline_results.tsv` | `dc8d69768c8297be5476f1c0607fb8fd4e95c7dd9b5c189a926999286035582b` |
+| library pass dump | `stimuli/sv/characterization/pipeline_library.tsv` | `e1283bb2aff8770235a1c19f6e660ea58a9802e23b87d090e1cafe37801bdf09` |
+| pipeline results (output) | `stimuli/sv/characterization/pipeline_results.tsv` | `da9290ace281b66e345fb13e3ae3300c76ec66cf9bb63e278028f24b226459de` |
 | raw results (input) | `stimuli/sv/characterization/results.tsv` | `fec95e7aafee542958110601e65367085c1c750c2fabb3f83b50047d5abdc67f` |
 
-Measured at `HEAD` = `c36c792e8+dirty`; the parse binary is a **debug** build (the label above is the identity-carriers doctrine's, which treats the shared probe's digest as provenance, not staleness).
+Measured at `HEAD` = `54ea18d36+dirty`; the parse binary is a **debug** build (the label above is the identity-carriers doctrine's, which treats the shared probe's digest as provenance, not staleness).
 
 ## Per suite — raw lane vs pipeline lane
 

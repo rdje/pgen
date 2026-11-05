@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-05 - PGEN-SV-CORPUS-GRAD-0478 (leaf SV-CORPUS-GRAD.13c.2v.22 DONE — svpp release `1.0.11`: an escaped macro name read everywhere, the file's end in the grammar, the carrier holds its bytes, a macro default closes where §22.5.1 says, the guard and the layout cheaper; schema 7 → 8)
+
+- **The grammar** (`grammars/systemverilog_preprocessor.ebnf`): findings 1, 3, 4, 5, 6, ledger `SVPP-0017` – `SVPP-0021`; 125 annotations on 68 rules, 245 rules. Finding 2 is `.13c.2v.23`: as written it would turn refusals into accepts.
+- **The readers**: `.5`(ae) and `.5`(af); the expander's mirror of the end-of-input skip deleted, and the renderers read the carrier alone.
+- **The closed loop**: `@sample` on six character rules, because generation could write a stray `{` and a later stray `}` that the parser reads as a pair. No parse change. It closes `.13c.2v.18`'s second hazard; the first stays open and is measured.
+- **Instruments** (`docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/`): `closed_loop_stress.py`, `declared_deltas.py`, `shape_attribution.py`, `default_rows.py`, `census.py --declared-deltas`; the bank 157 cases.
+- **Measured, focused checks only** (the full CI is owed to `CI-PARITY-GATE-ROT.125`): the bank's 157 cases (98 accept, 59 reject, 31 under a named profile), 0 failures; no verdict moved against `1.0.10` in any census or sweep; the certificate fully certified at each of 32 seeds; the SV re-key IDENTICAL (0 rows moved in any lane, 0 ASTs moved); rule entries on `uvm_component.svh` 1,245,191 → 590,769; the clock `uvm_pkg_all_v2020_3_1_dpi.svh` (1.9 MB) 0.63 s → 0.37 s of CPU (median of 7, −41 %); `uvm_component.svh` 0.03 s → 0.01 s, at the timer's 10 ms; the control path, the SystemVerilog parser whose bytes did not move, 4.17 s → 4.14 s; load about 3.7, the two probes alternating.
+- `docs/ARTIFACT_CLEANUP.md` corrected forward: the deep pass's "8 other dumps" took a derived table (re-derived) and seven unlogged files.
+
 ## 2026-11-05 - PGEN-OPS-MEMSAFE-0030 (leaf OPS-MEMSAFE.5 recurring — the director's deep cleanup: 214,849 MB freed, rust/target 209,714 → 22,484 MB, tmp 27,930 → 311 MB; docs only)
 
 - `rust/target/debug/{deps,incremental,.fingerprint,build}` and 2,309 bulk files (old logs, lane-library facts, copied binaries, generated parser copies). The pinned probes the same bytes; the ceremony snapshot verifies; a cold offline `cargo check` proved afterwards (6 min 19 s, 4,591 MB). The next ceremony pays one cold debug build.

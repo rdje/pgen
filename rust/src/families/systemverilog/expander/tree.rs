@@ -114,20 +114,6 @@ pub(super) fn parse_items<'input>(
                 at = end;
             }
             Err(err) => {
-                // the grammar's entry rule accepts trailing LAYOUT — white space and comments
-                // after the last item, with no terminator (the engine's end-of-input skipper
-                // runs before its full-consumption check); measured 2026-10-21: 16 of the
-                // corpus's 16,336 files end in a comment without a newline. The remainder is one
-                // more text run, emitted as the stage emits a last unterminated line.
-                if trailing_layout(&content[at..]) {
-                    items.push(Item {
-                        range: at..content.len(),
-                        kind: "non_directive_line",
-                        body: None,
-                    });
-                    at = content.len();
-                    break;
-                }
                 return Err(ParseFailure {
                     items,
                     at,
@@ -139,29 +125,6 @@ pub(super) fn parse_items<'input>(
     }
     debug_assert_eq!(at, content.len());
     Ok(items)
-}
-
-/// Is `rest` layout only — white space, `//` comments and `/* */` comments — as the generated
-/// entry rule's end-of-input skipper reads it?
-pub(super) fn trailing_layout(rest: &str) -> bool {
-    let bytes = rest.as_bytes();
-    let mut i = 0usize;
-    while i < bytes.len() {
-        match bytes[i] {
-            b' ' | b'\t' | b'\r' | b'\n' | 0x0c => i += 1,
-            b'/' if bytes.get(i + 1) == Some(&b'/') => {
-                while i < bytes.len() && bytes[i] != b'\n' && bytes[i] != b'\r' {
-                    i += 1;
-                }
-            }
-            b'/' if bytes.get(i + 1) == Some(&b'*') => {
-                let Some(close) = rest[i + 2..].find("*/") else { return false };
-                i += 2 + close + 2;
-            }
-            _ => return false,
-        }
-    }
-    true
 }
 
 /// 1-based physical line numbers by byte offset.
@@ -1524,10 +1487,134 @@ mod tests {
             assert_eq!(stage, tree, "{:?}", text);
             assert_eq!(tree["text"].as_str().unwrap(), text);
         }
-        assert!(trailing_layout("  /* a */ // b\n\t"));
-        assert!(!trailing_layout("/* open"));
-        assert!(!trailing_layout(" x "));
-        assert!(trailing_layout(""));
+    }
+
+    /// One text's top-level items as the carrier shapes them: `(kind, body as JSON)`.
+    fn shaped_items(text: &str, profile: &str) -> Vec<(String, serde_json::Value)> {
+        let arena = NodeArena::new();
+        let items = match parse_items(text, &arena, profile) {
+            Ok(items) => items,
+            Err(failure) => panic!("{text:?} does not tile under {profile}: {}", failure.message),
+        };
+        items
+            .iter()
+            .map(|item| (item.kind.to_string(), item.body.as_ref().map_or(serde_json::Value::Null, |b| b.to_serde_value())))
+            .collect()
+    }
+
+    /// Every string a shaped JSON value holds, in document order of its keys' source (the carrier sorts keys, so a
+    /// caller asks for the member it means).
+    fn joined(value: &serde_json::Value) -> String {
+        match value {
+            serde_json::Value::String(text) => text.clone(),
+            serde_json::Value::Array(items) => items.iter().map(joined).collect(),
+            _ => String::new(),
+        }
+    }
+
+    #[test]
+    fn an_escaped_macro_name_is_read_by_undef_and_the_conditionals() {
+        // SV-CORPUS-GRAD.13c.2v.22 finding 1: `undef and the `ifdef family take a text_macro_identifier, which A.9.3 lets be
+        // escaped. RED on the 1.0.10 generated parser: the tree refused `undef \esc*ape under every profile.
+        let text = "`define \\esc*ape 1\n`ifdef \\esc*ape \nlogic a;\n`elsif \\other \nlogic x;\n`endif\n`undef \\esc*ape \n`ifndef \\esc*ape \nlogic b;\n`endif\n";
+        for profile in ["sv_2017", "sv_2023", "sv_2023_tolerant", "verilog_2005"] {
+            let (stage, tree) = both(text, profile);
+            assert_eq!(stage, tree, "{profile}");
+            let out = tree["text"].as_str().unwrap();
+            assert!(out.contains("logic a;") && out.contains("logic b;") && !out.contains("logic x;"), "{profile}: {out}");
+            // `SVPP-EXPANSION.5`(ae): `\esc*ape` is a legal name, and W_SVPP_INVALID_CONDITIONAL_SYMBOL called it not one
+            // because the reader judged the name after the backslash was gone
+            assert_eq!(tree["diagnostics"], serde_json::json!([]), "{profile}");
+        }
+        // 1800-2023 §22.6: the parenthesized condition's text_macro_identifier, and the terminating white space it needs. The
+        // stage reads a parenthesized condition as one undefined symbol (`.5`(y), closed by the switch to this reader), so
+        // this half is the tree's alone.
+        let tree = preprocess_str("t.sv", "`define \\esc 1\n`ifdef (\\esc && !\\no )\nlogic a;\n`endif\n", &ctx(Engine::Tree, "sv_2023")).expect("tree");
+        assert_eq!(tree.text, "logic a;\n");
+        assert!(preprocess_str("t.sv", "`ifdef (\\esc)\n`endif\n", &ctx(Engine::Tree, "sv_2023")).is_err(), "\\esc) is one identifier and the list never closes");
+        // the identifier's layout is not its name: a comment there left the symbol undefined
+        let tree = preprocess_str("t.sv", "`define A\n`ifdef ( /*c*/ A )\nlogic a;\n`endif\n", &ctx(Engine::Tree, "sv_2023")).expect("tree");
+        assert_eq!(tree.text, "logic a;\n");
+    }
+
+    #[test]
+    fn the_grammar_tiles_the_layout_after_the_last_item() {
+        // finding 3: the entry rule took white space and comments the item rule could not tile, and the walk mirrored the
+        // engine's skipper. RED on 1.0.10: the walk's last item was its own `non_directive_line` standing in for the mirror.
+        for (text, layout) in [
+            ("logic a;\n/* tail */", "/* tail */"),
+            ("logic a;\n   ", "   "),
+            ("/* only */", "/* only */"),
+            ("logic a;\n/* a */ \t/* b */  ", "/* a */ \t/* b */  "),
+            ("logic a;\n\r", "\r"),
+            ("logic a;\n// c\r", "// c\r"),
+            ("`resetall /* c */ \r", "\r"),
+        ] {
+            let items = shaped_items(text, "sv_2017");
+            let (kind, body) = items.last().unwrap();
+            assert_eq!(kind, "blank_line", "{text:?}");
+            assert_eq!(body["text"], layout, "{text:?}");
+        }
+        // a lone `\r` inside the file is no layout, an unclosed comment none either: both stay refused
+        for text in ["x\n\r y\n", "x\n/* open"] {
+            let arena = NodeArena::new();
+            assert!(parse_items(text, &arena, "sv_2017").is_err(), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn the_carrier_holds_a_runs_terminator_and_the_trivia_of_every_fragment() {
+        // finding 4: RED on 1.0.10, whose tree dropped each of these.
+        let items = shaped_items("x  /* c */ \r\n  /* d */\n`celldefine // e\n`endcelldefine // f\n", "sv_2017");
+        assert_eq!(items[0].1["end"], "\r\n", "{:?}", items[0]);
+        assert_eq!(items[1].0, "blank_line");
+        assert_eq!(items[1].1["text"], "  /* d */\n");
+        assert_eq!(joined(&items[2].1["comment"]), " // e", "{:?}", items[2]);
+        assert_eq!(joined(&items[3].1["comment"]), " // f", "{:?}", items[3]);
+        // before a mid-line directive the run ends empty, as it does at the end of the file
+        let items = shaped_items("a `resetall\nb", "sv_2023");
+        assert_eq!(items[0].1["end"], "", "{:?}", items[0]);
+        assert_eq!(items[2].1["end"], "", "{:?}", items[2]);
+        // every fragment's body, the trivia before it included, so the renderer is exact
+        let text = "`define M(a) x /*c*/ ( a /*d*/ , \t) /*e*/ ? /*f*/ : /*g*/ `` /*h*/ `\" /*i*/ \\\n  y\n";
+        let items = shaped_items(text, "sv_2017");
+        let fragments = items[0].1["body"]["fragments"].as_array().unwrap();
+        let bodiless: Vec<&str> = fragments.iter().filter(|f| f["body"].is_null()).map(|f| f["kind"].as_str().unwrap()).collect();
+        assert!(bodiless.is_empty(), "{bodiless:?}");
+        assert_eq!(items[0].1["end"], "\n", "{:?}", items[0]);
+        // the layout after the last fragment is the define's: after a continuation, and after a macro usage
+        let items = shaped_items("`define N a \\\n  /* c */\n`define O `P \n", "sv_2017");
+        assert_eq!(items[0].1["end"], "  /* c */\n", "{:?}", items[0]);
+        assert_eq!(items[1].1["end"], " \n", "{:?}", items[1]);
+        let rendered: String = fragments.iter().map(|f| joined(&f["body"])).collect();
+        assert!(rendered.contains("/*c*/ (") && rendered.contains("/*d*/ ,") && rendered.contains("/*e*/ ?") && rendered.contains("/*h*/ `\""), "{rendered:?}");
+    }
+
+    #[test]
+    fn a_default_closes_outside_matched_pairs_and_escaped_identifiers_in_the_tree() {
+        // finding 5, §22.5.1. RED on 1.0.10: `formals: [p, a = "x["]`, the body `], b = \y) ) p a b`.
+        let name = |formal: &serde_json::Value| joined(&formal["name"]).trim().to_string();
+        let items = shaped_items("`define P(p, a = x[)], b = \\y) ) p a b\n", "sv_2017");
+        let formals = items[0].1["formals"].as_array().unwrap();
+        assert_eq!(formals.iter().map(name).collect::<Vec<_>>(), ["p", "a", "b"], "{formals:?}");
+        let items = shaped_items("`define Q(a = {1)}, b = \"(\") a b\n", "sv_2017");
+        let formals = items[0].1["formals"].as_array().unwrap();
+        assert_eq!(formals.iter().map(name).collect::<Vec<_>>(), ["a", "b"], "{formals:?}");
+        // a comma inside a pair is the default's own: through 1.0.10 these refused, the `2]` no formal's name
+        for (text, count) in [("`define R(a = x[1,2], b = {3,4}) a b\n", 2), ("`define S(a = f(x[1,(]), b = 2) a b\n", 2)] {
+            let items = shaped_items(text, "sv_2017");
+            assert_eq!(items[0].1["formals"].as_array().unwrap().len(), count, "{text:?}: {:?}", items[0]);
+        }
+        // a bracket no pair closes is a character, as in an actual: the `)` still closes the list
+        for text in ["`define T(a = [) a\n", "`define U(a = x]) a\n", "`define V(a = {) a\n"] {
+            let items = shaped_items(text, "sv_2017");
+            assert_eq!(items[0].1["formals"].as_array().unwrap().len(), 1, "{text:?}: {:?}", items[0]);
+        }
+        // the expansion engine's reader agrees on each of them
+        for text in ["`define P(p, a = x[)], b = \\y) ) p a b\n`P(0)\n", "`define R(a = x[1,2], b = {3,4}) a b\n`R()\n"] {
+            let (stage, tree) = both(text, "sv_2017");
+            assert_eq!(stage, tree, "{text:?}");
+        }
     }
 
     #[test]

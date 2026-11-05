@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-988af8f7.js";
+            window.path_to_searchindex_js = "searchindex-f539786b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -239,7 +239,7 @@ engine, so a downstream project receives exactly what PGEN’s parser consumed.<
 <h2 id="terms"><a class="header" href="#terms">Terms</a></h2>
 <ul>
 <li><strong>svpp</strong> — the <code>systemverilog_preprocessor</code> parser family: text → the directive AST (<code>pp_item</code>s). Release <code>1.0.9</code>,
-AST-dump schema <code>7</code>. Layer 1.</li>
+AST-dump schema <code>8</code>. Layer 1.</li>
 <li><strong>The expander</strong> — the service that takes the svpp AST plus a <strong>context</strong> and produces the <strong>preprocessed output</strong>.
 Layer 2. Today its substantive logic lives in <code>rust/src/families/systemverilog/preprocessor.rs</code> as a hand-written
 directive scanner (the <em>expansion stage</em>); <code>.9.3</code> re-points that logic at the AST — its sub-slices (a) – (d part 2) landed 2026-10-21:
