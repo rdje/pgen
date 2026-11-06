@@ -48,7 +48,7 @@
 @profile_alias: { "1364-2005": verilog_2005, "ieee1364-2005": verilog_2005, "ieee_1364_2005": verilog_2005 }
 @default_profile: sv_2017
 @entry: true
-systemverilog_preprocessor_file := pp_item*
+systemverilog_preprocessor_file := pp_item* refused_top_level?
 -> {type: "systemverilog_preprocessor_file", items: $1}
 
 # STIMULI-SIGNOFF.12 — generation-side lexical cohesion: pp_item is a LINE
@@ -268,7 +268,8 @@ nettype_value := p_nettype_word -> {kind: "identifier", body: $1}
 # Conditional-compilation blocks
 # ---------------------------------------------------------------------------
 
-pp_conditional := pp_if_branch pp_elsif_branch* pp_else_branch? pp_endif
+# SV-CORPUS-GRAD.13c.2v.23 — where the closing `endif was due: a refusal, live in the second pass alone.
+pp_conditional := pp_if_branch pp_elsif_branch* pp_else_branch? refused_conditional_end? pp_endif
                -> {if_branch: $1, elsif_branches: $2, else_branch: $3}
 
 # pp_if_keyword: the `ifdef`/`ifndef` polarity, lifted into a NAMED rule
@@ -440,15 +441,29 @@ macro_body_text := macro_body_text_line
 @profiles: ["verilog_2005", "sv_2017"]
 macro_body_text_line := macro_trivia macro_text_run_line
 @profiles: ["verilog_2005", "sv_2017"]
-macro_text_run_line := (macro_text_chunk_line | macro_text_slash)+ -> $text
+# A run's first lexeme is never a block comment: `macro_trivia` before the run takes every comment that opens it, in every parse.
+macro_text_run_line := (macro_text_chunk_line | macro_text_slash) (macro_text_chunk_line | macro_text_comment_continued | macro_text_slash)* -> $text
 @profiles: ["verilog_2005", "sv_2017"]
-macro_text_chunk_line := /(?:\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
+macro_text_chunk_line := /(?:\/\*(?:[^*\\\r\n]|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\[^\r\n]))*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_body_text_2023 := macro_trivia macro_text_run_2023
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-macro_text_run_2023 := (macro_text_chunk_2023 | macro_text_slash)+ -> $text
+macro_text_run_2023 := (macro_text_chunk_2023 | macro_text_slash) (macro_text_chunk_2023 | macro_text_comment_multiline | macro_text_slash)* -> $text
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-macro_text_chunk_2023 := /(?:\/\*([^*]|\*+[^*\/])*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
+macro_text_chunk_2023 := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
+# SV-CORPUS-GRAD.13c.2v.18 — a block comment that crosses a line is its own rule, with a sample that reads the same on either side of a
+# `//` comment. Inside the chunk regexes generation could sample a `//` comment and then, one repetition later, such a block comment
+# holding any text: the parser's reading takes the `//` to the line's end, so the block comment's tail re-read as macro text or as
+# the next line, and a backtick there made the generator's own text refused (measured once in about 16,000 samples). A follow
+# restriction on the comment does not close it: generation satisfies one by appending a newline, which ends the define for the parser
+# and strands every fragment still to come (60 refused of 16,060, the first cut here). So under 1800-2023 too the sample's newline is
+# escaped: a bare one after a `//` comment would end the define the same way. The language and the run's `$text` are unchanged.
+@profiles: ["verilog_2005", "sv_2017"]
+@sample: "/* c \\\n d */"
+macro_text_comment_continued := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\//
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+@sample: "/* c \\\n d */"
+macro_text_comment_multiline := /\/\*([^*]|\*+[^*\/])*\*+\//
 macro_line_continuation := macro_trivia /\\\r?\n/
 macro_reference := macro_reference_simple
                  | macro_reference_escaped
@@ -791,8 +806,48 @@ p_kw_pull0 := p_layout /pull0\b/
 p_kw_pull1 := p_layout /pull1\b/
 
 # A macro usage in a parameter position (a defined macro "can be used anywhere" — every edition).
-p_macro_usage := !p_directive_word p_bt_identifier macro_usage_arguments?
+p_macro_usage := !p_directive_word p_bt_identifier p_macro_usage_arguments?
               -> {kind: "macro_usage", name: $2, arguments: $3}
+# SV-CORPUS-GRAD.13c.2v.17 — a usage's actuals in a parameter position may continue onto the next line where the edition
+# lets a directive's tokens cross lines: 1364-2005 and 1800-2017 have no one-line rule, and white space includes the newline
+# (1800-2017 §5.3, 1364-2005 §3.2). Through 1.0.11 the actuals were one line under every edition, so `timescale `T(1ns,<newline>
+# 1ps) read as the usage `T followed by two lines of text. Under 1800-2023 the directive is one line (§22.2), so a list that
+# does not close there is no list: the usage ends at its name, the text follows, and the definition decides. `include and `line
+# own their line in every edition (§22.4, §22.12) and keep `macro_usage_arguments`.
+@branch_policy: ordered
+p_macro_usage_arguments := macro_usage_arguments_lines
+                         | macro_usage_arguments
+@profiles: ["verilog_2005", "sv_2017"]
+macro_usage_arguments_lines := lparen macro_argument_line_atom* rparen
+                            -> $text
+@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_line_atom := macro_argument_text
+                          | macro_argument_group_lines
+                          | macro_argument_square_lines
+                          | macro_argument_curly_lines
+                          | macro_argument_lexeme
+                          | macro_argument_line_comment
+                          | macro_argument_line_break
+                          | macro_argument_stray
+@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_group_lines := lparen macro_argument_line_atom* rparen
+@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_square_lines := /\[/ macro_argument_in_square_lines* /\]/
+@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_curly_lines := /\{/ macro_argument_in_curly_lines* /\}/
+@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_in_square_lines := macro_argument_text | macro_argument_square_lines | macro_argument_curly_lines
+                                | macro_argument_lexeme | macro_argument_line_comment | macro_argument_line_break
+                                | macro_argument_square_char
+@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_in_curly_lines := macro_argument_text | macro_argument_square_lines | macro_argument_curly_lines
+                               | macro_argument_lexeme | macro_argument_line_comment | macro_argument_line_break
+                               | macro_argument_curly_char
+@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_line_break := /\r?\n/
+[>! /\S/, / /, /\t/]
+@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_line_comment := /\/\/[^\r\n]*/
 p_directive_word := p_directive_word_common
                   | p_directive_word_sv
 p_directive_word_common := p_layout /`(?:define|undef|include|ifdef|ifndef|elsif|else|endif|timescale|default_nettype|celldefine|endcelldefine|resetall|unconnected_drive|nounconnected_drive|pragma|line|begin_keywords|end_keywords)\b/
@@ -917,3 +972,137 @@ macro_rparen := macro_trivia /\)/
 macro_comma := macro_trivia /,/
 macro_question := macro_trivia /\?/
 macro_colon := macro_trivia /:/
+
+# ---------------------------------------------------------------------------
+# Refusals (SV-CORPUS-GRAD.13c.2v.23)
+# ---------------------------------------------------------------------------
+# A top-level line the grammar does not tile, named by the clause it breaks. Each rule is live only in the second pass
+# a consumer asks for after a parse refused (`@refusal`, the annotation chapter): none of them accepts anything, so the
+# language above is exactly what it was. The order is the reading's: the more specific a rule, the earlier it stands.
+@refusal: { code: "line_not_derived", clause: "this line derives no preprocessor item (IEEE 1800-2017 / 1800-2023 clause 22)" }
+refused_top_level := refused_directive_empty
+                   | refused_parenthesized_condition
+                   | refused_orphan_conditional
+                   | refused_condition
+                   | refused_define_list_unclosed
+                   | refused_define
+                   | refused_undef
+                   | refused_include_trailing
+                   | refused_include
+                   | refused_timescale
+                   | refused_default_nettype
+                   | refused_unconnected_drive
+                   | refused_pragma
+                   | refused_line
+                   | refused_begin_keywords_unknown
+                   | refused_begin_keywords_edition
+                   | refused_begin_keywords
+                   | refused_mid_line_include
+                   | refused_mid_line_line
+                   | refused_lexical
+                   | refused_backtick_text
+                   | refused_lone_carriage_return
+                   | /[^\r\n]+/
+
+# IEEE 1800-2023 §22.2 holds a directive to its line; 1800-2017 and 1364-2005 have no such sentence.
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+@refusal: { code: "directive_no_arguments", clause: "the directive's line carries none of its arguments — IEEE 1800-2023 §22.2: \"Unless specified below as supporting multiple lines, compiler directives shall be all on one line\" (a `define's macro text and a conditional's block of text are the directives so specified); IEEE 1800-2017 and 1364-2005 have no such sentence, and --profile sv_2017 / verilog_2005 read the following line as the directive's" }
+refused_directive_empty := refused_argument_taking_keyword inline_trivia line_comment? line_end
+refused_argument_taking_keyword := kw_ifdef | kw_ifndef | kw_elsif | kw_define | kw_undef | kw_include | kw_line_word
+                                 | kw_begin_keywords | kw_default_nettype | kw_unconnected_drive | kw_timescale | kw_pragma
+
+@profiles: ["sv_2017", "verilog_2005"]
+@refusal: { code: "parenthesized_condition", clause: "a parenthesized condition is IEEE 1800-2023 §22.6 syntax (Syntax 22-5: `ifdef_condition ::= text_macro_identifier | ( ifdef_expression )`); under this profile the condition is a text_macro_identifier (IEEE 1800-2017 §22.6 Syntax 22-5; IEEE 1364-2005 §19.4 Syntax 19-4)" }
+refused_parenthesized_condition := (kw_ifdef | kw_ifndef | kw_elsif) inline_trivia /\(/
+
+@refusal: { code: "conditional_orphan", clause: "without matching `ifdef/`ifndef" }
+refused_orphan_conditional := kw_elsif | kw_else | kw_endif
+
+@refusal: { code: "condition_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5: ifdef_condition does not derive this line" }
+refused_condition := (kw_ifdef | kw_ifndef) /[^\r\n]*/
+
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+@refusal: { code: "define_list_unclosed", clause: "the formal argument list continues on the next line — IEEE 1800-2023 §22.2: \"Unless specified below as supporting multiple lines, compiler directives shall be all on one line\"; §22.5.1 lets the macro text alone continue, each newline immediately preceded by a backslash; IEEE 1800-2017 has no such sentence, and --profile sv_2017 reads the list to its closing parenthesis, as does --profile sv_2023_tolerant when the list derives (the SystemVerilog family's sixth tolerated spelling, svpp release 1.0.10)" }
+refused_define_list_unclosed := kw_define macro_simple_name formals_open /[^)\r\n]*/ newline
+
+@refusal: { code: "define_malformed", clause: "the directive's production (IEEE 1800-2017 / 1800-2023 §22.5.1 (`define)) does not derive this line" }
+refused_define := kw_define /[^\r\n]*/
+
+@refusal: { code: "undef_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.5.2 Syntax 22-3: `undef text_macro_identifier" }
+refused_undef := kw_undef /[^\r\n]*/
+
+@refusal: { code: "include_trailing_text", clause: "text after the filename — IEEE 1800-2017 / 1800-2023 §22.4: \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
+refused_include_trailing := kw_include include_path inline_trivia /[^ \t\r\n\/][^\r\n]*/
+
+@refusal: { code: "include_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.4: `include \"filename\" or `include <filename>, and \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
+refused_include := kw_include /[^\r\n]*/
+
+@refusal: { code: "timescale_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.7 Syntax 22-6: `timescale time_unit / time_precision — each an integer 1, 10 or 100 followed by s, ms, us, ns, ps or fs" }
+refused_timescale := kw_timescale /[^\r\n]*/
+
+@refusal: { code: "default_nettype_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.8 Syntax 22-7: default_nettype_value ::= wire | tri | tri0 | tri1 | wand | triand | wor | trior | trireg | uwire | none" }
+refused_default_nettype := kw_default_nettype /[^\r\n]*/
+
+@refusal: { code: "unconnected_drive_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.9: \"The directive `unconnected_drive takes one of two arguments—pull1 or pull0\"" }
+refused_unconnected_drive := kw_unconnected_drive /[^\r\n]*/
+
+@refusal: { code: "pragma_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.11 Syntax 22-8: `pragma pragma_name [ pragma_expression { , pragma_expression } ] — pragma_name ::= simple_identifier" }
+refused_pragma := kw_pragma /[^\r\n]*/
+
+@refusal: { code: "line_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.12 Syntax 22-9: `line number \"filename\" level — the number a positive integer, the filename in double quotes, the level 0, 1 or 2, and nothing else on the line" }
+refused_line := kw_line_word /[^\r\n]*/
+
+# The specifiers either standard defines (§22.14), so a word outside them is the clause's own error.
+@refusal: { code: "begin_keywords_unknown_specifier", clause: "unrecognized version_specifier — IEEE 1800-2017 / 1800-2023 §22.14: \"It shall be an error if an implementation does not recognize the version_specifier used with the `begin_keywords directive\"" }
+refused_begin_keywords_unknown := kw_begin_keywords inline_trivia !refused_known_specifier /"[^"\r\n]*"/ /[^\r\n]*/
+refused_known_specifier := /"(?:1364-1995|1364-2001|1364-2001-noconfig|1364-2005|1800-2005|1800-2009|1800-2012|1800-2017|1800-2023)"/
+
+@refusal: { code: "begin_keywords_edition", clause: "this version_specifier is not one this edition's Syntax 22-10 lists (IEEE 1800-2017 §22.14; IEEE 1800-2023 §22.14 adds 1800-2023)" }
+refused_begin_keywords_edition := kw_begin_keywords inline_trivia /"[^"\r\n]*"/ inline_trivia line_comment? line_end
+
+@refusal: { code: "begin_keywords_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.14 Syntax 22-10: `begin_keywords \"version_specifier\" and nothing else on the line" }
+refused_begin_keywords := kw_begin_keywords /[^\r\n]*/
+
+# The lexical conventions hold in every group (§22.6); a line that breaks one stops the file at that line.
+refused_lexical := refused_block_comment_open | refused_triple_string_open | refused_string_open
+
+@refusal: { code: "block_comment_unterminated", clause: "an unterminated block comment reaches the end of the file — IEEE 1800-2017 / 1800-2023 §5.4: \"A block comment shall start with /* and end with */\"" }
+refused_block_comment_open := /[^\r\n\/"]*/ /\/\*(?:[^*]|\*+[^*\/])*\**\z/
+
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+@refusal: { code: "triple_string_unterminated", clause: "an unterminated triple-quoted string literal reaches the end of the file — IEEE 1800-2023 §5.9 Syntax 5-3: triple_quoted_string ::= \"\"\" { triple_quoted_string_item | string_escape_seq } \"\"\"" }
+refused_triple_string_open := /[^\r\n\/"]*/ /"""(?:[^"]|"[^"]|""[^"])*"?"?\z/
+
+@refusal: { code: "string_unterminated", clause: "an unterminated string literal — IEEE 1800-2017 / 1800-2023 §5.9: \"A string literal shall be contained in a single line unless the newline character is immediately preceded by a \\ (backslash)\"; §22.6: a group of lines the compiler ignores \"shall still follow the SystemVerilog lexical conventions\"" }
+refused_string_open := text_lexeme* /"(?:[^"\\\r\n]|\\[^\r\n])*/ line_end
+
+@refusal: { code: "include_mid_line", clause: "IEEE 1800-2017 / 1800-2023 §22.4: \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
+refused_mid_line_include := text_run kw_include
+
+@refusal: { code: "line_mid_line", clause: "IEEE 1800-2017 / 1800-2023 §22.12: only white space may appear on the same line as the `line compiler directive" }
+refused_mid_line_line := text_run kw_line_word
+
+@refusal: { code: "backtick_outside_macro", clause: "a grave accent introduces a compiler directive or a text macro usage (IEEE 1800-2017 / 1800-2023 §22.2), and `\" and `` belong to macro text (§22.5.1)" }
+refused_backtick_text := text_lexeme* /`/
+
+@refusal: { code: "lone_carriage_return", clause: "a lone carriage return ends no line: this grammar's line end is a newline, optionally after a carriage return" }
+refused_lone_carriage_return := text_lexeme* /\r/ !/\n/
+
+# Inside a conditional: where its closing `endif was due.
+@refusal: { code: "conditional_end_expected", clause: "a conditional's block of text ends at `elsif, `else or `endif (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5)" }
+refused_conditional_end := !kw_endif refused_conditional_reason
+refused_conditional_reason := refused_conditional_eof
+                            | refused_parenthesized_condition
+                            | refused_second_else
+                            | refused_elsif_condition
+                            | refused_lexical
+                            | /[^\r\n]+/
+
+@refusal: { code: "conditional_unterminated", clause: "unterminated conditional block" }
+refused_conditional_eof := inline_trivia end_of_input
+
+@refusal: { code: "conditional_second_else", clause: "a conditional has one `else, and it comes last (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5)" }
+refused_second_else := kw_else
+
+@refusal: { code: "elsif_malformed", clause: "this `elsif follows the `else, or its condition does not derive (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5)" }
+refused_elsif_condition := kw_elsif /[^\r\n]*/

@@ -1,5 +1,13 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-06 — svpp `1.0.12` (`PGEN-SV-CORPUS-GRAD-0479`): what the second pass taught
+
+- **A refusal rule in a LongestMatch choice is a false alarm waiting to happen.** Such a choice evaluates every alternative, so a well-formed `` `endif `` named `conditional_end_expected` during the second pass. The check belongs in the engine (`refusal_in_a_choice`), because any grammar can write it.
+- **A follow restriction costs generation more than it costs the parser.** Generation satisfies "not followed by" by writing a newline, and in macro text a newline ends the define: 60 refused of 16,060. Making the shape its own rule moved the problem to where generation can read it.
+- **A cheap check run late is an expensive check.** `ENGINE-NEUTRALITY` takes 90 s and would have found my hand-written match any time in the two days before the chain. Found at commit, it cost 5 h 25 min of re-key.
+- **A replay under a profile nobody had replayed found two old things.** I extended the fixture replay to `verilog_2005` only to check the final source, and it showed the stage expanding operators that edition does not have, plus a clause citing the wrong standard. I could only call them older than this release because a `git archive HEAD` tree, built in about 3 minutes, gave a real "before" reading.
+- **Same bytes, two readings.** The parse-cost advisory read 54,859 ms and then 34,525 ms on the same parser and instrument. A clock that alternates two probes (`new/old=0.993`) answers "did the parse path move" far better than one reading against a stored number.
+
 ## 2026-11-06 — OPS-MEMSAFE.9 (`PGEN-OPS-MEMSAFE-0033`): a level has no direction
 
 - **"Still rising" needed a reference.** Comparing with a reading a minute ago either stops on a wobble (90, then 91) or misses a slow climb, depending on the margin. The lowest reading since crossing does neither: a wobble never gets 2 points above its own low, and a climb always does.

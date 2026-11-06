@@ -21,6 +21,17 @@ The main SystemVerilog parser's changelog index is long because its return-annot
 
 This book is **live** and tracks current main HEAD. The schema entries below mirror the "Schema Versioning" table in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state. The newest release (`1.0.6`, `SVPP-0003`) is schema-neutral — it shares schema `4` with `1.0.5` (no new schema row), recorded as the `1.0.6` addendum to the schema-`4` entry; `1.0.5` was the release that bumped the AST-dump schema to `4`.
 
+### Release 1.0.12 — a refused input names its clause, a usage's actuals continue where the edition allows, the generator stops writing what its parser refuses (schema `8`, unchanged)
+
+Landed 2026-11-06 (PGEN-SV-CORPUS-GRAD-0479, leaves `SV-CORPUS-GRAD.13c.2v.23`, `.17`, `.18`; ledger `SVPP-0022` – `SVPP-0024`).
+
+- **Release:** parser release `1.0.12`, contract `1.0.12`. AST-dump schema `8`. Embedding API `2.3.0`.
+- **Refusals name their clause.** 29 `@refusal` rules, read by `--read-refusal`, `read_grammar_refusal_named` and the expander's tree reader. See [the refusals](rules-top-level.md#family-refusals-release-1012). No verdict can move: the rules run only in a second pass a consumer asks for.
+- **A usage's actuals may continue** onto the next line in a directive's parameter under `sv_2017` and `verilog_2005`: `` `timescale `T(1ns,⏎1ps) `` is one usage, its `arguments` holding the newline. Under 1800-2023 the directive is one line, so that reading stands. `` `include `` and `` `line `` keep one line in every edition.
+- **Generation:** a block comment that crosses a line in macro text is its own rule, and the sample it writes reads the same after a `//` comment. No parse change.
+- **The corpus:** no file changed verdict in any reading, and no AST moved: 16,248 accepted and 88 refused of 16,336 (`sv_2017`), 16,241 accepted and 95 refused of 16,336 (`sv_2023`), 2,887 accepted and 56 refused of 2,943 (`verilog_2005`). The bank holds 160 cases (100 accept, 60 reject), and all 60 rejects name a clause.
+- **Open, ordered fixed (`SV-CORPUS-GRAD.13c.2v.25`):** under `verilog_2005`, 23 of the 29 refusal clauses cite IEEE 1800 where the rule applied is IEEE 1364-2005 clause 19. The verdict and the code are right; only the citation is wrong.
+
 ### Release 1.0.11 — the carrier holds the bytes it dropped, the file's end belongs to the grammar, a macro default closes where §22.5.1 says, an escaped name is read everywhere (AST-dump schema `8`; 125 annotations / 68 rules)
 
 Landed 2026-11-05 (PGEN-SV-CORPUS-GRAD-0478, leaf `SV-CORPUS-GRAD.13c.2v.22`; ledger `SVPP-0017` – `SVPP-0021`).
@@ -33,7 +44,7 @@ Landed 2026-11-05 (PGEN-SV-CORPUS-GRAD-0478, leaf `SV-CORPUS-GRAD.13c.2v.22`; le
 - **Cheaper.** `inline_trivia` and `directive_keyword` are one regex each. Rule entries on `uvm_component.svh`: 1,245,191 → 590,769. The clock: `uvm_pkg_all_v2020_3_1_dpi.svh` (1.9 MB) 0.63 s → 0.37 s of CPU (median of 7, −41 %); `uvm_component.svh` 0.03 s → 0.01 s, at the timer's 10 ms; the control path, the SystemVerilog parser whose bytes did not move, 4.17 s → 4.14 s; load about 3.7, the two probes alternating.
 - **What generation writes (no parse change).** `@sample` on six character rules of a macro's actuals and defaults: generation writes a closer or a parenthesis there, so it no longer writes a stray `{` and a later stray `}` that the parser reads as a pair. See *Generation sample* in the [Glossary](glossary.md).
 - **The corpus:** no file changed verdict in any reading: 16,248 accepted and 88 refused of 16,336 (`sv_2017`), 16,241 accepted and 95 refused of 16,336 (`sv_2023`), 2,887 accepted and 56 refused of 2,943 (`verilog_2005`).
-- **Not in this release:** a top-level malformed directive naming its clause (`SV-CORPUS-GRAD.13c.2v.23`). Read as first written it would make the parser accept what it refuses today, so it keeps the verdict and takes a neutral grammar directive instead.
+- **Not in this release (`1.0.12` closed it):** a top-level malformed directive naming its clause (`SV-CORPUS-GRAD.13c.2v.23`). Read as first written it would make the parser accept what it refuses today, so it keeps the verdict and takes a neutral grammar directive instead.
 
 ### Release 1.0.10 — the SystemVerilog family's sixth tolerated spelling, under `sv_2023_tolerant` alone (AST-dump schema `7` unchanged; 112 annotations / 60 rules)
 

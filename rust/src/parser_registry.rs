@@ -839,6 +839,25 @@ fn registry() -> &'static [GeneratedParserRegistryEntry] {
     })
 }
 
+/// One parser's `@refusal` second pass, for the arm `build.rs` writes in `derived_read_refusal`. A macro
+/// because the method exists only on a parser whose grammar declares such a rule, so no row can hold it.
+/// The dedicated stack, as every registry parse: an input deep enough to refuse is the one that needs it.
+#[allow(unused_macros)]
+macro_rules! read_refusal_arm {
+    ($ty:path, $profile:ident, $sample:ident) => {{
+        use $ty as Parser;
+        let owned = $sample.to_string();
+        crate::dedicated_parse_stack::run_on_dedicated_parse_stack("pgen-refusal-read", move || {
+            let arena = crate::ast_pipeline::NodeArena::new();
+            let mut parser = Parser::new(&owned, &arena, Box::new(crate::ast_pipeline::NoOpLogger));
+            parser.set_grammar_profile($profile.as_deref());
+            parser.read_refusal()
+        })
+        .ok()
+        .flatten()
+    }};
+}
+
 // The rows build.rs derived from `../generated` — `fn derived_rows()`, one `generated_parser_row!`
 // per artifact under its own cfg, written into `$OUT_DIR/generated_parser_table.rs`.
 include!(concat!(env!("OUT_DIR"), "/generated_parser_table.rs"));
@@ -899,6 +918,18 @@ pub fn active_grammar_profile(grammar_name: &str, grammar_profile: Option<&str>)
         Some(spelling) => Some(entry.resolve_alias(spelling).to_string()),
         None => entry.default_profile().map(|p| p.to_string()),
     }
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.123` — the clause `grammar_name` names for `sample`: a second parser with
+/// its `@refusal` rules live. `None` when no rule matches, or when the grammar declares no such rule (only
+/// a grammar that declares one has the method, and `build.rs` writes an arm for each parser that has it).
+/// Call it for a sample a parse refused; it never changes that verdict.
+pub fn read_grammar_refusal(
+    grammar_name: &str,
+    grammar_profile: Option<&str>,
+    sample: &str,
+) -> Option<crate::ast_pipeline::semantic_runtime::GrammarRefusal> {
+    derived_read_refusal(grammar_name, active_grammar_profile(grammar_name, grammar_profile), sample)
 }
 
 pub fn parse_sample(grammar_name: &str, sample: &str) -> Option<bool> {
@@ -1023,6 +1054,28 @@ mod tests {
     use std::path::PathBuf;
 
     use super::{parse_sample, parse_sample_ast_json, registered_grammars, supports_grammar};
+
+    /// `ENGINE-UNIVERSAL-SERVICES.123` — the second pass is reached through an arm `build.rs` derives from the
+    /// parser's own file, so this file names no language (`ENGINE-NEUTRALITY`). Both directions, over every
+    /// parser in the tree: a parser with the method has an arm, and a parser without it has none.
+    #[test]
+    fn refusal_arms_are_derived_from_the_parser_files() {
+        use std::io::BufRead;
+        let table = include_str!(concat!(env!("OUT_DIR"), "/generated_parser_table.rs"));
+        let generated = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../generated");
+        let mut read = 0;
+        for name in registered_grammars() {
+            let Ok(file) = fs::File::open(generated.join(format!("{name}_parser.rs"))) else { continue };
+            read += 1;
+            let declares = std::io::BufReader::new(file)
+                .lines()
+                .map_while(Result::ok)
+                .any(|line| line.trim_start().starts_with("pub fn read_refusal("));
+            let arm = format!("read_refusal_arm!(crate::generated_parsers::{name}::");
+            assert_eq!(table.contains(&arm), declares, "`{name}`: the arm and the parser's method disagree");
+        }
+        assert!(read > 0, "no parser file was read, so the test proved nothing");
+    }
 
     /// `ENGINE-UNIVERSAL-SERVICES.67`(b) — **every DETAIL parse path that owns an arena
     /// reports its footprint, and the lanes that do not are COUNTED rather than ignored.**

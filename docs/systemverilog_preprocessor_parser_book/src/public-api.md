@@ -127,6 +127,21 @@ pub struct ParserEmbeddingApiContract {
 
 Embedders should check this at startup and refuse to operate (or fall back gracefully) if the sv_preprocessor backend is unavailable.
 
+## Reading the clause of a refusal
+
+`read_grammar_refusal_named` (embedding API `2.3.0`) takes the grammar's name, a profile and the input, and returns the clause the grammar names for an input it refused.
+
+```rust
+use pgen::embedding_api::read_grammar_refusal_named;
+
+let refusal = read_grammar_refusal_named("systemverilog_preprocessor", "sv_2017", "`timescale frump\n")?;
+if let Some(refusal) = refusal {
+    println!("{}: {} (bytes {}..{})", refusal.code, refusal.clause, refusal.start, refusal.end);
+}
+```
+
+An unknown grammar or profile is the same `ParseDiagnostic` a parse returns. `Ok(None)` means no rule matched. Ask after a parse reports failure: it costs one more parse of the input and never changes the verdict. Inside the crate, `parser_registry::read_grammar_refusal` is the same reading. The codes are [the refusals](rules-top-level.md#family-refusals-release-1012).
+
 ## Preprocessing (expansion) is a separate service
 
 The entry points above return the **directive AST**. A consumer that wants the **preprocessed text** — directives

@@ -214,8 +214,5 @@ fully certified (4 rules UNKNOWN, 101 refused samples over 32 seeds); each refus
 defects (fixed — a define ending the file after white space, a comment-only formal default, macro actuals read
 without lexing, ledger `SVPP-0015`) and the rest token boundaries now declared for generation. On the `1.0.11` grammar the certificate is clean at its bar — seed 0, 40 samples: **222 rules · 210 witness · 12 proof · 0 unknown, fully certified, 0 refused samples** — and the union of the three profiles is fully certified, as it is at each of 32 seeds. Generated text the parser refuses is read, never discounted. `1.0.9`'s seed 21 read as a macro usage's actual list one `)` short; that was a stray `{` and a later stray `}` read as a pair, and `1.0.11` closes it (*Generation sample* in the [Glossary](glossary.md)). One generation hazard stays open, once in about 16,000 samples: a macro text's `//` comment composed with a block comment continued by a backslash, inside one regex, which the parser rightly reads as the comment reaching the continuation. Owned, `SV-CORPUS-GRAD.13c.2v.18`.
 
-Open in this parser, owned and ordered fixed (`SV-CORPUS-GRAD.13c.2v.17`): a macro usage whose actuals continue onto
-the next line inside a directive parameter is read as a usage without actuals followed by text.
-
 The census is still not this family's leg-3 assertion (the derived block above reads NOT MEASURED); wiring it is
 `SV-CORPUS-GRAD.13c.2v.10`'s remaining item.

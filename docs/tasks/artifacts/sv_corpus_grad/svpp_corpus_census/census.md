@@ -10,9 +10,9 @@ Reading: **the default profile (IEEE 1800-2017)**
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| systemverilog_preprocessor raw ast | `grammars/systemverilog_preprocessor.ebnf` | `be49986d8a073ade860e5fcdb9db38341a858661294501411a027dbafb5d6f7b` |
-| parse binary | `rust/target/release/parseability_probe` | `e50f4ad8a978a28618de4ab199103586740660b9999d8c30bec0fc509f803e25` |
-| parse binary (before) | `rust/target/svpp10/bin/release/parseability_probe` | `d321647c4776e59d858e78604b76446e2f8e8f6304f9bc6b0d3692525b1ee9ca` |
+| systemverilog_preprocessor raw ast | `grammars/systemverilog_preprocessor.ebnf` | `9474ad416d9f6a37659ae203f9bce0645cb77d44e0085e534b038e426544bb43` |
+| parse binary | `rust/target/release/parseability_probe` | `6ecfa9a5cbe4f4bc1329cd18112c2d22e1fa135c36236747c07a493a58d2eaf3` |
+| parse binary (before) | `rust/target/svpp11/bin/release/parseability_probe` | `e50f4ad8a978a28618de4ab199103586740660b9999d8c30bec0fc509f803e25` |
 | the before binary's reading | the default profile, like for like | — |
 
 Population: every path in `stimuli/sv/characterization/results.tsv` (a gitignored lane dump) — **16,336 files**,
@@ -44,7 +44,7 @@ Selected by each suite's naming convention (`ERROR_TESTS` in the script): **82**
 | `fail → fail` | 88 |
 | `pass → pass` | 16,248 |
 
-AST identity over the 16,248 files both binaries accept: **16,225 identical with the declared shape changes removed (`declared_deltas.py`)**, **23 moved** (each listed in `movers.tsv`).
+AST identity over the 16,248 files both binaries accept: **16,248 byte-identical**, **0 moved** (each listed in `movers.tsv`).
 
 ## Rejections by the line that stops the parse
 

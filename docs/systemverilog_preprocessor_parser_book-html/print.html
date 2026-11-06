@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-f539786b.js";
+            window.path_to_searchindex_js = "searchindex-ba762a8b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -425,8 +425,6 @@ inside a module), 2 are tool lints, not LRM errors (a third, verilator’s <code
 fully certified (4 rules UNKNOWN, 101 refused samples over 32 seeds); each refused sample was read, three were parser
 defects (fixed — a define ending the file after white space, a comment-only formal default, macro actuals read
 without lexing, ledger <code>SVPP-0015</code>) and the rest token boundaries now declared for generation. On the <code>1.0.11</code> grammar the certificate is clean at its bar — seed 0, 40 samples: <strong>222 rules · 210 witness · 12 proof · 0 unknown, fully certified, 0 refused samples</strong> — and the union of the three profiles is fully certified, as it is at each of 32 seeds. Generated text the parser refuses is read, never discounted. <code>1.0.9</code>’s seed 21 read as a macro usage’s actual list one <code>)</code> short; that was a stray <code>{</code> and a later stray <code>}</code> read as a pair, and <code>1.0.11</code> closes it (<em>Generation sample</em> in the <a href="#glossary">Glossary</a>). One generation hazard stays open, once in about 16,000 samples: a macro text’s <code>//</code> comment composed with a block comment continued by a backslash, inside one regex, which the parser rightly reads as the comment reaching the continuation. Owned, <code>SV-CORPUS-GRAD.13c.2v.18</code>.</p>
-<p>Open in this parser, owned and ordered fixed (<code>SV-CORPUS-GRAD.13c.2v.17</code>): a macro usage whose actuals continue onto
-the next line inside a directive parameter is read as a usage without actuals followed by text.</p>
 <p>The census is still not this family’s leg-3 assertion (the derived block above reads NOT MEASURED); wiring it is
 <code>SV-CORPUS-GRAD.13c.2v.10</code>’s remaining item.</p>
 <div style="break-before: page; page-break-before: always;"></div>
@@ -761,6 +759,18 @@ pub struct ParserEmbeddingApiContract {
 }
 <span class="boring">}</span></code></pre>
 <p>Embedders should check this at startup and refuse to operate (or fall back gracefully) if the sv_preprocessor backend is unavailable.</p>
+<h2 id="reading-the-clause-of-a-refusal"><a class="header" href="#reading-the-clause-of-a-refusal">Reading the clause of a refusal</a></h2>
+<p><code>read_grammar_refusal_named</code> (embedding API <code>2.3.0</code>) takes the grammar’s name, a profile and the input, and returns the clause the grammar names for an input it refused.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use pgen::embedding_api::read_grammar_refusal_named;
+
+let refusal = read_grammar_refusal_named("systemverilog_preprocessor", "sv_2017", "`timescale frump\n")?;
+if let Some(refusal) = refusal {
+    println!("{}: {} (bytes {}..{})", refusal.code, refusal.clause, refusal.start, refusal.end);
+}
+<span class="boring">}</span></code></pre>
+<p>An unknown grammar or profile is the same <code>ParseDiagnostic</code> a parse returns. <code>Ok(None)</code> means no rule matched. Ask after a parse reports failure: it costs one more parse of the input and never changes the verdict. Inside the crate, <code>parser_registry::read_grammar_refusal</code> is the same reading. The codes are <a href="#family-refusals-release-1012">the refusals</a>.</p>
 <h2 id="preprocessing-expansion-is-a-separate-service"><a class="header" href="#preprocessing-expansion-is-a-separate-service">Preprocessing (expansion) is a separate service</a></h2>
 <p>The entry points above return the <strong>directive AST</strong>. A consumer that wants the <strong>preprocessed text</strong> — directives
 executed, macros substituted, includes resolved, with a source map, an event stream and coded diagnostics — uses the
@@ -1532,7 +1542,7 @@ match SVPP_AST_SCHEMA_VERSION {
 <h1 id="top-level-rules"><a class="header" href="#top-level-rules">Top-Level Rules</a></h1>
 <p>This chapter is the per-rule shape reference for the PGEN sv_preprocessor parser. It documents the <code>systemverilog_preprocessor_file</code> root, the <code>pp_item</code> dispatch, the fifteen directive shapes (every clause-22 directive since release <code>1.0.8</code>), the conditional-compilation tree, the condition / macro-formal / macro-body atom families, and the passthrough lines — grouped by rule family.</p>
 <blockquote>
-<p><strong>Status:</strong> release <code>1.0.11</code> (AST-dump schema <code>8</code>). <code>1.0.11</code> carries the bytes the tree dropped (<code>end</code>, <code>text</code>, a <code>body</code> on every dispatch branch and every fragment), hands the file’s end to the grammar, closes a macro default where §22.5.1 says and reads an escaped name in <code>`undef</code> and the <code>`ifdef</code> family. <code>1.0.10</code> added the SystemVerilog family’s sixth tolerated spelling — a <code>`define</code>’s formal argument list continued over physical lines, read under <code>sv_2023_tolerant</code> alone by the gated rule <a href="#tolerated_formal_newline"><code>tolerated_formal_newline</code></a>; <code>1.0.9</code> added the four edition profiles and lexed passthrough text; release <code>1.0.8</code> (AST-dump schema <code>6</code>) derives every clause-22 directive, a line that opens with a macro usage, the backslash continuation and the <code>`include</code> macro path — see <a href="#schema-versioning">Schema Versioning</a>. Earlier: SVPP-Slice-1 landed the full grammar typing in one comprehensive batch; the <code>1.0.2</code> <code>SVPP-0001</code> correctness fix then lifted the inline <code>(kw_ifdef | kw_ifndef)</code> alternation into the named <code>pp_if_keyword</code> rule; the <code>1.0.3</code> POST-SV-AUDIT Category-A fix corrected <code>macro_formals</code> from the raw <code>{first, rest}</code> envelope to the clean <code>[$2, $3::2*]</code> list; <code>1.0.5</code>/schema <code>4</code> added <code>condition_text -&gt; $text</code>; and the <code>1.0.7</code> <code>SVPP-0004</code> macro-default balanced-parentheses correction (schema <code>5</code>) added <code>macro_default_paren_group</code> + <code>macro_default_group_atom</code>. As of parser release <code>1.0.7</code> / AST-dump schema version <code>5</code> the surface is <strong>68 return annotations across 31 distinct rules</strong> in <code>grammars/systemverilog_preprocessor.ebnf</code> (65 <code>return_object</code> + 1 <code>return_array</code> [<code>macro_formals</code>] + 2 <code>return_scalar</code> [<code>condition_text</code>, <code>macro_default_group_atom</code>]). At <code>1.0.10</code> it is <strong>112 return annotations across 60 distinct rules</strong> (95 <code>return_object</code> + 3 <code>return_array</code> + 14 <code>return_scalar</code>, unchanged since <code>1.0.9</code>), counted on every release in the derived <a href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference</a>, which also lists every rule this chapter does not group. Every shape in this chapter is drawn from the live inventory at <code>generated/systemverilog_preprocessor_return_annotations.json</code> (cross-checked against the embedded inventory in <code>rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json</code> — identical content; the contract-embedded copy omits only the cosmetic <code>raw_text</code> field, the <code>(rule, branch_index, annotation_type, normalized_text)</code> tuples are byte-identical, 112 entries at <code>1.0.10</code>). That artifact, not this prose, is the machine-checkable source of truth.</p>
+<p><strong>Status:</strong> release <code>1.0.12</code> (AST-dump schema <code>8</code>). <code>1.0.12</code> names a refused input’s clause (<a href="#family-refusals-release-1012">the refusals</a>) and reads a usage’s actuals over lines where the edition lets a directive cross one. <code>1.0.11</code> carries the bytes the tree dropped (<code>end</code>, <code>text</code>, a <code>body</code> on every dispatch branch and every fragment), hands the file’s end to the grammar, closes a macro default where §22.5.1 says and reads an escaped name in <code>`undef</code> and the <code>`ifdef</code> family. <code>1.0.10</code> added the SystemVerilog family’s sixth tolerated spelling — a <code>`define</code>’s formal argument list continued over physical lines, read under <code>sv_2023_tolerant</code> alone by the gated rule <a href="#tolerated_formal_newline"><code>tolerated_formal_newline</code></a>; <code>1.0.9</code> added the four edition profiles and lexed passthrough text; release <code>1.0.8</code> (AST-dump schema <code>6</code>) derives every clause-22 directive, a line that opens with a macro usage, the backslash continuation and the <code>`include</code> macro path — see <a href="#schema-versioning">Schema Versioning</a>. Earlier: SVPP-Slice-1 landed the full grammar typing in one comprehensive batch; the <code>1.0.2</code> <code>SVPP-0001</code> correctness fix then lifted the inline <code>(kw_ifdef | kw_ifndef)</code> alternation into the named <code>pp_if_keyword</code> rule; the <code>1.0.3</code> POST-SV-AUDIT Category-A fix corrected <code>macro_formals</code> from the raw <code>{first, rest}</code> envelope to the clean <code>[$2, $3::2*]</code> list; <code>1.0.5</code>/schema <code>4</code> added <code>condition_text -&gt; $text</code>; and the <code>1.0.7</code> <code>SVPP-0004</code> macro-default balanced-parentheses correction (schema <code>5</code>) added <code>macro_default_paren_group</code> + <code>macro_default_group_atom</code>. As of parser release <code>1.0.7</code> / AST-dump schema version <code>5</code> the surface is <strong>68 return annotations across 31 distinct rules</strong> in <code>grammars/systemverilog_preprocessor.ebnf</code> (65 <code>return_object</code> + 1 <code>return_array</code> [<code>macro_formals</code>] + 2 <code>return_scalar</code> [<code>condition_text</code>, <code>macro_default_group_atom</code>]). At <code>1.0.10</code> it is <strong>112 return annotations across 60 distinct rules</strong> (95 <code>return_object</code> + 3 <code>return_array</code> + 14 <code>return_scalar</code>, unchanged since <code>1.0.9</code>), counted on every release in the derived <a href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference</a>, which also lists every rule this chapter does not group. Every shape in this chapter is drawn from the live inventory at <code>generated/systemverilog_preprocessor_return_annotations.json</code> (cross-checked against the embedded inventory in <code>rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json</code> — identical content; the contract-embedded copy omits only the cosmetic <code>raw_text</code> field, the <code>(rule, branch_index, annotation_type, normalized_text)</code> tuples are byte-identical, 112 entries at <code>1.0.10</code>). That artifact, not this prose, is the machine-checkable source of truth.</p>
 </blockquote>
 <h2 id="how-to-read-this-chapter"><a class="header" href="#how-to-read-this-chapter">How to read this chapter</a></h2>
 <p>This is a <strong>curated, grouped</strong> reference — not a raw 64-line dump and not a copy of any IEEE 1800 LRM. For each family it gives the <code>kind</code> discriminators and field lists that the parser actually emits, transcribed from each rule’s normalized return-annotation text. Where a rule has per-branch typing, the <code>kind</code> value names the matched branch; where a rule has a single sequence shape, the named fields are listed directly.</p>
@@ -1896,6 +1906,49 @@ pp_blank_line := blank_line_text -&gt; {kind: "blank", text: $1}
 </tbody>
 </table>
 </div>
+<h2 id="family-refusals-release-1012"><a class="header" href="#family-refusals-release-1012">Family: refusals (release <code>1.0.12</code>)</a></h2>
+<p>These rules build no tree. They name the clause a refused input breaks, and only when a consumer asks, in a second pass over the same bytes. The first pass never enters them, so they cannot change what the parser accepts (<a href="../../book/src/annotation-system.html"><code>@refusal</code></a>, in the platform book’s annotation chapter).</p>
+<p>Two rules place them: <code>refused_top_level</code> is tried where the file’s items stopped (<code>pp_item* refused_top_level?</code>), and <code>refused_conditional_end</code> where a conditional’s <code>`endif</code> was due. The first rule to match is the answer.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th><code>code</code></th><th>The input</th><th>The clause</th></tr>
+</thead>
+<tbody>
+<tr><td><code>directive_no_arguments</code></td><td><code>`timescale</code> and nothing else on the line (<code>sv_2023</code>, <code>sv_2023_tolerant</code>)</td><td>1800-2023 §22.2, a directive is on one line</td></tr>
+<tr><td><code>parenthesized_condition</code></td><td><code>`ifdef (A)</code> (<code>sv_2017</code>, <code>verilog_2005</code>)</td><td>the parenthesized condition is 1800-2023’s Syntax 22-5</td></tr>
+<tr><td><code>conditional_orphan</code></td><td><code>`else</code>, <code>`elsif</code> or <code>`endif</code> with nothing open</td><td>Syntax 22-5</td></tr>
+<tr><td><code>condition_malformed</code></td><td><code>`ifdef 9</code></td><td>Syntax 22-5</td></tr>
+<tr><td><code>define_list_unclosed</code></td><td>a formal list crossing a line (<code>sv_2023</code>; <code>sv_2023_tolerant</code> when the list does not derive)</td><td>1800-2023 §22.2 and §22.5.1</td></tr>
+<tr><td><code>define_malformed</code></td><td><code>`define 9</code></td><td>§22.5.1</td></tr>
+<tr><td><code>undef_malformed</code></td><td><code>`undef 9</code></td><td>§22.5.2 Syntax 22-3</td></tr>
+<tr><td><code>include_trailing_text</code></td><td><code>`include "a.svh" x</code></td><td>§22.4, only white space or a comment on the line</td></tr>
+<tr><td><code>include_malformed</code></td><td><code>`include a.svh</code></td><td>§22.4</td></tr>
+<tr><td><code>include_mid_line</code></td><td><code>x `include "a.svh"</code></td><td>§22.4</td></tr>
+<tr><td><code>timescale_malformed</code></td><td><code>`timescale frump</code></td><td>§22.7 Syntax 22-6</td></tr>
+<tr><td><code>default_nettype_malformed</code></td><td><code>`default_nettype invalid</code></td><td>§22.8 Syntax 22-7</td></tr>
+<tr><td><code>unconnected_drive_malformed</code></td><td><code>`unconnected_drive pull2</code></td><td>§22.9</td></tr>
+<tr><td><code>pragma_malformed</code></td><td><code>`pragma</code> with no name</td><td>§22.11 Syntax 22-8</td></tr>
+<tr><td><code>line_malformed</code></td><td><code>`line 1 "f" 3</code></td><td>§22.12 Syntax 22-9</td></tr>
+<tr><td><code>line_mid_line</code></td><td><code>x `line 1 "f" 0</code></td><td>§22.12</td></tr>
+<tr><td><code>begin_keywords_unknown_specifier</code></td><td><code>`begin_keywords "VAMS-2.3"</code></td><td>§22.14, an unrecognized specifier is an error</td></tr>
+<tr><td><code>begin_keywords_edition</code></td><td><code>`begin_keywords "1800-2023"</code> under <code>sv_2017</code></td><td>that edition’s Syntax 22-10</td></tr>
+<tr><td><code>begin_keywords_malformed</code></td><td><code>`begin_keywords 1800</code></td><td>§22.14 Syntax 22-10</td></tr>
+<tr><td><code>string_unterminated</code></td><td>a string left open on its line</td><td>§5.9, and §22.6 inside a conditional</td></tr>
+<tr><td><code>block_comment_unterminated</code></td><td>a block comment reaching the end of the file</td><td>§5.4</td></tr>
+<tr><td><code>triple_string_unterminated</code></td><td>a triple-quoted string reaching the end of the file (<code>sv_2023</code>, <code>sv_2023_tolerant</code>)</td><td>1800-2023 §5.9 Syntax 5-3</td></tr>
+<tr><td><code>backtick_outside_macro</code></td><td>a backtick that opens no directive or usage</td><td>§22.2 and §22.5.1</td></tr>
+<tr><td><code>lone_carriage_return</code></td><td>a carriage return with no newline after it</td><td>this grammar’s line end</td></tr>
+<tr><td><code>conditional_unterminated</code></td><td>the file ends where <code>`endif</code> was due</td><td>Syntax 22-5</td></tr>
+<tr><td><code>conditional_second_else</code></td><td>a second <code>`else</code></td><td>Syntax 22-5</td></tr>
+<tr><td><code>elsif_malformed</code></td><td>an <code>`elsif</code> after the <code>`else</code>, or one whose condition does not derive</td><td>Syntax 22-5</td></tr>
+<tr><td><code>conditional_end_expected</code></td><td>any other line where the conditional’s end was due</td><td>Syntax 22-5</td></tr>
+<tr><td><code>line_not_derived</code></td><td>any other top-level line that derives no item</td><td>clause 22</td></tr>
+</tbody>
+</table>
+</div>
+<p>The last two rules are the catch-alls: a more specific rule that matched first is the answer.</p>
+<p>A directive with a defined end has no malformed form of its own: <code>`celldefine x</code> is the directive and then the text <code>x</code>, which is accepted.</p>
 <h2 id="atom-set-summary"><a class="header" href="#atom-set-summary">Atom-set summary</a></h2>
 <div class="table-wrapper">
 <table>
@@ -1911,7 +1964,7 @@ pp_blank_line := blank_line_text -&gt; {kind: "blank", text: $1}
 <p>(<code>condition_atom</code>, the third atom family through schema <code>6</code>, is gone: the <code>`elsif</code> condition is an identifier, a
 macro usage or a 2023 expression.)</p>
 <h2 id="total-surface-and-the-machine-checkable-source"><a class="header" href="#total-surface-and-the-machine-checkable-source">Total surface and the machine-checkable source</a></h2>
-<p>The full typed surface as of contract <code>1.0.11</code> is <strong>125 return annotations across 68 distinct rules</strong> — <strong>101 <code>annotation_type: "return_object"</code> + 21 <code>return_scalar</code> + 3 <code>return_array</code></strong> (the arrays are <code>macro_formals</code>, <code>pragma_expression_list</code> since <code>1.0.8</code>, and <code>macro_simple_name</code> since <code>1.0.9</code> — its <code>[$1, $3]</code> rebuilds the name envelope around the lookahead that refuses a directive’s name; the 21 scalars are <code>$text</code> / passthrough results: <code>text_run</code>, <code>group_lexical_line</code>, <code>macro_text_run_line</code>, <code>macro_text_run_2023</code>, <code>macro_usage_arguments</code>, <code>pragma_value_list</code>, <code>macro_default_group_atom</code>, the five <code>ifdef_*</code> levels, <code>implication_op</code>’s two, and since <code>1.0.11</code> <code>blank_line_text</code>’s two, <code>text_run_end</code>’s three and <code>define_end</code>’s two). The history: 64 / 27 at SVPP-Slice-1, 66 / 28 after <code>1.0.2</code>’s <code>pp_if_keyword</code>, 67 / 29 at <code>1.0.5</code>, 68 / 31 at <code>1.0.7</code>, <strong>+32 / +15 at <code>1.0.8</code></strong> — the eight new <code>pp_item</code> branches, the eight directive rules and their <code>pull_drive</code> / <code>pragma_*</code> value grammar, <code>include_macro_usage</code>, and the two new <code>macro_body_fragment</code> kinds — and <strong>+12 / +14 at <code>1.0.9</code></strong> (19 rules added — the group fallback, the text run, the 2023 expression, the parameter macro usages, the escaped-formals define, <code>macro_simple_name</code> — and 5 removed: <code>condition_expr</code> / <code>condition_atom</code> / <code>condition_text</code>, <code>pull_drive</code>, <code>time_literal</code>). This chapter is a curated grouping; the authoritative, machine-checkable enumeration of every <code>(rule, branch_index, annotation_type, normalized_text)</code> tuple is:</p>
+<p>The full typed surface as of contract <code>1.0.12</code> is <strong>126 return annotations across 69 distinct rules</strong> — <strong>101 <code>annotation_type: "return_object"</code> + 22 <code>return_scalar</code> + 3 <code>return_array</code></strong> (the arrays are <code>macro_formals</code>, <code>pragma_expression_list</code> since <code>1.0.8</code>, and <code>macro_simple_name</code> since <code>1.0.9</code> — its <code>[$1, $3]</code> rebuilds the name envelope around the lookahead that refuses a directive’s name; the 21 scalars are <code>$text</code> / passthrough results: <code>text_run</code>, <code>group_lexical_line</code>, <code>macro_text_run_line</code>, <code>macro_text_run_2023</code>, <code>macro_usage_arguments</code>, <code>pragma_value_list</code>, <code>macro_default_group_atom</code>, the five <code>ifdef_*</code> levels, <code>implication_op</code>’s two, and since <code>1.0.11</code> <code>blank_line_text</code>’s two, <code>text_run_end</code>’s three and <code>define_end</code>’s two). The history: 64 / 27 at SVPP-Slice-1, 66 / 28 after <code>1.0.2</code>’s <code>pp_if_keyword</code>, 67 / 29 at <code>1.0.5</code>, 68 / 31 at <code>1.0.7</code>, <strong>+32 / +15 at <code>1.0.8</code></strong> — the eight new <code>pp_item</code> branches, the eight directive rules and their <code>pull_drive</code> / <code>pragma_*</code> value grammar, <code>include_macro_usage</code>, and the two new <code>macro_body_fragment</code> kinds — and <strong>+12 / +14 at <code>1.0.9</code></strong> (19 rules added — the group fallback, the text run, the 2023 expression, the parameter macro usages, the escaped-formals define, <code>macro_simple_name</code> — and 5 removed: <code>condition_expr</code> / <code>condition_atom</code> / <code>condition_text</code>, <code>pull_drive</code>, <code>time_literal</code>). This chapter is a curated grouping; the authoritative, machine-checkable enumeration of every <code>(rule, branch_index, annotation_type, normalized_text)</code> tuple is:</p>
 <ul>
 <li><code>generated/systemverilog_preprocessor_return_annotations.json</code> — the live return-annotation inventory (<code>version: 1</code>, <code>grammar: "systemverilog_preprocessor"</code>, <code>annotation_count: 125</code>).</li>
 <li><code>rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json</code> — the embedded inventory used by the AST shape-contract regression lock (<code>declared_annotation_inventory.annotations</code>, 112 entries; identical tuples — the contract-embedded copy omits only the cosmetic <code>raw_text</code> field), beside thirteen samples whose JSON-pointer claims pin the trees <code>1.0.8</code> changed or added.</li>
@@ -1961,16 +2014,16 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 </thead>
 <tbody>
 <tr><td>grammar file</td><td><a href="https://github.com/rdje/pgen/blob/main/grammars/systemverilog_preprocessor.ebnf"><code>grammars/systemverilog_preprocessor.ebnf</code></a></td></tr>
-<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>7f8d18250daf31c47da300e5e7d15c82cf492830dba14e6366bd8e3beb1d09fc</code></td></tr>
-<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>be49986d8a073ade860e5fcdb9db38341a858661294501411a027dbafb5d6f7b</code></td></tr>
-<tr><td>rules</td><td>245</td></tr>
+<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>eb3bad0a4f4c5e16a55238f4c097a554379385b1ef62f74f08f0abf377597a4d</code></td></tr>
+<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>9474ad416d9f6a37659ae203f9bce0645cb77d44e0085e534b038e426544bb43</code></td></tr>
+<tr><td>rules</td><td>290</td></tr>
 <tr><td>first rule</td><td><a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></td></tr>
 <tr><td>rules marked <code>@entry: true</code></td><td><a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></td></tr>
 <tr><td><code>@default_profile</code></td><td><code>sv_2017</code></td></tr>
 <tr><td>profiles a rule is gated to (<code>@profiles</code>)</td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code>, <code>verilog_2005</code></td></tr>
-<tr><td>profile-gated rules</td><td>43</td></tr>
-<tr><td>rules with a return annotation (<code>-&gt;</code>)</td><td>68</td></tr>
-<tr><td><code>-&gt;</code> annotations written in the grammar</td><td>125: 101 <code>return_object</code>, 3 <code>return_array</code>, 21 <code>return_scalar</code> (one per <code>-&gt;</code>; the generator’s per-branch inventory lists one entry per alternative an annotation types, so it can count more)</td></tr>
+<tr><td>profile-gated rules</td><td>58</td></tr>
+<tr><td>rules with a return annotation (<code>-&gt;</code>)</td><td>69</td></tr>
+<tr><td><code>-&gt;</code> annotations written in the grammar</td><td>126: 101 <code>return_object</code>, 3 <code>return_array</code>, 22 <code>return_scalar</code> (one per <code>-&gt;</code>; the generator’s per-branch inventory lists one entry per alternative an annotation types, so it can count more)</td></tr>
 <tr><td>AST <code>type</code> / <code>kind</code> values the annotations emit</td><td>55</td></tr>
 </tbody>
 </table>
@@ -1983,10 +2036,10 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 <tr><th>profile</th><th style="text-align: right">gated rules that list it</th></tr>
 </thead>
 <tbody>
-<tr><td><code>sv_2017</code> (the default)</td><td style="text-align: right">20</td></tr>
-<tr><td><code>sv_2023</code></td><td style="text-align: right">30</td></tr>
-<tr><td><code>sv_2023_tolerant</code></td><td style="text-align: right">31</td></tr>
-<tr><td><code>verilog_2005</code></td><td style="text-align: right">11</td></tr>
+<tr><td><code>sv_2017</code> (the default)</td><td style="text-align: right">31</td></tr>
+<tr><td><code>sv_2023</code></td><td style="text-align: right">34</td></tr>
+<tr><td><code>sv_2023_tolerant</code></td><td style="text-align: right">35</td></tr>
+<tr><td><code>verilog_2005</code></td><td style="text-align: right">22</td></tr>
 </tbody>
 </table>
 </div>
@@ -2008,6 +2061,8 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 <tr><td><a href="#macro_body_text_2023"><code>macro_body_text_2023</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#macro_text_run_2023"><code>macro_text_run_2023</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#macro_text_chunk_2023"><code>macro_text_chunk_2023</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
+<tr><td><a href="#macro_text_comment_continued"><code>macro_text_comment_continued</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
+<tr><td><a href="#macro_text_comment_multiline"><code>macro_text_comment_multiline</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#macro_token_paste"><code>macro_token_paste</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#macro_stringize"><code>macro_stringize</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#macro_escaped_quote"><code>macro_escaped_quote</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
@@ -2022,6 +2077,15 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 <tr><td><a href="#kw_undefineall"><code>kw_undefineall</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#directive_keyword_word_sv"><code>directive_keyword_word_sv</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#p_layout_multiline"><code>p_layout_multiline</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
+<tr><td><a href="#macro_usage_arguments_lines"><code>macro_usage_arguments_lines</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
+<tr><td><a href="#macro_argument_line_atom"><code>macro_argument_line_atom</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
+<tr><td><a href="#macro_argument_group_lines"><code>macro_argument_group_lines</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
+<tr><td><a href="#macro_argument_square_lines"><code>macro_argument_square_lines</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
+<tr><td><a href="#macro_argument_curly_lines"><code>macro_argument_curly_lines</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
+<tr><td><a href="#macro_argument_in_square_lines"><code>macro_argument_in_square_lines</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
+<tr><td><a href="#macro_argument_in_curly_lines"><code>macro_argument_in_curly_lines</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
+<tr><td><a href="#macro_argument_line_break"><code>macro_argument_line_break</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
+<tr><td><a href="#macro_argument_line_comment"><code>macro_argument_line_comment</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
 <tr><td><a href="#formal_newline"><code>formal_newline</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
 <tr><td><a href="#tolerated_formal_newline"><code>tolerated_formal_newline</code></a></td><td><code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#p_directive_word_sv"><code>p_directive_word_sv</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
@@ -2039,6 +2103,10 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 <tr><td><a href="#macro_directive_word_2005"><code>macro_directive_word_2005</code></a></td><td><code>verilog_2005</code></td></tr>
 <tr><td><a href="#macro_block_comment_line"><code>macro_block_comment_line</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
 <tr><td><a href="#macro_block_comment_2023"><code>macro_block_comment_2023</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
+<tr><td><a href="#refused_directive_empty"><code>refused_directive_empty</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
+<tr><td><a href="#refused_parenthesized_condition"><code>refused_parenthesized_condition</code></a></td><td><code>sv_2017</code>, <code>verilog_2005</code></td></tr>
+<tr><td><a href="#refused_define_list_unclosed"><code>refused_define_list_unclosed</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
+<tr><td><a href="#refused_triple_string_open"><code>refused_triple_string_open</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -2121,7 +2189,7 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 @profile_alias: { "1364-2005": verilog_2005, "ieee1364-2005": verilog_2005, "ieee_1364_2005": verilog_2005 }
 @default_profile: sv_2017
 @entry: true
-systemverilog_preprocessor_file := pp_item* -&gt; {type: "systemverilog_preprocessor_file", items: $1}
+systemverilog_preprocessor_file := pp_item* refused_top_level? -&gt; {type: "systemverilog_preprocessor_file", items: $1}
 </code></pre>
 <h3 id="pp_item"><a class="header" href="#pp_item"><code>pp_item</code></a></h3>
 <ul>
@@ -2380,7 +2448,7 @@ pp_undefineall := kw_undefineall directive_comment_tail newline? -&gt; {comment:
 <h3 id="line_end"><a class="header" href="#line_end"><code>line_end</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_include"><code>pp_include</code></a>, <a href="#pp_pragma"><code>pp_pragma</code></a>, <a href="#line_terminator"><code>line_terminator</code></a></li>
+<li>referenced by: <a href="#pp_include"><code>pp_include</code></a>, <a href="#pp_pragma"><code>pp_pragma</code></a>, <a href="#line_terminator"><code>line_terminator</code></a>, <a href="#refused_directive_empty"><code>refused_directive_empty</code></a>, <a href="#refused_begin_keywords_edition"><code>refused_begin_keywords_edition</code></a>, <a href="#refused_string_open"><code>refused_string_open</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">line_end := /\r?\n/
@@ -2426,7 +2494,7 @@ version_specifier_2005 := p_layout /"(?:1364-2005|1364-2001-noconfig|1364-2001|1
 <h3 id="include_path"><a class="header" href="#include_path"><code>include_path</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_include"><code>pp_include</code></a></li>
+<li>referenced by: <a href="#pp_include"><code>pp_include</code></a>, <a href="#refused_include_trailing"><code>refused_include_trailing</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">include_path := quoted_string -&gt; {kind: "quoted", text: $1}
@@ -2444,7 +2512,7 @@ version_specifier_2005 := p_layout /"(?:1364-2005|1364-2001-noconfig|1364-2001|1
 <h3 id="macro_usage_arguments"><a class="header" href="#macro_usage_arguments"><code>macro_usage_arguments</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#include_macro_usage"><code>include_macro_usage</code></a>, <a href="#p_macro_usage"><code>p_macro_usage</code></a>, <a href="#line_macro_usage"><code>line_macro_usage</code></a></li>
+<li>referenced by: <a href="#include_macro_usage"><code>include_macro_usage</code></a>, <a href="#p_macro_usage_arguments"><code>p_macro_usage_arguments</code></a>, <a href="#line_macro_usage"><code>line_macro_usage</code></a></li>
 <li>emits: a typed shape (return_scalar)</li>
 </ul>
 <pre><code class="language-ebnf">macro_usage_arguments := lparen macro_argument_atom* rparen -&gt; $text
@@ -2513,7 +2581,7 @@ version_specifier_2005 := p_layout /"(?:1364-2005|1364-2001-noconfig|1364-2001|1
 <h3 id="macro_argument_square_char"><a class="header" href="#macro_argument_square_char"><code>macro_argument_square_char</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_argument_in_square"><code>macro_argument_in_square</code></a></li>
+<li>referenced by: <a href="#macro_argument_in_square"><code>macro_argument_in_square</code></a>, <a href="#macro_argument_in_square_lines"><code>macro_argument_in_square_lines</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@sample: ")"
@@ -2522,7 +2590,7 @@ macro_argument_square_char := /[(){}]/
 <h3 id="macro_argument_curly_char"><a class="header" href="#macro_argument_curly_char"><code>macro_argument_curly_char</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_argument_in_curly"><code>macro_argument_in_curly</code></a></li>
+<li>referenced by: <a href="#macro_argument_in_curly"><code>macro_argument_in_curly</code></a>, <a href="#macro_argument_in_curly_lines"><code>macro_argument_in_curly_lines</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@sample: ")"
@@ -2531,7 +2599,7 @@ macro_argument_curly_char := /[()\[\]]/
 <h3 id="macro_argument_lexeme"><a class="header" href="#macro_argument_lexeme"><code>macro_argument_lexeme</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_argument_atom"><code>macro_argument_atom</code></a>, <a href="#macro_argument_in_square"><code>macro_argument_in_square</code></a>, <a href="#macro_argument_in_curly"><code>macro_argument_in_curly</code></a></li>
+<li>referenced by: <a href="#macro_argument_atom"><code>macro_argument_atom</code></a>, <a href="#macro_argument_in_square"><code>macro_argument_in_square</code></a>, <a href="#macro_argument_in_curly"><code>macro_argument_in_curly</code></a>, <a href="#macro_argument_line_atom"><code>macro_argument_line_atom</code></a>, <a href="#macro_argument_in_square_lines"><code>macro_argument_in_square_lines</code></a>, <a href="#macro_argument_in_curly_lines"><code>macro_argument_in_curly_lines</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">macro_argument_lexeme := macro_argument_string
@@ -2542,7 +2610,7 @@ macro_argument_curly_char := /[()\[\]]/
 <h3 id="macro_argument_text"><a class="header" href="#macro_argument_text"><code>macro_argument_text</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_argument_atom"><code>macro_argument_atom</code></a>, <a href="#macro_argument_in_square"><code>macro_argument_in_square</code></a>, <a href="#macro_argument_in_curly"><code>macro_argument_in_curly</code></a></li>
+<li>referenced by: <a href="#macro_argument_atom"><code>macro_argument_atom</code></a>, <a href="#macro_argument_in_square"><code>macro_argument_in_square</code></a>, <a href="#macro_argument_in_curly"><code>macro_argument_in_curly</code></a>, <a href="#macro_argument_line_atom"><code>macro_argument_line_atom</code></a>, <a href="#macro_argument_in_square_lines"><code>macro_argument_in_square_lines</code></a>, <a href="#macro_argument_in_curly_lines"><code>macro_argument_in_curly_lines</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">macro_argument_text := /[^()\[\]{}"\\\/\r\n]+/
@@ -2576,7 +2644,7 @@ macro_argument_slash := /\// !comment_opener_tail
 <h3 id="macro_argument_stray"><a class="header" href="#macro_argument_stray"><code>macro_argument_stray</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_argument_atom"><code>macro_argument_atom</code></a></li>
+<li>referenced by: <a href="#macro_argument_atom"><code>macro_argument_atom</code></a>, <a href="#macro_argument_line_atom"><code>macro_argument_line_atom</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@sample: "}"
@@ -2596,7 +2664,7 @@ macro_argument_stray := /[\[\]{}]/
 <li>referenced by: <a href="#pp_item"><code>pp_item</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_conditional := pp_if_branch pp_elsif_branch* pp_else_branch? pp_endif -&gt; {if_branch: $1, elsif_branches: $2, else_branch: $3}
+<pre><code class="language-ebnf">pp_conditional := pp_if_branch pp_elsif_branch* pp_else_branch? refused_conditional_end? pp_endif -&gt; {if_branch: $1, elsif_branches: $2, else_branch: $3}
 </code></pre>
 <h3 id="pp_if_keyword"><a class="header" href="#pp_if_keyword"><code>pp_if_keyword</code></a></h3>
 <ul>
@@ -2905,7 +2973,7 @@ macro_body_text_line := macro_trivia macro_text_run_line
 <li>emits: a typed shape (return_scalar)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
-macro_text_run_line := (macro_text_chunk_line | macro_text_slash)+ -&gt; $text
+macro_text_run_line := (macro_text_chunk_line | macro_text_slash) (macro_text_chunk_line | macro_text_comment_continued | macro_text_slash)* -&gt; $text
 </code></pre>
 <h3 id="macro_text_chunk_line"><a class="header" href="#macro_text_chunk_line"><code>macro_text_chunk_line</code></a></h3>
 <ul>
@@ -2914,7 +2982,7 @@ macro_text_run_line := (macro_text_chunk_line | macro_text_slash)+ -&gt; $text
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
-macro_text_chunk_line := /(?:\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
+macro_text_chunk_line := /(?:\/\*(?:[^*\\\r\n]|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\[^\r\n]))*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
 </code></pre>
 <h3 id="macro_body_text_2023"><a class="header" href="#macro_body_text_2023"><code>macro_body_text_2023</code></a></h3>
 <ul>
@@ -2932,7 +3000,7 @@ macro_body_text_2023 := macro_trivia macro_text_run_2023
 <li>emits: a typed shape (return_scalar)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
-macro_text_run_2023 := (macro_text_chunk_2023 | macro_text_slash)+ -&gt; $text
+macro_text_run_2023 := (macro_text_chunk_2023 | macro_text_slash) (macro_text_chunk_2023 | macro_text_comment_multiline | macro_text_slash)* -&gt; $text
 </code></pre>
 <h3 id="macro_text_chunk_2023"><a class="header" href="#macro_text_chunk_2023"><code>macro_text_chunk_2023</code></a></h3>
 <ul>
@@ -2941,7 +3009,27 @@ macro_text_run_2023 := (macro_text_chunk_2023 | macro_text_slash)+ -&gt; $text
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
-macro_text_chunk_2023 := /(?:\/\*([^*]|\*+[^*\/])*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
+macro_text_chunk_2023 := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
+</code></pre>
+<h3 id="macro_text_comment_continued"><a class="header" href="#macro_text_comment_continued"><code>macro_text_comment_continued</code></a></h3>
+<ul>
+<li>live under: <code>verilog_2005</code>, <code>sv_2017</code> only</li>
+<li>referenced by: <a href="#macro_text_run_line"><code>macro_text_run_line</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
+@sample: "/* c \\\n d */"
+macro_text_comment_continued := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\//
+</code></pre>
+<h3 id="macro_text_comment_multiline"><a class="header" href="#macro_text_comment_multiline"><code>macro_text_comment_multiline</code></a></h3>
+<ul>
+<li>live under: <code>sv_2023</code>, <code>sv_2023_tolerant</code> only</li>
+<li>referenced by: <a href="#macro_text_run_2023"><code>macro_text_run_2023</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
+@sample: "/* c \\\n d */"
+macro_text_comment_multiline := /\/\*([^*]|\*+[^*\/])*\*+\//
 </code></pre>
 <h3 id="macro_line_continuation"><a class="header" href="#macro_line_continuation"><code>macro_line_continuation</code></a></h3>
 <ul>
@@ -3074,7 +3162,7 @@ macro_object_name := macro_name
 <h3 id="macro_simple_name"><a class="header" href="#macro_simple_name"><code>macro_simple_name</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_define"><code>pp_define</code></a>, <a href="#macro_name"><code>macro_name</code></a></li>
+<li>referenced by: <a href="#pp_define"><code>pp_define</code></a>, <a href="#macro_name"><code>macro_name</code></a>, <a href="#refused_define_list_unclosed"><code>refused_define_list_unclosed</code></a></li>
 <li>emits: a typed shape (return_array)</li>
 </ul>
 <pre><code class="language-ebnf">macro_simple_name := directive_trivia !directive_name_word /[a-zA-Z_][a-zA-Z0-9_$]*/ -&gt; [$1, $3]
@@ -3177,7 +3265,7 @@ angle_path := directive_trivia /&lt;[^&gt;\r\n]+&gt;/
 <h3 id="inline_trivia"><a class="header" href="#inline_trivia"><code>inline_trivia</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#non_directive_text"><code>non_directive_text</code></a>, <a href="#directive_comment_tail"><code>directive_comment_tail</code></a>, <a href="#bt_simple_identifier"><code>bt_simple_identifier</code></a>, <a href="#bt_escaped_identifier"><code>bt_escaped_identifier</code></a>, <a href="#newline"><code>newline</code></a>, <a href="#kw_define"><code>kw_define</code></a>, <a href="#kw_undef"><code>kw_undef</code></a>, <a href="#kw_include"><code>kw_include</code></a>, <a href="#kw_ifdef"><code>kw_ifdef</code></a>, <a href="#kw_ifndef"><code>kw_ifndef</code></a>, <a href="#kw_elsif"><code>kw_elsif</code></a>, <a href="#kw_else"><code>kw_else</code></a>, <a href="#kw_endif"><code>kw_endif</code></a>, <a href="#kw_timescale"><code>kw_timescale</code></a>, <a href="#kw_default_nettype"><code>kw_default_nettype</code></a>, <a href="#kw_celldefine"><code>kw_celldefine</code></a>, <a href="#kw_endcelldefine"><code>kw_endcelldefine</code></a>, <a href="#kw_resetall"><code>kw_resetall</code></a>, <a href="#kw_undefineall"><code>kw_undefineall</code></a>, <a href="#kw_unconnected_drive"><code>kw_unconnected_drive</code></a>, <a href="#kw_nounconnected_drive"><code>kw_nounconnected_drive</code></a>, <a href="#kw_pragma"><code>kw_pragma</code></a>, <a href="#kw_line_word"><code>kw_line_word</code></a>, <a href="#kw_begin_keywords"><code>kw_begin_keywords</code></a>, <a href="#kw_end_keywords"><code>kw_end_keywords</code></a>, … and 2 more</li>
+<li>referenced by: <a href="#non_directive_text"><code>non_directive_text</code></a>, <a href="#directive_comment_tail"><code>directive_comment_tail</code></a>, <a href="#bt_simple_identifier"><code>bt_simple_identifier</code></a>, <a href="#bt_escaped_identifier"><code>bt_escaped_identifier</code></a>, <a href="#newline"><code>newline</code></a>, <a href="#kw_define"><code>kw_define</code></a>, <a href="#kw_undef"><code>kw_undef</code></a>, <a href="#kw_include"><code>kw_include</code></a>, <a href="#kw_ifdef"><code>kw_ifdef</code></a>, <a href="#kw_ifndef"><code>kw_ifndef</code></a>, <a href="#kw_elsif"><code>kw_elsif</code></a>, <a href="#kw_else"><code>kw_else</code></a>, <a href="#kw_endif"><code>kw_endif</code></a>, <a href="#kw_timescale"><code>kw_timescale</code></a>, <a href="#kw_default_nettype"><code>kw_default_nettype</code></a>, <a href="#kw_celldefine"><code>kw_celldefine</code></a>, <a href="#kw_endcelldefine"><code>kw_endcelldefine</code></a>, <a href="#kw_resetall"><code>kw_resetall</code></a>, <a href="#kw_undefineall"><code>kw_undefineall</code></a>, <a href="#kw_unconnected_drive"><code>kw_unconnected_drive</code></a>, <a href="#kw_nounconnected_drive"><code>kw_nounconnected_drive</code></a>, <a href="#kw_pragma"><code>kw_pragma</code></a>, <a href="#kw_line_word"><code>kw_line_word</code></a>, <a href="#kw_begin_keywords"><code>kw_begin_keywords</code></a>, <a href="#kw_end_keywords"><code>kw_end_keywords</code></a>, … and 8 more</li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">inline_trivia := inline_trivia_run*
@@ -3201,7 +3289,7 @@ angle_path := directive_trivia /&lt;[^&gt;\r\n]+&gt;/
 <h3 id="line_comment"><a class="header" href="#line_comment"><code>line_comment</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#directive_comment_tail"><code>directive_comment_tail</code></a>, <a href="#conditional_tail"><code>conditional_tail</code></a></li>
+<li>referenced by: <a href="#directive_comment_tail"><code>directive_comment_tail</code></a>, <a href="#conditional_tail"><code>conditional_tail</code></a>, <a href="#refused_directive_empty"><code>refused_directive_empty</code></a>, <a href="#refused_begin_keywords_edition"><code>refused_begin_keywords_edition</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">[&gt;! /\S/, / /, /\t/]
@@ -3252,7 +3340,7 @@ block_comment_multiline := /\/\*([^*]|\*+[^*\/])*\*+\//
 <h3 id="newline"><a class="header" href="#newline"><code>newline</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_undef"><code>pp_undef</code></a>, <a href="#pp_timescale"><code>pp_timescale</code></a>, <a href="#pp_default_nettype"><code>pp_default_nettype</code></a>, <a href="#pp_celldefine"><code>pp_celldefine</code></a>, <a href="#pp_endcelldefine"><code>pp_endcelldefine</code></a>, <a href="#pp_resetall"><code>pp_resetall</code></a>, <a href="#pp_undefineall"><code>pp_undefineall</code></a>, <a href="#pp_unconnected_drive"><code>pp_unconnected_drive</code></a>, <a href="#pp_nounconnected_drive"><code>pp_nounconnected_drive</code></a>, <a href="#pp_begin_keywords"><code>pp_begin_keywords</code></a>, <a href="#pp_end_keywords"><code>pp_end_keywords</code></a>, <a href="#pp_if_branch"><code>pp_if_branch</code></a>, <a href="#pp_elsif_branch"><code>pp_elsif_branch</code></a>, <a href="#pp_else_branch"><code>pp_else_branch</code></a>, <a href="#pp_endif"><code>pp_endif</code></a>, <a href="#blank_line_text"><code>blank_line_text</code></a>, <a href="#text_run_end"><code>text_run_end</code></a>, <a href="#define_end"><code>define_end</code></a></li>
+<li>referenced by: <a href="#pp_undef"><code>pp_undef</code></a>, <a href="#pp_timescale"><code>pp_timescale</code></a>, <a href="#pp_default_nettype"><code>pp_default_nettype</code></a>, <a href="#pp_celldefine"><code>pp_celldefine</code></a>, <a href="#pp_endcelldefine"><code>pp_endcelldefine</code></a>, <a href="#pp_resetall"><code>pp_resetall</code></a>, <a href="#pp_undefineall"><code>pp_undefineall</code></a>, <a href="#pp_unconnected_drive"><code>pp_unconnected_drive</code></a>, <a href="#pp_nounconnected_drive"><code>pp_nounconnected_drive</code></a>, <a href="#pp_begin_keywords"><code>pp_begin_keywords</code></a>, <a href="#pp_end_keywords"><code>pp_end_keywords</code></a>, <a href="#pp_if_branch"><code>pp_if_branch</code></a>, <a href="#pp_elsif_branch"><code>pp_elsif_branch</code></a>, <a href="#pp_else_branch"><code>pp_else_branch</code></a>, <a href="#pp_endif"><code>pp_endif</code></a>, <a href="#blank_line_text"><code>blank_line_text</code></a>, <a href="#text_run_end"><code>text_run_end</code></a>, <a href="#define_end"><code>define_end</code></a>, <a href="#refused_define_list_unclosed"><code>refused_define_list_unclosed</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">newline := inline_trivia /\r?\n/
@@ -3319,7 +3407,7 @@ logical_and := directive_trivia /&amp;&amp;/
 <h3 id="lparen"><a class="header" href="#lparen"><code>lparen</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pragma_value_list"><code>pragma_value_list</code></a>, <a href="#macro_usage_arguments"><code>macro_usage_arguments</code></a>, <a href="#macro_argument_group"><code>macro_argument_group</code></a>, <a href="#macro_default_paren_group"><code>macro_default_paren_group</code></a>, <a href="#ifdef_paren_expression"><code>ifdef_paren_expression</code></a>, <a href="#ifdef_primary"><code>ifdef_primary</code></a></li>
+<li>referenced by: <a href="#pragma_value_list"><code>pragma_value_list</code></a>, <a href="#macro_usage_arguments"><code>macro_usage_arguments</code></a>, <a href="#macro_argument_group"><code>macro_argument_group</code></a>, <a href="#macro_default_paren_group"><code>macro_default_paren_group</code></a>, <a href="#macro_usage_arguments_lines"><code>macro_usage_arguments_lines</code></a>, <a href="#macro_argument_group_lines"><code>macro_argument_group_lines</code></a>, <a href="#ifdef_paren_expression"><code>ifdef_paren_expression</code></a>, <a href="#ifdef_primary"><code>ifdef_primary</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">lparen := directive_trivia /\(/
@@ -3327,7 +3415,7 @@ logical_and := directive_trivia /&amp;&amp;/
 <h3 id="formals_open"><a class="header" href="#formals_open"><code>formals_open</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_define"><code>pp_define</code></a>, <a href="#macro_formals"><code>macro_formals</code></a></li>
+<li>referenced by: <a href="#pp_define"><code>pp_define</code></a>, <a href="#macro_formals"><code>macro_formals</code></a>, <a href="#refused_define_list_unclosed"><code>refused_define_list_unclosed</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">formals_open := /\(/
@@ -3335,7 +3423,7 @@ logical_and := directive_trivia /&amp;&amp;/
 <h3 id="rparen"><a class="header" href="#rparen"><code>rparen</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pragma_value_list"><code>pragma_value_list</code></a>, <a href="#macro_usage_arguments"><code>macro_usage_arguments</code></a>, <a href="#macro_argument_group"><code>macro_argument_group</code></a>, <a href="#macro_default_paren_group"><code>macro_default_paren_group</code></a>, <a href="#ifdef_paren_expression"><code>ifdef_paren_expression</code></a>, <a href="#ifdef_primary"><code>ifdef_primary</code></a></li>
+<li>referenced by: <a href="#pragma_value_list"><code>pragma_value_list</code></a>, <a href="#macro_usage_arguments"><code>macro_usage_arguments</code></a>, <a href="#macro_argument_group"><code>macro_argument_group</code></a>, <a href="#macro_default_paren_group"><code>macro_default_paren_group</code></a>, <a href="#macro_usage_arguments_lines"><code>macro_usage_arguments_lines</code></a>, <a href="#macro_argument_group_lines"><code>macro_argument_group_lines</code></a>, <a href="#ifdef_paren_expression"><code>ifdef_paren_expression</code></a>, <a href="#ifdef_primary"><code>ifdef_primary</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">rparen := directive_trivia /\)/
@@ -3343,7 +3431,7 @@ logical_and := directive_trivia /&amp;&amp;/
 <h3 id="kw_define"><a class="header" href="#kw_define"><code>kw_define</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_define"><code>pp_define</code></a>, <a href="#group_directive_word"><code>group_directive_word</code></a>, <a href="#pp_define_escaped_formals"><code>pp_define_escaped_formals</code></a></li>
+<li>referenced by: <a href="#pp_define"><code>pp_define</code></a>, <a href="#group_directive_word"><code>group_directive_word</code></a>, <a href="#pp_define_escaped_formals"><code>pp_define_escaped_formals</code></a>, <a href="#refused_argument_taking_keyword"><code>refused_argument_taking_keyword</code></a>, <a href="#refused_define_list_unclosed"><code>refused_define_list_unclosed</code></a>, <a href="#refused_define"><code>refused_define</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">[&gt;! /\w/]
@@ -3352,7 +3440,7 @@ kw_define := inline_trivia /`define\b/
 <h3 id="kw_undef"><a class="header" href="#kw_undef"><code>kw_undef</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_undef"><code>pp_undef</code></a>, <a href="#group_directive_word"><code>group_directive_word</code></a></li>
+<li>referenced by: <a href="#pp_undef"><code>pp_undef</code></a>, <a href="#group_directive_word"><code>group_directive_word</code></a>, <a href="#refused_argument_taking_keyword"><code>refused_argument_taking_keyword</code></a>, <a href="#refused_undef"><code>refused_undef</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">[&gt;! /\w/]
@@ -3361,7 +3449,7 @@ kw_undef := inline_trivia /`undef\b/
 <h3 id="kw_include"><a class="header" href="#kw_include"><code>kw_include</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_include"><code>pp_include</code></a>, <a href="#group_directive_word"><code>group_directive_word</code></a>, <a href="#mid_line_directive"><code>mid_line_directive</code></a></li>
+<li>referenced by: <a href="#pp_include"><code>pp_include</code></a>, <a href="#group_directive_word"><code>group_directive_word</code></a>, <a href="#mid_line_directive"><code>mid_line_directive</code></a>, <a href="#refused_argument_taking_keyword"><code>refused_argument_taking_keyword</code></a>, <a href="#refused_include_trailing"><code>refused_include_trailing</code></a>, <a href="#refused_include"><code>refused_include</code></a>, <a href="#refused_mid_line_include"><code>refused_mid_line_include</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">[&gt;! /\w/]
@@ -3370,7 +3458,7 @@ kw_include := inline_trivia /`include\b/
 <h3 id="kw_ifdef"><a class="header" href="#kw_ifdef"><code>kw_ifdef</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_if_keyword"><code>pp_if_keyword</code></a>, <a href="#conditional_keyword"><code>conditional_keyword</code></a></li>
+<li>referenced by: <a href="#pp_if_keyword"><code>pp_if_keyword</code></a>, <a href="#conditional_keyword"><code>conditional_keyword</code></a>, <a href="#refused_argument_taking_keyword"><code>refused_argument_taking_keyword</code></a>, <a href="#refused_parenthesized_condition"><code>refused_parenthesized_condition</code></a>, <a href="#refused_condition"><code>refused_condition</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">[&gt;! /\w/]
@@ -3379,7 +3467,7 @@ kw_ifdef := inline_trivia /`ifdef\b/
 <h3 id="kw_ifndef"><a class="header" href="#kw_ifndef"><code>kw_ifndef</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_if_keyword"><code>pp_if_keyword</code></a>, <a href="#conditional_keyword"><code>conditional_keyword</code></a></li>
+<li>referenced by: <a href="#pp_if_keyword"><code>pp_if_keyword</code></a>, <a href="#conditional_keyword"><code>conditional_keyword</code></a>, <a href="#refused_argument_taking_keyword"><code>refused_argument_taking_keyword</code></a>, <a href="#refused_parenthesized_condition"><code>refused_parenthesized_condition</code></a>, <a href="#refused_condition"><code>refused_condition</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">[&gt;! /\w/]
@@ -3388,7 +3476,7 @@ kw_ifndef := inline_trivia /`ifndef\b/
 <h3 id="kw_elsif"><a class="header" href="#kw_elsif"><code>kw_elsif</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_elsif_branch"><code>pp_elsif_branch</code></a>, <a href="#conditional_keyword"><code>conditional_keyword</code></a></li>
+<li>referenced by: <a href="#pp_elsif_branch"><code>pp_elsif_branch</code></a>, <a href="#conditional_keyword"><code>conditional_keyword</code></a>, <a href="#refused_argument_taking_keyword"><code>refused_argument_taking_keyword</code></a>, <a href="#refused_parenthesized_condition"><code>refused_parenthesized_condition</code></a>, <a href="#refused_orphan_conditional"><code>refused_orphan_conditional</code></a>, <a href="#refused_elsif_condition"><code>refused_elsif_condition</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">[&gt;! /\w/]
@@ -3397,7 +3485,7 @@ kw_elsif := inline_trivia /`elsif\b/
 <h3 id="kw_else"><a class="header" href="#kw_else"><code>kw_else</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_else_branch"><code>pp_else_branch</code></a>, <a href="#conditional_keyword"><code>conditional_keyword</code></a></li>
+<li>referenced by: <a href="#pp_else_branch"><code>pp_else_branch</code></a>, <a href="#conditional_keyword"><code>conditional_keyword</code></a>, <a href="#refused_orphan_conditional"><code>refused_orphan_conditional</code></a>, <a href="#refused_second_else"><code>refused_second_else</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">[&gt;! /\w/]
@@ -3406,7 +3494,7 @@ kw_else := inline_trivia /`else\b/
 <h3 id="kw_endif"><a class="header" href="#kw_endif"><code>kw_endif</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_endif"><code>pp_endif</code></a>, <a href="#conditional_keyword"><code>conditional_keyword</code></a></li>
+<li>referenced by: <a href="#pp_endif"><code>pp_endif</code></a>, <a href="#conditional_keyword"><code>conditional_keyword</code></a>, <a href="#refused_orphan_conditional"><code>refused_orphan_conditional</code></a>, <a href="#refused_conditional_end"><code>refused_conditional_end</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">[&gt;! /\w/]
@@ -3415,7 +3503,7 @@ kw_endif := inline_trivia /`endif\b/
 <h3 id="kw_timescale"><a class="header" href="#kw_timescale"><code>kw_timescale</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_timescale"><code>pp_timescale</code></a>, <a href="#group_directive_word"><code>group_directive_word</code></a></li>
+<li>referenced by: <a href="#pp_timescale"><code>pp_timescale</code></a>, <a href="#group_directive_word"><code>group_directive_word</code></a>, <a href="#refused_argument_taking_keyword"><code>refused_argument_taking_keyword</code></a>, <a href="#refused_timescale"><code>refused_timescale</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">[&gt;! /\w/]
@@ -3424,7 +3512,7 @@ kw_timescale := inline_trivia /`timescale\b/
 <h3 id="kw_default_nettype"><a class="header" href="#kw_default_nettype"><code>kw_default_nettype</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_default_nettype"><code>pp_default_nettype</code></a>, <a href="#group_directive_word"><code>group_directive_word</code></a></li>
+<li>referenced by: <a href="#pp_default_nettype"><code>pp_default_nettype</code></a>, <a href="#group_directive_word"><code>group_directive_word</code></a>, <a href="#refused_argument_taking_keyword"><code>refused_argument_taking_keyword</code></a>, <a href="#refused_default_nettype"><code>refused_default_nettype</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">[&gt;! /\w/]
@@ -3470,7 +3558,7 @@ kw_undefineall := inline_trivia /`undefineall\b/
 <h3 id="kw_unconnected_drive"><a class="header" href="#kw_unconnected_drive"><code>kw_unconnected_drive</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_unconnected_drive"><code>pp_unconnected_drive</code></a>, <a href="#group_directive_word"><code>group_directive_word</code></a></li>
+<li>referenced by: <a href="#pp_unconnected_drive"><code>pp_unconnected_drive</code></a>, <a href="#group_directive_word"><code>group_directive_word</code></a>, <a href="#refused_argument_taking_keyword"><code>refused_argument_taking_keyword</code></a>, <a href="#refused_unconnected_drive"><code>refused_unconnected_drive</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">[&gt;! /\w/]
@@ -3488,7 +3576,7 @@ kw_nounconnected_drive := inline_trivia /`nounconnected_drive\b/
 <h3 id="kw_pragma"><a class="header" href="#kw_pragma"><code>kw_pragma</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_pragma"><code>pp_pragma</code></a>, <a href="#group_directive_word"><code>group_directive_word</code></a></li>
+<li>referenced by: <a href="#pp_pragma"><code>pp_pragma</code></a>, <a href="#group_directive_word"><code>group_directive_word</code></a>, <a href="#refused_argument_taking_keyword"><code>refused_argument_taking_keyword</code></a>, <a href="#refused_pragma"><code>refused_pragma</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">[&gt;! /\w/]
@@ -3506,7 +3594,7 @@ kw_line := line_space /`line\b/
 <h3 id="kw_line_word"><a class="header" href="#kw_line_word"><code>kw_line_word</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#group_directive_word"><code>group_directive_word</code></a>, <a href="#mid_line_directive"><code>mid_line_directive</code></a></li>
+<li>referenced by: <a href="#group_directive_word"><code>group_directive_word</code></a>, <a href="#mid_line_directive"><code>mid_line_directive</code></a>, <a href="#refused_argument_taking_keyword"><code>refused_argument_taking_keyword</code></a>, <a href="#refused_line"><code>refused_line</code></a>, <a href="#refused_mid_line_line"><code>refused_mid_line_line</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">[&gt;! /\w/]
@@ -3515,7 +3603,7 @@ kw_line_word := inline_trivia /`line\b/
 <h3 id="kw_begin_keywords"><a class="header" href="#kw_begin_keywords"><code>kw_begin_keywords</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_begin_keywords"><code>pp_begin_keywords</code></a>, <a href="#group_directive_word"><code>group_directive_word</code></a></li>
+<li>referenced by: <a href="#pp_begin_keywords"><code>pp_begin_keywords</code></a>, <a href="#group_directive_word"><code>group_directive_word</code></a>, <a href="#refused_argument_taking_keyword"><code>refused_argument_taking_keyword</code></a>, <a href="#refused_begin_keywords_unknown"><code>refused_begin_keywords_unknown</code></a>, <a href="#refused_begin_keywords_edition"><code>refused_begin_keywords_edition</code></a>, <a href="#refused_begin_keywords"><code>refused_begin_keywords</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">[&gt;! /\w/]
@@ -3663,7 +3751,7 @@ pp_group_item := pp_item
 <h3 id="end_of_input"><a class="header" href="#end_of_input"><code>end_of_input</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#line_end"><code>line_end</code></a>, <a href="#pp_unterminated_layout"><code>pp_unterminated_layout</code></a>, <a href="#text_run_end"><code>text_run_end</code></a>, <a href="#define_end"><code>define_end</code></a></li>
+<li>referenced by: <a href="#line_end"><code>line_end</code></a>, <a href="#pp_unterminated_layout"><code>pp_unterminated_layout</code></a>, <a href="#text_run_end"><code>text_run_end</code></a>, <a href="#define_end"><code>define_end</code></a>, <a href="#refused_conditional_eof"><code>refused_conditional_eof</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">end_of_input := /\z/
@@ -3671,7 +3759,7 @@ pp_group_item := pp_item
 <h3 id="text_run"><a class="header" href="#text_run"><code>text_run</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#non_directive_text"><code>non_directive_text</code></a></li>
+<li>referenced by: <a href="#non_directive_text"><code>non_directive_text</code></a>, <a href="#refused_mid_line_include"><code>refused_mid_line_include</code></a>, <a href="#refused_mid_line_line"><code>refused_mid_line_line</code></a></li>
 <li>emits: a typed shape (return_scalar)</li>
 </ul>
 <pre><code class="language-ebnf">text_run := text_run_head text_lexeme* -&gt; $text
@@ -3693,7 +3781,7 @@ pp_group_item := pp_item
 <h3 id="text_lexeme"><a class="header" href="#text_lexeme"><code>text_lexeme</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#group_lexeme"><code>group_lexeme</code></a>, <a href="#text_run"><code>text_run</code></a></li>
+<li>referenced by: <a href="#group_lexeme"><code>group_lexeme</code></a>, <a href="#text_run"><code>text_run</code></a>, <a href="#refused_string_open"><code>refused_string_open</code></a>, <a href="#refused_backtick_text"><code>refused_backtick_text</code></a>, <a href="#refused_lone_carriage_return"><code>refused_lone_carriage_return</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">text_lexeme := text_block_comment
@@ -3877,7 +3965,118 @@ p_slash := p_layout /\//
 <li>referenced by: <a href="#pp_timescale"><code>pp_timescale</code></a>, <a href="#timescale_value"><code>timescale_value</code></a>, <a href="#nettype_param"><code>nettype_param</code></a>, <a href="#drive_param"><code>drive_param</code></a>, <a href="#version_param"><code>version_param</code></a>, <a href="#undef_name"><code>undef_name</code></a>, <a href="#condition_name"><code>condition_name</code></a>, <a href="#ifdef_primary"><code>ifdef_primary</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">p_macro_usage := !p_directive_word p_bt_identifier macro_usage_arguments? -&gt; {kind: "macro_usage", name: $2, arguments: $3}
+<pre><code class="language-ebnf">p_macro_usage := !p_directive_word p_bt_identifier p_macro_usage_arguments? -&gt; {kind: "macro_usage", name: $2, arguments: $3}
+</code></pre>
+<h3 id="p_macro_usage_arguments"><a class="header" href="#p_macro_usage_arguments"><code>p_macro_usage_arguments</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#p_macro_usage"><code>p_macro_usage</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@branch_policy: ordered
+p_macro_usage_arguments := macro_usage_arguments_lines
+                        | macro_usage_arguments
+</code></pre>
+<h3 id="macro_usage_arguments_lines"><a class="header" href="#macro_usage_arguments_lines"><code>macro_usage_arguments_lines</code></a></h3>
+<ul>
+<li>live under: <code>verilog_2005</code>, <code>sv_2017</code> only</li>
+<li>referenced by: <a href="#p_macro_usage_arguments"><code>p_macro_usage_arguments</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
+macro_usage_arguments_lines := lparen macro_argument_line_atom* rparen -&gt; $text
+</code></pre>
+<h3 id="macro_argument_line_atom"><a class="header" href="#macro_argument_line_atom"><code>macro_argument_line_atom</code></a></h3>
+<ul>
+<li>live under: <code>verilog_2005</code>, <code>sv_2017</code> only</li>
+<li>referenced by: <a href="#macro_usage_arguments_lines"><code>macro_usage_arguments_lines</code></a>, <a href="#macro_argument_group_lines"><code>macro_argument_group_lines</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_line_atom := macro_argument_text
+                         | macro_argument_group_lines
+                         | macro_argument_square_lines
+                         | macro_argument_curly_lines
+                         | macro_argument_lexeme
+                         | macro_argument_line_comment
+                         | macro_argument_line_break
+                         | macro_argument_stray
+</code></pre>
+<h3 id="macro_argument_group_lines"><a class="header" href="#macro_argument_group_lines"><code>macro_argument_group_lines</code></a></h3>
+<ul>
+<li>live under: <code>verilog_2005</code>, <code>sv_2017</code> only</li>
+<li>referenced by: <a href="#macro_argument_line_atom"><code>macro_argument_line_atom</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_group_lines := lparen macro_argument_line_atom* rparen
+</code></pre>
+<h3 id="macro_argument_square_lines"><a class="header" href="#macro_argument_square_lines"><code>macro_argument_square_lines</code></a></h3>
+<ul>
+<li>live under: <code>verilog_2005</code>, <code>sv_2017</code> only</li>
+<li>referenced by: <a href="#macro_argument_line_atom"><code>macro_argument_line_atom</code></a>, <a href="#macro_argument_in_square_lines"><code>macro_argument_in_square_lines</code></a>, <a href="#macro_argument_in_curly_lines"><code>macro_argument_in_curly_lines</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_square_lines := /\[/ macro_argument_in_square_lines* /\]/
+</code></pre>
+<h3 id="macro_argument_curly_lines"><a class="header" href="#macro_argument_curly_lines"><code>macro_argument_curly_lines</code></a></h3>
+<ul>
+<li>live under: <code>verilog_2005</code>, <code>sv_2017</code> only</li>
+<li>referenced by: <a href="#macro_argument_line_atom"><code>macro_argument_line_atom</code></a>, <a href="#macro_argument_in_square_lines"><code>macro_argument_in_square_lines</code></a>, <a href="#macro_argument_in_curly_lines"><code>macro_argument_in_curly_lines</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_curly_lines := /\{/ macro_argument_in_curly_lines* /\}/
+</code></pre>
+<h3 id="macro_argument_in_square_lines"><a class="header" href="#macro_argument_in_square_lines"><code>macro_argument_in_square_lines</code></a></h3>
+<ul>
+<li>live under: <code>verilog_2005</code>, <code>sv_2017</code> only</li>
+<li>referenced by: <a href="#macro_argument_square_lines"><code>macro_argument_square_lines</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_in_square_lines := macro_argument_text
+                               | macro_argument_square_lines
+                               | macro_argument_curly_lines
+                               | macro_argument_lexeme
+                               | macro_argument_line_comment
+                               | macro_argument_line_break
+                               | macro_argument_square_char
+</code></pre>
+<h3 id="macro_argument_in_curly_lines"><a class="header" href="#macro_argument_in_curly_lines"><code>macro_argument_in_curly_lines</code></a></h3>
+<ul>
+<li>live under: <code>verilog_2005</code>, <code>sv_2017</code> only</li>
+<li>referenced by: <a href="#macro_argument_curly_lines"><code>macro_argument_curly_lines</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_in_curly_lines := macro_argument_text
+                              | macro_argument_square_lines
+                              | macro_argument_curly_lines
+                              | macro_argument_lexeme
+                              | macro_argument_line_comment
+                              | macro_argument_line_break
+                              | macro_argument_curly_char
+</code></pre>
+<h3 id="macro_argument_line_break"><a class="header" href="#macro_argument_line_break"><code>macro_argument_line_break</code></a></h3>
+<ul>
+<li>live under: <code>verilog_2005</code>, <code>sv_2017</code> only</li>
+<li>referenced by: <a href="#macro_argument_line_atom"><code>macro_argument_line_atom</code></a>, <a href="#macro_argument_in_square_lines"><code>macro_argument_in_square_lines</code></a>, <a href="#macro_argument_in_curly_lines"><code>macro_argument_in_curly_lines</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_line_break := /\r?\n/
+</code></pre>
+<h3 id="macro_argument_line_comment"><a class="header" href="#macro_argument_line_comment"><code>macro_argument_line_comment</code></a></h3>
+<ul>
+<li>live under: <code>verilog_2005</code>, <code>sv_2017</code> only</li>
+<li>referenced by: <a href="#macro_argument_line_atom"><code>macro_argument_line_atom</code></a>, <a href="#macro_argument_in_square_lines"><code>macro_argument_in_square_lines</code></a>, <a href="#macro_argument_in_curly_lines"><code>macro_argument_in_curly_lines</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
+[&gt;! /\S/, / /, /\t/]
+macro_argument_line_comment := /\/\/[^\r\n]*/
 </code></pre>
 <h3 id="p_directive_word"><a class="header" href="#p_directive_word"><code>p_directive_word</code></a></h3>
 <ul>
@@ -4305,6 +4504,345 @@ macro_block_comment_2023 := /\/\*([^*]|\*+[^*\/])*\*+\//
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">macro_colon := macro_trivia /:/
+</code></pre>
+<h3 id="refused_top_level"><a class="header" href="#refused_top_level"><code>refused_top_level</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "line_not_derived", clause: "this line derives no preprocessor item (IEEE 1800-2017 / 1800-2023 clause 22)" }
+refused_top_level := refused_directive_empty
+                  | refused_parenthesized_condition
+                  | refused_orphan_conditional
+                  | refused_condition
+                  | refused_define_list_unclosed
+                  | refused_define
+                  | refused_undef
+                  | refused_include_trailing
+                  | refused_include
+                  | refused_timescale
+                  | refused_default_nettype
+                  | refused_unconnected_drive
+                  | refused_pragma
+                  | refused_line
+                  | refused_begin_keywords_unknown
+                  | refused_begin_keywords_edition
+                  | refused_begin_keywords
+                  | refused_mid_line_include
+                  | refused_mid_line_line
+                  | refused_lexical
+                  | refused_backtick_text
+                  | refused_lone_carriage_return
+                  | /[^\r\n]+/
+</code></pre>
+<h3 id="refused_directive_empty"><a class="header" href="#refused_directive_empty"><code>refused_directive_empty</code></a></h3>
+<ul>
+<li>live under: <code>sv_2023</code>, <code>sv_2023_tolerant</code> only</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
+@refusal: { code: "directive_no_arguments", clause: "the directive's line carries none of its arguments — IEEE 1800-2023 §22.2: \"Unless specified below as supporting multiple lines, compiler directives shall be all on one line\" (a `define's macro text and a conditional's block of text are the directives so specified); IEEE 1800-2017 and 1364-2005 have no such sentence, and --profile sv_2017 / verilog_2005 read the following line as the directive's" }
+refused_directive_empty := refused_argument_taking_keyword inline_trivia line_comment? line_end
+</code></pre>
+<h3 id="refused_argument_taking_keyword"><a class="header" href="#refused_argument_taking_keyword"><code>refused_argument_taking_keyword</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_directive_empty"><code>refused_directive_empty</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">refused_argument_taking_keyword := kw_ifdef
+                                | kw_ifndef
+                                | kw_elsif
+                                | kw_define
+                                | kw_undef
+                                | kw_include
+                                | kw_line_word
+                                | kw_begin_keywords
+                                | kw_default_nettype
+                                | kw_unconnected_drive
+                                | kw_timescale
+                                | kw_pragma
+</code></pre>
+<h3 id="refused_parenthesized_condition"><a class="header" href="#refused_parenthesized_condition"><code>refused_parenthesized_condition</code></a></h3>
+<ul>
+<li>live under: <code>sv_2017</code>, <code>verilog_2005</code> only</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a>, <a href="#refused_conditional_reason"><code>refused_conditional_reason</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["sv_2017", "verilog_2005"]
+@refusal: { code: "parenthesized_condition", clause: "a parenthesized condition is IEEE 1800-2023 §22.6 syntax (Syntax 22-5: `ifdef_condition ::= text_macro_identifier | ( ifdef_expression )`); under this profile the condition is a text_macro_identifier (IEEE 1800-2017 §22.6 Syntax 22-5; IEEE 1364-2005 §19.4 Syntax 19-4)" }
+refused_parenthesized_condition := (kw_ifdef | kw_ifndef | kw_elsif) inline_trivia /\(/
+</code></pre>
+<h3 id="refused_orphan_conditional"><a class="header" href="#refused_orphan_conditional"><code>refused_orphan_conditional</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "conditional_orphan", clause: "without matching `ifdef/`ifndef" }
+refused_orphan_conditional := kw_elsif
+                           | kw_else
+                           | kw_endif
+</code></pre>
+<h3 id="refused_condition"><a class="header" href="#refused_condition"><code>refused_condition</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "condition_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5: ifdef_condition does not derive this line" }
+refused_condition := (kw_ifdef | kw_ifndef) /[^\r\n]*/
+</code></pre>
+<h3 id="refused_define_list_unclosed"><a class="header" href="#refused_define_list_unclosed"><code>refused_define_list_unclosed</code></a></h3>
+<ul>
+<li>live under: <code>sv_2023</code>, <code>sv_2023_tolerant</code> only</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
+@refusal: { code: "define_list_unclosed", clause: "the formal argument list continues on the next line — IEEE 1800-2023 §22.2: \"Unless specified below as supporting multiple lines, compiler directives shall be all on one line\"; §22.5.1 lets the macro text alone continue, each newline immediately preceded by a backslash; IEEE 1800-2017 has no such sentence, and --profile sv_2017 reads the list to its closing parenthesis, as does --profile sv_2023_tolerant when the list derives (the SystemVerilog family's sixth tolerated spelling, svpp release 1.0.10)" }
+refused_define_list_unclosed := kw_define macro_simple_name formals_open /[^)\r\n]*/ newline
+</code></pre>
+<h3 id="refused_define"><a class="header" href="#refused_define"><code>refused_define</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "define_malformed", clause: "the directive's production (IEEE 1800-2017 / 1800-2023 §22.5.1 (`define)) does not derive this line" }
+refused_define := kw_define /[^\r\n]*/
+</code></pre>
+<h3 id="refused_undef"><a class="header" href="#refused_undef"><code>refused_undef</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "undef_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.5.2 Syntax 22-3: `undef text_macro_identifier" }
+refused_undef := kw_undef /[^\r\n]*/
+</code></pre>
+<h3 id="refused_include_trailing"><a class="header" href="#refused_include_trailing"><code>refused_include_trailing</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "include_trailing_text", clause: "text after the filename — IEEE 1800-2017 / 1800-2023 §22.4: \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
+refused_include_trailing := kw_include include_path inline_trivia /[^ \t\r\n\/][^\r\n]*/
+</code></pre>
+<h3 id="refused_include"><a class="header" href="#refused_include"><code>refused_include</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "include_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.4: `include \"filename\" or `include &lt;filename&gt;, and \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
+refused_include := kw_include /[^\r\n]*/
+</code></pre>
+<h3 id="refused_timescale"><a class="header" href="#refused_timescale"><code>refused_timescale</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "timescale_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.7 Syntax 22-6: `timescale time_unit / time_precision — each an integer 1, 10 or 100 followed by s, ms, us, ns, ps or fs" }
+refused_timescale := kw_timescale /[^\r\n]*/
+</code></pre>
+<h3 id="refused_default_nettype"><a class="header" href="#refused_default_nettype"><code>refused_default_nettype</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "default_nettype_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.8 Syntax 22-7: default_nettype_value ::= wire | tri | tri0 | tri1 | wand | triand | wor | trior | trireg | uwire | none" }
+refused_default_nettype := kw_default_nettype /[^\r\n]*/
+</code></pre>
+<h3 id="refused_unconnected_drive"><a class="header" href="#refused_unconnected_drive"><code>refused_unconnected_drive</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "unconnected_drive_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.9: \"The directive `unconnected_drive takes one of two arguments—pull1 or pull0\"" }
+refused_unconnected_drive := kw_unconnected_drive /[^\r\n]*/
+</code></pre>
+<h3 id="refused_pragma"><a class="header" href="#refused_pragma"><code>refused_pragma</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "pragma_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.11 Syntax 22-8: `pragma pragma_name [ pragma_expression { , pragma_expression } ] — pragma_name ::= simple_identifier" }
+refused_pragma := kw_pragma /[^\r\n]*/
+</code></pre>
+<h3 id="refused_line"><a class="header" href="#refused_line"><code>refused_line</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "line_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.12 Syntax 22-9: `line number \"filename\" level — the number a positive integer, the filename in double quotes, the level 0, 1 or 2, and nothing else on the line" }
+refused_line := kw_line_word /[^\r\n]*/
+</code></pre>
+<h3 id="refused_begin_keywords_unknown"><a class="header" href="#refused_begin_keywords_unknown"><code>refused_begin_keywords_unknown</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "begin_keywords_unknown_specifier", clause: "unrecognized version_specifier — IEEE 1800-2017 / 1800-2023 §22.14: \"It shall be an error if an implementation does not recognize the version_specifier used with the `begin_keywords directive\"" }
+refused_begin_keywords_unknown := kw_begin_keywords inline_trivia !refused_known_specifier /"[^"\r\n]*"/ /[^\r\n]*/
+</code></pre>
+<h3 id="refused_known_specifier"><a class="header" href="#refused_known_specifier"><code>refused_known_specifier</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_begin_keywords_unknown"><code>refused_begin_keywords_unknown</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">refused_known_specifier := /"(?:1364-1995|1364-2001|1364-2001-noconfig|1364-2005|1800-2005|1800-2009|1800-2012|1800-2017|1800-2023)"/
+</code></pre>
+<h3 id="refused_begin_keywords_edition"><a class="header" href="#refused_begin_keywords_edition"><code>refused_begin_keywords_edition</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "begin_keywords_edition", clause: "this version_specifier is not one this edition's Syntax 22-10 lists (IEEE 1800-2017 §22.14; IEEE 1800-2023 §22.14 adds 1800-2023)" }
+refused_begin_keywords_edition := kw_begin_keywords inline_trivia /"[^"\r\n]*"/ inline_trivia line_comment? line_end
+</code></pre>
+<h3 id="refused_begin_keywords"><a class="header" href="#refused_begin_keywords"><code>refused_begin_keywords</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "begin_keywords_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.14 Syntax 22-10: `begin_keywords \"version_specifier\" and nothing else on the line" }
+refused_begin_keywords := kw_begin_keywords /[^\r\n]*/
+</code></pre>
+<h3 id="refused_lexical"><a class="header" href="#refused_lexical"><code>refused_lexical</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a>, <a href="#refused_conditional_reason"><code>refused_conditional_reason</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">refused_lexical := refused_block_comment_open
+                | refused_triple_string_open
+                | refused_string_open
+</code></pre>
+<h3 id="refused_block_comment_open"><a class="header" href="#refused_block_comment_open"><code>refused_block_comment_open</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_lexical"><code>refused_lexical</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "block_comment_unterminated", clause: "an unterminated block comment reaches the end of the file — IEEE 1800-2017 / 1800-2023 §5.4: \"A block comment shall start with /* and end with */\"" }
+refused_block_comment_open := /[^\r\n\/"]*/ /\/\*(?:[^*]|\*+[^*\/])*\**\z/
+</code></pre>
+<h3 id="refused_triple_string_open"><a class="header" href="#refused_triple_string_open"><code>refused_triple_string_open</code></a></h3>
+<ul>
+<li>live under: <code>sv_2023</code>, <code>sv_2023_tolerant</code> only</li>
+<li>referenced by: <a href="#refused_lexical"><code>refused_lexical</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
+@refusal: { code: "triple_string_unterminated", clause: "an unterminated triple-quoted string literal reaches the end of the file — IEEE 1800-2023 §5.9 Syntax 5-3: triple_quoted_string ::= \"\"\" { triple_quoted_string_item | string_escape_seq } \"\"\"" }
+refused_triple_string_open := /[^\r\n\/"]*/ /"""(?:[^"]|"[^"]|""[^"])*"?"?\z/
+</code></pre>
+<h3 id="refused_string_open"><a class="header" href="#refused_string_open"><code>refused_string_open</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_lexical"><code>refused_lexical</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "string_unterminated", clause: "an unterminated string literal — IEEE 1800-2017 / 1800-2023 §5.9: \"A string literal shall be contained in a single line unless the newline character is immediately preceded by a \\ (backslash)\"; §22.6: a group of lines the compiler ignores \"shall still follow the SystemVerilog lexical conventions\"" }
+refused_string_open := text_lexeme* /"(?:[^"\\\r\n]|\\[^\r\n])*/ line_end
+</code></pre>
+<h3 id="refused_mid_line_include"><a class="header" href="#refused_mid_line_include"><code>refused_mid_line_include</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "include_mid_line", clause: "IEEE 1800-2017 / 1800-2023 §22.4: \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
+refused_mid_line_include := text_run kw_include
+</code></pre>
+<h3 id="refused_mid_line_line"><a class="header" href="#refused_mid_line_line"><code>refused_mid_line_line</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "line_mid_line", clause: "IEEE 1800-2017 / 1800-2023 §22.12: only white space may appear on the same line as the `line compiler directive" }
+refused_mid_line_line := text_run kw_line_word
+</code></pre>
+<h3 id="refused_backtick_text"><a class="header" href="#refused_backtick_text"><code>refused_backtick_text</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "backtick_outside_macro", clause: "a grave accent introduces a compiler directive or a text macro usage (IEEE 1800-2017 / 1800-2023 §22.2), and `\" and `` belong to macro text (§22.5.1)" }
+refused_backtick_text := text_lexeme* /`/
+</code></pre>
+<h3 id="refused_lone_carriage_return"><a class="header" href="#refused_lone_carriage_return"><code>refused_lone_carriage_return</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "lone_carriage_return", clause: "a lone carriage return ends no line: this grammar's line end is a newline, optionally after a carriage return" }
+refused_lone_carriage_return := text_lexeme* /\r/ !/\n/
+</code></pre>
+<h3 id="refused_conditional_end"><a class="header" href="#refused_conditional_end"><code>refused_conditional_end</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#pp_conditional"><code>pp_conditional</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "conditional_end_expected", clause: "a conditional's block of text ends at `elsif, `else or `endif (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5)" }
+refused_conditional_end := !kw_endif refused_conditional_reason
+</code></pre>
+<h3 id="refused_conditional_reason"><a class="header" href="#refused_conditional_reason"><code>refused_conditional_reason</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_conditional_end"><code>refused_conditional_end</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">refused_conditional_reason := refused_conditional_eof
+                           | refused_parenthesized_condition
+                           | refused_second_else
+                           | refused_elsif_condition
+                           | refused_lexical
+                           | /[^\r\n]+/
+</code></pre>
+<h3 id="refused_conditional_eof"><a class="header" href="#refused_conditional_eof"><code>refused_conditional_eof</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_conditional_reason"><code>refused_conditional_reason</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "conditional_unterminated", clause: "unterminated conditional block" }
+refused_conditional_eof := inline_trivia end_of_input
+</code></pre>
+<h3 id="refused_second_else"><a class="header" href="#refused_second_else"><code>refused_second_else</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_conditional_reason"><code>refused_conditional_reason</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "conditional_second_else", clause: "a conditional has one `else, and it comes last (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5)" }
+refused_second_else := kw_else
+</code></pre>
+<h3 id="refused_elsif_condition"><a class="header" href="#refused_elsif_condition"><code>refused_elsif_condition</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#refused_conditional_reason"><code>refused_conditional_reason</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@refusal: { code: "elsif_malformed", clause: "this `elsif follows the `else, or its condition does not derive (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5)" }
+refused_elsif_condition := kw_elsif /[^\r\n]*/
 </code></pre>
 <!-- END DERIVED -->
 <div style="break-before: page; page-break-before: always;"></div>
@@ -5345,6 +5883,13 @@ walk(root["items"])
 </tbody>
 </table>
 </div>
+<h2 id="asking-the-parser-which-clause"><a class="header" href="#asking-the-parser-which-clause">Asking the parser which clause</a></h2>
+<p>Since <code>1.0.12</code> the parser says which of these it is. <code>--parse</code> gives the verdict; <code>--read-refusal</code> reads the input once more with the grammar’s refusal rules live:</p>
+<pre><code class="language-bash">printf '`timescale frump\n' &gt; bad.sv
+rust/target/release/parseability_probe --read-refusal systemverilog_preprocessor bad.sv --profile sv_2017
+# -&gt; GRAMMAR-REFUSAL: grammar='systemverilog_preprocessor' code='timescale_malformed' rule='refused_timescale' start=0 end=16 clause="IEEE 1800-2017 / 1800-2023 §22.7 Syntax 22-6: `timescale time_unit / time_precision — each an integer 1, 10 or 100 followed by s, ms, us, ns, ps or fs"
+</code></pre>
+<p>A file the parser accepts is not this command’s input: read the verdict first. The whole list of codes is <a href="#family-refusals-release-1012">the refusals</a>.</p>
 <h2 id="why-this-example"><a class="header" href="#why-this-example">Why this example</a></h2>
 <p>It is the smallest file that crosses every change <code>1.0.8</code> made: three of the seven new directive kinds, a define that
 spans two lines with a string literal holding backticks, a macro-usage line, and a macro-valued include path. If your
@@ -5485,7 +6030,7 @@ walk(json.load(open("groups.json"))["content"]["Json"]["items"])
 <tr><th>Schema version</th><th>First parser release</th><th>Notable changes</th></tr>
 </thead>
 <tbody>
-<tr><td>8</td><td>1.0.11</td><td><strong>The carrier holds the bytes it dropped, the file’s end belongs to the grammar, and a macro default closes where §22.5.1 says (<code>SV-CORPUS-GRAD.13c.2v.22</code>; ledger <code>SVPP-0017</code> – <code>SVPP-0021</code>).</strong> Additive: <code>end</code> on a text run, a <code>malformed_directive</code> and a <code>define</code> (the terminator as a string); <code>body</code> on <code>blank_line</code>, <code>celldefine</code>, <code>endcelldefine</code> and on the nine fragment kinds and four default-atom kinds that had none (<code>[trivia, spelling]</code>); <code>text</code> on <code>blank</code>; <code>open</code> / <code>close</code> on <code>paren_group</code>; the default-atom kinds <code>square_group</code> and <code>curly_group</code>. Changed without losing a byte: an <code>inline_trivia</code> slot holds one string where it held several (<code>[" ", "/* c */", " "]</code> is now <code>[" /* c */ "]</code>; join it, as the list always promised); a file whose last bytes are layout with no newline gains a final <code>blank_line</code>. Verdicts: <code>`undef</code> and the <code>`ifdef</code> family accept an escaped name; a default may hold a comma or <code>)</code> inside a matched pair or an escaped identifier; <code>`define W(a = x[1) ]</code> is refused, its <code>)</code> the pair’s.</td></tr>
+<tr><td>8 (unchanged by <code>1.0.12</code>)</td><td>1.0.11</td><td><strong>The carrier holds the bytes it dropped, the file’s end belongs to the grammar, and a macro default closes where §22.5.1 says (<code>SV-CORPUS-GRAD.13c.2v.22</code>; ledger <code>SVPP-0017</code> – <code>SVPP-0021</code>).</strong> Additive: <code>end</code> on a text run, a <code>malformed_directive</code> and a <code>define</code> (the terminator as a string); <code>body</code> on <code>blank_line</code>, <code>celldefine</code>, <code>endcelldefine</code> and on the nine fragment kinds and four default-atom kinds that had none (<code>[trivia, spelling]</code>); <code>text</code> on <code>blank</code>; <code>open</code> / <code>close</code> on <code>paren_group</code>; the default-atom kinds <code>square_group</code> and <code>curly_group</code>. Changed without losing a byte: an <code>inline_trivia</code> slot holds one string where it held several (<code>[" ", "/* c */", " "]</code> is now <code>[" /* c */ "]</code>; join it, as the list always promised); a file whose last bytes are layout with no newline gains a final <code>blank_line</code>. Verdicts: <code>`undef</code> and the <code>`ifdef</code> family accept an escaped name; a default may hold a comma or <code>)</code> inside a matched pair or an escaped identifier; <code>`define W(a = x[1) ]</code> is refused, its <code>)</code> the pair’s.</td></tr>
 <tr><td>7</td><td>1.0.9</td><td><strong>Per-edition profiles (<code>sv_2017</code> default, <code>sv_2023</code>, <code>sv_2023_tolerant</code>, <code>verilog_2005</code>), lexed passthrough text, directives anywhere on a line, and five corrected trees (<code>SV-CORPUS-GRAD.13c.2v.8</code> – <code>.14</code>; ledger <code>SVPP-0010</code> – <code>SVPP-0014</code>; breaking for conditionals and macro text).</strong> An <code>`elsif</code> branch is <code>{macro, tail, items}</code> (was <code>{condition: {atoms}}</code>); a conditional’s <code>tail</code> holds only a trailing comment, any other text being the group’s first item; a group line that does not parse is a <code>malformed_directive</code> item; a condition may be a macro usage or (under <code>sv_2023</code>) an expression tree; a directive in macro text is a <code>directive</code> fragment; a formal list never falls back to an object-like define; a formal default’s <code>text</code> atom carries a comment it opens with in its text (<code>[[], "/*c*/ 1"]</code>, was the comment in its layout — <code>.13c.2v.16</code>, so a default that is only a comment parses); a macro usage’s <code>arguments</code> span is lexed per §22.5.1 (<code>SVPP-0015</code>). See <a href="#editions-and-profiles">Editions and Profiles</a> and the <a href="#changelog-index">Changelog Index</a>.</td></tr>
 <tr><td>6</td><td>1.0.8</td><td><strong>Every IEEE 1800 clause-22 directive, a line that opens with a macro usage, and three corrected trees (<code>SV-CORPUS-GRAD.13c.2v.1</code> – <code>.7</code>, ledger <code>SVPP-0005</code> – <code>SVPP-0009</code>; breaking for the corrected classes).</strong> Found by the first corpus reading of this parser: the generated parser refused 4,477 of the 16,336 SystemVerilog corpus files at <code>1.0.7</code>. <strong>New <code>pp_item</code> kinds</strong> (<code>resetall</code>, <code>undefineall</code>, <code>unconnected_drive</code>, <code>nounconnected_drive</code>, <code>pragma</code>, <code>line</code>, <code>begin_keywords</code>, <code>end_keywords</code>), a third <code>include_path</code> kind (<code>macro</code>), two <code>macro_body_fragment</code> kinds (<code>line_continuation</code>, <code>escaped_quote</code>); a passthrough line may open with a macro usage. <strong>Changed trees:</strong> a backslash-continued define body is one define (was cut at its first line, the rest a stray passthrough item); <code>`define M (x) y</code> is object-like (was function-like); a plain string literal and a <code>//</code> comment are each ONE text fragment of macro text (were split at <code>(</code> <code>)</code> <code>,</code> <code>?</code> <code>:</code>); a quoted comma in a default no longer breaks the formals; <code>`include "a.sv" x</code> is refused (was accepted). Branch indices of <code>pp_item</code> and <code>macro_body_fragment</code> shift (dispatch on <code>kind</code>, never on the index). Annotation inventory <code>68 → 100</code>, distinct rules <code>31 → 46</code>.</td></tr>
 <tr><td>5</td><td>1.0.7</td><td><strong><code>SVPP-0004</code> macro-default balanced-parentheses correction (breaking for the two buggy shapes).</strong> A default on the LAST formal (<code> `define M(a=x) y</code>) parsed to <code>formals: []</code> with the <code>(…)</code> routed into the body; now structured formals, and a parenthesized default is one <code>{kind: "paren_group", atoms}</code> atom.</td></tr>
@@ -5598,7 +6143,7 @@ rejections, because an accepted file never reaches the disposition table. Two we
 Measuring it needs an answer key that says which files must be refused: the next release joins the SystemVerilog answer key’s
 <code>must_reject</code> and <code>deferred:svpp_owned</code> rows to this parser’s verdict.</p>
 <h2 id="parser-release-version"><a class="header" href="#parser-release-version">Parser release version</a></h2>
-<p>The parser library’s release identity, currently <code>1.0.11</code>. Bumped on every functional change to the parser, including bug fixes, performance work, and grammar changes. It moves independently of the schema version: a release can carry the same schema version as the previous one (no shape change) or a bumped one (shape changed) — the <code>1.0.2</code> <code>SVPP-0001</code> fix carries schema <code>2</code>, the <code>1.0.3</code> POST-SV-AUDIT <code>macro_formals</code> Category-A fix carries schema <code>3</code>, <code>1.0.5</code> (<code>condition_text -&gt; $text</code>) carries schema <code>4</code>, the <code>1.0.6</code> <code>SVPP-0003</code> acceptance fix keeps schema <code>4</code>, the <code>1.0.7</code> <code>SVPP-0004</code> macro-default correction carries schema <code>5</code>, <code>1.0.8</code> (every IEEE 1800 clause-22 directive) carries schema <code>6</code>, <code>1.0.9</code> (per-edition profiles, lexed passthrough text) carries schema <code>7</code>, and <code>1.0.10</code> (the tolerated multi-line formal list under <code>sv_2023_tolerant</code>) keeps schema <code>7</code>. Recorded in <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity”. See <a href="#schema-versioning">Schema Versioning</a>.</p>
+<p>The parser library’s release identity, currently <code>1.0.12</code>. Bumped on every functional change to the parser, including bug fixes, performance work, and grammar changes. It moves independently of the schema version: a release can carry the same schema version as the previous one (no shape change) or a bumped one (shape changed) — the <code>1.0.2</code> <code>SVPP-0001</code> fix carries schema <code>2</code>, the <code>1.0.3</code> POST-SV-AUDIT <code>macro_formals</code> Category-A fix carries schema <code>3</code>, <code>1.0.5</code> (<code>condition_text -&gt; $text</code>) carries schema <code>4</code>, the <code>1.0.6</code> <code>SVPP-0003</code> acceptance fix keeps schema <code>4</code>, the <code>1.0.7</code> <code>SVPP-0004</code> macro-default correction carries schema <code>5</code>, <code>1.0.8</code> (every IEEE 1800 clause-22 directive) carries schema <code>6</code>, <code>1.0.9</code> (per-edition profiles, lexed passthrough text) carries schema <code>7</code>, and <code>1.0.10</code> (the tolerated multi-line formal list under <code>sv_2023_tolerant</code>) keeps schema <code>7</code>. Recorded in <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity”. See <a href="#schema-versioning">Schema Versioning</a>.</p>
 <h2 id="pp_item-dispatch-2"><a class="header" href="#pp_item-dispatch-2">pp_item dispatch</a></h2>
 <p>The primary top-level dispatcher of the sv_preprocessor AST. <code>pp_item</code> is an <strong>18-branch</strong> <code>kind</code>-tagged shape — <code>"define"</code>, <code>"undef"</code>, <code>"include"</code>, <code>"timescale"</code>, <code>"default_nettype"</code>, <code>"celldefine"</code>, <code>"endcelldefine"</code>, <code>"resetall"</code>, <code>"undefineall"</code>, <code>"unconnected_drive"</code>, <code>"nounconnected_drive"</code>, <code>"pragma"</code>, <code>"line"</code>, <code>"begin_keywords"</code>, <code>"end_keywords"</code>, <code>"conditional"</code>, <code>"non_directive_line"</code>, <code>"blank_line"</code> (10 through <code>1.0.7</code>) — each carrying a <code>body</code> since <code>1.0.11</code> (the <code>"celldefine"</code>, <code>"endcelldefine"</code> and <code>"blank_line"</code> branches had none through <code>1.0.10</code>). Every parse roots at <code>{type: "systemverilog_preprocessor_file", items}</code>. Dispatch on <code>kind</code>; the branch indices shifted in <code>1.0.8</code>. See <a href="#pp_item-dispatch-1">Top-Level Rules</a>.</p>
 <h2 id="profile"><a class="header" href="#profile">Profile</a></h2>
@@ -5707,6 +6252,8 @@ verbosity is set) — the 1.9 MB file under <code>--preprocess --expander tree</
 (<code>ENGINE-UNIVERSAL-SERVICES.121</code>; its first two levers landed 2026-10-27, <code>PGEN-ENGINE-UNIVERSAL-SERVICES-0198</code>: the same bare parse 1.20 s → 0.85 / 0.79 s, the regex looked up by slot instead of by pattern text and a miss that builds no error).</p>
 <h2 id="unterminated-layout"><a class="header" href="#unterminated-layout">Unterminated layout</a></h2>
 <p>White space and comments after the last item of a file, with no newline (<code>pp_unterminated_layout</code>, release <code>1.0.11</code>). They read as a final <code>blank_line</code> whose <code>text</code> holds them: <code>x</code> then a newline then <code>/* tail */</code> is two items. Through <code>1.0.10</code> the engine’s end-of-input skipper took these bytes before its full-consumption check, so they parsed as part of a file and refused as an item. The grammar’s <code>@whitespace_sensitive: { regex_tokens: true, trailing: true }</code> turns that skipper off, so what a file accepts is what its items tile.</p>
+<h2 id="refusal-rule"><a class="header" href="#refusal-rule">Refusal rule</a></h2>
+<p>A rule marked <code>@refusal</code> that names the clause a refused input breaks. It accepts nothing: it runs only in a second pass a consumer asks for after a parse refused, so it cannot move a verdict. Each carries a stable <code>code</code> and a <code>clause</code>. See <a href="#family-refusals-release-1012">the refusals</a>.</p>
 <h2 id="declared-deltas"><a class="header" href="#declared-deltas">Declared deltas</a></h2>
 <p>The shape changes a release states it makes, removed from a tree so a census can read what is left (<code>docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/declared_deltas.py</code>). Release <code>1.0.11</code> moves every tree on purpose, because a text run now carries its terminator, so comparing trees byte for byte reads 100 % movers and says nothing. <code>census.py --declared-deltas</code> compares them with exactly those fields removed. Any other move still counts as a move, which the census’s self-test proves.</p>
 <div style="break-before: page; page-break-before: always;"></div>
@@ -5731,6 +6278,16 @@ verbosity is set) — the 1.9 MB file under <code>--preprocess --expander tree</
 <p>The main SystemVerilog parser’s changelog index is long because its return-annotation campaign landed rule-by-rule across 115 slices, each bumping the schema version and getting its own row. <strong>The sv_preprocessor parser is different: it has a small, line-oriented directive grammar that was typed in a single comprehensive slice — SVPP-Slice-1 — plus a follow-up correctness fix (<code>SVPP-0001</code>, release <code>1.0.2</code> / schema <code>2</code>), a POST-SV-AUDIT Category-A shape correction (<code>macro_formals</code>, release <code>1.0.3</code> / schema <code>3</code>), a schema-neutral macro-comment correctness fix (<code>SVPP-0002</code>, release <code>1.0.4</code>, schema <strong>stays</strong> <code>3</code>), the <code>condition_text -&gt; $text</code> annotation (release <code>1.0.5</code> / schema <code>4</code>, <code>GRAMMAR-WELLFORMED.H.5.1.3.2</code>), and a schema-neutral condition-comment correctness fix (<code>SVPP-0003</code>, release <code>1.0.6</code>, schema <strong>stays</strong> <code>4</code>, <code>GRAMMAR-WELLFORMED.H.5.5</code>), so the sv_preprocessor schema timeline has a short list of entries (<code>SVPP-0002</code>/<code>1.0.4</code> and <code>SVPP-0003</code>/<code>1.0.6</code> are release bumps with no new schema row — schema <code>3</code> spans <code>1.0.3</code>–<code>1.0.4</code>, schema <code>4</code> spans <code>1.0.5</code>–<code>1.0.6</code>).</strong> This is the intended state, not an incomplete index. Subsequent shape-affecting slices, if any, will each add a contract Highlights section, a <a href="#schema-versioning">Schema Versioning</a> row, and an entry below.</p>
 <h2 id="releases-relevant-to-this-book"><a class="header" href="#releases-relevant-to-this-book">Releases relevant to this book</a></h2>
 <p>This book is <strong>live</strong> and tracks current main HEAD. The schema entries below mirror the “Schema Versioning” table in <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code>; the contract is authoritative for the live state. The newest release (<code>1.0.6</code>, <code>SVPP-0003</code>) is schema-neutral — it shares schema <code>4</code> with <code>1.0.5</code> (no new schema row), recorded as the <code>1.0.6</code> addendum to the schema-<code>4</code> entry; <code>1.0.5</code> was the release that bumped the AST-dump schema to <code>4</code>.</p>
+<h3 id="release-1012--a-refused-input-names-its-clause-a-usages-actuals-continue-where-the-edition-allows-the-generator-stops-writing-what-its-parser-refuses-schema-8-unchanged"><a class="header" href="#release-1012--a-refused-input-names-its-clause-a-usages-actuals-continue-where-the-edition-allows-the-generator-stops-writing-what-its-parser-refuses-schema-8-unchanged">Release 1.0.12 — a refused input names its clause, a usage’s actuals continue where the edition allows, the generator stops writing what its parser refuses (schema <code>8</code>, unchanged)</a></h3>
+<p>Landed 2026-11-06 (PGEN-SV-CORPUS-GRAD-0479, leaves <code>SV-CORPUS-GRAD.13c.2v.23</code>, <code>.17</code>, <code>.18</code>; ledger <code>SVPP-0022</code> – <code>SVPP-0024</code>).</p>
+<ul>
+<li><strong>Release:</strong> parser release <code>1.0.12</code>, contract <code>1.0.12</code>. AST-dump schema <code>8</code>. Embedding API <code>2.3.0</code>.</li>
+<li><strong>Refusals name their clause.</strong> 29 <code>@refusal</code> rules, read by <code>--read-refusal</code>, <code>read_grammar_refusal_named</code> and the expander’s tree reader. See <a href="#family-refusals-release-1012">the refusals</a>. No verdict can move: the rules run only in a second pass a consumer asks for.</li>
+<li><strong>A usage’s actuals may continue</strong> onto the next line in a directive’s parameter under <code>sv_2017</code> and <code>verilog_2005</code>: <code>`timescale `T(1ns,⏎1ps)</code> is one usage, its <code>arguments</code> holding the newline. Under 1800-2023 the directive is one line, so that reading stands. <code>`include</code> and <code>`line</code> keep one line in every edition.</li>
+<li><strong>Generation:</strong> a block comment that crosses a line in macro text is its own rule, and the sample it writes reads the same after a <code>//</code> comment. No parse change.</li>
+<li><strong>The corpus:</strong> no file changed verdict in any reading, and no AST moved: 16,248 accepted and 88 refused of 16,336 (<code>sv_2017</code>), 16,241 accepted and 95 refused of 16,336 (<code>sv_2023</code>), 2,887 accepted and 56 refused of 2,943 (<code>verilog_2005</code>). The bank holds 160 cases (100 accept, 60 reject), and all 60 rejects name a clause.</li>
+<li><strong>Open, ordered fixed (<code>SV-CORPUS-GRAD.13c.2v.25</code>):</strong> under <code>verilog_2005</code>, 23 of the 29 refusal clauses cite IEEE 1800 where the rule applied is IEEE 1364-2005 clause 19. The verdict and the code are right; only the citation is wrong.</li>
+</ul>
 <h3 id="release-1011--the-carrier-holds-the-bytes-it-dropped-the-files-end-belongs-to-the-grammar-a-macro-default-closes-where-2251-says-an-escaped-name-is-read-everywhere-ast-dump-schema-8-125-annotations--68-rules"><a class="header" href="#release-1011--the-carrier-holds-the-bytes-it-dropped-the-files-end-belongs-to-the-grammar-a-macro-default-closes-where-2251-says-an-escaped-name-is-read-everywhere-ast-dump-schema-8-125-annotations--68-rules">Release 1.0.11 — the carrier holds the bytes it dropped, the file’s end belongs to the grammar, a macro default closes where §22.5.1 says, an escaped name is read everywhere (AST-dump schema <code>8</code>; 125 annotations / 68 rules)</a></h3>
 <p>Landed 2026-11-05 (PGEN-SV-CORPUS-GRAD-0478, leaf <code>SV-CORPUS-GRAD.13c.2v.22</code>; ledger <code>SVPP-0017</code> – <code>SVPP-0021</code>).</p>
 <ul>
@@ -5742,7 +6299,7 @@ verbosity is set) — the 1.9 MB file under <code>--preprocess --expander tree</
 <li><strong>Cheaper.</strong> <code>inline_trivia</code> and <code>directive_keyword</code> are one regex each. Rule entries on <code>uvm_component.svh</code>: 1,245,191 → 590,769. The clock: <code>uvm_pkg_all_v2020_3_1_dpi.svh</code> (1.9 MB) 0.63 s → 0.37 s of CPU (median of 7, −41 %); <code>uvm_component.svh</code> 0.03 s → 0.01 s, at the timer’s 10 ms; the control path, the SystemVerilog parser whose bytes did not move, 4.17 s → 4.14 s; load about 3.7, the two probes alternating.</li>
 <li><strong>What generation writes (no parse change).</strong> <code>@sample</code> on six character rules of a macro’s actuals and defaults: generation writes a closer or a parenthesis there, so it no longer writes a stray <code>{</code> and a later stray <code>}</code> that the parser reads as a pair. See <em>Generation sample</em> in the <a href="#glossary">Glossary</a>.</li>
 <li><strong>The corpus:</strong> no file changed verdict in any reading: 16,248 accepted and 88 refused of 16,336 (<code>sv_2017</code>), 16,241 accepted and 95 refused of 16,336 (<code>sv_2023</code>), 2,887 accepted and 56 refused of 2,943 (<code>verilog_2005</code>).</li>
-<li><strong>Not in this release:</strong> a top-level malformed directive naming its clause (<code>SV-CORPUS-GRAD.13c.2v.23</code>). Read as first written it would make the parser accept what it refuses today, so it keeps the verdict and takes a neutral grammar directive instead.</li>
+<li><strong>Not in this release (<code>1.0.12</code> closed it):</strong> a top-level malformed directive naming its clause (<code>SV-CORPUS-GRAD.13c.2v.23</code>). Read as first written it would make the parser accept what it refuses today, so it keeps the verdict and takes a neutral grammar directive instead.</li>
 </ul>
 <h3 id="release-1010--the-systemverilog-familys-sixth-tolerated-spelling-under-sv_2023_tolerant-alone-ast-dump-schema-7-unchanged-112-annotations--60-rules"><a class="header" href="#release-1010--the-systemverilog-familys-sixth-tolerated-spelling-under-sv_2023_tolerant-alone-ast-dump-schema-7-unchanged-112-annotations--60-rules">Release 1.0.10 — the SystemVerilog family’s sixth tolerated spelling, under <code>sv_2023_tolerant</code> alone (AST-dump schema <code>7</code> unchanged; 112 annotations / 60 rules)</a></h3>
 <p>Landed 2026-11-04 (PGEN-SV-CORPUS-GRAD-0476, leaf <code>SV-CORPUS-GRAD.13c.2v.22</code>; decided 2026-10-26 by a call the director delegated —

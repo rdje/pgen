@@ -1183,6 +1183,7 @@ Primary files:
 - `rust/src/lib.rs`
 
 Role:
+- **The refusal read (`SV-CORPUS-GRAD.13c.2v.23`, `ENGINE-UNIVERSAL-SERVICES.123`).** `parser_registry::read_grammar_refusal` and `embedding_api::read_grammar_refusal_named` (API `2.3.0`) run the second pass of a grammar with `@refusal` rules. The dispatch names no language: `build.rs` writes `derived_read_refusal`, with one arm for each parser whose file holds `pub fn read_refusal(`, and `parser_registry.rs` holds only the macro the arm calls. A registry row cannot hold this, because only a grammar that declares such a rule emits the method.
 - `parser_registry.rs` centralizes grammar-name dispatch across generated/bootstrap/profile-aware parsers. As of `PARSE-HARNESS.2` it also carries the additive, `#[cfg(has_generated_scratch_parser)]`-gated **`scratch`** slot — the parse-harness approach-3 entry that makes an arbitrary probe grammar (`grammars/scratch/scratch.ebnf`, built by `make focus_scratch`) drivable by the whole `parseability_probe` toolbox; its dispatch uses the generated parser's entry-rule-agnostic `parse_full()` so the registration is stable across arbitrary probe grammars.
 - `embedding_api.rs` exposes a stable, versioned consumer contract with limits, result shapes, and AST-dump modes.
 - `lib.rs` controls feature-gated exposure of the major subsystems.

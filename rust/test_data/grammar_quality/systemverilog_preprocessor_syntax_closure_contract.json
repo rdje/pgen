@@ -3,12 +3,12 @@
     "_verifier": "bash scripts/check_baseline_identity.sh --verify rust/test_data/grammar_quality/systemverilog_preprocessor_syntax_closure_contract.json (doctrine BASELINE-IDENTITY, SV-CORPUS-GRAD.13c.2x.2). DERIVED — re-stamp with --stamp, never hand-edit.",
     "_what_this_proves": "the expectations in this file were RE-DERIVED against the inputs below, at the commit below, by the run named in `confirmed_by`. The enforcer re-hashes those inputs on every run: if one differs, this baseline no longer describes your tree and the honest act is to re-derive, not to quote.",
     "expectations": "confirmed",
-    "confirmed_by": "auto re-stamped by a GREEN systemverilog_preprocessor syntax closure gate run: defined_rule_count=245 reachable_rules=210 unreachable_rules=12 unreachable_branches=21 unreachable_branches_inside_lookahead=11 unreachable_rules_inside_lookahead=12 unresolved_rule_reference_count=0 entry_rule=systemverilog_preprocessor_file stimuli_seed=24001",
-    "verified_at_commit": "54ea18d367ae5683744d9da10f645d571eeb93ad",
+    "confirmed_by": "auto re-stamped by a GREEN systemverilog_preprocessor syntax closure gate run: defined_rule_count=290 reachable_rules=221 unreachable_rules=12 unreachable_branches=21 unreachable_branches_inside_lookahead=11 unreachable_rules_inside_lookahead=12 unresolved_rule_reference_count=0 entry_rule=systemverilog_preprocessor_file stimuli_seed=24001",
+    "verified_at_commit": "60b9dc72e2e6886cc1379f473e3364333351994d",
     "inputs": {
-      "grammars/systemverilog_preprocessor.ebnf": { "kind": "ebnf_raw_ast", "digest": "be49986d8a073ade860e5fcdb9db38341a858661294501411a027dbafb5d6f7b" },
+      "grammars/systemverilog_preprocessor.ebnf": { "kind": "ebnf_raw_ast", "digest": "9474ad416d9f6a37659ae203f9bce0645cb77d44e0085e534b038e426544bb43" },
       "rust/src/ast_pipeline/indirect_lr_elimination.rs": "ebfafdd38fda2371dbcd7211b98bb5b13bfa7f9666678cd5e7d82ca7c1bc48b6",
-      "rust/src/ast_pipeline/stimuli_generator.rs": "7d5b007e67976b327c28ab86ac6e395d256437164dcdda6f1a2c3e4433bb105e"
+      "rust/src/ast_pipeline/stimuli_generator.rs": "7ec08a5bec4279f5f7f23e8e725cd7c518bc45f182f4b8e39745b0417c569023"
     }
   },
   "version": 3,

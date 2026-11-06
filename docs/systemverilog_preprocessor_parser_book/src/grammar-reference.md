@@ -41,16 +41,16 @@ The doctrine and its history are in the leaf `PARSER-BOOK-LOCKSTEP` (`docs/tasks
 | fact | value |
 |---|---|
 | grammar file | [`grammars/systemverilog_preprocessor.ebnf`](https://github.com/rdje/pgen/blob/main/grammars/systemverilog_preprocessor.ebnf) |
-| grammar bytes (sha256) — tier 1 compares this with the file | `7f8d18250daf31c47da300e5e7d15c82cf492830dba14e6366bd8e3beb1d09fc` |
-| raw AST (sha256 of what the code generator reads; comments never reach it) | `be49986d8a073ade860e5fcdb9db38341a858661294501411a027dbafb5d6f7b` |
-| rules | 245 |
+| grammar bytes (sha256) — tier 1 compares this with the file | `eb3bad0a4f4c5e16a55238f4c097a554379385b1ef62f74f08f0abf377597a4d` |
+| raw AST (sha256 of what the code generator reads; comments never reach it) | `9474ad416d9f6a37659ae203f9bce0645cb77d44e0085e534b038e426544bb43` |
+| rules | 290 |
 | first rule | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
 | rules marked `@entry: true` | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
 | `@default_profile` | `sv_2017` |
 | profiles a rule is gated to (`@profiles`) | `sv_2017`, `sv_2023`, `sv_2023_tolerant`, `verilog_2005` |
-| profile-gated rules | 43 |
-| rules with a return annotation (`->`) | 68 |
-| `->` annotations written in the grammar | 125: 101 `return_object`, 3 `return_array`, 21 `return_scalar` (one per `->`; the generator's per-branch inventory lists one entry per alternative an annotation types, so it can count more) |
+| profile-gated rules | 58 |
+| rules with a return annotation (`->`) | 69 |
+| `->` annotations written in the grammar | 126: 101 `return_object`, 3 `return_array`, 22 `return_scalar` (one per `->`; the generator's per-branch inventory lists one entry per alternative an annotation types, so it can count more) |
 | AST `type` / `kind` values the annotations emit | 55 |
 
 ## Profiles
@@ -59,10 +59,10 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 
 | profile | gated rules that list it |
 |---|---:|
-| `sv_2017` (the default) | 20 |
-| `sv_2023` | 30 |
-| `sv_2023_tolerant` | 31 |
-| `verilog_2005` | 11 |
+| `sv_2017` (the default) | 31 |
+| `sv_2023` | 34 |
+| `sv_2023_tolerant` | 35 |
+| `verilog_2005` | 22 |
 
 | gated rule | live only under |
 |---|---|
@@ -78,6 +78,8 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 | [`macro_body_text_2023`](#macro_body_text_2023) | `sv_2023`, `sv_2023_tolerant` |
 | [`macro_text_run_2023`](#macro_text_run_2023) | `sv_2023`, `sv_2023_tolerant` |
 | [`macro_text_chunk_2023`](#macro_text_chunk_2023) | `sv_2023`, `sv_2023_tolerant` |
+| [`macro_text_comment_continued`](#macro_text_comment_continued) | `verilog_2005`, `sv_2017` |
+| [`macro_text_comment_multiline`](#macro_text_comment_multiline) | `sv_2023`, `sv_2023_tolerant` |
 | [`macro_token_paste`](#macro_token_paste) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
 | [`macro_stringize`](#macro_stringize) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
 | [`macro_escaped_quote`](#macro_escaped_quote) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
@@ -92,6 +94,15 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 | [`kw_undefineall`](#kw_undefineall) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
 | [`directive_keyword_word_sv`](#directive_keyword_word_sv) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
 | [`p_layout_multiline`](#p_layout_multiline) | `verilog_2005`, `sv_2017` |
+| [`macro_usage_arguments_lines`](#macro_usage_arguments_lines) | `verilog_2005`, `sv_2017` |
+| [`macro_argument_line_atom`](#macro_argument_line_atom) | `verilog_2005`, `sv_2017` |
+| [`macro_argument_group_lines`](#macro_argument_group_lines) | `verilog_2005`, `sv_2017` |
+| [`macro_argument_square_lines`](#macro_argument_square_lines) | `verilog_2005`, `sv_2017` |
+| [`macro_argument_curly_lines`](#macro_argument_curly_lines) | `verilog_2005`, `sv_2017` |
+| [`macro_argument_in_square_lines`](#macro_argument_in_square_lines) | `verilog_2005`, `sv_2017` |
+| [`macro_argument_in_curly_lines`](#macro_argument_in_curly_lines) | `verilog_2005`, `sv_2017` |
+| [`macro_argument_line_break`](#macro_argument_line_break) | `verilog_2005`, `sv_2017` |
+| [`macro_argument_line_comment`](#macro_argument_line_comment) | `verilog_2005`, `sv_2017` |
 | [`formal_newline`](#formal_newline) | `verilog_2005`, `sv_2017` |
 | [`tolerated_formal_newline`](#tolerated_formal_newline) | `sv_2023_tolerant` |
 | [`p_directive_word_sv`](#p_directive_word_sv) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
@@ -109,6 +120,10 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 | [`macro_directive_word_2005`](#macro_directive_word_2005) | `verilog_2005` |
 | [`macro_block_comment_line`](#macro_block_comment_line) | `verilog_2005`, `sv_2017` |
 | [`macro_block_comment_2023`](#macro_block_comment_2023) | `sv_2023`, `sv_2023_tolerant` |
+| [`refused_directive_empty`](#refused_directive_empty) | `sv_2023`, `sv_2023_tolerant` |
+| [`refused_parenthesized_condition`](#refused_parenthesized_condition) | `sv_2017`, `verilog_2005` |
+| [`refused_define_list_unclosed`](#refused_define_list_unclosed) | `sv_2023`, `sv_2023_tolerant` |
+| [`refused_triple_string_open`](#refused_triple_string_open) | `sv_2023`, `sv_2023_tolerant` |
 
 ## AST shapes: every `type` / `kind` value and the rules that emit it
 
@@ -187,7 +202,7 @@ Each definition below is rendered from the raw AST, so it shows what the code ge
 @profile_alias: { "1364-2005": verilog_2005, "ieee1364-2005": verilog_2005, "ieee_1364_2005": verilog_2005 }
 @default_profile: sv_2017
 @entry: true
-systemverilog_preprocessor_file := pp_item* -> {type: "systemverilog_preprocessor_file", items: $1}
+systemverilog_preprocessor_file := pp_item* refused_top_level? -> {type: "systemverilog_preprocessor_file", items: $1}
 ```
 
 ### `pp_item`
@@ -503,7 +518,7 @@ line_terminator := line_space line_end
 ### `line_end`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_include`](#pp_include), [`pp_pragma`](#pp_pragma), [`line_terminator`](#line_terminator)
+- referenced by: [`pp_include`](#pp_include), [`pp_pragma`](#pp_pragma), [`line_terminator`](#line_terminator), [`refused_directive_empty`](#refused_directive_empty), [`refused_begin_keywords_edition`](#refused_begin_keywords_edition), [`refused_string_open`](#refused_string_open)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -559,7 +574,7 @@ version_specifier_2005 := p_layout /"(?:1364-2005|1364-2001-noconfig|1364-2001|1
 ### `include_path`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_include`](#pp_include)
+- referenced by: [`pp_include`](#pp_include), [`refused_include_trailing`](#refused_include_trailing)
 - emits: a typed shape (return_object)
 
 ```ebnf
@@ -581,7 +596,7 @@ include_macro_usage := !directive_keyword macro_reference macro_usage_arguments?
 ### `macro_usage_arguments`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`include_macro_usage`](#include_macro_usage), [`p_macro_usage`](#p_macro_usage), [`line_macro_usage`](#line_macro_usage)
+- referenced by: [`include_macro_usage`](#include_macro_usage), [`p_macro_usage_arguments`](#p_macro_usage_arguments), [`line_macro_usage`](#line_macro_usage)
 - emits: a typed shape (return_scalar)
 
 ```ebnf
@@ -664,7 +679,7 @@ macro_argument_in_curly := macro_argument_text
 ### `macro_argument_square_char`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_argument_in_square`](#macro_argument_in_square)
+- referenced by: [`macro_argument_in_square`](#macro_argument_in_square), [`macro_argument_in_square_lines`](#macro_argument_in_square_lines)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -675,7 +690,7 @@ macro_argument_square_char := /[(){}]/
 ### `macro_argument_curly_char`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_argument_in_curly`](#macro_argument_in_curly)
+- referenced by: [`macro_argument_in_curly`](#macro_argument_in_curly), [`macro_argument_in_curly_lines`](#macro_argument_in_curly_lines)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -686,7 +701,7 @@ macro_argument_curly_char := /[()\[\]]/
 ### `macro_argument_lexeme`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_argument_atom`](#macro_argument_atom), [`macro_argument_in_square`](#macro_argument_in_square), [`macro_argument_in_curly`](#macro_argument_in_curly)
+- referenced by: [`macro_argument_atom`](#macro_argument_atom), [`macro_argument_in_square`](#macro_argument_in_square), [`macro_argument_in_curly`](#macro_argument_in_curly), [`macro_argument_line_atom`](#macro_argument_line_atom), [`macro_argument_in_square_lines`](#macro_argument_in_square_lines), [`macro_argument_in_curly_lines`](#macro_argument_in_curly_lines)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -699,7 +714,7 @@ macro_argument_lexeme := macro_argument_string
 ### `macro_argument_text`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_argument_atom`](#macro_argument_atom), [`macro_argument_in_square`](#macro_argument_in_square), [`macro_argument_in_curly`](#macro_argument_in_curly)
+- referenced by: [`macro_argument_atom`](#macro_argument_atom), [`macro_argument_in_square`](#macro_argument_in_square), [`macro_argument_in_curly`](#macro_argument_in_curly), [`macro_argument_line_atom`](#macro_argument_line_atom), [`macro_argument_in_square_lines`](#macro_argument_in_square_lines), [`macro_argument_in_curly_lines`](#macro_argument_in_curly_lines)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -741,7 +756,7 @@ macro_argument_slash := /\// !comment_opener_tail
 ### `macro_argument_stray`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_argument_atom`](#macro_argument_atom)
+- referenced by: [`macro_argument_atom`](#macro_argument_atom), [`macro_argument_line_atom`](#macro_argument_line_atom)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -766,7 +781,7 @@ nettype_value := p_nettype_word -> {kind: "identifier", body: $1}
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_conditional := pp_if_branch pp_elsif_branch* pp_else_branch? pp_endif -> {if_branch: $1, elsif_branches: $2, else_branch: $3}
+pp_conditional := pp_if_branch pp_elsif_branch* pp_else_branch? refused_conditional_end? pp_endif -> {if_branch: $1, elsif_branches: $2, else_branch: $3}
 ```
 
 ### `pp_if_keyword`
@@ -1143,7 +1158,7 @@ macro_body_text_line := macro_trivia macro_text_run_line
 
 ```ebnf
 @profiles: ["verilog_2005", "sv_2017"]
-macro_text_run_line := (macro_text_chunk_line | macro_text_slash)+ -> $text
+macro_text_run_line := (macro_text_chunk_line | macro_text_slash) (macro_text_chunk_line | macro_text_comment_continued | macro_text_slash)* -> $text
 ```
 
 ### `macro_text_chunk_line`
@@ -1154,7 +1169,7 @@ macro_text_run_line := (macro_text_chunk_line | macro_text_slash)+ -> $text
 
 ```ebnf
 @profiles: ["verilog_2005", "sv_2017"]
-macro_text_chunk_line := /(?:\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
+macro_text_chunk_line := /(?:\/\*(?:[^*\\\r\n]|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\[^\r\n]))*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
 ```
 
 ### `macro_body_text_2023`
@@ -1176,7 +1191,7 @@ macro_body_text_2023 := macro_trivia macro_text_run_2023
 
 ```ebnf
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-macro_text_run_2023 := (macro_text_chunk_2023 | macro_text_slash)+ -> $text
+macro_text_run_2023 := (macro_text_chunk_2023 | macro_text_slash) (macro_text_chunk_2023 | macro_text_comment_multiline | macro_text_slash)* -> $text
 ```
 
 ### `macro_text_chunk_2023`
@@ -1187,7 +1202,31 @@ macro_text_run_2023 := (macro_text_chunk_2023 | macro_text_slash)+ -> $text
 
 ```ebnf
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-macro_text_chunk_2023 := /(?:\/\*([^*]|\*+[^*\/])*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
+macro_text_chunk_2023 := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
+```
+
+### `macro_text_comment_continued`
+
+- live under: `verilog_2005`, `sv_2017` only
+- referenced by: [`macro_text_run_line`](#macro_text_run_line)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["verilog_2005", "sv_2017"]
+@sample: "/* c \\\n d */"
+macro_text_comment_continued := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\//
+```
+
+### `macro_text_comment_multiline`
+
+- live under: `sv_2023`, `sv_2023_tolerant` only
+- referenced by: [`macro_text_run_2023`](#macro_text_run_2023)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+@sample: "/* c \\\n d */"
+macro_text_comment_multiline := /\/\*([^*]|\*+[^*\/])*\*+\//
 ```
 
 ### `macro_line_continuation`
@@ -1351,7 +1390,7 @@ macro_object_name := macro_name
 ### `macro_simple_name`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_define`](#pp_define), [`macro_name`](#macro_name)
+- referenced by: [`pp_define`](#pp_define), [`macro_name`](#macro_name), [`refused_define_list_unclosed`](#refused_define_list_unclosed)
 - emits: a typed shape (return_array)
 
 ```ebnf
@@ -1478,7 +1517,7 @@ angle_path := directive_trivia /<[^>\r\n]+>/
 ### `inline_trivia`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`non_directive_text`](#non_directive_text), [`directive_comment_tail`](#directive_comment_tail), [`bt_simple_identifier`](#bt_simple_identifier), [`bt_escaped_identifier`](#bt_escaped_identifier), [`newline`](#newline), [`kw_define`](#kw_define), [`kw_undef`](#kw_undef), [`kw_include`](#kw_include), [`kw_ifdef`](#kw_ifdef), [`kw_ifndef`](#kw_ifndef), [`kw_elsif`](#kw_elsif), [`kw_else`](#kw_else), [`kw_endif`](#kw_endif), [`kw_timescale`](#kw_timescale), [`kw_default_nettype`](#kw_default_nettype), [`kw_celldefine`](#kw_celldefine), [`kw_endcelldefine`](#kw_endcelldefine), [`kw_resetall`](#kw_resetall), [`kw_undefineall`](#kw_undefineall), [`kw_unconnected_drive`](#kw_unconnected_drive), [`kw_nounconnected_drive`](#kw_nounconnected_drive), [`kw_pragma`](#kw_pragma), [`kw_line_word`](#kw_line_word), [`kw_begin_keywords`](#kw_begin_keywords), [`kw_end_keywords`](#kw_end_keywords), … and 2 more
+- referenced by: [`non_directive_text`](#non_directive_text), [`directive_comment_tail`](#directive_comment_tail), [`bt_simple_identifier`](#bt_simple_identifier), [`bt_escaped_identifier`](#bt_escaped_identifier), [`newline`](#newline), [`kw_define`](#kw_define), [`kw_undef`](#kw_undef), [`kw_include`](#kw_include), [`kw_ifdef`](#kw_ifdef), [`kw_ifndef`](#kw_ifndef), [`kw_elsif`](#kw_elsif), [`kw_else`](#kw_else), [`kw_endif`](#kw_endif), [`kw_timescale`](#kw_timescale), [`kw_default_nettype`](#kw_default_nettype), [`kw_celldefine`](#kw_celldefine), [`kw_endcelldefine`](#kw_endcelldefine), [`kw_resetall`](#kw_resetall), [`kw_undefineall`](#kw_undefineall), [`kw_unconnected_drive`](#kw_unconnected_drive), [`kw_nounconnected_drive`](#kw_nounconnected_drive), [`kw_pragma`](#kw_pragma), [`kw_line_word`](#kw_line_word), [`kw_begin_keywords`](#kw_begin_keywords), [`kw_end_keywords`](#kw_end_keywords), … and 8 more
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1508,7 +1547,7 @@ space_or_tab := /[ \t]+/
 ### `line_comment`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`directive_comment_tail`](#directive_comment_tail), [`conditional_tail`](#conditional_tail)
+- referenced by: [`directive_comment_tail`](#directive_comment_tail), [`conditional_tail`](#conditional_tail), [`refused_directive_empty`](#refused_directive_empty), [`refused_begin_keywords_edition`](#refused_begin_keywords_edition)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1571,7 +1610,7 @@ block_comment_line := /\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\//
 ### `newline`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_undef`](#pp_undef), [`pp_timescale`](#pp_timescale), [`pp_default_nettype`](#pp_default_nettype), [`pp_celldefine`](#pp_celldefine), [`pp_endcelldefine`](#pp_endcelldefine), [`pp_resetall`](#pp_resetall), [`pp_undefineall`](#pp_undefineall), [`pp_unconnected_drive`](#pp_unconnected_drive), [`pp_nounconnected_drive`](#pp_nounconnected_drive), [`pp_begin_keywords`](#pp_begin_keywords), [`pp_end_keywords`](#pp_end_keywords), [`pp_if_branch`](#pp_if_branch), [`pp_elsif_branch`](#pp_elsif_branch), [`pp_else_branch`](#pp_else_branch), [`pp_endif`](#pp_endif), [`blank_line_text`](#blank_line_text), [`text_run_end`](#text_run_end), [`define_end`](#define_end)
+- referenced by: [`pp_undef`](#pp_undef), [`pp_timescale`](#pp_timescale), [`pp_default_nettype`](#pp_default_nettype), [`pp_celldefine`](#pp_celldefine), [`pp_endcelldefine`](#pp_endcelldefine), [`pp_resetall`](#pp_resetall), [`pp_undefineall`](#pp_undefineall), [`pp_unconnected_drive`](#pp_unconnected_drive), [`pp_nounconnected_drive`](#pp_nounconnected_drive), [`pp_begin_keywords`](#pp_begin_keywords), [`pp_end_keywords`](#pp_end_keywords), [`pp_if_branch`](#pp_if_branch), [`pp_elsif_branch`](#pp_elsif_branch), [`pp_else_branch`](#pp_else_branch), [`pp_endif`](#pp_endif), [`blank_line_text`](#blank_line_text), [`text_run_end`](#text_run_end), [`define_end`](#define_end), [`refused_define_list_unclosed`](#refused_define_list_unclosed)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1654,7 +1693,7 @@ logical_and := directive_trivia /&&/
 ### `lparen`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pragma_value_list`](#pragma_value_list), [`macro_usage_arguments`](#macro_usage_arguments), [`macro_argument_group`](#macro_argument_group), [`macro_default_paren_group`](#macro_default_paren_group), [`ifdef_paren_expression`](#ifdef_paren_expression), [`ifdef_primary`](#ifdef_primary)
+- referenced by: [`pragma_value_list`](#pragma_value_list), [`macro_usage_arguments`](#macro_usage_arguments), [`macro_argument_group`](#macro_argument_group), [`macro_default_paren_group`](#macro_default_paren_group), [`macro_usage_arguments_lines`](#macro_usage_arguments_lines), [`macro_argument_group_lines`](#macro_argument_group_lines), [`ifdef_paren_expression`](#ifdef_paren_expression), [`ifdef_primary`](#ifdef_primary)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1664,7 +1703,7 @@ lparen := directive_trivia /\(/
 ### `formals_open`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_define`](#pp_define), [`macro_formals`](#macro_formals)
+- referenced by: [`pp_define`](#pp_define), [`macro_formals`](#macro_formals), [`refused_define_list_unclosed`](#refused_define_list_unclosed)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1674,7 +1713,7 @@ formals_open := /\(/
 ### `rparen`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pragma_value_list`](#pragma_value_list), [`macro_usage_arguments`](#macro_usage_arguments), [`macro_argument_group`](#macro_argument_group), [`macro_default_paren_group`](#macro_default_paren_group), [`ifdef_paren_expression`](#ifdef_paren_expression), [`ifdef_primary`](#ifdef_primary)
+- referenced by: [`pragma_value_list`](#pragma_value_list), [`macro_usage_arguments`](#macro_usage_arguments), [`macro_argument_group`](#macro_argument_group), [`macro_default_paren_group`](#macro_default_paren_group), [`macro_usage_arguments_lines`](#macro_usage_arguments_lines), [`macro_argument_group_lines`](#macro_argument_group_lines), [`ifdef_paren_expression`](#ifdef_paren_expression), [`ifdef_primary`](#ifdef_primary)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1684,7 +1723,7 @@ rparen := directive_trivia /\)/
 ### `kw_define`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_define`](#pp_define), [`group_directive_word`](#group_directive_word), [`pp_define_escaped_formals`](#pp_define_escaped_formals)
+- referenced by: [`pp_define`](#pp_define), [`group_directive_word`](#group_directive_word), [`pp_define_escaped_formals`](#pp_define_escaped_formals), [`refused_argument_taking_keyword`](#refused_argument_taking_keyword), [`refused_define_list_unclosed`](#refused_define_list_unclosed), [`refused_define`](#refused_define)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1695,7 +1734,7 @@ kw_define := inline_trivia /`define\b/
 ### `kw_undef`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_undef`](#pp_undef), [`group_directive_word`](#group_directive_word)
+- referenced by: [`pp_undef`](#pp_undef), [`group_directive_word`](#group_directive_word), [`refused_argument_taking_keyword`](#refused_argument_taking_keyword), [`refused_undef`](#refused_undef)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1706,7 +1745,7 @@ kw_undef := inline_trivia /`undef\b/
 ### `kw_include`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_include`](#pp_include), [`group_directive_word`](#group_directive_word), [`mid_line_directive`](#mid_line_directive)
+- referenced by: [`pp_include`](#pp_include), [`group_directive_word`](#group_directive_word), [`mid_line_directive`](#mid_line_directive), [`refused_argument_taking_keyword`](#refused_argument_taking_keyword), [`refused_include_trailing`](#refused_include_trailing), [`refused_include`](#refused_include), [`refused_mid_line_include`](#refused_mid_line_include)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1717,7 +1756,7 @@ kw_include := inline_trivia /`include\b/
 ### `kw_ifdef`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_if_keyword`](#pp_if_keyword), [`conditional_keyword`](#conditional_keyword)
+- referenced by: [`pp_if_keyword`](#pp_if_keyword), [`conditional_keyword`](#conditional_keyword), [`refused_argument_taking_keyword`](#refused_argument_taking_keyword), [`refused_parenthesized_condition`](#refused_parenthesized_condition), [`refused_condition`](#refused_condition)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1728,7 +1767,7 @@ kw_ifdef := inline_trivia /`ifdef\b/
 ### `kw_ifndef`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_if_keyword`](#pp_if_keyword), [`conditional_keyword`](#conditional_keyword)
+- referenced by: [`pp_if_keyword`](#pp_if_keyword), [`conditional_keyword`](#conditional_keyword), [`refused_argument_taking_keyword`](#refused_argument_taking_keyword), [`refused_parenthesized_condition`](#refused_parenthesized_condition), [`refused_condition`](#refused_condition)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1739,7 +1778,7 @@ kw_ifndef := inline_trivia /`ifndef\b/
 ### `kw_elsif`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_elsif_branch`](#pp_elsif_branch), [`conditional_keyword`](#conditional_keyword)
+- referenced by: [`pp_elsif_branch`](#pp_elsif_branch), [`conditional_keyword`](#conditional_keyword), [`refused_argument_taking_keyword`](#refused_argument_taking_keyword), [`refused_parenthesized_condition`](#refused_parenthesized_condition), [`refused_orphan_conditional`](#refused_orphan_conditional), [`refused_elsif_condition`](#refused_elsif_condition)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1750,7 +1789,7 @@ kw_elsif := inline_trivia /`elsif\b/
 ### `kw_else`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_else_branch`](#pp_else_branch), [`conditional_keyword`](#conditional_keyword)
+- referenced by: [`pp_else_branch`](#pp_else_branch), [`conditional_keyword`](#conditional_keyword), [`refused_orphan_conditional`](#refused_orphan_conditional), [`refused_second_else`](#refused_second_else)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1761,7 +1800,7 @@ kw_else := inline_trivia /`else\b/
 ### `kw_endif`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_endif`](#pp_endif), [`conditional_keyword`](#conditional_keyword)
+- referenced by: [`pp_endif`](#pp_endif), [`conditional_keyword`](#conditional_keyword), [`refused_orphan_conditional`](#refused_orphan_conditional), [`refused_conditional_end`](#refused_conditional_end)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1772,7 +1811,7 @@ kw_endif := inline_trivia /`endif\b/
 ### `kw_timescale`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_timescale`](#pp_timescale), [`group_directive_word`](#group_directive_word)
+- referenced by: [`pp_timescale`](#pp_timescale), [`group_directive_word`](#group_directive_word), [`refused_argument_taking_keyword`](#refused_argument_taking_keyword), [`refused_timescale`](#refused_timescale)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1783,7 +1822,7 @@ kw_timescale := inline_trivia /`timescale\b/
 ### `kw_default_nettype`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_default_nettype`](#pp_default_nettype), [`group_directive_word`](#group_directive_word)
+- referenced by: [`pp_default_nettype`](#pp_default_nettype), [`group_directive_word`](#group_directive_word), [`refused_argument_taking_keyword`](#refused_argument_taking_keyword), [`refused_default_nettype`](#refused_default_nettype)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1839,7 +1878,7 @@ kw_undefineall := inline_trivia /`undefineall\b/
 ### `kw_unconnected_drive`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_unconnected_drive`](#pp_unconnected_drive), [`group_directive_word`](#group_directive_word)
+- referenced by: [`pp_unconnected_drive`](#pp_unconnected_drive), [`group_directive_word`](#group_directive_word), [`refused_argument_taking_keyword`](#refused_argument_taking_keyword), [`refused_unconnected_drive`](#refused_unconnected_drive)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1861,7 +1900,7 @@ kw_nounconnected_drive := inline_trivia /`nounconnected_drive\b/
 ### `kw_pragma`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_pragma`](#pp_pragma), [`group_directive_word`](#group_directive_word)
+- referenced by: [`pp_pragma`](#pp_pragma), [`group_directive_word`](#group_directive_word), [`refused_argument_taking_keyword`](#refused_argument_taking_keyword), [`refused_pragma`](#refused_pragma)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1883,7 +1922,7 @@ kw_line := line_space /`line\b/
 ### `kw_line_word`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`group_directive_word`](#group_directive_word), [`mid_line_directive`](#mid_line_directive)
+- referenced by: [`group_directive_word`](#group_directive_word), [`mid_line_directive`](#mid_line_directive), [`refused_argument_taking_keyword`](#refused_argument_taking_keyword), [`refused_line`](#refused_line), [`refused_mid_line_line`](#refused_mid_line_line)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1894,7 +1933,7 @@ kw_line_word := inline_trivia /`line\b/
 ### `kw_begin_keywords`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_begin_keywords`](#pp_begin_keywords), [`group_directive_word`](#group_directive_word)
+- referenced by: [`pp_begin_keywords`](#pp_begin_keywords), [`group_directive_word`](#group_directive_word), [`refused_argument_taking_keyword`](#refused_argument_taking_keyword), [`refused_begin_keywords_unknown`](#refused_begin_keywords_unknown), [`refused_begin_keywords_edition`](#refused_begin_keywords_edition), [`refused_begin_keywords`](#refused_begin_keywords)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -2072,7 +2111,7 @@ mid_line_directive := !kw_include !kw_line_word directive_keyword
 ### `end_of_input`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`line_end`](#line_end), [`pp_unterminated_layout`](#pp_unterminated_layout), [`text_run_end`](#text_run_end), [`define_end`](#define_end)
+- referenced by: [`line_end`](#line_end), [`pp_unterminated_layout`](#pp_unterminated_layout), [`text_run_end`](#text_run_end), [`define_end`](#define_end), [`refused_conditional_eof`](#refused_conditional_eof)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -2082,7 +2121,7 @@ end_of_input := /\z/
 ### `text_run`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`non_directive_text`](#non_directive_text)
+- referenced by: [`non_directive_text`](#non_directive_text), [`refused_mid_line_include`](#refused_mid_line_include), [`refused_mid_line_line`](#refused_mid_line_line)
 - emits: a typed shape (return_scalar)
 
 ```ebnf
@@ -2108,7 +2147,7 @@ text_run_head := text_triple_string
 ### `text_lexeme`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`group_lexeme`](#group_lexeme), [`text_run`](#text_run)
+- referenced by: [`group_lexeme`](#group_lexeme), [`text_run`](#text_run), [`refused_string_open`](#refused_string_open), [`refused_backtick_text`](#refused_backtick_text), [`refused_lone_carriage_return`](#refused_lone_carriage_return)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -2335,7 +2374,138 @@ p_kw_pull1 := p_layout /pull1\b/
 - emits: a typed shape (return_object)
 
 ```ebnf
-p_macro_usage := !p_directive_word p_bt_identifier macro_usage_arguments? -> {kind: "macro_usage", name: $2, arguments: $3}
+p_macro_usage := !p_directive_word p_bt_identifier p_macro_usage_arguments? -> {kind: "macro_usage", name: $2, arguments: $3}
+```
+
+### `p_macro_usage_arguments`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`p_macro_usage`](#p_macro_usage)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@branch_policy: ordered
+p_macro_usage_arguments := macro_usage_arguments_lines
+                        | macro_usage_arguments
+```
+
+### `macro_usage_arguments_lines`
+
+- live under: `verilog_2005`, `sv_2017` only
+- referenced by: [`p_macro_usage_arguments`](#p_macro_usage_arguments)
+- emits: a typed shape (return_scalar)
+
+```ebnf
+@profiles: ["verilog_2005", "sv_2017"]
+macro_usage_arguments_lines := lparen macro_argument_line_atom* rparen -> $text
+```
+
+### `macro_argument_line_atom`
+
+- live under: `verilog_2005`, `sv_2017` only
+- referenced by: [`macro_usage_arguments_lines`](#macro_usage_arguments_lines), [`macro_argument_group_lines`](#macro_argument_group_lines)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_line_atom := macro_argument_text
+                         | macro_argument_group_lines
+                         | macro_argument_square_lines
+                         | macro_argument_curly_lines
+                         | macro_argument_lexeme
+                         | macro_argument_line_comment
+                         | macro_argument_line_break
+                         | macro_argument_stray
+```
+
+### `macro_argument_group_lines`
+
+- live under: `verilog_2005`, `sv_2017` only
+- referenced by: [`macro_argument_line_atom`](#macro_argument_line_atom)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_group_lines := lparen macro_argument_line_atom* rparen
+```
+
+### `macro_argument_square_lines`
+
+- live under: `verilog_2005`, `sv_2017` only
+- referenced by: [`macro_argument_line_atom`](#macro_argument_line_atom), [`macro_argument_in_square_lines`](#macro_argument_in_square_lines), [`macro_argument_in_curly_lines`](#macro_argument_in_curly_lines)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_square_lines := /\[/ macro_argument_in_square_lines* /\]/
+```
+
+### `macro_argument_curly_lines`
+
+- live under: `verilog_2005`, `sv_2017` only
+- referenced by: [`macro_argument_line_atom`](#macro_argument_line_atom), [`macro_argument_in_square_lines`](#macro_argument_in_square_lines), [`macro_argument_in_curly_lines`](#macro_argument_in_curly_lines)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_curly_lines := /\{/ macro_argument_in_curly_lines* /\}/
+```
+
+### `macro_argument_in_square_lines`
+
+- live under: `verilog_2005`, `sv_2017` only
+- referenced by: [`macro_argument_square_lines`](#macro_argument_square_lines)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_in_square_lines := macro_argument_text
+                               | macro_argument_square_lines
+                               | macro_argument_curly_lines
+                               | macro_argument_lexeme
+                               | macro_argument_line_comment
+                               | macro_argument_line_break
+                               | macro_argument_square_char
+```
+
+### `macro_argument_in_curly_lines`
+
+- live under: `verilog_2005`, `sv_2017` only
+- referenced by: [`macro_argument_curly_lines`](#macro_argument_curly_lines)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_in_curly_lines := macro_argument_text
+                              | macro_argument_square_lines
+                              | macro_argument_curly_lines
+                              | macro_argument_lexeme
+                              | macro_argument_line_comment
+                              | macro_argument_line_break
+                              | macro_argument_curly_char
+```
+
+### `macro_argument_line_break`
+
+- live under: `verilog_2005`, `sv_2017` only
+- referenced by: [`macro_argument_line_atom`](#macro_argument_line_atom), [`macro_argument_in_square_lines`](#macro_argument_in_square_lines), [`macro_argument_in_curly_lines`](#macro_argument_in_curly_lines)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_line_break := /\r?\n/
+```
+
+### `macro_argument_line_comment`
+
+- live under: `verilog_2005`, `sv_2017` only
+- referenced by: [`macro_argument_line_atom`](#macro_argument_line_atom), [`macro_argument_in_square_lines`](#macro_argument_in_square_lines), [`macro_argument_in_curly_lines`](#macro_argument_in_curly_lines)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["verilog_2005", "sv_2017"]
+[>! /\S/, / /, /\t/]
+macro_argument_line_comment := /\/\/[^\r\n]*/
 ```
 
 ### `p_directive_word`
@@ -2859,6 +3029,411 @@ macro_question := macro_trivia /\?/
 
 ```ebnf
 macro_colon := macro_trivia /:/
+```
+
+### `refused_top_level`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "line_not_derived", clause: "this line derives no preprocessor item (IEEE 1800-2017 / 1800-2023 clause 22)" }
+refused_top_level := refused_directive_empty
+                  | refused_parenthesized_condition
+                  | refused_orphan_conditional
+                  | refused_condition
+                  | refused_define_list_unclosed
+                  | refused_define
+                  | refused_undef
+                  | refused_include_trailing
+                  | refused_include
+                  | refused_timescale
+                  | refused_default_nettype
+                  | refused_unconnected_drive
+                  | refused_pragma
+                  | refused_line
+                  | refused_begin_keywords_unknown
+                  | refused_begin_keywords_edition
+                  | refused_begin_keywords
+                  | refused_mid_line_include
+                  | refused_mid_line_line
+                  | refused_lexical
+                  | refused_backtick_text
+                  | refused_lone_carriage_return
+                  | /[^\r\n]+/
+```
+
+### `refused_directive_empty`
+
+- live under: `sv_2023`, `sv_2023_tolerant` only
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+@refusal: { code: "directive_no_arguments", clause: "the directive's line carries none of its arguments — IEEE 1800-2023 §22.2: \"Unless specified below as supporting multiple lines, compiler directives shall be all on one line\" (a `define's macro text and a conditional's block of text are the directives so specified); IEEE 1800-2017 and 1364-2005 have no such sentence, and --profile sv_2017 / verilog_2005 read the following line as the directive's" }
+refused_directive_empty := refused_argument_taking_keyword inline_trivia line_comment? line_end
+```
+
+### `refused_argument_taking_keyword`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_directive_empty`](#refused_directive_empty)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+refused_argument_taking_keyword := kw_ifdef
+                                | kw_ifndef
+                                | kw_elsif
+                                | kw_define
+                                | kw_undef
+                                | kw_include
+                                | kw_line_word
+                                | kw_begin_keywords
+                                | kw_default_nettype
+                                | kw_unconnected_drive
+                                | kw_timescale
+                                | kw_pragma
+```
+
+### `refused_parenthesized_condition`
+
+- live under: `sv_2017`, `verilog_2005` only
+- referenced by: [`refused_top_level`](#refused_top_level), [`refused_conditional_reason`](#refused_conditional_reason)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["sv_2017", "verilog_2005"]
+@refusal: { code: "parenthesized_condition", clause: "a parenthesized condition is IEEE 1800-2023 §22.6 syntax (Syntax 22-5: `ifdef_condition ::= text_macro_identifier | ( ifdef_expression )`); under this profile the condition is a text_macro_identifier (IEEE 1800-2017 §22.6 Syntax 22-5; IEEE 1364-2005 §19.4 Syntax 19-4)" }
+refused_parenthesized_condition := (kw_ifdef | kw_ifndef | kw_elsif) inline_trivia /\(/
+```
+
+### `refused_orphan_conditional`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "conditional_orphan", clause: "without matching `ifdef/`ifndef" }
+refused_orphan_conditional := kw_elsif
+                           | kw_else
+                           | kw_endif
+```
+
+### `refused_condition`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "condition_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5: ifdef_condition does not derive this line" }
+refused_condition := (kw_ifdef | kw_ifndef) /[^\r\n]*/
+```
+
+### `refused_define_list_unclosed`
+
+- live under: `sv_2023`, `sv_2023_tolerant` only
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+@refusal: { code: "define_list_unclosed", clause: "the formal argument list continues on the next line — IEEE 1800-2023 §22.2: \"Unless specified below as supporting multiple lines, compiler directives shall be all on one line\"; §22.5.1 lets the macro text alone continue, each newline immediately preceded by a backslash; IEEE 1800-2017 has no such sentence, and --profile sv_2017 reads the list to its closing parenthesis, as does --profile sv_2023_tolerant when the list derives (the SystemVerilog family's sixth tolerated spelling, svpp release 1.0.10)" }
+refused_define_list_unclosed := kw_define macro_simple_name formals_open /[^)\r\n]*/ newline
+```
+
+### `refused_define`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "define_malformed", clause: "the directive's production (IEEE 1800-2017 / 1800-2023 §22.5.1 (`define)) does not derive this line" }
+refused_define := kw_define /[^\r\n]*/
+```
+
+### `refused_undef`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "undef_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.5.2 Syntax 22-3: `undef text_macro_identifier" }
+refused_undef := kw_undef /[^\r\n]*/
+```
+
+### `refused_include_trailing`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "include_trailing_text", clause: "text after the filename — IEEE 1800-2017 / 1800-2023 §22.4: \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
+refused_include_trailing := kw_include include_path inline_trivia /[^ \t\r\n\/][^\r\n]*/
+```
+
+### `refused_include`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "include_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.4: `include \"filename\" or `include <filename>, and \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
+refused_include := kw_include /[^\r\n]*/
+```
+
+### `refused_timescale`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "timescale_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.7 Syntax 22-6: `timescale time_unit / time_precision — each an integer 1, 10 or 100 followed by s, ms, us, ns, ps or fs" }
+refused_timescale := kw_timescale /[^\r\n]*/
+```
+
+### `refused_default_nettype`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "default_nettype_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.8 Syntax 22-7: default_nettype_value ::= wire | tri | tri0 | tri1 | wand | triand | wor | trior | trireg | uwire | none" }
+refused_default_nettype := kw_default_nettype /[^\r\n]*/
+```
+
+### `refused_unconnected_drive`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "unconnected_drive_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.9: \"The directive `unconnected_drive takes one of two arguments—pull1 or pull0\"" }
+refused_unconnected_drive := kw_unconnected_drive /[^\r\n]*/
+```
+
+### `refused_pragma`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "pragma_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.11 Syntax 22-8: `pragma pragma_name [ pragma_expression { , pragma_expression } ] — pragma_name ::= simple_identifier" }
+refused_pragma := kw_pragma /[^\r\n]*/
+```
+
+### `refused_line`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "line_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.12 Syntax 22-9: `line number \"filename\" level — the number a positive integer, the filename in double quotes, the level 0, 1 or 2, and nothing else on the line" }
+refused_line := kw_line_word /[^\r\n]*/
+```
+
+### `refused_begin_keywords_unknown`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "begin_keywords_unknown_specifier", clause: "unrecognized version_specifier — IEEE 1800-2017 / 1800-2023 §22.14: \"It shall be an error if an implementation does not recognize the version_specifier used with the `begin_keywords directive\"" }
+refused_begin_keywords_unknown := kw_begin_keywords inline_trivia !refused_known_specifier /"[^"\r\n]*"/ /[^\r\n]*/
+```
+
+### `refused_known_specifier`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_begin_keywords_unknown`](#refused_begin_keywords_unknown)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+refused_known_specifier := /"(?:1364-1995|1364-2001|1364-2001-noconfig|1364-2005|1800-2005|1800-2009|1800-2012|1800-2017|1800-2023)"/
+```
+
+### `refused_begin_keywords_edition`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "begin_keywords_edition", clause: "this version_specifier is not one this edition's Syntax 22-10 lists (IEEE 1800-2017 §22.14; IEEE 1800-2023 §22.14 adds 1800-2023)" }
+refused_begin_keywords_edition := kw_begin_keywords inline_trivia /"[^"\r\n]*"/ inline_trivia line_comment? line_end
+```
+
+### `refused_begin_keywords`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "begin_keywords_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.14 Syntax 22-10: `begin_keywords \"version_specifier\" and nothing else on the line" }
+refused_begin_keywords := kw_begin_keywords /[^\r\n]*/
+```
+
+### `refused_lexical`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_top_level`](#refused_top_level), [`refused_conditional_reason`](#refused_conditional_reason)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+refused_lexical := refused_block_comment_open
+                | refused_triple_string_open
+                | refused_string_open
+```
+
+### `refused_block_comment_open`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_lexical`](#refused_lexical)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "block_comment_unterminated", clause: "an unterminated block comment reaches the end of the file — IEEE 1800-2017 / 1800-2023 §5.4: \"A block comment shall start with /* and end with */\"" }
+refused_block_comment_open := /[^\r\n\/"]*/ /\/\*(?:[^*]|\*+[^*\/])*\**\z/
+```
+
+### `refused_triple_string_open`
+
+- live under: `sv_2023`, `sv_2023_tolerant` only
+- referenced by: [`refused_lexical`](#refused_lexical)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+@refusal: { code: "triple_string_unterminated", clause: "an unterminated triple-quoted string literal reaches the end of the file — IEEE 1800-2023 §5.9 Syntax 5-3: triple_quoted_string ::= \"\"\" { triple_quoted_string_item | string_escape_seq } \"\"\"" }
+refused_triple_string_open := /[^\r\n\/"]*/ /"""(?:[^"]|"[^"]|""[^"])*"?"?\z/
+```
+
+### `refused_string_open`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_lexical`](#refused_lexical)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "string_unterminated", clause: "an unterminated string literal — IEEE 1800-2017 / 1800-2023 §5.9: \"A string literal shall be contained in a single line unless the newline character is immediately preceded by a \\ (backslash)\"; §22.6: a group of lines the compiler ignores \"shall still follow the SystemVerilog lexical conventions\"" }
+refused_string_open := text_lexeme* /"(?:[^"\\\r\n]|\\[^\r\n])*/ line_end
+```
+
+### `refused_mid_line_include`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "include_mid_line", clause: "IEEE 1800-2017 / 1800-2023 §22.4: \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
+refused_mid_line_include := text_run kw_include
+```
+
+### `refused_mid_line_line`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "line_mid_line", clause: "IEEE 1800-2017 / 1800-2023 §22.12: only white space may appear on the same line as the `line compiler directive" }
+refused_mid_line_line := text_run kw_line_word
+```
+
+### `refused_backtick_text`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "backtick_outside_macro", clause: "a grave accent introduces a compiler directive or a text macro usage (IEEE 1800-2017 / 1800-2023 §22.2), and `\" and `` belong to macro text (§22.5.1)" }
+refused_backtick_text := text_lexeme* /`/
+```
+
+### `refused_lone_carriage_return`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_top_level`](#refused_top_level)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "lone_carriage_return", clause: "a lone carriage return ends no line: this grammar's line end is a newline, optionally after a carriage return" }
+refused_lone_carriage_return := text_lexeme* /\r/ !/\n/
+```
+
+### `refused_conditional_end`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`pp_conditional`](#pp_conditional)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "conditional_end_expected", clause: "a conditional's block of text ends at `elsif, `else or `endif (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5)" }
+refused_conditional_end := !kw_endif refused_conditional_reason
+```
+
+### `refused_conditional_reason`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_conditional_end`](#refused_conditional_end)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+refused_conditional_reason := refused_conditional_eof
+                           | refused_parenthesized_condition
+                           | refused_second_else
+                           | refused_elsif_condition
+                           | refused_lexical
+                           | /[^\r\n]+/
+```
+
+### `refused_conditional_eof`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_conditional_reason`](#refused_conditional_reason)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "conditional_unterminated", clause: "unterminated conditional block" }
+refused_conditional_eof := inline_trivia end_of_input
+```
+
+### `refused_second_else`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_conditional_reason`](#refused_conditional_reason)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "conditional_second_else", clause: "a conditional has one `else, and it comes last (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5)" }
+refused_second_else := kw_else
+```
+
+### `refused_elsif_condition`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`refused_conditional_reason`](#refused_conditional_reason)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@refusal: { code: "elsif_malformed", clause: "this `elsif follows the `else, or its condition does not derive (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5)" }
+refused_elsif_condition := kw_elsif /[^\r\n]*/
 ```
 
 <!-- END DERIVED -->

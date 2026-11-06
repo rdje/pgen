@@ -1,15 +1,15 @@
 {
   "_comment": "GENERATED-REPRODUCIBILITY baseline. DERIVED — never hand-edit. Rewrite with: bash scripts/check_generated_reproducibility.sh --rebaseline",
   "_what_this_proves": "every artifact below re-derived BYTE-IDENTICALLY from HEAD at the recorded commit. Tier 1 re-hashes these three fields and demands a re-verify the moment any of them moves.",
-  "verified_at_commit": "43551d227fe4ab3d8e4f5a5971918e70289833db",
-  "emission_sha": "89e4b184e0ccc07b39661ea4c4eec107b564f0c3bb6e29a5ac93466b3c75430f",
+  "verified_at_commit": "60b9dc72e2e6886cc1379f473e3364333351994d",
+  "emission_sha": "c3199557988134a365663bd590df9eabc9cccc867aa7ed5112e4243009769513",
   "artifacts": {
     "return_annotation": { "parser_sha": "72df221463709846d0a7c1c4e89caac6b6c9beb1336d8724dafff76067fdfbf1", "input_sha": "6c360912aa3624c01330b55b111a3580544855a667e60ecd1ed6bf396987de75" },
     "semantic_annotation": { "parser_sha": "9ac1f66f14a86d539ed262e092a7fd77b9b9cdf60d89b3869d63336cb88f0db7", "input_sha": "e51390f621ca2caa15d323c8a79505c1ca862929a3981ef5f3d0b2674eb61dde" },
     "json": { "parser_sha": "6ad305674d3fc849758c82b68e293a3a126c77a911cbbd44457911d3cbe3c042", "input_sha": "2578ef6980256902c85297d2e023d979efe0da870c1f11d0fc5fe986ceef7186" },
     "regex": { "parser_sha": "6e3f6c13fa4458eba576023aaa8e95348ad845941db35128c7fbf43bbd5bc4ff", "input_sha": "9cffc7ba9f9bd27e8015382654c3a23ba14457fe5202776a1da84653fbd3d026" },
     "systemverilog": { "parser_sha": "1af34c190df0ad5aeae9be84b6204aaad51628b2043a29ab40dff2825ed59ca0", "input_sha": "d765fcd4e07ccef4d6c7c6dfece308e2e322fc2d39054505204b5c2bfb2efd2f" },
-    "systemverilog_preprocessor": { "parser_sha": "9763efe5e2453c335bd7805ef748b62ff57606f57df8ed1161ac32e567986eb0", "input_sha": "80c34559bc5e8065dc8fed812603e69f1e574c2ec293a8a6930be7e8c2cd44e9" },
+    "systemverilog_preprocessor": { "parser_sha": "3a0841098761efcd75dcc4f5f3c4ce28d836f0ed99224d359d075fd697948681", "input_sha": "788e78bc1abef4f0568a9477c92c305b92f4c03ea42a17861b708a580dd4d7c5" },
     "vhdl": { "parser_sha": "82f0f728345e82f8a5862e8c8f2e33e88e126100e22a3718ff9832c8baeb22b4", "input_sha": "563eaa37db51b6d29eccfad49ed114a7c3ae9ee479fd636b88c13fa070bfd8b1" },
     "rtl_const_expr": { "parser_sha": "92f22bcbdc2fcd50a846cf3f8525af30861d9cf6376aae80cf49dbd25b213935", "input_sha": "a69e6eef2bf136a3dcd1e7ace7a11da0b44e977a5de7e0fa0781fa6ea5fe023e" },
     "rtl_frontend": { "parser_sha": "66420758af0b97a5b3d8281af12bc956460136303d0a3a08c24eafaade70efa1", "input_sha": "5194686e4424ac6b72c1c24b839402b3e586c2ccf9b7438d60a39246f5f6efc3" },

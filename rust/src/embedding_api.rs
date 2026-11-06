@@ -93,7 +93,11 @@ use std::str::FromStr;
 /// resolve within the family (`GrammarFamily::from_str("systemverilog")?.profile("sv_2023")?`), the
 /// form every parser book has documented since `2.0.0`. ⚠️ That is a behaviour change for a caller
 /// of the family-less form with one of those spellings. No parse, verdict or AST changes.
-pub const EMBEDDING_API_VERSION: &str = "2.2.0";
+///
+/// `2.3.0` (`SV-CORPUS-GRAD.13c.2v.23`, with `systemverilog_preprocessor` release `1.0.12`): additive,
+/// [`read_grammar_refusal_named`], the clause a grammar's `@refusal` rules name for an input it refused.
+/// No parse, verdict or AST changes.
+pub const EMBEDDING_API_VERSION: &str = "2.3.0";
 
 /// Stable schema version for serialized embedding API metadata.
 pub const EMBEDDING_API_SCHEMA_VERSION: u32 = 3;
@@ -314,6 +318,7 @@ mod registry {
     pub fn registered_profiles(_: &str) -> Option<&'static [&'static str]> { None }
     pub fn active_grammar_profile(_: &str, _: Option<&str>) -> Option<String> { None }
     pub fn family_contract(_: &str) -> Option<super::FamilyContract> { None }
+    pub fn read_grammar_refusal(_: &str, _: Option<&str>, _: &str) -> Option<crate::ast_pipeline::semantic_runtime::GrammarRefusal> { None }
     pub fn parse_sample_detail_with_profile(_: &str, _: &str, _: Option<&str>) -> Option<Result<(), String>> { None }
     pub fn parse_sample_ast_json_with_profile(_: &str, _: &str, _: Option<&str>) -> Option<Result<serde_json::Value, String>> { None }
 }
@@ -888,6 +893,20 @@ pub fn parse_grammar_profile_named(
     input: &str,
 ) -> NamedGrammarParseOutcome {
     parse_grammar_profile_named_with_limits(grammar, profile, input, &ParseLimits::default())
+}
+
+/// The clause a grammar names for an input it refused: its `@refusal` rules, live in a second pass over
+/// the same bytes (`ENGINE-UNIVERSAL-SERVICES.123`). `Ok(None)` when no rule matches, or when the grammar
+/// declares none, which today is every family but `systemverilog_preprocessor`. Ask after a parse reports
+/// failure: it costs one more parse of the input, and it never changes that verdict.
+pub fn read_grammar_refusal_named(
+    grammar: &str,
+    profile: &str,
+    input: &str,
+) -> Result<Option<crate::ast_pipeline::semantic_runtime::GrammarRefusal>, ParseDiagnostic> {
+    let family = GrammarFamily::from_str(grammar)?;
+    family.profile(profile)?;
+    Ok(registry::read_grammar_refusal(grammar, Some(profile), input))
 }
 
 /// Language-neutral grammar parse API using string names with explicit limits.

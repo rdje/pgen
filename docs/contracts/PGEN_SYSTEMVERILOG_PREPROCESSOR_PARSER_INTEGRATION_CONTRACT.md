@@ -5,13 +5,13 @@ Define the current downstream integration contract for PGEN's `systemverilog_pre
 
 ## Contract Identity
 - Contract version:
-  - `1.0.11`
+  - `1.0.12`
 - Parser release version:
-  - `1.0.11`
+  - `1.0.12`
 - systemverilog_preprocessor AST-dump schema version:
   - `8` (first release `1.0.11`; **the carrier holds the bytes it dropped, the file's end belongs to the grammar, a macro default closes where §22.5.1 says** — `SV-CORPUS-GRAD.13c.2v.22`, ledger `SVPP-0017` – `SVPP-0021`; see the Release 1.0.11 highlights). Previous: `7` (first release `1.0.9`; **per-edition profiles, lexed passthrough text, directives anywhere on a line, a conditional group's unparsable line recorded, and five corrected trees** — `SV-CORPUS-GRAD.13c.2v.8` – `.14`, ledger `SVPP-0010` – `SVPP-0014`; see [Editions and Profiles](#editions-and-profiles-release-109) and the schema-`7` row). Schema `6` (first release `1.0.8`) derived every IEEE 1800 clause-22 directive.
 - Annotation count:
-  - `125` (101 `return_object` + 21 `return_scalar` + 3 `return_array`; 68 distinct rules) since `1.0.11`, which adds the default groups, the carried terminators and `blank_line_text`; `1.0.10`'s one new rule `tolerated_formal_newline` is layout inside `formal_ws`; `1.0.9` adds the group fallback (`pp_group_item`, `pp_malformed_directive`, `group_lexical_line`), the lexed text run (`text_run`), the 2023 expression (`ifdef_paren_expression` … `implication_op`), the parameter macro usages (`p_macro_usage`, `line_macro_usage`), `p_time_literal` / `p_pull_drive`, the escaped-formals define, `macro_simple_name` and the macro-text runs, and removes `condition_expr` / `condition_atom` / `condition_text`, `pull_drive` and `time_literal`. `1.0.8` was `100` over 46 rules.
+  - `126` (101 `return_object` + 22 `return_scalar` + 3 `return_array`; 69 distinct rules) since `1.0.12`, whose one new annotation is the `$text` of a usage's actuals continued over lines; `125` since `1.0.11`, which adds the default groups, the carried terminators and `blank_line_text`; `1.0.10`'s one new rule `tolerated_formal_newline` is layout inside `formal_ws`; `1.0.9` adds the group fallback (`pp_group_item`, `pp_malformed_directive`, `group_lexical_line`), the lexed text run (`text_run`), the 2023 expression (`ifdef_paren_expression` … `implication_op`), the parameter macro usages (`p_macro_usage`, `line_macro_usage`), `p_time_literal` / `p_pull_drive`, the escaped-formals define, `macro_simple_name` and the macro-text runs, and removes `condition_expr` / `condition_atom` / `condition_text`, `pull_drive` and `time_literal`. `1.0.8` was `100` over 46 rules.
 - Current grammar family label:
   - `systemverilog_preprocessor`
 - Per-family mdBook:
@@ -25,7 +25,7 @@ Define the current downstream integration contract for PGEN's `systemverilog_pre
 
 The systemverilog_preprocessor parser carries two version axes:
 
-1. **Parser release version** (`1.0.11`). Tracks the parser library's release identity.
+1. **Parser release version** (`1.0.12`). Tracks the parser library's release identity.
 2. **AST-dump schema version** (`8`). Tracks the AST output shape. Schema `8` (first release `1.0.11`) carries what the tree dropped and adds the default groups (see the schema-`8` row). Schema `7` (first release `1.0.9`) adds the per-edition profiles and corrects five trees (see the schema-`7` row). Schema `6` (first release `1.0.8`) derives every clause-22 directive and corrects three trees (see the schema-`6` row). Schema `5` (first release `1.0.7`) is the `SVPP-0004` macro-default balanced-parentheses correction. Schema `4` (first release `1.0.5`) annotated `condition_text -> $text`; release `1.0.6` kept schema `4`. Schema `3` spanned releases `1.0.3`–`1.0.4`.
 
 | Schema version | First parser release | Notable changes |
@@ -201,6 +201,15 @@ The systemverilog_preprocessor parser carries two version axes:
 - **Consumer impact:** breaking ONLY for consumers that relied on the two buggy shapes (empty-formals
   body-text for default-on-last-formal; flat `lparen`/`rparen` atoms in paren-bearing defaults) —
   hence schema `4 → 5`. All other inputs are byte-identical.
+
+## Release 1.0.12 / Contract 1.0.12 Highlights — a refused input names the clause it breaks, a usage's actuals continue where the edition lets a directive cross lines, and the generator stops writing a text its own parser refuses (`SV-CORPUS-GRAD.13c.2v.23`, `.17`, `.18`; ledger `SVPP-0022` – `SVPP-0024`); schema unchanged
+
+Landed 2026-11-06 (PGEN-SV-CORPUS-GRAD-0479). No schema change: no key moved, and a tree that changes at all is a usage's `arguments` holding its newline.
+
+- **A refusal names its clause (`SVPP-0022`).** The grammar declares 29 `@refusal` rules, one per clause: a top-level directive its production does not derive, a conditional that does not close, a string or block comment left open, a directive or a `` `define ``'s formal list crossing a line under 1800-2023 (§22.2), a directive that owns its line written after text (§22.4, §22.12). They are live only in a second pass a consumer asks for, so they accept nothing and move no verdict, and a parse that nobody asks about pays nothing. Ask with `parser_registry::read_grammar_refusal`, `embedding_api::read_grammar_refusal_named` (API `2.3.0`), or `parseability_probe --read-refusal`; the answer is a `code`, the `clause`, the `rule` and a byte span. The expander's `expander=tree` reader now takes its directive and lexical clauses from this answer, and its own line-reading of them is gone. It keeps a `` `define ``'s reader, whose refusals name what no grammar rule can, and the expansion of a macro path in `` `include ``, which only the macro table can say. The first form of this finding, a top-level `malformed_directive` alternative, would have accepted what the parser refuses: that is over-acceptance, so the directive was built instead (`ENGINE-UNIVERSAL-SERVICES.123`).
+- **A usage's actuals may continue (`SVPP-0023`).** 1364-2005 and 1800-2017 have no one-line rule for a directive, and white space includes the newline (§5.3), so `` `timescale `T(1ns,⏎1ps) `` is the usage `` `T `` with the actuals `(1ns,⏎1ps)` under `sv_2017` and `verilog_2005`, in a parameter of `` `timescale ``, `` `default_nettype ``, `` `unconnected_drive ``, `` `undef ``, the `` `ifdef `` family and `` `begin_keywords ``. Through `1.0.11` it read as a usage with no actuals followed by two lines of text. Under 1800-2023 (§22.2) the directive is one line, so the reading stands: the usage ends at its name, the text follows, and the definition decides. `` `include `` and `` `line `` own their line in every edition. Both expansion readers follow: a function-like usage continued this way expands under `sv_2017` and `verilog_2005`, and is still refused under 1800-2023.
+- **The generator (`SVPP-0024`; no parse change).** A block comment that crosses a line is its own rule in macro text, with a sample that reads the same on either side of a `//` comment. Generation could write a `//` comment and then such a comment holding any text; the parser takes the `//` to the line's end, so the block comment's tail re-read as text and a backtick there refused the generator's own sample. `macro_text_comment_continued` and `macro_text_comment_multiline` are new, and the run's `$text` is unchanged. A run's first lexeme is never a block comment, because `macro_trivia` takes it first, in every parse.
+- **What the corpus says.** No file changed verdict in any reading, against `1.0.11`: 16,248 accepted and 88 refused of 16,336 (`sv_2017`), 16,241 accepted and 95 refused of 16,336 (`sv_2023`), 2,887 accepted and 56 refused of 2,943 (`verilog_2005`). No AST moved in any reading. The bank holds 160 cases (100 accept, 60 reject), 0 failures, and all 60 rejects name a clause. The certificate reads fully certified at each of 32 seeds; the closed loop refused 0 of 48,000 samples.
 
 ## Release 1.0.11 / Contract 1.0.11 Highlights — the carrier holds the bytes it dropped, the file's end belongs to the grammar, a macro default closes where §22.5.1 says, and an escaped macro name is read everywhere a name is (`SV-CORPUS-GRAD.13c.2v.22`; ledger `SVPP-0017` – `SVPP-0021`); schema 7 → 8
 
@@ -1150,22 +1159,11 @@ Where this prose and the inventory disagree, the inventory wins.
   family's corpus leg stays NOT MEASURED because no corpus of directive files is wired, and the expansion's
   corpus is the SystemVerilog family's.
 
-## Known Gaps — release 1.0.9
+## Known Gaps
 
-Open in this parser, owned by `SV-CORPUS-GRAD.13c.2v.17` and ordered fixed — defects, not a narrowed promise:
+One, ordered fixed (`SV-CORPUS-GRAD.13c.2v.25`): under `verilog_2005`, 23 of the 29 refusal clauses cite IEEE 1800 where the rule applied is IEEE 1364-2005 clause 19. The verdict and the code are right; only the clause's citation is wrong.
 
-- a macro usage whose actuals continue onto the next line INSIDE a directive parameter (`` `timescale `T(1ns,⏎1ps) ``)
-  is read as a usage without actuals followed by text, under every profile; whether the `(` opens actuals depends on
-  the macro's definition, which this parser does not have, so the reading is that leaf's first deliverable;
-- under `sv_2023`, a block comment crossing a line inside such actuals is accepted the same way (the text after the
-  usage is read as the directive's following text).
-
-The PIPELINE's expansion stage carries seven edition and lexical findings made
-while designing this release — `SVPP-EXPANSION.5`(w) (`` `line 0 `` consumed), (x) (an ignored group not lexed), (y) (a
-parenthesized conditional outside 1800-2023), (z) (1800 macro features under `verilog_2005`), (aa) (the line discipline
-read per directive, not per edition), (ab) (an empty formal list accepted), (ac) (a macro usage's actuals closed at a
-`)` inside `[ ]` / `{ }` or an escaped identifier), (ad) (a never-closing actual list refused without its cause) — each ordered fixed in the stage's own release next, which measures
-the SystemVerilog pipeline movers they cause.
+The two of release `1.0.9`, a usage's actuals continued inside a directive parameter and a block comment crossing a line inside them, closed in `1.0.12` (`SV-CORPUS-GRAD.13c.2v.17`, ledger `SVPP-0023`).
 
 ## Scope / Non-Goals
 - The EXPANSION stage is contracted in the SV integration contract (section above) for the preprocess→parse PIPELINE's command and verdicts, and — since 2026-10-19, as a SERVICE a downstream project integrates on its own (in-process, in-memory, or as a tool) — in the companion `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md` (`1.0`, `SVPP-EXPANSION.9.2`); this document contracts the directive parser's AST.

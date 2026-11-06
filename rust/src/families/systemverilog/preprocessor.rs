@@ -1740,6 +1740,23 @@ fn preprocess_text_internal(
         let initial_trimmed = raw_line.trim_start_matches([' ', '\t']).to_string();
 
         if let Some((directive, _)) = parse_directive_line(&initial_trimmed) {
+            // `SV-CORPUS-GRAD.13c.2v.17`: a usage's actuals in a parameter position continue onto the next line
+            // where the edition lets a directive's tokens cross lines: 1364-2005 and 1800-2017 have no one-line
+            // rule, and §5.3 white space includes newlines. 1800-2023 §22.2 holds the directive to its line, and
+            // `` `include `` / `` `line `` own theirs in every edition (§22.4, §22.12).
+            if !lrm_2023
+                && !from_pending
+                && matches!(
+                    directive,
+                    "timescale" | "default_nettype" | "unconnected_drive" | "undef" | "ifdef" | "ifndef" | "elsif"
+                        | "begin_keywords"
+                )
+            {
+                let (joined, last) =
+                    collect_multiline_macro_invocation(&lines, line_index, raw_line.clone(), &state.macros);
+                raw_line = joined;
+                line_index = last;
+            }
             if directive == "define" && !from_pending {
                 let mut continuation_index = line_index;
                 loop {

@@ -1,6 +1,6 @@
 use std::env;
 use std::fs::File;
-use std::io::Read;
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
@@ -123,6 +123,8 @@ fn main() {
     modules.push_str("// DERIVED by build.rs from ../generated — never edited, never tracked.\n");
     table.push_str("// DERIVED by build.rs from ../generated — never edited, never tracked.\n");
     table.push_str("fn derived_rows() -> Vec<GeneratedParserRegistryEntry> {\n    #[allow(unused_mut)]\n    let mut rows: Vec<GeneratedParserRegistryEntry> = Vec::new();\n");
+    // The `@refusal` dispatch: an arm for each parser that has the method (ENGINE-UNIVERSAL-SERVICES.123).
+    let mut refusal_arms = String::new();
     hook_modules.push_str("// DERIVED by build.rs from src/families — never edited, never tracked.\n");
     for name in &names {
         let upper = name.to_ascii_uppercase();
@@ -162,12 +164,21 @@ fn main() {
             "    #[cfg({cfg})]\n    {{\n        rows.push(generated_parser_row!({name}, crate::generated_parsers::{name}::{ty}, {hooks}, \"PGEN_{upper}_PARSER_SHA256\"));\n    }}\n",
             cfg = cfg, name = name, ty = type_name, hooks = hooks, upper = upper
         ));
+        if parser_declares_refusal(&resolved) {
+            refusal_arms.push_str(&format!(
+                "        #[cfg({cfg})]\n        {name:?} => read_refusal_arm!(crate::generated_parsers::{name}::{ty}, profile, sample),\n",
+                cfg = cfg, name = name, ty = type_name
+            ));
+        }
     }
     // The ebnf seed's row — the meta-grammar's parser, under the `ebnf_dual_run` feature.
     if ebnf_resolved.is_file() {
         table.push_str("    #[cfg(all(feature = \"ebnf_dual_run\", has_generated_ebnf_parser))]\n    {\n        rows.push(generated_parser_row!(ebnf, crate::ebnf_generated_parser::EbnfParser, &crate::families::FamilyHooks::NONE, \"PGEN_EBNF_PARSER_SHA256\"));\n    }\n");
     }
     table.push_str("    rows\n}\n");
+    table.push_str("#[allow(clippy::match_single_binding)]\nfn derived_read_refusal(grammar_name: &str, profile: Option<String>, sample: &str) -> Option<crate::ast_pipeline::semantic_runtime::GrammarRefusal> {\n    match grammar_name {\n");
+    table.push_str(&refusal_arms);
+    table.push_str("        _ => {\n            let _ = (profile, sample);\n            None\n        }\n    }\n}\n");
     // Unconditional: a component is a fact of the source tree, not of a generated artifact — the
     // operator CLI reaches a family's preprocessing stage whether or not its parser was generated.
     for (family, root) in &hook_families {
@@ -185,6 +196,17 @@ fn main() {
     std::fs::write(out_dir.join("generated_parser_modules.rs"), modules).expect("write generated_parser_modules.rs");
     std::fs::write(out_dir.join("generated_parser_table.rs"), table).expect("write generated_parser_table.rs");
     std::fs::write(out_dir.join("family_hook_modules.rs"), hook_modules).expect("write family_hook_modules.rs");
+}
+
+/// Whether a generated parser has the `read_refusal` method: only a grammar that declares a `@refusal` rule
+/// emits one, so a call through a row would not compile for the others. Read line by line: the largest file
+/// is over 100 MB, and this script already reads each one to fingerprint it.
+fn parser_declares_refusal(path: &Path) -> bool {
+    let Ok(file) = File::open(path) else { return false };
+    BufReader::new(file)
+        .lines()
+        .map_while(Result::ok)
+        .any(|line| line.trim_start().starts_with("pub fn read_refusal("))
 }
 
 /// The generator's own type-name rule (`snake_to_pascal(<name>) + "Parser"`), re-implemented

@@ -52,8 +52,13 @@ Root-level parser-family handoff docs (`PGEN_*_PARSER_INTEGRATION_CONTRACT.md`) 
   - default via `AstDumpOptions::default()`
 
 ## Versioning
-- Contract version constant: `EMBEDDING_API_VERSION = "2.2.0"` (this line read `2.0.0` through `2.1.0` — corrected
+- Contract version constant: `EMBEDDING_API_VERSION = "2.3.0"` (this line read `2.0.0` through `2.1.0` — corrected
   forward 2026-10-18)
+  - `2.3.0` (2026-11-05, `SV-CORPUS-GRAD.13c.2v.23`, with `systemverilog_preprocessor` release `1.0.12`): additive,
+    `read_grammar_refusal_named(grammar, profile, input) -> Result<Option<GrammarRefusal>, ParseDiagnostic>`: the clause a
+    grammar's `@refusal` rules name for an input it refused, read in a second pass over the same bytes. An unknown
+    grammar or profile is the same `ParseDiagnostic` as a parse's; `Ok(None)` when no rule matches or the grammar declares
+    none. It costs one more parse and never changes a verdict. No parse, verdict or AST changes.
   - `2.2.0` (2026-10-18, `SV-CORPUS-GRAD.13c.2v.16`, with `systemverilog_preprocessor` release `1.0.9`): TWO families
     now declare the same profile spellings — the SystemVerilog preprocessor reads the SystemVerilog family's editions
     (`sv_2017`, `sv_2023`, `sv_2023_tolerant`, `verilog_2005` and their aliases). (1) `GrammarParseOutcome` and

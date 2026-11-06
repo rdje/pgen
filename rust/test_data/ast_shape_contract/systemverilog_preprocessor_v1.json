@@ -640,6 +640,29 @@
         "/items/0/body/formals/0/default/1/atoms/1/atoms/0/body/1": ")"
       },
       "drift_tracked_in": "PGEN-SV-CORPUS-GRAD-0478 / SV-CORPUS-GRAD.13c.2v.22: svpp release 1.0.11, schema 8; finding 5, SVPP-0020: a `)` inside a matched [ ] is the default's (§22.5.1)."
+    },
+    {
+      "name": "timescale_usage_continued_on_next_line",
+      "input": "`timescale `T(1ns,\n1ps)\n",
+      "rule_under_test": "systemverilog_preprocessor_file",
+      "declared_annotation": "{type: \"systemverilog_preprocessor_file\", items: $1}",
+      "expected_content_kind": "json_object",
+      "expected_json_object_keys_present": [
+        "type",
+        "items"
+      ],
+      "expected_json_object_string_values": {
+        "type": "systemverilog_preprocessor_file"
+      },
+      "current_content_kind": "json_object",
+      "drift_status": "aligned",
+      "expected_json_pointer_values": {
+        "/items/0/kind": "timescale",
+        "/items/0/body/macro/kind": "macro_usage",
+        "/items/0/body/macro/name/1": "`T",
+        "/items/0/body/macro/arguments": "(1ns,\n1ps)"
+      },
+      "drift_tracked_in": "PGEN-SV-CORPUS-GRAD-0479 / SV-CORPUS-GRAD.13c.2v.17: svpp release 1.0.12: in the editions before 1800-2023 a macro usage in a directive's parameter may continue on the next line inside its actuals (macro_usage_arguments_lines); the actuals stay one source text."
     }
   ],
   "declared_annotation_inventory": {
@@ -1000,6 +1023,12 @@
         "branch_index": 0,
         "normalized_text": "$text",
         "rule": "macro_usage_arguments"
+      },
+      {
+        "annotation_type": "return_scalar",
+        "branch_index": 0,
+        "normalized_text": "$text",
+        "rule": "macro_usage_arguments_lines"
       },
       {
         "annotation_type": "return_object",

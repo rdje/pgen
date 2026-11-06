@@ -156,3 +156,6 @@ acc_default_escaped_paren.sv	ACCEPT	§22.5.1 a `)` inside an escaped identifier 
 acc_default_pair_comma.sv	ACCEPT	§22.5.1 a comma inside a matched pair is the default's	`define S(a = x[1,2], b = {3,4}, c = f(x[1,(])) a b c	
 acc_default_stray_bracket.sv	ACCEPT	§22.5.1 a bracket or brace no pair closes is a character	`define T(a = [) a	
 rej_default_pair_takes_the_close.sv	REJECT	§22.5.1 the `)` inside the matched [ ] does not close the list, and nothing else does	`define W(a = x[1) ]	
+acc_usage_actuals_lines_2017.sv	ACCEPT	1800-2017 has no line rule for a directive tokens: the actuals continue (SV-CORPUS-GRAD.13c.2v.17)	`timescale `T(1ns,	sv_2017
+acc_usage_actuals_text_2023.sv	ACCEPT	1800-2023 §22.2 the directive is one line: the usage ends at its name and the text follows	`timescale `T(1ns,	sv_2023
+rej_line_usage_actuals_lines.sv	REJECT	§22.12 `line owns its line in every edition	`line `L(1,	

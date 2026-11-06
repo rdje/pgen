@@ -70,6 +70,7 @@ const CASES: &[Case] = &[
         with_refusal: "@entry: true\n\
                        design := entity+\n\
                        entity := \"entity\" id \"is\" \"end\" end_tail \";\"\n\
+                       @branch_policy: ordered\n\
                        end_tail := \"entity\" id? | id | end_wrong_keyword\n\
                        id := !keyword /[a-z][a-z0-9_]*/\n\
                        keyword := \"entity\" | \"architecture\" | \"is\" | \"end\"\n\
@@ -78,6 +79,7 @@ const CASES: &[Case] = &[
         without_refusal: "@entry: true\n\
                           design := entity+\n\
                           entity := \"entity\" id \"is\" \"end\" end_tail \";\"\n\
+                          @branch_policy: ordered\n\
                           end_tail := \"entity\" id? | id\n\
                           id := !keyword /[a-z][a-z0-9_]*/\n\
                           keyword := \"entity\" | \"architecture\" | \"is\" | \"end\"\n",
@@ -296,6 +298,11 @@ fn codegen_refuses_a_refusal_rule_that_cannot_do_its_job() {
             "refusal_nullable",
             "@entry: true\ntop := \"a\" empty?\n@refusal: { code: \"x\", clause: \"c\" }\nempty := \"b\"?\n",
             "can match nothing",
+        ),
+        (
+            "refusal_longest_match_choice",
+            "@entry: true\ntop := \"a\" | named\n@refusal: { code: \"x\", clause: \"c\" }\nnamed := \"b\"\n",
+            "without @branch_policy: ordered",
         ),
         (
             "refusal_bad_code",

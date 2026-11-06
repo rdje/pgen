@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-f539786b.js";
+            window.path_to_searchindex_js = "searchindex-ba762a8b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -410,8 +410,6 @@ inside a module), 2 are tool lints, not LRM errors (a third, verilator’s <code
 fully certified (4 rules UNKNOWN, 101 refused samples over 32 seeds); each refused sample was read, three were parser
 defects (fixed — a define ending the file after white space, a comment-only formal default, macro actuals read
 without lexing, ledger <code>SVPP-0015</code>) and the rest token boundaries now declared for generation. On the <code>1.0.11</code> grammar the certificate is clean at its bar — seed 0, 40 samples: <strong>222 rules · 210 witness · 12 proof · 0 unknown, fully certified, 0 refused samples</strong> — and the union of the three profiles is fully certified, as it is at each of 32 seeds. Generated text the parser refuses is read, never discounted. <code>1.0.9</code>’s seed 21 read as a macro usage’s actual list one <code>)</code> short; that was a stray <code>{</code> and a later stray <code>}</code> read as a pair, and <code>1.0.11</code> closes it (<em>Generation sample</em> in the <a href="glossary.html">Glossary</a>). One generation hazard stays open, once in about 16,000 samples: a macro text’s <code>//</code> comment composed with a block comment continued by a backslash, inside one regex, which the parser rightly reads as the comment reaching the continuation. Owned, <code>SV-CORPUS-GRAD.13c.2v.18</code>.</p>
-<p>Open in this parser, owned and ordered fixed (<code>SV-CORPUS-GRAD.13c.2v.17</code>): a macro usage whose actuals continue onto
-the next line inside a directive parameter is read as a usage without actuals followed by text.</p>
 <p>The census is still not this family’s leg-3 assertion (the derived block above reads NOT MEASURED); wiring it is
 <code>SV-CORPUS-GRAD.13c.2v.10</code>’s remaining item.</p>
 

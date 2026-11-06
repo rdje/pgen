@@ -291,6 +291,18 @@ Each line below is a case of the reproducer bank (`docs/tasks/artifacts/sv_corpu
 | `` `timescale 1ns `` | Syntax 22-6 needs the precision — and a malformed directive is never re-read as a macro-usage line |
 | a stray `` `else `` | no open conditional |
 
+## Asking the parser which clause
+
+Since `1.0.12` the parser says which of these it is. `--parse` gives the verdict; `--read-refusal` reads the input once more with the grammar's refusal rules live:
+
+```bash
+printf '`timescale frump\n' > bad.sv
+rust/target/release/parseability_probe --read-refusal systemverilog_preprocessor bad.sv --profile sv_2017
+# -> GRAMMAR-REFUSAL: grammar='systemverilog_preprocessor' code='timescale_malformed' rule='refused_timescale' start=0 end=16 clause="IEEE 1800-2017 / 1800-2023 §22.7 Syntax 22-6: `timescale time_unit / time_precision — each an integer 1, 10 or 100 followed by s, ms, us, ns, ps or fs"
+```
+
+A file the parser accepts is not this command's input: read the verdict first. The whole list of codes is [the refusals](rules-top-level.md#family-refusals-release-1012).
+
 ## Why this example
 
 It is the smallest file that crosses every change `1.0.8` made: three of the seven new directive kinds, a define that

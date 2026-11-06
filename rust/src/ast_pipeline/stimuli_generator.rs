@@ -21513,9 +21513,28 @@ mod tests {
             .and_then(|v| v.as_array())
             .expect("envelope.raw_ast array")
             .clone();
-        let (grammar_tree, rule_order, _ann) = RustASTPipeline::new(PipelineConfig::default())
+        let (grammar_tree, rule_order, annotations) = RustASTPipeline::new(PipelineConfig::default())
             .transform_from_raw_ast(&raw_ast)
             .expect("transform_from_raw_ast");
+
+        // Generation reads the grammar without its `@refusal` rules, as the CLI's
+        // `strip_refusal_surface` does: they derive nothing in the language, and
+        // `refused_top_level` exists to name this very sigil.
+        let surface = crate::ast_pipeline::grammar_wellformedness::refusal_surface_rules(
+            &grammar_tree,
+            &rule_order,
+            annotations.as_ref(),
+        );
+        assert!(
+            surface.contains("refused_top_level"),
+            "the grammar's refusal surface must be what this test removes"
+        );
+        let rule_order: Vec<String> =
+            rule_order.into_iter().filter(|rule| !surface.contains(rule)).collect();
+        let grammar_tree: HashMap<String, ASTNode> = grammar_tree
+            .into_iter()
+            .filter(|(rule, _)| !surface.contains(rule))
+            .collect();
 
         let entry = "systemverilog_preprocessor_file";
         assert!(

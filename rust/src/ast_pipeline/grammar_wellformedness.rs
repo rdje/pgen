@@ -820,7 +820,10 @@ pub fn refusal_surface_rules(
 /// `ENGINE-UNIVERSAL-SERVICES.123` — what makes a `@refusal` rule able to do its one job, refused at
 /// codegen by rule name: a well-formed payload; not the entry (the first pass could then accept
 /// nothing); referenced (a rule nothing reaches can never name anything); not nullable (an empty
-/// match names no input and would loop inside a repetition).
+/// match names no input and would loop inside a repetition); and, in a rule that offers one as an
+/// alternative, `@branch_policy: ordered`. A longest-match choice evaluates every alternative and keeps
+/// the longest, so a refusal alternative would run, and be read as the answer, on input a real
+/// alternative takes (measured on the svpp grammar: an `` `endif `` named as a missing one).
 pub fn check_refusal_rules(
     grammar: &HashMap<String, ASTNode>,
     rule_order: &[String],
@@ -859,7 +862,51 @@ pub fn check_refusal_rules(
             return Err(format!("rule '{rule}': @refusal on a rule that can match nothing"));
         }
     }
+    // a rule only refusal rules reach runs in the second pass alone, where the first match is the answer
+    let surface = refusal_surface_rules(grammar, rule_order, Some(annotations));
+    for rule in rule_order {
+        let Some(body) = grammar.get(rule) else { continue };
+        if surface.contains(rule) {
+            continue;
+        }
+        let policy = crate::ast_pipeline::semantic_directive_registry::effective_rule_branch_policy(
+            Some(annotations),
+            rule,
+        );
+        if policy != crate::ast_pipeline::semantic_directive_registry::SemanticBranchPolicy::Ordered
+            && let Some(refused) = refusal_in_a_choice(body, &compiled)
+        {
+            return Err(format!(
+                "rule '{rule}': offers the @refusal rule '{refused}' as an alternative without @branch_policy: ordered"
+            ));
+        }
+    }
     Ok(())
+}
+
+/// The first `@refusal` rule `node` offers inside a choice, if any.
+fn refusal_in_a_choice<V>(
+    node: &ASTNode,
+    refusals: &std::collections::BTreeMap<String, V>,
+) -> Option<String> {
+    match node {
+        ASTNode::Or { alternatives } => alternatives.iter().find_map(|alternative| {
+            let mut refs = HashSet::new();
+            collect_node_rule_refs(alternative, &mut refs);
+            let mut named: Vec<String> =
+                refs.into_iter().filter(|rule| refusals.contains_key(rule)).collect();
+            named.sort_unstable();
+            named.into_iter().next()
+        }),
+        ASTNode::Sequence { elements } => {
+            elements.iter().find_map(|element| refusal_in_a_choice(element, refusals))
+        }
+        ASTNode::Quantified { element, .. } | ASTNode::Lookahead { element, .. } => {
+            refusal_in_a_choice(element, refusals)
+        }
+        ASTNode::Atom { value: ASTValue::Node(inner) } => refusal_in_a_choice(inner, refusals),
+        ASTNode::Atom { .. } => None,
+    }
 }
 
 pub fn detect_unreachable_rules(

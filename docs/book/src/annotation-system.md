@@ -258,16 +258,27 @@ refusal nobody asks about pays for it. Set the same profile on the reader as on 
 **Where to put the rule.** The grammar places it by referencing it, at the point the refusal belongs:
 
 - after a repetition, so it is tried where the repetition stopped (`item+ unterminated_class?`);
-- as a last alternative, in context, so it is tried where the real alternatives failed
-  (`end_tail := "entity" id? | id | end_wrong_keyword`).
+- as the last alternative of a rule with `@branch_policy: ordered`, so it is tried only where the real
+  alternatives failed:
 
-Write a rule that only matches when you are sure of the reading, and put it after the real alternatives. The
-first match wins, and a match inside a branch the parse later abandons still counts. A rule that references
-a `@refusal` rule gains a child in its raw tree, so shape that rule's value with `->` when the tree matters.
+  ```ebnf
+  @branch_policy: ordered
+  end_tail := "entity" id? | id | end_wrong_keyword
+  ```
+
+The policy is required. A choice is longest-match by default: every alternative runs and the longest is kept,
+so a refusal alternative would run and answer on input a real alternative takes. Check this before adding the
+directive to a rule with several real alternatives, because `ordered` can change which of them wins; a
+position after a repetition has no such question.
+
+Write a rule that only matches when you are sure of the reading. The first match wins, and a match inside a
+branch the parse later abandons still counts. A rule that references a `@refusal` rule gains a child in its raw
+tree, so shape that rule's value with `->` when the tree matters.
 
 **The rules, each refused at generation by rule name:** `code` is snake_case and `clause` is a non-empty
 sentence; the directive sits on a rule, not a branch; the rule is not the entry, is referenced by another
-rule, and cannot match nothing. `@profiles` on the same rule makes the clause one edition's.
+rule, cannot match nothing, and is offered as an alternative only under `@branch_policy: ordered`. `@profiles`
+on the same rule makes the clause one edition's.
 
 **Generation and the certificate read the language without these rules.** Every `@refusal` rule, and
 whatever only those rules reach, is left out of stimuli and of the certificate's rule count. `ast_pipeline
