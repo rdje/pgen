@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-06 - PGEN-OPS-MEMSAFE-0033 (leaf OPS-MEMSAFE.9 DONE — the director's order: watch the trend; the guard's one Memory Used stop is over 90 % and still rising)
+
+- **The guard** (`scripts/run_with_memory_guard.sh`): one stop, a reading at or over 90 % that stands 2 points or more above the lowest reading since usage crossed 90 %, held for 15 s (exit 93). The timed levels and their five options are gone. A launch at 86 % is still refused (exit 96).
+- **Why**: the old levels stopped `sv_parser_family_status_gate` twice in svpp `1.0.12`'s chain on single readings of 90 % and 91 %, about 80 minutes of gate lost.
+- **Measured**: through the seam, seven no-stop rows rc 0, four stop rows rc 93, six launch rows as before, the removed options rc 2, the real reading rc 0; the old guard rc 93 on two of the same inputs. Focused checks only.
+- **Records**: the decision record's third addendum holds the order verbatim; the book's operations chapter has the new table.
+
 ## 2026-11-05 - PGEN-ENGINE-UNIVERSAL-SERVICES-0203 (leaf ENGINE-UNIVERSAL-SERVICES.123 DONE — `@refusal`: a grammar names the clause of a refusal, and the verdict cannot move)
 
 - **The directive**: a rule that derives nothing in the language and names a clause, live only in a second pass a consumer asks for (`read_refusal`, emitted only for a grammar that declares it; `interpret_read_refusal`; `--interpret-parse` prints `INTERPRET-REFUSAL:`). Taken from CPython's `invalid_` rules, after reading labeled failures, error productions and `.messages` tables.

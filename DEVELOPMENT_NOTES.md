@@ -1,5 +1,10 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-06 — OPS-MEMSAFE.9 (`PGEN-OPS-MEMSAFE-0033`): a level has no direction
+
+- **"Still rising" needed a reference.** Comparing with a reading a minute ago either stops on a wobble (90, then 91) or misses a slow climb, depending on the margin. The lowest reading since crossing does neither: a wobble never gets 2 points above its own low, and a climb always does.
+- **The rule has a hole I wrote down instead of patching.** A jump to 95 % that stays level does not stop a job. A second ceiling would have been a level again, which is what the director asked me to stop reacting to.
+
 ## 2026-11-05 — ENGINE-UNIVERSAL-SERVICES.123 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0203`): how to add a refusal without adding it to the language
 
 - **The verdict property is structural, not tested into place.** The gate is the wrapper's first statement, ahead of every piece of state a parse leaves behind, so the first pass has nothing to differ by. The suite then checks it, and the emission diff proves the other grammars have no gate at all.

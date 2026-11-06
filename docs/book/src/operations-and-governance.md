@@ -51,41 +51,42 @@ RAM or disk, the marker's `reason=` field disambiguates — 97 rss-budget,
 98 free-floor, 95 disk-floor, 93 used-ceiling, 99 timeout, 130 guard-interrupted) so callers can
 branch mechanically. See `README.md` → Running The Gates for usage.
 
-**The director's RAM policy, and how the guard holds it (2026-11-05).** The host has 24 GB, several
-projects share it, and it can crash when memory stays full. So the policy reads total host usage,
-whoever causes it. *Memory Used* is app memory, wired memory and compressed memory over physical RAM,
-read from `vm_stat`: the figure Activity Monitor shows, cached files not counted as used.
+**The director's RAM rule, and how the guard holds it (2026-11-06).** The host has 24 GB, several
+projects share it, and it can crash when memory fills. So the rule reads total host usage, whoever
+causes it, and it is about the trend: usage should not cross 90 % and keep rising. *Memory Used* is app
+memory, wired memory and compressed memory over physical RAM, read from `vm_stat`: the figure Activity
+Monitor shows, cached files not counted as used.
 
-| Memory Used | What the policy asks | What the guard does |
-|---|---|---|
-| at or over 86 % | Start no more heavy work; reduce what is running | Refuses a launch (exit 96); stops its job after 5 minutes in all (exit 93) |
-| at or over 88 % | Usage is rising toward the ceiling; stop what is driving it | Stops its job after 2 minutes in all (exit 93) |
-| at or over 90 % | A hard ceiling: act at once and get back under 86 % | Stops its job on one sample (exit 93) |
-| 80 % or less | Where to aim before restarting a job stopped for high memory | `--used-launch-pct 80` on the restart refuses a launch at or over 80 % |
+| Memory Used | What the guard does |
+|---|---|
+| under 86 % | Nothing: jobs launch and run |
+| at or over 86 % | Refuses a new launch (exit 96), which waits for room; a running job carries on |
+| at or over 90 %, level or falling | Prints one note and carries on |
+| at or over 90 % and still rising | Stops its own job (exit 93, `reason=used-ceiling`), and the engineer tells the director |
 
-Every stop reads `reason=used-ceiling` in the marker. The guard keeps an account of seconds per level,
-paid back while usage is under that level. It is an account rather than a timer, because a timer that
-restarts on one low sample would let usage sit just over a level for hours. A guard cannot shrink a
-running job, so the durations are the engineer's reading of "promptly" and the director can change them.
-The guard stops only its own job, never another session's. When other projects hold the host at or over
-86 %, the launch waits and the engineer reports the blocker.
+*Still rising* has an exact meaning: 2 points or more above the lowest reading since usage crossed 90 %,
+held for 15 seconds. Two points is about 480 MB on this host. Measuring from the low means a wobble at
+one height never stops a job and a slow climb still does. Holding for 15 seconds means a brief spike costs
+nothing. A level reading over 90 % is not a stop, however high: the free-memory floor below is still on.
 
-Every marker and completion line carries `peak_used`, and `--used-soft-pct`, `--used-soft-s`,
-`--used-hard-pct`, `--used-hard-s`, `--used-crit-pct` and `--used-launch-pct` set the levels (0 turns one
-off).
+The guard stops only its own job, never another session's. Every marker and completion line carries
+`peak_used`. `--used-stop-pct`, `--used-rise-points`, `--used-rise-s` and `--used-launch-pct` set the rule
+(0 turns the stop or the launch refusal off), and a restart after exit 93 can pass `--used-launch-pct 80`.
 
 What stays with the engineer:
 
-- **Check the room first.** A job's RSS budget is only its own ceiling. Its real room is 86 % of RAM
-  (20.6 GB) less what the host already holds, so read that and size workers and batches to it.
-- **One memory-intensive job at a time.** A job that needs more room than the host has, or a measurement
-  that background work could skew, gets a request for a quiet window: what will run, why, the proposed
-  start and duration, and the free RAM or activity it needs. The job waits for the director's
-  confirmation, the host is verified ready, and the director hears as soon as the window is over.
+- **Watch the trend.** Over 90 % and still rising is the one thing to raise. Below that there is nothing to
+  report and no job to stop by hand.
+- **One memory-intensive job at a time.** A job's RSS budget is only its own ceiling, so size workers and
+  batches to what the host has.
+- **A quiet window for a measurement.** A measurement that background work could skew gets a request to the
+  director: what will run, why, the proposed start and duration, and the activity it needs. The job waits
+  for the confirmation, and the director hears as soon as the window is over.
 
-svpp `1.0.11`'s release chain ran under the first version of this rule (88 %, then 90 % for 2 minutes,
-then one sample at 95 %), with no breach and a peak of 89 %, with the pipeline lanes lowered from 5 jobs
-to 4.
+The rule replaced fixed levels. svpp `1.0.11`'s chain ran under the first version (88 % for 15 minutes,
+90 % for 2 minutes, one sample at 95 %) with a peak of 89 %. The next version (86 % for 5 minutes, 88 % for
+2 minutes, one sample at 90 %) stopped `sv_parser_family_status_gate` twice in svpp `1.0.12`'s chain, on
+single readings of 90 % and 91 %, about 80 minutes of gate lost.
 
 **What the guard cannot see, and what it does about it (measured 2026-10-20).** Every kill
 axis above is scoped to the job's own process tree, and the one host-wide reading, the

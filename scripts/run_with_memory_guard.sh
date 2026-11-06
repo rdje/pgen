@@ -19,7 +19,7 @@
 #        - system-wide free memory drops below the floor (default 10%), or
 #        - free disk on the working filesystem drops below --disk-floor-gb (default 8), or
 #        - the optional wall-clock timeout expires, or
-#        - the HOST's Memory Used stays high for too long (OPS-MEMSAFE.7, below).
+#        - the HOST's Memory Used is over 90 % and still rising (OPS-MEMSAFE.9, below).
 #   4. Always writes a completion marker (composes with the background-job
 #      observability doctrine: completion marker + bounded timeout + liveness).
 #   5. HOST HAZARD + HOST PRESSURE (OPS-MEMSAFE.6, after the 2026-10-20 incident): the
@@ -36,21 +36,18 @@
 #      and what it records is exactly what a kill rule would need (the tree's RSS at
 #      the pressure peak, the unowned consumer) — see docs/tasks/OPS-MEMSAFE.md leaf .6.
 #
-#   6. SUSTAINED MEMORY USED (OPS-MEMSAFE.7, the director 2026-11-05: *"make sure the RAM
-#      usage doesn't past 88%"*, then *"It can peak at 90% for a short period of time, but
-#      not for hours"*). Memory Used is what Activity Monitor shows: app + wired + compressed
-#      over physical RAM. `memory_pressure -Q`'s free % cannot see it: it read 25 % used
-#      at 52 % Memory Used, because it counts cached pages as free. The axis is TIME above a
-#      level, not a line: each sample at or over a level adds its seconds to that level's
-#      account and each sample under it takes them back, so a brief peak costs nothing and a
-#      level the host keeps returning to still adds up. It stops the guard's OWN tree, whoever
-#      caused the load, and never touches anything outside it.
-#      THE LEVELS (OPS-MEMSAFE.8, the director's RAM policy, session directive §23): at 86 %
-#      additional memory-intensive work is deferred and running jobs reduced, 90 % is a hard
-#      ceiling acted on at once, and a job stopped for high memory restarts at 80 % or less.
-#      A guard cannot shrink a running job, so it holds the policy as: refuse a launch at 86 %,
-#      stop after 5 minutes in all at 86 % or 2 minutes in all at 88 %, stop on one sample at
-#      90 %. A restart after exit 93 passes --used-launch-pct 80.
+#   6. MEMORY USED, THE TREND (OPS-MEMSAFE.9, the director 2026-11-06: *"Just observe the trend,
+#      it shouldn't cross 90% and still increasing."*). Memory Used is what Activity Monitor shows:
+#      app + wired + compressed over physical RAM, from `vm_stat`. `memory_pressure -Q` read 25 % used
+#      at 52 % Memory Used, because it counts cached pages as free.
+#      THE ONE STOP: a reading at or over 90 % that stands 2 points or more above the lowest reading
+#      since the host crossed 90 %, held for 15 s (exit 93, reason=used-ceiling). Measuring from that
+#      low means a wobble at one height never stops a job and a slow climb still does; the 15 s means
+#      a brief spike costs nothing. A plateau over 90 % is not a stop; the free-memory floor stays on.
+#      OPS-MEMSAFE.7 and .8's timed levels (86 % for 5 min, 88 % for 2 min, one sample at 90 %) are
+#      gone: on 2026-11-05 one sample each at 90 % and 91 % stopped sv_parser_family_status_gate twice,
+#      about 80 min of gate lost, with the next reading unknown.
+#      A launch at or over 86 % is still refused (exit 96): a refusal kills nothing and the job waits.
 #
 # Exit codes (mechanically branchable by callers):
 #   child's own exit code   — the job completed on its own (guard transparent)
@@ -63,7 +60,7 @@
 #   95  disk-floor breach   — free disk dropped below --disk-floor-gb mid-run
 #   99  timeout             — --timeout-s expired
 #   130 guard-interrupted   — the guard itself received INT/TERM (tree killed too)
-#   93  used-ceiling breach — the host's Memory Used stayed high for too long (item 6)
+#   93  used-ceiling breach — the host's Memory Used is over the level and still rising (item 6)
 #   94  (reserved)          — a swap-out breach kill; NOT implemented: OPS-MEMSAFE.6
 #                             observes and records, the kill rule waits on that data
 #   2   usage error
@@ -73,13 +70,12 @@
 # Options:
 #   --budget-mb N     process-tree RSS budget in MB        (default 12288)
 #   --floor-pct N     minimum system-wide free memory %    (default 10)
-#   --used-soft-pct N / --used-soft-s S  Memory Used at or over N % for S seconds in all stops
-#                     the tree                                       (defaults 86, 300)
-#   --used-hard-pct N / --used-hard-s S  the same at a higher level  (defaults 88, 120)
-#   --used-crit-pct N one sample at or over N % stops the tree       (default 90)
-#   --used-launch-pct N  a launch at or over N % is refused          (default: the soft level)
+#   --used-stop-pct N Memory Used at or over N % and still rising stops the tree   (default 90)
+#   --used-rise-points P / --used-rise-s S  "still rising": P points or more above the lowest
+#                     reading since it crossed N %, held S seconds     (defaults 2, 15)
+#   --used-launch-pct N  a launch at or over N % is refused             (default 86)
 #                     a restart after exit 93 passes 80
-#                     (0 turns a level off)
+#                     (0 turns --used-stop-pct or --used-launch-pct off)
 #   --disk-floor-gb N minimum free disk (GB) on the guard's working filesystem,
 #                     0=disable the disk axis               (default 8)
 #   --interval-s N    sampling interval in seconds         (default 5)
@@ -131,15 +127,13 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 BUDGET_MB=12288
 FLOOR_PCT=10
-USED_SOFT_PCT=86
-USED_SOFT_S=300
-USED_HARD_PCT=88
-USED_HARD_S=120
-USED_CRIT_PCT=90
-USED_LAUNCH_PCT=""
-USED_SOFT_ACCOUNT=0
-USED_HARD_ACCOUNT=0
-USED_PREV_S=""
+USED_LAUNCH_PCT=86
+USED_STOP_PCT=90
+USED_RISE_POINTS=2
+USED_RISE_S=15
+USED_LOW=""
+USED_RISE_SINCE=""
+USED_CROSSED_NOTED=""
 LAST_USED=""
 PEAK_USED=""
 DISK_FLOOR_GB=8
@@ -172,11 +166,9 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --budget-mb)  BUDGET_MB="${2:-}"; shift 2 ;;
     --floor-pct)  FLOOR_PCT="${2:-}"; shift 2 ;;
-    --used-soft-pct) USED_SOFT_PCT="${2:-}"; shift 2 ;;
-    --used-soft-s) USED_SOFT_S="${2:-}"; shift 2 ;;
-    --used-hard-pct) USED_HARD_PCT="${2:-}"; shift 2 ;;
-    --used-hard-s) USED_HARD_S="${2:-}"; shift 2 ;;
-    --used-crit-pct) USED_CRIT_PCT="${2:-}"; shift 2 ;;
+    --used-stop-pct) USED_STOP_PCT="${2:-}"; shift 2 ;;
+    --used-rise-points) USED_RISE_POINTS="${2:-}"; shift 2 ;;
+    --used-rise-s) USED_RISE_S="${2:-}"; shift 2 ;;
     --used-launch-pct) USED_LAUNCH_PCT="${2:-}"; shift 2 ;;
     --disk-floor-gb) DISK_FLOOR_GB="${2:-}"; shift 2 ;;
     --interval-s) INTERVAL_S="${2:-}"; shift 2 ;;
@@ -191,8 +183,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 if [ $# -eq 0 ]; then echo "memory-guard: no command given (usage: $0 [options] -- cmd args...)" >&2; exit 2; fi
-USED_LAUNCH_PCT="${USED_LAUNCH_PCT:-$USED_SOFT_PCT}"
-for v in "$USED_SOFT_PCT" "$USED_SOFT_S" "$USED_HARD_PCT" "$USED_HARD_S" "$USED_CRIT_PCT" "$USED_LAUNCH_PCT" "$BUDGET_MB" "$FLOOR_PCT" "$DISK_FLOOR_GB" "$INTERVAL_S" "$TIMEOUT_S" "$FSEVENTSD_LIMIT_MB" "$SWAPOUT_FLOOR_PS"; do
+for v in "$USED_STOP_PCT" "$USED_RISE_POINTS" "$USED_RISE_S" "$USED_LAUNCH_PCT" "$BUDGET_MB" "$FLOOR_PCT" "$DISK_FLOOR_GB" "$INTERVAL_S" "$TIMEOUT_S" "$FSEVENTSD_LIMIT_MB" "$SWAPOUT_FLOOR_PS"; do
   is_uint "$v" || { echo "memory-guard: option values must be non-negative integers (got '$v')" >&2; exit 2; }
 done
 [ "$INTERVAL_S" -ge 1 ] || { echo "memory-guard: --interval-s must be >= 1" >&2; exit 2; }
@@ -235,7 +226,7 @@ write_marker() { # write_marker <status> <reason> <exit> <peak_rss_kb> <last_fre
     printf 'peak_rss_mb=%s\n'   "$(( ${4:-0} / 1024 ))"
     printf 'last_free_pct=%s\n' "${5:--}"
     printf 'last_disk_free_gb=%s\n' "${7:--}"
-    printf 'used_levels=%s\n' "launch=${USED_LAUNCH_PCT}% soft=${USED_SOFT_PCT}%/${USED_SOFT_S}s hard=${USED_HARD_PCT}%/${USED_HARD_S}s crit=${USED_CRIT_PCT}%"
+    printf 'used_levels=%s\n' "launch=${USED_LAUNCH_PCT}% stop=${USED_STOP_PCT}%+${USED_RISE_POINTS}pts/${USED_RISE_S}s"
     printf 'last_used_pct=%s\n' "${LAST_USED:--}"
     printf 'peak_used_pct=%s\n' "${PEAK_USED:--}"
     printf 'host_pressure_axis=%s\n' "$SWAP_AXIS_STATE"
@@ -577,29 +568,29 @@ while kill -0 "$CHILD" 2>/dev/null; do
     emit "WARNING: could not read system free memory this interval — floor check skipped"
   fi
 
-  # sustained Memory Used (OPS-MEMSAFE.7): seconds at or over a level are an account, paid
-  # back while under it, so a brief peak costs nothing and repeated returns still add up.
+  # Memory Used (OPS-MEMSAFE.9): the one stop is the trend, over the level and still rising. The
+  # reference is the lowest reading since the host crossed the level, so a wobble at one height
+  # never stops a job and a slow climb still does; the height must hold, so a brief spike is free.
   u="$(memory_used_pct)"
   if [ -n "$u" ]; then
     LAST_USED="$u"
     if [ -z "$PEAK_USED" ] || [ "$u" -gt "$PEAK_USED" ]; then PEAK_USED="$u"; fi
-    now_s=$SECONDS; used_dt=$(( now_s - ${USED_PREV_S:-$now_s} )); USED_PREV_S=$now_s
-    if [ "$USED_CRIT_PCT" -gt 0 ] && [ "$u" -ge "$USED_CRIT_PCT" ]; then
-      breach "used-ceiling" "the host's Memory Used ${u}% >= ${USED_CRIT_PCT}%" 93
-    fi
-    if [ "$USED_HARD_PCT" -gt 0 ]; then
-      if [ "$u" -ge "$USED_HARD_PCT" ]; then USED_HARD_ACCOUNT=$(( USED_HARD_ACCOUNT + used_dt ))
-      else USED_HARD_ACCOUNT=$(( USED_HARD_ACCOUNT > used_dt ? USED_HARD_ACCOUNT - used_dt : 0 )); fi
-      if [ "$USED_HARD_ACCOUNT" -ge "$USED_HARD_S" ]; then
-        breach "used-ceiling" "the host's Memory Used stayed at or over ${USED_HARD_PCT}% for ${USED_HARD_ACCOUNT}s (now ${u}%, tree $(( ${rss_kb:-0} / 1024 ))MB)" 93
+    if [ "$USED_STOP_PCT" -gt 0 ] && [ "$u" -ge "$USED_STOP_PCT" ]; then
+      if [ -z "$USED_CROSSED_NOTED" ]; then
+        USED_CROSSED_NOTED=1
+        emit "NOTE: the host's Memory Used crossed ${USED_STOP_PCT}% (now ${u}%, tree $(( ${rss_kb:-0} / 1024 ))MB); this job stops only if it keeps rising"
       fi
-    fi
-    if [ "$USED_SOFT_PCT" -gt 0 ]; then
-      if [ "$u" -ge "$USED_SOFT_PCT" ]; then USED_SOFT_ACCOUNT=$(( USED_SOFT_ACCOUNT + used_dt ))
-      else USED_SOFT_ACCOUNT=$(( USED_SOFT_ACCOUNT > used_dt ? USED_SOFT_ACCOUNT - used_dt : 0 )); fi
-      if [ "$USED_SOFT_ACCOUNT" -ge "$USED_SOFT_S" ]; then
-        breach "used-ceiling" "the host's Memory Used stayed at or over ${USED_SOFT_PCT}% for ${USED_SOFT_ACCOUNT}s (now ${u}%, tree $(( ${rss_kb:-0} / 1024 ))MB)" 93
+      if [ -z "$USED_LOW" ] || [ "$u" -lt "$USED_LOW" ]; then USED_LOW="$u"; fi
+      if [ "$u" -ge $(( USED_LOW + USED_RISE_POINTS )) ]; then
+        USED_RISE_SINCE="${USED_RISE_SINCE:-$SECONDS}"
+        if [ $(( SECONDS - USED_RISE_SINCE )) -ge "$USED_RISE_S" ]; then
+          breach "used-ceiling" "the host's Memory Used is over ${USED_STOP_PCT}% and still rising: ${u}% from ${USED_LOW}%, held $(( SECONDS - USED_RISE_SINCE ))s (tree $(( ${rss_kb:-0} / 1024 ))MB)" 93
+        fi
+      else
+        USED_RISE_SINCE=""
       fi
+    else
+      USED_LOW=""; USED_RISE_SINCE=""
     fi
   fi
 
