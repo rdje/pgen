@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-11-06 - PGEN-OPS-MEMSAFE-0034 (leaf OPS-MEMSAFE.5 recurring — the §8 cleanup: 19,387 MB freed, rust/target 102,319 -> 82,932 MB; docs only)
+
+- **Removed**: closed scratch build trees, gate-local cargo targets and incremental caches, superseded ceremony binaries. The record is `docs/ARTIFACT_CLEANUP.md`.
+- **Checked**: nothing held a file under any path, the three pinned binaries the same bytes after, `sv_ceremony_binaries.sh verify` OK with 0 notes. `debug/{deps,incremental}` kept for the `1.0.13` ceremony's build; `cargo sweep` deferred past it.
+
 ## 2026-11-06 - PGEN-SV-CORPUS-GRAD-0479 (leaves SV-CORPUS-GRAD.13c.2v.23, .17, .18 DONE — svpp release `1.0.12`: a refusal names its clause from the grammar's own rules, a usage's actuals may continue where the edition allows, the generator's one refused sample closed; no verdict and no AST moved)
 
 - **The grammar** (`grammars/systemverilog_preprocessor.ebnf`): 29 `@refusal` codes, one per clause (ledger `SVPP-0022`). A usage's actuals may continue under `verilog_2005` and `sv_2017` (`SVPP-0023`), through an ordered `p_macro_usage_arguments`. A block comment crossing a line in macro text is its own rule, so the closed loop refuses nothing (`SVPP-0024`). 126 annotations on 69 rules.
