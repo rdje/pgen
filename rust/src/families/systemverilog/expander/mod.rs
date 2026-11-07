@@ -44,6 +44,8 @@ mod tree;
 
 #[cfg(all(test, feature = "generated_parsers", has_generated_systemverilog_preprocessor_parser))]
 mod harness;
+#[cfg(all(test, feature = "generated_parsers", has_generated_systemverilog_preprocessor_parser))]
+mod refusal_citations;
 
 /// A refusal at a site of THIS reader — typed at the site, as `.9.2` placed every one.
 pub(super) fn refusal(

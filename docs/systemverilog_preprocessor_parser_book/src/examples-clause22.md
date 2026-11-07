@@ -298,10 +298,10 @@ Since `1.0.12` the parser says which of these it is. `--parse` gives the verdict
 ```bash
 printf '`timescale frump\n' > bad.sv
 rust/target/release/parseability_probe --read-refusal systemverilog_preprocessor bad.sv --profile sv_2017
-# -> GRAMMAR-REFUSAL: grammar='systemverilog_preprocessor' code='timescale_malformed' rule='refused_timescale' start=0 end=16 clause="IEEE 1800-2017 / 1800-2023 §22.7 Syntax 22-6: `timescale time_unit / time_precision — each an integer 1, 10 or 100 followed by s, ms, us, ns, ps or fs"
+# -> GRAMMAR-REFUSAL: grammar='systemverilog_preprocessor' code='timescale_malformed' rule='refused_timescale' start=0 end=16 clause="IEEE 1800-2017 / 1800-2023 §22.7 Syntax 22-6, IEEE 1364-2005 §19.8 Syntax 19-8: `timescale time_unit / time_precision — each an integer 1, 10 or 100 followed by s, ms, us, ns, ps or fs"
 ```
 
-A file the parser accepts is not this command's input: read the verdict first. The whole list of codes is [the refusals](rules-top-level.md#family-refusals-release-1012).
+A file the parser accepts is not this command's input: read the verdict first. The whole list of codes is [the refusals](rules-top-level.md#family-refusals-release-1012-citations-1013).
 
 ## Why this example
 

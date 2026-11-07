@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ba762a8b.js";
+            window.path_to_searchindex_js = "searchindex-182cffe9.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -443,9 +443,9 @@ walk(root["items"])
 <p>Since <code>1.0.12</code> the parser says which of these it is. <code>--parse</code> gives the verdict; <code>--read-refusal</code> reads the input once more with the grammar’s refusal rules live:</p>
 <pre><code class="language-bash">printf '`timescale frump\n' &gt; bad.sv
 rust/target/release/parseability_probe --read-refusal systemverilog_preprocessor bad.sv --profile sv_2017
-# -&gt; GRAMMAR-REFUSAL: grammar='systemverilog_preprocessor' code='timescale_malformed' rule='refused_timescale' start=0 end=16 clause="IEEE 1800-2017 / 1800-2023 §22.7 Syntax 22-6: `timescale time_unit / time_precision — each an integer 1, 10 or 100 followed by s, ms, us, ns, ps or fs"
+# -&gt; GRAMMAR-REFUSAL: grammar='systemverilog_preprocessor' code='timescale_malformed' rule='refused_timescale' start=0 end=16 clause="IEEE 1800-2017 / 1800-2023 §22.7 Syntax 22-6, IEEE 1364-2005 §19.8 Syntax 19-8: `timescale time_unit / time_precision — each an integer 1, 10 or 100 followed by s, ms, us, ns, ps or fs"
 </code></pre>
-<p>A file the parser accepts is not this command’s input: read the verdict first. The whole list of codes is <a href="rules-top-level.html#family-refusals-release-1012">the refusals</a>.</p>
+<p>A file the parser accepts is not this command’s input: read the verdict first. The whole list of codes is <a href="rules-top-level.html#family-refusals-release-1012-citations-1013">the refusals</a>.</p>
 <h2 id="why-this-example"><a class="header" href="#why-this-example">Why this example</a></h2>
 <p>It is the smallest file that crosses every change <code>1.0.8</code> made: three of the seven new directive kinds, a define that
 spans two lines with a string literal holding backticks, a macro-usage line, and a macro-valued include path. If your

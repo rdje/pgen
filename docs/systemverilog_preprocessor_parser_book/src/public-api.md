@@ -140,7 +140,7 @@ if let Some(refusal) = refusal {
 }
 ```
 
-An unknown grammar or profile is the same `ParseDiagnostic` a parse returns. `Ok(None)` means no rule matched. Ask after a parse reports failure: it costs one more parse of the input and never changes the verdict. Inside the crate, `parser_registry::read_grammar_refusal` is the same reading. The codes are [the refusals](rules-top-level.md#family-refusals-release-1012).
+An unknown grammar or profile is the same `ParseDiagnostic` a parse returns. `Ok(None)` means no rule matched. Ask after a parse reports failure: it costs one more parse of the input and never changes the verdict. Inside the crate, `parser_registry::read_grammar_refusal` is the same reading. The codes are [the refusals](rules-top-level.md#family-refusals-release-1012-citations-1013).
 
 ## Preprocessing (expansion) is a separate service
 

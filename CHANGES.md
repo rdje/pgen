@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-07 - PGEN-SV-CORPUS-GRAD-0480 (leaf SV-CORPUS-GRAD.13c.2v.25 DONE — svpp release `1.0.13`: a refusal's clause cites every standard it is live under, and what it says is read against those standards; no verdict, AST or code moved)
+
+- **The grammar** (`grammars/systemverilog_preprocessor.ebnf`): only clause text moved. 23 clauses that named only IEEE 1800 under `verilog_2005` now name their 1364-2005 section too. Five wrong citations corrected: `undef_malformed`, `parenthesized_condition`, `begin_keywords_edition`, `string_unterminated`, `condition_malformed`. Ledger `SVPP-0025`, schema `8` unchanged. A consumer that matches a clause's text moves with it; match the `code`.
+- **The check**: `families::systemverilog::expander::refusal_citations` reads each clause against the three standards' text in this repository. On the `1.0.12` grammar it reports the 23 clauses and five breaches.
+- **Measured on the final probes** (release `ed0a12b9436d`, debug `508652329944`): old probe against new, `REFUSAL-PARITY: runs=879 named=487 none=392 errors=0 differ_outside_the_clause=0 clause_text_moved=411`. The census is unchanged (16,248 and 88 under `sv_2017`, 16,241 and 95 under `sv_2023`, 2,887 and 56 under `verilog_2005`). The bank: 160 cases, 0 failures. The stress: 0 refused of 48,000. The certificate: 32 of 32 fully certified. The SV identity re-key: raw and pipeline `REKEY-MOVERS: IDENTICAL`, `ast_moved=0` in each sweep, adjudication `unexplained=0`.
+- **Found by this work, each with its own leaf.** `.13c.2v.26`: the expander's own messages still cite IEEE 1800 under `verilog_2005`, and `preprocessor.rs:3362` names 1364-2005's Syntax 19-1 where the box is 19-2. `.13c.2v.27`: a string that continues past a backslash and never closes is named `line_not_derived`, where `string_unterminated` is the clause it breaks; the contract's *Known Gaps* names it.
+- **An instrument error in `1.0.12`, stated forward.** Its `rekey_movers.py` compared against the copy from before `1.0.11`'s build, not its own. Comparing that copy with today's dumps reads `REKEY-MOVERS: IDENTICAL` on all 15 files, so the published claim stands.
+- **Status**: implemented, focused checks passing; the full CI is `CI-PARITY-GATE-ROT.125`. No family's `claimed_status` changed.
+
 ## 2026-11-06 - PGEN-OPS-MEMSAFE-0034 (leaf OPS-MEMSAFE.5 recurring — the §8 cleanup: 19,387 MB freed, rust/target 102,319 -> 82,932 MB; docs only)
 
 - **Removed**: closed scratch build trees, gate-local cargo targets and incremental caches, superseded ceremony binaries. The record is `docs/ARTIFACT_CLEANUP.md`.

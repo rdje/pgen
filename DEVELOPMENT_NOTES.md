@@ -1,5 +1,12 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-07 — svpp `1.0.13` (`PGEN-SV-CORPUS-GRAD-0480`): reading a citation against its standard
+
+- **A clause is a claim, and it can be tested.** The wording had stood through several releases with a wrong box number and a sentence one edition does not hold. A test reading the standards' text found both in under a second. The check's own first form also had a wrong row: 5-3 is attributes in 2017, and I had read it from a table-of-contents line. So the table is itself held to the captions.
+- **My own 50 probes said a rule was dead, and the corpus said otherwise.** I could not reach `line_not_derived` by hand and was ready to call it unreachable. The parity run, built for a different question, named it once. A population you did not choose reaches shapes you do not think of.
+- **The estimate I gave was for a different thing.** I said about 5 hours because I remembered 4.7, which was the last release's re-key alone. The whole ceremony took 9 h 1 min. The number was right and I attached it to the wrong span.
+- **A copied helper carries the last release's constants, again.** `rekey_movers.py`'s default directory was one release behind in `1.0.12`. It changed no conclusion, which I could only show because the older dumps were still on disk.
+
 ## 2026-11-06 — svpp `1.0.12` (`PGEN-SV-CORPUS-GRAD-0479`): what the second pass taught
 
 - **A refusal rule in a LongestMatch choice is a false alarm waiting to happen.** Such a choice evaluates every alternative, so a well-formed `` `endif `` named `conditional_end_expected` during the second pass. The check belongs in the engine (`refusal_in_a_choice`), because any grammar can write it.

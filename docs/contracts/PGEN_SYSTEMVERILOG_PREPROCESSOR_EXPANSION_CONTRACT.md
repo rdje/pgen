@@ -237,7 +237,9 @@ The serde form of `StageOutput` — the same bytes the tool's `--output` / `--*-
     `W_SVPP_UNSUPPORTED_CONDITIONAL_EXPR`.
 - A **refusal** — the expansion did not complete, the parser never sees the text — is the `Err` of the typed API
   (`PreprocessRefusal`), the `Err` of the socket (an `anyhow` chain) and exit `3` of the probe (`preprocess_failed …`),
-  with ONE message in all three, naming the clause. The typed refusal carries its `kind` (`RefusalKind`, 18 variants,
+  with ONE message in all three, naming the clause. Under `verilog_2005` a message may name IEEE 1800 where the rule read is
+  IEEE 1364-2005 clause 19 (ordered fixed, `SV-CORPUS-GRAD.13c.2v.26`): its `kind` and `code` are right, so match those and not
+  the text. The typed refusal carries its `kind` (`RefusalKind`, 18 variants,
   `RefusalKind::ALL`), its `code` (`refusal_code(kind)`, the same `E_SVPP_…` vocabulary as the diagnostics — a refusal
   that IS a coded diagnostic reuses that diagnostic's code, and a promoted warning reports its own `W_SVPP_…` code), and
   the `file` and `line` the refusing site knew. A code is never reused with a different meaning; a new code is ADDITIVE;

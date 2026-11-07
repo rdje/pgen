@@ -5,9 +5,9 @@ Define the current downstream integration contract for PGEN's `systemverilog_pre
 
 ## Contract Identity
 - Contract version:
-  - `1.0.12`
+  - `1.0.13`
 - Parser release version:
-  - `1.0.12`
+  - `1.0.13`
 - systemverilog_preprocessor AST-dump schema version:
   - `8` (first release `1.0.11`; **the carrier holds the bytes it dropped, the file's end belongs to the grammar, a macro default closes where §22.5.1 says** — `SV-CORPUS-GRAD.13c.2v.22`, ledger `SVPP-0017` – `SVPP-0021`; see the Release 1.0.11 highlights). Previous: `7` (first release `1.0.9`; **per-edition profiles, lexed passthrough text, directives anywhere on a line, a conditional group's unparsable line recorded, and five corrected trees** — `SV-CORPUS-GRAD.13c.2v.8` – `.14`, ledger `SVPP-0010` – `SVPP-0014`; see [Editions and Profiles](#editions-and-profiles-release-109) and the schema-`7` row). Schema `6` (first release `1.0.8`) derived every IEEE 1800 clause-22 directive.
 - Annotation count:
@@ -25,7 +25,7 @@ Define the current downstream integration contract for PGEN's `systemverilog_pre
 
 The systemverilog_preprocessor parser carries two version axes:
 
-1. **Parser release version** (`1.0.12`). Tracks the parser library's release identity.
+1. **Parser release version** (`1.0.13`). Tracks the parser library's release identity.
 2. **AST-dump schema version** (`8`). Tracks the AST output shape. Schema `8` (first release `1.0.11`) carries what the tree dropped and adds the default groups (see the schema-`8` row). Schema `7` (first release `1.0.9`) adds the per-edition profiles and corrects five trees (see the schema-`7` row). Schema `6` (first release `1.0.8`) derives every clause-22 directive and corrects three trees (see the schema-`6` row). Schema `5` (first release `1.0.7`) is the `SVPP-0004` macro-default balanced-parentheses correction. Schema `4` (first release `1.0.5`) annotated `condition_text -> $text`; release `1.0.6` kept schema `4`. Schema `3` spanned releases `1.0.3`–`1.0.4`.
 
 | Schema version | First parser release | Notable changes |
@@ -201,6 +201,14 @@ The systemverilog_preprocessor parser carries two version axes:
 - **Consumer impact:** breaking ONLY for consumers that relied on the two buggy shapes (empty-formals
   body-text for default-on-last-formal; flat `lparen`/`rparen` atoms in paren-bearing defaults) —
   hence schema `4 → 5`. All other inputs are byte-identical.
+
+## Release 1.0.13 / Contract 1.0.13 Highlights — a refusal's clause cites every standard it is live under, and what it says is checked against those standards (`SV-CORPUS-GRAD.13c.2v.25`, ledger `SVPP-0025`)
+
+Landed 2026-11-07 (PGEN-SV-CORPUS-GRAD-0480). No schema change, no verdict moved, no tree moved. Only the text of a clause changed: a code is what it was, and a rule fires where it did.
+
+- **Under `verilog_2005` a clause names IEEE 1364-2005.** 23 clauses named only IEEE 1800, which is not the standard that profile reads. Each now names both: `` `timescale frump `` reads `IEEE 1800-2017 / 1800-2023 §22.7 Syntax 22-6, IEEE 1364-2005 §19.8 Syntax 19-8: …`. A consumer that matches a clause's text moves with it; match the `code`.
+- **Five citations were wrong, and are corrected.** `undef_malformed` named Syntax 22-3, which is the macro usage box; the undef box is Syntax 22-4 in both 1800 editions. `parenthesized_condition` named 1364-2005's Syntax 19-4, the undef box; the conditional box is Syntax 19-5. `string_unterminated` quoted a sentence 1800-2023 does not hold ("A string literal …" is 1800-2017's, "A quoted string …" is 1800-2023's); it now quotes what both hold. `begin_keywords_edition` named a syntax box with no standard before it. `condition_malformed` named `ifdef_condition`, a production only 1800-2023 has.
+- **What holds this.** `families::systemverilog::expander::refusal_citations` reads the grammar's clauses and the standards' text in this repository: a cited section is a heading of that standard, a cited syntax box belongs to that section, a quoted sentence is in the standard it is attributed to, and a clause live under `verilog_2005` that cites IEEE 1800 also cites 1364-2005. On the `1.0.12` grammar it reports the 23 clauses and five breaches, which are the first four corrections above (`undef_malformed` breaches in each 1800 edition). The fifth, a production's name, was found by reading and is not something the check reads.
 
 ## Release 1.0.12 / Contract 1.0.12 Highlights — a refused input names the clause it breaks, a usage's actuals continue where the edition lets a directive cross lines, and the generator stops writing a text its own parser refuses (`SV-CORPUS-GRAD.13c.2v.23`, `.17`, `.18`; ledger `SVPP-0022` – `SVPP-0024`); schema unchanged
 
@@ -1161,9 +1169,9 @@ Where this prose and the inventory disagree, the inventory wins.
 
 ## Known Gaps
 
-One, ordered fixed (`SV-CORPUS-GRAD.13c.2v.25`): under `verilog_2005`, 23 of the 29 refusal clauses cite IEEE 1800 where the rule applied is IEEE 1364-2005 clause 19. The verdict and the code are right; only the clause's citation is wrong.
+One, ordered fixed (`SV-CORPUS-GRAD.13c.2v.27`): a string that continues past a backslash and never closes (`x "a\` then `b`) is named `line_not_derived`, the catch-all, where `string_unterminated` is the clause it breaks. The verdict is right, and the clause it gets is true but less specific. The corpus holds one such file.
 
-The two of release `1.0.9`, a usage's actuals continued inside a directive parameter and a block comment crossing a line inside them, closed in `1.0.12` (`SV-CORPUS-GRAD.13c.2v.17`, ledger `SVPP-0023`).
+The citation gap of release `1.0.12` closed in `1.0.13` (`SV-CORPUS-GRAD.13c.2v.25`, ledger `SVPP-0025`). The two of release `1.0.9`, a usage's actuals continued inside a directive parameter and a block comment crossing a line inside them, closed in `1.0.12` (`SV-CORPUS-GRAD.13c.2v.17`, ledger `SVPP-0023`).
 
 ## Scope / Non-Goals
 - The EXPANSION stage is contracted in the SV integration contract (section above) for the preprocess→parse PIPELINE's command and verdicts, and — since 2026-10-19, as a SERVICE a downstream project integrates on its own (in-process, in-memory, or as a tool) — in the companion `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md` (`1.0`, `SVPP-EXPANSION.9.2`); this document contracts the directive parser's AST.

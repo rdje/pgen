@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ba762a8b.js";
+            window.path_to_searchindex_js = "searchindex-182cffe9.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -770,7 +770,7 @@ if let Some(refusal) = refusal {
     println!("{}: {} (bytes {}..{})", refusal.code, refusal.clause, refusal.start, refusal.end);
 }
 <span class="boring">}</span></code></pre>
-<p>An unknown grammar or profile is the same <code>ParseDiagnostic</code> a parse returns. <code>Ok(None)</code> means no rule matched. Ask after a parse reports failure: it costs one more parse of the input and never changes the verdict. Inside the crate, <code>parser_registry::read_grammar_refusal</code> is the same reading. The codes are <a href="#family-refusals-release-1012">the refusals</a>.</p>
+<p>An unknown grammar or profile is the same <code>ParseDiagnostic</code> a parse returns. <code>Ok(None)</code> means no rule matched. Ask after a parse reports failure: it costs one more parse of the input and never changes the verdict. Inside the crate, <code>parser_registry::read_grammar_refusal</code> is the same reading. The codes are <a href="#family-refusals-release-1012-citations-1013">the refusals</a>.</p>
 <h2 id="preprocessing-expansion-is-a-separate-service"><a class="header" href="#preprocessing-expansion-is-a-separate-service">Preprocessing (expansion) is a separate service</a></h2>
 <p>The entry points above return the <strong>directive AST</strong>. A consumer that wants the <strong>preprocessed text</strong> — directives
 executed, macros substituted, includes resolved, with a source map, an event stream and coded diagnostics — uses the
@@ -874,7 +874,8 @@ consumer’s own implementation serves anything (a virtual filesystem, a build c
 macro, a redefinition under <code>error</code>, an unterminated conditional, an unreadable source, an invalid context, …), a
 <strong>code</strong> in the same <code>E_SVPP_…</code> vocabulary as the diagnostics, the <strong>file</strong> and <strong>line</strong> the refusing site knew, and
 the <strong>message</strong> — byte-for-byte the text the probe prints after <code>preprocess_failed</code>. The kind is attached at the
-refusing site, never parsed back out of the message.</li>
+refusing site, never parsed back out of the message. Under <code>verilog_2005</code> a message may name IEEE 1800 where the rule read is
+IEEE 1364-2005 clause 19 (ordered fixed, <code>SV-CORPUS-GRAD.13c.2v.26</code>): the kind and the code are right, so match those.</li>
 <li><strong>The preprocessed output</strong> — five things: the expanded <code>text</code>; a <code>source_map</code> (every expanded byte range → the
 file, line and columns it came from); the <code>events</code> (one per directive outcome, each saying whether it fired in a
 live group); the <code>diagnostics</code> (coded, with severity); and the <code>included_files</code>.</li>
@@ -1542,7 +1543,7 @@ match SVPP_AST_SCHEMA_VERSION {
 <h1 id="top-level-rules"><a class="header" href="#top-level-rules">Top-Level Rules</a></h1>
 <p>This chapter is the per-rule shape reference for the PGEN sv_preprocessor parser. It documents the <code>systemverilog_preprocessor_file</code> root, the <code>pp_item</code> dispatch, the fifteen directive shapes (every clause-22 directive since release <code>1.0.8</code>), the conditional-compilation tree, the condition / macro-formal / macro-body atom families, and the passthrough lines — grouped by rule family.</p>
 <blockquote>
-<p><strong>Status:</strong> release <code>1.0.12</code> (AST-dump schema <code>8</code>). <code>1.0.12</code> names a refused input’s clause (<a href="#family-refusals-release-1012">the refusals</a>) and reads a usage’s actuals over lines where the edition lets a directive cross one. <code>1.0.11</code> carries the bytes the tree dropped (<code>end</code>, <code>text</code>, a <code>body</code> on every dispatch branch and every fragment), hands the file’s end to the grammar, closes a macro default where §22.5.1 says and reads an escaped name in <code>`undef</code> and the <code>`ifdef</code> family. <code>1.0.10</code> added the SystemVerilog family’s sixth tolerated spelling — a <code>`define</code>’s formal argument list continued over physical lines, read under <code>sv_2023_tolerant</code> alone by the gated rule <a href="#tolerated_formal_newline"><code>tolerated_formal_newline</code></a>; <code>1.0.9</code> added the four edition profiles and lexed passthrough text; release <code>1.0.8</code> (AST-dump schema <code>6</code>) derives every clause-22 directive, a line that opens with a macro usage, the backslash continuation and the <code>`include</code> macro path — see <a href="#schema-versioning">Schema Versioning</a>. Earlier: SVPP-Slice-1 landed the full grammar typing in one comprehensive batch; the <code>1.0.2</code> <code>SVPP-0001</code> correctness fix then lifted the inline <code>(kw_ifdef | kw_ifndef)</code> alternation into the named <code>pp_if_keyword</code> rule; the <code>1.0.3</code> POST-SV-AUDIT Category-A fix corrected <code>macro_formals</code> from the raw <code>{first, rest}</code> envelope to the clean <code>[$2, $3::2*]</code> list; <code>1.0.5</code>/schema <code>4</code> added <code>condition_text -&gt; $text</code>; and the <code>1.0.7</code> <code>SVPP-0004</code> macro-default balanced-parentheses correction (schema <code>5</code>) added <code>macro_default_paren_group</code> + <code>macro_default_group_atom</code>. As of parser release <code>1.0.7</code> / AST-dump schema version <code>5</code> the surface is <strong>68 return annotations across 31 distinct rules</strong> in <code>grammars/systemverilog_preprocessor.ebnf</code> (65 <code>return_object</code> + 1 <code>return_array</code> [<code>macro_formals</code>] + 2 <code>return_scalar</code> [<code>condition_text</code>, <code>macro_default_group_atom</code>]). At <code>1.0.10</code> it is <strong>112 return annotations across 60 distinct rules</strong> (95 <code>return_object</code> + 3 <code>return_array</code> + 14 <code>return_scalar</code>, unchanged since <code>1.0.9</code>), counted on every release in the derived <a href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference</a>, which also lists every rule this chapter does not group. Every shape in this chapter is drawn from the live inventory at <code>generated/systemverilog_preprocessor_return_annotations.json</code> (cross-checked against the embedded inventory in <code>rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json</code> — identical content; the contract-embedded copy omits only the cosmetic <code>raw_text</code> field, the <code>(rule, branch_index, annotation_type, normalized_text)</code> tuples are byte-identical, 112 entries at <code>1.0.10</code>). That artifact, not this prose, is the machine-checkable source of truth.</p>
+<p><strong>Status:</strong> release <code>1.0.13</code> (AST-dump schema <code>8</code>). <code>1.0.13</code> changes only the text of the refusal clauses: each names every standard it is live under (<a href="#family-refusals-release-1012-citations-1013">the refusals</a>). <code>1.0.12</code> names a refused input’s clause (<a href="#family-refusals-release-1012-citations-1013">the refusals</a>) and reads a usage’s actuals over lines where the edition lets a directive cross one. <code>1.0.11</code> carries the bytes the tree dropped (<code>end</code>, <code>text</code>, a <code>body</code> on every dispatch branch and every fragment), hands the file’s end to the grammar, closes a macro default where §22.5.1 says and reads an escaped name in <code>`undef</code> and the <code>`ifdef</code> family. <code>1.0.10</code> added the SystemVerilog family’s sixth tolerated spelling — a <code>`define</code>’s formal argument list continued over physical lines, read under <code>sv_2023_tolerant</code> alone by the gated rule <a href="#tolerated_formal_newline"><code>tolerated_formal_newline</code></a>; <code>1.0.9</code> added the four edition profiles and lexed passthrough text; release <code>1.0.8</code> (AST-dump schema <code>6</code>) derives every clause-22 directive, a line that opens with a macro usage, the backslash continuation and the <code>`include</code> macro path — see <a href="#schema-versioning">Schema Versioning</a>. Earlier: SVPP-Slice-1 landed the full grammar typing in one comprehensive batch; the <code>1.0.2</code> <code>SVPP-0001</code> correctness fix then lifted the inline <code>(kw_ifdef | kw_ifndef)</code> alternation into the named <code>pp_if_keyword</code> rule; the <code>1.0.3</code> POST-SV-AUDIT Category-A fix corrected <code>macro_formals</code> from the raw <code>{first, rest}</code> envelope to the clean <code>[$2, $3::2*]</code> list; <code>1.0.5</code>/schema <code>4</code> added <code>condition_text -&gt; $text</code>; and the <code>1.0.7</code> <code>SVPP-0004</code> macro-default balanced-parentheses correction (schema <code>5</code>) added <code>macro_default_paren_group</code> + <code>macro_default_group_atom</code>. As of parser release <code>1.0.7</code> / AST-dump schema version <code>5</code> the surface is <strong>68 return annotations across 31 distinct rules</strong> in <code>grammars/systemverilog_preprocessor.ebnf</code> (65 <code>return_object</code> + 1 <code>return_array</code> [<code>macro_formals</code>] + 2 <code>return_scalar</code> [<code>condition_text</code>, <code>macro_default_group_atom</code>]). At <code>1.0.10</code> it is <strong>112 return annotations across 60 distinct rules</strong> (95 <code>return_object</code> + 3 <code>return_array</code> + 14 <code>return_scalar</code>, unchanged since <code>1.0.9</code>), counted on every release in the derived <a href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference</a>, which also lists every rule this chapter does not group. Every shape in this chapter is drawn from the live inventory at <code>generated/systemverilog_preprocessor_return_annotations.json</code> (cross-checked against the embedded inventory in <code>rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json</code> — identical content; the contract-embedded copy omits only the cosmetic <code>raw_text</code> field, the <code>(rule, branch_index, annotation_type, normalized_text)</code> tuples are byte-identical, 112 entries at <code>1.0.10</code>). That artifact, not this prose, is the machine-checkable source of truth.</p>
 </blockquote>
 <h2 id="how-to-read-this-chapter"><a class="header" href="#how-to-read-this-chapter">How to read this chapter</a></h2>
 <p>This is a <strong>curated, grouped</strong> reference — not a raw 64-line dump and not a copy of any IEEE 1800 LRM. For each family it gives the <code>kind</code> discriminators and field lists that the parser actually emits, transcribed from each rule’s normalized return-annotation text. Where a rule has per-branch typing, the <code>kind</code> value names the matched branch; where a rule has a single sequence shape, the named fields are listed directly.</p>
@@ -1906,48 +1907,50 @@ pp_blank_line := blank_line_text -&gt; {kind: "blank", text: $1}
 </tbody>
 </table>
 </div>
-<h2 id="family-refusals-release-1012"><a class="header" href="#family-refusals-release-1012">Family: refusals (release <code>1.0.12</code>)</a></h2>
+<h2 id="family-refusals-release-1012-citations-1013"><a class="header" href="#family-refusals-release-1012-citations-1013">Family: refusals (release <code>1.0.12</code>, citations <code>1.0.13</code>)</a></h2>
 <p>These rules build no tree. They name the clause a refused input breaks, and only when a consumer asks, in a second pass over the same bytes. The first pass never enters them, so they cannot change what the parser accepts (<a href="../../book/src/annotation-system.html"><code>@refusal</code></a>, in the platform book’s annotation chapter).</p>
 <p>Two rules place them: <code>refused_top_level</code> is tried where the file’s items stopped (<code>pp_item* refused_top_level?</code>), and <code>refused_conditional_end</code> where a conditional’s <code>`endif</code> was due. The first rule to match is the answer.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th><code>code</code></th><th>The input</th><th>The clause</th></tr>
+<tr><th><code>code</code></th><th>The input</th><th>The clause in IEEE 1800</th><th>Under <code>verilog_2005</code>, IEEE 1364-2005</th></tr>
 </thead>
 <tbody>
-<tr><td><code>directive_no_arguments</code></td><td><code>`timescale</code> and nothing else on the line (<code>sv_2023</code>, <code>sv_2023_tolerant</code>)</td><td>1800-2023 §22.2, a directive is on one line</td></tr>
-<tr><td><code>parenthesized_condition</code></td><td><code>`ifdef (A)</code> (<code>sv_2017</code>, <code>verilog_2005</code>)</td><td>the parenthesized condition is 1800-2023’s Syntax 22-5</td></tr>
-<tr><td><code>conditional_orphan</code></td><td><code>`else</code>, <code>`elsif</code> or <code>`endif</code> with nothing open</td><td>Syntax 22-5</td></tr>
-<tr><td><code>condition_malformed</code></td><td><code>`ifdef 9</code></td><td>Syntax 22-5</td></tr>
-<tr><td><code>define_list_unclosed</code></td><td>a formal list crossing a line (<code>sv_2023</code>; <code>sv_2023_tolerant</code> when the list does not derive)</td><td>1800-2023 §22.2 and §22.5.1</td></tr>
-<tr><td><code>define_malformed</code></td><td><code>`define 9</code></td><td>§22.5.1</td></tr>
-<tr><td><code>undef_malformed</code></td><td><code>`undef 9</code></td><td>§22.5.2 Syntax 22-3</td></tr>
-<tr><td><code>include_trailing_text</code></td><td><code>`include "a.svh" x</code></td><td>§22.4, only white space or a comment on the line</td></tr>
-<tr><td><code>include_malformed</code></td><td><code>`include a.svh</code></td><td>§22.4</td></tr>
-<tr><td><code>include_mid_line</code></td><td><code>x `include "a.svh"</code></td><td>§22.4</td></tr>
-<tr><td><code>timescale_malformed</code></td><td><code>`timescale frump</code></td><td>§22.7 Syntax 22-6</td></tr>
-<tr><td><code>default_nettype_malformed</code></td><td><code>`default_nettype invalid</code></td><td>§22.8 Syntax 22-7</td></tr>
-<tr><td><code>unconnected_drive_malformed</code></td><td><code>`unconnected_drive pull2</code></td><td>§22.9</td></tr>
-<tr><td><code>pragma_malformed</code></td><td><code>`pragma</code> with no name</td><td>§22.11 Syntax 22-8</td></tr>
-<tr><td><code>line_malformed</code></td><td><code>`line 1 "f" 3</code></td><td>§22.12 Syntax 22-9</td></tr>
-<tr><td><code>line_mid_line</code></td><td><code>x `line 1 "f" 0</code></td><td>§22.12</td></tr>
-<tr><td><code>begin_keywords_unknown_specifier</code></td><td><code>`begin_keywords "VAMS-2.3"</code></td><td>§22.14, an unrecognized specifier is an error</td></tr>
-<tr><td><code>begin_keywords_edition</code></td><td><code>`begin_keywords "1800-2023"</code> under <code>sv_2017</code></td><td>that edition’s Syntax 22-10</td></tr>
-<tr><td><code>begin_keywords_malformed</code></td><td><code>`begin_keywords 1800</code></td><td>§22.14 Syntax 22-10</td></tr>
-<tr><td><code>string_unterminated</code></td><td>a string left open on its line</td><td>§5.9, and §22.6 inside a conditional</td></tr>
-<tr><td><code>block_comment_unterminated</code></td><td>a block comment reaching the end of the file</td><td>§5.4</td></tr>
-<tr><td><code>triple_string_unterminated</code></td><td>a triple-quoted string reaching the end of the file (<code>sv_2023</code>, <code>sv_2023_tolerant</code>)</td><td>1800-2023 §5.9 Syntax 5-3</td></tr>
-<tr><td><code>backtick_outside_macro</code></td><td>a backtick that opens no directive or usage</td><td>§22.2 and §22.5.1</td></tr>
-<tr><td><code>lone_carriage_return</code></td><td>a carriage return with no newline after it</td><td>this grammar’s line end</td></tr>
-<tr><td><code>conditional_unterminated</code></td><td>the file ends where <code>`endif</code> was due</td><td>Syntax 22-5</td></tr>
-<tr><td><code>conditional_second_else</code></td><td>a second <code>`else</code></td><td>Syntax 22-5</td></tr>
-<tr><td><code>elsif_malformed</code></td><td>an <code>`elsif</code> after the <code>`else</code>, or one whose condition does not derive</td><td>Syntax 22-5</td></tr>
-<tr><td><code>conditional_end_expected</code></td><td>any other line where the conditional’s end was due</td><td>Syntax 22-5</td></tr>
-<tr><td><code>line_not_derived</code></td><td>any other top-level line that derives no item</td><td>clause 22</td></tr>
+<tr><td><code>directive_no_arguments</code></td><td><code>`timescale</code> and nothing else on the line (<code>sv_2023</code>, <code>sv_2023_tolerant</code>)</td><td>1800-2023 §22.2, a directive is on one line</td><td>not live</td></tr>
+<tr><td><code>parenthesized_condition</code></td><td><code>`ifdef (A)</code> (<code>sv_2017</code>, <code>verilog_2005</code>)</td><td>the parenthesized condition is 1800-2023’s Syntax 22-5</td><td>§19.4 Syntax 19-5</td></tr>
+<tr><td><code>conditional_orphan</code></td><td><code>`else</code>, <code>`elsif</code> or <code>`endif</code> with nothing open</td><td>Syntax 22-5</td><td>§19.4 (the clause cites nothing)</td></tr>
+<tr><td><code>condition_malformed</code></td><td><code>`ifdef 9</code></td><td>Syntax 22-5</td><td>§19.4 Syntax 19-5</td></tr>
+<tr><td><code>define_list_unclosed</code></td><td>a formal list crossing a line (<code>sv_2023</code>; <code>sv_2023_tolerant</code> when the list does not derive)</td><td>1800-2023 §22.2 and §22.5.1</td><td>not live</td></tr>
+<tr><td><code>define_malformed</code></td><td><code>`define 9</code></td><td>§22.5.1</td><td>§19.3.1</td></tr>
+<tr><td><code>undef_malformed</code></td><td><code>`undef 9</code></td><td>§22.5.2 Syntax 22-4</td><td>§19.3.2 Syntax 19-4</td></tr>
+<tr><td><code>include_trailing_text</code></td><td><code>`include "a.svh" x</code></td><td>§22.4, only white space or a comment on the line</td><td>§19.5</td></tr>
+<tr><td><code>include_malformed</code></td><td><code>`include a.svh</code></td><td>§22.4</td><td>§19.5 Syntax 19-6 (the quoted form alone)</td></tr>
+<tr><td><code>include_mid_line</code></td><td><code>x `include "a.svh"</code></td><td>§22.4</td><td>§19.5</td></tr>
+<tr><td><code>timescale_malformed</code></td><td><code>`timescale frump</code></td><td>§22.7 Syntax 22-6</td><td>§19.8 Syntax 19-8</td></tr>
+<tr><td><code>default_nettype_malformed</code></td><td><code>`default_nettype invalid</code></td><td>§22.8 Syntax 22-7</td><td>§19.2 Syntax 19-1</td></tr>
+<tr><td><code>unconnected_drive_malformed</code></td><td><code>`unconnected_drive pull2</code></td><td>§22.9</td><td>§19.9</td></tr>
+<tr><td><code>pragma_malformed</code></td><td><code>`pragma</code> with no name</td><td>§22.11 Syntax 22-8</td><td>§19.10 Syntax 19-9</td></tr>
+<tr><td><code>line_malformed</code></td><td><code>`line 1 "f" 3</code></td><td>§22.12 Syntax 22-9</td><td>§19.7 Syntax 19-7</td></tr>
+<tr><td><code>line_mid_line</code></td><td><code>x `line 1 "f" 0</code></td><td>§22.12</td><td>§19.7</td></tr>
+<tr><td><code>begin_keywords_unknown_specifier</code></td><td><code>`begin_keywords "VAMS-2.3"</code></td><td>§22.14, an unrecognized specifier is an error</td><td>§19.11</td></tr>
+<tr><td><code>begin_keywords_edition</code></td><td><code>`begin_keywords "1800-2023"</code> under <code>sv_2017</code></td><td>that edition’s Syntax 22-10</td><td>§19.11 Syntax 19-10</td></tr>
+<tr><td><code>begin_keywords_malformed</code></td><td><code>`begin_keywords 1800</code></td><td>§22.14 Syntax 22-10</td><td>§19.11 Syntax 19-10</td></tr>
+<tr><td><code>string_unterminated</code></td><td>a string left open on its line</td><td>§5.9, and §22.6 inside a conditional</td><td>§3.6, and §19.4 inside a conditional</td></tr>
+<tr><td><code>block_comment_unterminated</code></td><td>a block comment reaching the end of the file</td><td>§5.4</td><td>§3.3</td></tr>
+<tr><td><code>triple_string_unterminated</code></td><td>a triple-quoted string reaching the end of the file (<code>sv_2023</code>, <code>sv_2023_tolerant</code>)</td><td>1800-2023 §5.9 Syntax 5-3</td><td>not live</td></tr>
+<tr><td><code>backtick_outside_macro</code></td><td>a backtick that opens no directive or usage</td><td>§22.2 and §22.5.1</td><td>clause 19</td></tr>
+<tr><td><code>lone_carriage_return</code></td><td>a carriage return with no newline after it</td><td>this grammar’s line end</td><td>this grammar’s line end</td></tr>
+<tr><td><code>conditional_unterminated</code></td><td>the file ends where <code>`endif</code> was due</td><td>Syntax 22-5</td><td>§19.4 (the clause cites nothing)</td></tr>
+<tr><td><code>conditional_second_else</code></td><td>a second <code>`else</code></td><td>Syntax 22-5</td><td>§19.4 Syntax 19-5</td></tr>
+<tr><td><code>elsif_malformed</code></td><td>an <code>`elsif</code> after the <code>`else</code>, or one whose condition does not derive</td><td>Syntax 22-5</td><td>§19.4 Syntax 19-5</td></tr>
+<tr><td><code>conditional_end_expected</code></td><td>any other line where the conditional’s end was due</td><td>Syntax 22-5</td><td>§19.4 Syntax 19-5</td></tr>
+<tr><td><code>line_not_derived</code></td><td>any other top-level line that derives no item; today, a string that continues past a backslash and never closes (<code>x "a\</code> then <code>b</code>), a known gap below</td><td>clause 22</td><td>clause 19</td></tr>
 </tbody>
 </table>
 </div>
 <p>The last two rules are the catch-alls: a more specific rule that matched first is the answer.</p>
+<p><strong>A known gap, ordered fixed (<code>SV-CORPUS-GRAD.13c.2v.27</code>).</strong> A string that continues past a backslash and never closes breaks the rule <code>string_unterminated</code> states, but that rule’s text stops at the backslash, so the line falls through to <code>line_not_derived</code>. The verdict is right, and the clause it gets is true but less specific. The corpus holds one such file, <code>t_display_qqq.v</code>, a triple-quoted string read under an edition without triple quotes.</p>
+<p>A clause states the rule of every standard it is live under, because the second pass answers the same whichever edition asked, so a reader under <code>verilog_2005</code> reads 1364-2005’s section beside 1800’s. <code>not live</code> means the rule is gated away from that profile. What a clause says about a standard is checked against the standard’s text in this repository (<code>refusal_citations</code>, since <code>1.0.13</code>): the section is a heading of it, the syntax box belongs to that section, a quoted sentence is in it.</p>
 <p>A directive with a defined end has no malformed form of its own: <code>`celldefine x</code> is the directive and then the text <code>x</code>, which is accepted.</p>
 <h2 id="atom-set-summary"><a class="header" href="#atom-set-summary">Atom-set summary</a></h2>
 <div class="table-wrapper">
@@ -2014,8 +2017,8 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 </thead>
 <tbody>
 <tr><td>grammar file</td><td><a href="https://github.com/rdje/pgen/blob/main/grammars/systemverilog_preprocessor.ebnf"><code>grammars/systemverilog_preprocessor.ebnf</code></a></td></tr>
-<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>eb3bad0a4f4c5e16a55238f4c097a554379385b1ef62f74f08f0abf377597a4d</code></td></tr>
-<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>9474ad416d9f6a37659ae203f9bce0645cb77d44e0085e534b038e426544bb43</code></td></tr>
+<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>75118ad4dde2d58114633d7f0be5ea01757582a7572e075eab8dfb112649777e</code></td></tr>
+<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>4fbc1ac7a4c910a33c2994c404d8f980be36488062676edf62480415fa788290</code></td></tr>
 <tr><td>rules</td><td>290</td></tr>
 <tr><td>first rule</td><td><a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></td></tr>
 <tr><td>rules marked <code>@entry: true</code></td><td><a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></td></tr>
@@ -4511,7 +4514,7 @@ macro_block_comment_2023 := /\/\*([^*]|\*+[^*\/])*\*+\//
 <li>referenced by: <a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "line_not_derived", clause: "this line derives no preprocessor item (IEEE 1800-2017 / 1800-2023 clause 22)" }
+<pre><code class="language-ebnf">@refusal: { code: "line_not_derived", clause: "this line derives no preprocessor item (IEEE 1800-2017 / 1800-2023 clause 22; IEEE 1364-2005 clause 19)" }
 refused_top_level := refused_directive_empty
                   | refused_parenthesized_condition
                   | refused_orphan_conditional
@@ -4572,7 +4575,7 @@ refused_directive_empty := refused_argument_taking_keyword inline_trivia line_co
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2017", "verilog_2005"]
-@refusal: { code: "parenthesized_condition", clause: "a parenthesized condition is IEEE 1800-2023 §22.6 syntax (Syntax 22-5: `ifdef_condition ::= text_macro_identifier | ( ifdef_expression )`); under this profile the condition is a text_macro_identifier (IEEE 1800-2017 §22.6 Syntax 22-5; IEEE 1364-2005 §19.4 Syntax 19-4)" }
+@refusal: { code: "parenthesized_condition", clause: "a parenthesized condition is IEEE 1800-2023 §22.6 syntax (Syntax 22-5: `ifdef_condition ::= text_macro_identifier | ( ifdef_expression )`); under this profile the condition is a text_macro_identifier (IEEE 1800-2017 §22.6 Syntax 22-5; IEEE 1364-2005 §19.4 Syntax 19-5)" }
 refused_parenthesized_condition := (kw_ifdef | kw_ifndef | kw_elsif) inline_trivia /\(/
 </code></pre>
 <h3 id="refused_orphan_conditional"><a class="header" href="#refused_orphan_conditional"><code>refused_orphan_conditional</code></a></h3>
@@ -4592,7 +4595,7 @@ refused_orphan_conditional := kw_elsif
 <li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "condition_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5: ifdef_condition does not derive this line" }
+<pre><code class="language-ebnf">@refusal: { code: "condition_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5, IEEE 1364-2005 §19.4 Syntax 19-5: the condition does not derive this line" }
 refused_condition := (kw_ifdef | kw_ifndef) /[^\r\n]*/
 </code></pre>
 <h3 id="refused_define_list_unclosed"><a class="header" href="#refused_define_list_unclosed"><code>refused_define_list_unclosed</code></a></h3>
@@ -4611,7 +4614,7 @@ refused_define_list_unclosed := kw_define macro_simple_name formals_open /[^)\r\
 <li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "define_malformed", clause: "the directive's production (IEEE 1800-2017 / 1800-2023 §22.5.1 (`define)) does not derive this line" }
+<pre><code class="language-ebnf">@refusal: { code: "define_malformed", clause: "the directive's production (IEEE 1800-2017 / 1800-2023 §22.5.1 (`define), IEEE 1364-2005 §19.3.1 (`define)) does not derive this line" }
 refused_define := kw_define /[^\r\n]*/
 </code></pre>
 <h3 id="refused_undef"><a class="header" href="#refused_undef"><code>refused_undef</code></a></h3>
@@ -4620,7 +4623,7 @@ refused_define := kw_define /[^\r\n]*/
 <li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "undef_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.5.2 Syntax 22-3: `undef text_macro_identifier" }
+<pre><code class="language-ebnf">@refusal: { code: "undef_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.5.2 Syntax 22-4, IEEE 1364-2005 §19.3.2 Syntax 19-4: `undef text_macro_identifier" }
 refused_undef := kw_undef /[^\r\n]*/
 </code></pre>
 <h3 id="refused_include_trailing"><a class="header" href="#refused_include_trailing"><code>refused_include_trailing</code></a></h3>
@@ -4629,7 +4632,7 @@ refused_undef := kw_undef /[^\r\n]*/
 <li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "include_trailing_text", clause: "text after the filename — IEEE 1800-2017 / 1800-2023 §22.4: \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
+<pre><code class="language-ebnf">@refusal: { code: "include_trailing_text", clause: "text after the filename — IEEE 1800-2017 / 1800-2023 §22.4, IEEE 1364-2005 §19.5: \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
 refused_include_trailing := kw_include include_path inline_trivia /[^ \t\r\n\/][^\r\n]*/
 </code></pre>
 <h3 id="refused_include"><a class="header" href="#refused_include"><code>refused_include</code></a></h3>
@@ -4638,7 +4641,7 @@ refused_include_trailing := kw_include include_path inline_trivia /[^ \t\r\n\/][
 <li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "include_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.4: `include \"filename\" or `include &lt;filename&gt;, and \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
+<pre><code class="language-ebnf">@refusal: { code: "include_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.4 Syntax 22-1: `include \"filename\" or `include &lt;filename&gt;; IEEE 1364-2005 §19.5 Syntax 19-6: `include \"filename\" alone; and IEEE 1800-2017 / 1800-2023 §22.4, IEEE 1364-2005 §19.5: \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
 refused_include := kw_include /[^\r\n]*/
 </code></pre>
 <h3 id="refused_timescale"><a class="header" href="#refused_timescale"><code>refused_timescale</code></a></h3>
@@ -4647,7 +4650,7 @@ refused_include := kw_include /[^\r\n]*/
 <li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "timescale_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.7 Syntax 22-6: `timescale time_unit / time_precision — each an integer 1, 10 or 100 followed by s, ms, us, ns, ps or fs" }
+<pre><code class="language-ebnf">@refusal: { code: "timescale_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.7 Syntax 22-6, IEEE 1364-2005 §19.8 Syntax 19-8: `timescale time_unit / time_precision — each an integer 1, 10 or 100 followed by s, ms, us, ns, ps or fs" }
 refused_timescale := kw_timescale /[^\r\n]*/
 </code></pre>
 <h3 id="refused_default_nettype"><a class="header" href="#refused_default_nettype"><code>refused_default_nettype</code></a></h3>
@@ -4656,7 +4659,7 @@ refused_timescale := kw_timescale /[^\r\n]*/
 <li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "default_nettype_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.8 Syntax 22-7: default_nettype_value ::= wire | tri | tri0 | tri1 | wand | triand | wor | trior | trireg | uwire | none" }
+<pre><code class="language-ebnf">@refusal: { code: "default_nettype_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.8 Syntax 22-7, IEEE 1364-2005 §19.2 Syntax 19-1: default_nettype_value ::= wire | tri | tri0 | tri1 | wand | triand | wor | trior | trireg | uwire | none" }
 refused_default_nettype := kw_default_nettype /[^\r\n]*/
 </code></pre>
 <h3 id="refused_unconnected_drive"><a class="header" href="#refused_unconnected_drive"><code>refused_unconnected_drive</code></a></h3>
@@ -4665,7 +4668,7 @@ refused_default_nettype := kw_default_nettype /[^\r\n]*/
 <li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "unconnected_drive_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.9: \"The directive `unconnected_drive takes one of two arguments—pull1 or pull0\"" }
+<pre><code class="language-ebnf">@refusal: { code: "unconnected_drive_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.9, IEEE 1364-2005 §19.9: \"The directive `unconnected_drive takes one of two arguments—pull1 or pull0\"" }
 refused_unconnected_drive := kw_unconnected_drive /[^\r\n]*/
 </code></pre>
 <h3 id="refused_pragma"><a class="header" href="#refused_pragma"><code>refused_pragma</code></a></h3>
@@ -4674,7 +4677,7 @@ refused_unconnected_drive := kw_unconnected_drive /[^\r\n]*/
 <li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "pragma_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.11 Syntax 22-8: `pragma pragma_name [ pragma_expression { , pragma_expression } ] — pragma_name ::= simple_identifier" }
+<pre><code class="language-ebnf">@refusal: { code: "pragma_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.11 Syntax 22-8, IEEE 1364-2005 §19.10 Syntax 19-9: `pragma pragma_name [ pragma_expression { , pragma_expression } ] — pragma_name ::= simple_identifier" }
 refused_pragma := kw_pragma /[^\r\n]*/
 </code></pre>
 <h3 id="refused_line"><a class="header" href="#refused_line"><code>refused_line</code></a></h3>
@@ -4683,7 +4686,7 @@ refused_pragma := kw_pragma /[^\r\n]*/
 <li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "line_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.12 Syntax 22-9: `line number \"filename\" level — the number a positive integer, the filename in double quotes, the level 0, 1 or 2, and nothing else on the line" }
+<pre><code class="language-ebnf">@refusal: { code: "line_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.12 Syntax 22-9, IEEE 1364-2005 §19.7 Syntax 19-7: `line number \"filename\" level — the number a positive integer, the filename in double quotes, the level 0, 1 or 2, and nothing else on the line" }
 refused_line := kw_line_word /[^\r\n]*/
 </code></pre>
 <h3 id="refused_begin_keywords_unknown"><a class="header" href="#refused_begin_keywords_unknown"><code>refused_begin_keywords_unknown</code></a></h3>
@@ -4692,7 +4695,7 @@ refused_line := kw_line_word /[^\r\n]*/
 <li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "begin_keywords_unknown_specifier", clause: "unrecognized version_specifier — IEEE 1800-2017 / 1800-2023 §22.14: \"It shall be an error if an implementation does not recognize the version_specifier used with the `begin_keywords directive\"" }
+<pre><code class="language-ebnf">@refusal: { code: "begin_keywords_unknown_specifier", clause: "unrecognized version_specifier — IEEE 1800-2017 / 1800-2023 §22.14, IEEE 1364-2005 §19.11: \"It shall be an error if an implementation does not recognize the version_specifier used with the `begin_keywords directive\"" }
 refused_begin_keywords_unknown := kw_begin_keywords inline_trivia !refused_known_specifier /"[^"\r\n]*"/ /[^\r\n]*/
 </code></pre>
 <h3 id="refused_known_specifier"><a class="header" href="#refused_known_specifier"><code>refused_known_specifier</code></a></h3>
@@ -4709,7 +4712,7 @@ refused_begin_keywords_unknown := kw_begin_keywords inline_trivia !refused_known
 <li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "begin_keywords_edition", clause: "this version_specifier is not one this edition's Syntax 22-10 lists (IEEE 1800-2017 §22.14; IEEE 1800-2023 §22.14 adds 1800-2023)" }
+<pre><code class="language-ebnf">@refusal: { code: "begin_keywords_edition", clause: "this version_specifier is not one this edition's syntax lists (IEEE 1364-2005 §19.11 Syntax 19-10 ends at 1364-2005; IEEE 1800-2017 §22.14 Syntax 22-10 at 1800-2017; IEEE 1800-2023 §22.14 Syntax 22-10 adds 1800-2023)" }
 refused_begin_keywords_edition := kw_begin_keywords inline_trivia /"[^"\r\n]*"/ inline_trivia line_comment? line_end
 </code></pre>
 <h3 id="refused_begin_keywords"><a class="header" href="#refused_begin_keywords"><code>refused_begin_keywords</code></a></h3>
@@ -4718,7 +4721,7 @@ refused_begin_keywords_edition := kw_begin_keywords inline_trivia /"[^"\r\n]*"/ 
 <li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "begin_keywords_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.14 Syntax 22-10: `begin_keywords \"version_specifier\" and nothing else on the line" }
+<pre><code class="language-ebnf">@refusal: { code: "begin_keywords_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.14 Syntax 22-10, IEEE 1364-2005 §19.11 Syntax 19-10: `begin_keywords \"version_specifier\" and nothing else on the line" }
 refused_begin_keywords := kw_begin_keywords /[^\r\n]*/
 </code></pre>
 <h3 id="refused_lexical"><a class="header" href="#refused_lexical"><code>refused_lexical</code></a></h3>
@@ -4737,7 +4740,7 @@ refused_begin_keywords := kw_begin_keywords /[^\r\n]*/
 <li>referenced by: <a href="#refused_lexical"><code>refused_lexical</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "block_comment_unterminated", clause: "an unterminated block comment reaches the end of the file — IEEE 1800-2017 / 1800-2023 §5.4: \"A block comment shall start with /* and end with */\"" }
+<pre><code class="language-ebnf">@refusal: { code: "block_comment_unterminated", clause: "an unterminated block comment reaches the end of the file — IEEE 1800-2017 / 1800-2023 §5.4, IEEE 1364-2005 §3.3: \"A block comment shall start with /* and end with */\"" }
 refused_block_comment_open := /[^\r\n\/"]*/ /\/\*(?:[^*]|\*+[^*\/])*\**\z/
 </code></pre>
 <h3 id="refused_triple_string_open"><a class="header" href="#refused_triple_string_open"><code>refused_triple_string_open</code></a></h3>
@@ -4756,7 +4759,7 @@ refused_triple_string_open := /[^\r\n\/"]*/ /"""(?:[^"]|"[^"]|""[^"])*"?"?\z/
 <li>referenced by: <a href="#refused_lexical"><code>refused_lexical</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "string_unterminated", clause: "an unterminated string literal — IEEE 1800-2017 / 1800-2023 §5.9: \"A string literal shall be contained in a single line unless the newline character is immediately preceded by a \\ (backslash)\"; §22.6: a group of lines the compiler ignores \"shall still follow the SystemVerilog lexical conventions\"" }
+<pre><code class="language-ebnf">@refusal: { code: "string_unterminated", clause: "an unterminated string literal — IEEE 1800-2017 / 1800-2023 §5.9: a string \"shall be contained in a single line unless the newline character is immediately preceded by a \\ (backslash)\"; §22.6: what the compiler ignores \"shall still follow the SystemVerilog lexical conventions\"; IEEE 1364-2005 §3.6: a string is \"contained on a single line\"; §19.4: what the compiler ignores \"shall still follow the Verilog HDL lexical conventions\"" }
 refused_string_open := text_lexeme* /"(?:[^"\\\r\n]|\\[^\r\n])*/ line_end
 </code></pre>
 <h3 id="refused_mid_line_include"><a class="header" href="#refused_mid_line_include"><code>refused_mid_line_include</code></a></h3>
@@ -4765,7 +4768,7 @@ refused_string_open := text_lexeme* /"(?:[^"\\\r\n]|\\[^\r\n])*/ line_end
 <li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "include_mid_line", clause: "IEEE 1800-2017 / 1800-2023 §22.4: \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
+<pre><code class="language-ebnf">@refusal: { code: "include_mid_line", clause: "IEEE 1800-2017 / 1800-2023 §22.4, IEEE 1364-2005 §19.5: \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
 refused_mid_line_include := text_run kw_include
 </code></pre>
 <h3 id="refused_mid_line_line"><a class="header" href="#refused_mid_line_line"><code>refused_mid_line_line</code></a></h3>
@@ -4774,7 +4777,7 @@ refused_mid_line_include := text_run kw_include
 <li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "line_mid_line", clause: "IEEE 1800-2017 / 1800-2023 §22.12: only white space may appear on the same line as the `line compiler directive" }
+<pre><code class="language-ebnf">@refusal: { code: "line_mid_line", clause: "IEEE 1800-2017 / 1800-2023 §22.12, IEEE 1364-2005 §19.7: only white space may appear on the same line as the `line compiler directive" }
 refused_mid_line_line := text_run kw_line_word
 </code></pre>
 <h3 id="refused_backtick_text"><a class="header" href="#refused_backtick_text"><code>refused_backtick_text</code></a></h3>
@@ -4783,7 +4786,7 @@ refused_mid_line_line := text_run kw_line_word
 <li>referenced by: <a href="#refused_top_level"><code>refused_top_level</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "backtick_outside_macro", clause: "a grave accent introduces a compiler directive or a text macro usage (IEEE 1800-2017 / 1800-2023 §22.2), and `\" and `` belong to macro text (§22.5.1)" }
+<pre><code class="language-ebnf">@refusal: { code: "backtick_outside_macro", clause: "a grave accent introduces a compiler directive or a text macro usage (IEEE 1800-2017 / 1800-2023 §22.2, IEEE 1364-2005 clause 19), and in IEEE 1800 `\" and `` belong to macro text (§22.5.1)" }
 refused_backtick_text := text_lexeme* /`/
 </code></pre>
 <h3 id="refused_lone_carriage_return"><a class="header" href="#refused_lone_carriage_return"><code>refused_lone_carriage_return</code></a></h3>
@@ -4801,7 +4804,7 @@ refused_lone_carriage_return := text_lexeme* /\r/ !/\n/
 <li>referenced by: <a href="#pp_conditional"><code>pp_conditional</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "conditional_end_expected", clause: "a conditional's block of text ends at `elsif, `else or `endif (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5)" }
+<pre><code class="language-ebnf">@refusal: { code: "conditional_end_expected", clause: "a conditional's block of text ends at `elsif, `else or `endif (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5, IEEE 1364-2005 §19.4 Syntax 19-5)" }
 refused_conditional_end := !kw_endif refused_conditional_reason
 </code></pre>
 <h3 id="refused_conditional_reason"><a class="header" href="#refused_conditional_reason"><code>refused_conditional_reason</code></a></h3>
@@ -4832,7 +4835,7 @@ refused_conditional_eof := inline_trivia end_of_input
 <li>referenced by: <a href="#refused_conditional_reason"><code>refused_conditional_reason</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "conditional_second_else", clause: "a conditional has one `else, and it comes last (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5)" }
+<pre><code class="language-ebnf">@refusal: { code: "conditional_second_else", clause: "a conditional has one `else, and it comes last (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5, IEEE 1364-2005 §19.4 Syntax 19-5)" }
 refused_second_else := kw_else
 </code></pre>
 <h3 id="refused_elsif_condition"><a class="header" href="#refused_elsif_condition"><code>refused_elsif_condition</code></a></h3>
@@ -4841,7 +4844,7 @@ refused_second_else := kw_else
 <li>referenced by: <a href="#refused_conditional_reason"><code>refused_conditional_reason</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@refusal: { code: "elsif_malformed", clause: "this `elsif follows the `else, or its condition does not derive (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5)" }
+<pre><code class="language-ebnf">@refusal: { code: "elsif_malformed", clause: "this `elsif follows the `else, or its condition does not derive (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5, IEEE 1364-2005 §19.4 Syntax 19-5)" }
 refused_elsif_condition := kw_elsif /[^\r\n]*/
 </code></pre>
 <!-- END DERIVED -->
@@ -5887,9 +5890,9 @@ walk(root["items"])
 <p>Since <code>1.0.12</code> the parser says which of these it is. <code>--parse</code> gives the verdict; <code>--read-refusal</code> reads the input once more with the grammar’s refusal rules live:</p>
 <pre><code class="language-bash">printf '`timescale frump\n' &gt; bad.sv
 rust/target/release/parseability_probe --read-refusal systemverilog_preprocessor bad.sv --profile sv_2017
-# -&gt; GRAMMAR-REFUSAL: grammar='systemverilog_preprocessor' code='timescale_malformed' rule='refused_timescale' start=0 end=16 clause="IEEE 1800-2017 / 1800-2023 §22.7 Syntax 22-6: `timescale time_unit / time_precision — each an integer 1, 10 or 100 followed by s, ms, us, ns, ps or fs"
+# -&gt; GRAMMAR-REFUSAL: grammar='systemverilog_preprocessor' code='timescale_malformed' rule='refused_timescale' start=0 end=16 clause="IEEE 1800-2017 / 1800-2023 §22.7 Syntax 22-6, IEEE 1364-2005 §19.8 Syntax 19-8: `timescale time_unit / time_precision — each an integer 1, 10 or 100 followed by s, ms, us, ns, ps or fs"
 </code></pre>
-<p>A file the parser accepts is not this command’s input: read the verdict first. The whole list of codes is <a href="#family-refusals-release-1012">the refusals</a>.</p>
+<p>A file the parser accepts is not this command’s input: read the verdict first. The whole list of codes is <a href="#family-refusals-release-1012-citations-1013">the refusals</a>.</p>
 <h2 id="why-this-example"><a class="header" href="#why-this-example">Why this example</a></h2>
 <p>It is the smallest file that crosses every change <code>1.0.8</code> made: three of the seven new directive kinds, a define that
 spans two lines with a string literal holding backticks, a macro-usage line, and a macro-valued include path. If your
@@ -6030,7 +6033,7 @@ walk(json.load(open("groups.json"))["content"]["Json"]["items"])
 <tr><th>Schema version</th><th>First parser release</th><th>Notable changes</th></tr>
 </thead>
 <tbody>
-<tr><td>8 (unchanged by <code>1.0.12</code>)</td><td>1.0.11</td><td><strong>The carrier holds the bytes it dropped, the file’s end belongs to the grammar, and a macro default closes where §22.5.1 says (<code>SV-CORPUS-GRAD.13c.2v.22</code>; ledger <code>SVPP-0017</code> – <code>SVPP-0021</code>).</strong> Additive: <code>end</code> on a text run, a <code>malformed_directive</code> and a <code>define</code> (the terminator as a string); <code>body</code> on <code>blank_line</code>, <code>celldefine</code>, <code>endcelldefine</code> and on the nine fragment kinds and four default-atom kinds that had none (<code>[trivia, spelling]</code>); <code>text</code> on <code>blank</code>; <code>open</code> / <code>close</code> on <code>paren_group</code>; the default-atom kinds <code>square_group</code> and <code>curly_group</code>. Changed without losing a byte: an <code>inline_trivia</code> slot holds one string where it held several (<code>[" ", "/* c */", " "]</code> is now <code>[" /* c */ "]</code>; join it, as the list always promised); a file whose last bytes are layout with no newline gains a final <code>blank_line</code>. Verdicts: <code>`undef</code> and the <code>`ifdef</code> family accept an escaped name; a default may hold a comma or <code>)</code> inside a matched pair or an escaped identifier; <code>`define W(a = x[1) ]</code> is refused, its <code>)</code> the pair’s.</td></tr>
+<tr><td>8 (unchanged by <code>1.0.12</code> and <code>1.0.13</code>)</td><td>1.0.11</td><td><strong>The carrier holds the bytes it dropped, the file’s end belongs to the grammar, and a macro default closes where §22.5.1 says (<code>SV-CORPUS-GRAD.13c.2v.22</code>; ledger <code>SVPP-0017</code> – <code>SVPP-0021</code>).</strong> Additive: <code>end</code> on a text run, a <code>malformed_directive</code> and a <code>define</code> (the terminator as a string); <code>body</code> on <code>blank_line</code>, <code>celldefine</code>, <code>endcelldefine</code> and on the nine fragment kinds and four default-atom kinds that had none (<code>[trivia, spelling]</code>); <code>text</code> on <code>blank</code>; <code>open</code> / <code>close</code> on <code>paren_group</code>; the default-atom kinds <code>square_group</code> and <code>curly_group</code>. Changed without losing a byte: an <code>inline_trivia</code> slot holds one string where it held several (<code>[" ", "/* c */", " "]</code> is now <code>[" /* c */ "]</code>; join it, as the list always promised); a file whose last bytes are layout with no newline gains a final <code>blank_line</code>. Verdicts: <code>`undef</code> and the <code>`ifdef</code> family accept an escaped name; a default may hold a comma or <code>)</code> inside a matched pair or an escaped identifier; <code>`define W(a = x[1) ]</code> is refused, its <code>)</code> the pair’s.</td></tr>
 <tr><td>7</td><td>1.0.9</td><td><strong>Per-edition profiles (<code>sv_2017</code> default, <code>sv_2023</code>, <code>sv_2023_tolerant</code>, <code>verilog_2005</code>), lexed passthrough text, directives anywhere on a line, and five corrected trees (<code>SV-CORPUS-GRAD.13c.2v.8</code> – <code>.14</code>; ledger <code>SVPP-0010</code> – <code>SVPP-0014</code>; breaking for conditionals and macro text).</strong> An <code>`elsif</code> branch is <code>{macro, tail, items}</code> (was <code>{condition: {atoms}}</code>); a conditional’s <code>tail</code> holds only a trailing comment, any other text being the group’s first item; a group line that does not parse is a <code>malformed_directive</code> item; a condition may be a macro usage or (under <code>sv_2023</code>) an expression tree; a directive in macro text is a <code>directive</code> fragment; a formal list never falls back to an object-like define; a formal default’s <code>text</code> atom carries a comment it opens with in its text (<code>[[], "/*c*/ 1"]</code>, was the comment in its layout — <code>.13c.2v.16</code>, so a default that is only a comment parses); a macro usage’s <code>arguments</code> span is lexed per §22.5.1 (<code>SVPP-0015</code>). See <a href="#editions-and-profiles">Editions and Profiles</a> and the <a href="#changelog-index">Changelog Index</a>.</td></tr>
 <tr><td>6</td><td>1.0.8</td><td><strong>Every IEEE 1800 clause-22 directive, a line that opens with a macro usage, and three corrected trees (<code>SV-CORPUS-GRAD.13c.2v.1</code> – <code>.7</code>, ledger <code>SVPP-0005</code> – <code>SVPP-0009</code>; breaking for the corrected classes).</strong> Found by the first corpus reading of this parser: the generated parser refused 4,477 of the 16,336 SystemVerilog corpus files at <code>1.0.7</code>. <strong>New <code>pp_item</code> kinds</strong> (<code>resetall</code>, <code>undefineall</code>, <code>unconnected_drive</code>, <code>nounconnected_drive</code>, <code>pragma</code>, <code>line</code>, <code>begin_keywords</code>, <code>end_keywords</code>), a third <code>include_path</code> kind (<code>macro</code>), two <code>macro_body_fragment</code> kinds (<code>line_continuation</code>, <code>escaped_quote</code>); a passthrough line may open with a macro usage. <strong>Changed trees:</strong> a backslash-continued define body is one define (was cut at its first line, the rest a stray passthrough item); <code>`define M (x) y</code> is object-like (was function-like); a plain string literal and a <code>//</code> comment are each ONE text fragment of macro text (were split at <code>(</code> <code>)</code> <code>,</code> <code>?</code> <code>:</code>); a quoted comma in a default no longer breaks the formals; <code>`include "a.sv" x</code> is refused (was accepted). Branch indices of <code>pp_item</code> and <code>macro_body_fragment</code> shift (dispatch on <code>kind</code>, never on the index). Annotation inventory <code>68 → 100</code>, distinct rules <code>31 → 46</code>.</td></tr>
 <tr><td>5</td><td>1.0.7</td><td><strong><code>SVPP-0004</code> macro-default balanced-parentheses correction (breaking for the two buggy shapes).</strong> A default on the LAST formal (<code> `define M(a=x) y</code>) parsed to <code>formals: []</code> with the <code>(…)</code> routed into the body; now structured formals, and a parenthesized default is one <code>{kind: "paren_group", atoms}</code> atom.</td></tr>
@@ -6143,7 +6146,7 @@ rejections, because an accepted file never reaches the disposition table. Two we
 Measuring it needs an answer key that says which files must be refused: the next release joins the SystemVerilog answer key’s
 <code>must_reject</code> and <code>deferred:svpp_owned</code> rows to this parser’s verdict.</p>
 <h2 id="parser-release-version"><a class="header" href="#parser-release-version">Parser release version</a></h2>
-<p>The parser library’s release identity, currently <code>1.0.12</code>. Bumped on every functional change to the parser, including bug fixes, performance work, and grammar changes. It moves independently of the schema version: a release can carry the same schema version as the previous one (no shape change) or a bumped one (shape changed) — the <code>1.0.2</code> <code>SVPP-0001</code> fix carries schema <code>2</code>, the <code>1.0.3</code> POST-SV-AUDIT <code>macro_formals</code> Category-A fix carries schema <code>3</code>, <code>1.0.5</code> (<code>condition_text -&gt; $text</code>) carries schema <code>4</code>, the <code>1.0.6</code> <code>SVPP-0003</code> acceptance fix keeps schema <code>4</code>, the <code>1.0.7</code> <code>SVPP-0004</code> macro-default correction carries schema <code>5</code>, <code>1.0.8</code> (every IEEE 1800 clause-22 directive) carries schema <code>6</code>, <code>1.0.9</code> (per-edition profiles, lexed passthrough text) carries schema <code>7</code>, and <code>1.0.10</code> (the tolerated multi-line formal list under <code>sv_2023_tolerant</code>) keeps schema <code>7</code>. Recorded in <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity”. See <a href="#schema-versioning">Schema Versioning</a>.</p>
+<p>The parser library’s release identity, currently <code>1.0.13</code>. Bumped on every functional change to the parser, including bug fixes, performance work, and grammar changes. It moves independently of the schema version: a release can carry the same schema version as the previous one (no shape change) or a bumped one (shape changed) — the <code>1.0.2</code> <code>SVPP-0001</code> fix carries schema <code>2</code>, the <code>1.0.3</code> POST-SV-AUDIT <code>macro_formals</code> Category-A fix carries schema <code>3</code>, <code>1.0.5</code> (<code>condition_text -&gt; $text</code>) carries schema <code>4</code>, the <code>1.0.6</code> <code>SVPP-0003</code> acceptance fix keeps schema <code>4</code>, the <code>1.0.7</code> <code>SVPP-0004</code> macro-default correction carries schema <code>5</code>, <code>1.0.8</code> (every IEEE 1800 clause-22 directive) carries schema <code>6</code>, <code>1.0.9</code> (per-edition profiles, lexed passthrough text) carries schema <code>7</code>, and <code>1.0.10</code> (the tolerated multi-line formal list under <code>sv_2023_tolerant</code>) keeps schema <code>7</code>. Recorded in <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity”. See <a href="#schema-versioning">Schema Versioning</a>.</p>
 <h2 id="pp_item-dispatch-2"><a class="header" href="#pp_item-dispatch-2">pp_item dispatch</a></h2>
 <p>The primary top-level dispatcher of the sv_preprocessor AST. <code>pp_item</code> is an <strong>18-branch</strong> <code>kind</code>-tagged shape — <code>"define"</code>, <code>"undef"</code>, <code>"include"</code>, <code>"timescale"</code>, <code>"default_nettype"</code>, <code>"celldefine"</code>, <code>"endcelldefine"</code>, <code>"resetall"</code>, <code>"undefineall"</code>, <code>"unconnected_drive"</code>, <code>"nounconnected_drive"</code>, <code>"pragma"</code>, <code>"line"</code>, <code>"begin_keywords"</code>, <code>"end_keywords"</code>, <code>"conditional"</code>, <code>"non_directive_line"</code>, <code>"blank_line"</code> (10 through <code>1.0.7</code>) — each carrying a <code>body</code> since <code>1.0.11</code> (the <code>"celldefine"</code>, <code>"endcelldefine"</code> and <code>"blank_line"</code> branches had none through <code>1.0.10</code>). Every parse roots at <code>{type: "systemverilog_preprocessor_file", items}</code>. Dispatch on <code>kind</code>; the branch indices shifted in <code>1.0.8</code>. See <a href="#pp_item-dispatch-1">Top-Level Rules</a>.</p>
 <h2 id="profile"><a class="header" href="#profile">Profile</a></h2>
@@ -6253,7 +6256,7 @@ verbosity is set) — the 1.9 MB file under <code>--preprocess --expander tree</
 <h2 id="unterminated-layout"><a class="header" href="#unterminated-layout">Unterminated layout</a></h2>
 <p>White space and comments after the last item of a file, with no newline (<code>pp_unterminated_layout</code>, release <code>1.0.11</code>). They read as a final <code>blank_line</code> whose <code>text</code> holds them: <code>x</code> then a newline then <code>/* tail */</code> is two items. Through <code>1.0.10</code> the engine’s end-of-input skipper took these bytes before its full-consumption check, so they parsed as part of a file and refused as an item. The grammar’s <code>@whitespace_sensitive: { regex_tokens: true, trailing: true }</code> turns that skipper off, so what a file accepts is what its items tile.</p>
 <h2 id="refusal-rule"><a class="header" href="#refusal-rule">Refusal rule</a></h2>
-<p>A rule marked <code>@refusal</code> that names the clause a refused input breaks. It accepts nothing: it runs only in a second pass a consumer asks for after a parse refused, so it cannot move a verdict. Each carries a stable <code>code</code> and a <code>clause</code>. See <a href="#family-refusals-release-1012">the refusals</a>.</p>
+<p>A rule marked <code>@refusal</code> that names the clause a refused input breaks. It accepts nothing: it runs only in a second pass a consumer asks for after a parse refused, so it cannot move a verdict. Each carries a stable <code>code</code> and a <code>clause</code>. See <a href="#family-refusals-release-1012-citations-1013">the refusals</a>.</p>
 <h2 id="declared-deltas"><a class="header" href="#declared-deltas">Declared deltas</a></h2>
 <p>The shape changes a release states it makes, removed from a tree so a census can read what is left (<code>docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/declared_deltas.py</code>). Release <code>1.0.11</code> moves every tree on purpose, because a text run now carries its terminator, so comparing trees byte for byte reads 100 % movers and says nothing. <code>census.py --declared-deltas</code> compares them with exactly those fields removed. Any other move still counts as a move, which the census’s self-test proves.</p>
 <div style="break-before: page; page-break-before: always;"></div>
@@ -6278,11 +6281,20 @@ verbosity is set) — the 1.9 MB file under <code>--preprocess --expander tree</
 <p>The main SystemVerilog parser’s changelog index is long because its return-annotation campaign landed rule-by-rule across 115 slices, each bumping the schema version and getting its own row. <strong>The sv_preprocessor parser is different: it has a small, line-oriented directive grammar that was typed in a single comprehensive slice — SVPP-Slice-1 — plus a follow-up correctness fix (<code>SVPP-0001</code>, release <code>1.0.2</code> / schema <code>2</code>), a POST-SV-AUDIT Category-A shape correction (<code>macro_formals</code>, release <code>1.0.3</code> / schema <code>3</code>), a schema-neutral macro-comment correctness fix (<code>SVPP-0002</code>, release <code>1.0.4</code>, schema <strong>stays</strong> <code>3</code>), the <code>condition_text -&gt; $text</code> annotation (release <code>1.0.5</code> / schema <code>4</code>, <code>GRAMMAR-WELLFORMED.H.5.1.3.2</code>), and a schema-neutral condition-comment correctness fix (<code>SVPP-0003</code>, release <code>1.0.6</code>, schema <strong>stays</strong> <code>4</code>, <code>GRAMMAR-WELLFORMED.H.5.5</code>), so the sv_preprocessor schema timeline has a short list of entries (<code>SVPP-0002</code>/<code>1.0.4</code> and <code>SVPP-0003</code>/<code>1.0.6</code> are release bumps with no new schema row — schema <code>3</code> spans <code>1.0.3</code>–<code>1.0.4</code>, schema <code>4</code> spans <code>1.0.5</code>–<code>1.0.6</code>).</strong> This is the intended state, not an incomplete index. Subsequent shape-affecting slices, if any, will each add a contract Highlights section, a <a href="#schema-versioning">Schema Versioning</a> row, and an entry below.</p>
 <h2 id="releases-relevant-to-this-book"><a class="header" href="#releases-relevant-to-this-book">Releases relevant to this book</a></h2>
 <p>This book is <strong>live</strong> and tracks current main HEAD. The schema entries below mirror the “Schema Versioning” table in <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code>; the contract is authoritative for the live state. The newest release (<code>1.0.6</code>, <code>SVPP-0003</code>) is schema-neutral — it shares schema <code>4</code> with <code>1.0.5</code> (no new schema row), recorded as the <code>1.0.6</code> addendum to the schema-<code>4</code> entry; <code>1.0.5</code> was the release that bumped the AST-dump schema to <code>4</code>.</p>
+<h3 id="release-1013--a-refusals-clause-cites-every-standard-it-is-live-under-schema-8-unchanged"><a class="header" href="#release-1013--a-refusals-clause-cites-every-standard-it-is-live-under-schema-8-unchanged">Release 1.0.13 — a refusal’s clause cites every standard it is live under (schema <code>8</code>, unchanged)</a></h3>
+<p>Landed 2026-11-07 (PGEN-SV-CORPUS-GRAD-0480, leaf <code>SV-CORPUS-GRAD.13c.2v.25</code>; ledger <code>SVPP-0025</code>).</p>
+<ul>
+<li><strong>Release:</strong> parser release <code>1.0.13</code>, contract <code>1.0.13</code>. AST-dump schema <code>8</code>. No verdict, tree or code moved; only the text of a clause.</li>
+<li><strong>Under <code>verilog_2005</code> a clause names IEEE 1364-2005.</strong> 23 clauses named only IEEE 1800. See <a href="#family-refusals-release-1012-citations-1013">the refusals</a>.</li>
+<li><strong>Five citations corrected:</strong> <code>undef_malformed</code> (Syntax 22-4), <code>parenthesized_condition</code> (1364-2005 Syntax 19-5), <code>string_unterminated</code> (a sentence 1800-2023 does not hold), <code>begin_keywords_edition</code> (a box with no standard), <code>condition_malformed</code> (<code>ifdef_condition</code>, only 1800-2023’s).</li>
+<li><strong>Checked:</strong> the <code>refusal_citations</code> tests read each clause against the three standards’ text in this repository.</li>
+<li><strong>A gap this work found, ordered fixed (<code>SV-CORPUS-GRAD.13c.2v.27</code>).</strong> A string that continues past a backslash and never closes is named <code>line_not_derived</code>, where <code>string_unterminated</code> is the clause it breaks. See <a href="#family-refusals-release-1012-citations-1013">the refusals</a>.</li>
+</ul>
 <h3 id="release-1012--a-refused-input-names-its-clause-a-usages-actuals-continue-where-the-edition-allows-the-generator-stops-writing-what-its-parser-refuses-schema-8-unchanged"><a class="header" href="#release-1012--a-refused-input-names-its-clause-a-usages-actuals-continue-where-the-edition-allows-the-generator-stops-writing-what-its-parser-refuses-schema-8-unchanged">Release 1.0.12 — a refused input names its clause, a usage’s actuals continue where the edition allows, the generator stops writing what its parser refuses (schema <code>8</code>, unchanged)</a></h3>
 <p>Landed 2026-11-06 (PGEN-SV-CORPUS-GRAD-0479, leaves <code>SV-CORPUS-GRAD.13c.2v.23</code>, <code>.17</code>, <code>.18</code>; ledger <code>SVPP-0022</code> – <code>SVPP-0024</code>).</p>
 <ul>
 <li><strong>Release:</strong> parser release <code>1.0.12</code>, contract <code>1.0.12</code>. AST-dump schema <code>8</code>. Embedding API <code>2.3.0</code>.</li>
-<li><strong>Refusals name their clause.</strong> 29 <code>@refusal</code> rules, read by <code>--read-refusal</code>, <code>read_grammar_refusal_named</code> and the expander’s tree reader. See <a href="#family-refusals-release-1012">the refusals</a>. No verdict can move: the rules run only in a second pass a consumer asks for.</li>
+<li><strong>Refusals name their clause.</strong> 29 <code>@refusal</code> rules, read by <code>--read-refusal</code>, <code>read_grammar_refusal_named</code> and the expander’s tree reader. See <a href="#family-refusals-release-1012-citations-1013">the refusals</a>. No verdict can move: the rules run only in a second pass a consumer asks for.</li>
 <li><strong>A usage’s actuals may continue</strong> onto the next line in a directive’s parameter under <code>sv_2017</code> and <code>verilog_2005</code>: <code>`timescale `T(1ns,⏎1ps)</code> is one usage, its <code>arguments</code> holding the newline. Under 1800-2023 the directive is one line, so that reading stands. <code>`include</code> and <code>`line</code> keep one line in every edition.</li>
 <li><strong>Generation:</strong> a block comment that crosses a line in macro text is its own rule, and the sample it writes reads the same after a <code>//</code> comment. No parse change.</li>
 <li><strong>The corpus:</strong> no file changed verdict in any reading, and no AST moved: 16,248 accepted and 88 refused of 16,336 (<code>sv_2017</code>), 16,241 accepted and 95 refused of 16,336 (<code>sv_2023</code>), 2,887 accepted and 56 refused of 2,943 (<code>verilog_2005</code>). The bank holds 160 cases (100 accept, 60 reject), and all 60 rejects name a clause.</li>

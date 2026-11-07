@@ -41,8 +41,8 @@ The doctrine and its history are in the leaf `PARSER-BOOK-LOCKSTEP` (`docs/tasks
 | fact | value |
 |---|---|
 | grammar file | [`grammars/systemverilog_preprocessor.ebnf`](https://github.com/rdje/pgen/blob/main/grammars/systemverilog_preprocessor.ebnf) |
-| grammar bytes (sha256) — tier 1 compares this with the file | `eb3bad0a4f4c5e16a55238f4c097a554379385b1ef62f74f08f0abf377597a4d` |
-| raw AST (sha256 of what the code generator reads; comments never reach it) | `9474ad416d9f6a37659ae203f9bce0645cb77d44e0085e534b038e426544bb43` |
+| grammar bytes (sha256) — tier 1 compares this with the file | `75118ad4dde2d58114633d7f0be5ea01757582a7572e075eab8dfb112649777e` |
+| raw AST (sha256 of what the code generator reads; comments never reach it) | `4fbc1ac7a4c910a33c2994c404d8f980be36488062676edf62480415fa788290` |
 | rules | 290 |
 | first rule | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
 | rules marked `@entry: true` | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
@@ -3038,7 +3038,7 @@ macro_colon := macro_trivia /:/
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "line_not_derived", clause: "this line derives no preprocessor item (IEEE 1800-2017 / 1800-2023 clause 22)" }
+@refusal: { code: "line_not_derived", clause: "this line derives no preprocessor item (IEEE 1800-2017 / 1800-2023 clause 22; IEEE 1364-2005 clause 19)" }
 refused_top_level := refused_directive_empty
                   | refused_parenthesized_condition
                   | refused_orphan_conditional
@@ -3105,7 +3105,7 @@ refused_argument_taking_keyword := kw_ifdef
 
 ```ebnf
 @profiles: ["sv_2017", "verilog_2005"]
-@refusal: { code: "parenthesized_condition", clause: "a parenthesized condition is IEEE 1800-2023 §22.6 syntax (Syntax 22-5: `ifdef_condition ::= text_macro_identifier | ( ifdef_expression )`); under this profile the condition is a text_macro_identifier (IEEE 1800-2017 §22.6 Syntax 22-5; IEEE 1364-2005 §19.4 Syntax 19-4)" }
+@refusal: { code: "parenthesized_condition", clause: "a parenthesized condition is IEEE 1800-2023 §22.6 syntax (Syntax 22-5: `ifdef_condition ::= text_macro_identifier | ( ifdef_expression )`); under this profile the condition is a text_macro_identifier (IEEE 1800-2017 §22.6 Syntax 22-5; IEEE 1364-2005 §19.4 Syntax 19-5)" }
 refused_parenthesized_condition := (kw_ifdef | kw_ifndef | kw_elsif) inline_trivia /\(/
 ```
 
@@ -3129,7 +3129,7 @@ refused_orphan_conditional := kw_elsif
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "condition_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5: ifdef_condition does not derive this line" }
+@refusal: { code: "condition_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5, IEEE 1364-2005 §19.4 Syntax 19-5: the condition does not derive this line" }
 refused_condition := (kw_ifdef | kw_ifndef) /[^\r\n]*/
 ```
 
@@ -3152,7 +3152,7 @@ refused_define_list_unclosed := kw_define macro_simple_name formals_open /[^)\r\
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "define_malformed", clause: "the directive's production (IEEE 1800-2017 / 1800-2023 §22.5.1 (`define)) does not derive this line" }
+@refusal: { code: "define_malformed", clause: "the directive's production (IEEE 1800-2017 / 1800-2023 §22.5.1 (`define), IEEE 1364-2005 §19.3.1 (`define)) does not derive this line" }
 refused_define := kw_define /[^\r\n]*/
 ```
 
@@ -3163,7 +3163,7 @@ refused_define := kw_define /[^\r\n]*/
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "undef_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.5.2 Syntax 22-3: `undef text_macro_identifier" }
+@refusal: { code: "undef_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.5.2 Syntax 22-4, IEEE 1364-2005 §19.3.2 Syntax 19-4: `undef text_macro_identifier" }
 refused_undef := kw_undef /[^\r\n]*/
 ```
 
@@ -3174,7 +3174,7 @@ refused_undef := kw_undef /[^\r\n]*/
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "include_trailing_text", clause: "text after the filename — IEEE 1800-2017 / 1800-2023 §22.4: \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
+@refusal: { code: "include_trailing_text", clause: "text after the filename — IEEE 1800-2017 / 1800-2023 §22.4, IEEE 1364-2005 §19.5: \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
 refused_include_trailing := kw_include include_path inline_trivia /[^ \t\r\n\/][^\r\n]*/
 ```
 
@@ -3185,7 +3185,7 @@ refused_include_trailing := kw_include include_path inline_trivia /[^ \t\r\n\/][
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "include_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.4: `include \"filename\" or `include <filename>, and \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
+@refusal: { code: "include_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.4 Syntax 22-1: `include \"filename\" or `include <filename>; IEEE 1364-2005 §19.5 Syntax 19-6: `include \"filename\" alone; and IEEE 1800-2017 / 1800-2023 §22.4, IEEE 1364-2005 §19.5: \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
 refused_include := kw_include /[^\r\n]*/
 ```
 
@@ -3196,7 +3196,7 @@ refused_include := kw_include /[^\r\n]*/
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "timescale_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.7 Syntax 22-6: `timescale time_unit / time_precision — each an integer 1, 10 or 100 followed by s, ms, us, ns, ps or fs" }
+@refusal: { code: "timescale_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.7 Syntax 22-6, IEEE 1364-2005 §19.8 Syntax 19-8: `timescale time_unit / time_precision — each an integer 1, 10 or 100 followed by s, ms, us, ns, ps or fs" }
 refused_timescale := kw_timescale /[^\r\n]*/
 ```
 
@@ -3207,7 +3207,7 @@ refused_timescale := kw_timescale /[^\r\n]*/
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "default_nettype_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.8 Syntax 22-7: default_nettype_value ::= wire | tri | tri0 | tri1 | wand | triand | wor | trior | trireg | uwire | none" }
+@refusal: { code: "default_nettype_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.8 Syntax 22-7, IEEE 1364-2005 §19.2 Syntax 19-1: default_nettype_value ::= wire | tri | tri0 | tri1 | wand | triand | wor | trior | trireg | uwire | none" }
 refused_default_nettype := kw_default_nettype /[^\r\n]*/
 ```
 
@@ -3218,7 +3218,7 @@ refused_default_nettype := kw_default_nettype /[^\r\n]*/
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "unconnected_drive_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.9: \"The directive `unconnected_drive takes one of two arguments—pull1 or pull0\"" }
+@refusal: { code: "unconnected_drive_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.9, IEEE 1364-2005 §19.9: \"The directive `unconnected_drive takes one of two arguments—pull1 or pull0\"" }
 refused_unconnected_drive := kw_unconnected_drive /[^\r\n]*/
 ```
 
@@ -3229,7 +3229,7 @@ refused_unconnected_drive := kw_unconnected_drive /[^\r\n]*/
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "pragma_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.11 Syntax 22-8: `pragma pragma_name [ pragma_expression { , pragma_expression } ] — pragma_name ::= simple_identifier" }
+@refusal: { code: "pragma_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.11 Syntax 22-8, IEEE 1364-2005 §19.10 Syntax 19-9: `pragma pragma_name [ pragma_expression { , pragma_expression } ] — pragma_name ::= simple_identifier" }
 refused_pragma := kw_pragma /[^\r\n]*/
 ```
 
@@ -3240,7 +3240,7 @@ refused_pragma := kw_pragma /[^\r\n]*/
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "line_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.12 Syntax 22-9: `line number \"filename\" level — the number a positive integer, the filename in double quotes, the level 0, 1 or 2, and nothing else on the line" }
+@refusal: { code: "line_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.12 Syntax 22-9, IEEE 1364-2005 §19.7 Syntax 19-7: `line number \"filename\" level — the number a positive integer, the filename in double quotes, the level 0, 1 or 2, and nothing else on the line" }
 refused_line := kw_line_word /[^\r\n]*/
 ```
 
@@ -3251,7 +3251,7 @@ refused_line := kw_line_word /[^\r\n]*/
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "begin_keywords_unknown_specifier", clause: "unrecognized version_specifier — IEEE 1800-2017 / 1800-2023 §22.14: \"It shall be an error if an implementation does not recognize the version_specifier used with the `begin_keywords directive\"" }
+@refusal: { code: "begin_keywords_unknown_specifier", clause: "unrecognized version_specifier — IEEE 1800-2017 / 1800-2023 §22.14, IEEE 1364-2005 §19.11: \"It shall be an error if an implementation does not recognize the version_specifier used with the `begin_keywords directive\"" }
 refused_begin_keywords_unknown := kw_begin_keywords inline_trivia !refused_known_specifier /"[^"\r\n]*"/ /[^\r\n]*/
 ```
 
@@ -3272,7 +3272,7 @@ refused_known_specifier := /"(?:1364-1995|1364-2001|1364-2001-noconfig|1364-2005
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "begin_keywords_edition", clause: "this version_specifier is not one this edition's Syntax 22-10 lists (IEEE 1800-2017 §22.14; IEEE 1800-2023 §22.14 adds 1800-2023)" }
+@refusal: { code: "begin_keywords_edition", clause: "this version_specifier is not one this edition's syntax lists (IEEE 1364-2005 §19.11 Syntax 19-10 ends at 1364-2005; IEEE 1800-2017 §22.14 Syntax 22-10 at 1800-2017; IEEE 1800-2023 §22.14 Syntax 22-10 adds 1800-2023)" }
 refused_begin_keywords_edition := kw_begin_keywords inline_trivia /"[^"\r\n]*"/ inline_trivia line_comment? line_end
 ```
 
@@ -3283,7 +3283,7 @@ refused_begin_keywords_edition := kw_begin_keywords inline_trivia /"[^"\r\n]*"/ 
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "begin_keywords_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.14 Syntax 22-10: `begin_keywords \"version_specifier\" and nothing else on the line" }
+@refusal: { code: "begin_keywords_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.14 Syntax 22-10, IEEE 1364-2005 §19.11 Syntax 19-10: `begin_keywords \"version_specifier\" and nothing else on the line" }
 refused_begin_keywords := kw_begin_keywords /[^\r\n]*/
 ```
 
@@ -3306,7 +3306,7 @@ refused_lexical := refused_block_comment_open
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "block_comment_unterminated", clause: "an unterminated block comment reaches the end of the file — IEEE 1800-2017 / 1800-2023 §5.4: \"A block comment shall start with /* and end with */\"" }
+@refusal: { code: "block_comment_unterminated", clause: "an unterminated block comment reaches the end of the file — IEEE 1800-2017 / 1800-2023 §5.4, IEEE 1364-2005 §3.3: \"A block comment shall start with /* and end with */\"" }
 refused_block_comment_open := /[^\r\n\/"]*/ /\/\*(?:[^*]|\*+[^*\/])*\**\z/
 ```
 
@@ -3329,7 +3329,7 @@ refused_triple_string_open := /[^\r\n\/"]*/ /"""(?:[^"]|"[^"]|""[^"])*"?"?\z/
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "string_unterminated", clause: "an unterminated string literal — IEEE 1800-2017 / 1800-2023 §5.9: \"A string literal shall be contained in a single line unless the newline character is immediately preceded by a \\ (backslash)\"; §22.6: a group of lines the compiler ignores \"shall still follow the SystemVerilog lexical conventions\"" }
+@refusal: { code: "string_unterminated", clause: "an unterminated string literal — IEEE 1800-2017 / 1800-2023 §5.9: a string \"shall be contained in a single line unless the newline character is immediately preceded by a \\ (backslash)\"; §22.6: what the compiler ignores \"shall still follow the SystemVerilog lexical conventions\"; IEEE 1364-2005 §3.6: a string is \"contained on a single line\"; §19.4: what the compiler ignores \"shall still follow the Verilog HDL lexical conventions\"" }
 refused_string_open := text_lexeme* /"(?:[^"\\\r\n]|\\[^\r\n])*/ line_end
 ```
 
@@ -3340,7 +3340,7 @@ refused_string_open := text_lexeme* /"(?:[^"\\\r\n]|\\[^\r\n])*/ line_end
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "include_mid_line", clause: "IEEE 1800-2017 / 1800-2023 §22.4: \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
+@refusal: { code: "include_mid_line", clause: "IEEE 1800-2017 / 1800-2023 §22.4, IEEE 1364-2005 §19.5: \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
 refused_mid_line_include := text_run kw_include
 ```
 
@@ -3351,7 +3351,7 @@ refused_mid_line_include := text_run kw_include
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "line_mid_line", clause: "IEEE 1800-2017 / 1800-2023 §22.12: only white space may appear on the same line as the `line compiler directive" }
+@refusal: { code: "line_mid_line", clause: "IEEE 1800-2017 / 1800-2023 §22.12, IEEE 1364-2005 §19.7: only white space may appear on the same line as the `line compiler directive" }
 refused_mid_line_line := text_run kw_line_word
 ```
 
@@ -3362,7 +3362,7 @@ refused_mid_line_line := text_run kw_line_word
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "backtick_outside_macro", clause: "a grave accent introduces a compiler directive or a text macro usage (IEEE 1800-2017 / 1800-2023 §22.2), and `\" and `` belong to macro text (§22.5.1)" }
+@refusal: { code: "backtick_outside_macro", clause: "a grave accent introduces a compiler directive or a text macro usage (IEEE 1800-2017 / 1800-2023 §22.2, IEEE 1364-2005 clause 19), and in IEEE 1800 `\" and `` belong to macro text (§22.5.1)" }
 refused_backtick_text := text_lexeme* /`/
 ```
 
@@ -3384,7 +3384,7 @@ refused_lone_carriage_return := text_lexeme* /\r/ !/\n/
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "conditional_end_expected", clause: "a conditional's block of text ends at `elsif, `else or `endif (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5)" }
+@refusal: { code: "conditional_end_expected", clause: "a conditional's block of text ends at `elsif, `else or `endif (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5, IEEE 1364-2005 §19.4 Syntax 19-5)" }
 refused_conditional_end := !kw_endif refused_conditional_reason
 ```
 
@@ -3421,7 +3421,7 @@ refused_conditional_eof := inline_trivia end_of_input
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "conditional_second_else", clause: "a conditional has one `else, and it comes last (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5)" }
+@refusal: { code: "conditional_second_else", clause: "a conditional has one `else, and it comes last (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5, IEEE 1364-2005 §19.4 Syntax 19-5)" }
 refused_second_else := kw_else
 ```
 
@@ -3432,7 +3432,7 @@ refused_second_else := kw_else
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "elsif_malformed", clause: "this `elsif follows the `else, or its condition does not derive (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5)" }
+@refusal: { code: "elsif_malformed", clause: "this `elsif follows the `else, or its condition does not derive (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5, IEEE 1364-2005 §19.4 Syntax 19-5)" }
 refused_elsif_condition := kw_elsif /[^\r\n]*/
 ```
 

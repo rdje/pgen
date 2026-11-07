@@ -21,12 +21,22 @@ The main SystemVerilog parser's changelog index is long because its return-annot
 
 This book is **live** and tracks current main HEAD. The schema entries below mirror the "Schema Versioning" table in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state. The newest release (`1.0.6`, `SVPP-0003`) is schema-neutral — it shares schema `4` with `1.0.5` (no new schema row), recorded as the `1.0.6` addendum to the schema-`4` entry; `1.0.5` was the release that bumped the AST-dump schema to `4`.
 
+### Release 1.0.13 — a refusal's clause cites every standard it is live under (schema `8`, unchanged)
+
+Landed 2026-11-07 (PGEN-SV-CORPUS-GRAD-0480, leaf `SV-CORPUS-GRAD.13c.2v.25`; ledger `SVPP-0025`).
+
+- **Release:** parser release `1.0.13`, contract `1.0.13`. AST-dump schema `8`. No verdict, tree or code moved; only the text of a clause.
+- **Under `verilog_2005` a clause names IEEE 1364-2005.** 23 clauses named only IEEE 1800. See [the refusals](rules-top-level.md#family-refusals-release-1012-citations-1013).
+- **Five citations corrected:** `undef_malformed` (Syntax 22-4), `parenthesized_condition` (1364-2005 Syntax 19-5), `string_unterminated` (a sentence 1800-2023 does not hold), `begin_keywords_edition` (a box with no standard), `condition_malformed` (`ifdef_condition`, only 1800-2023's).
+- **Checked:** the `refusal_citations` tests read each clause against the three standards' text in this repository.
+- **A gap this work found, ordered fixed (`SV-CORPUS-GRAD.13c.2v.27`).** A string that continues past a backslash and never closes is named `line_not_derived`, where `string_unterminated` is the clause it breaks. See [the refusals](rules-top-level.md#family-refusals-release-1012-citations-1013).
+
 ### Release 1.0.12 — a refused input names its clause, a usage's actuals continue where the edition allows, the generator stops writing what its parser refuses (schema `8`, unchanged)
 
 Landed 2026-11-06 (PGEN-SV-CORPUS-GRAD-0479, leaves `SV-CORPUS-GRAD.13c.2v.23`, `.17`, `.18`; ledger `SVPP-0022` – `SVPP-0024`).
 
 - **Release:** parser release `1.0.12`, contract `1.0.12`. AST-dump schema `8`. Embedding API `2.3.0`.
-- **Refusals name their clause.** 29 `@refusal` rules, read by `--read-refusal`, `read_grammar_refusal_named` and the expander's tree reader. See [the refusals](rules-top-level.md#family-refusals-release-1012). No verdict can move: the rules run only in a second pass a consumer asks for.
+- **Refusals name their clause.** 29 `@refusal` rules, read by `--read-refusal`, `read_grammar_refusal_named` and the expander's tree reader. See [the refusals](rules-top-level.md#family-refusals-release-1012-citations-1013). No verdict can move: the rules run only in a second pass a consumer asks for.
 - **A usage's actuals may continue** onto the next line in a directive's parameter under `sv_2017` and `verilog_2005`: `` `timescale `T(1ns,⏎1ps) `` is one usage, its `arguments` holding the newline. Under 1800-2023 the directive is one line, so that reading stands. `` `include `` and `` `line `` keep one line in every edition.
 - **Generation:** a block comment that crosses a line in macro text is its own rule, and the sample it writes reads the same after a `//` comment. No parse change.
 - **The corpus:** no file changed verdict in any reading, and no AST moved: 16,248 accepted and 88 refused of 16,336 (`sv_2017`), 16,241 accepted and 95 refused of 16,336 (`sv_2023`), 2,887 accepted and 56 refused of 2,943 (`verilog_2005`). The bank holds 160 cases (100 accept, 60 reject), and all 60 rejects name a clause.

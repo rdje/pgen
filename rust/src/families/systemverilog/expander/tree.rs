@@ -1691,7 +1691,7 @@ mod tests {
             ("`timescale frump\n", "sv_2017", "invalid `timescale directive at t.sv:1: IEEE 1800-2017 / 1800-2023 §22.7 Syntax 22-6"),
             ("`pragma\n", "sv_2017", "invalid `pragma directive at t.sv:1: IEEE 1800-2017 / 1800-2023 §22.11 Syntax 22-8"),
             ("`begin_keywords \"VAMS-2.3\"\n", "sv_2017", "unrecognized version_specifier — IEEE 1800-2017 / 1800-2023 §22.14"),
-            ("`begin_keywords \"1800-2023\"\n", "sv_2017", "this version_specifier is not one this edition's Syntax 22-10 lists"),
+            ("`begin_keywords \"1800-2023\"\n", "sv_2017", "this version_specifier is not one this edition's syntax lists"),
         ];
         for (text, profile, clause) in cases {
             let err = refused(text, profile);

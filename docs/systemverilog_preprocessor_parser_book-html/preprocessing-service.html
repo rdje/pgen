@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ba762a8b.js";
+            window.path_to_searchindex_js = "searchindex-182cffe9.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -271,7 +271,8 @@ consumer’s own implementation serves anything (a virtual filesystem, a build c
 macro, a redefinition under <code>error</code>, an unterminated conditional, an unreadable source, an invalid context, …), a
 <strong>code</strong> in the same <code>E_SVPP_…</code> vocabulary as the diagnostics, the <strong>file</strong> and <strong>line</strong> the refusing site knew, and
 the <strong>message</strong> — byte-for-byte the text the probe prints after <code>preprocess_failed</code>. The kind is attached at the
-refusing site, never parsed back out of the message.</li>
+refusing site, never parsed back out of the message. Under <code>verilog_2005</code> a message may name IEEE 1800 where the rule read is
+IEEE 1364-2005 clause 19 (ordered fixed, <code>SV-CORPUS-GRAD.13c.2v.26</code>): the kind and the code are right, so match those.</li>
 <li><strong>The preprocessed output</strong> — five things: the expanded <code>text</code>; a <code>source_map</code> (every expanded byte range → the
 file, line and columns it came from); the <code>events</code> (one per directive outcome, each saying whether it fired in a
 live group); the <code>diagnostics</code> (coded, with severity); and the <code>included_files</code>.</li>

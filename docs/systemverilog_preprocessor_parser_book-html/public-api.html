@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ba762a8b.js";
+            window.path_to_searchindex_js = "searchindex-182cffe9.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -305,7 +305,7 @@ if let Some(refusal) = refusal {
     println!("{}: {} (bytes {}..{})", refusal.code, refusal.clause, refusal.start, refusal.end);
 }
 <span class="boring">}</span></code></pre>
-<p>An unknown grammar or profile is the same <code>ParseDiagnostic</code> a parse returns. <code>Ok(None)</code> means no rule matched. Ask after a parse reports failure: it costs one more parse of the input and never changes the verdict. Inside the crate, <code>parser_registry::read_grammar_refusal</code> is the same reading. The codes are <a href="rules-top-level.html#family-refusals-release-1012">the refusals</a>.</p>
+<p>An unknown grammar or profile is the same <code>ParseDiagnostic</code> a parse returns. <code>Ok(None)</code> means no rule matched. Ask after a parse reports failure: it costs one more parse of the input and never changes the verdict. Inside the crate, <code>parser_registry::read_grammar_refusal</code> is the same reading. The codes are <a href="rules-top-level.html#family-refusals-release-1012-citations-1013">the refusals</a>.</p>
 <h2 id="preprocessing-expansion-is-a-separate-service"><a class="header" href="#preprocessing-expansion-is-a-separate-service">Preprocessing (expansion) is a separate service</a></h2>
 <p>The entry points above return the <strong>directive AST</strong>. A consumer that wants the <strong>preprocessed text</strong> — directives
 executed, macros substituted, includes resolved, with a source map, an event stream and coded diagnostics — uses the

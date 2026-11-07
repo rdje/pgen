@@ -90,7 +90,8 @@ engine, so a downstream project receives exactly what PGEN's parser consumed.
   macro, a redefinition under `error`, an unterminated conditional, an unreadable source, an invalid context, …), a
   **code** in the same `E_SVPP_…` vocabulary as the diagnostics, the **file** and **line** the refusing site knew, and
   the **message** — byte-for-byte the text the probe prints after `preprocess_failed`. The kind is attached at the
-  refusing site, never parsed back out of the message.
+  refusing site, never parsed back out of the message. Under `verilog_2005` a message may name IEEE 1800 where the rule read is
+  IEEE 1364-2005 clause 19 (ordered fixed, `SV-CORPUS-GRAD.13c.2v.26`): the kind and the code are right, so match those.
 - **The preprocessed output** — five things: the expanded `text`; a `source_map` (every expanded byte range → the
   file, line and columns it came from); the `events` (one per directive outcome, each saying whether it fired in a
   live group); the `diagnostics` (coded, with severity); and the `included_files`.
