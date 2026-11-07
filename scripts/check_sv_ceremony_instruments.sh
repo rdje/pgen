@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# scripts/check_sv_ceremony_instruments.sh
+#
+# SV-CEREMONY-INSTRUMENTS — the instruments a release ceremony trusts are run, by a gate, on every commit.
+#
+# THE FINDING (SV-CORPUS-GRAD.13c.2v.28, 2026-11-07): `sv_ceremony_binaries.sh --self-test` had no invoker in the 29 days since it landed (a check
+# nothing invokes is indistinguishable from no check, the GATE-REACHABILITY argument), and the comparator that decides whether a
+# re-key moved anything was a scratch clone with no test at all: 1.0.12's compared against the wrong release, and with no
+# file named it printed `REKEY-MOVERS: IDENTICAL` and exited 0. A ceremony takes nine hours; an instrument that broke at the
+# last commit is found at hour six.
+#
+# THE RULE: each instrument's self-test exits 0 AND prints its own `pass=N fail=0` with N at least its floor. Two conditions,
+# because a test that crashed before its summary and a test whose arms were deleted are different failures. And the book's
+# derived durations block equals the tracked table.
+#
+# CONTRACT (DOCTRINE_ENFORCEMENT.md §4): exit 0 = the doctrine holds; 1 = a breach (the instrument's own output on stderr).
+# Deterministic: each self-test works on a throwaway tree under rust/target and removes it. About 8 s.
+#
+# USAGE:
+#   bash scripts/check_sv_ceremony_instruments.sh              # the doctrine
+#   bash scripts/check_sv_ceremony_instruments.sh --self-test  # prove the judge refuses each failure shape
+set -u
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT" || exit 2
+
+# judge NAME TAG FLOOR RC OUTPUT → 0 when the instrument passed; prints the reason otherwise.
+judge() {
+  local name=$1 tag=$2 floor=$3 rc=$4 out=$5 line pass fail
+  if [ "$rc" != 0 ]; then echo "$name: exit $rc"; return 1; fi
+  line=$(printf '%s\n' "$out" | grep -E "^$tag: pass=[0-9]+ fail=[0-9]+\$" | tail -1)
+  if [ -z "$line" ]; then echo "$name: no summary line \`$tag: pass=N fail=N\`"; return 1; fi
+  pass=$(printf '%s' "$line" | sed -E 's/.*pass=([0-9]+).*/\1/'); fail=$(printf '%s' "$line" | sed -E 's/.*fail=([0-9]+).*/\1/')
+  if [ "$fail" != 0 ]; then echo "$name: fail=$fail"; return 1; fi
+  if [ "$pass" -lt "$floor" ]; then echo "$name: pass=$pass under its floor $floor, so arms were deleted"; return 1; fi
+  return 0
+}
+
+if [ "${1:-}" = "--self-test" ]; then
+  good=0 bad=0
+  expect() { # title want(0|1) name tag floor rc out
+    local title=$1 want=$2; shift 2
+    judge "$@" >/dev/null; local got=$?
+    if [ "$got" = "$want" ]; then good=$((good + 1)); echo "  PASS  $title"; else bad=$((bad + 1)); echo "  FAIL  $title: judged $got, wanted $want"; fi
+  }
+  expect "a clean summary holds" 0 x TAG 5 0 "TAG: pass=5 fail=0"
+  expect "a non-zero exit is a breach, whatever it printed" 1 x TAG 5 1 "TAG: pass=5 fail=0"
+  expect "exit 0 with no summary is a breach (a crash before it)" 1 x TAG 5 0 "something else"
+  expect "a failed arm is a breach" 1 x TAG 5 0 "TAG: pass=4 fail=1"
+  expect "fewer arms than the floor is a breach" 1 x TAG 5 0 "TAG: pass=4 fail=0"
+  echo "SV-CEREMONY-INSTRUMENTS-SELF-TEST: pass=$good fail=$bad"
+  [ "$bad" = 0 ]
+  exit $?
+fi
+
+breach=0
+run() { # name tag floor command…
+  local name=$1 tag=$2 floor=$3 out rc reason; shift 3
+  out=$("$@" 2>&1); rc=$?
+  if ! reason=$(judge "$name" "$tag" "$floor" "$rc" "$out"); then
+    printf '%s\n' "$out" | tail -12 >&2
+    echo "sv-ceremony-instruments: BREACH — $reason" >&2
+    breach=1
+  fi
+}
+run sv_rekey_movers SV-REKEY-MOVERS-SELF-TEST 19 python3 scripts/sv_rekey_movers.py --self-test
+run svpp_release_ceremony SVPP-RELEASE-CEREMONY-SELF-TEST 14 bash scripts/svpp_release_ceremony.sh --self-test
+run svpp_ceremony_durations SVPP-CEREMONY-DURATIONS-SELF-TEST 11 python3 scripts/svpp_ceremony_durations.py --self-test
+run sv_ceremony_binaries SV-CEREMONY-BINARIES-SELF-TEST 9 bash scripts/sv_ceremony_binaries.sh --self-test
+if ! out=$(python3 scripts/svpp_ceremony_durations.py --check-book 2>&1); then
+  printf '%s\n' "$out" >&2
+  breach=1
+fi
+[ "$breach" = 0 ] || exit 1
+echo "sv-ceremony-instruments: OK (four self-tests at or over their floors; the book's durations block equals the table)"

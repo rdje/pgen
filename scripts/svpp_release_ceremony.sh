@@ -1,0 +1,419 @@
+#!/usr/bin/env bash
+# scripts/svpp_release_ceremony.sh — the systemverilog_preprocessor release ceremony, one tracked driver.
+#
+# SV-CORPUS-GRAD.13c.2v.28 (2026-11-07). THE FINDING: this ceremony existed only as scratch scripts cloned from the previous
+# release (rust/target/svppNN/: prep, build, phase S, the mirror-only gates, the re-key, final), and each clone carried release
+# constants. Measured: 1.0.12's re-key compared against the copy from before 1.0.11's build, a default nobody re-read. The same
+# chains kept going past a RED (`run name …; echo "name rc=$?"`) and read the verdict lines by eye hours later, and kept no
+# record of how long they took, so the duration quoted to the director before 1.0.13 was one phase of the last run.
+#
+# THE RULE: the release is a parameter. Every step below stops the chain on its own printed verdict (not only its exit code:
+# a closure gate exits 0 with its surface false), records its seconds in <scratch>/steps.tsv, and can be resumed.
+#
+# VERBS
+#   prep --scratch DIR [--doctrine-may-fail ID]…
+#       Before any release byte moves, on a tree holding the release's source. The doctrines (a source breach found at the commit
+#       throws away the re-key), the before-copies of the readings (scripts/sv_rekey_movers.py snapshot) and of the two probes,
+#       the sweep lists. A doctrine that can only pass after the chain is named with --doctrine-may-fail, one at a time.
+#   run --scratch DIR --previous DIR [--lane-jobs N] [--messages-may-move] [--resume] [--accept STEP=REASON]…
+#       The whole chain, strictly sequential. --previous is the last release's scratch directory (its bin/identity.tsv and release
+#       probe are the svpp census's BEFORE). --messages-may-move declares that this release rewords preprocessor messages; the
+#       re-key then counts a message-only row and still refuses a moved verdict. --resume skips the steps already recorded ok
+#       and refuses if the source moved since. --accept lets one named step pass RED, and steps.tsv keeps the reason.
+#   steps --scratch DIR --previous DIR [--lane-jobs N]
+#       Lists every step and resolves each script and make target it names, running nothing.
+#   durations DIR
+#       The per-phase and whole wall clock of a recorded run.
+#   --self-test
+#       The refusals, the step list, and the stop / resume / accept behaviour on throwaway steps.
+#
+# EXIT 0 done; 1 a step stopped the chain (the last `CEREMONY-STOPPED:` line names it); 2 REFUSED, nothing ran.
+set -uo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SELF="$ROOT/scripts/$(basename "${BASH_SOURCE[0]}")"
+cd "$ROOT" || exit 2
+
+CENSUS=docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census.py
+STRESS=docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/closed_loop_stress.py
+SWEEP=docs/tasks/artifacts/sv_corpus_grad/inline_alt_lift/ast_identity_sweep.py
+CHAR=stimuli/sv/characterization
+RELEASE_PROBE=rust/target/release/parseability_probe
+DEBUG_PROBE=rust/target/debug/parseability_probe
+DEBUG_PIPELINE=rust/target/debug/ast_pipeline
+ROOM_GUARD=scripts/run_with_room_guard.sh
+FEATURES="generated_parsers ebnf_dual_run"
+# The probe the three pipeline readings measure with. A tracked report names these bytes, and sv_ceremony_binaries.sh holds them.
+LANE_PROBE=$DEBUG_PROBE
+FAMILY_GATES="sv_preprocessor_quality_gate sv_preprocessor_aggregate_contract_gate sv_preprocessor_reachability_closure_gate sv_preprocessor_zero_plausible_gap_proof_gate sv_preprocessor_curated_differential_gate sv_preprocessor_template_differential_gate sv_preprocessor_syntax_closure_gate sv_syntax_closure_gate sv_preprocessor_formal_exhaustive_closure_gate systemverilog_preprocessor_parser_book_gate ast_shape_contract_gate annotation_differential_parity_gate return_parity_gate stimuli_module_parity_gate annotation_stimuli_quality_gate ebnf_stimuli_quality_gate"
+MIRROR_GATES="ebnf_frontend_dual_run_diff stimuli_cross_family_platform_gate silent_success_sentinel_gate sv_parser_family_status_gate"
+
+S=""; PREVIOUS=""; LANE_JOBS=3; MESSAGES_FLAG=""; RESUME=0; DRY=0
+declare -a ACCEPT=() DOCTRINE_MAY_FAIL=()
+STEP_COUNT=0; PHASE_NAMES=""; UNRESOLVED=0
+
+refuse() { echo "CEREMONY-REFUSED: $1" >&2; exit 2; }
+stop() { echo "CEREMONY-STOPPED: $1"; [ -n "$S" ] && touch "$S/ceremony.stopped"; exit 1; }
+
+parse_args() {
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --scratch) S="${2:-}"; shift 2 ;;
+      --previous) PREVIOUS="${2:-}"; shift 2 ;;
+      --lane-jobs) LANE_JOBS="${2:-}"; shift 2 ;;
+      --messages-may-move) MESSAGES_FLAG="--messages-may-move"; shift ;;
+      --resume) RESUME=1; shift ;;
+      --accept) ACCEPT+=("${2:-}"); shift 2 ;;
+      --doctrine-may-fail) DOCTRINE_MAY_FAIL+=("${2:-}"); shift 2 ;;
+      *) refuse "unknown argument: $1" ;;
+    esac
+  done
+  [ -n "$S" ] || refuse "--scratch has no default: name this release's directory"
+  case "$LANE_JOBS" in ''|*[!0-9]*) refuse "--lane-jobs takes a number" ;; esac
+}
+
+need_previous() {
+  [ -n "$PREVIOUS" ] || refuse "--previous has no default: name the last release's scratch directory"
+  [ -f "$PREVIOUS/bin/identity.tsv" ] || refuse "$PREVIOUS/bin/identity.tsv does not exist: --previous is not a release's scratch directory"
+  [ -x "$PREVIOUS/bin/release/parseability_probe" ] || refuse "$PREVIOUS has no release probe under bin/"
+  [ "$PREVIOUS" != "$S" ] || refuse "--previous and --scratch are the same directory"
+}
+
+# What the parsers are built from. A resume on other source would carry readings of other bytes.
+source_stamp() {
+  { git rev-parse HEAD
+    git diff HEAD -- grammars rust/src rust/Cargo.toml rust/Cargo.lock
+    git ls-files --others --exclude-standard -- grammars rust/src
+  } | shasum -a 256 | cut -c1-64
+}
+
+already_ok() { [ -f "$S/steps.tsv" ] && awk -F'\t' -v p="$1" -v n="$2" '$1==p && $2==n && ($6=="ok" || $6 ~ /^accepted/) {found=1} END {exit !found}' "$S/steps.tsv"; }
+accepted_reason() { local entry; for entry in ${ACCEPT[@]+"${ACCEPT[@]}"}; do [ "${entry%%=*}" = "$1" ] && { printf '%s' "${entry#*=}"; return 0; }; done; return 1; }
+
+resolve() {
+  local word="$1"; shift
+  case "$word" in
+    python3|bash)
+      local arg
+      for arg in "$@"; do
+        case "$arg" in -c) return 0 ;; -*) continue ;; *) [ -e "$arg" ] || { echo "   UNRESOLVED: no such file $arg"; UNRESOLVED=$((UNRESOLVED + 1)); }; return 0 ;; esac
+      done ;;
+    make)
+      local target; for target in "$@"; do :; done
+      grep -qE "^${target}:" rust/Makefile || { echo "   UNRESOLVED: no make target $target"; UNRESOLVED=$((UNRESOLVED + 1)); } ;;
+    env)
+      while [ $# -gt 0 ] && [[ "$1" == *=* ]]; do shift; done
+      [ $# -gt 0 ] && resolve "$@" ;;
+    */*) [ -e "$word" ] || { echo "   UNRESOLVED: no such file $word"; UNRESOLVED=$((UNRESOLVED + 1)); } ;;
+  esac
+}
+
+# step PHASE NAME VERDICT BUDGET_MB TIMEOUT_S -- command…   (BUDGET_MB 0: light, no guard)
+step() {
+  local phase=$1 name=$2 verdict=$3 budget=$4 timeout=$5; shift 5; [ "${1:-}" = "--" ] && shift
+  STEP_COUNT=$((STEP_COUNT + 1))
+  case " $PHASE_NAMES " in *" $phase "*) ;; *) PHASE_NAMES="${PHASE_NAMES:+$PHASE_NAMES }$phase" ;; esac
+  if [ "$DRY" = 1 ]; then
+    printf '%-8s %-44s %s\n' "$phase" "$name" "${verdict:-<exit code>}"
+    resolve "$@"
+    return 0
+  fi
+  if [ "$RESUME" = 1 ] && already_ok "$phase" "$name"; then echo "== skip [$phase] $name (recorded ok)"; return 0; fi
+  [ -f "$S/guard.halt" ] && stop "the guard halted the chain before $name ($S/guard.halt)"
+  local log="$S/step_$name.log" start end rc status line reason
+  start=$(date +%s)
+  echo "== $(date '+%F %T') [$phase] $name"
+  if [ "$budget" = 0 ]; then
+    "$@" > "$log" 2>&1; rc=$?
+  else
+    ROOM_HALT_MARKER="$S/guard.halt" bash "$ROOM_GUARD" --budget-mb "$budget" --timeout-s "$timeout" -- "$@" > "$log" 2>&1; rc=$?
+  fi
+  end=$(date +%s)
+  line=""; [ -n "$verdict" ] && line=$(grep -E -- "$verdict" "$log" | tail -1)
+  if [ "$rc" -eq 0 ] && { [ -z "$verdict" ] || [ -n "$line" ]; }; then
+    status=ok
+  elif reason=$(accepted_reason "$name"); then
+    status="accepted: $reason"
+  else
+    status=stopped
+  fi
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$phase" "$name" "$start" "$end" "$rc" "$status" >> "$S/steps.tsv"
+  echo "   rc=$rc $((end - start))s ${status} ${line:0:230}"
+  if [ "$status" = stopped ]; then
+    tail -4 "$log" | cut -c1-220 | sed 's/^/   | /'
+    stop "$name: rc=$rc, wanted /${verdict:-exit 0}/ (log: $log)"
+  fi
+}
+
+restore() { step "$1" "$2" 'SV-CEREMONY-BINARIES: OK restore' 0 0 -- bash scripts/sv_ceremony_binaries.sh restore "$S"; }
+verify() { step "$1" "$2" 'SV-CEREMONY-BINARIES: OK verify' 0 0 -- bash scripts/sv_ceremony_binaries.sh verify "$S"; }
+gate() { step "$1" "$2" "${4:-✅}" "${5:-12288}" "${6:-7200}" -- make -C rust SHELL=/bin/bash "$3"; }
+
+# The fingerprint a probe answers for one parser.
+fingerprint() { "$1" --parser-fingerprint 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin)['parsers'].get('$2','?'))"; }
+
+# A svpp release does not move the SystemVerilog parser; that is what lets the re-key expect identity.
+sv_parser_unchanged() {
+  local before now
+  before=$(fingerprint "$S/before_release_probe" systemverilog); now=$(fingerprint "$RELEASE_PROBE" systemverilog)
+  echo "systemverilog before=$before now=$now"
+  echo "systemverilog_preprocessor before=$(fingerprint "$S/before_release_probe" systemverilog_preprocessor) now=$(fingerprint "$RELEASE_PROBE" systemverilog_preprocessor)"
+  [ -n "$now" ] && [ "$now" != "?" ] && [ "$before" = "$now" ] && echo "SV-PARSER-UNCHANGED"
+}
+
+cert_sweep() {
+  local seed certified=0
+  for seed in $(seq 0 31); do
+    ROOM_HALT_MARKER="$S/guard.halt" bash "$ROOM_GUARD" --budget-mb 6000 --timeout-s 3600 -- "$DEBUG_PIPELINE" grammars/systemverilog_preprocessor.ebnf \
+      --report-certificate-coverage --entry-rule systemverilog_preprocessor_file --count 40 --seed "$seed" \
+      --cert-union-config systemverilog_preprocessor_file:sv_2023 --cert-union-config systemverilog_preprocessor_file:verilog_2005 > "$S/cert_seed$seed.log" 2>&1
+    local line; line=$(grep -m1 'CERTIFICATE-COVERAGE:' "$S/cert_seed$seed.log" | cut -c1-260)
+    echo "seed $seed $line"
+    case "$line" in *fully_certified=true*) certified=$((certified + 1)) ;; esac
+  done
+  echo "CERT-SWEEP: certified=$certified of 32"
+}
+
+manifest_stable_on_second_pass() {
+  cmp -s "$CHAR/adjudication_manifest_sv2023.tsv" "$S/manifest_sv2023.pass1" && echo "PASS2: unchanged" || echo "PASS2: the sv_2023 manifest MOVED on the second pass"
+}
+
+# Publish a report's derived block from its producer.
+splice() {
+  python3 - "$1" "$2" <<'PY'
+import re, subprocess, sys, pathlib
+page, cmd = sys.argv[1], sys.argv[2]
+fresh = subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout
+m = re.search(r"<!-- BEGIN DERIVED.*?<!-- END DERIVED -->", fresh, re.S)
+assert m, f"producer printed no derived block: {cmd}"
+p = pathlib.Path(page); s = p.read_text()
+new = re.sub(r"<!-- BEGIN DERIVED.*?<!-- END DERIVED -->", lambda _: m.group(0), s, count=1, flags=re.S)
+p.write_text(new); print("spliced", page, "changed" if new != s else "unchanged")
+PY
+}
+
+pipeline_lane() {
+  # $1 phase, $2 step, $3 profile. The lane is the ceremony's long step: its own cap, a lower start level.
+  ROOM_PCT=60 step "$1" "$2" 'PIPELINE-LANE: files=[0-9]+ .*timeout=0 crash=0' 16384 14400 -- \
+    env PGEN_PIPELINE_PROFILE="$3" PGEN_PARSE_PROBE_BIN="$LANE_PROBE" PGEN_PIPELINE_TIMEOUT_S=600 PGEN_PIPELINE_JOBS="$LANE_JOBS" bash stimuli/run_pipeline_lane.sh all
+}
+
+phase_build() {
+  step build focus 'memory-guard: completed exit=0' 12288 3600 -- make -C rust SHELL=/bin/bash focus_systemverilog_preprocessor
+  step build debug_pair 'memory-guard: completed exit=0' 12288 3600 -- bash -c "cd rust && exec cargo build --offline --features '$FEATURES' --bin ast_pipeline --bin parseability_probe"
+  # The pinned release profile (plain --release), never a lowmem override: that binary read 19 % slower on an untouched path.
+  ROOM_PCT=50 step build release_probe 'memory-guard: completed exit=0' 16384 5400 -- bash -c "cd rust && exec cargo build --offline --release --features '$FEATURES' --bin parseability_probe"
+  step build snapshot_binaries 'SV-CEREMONY-BINARIES: OK snapshot' 0 0 -- bash scripts/sv_ceremony_binaries.sh snapshot "$S"
+  step build sv_parser_unchanged 'SV-PARSER-UNCHANGED' 0 0 -- sv_parser_unchanged
+}
+
+phase_tests() {
+  step tests family_tests '^test result: ok\. [0-9]+ passed; 0 failed' 12288 3600 -- bash -c "cd rust && exec cargo test --offline --features '$FEATURES' --lib -- families::systemverilog"
+  restore tests restore_after_tests
+}
+
+phase_family() {
+  local prof pa
+  step family bank 'SVPP-CORPUS-CENSUS-BANK: .*failures=0' 12288 7200 -- python3 "$CENSUS" --bank --probe "$RELEASE_PROBE"
+  for prof in default sv_2023 verilog_2005; do
+    pa=(); [ "$prof" != default ] && pa=(--profile "$prof")
+    step family "census_$prof" 'SVPP-CORPUS-CENSUS: profile=.*unadjudicated=0 stale_dispositions=0' 12288 7200 -- \
+      python3 "$CENSUS" --probe "$RELEASE_PROBE" --before "$PREVIOUS/bin/release/parseability_probe" ${pa[@]+"${pa[@]}"} --jobs 6
+    step family "disp_$prof" 'SVPP-CORPUS-CENSUS: OK' 12288 7200 -- python3 "$CENSUS" --check-dispositions ${pa[@]+"${pa[@]}"}
+  done
+  for prof in sv_2017 sv_2023 verilog_2005; do
+    step family "stress_$prof" 'CLOSED-LOOP-STRESS: .*refused=0' 12288 7200 -- python3 "$STRESS" --bin "$DEBUG_PIPELINE" --probe "$DEBUG_PROBE" --count 4000 --seeds 1,2,3,4 --profile "$prof" --out "$S/stress_final_$prof"
+  done
+  step family cert_sweep 'CERT-SWEEP: certified=32 of 32' 0 0 -- cert_sweep
+  local g verdict
+  for g in $FAMILY_GATES; do
+    verdict='✅'
+    [ "$g" = sv_preprocessor_formal_exhaustive_closure_gate ] && verdict='zero_plausible_grammar_level_gap_proof_surface=true'
+    gate family "fam_$g" "$g" "$verdict"
+  done
+  restore family restore_after_gates
+  step family reproducibility 'generated-reproducibility:' 12288 7200 -- bash scripts/check_generated_reproducibility.sh --rebaseline
+  step family lib_suite '^test result: ok\. [0-9]+ passed; 0 failed' 12288 7200 -- bash -c "cd rust && exec cargo test --offline --features '$FEATURES' --lib"
+  step family clippy '✅ clippy_on_rust_change completed' 12288 7200 -- make -C rust SHELL=/opt/homebrew/bin/bash clippy_on_rust_change
+  gate family parse_cost sv_parse_cost_ratchet 'parse-cost ratchet holds'
+  restore family restore_after_lib_suite
+}
+
+phase_mirror() {
+  local g
+  for g in $MIRROR_GATES; do gate mirror "mirror_$g" "$g"; done
+  restore mirror restore_after_mirror
+}
+
+movers() { step rekey "movers_$1" 'REKEY-MOVERS: (IDENTICAL|VERDICTS-IDENTICAL)' 0 0 -- python3 scripts/sv_rekey_movers.py compare "$S" "$1" $MESSAGES_FLAG; }
+
+phase_rekey() {
+  local p lane files
+  gate rekey fam_zero_gap_rerun sv_preprocessor_zero_plausible_gap_proof_gate '✅' 16384
+  restore rekey restore_after_zero_gap
+  step rekey pins 'ADJUDICATION-REPROS: checked=.*failures=0' 16384 7200 -- python3 stimuli/sv/run_adjudication_repros.py
+  for lane in sv sv2023 sv2005; do step rekey "lane_$lane" '' 16384 7200 -- stimuli/run_external_corpus.sh "$lane" 60 8 0; done
+  movers raw
+  for p in sv_2017 sv_2023 verilog_2005; do
+    files="$S/corpus_files.txt"; [ "$p" = verilog_2005 ] && files="$S/lane_v2005.txt"
+    step rekey "ast_sweep_$p" 'AST-IDENTITY-SWEEP: .*ast_moved=0 verdict_moved=0' 0 0 -- python3 "$SWEEP" --a "$S/before_release_probe" --b "$RELEASE_PROBE" --profile "$p" --files "$files" --out "$S/ast_sweep_$p.tsv" --jobs 8
+  done
+  step rekey adjudicate '^match=[0-9]+ unexplained=0' 16384 7200 -- python3 stimuli/sv/adjudicate_external_corpus.py
+  step rekey sv2023_census 'SV2023-LANE-CENSUS: .*2017_only_pass=0 population_breaches=0' 16384 7200 -- python3 docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/census.py
+  step rekey parity '' 16384 7200 -- python3 docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/production_parity.py --write
+  step rekey keep_pass1 '' 0 0 -- cp "$CHAR/adjudication_manifest_sv2023.tsv" "$S/manifest_sv2023.pass1"
+  step rekey adjudicate2 '^match=[0-9]+ unexplained=0' 16384 7200 -- python3 stimuli/sv/adjudicate_external_corpus.py
+  step rekey second_pass 'PASS2: unchanged' 0 0 -- manifest_stable_on_second_pass
+  pipeline_lane rekey pipeline_lane_sv_2017 sv_2017
+  step rekey pipeline_report '' 16384 7200 -- python3 stimuli/sv/pipeline_vs_raw.py --probe "$LANE_PROBE"
+  step rekey pipeline_readj 'PIPELINE-READJUDICATION:' 16384 7200 -- python3 stimuli/sv/pipeline_readjudication.py --probe "$LANE_PROBE"
+  step rekey dark_chained '' 16384 7200 -- python3 stimuli/sv/audit_dark_chained_only.py
+  step rekey dark_worklist '' 16384 7200 -- python3 stimuli/sv/adjudicate_dark_worklist.py
+  step rekey verdict_coverage 'PIPELINE: ' 16384 7200 -- python3 stimuli/sv/corpus_verdict_coverage.py
+  step rekey provenance '' 16384 7200 -- python3 docs/tasks/artifacts/corpus_key_audit/key_provenance_census.py
+  pipeline_lane rekey pipeline_lane_sv_2023 sv_2023
+  step rekey census2023 'PIPELINE-SV2023-CENSUS: .*2017_only_pass=0 population_breaches=0' 16384 7200 -- python3 docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_lane/census.py
+  pipeline_lane rekey pipeline_lane_sv_2023_tolerant sv_2023_tolerant
+  step rekey census_tolerant 'PIPELINE-TOLERANT-CENSUS: .*2023_only_pass=0 population_breaches=0' 16384 7200 -- python3 docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_lane/census.py --other sv_2023_tolerant
+  movers pipeline
+  movers tables
+  step rekey kw_enum '' 16384 7200 -- python3 stimuli/sv/lrm_keyword_enumeration_census.py --write
+  step rekey kw_v2005 '' 16384 7200 -- python3 stimuli/sv/v2005_keyword_faithfulness_census.py --write
+  restore rekey restore_before_censuses
+  step rekey rejects_census 'REJECTS-OWN-FILE-CENSUS:' 16384 7200 -- python3 docs/tasks/artifacts/sv_corpus_grad/rejects_own_file_census/census.py
+  step rekey rejects_check 'REJECTS-OWN-FILE-CENSUS: OK' 16384 7200 -- python3 docs/tasks/artifacts/sv_corpus_grad/rejects_own_file_census/census.py --check
+  step rekey x13a_census 'ANSWER-KEY-INTENDED-INVALID-CENSUS: .*disagree=0' 16384 7200 -- python3 docs/tasks/artifacts/sv_corpus_grad/answer_key_intended_invalid/census.py
+  step rekey key_integrity 'corpus-key-integrity: OK' 16384 7200 -- bash scripts/check_corpus_key_integrity.sh
+  step rekey identity_carriers 'IDENTITY-CARRIERS: OK' 16384 7200 -- bash scripts/check_identity_carriers.sh
+  step rekey pipeline_currency 'PIPELINE-LANE-CURRENCY: OK' 16384 7200 -- bash scripts/check_pipeline_lane_currency.sh
+  step rekey denominator 'sv-corpus-denominator: OK' 16384 7200 -- bash scripts/check_sv_corpus_denominator.sh
+  restore rekey restore_after_rekey
+  verify rekey verify_after_rekey
+}
+
+phase_final() {
+  step final splice_svpp_status 'spliced ' 0 0 -- splice docs/systemverilog_preprocessor_parser_book/src/status-and-distance.md "bash scripts/report_family_status.sh systemverilog_preprocessor --markdown"
+  step final splice_sv_status 'spliced ' 0 0 -- splice docs/systemverilog_parser_book/src/status-and-distance.md "bash scripts/report_family_status.sh systemverilog --markdown"
+  step final splice_cross 'spliced ' 0 0 -- splice docs/book/src/roadmap-and-live-status.md "bash scripts/report_family_status.sh --cross-family --markdown"
+  step final splice_cert 'spliced ' 0 0 -- splice docs/book/src/grammar-certification-status.md "bash scripts/report_grammar_certification.sh --markdown"
+  step final cert_restamp 'restamped' 0 0 -- bash scripts/check_grammar_certification.sh --restamp
+  step final status_check_all 'report_family_status: OK' 0 0 -- bash scripts/report_family_status.sh --check-all
+  step final cert_check 'grammar-certification: OK' 0 0 -- bash scripts/report_grammar_certification.sh --check docs/book/src/grammar-certification-status.md
+  step final grammar_reference 'grammar-reference:' 0 0 -- bash scripts/report_grammar_reference.sh systemverilog_preprocessor --write
+  step final svpp_book_html '' 0 0 -- mdbook build docs/systemverilog_preprocessor_parser_book
+  step final svpp_book_gate '✅' 0 0 -- make -C rust SHELL=/bin/bash systemverilog_preprocessor_parser_book_gate
+  step final sv_book_html '' 0 0 -- mdbook build docs/systemverilog_parser_book
+  step final sv_book_gate '✅' 0 0 -- make -C rust SHELL=/bin/bash systemverilog_parser_book_gate
+  step final mdbook_docs_gate '✅' 0 0 -- make -C rust SHELL=/bin/bash mdbook_docs_gate
+  restore final restore_last
+  verify final verify_last
+}
+
+all_phases() { phase_build; phase_tests; phase_family; phase_mirror; phase_rekey; phase_final; }
+
+cmd_prep() {
+  parse_args "$@"
+  mkdir -p "$S"
+  echo "== $(date '+%F %T') prep: the doctrines on the release's source"
+  local report; report="$S/prep_doctrines.log"
+  bash scripts/check_doctrines.sh > "$report" 2>&1
+  local failing id breach=0
+  failing=$(grep -E '^ *✗ FAIL ' "$report" | sed -E 's/^ *✗ FAIL +([^ ]+).*/\1/')
+  for id in $failing; do
+    case " ${DOCTRINE_MAY_FAIL[*]-} " in
+      *" $id "*) echo "   ✗ $id (named: can only pass after the chain)" ;;
+      *) echo "   ✗ $id"; breach=1 ;;
+    esac
+  done
+  [ "$breach" = 0 ] || stop "a doctrine is RED before the chain: read $report. Name one that can only pass after the chain with --doctrine-may-fail ID; a source doctrine is fixed now, not after the re-key"
+  git diff --quiet -- "$CHAR" || stop "the tracked readings moved: take the before-copies from a committed tree"
+  python3 scripts/sv_rekey_movers.py snapshot "$S" || exit $?
+  cp "$RELEASE_PROBE" "$S/before_release_probe" && cp "$DEBUG_PROBE" "$S/before_debug_probe" || stop "the before-probes could not be copied"
+  awk -F'\t' '{print $3}' "$CHAR/results.tsv" > "$S/corpus_files.txt"
+  awk -F'\t' '{print $3}' "$CHAR/results_v2005.tsv" > "$S/lane_v2005.txt"
+  source_stamp > "$S/source_stamp"
+  python3 scripts/svpp_ceremony_durations.py estimate
+  echo "CEREMONY-PREP-DONE: $S; foreign heavy jobs: $(pgrep -lx cargo | wc -l | tr -d ' ') cargo, $(pgrep -lx rustc | wc -l | tr -d ' ') rustc"
+}
+
+cmd_run() {
+  parse_args "$@"
+  need_previous
+  [ -f "$S/before_dumps/MANIFEST.tsv" ] && [ -x "$S/before_release_probe" ] || refuse "$S has no before-copies: run prep first, on the release's source, before a byte is generated"
+  local stamp; stamp=$(source_stamp)
+  if [ "$RESUME" = 1 ]; then
+    [ -f "$S/steps.tsv" ] || refuse "--resume: $S has no recorded run"
+    [ "$(cat "$S/steps.source_stamp" 2>/dev/null)" = "$stamp" ] || refuse "--resume: the source moved since this run started, so its readings are of other bytes"
+  else
+    [ ! -f "$S/steps.tsv" ] || refuse "$S/steps.tsv exists: --resume, or use a fresh directory (a scratch directory name is not a fresh directory)"
+    [ "$(cat "$S/source_stamp" 2>/dev/null)" = "$stamp" ] || refuse "the source moved since prep: run prep again, the doctrines read the source"
+    printf '%s\n' "$stamp" > "$S/steps.source_stamp"
+    printf 'lane_jobs\t%s\nlane_probe\t%s\n' "$LANE_JOBS" "$LANE_PROBE" > "$S/steps.parameters"
+  fi
+  rm -f "$S/ceremony.stopped" "$S/guard.halt"
+  export CARGO_BUILD_JOBS=2
+  all_phases
+  python3 scripts/svpp_ceremony_durations.py read "$S"
+  echo "CEREMONY-DONE: $S"; touch "$S/ceremony.done"
+}
+
+cmd_steps() {
+  parse_args "$@"
+  need_previous
+  DRY=1
+  all_phases
+  echo "CEREMONY-STEPS: phases=$(echo "$PHASE_NAMES" | wc -w | tr -d ' ') steps=$STEP_COUNT unresolved=$UNRESOLVED"
+  [ "$UNRESOLVED" = 0 ]
+}
+
+# Only for --self-test: stop / resume / accept on throwaway steps. A step that succeeds, one whose verdict line is absent, a resume.
+selftest_steps() {
+  parse_args "$@"
+  step demo first 'yes' 0 0 -- echo yes
+  step demo second 'wanted' 0 0 -- echo other
+  step demo third '' 0 0 -- true
+}
+
+self_test() {
+  local base="rust/target/svpp_ceremony_selftest.$$" pass=0 fail=0 out rc
+  rm -rf "$base"; mkdir -p "$base/release/bin/release" "$base/empty"
+  : > "$base/release/bin/identity.tsv"; : > "$base/release/bin/release/parseability_probe"; chmod +x "$base/release/bin/release/parseability_probe"
+  check() { # title want_rc want_text; reads out, rc
+    case "$out" in
+      *"$3"*) if [ "$rc" = "$2" ]; then pass=$((pass + 1)); echo "  PASS  $1"; return; fi ;;
+    esac
+    fail=$((fail + 1)); echo "  FAIL  $1: rc=$rc (wanted $2), '$3' not in: ${out:0:260}"
+  }
+  out=$(bash -n "$SELF" 2>&1); rc=$?; check "the script parses" 0 ""
+  out=$(bash "$SELF" run --previous "$base/release" 2>&1); rc=$?; check "run with no --scratch REFUSES" 2 "--scratch has no default"
+  out=$(bash "$SELF" run --scratch "$base/s" 2>&1); rc=$?; check "run with no --previous REFUSES" 2 "--previous has no default"
+  out=$(bash "$SELF" run --scratch "$base/s" --previous "$base/empty" 2>&1); rc=$?; check "a --previous that is no release's directory REFUSES" 2 "is not a release's scratch directory"
+  out=$(bash "$SELF" run --scratch "$base/release" --previous "$base/release" 2>&1); rc=$?; check "--previous equal to --scratch REFUSES" 2 "same directory"
+  out=$(bash "$SELF" run --scratch "$base/s" --previous "$base/release" 2>&1); rc=$?; check "run with no prep REFUSES" 2 "run prep first"
+  out=$(bash "$SELF" steps --scratch "$base/s" --previous "$base/release" 2>&1); rc=$?; check "every step's script and make target resolves" 0 "unresolved=0"
+  mkdir -p "$base/s"
+  out=$(bash "$SELF" _selftest_steps --scratch "$base/s" 2>&1); rc=$?; check "a verdict line that is absent stops the chain" 1 "CEREMONY-STOPPED: second"
+  case "$(cut -f2,6 "$base/s/steps.tsv" | tr '\t\n' '=;')" in
+    'first=ok;second=stopped;') pass=$((pass + 1)); echo "  PASS  the seconds and the status of each step are recorded" ;;
+    *) fail=$((fail + 1)); echo "  FAIL  steps.tsv: $(cat "$base/s/steps.tsv")" ;;
+  esac
+  out=$(bash "$SELF" _selftest_steps --scratch "$base/s" --resume 2>&1); rc=$?; check "a resume skips a recorded step and stops at the RED one again" 1 "skip [demo] first"
+  out=$(bash "$SELF" _selftest_steps --scratch "$base/s" --resume --accept "second=the reason" 2>&1); rc=$?; check "--accept passes the named step" 0 "accepted: the reason"
+  grep -q 'accepted: the reason' "$base/s/steps.tsv" && { pass=$((pass + 1)); echo "  PASS  the reason is kept in steps.tsv"; } || { fail=$((fail + 1)); echo "  FAIL  no accepted row"; }
+  printf 'x' > "$base/s/steps.source_stamp"; : > "$base/s/before_release_probe"; chmod +x "$base/s/before_release_probe"; mkdir -p "$base/s/before_dumps"; : > "$base/s/before_dumps/MANIFEST.tsv"
+  out=$(bash "$SELF" run --scratch "$base/s" --previous "$base/release" --resume 2>&1); rc=$?; check "a resume on moved source REFUSES" 2 "the source moved"
+  out=$(bash "$SELF" run --scratch "$base/s" --previous "$base/release" 2>&1); rc=$?; check "a run into a used directory REFUSES" 2 "not a fresh directory"
+  rm -rf "$base"
+  echo "SVPP-RELEASE-CEREMONY-SELF-TEST: pass=$pass fail=$fail"
+  [ "$fail" = 0 ]
+}
+
+verb="${1:-}"; [ $# -gt 0 ] && shift
+case "$verb" in
+  prep) cmd_prep "$@" ;;
+  run) cmd_run "$@" ;;
+  steps) cmd_steps "$@" ;;
+  durations) python3 scripts/svpp_ceremony_durations.py read "${1:-}" ;;
+  --self-test) self_test ;;
+  _selftest_steps) selftest_steps "$@" ;;
+  *) sed -n '2,/^set -uo/p' "$SELF" | sed '$d' >&2; exit 2 ;;
+esac

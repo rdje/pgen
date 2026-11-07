@@ -119,9 +119,9 @@ Steps 4 and 5 are enforced, not suggested. That is the whole point.
 
 <!-- BEGIN DERIVED: scripts/report_doctrines.sh --markdown -->
 
-**48 doctrines are registered and enforced.** By archetype: artifact-consistency + oracle **1**, evidence **7**, evidence + structural **2**, oracle **8**, oracle + structural **1**, structural **24**, structural + oracle **5**.
+**49 doctrines are registered and enforced.** By archetype: artifact-consistency + oracle **1**, evidence **7**, evidence + structural **2**, oracle **8**, oracle + structural **1**, structural **25**, structural + oracle **5**.
 
-**Depth, derived:** median **2083** bytes per description, thinnest **660** (`SVPP-EXPANSION-CONTRACT-CURRENCY`) — every one of the 48 clears the 500-byte one-clause floor. ⚠️ Length is a proxy for depth, not a measure of it; that this floor is clear does not make any single description complete.
+**Depth, derived:** median **1926** bytes per description, thinnest **660** (`SVPP-EXPANSION-CONTRACT-CURRENCY`) — every one of the 49 clears the 500-byte one-clause floor. ⚠️ Length is a proxy for depth, not a measure of it; that this floor is clear does not make any single description complete.
 
 Rows are in **registration order**, oldest first — so the bottom of this table is what the repository learned most recently.
 
@@ -173,8 +173,9 @@ Rows are in **registration order**, oldest first — so the bottom of this table
 | 44 | [`PIPELINE-LANE-CURRENCY`](#pipeline-lane-currency) | structural | `scripts/check_pipeline_lane_currency.sh` |
 | 45 | [`PER-FRAME-CENSUS-CURRENCY`](#per-frame-census-currency) | evidence + structural | `scripts/check_per_frame_census_currency.sh` |
 | 46 | [`SVPP-EXPANSION-CONTRACT-CURRENCY`](#svpp-expansion-contract-currency) | structural | `scripts/check_svpp_expansion_contract_currency.sh` |
-| 47 | [`SV-TOLERANT-PROFILE-SUPERSET`](#sv-tolerant-profile-superset) | structural | `scripts/check_sv_tolerant_profile.sh` |
-| 48 | [`CI-MIRROR-DOCS-SURFACES`](#ci-mirror-docs-surfaces) | structural | `scripts/check_ci_mirror_docs_surfaces.sh` |
+| 47 | [`SV-CEREMONY-INSTRUMENTS`](#sv-ceremony-instruments) | structural | `scripts/check_sv_ceremony_instruments.sh` |
+| 48 | [`SV-TOLERANT-PROFILE-SUPERSET`](#sv-tolerant-profile-superset) | structural | `scripts/check_sv_tolerant_profile.sh` |
+| 49 | [`CI-MIRROR-DOCS-SURFACES`](#ci-mirror-docs-surfaces) | structural | `scripts/check_ci_mirror_docs_surfaces.sh` |
 
 ### `MEMORY-ARCH`
 
@@ -451,6 +452,12 @@ the preprocess→parse lane's published numbers are a **RENDER of two dumps unde
 *structural* · enforced by `scripts/check_svpp_expansion_contract_currency.sh`
 
 the SystemVerilog **preprocessing-service contract** (`docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md`, version 1.0 since `SVPP-EXPANSION.9.2`) describes the service that is actually in the tree: the service release version, the preprocessed-output schema version, the declared option table, the event kinds, the diagnostic codes, the refusal codes and the named surfaces are RE-DERIVED from the code on every run and compared as SETS in both directions, and a `CONTRACTED FOR` tag that outlives its step is refused — a contract without a currency gate is a claim (`PGEN-SERVICES.1`); `--self-test` drives six RED arms and a GREEN control
+
+### `SV-CEREMONY-INSTRUMENTS`
+
+*structural* · enforced by `scripts/check_sv_ceremony_instruments.sh`
+
+the instruments a release ceremony trusts are **run on every commit**: `sv_rekey_movers.py`, `svpp_release_ceremony.sh`, `svpp_ceremony_durations.py` and `sv_ceremony_binaries.sh` each exit 0 and print their own `pass=N fail=0` with `N` at or over a floor, and the svpp book's derived durations block equals the tracked table. Founding measurement (`SV-CORPUS-GRAD.13c.2v.28`, 2026-11-07): the comparator that decides whether a re-key moved anything was a scratch clone with no test, `1.0.12`'s compared against another release's copy, and with no file named it printed `REKEY-MOVERS: IDENTICAL` and exited 0; `sv_ceremony_binaries.sh --self-test` had no invoker in the 29 days since it landed.
 
 ### `SV-TOLERANT-PROFILE-SUPERSET`
 

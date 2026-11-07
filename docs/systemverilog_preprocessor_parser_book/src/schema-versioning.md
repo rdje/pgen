@@ -112,6 +112,53 @@ Within a single integer schema version, shape changes are intended to be **addit
 
 The contract's bump-trigger guidance is the binding policy; this section paraphrases it for walker authors. A consumer that (a) branches on its pinned `SVPP_AST_SCHEMA_VERSION` constant, (b) treats absent optionals as `[]`, and (c) uses the unknown-shape fallthrough is resilient to additive changes and fails loudly — not silently — on breaking ones.
 
+## The release ceremony
+
+A release of this parser moves more than this parser. Its generated module is linked into the one `parseability_probe` every family's readings name, so a release re-derives the SystemVerilog readings on the new bytes and checks that nothing moved. The steps are one tracked script, `scripts/svpp_release_ceremony.sh`, and the release is its parameter:
+
+```bash
+bash scripts/svpp_release_ceremony.sh prep --scratch rust/target/svpp14
+bash scripts/svpp_release_ceremony.sh run --scratch rust/target/svpp14 --previous rust/target/svpp13
+```
+
+`prep` runs on the release's source before a byte is generated: the doctrines, because a source breach found at the commit throws the re-key away, then the before-copies. `run` is strictly sequential, in six phases:
+
+| phase | what it does | what stops it |
+|---|---|---|
+| `build` | regenerates the parser, builds the debug pair and the release probe, keeps a copy of each | the SystemVerilog fingerprint moved |
+| `tests` | the family's tests on the regenerated parser | any failure |
+| `family` | the corpus census under three profiles, the bank, the stress test, the certificate over 32 seeds, the family's gates, reproducibility, the library suite, clippy, parse cost | an unadjudicated rejection, a refused sample, a closure surface that is not true |
+| `mirror` | the four gates only the push mirror runs that read a grammar | any of them red, because the re-key must not run after it |
+| `rekey` | the three raw lanes and the three pipeline readings on the new bytes, the AST sweeps, the re-adjudication, the derived censuses | a verdict, an AST or a key that moved |
+| `final` | the derived status blocks, the books, the last binary verification | any of them red |
+
+Each step stops the chain on its own printed verdict, not only its exit code, because a closure gate exits 0 with its surface false. `--resume` skips what is recorded as passed and refuses if the source moved since. `--accept STEP=REASON` lets one named step pass red and keeps the reason in the run's `steps.tsv`.
+
+### What "nothing moved" is compared against
+
+`scripts/sv_rekey_movers.py compare` holds every before-copy to the digest the tracked reports at the last commit name for that dump. A copy from another release has other wall-clock columns, so another digest, and is refused. A release that rewords a preprocessor message declares it with `--messages-may-move`: a row whose only change is its message is counted apart, and a moved verdict still stops the chain.
+
+```text
+REKEY-MOVERS: IDENTICAL files=20 rows=147885 digests_held=18 baseline=09e8d87238ea rev=HEAD
+```
+
+### How long it takes
+
+Each row is a run on this repository's 24 GB shared host, read from its logs (`docs/tasks/artifacts/sv_corpus_grad/svpp_ceremony_durations.tsv`). `python3 scripts/svpp_ceremony_durations.py estimate` prints what to quote, and the whole span is the number to quote, not a phase.
+
+<!-- BEGIN DERIVED svpp_ceremony_durations.py markdown -->
+
+| release | whole | build | tests | family | mirror | re-key | final | lane jobs | lane probe | note |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `1.0.10` | 5 h 27 min | 27 min | 2 min | 49 min | 1 h 16 min | 2 h 49 min | 4 min | 5 | debug | a quieter host; the whole leaves out two sweeps that release added after final (48 min) |
+| `1.0.11` | 7 h 14 min | 31 min | 1 min | 1 h 03 min | 1 h 37 min | 3 h 27 min | 4 min | 4 | debug | the family chain stopped once and was resumed 31 min later; inside the whole |
+| `1.0.12` | 16 h 41 min | 44 min | 5 min | 1 h 08 min | 3 h 07 min | 5 h 26 min | 4 min | 3 | debug | two re-keys: ENGINE-NEUTRALITY refused the first at the commit (4 h 47 min). The re-key and build cells are the second run's; the whole spans both |
+| `1.0.13` | 9 h 01 min | 41 min | 1 min | 1 h 32 min | 1 h 43 min | 5 h 01 min | 4 min | 3 | debug | a shared host, 85-88 % Memory Used at the lanes' peak |
+
+<!-- END DERIVED svpp_ceremony_durations.py -->
+
+The re-key has grown because its three pipeline readings were given fewer parallel jobs as other work came to share the host, not because the work grew: the counts in every row are the same.
+
 ## Reporting drift
 
 If you observe an AST shape that disagrees with this book, the contract, or the live inventory `generated/systemverilog_preprocessor_return_annotations.json`:

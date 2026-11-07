@@ -1,0 +1,7 @@
+# svpp release ceremony wall clock, one row per release. Seconds. Rows from 1.0.14 on are appended by `scripts/svpp_ceremony_durations.py record`;
+# the rows before it were read from the chains' own logs (rust/target/svppNN/*.log, stamps and file mtimes). `whole_s` is the span from the first step to the last: a stall stays inside it.
+release	lane_jobs	lane_probe	start	whole_s	build_s	tests_s	family_s	mirror_s	rekey_s	final_s	note
+1.0.10	5	rust/target/debug/parseability_probe	2026-11-04 10:54	19635	1632	109	2963	4544	10160	226	a quieter host; the whole leaves out two sweeps that release added after final (48 min)
+1.0.11	4	rust/target/debug/parseability_probe	2026-11-05 06:39	26069	1873	53	3784	5843	12433	233	the family chain stopped once and was resumed 31 min later; inside the whole
+1.0.12	3	rust/target/debug/parseability_probe	2026-11-05 21:01	60062	2611	306	4109	11191	19533	253	two re-keys: ENGINE-NEUTRALITY refused the first at the commit (4 h 47 min). The re-key and build cells are the second run's; the whole spans both
+1.0.13	3	rust/target/debug/parseability_probe	2026-11-06 22:06	32484	2431	74	5513	6175	18050	240	a shared host, 85-88 % Memory Used at the lanes' peak

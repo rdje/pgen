@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-07 - PGEN-SV-CORPUS-GRAD-0481 (leaf SV-CORPUS-GRAD.13c.2v.28 DONE — the svpp ceremony and its re-key comparator are tracked: the release is a parameter, a baseline proves which release it is from, a duration comes from a record; no parser or reading moved)
+
+- **`scripts/sv_rekey_movers.py`**: the comparator, with no default baseline. It holds each before-copy to the digest the tracked reports name, so `1.0.12`'s wrong copy is now refused, on the real files. A moved message is counted apart from a moved verdict.
+- **`scripts/svpp_release_ceremony.sh`**, **`scripts/run_with_room_guard.sh`**: the chain `1.0.13` ran, one tracked script. Each step stops on its printed verdict and records its seconds. It has not run a real ceremony yet; `1.0.14` is its first.
+- **`scripts/svpp_ceremony_durations.py`** and `docs/tasks/artifacts/sv_corpus_grad/svpp_ceremony_durations.tsv`: how long each release took, read from the runs. The re-key took 2 h 49 at five lane jobs and 5 h 01 at three.
+- **Doctrine `SV-CEREMONY-INSTRUMENTS`**: the four self-tests on every commit. `sv_ceremony_binaries.sh --self-test` had no invoker before.
+- **Opened**: `.13c.2v.29`, the pipeline readings on the release probe (60 sampled rows read 5.8× less CPU, on a busy host).
+- **Status**: implemented, focused checks passing; the full CI is `CI-PARITY-GATE-ROT.125`. No family's `claimed_status` changed.
+
 ## 2026-11-07 - PGEN-SV-CORPUS-GRAD-0480 (leaf SV-CORPUS-GRAD.13c.2v.25 DONE — svpp release `1.0.13`: a refusal's clause cites every standard it is live under, and what it says is read against those standards; no verdict, AST or code moved)
 
 - **The grammar** (`grammars/systemverilog_preprocessor.ebnf`): only clause text moved. 23 clauses that named only IEEE 1800 under `verilog_2005` now name their 1364-2005 section too. Five wrong citations corrected: `undef_malformed`, `parenthesized_condition`, `begin_keywords_edition`, `string_unterminated`, `condition_malformed`. Ledger `SVPP-0025`, schema `8` unchanged. A consumer that matches a clause's text moves with it; match the `code`.

@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-182cffe9.js";
+            window.path_to_searchindex_js = "searchindex-32db99ac.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -292,6 +292,50 @@ match SVPP_AST_SCHEMA_VERSION {
 <li><strong>Breaking (integer schema bump):</strong> renaming or removing a field on an existing typed object, changing a <code>kind</code> discriminator value, restructuring the <code>macro_formals</code> <code>{first, rest}</code> list into a flat array (the <code>1.0.3</code> POST-SV-AUDIT schema-<code>2</code>→<code>3</code> change did exactly this), or changing the default fall-through of an unannotated rule in a way that moves data consumers were already reading.</li>
 </ul>
 <p>The contract’s bump-trigger guidance is the binding policy; this section paraphrases it for walker authors. A consumer that (a) branches on its pinned <code>SVPP_AST_SCHEMA_VERSION</code> constant, (b) treats absent optionals as <code>[]</code>, and (c) uses the unknown-shape fallthrough is resilient to additive changes and fails loudly — not silently — on breaking ones.</p>
+<h2 id="the-release-ceremony"><a class="header" href="#the-release-ceremony">The release ceremony</a></h2>
+<p>A release of this parser moves more than this parser. Its generated module is linked into the one <code>parseability_probe</code> every family’s readings name, so a release re-derives the SystemVerilog readings on the new bytes and checks that nothing moved. The steps are one tracked script, <code>scripts/svpp_release_ceremony.sh</code>, and the release is its parameter:</p>
+<pre><code class="language-bash">bash scripts/svpp_release_ceremony.sh prep --scratch rust/target/svpp14
+bash scripts/svpp_release_ceremony.sh run --scratch rust/target/svpp14 --previous rust/target/svpp13
+</code></pre>
+<p><code>prep</code> runs on the release’s source before a byte is generated: the doctrines, because a source breach found at the commit throws the re-key away, then the before-copies. <code>run</code> is strictly sequential, in six phases:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>phase</th><th>what it does</th><th>what stops it</th></tr>
+</thead>
+<tbody>
+<tr><td><code>build</code></td><td>regenerates the parser, builds the debug pair and the release probe, keeps a copy of each</td><td>the SystemVerilog fingerprint moved</td></tr>
+<tr><td><code>tests</code></td><td>the family’s tests on the regenerated parser</td><td>any failure</td></tr>
+<tr><td><code>family</code></td><td>the corpus census under three profiles, the bank, the stress test, the certificate over 32 seeds, the family’s gates, reproducibility, the library suite, clippy, parse cost</td><td>an unadjudicated rejection, a refused sample, a closure surface that is not true</td></tr>
+<tr><td><code>mirror</code></td><td>the four gates only the push mirror runs that read a grammar</td><td>any of them red, because the re-key must not run after it</td></tr>
+<tr><td><code>rekey</code></td><td>the three raw lanes and the three pipeline readings on the new bytes, the AST sweeps, the re-adjudication, the derived censuses</td><td>a verdict, an AST or a key that moved</td></tr>
+<tr><td><code>final</code></td><td>the derived status blocks, the books, the last binary verification</td><td>any of them red</td></tr>
+</tbody>
+</table>
+</div>
+<p>Each step stops the chain on its own printed verdict, not only its exit code, because a closure gate exits 0 with its surface false. <code>--resume</code> skips what is recorded as passed and refuses if the source moved since. <code>--accept STEP=REASON</code> lets one named step pass red and keeps the reason in the run’s <code>steps.tsv</code>.</p>
+<h3 id="what-nothing-moved-is-compared-against"><a class="header" href="#what-nothing-moved-is-compared-against">What “nothing moved” is compared against</a></h3>
+<p><code>scripts/sv_rekey_movers.py compare</code> holds every before-copy to the digest the tracked reports at the last commit name for that dump. A copy from another release has other wall-clock columns, so another digest, and is refused. A release that rewords a preprocessor message declares it with <code>--messages-may-move</code>: a row whose only change is its message is counted apart, and a moved verdict still stops the chain.</p>
+<pre><code class="language-text">REKEY-MOVERS: IDENTICAL files=20 rows=147885 digests_held=18 baseline=09e8d87238ea rev=HEAD
+</code></pre>
+<h3 id="how-long-it-takes"><a class="header" href="#how-long-it-takes">How long it takes</a></h3>
+<p>Each row is a run on this repository’s 24 GB shared host, read from its logs (<code>docs/tasks/artifacts/sv_corpus_grad/svpp_ceremony_durations.tsv</code>). <code>python3 scripts/svpp_ceremony_durations.py estimate</code> prints what to quote, and the whole span is the number to quote, not a phase.</p>
+<!-- BEGIN DERIVED svpp_ceremony_durations.py markdown -->
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>release</th><th>whole</th><th>build</th><th>tests</th><th>family</th><th>mirror</th><th>re-key</th><th>final</th><th>lane jobs</th><th>lane probe</th><th>note</th></tr>
+</thead>
+<tbody>
+<tr><td><code>1.0.10</code></td><td>5 h 27 min</td><td>27 min</td><td>2 min</td><td>49 min</td><td>1 h 16 min</td><td>2 h 49 min</td><td>4 min</td><td>5</td><td>debug</td><td>a quieter host; the whole leaves out two sweeps that release added after final (48 min)</td></tr>
+<tr><td><code>1.0.11</code></td><td>7 h 14 min</td><td>31 min</td><td>1 min</td><td>1 h 03 min</td><td>1 h 37 min</td><td>3 h 27 min</td><td>4 min</td><td>4</td><td>debug</td><td>the family chain stopped once and was resumed 31 min later; inside the whole</td></tr>
+<tr><td><code>1.0.12</code></td><td>16 h 41 min</td><td>44 min</td><td>5 min</td><td>1 h 08 min</td><td>3 h 07 min</td><td>5 h 26 min</td><td>4 min</td><td>3</td><td>debug</td><td>two re-keys: ENGINE-NEUTRALITY refused the first at the commit (4 h 47 min). The re-key and build cells are the second run’s; the whole spans both</td></tr>
+<tr><td><code>1.0.13</code></td><td>9 h 01 min</td><td>41 min</td><td>1 min</td><td>1 h 32 min</td><td>1 h 43 min</td><td>5 h 01 min</td><td>4 min</td><td>3</td><td>debug</td><td>a shared host, 85-88 % Memory Used at the lanes’ peak</td></tr>
+</tbody>
+</table>
+</div>
+<!-- END DERIVED svpp_ceremony_durations.py -->
+<p>The re-key has grown because its three pipeline readings were given fewer parallel jobs as other work came to share the host, not because the work grew: the counts in every row are the same.</p>
 <h2 id="reporting-drift"><a class="header" href="#reporting-drift">Reporting drift</a></h2>
 <p>If you observe an AST shape that disagrees with this book, the contract, or the live inventory <code>generated/systemverilog_preprocessor_return_annotations.json</code>:</p>
 <ol>

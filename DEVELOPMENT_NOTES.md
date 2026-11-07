@@ -1,5 +1,11 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-07 — `PGEN-SV-CORPUS-GRAD-0481`: a baseline proves what it is
+
+- **Testing the old comparator showed more than the bug I came for.** Given no file it printed `IDENTICAL` and exited 0. I had read that line after each of three releases. A comparison's output has to say how much it compared. Promoted to `docs/knowledge/a-baseline-has-no-default-it-proves-what-it-is.md`.
+- **Tracked reports already named the digests.** I started writing a manifest scheme, then found 18 of the 20 dumps' digests in tracked reports, kept there for another purpose. The strong check was a `git grep` away. Promoted to the same card.
+- **A table of runs answered a question I had not asked.** Building it to fix my estimate showed the re-key had nearly doubled since I lowered the lane jobs. I had not measured that trade when I made it. Promoted to the same card.
+
 ## 2026-11-07 — svpp `1.0.13` (`PGEN-SV-CORPUS-GRAD-0480`): reading a citation against its standard
 
 - **A clause is a claim, and it can be tested.** The wording had stood through several releases with a wrong box number and a sentence one edition does not hold. A test reading the standards' text found both in under a second. The check's own first form also had a wrong row: 5-3 is attributes in 2017, and I had read it from a table-of-contents line. So the table is itself held to the captions.

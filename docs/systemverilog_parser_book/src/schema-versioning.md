@@ -333,6 +333,8 @@ This determinism is a **hard guarantee** of the schema. Any non-determinism is a
 
 ## The release ceremony — every gate a grammar revision runs on its final bytes
 
+A release of the preprocessor grammar re-derives these readings too, and its steps are one tracked script: see *The release ceremony* in the preprocessor book, `scripts/svpp_release_ceremony.sh`. Either release compares its re-derived readings with `scripts/sv_rekey_movers.py`, whose baseline has no default and proves which release it is from.
+
 ⭐ **Why this list lives here.** Until 2026-09-04 the ceremony existed only as the previous release's
 task-leaf record, copied forward — and a list copied from the previous record copies its omissions.
 `sv_syntax_closure_gate` was missing from two consecutive ceremonies (1.0.207 and 1.0.208); the
