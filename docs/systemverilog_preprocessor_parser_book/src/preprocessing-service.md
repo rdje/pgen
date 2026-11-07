@@ -1,11 +1,11 @@
 # Preprocessing as a Service — the Expander over the svpp AST
 
-> **Status (2026-10-26): contract `1.0` (`SVPP-EXPANSION.9.2`). The expander over this grammar's AST exists behind
+> **Status (2026-11-07): contract `1.0` (`SVPP-EXPANSION.9.2`). The expander over this grammar's AST exists behind
 > `expander=tree` for every item kind the grammar yields (`.9.3`(a) – (d)); a line the grammar rejects is refused with the
 > clause the stage names; the three pipeline-lane readings under the tree are read and adjudicated row by row
-> (sv_2017, sv_2023, sv_2023_tolerant) and were re-read on the pinned probe on 2026-10-28 after the `.121` levers (`PGEN-SVPP-EXPANSION-0069`:
-> sv_2017 `files=16336 pass=12706 fail=3098 pp_fail=532`, sv_2023 `pass=12740 fail=3056 pp_fail=540`, sv_2023_tolerant `pass=12758 fail=3038 pp_fail=540`, every row that moved against the earlier readings the work of a recorded slice; the tree's per-file seconds
-> summed 46–48 % lower, 3.0–4.9× the stage's). The stage stays the default reader until the tree's
+> (sv_2017, sv_2023, sv_2023_tolerant) and were re-read on `1.0.13`'s pinned probe on 2026-11-07 (`PGEN-SVPP-EXPANSION-0070`:
+> sv_2017 `files=16336 pass=12706 fail=3098 pp_fail=532`, sv_2023 `pass=12740 fail=3056 pp_fail=540`, sv_2023_tolerant `pass=12762 fail=3042 pp_fail=532`; see *What the switch will move*). On the pinned probe of 2026-10-28, after the `.121` levers, the tree's per-file seconds
+> summed 46–48 % lower, 3.0–4.9× the stage's (`PGEN-SVPP-EXPANSION-0069`). The stage stays the default reader until the tree's
 > per-file cost — 11× the stage's on the debug probe the lane pins, the svpp parse of every unit file, routed
 > `ENGINE-UNIVERSAL-SERVICES.121` — has a measured mitigation (its first two levers landed 2026-10-27, `PGEN-ENGINE-UNIVERSAL-SERVICES-0198`: the svpp debug bare parse of `uvm_component.svh` 1.20 s → 0.85 / 0.79 s; the third, the expander's item parses under the fused twin, landed the same day as L0 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0199`: the chain's debug whole-pipeline clock does not resolve L0 (tree 107.75 / 113.96 → 75.52 / 80.34 → 90.64 / 79.39 s user, while the stage reader L0 cannot touch read 86.16 / 85.69 → 63.38 / 63.95 → 71.29 / 70.18 s — the instrument's noise is above L0's share); the RELEASE clock on the two pinned probes of one build profile (`0f689f8afb22` = B1, `14323e77c004` = L0, five runs each at a quiet host): tree 7.46–7.79 s → 6.94–7.50 s user, the stage control 6.40–6.71 → 6.65–6.78 s, the svpp phase being ~1.3 s of that pipeline; the DIRECT witness, `sample` over the whole preprocessing phase: under B1 the svpp parser's 1,166 sampled frames carry 0 `cascade_<rule>` frames (the protocol graph only), under L0 the 1,201 frames carry 184 `cascade_<rule>` frames — the fused twin runs on the expander's path); the lane's per-file cost re-reads on the `1.0.10` ceremony's rebuilt pinned probe).** This chapter describes a service whose contract
 > (`docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md`) is at `1.0`: the typed Rust API, the file
@@ -222,11 +222,34 @@ the verdict it receives are the ones PGEN's own corpus lanes measure
 (`docs/systemverilog_parser_book/src/preprocess-parse-pipeline.md`), and a disagreement between the directive parser and
 the expander — the class `SVPP-EXPANSION.5`(w) – (ad) names today — closes structurally rather than ticket by ticket.
 
+## What the switch will move
+
+The switch makes the tree reader the default. Before it runs, the rows it may move are named, each with its ruling, in `docs/tasks/artifacts/svpp_expansion/tree_switch_movers.tsv`. `scripts/svpp_tree_switch_movers.py` derives that table from the tree readings and the stage's tracked readings, and it refuses a row no ruling names.
+
+Read on `1.0.13`, 16,336 rows per profile: 39 rows move under sv_2017, 47 under sv_2023 and 39 under sv_2023_tolerant. Each move is into `pp_fail`, a refusal at the preprocessor. Most of them were already refused later, by the parser (`fail`). The tree refuses them earlier and names the clause.
+
+| what the tree refuses | the clause | example |
+|---|---|---|
+| a string or block comment left open | IEEE 1800 §5.9, §5.4; IEEE 1364-2005 §3.6, §3.3 | `$display("no end` |
+| a directive's malformed arguments | §22.7, §22.8, §22.9, §22.11, §22.12 | `` `line 0 "f.sv" 0 `` |
+| a `` `begin_keywords `` specifier the edition does not list | §22.14 | `` `begin_keywords "VAMS-2.3" `` |
+| a directive whose line carries none of its arguments, under 1800-2023 | 1800-2023 §22.2 | `` `timescale `` with `1 s` on the next line |
+| a formal list over several lines, under sv_2023 alone | 1800-2023 §22.2 | `` `define M(a, `` with `b) a` on the next line |
+| an open string inside a dead `` `ifdef `` group | §22.6; IEEE 1364-2005 §19.4 | `` `define first_half "start of string `` |
+
+Thirteen rows pass today and would be refused (1 under sv_2017, 8 under sv_2023, 4 under sv_2023_tolerant). Each is a place where the stage accepts more than its edition allows, and eleven rows across the profiles need the answer key's expectation re-read in the switch's own commit.
+
+`sv_2023_tolerant` admits the formal list over several lines, which is why it moves fewer rows than `sv_2023`.
+
+`verilog_2005` has no pipeline lane, so both readers were replayed in-process over the 2,943 rows its census reads: 2,880 agree, and the tree alone refuses 57. In 56 of those, macro text holds `` `" `` or `` `` ``, tokens IEEE 1364-2005 clause 19 does not have, so `` `define S(x) `"x`" `` is refused under that profile and read under the 1800 profiles.
+
+The cost decides when the switch runs. On a loaded host the lanes do not resolve it, so a clock on a quiet host comes first (`SVPP-EXPANSION.9.3`(d) part 3).
+
 ## What is not yet true, said plainly
 
-- The expander does not yet read svpp's AST, so there is no `expand(ast, ctx)` and no AST-level intercept (`.9.3`); the
+- The tree reader is not the default yet, so there is no `expand(ast, ctx)` and no AST-level intercept (`.9.3`); the
   divergences between the two readers are the ledgered rows `SVPP-EXPANSION.5`(w) – (ad), each adjudicated with its
-  clause and expected to move under `.9.3`'s reading.
+  clause, and the rows above.
 - The source map has no expansion chain yet (schema `1`); schema `2` adds it (`.9.3`).
 - The by-name / JSON in-process form and the module path of the typed API (a service of this family, or a third family
   name) are director questions; the names are the contract and will not move.

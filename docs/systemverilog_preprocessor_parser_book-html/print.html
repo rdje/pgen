@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-32db99ac.js";
+            window.path_to_searchindex_js = "searchindex-b81a654e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -785,12 +785,12 @@ three consumption modes; the contract (<code>1.0</code>, held to the code by <co
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="preprocessing-as-a-service--the-expander-over-the-svpp-ast"><a class="header" href="#preprocessing-as-a-service--the-expander-over-the-svpp-ast">Preprocessing as a Service — the Expander over the svpp AST</a></h1>
 <blockquote>
-<p><strong>Status (2026-10-26): contract <code>1.0</code> (<code>SVPP-EXPANSION.9.2</code>). The expander over this grammar’s AST exists behind
+<p><strong>Status (2026-11-07): contract <code>1.0</code> (<code>SVPP-EXPANSION.9.2</code>). The expander over this grammar’s AST exists behind
 <code>expander=tree</code> for every item kind the grammar yields (<code>.9.3</code>(a) – (d)); a line the grammar rejects is refused with the
 clause the stage names; the three pipeline-lane readings under the tree are read and adjudicated row by row
-(sv_2017, sv_2023, sv_2023_tolerant) and were re-read on the pinned probe on 2026-10-28 after the <code>.121</code> levers (<code>PGEN-SVPP-EXPANSION-0069</code>:
-sv_2017 <code>files=16336 pass=12706 fail=3098 pp_fail=532</code>, sv_2023 <code>pass=12740 fail=3056 pp_fail=540</code>, sv_2023_tolerant <code>pass=12758 fail=3038 pp_fail=540</code>, every row that moved against the earlier readings the work of a recorded slice; the tree’s per-file seconds
-summed 46–48 % lower, 3.0–4.9× the stage’s). The stage stays the default reader until the tree’s
+(sv_2017, sv_2023, sv_2023_tolerant) and were re-read on <code>1.0.13</code>’s pinned probe on 2026-11-07 (<code>PGEN-SVPP-EXPANSION-0070</code>:
+sv_2017 <code>files=16336 pass=12706 fail=3098 pp_fail=532</code>, sv_2023 <code>pass=12740 fail=3056 pp_fail=540</code>, sv_2023_tolerant <code>pass=12762 fail=3042 pp_fail=532</code>; see <em>What the switch will move</em>). On the pinned probe of 2026-10-28, after the <code>.121</code> levers, the tree’s per-file seconds
+summed 46–48 % lower, 3.0–4.9× the stage’s (<code>PGEN-SVPP-EXPANSION-0069</code>). The stage stays the default reader until the tree’s
 per-file cost — 11× the stage’s on the debug probe the lane pins, the svpp parse of every unit file, routed
 <code>ENGINE-UNIVERSAL-SERVICES.121</code> — has a measured mitigation (its first two levers landed 2026-10-27, <code>PGEN-ENGINE-UNIVERSAL-SERVICES-0198</code>: the svpp debug bare parse of <code>uvm_component.svh</code> 1.20 s → 0.85 / 0.79 s; the third, the expander’s item parses under the fused twin, landed the same day as L0 (<code>PGEN-ENGINE-UNIVERSAL-SERVICES-0199</code>: the chain’s debug whole-pipeline clock does not resolve L0 (tree 107.75 / 113.96 → 75.52 / 80.34 → 90.64 / 79.39 s user, while the stage reader L0 cannot touch read 86.16 / 85.69 → 63.38 / 63.95 → 71.29 / 70.18 s — the instrument’s noise is above L0’s share); the RELEASE clock on the two pinned probes of one build profile (<code>0f689f8afb22</code> = B1, <code>14323e77c004</code> = L0, five runs each at a quiet host): tree 7.46–7.79 s → 6.94–7.50 s user, the stage control 6.40–6.71 → 6.65–6.78 s, the svpp phase being ~1.3 s of that pipeline; the DIRECT witness, <code>sample</code> over the whole preprocessing phase: under B1 the svpp parser’s 1,166 sampled frames carry 0 <code>cascade_&lt;rule&gt;</code> frames (the protocol graph only), under L0 the 1,201 frames carry 184 <code>cascade_&lt;rule&gt;</code> frames — the fused twin runs on the expander’s path); the lane’s per-file cost re-reads on the <code>1.0.10</code> ceremony’s rebuilt pinned probe).</strong> This chapter describes a service whose contract
 (<code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md</code>) is at <code>1.0</code>: the typed Rust API, the file
@@ -998,11 +998,33 @@ AST, and the SystemVerilog front end runs on it (<code>.9.4</code>). The consequ
 the verdict it receives are the ones PGEN’s own corpus lanes measure
 (<code>docs/systemverilog_parser_book/src/preprocess-parse-pipeline.md</code>), and a disagreement between the directive parser and
 the expander — the class <code>SVPP-EXPANSION.5</code>(w) – (ad) names today — closes structurally rather than ticket by ticket.</p>
+<h2 id="what-the-switch-will-move"><a class="header" href="#what-the-switch-will-move">What the switch will move</a></h2>
+<p>The switch makes the tree reader the default. Before it runs, the rows it may move are named, each with its ruling, in <code>docs/tasks/artifacts/svpp_expansion/tree_switch_movers.tsv</code>. <code>scripts/svpp_tree_switch_movers.py</code> derives that table from the tree readings and the stage’s tracked readings, and it refuses a row no ruling names.</p>
+<p>Read on <code>1.0.13</code>, 16,336 rows per profile: 39 rows move under sv_2017, 47 under sv_2023 and 39 under sv_2023_tolerant. Each move is into <code>pp_fail</code>, a refusal at the preprocessor. Most of them were already refused later, by the parser (<code>fail</code>). The tree refuses them earlier and names the clause.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>what the tree refuses</th><th>the clause</th><th>example</th></tr>
+</thead>
+<tbody>
+<tr><td>a string or block comment left open</td><td>IEEE 1800 §5.9, §5.4; IEEE 1364-2005 §3.6, §3.3</td><td><code>$display("no end</code></td></tr>
+<tr><td>a directive’s malformed arguments</td><td>§22.7, §22.8, §22.9, §22.11, §22.12</td><td><code>`line 0 "f.sv" 0</code></td></tr>
+<tr><td>a <code>`begin_keywords</code> specifier the edition does not list</td><td>§22.14</td><td><code>`begin_keywords "VAMS-2.3"</code></td></tr>
+<tr><td>a directive whose line carries none of its arguments, under 1800-2023</td><td>1800-2023 §22.2</td><td><code>`timescale</code> with <code>1 s</code> on the next line</td></tr>
+<tr><td>a formal list over several lines, under sv_2023 alone</td><td>1800-2023 §22.2</td><td><code>`define M(a,</code> with <code>b) a</code> on the next line</td></tr>
+<tr><td>an open string inside a dead <code>`ifdef</code> group</td><td>§22.6; IEEE 1364-2005 §19.4</td><td><code>`define first_half "start of string</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Thirteen rows pass today and would be refused (1 under sv_2017, 8 under sv_2023, 4 under sv_2023_tolerant). Each is a place where the stage accepts more than its edition allows, and eleven rows across the profiles need the answer key’s expectation re-read in the switch’s own commit.</p>
+<p><code>sv_2023_tolerant</code> admits the formal list over several lines, which is why it moves fewer rows than <code>sv_2023</code>.</p>
+<p><code>verilog_2005</code> has no pipeline lane, so both readers were replayed in-process over the 2,943 rows its census reads: 2,880 agree, and the tree alone refuses 57. In 56 of those, macro text holds <code>`"</code> or <code> </code> <code>, tokens IEEE 1364-2005 clause 19 does not have, so </code> <code>define S(x) </code>“x`” `` is refused under that profile and read under the 1800 profiles.</p>
+<p>The cost decides when the switch runs. On a loaded host the lanes do not resolve it, so a clock on a quiet host comes first (<code>SVPP-EXPANSION.9.3</code>(d) part 3).</p>
 <h2 id="what-is-not-yet-true-said-plainly"><a class="header" href="#what-is-not-yet-true-said-plainly">What is not yet true, said plainly</a></h2>
 <ul>
-<li>The expander does not yet read svpp’s AST, so there is no <code>expand(ast, ctx)</code> and no AST-level intercept (<code>.9.3</code>); the
+<li>The tree reader is not the default yet, so there is no <code>expand(ast, ctx)</code> and no AST-level intercept (<code>.9.3</code>); the
 divergences between the two readers are the ledgered rows <code>SVPP-EXPANSION.5</code>(w) – (ad), each adjudicated with its
-clause and expected to move under <code>.9.3</code>’s reading.</li>
+clause, and the rows above.</li>
 <li>The source map has no expansion chain yet (schema <code>1</code>); schema <code>2</code> adds it (<code>.9.3</code>).</li>
 <li>The by-name / JSON in-process form and the module path of the typed API (a service of this family, or a third family
 name) are director questions; the names are the contract and will not move.</li>

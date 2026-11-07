@@ -457,7 +457,7 @@ the SystemVerilog **preprocessing-service contract** (`docs/contracts/PGEN_SYSTE
 
 *structural* · enforced by `scripts/check_sv_ceremony_instruments.sh`
 
-the instruments a release ceremony trusts are **run on every commit**: `sv_rekey_movers.py`, `svpp_release_ceremony.sh`, `svpp_ceremony_durations.py` and `sv_ceremony_binaries.sh` each exit 0 and print their own `pass=N fail=0` with `N` at or over a floor, and the svpp book's derived durations block equals the tracked table. Founding measurement (`SV-CORPUS-GRAD.13c.2v.28`, 2026-11-07): the comparator that decides whether a re-key moved anything was a scratch clone with no test, `1.0.12`'s compared against another release's copy, and with no file named it printed `REKEY-MOVERS: IDENTICAL` and exited 0; `sv_ceremony_binaries.sh --self-test` had no invoker in the 29 days since it landed.
+the instruments a release ceremony trusts are **run on every commit**: `sv_rekey_movers.py`, `svpp_release_ceremony.sh`, `svpp_ceremony_durations.py`, `sv_ceremony_binaries.sh` and `svpp_tree_switch_movers.py` each exit 0 and print their own `pass=N fail=0` with `N` at or over a floor, and the svpp book's derived durations block equals the tracked table. Founding measurement (`SV-CORPUS-GRAD.13c.2v.28`, 2026-11-07): the comparator that decides whether a re-key moved anything was a scratch clone with no test, `1.0.12`'s compared against another release's copy, and with no file named it printed `REKEY-MOVERS: IDENTICAL` and exited 0; `sv_ceremony_binaries.sh --self-test` had no invoker in the 29 days since it landed.
 
 ### `SV-TOLERANT-PROFILE-SUPERSET`
 

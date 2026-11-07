@@ -11,7 +11,7 @@ answers:
 tags: [ops, ceremony, release, re-key, instruments, estimates]
 date: 2026-11-07
 provenance: SV-CORPUS-GRAD.13c.2v.28 (PGEN-SV-CORPUS-GRAD-0481); the findings of SV-CORPUS-GRAD.13c.2v.25
-reverify: "bash scripts/check_sv_ceremony_instruments.sh   # four self-tests at or over their floors; python3 scripts/svpp_ceremony_durations.py estimate"
+reverify: "bash scripts/check_sv_ceremony_instruments.sh   # five self-tests at or over their floors; python3 scripts/svpp_ceremony_durations.py estimate"
 ---
 
 # A baseline has no default, it proves what it is

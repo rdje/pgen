@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-07 - PGEN-SVPP-EXPANSION-0070 (leaf SVPP-EXPANSION.9.3(d) part 3 — all four profiles read on `1.0.13`, and the 125 rows the reader switch would move named with their rulings; no reader moved)
+
+- **The lanes**: 0 / 0 / 8 rows against the previous tree readings, the eight being the sixth tolerated spelling; 39 / 47 / 39 against the tracked stage, every one into `pp_fail`.
+- **`scripts/svpp_tree_switch_movers.py`, `docs/tasks/artifacts/svpp_expansion/tree_switch_movers.tsv`**: each mover with its ruling and the key's expectation; a mover no ruling names is refused. Added to doctrine `SV-CEREMONY-INSTRUMENTS`.
+- **`verilog_2005`**, read for the first time: the tree alone refuses 57 of 2,943 rows, 56 of them macro-string or paste tokens the edition does not have.
+- **Status**: no parser or reading moved. No family's `claimed_status` changed.
+
 ## 2026-11-07 - PGEN-SV-CORPUS-GRAD-0483 (leaf SV-CORPUS-GRAD.13c.2v.26, in progress — its form decided and its scope widened; the draft's whereabouts recorded; docs only)
 
 - **The form**: per edition, through one table both readers call. **Scope**: wider than `verilog_2005`: under `sv_2023` the messages cite 1800-2017, `§34.3` is wrong in every edition, and some sentences are not in 1800-2023.
