@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-11-07 - PGEN-SV-CORPUS-GRAD-0483 (leaf SV-CORPUS-GRAD.13c.2v.26, in progress — its form decided and its scope widened; the draft's whereabouts recorded; docs only)
+
+- **The form**: per edition, through one table both readers call. **Scope**: wider than `verilog_2005`: under `sv_2023` the messages cite 1800-2017, `§34.3` is wrong in every edition, and some sentences are not in 1800-2023.
+- **The draft** of `.26`, `.27` and `.29` is unbuilt, in a worktree, until the tree lanes finish.
+- **Status**: no parser or reading moved. No family's `claimed_status` changed.
+
 ## 2026-11-07 - PGEN-SV-CORPUS-GRAD-0482 (leaf SV-CORPUS-GRAD.13c.2v.28, corrected forward — the doctrine it added would have been red on a hosted checkout: `sv_ceremony_binaries.sh --self-test` needed `rust/target` to exist)
 
 - **Found by** running the instruments from a worktree with no `rust/target`. `FileNotFoundError` from the self-test's temporary directory. The self-test now makes the directory; all four pass from a tree without one.
