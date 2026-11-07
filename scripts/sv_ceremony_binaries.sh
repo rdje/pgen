@@ -267,6 +267,7 @@ def self_test() -> int:
         p = subprocess.run(["bash", str(REPO / "scripts/sv_ceremony_binaries.sh"), *args], capture_output=True, text=True, env=env)
         return p.returncode, p.stdout + p.stderr
 
+    (REPO / "rust/target").mkdir(parents=True, exist_ok=True)   # a fresh checkout has no rust/target yet, and the doctrine runs there
     with tempfile.TemporaryDirectory(dir=str(REPO / "rust/target")) as td:
         root = Path(td) / "tree"; scratch = Path(td) / "svNN"
         for role, (published, _) in ROLES.items():

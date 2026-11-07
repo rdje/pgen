@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-11-07 - PGEN-SV-CORPUS-GRAD-0482 (leaf SV-CORPUS-GRAD.13c.2v.28, corrected forward — the doctrine it added would have been red on a hosted checkout: `sv_ceremony_binaries.sh --self-test` needed `rust/target` to exist)
+
+- **Found by** running the instruments from a worktree with no `rust/target`. `FileNotFoundError` from the self-test's temporary directory. The self-test now makes the directory; all four pass from a tree without one.
+- **Status**: no parser or reading moved. No family's `claimed_status` changed.
+
 ## 2026-11-07 - PGEN-SV-CORPUS-GRAD-0481 (leaf SV-CORPUS-GRAD.13c.2v.28 DONE — the svpp ceremony and its re-key comparator are tracked: the release is a parameter, a baseline proves which release it is from, a duration comes from a record; no parser or reading moved)
 
 - **`scripts/sv_rekey_movers.py`**: the comparator, with no default baseline. It holds each before-copy to the digest the tracked reports name, so `1.0.12`'s wrong copy is now refused, on the real files. A moved message is counted apart from a moved verdict.
