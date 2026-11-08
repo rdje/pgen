@@ -41,8 +41,8 @@ The doctrine and its history are in the leaf `PARSER-BOOK-LOCKSTEP` (`docs/tasks
 | fact | value |
 |---|---|
 | grammar file | [`grammars/systemverilog_preprocessor.ebnf`](https://github.com/rdje/pgen/blob/main/grammars/systemverilog_preprocessor.ebnf) |
-| grammar bytes (sha256) — tier 1 compares this with the file | `75118ad4dde2d58114633d7f0be5ea01757582a7572e075eab8dfb112649777e` |
-| raw AST (sha256 of what the code generator reads; comments never reach it) | `4fbc1ac7a4c910a33c2994c404d8f980be36488062676edf62480415fa788290` |
+| grammar bytes (sha256) — tier 1 compares this with the file | `213dddf3edfa1a1fc824390402a264b687abc908ffde47d66a286f2d41076bee` |
+| raw AST (sha256 of what the code generator reads; comments never reach it) | `de48c359ac465db66ebdeaaaa3d0d09277275930c789e5d25d6ccf9eac497e04` |
 | rules | 290 |
 | first rule | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
 | rules marked `@entry: true` | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
@@ -3116,7 +3116,7 @@ refused_parenthesized_condition := (kw_ifdef | kw_ifndef | kw_elsif) inline_triv
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "conditional_orphan", clause: "without matching `ifdef/`ifndef" }
+@refusal: { code: "conditional_orphan", clause: "without matching `ifdef/`ifndef — IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5; IEEE 1364-2005 §19.4 Syntax 19-5" }
 refused_orphan_conditional := kw_elsif
                            | kw_else
                            | kw_endif
@@ -3330,7 +3330,7 @@ refused_triple_string_open := /[^\r\n\/"]*/ /"""(?:[^"]|"[^"]|""[^"])*"?"?\z/
 
 ```ebnf
 @refusal: { code: "string_unterminated", clause: "an unterminated string literal — IEEE 1800-2017 / 1800-2023 §5.9: a string \"shall be contained in a single line unless the newline character is immediately preceded by a \\ (backslash)\"; §22.6: what the compiler ignores \"shall still follow the SystemVerilog lexical conventions\"; IEEE 1364-2005 §3.6: a string is \"contained on a single line\"; §19.4: what the compiler ignores \"shall still follow the Verilog HDL lexical conventions\"" }
-refused_string_open := text_lexeme* /"(?:[^"\\\r\n]|\\[^\r\n])*/ line_end
+refused_string_open := text_lexeme* /"(?:[^"\\\r\n]|\\(?:\r?\n|[^\r\n]))*\\?/ line_end
 ```
 
 ### `refused_mid_line_include`
@@ -3410,7 +3410,7 @@ refused_conditional_reason := refused_conditional_eof
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@refusal: { code: "conditional_unterminated", clause: "unterminated conditional block" }
+@refusal: { code: "conditional_unterminated", clause: "unterminated conditional block — IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5; IEEE 1364-2005 §19.4 Syntax 19-5" }
 refused_conditional_eof := inline_trivia end_of_input
 ```
 

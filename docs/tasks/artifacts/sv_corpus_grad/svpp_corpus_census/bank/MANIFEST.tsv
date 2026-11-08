@@ -159,3 +159,5 @@ rej_default_pair_takes_the_close.sv	REJECT	§22.5.1 the `)` inside the matched [
 acc_usage_actuals_lines_2017.sv	ACCEPT	1800-2017 has no line rule for a directive tokens: the actuals continue (SV-CORPUS-GRAD.13c.2v.17)	`timescale `T(1ns,	sv_2017
 acc_usage_actuals_text_2023.sv	ACCEPT	1800-2023 §22.2 the directive is one line: the usage ends at its name and the text follows	`timescale `T(1ns,	sv_2023
 rej_line_usage_actuals_lines.sv	REJECT	§22.12 `line owns its line in every edition	`line `L(1,	
+acc_string_continued_closed.sv	ACCEPT	§5.9 a string may continue past a backslash and close there	x "a\	
+rej_string_continued_unterminated.sv	REJECT	§5.9 a string continued past a backslash must still close	x "a\	

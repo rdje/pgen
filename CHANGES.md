@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-08 - PGEN-SV-CORPUS-GRAD-0484 (leaves SV-CORPUS-GRAD.13c.2v.26, .27, .29 DONE — svpp release 1.0.14: a message cites the standard the reader asked for, a string continued past a backslash is named, and the pipeline readings measure with the release probe; no verdict or tree moved)
+
+- **`.26`**: the stage's and the tree's own messages read the profile's standard through one table (`standard_citations`, 39 rules); three wrong citations corrected; under `verilog_2005` a paste token is not said to be "outside macro text".
+- **`.27`**: `string_unterminated` follows a continuation, so nothing in the corpus reads the catch-all `line_not_derived` under any of the four profiles; the conditional clauses cite their boxes.
+- **`.29`**: the pipeline readings on the release probe, every verdict identical. On the way, the library step's tool is named and test-run, because the one beside the release probe was a September build and its failures read as refused units.
+- **The ceremony**: its first run through the driver, 23 h 33 min whole, two stops on defects of mine and a 9 h 43 min room wait, each fixed.
+- **Status**: no family's `claimed_status` changed.
+
 ## 2026-11-07 - PGEN-SVPP-EXPANSION-0070 (leaf SVPP-EXPANSION.9.3(d) part 3 — all four profiles read on `1.0.13`, and the 125 rows the reader switch would move named with their rulings; no reader moved)
 
 - **The lanes**: 0 / 0 / 8 rows against the previous tree readings, the eight being the sixth tolerated spelling; 39 / 47 / 39 against the tracked stage, every one into `pp_fail`.

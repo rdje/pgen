@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-b81a654e.js";
+            window.path_to_searchindex_js = "searchindex-034f79fc.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -188,7 +188,7 @@ clause the stage names; the three pipeline-lane readings under the tree are read
 (sv_2017, sv_2023, sv_2023_tolerant) and were re-read on <code>1.0.13</code>’s pinned probe on 2026-11-07 (<code>PGEN-SVPP-EXPANSION-0070</code>:
 sv_2017 <code>files=16336 pass=12706 fail=3098 pp_fail=532</code>, sv_2023 <code>pass=12740 fail=3056 pp_fail=540</code>, sv_2023_tolerant <code>pass=12762 fail=3042 pp_fail=532</code>; see <em>What the switch will move</em>). On the pinned probe of 2026-10-28, after the <code>.121</code> levers, the tree’s per-file seconds
 summed 46–48 % lower, 3.0–4.9× the stage’s (<code>PGEN-SVPP-EXPANSION-0069</code>). The stage stays the default reader until the tree’s
-per-file cost — 11× the stage’s on the debug probe the lane pins, the svpp parse of every unit file, routed
+per-file cost — 11× the stage’s on the debug probe the lanes pinned until <code>1.0.14</code>, the svpp parse of every unit file, routed
 <code>ENGINE-UNIVERSAL-SERVICES.121</code> — has a measured mitigation (its first two levers landed 2026-10-27, <code>PGEN-ENGINE-UNIVERSAL-SERVICES-0198</code>: the svpp debug bare parse of <code>uvm_component.svh</code> 1.20 s → 0.85 / 0.79 s; the third, the expander’s item parses under the fused twin, landed the same day as L0 (<code>PGEN-ENGINE-UNIVERSAL-SERVICES-0199</code>: the chain’s debug whole-pipeline clock does not resolve L0 (tree 107.75 / 113.96 → 75.52 / 80.34 → 90.64 / 79.39 s user, while the stage reader L0 cannot touch read 86.16 / 85.69 → 63.38 / 63.95 → 71.29 / 70.18 s — the instrument’s noise is above L0’s share); the RELEASE clock on the two pinned probes of one build profile (<code>0f689f8afb22</code> = B1, <code>14323e77c004</code> = L0, five runs each at a quiet host): tree 7.46–7.79 s → 6.94–7.50 s user, the stage control 6.40–6.71 → 6.65–6.78 s, the svpp phase being ~1.3 s of that pipeline; the DIRECT witness, <code>sample</code> over the whole preprocessing phase: under B1 the svpp parser’s 1,166 sampled frames carry 0 <code>cascade_&lt;rule&gt;</code> frames (the protocol graph only), under L0 the 1,201 frames carry 184 <code>cascade_&lt;rule&gt;</code> frames — the fused twin runs on the expander’s path); the lane’s per-file cost re-reads on the <code>1.0.10</code> ceremony’s rebuilt pinned probe).</strong> This chapter describes a service whose contract
 (<code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md</code>) is at <code>1.0</code>: the typed Rust API, the file
 provider, the typed refusal and the probe’s emit flags are live, and a currency gate
@@ -271,8 +271,7 @@ consumer’s own implementation serves anything (a virtual filesystem, a build c
 macro, a redefinition under <code>error</code>, an unterminated conditional, an unreadable source, an invalid context, …), a
 <strong>code</strong> in the same <code>E_SVPP_…</code> vocabulary as the diagnostics, the <strong>file</strong> and <strong>line</strong> the refusing site knew, and
 the <strong>message</strong> — byte-for-byte the text the probe prints after <code>preprocess_failed</code>. The kind is attached at the
-refusing site, never parsed back out of the message. Under <code>verilog_2005</code> a message may name IEEE 1800 where the rule read is
-IEEE 1364-2005 clause 19 (ordered fixed, <code>SV-CORPUS-GRAD.13c.2v.26</code>): the kind and the code are right, so match those.</li>
+refusing site, never parsed back out of the message. A message cites the standard the profile reads, and a release may reword it, so match the kind and the code.</li>
 <li><strong>The preprocessed output</strong> — five things: the expanded <code>text</code>; a <code>source_map</code> (every expanded byte range → the
 file, line and columns it came from); the <code>events</code> (one per directive outcome, each saying whether it fired in a
 live group); the <code>diagnostics</code> (coded, with severity); and the <code>included_files</code>.</li>

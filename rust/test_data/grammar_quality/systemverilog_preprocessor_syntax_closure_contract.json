@@ -4,9 +4,9 @@
     "_what_this_proves": "the expectations in this file were RE-DERIVED against the inputs below, at the commit below, by the run named in `confirmed_by`. The enforcer re-hashes those inputs on every run: if one differs, this baseline no longer describes your tree and the honest act is to re-derive, not to quote.",
     "expectations": "confirmed",
     "confirmed_by": "auto re-stamped by a GREEN systemverilog_preprocessor syntax closure gate run: defined_rule_count=290 reachable_rules=221 unreachable_rules=12 unreachable_branches=21 unreachable_branches_inside_lookahead=11 unreachable_rules_inside_lookahead=12 unresolved_rule_reference_count=0 entry_rule=systemverilog_preprocessor_file stimuli_seed=24001",
-    "verified_at_commit": "0b9fbdd43f0fce2547cbf40d38b9f33f83350ed7",
+    "verified_at_commit": "68348a553006b2155311a63f3dde988ebac5ee41",
     "inputs": {
-      "grammars/systemverilog_preprocessor.ebnf": { "kind": "ebnf_raw_ast", "digest": "4fbc1ac7a4c910a33c2994c404d8f980be36488062676edf62480415fa788290" },
+      "grammars/systemverilog_preprocessor.ebnf": { "kind": "ebnf_raw_ast", "digest": "de48c359ac465db66ebdeaaaa3d0d09277275930c789e5d25d6ccf9eac497e04" },
       "rust/src/ast_pipeline/indirect_lr_elimination.rs": "ebfafdd38fda2371dbcd7211b98bb5b13bfa7f9666678cd5e7d82ca7c1bc48b6",
       "rust/src/ast_pipeline/stimuli_generator.rs": "7ec08a5bec4279f5f7f23e8e725cd7c518bc45f182f4b8e39745b0417c569023"
     }

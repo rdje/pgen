@@ -12,7 +12,8 @@
 # the chain cannot go on as it is, so it leaves the halt marker and exits with that code. A child's own exit code passes through.
 #
 # ENVIRONMENT
-#   ROOM_PCT            the Memory Used level a step may start at (default 70; the builds and the lanes export a lower one)
+#   ROOM_PCT            the Memory Used level a step may start at (default 80, the policy's restart level; the release build
+#                       exports 50, from its measured 8.9-11.6 GB peak on this 24 GB host)
 #   ROOM_HALT_MARKER    the file to touch when the chain must stop (optional; a chain checks it before its next step)
 # USAGE: bash scripts/run_with_room_guard.sh --budget-mb N --timeout-s N -- <command…>   (the guard's own arguments)
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -29,7 +30,7 @@ wait_room() {
     sleep 30; waited=$((waited + 30))
   done
 }
-level=${ROOM_PCT:-70}
+level=${ROOM_PCT:-80}
 for attempt in 1 2 3; do
   wait_room "$level"
   bash "$ROOT/scripts/run_with_memory_guard.sh" "$@"; rc=$?

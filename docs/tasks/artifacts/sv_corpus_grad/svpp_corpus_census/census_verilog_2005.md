@@ -10,9 +10,9 @@ Reading: **verilog_2005** (`--profile verilog_2005`)
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| systemverilog_preprocessor raw ast | `grammars/systemverilog_preprocessor.ebnf` | `4fbc1ac7a4c910a33c2994c404d8f980be36488062676edf62480415fa788290` |
-| parse binary | `rust/target/release/parseability_probe` | `ed0a12b9436de5d159fa685e014f3de81ace7c5870c69ea93d4cd0f185b9b4d0` |
-| parse binary (before) | `rust/target/svpp12/bin/release/parseability_probe` | `6ecfa9a5cbe4f4bc1329cd18112c2d22e1fa135c36236747c07a493a58d2eaf3` |
+| systemverilog_preprocessor raw ast | `grammars/systemverilog_preprocessor.ebnf` | `de48c359ac465db66ebdeaaaa3d0d09277275930c789e5d25d6ccf9eac497e04` |
+| parse binary | `rust/target/release/parseability_probe` | `b5787d910a944823dedf572ec5a8364fd82518e2aa775f9ca2501476e6bae75d` |
+| parse binary (before) | `rust/target/svpp13/bin/release/parseability_probe` | `ed0a12b9436de5d159fa685e014f3de81ace7c5870c69ea93d4cd0f185b9b4d0` |
 | the before binary's reading | `--profile verilog_2005`, like for like | — |
 
 Population: every path in `stimuli/sv/characterization/results_v2005.tsv` (a gitignored lane dump) — **2,943 files**,

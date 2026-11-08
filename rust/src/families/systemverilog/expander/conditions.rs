@@ -17,6 +17,7 @@ use super::super::preprocessor::{
     is_conditional_symbol_as_written, reads_1800_2023, split_conditional_argument,
     split_conditional_expression,
 };
+use super::super::standard_citations::Rule;
 use super::fragments::{as_str, field, render_value};
 use super::refusal;
 use super::tree::{Item, ParseFailure, Walk, shaped_of, walk_items};
@@ -370,20 +371,20 @@ pub(super) fn conditional_item(
 
 /// The clause a directive's line is held to when the grammar records it as malformed inside a
 /// live group (IEEE 1800-2017 / 1800-2023 §22), and the refusal kind the stage uses for it.
-pub(super) fn malformed_clause(directive: &str) -> (&'static str, RefusalKind) {
+pub(super) fn malformed_clause(directive: &str) -> (Rule, RefusalKind) {
     match directive {
-        "define" => ("§22.5.1 (`define)", RefusalKind::DefineMalformed),
-        "undef" => ("§22.5.2 (`undef)", RefusalKind::Other),
-        "undefineall" => ("§22.5.3 (`undefineall)", RefusalKind::Other),
-        "include" => ("§22.4 (`include)", RefusalKind::IncludeMalformed),
-        "timescale" => ("§22.7 (`timescale)", RefusalKind::Other),
-        "default_nettype" => ("§22.8 (`default_nettype)", RefusalKind::Other),
-        "unconnected_drive" | "nounconnected_drive" => ("§22.9 (`unconnected_drive / `nounconnected_drive)", RefusalKind::Other),
-        "celldefine" | "endcelldefine" => ("§22.10 (`celldefine / `endcelldefine)", RefusalKind::Other),
-        "pragma" => ("§22.11 (`pragma)", RefusalKind::Other),
-        "line" => ("§22.12 (`line)", RefusalKind::Other),
-        "resetall" => ("§22.3 (`resetall)", RefusalKind::Other),
-        "begin_keywords" | "end_keywords" => ("§22.14 (`begin_keywords / `end_keywords)", RefusalKind::KeywordsRegion),
-        _ => ("§22 (compiler directives)", RefusalKind::Other),
+        "define" => (Rule::MalformedDefine, RefusalKind::DefineMalformed),
+        "undef" => (Rule::MalformedUndef, RefusalKind::Other),
+        "undefineall" => (Rule::MalformedUndefineall, RefusalKind::Other),
+        "include" => (Rule::MalformedInclude, RefusalKind::IncludeMalformed),
+        "timescale" => (Rule::MalformedTimescale, RefusalKind::Other),
+        "default_nettype" => (Rule::MalformedDefaultNettype, RefusalKind::Other),
+        "unconnected_drive" | "nounconnected_drive" => (Rule::MalformedUnconnectedDrive, RefusalKind::Other),
+        "celldefine" | "endcelldefine" => (Rule::MalformedCelldefine, RefusalKind::Other),
+        "pragma" => (Rule::MalformedPragma, RefusalKind::Other),
+        "line" => (Rule::MalformedLine, RefusalKind::Other),
+        "resetall" => (Rule::MalformedResetall, RefusalKind::Other),
+        "begin_keywords" | "end_keywords" => (Rule::MalformedKeywordsRegion, RefusalKind::KeywordsRegion),
+        _ => (Rule::MalformedOtherDirective, RefusalKind::Other),
     }
 }

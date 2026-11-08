@@ -17,7 +17,7 @@ Suites covered by the pipeline dump: **Cores-VeeR-EL2, Surelog, black-parrot, fr
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| parse binary | `rust/target/debug/parseability_probe` | `508652329944e68eee4f3a6fcac5978dd26aa60455707fd8ef505b342a652e50` |
+| parse binary | `rust/target/release/parseability_probe` | `b5787d910a944823dedf572ec5a8364fd82518e2aa775f9ca2501476e6bae75d` |
 | grammar | `grammars/systemverilog.ebnf` | `782a81ac7348d479dcd36ad4719d5c2e8b4a5df38cee78ff09232f0d8b2e1bf6` |
 | grammar raw ast | `grammars/systemverilog.ebnf` | `e880d4d69928f48d2241c644b461285015741317a849009b39c92cd4da9779d6` |
 | generated parser | `generated/systemverilog_parser.rs` | `1af34c190df0ad5aeae9be84b6204aaad51628b2043a29ab40dff2825ed59ca0` |
@@ -25,11 +25,11 @@ Suites covered by the pipeline dump: **Cores-VeeR-EL2, Surelog, black-parrot, fr
 | context (per-file defines) | `stimuli/sv/pipeline_context_defines.tsv` | `72d1969494e96fbcec75e3a6504a57f2d86ac45fa397a65b10c700b17b6a8384` |
 | context (per-file unit predecessors) | `stimuli/sv/pipeline_context_units.tsv` | `b074739dca938b719b7d8d389b63e694efd01b757386a06fd5d6bbe28d2485cd` |
 | context (per-file include fragments) | `stimuli/sv/pipeline_context_fragments.tsv` | `375ff910bce93b1c2f677d9396718ef2ee0f1f59576df3eef55ebc47848bc727` |
-| library pass dump | `stimuli/sv/characterization/pipeline_library.tsv` | `7c927cda3ce8241af5dba0e4de04730a88a0f652ab854e68741d6755ec61813c` |
-| pipeline results (output) | `stimuli/sv/characterization/pipeline_results.tsv` | `ccee67b5bb17bf791d55fc13abd295a6e9adc8b3f0d3ce959bb8021a2428e47c` |
+| library pass dump | `stimuli/sv/characterization/pipeline_library.tsv` | `2a784f611f8b4cd6c34063eed14e13191d1853477654247b58dc63a046317df6` |
+| pipeline results (output) | `stimuli/sv/characterization/pipeline_results.tsv` | `a252ca3d857831b22f7824a63519c93812a7a11f8c050e4e29fd827b6ed7654f` |
 | raw results (input) | `stimuli/sv/characterization/results.tsv` | `fec95e7aafee542958110601e65367085c1c750c2fabb3f83b50047d5abdc67f` |
 
-Measured at `HEAD` = `0b9fbdd43+dirty`; the parse binary is a **debug** build (the label above is the identity-carriers doctrine's, which treats the shared probe's digest as provenance, not staleness).
+Measured at `HEAD` = `68348a553+dirty`; the parse binary is a **release** build (the label above is the identity-carriers doctrine's, which treats the shared probe's digest as provenance, not staleness).
 
 ## Per suite — raw lane vs pipeline lane
 
@@ -256,7 +256,7 @@ Measured at `HEAD` = `0b9fbdd43+dirty`; the parse binary is a **debug** build (t
 | `` `EN_MASKING is neither a defined macro nor a compiler directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/op `` | 11 |
 | `` `error is neither a defined macro nor a compiler directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/verilat `` | 10 |
 | `` `DRIVE_CLK is neither a defined macro nor a compiler directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/ope `` | 8 |
-| `unterminated conditional block in '…'` | 6 |
+| `unterminated conditional block in '…' — IEEE N-N §N.N Syntax N-N` | 6 |
 | ```a macro-string or paste token (`", `\`", ``) outside macro text at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/iv``` | 6 |
 | `E_SVPP_MISSING_MACRO_ARGUMENT at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/Surelog/tests/DiffSimpleIncludeAndMa` | 5 |
 | `E_SVPP_MISSING_MACRO_ARGUMENT at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/Surelog/tests/SimpleIncludeAndMacros` | 5 |

@@ -6,7 +6,7 @@
 > (sv_2017, sv_2023, sv_2023_tolerant) and were re-read on `1.0.13`'s pinned probe on 2026-11-07 (`PGEN-SVPP-EXPANSION-0070`:
 > sv_2017 `files=16336 pass=12706 fail=3098 pp_fail=532`, sv_2023 `pass=12740 fail=3056 pp_fail=540`, sv_2023_tolerant `pass=12762 fail=3042 pp_fail=532`; see *What the switch will move*). On the pinned probe of 2026-10-28, after the `.121` levers, the tree's per-file seconds
 > summed 46–48 % lower, 3.0–4.9× the stage's (`PGEN-SVPP-EXPANSION-0069`). The stage stays the default reader until the tree's
-> per-file cost — 11× the stage's on the debug probe the lane pins, the svpp parse of every unit file, routed
+> per-file cost — 11× the stage's on the debug probe the lanes pinned until `1.0.14`, the svpp parse of every unit file, routed
 > `ENGINE-UNIVERSAL-SERVICES.121` — has a measured mitigation (its first two levers landed 2026-10-27, `PGEN-ENGINE-UNIVERSAL-SERVICES-0198`: the svpp debug bare parse of `uvm_component.svh` 1.20 s → 0.85 / 0.79 s; the third, the expander's item parses under the fused twin, landed the same day as L0 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0199`: the chain's debug whole-pipeline clock does not resolve L0 (tree 107.75 / 113.96 → 75.52 / 80.34 → 90.64 / 79.39 s user, while the stage reader L0 cannot touch read 86.16 / 85.69 → 63.38 / 63.95 → 71.29 / 70.18 s — the instrument's noise is above L0's share); the RELEASE clock on the two pinned probes of one build profile (`0f689f8afb22` = B1, `14323e77c004` = L0, five runs each at a quiet host): tree 7.46–7.79 s → 6.94–7.50 s user, the stage control 6.40–6.71 → 6.65–6.78 s, the svpp phase being ~1.3 s of that pipeline; the DIRECT witness, `sample` over the whole preprocessing phase: under B1 the svpp parser's 1,166 sampled frames carry 0 `cascade_<rule>` frames (the protocol graph only), under L0 the 1,201 frames carry 184 `cascade_<rule>` frames — the fused twin runs on the expander's path); the lane's per-file cost re-reads on the `1.0.10` ceremony's rebuilt pinned probe).** This chapter describes a service whose contract
 > (`docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md`) is at `1.0`: the typed Rust API, the file
 > provider, the typed refusal and the probe's emit flags are live, and a currency gate
@@ -90,8 +90,7 @@ engine, so a downstream project receives exactly what PGEN's parser consumed.
   macro, a redefinition under `error`, an unterminated conditional, an unreadable source, an invalid context, …), a
   **code** in the same `E_SVPP_…` vocabulary as the diagnostics, the **file** and **line** the refusing site knew, and
   the **message** — byte-for-byte the text the probe prints after `preprocess_failed`. The kind is attached at the
-  refusing site, never parsed back out of the message. Under `verilog_2005` a message may name IEEE 1800 where the rule read is
-  IEEE 1364-2005 clause 19 (ordered fixed, `SV-CORPUS-GRAD.13c.2v.26`): the kind and the code are right, so match those.
+  refusing site, never parsed back out of the message. A message cites the standard the profile reads, and a release may reword it, so match the kind and the code.
 - **The preprocessed output** — five things: the expanded `text`; a `source_map` (every expanded byte range → the
   file, line and columns it came from); the `events` (one per directive outcome, each saying whether it fired in a
   live group); the `diagnostics` (coded, with severity); and the `included_files`.

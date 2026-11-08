@@ -67,13 +67,15 @@ CHAR = "stimuli/sv/characterization"
 ROLES = {
     "release": ("rust/target/release/parseability_probe",
                 [(f"{CHAR}/characterization.md", "parse binary"), (f"{CHAR}/characterization_v2005.md", "parse binary"),
-                 (f"{CHAR}/characterization_sv2023.md", "parse binary")]),
-    "debug": ("rust/target/debug/parseability_probe",
-              [(f"{CHAR}/pipeline_characterization.md", "parse binary"), (f"{CHAR}/pipeline_readjudication.md", "parse binary")]),
+                 (f"{CHAR}/characterization_sv2023.md", "parse binary"),
+                 (f"{CHAR}/pipeline_characterization.md", "parse binary"), (f"{CHAR}/pipeline_readjudication.md", "parse binary")]),
+    # SV-CORPUS-GRAD.13c.2v.29: no tracked reading names the debug probe since release 1.0.14. The gates still use it, so the
+    # ceremony keeps its copy, and a rebuild of the path is a note.
+    "debug": ("rust/target/debug/parseability_probe", []),
     "pipeline": ("rust/target/debug/ast_pipeline",
                  [("docs/tasks/artifacts/sv_corpus_grad/rejects_own_file_census/census.md", "expansion binary")]),
 }
-UPLIFTED = {"pipeline"}   # roles whose published path cargo re-uplifts on every build of its feature set: arm (2) notes, never breaches
+UPLIFTED = {"pipeline", "debug"}   # roles whose published path any build of their feature set rewrites: arm (2) notes, never breaches
 RECORDED = ["generated/systemverilog_parser.rs", "grammars/systemverilog.ebnf"]   # digested at snapshot time, not copied
 PROBES = ("release", "debug")                                                     # the two that answer --parser-fingerprint
 
@@ -318,13 +320,13 @@ def self_test() -> int:
               rc1 == 1 and "(1) the copy" in out1 and "MOVED" in out1 and rc2 == 2 and "REFUSED" in out2)
         cp.write_bytes(keep)
         # a report naming other bytes / another path
-        rel = ROLES["debug"][1][0][0]
-        (root / rel).write_text(f"| parse binary | `rust/target/release/parseability_probe` | `{'9' * 64}` |\n")
+        rel = ROLES["release"][1][3][0]
+        (root / rel).write_text(f"| parse binary | `rust/target/debug/parseability_probe` | `{'9' * 64}` |\n")
         rc, out = run("verify", str(scratch), root=root)
         check("a tracked report naming another path and other bytes is named twice under (3)",
-              rc == 1 and f"(3) {rel} names `rust/target/release/parseability_probe`, not the debug probe's" in out
+              rc == 1 and f"(3) {rel} names `rust/target/debug/parseability_probe`, not the release probe's" in out
               and f"(3) {rel} names 999999999999…" in out)
-        (root / rel).write_text(f"| parse binary | `{ROLES['debug'][0]}` | `{ident['debug']['sha256']}` |\n")
+        (root / rel).write_text(f"| parse binary | `{ROLES['release'][0]}` | `{ident['release']['sha256']}` |\n")
         # the memo naming other bytes
         (root / CHAR / "store_gate_cache.tsv").write_text("\n".join(memo_rows[:1] + [memo_rows[1].replace(ident["release"]["sha256"], "f" * 64)]) + "\n")
         rc, out = run("verify", str(scratch), root=root)

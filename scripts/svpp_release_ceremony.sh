@@ -15,11 +15,12 @@
 #       Before any release byte moves, on a tree holding the release's source. The doctrines (a source breach found at the commit
 #       throws away the re-key), the before-copies of the readings (scripts/sv_rekey_movers.py snapshot) and of the two probes,
 #       the sweep lists. A doctrine that can only pass after the chain is named with --doctrine-may-fail, one at a time.
-#   run --scratch DIR --previous DIR [--lane-jobs N] [--messages-may-move] [--resume] [--accept STEP=REASON]…
+#   run --scratch DIR --previous DIR [--lane-jobs N] [--messages-may-move] [--resume [--rerun-from STEP]] [--accept STEP=REASON]…
 #       The whole chain, strictly sequential. --previous is the last release's scratch directory (its bin/identity.tsv and release
 #       probe are the svpp census's BEFORE). --messages-may-move declares that this release rewords preprocessor messages; the
 #       re-key then counts a message-only row and still refuses a moved verdict. --resume skips the steps already recorded ok
-#       and refuses if the source moved since. --accept lets one named step pass RED, and steps.tsv keeps the reason.
+#       and refuses if the source moved since; with --rerun-from it runs STEP and every step after it again, recorded or not
+#       (a tool fixed after its step ran). --accept lets one named step pass RED, and steps.tsv keeps the reason.
 #   steps --scratch DIR --previous DIR [--lane-jobs N]
 #       Lists every step and resolves each script and make target it names, running nothing.
 #   durations DIR
@@ -43,11 +44,12 @@ DEBUG_PIPELINE=rust/target/debug/ast_pipeline
 ROOM_GUARD=scripts/run_with_room_guard.sh
 FEATURES="generated_parsers ebnf_dual_run"
 # The probe the three pipeline readings measure with. A tracked report names these bytes, and sv_ceremony_binaries.sh holds them.
-LANE_PROBE=$DEBUG_PROBE
+# Release since 1.0.14 (SV-CORPUS-GRAD.13c.2v.29): the re-key holds the verdicts to the debug probe's, and a debug rebuild no longer moves a reading.
+LANE_PROBE=$RELEASE_PROBE
 FAMILY_GATES="sv_preprocessor_quality_gate sv_preprocessor_aggregate_contract_gate sv_preprocessor_reachability_closure_gate sv_preprocessor_zero_plausible_gap_proof_gate sv_preprocessor_curated_differential_gate sv_preprocessor_template_differential_gate sv_preprocessor_syntax_closure_gate sv_syntax_closure_gate sv_preprocessor_formal_exhaustive_closure_gate systemverilog_preprocessor_parser_book_gate ast_shape_contract_gate annotation_differential_parity_gate return_parity_gate stimuli_module_parity_gate annotation_stimuli_quality_gate ebnf_stimuli_quality_gate"
 MIRROR_GATES="ebnf_frontend_dual_run_diff stimuli_cross_family_platform_gate silent_success_sentinel_gate sv_parser_family_status_gate"
 
-S=""; PREVIOUS=""; LANE_JOBS=3; MESSAGES_FLAG=""; RESUME=0; DRY=0
+S=""; PREVIOUS=""; LANE_JOBS=3; MESSAGES_FLAG=""; RESUME=0; DRY=0; RERUN_FROM=""; RERUN_REACHED=0
 declare -a ACCEPT=() DOCTRINE_MAY_FAIL=()
 STEP_COUNT=0; PHASE_NAMES=""; UNRESOLVED=0
 
@@ -62,12 +64,14 @@ parse_args() {
       --lane-jobs) LANE_JOBS="${2:-}"; shift 2 ;;
       --messages-may-move) MESSAGES_FLAG="--messages-may-move"; shift ;;
       --resume) RESUME=1; shift ;;
+      --rerun-from) RERUN_FROM="${2:-}"; shift 2 ;;
       --accept) ACCEPT+=("${2:-}"); shift 2 ;;
       --doctrine-may-fail) DOCTRINE_MAY_FAIL+=("${2:-}"); shift 2 ;;
       *) refuse "unknown argument: $1" ;;
     esac
   done
   [ -n "$S" ] || refuse "--scratch has no default: name this release's directory"
+  [ -z "$RERUN_FROM" ] || [ "$RESUME" = 1 ] || refuse "--rerun-from goes with --resume: a fresh run runs every step"
   case "$LANE_JOBS" in ''|*[!0-9]*) refuse "--lane-jobs takes a number" ;; esac
 }
 
@@ -117,7 +121,8 @@ step() {
     resolve "$@"
     return 0
   fi
-  if [ "$RESUME" = 1 ] && already_ok "$phase" "$name"; then echo "== skip [$phase] $name (recorded ok)"; return 0; fi
+  [ -n "$RERUN_FROM" ] && [ "$name" = "$RERUN_FROM" ] && RERUN_REACHED=1
+  if [ "$RESUME" = 1 ] && [ "$RERUN_REACHED" = 0 ] && already_ok "$phase" "$name"; then echo "== skip [$phase] $name (recorded ok)"; return 0; fi
   [ -f "$S/guard.halt" ] && stop "the guard halted the chain before $name ($S/guard.halt)"
   local log="$S/step_$name.log" start end rc status line reason
   start=$(date +%s)
@@ -192,9 +197,11 @@ PY
 }
 
 pipeline_lane() {
-  # $1 phase, $2 step, $3 profile. The lane is the ceremony's long step: its own cap, a lower start level.
-  ROOM_PCT=60 step "$1" "$2" 'PIPELINE-LANE: files=[0-9]+ .*timeout=0 crash=0' 16384 14400 -- \
-    env PGEN_PIPELINE_PROFILE="$3" PGEN_PARSE_PROBE_BIN="$LANE_PROBE" PGEN_PIPELINE_TIMEOUT_S=600 PGEN_PIPELINE_JOBS="$LANE_JOBS" bash stimuli/run_pipeline_lane.sh all
+  # $1 phase, $2 step, $3 profile. The lane is the ceremony's long step: its own cap, and the policy's start level (1.0.14's
+  # first run started lanes at 60 % and the sv_2023 lane waited 9 h 43 min at 62-89 % Memory Used, then ran in 767 s).
+  # The library's expansion tool is the debug one this ceremony builds: the one beside the release probe is not rebuilt.
+  step "$1" "$2" 'PIPELINE-LANE: files=[0-9]+ .*timeout=0 crash=0' 16384 14400 -- \
+    env PGEN_PIPELINE_PROFILE="$3" PGEN_PARSE_PROBE_BIN="$LANE_PROBE" PGEN_PIPELINE_AST_PIPELINE="$DEBUG_PIPELINE" PGEN_PIPELINE_TIMEOUT_S=600 PGEN_PIPELINE_JOBS="$LANE_JOBS" bash stimuli/run_pipeline_lane.sh all
 }
 
 phase_build() {
@@ -213,6 +220,8 @@ phase_tests() {
 
 phase_family() {
   local prof pa
+  # Before the gates: the family's book gate holds the book's grammar reference to the grammar (1.0.14's first run stopped here).
+  step family grammar_reference 'grammar-reference:' 0 0 -- bash scripts/report_grammar_reference.sh systemverilog_preprocessor --write
   step family bank 'SVPP-CORPUS-CENSUS-BANK: .*failures=0' 12288 7200 -- python3 "$CENSUS" --bank --probe "$RELEASE_PROBE"
   for prof in default sv_2023 verilog_2005; do
     pa=(); [ "$prof" != default ] && pa=(--profile "$prof")
@@ -298,7 +307,6 @@ phase_final() {
   step final cert_restamp 'restamped' 0 0 -- bash scripts/check_grammar_certification.sh --restamp
   step final status_check_all 'report_family_status: OK' 0 0 -- bash scripts/report_family_status.sh --check-all
   step final cert_check 'grammar-certification: OK' 0 0 -- bash scripts/report_grammar_certification.sh --check docs/book/src/grammar-certification-status.md
-  step final grammar_reference 'grammar-reference:' 0 0 -- bash scripts/report_grammar_reference.sh systemverilog_preprocessor --write
   step final svpp_book_html '' 0 0 -- mdbook build docs/systemverilog_preprocessor_parser_book
   step final svpp_book_gate '✅' 0 0 -- make -C rust SHELL=/bin/bash systemverilog_preprocessor_parser_book_gate
   step final sv_book_html '' 0 0 -- mdbook build docs/systemverilog_parser_book
@@ -349,6 +357,9 @@ cmd_run() {
     printf '%s\n' "$stamp" > "$S/steps.source_stamp"
     printf 'lane_jobs\t%s\nlane_probe\t%s\n' "$LANE_JOBS" "$LANE_PROBE" > "$S/steps.parameters"
   fi
+  if [ -n "$RERUN_FROM" ]; then
+    ( DRY=1; all_phases ) | awk '{print $2}' | grep -qx -- "$RERUN_FROM" || refuse "--rerun-from $RERUN_FROM: no step has that name (\`steps\` lists them)"
+  fi
   rm -f "$S/ceremony.stopped" "$S/guard.halt"
   export CARGO_BUILD_JOBS=2
   all_phases
@@ -390,6 +401,10 @@ self_test() {
   out=$(bash "$SELF" run --scratch "$base/release" --previous "$base/release" 2>&1); rc=$?; check "--previous equal to --scratch REFUSES" 2 "same directory"
   out=$(bash "$SELF" run --scratch "$base/s" --previous "$base/release" 2>&1); rc=$?; check "run with no prep REFUSES" 2 "run prep first"
   out=$(bash "$SELF" steps --scratch "$base/s" --previous "$base/release" 2>&1); rc=$?; check "every step's script and make target resolves" 0 "unresolved=0"
+  case "$(printf '%s\n' "$out" | grep -nE ' (grammar_reference|fam_systemverilog_preprocessor_parser_book_gate) ' | sed -E 's/^[0-9]+: *[a-z]+ +([a-z_]+).*/\1/' | tr '\n' ';')" in
+    'grammar_reference;fam_systemverilog_preprocessor_parser_book_gate;') pass=$((pass + 1)); echo "  PASS  the grammar reference is derived before the gate that reads it" ;;
+    *) fail=$((fail + 1)); echo "  FAIL  the book gate does not follow the grammar reference" ;;
+  esac
   mkdir -p "$base/s"
   out=$(bash "$SELF" _selftest_steps --scratch "$base/s" 2>&1); rc=$?; check "a verdict line that is absent stops the chain" 1 "CEREMONY-STOPPED: second"
   case "$(cut -f2,6 "$base/s/steps.tsv" | tr '\t\n' '=;')" in
@@ -399,6 +414,9 @@ self_test() {
   out=$(bash "$SELF" _selftest_steps --scratch "$base/s" --resume 2>&1); rc=$?; check "a resume skips a recorded step and stops at the RED one again" 1 "skip [demo] first"
   out=$(bash "$SELF" _selftest_steps --scratch "$base/s" --resume --accept "second=the reason" 2>&1); rc=$?; check "--accept passes the named step" 0 "accepted: the reason"
   grep -q 'accepted: the reason' "$base/s/steps.tsv" && { pass=$((pass + 1)); echo "  PASS  the reason is kept in steps.tsv"; } || { fail=$((fail + 1)); echo "  FAIL  no accepted row"; }
+  out=$(bash "$SELF" _selftest_steps --scratch "$base/s" --resume --rerun-from first --accept "second=the reason" 2>&1); rc=$?
+  case "$out" in *"skip [demo] first"*) rc=9 ;; esac; check "--rerun-from runs a recorded step again" 0 "[demo] first"
+  out=$(bash "$SELF" _selftest_steps --scratch "$base/s" --rerun-from first 2>&1); rc=$?; check "--rerun-from without --resume REFUSES" 2 "goes with --resume"
   printf 'x' > "$base/s/steps.source_stamp"; : > "$base/s/before_release_probe"; chmod +x "$base/s/before_release_probe"; mkdir -p "$base/s/before_dumps"; : > "$base/s/before_dumps/MANIFEST.tsv"
   out=$(bash "$SELF" run --scratch "$base/s" --previous "$base/release" --resume 2>&1); rc=$?; check "a resume on moved source REFUSES" 2 "the source moved"
   out=$(bash "$SELF" run --scratch "$base/s" --previous "$base/release" 2>&1); rc=$?; check "a run into a used directory REFUSES" 2 "not a fresh directory"

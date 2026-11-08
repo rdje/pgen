@@ -40,6 +40,7 @@ pub mod expander;
 pub mod keyword_versions;
 pub mod preprocessing_service;
 pub mod preprocessor;
+pub mod standard_citations;
 
 use preprocessor::{
     ConditionalExprPolicy, ConditionalSymbolPolicy, Expander, IncludePathPolicy, MacroRedefinitionPolicy,

@@ -21,6 +21,15 @@ The main SystemVerilog parser's changelog index is long because its return-annot
 
 This book is **live** and tracks current main HEAD. The schema entries below mirror the "Schema Versioning" table in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state. The newest release (`1.0.6`, `SVPP-0003`) is schema-neutral — it shares schema `4` with `1.0.5` (no new schema row), recorded as the `1.0.6` addendum to the schema-`4` entry; `1.0.5` was the release that bumped the AST-dump schema to `4`.
 
+### Release 1.0.14 — a message cites the standard the reader asked for (schema `8`, unchanged)
+
+Landed 2026-11-07 (leaves `SV-CORPUS-GRAD.13c.2v.26`, `.27`, `.29`; ledger `SVPP-0026`, `SVPP-0027`).
+
+- **Release:** parser release `1.0.14`, contract `1.0.14`. AST-dump schema `8`. No verdict or tree moved; the text of some refusals did.
+- **A string continued past a backslash that never closes** now reads `string_unterminated`, not the catch-all `line_not_derived`. For example, `x "a\` then `b` on the next line. See [the refusals](rules-top-level.md#family-refusals-release-1012-citations-1013).
+- **The expansion stage's own messages read the profile's standard**, from one table of 39 rules with a cell per standard. An undefined macro under `verilog_2005` now cites IEEE 1364-2005 §19.3.1, where it cited IEEE 1800-2017 §22.5.1. See [the service page](preprocessing-service.md).
+- **Citations corrected:** the protected envelope (§34.2 in both 1800 editions and §28.1 in 1364-2005, not §34.3) and the text-macro box (Syntax 19-2, not 19-1).
+
 ### Release 1.0.13 — a refusal's clause cites every standard it is live under (schema `8`, unchanged)
 
 Landed 2026-11-07 (PGEN-SV-CORPUS-GRAD-0480, leaf `SV-CORPUS-GRAD.13c.2v.25`; ledger `SVPP-0025`).
@@ -29,7 +38,7 @@ Landed 2026-11-07 (PGEN-SV-CORPUS-GRAD-0480, leaf `SV-CORPUS-GRAD.13c.2v.25`; le
 - **Under `verilog_2005` a clause names IEEE 1364-2005.** 23 clauses named only IEEE 1800. See [the refusals](rules-top-level.md#family-refusals-release-1012-citations-1013).
 - **Five citations corrected:** `undef_malformed` (Syntax 22-4), `parenthesized_condition` (1364-2005 Syntax 19-5), `string_unterminated` (a sentence 1800-2023 does not hold), `begin_keywords_edition` (a box with no standard), `condition_malformed` (`ifdef_condition`, only 1800-2023's).
 - **Checked:** the `refusal_citations` tests read each clause against the three standards' text in this repository.
-- **A gap this work found, ordered fixed (`SV-CORPUS-GRAD.13c.2v.27`).** A string that continues past a backslash and never closes is named `line_not_derived`, where `string_unterminated` is the clause it breaks. See [the refusals](rules-top-level.md#family-refusals-release-1012-citations-1013).
+- **A gap this work found, closed in `1.0.14` (`SV-CORPUS-GRAD.13c.2v.27`).** A string that continues past a backslash and never closes was named `line_not_derived`, where `string_unterminated` is the clause it breaks.
 
 ### Release 1.0.12 — a refused input names its clause, a usage's actuals continue where the edition allows, the generator stops writing what its parser refuses (schema `8`, unchanged)
 

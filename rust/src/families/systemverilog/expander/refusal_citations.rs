@@ -11,15 +11,8 @@ use std::path::PathBuf;
 
 use regex::Regex;
 
-/// The three standards the grammar's profiles read.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Standard {
-    V2005,
-    Sv2017,
-    Sv2023,
-}
-
-const EVERY_STANDARD: [Standard; 3] = [Standard::V2005, Standard::Sv2017, Standard::Sv2023];
+use super::super::preprocessing_service::{preprocess_str, Engine, MemoryFileProvider, PreprocessContext};
+use super::super::standard_citations::{Rule, Standard};
 
 impl Standard {
     fn text_dir(self) -> PathBuf {
@@ -233,7 +226,7 @@ fn quotations(clause: &str) -> Vec<(usize, String)> {
 }
 
 fn audit_citations() -> Vec<String> {
-    let texts: BTreeMap<Standard, StandardText> = EVERY_STANDARD.iter().map(|s| (*s, read_standard(*s))).collect();
+    let texts: BTreeMap<Standard, StandardText> = Standard::ALL.iter().map(|s| (*s, read_standard(*s))).collect();
     let mut breaches = Vec::new();
     for rule in refusal_rules() {
         let mut last_sv = Vec::new();
@@ -283,7 +276,7 @@ fn audit_citations() -> Vec<String> {
 
 #[test]
 fn syntax_table_matches_the_captions() {
-    for standard in EVERY_STANDARD {
+    for standard in Standard::ALL {
         let text = read_standard(standard);
         for (owner, number, section, phrase) in SYNTAX_BOXES {
             if owner != standard {
@@ -322,7 +315,7 @@ fn a_clause_live_under_verilog_2005_cites_1364_2005() {
 /// The answer a consumer reads under `verilog_2005`, one row per clause.
 #[test]
 fn verilog_2005_reads_its_own_section_in_each_refusal() {
-    let rows: [(&str, &str, &str); 23] = [
+    let rows: [(&str, &str, &str); 25] = [
         ("`ifdef (A)\n`endif\n", "parenthesized_condition", "IEEE 1364-2005 §19.4 Syntax 19-5"),
         ("`ifdef 9\n`endif\n", "condition_malformed", "IEEE 1364-2005 §19.4 Syntax 19-5"),
         ("`define 9\n", "define_malformed", "IEEE 1364-2005 §19.3.1"),
@@ -345,9 +338,10 @@ fn verilog_2005_reads_its_own_section_in_each_refusal() {
         ("`ifdef A\n`else\n`else\n`endif\n", "conditional_second_else", "IEEE 1364-2005 §19.4 Syntax 19-5"),
         ("`ifdef A\n`elsif 9\n`endif\n", "elsif_malformed", "IEEE 1364-2005 §19.4 Syntax 19-5"),
         ("`ifdef A\n` \n`endif\n", "conditional_end_expected", "IEEE 1364-2005 §19.4 Syntax 19-5"),
-        // A string that continues past a backslash and never closes: the corpus's one reading of the catch-all
-        // (`t_display_qqq.v`). `.13c.2v.27` owns naming it `string_unterminated`; this row moves with that fix.
-        ("x \"a\\\nb\n", "line_not_derived", "IEEE 1364-2005 clause 19"),
+        // A string that continues past a backslash and never closes (`t_display_qqq.v`, `.13c.2v.27`).
+        ("x \"a\\\nb\n", "string_unterminated", "IEEE 1364-2005 §3.6"),
+        ("`endif\n", "conditional_orphan", "IEEE 1364-2005 §19.4 Syntax 19-5"),
+        ("`ifdef A\nlogic a;\n", "conditional_unterminated", "IEEE 1364-2005 §19.4 Syntax 19-5"),
     ];
     for (text, code, citation) in rows {
         let verdict = crate::parser_registry::parse_sample_with_profile("systemverilog_preprocessor", text, Some("verilog_2005"));
@@ -356,5 +350,278 @@ fn verilog_2005_reads_its_own_section_in_each_refusal() {
             .unwrap_or_else(|| panic!("{text:?}: no clause"));
         assert_eq!(answer.code, code, "{text:?}");
         assert!(answer.clause.contains(citation), "{code}: {:?} does not name {citation:?}", answer.clause);
+    }
+}
+
+// ── The preprocessor's own messages (`.13c.2v.26`): the table in `standard_citations` ───────────────────────────────
+
+/// A sentence a cell quotes, with the standard that governs it: the last `IEEE` tag before it. A one-word quotation is a
+/// filename or a production's terminal, not a sentence.
+fn quoted_stretches(cell: &str) -> Vec<(Standard, String)> {
+    let mut out = Vec::new();
+    let mut quotes = cell.match_indices('"');
+    while let (Some((open, _)), Some((close, _))) = (quotes.next(), quotes.next()) {
+        let body = &cell[open + 1..close];
+        if body.split_whitespace().count() < 2 || body.contains(['{', '|']) || body.contains("::=") {
+            continue;
+        }
+        let before = &cell[..open];
+        let governing = [("IEEE 1364-2005", Standard::V2005), ("IEEE 1800-2017", Standard::Sv2017), ("IEEE 1800-2023", Standard::Sv2023)]
+            .iter()
+            .filter_map(|(tag, standard)| before.rfind(tag).map(|at| (at, *standard)))
+            .max_by_key(|(at, _)| *at)
+            .map(|(_, standard)| standard)
+            .unwrap_or_else(|| panic!("{cell:?}: the quotation {body:?} follows no standard"));
+        for stretch in body.split('…') {
+            if !stretch.trim().is_empty() {
+                out.push((governing, collapse(stretch)));
+            }
+        }
+    }
+    out
+}
+
+/// Where a cell names a standard other than the one it is read under, and why it may.
+const NAMES_ANOTHER_STANDARD: [(Rule, Standard, Standard); 3] = [
+    // 1800 says only "the matching `end_keywords"; the rule that a pair must match is 1364-2005's sentence.
+    (Rule::EndKeywordsUnpaired, Standard::Sv2017, Standard::V2005),
+    (Rule::EndKeywordsUnpaired, Standard::Sv2023, Standard::V2005),
+    // The reading a reader under sv_2017 can ask for instead.
+    (Rule::BlockCommentInMacroText, Standard::Sv2017, Standard::Sv2023),
+];
+
+#[test]
+fn each_cell_of_the_table_says_what_its_standard_says() {
+    let texts: BTreeMap<Standard, StandardText> = Standard::ALL.iter().map(|s| (*s, read_standard(*s))).collect();
+    let mut breaches = Vec::new();
+    for rule in Rule::ALL {
+        for standard in Standard::ALL {
+            let cell = rule.cite(standard);
+            let mut last_sv = Vec::new();
+            for citation in citations_in(cell, &mut last_sv) {
+                if citation.standards.is_empty() {
+                    breaches.push(format!("{rule:?}/{standard:?}: {:?} is cited with no standard", (&citation.section, &citation.syntax)));
+                }
+                for cited in &citation.standards {
+                    let text = &texts[cited];
+                    if !citation.section.is_empty() && !text.headings.contains(&citation.section) {
+                        breaches.push(format!("{rule:?}/{standard:?}: {cited:?} has no heading {}", citation.section));
+                    }
+                    if let Some(number) = &citation.syntax {
+                        match SYNTAX_BOXES.iter().find(|(s, n, _, _)| s == cited && n == number) {
+                            None => breaches.push(format!("{rule:?}/{standard:?}: {cited:?} has no syntax box {number} in this table")),
+                            Some((_, _, section, _)) if !citation.section.is_empty() && section != &citation.section => breaches
+                                .push(format!("{rule:?}/{standard:?}: {cited:?} sets syntax box {number} in {section}, the cell cites {}", citation.section)),
+                            Some(_) => {}
+                        }
+                    }
+                }
+            }
+            for (governing, sentence) in quoted_stretches(cell) {
+                if !texts[&governing].prose.contains(&sentence) {
+                    breaches.push(format!("{rule:?}/{standard:?}: {governing:?} does not hold the sentence {sentence:?}"));
+                }
+            }
+        }
+    }
+    assert!(breaches.is_empty(), "{} table breaches:\n{}", breaches.len(), breaches.join("\n"));
+}
+
+#[test]
+fn a_cell_names_its_own_standard_and_another_only_to_say_how_they_differ() {
+    let mut breaches = Vec::new();
+    for rule in Rule::ALL {
+        for standard in Standard::ALL {
+            let mut last_sv = Vec::new();
+            let named: BTreeSet<Standard> =
+                citations_in(rule.cite(standard), &mut last_sv).iter().flat_map(|c| c.standards.clone()).collect();
+            if !named.contains(&standard) {
+                breaches.push(format!("{rule:?}: the {standard:?} cell does not name {standard:?}"));
+            }
+            for other in named {
+                if other != standard && !NAMES_ANOTHER_STANDARD.contains(&(rule, standard, other)) {
+                    breaches.push(format!("{rule:?}: the {standard:?} cell names {other:?}"));
+                }
+            }
+        }
+    }
+    assert!(breaches.is_empty(), "{}", breaches.join("\n"));
+}
+
+/// A Rust source's string literals outside comments, by line, stopping at its test module.
+fn production_literals(source: &str) -> Vec<(usize, String)> {
+    let end = source.find("#[cfg(test)]\nmod ").unwrap_or(source.len());
+    let bytes = source[..end].as_bytes();
+    let (mut at, mut line, mut out) = (0usize, 1usize, Vec::new());
+    while at < bytes.len() {
+        match bytes[at] {
+            b'\n' => {
+                line += 1;
+                at += 1;
+            }
+            b'/' if bytes.get(at + 1) == Some(&b'/') => {
+                while at < bytes.len() && bytes[at] != b'\n' {
+                    at += 1;
+                }
+            }
+            b'/' if bytes.get(at + 1) == Some(&b'*') => {
+                let mut depth = 1;
+                at += 2;
+                while at < bytes.len() && depth > 0 {
+                    if bytes[at..].starts_with(b"/*") {
+                        depth += 1;
+                        at += 2;
+                    } else if bytes[at..].starts_with(b"*/") {
+                        depth -= 1;
+                        at += 2;
+                    } else {
+                        line += usize::from(bytes[at] == b'\n');
+                        at += 1;
+                    }
+                }
+            }
+            b'r' if at == 0 || !(bytes[at - 1].is_ascii_alphanumeric() || bytes[at - 1] == b'_') => {
+                let hashes = bytes[at + 1..].iter().take_while(|b| **b == b'#').count();
+                if bytes.get(at + 1 + hashes) == Some(&b'"') {
+                    let close = format!("\"{}", "#".repeat(hashes));
+                    let start = at + 2 + hashes;
+                    let stop = source[start..end].find(&close).map_or(end, |found| start + found);
+                    out.push((line, source[start..stop].to_string()));
+                    line += source[start..stop].matches('\n').count();
+                    at = stop + close.len();
+                } else {
+                    at += 1;
+                }
+            }
+            b'"' => {
+                let start = at + 1;
+                let mut stop = start;
+                while stop < bytes.len() && bytes[stop] != b'"' {
+                    stop += if bytes[stop] == b'\\' { 2 } else { 1 };
+                }
+                out.push((line, source[start..stop].to_string()));
+                line += source[start..stop].matches('\n').count();
+                at = stop + 1;
+            }
+            // A character literal, which may be `'"'`. A lifetime has no closing quote and falls through.
+            b'\'' if bytes.get(at + 1) == Some(&b'\\') => at += 4,
+            b'\'' if bytes.get(at + 2) == Some(&b'\'') => at += 3,
+            _ => at += 1,
+        }
+    }
+    out
+}
+
+/// A reader's message cites through the table, so a citation written anywhere else is a breach. The list is what remains and
+/// why; the reader switch deletes its one row.
+#[test]
+fn no_production_message_cites_a_standard_from_outside_the_table() {
+    const STATES_A_FACT: [&str; 1] = ["expander=stage reads an unknown profile as IEEE 1800-2017"];
+    let citing = Regex::new(r"IEEE 1[38]|§\d|Syntax \d+-\d+|clause \d+").expect("regex");
+    let family = repo_root().join("rust/src/families/systemverilog");
+    let mut breaches = Vec::new();
+    for file in ["preprocessor.rs", "preprocessing_service.rs", "mod.rs", "expander/mod.rs", "expander/tree.rs", "expander/conditions.rs", "expander/fragments.rs", "expander/harness.rs"] {
+        let source = std::fs::read_to_string(family.join(file)).expect("a source of the family");
+        for (line, literal) in production_literals(&source) {
+            if citing.is_match(&literal) && !STATES_A_FACT.iter().any(|fact| literal.contains(fact)) {
+                breaches.push(format!("{file}:{line}: {}", literal.chars().take(120).collect::<String>()));
+            }
+        }
+    }
+    assert!(breaches.is_empty(), "{} citations outside standard_citations:\n{}", breaches.len(), breaches.join("\n"));
+}
+
+#[test]
+fn the_literal_reader_finds_a_citation_and_skips_a_comment_and_a_test_module() {
+    let source = "// \"IEEE 1800-2017\" in a comment\nfn f<'a>(c: char) -> &'a str { if c == '\"' { \"IEEE 1364-2005 §19\" } else { r#\"§22\"# } }\n#[cfg(test)]\nmod tests { const X: &str = \"§5\"; }\n";
+    let found = production_literals(source);
+    assert_eq!(found, vec![(2, "IEEE 1364-2005 §19".to_string()), (2, "§22".to_string())]);
+}
+
+fn context(engine: Engine, profile: &str) -> PreprocessContext {
+    PreprocessContext { profile: Some(profile.to_string()), engine, ..PreprocessContext::default() }
+        .with_file_provider(std::sync::Arc::new(MemoryFileProvider::new()))
+}
+
+const PROFILES: [(&str, Standard); 4] = [
+    ("verilog_2005", Standard::V2005),
+    ("sv_2017", Standard::Sv2017),
+    ("sv_2023", Standard::Sv2023),
+    ("sv_2023_tolerant", Standard::Sv2023),
+];
+
+/// The answer a consumer reads, one row per rule a refusal can be reached by: the input, the rule, whether the tree reader
+/// answers through the same rule (where the grammar refuses the line first, the answer is the grammar's clause), and the
+/// standards it is live under.
+#[test]
+fn a_refusal_reads_the_standard_it_was_asked_for() {
+    const EVERY: &[Standard] = &Standard::ALL;
+    const NOT_2023: &[Standard] = &[Standard::V2005, Standard::Sv2017];
+    let rows: [(&str, Rule, bool, &[Standard]); 16] = [
+        ("`end_keywords\n", Rule::EndKeywordsUnpaired, true, EVERY),
+        ("`define A(x) x\nlogic a = `A;\n", Rule::MacroCallParentheses, true, EVERY),
+        ("`not_defined\nlogic a;\n", Rule::UndefinedMacro, true, EVERY),
+        ("x `\" y\n", Rule::MacroTokenOutsideMacroText, false, EVERY),
+        ("x ` y\n", Rule::BacktickWithoutName, false, EVERY),
+        ("`define A(x) x\nlogic a = `A(\"open\n", Rule::StringInActuals, false, EVERY),
+        ("`define A(x) x\nlogic a = `A((1\n", Rule::PairInActuals, false, EVERY),
+        ("`define include 1\n", Rule::DirectiveAsMacroName, false, EVERY),
+        ("`define A \"open\n", Rule::MacroTextSplitAcrossString, false, EVERY),
+        ("`define A() x\n", Rule::EmptyFormalList, true, EVERY),
+        ("`define A(x /*c*/) x\n", Rule::CommentInFormalList, true, EVERY),
+        ("`include frump\n", Rule::IncludeOperand, true, EVERY),
+        ("`define A `A\nlogic a = `A;\n", Rule::RecursiveMacro, true, EVERY),
+        ("`define A(x) x\nlogic a = `A(1, 2);\n", Rule::TooManyActuals, true, EVERY),
+        ("`define A(x, y) x\nlogic a = `A(1);\n", Rule::TooFewActuals, true, EVERY),
+        ("`define A /* open\nlogic a;\n", Rule::BlockCommentInMacroText, true, NOT_2023),
+    ];
+    let mut breaches = Vec::new();
+    for (text, rule, tree_too, live) in rows {
+        for (profile, standard) in PROFILES {
+            if !live.contains(&standard) {
+                continue;
+            }
+            let engines: &[Engine] = if tree_too { &[Engine::Stage, Engine::Tree] } else { &[Engine::Stage] };
+            for engine in engines {
+                let expected = rule.cite(standard);
+                match preprocess_str("t.sv", text, &context(*engine, profile)) {
+                    Ok(_) => breaches.push(format!("{rule:?} {profile} {engine:?}: {text:?} was not refused")),
+                    Err(refused) => {
+                        if !refused.message.contains(expected) {
+                            breaches.push(format!("{rule:?} {profile} {engine:?}: {:?} does not read {expected:?}", refused.message));
+                        }
+                        if standard == Standard::V2005 && refused.message.contains("1800") {
+                            breaches.push(format!("{rule:?} {profile} {engine:?}: {:?} names IEEE 1800", refused.message));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(breaches.is_empty(), "{} breaches:\n{}", breaches.len(), breaches.join("\n"));
+}
+
+/// `` `pragma protect `` has no `verilog_2005` difference to speak of but its section: §28.1, not §34.2.
+#[test]
+fn an_unclosed_protected_envelope_reads_its_own_section() {
+    for (profile, standard) in PROFILES {
+        for engine in [Engine::Stage, Engine::Tree] {
+            let refused = preprocess_str("t.sv", "`pragma protect begin_protected\nlogic a;\n", &context(engine, profile))
+                .expect_err("an envelope left open is refused");
+            assert!(refused.message.contains(Rule::ProtectedEnvelopeUnclosed.cite(standard)), "{profile} {engine:?}: {}", refused.message);
+        }
+    }
+}
+
+/// A warning is read the same way, and the specifiers it lists are that standard's.
+#[test]
+fn an_unknown_keywords_specifier_lists_the_specifiers_of_the_standard_asked_for() {
+    for (profile, standard) in PROFILES {
+        let output = preprocess_str("t.sv", "`begin_keywords \"1364-2010\"\nlogic a;\n`end_keywords\n", &context(Engine::Stage, profile))
+            .expect("a warning, not a refusal");
+        let found = output.diagnostics.iter().find(|d| d.code == "W_SVPP_UNKNOWN_KEYWORDS_VERSION").expect("the specifier is reported");
+        assert!(found.detail.contains(Rule::BeginKeywordsUnknownSpecifier.cite(standard)), "{profile}: {}", found.detail);
+        assert_eq!(found.detail.contains("1800-2017"), standard != Standard::V2005, "{profile}: {}", found.detail);
+        assert_eq!(found.detail.contains("1800-2023"), standard == Standard::Sv2023, "{profile}: {}", found.detail);
     }
 }

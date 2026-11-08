@@ -952,6 +952,8 @@ the numbers). A build profile cannot change a verdict; the deadline was widened 
 slower probe could not manufacture a `timeout` (the slowest non-timeout row of the release reading
 was 5.75 s), and the identity block of the tracked report names the debug binary.
 
+Since svpp `1.0.14` (2026-11-08) the three readings use the release probe again. The release build now completes under the repository's guard (1,664 s, a 10,731 MB peak), and the release's re-key compared the release-probe readings with the debug-probe ones: every verdict of the 3 × 16,336 rows identical (`REKEY-MOVERS: VERDICTS-IDENTICAL`). A debug rebuild no longer moves a published reading.
+
 Two thirds of the residue was one fact when that reading was taken: the base class of a `class …
 extends` lives in another file of the compilation unit (a package the row `import`s, or a sibling
 `.sv`), and the parser's store gate refuses a base it has not seen declared — the strict reading

@@ -1015,7 +1015,7 @@ refused_argument_taking_keyword := kw_ifdef | kw_ifndef | kw_elsif | kw_define |
 @refusal: { code: "parenthesized_condition", clause: "a parenthesized condition is IEEE 1800-2023 §22.6 syntax (Syntax 22-5: `ifdef_condition ::= text_macro_identifier | ( ifdef_expression )`); under this profile the condition is a text_macro_identifier (IEEE 1800-2017 §22.6 Syntax 22-5; IEEE 1364-2005 §19.4 Syntax 19-5)" }
 refused_parenthesized_condition := (kw_ifdef | kw_ifndef | kw_elsif) inline_trivia /\(/
 
-@refusal: { code: "conditional_orphan", clause: "without matching `ifdef/`ifndef" }
+@refusal: { code: "conditional_orphan", clause: "without matching `ifdef/`ifndef — IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5; IEEE 1364-2005 §19.4 Syntax 19-5" }
 refused_orphan_conditional := kw_elsif | kw_else | kw_endif
 
 @refusal: { code: "condition_malformed", clause: "IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5, IEEE 1364-2005 §19.4 Syntax 19-5: the condition does not derive this line" }
@@ -1074,7 +1074,7 @@ refused_block_comment_open := /[^\r\n\/"]*/ /\/\*(?:[^*]|\*+[^*\/])*\**\z/
 refused_triple_string_open := /[^\r\n\/"]*/ /"""(?:[^"]|"[^"]|""[^"])*"?"?\z/
 
 @refusal: { code: "string_unterminated", clause: "an unterminated string literal — IEEE 1800-2017 / 1800-2023 §5.9: a string \"shall be contained in a single line unless the newline character is immediately preceded by a \\ (backslash)\"; §22.6: what the compiler ignores \"shall still follow the SystemVerilog lexical conventions\"; IEEE 1364-2005 §3.6: a string is \"contained on a single line\"; §19.4: what the compiler ignores \"shall still follow the Verilog HDL lexical conventions\"" }
-refused_string_open := text_lexeme* /"(?:[^"\\\r\n]|\\[^\r\n])*/ line_end
+refused_string_open := text_lexeme* /"(?:[^"\\\r\n]|\\(?:\r?\n|[^\r\n]))*\\?/ line_end
 
 @refusal: { code: "include_mid_line", clause: "IEEE 1800-2017 / 1800-2023 §22.4, IEEE 1364-2005 §19.5: \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
 refused_mid_line_include := text_run kw_include
@@ -1098,7 +1098,7 @@ refused_conditional_reason := refused_conditional_eof
                             | refused_lexical
                             | /[^\r\n]+/
 
-@refusal: { code: "conditional_unterminated", clause: "unterminated conditional block" }
+@refusal: { code: "conditional_unterminated", clause: "unterminated conditional block — IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5; IEEE 1364-2005 §19.4 Syntax 19-5" }
 refused_conditional_eof := inline_trivia end_of_input
 
 @refusal: { code: "conditional_second_else", clause: "a conditional has one `else, and it comes last (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5, IEEE 1364-2005 §19.4 Syntax 19-5)" }

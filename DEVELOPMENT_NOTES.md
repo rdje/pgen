@@ -1,5 +1,12 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-08 — svpp `1.0.14` (`PGEN-SV-CORPUS-GRAD-0484`): what a first real run is for
+
+- **The driver's first real run found two of my defects, as it was meant to.** A step order that only mattered when the grammar moved, and a library step that degraded silently on a probe it had never seen. The old chains would have kept going past both. Stopping on the printed verdict is what made them visible.
+- **A fallback that is silent is a lie with good intentions.** `pipeline_library.py` read a usage error as a refused unit and carried on. Its readings looked plausible until the re-key compared the tables. A tool should tell "I could not run" from "the input was refused".
+- **I said nothing recorded why the lanes used the debug probe. The book did.** I searched the scripts and not the books, which is backwards for a project whose books are its record.
+- **A safety margin I invented cost almost ten hours.** The room level of 60 % had no rule behind it. The policy already said where the line is.
+
 ## 2026-11-07 — `PGEN-SV-CORPUS-GRAD-0481`: a baseline proves what it is
 
 - **Testing the old comparator showed more than the bug I came for.** Given no file it printed `IDENTICAL` and exited 0. I had read that line after each of three releases. A comparison's output has to say how much it compared. Promoted to `docs/knowledge/a-baseline-has-no-default-it-proves-what-it-is.md`.

@@ -112,6 +112,8 @@ def cmd_estimate(root):
     print(f"CEREMONY-ESTIMATE: the last run, {last['release']}, took {clock(last['whole_s'])} whole at lane_jobs={last['lane_jobs']} "
           f"on the {last['lane_probe'].split('/')[2] if '/' in last['lane_probe'] else last['lane_probe']} probe; of that the re-key "
           f"{clock(last['rekey_s'])}. Quote the whole, and name the host's load: the table is a record of runs, not a promise.")
+    if last["note"]:
+        print(f"  what {last['release']}'s whole holds: {last['note']}")
     for row in rows:
         print(f"  {row['release']:8s} whole {clock(row['whole_s']):>11s}  re-key {clock(row['rekey_s']):>11s}  lane_jobs={row['lane_jobs']}")
     return 0

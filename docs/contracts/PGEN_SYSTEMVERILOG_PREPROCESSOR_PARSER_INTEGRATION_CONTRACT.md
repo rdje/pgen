@@ -5,9 +5,9 @@ Define the current downstream integration contract for PGEN's `systemverilog_pre
 
 ## Contract Identity
 - Contract version:
-  - `1.0.13`
+  - `1.0.14`
 - Parser release version:
-  - `1.0.13`
+  - `1.0.14`
 - systemverilog_preprocessor AST-dump schema version:
   - `8` (first release `1.0.11`; **the carrier holds the bytes it dropped, the file's end belongs to the grammar, a macro default closes where §22.5.1 says** — `SV-CORPUS-GRAD.13c.2v.22`, ledger `SVPP-0017` – `SVPP-0021`; see the Release 1.0.11 highlights). Previous: `7` (first release `1.0.9`; **per-edition profiles, lexed passthrough text, directives anywhere on a line, a conditional group's unparsable line recorded, and five corrected trees** — `SV-CORPUS-GRAD.13c.2v.8` – `.14`, ledger `SVPP-0010` – `SVPP-0014`; see [Editions and Profiles](#editions-and-profiles-release-109) and the schema-`7` row). Schema `6` (first release `1.0.8`) derived every IEEE 1800 clause-22 directive.
 - Annotation count:
@@ -25,7 +25,7 @@ Define the current downstream integration contract for PGEN's `systemverilog_pre
 
 The systemverilog_preprocessor parser carries two version axes:
 
-1. **Parser release version** (`1.0.13`). Tracks the parser library's release identity.
+1. **Parser release version** (`1.0.14`). Tracks the parser library's release identity.
 2. **AST-dump schema version** (`8`). Tracks the AST output shape. Schema `8` (first release `1.0.11`) carries what the tree dropped and adds the default groups (see the schema-`8` row). Schema `7` (first release `1.0.9`) adds the per-edition profiles and corrects five trees (see the schema-`7` row). Schema `6` (first release `1.0.8`) derives every clause-22 directive and corrects three trees (see the schema-`6` row). Schema `5` (first release `1.0.7`) is the `SVPP-0004` macro-default balanced-parentheses correction. Schema `4` (first release `1.0.5`) annotated `condition_text -> $text`; release `1.0.6` kept schema `4`. Schema `3` spanned releases `1.0.3`–`1.0.4`.
 
 | Schema version | First parser release | Notable changes |
@@ -201,6 +201,17 @@ The systemverilog_preprocessor parser carries two version axes:
 - **Consumer impact:** breaking ONLY for consumers that relied on the two buggy shapes (empty-formals
   body-text for default-on-last-formal; flat `lparen`/`rparen` atoms in paren-bearing defaults) —
   hence schema `4 → 5`. All other inputs are byte-identical.
+
+## Release 1.0.14 / Contract 1.0.14 Highlights — a message cites the standard the reader asked for, and a string continued past a backslash is named as what it is (`SV-CORPUS-GRAD.13c.2v.26`, `.27`, ledger `SVPP-0026`, `SVPP-0027`)
+
+Landed 2026-11-07. No schema change, no verdict moved. The text of some refusals changed, so match a refusal's `kind` and `code`, not its words.
+
+- **The grammar: `string_unterminated` now follows a continuation.** A string that continues past a backslash and never closes (`x "a\` then `b`) read the catch-all `line_not_derived`. It now reads `string_unterminated`. The corpus's one such row is `t_display_qqq.v` under `sv_2017`, a triple-quoted string that 1800-2017 reads as an open plain string. No row of the corpus's four profiles reads the catch-all any more.
+- **The grammar: `conditional_orphan` and `conditional_unterminated` cite the conditional boxes** (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5; IEEE 1364-2005 §19.4 Syntax 19-5).
+- **The expansion stage's own messages read the profile's standard.** They cited IEEE 1800-2017 under every profile. They now go through one table of 39 rules with a cell per standard (`standard_citations`), so `verilog_2005` reads 1364-2005 and `sv_2023` reads 1800-2023.
+- **Citations corrected:** the protected envelope is §34.2 in both 1800 editions and §28.1 in 1364-2005, not §34.3. The text-macro box is Syntax 19-2, not Syntax 19-1. A sentence IEEE 1800-2023 no longer holds ("predefined macro names") is no longer quoted under it.
+- **Under `verilog_2005` a macro-string or paste token is no longer said to be "outside macro text".** IEEE 1364-2005 has those tokens nowhere, so the message says that.
+- **What holds this.** `refusal_citations` reads each cell against the standards' text in this repository, and it refuses a production message of this family that cites a standard from outside the table.
 
 ## Release 1.0.13 / Contract 1.0.13 Highlights — a refusal's clause cites every standard it is live under, and what it says is checked against those standards (`SV-CORPUS-GRAD.13c.2v.25`, ledger `SVPP-0025`)
 
@@ -1169,7 +1180,7 @@ Where this prose and the inventory disagree, the inventory wins.
 
 ## Known Gaps
 
-One, ordered fixed (`SV-CORPUS-GRAD.13c.2v.27`): a string that continues past a backslash and never closes (`x "a\` then `b`) is named `line_not_derived`, the catch-all, where `string_unterminated` is the clause it breaks. The verdict is right, and the clause it gets is true but less specific. The corpus holds one such file.
+None. The clause gap of release `1.0.13`, a string continued past a backslash read by the catch-all, closed in `1.0.14` (`SV-CORPUS-GRAD.13c.2v.27`, ledger `SVPP-0027`). The corpus holds one such file.
 
 The citation gap of release `1.0.12` closed in `1.0.13` (`SV-CORPUS-GRAD.13c.2v.25`, ledger `SVPP-0025`). The two of release `1.0.9`, a usage's actuals continued inside a directive parameter and a block comment crossing a line inside them, closed in `1.0.12` (`SV-CORPUS-GRAD.13c.2v.17`, ledger `SVPP-0023`).
 

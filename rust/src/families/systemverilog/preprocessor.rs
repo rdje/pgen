@@ -9,6 +9,7 @@
 //! - conditional-compilation flow (`ifdef/`ifndef/`elsif/`else/`endif),
 //! - source mapping metadata from expanded output back to originating file/line.
 
+use super::standard_citations::{Rule, Standard};
 use super::keyword_versions::{
     KeywordVersion, profile_admits_specifier, region_within_profile, version_for_profile,
     words_to_escape,
@@ -58,7 +59,7 @@ pub enum RefusalKind {
     UndefinedConditionalSymbol,
     /// A conditional group still open at the end of the file.
     UnterminatedConditional,
-    /// `E_SVPP_UNTERMINATED_PROTECTED_ENVELOPE` (§34.3).
+    /// `E_SVPP_UNTERMINATED_PROTECTED_ENVELOPE` (§34.2).
     UnterminatedProtectedEnvelope,
     /// An `` `end_keywords `` that closes no open region (§22.14).
     KeywordsRegion,
@@ -554,10 +555,19 @@ struct ConditionalFrame {
     branch_taken: bool,
 }
 
+/// What the macro engine reads from the configuration at every expansion. One value because every expansion function
+/// passes it down unchanged; [`Standard`] is here because a refusal met deep in an expansion cites the profile's standard.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct ExpansionSettings {
+    pub(super) plain_strings: PlainStringSubstitutionPolicy,
+    pub(super) standard: Standard,
+}
+
 pub(super) struct PreprocessorState {
     /// `SVPP-EXPANSION.9.2`: where the unit's files and every `` `include `` come from.
     pub(super) provider: Arc<dyn FileProvider>,
     pub(super) config: SvPreprocessorConfig,
+    pub(super) expansion: ExpansionSettings,
     pub(super) macros: HashMap<String, MacroDefinition>,
     pub(super) output: String,
     pub(super) source_map: Vec<SourceMapEntry>,
@@ -627,9 +637,14 @@ impl PreprocessorState {
                 },
             );
         }
+        let expansion = ExpansionSettings {
+            plain_strings: config.plain_string_substitution,
+            standard: Standard::of_profile(config.parse_profile.as_deref()),
+        };
         Self {
             provider,
             config,
+            expansion,
             macros,
             output: String::new(),
             source_map: Vec::new(),
@@ -783,6 +798,7 @@ impl PreprocessorState {
         }
         let profile_name = self.config.parse_profile.clone();
         let profile = version_for_profile(profile_name.as_deref());
+        let standard = self.expansion.standard;
 
         let bytes = text.as_bytes();
         let mut idx = 0usize;
@@ -888,11 +904,10 @@ impl PreprocessorState {
                             // a directive and ACCEPTED verilator t_preproc_kwd_bad.v)
                             None => refuse!(
                                 RefusalKind::KeywordsRegion, Some(file.as_path()), Some(line);
-                                "`end_keywords closes no open `begin_keywords region at {}:{} — IEEE 1364-2005 \
-                                 §19.11: \"Each `begin_keywords directive must be paired with an `end_keywords \
-                                 directive\"; IEEE 1800-2017 §22.14 speaks of \"the matching `end_keywords directive\"",
+                                "`end_keywords closes no open `begin_keywords region at {}:{} — {}",
                                 file.display(),
-                                line
+                                line,
+                                Rule::EndKeywordsUnpaired.cite(standard)
                             ),
                         }
                         unreserved = open
@@ -909,10 +924,10 @@ impl PreprocessorState {
                             line,
                             "`begin_keywords is not followed by a quoted version_specifier"
                                 .to_string(),
-                            "IEEE 1800-2017 §22.14 Syntax 22-10: keywords_directive ::= \
-                             `begin_keywords \"version_specifier\"; no region is opened and the \
-                             parser refuses the directive itself"
-                                .to_string(),
+                            format!(
+                                "{}; no region is opened and the parser refuses the directive itself",
+                                Rule::BeginKeywordsNotQuoted.cite(standard)
+                            ),
                         ));
                         continue;
                     };
@@ -940,13 +955,13 @@ impl PreprocessorState {
                             line,
                             format!("unrecognized `begin_keywords version_specifier \"{specifier}\""),
                             format!(
-                                "IEEE 1800-2017 §22.14: \"It shall be an error if an implementation \
-                                 does not recognize the version_specifier used with the \
-                                 `begin_keywords directive\"; no region is opened and the parser \
-                                 refuses the directive. The specifiers this standard defines are {}",
+                                "{}; no region is opened and the parser refuses the directive. The specifiers \
+                                 this standard defines are {}",
+                                Rule::BeginKeywordsUnknownSpecifier.cite(standard),
                                 KeywordVersion::ALL
                                     .iter()
                                     .map(|version| version.specifier())
+                                    .filter(|specifier| profile_admits_specifier(profile_name.as_deref(), specifier))
                                     .collect::<Vec<_>>()
                                     .join(", ")
                             ),
@@ -963,9 +978,8 @@ impl PreprocessorState {
                                  own edition defines"
                             ),
                             format!(
-                                "IEEE 1800-2017 §22.14 Syntax 22-10 enumerates the specifiers per \
-                                 edition; the region is applied here and the parser refuses the \
-                                 directive under profile {}",
+                                "{}; the region is applied here and the parser refuses the directive under profile {}",
+                                Rule::BeginKeywordsNotInEdition.cite(standard),
                                 profile_name.as_deref().unwrap_or("<none>")
                             ),
                         ));
@@ -979,10 +993,11 @@ impl PreprocessorState {
                                 "version_specifier \"{specifier}\" reserves identifiers the parse \
                                  profile does not"
                             ),
-                            "this stage can unreserve a keyword (§5.6.1: an escaped identifier is \
-                             not interpreted as a keyword) but cannot reserve a non-keyword, so the \
-                             region is applied only in the direction text can express"
-                                .to_string(),
+                            format!(
+                                "this stage can unreserve a keyword ({}) but cannot reserve a non-keyword, so the \
+                                 region is applied only in the direction text can express",
+                                Rule::EscapedWordIsNoKeyword.cite(standard)
+                            ),
                         ));
                     }
                     open.push((region, 0));
@@ -1132,13 +1147,16 @@ impl PreprocessorState {
                 let macro_string_token = matches!(next, Some(b'"') | Some(b'`'))
                     || (next == Some(b'\\') && text[i + 1..].starts_with("\\`\""));
                 if macro_string_token {
+                    // 1364-2005 has these tokens nowhere, so "outside macro text" would imply it has them inside.
+                    let place = if self.expansion.standard == Standard::V2005 { "" } else { " outside macro text" };
                     refuse!(
                         RefusalKind::UnresolvedBacktick, Some(file.as_path()), Some(line);
-                        "a macro-string or paste token (`\", `\\`\", ``) outside macro text at {}:{} — IEEE \
-                         1800-2017 §22.5.1 gives these tokens meaning only within the text of a `define; \
-                         here they are no token of the language",
+                        "a macro-string or paste token (`\", `\\`\", ``){} at {}:{} — {}; here they are \
+                         no token of the language",
+                        place,
                         file.display(),
-                        line
+                        line,
+                        Rule::MacroTokenOutsideMacroText.cite(self.expansion.standard)
                     );
                 }
                 // A usage names its macro by a simple identifier or an escaped one (§22.5.1 Syntax 22-2
@@ -1156,13 +1174,11 @@ impl PreprocessorState {
                             let detail = self.unclosed_usage_detail(e);
                             refuse!(
                                 RefusalKind::UnresolvedBacktick, Some(file.as_path()), Some(line);
-                                "the function-like macro `{} is used without a complete argument list at {}:{} — IEEE \
-                                 1800-2017 §22.5.1: \"For a macro with arguments, the parentheses are always required in \
-                                 the macro call, even if all the arguments have defaults\" (Syntax 22-3: the closing \
-                                 parenthesis is part of the usage){}",
+                                "the function-like macro `{} is used without a complete argument list at {}:{} — {}{}",
                                 name,
                                 file.display(),
                                 line,
+                                Rule::MacroCallParentheses.cite(self.expansion.standard),
                                 detail
                             )
                         }
@@ -1175,14 +1191,11 @@ impl PreprocessorState {
                         ),
                         None => refuse!(
                             RefusalKind::UndefinedMacro, Some(file.as_path()), Some(line);
-                            "`{} is neither a defined macro nor a compiler directive at {}:{} — IEEE 1800-2017 \
-                             §22.5.1 gives a text-macro usage its meaning by substitution (\"Once a text macro name \
-                             has been defined, it can be used anywhere in the compilation unit where it is defined\"); \
-                             no definition in the compilation unit or its context, no substitution (a vendor's own \
-                             directive is refused here too: clause 22 lists the standard's)",
+                            "`{} is neither a defined macro nor a compiler directive at {}:{} — {}",
                             name,
                             file.display(),
-                            line
+                            line,
+                            Rule::UndefinedMacro.cite(self.expansion.standard)
                         ),
                     }
                 }
@@ -1201,12 +1214,11 @@ impl PreprocessorState {
                 };
                 refuse!(
                     RefusalKind::UnresolvedBacktick, Some(file.as_path()), Some(line);
-                    "a backtick that begins no compiler directive and no text-macro usage at {}:{} — IEEE 1800-2017 \
-                     §22.2 (\"All compiler directives are preceded by the (`) character\") and §22.5.1 Syntax 22-3 \
-                     (`text_macro_usage ::= `text_macro_identifier …`) give the character meaning only before a \
-                     name; before {} it is no token of the language",
+                    "a backtick that begins no compiler directive and no text-macro usage at {}:{} — {}; before {} it \
+                     is no token of the language",
                     file.display(),
                     line,
+                    Rule::BacktickWithoutName.cite(self.expansion.standard),
                     what
                 );
             }
@@ -1240,32 +1252,32 @@ impl PreprocessorState {
         let cause = match scan_macro_invocation_arg_list(text, j) {
             ArgListScan::Closed { .. } | ArgListScan::Unclosed(UnclosedArgList::NoList) => return String::new(),
             ArgListScan::Unclosed(UnclosedArgList::OpenString { at }) => format!(
-                "the string literal opened at {} is not closed before the end of the input (§22.5.1: a `)` \
-                 inside double quotes delimits nothing)",
-                place(at)
+                "the string literal opened at {} is not closed before the end of the input ({})",
+                place(at),
+                Rule::StringInActuals.cite(self.expansion.standard)
             ),
             ArgListScan::Unclosed(UnclosedArgList::OpenBlockComment { at }) => format!(
                 "the block comment opened at {} is not closed before the end of the input",
                 place(at)
             ),
             ArgListScan::Unclosed(UnclosedArgList::OpenPair { open, at }) => format!(
-                "the `{}` opened at {} is not closed before the end of the input (§22.5.1: a `)` inside a \
-                 matched pair delimits nothing)",
+                "the `{}` opened at {} is not closed before the end of the input ({})",
                 open as char,
-                place(at)
+                place(at),
+                Rule::PairInActuals.cite(self.expansion.standard)
             ),
             ArgListScan::Unclosed(UnclosedArgList::EscapedIdentifierHoldsDelimiter { start, end }) => {
                 let ident = &text[start..end];
                 let split = ident.find(|c: char| c == ')' || c == ',').unwrap_or(ident.len());
                 let (head, tail) = ident.split_at(split);
                 format!(
-                    "the escaped identifier `{ident}` at {} runs from its backslash to white space (IEEE 1800-2023 \
-                     §5.6.1: \"Escaped identifiers shall start with the backslash character (\\) and end with white \
-                     space\"; 1800-2017 §5.6.1 the same) and the `{}` inside it is the identifier's, not the list's \
-                     (§22.5.1: \"… outside matched pairs of … double quotes, or an escaped identifier\"); white space \
-                     ends the identifier — write `{head} {tail}`, and the actual is `{head}`",
+                    "the escaped identifier `{ident}` at {} runs from its backslash to white space ({}) and the `{}` \
+                     inside it is the identifier's, not the list's ({}); white space ends the identifier — write \
+                     `{head} {tail}`, and the actual is `{head}`",
                     place(start),
-                    &tail[..tail.len().min(1)]
+                    Rule::EscapedIdentifierEnds.cite(self.expansion.standard),
+                    &tail[..tail.len().min(1)],
+                    Rule::EscapedIdentifierInActuals.cite(self.expansion.standard)
                 )
             }
             ArgListScan::Unclosed(UnclosedArgList::EndOfInput) => {
@@ -1515,12 +1527,10 @@ pub(super) fn preprocess_file_internal(
         let chain = chain.into_iter().rev().collect::<Vec<_>>().join(" -> ");
         refuse!(
             RefusalKind::IncludeNesting, Some(path), None;
-            "include nesting deeper than {} levels while entering '{}' (IEEE 1800-2017 §22.4: \"The number \
-             of nesting levels for include files shall be finite. Implementations may limit the maximum \
-             number of levels to which include files can be nested, but the limit shall be at least 15\"); \
-             the chain's last steps: {} -> {}",
+            "include nesting deeper than {} levels while entering '{}' ({}); the chain's last steps: {} -> {}",
             state.config.max_include_depth,
             path.display(),
+            Rule::IncludeNesting.cite(state.expansion.standard),
             chain,
             path.display()
         );
@@ -1813,13 +1823,8 @@ fn preprocess_text_internal(
                 if active && !lrm_2023 && define_leaves_block_comment_open(&raw_line) {
                     refuse!(
                         RefusalKind::DefineMalformed, Some(file_path), Some(line_no);
-                        "invalid `define directive at {}:{}: a block comment opened in the macro text is \
-                         not closed before the text ends (IEEE 1800-2017 §22.5.1: the first newline not \
-                         preceded by a backslash ends the macro text, and the text \"shall not be split \
-                         across\" a comment; IEEE 1800-2023 §22.5.1 lets a block comment carry the text \
-                         across its newlines — that reading is selected by --profile sv_2023)",
-                        file_path.display(),
-                        line_no
+                        "{}",
+                        block_comment_in_macro_text_message(file_path, line_no, state.expansion.standard)
                     );
                 }
             }
@@ -1843,7 +1848,7 @@ fn preprocess_text_internal(
                     exp_line,
                     &mut Vec::new(),
                     None,
-                    state.config.plain_string_substitution,
+                    state.expansion,
                 )?;
                 state.push_event(
                     PreprocessorEventKind::PassthroughLine,
@@ -1902,7 +1907,7 @@ fn preprocess_text_internal(
                         exp_line,
                         &mut Vec::new(),
                         None,
-                        state.config.plain_string_substitution,
+                        state.expansion,
                     )?)
                 } else {
                     None
@@ -2008,13 +2013,13 @@ fn preprocess_text_internal(
                                 exp_line,
                                 &mut Vec::new(),
                                 None,
-                                state.config.plain_string_substitution,
+                                state.expansion,
                             )?)
                         } else {
                             None
                         };
                         let rest: &str = expanded_rest.as_deref().unwrap_or(rest);
-                        let (include_token, is_angle) = parse_include_directive(rest)
+                        let (include_token, is_angle) = parse_include_directive(rest, state.expansion.standard)
                             .with_context(|| {
                                 RefusalSite::new(
                                     RefusalKind::IncludeMalformed,
@@ -2180,9 +2185,10 @@ fn preprocess_text_internal(
                     pending_tail = remainder_as_pending(remainder);
                     let frame = conditionals.last_mut().with_context(|| {
                         format!(
-                            "`elsif without matching `ifdef/`ifndef at {}:{}",
+                            "`elsif without matching `ifdef/`ifndef at {}:{} — {}",
                             file_path.display(),
-                            line_no
+                            line_no,
+                            Rule::ConditionalOrphan.cite(state.expansion.standard)
                         )
                     })?;
                     let cond = evaluate_elsif_expression(expr, state, file_path, line_no)?;
@@ -2206,9 +2212,10 @@ fn preprocess_text_internal(
                     pending_tail = remainder_as_pending(rest);
                     let frame = conditionals.last_mut().with_context(|| {
                         format!(
-                            "`else without matching `ifdef/`ifndef at {}:{}",
+                            "`else without matching `ifdef/`ifndef at {}:{} — {}",
                             file_path.display(),
-                            line_no
+                            line_no,
+                            Rule::ConditionalOrphan.cite(state.expansion.standard)
                         )
                     })?;
                     if frame.branch_taken {
@@ -2229,9 +2236,10 @@ fn preprocess_text_internal(
                     pending_tail = remainder_as_pending(rest);
                     conditionals.pop().with_context(|| {
                         format!(
-                            "`endif without matching `ifdef/`ifndef at {}:{}",
+                            "`endif without matching `ifdef/`ifndef at {}:{} — {}",
                             file_path.display(),
-                            line_no
+                            line_no,
+                            Rule::ConditionalOrphan.cite(state.expansion.standard)
                         )
                     })?;
                     state.push_event(
@@ -2254,7 +2262,7 @@ fn preprocess_text_internal(
                             exp_line,
                             &mut Vec::new(),
                             None,
-                            state.config.plain_string_substitution,
+                            state.expansion,
                         )?;
                         state.push_event(
                             PreprocessorEventKind::PassthroughLine,
@@ -2332,7 +2340,7 @@ fn preprocess_text_internal(
                             exp_line,
                             &mut Vec::new(),
                             None,
-                            state.config.plain_string_substitution,
+                            state.expansion,
                         )?;
                         state.push_event(
                             PreprocessorEventKind::PassthroughLine,
@@ -2382,7 +2390,7 @@ fn preprocess_text_internal(
                 exp_line,
                 &mut Vec::new(),
                 None,
-                state.config.plain_string_substitution,
+                state.expansion,
             )?;
             state.push_event(
                 PreprocessorEventKind::PassthroughLine,
@@ -2420,18 +2428,17 @@ fn preprocess_text_internal(
     if protected_depth > 0 {
         refuse!(
             RefusalKind::UnterminatedProtectedEnvelope, Some(file_path), None;
-            "E_SVPP_UNTERMINATED_PROTECTED_ENVELOPE in {}: a `pragma protect begin_protected has no \
-             matching end_protected — IEEE 1800-2017 §34.3: \"The end_protected pragma expression … \
-             shall be associated with the most recent begin_protected that has not already been closed\"",
-            file_path.display()
+            "{}",
+            unterminated_protected_envelope_message(file_path, state.expansion.standard)
         );
     }
 
     if !conditionals.is_empty() {
         refuse!(
             RefusalKind::UnterminatedConditional, Some(file_path), None;
-            "unterminated conditional block in '{}'",
-            file_path.display()
+            "unterminated conditional block in '{}' — {}",
+            file_path.display(),
+            Rule::ConditionalUnterminated.cite(state.expansion.standard)
         );
     }
     Ok(())
@@ -2880,6 +2887,23 @@ fn parse_identifier_token(input: &str) -> Option<(&str, &str)> {
     Some((&input[..end], &input[end..]))
 }
 
+pub(super) fn block_comment_in_macro_text_message(file: &Path, line: usize, standard: Standard) -> String {
+    format!(
+        "invalid `define directive at {}:{}: a block comment opened in the macro text is not closed before the text ends ({})",
+        file.display(),
+        line,
+        Rule::BlockCommentInMacroText.cite(standard)
+    )
+}
+
+pub(super) fn unterminated_protected_envelope_message(file: &Path, standard: Standard) -> String {
+    format!(
+        "E_SVPP_UNTERMINATED_PROTECTED_ENVELOPE in {}: a `pragma protect begin_protected has no matching end_protected — {}",
+        file.display(),
+        Rule::ProtectedEnvelopeUnclosed.cite(standard)
+    )
+}
+
 /// `SVPP-EXPANSION.5`(p): does the parse profile name the IEEE 1800-2023 edition (`sv_2023`, and the
 /// opt-in profile built on it)? Three sentences of 1800-2023 have no counterpart in 1800-2017:
 /// §22.2 "Macro expansion shall occur within a compiler directive"; §22.5.1 "If a one-line comment or
@@ -3031,7 +3055,7 @@ pub(super) fn expand_directive_argument(
         exp_line,
         &mut Vec::new(),
         None,
-        state.config.plain_string_substitution,
+        state.expansion,
     )
 }
 
@@ -3136,25 +3160,24 @@ pub(super) fn parse_define_directive(
     lrm_2023: bool,
     version: KeywordVersion,
 ) -> Result<(String, MacroDefinition)> {
+    let standard = Standard::of_version(version);
     let trimmed = input.trim_end_matches(['\r', '\n']);
     let (name, rest_after_name) = parse_macro_name_token(trimmed.trim_start())
         .with_context(|| "missing macro name in `define")?;
     if is_compiler_directive_name(name, version) {
         refuse!(RefusalKind::DefineMalformed, None, None; 
-            "the macro name '{}' is a compiler directive — IEEE 1800-2017 §22.5.1: \"All compiler directives shall \
-             be considered predefined macro names; it shall be illegal to redefine a compiler directive as a macro \
-             name\" (IEEE 1364-2005 §19.3.1: \"Text macro names may not be the same as compiler directive keywords\")",
-            name
+            "the macro name '{}' is a compiler directive — {}",
+            name,
+            Rule::DirectiveAsMacroName.cite(standard)
         );
     }
     if rest_after_name.starts_with('(') {
-        let (params, after) = parse_macro_parameter_list(rest_after_name)
+        let (params, after) = parse_macro_parameter_list(rest_after_name, standard)
             .with_context(|| "invalid macro parameter list")?;
         if macro_text_leaves_string_open(after) {
             refuse!(RefusalKind::DefineMalformed, None, None; 
-                "the macro text is split across a string literal — IEEE 1800-2017 §22.5.1: \"The text specified for \
-                 macro text shall not be split across the following lexical tokens: … String literals\" (the \
-                 standard's own illegal example is `define first_half \"start of string)"
+                "the macro text is split across a string literal — {}",
+                Rule::MacroTextSplitAcrossString.cite(standard)
             );
         }
         let text = macro_text_for_edition(after.trim_start(), lrm_2023);
@@ -3169,9 +3192,8 @@ pub(super) fn parse_define_directive(
     } else {
         if macro_text_leaves_string_open(rest_after_name) {
             refuse!(RefusalKind::DefineMalformed, None, None; 
-                "the macro text is split across a string literal — IEEE 1800-2017 §22.5.1: \"The text specified for \
-                 macro text shall not be split across the following lexical tokens: … String literals\" (the \
-                 standard's own illegal example is `define first_half \"start of string)"
+                "the macro text is split across a string literal — {}",
+                Rule::MacroTextSplitAcrossString.cite(standard)
             );
         }
         Ok((
@@ -3336,7 +3358,7 @@ fn append_inline_conditional_payload(indent: &str, payload: &str, out: &mut Vec<
     out.push(format!("{indent}{trimmed}"));
 }
 
-fn parse_macro_parameter_list(input: &str) -> Result<(Vec<MacroParameter>, &str)> {
+fn parse_macro_parameter_list(input: &str, standard: Standard) -> Result<(Vec<MacroParameter>, &str)> {
     if !input.starts_with('(') {
         refuse!(RefusalKind::DefineMalformed, None, None; "macro parameter list must start with '('");
     }
@@ -3357,9 +3379,8 @@ fn parse_macro_parameter_list(input: &str) -> Result<(Vec<MacroParameter>, &str)
     // refuse it alike (`.9.3`(d) part 2: the tree's clause pass runs this reader over the line the grammar rejects).
     if param_segment.trim().is_empty() {
         refuse!(RefusalKind::DefineMalformed, None, None;
-            "an empty formal argument list `()` — IEEE 1800-2017 / 1800-2023 §22.5.1 Syntax 22-2: \
-             `list_of_formal_arguments ::= formal_argument {{ , formal_argument }}` admits no empty list (IEEE \
-             1364-2005 §19.3.1 Syntax 19-1 the same); a macro without formals is defined without the parentheses"
+            "an empty formal argument list `()` — {}; a macro without formals is defined without the parentheses",
+            Rule::EmptyFormalList.cite(standard)
         );
     }
     let mut params = Vec::new();
@@ -3375,7 +3396,7 @@ fn parse_macro_parameter_list(input: &str) -> Result<(Vec<MacroParameter>, &str)
         // standard writes "white space or a comment" where it admits one (§22.4). The verdict is unchanged
         // (these two shapes were refused before, as an "invalid token" / "invalid trailing text").
         if t.starts_with("//") || t.starts_with("/*") {
-            refuse!(RefusalKind::DefineMalformed, None, None; "{}", formal_list_comment_refusal(t));
+            refuse!(RefusalKind::DefineMalformed, None, None; "{}", formal_list_comment_refusal(t, standard));
         }
         let (name, trailing) = parse_identifier_token(t)
             .with_context(|| format!("invalid macro parameter token '{}'", t))?;
@@ -3385,7 +3406,7 @@ fn parse_macro_parameter_list(input: &str) -> Result<(Vec<MacroParameter>, &str)
         } else if let Some(rest) = trailing.strip_prefix('=') {
             Some(rest.trim().to_string())
         } else if trailing.starts_with("//") || trailing.starts_with("/*") {
-            refuse!(RefusalKind::DefineMalformed, None, None; "{}", formal_list_comment_refusal(trailing));
+            refuse!(RefusalKind::DefineMalformed, None, None; "{}", formal_list_comment_refusal(trailing, standard));
         } else {
             refuse!(RefusalKind::DefineMalformed, None, None; "invalid trailing text in macro parameter '{}'", t);
         };
@@ -3398,17 +3419,15 @@ fn parse_macro_parameter_list(input: &str) -> Result<(Vec<MacroParameter>, &str)
 }
 
 /// `SVPP-EXPANSION.5`(o): the refusal of a comment inside a macro formal argument list, naming the clause.
-fn formal_list_comment_refusal(at: &str) -> String {
+fn formal_list_comment_refusal(at: &str, standard: Standard) -> String {
     format!(
-        "a comment inside a macro formal argument list is not admitted (IEEE 1800-2017 / 1800-2023 \
-         §22.5.1: the formal argument names are \"separated by commas and optionally white space\"; §5.3: \
-         white space is spaces, tabs, newlines and formfeeds, and the standard writes \"white space or a \
-         comment\" where it admits one, §22.4); got '{}'",
+        "a comment inside a macro formal argument list is not admitted ({}); got '{}'",
+        Rule::CommentInFormalList.cite(standard),
         at.lines().next().unwrap_or(at).trim_end()
     )
 }
 
-pub(super) fn parse_include_directive(input: &str) -> Result<(&str, bool)> {
+pub(super) fn parse_include_directive(input: &str, standard: Standard) -> Result<(&str, bool)> {
     let trimmed = input.trim();
     if let Some(rest) = trimmed.strip_prefix('"') {
         let quote_end = rest
@@ -3434,9 +3453,9 @@ pub(super) fn parse_include_directive(input: &str) -> Result<(&str, bool)> {
         // caller expands such a macro first (`SVPP-EXPANSION.5`(m)), so text reaching this arm is neither
         // form: an unquoted name, an undefined macro, or a macro whose text is not a filename.
         refuse!(RefusalKind::IncludeMalformed, None, None; 
-            "include path must be quoted or angle-bracketed (IEEE 1800-2017 §22.4 Syntax 22-1: \
-             `include \"filename\" | `include <filename>; §22.5.1: a macro after `include must expand \
-             to one of the two); got '{}'",
+            "include path must be {} ({}); got '{}'",
+            if standard == Standard::V2005 { "quoted" } else { "quoted or angle-bracketed" },
+            Rule::IncludeOperand.cite(standard),
             trimmed.trim_end_matches(['\r', '\n'])
         );
     }
@@ -3543,7 +3562,7 @@ pub(super) fn expand_macros_in_text(
     line: usize,
     expanding: &mut Vec<String>,
     user_mask: Option<&[bool]>,
-    plain_strings: PlainStringSubstitutionPolicy,
+    settings: ExpansionSettings,
 ) -> Result<String> {
     if depth > 16 {
         return Ok(text.to_string());
@@ -3665,7 +3684,7 @@ pub(super) fn expand_macros_in_text(
                         line,
                         expanding,
                         user_mask,
-                        plain_strings,
+                        settings,
                     )?;
                     out.push_str(&rendered);
                     if any_expanded {
@@ -3747,7 +3766,7 @@ pub(super) fn expand_macros_in_text(
                 line,
                 expanding,
                 user_mask,
-                plain_strings,
+                settings,
             )?;
             if operand_expanded {
                 expanded_any = true;
@@ -3782,14 +3801,13 @@ pub(super) fn expand_macros_in_text(
                 .join(" -> ");
             refuse!(
                 RefusalKind::RecursiveMacro, Some(file), Some(line);
-                "E_SVPP_RECURSIVE_MACRO at {}:{}: macro '{}' expands to a usage of itself ({} -> `{}) \
-                 — IEEE 1800-2017 §22.5.1: \"It shall be an error for a macro to expand directly or \
-                 indirectly to text containing another usage of itself\"",
+                "E_SVPP_RECURSIVE_MACRO at {}:{}: macro '{}' expands to a usage of itself ({} -> `{}) — {}",
                 file.display(),
                 line,
                 name,
                 chain,
-                name
+                name,
+                Rule::RecursiveMacro.cite(settings.standard)
             );
         }
 
@@ -3841,7 +3859,7 @@ pub(super) fn expand_macros_in_text(
                 line,
                 name,
                 stack,
-                plain_strings,
+                settings,
             );
             stack.pop();
             let expanded = expanded?;
@@ -3864,7 +3882,7 @@ pub(super) fn expand_macros_in_text(
             };
             stack.push(name.to_string());
             let expanded =
-                expand_object_macro(def, macros, depth + 1, file, line, stack, plain_strings);
+                expand_object_macro(def, macros, depth + 1, file, line, stack, settings);
             stack.pop();
             let expanded = expanded?;
             events.push(PreprocessorEvent {
@@ -3897,7 +3915,7 @@ pub(super) fn expand_macros_in_text(
             line,
             expanding,
             second_mask,
-            plain_strings,
+            settings,
         )
     } else {
         Ok(out)
@@ -3922,7 +3940,7 @@ fn expand_usage_at(
     line: usize,
     expanding: &mut Vec<String>,
     user_mask: Option<&[bool]>,
-    plain_strings: PlainStringSubstitutionPolicy,
+    settings: ExpansionSettings,
 ) -> Result<Option<(String, usize)>> {
     let bytes = text.as_bytes();
     let n_start = at + 1;
@@ -3968,7 +3986,7 @@ fn expand_usage_at(
         line,
         expanding,
         sub_mask,
-        plain_strings,
+        settings,
     )?;
     Ok(Some((expansion, end)))
 }
@@ -4015,7 +4033,7 @@ fn render_macro_string_region(
     line: usize,
     expanding: &mut Vec<String>,
     user_mask: Option<&[bool]>,
-    plain_strings: PlainStringSubstitutionPolicy,
+    settings: ExpansionSettings,
 ) -> Result<(String, bool)> {
     let bytes = text.as_bytes();
     let mut out = String::from("\"");
@@ -4042,7 +4060,7 @@ fn render_macro_string_region(
                 line,
                 expanding,
                 user_mask,
-                plain_strings,
+                settings,
             )? {
                 Some((expansion, end)) if end <= close => {
                     out.push_str(&expansion);
@@ -4101,7 +4119,7 @@ fn join_paste_chain(
     line: usize,
     expanding: &mut Vec<String>,
     user_mask: Option<&[bool]>,
-    plain_strings: PlainStringSubstitutionPolicy,
+    settings: ExpansionSettings,
 ) -> Result<(String, usize, bool)> {
     let bytes = text.as_bytes();
     let mut j = start;
@@ -4126,7 +4144,7 @@ fn join_paste_chain(
                     line,
                     expanding,
                     user_mask,
-                    plain_strings,
+                    settings,
                 )? {
                     Some((expansion, op_end)) => {
                         suffix.push_str(&expansion);
@@ -4583,7 +4601,7 @@ fn expand_object_macro(
     file: &Path,
     line: usize,
     expanding: &mut Vec<String>,
-    plain_strings: PlainStringSubstitutionPolicy,
+    settings: ExpansionSettings,
 ) -> Result<String> {
     expand_macros_in_text(
         &definition.body,
@@ -4594,7 +4612,7 @@ fn expand_object_macro(
         line,
         expanding,
         Some(&[]),
-        plain_strings,
+        settings,
     )
 }
 
@@ -4610,7 +4628,7 @@ fn expand_function_macro(
     line: usize,
     name: &str,
     expanding: &mut Vec<String>,
-    plain_strings: PlainStringSubstitutionPolicy,
+    settings: ExpansionSettings,
 ) -> Result<String> {
     // `SVPP-EXPANSION.5`(g): a MISSING actual (the list is shorter than the formals) for a formal
     // WITHOUT a default is an error — IEEE 1800-2017 §22.5.1's own example:
@@ -4640,14 +4658,13 @@ fn expand_function_macro(
     if args.len() > params.len() {
         refuse!(
             RefusalKind::ExtraMacroArgument, Some(file), Some(line);
-            "E_SVPP_EXTRA_MACRO_ARGUMENT at {}:{}: `{} invoked with {} arguments for {} formals — IEEE \
-             1800-2017 §22.5.1: it shall be an error to specify more actual arguments than the number of \
-             formal arguments",
+            "E_SVPP_EXTRA_MACRO_ARGUMENT at {}:{}: `{} invoked with {} arguments for {} formals — {}",
             file.display(),
             line,
             name,
             args.len(),
-            params.len()
+            params.len(),
+            Rule::TooManyActuals.cite(settings.standard)
         );
     }
     if args.len() < params.len() {
@@ -4656,13 +4673,14 @@ fn expand_function_macro(
                 refuse!(
                     RefusalKind::MissingMacroArgument, Some(file), Some(line);
                     "E_SVPP_MISSING_MACRO_ARGUMENT at {}:{}: `{} invoked with {} of {} arguments and formal \
-                     '{}' has no default — IEEE 1800-2017 §22.5.1: \"ILLEGAL: … omitted, no default\"",
+                     '{}' has no default — {}",
                     file.display(),
                     line,
                     name,
                     args.len(),
                     params.len(),
-                    param.name
+                    param.name,
+                    Rule::TooFewActuals.cite(settings.standard)
                 );
             }
         }
@@ -4695,7 +4713,7 @@ fn expand_function_macro(
         binding_masks.insert(param.name.as_str(), mask);
     }
     let (substituted, mask) =
-        substitute_function_macro_body(&definition.body, &bindings, &binding_masks, plain_strings);
+        substitute_function_macro_body(&definition.body, &bindings, &binding_masks, settings.plain_strings);
     expand_macros_in_text(
         &substituted,
         macros,
@@ -4705,7 +4723,7 @@ fn expand_function_macro(
         line,
         expanding,
         Some(&mask),
-        plain_strings,
+        settings,
     )
 }
 
@@ -5390,7 +5408,10 @@ mod tests {
             1,
             "uvm_field_begin",
             &mut Vec::new(),
-            PlainStringSubstitutionPolicy::Standard,
+            super::ExpansionSettings {
+                plain_strings: PlainStringSubstitutionPolicy::Standard,
+                standard: super::Standard::Sv2017,
+            },
         )
         .expect("expand");
         assert!(
@@ -7044,7 +7065,7 @@ module m;\n  `FIELD_BEGIN(ID,UVM_ALL_ON)\nendmodule\n",
     fn an_empty_formal_list_is_refused_by_syntax_22_2() {
         // `SVPP-EXPANSION.5`(ab): verilator t_timing_split.v:20 `` `define foo8() \ `` and sv2v
         // test/error/macro_args_empty.sv — Syntax 22-2's `list_of_formal_arguments` has one formal
-        // at least (1364-2005 Syntax 19-1 the same); the stage accepted both forms before this.
+        // at least (1364-2005 Syntax 19-2 the same); the stage accepted both forms before this.
         for (name, text) in [
             ("svpp_empty_formals_one_line", "`define foo8() 8\nwire [`foo8():0] w;\n"),
             ("svpp_empty_formals_continued", "`define foo8() \\\n  8\nwire [`foo8():0] w;\n"),
@@ -7455,7 +7476,8 @@ module m;\n  `FIELD_BEGIN(ID,UVM_ALL_ON)\nendmodule\n",
                 .expect_err("macro text split across a string literal must be refused");
             let text = format!("{err:#}");
             assert!(text.contains("invalid `define directive"), "{text}");
-            assert!(text.contains("split across a string literal") && text.contains("22.5.1"), "{text}");
+            let section = if profile == Some("verilog_2005") { "IEEE 1364-2005 §19.3.1" } else { "§22.5.1" };
+            assert!(text.contains("split across a string literal") && text.contains(section), "{text}");
         }
     }
 
@@ -7496,7 +7518,8 @@ module m;\n  `FIELD_BEGIN(ID,UVM_ALL_ON)\nendmodule\n",
                 .expect_err("a compiler directive redefined as a macro name must be refused");
             let text = format!("{err:#}");
             assert!(text.contains("invalid `define directive"), "{name}: {text}");
-            assert!(text.contains("compiler directive") && text.contains("22.5.1"), "{name}: {text}");
+            let section = if profile == Some("verilog_2005") { "IEEE 1364-2005 §19.3.1" } else { "§22.5.1" };
+            assert!(text.contains("compiler directive") && text.contains(section), "{name}: {text}");
         }
     }
 
@@ -8238,7 +8261,7 @@ module m;\n  `FIELD_BEGIN(ID,UVM_ALL_ON)\nendmodule\n",
 
     #[test]
     fn a_protected_envelope_is_consumed_as_opaque() {
-        // IEEE 1800-2017 §34.3: begin_protected … end_protected delimit the envelope; ispras 34.03.01_02.sv
+        // IEEE 1800-2017 §34.2: begin_protected … end_protected delimit the envelope; ispras 34.03.01_02.sv
         let dir = create_repo_scratch_dir("svpp_protected_envelope");
         let input = dir.join("top.sv");
         fs::write(

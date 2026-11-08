@@ -85,6 +85,9 @@ def expansion(ast_pipeline: pathlib.Path, rel: str, flags: list[str], timeout_s:
         r = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT, timeout=timeout_s, errors="replace")
     except subprocess.TimeoutExpired:
         return None, []
+    if r.returncode == 2:
+        # clap's usage exit: the tool did not take the context's flags, which says nothing about the unit
+        raise ToolRefused(f"{ast_pipeline} exited 2 on {rel}: {(r.stderr or '').strip().splitlines()[:1]}")
     if r.returncode != 0:
         return None, []
     members: list[str] = []
@@ -148,10 +151,47 @@ def normalised_facts(path: pathlib.Path) -> str:
     return json.dumps(sorted(json.dumps(x, sort_keys=True) for x in facts))
 
 
+class ToolRefused(Exception):
+    """The expansion tool did not take its arguments: a usage error, never a unit's refusal."""
+
+
+def can_expand(ast_pipeline: pathlib.Path, work: pathlib.Path, timeout_s: int) -> str:
+    """'' when the tool expands a unit through each flag the derived context hands it (`--include-dir`, `--unit-file`,
+    `--symbol`) and its source map names the files the text came from, else why not. SV-CORPUS-GRAD.13c.2v.29: svpp
+    1.0.14's first ceremony handed this script the release probe, and the tool beside it was a September build without
+    `--symbol`. Every unit whose context names a symbol exited 2 on a usage error, each exit read as a refused unit, 382
+    of 407 rows fell back to raw-text edges, the members table went from 2,199 rows to 190, and nothing said so until the
+    re-key compared the tables."""
+    (work / "can_expand_inc").mkdir(exist_ok=True)
+    (work / "can_expand_inc" / "can_expand_inc.svh").write_text("localparam int PGEN_FROM_INCLUDE = 3;\n")
+    (work / "can_expand_prefix.svh").write_text("`define PGEN_FROM_UNIT_FILE 2\n")
+    unit, srcmap = work / "can_expand.sv", work / "can_expand.json"
+    unit.write_text('`include "can_expand_inc.svh"\nmodule pgen_can_expand; localparam int A = `PGEN_FROM_UNIT_FILE + `PGEN_SYMBOL; endmodule\n')
+    cmd = [str(ast_pipeline), str(unit), "--preprocess", "systemverilog", "--include-dir", str(work / "can_expand_inc"),
+           "--unit-file", str(work / "can_expand_prefix.svh"), "--symbol", "PGEN_SYMBOL=5", *stage_opt_flags(),
+           "--source-map-json", str(srcmap)]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT, timeout=timeout_s, errors="replace")
+    except subprocess.TimeoutExpired:
+        return f"timed out after {timeout_s} s"
+    if r.returncode != 0:
+        return f"exit {r.returncode}: {(r.stderr or r.stdout).strip().splitlines()[:1] or ['(no output)']}"
+    if "2 + 5" not in r.stdout or "PGEN_FROM_INCLUDE" not in r.stdout:
+        return "the text lacks the unit file's macro, the symbol or the include"
+    try:
+        named = {pathlib.Path(s.get("source", {}).get("file", "")).name for s in json.loads(srcmap.read_text())}
+    except (OSError, json.JSONDecodeError) as error:
+        return f"no readable source map: {error}"
+    if not {"can_expand.sv", "can_expand_inc.svh"} <= named:
+        return f"the source map names {sorted(named)}, not the unit and its include"
+    return ""
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--probe", default="rust/target/release/parseability_probe")
-    ap.add_argument("--ast-pipeline", default=None, help="the expansion tool (default: next to the probe)")
+    ap.add_argument("--ast-pipeline", default=None,
+                    help="the expansion tool (default: next to the probe); it must expand, or the run is refused")
     ap.add_argument("--lib-dir", default="stimuli/sv/characterization/pipeline_library")
     ap.add_argument("--out", default="stimuli/sv/characterization/pipeline_library.tsv")
     ap.add_argument("--out-members", default="stimuli/sv/characterization/pipeline_library_members.tsv")
@@ -172,6 +212,12 @@ def main() -> int:
     work = lib / ".work"
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir()
+    # A tool that cannot expand would read as a corpus whose every unit is refused, so refuse the run instead.
+    why = can_expand(ast_pipeline, work, args.timeout_s)
+    if why:
+        print(f"pipeline-library: REFUSED — {ast_pipeline} does not expand a unit through the context's flags ({why}); "
+              f"name a current build with --ast-pipeline", file=sys.stderr)
+        return 2
 
     files = inventory(args.suites)
     declared: dict[str, list[str]] = collections.defaultdict(list)
@@ -185,7 +231,11 @@ def main() -> int:
     members_of: dict[str, list[str]] = {}
     for rel, (suite, names) in files.items():
         flags_of[rel] = context_flags(suite, rel)
-        text, members = expansion(ast_pipeline, rel, flags_of[rel], args.timeout_s, work / "srcmap.json")
+        try:
+            text, members = expansion(ast_pipeline, rel, flags_of[rel], args.timeout_s, work / "srcmap.json")
+        except ToolRefused as refusal:
+            print(f"pipeline-library: REFUSED — {refusal}", file=sys.stderr)
+            return 2
         if text is None:
             pp_refused.add(rel)
             text = (ROOT / rel).read_text(errors="replace")

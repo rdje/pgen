@@ -93,7 +93,7 @@ python3 stimuli/sv/pipeline_context.py --check >/dev/null 2>&1 || { echo "pipeli
 # import it; then EVERY row below runs with `--lib-in` of the result. Rebuilt on every run (derived, like the dump).
 if [ "${PGEN_PIPELINE_LIBRARY:-1}" != 0 ]; then
   rm -rf "$LIB_DIR"; mkdir -p "$LIB_DIR"
-  python3 stimuli/sv/pipeline_library.py --probe "$PROBE" --profile "$PROFILE" --lib-dir "$LIB_DIR" --out "$LIB_TSV" --out-members "$LIB_MEMBERS" --timeout-s "$TIMEOUT_S" || { echo "pipeline-lane: the library pass failed" >&2; exit 4; }
+  python3 stimuli/sv/pipeline_library.py --probe "$PROBE" --ast-pipeline "${PGEN_PIPELINE_AST_PIPELINE:-rust/target/debug/ast_pipeline}" --profile "$PROFILE" --lib-dir "$LIB_DIR" --out "$LIB_TSV" --out-members "$LIB_MEMBERS" --timeout-s "$TIMEOUT_S" || { echo "pipeline-lane: the library pass failed" >&2; exit 4; }
   export PGEN_PIPELINE_LIB_DIR="$LIB_DIR"
 else
   unset PGEN_PIPELINE_LIB_DIR

@@ -15,6 +15,7 @@ use super::super::preprocessor::{
     line_has_continuation, macro_text_leaves_string_open, parse_define_directive, parse_directive_line, parse_include_directive,
     parse_line_directive, parse_macro_name_token, preprocess_file_internal, protect_pragma_has_keyword,
     reads_1800_2023, resolve_include_path, split_lines_preserve_terminator, strip_line_continuation,
+    block_comment_in_macro_text_message, unterminated_protected_envelope_message,
 };
 use super::fragments::{as_str, field};
 use super::refusal;
@@ -198,7 +199,7 @@ fn passthrough(
         exp_line,
         &mut Vec::new(),
         None,
-        state.config.plain_string_substitution,
+        state.expansion,
     )?;
     state.push_event(PreprocessorEventKind::PassthroughLine, file_path, line_no, true, detail);
     state.append_output_chunk(&expanded, file_path, line_no, 1, raw.chars().count().max(1));
@@ -225,7 +226,7 @@ fn plain_line(
         exp_line,
         &mut Vec::new(),
         None,
-        state.config.plain_string_substitution,
+        state.expansion,
     )?;
     state.push_event(PreprocessorEventKind::PassthroughLine, file_path, line_no, true, String::new());
     if expanded != logical && contains_line_start_backtick(&expanded) {
@@ -252,15 +253,7 @@ fn define_item(
             RefusalKind::DefineMalformed,
             Some(file_path),
             Some(line_no),
-            format!(
-                "invalid `define directive at {}:{}: a block comment opened in the macro text is \
-                 not closed before the text ends (IEEE 1800-2017 §22.5.1: the first newline not \
-                 preceded by a backslash ends the macro text, and the text \"shall not be split \
-                 across\" a comment; IEEE 1800-2023 §22.5.1 lets a block comment carry the text \
-                 across its newlines — that reading is selected by --profile sv_2023)",
-                file_path.display(),
-                line_no
-            ),
+            block_comment_in_macro_text_message(file_path, line_no, state.expansion.standard),
         ));
     }
     state.push_event(PreprocessorEventKind::Define, file_path, line_no, true, rest.to_string());
@@ -349,13 +342,13 @@ fn include_item(
             exp_line,
             &mut Vec::new(),
             None,
-            state.config.plain_string_substitution,
+            state.expansion,
         )?)
     } else {
         None
     };
     let rest: &str = expanded_rest.as_deref().unwrap_or(rest);
-    let (include_token, is_angle) = parse_include_directive(rest).with_context(|| {
+    let (include_token, is_angle) = parse_include_directive(rest, state.expansion.standard).with_context(|| {
         RefusalSite::new(
             RefusalKind::IncludeMalformed,
             file_path,
@@ -408,7 +401,7 @@ fn line_item(
             exp_line,
             &mut Vec::new(),
             None,
-            state.config.plain_string_substitution,
+            state.expansion,
         )?)
     } else {
         None
@@ -626,12 +619,7 @@ pub(super) fn expand_text(
             RefusalKind::UnterminatedProtectedEnvelope,
             Some(file_path),
             None,
-            format!(
-                "E_SVPP_UNTERMINATED_PROTECTED_ENVELOPE in {}: a `pragma protect begin_protected has no \
-                 matching end_protected — IEEE 1800-2017 §34.3: \"The end_protected pragma expression … \
-                 shall be associated with the most recent begin_protected that has not already been closed\"",
-                file_path.display()
-            ),
+            unterminated_protected_envelope_message(file_path, state.expansion.standard),
         ));
     }
     Ok(())
@@ -796,15 +784,7 @@ fn clause_bearing_refusal(
                 RefusalKind::DefineMalformed,
                 Some(file_path),
                 Some(line_no),
-                format!(
-                    "invalid `define directive at {}:{}: a block comment opened in the macro text is \
-                     not closed before the text ends (IEEE 1800-2017 §22.5.1: the first newline not \
-                     preceded by a backslash ends the macro text, and the text \"shall not be split \
-                     across\" a comment; IEEE 1800-2023 §22.5.1 lets a block comment carry the text \
-                     across its newlines — that reading is selected by --profile sv_2023)",
-                    file_path.display(),
-                    line_no
-                ),
+                block_comment_in_macro_text_message(file_path, line_no, state.expansion.standard),
             ));
         }
         if let Some((_, rest)) = parse_directive_line(after_inline_trivia(&joined)) {
@@ -884,13 +864,19 @@ fn grammar_clause_refusal(
             RefusalKind::Other,
             Some(file_path),
             Some(line_no),
-            format!("`{} {} at {}:{}", directive, answer.clause, file, line_no),
+            match answer.clause.split_once(" — ") {
+                Some((what, rest)) => format!("`{directive} {what} at {file}:{line_no} — {rest}"),
+                None => format!("`{directive} {} at {file}:{line_no}", answer.clause),
+            },
         )),
         "conditional_unterminated" => Err(refusal(
             RefusalKind::UnterminatedConditional,
             Some(file_path),
             None,
-            format!("{} in '{}'", answer.clause, file),
+            match answer.clause.split_once(" — ") {
+                Some((what, rest)) => format!("{what} in '{file}' — {rest}"),
+                None => format!("{} in '{file}'", answer.clause),
+            },
         )),
         "string_unterminated" | "block_comment_unterminated" | "triple_string_unterminated" => {
             // the location goes where a reader expects it: `<what> opened at <place> reaches …`, `<what> at <place> — …`
@@ -941,13 +927,13 @@ fn include_clause(state: &mut PreprocessorState, line_text: &str, file_path: &Pa
             line_no,
             &mut Vec::new(),
             None,
-            state.config.plain_string_substitution,
+            state.expansion,
         )?)
     } else {
         None
     };
     let rest: &str = expanded.as_deref().unwrap_or(rest);
-    parse_include_directive(rest).map(|_| ()).with_context(|| {
+    parse_include_directive(rest, state.expansion.standard).map(|_| ()).with_context(|| {
         RefusalSite::new(
             RefusalKind::IncludeMalformed,
             file_path,
@@ -1102,7 +1088,7 @@ pub(super) fn walk_items(
             "pragma" => match parse_directive_line(trimmed) {
                 Some((directive, rest)) => {
                     if protect_pragma_has_keyword(rest, "begin_protected") {
-                        // the envelope opens on this line (§34.3); the stage sets the depth to ONE
+                        // the envelope opens on this line (§34.2); the stage sets the depth to ONE
                         if active {
                             walk.protected_depth.set(1);
                         }
@@ -1134,11 +1120,11 @@ pub(super) fn walk_items(
                             Some(line_no),
                             format!(
                                 "malformed `{} directive at {}:{} inside a live conditional group — the directive's production \
-                                 (IEEE 1800-2017 / 1800-2023 {}) does not derive this line: {}",
+                                 ({}) does not derive this line: {}",
                                 directive,
                                 file_path.display(),
                                 line_no,
-                                clause,
+                                clause.cite(state.expansion.standard),
                                 trimmed.trim_end_matches(['\r', '\n'])
                             ),
                         ));
@@ -1522,8 +1508,11 @@ mod tests {
         for (text, word) in [("logic a;\n`else\n", "else"), ("logic a;\n`elsif B\n", "elsif"), ("`endif  // c\nlogic a;\n", "endif")] {
             let stage = preprocess_str("t.sv", text, &ctx(Engine::Stage, "sv_2017")).expect_err("stage refuses");
             let tree = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017")).expect_err("tree refuses");
-            assert_eq!((stage.kind, &stage.message), (tree.kind, &tree.message), "{:?}", text);
+            // The two say the same before the citation; the tree's cites every edition, as the grammar's clause does.
+            assert_eq!((stage.kind, stage.message.split(" — ").next()), (tree.kind, tree.message.split(" — ").next()), "{:?}", text);
             assert!(tree.message.contains(&format!("`{} without matching `ifdef/`ifndef at t.sv:", word)), "{}", tree.message);
+            assert!(stage.message.ends_with("IEEE 1800-2017 §22.6 Syntax 22-5"), "{}", stage.message);
+            assert!(tree.message.contains("IEEE 1364-2005 §19.4 Syntax 19-5"), "{}", tree.message);
             assert!(tree.line.is_some(), "{:?}", text);
         }
     }
@@ -2120,14 +2109,31 @@ mod tests {
     }
 
     #[test]
+    fn a_paste_under_verilog_2005_is_not_said_to_be_outside_macro_text() {
+        // sv2v `core/net_base_type.sv`: the verilog_2005 replay read this as a token "outside macro text", inside a
+        // `define. 1364-2005 has the token nowhere, so the words say that, wherever the reader meets it.
+        for text in [
+            "`define T(a) \\\n    wire x``a;\n",
+            "`define REF\n`ifdef REF\n    `define T(a) \\\n        wire x``a;\n`endif\n",
+            "`define REF\n`ifdef REF\n`define T(a) wire x``a;\n`endif\n",
+            "`ifndef REF\n    `define T(a) \\\n        wire x``a;\n`endif\n",
+        ] {
+            let tree = preprocess_str("t.sv", text, &ctx(Engine::Tree, "verilog_2005")).expect_err("no paste in 1364-2005");
+            assert!(tree.message.contains("IEEE 1364-2005 §19.3.1"), "{:?}: {}", text, tree.message);
+            assert!(!tree.message.contains("outside macro text"), "{:?}: {}", text, tree.message);
+        }
+    }
+
+    #[test]
     fn an_unterminated_conditional_is_refused_by_the_grammar() {
         // (d) part 2: with the stage's own clause, kind and message (sv2v `error/unmatched_ifdef.sv`)
         for text in ["`ifdef A\nlogic a;\n", "`ifdef A\n`ifdef B\nlogic a;\n`endif\n", "`ifndef FOO\nlogic a;\n`else\nlogic b;\n"] {
             let stage = preprocess_str("t.sv", text, &ctx(Engine::Stage, "sv_2017")).expect_err("stage");
             let refused = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017")).expect_err("unterminated");
             assert_eq!(refused.kind, RefusalKind::UnterminatedConditional);
-            assert_eq!((stage.kind, &stage.message, stage.line), (refused.kind, &refused.message, refused.line), "{:?}", text);
+            assert_eq!((stage.kind, stage.message.split(" — ").next(), stage.line), (refused.kind, refused.message.split(" — ").next(), refused.line), "{:?}", text);
             assert!(refused.message.contains("unterminated conditional block in 't.sv'"), "{}", refused.message);
+            assert!(stage.message.ends_with("IEEE 1800-2017 §22.6 Syntax 22-5"), "{}", stage.message);
         }
     }
 
