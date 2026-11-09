@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-11-10 - PGEN-SVPP-EXPANSION-0071 (leaf SVPP-EXPANSION.9.3(d) part 3 — where the tree reader's extra cost is, measured on the `1.0.14` release probe; no reader moved; docs only)
+
+- **The lane's 3.91 ratio** is each row reading its unit's predecessors again: about 1.6 MB behind one UVM class file, at the grammar's own 0.28 µs per byte. The sample shows no single hot frame.
+- **A whole compile unit** (`uvm_pkg.sv`): stage 6.3 s, tree 6.9 – 7.4 s user, the same 3,018,922 bytes out. Measured on a loaded host, so the quiet-host clock stays owed.
+- **Status**: no parser or reading moved. No family's `claimed_status` changed.
+
 ## 2026-11-10 - PGEN-OPS-MEMSAFE-0035 (leaf OPS-MEMSAFE.5 recurring — the §8 cleanup: 7,316 MB freed, rust/target 112,275 -> 104,959 MB; docs only)
 
 - **Removed**: the three `parse_harness_*` targets, `ebnf_frontend_build`, two scratch `incremental/` caches, the superseded `svpp11/bin`. Each path had 0 open handles; the pinned probes are the same bytes after.
