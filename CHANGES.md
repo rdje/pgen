@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-11-10 - PGEN-OPS-MEMSAFE-0035 (leaf OPS-MEMSAFE.5 recurring — the §8 cleanup: 7,316 MB freed, rust/target 112,275 -> 104,959 MB; docs only)
+
+- **Removed**: the three `parse_harness_*` targets, `ebnf_frontend_build`, two scratch `incremental/` caches, the superseded `svpp11/bin`. Each path had 0 open handles; the pinned probes are the same bytes after.
+- **Kept**: `rust/target/debug/{deps,incremental}` until the reader switch's build has run; `svpp12` – `svpp14`.
+- **Status**: no parser or reading moved. No family's `claimed_status` changed.
+
 ## 2026-11-08 - PGEN-SV-CORPUS-GRAD-0484 (leaves SV-CORPUS-GRAD.13c.2v.26, .27, .29 DONE — svpp release 1.0.14: a message cites the standard the reader asked for, a string continued past a backslash is named, and the pipeline readings measure with the release probe; no verdict or tree moved)
 
 - **`.26`**: the stage's and the tree's own messages read the profile's standard through one table (`standard_citations`, 39 rules); three wrong citations corrected; under `verilog_2005` a paste token is not said to be "outside macro text".
