@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-11-10 - PGEN-SVPP-EXPANSION-0074 (leaf SVPP-EXPANSION.9.3(d) part 3 — the whole-unit rows after slice B, re-read on a release probe built from `-0073`; no reader moved; two tables and docs)
+
+- **The pipeline rows after the conditional is read once**, the tree reader over the stage, cpu seconds, lowest of five: `uvm_pkg.sv` 6.93 → 7.04 s (+1.6 %, was +9.7 %), `pinmux_reg_top.sv` 3.22 → 3.69 s (+14.6 %, was +18.0 %), `otbn_env_pkg.sv` 3.49 → 3.64 s (+4.3 %, was +9.7 %), `csrng_env_pkg.sv` 0.75 → 0.85 s (+13.3 %, was +32.5 %), `rv_dm/dv/tb.sv` 0.02 → 0.10 s (was 0.25 s). In instructions the tree does +13.4 % / +18.5 % / +7.7 % / +21.3 % more work on the four larger rows (was +18.1 / +25.7 / +14.9 / +51.7).
+- **Loaded host** (load 6.2 – 8.0). The `uvm_pkg.sv` seconds scatter: the medians read +8.0 %, the lowest runs +1.6 %, the cycles +2.0 %.
+- **The control**: the stage rows and the bare-parse rows, which the change cannot touch, read the same instructions on the pinned probe and on the new build to within 0.50 %. Both readers wrote the same preprocessed bytes on every run.
+- **The nesting rows**: 3.105 / 4.579 / 6.051 / 7.560 G instructions at depth 0 – 3 before, 1.286 / 1.284 / 1.287 / 1.287 G now. Predicted in `-0072`: near 1.6 G and flat.
+- **The probe** is a scratch build of `f79cf67fe` in the pinned profile (`rust/target/svpp93/p15/tgt`, `84e9ae39b257`, 1,654 s, peak 10,301 MB). The pinned probe is the same bytes (`b5787d910a94`), so no tracked reading moved.
+- **Not measured**: a quiet host, sv_2017, `chip_env_pkg.sv`.
+- **Status**: no parser or reading moved. No family's `claimed_status` changed. Next: `ENGINE-UNIVERSAL-SERVICES.121` L5 priced.
+
 ## 2026-11-10 - PGEN-SVPP-EXPANSION-0073 (leaf SVPP-EXPANSION.9.3(d) part 3 slice B DONE — the tree reader reads a conditional once; no grammar, codegen or engine byte; no verdict or output moved)
 
 - **What changed**: the expander's item loop reads a conditional's pieces itself, on its own parser under the fused path, instead of parsing the conditional as one item and reading its body again at each nesting level. The old reading stays as the fallback for a text the new one gives up on, so every refusal is unchanged.
