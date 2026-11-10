@@ -5,6 +5,10 @@
 //! what the stage's loop saw as its raw line(s), terminator included — while the shaped `body`
 //! gives the words the engine needs (the kind, a macro's name). Every item kind this sub-slice
 //! does not read is refused by name ([`deferred`]) with the sub-slice that brings it.
+//!
+//! `SVPP-EXPANSION.9.3`(d) part 3 slice B — [`expand_text`] first asks for the reading in which a
+//! conditional is read once (`conditions::read_items_once`); [`parse_items`] is the grammar's
+//! whole-rule reading, kept for a text that reading gives up on.
 
 use super::super::keyword_versions::version_for_profile;
 use super::super::preprocessor::{
@@ -36,6 +40,10 @@ pub(super) struct Item<'input> {
     /// (question 1's answer) and the words it needs from the directive line itself.
     #[cfg_attr(not(test), allow(dead_code))]
     pub body: Option<PgenValue<'input>>,
+    /// A conditional's branches when the item loop read them itself, piece by piece
+    /// (`conditions::read_items_once`); `None` for a conditional the grammar parsed as one
+    /// `pp_item`, which `conditions::conditional_item` re-reads, and for every other kind.
+    pub conditional: Option<Box<super::conditions::Conditional<'input>>>,
 }
 
 /// Why the grammar did not tile the content into items.
@@ -111,6 +119,7 @@ pub(super) fn parse_items<'input>(
                     range: start..end,
                     kind,
                     body,
+                    conditional: None,
                 });
                 at = end;
             }
@@ -581,7 +590,14 @@ pub(super) fn expand_text(
     };
     let lines = Lines::new(content);
     let arena = NodeArena::new();
-    let items = match parse_items(content, &arena, profile) {
+    // slice B: a conditional read once where every piece reads; the grammar's whole-rule reading for a
+    // text that does not (a file the grammar rejects among them, so every refusal below is the one
+    // that reading has always raised)
+    let items = match super::conditions::read_items_once(content, &arena, profile) {
+        Some(items) => Ok(items),
+        None => parse_items(content, &arena, profile),
+    };
+    let items = match items {
         Ok(items) => items,
         Err(failure) => {
             // the stage refuses in LINE ORDER: the items that tiled are walked first (a define the
@@ -743,7 +759,7 @@ fn collect_define(content: &str, at: usize, lrm_2023: bool) -> String {
 /// `br_gh782*.v` write `` /* comment */ `timescale … ``, and the clause pass had looked for the
 /// backtick at the line's first byte). A block comment the line does not close is not trivia: the
 /// lexical clause names it.
-fn after_inline_trivia(line: &str) -> &str {
+pub(super) fn after_inline_trivia(line: &str) -> &str {
     let mut rest = line;
     loop {
         let stripped = rest.trim_start_matches([' ', '\t']);
@@ -1105,7 +1121,7 @@ pub(super) fn walk_items(
                 None if active => plain_line(state, walk, raw, file_path, line_no, depth)?,
                 None => skipped(state, line_no, "inactive branch".to_string()),
             },
-            "conditional" => super::conditions::conditional_item(state, walk, item.range.clone(), active)?,
+            "conditional" => super::conditions::conditional_item(state, walk, item, active)?,
             "malformed_directive" => {
                 // the grammar records a directive line inside a group that its production does not
                 // derive: live, a refusal with the clause; ignored, what the stage does with the
@@ -2134,6 +2150,121 @@ mod tests {
             assert_eq!((stage.kind, stage.message.split(" — ").next(), stage.line), (refused.kind, refused.message.split(" — ").next(), refused.line), "{:?}", text);
             assert!(refused.message.contains("unterminated conditional block in 't.sv'"), "{}", refused.message);
             assert!(stage.message.ends_with("IEEE 1800-2017 §22.6 Syntax 22-5"), "{}", stage.message);
+        }
+    }
+
+    /// The tree's five outputs for `text`, or its refusal's code and message, under the reading named.
+    fn tree_reading(text: &str, profile: &str, whole_rule: bool) -> Result<serde_json::Value, (String, String)> {
+        use super::super::conditions::readings;
+        readings::force_whole_rule(whole_rule);
+        let result = preprocess_str("t.sv", text, &ctx(Engine::Tree, profile));
+        readings::force_whole_rule(false);
+        match result {
+            Ok(output) => Ok(serde_json::to_value(crate::preprocessing_stage::StageOutput::from(output)).unwrap()),
+            Err(refusal) => Err((refusal.code.to_string(), refusal.message.clone())),
+        }
+    }
+
+    const EVERY_PROFILE: [&str; 4] = ["verilog_2005", "sv_2017", "sv_2023", "sv_2023_tolerant"];
+
+    // ── slice B: a conditional is read once, and reads as the whole-rule reading reads it ────
+
+    #[test]
+    fn a_conditional_is_read_once_whatever_its_depth() {
+        use super::super::conditions::readings;
+        // an include guard, a conditional inside it, a conditional inside that one
+        let text = "`ifndef G\n`define G\n`ifdef A\nwire a;\n`ifdef B\nwire b;\n`else\nwire nb;\n`endif\n`elsif C\nwire c;\n`endif\n`endif\nwire z;\n";
+        for profile in EVERY_PROFILE {
+            readings::take();
+            let once = tree_reading(text, profile, false);
+            assert_eq!(readings::take(), [3, 0, 0], "{profile}: three conditionals read once, none re-read, nothing abandoned");
+            let whole = tree_reading(text, profile, true);
+            assert_eq!(readings::take(), [0, 3, 0], "{profile}: the whole-rule reading re-reads each of the three");
+            assert!(once.is_ok(), "{profile}: {once:?}");
+            assert_eq!(once, whole, "{profile}");
+        }
+    }
+
+    #[test]
+    fn the_single_reading_agrees_with_the_whole_rule_reading_on_every_shape() {
+        let texts = [
+            "`ifdef A\nx\n`elsif B\ny\n`else\nz\n`endif // done\n",
+            "`define B\n`ifdef A\nx\n`elsif B\ny\n`elsif C\nw\n`else\nz\n`endif\n",
+            "a `ifdef A b `else c `endif d\n",
+            "/* c */ `ifdef A\nx\n`endif\n",
+            "  \t`ifndef A\n  x\n  `endif\n",
+            "`ifdef A\n`define\n`endif\n",
+            "`define A\n`ifdef A\n`define\n`endif\n",
+            "`ifdef A\nx\n",
+            "`ifdef A\nx\n`else\ny\n",
+            "`ifdef A\n`else\n`else\n`endif\n",
+            "`ifdef A\n`else\n`elsif B\n`endif\n",
+            "`endif\n",
+            "x\n`else\ny\n",
+            "`ifdef A\r\nx\r\n`endif\r\n",
+            "`ifdef (A && !B)\nx\n`endif\n",
+            "`define A\n`ifdef (A || B)\nx\n`elsif (C)\ny\n`endif\n",
+            "`ifdef \\esc*ape \nx\n`endif\n",
+            "`ifndef G\n`define G\n`define M(a) a+1\nwire [`M(2):0] w;\n`endif\n",
+            "`ifdef A\n`ifdef B\n`ifdef C\n`ifdef D\nd\n`endif\nc\n`endif\nb\n`endif\na\n`endif\nz\n",
+            "`ifndef A\n`ifndef B\n`ifndef C\n`define D 1\nc `D\n`endif\nb `D\n`endif\na `D\n`endif\n",
+            "`ifdef A `endif",
+            "`ifdef",
+            "`ifdef A\n\"open string\n`endif\n",
+            "`ifdef A\n/* open comment\n`endif\n",
+            "`ifndef A\n`include \"missing.svh\"\n`endif\n",
+            "`ifdef A\n`line 3 \"f.sv\" 0\nx\n`endif\ny\n",
+            "`ifndef A\n`timescale 1ns/1ps\n`default_nettype none\n`resetall\n`endif\n",
+            "`define M(x) `ifdef x 1 `else 0 `endif\n`M(A)\n",
+            "`ifndef A\n`define F(a, \\\n  b) a b\n`F(1,\n 2)\n`endif\n",
+            "`ifdef A \nx\n`elsif B\t\ny\n`else \nz\n`endif \nw\n",
+            "`ifndef A /* c */ // t\nx\n`else /* c */\ny\n`endif /* c */ // t\n",
+            "`define elsewhere 1\n`define endifx 2\n`ifndef A\n`elsewhere\n`endifx\n`endif\n",
+            "`ifdef A\nx\n`endifx\n",
+            "`ifdef A\nx\n`else\ny\n`elsif B\nz\n`endif\n",
+        ];
+        for text in texts {
+            for profile in EVERY_PROFILE {
+                assert_eq!(tree_reading(text, profile, false), tree_reading(text, profile, true), "{profile}: {text:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_conditional_that_does_not_read_piece_by_piece_is_left_to_the_whole_rule_reading() {
+        use super::super::conditions::readings;
+        // no `endif: the single reading gives the text up, and the refusal is the grammar's
+        readings::take();
+        let refused = tree_reading("`ifdef A\nx\n", "sv_2017", false);
+        assert_eq!(readings::take(), [0, 0, 1], "abandoned once, and no conditional walked");
+        assert!(refused.is_err(), "{refused:?}");
+        // a block comment before the keyword is the grammar's inline trivia: still read once
+        readings::take();
+        let commented = tree_reading("/* c */ `ifdef A\nx\n`endif\n", "sv_2017", false);
+        assert_eq!(readings::take(), [1, 0, 0]);
+        assert!(commented.is_ok(), "{commented:?}");
+    }
+
+    #[test]
+    fn a_directive_followed_by_white_space_is_still_read_once() {
+        use super::super::conditions::readings;
+        // measured on the corpus sample before this test: a rule method that fails leaves the parser past
+        // the trivia it consumed, so a reader that PROBED `conditional_tail` after `` `endif `` and a
+        // space lost its cursor and gave the whole text up (3,112 of 35,299 conditionals under sv_2023)
+        for (text, conditionals) in [
+            ("`ifdef A \nx\n`elsif B\t\ny\n`else \nz\n`endif \nw\n", 1),
+            ("`ifndef A /* c */ // t\nx\n`else /* c */\ny\n`endif /* c */ // t\n", 1),
+            ("`ifndef G \n`ifdef A  \nx\n`endif  \n`endif \n", 2),
+            // a macro whose name only begins like a conditional keyword is a usage, not the group's end
+            ("`define elsewhere 1\n`define endifx 2\n`ifndef A\n`elsewhere\n`endifx\n`endif\n", 1),
+        ] {
+            for profile in EVERY_PROFILE {
+                readings::take();
+                let once = tree_reading(text, profile, false);
+                assert_eq!(readings::take(), [conditionals, 0, 0], "{profile}: {text:?}");
+                assert!(once.is_ok(), "{profile}: {text:?}: {once:?}");
+                assert_eq!(once, tree_reading(text, profile, true), "{profile}: {text:?}");
+            }
         }
     }
 

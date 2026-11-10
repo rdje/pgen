@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-10 - PGEN-SVPP-EXPANSION-0073 (leaf SVPP-EXPANSION.9.3(d) part 3 slice B DONE — the tree reader reads a conditional once; no grammar, codegen or engine byte; no verdict or output moved)
+
+- **What changed**: the expander's item loop reads a conditional's pieces itself, on its own parser under the fused path, instead of parsing the conditional as one item and reading its body again at each nesting level. The old reading stays as the fallback for a text the new one gives up on, so every refusal is unchanged.
+- **Measured, the tree reader alone, old reading against new in one release test binary**: the 196-row lane sample 21.44 → 12.47 s cpu and 343.15 → 196.52 G instructions (42 % less); the UVM macro headers at nesting depth 0 – 3: 4.095 / 5.831 / 7.591 / 9.318 G → 1.962 / 1.964 / 1.971 / 1.964 G instructions. Loaded host.
+- **Held equal**: the two readings give identical outputs or identical refusals on the 236 fixtures under four profiles, the 2,943 `verilog_2005` rows and the 12,308-row corpus sample under three profiles (0 rows differ).
+- **Found on the way**: a generated rule method that fails leaves the parser past the input it consumed. My first version probed optional rules and lost its cursor on a directive followed by white space (3,112 of 35,299 conditionals fell back, outputs still identical); the reader now picks each rule from the text ahead. The engine's part is recorded at `ENGINE-UNIVERSAL-SERVICES.121` L5.
+- **Not measured**: the probe's whole-pipeline rows after the change (needs a release probe built from this tree). Not run on the whole tree: the full library suite and `make clippy_on_rust_change` (other repositories' cargo jobs were live); the mini tree ran the family's 225 tests and clippy on the library. Owed to `CI-PARITY-GATE-ROT.125`.
+- **Status**: implemented, focused checks passing. The pinned probes are untouched, so no tracked reading moved. No family's `claimed_status` changed.
+
 ## 2026-11-10 - PGEN-SVPP-EXPANSION-0072 (leaf SVPP-EXPANSION.9.3(d) part 3 — the tree reader's whole-unit cost on five unit shapes and its two causes, measured on the `1.0.14` release probe; no reader moved; one instrument and docs)
 
 - **The cost depends on the unit's shape.** Seconds, lowest of five: `uvm_pkg.sv` 7.03 → 7.71 s (+9.7 %), OpenTitan `pinmux_reg_top.sv` 3.33 → 3.93 s (+18.0 %), `otbn_env_pkg.sv` 3.60 → 3.95 s (+9.7 %), `csrng_env_pkg.sv` 0.77 → 1.02 s (+32.5 %), `rv_dm/dv/tb.sv` 0.02 → 0.25 s. Both readers wrote the same preprocessed bytes on every row. Loaded host (load 5.9 – 8.6); each run is also read in cycles and instructions.

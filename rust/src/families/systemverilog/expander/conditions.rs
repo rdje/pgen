@@ -9,6 +9,14 @@
 //! then evaluated as the stage evaluates them (its own functions, its own policies and warnings),
 //! an `expression` (IEEE 1800-2023 §22.6) by a tree evaluator over the shaped operators, and each
 //! branch's items are walked with its liveness.
+//!
+//! `SVPP-EXPANSION.9.3`(d) part 3 slice B — [`read_items_once`] makes that reading the FIRST one:
+//! the item loop reads a conditional's pieces itself, in the same order, on its own parser under
+//! the fused twin, so a conditional's bytes are parsed once whatever its nesting depth. Measured
+//! before it (`docs/tasks/artifacts/svpp_expansion/whole_unit_cost/nesting.tsv`): the whole-rule
+//! parse of a conditional followed by [`read_conditional`]'s re-read on fresh parsers cost one more
+//! reading of the bytes per nesting level, and an include guard is a conditional.
+//! [`read_conditional`] stays for a conditional the grammar parsed as one item.
 
 use super::super::keyword_versions::version_for_profile;
 use super::super::preprocessor::{
@@ -20,8 +28,8 @@ use super::super::preprocessor::{
 use super::super::standard_citations::Rule;
 use super::fragments::{as_str, field, render_value};
 use super::refusal;
-use super::tree::{Item, ParseFailure, Walk, shaped_of, walk_items};
-use crate::ast_pipeline::{NodeArena, ParseNode, ParseResult, PgenValue, runtime_logger_box};
+use super::tree::{Item, ParseFailure, Walk, after_inline_trivia, shaped_of, walk_items};
+use crate::ast_pipeline::{NodeArena, ParseContent, ParseNode, ParseResult, PgenValue, runtime_logger_box};
 use crate::generated_parsers::systemverilog_preprocessor::SystemverilogPreprocessorParser;
 use anyhow::Result;
 use std::ops::Range;
@@ -128,7 +136,7 @@ pub(super) fn read_conditional<'input>(
                     let value = shaped_of(&node.content).ok_or_else(|| fail(at, "group item's shaped value"))?;
                     let kind = field(&value, "kind").and_then(as_str).unwrap_or("");
                     let body = field(&value, "body").cloned();
-                    items.push(Item { range: at..i_end, kind, body });
+                    items.push(Item { range: at..i_end, kind, body, conditional: None });
                     at = i_end;
                 }
                 None => break,
@@ -162,6 +170,198 @@ pub(super) fn read_conditional<'input>(
         }
         return Err(fail(at, "next directive (`elsif / `else / `endif)"));
     }
+}
+
+/// The reading gave up: a piece did not read where the text said it would, or a node did not start
+/// at the cursor. The caller falls back to the whole-rule reading of the text.
+struct Abandoned;
+
+/// The conditional keywords, as the text ahead is tested for them.
+const IFDEF: &str = "`ifdef";
+const IFNDEF: &str = "`ifndef";
+const ELSIF: &str = "`elsif";
+const ELSE: &str = "`else";
+const ENDIF: &str = "`endif";
+
+/// The cursor of [`read_items_once`]: one parser over the whole content, and the byte the next
+/// piece starts at.
+///
+/// A generated rule method that FAILS may leave the parser past the input it consumed before
+/// failing (measured: `conditional_tail` on `` `endif `` followed by a space leaves it past the
+/// space), and the parser offers no way to put it back. So this reader never calls a rule to find
+/// out whether it matches: it looks at the text ahead — past the grammar's inline trivia — and
+/// calls the one rule that text opens. The grammar still does the reading; a rule that fails where
+/// the text promised it, or a node that does not start at the cursor, abandons the reading.
+struct OnceReader<'input> {
+    content: &'input str,
+    parser: SystemverilogPreprocessorParser<'input>,
+    at: usize,
+}
+
+impl<'input> OnceReader<'input> {
+    /// The text at the cursor past the grammar's `inline_trivia` (spaces, tabs, closed block comments).
+    fn ahead(&self) -> &'input str {
+        after_inline_trivia(&self.content[self.at..])
+    }
+
+    /// The conditional keyword the text ahead opens with, read as the grammar's keyword tokens read
+    /// one (the word, then no word character: `` `elsewhere `` is a macro usage).
+    fn keyword_ahead(&self) -> Option<&'static str> {
+        let ahead = self.ahead();
+        if !ahead.starts_with('`') {
+            return None;
+        }
+        [IFDEF, IFNDEF, ELSIF, ELSE, ENDIF].into_iter().find(|word| {
+            ahead.strip_prefix(word).is_some_and(|rest| !rest.starts_with(|c: char| c.is_alphanumeric() || c == '_'))
+        })
+    }
+
+    /// One rule the text ahead opens: its node, which must start at the cursor and hold a byte.
+    fn expect<F>(&mut self, rule: F) -> Result<ParseNode<'input>, Abandoned>
+    where
+        F: FnOnce(&mut SystemverilogPreprocessorParser<'input>) -> ParseResult<ParseNode<'input>>,
+    {
+        match rule(&mut self.parser) {
+            Ok(node) if node.span.start as usize == self.at && node.span.end as usize > self.at => {
+                self.at = node.span.end as usize;
+                Ok(node)
+            }
+            _ => Err(Abandoned),
+        }
+    }
+
+    /// `conditional_tail? newline?` after a directive: a `//` comment, then the line's end.
+    fn tail_and_newline(&mut self) -> Result<(), Abandoned> {
+        if self.ahead().starts_with("//") {
+            self.expect(|p| p.parse_conditional_tail())?;
+        }
+        let ahead = self.ahead();
+        if ahead.starts_with('\n') || ahead.starts_with("\r\n") {
+            self.expect(|p| p.parse_newline())?;
+        }
+        Ok(())
+    }
+
+    /// The item at the cursor: a conditional read piece by piece, or one `pp_item` (`group`: one
+    /// `pp_group_item`). `Ok(None)`: a group's items end here, at the `` `elsif `` / `` `else `` /
+    /// `` `endif `` the grammar's `pp_group_item*` stops before.
+    fn item(&mut self, group: bool) -> Result<Option<Item<'input>>, Abandoned> {
+        let start = self.at;
+        match self.keyword_ahead() {
+            Some(IFDEF | IFNDEF) => {
+                let keyword = self.expect(|p| p.parse_pp_if_keyword())?;
+                let conditional = self.conditional(start, &keyword)?;
+                #[cfg(test)]
+                readings::count(readings::ONCE);
+                return Ok(Some(Item {
+                    range: start..self.at,
+                    kind: "conditional",
+                    body: None,
+                    conditional: Some(Box::new(conditional)),
+                }));
+            }
+            Some(_) if group => return Ok(None),
+            _ => {}
+        }
+        let node = if group { self.expect(|p| p.parse_pp_group_item())? } else { self.expect(|p| p.parse_pp_item())? };
+        // the two readings this replaces: `parse_items` takes a top-level item's own shaped value,
+        // `read_conditional` a group item's through its alternative
+        let value = match (&node.content, group) {
+            (ParseContent::Shaped(value), false) => *value,
+            (_, false) => return Err(Abandoned),
+            (content, true) => shaped_of(content).ok_or(Abandoned)?,
+        };
+        let kind = field(&value, "kind").and_then(as_str).unwrap_or("");
+        let body = field(&value, "body").cloned();
+        Ok(Some(Item { range: start..self.at, kind, body, conditional: None }))
+    }
+
+    /// The rest of a conditional whose opening keyword was just read, in the grammar's own order
+    /// (`pp_conditional := pp_if_branch pp_elsif_branch* pp_else_branch? … pp_endif`): the condition,
+    /// `conditional_tail?`, `newline?`, the group's items; `` `elsif `` groups, at most one
+    /// `` `else `` group, then `` `endif `` with its tail and newline.
+    fn conditional(&mut self, start: usize, keyword_node: &ParseNode<'input>) -> Result<Conditional<'input>, Abandoned> {
+        let mut keyword = match shaped_of(&keyword_node.content).and_then(|v| field(&v, "kind").and_then(as_str)) {
+            Some("ifndef") => Keyword::Ifndef,
+            _ => Keyword::Ifdef,
+        };
+        let mut head_start = start;
+        let mut kw_end = self.at;
+        let mut branches = Vec::new();
+        loop {
+            let condition = if keyword == Keyword::Else {
+                None
+            } else {
+                let condition_start = self.at;
+                let node = self.expect(|p| p.parse_if_condition())?;
+                Some((condition_start..self.at, shaped_of(&node.content)))
+            };
+            self.tail_and_newline()?;
+            let head = head_start..self.at;
+            let mut items = Vec::new();
+            while self.at < self.content.len() {
+                match self.item(true)? {
+                    Some(item) => items.push(item),
+                    None => break,
+                }
+            }
+            let after_else = keyword == Keyword::Else;
+            branches.push(Branch { keyword, head, kw_end, condition, items });
+            let directive = self.at;
+            match self.keyword_ahead() {
+                Some(ELSIF) if !after_else => {
+                    self.expect(|p| p.parse_kw_elsif())?;
+                    keyword = Keyword::Elsif;
+                }
+                Some(ELSE) if !after_else => {
+                    self.expect(|p| p.parse_kw_else())?;
+                    keyword = Keyword::Else;
+                }
+                Some(ENDIF) => {
+                    self.expect(|p| p.parse_kw_endif())?;
+                    self.tail_and_newline()?;
+                    return Ok(Conditional { branches, endif: directive..self.at });
+                }
+                // the end of the text, or a second `else / an `elsif after it: the grammar's to refuse
+                _ => return Err(Abandoned),
+            }
+            head_start = directive;
+            kw_end = self.at;
+        }
+    }
+}
+
+/// `content`'s top-level items with every conditional read ONCE: the item loop's own parser, under
+/// the fused twin, reads a conditional's pieces in the grammar's order instead of parsing it as one
+/// `pp_item` and re-reading its bytes at each nesting level. `None`: some piece did not read this
+/// way — the caller takes the grammar's whole-rule reading ([`super::tree::parse_items`]), which
+/// accepts or refuses the text exactly as it did before this reading existed.
+pub(super) fn read_items_once<'input>(
+    content: &'input str,
+    arena: &'input NodeArena<'input>,
+    profile: &str,
+) -> Option<Vec<Item<'input>>> {
+    #[cfg(test)]
+    if readings::whole_rule_forced() {
+        return None;
+    }
+    let mut parser = SystemverilogPreprocessorParser::new(content, arena, runtime_logger_box("svpp.expander"));
+    parser.set_grammar_profile(Some(profile));
+    parser.enter_bare_parse();
+    let mut reader = OnceReader { content, parser, at: 0 };
+    let mut items = Vec::new();
+    while reader.at < content.len() {
+        match reader.item(false) {
+            Ok(Some(item)) => items.push(item),
+            // a line the grammar rejects, or a piece that did not read where the text promised it
+            Ok(None) | Err(Abandoned) => {
+                #[cfg(test)]
+                readings::count(readings::ABANDONED);
+                return None;
+            }
+        }
+    }
+    Some(items)
 }
 
 /// IEEE 1800-2023 §22.6's `ifdef_macro_expression`, over the shaped tree the grammar built:
@@ -249,29 +449,39 @@ fn expression_of<'a, 'input>(condition: &'a Option<(Range<usize>, Option<PgenVal
     condition.as_ref().and_then(|(_, value)| value.as_ref()).expect("an expression condition carries its shaped value")
 }
 
-/// The stage's conditional arms over the re-read branches: the frame (`parent_active`,
-/// `current_active`, `branch_taken`), the events with their liveness, each group walked live or
-/// skipped.
+/// The stage's conditional arms over the conditional's branches — the ones the item loop read
+/// (`item.conditional`), or the re-read of a conditional the grammar parsed as one item: the frame
+/// (`parent_active`, `current_active`, `branch_taken`), the events with their liveness, each group
+/// walked live or skipped.
 pub(super) fn conditional_item(
     state: &mut PreprocessorState,
     walk: &Walk<'_, '_>,
-    range: Range<usize>,
+    item: &Item<'_>,
     active: bool,
 ) -> Result<()> {
-    let first_line = walk.line_base.unwrap_or_else(|| walk.lines.line_of(range.start));
-    let conditional = read_conditional(walk.content, walk.arena, range, walk.profile).map_err(|failure| {
-        refusal(
-            RefusalKind::Other,
-            Some(walk.file_path),
-            Some(first_line),
-            format!(
-                "expander=tree: the conditional at {}:{} parsed as one item but did not re-read by its own rules: {}",
-                walk.file_path.display(),
-                first_line,
-                failure.message
-            ),
-        )
-    })?;
+    let reread;
+    let conditional: &Conditional<'_> = match item.conditional.as_deref() {
+        Some(conditional) => conditional,
+        None => {
+            #[cfg(test)]
+            readings::count(readings::REREAD);
+            let first_line = walk.line_base.unwrap_or_else(|| walk.lines.line_of(item.range.start));
+            reread = read_conditional(walk.content, walk.arena, item.range.clone(), walk.profile).map_err(|failure| {
+                refusal(
+                    RefusalKind::Other,
+                    Some(walk.file_path),
+                    Some(first_line),
+                    format!(
+                        "expander=tree: the conditional at {}:{} parsed as one item but did not re-read by its own rules: {}",
+                        walk.file_path.display(),
+                        first_line,
+                        failure.message
+                    ),
+                )
+            })?;
+            &reread
+        }
+    };
     let lrm_2023 = reads_1800_2023(&state.config);
     let parent_active = active;
     let mut branch_taken = false;
@@ -386,5 +596,44 @@ pub(super) fn malformed_clause(directive: &str) -> (Rule, RefusalKind) {
         "resetall" => (Rule::MalformedResetall, RefusalKind::Other),
         "begin_keywords" | "end_keywords" => (Rule::MalformedKeywordsRegion, RefusalKind::KeywordsRegion),
         _ => (Rule::MalformedOtherDirective, RefusalKind::Other),
+    }
+}
+
+/// The instruments' view of which reading ran, per thread (a test's own thread): how many
+/// conditionals the item loop read once, how many were re-read after a whole-rule parse, how many
+/// texts the single reading gave up on; and a switch that forces the whole-rule reading, so the two
+/// can be compared in one binary.
+#[cfg(test)]
+pub(super) mod readings {
+    use std::cell::Cell;
+
+    pub const ONCE: usize = 0;
+    pub const REREAD: usize = 1;
+    pub const ABANDONED: usize = 2;
+
+    thread_local! {
+        static FORCE_WHOLE_RULE: Cell<bool> = const { Cell::new(false) };
+        static COUNTS: Cell<[u64; 3]> = const { Cell::new([0; 3]) };
+    }
+
+    pub fn force_whole_rule(on: bool) {
+        FORCE_WHOLE_RULE.with(|flag| flag.set(on));
+    }
+
+    pub fn whole_rule_forced() -> bool {
+        FORCE_WHOLE_RULE.with(|flag| flag.get())
+    }
+
+    pub fn count(which: usize) {
+        COUNTS.with(|counts| {
+            let mut now = counts.get();
+            now[which] += 1;
+            counts.set(now);
+        });
+    }
+
+    /// `[read once, re-read, texts abandoned]` since the last call, which resets them.
+    pub fn take() -> [u64; 3] {
+        COUNTS.with(|counts| counts.replace([0; 3]))
     }
 }

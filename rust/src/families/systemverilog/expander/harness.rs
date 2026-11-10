@@ -11,7 +11,13 @@
 //!   context and classifies each: `same`, `differs:<outputs>`, `deferred:<sub-slice>` (a kind this
 //!   sub-slice refuses by name), `tree_refused`, `stage_refused`, `same_refusal`.
 //!   `PGEN_SVPP_REPLAY_LIST` (repo-relative paths), `PGEN_SVPP_REPLAY_PROFILE`,
-//!   `PGEN_SVPP_REPLAY_OUT`.
+//!   `PGEN_SVPP_REPLAY_OUT`. Since `.9.3`(d) part 3 slice B it also runs the tree under its
+//!   whole-rule reading (a conditional parsed as one item, then re-read) and holds it equal to the
+//!   single reading in every output of every unit file, or in the refusal: the `tree_readings`
+//!   column, `same` or `DIFFER`; `reread` counts the conditionals the single reading still re-read. `PGEN_SVPP_REPLAY_CLOCK=once|whole` instead runs the tree alone
+//!   under that reading and prints the summed milliseconds — one binary, two readings.
+//! - [`cursor_after_a_failed_rule_method`] prints where a generated rule method that fails leaves the
+//!   parser. The single reading of `conditions.rs` picks its rules from the text because of it.
 
 use super::super::keyword_versions::version_for_profile;
 use super::super::preprocessing_service::{Engine, PreprocessContext, preprocess};
@@ -19,9 +25,11 @@ use super::super::preprocessor::{
     macro_text_for_edition, normalize_macro_body_for_directives, parse_define_directive,
     parse_directive_line, strip_line_comments_from_macro_text,
 };
+use super::conditions::readings;
 use super::fragments::{as_array, as_str, field, render_fragments, render_value};
 use super::tree::{Lines, join_physical_lines, parse_items, svpp_profile};
-use crate::ast_pipeline::NodeArena;
+use crate::ast_pipeline::{NodeArena, runtime_logger_box};
+use crate::generated_parsers::systemverilog_preprocessor::SystemverilogPreprocessorParser;
 use std::collections::BTreeMap;
 use std::env;
 use std::fs;
@@ -207,8 +215,14 @@ fn replay_fixtures() {
     let out = env::var("PGEN_SVPP_REPLAY_OUT").expect("PGEN_SVPP_REPLAY_OUT=<tsv path>");
     let root = repo_root();
     let mut tsv = fs::File::create(&out).expect("create the TSV");
-    writeln!(tsv, "fixture\tverdict\tdetail").unwrap();
+    writeln!(tsv, "fixture\tverdict\ttree_readings\treread\tdetail").unwrap();
     let mut verdicts: BTreeMap<String, usize> = BTreeMap::new();
+    let clock = env::var("PGEN_SVPP_REPLAY_CLOCK").ok();
+    if let Some(reading) = clock.as_deref() {
+        assert!(matches!(reading, "once" | "whole"), "PGEN_SVPP_REPLAY_CLOCK=once|whole");
+    }
+    let (mut clock_micros, mut clock_rows) = (0u128, 0usize);
+    let (mut readings_differ, mut read_once, mut reread_under_once, mut abandoned, mut reread_under_whole) = (0usize, 0u64, 0u64, 0u64, 0u64);
     let to_json = |output: &super::super::preprocessor::PreprocessedOutput| {
         serde_json::to_value(crate::preprocessing_stage::StageOutput::from(output.clone())).unwrap()
     };
@@ -256,8 +270,38 @@ fn replay_fixtures() {
             engine,
             ..PreprocessContext::default()
         };
+        if let Some(reading) = clock.as_deref() {
+            readings::force_whole_rule(reading == "whole");
+            let started = Instant::now();
+            let _ = preprocess(&unit_refs, &ctx(Engine::Tree));
+            clock_micros += started.elapsed().as_micros();
+            readings::force_whole_rule(false);
+            clock_rows += 1;
+            continue;
+        }
         let stage = preprocess(&unit_refs, &ctx(Engine::Stage));
+        readings::take();
         let tree = preprocess(&unit_refs, &ctx(Engine::Tree));
+        let counts = readings::take();
+        read_once += counts[readings::ONCE];
+        reread_under_once += counts[readings::REREAD];
+        abandoned += counts[readings::ABANDONED];
+        readings::force_whole_rule(true);
+        let tree_whole = preprocess(&unit_refs, &ctx(Engine::Tree));
+        readings::force_whole_rule(false);
+        reread_under_whole += readings::take()[readings::REREAD];
+        let readings_agree = match (&tree, &tree_whole) {
+            (Ok(once), Ok(whole)) => {
+                once.len() == whole.len() && once.iter().zip(whole.iter()).all(|(a, b)| to_json(a) == to_json(b))
+            }
+            (Err(once), Err(whole)) => {
+                once.kind == whole.kind && once.code == whole.code && once.message == whole.message
+            }
+            _ => false,
+        };
+        if !readings_agree {
+            readings_differ += 1;
+        }
         let (verdict, detail) = match (&stage, &tree) {
             (Ok(stage), Ok(tree)) => {
                 // the file's own output is the unit's last; a predecessor's output differing is a
@@ -300,8 +344,35 @@ fn replay_fixtures() {
             (Err(stage), Ok(_)) => ("stage_refused".to_string(), format!("{}: {}", stage.code, escape(&stage.message))),
         };
         *verdicts.entry(verdict.clone()).or_default() += 1;
-        writeln!(tsv, "{}\t{}\t{}", rel, verdict, detail).unwrap();
+        // `reread`: the conditionals of this fixture's unit the single reading still re-read (parsed as one item)
+        writeln!(tsv, "{}\t{}\t{}\t{}\t{}", rel, verdict, if readings_agree { "same" } else { "DIFFER" }, counts[readings::REREAD], detail).unwrap();
+    }
+    if let Some(reading) = clock.as_deref() {
+        println!("SVPP-EXPANDER-CLOCK profile={} reading={} fixtures={} tree_ms={}", profile, reading, clock_rows, clock_micros / 1000);
+        return;
     }
     let summary = verdicts.iter().map(|(verdict, count)| format!("{}={}", verdict, count)).collect::<Vec<_>>().join(" ");
     println!("SVPP-EXPANDER-REPLAY profile={} fixtures={} {}", profile, verdicts.values().sum::<usize>(), summary);
+    println!(
+        "SVPP-EXPANDER-READINGS profile={} tree_readings_differ={} conditionals_read_once={} reread_under_the_single_reading={} \
+         texts_abandoned={} reread_under_the_whole_rule_reading={}",
+        profile, readings_differ, read_once, reread_under_once, abandoned, reread_under_whole
+    );
+}
+
+/// What a generated rule method leaves behind when it fails, printed and not asserted: the engine's
+/// behaviour is `ENGINE-UNIVERSAL-SERVICES.121` L5's to settle. `conditional_tail := inline_trivia
+/// line_comment` on three spaces and a newline consumes the spaces and then fails; a parser put back
+/// where the rule started would read the `newline` that follows as bytes 0..4.
+#[test]
+#[ignore = "an instrument: prints where a failed rule method leaves the parser"]
+fn cursor_after_a_failed_rule_method() {
+    let text = "   \nx\n";
+    let arena = NodeArena::new();
+    let mut parser = SystemverilogPreprocessorParser::new(text, &arena, runtime_logger_box("svpp.harness"));
+    parser.set_grammar_profile(Some("sv_2017"));
+    parser.enter_bare_parse();
+    let failed = parser.parse_conditional_tail().is_err();
+    let newline = parser.parse_newline().map(|node| (node.span.start, node.span.end)).map_err(|err| err.to_string());
+    println!("SVPP-FAILED-RULE-CURSOR conditional_tail_failed={} newline_after={:?} restored_would_read=Ok((0, 4))", failed, newline);
 }

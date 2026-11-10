@@ -16,6 +16,15 @@
 > without a step.
 >
 > **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-11-10, `PGEN-SVPP-EXPANSION-0073`: the tree reader reads a conditional once. Before, it parsed an
+>   `` `ifdef `` … `` `endif `` whole and then read the body again, once more for every level of nesting; an include
+>   guard is a conditional, so every guarded header was read at least twice. Now the reader walks the conditional's
+>   pieces itself, in the grammar's own order, with the grammar's own rules. Measured on the reader alone, old reading
+>   against new in one binary: 42 % less work on a 196-file sample of the corpus (21.44 → 12.47 s), and the same cost at
+>   every nesting depth where the old reading grew with each level. The two readings give identical text, source map,
+>   events, diagnostics and refusals on the 236 fixtures, the 2,943 Verilog-2005 rows and a 12,308-row corpus sample.
+>   No verdict and no output moved. The effect on the whole preprocess → parse pipeline is not measured yet: it needs a
+>   release build of the probe from this commit.
 > - 2026-11-10, `PGEN-SVPP-EXPANSION-0072`: what the tree reader costs in a whole compile unit, on the release probe — the
 >   preprocess → parse pipeline of one file with its lane context, both readers writing the same preprocessed bytes. It
 >   depends on the unit's shape: `uvm_pkg.sv` 7.03 → 7.71 s (+9.7 %), OpenTitan's `pinmux_reg_top.sv` 3.33 → 3.93 s

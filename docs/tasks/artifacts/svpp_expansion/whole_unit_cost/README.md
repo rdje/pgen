@@ -34,6 +34,8 @@ bare run.
 | `nesting.sh` | the UVM macro headers wrapped in zero to three more `` `ifndef `` groups, both readers |
 | `whole_unit.tsv` | `reading.sh`'s table, five rounds over five rows, sv_2023 |
 | `nesting.tsv` | `nesting.sh`'s table, three rounds |
+| `two_readings.sh` | slice B's driver: the tree's two readings of a conditional (read once / parsed whole and re-read) compared row by row, and clocked, in one release test binary of the mini tree |
+| `two_readings_clock.tsv` | `two_readings.sh clock`'s rows: the 196-row lane sample and the four nesting files, three rounds |
 
 ## Running it
 

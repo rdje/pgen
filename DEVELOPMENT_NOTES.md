@@ -1,5 +1,13 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-10 — `PGEN-SVPP-EXPANSION-0072` / `-0073`: where the tree reader's time went, and a cursor I assumed
+
+- **Two earlier readings named the grammar's rate as the cost. The larger part was mine.** The reader parsed every conditional whole and then read its body again, on fresh parsers that never entered the fused path. An include guard is a conditional, so that was every header. What showed it was a table with one variable: the same 283 KB wrapped in 0, 1, 2 and 3 more `` `ifndef `` groups.
+- **Instructions retired made a loaded host usable.** `/usr/bin/time -l` prints them. They repeated to about 2 % with the load between 6 and 38. They count work and not time, so I report them beside the seconds, never instead of them: the tree runs more instructions per cycle than the stage, and its ratio in instructions is larger than its ratio in seconds.
+- **A counter in the sweep caught what an identity check could not.** Both readings agreed on every row while 9 % of the conditionals silently took the slow path. I had added the counter to prove the fast path ran. Without it I would have published a fix that did not apply to any directive followed by a space.
+- **A generated rule method that fails does not put its cursor back.** `conditional_tail` on three spaces and a newline fails with the parser at byte 3. The rule's callers inside the generated parser restore it themselves; a consumer that drives rule methods cannot. So the reader chooses its rule from the text and treats a failure as the end of the fast path.
+- **I compared a debug lane with release readings and nearly opened a defect on it.** 261 s against 3.5 s on one file was two build profiles. Re-running the row on one probe took a minute.
+
 ## 2026-11-08 — svpp `1.0.14` (`PGEN-SV-CORPUS-GRAD-0484`): what a first real run is for
 
 - **The driver's first real run found two of my defects, as it was meant to.** A step order that only mattered when the grammar moved, and a library step that degraded silently on a probe it had never seen. The old chains would have kept going past both. Stopping on the printed verdict is what made them visible.

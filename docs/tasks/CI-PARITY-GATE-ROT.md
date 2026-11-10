@@ -6604,4 +6604,9 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
 - **What is owed to it so far.** Everything after mirror run 13 (GREEN 2026-11-04 23:57 on `5f3f4fadd`), starting with svpp
   release `1.0.11` (`SV-CORPUS-GRAD.13c.2v.22`, `PGEN-SV-CORPUS-GRAD-0478`: focused checks only, the mirror-only gates among them). Until it runs, each of those commits reads "implemented, focused checks
   passing", never "fully verified".
+- **Owed by `PGEN-SVPP-EXPANSION-0073` (2026-11-10, `SVPP-EXPANSION.9.3`(d) part 3 slice B).** The whole-tree library suite and
+  `make clippy_on_rust_change` were not run for it: four cargo jobs of other repositories were live (load 38.6) and the
+  flow peaks at 8 – 10 GB. The mini tree ran the SystemVerilog family's 225 tests and clippy on the library in both
+  configurations. Also owed there: the probe's pipeline rows of
+  `docs/tasks/artifacts/svpp_expansion/whole_unit_cost/whole_unit.tsv` re-read on a release probe built from that commit.
 - **Not a push trigger** by itself: a green mirror is not one (`feedback_push_pacing`).
