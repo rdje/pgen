@@ -16,6 +16,16 @@
 > without a step.
 >
 > **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-11-10, `PGEN-SVPP-EXPANSION-0072`: what the tree reader costs in a whole compile unit, on the release probe — the
+>   preprocess → parse pipeline of one file with its lane context, both readers writing the same preprocessed bytes. It
+>   depends on the unit's shape: `uvm_pkg.sv` 7.03 → 7.71 s (+9.7 %), OpenTitan's `pinmux_reg_top.sv` 3.33 → 3.93 s
+>   (+18.0 %), `otbn_env_pkg.sv` 3.60 → 3.95 s (+9.7 %), `csrng_env_pkg.sv` 0.77 → 1.02 s (+32.5 %), and a small testbench
+>   behind the UVM macro headers 0.02 → 0.25 s. Measured on a loaded host, so each run is also read in *cycles* and in
+>   *instructions retired* (the count of machine instructions the process executed, which repeats to about 2 % whatever
+>   else the host is doing; it counts work, not time). Two causes were found. A conditional's text is read again at every
+>   nesting level, and an include guard is a conditional, so every guarded header is read at least twice; the next slice
+>   reads it once. And the reader enters the grammar once per item by its slower path, which is the engine's to fix for
+>   every grammar (`ENGINE-UNIVERSAL-SERVICES.121`, lever L5). No reader and no verdict moved.
 > - 2026-10-26, `PGEN-SVPP-EXPANSION-0068`: `.5`(ad) — a usage whose actual list never closes is refused with its cause under both
 >   readers (an open string, comment or pair, the escaped identifier that holds the `)`, or the end of the input); sv2v's
 >   `` `PRINT(\\) `` now names the escaped identifier, where it ends, and the conforming `` `PRINT(\\ ) ``; no verdict moved.

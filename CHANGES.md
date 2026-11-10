@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-10 - PGEN-SVPP-EXPANSION-0072 (leaf SVPP-EXPANSION.9.3(d) part 3 — the tree reader's whole-unit cost on five unit shapes and its two causes, measured on the `1.0.14` release probe; no reader moved; one instrument and docs)
+
+- **The cost depends on the unit's shape.** Seconds, lowest of five: `uvm_pkg.sv` 7.03 → 7.71 s (+9.7 %), OpenTitan `pinmux_reg_top.sv` 3.33 → 3.93 s (+18.0 %), `otbn_env_pkg.sv` 3.60 → 3.95 s (+9.7 %), `csrng_env_pkg.sv` 0.77 → 1.02 s (+32.5 %), `rv_dm/dv/tb.sv` 0.02 → 0.25 s. Both readers wrote the same preprocessed bytes on every row. Loaded host (load 5.9 – 8.6); each run is also read in cycles and instructions.
+- **Cause 1**: a conditional's bytes are read again at every nesting level, on fresh parsers outside the fused path. Each added `` `ifndef `` wrapper around 283 KB of UVM macro headers adds 1.47 – 1.51 G instructions; the stage stays at 0.201 G. An include guard is a conditional, so every guarded header is read at least twice.
+- **Cause 2**: the item loop enters `pp_item` through the protocol graph once per item, about twice the bare svpp parse on a 42,192-line file with no conditional. Routed `ENGINE-UNIVERSAL-SERVICES.121` lever L5.
+- **`-0071` corrected**: a small unit behind the macro headers pays about 0.22 s under the tree in a consumer's compile too, not in the lane alone.
+- **Tracked instrument**: `docs/tasks/artifacts/svpp_expansion/whole_unit_cost/`. Next: slice B, a conditional read once.
+- **Status**: no parser or reading moved. No family's `claimed_status` changed.
+
 ## 2026-11-10 - PGEN-SVPP-EXPANSION-0071 (leaf SVPP-EXPANSION.9.3(d) part 3 — where the tree reader's extra cost is, measured on the `1.0.14` release probe; no reader moved; docs only)
 
 - **The lane's 3.91 ratio** is each row reading its unit's predecessors again: about 1.6 MB behind one UVM class file, at the grammar's own 0.28 µs per byte. The sample shows no single hot frame.

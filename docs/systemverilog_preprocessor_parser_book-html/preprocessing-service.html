@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-034f79fc.js";
+            window.path_to_searchindex_js = "searchindex-68f7b0a7.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -198,6 +198,16 @@ which of its statements is <strong>live today</strong> and which is <strong>cont
 without a step.</p>
 <p><strong>Measured so far, newest first</strong> (each line is one commit; its leaf in <code>docs/tasks/SVPP-EXPANSION.md</code> holds every number):</p>
 <ul>
+<li>2026-11-10, <code>PGEN-SVPP-EXPANSION-0072</code>: what the tree reader costs in a whole compile unit, on the release probe — the
+preprocess → parse pipeline of one file with its lane context, both readers writing the same preprocessed bytes. It
+depends on the unit’s shape: <code>uvm_pkg.sv</code> 7.03 → 7.71 s (+9.7 %), OpenTitan’s <code>pinmux_reg_top.sv</code> 3.33 → 3.93 s
+(+18.0 %), <code>otbn_env_pkg.sv</code> 3.60 → 3.95 s (+9.7 %), <code>csrng_env_pkg.sv</code> 0.77 → 1.02 s (+32.5 %), and a small testbench
+behind the UVM macro headers 0.02 → 0.25 s. Measured on a loaded host, so each run is also read in <em>cycles</em> and in
+<em>instructions retired</em> (the count of machine instructions the process executed, which repeats to about 2 % whatever
+else the host is doing; it counts work, not time). Two causes were found. A conditional’s text is read again at every
+nesting level, and an include guard is a conditional, so every guarded header is read at least twice; the next slice
+reads it once. And the reader enters the grammar once per item by its slower path, which is the engine’s to fix for
+every grammar (<code>ENGINE-UNIVERSAL-SERVICES.121</code>, lever L5). No reader and no verdict moved.</li>
 <li>2026-10-26, <code>PGEN-SVPP-EXPANSION-0068</code>: <code>.5</code>(ad) — a usage whose actual list never closes is refused with its cause under both
 readers (an open string, comment or pair, the escaped identifier that holds the <code>)</code>, or the end of the input); sv2v’s
 <code>`PRINT(\\)</code> now names the escaped identifier, where it ends, and the conforming <code>`PRINT(\\ )</code>; no verdict moved.</li>
