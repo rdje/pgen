@@ -5,9 +5,9 @@ Define the current downstream integration contract for PGEN's `systemverilog_pre
 
 ## Contract Identity
 - Contract version:
-  - `1.0.14`
+  - `1.0.15`
 - Parser release version:
-  - `1.0.14`
+  - `1.0.15`
 - systemverilog_preprocessor AST-dump schema version:
   - `8` (first release `1.0.11`; **the carrier holds the bytes it dropped, the file's end belongs to the grammar, a macro default closes where §22.5.1 says** — `SV-CORPUS-GRAD.13c.2v.22`, ledger `SVPP-0017` – `SVPP-0021`; see the Release 1.0.11 highlights). Previous: `7` (first release `1.0.9`; **per-edition profiles, lexed passthrough text, directives anywhere on a line, a conditional group's unparsable line recorded, and five corrected trees** — `SV-CORPUS-GRAD.13c.2v.8` – `.14`, ledger `SVPP-0010` – `SVPP-0014`; see [Editions and Profiles](#editions-and-profiles-release-109) and the schema-`7` row). Schema `6` (first release `1.0.8`) derived every IEEE 1800 clause-22 directive.
 - Annotation count:
@@ -25,7 +25,7 @@ Define the current downstream integration contract for PGEN's `systemverilog_pre
 
 The systemverilog_preprocessor parser carries two version axes:
 
-1. **Parser release version** (`1.0.14`). Tracks the parser library's release identity.
+1. **Parser release version** (`1.0.15`). Tracks the parser library's release identity.
 2. **AST-dump schema version** (`8`). Tracks the AST output shape. Schema `8` (first release `1.0.11`) carries what the tree dropped and adds the default groups (see the schema-`8` row). Schema `7` (first release `1.0.9`) adds the per-edition profiles and corrects five trees (see the schema-`7` row). Schema `6` (first release `1.0.8`) derives every clause-22 directive and corrects three trees (see the schema-`6` row). Schema `5` (first release `1.0.7`) is the `SVPP-0004` macro-default balanced-parentheses correction. Schema `4` (first release `1.0.5`) annotated `condition_text -> $text`; release `1.0.6` kept schema `4`. Schema `3` spanned releases `1.0.3`–`1.0.4`.
 
 | Schema version | First parser release | Notable changes |
@@ -201,6 +201,18 @@ The systemverilog_preprocessor parser carries two version axes:
 - **Consumer impact:** breaking ONLY for consumers that relied on the two buggy shapes (empty-formals
   body-text for default-on-last-formal; flat `lparen`/`rparen` atoms in paren-bearing defaults) —
   hence schema `4 → 5`. All other inputs are byte-identical.
+
+## Release 1.0.15 / Contract 1.0.15 Highlights — the same trees for about half the work (`SV-CORPUS-GRAD.13c.2v.30`, `ENGINE-UNIVERSAL-SERVICES.121` L6)
+
+Landed 2026-11-10. No schema change (AST-dump schema `8`), no verdict moved and no tree moved. The rule inventory changed: seven rules are new and eleven are gone, so a consumer that names an internal rule of this grammar (`--entry-rule`, `parse_from`) should read the list below.
+
+- **A line with no directive enters no directive rule** (finding 1, `SVPP-0028`). `pp_item` held eighteen alternatives, and every alternative of a rule is evaluated, so a line of plain text entered sixteen directive rules, each reading the line's leading white space before failing on the missing backtick. The sixteen are now the alternatives of `pp_directive`, which `pp_item` reads behind one lookahead, `directive_ahead` (white space and block comments, then a backtick). `pp_item` returns the same `{kind, body}` object for every kind.
+- **The layout before a macro body's fragment is read once** (finding 2, `SVPP-0028`). Each of the twelve fragment alternatives was a rule of its own that opened with `macro_trivia`. `macro_body_fragment` is now `macro_trivia macro_fragment_text`, and a fragment's `body` is the same two-element list of its layout and its text.
+- **The rules that changed.** New: `pp_directive`, `directive_ahead`, `macro_fragment_text`, `macro_token_paste_text`, `macro_stringize_text`, `macro_escaped_quote_text`, `macro_reference_escaped_text`. Gone: `macro_line_continuation`, `macro_escaped_quote`, `macro_directive_word`, `macro_body_text`, `macro_body_text_line`, `macro_body_text_2023`, `macro_lparen`, `macro_rparen`, `macro_comma`, `macro_question`, `macro_colon`. `macro_reference`, `macro_token_paste` and `macro_stringize` remain; a macro's default value and an `` `include `` of a macro usage read them.
+- **A generation-side restriction no longer costs the parse** (`ENGINE-UNIVERSAL-SERVICES.121` L6). This grammar declares 37 follow restrictions (`[>! … ]`). Only the stimuli generator reads one; the engine nevertheless kept every rule that carried one off its fast path. It no longer does, for this grammar and for any other that declares one. No other shipped parser changed by a byte.
+- **Generation no longer writes an empty string against a quotation mark** (finding 3, `SVPP-0029`). Under `sv_2023` and `sv_2023_tolerant`, `""` followed by `"3"` is `"""3"`, the opening of a triple-quoted string (IEEE 1800-2023 §5.9: the lexer reads the longest token), and the parser refused it as unterminated. The parser was right; the generated text was not this grammar's. `text_string` now declares that no quotation mark follows it. No accepted input changed.
+- **Measured before the release, in test binaries of one source tree** (instructions retired per pass, this release's parser against `1.0.14`'s): the parse of a 42,192-line file with no directive does 58.6 % less work, the UVM library's sources 55.8 % less, the UVM macro headers 53.1 % less. Every item's kind and body are equal under both parsers, under all four profiles, over those files and a 12,308-file sample of the corpus.
+- **This contract's reference sections for `pp_item` and for the macro body's fragments are corrected.** They still described the carrier of `1.0.10`: three item kinds and nine fragment kinds with no `body`, and a `` `define `` without its `end`. Since `1.0.11` (schema `8`) every item and every fragment carries a `body`. The rest of this document's reference sections have not been re-read against schema `8`; that audit is owned by `SV-CORPUS-GRAD.13c.2v.31`.
 
 ## Release 1.0.14 / Contract 1.0.14 Highlights — a message cites the standard the reader asked for, and a string continued past a backslash is named as what it is (`SV-CORPUS-GRAD.13c.2v.26`, `.27`, ledger `SVPP-0026`, `SVPP-0027`)
 
@@ -661,62 +673,64 @@ at the root, then iterate `obj["items"]` — each element is one typed
 
 ### The 18-branch `pp_item` dispatch
 
-`pp_item` is the primary top-level dispatcher. It is an 18-branch
-`kind`-tagged shape (10 through `1.0.7`; `1.0.8` added the eight kinds of the seven
-clause-22 directives the grammar had not derived). Consumers dispatch on `obj["kind"]`; every branch except the
-three bodyless ones (`"celldefine"`, `"endcelldefine"`, `"blank_line"`)
-carries a `body` holding the underlying typed shape:
+`pp_item` is the primary top-level dispatcher. It returns an 18-kind
+`kind`-tagged object (10 kinds through `1.0.7`; `1.0.8` added the eight kinds of the seven
+clause-22 directives the grammar had not derived). Consumers dispatch on `obj["kind"]`. Every kind
+carries a `body` holding the underlying typed shape (since `1.0.11`, schema `8`; through `1.0.10`
+`"celldefine"`, `"endcelldefine"` and `"blank_line"` had none).
+
+Since `1.0.15` the sixteen directive kinds are the alternatives of `pp_directive`, which `pp_item` reads behind one
+lookahead: a line whose first character after its white space and block comments is not a backtick enters none of
+them. `pp_item` rebuilds the directive's object, so the value a consumer reads is the one it read before:
 
 ```ebnf
-pp_item := pp_define              -> {kind: "define",              body: $1}
-         | pp_undef               -> {kind: "undef",               body: $1}
-         | pp_include             -> {kind: "include",             body: $1}
-         | pp_timescale           -> {kind: "timescale",           body: $1}
-         | pp_default_nettype     -> {kind: "default_nettype",     body: $1}
-         | pp_celldefine          -> {kind: "celldefine"}
-         | pp_endcelldefine       -> {kind: "endcelldefine"}
-         | pp_resetall            -> {kind: "resetall",            body: $1}
-         | pp_undefineall         -> {kind: "undefineall",         body: $1}
-         | pp_unconnected_drive   -> {kind: "unconnected_drive",   body: $1}
-         | pp_nounconnected_drive -> {kind: "nounconnected_drive", body: $1}
-         | pp_pragma              -> {kind: "pragma",              body: $1}
-         | pp_line                -> {kind: "line",                body: $1}
-         | pp_begin_keywords      -> {kind: "begin_keywords",      body: $1}
-         | pp_end_keywords        -> {kind: "end_keywords",        body: $1}
-         | pp_conditional         -> {kind: "conditional",         body: $1}
+pp_item := &directive_ahead pp_directive -> {kind: $2.kind, body: $2.body}
          | pp_non_directive_line  -> {kind: "non_directive_line",  body: $1}
-         | pp_blank_line          -> {kind: "blank_line"}
+         | pp_blank_line          -> {kind: "blank_line",          body: $1}
+pp_directive := pp_define              -> {kind: "define",              body: $1}
+              | pp_undef               -> {kind: "undef",               body: $1}
+              | pp_include             -> {kind: "include",             body: $1}
+              | pp_timescale           -> {kind: "timescale",           body: $1}
+              | pp_default_nettype     -> {kind: "default_nettype",     body: $1}
+              | pp_celldefine          -> {kind: "celldefine",          body: $1}
+              | pp_endcelldefine       -> {kind: "endcelldefine",       body: $1}
+              | pp_resetall            -> {kind: "resetall",            body: $1}
+              | pp_undefineall         -> {kind: "undefineall",         body: $1}
+              | pp_unconnected_drive   -> {kind: "unconnected_drive",   body: $1}
+              | pp_nounconnected_drive -> {kind: "nounconnected_drive", body: $1}
+              | pp_pragma              -> {kind: "pragma",              body: $1}
+              | pp_line                -> {kind: "line",                body: $1}
+              | pp_begin_keywords      -> {kind: "begin_keywords",      body: $1}
+              | pp_end_keywords        -> {kind: "end_keywords",        body: $1}
+              | pp_conditional         -> {kind: "conditional",         body: $1}
+directive_ahead := /(?:[ \t]+|\/\*([^*]|\*+[^*\/])*\*+\/)*`/
 ```
 
-| Branch | `kind` | `body` shape (fields) | Underlying rule (`grammars/systemverilog_preprocessor.ebnf`) |
-|---|---|---|---|
-| 0 | `"define"` | `{name, formals, body}` — `formals` is `[]` when there is no `(...)` formal list (and, since `1.0.8`, when white space separates the name from a parenthesis — `SVPP-0008`); `body` is `[]` for a bodyless `` `define`` | `pp_define` |
-| 1 | `"undef"` | `{name, comment}` | `pp_undef` |
-| 2 | `"include"` | `{path, comment}` — `path` is the typed `include_path`; the line must end after it (`SVPP-0007`) | `pp_include` |
-| 3 | `"timescale"` | `{unit, precision, comment}` — `unit` / `precision` are typed `time_literal` | `pp_timescale` |
-| 4 | `"default_nettype"` | `{nettype, comment}` — `nettype` is the typed `nettype_value` | `pp_default_nettype` |
-| 5 | `"celldefine"` | _(no `body` — bare `{kind: "celldefine"}`)_ | `pp_celldefine` |
-| 6 | `"endcelldefine"` | _(no `body` — bare `{kind: "endcelldefine"}`)_ | `pp_endcelldefine` |
-| 7 | `"resetall"` | `{comment}` (§22.3; `1.0.8`) | `pp_resetall` |
-| 8 | `"undefineall"` | `{comment}` (§22.5.3; `1.0.8`) | `pp_undefineall` |
-| 9 | `"unconnected_drive"` | `{drive, comment}` — `drive` is `{kind: "pull0"}` or `{kind: "pull1"}` (§22.9; `1.0.8`) | `pp_unconnected_drive` |
-| 10 | `"nounconnected_drive"` | `{comment}` (§22.9; `1.0.8`) | `pp_nounconnected_drive` |
-| 11 | `"pragma"` | `{name, expressions, comment}` — Syntax 22-8; nothing may follow on the line (§22.11; `1.0.8`) | `pp_pragma` |
-| 12 | `"line"` | `{number, filename, level}` — Syntax 22-9; white space only on the line, no comment (§22.12; `1.0.8`) | `pp_line` |
-| 13 | `"begin_keywords"` | `{version, comment}` — one of the nine Syntax 22-10 specifiers (§22.14; `1.0.8`) | `pp_begin_keywords` |
-| 14 | `"end_keywords"` | `{comment}` (§22.14; `1.0.8`) | `pp_end_keywords` |
-| 15 | `"conditional"` | `{if_branch, elsif_branches, else_branch}` — the conditional-compilation tree | `pp_conditional` |
-| 16 | `"non_directive_line"` | `{text}` — a passthrough source line, including one that OPENS with a text macro usage since `1.0.8` (`SVPP-0005`) | `pp_non_directive_line` |
-| 17 | `"blank_line"` | _(no `body` — bare `{kind: "blank_line"}`)_ | `pp_blank_line` |
+| `kind` | `body` shape (fields) | Underlying rule (`grammars/systemverilog_preprocessor.ebnf`) |
+|---|---|---|
+| `"define"` | `{name, formals, body, end}` — `formals` is `[]` when there is no `(...)` formal list (and, since `1.0.8`, when white space separates the name from a parenthesis — `SVPP-0008`); `body` is `[]` for a `` `define`` with no text; `end` is the layout after the last fragment and the newline (`1.0.11`) | `pp_define` (an alternative of `pp_directive`) |
+| `"undef"` | `{name, comment}` | `pp_undef` (an alternative of `pp_directive`) |
+| `"include"` | `{path, comment}` — `path` is the typed `include_path`; the line must end after it (`SVPP-0007`) | `pp_include` (an alternative of `pp_directive`) |
+| `"timescale"` | `{unit, precision, comment}` — `unit` / `precision` are typed `time_literal` | `pp_timescale` (an alternative of `pp_directive`) |
+| `"default_nettype"` | `{nettype, comment}` — `nettype` is the typed `nettype_value` | `pp_default_nettype` (an alternative of `pp_directive`) |
+| `"celldefine"` | `{comment}` (since `1.0.11`; no `body` through `1.0.10`) | `pp_celldefine` (an alternative of `pp_directive`) |
+| `"endcelldefine"` | `{comment}` (since `1.0.11`; no `body` through `1.0.10`) | `pp_endcelldefine` (an alternative of `pp_directive`) |
+| `"resetall"` | `{comment}` (§22.3; `1.0.8`) | `pp_resetall` (an alternative of `pp_directive`) |
+| `"undefineall"` | `{comment}` (§22.5.3; `1.0.8`) | `pp_undefineall` (an alternative of `pp_directive`) |
+| `"unconnected_drive"` | `{drive, comment}` — `drive` is `{kind: "pull0"}` or `{kind: "pull1"}` (§22.9; `1.0.8`) | `pp_unconnected_drive` (an alternative of `pp_directive`) |
+| `"nounconnected_drive"` | `{comment}` (§22.9; `1.0.8`) | `pp_nounconnected_drive` (an alternative of `pp_directive`) |
+| `"pragma"` | `{name, expressions, comment}` — Syntax 22-8; nothing may follow on the line (§22.11; `1.0.8`) | `pp_pragma` (an alternative of `pp_directive`) |
+| `"line"` | `{number, filename, level}` — Syntax 22-9; white space only on the line, no comment (§22.12; `1.0.8`) | `pp_line` (an alternative of `pp_directive`) |
+| `"begin_keywords"` | `{version, comment}` — one of the nine Syntax 22-10 specifiers (§22.14; `1.0.8`) | `pp_begin_keywords` (an alternative of `pp_directive`) |
+| `"end_keywords"` | `{comment}` (§22.14; `1.0.8`) | `pp_end_keywords` (an alternative of `pp_directive`) |
+| `"conditional"` | `{if_branch, elsif_branches, else_branch}` — the conditional-compilation tree | `pp_conditional` (an alternative of `pp_directive`) |
+| `"non_directive_line"` | `{text, end}` — a passthrough source line, including one that OPENS with a text macro usage since `1.0.8` (`SVPP-0005`); `end` is the run's terminator (`1.0.11`) | `pp_non_directive_line` |
+| `"blank_line"` | `{kind: "blank", text}` — `text` is the line's bytes, its layout and terminator (since `1.0.11`; no `body` through `1.0.10`) | `pp_blank_line` |
 
-The inventory confirms exactly these **18** `pp_item` branches (one
-`return_object` annotation per branch, branch indices 0–17; dispatch on
-`kind`, never on the index — the indices shifted in `1.0.8`); there is no
-other `pp_item` `kind`. The three bodyless kinds are `"celldefine"`,
-`"endcelldefine"`, and `"blank_line"` (their `pp_celldefine` /
-`pp_endcelldefine` rules are still typed — they emit `{comment}` — but
-`pp_item` discards the `body` for those two and for the
-zero-information `pp_blank_line`).
+There are exactly these **18** kinds: sixteen `return_object` annotations on `pp_directive` (its branch indices 0–15,
+in the order of the table) and two on `pp_item` (the non-directive line and the blank line). `pp_item`'s first
+alternative carries one more, which copies the directive's `kind` and `body`. Dispatch on `kind`, never on an index:
+the indices shifted in `1.0.8`, and the directive kinds moved to `pp_directive` in `1.0.15`.
 
 ### Per-directive shapes
 
@@ -925,61 +939,63 @@ when absent). The tree records every group — this parser does not evaluate con
 
 ### The `macro_body` fragment kinds
 
-The `pp_item` `"define"` branch carries a `body` that is the typed
-`pp_define` (`{name, formals, body}`, line 33). `pp_define.body` is, for
-a non-bodyless macro, the typed `macro_body` object; for a bodyless
-`` `define`` it is `[]` (the `macro_body?` optional). Per
-`grammars/systemverilog_preprocessor.ebnf` (lines 112–124):
+The `pp_item` `"define"` kind carries a `body` that is the typed
+`pp_define` (`{name, formals, body, end}`). `pp_define.body` is, for
+a macro with text, the typed `macro_body` object; for a `` `define`` with none
+it is `[]` (the `macro_body?` optional). Per
+`grammars/systemverilog_preprocessor.ebnf`:
 
 ```ebnf
-macro_body          := macro_body_fragment+
-                    -> {fragments: $1}
-macro_body_fragment := macro_line_continuation -> {kind: "line_continuation"}
-                     | macro_token_paste -> {kind: "token_paste"}
-                     | macro_stringize   -> {kind: "stringize"}
-                     | macro_escaped_quote -> {kind: "escaped_quote"}
-                     | macro_directive_word -> {kind: "directive", body: $1}
-                     | macro_reference   -> {kind: "macro_reference", body: $1}
-                     | macro_body_text   -> {kind: "text",   body: $1}
-                     | macro_lparen      -> {kind: "lparen"}
-                     | macro_rparen      -> {kind: "rparen"}
-                     | macro_comma       -> {kind: "comma"}
-                     | macro_question    -> {kind: "question"}
-                     | macro_colon       -> {kind: "colon"}
+macro_body := macro_body_fragment+
+           -> {fragments: $1}
+macro_body_fragment := macro_trivia macro_fragment_text -> {kind: $2.kind, body: [$1, $2.text]}
+macro_fragment_text := /\\\r?\n/ -> {kind: "line_continuation", text: $1}
+                     | macro_token_paste_text -> {kind: "token_paste", text: $1}
+                     | macro_stringize_text -> {kind: "stringize", text: $1}
+                     | macro_escaped_quote_text -> {kind: "escaped_quote", text: $1}
+                     | macro_directive_word_text -> {kind: "directive", text: $1}
+                     | /`[a-zA-Z_][a-zA-Z0-9_$]*/ -> {kind: "macro_reference", text: $1}
+                     | macro_reference_escaped_text -> {kind: "macro_reference", text: $1}
+                     | macro_text_run_line -> {kind: "text", text: $1}
+                     | macro_text_run_2023 -> {kind: "text", text: $1}
+                     | /\(/ -> {kind: "lparen", text: $1}
+                     | /\)/ -> {kind: "rparen", text: $1}
+                     | /,/ -> {kind: "comma", text: $1}
+                     | /\?/ -> {kind: "question", text: $1}
+                     | /:/ -> {kind: "colon", text: $1}
 ```
 
-Release `1.0.9` adds the twelfth kind, `` {kind: "directive", body: [[trivia], "`ifdef"]} `` — a compiler directive inside
-macro text, processed where the macro is used (through `1.0.8` a `macro_reference`) — and gives the fragments macro
-text's own layout (a block comment crosses a line only where its newline is backslash-preceded under `sv_2017` /
-`verilog_2005`, anywhere under `sv_2023`). The punctuation fragments are regex terminals (`SVPP-0014`).
+`macro_body` is a single-branch `return_object` (`{fragments: $1}`): `fragments` is a non-empty array (the
+`macro_body_fragment+`) of `macro_body_fragment` objects in source order. A fragment is `{kind, body}`, and its
+`body` is always the two-element list `[layout, text]`: `layout` is the list of white-space runs and block comments
+before the fragment (`[]` when there are none), and `text` is the fragment's own text. Every kind has carried its
+`body` since `1.0.11` (schema `8`); through `1.0.10` only `"macro_reference"`, `"text"` and `"directive"` did, and the
+layout before the other nine was dropped.
 
-`macro_body` is a single-branch `return_object`
-(`{fragments: $1}`, line 112): `fragments` is a non-empty array (the
-`macro_body_fragment+`) of typed `macro_body_fragment` objects in
-source order. `macro_body_fragment` is a `kind`-tagged dispatcher. The
-inventory confirms exactly **12** `macro_body_fragment` branches
-(`branch_index` 0–11, every one `annotation_type: "return_object"`; 9 through `1.0.7`, 11 at `1.0.8`):
+Since `1.0.15` the layout is read once, by `macro_body_fragment`, and the fourteen alternatives of
+`macro_fragment_text` are the fragments' own texts (two for `"macro_reference"` and two for `"text"`). Through
+`1.0.14` each of the twelve kinds was a rule that read the layout for itself. The values are the same.
 
-| Branch | `kind` | Fields | Captured source text |
-|---|---|---|---|
-| 0 | `"line_continuation"` | _(none)_ | A backslash immediately before the newline: the macro text continues on the next line (§22.5.1; `1.0.8`, `SVPP-0006`). A backslash followed by white space is not a continuation. |
-| 1 | `"token_paste"` | _(none)_ | The ``` `` ``` token-paste operator |
-| 2 | `"stringize"` | _(none)_ | The `` `" `` stringize operator |
-| 3 | `"escaped_quote"` | _(none)_ | The `` `\`" `` escape (§22.5.1; `1.0.8`, `SVPP-0009`) |
-| 4 | `"macro_reference"` | `body` | A nested macro reference `` `IDENT`` (`macro_reference := bt_identifier`) |
-| 5 | `"text"` | `body` | A run of literal body text. Since `1.0.8` a block comment, a `//` comment (up to a continuation backslash) and a plain string literal are each consumed WHOLE inside the run (§22.5.1: *"Macro substitution and argument substitution shall not occur within string literals"*; a comment *"shall not become part of the substituted text"*), and a backslash only with the character after it |
-| 6 | `"lparen"` | _(none)_ | A literal `(` outside a string or comment |
-| 7 | `"rparen"` | _(none)_ | A literal `)` outside a string or comment |
-| 8 | `"comma"` | _(none)_ | A literal `,` outside a string or comment |
-| 9 | `"question"` | _(none)_ | A literal `?` outside a string or comment |
-| 10 | `"colon"` | _(none)_ | A literal `:` outside a string or comment |
+| `kind` | `text` (the second element of `body`) | Captured source text |
+|---|---|---|
+| `"line_continuation"` | the backslash and the newline | A backslash immediately before the newline: the macro text continues on the next line (§22.5.1; `1.0.8`, `SVPP-0006`). A backslash followed by white space is not a continuation. |
+| `"token_paste"` | ``` `` ``` | The token-paste operator (not under `verilog_2005`) |
+| `"stringize"` | `` `" `` | The stringize operator (not under `verilog_2005`) |
+| `"escaped_quote"` | `` `\`" `` | The escaped quote (§22.5.1; `1.0.8`, `SVPP-0009`; not under `verilog_2005`) |
+| `"directive"` | the directive word, with its backtick | A compiler directive inside macro text, processed where the macro is used (`1.0.9`; through `1.0.8` a `"macro_reference"`) |
+| `"macro_reference"` | the name, with its backtick | A nested macro reference, simple or escaped |
+| `"text"` | the run | A run of literal body text. Since `1.0.8` a block comment, a `//` comment (up to a continuation backslash) and a plain string literal are each consumed WHOLE inside the run (§22.5.1: *"Macro substitution and argument substitution shall not occur within string literals"*; a comment *"shall not become part of the substituted text"*). A block comment crosses a line only where its newline is backslash-preceded under `sv_2017` / `verilog_2005`, anywhere under `sv_2023` |
+| `"lparen"` | `(` | A literal `(` outside a string or comment |
+| `"rparen"` | `)` | A literal `)` outside a string or comment |
+| `"comma"` | `,` | A literal `,` outside a string or comment |
+| `"question"` | `?` | A literal `?` outside a string or comment |
+| `"colon"` | `:` | A literal `:` outside a string or comment |
 
 The structural punctuation kinds are emitted as discrete fragments rather than
 folded into `"text"` so a consumer can reconstruct macro-argument
 parentheses and `?:` ternary structure inside the un-expanded body
 without re-lexing; since `1.0.8` that punctuation is never taken from inside a
-string literal or a comment. Only `"macro_reference"` and `"text"` carry a
-`body`; the other nine kinds are bare `{kind}` objects.
+string literal or a comment.
 
 ### The `macro_default_atom` kinds
 
@@ -1180,7 +1196,9 @@ Where this prose and the inventory disagree, the inventory wins.
 
 ## Known Gaps
 
-None. The clause gap of release `1.0.13`, a string continued past a backslash read by the catch-all, closed in `1.0.14` (`SV-CORPUS-GRAD.13c.2v.27`, ledger `SVPP-0027`). The corpus holds one such file.
+None in the parser. One hazard of the grammar's sample generator is open, and it touches no accepted input: under `verilog_2005` the generator writes, about once in 16,000 samples, a `//` comment and then a block comment crossing a backslash-newline in the white space between two macro fragments, a text the parser rightly refuses (`SV-CORPUS-GRAD.13c.2v.32`, ledger `SVPP-0030`). A consumer that only parses is unaffected. A consumer that feeds the generator's samples to the parser should expect that rate of refused samples under that profile until the leaf lands.
+
+The clause gap of release `1.0.13`, a string continued past a backslash read by the catch-all, closed in `1.0.14` (`SV-CORPUS-GRAD.13c.2v.27`, ledger `SVPP-0027`). The corpus holds one such file.
 
 The citation gap of release `1.0.12` closed in `1.0.13` (`SV-CORPUS-GRAD.13c.2v.25`, ledger `SVPP-0025`). The two of release `1.0.9`, a usage's actuals continued inside a directive parameter and a block comment crossing a line inside them, closed in `1.0.12` (`SV-CORPUS-GRAD.13c.2v.17`, ledger `SVPP-0023`).
 
@@ -1372,10 +1390,10 @@ POST-SV-AUDIT Category-A correction).
   `"endcelldefine"`, `"resetall"`, `"undefineall"`,
   `"unconnected_drive"`, `"nounconnected_drive"`, `"pragma"`, `"line"`,
   `"begin_keywords"`, `"end_keywords"`, `"conditional"`,
-  `"non_directive_line"`, `"blank_line"` (branch indices 0–17; the eight
-  clause-22 kinds since `1.0.8`). Every kind except the three
-  bodyless ones (`"celldefine"`, `"endcelldefine"`, `"blank_line"`)
-  carries a `body` holding the underlying typed shape.
+  `"non_directive_line"`, `"blank_line"` (the eight
+  clause-22 kinds since `1.0.8`). Every kind carries a `body` holding the
+  underlying typed shape (since `1.0.11`; through `1.0.10` `"celldefine"`,
+  `"endcelldefine"` and `"blank_line"` had none).
 - **The 7 directive shapes** — the seven non-conditional directive
   rules below the `pp_item` dispatch, each a single-branch
   `return_object`: `pp_define` (`{name, formals, body}`), `pp_undef`

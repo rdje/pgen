@@ -24,14 +24,14 @@ Per-file parse via `parseability_probe --parse systemverilog <file> --profile ve
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| parse binary | `rust/target/release/parseability_probe` | `b5787d910a944823dedf572ec5a8364fd82518e2aa775f9ca2501476e6bae75d` |
+| parse binary | `rust/target/release/parseability_probe` | `46e145fe2d63e3fa59e35ecd37dc8650d3ebbe7629dbd97e8749a73556b4d0e3` |
 | grammar | `grammars/systemverilog.ebnf` | `782a81ac7348d479dcd36ad4719d5c2e8b4a5df38cee78ff09232f0d8b2e1bf6` |
 | grammar raw ast | `grammars/systemverilog.ebnf` | `e880d4d69928f48d2241c644b461285015741317a849009b39c92cd4da9779d6` |
 | generated parser | `generated/systemverilog_parser.rs` | `1af34c190df0ad5aeae9be84b6204aaad51628b2043a29ab40dff2825ed59ca0` |
 | results (output) | `stimuli/sv/characterization/results_v2005.tsv` | `0daaed18c71fff4860be84d83de1e082423b7c992e5d6e5f164f43e56efe4e0d` |
 | positions (output) | `stimuli/sv/characterization/positions_v2005.tsv` | `4ae6c7bdce9b0f813b6ca762bb90f26135a2c547b1c248172fc21ab70ffeefaf` |
 
-Measured at `HEAD` = `68348a553+dirty` (2026-11-07).
+Measured at `HEAD` = `6fdacc2c6+dirty` (2026-11-10).
 
 ## Measurement parameters (BINDING — the next run is held to them)
 
@@ -65,7 +65,7 @@ Measured at `HEAD` = `68348a553+dirty` (2026-11-07).
 | **not** re-confirmed (cap `64`) | 0 |
 | completed within 2x of the 60s deadline | 0 |
 
-Slowest completing file: `0.29` s — `stimuli/sv/subs/iverilog/ivtest/ivltests/comp1000.v`.
+Slowest completing file: `0.22` s — `stimuli/sv/subs/iverilog/ivtest/ivltests/comp1000.v`.
 
 ## Totals
 

@@ -1,0 +1,49 @@
+# probe_sha256 46e145fe2d63e3fa59e35ecd37dc8650d3ebbe7629dbd97e8749a73556b4d0e3
+# profile sv_2023 rounds 9
+# host 2026-11-10 20:12:31 load=4.10/5.21/5.97 used_pct=38 cargo=0 rustc=0
+# host 2026-11-10 20:12:31 load=4.10/5.21/5.97 used_pct=38 cargo=0 rustc=0
+1	stage	parse_full_passed	2.88	0.19	3.07	30068082141	12199928807	3248212872	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+1	tree	parse_full_passed	3.03	0.20	3.24	32095934380	12819475075	3129772984	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# cmp round=1 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+1	bare	parse_full_passed	3.10	0.18	3.30	29370736202	12975104796	3224996720	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# host 2026-11-10 20:12:41 load=5.05/5.39/6.02 used_pct=38 cargo=0 rustc=0
+2	stage	parse_full_passed	3.13	0.19	3.33	30079073621	13067433000	3251047304	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+2	tree	parse_full_passed	3.18	0.20	3.39	32070235722	13306908886	3131444176	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# cmp round=2 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+2	bare	parse_full_passed	2.87	0.18	3.07	29362782784	12029742453	3226372976	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# host 2026-11-10 20:12:51 load=5.04/5.37/6.01 used_pct=38 cargo=0 rustc=0
+3	stage	parse_full_passed	2.96	0.18	3.16	30082883908	12413815515	3246705544	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+3	tree	parse_full_passed	3.07	0.19	3.27	32075261654	12827920451	3144502200	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# cmp round=3 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+3	bare	parse_full_passed	2.95	0.19	3.15	29413317655	12393032781	3224587120	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# host 2026-11-10 20:13:01 load=5.03/5.36/6.00 used_pct=38 cargo=0 rustc=0
+4	stage	parse_full_passed	2.92	0.21	3.14	30150442355	12309791924	3246443424	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+4	tree	parse_full_passed	3.15	0.21	3.38	32146815764	13261034935	3133770656	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# cmp round=4 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+4	bare	parse_full_passed	2.92	0.19	3.13	29424123279	12284042723	3226749808	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# host 2026-11-10 20:13:11 load=5.26/5.40/6.00 used_pct=40 cargo=0 rustc=0
+5	stage	parse_full_passed	3.18	0.22	3.41	30128414233	13385445141	3247229856	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+5	tree	parse_full_passed	3.22	0.21	3.44	32146541829	13567209389	3132230584	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# cmp round=5 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+5	bare	parse_full_passed	2.96	0.18	3.16	29369250489	12348875460	3226143600	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# host 2026-11-10 20:13:21 load=5.30/5.40/6.00 used_pct=42 cargo=0 rustc=0
+6	stage	parse_full_passed	3.07	0.20	3.28	30114566667	12785089004	3246508936	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+6	tree	parse_full_passed	3.12	0.20	3.34	32106406622	13030430340	3131444152	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# cmp round=6 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+6	bare	parse_full_passed	2.94	0.19	3.14	29408797569	12118436349	3224832880	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# host 2026-11-10 20:13:31 load=5.40/5.42/6.00 used_pct=42 cargo=0 rustc=0
+7	stage	parse_full_passed	2.96	0.21	3.18	30144593900	12197478169	3247803272	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+7	tree	parse_full_passed	3.17	0.21	3.39	32130421750	13280356299	3134540704	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# cmp round=7 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+7	bare	parse_full_passed	2.99	0.21	3.22	29461357624	12537065142	3226585968	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# host 2026-11-10 20:13:41 load=5.56/5.45/6.00 used_pct=43 cargo=0 rustc=0
+8	stage	parse_full_passed	3.04	0.21	3.27	30144704682	12860685686	3247688584	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+8	tree	parse_full_passed	3.15	0.21	3.37	32113339908	13302430359	3139455904	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# cmp round=8 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+8	bare	parse_full_passed	2.80	0.18	2.99	29345720776	11736141632	3226356616	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# host 2026-11-10 20:13:50 load=5.86/5.52/6.02 used_pct=40 cargo=0 rustc=0
+9	stage	parse_full_passed	2.91	0.20	3.12	30125809898	12120561638	3247672200	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+9	tree	parse_full_passed	3.04	0.21	3.26	32122810261	12563660844	3143764920	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# cmp round=9 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+9	bare	parse_full_passed	2.95	0.19	3.16	29379334548	12289247781	3226192752	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# host 2026-11-10 20:14:00 load=5.79/5.52/6.01 used_pct=43 cargo=0 rustc=0

@@ -135,10 +135,19 @@ can consume it (per-rule and per-branch annotations are generator-visible; per-e
   directive line never folds into the previous rule's body — so adjacent rules can be annotated
   independently.
 
+  **A forbid restriction costs the parse nothing** (since `ENGINE-UNIVERSAL-SERVICES.121` L6,
+  2026-11-10). The parser generator does not read it, and the rule it sits on is planned exactly as
+  the same rule without it. Before that change the planner kept such a rule out of the fused graph,
+  and the SystemVerilog preprocessor's parse does 6 % to 10 % less work now that its 37
+  restrictions no longer do that. So declare one wherever generation needs it; there is no parse-speed reason to
+  avoid it.
+
 - **`[> LIST ]` (require)** is recorded for the **parsing** direction (follow restrictions also
   disambiguate scannerless parsing). Generation performs no insertion for it: faithfulness violations
   come from *fusion* (which `forbid` prevents), and the generator cannot force a *successor* token
-  locally. So `require` is carried and available, but a documented generation no-op today.
+  locally. So `require` is carried and available, but a documented generation no-op today. The
+  planner still keeps a rule with a `require` restriction out of the fused graph, as it did before
+  L6: no parser enforces one yet and no shipped grammar declares one, so that choice is unmeasured.
 
 ### Atomic lexical tokens stay fused (no internal spacing)
 

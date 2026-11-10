@@ -63,6 +63,9 @@ modes that read the files differently would show.
 | `three_clock_plain.tsv`, `three_clock_uvm_macros.tsv`, `three_clock_uvm_src.tsv` | the clock on the three parsers in one run: tracked, guard, both findings |
 | `three_clock_no_backtick.tsv` | the same on an 80,000-line file with no backtick, where the three parsers run the same rules |
 | `fragment_context_clock.txt` | the tree reader alone in the lane's context, base against both findings |
+| `four_clock_plain.tsv`, `four_clock_uvm_macros.tsv`, `four_clock_uvm_src.tsv` | the clock on four parsers in one run: `1.0.14`, both findings, both with every follow restriction removed, and the `1.0.15` release parser (findings 1 to 3 on the L6 engine) |
+| `release_parser_digests.tsv` | the digests, `1.0.14` against the `1.0.15` release parser: 16 cells |
+| `release_parser_context_clock.txt` | the tree reader alone in the lane's context, `1.0.14` against the `1.0.15` release parser |
 
 ## Running it
 

@@ -16,6 +16,19 @@
 > without a step.
 >
 > **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-11-10, `PGEN-SV-CORPUS-GRAD-0486`: release `1.0.15` shipped, and the rows below it are now measured, not estimated. The two
+>   changes of the next two lines are in the parser, with a third: the engine no longer slows a rule down because the
+>   grammar tells the sample generator what may not follow it. The parser builds the same trees (0 trees and 0
+>   verdicts moved in the corpus sweeps under three profiles) and does 59 % less work on a 42,192-line file,
+>   53 % less on the UVM macro headers and 56 % less on the UVM library's sources. In the whole pipeline, where the
+>   SystemVerilog parse is most of the work, the tree reader now costs this much more cpu than the default reader
+>   (median of five rounds on a loaded host): +2.7 % on `uvm_pkg.sv`, +5.8 % on `pinmux_reg_top.sv`, +2.2 % on
+>   `otbn_env_pkg.sv`, +8.6 % on `csrng_env_pkg.sv`; before the release these read +8.0 %, +13.5 %, +5.3 % and
+>   +13.3 %. A 15 KB testbench top takes 0.06 s against the default reader's 0.02 s (it was 0.10 s). Counted in
+>   instructions, which do not depend on the host's load, the tree reader's extra work over the default reader is
+>   51 % to 65 % smaller on every row. The estimates in the next two lines were off by up to 8 points, in both
+>   directions; they stay as written, as estimates. The default reader is still `stage`: changing it is the
+>   director's decision, asked on these rows.
 > - 2026-11-10, `PGEN-SV-CORPUS-GRAD-0485`: the term the line below ends on, priced. A macro's text is read as a list of
 >   *fragments* (a word, a parenthesis, a `` `` `` paste and so on), each holding the white space and comments in front
 >   of it. Today every one of the twelve fragment alternatives reads that white space for itself. In the trial it is

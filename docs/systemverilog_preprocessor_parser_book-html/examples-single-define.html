@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-093b29db.js";
+            window.path_to_searchindex_js = "searchindex-5fdcc082.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -347,13 +347,14 @@ body is absent — <code> `define MAX</code> — this field is <code>[]</code>, 
 recursive-envelope iteration), one element here.</li>
 <li><strong><code>fragments[0]: { "kind": "text", "body": [ [ " " ], "1" ] }</code></strong> —
 the <code>macro_body_fragment</code> <code>"text"</code> branch
-(<code>macro_body_text -&gt; {kind: "text", body: $1}</code>). <code>macro_body_fragment</code>
+(<code>macro_text_run_line -&gt; {kind: "text", text: $1}</code> in <code>macro_fragment_text</code>; <code>macro_body_fragment</code> puts the
+layout in front of it). <code>macro_body_fragment</code>
 was a 9-kind dispatcher at <code>1.0.3</code> (<code>token_paste</code>, <code>stringize</code>,
 <code>macro_reference</code>, <code>text</code>, <code>lparen</code>, <code>rparen</code>, <code>comma</code>, <code>question</code>,
 <code>colon</code>) and has 12 kinds at <code>1.0.11</code> (adding <code>line_continuation</code>,
 <code>escaped_quote</code>, <code>directive</code>; see the
 <a href="grammar-reference.html#macro_body_fragment">Grammar Reference</a>); every kind carries a <code>body</code> since <code>1.0.11</code>. Its
-<code>body</code> is the un-annotated <code>macro_body_text</code> envelope
+<code>body</code> is the list <code>macro_body_fragment</code> builds, layout then text:
 <code>[ [ " " ], "1" ]</code> — same <code>[ &lt;trivia-prefix&gt;, "&lt;text&gt;" ]</code> shape as
 <code>name</code>; the replacement text <code>"1"</code> is at index <code>[1]</code>.</li>
 </ul>
@@ -430,7 +431,7 @@ match outcome.status {
         let fragments = define["body"]["fragments"].as_array().unwrap();
         assert_eq!(fragments.len(), 1);
         assert_eq!(fragments[0]["kind"], "text");
-        // The "text" fragment's body is the macro_body_text envelope.
+        // The "text" fragment's body is the list [layout, text].
         assert_eq!(
             extract_text(&amp;fragments[0]["body"]).as_deref(),
             Some("1"),

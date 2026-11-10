@@ -62,24 +62,34 @@ systemverilog_preprocessor_file := pp_item* refused_top_level?
 # the policy now lives here, in the grammar, per the EBNF-single-source-of-
 # truth doctrine. Parsing is unaffected: the directive steers stimuli only.)
 @quantified_separator: { insert: "\n", satisfied_by: ["\n", "\r\n"] }
-pp_item := pp_define              -> {kind: "define",              body: $1}
-         | pp_undef               -> {kind: "undef",               body: $1}
-         | pp_include             -> {kind: "include",             body: $1}
-         | pp_timescale           -> {kind: "timescale",           body: $1}
-         | pp_default_nettype     -> {kind: "default_nettype",     body: $1}
-         | pp_celldefine          -> {kind: "celldefine",          body: $1}
-         | pp_endcelldefine       -> {kind: "endcelldefine",       body: $1}
-         | pp_resetall            -> {kind: "resetall",            body: $1}
-         | pp_undefineall         -> {kind: "undefineall",         body: $1}
-         | pp_unconnected_drive   -> {kind: "unconnected_drive",   body: $1}
-         | pp_nounconnected_drive -> {kind: "nounconnected_drive", body: $1}
-         | pp_pragma              -> {kind: "pragma",              body: $1}
-         | pp_line                -> {kind: "line",                body: $1}
-         | pp_begin_keywords      -> {kind: "begin_keywords",      body: $1}
-         | pp_end_keywords        -> {kind: "end_keywords",        body: $1}
-         | pp_conditional         -> {kind: "conditional",         body: $1}
+# SV-CORPUS-GRAD.13c.2v.30 finding 1 (release 1.0.15) — the directive alternatives sit behind ONE lookahead. Through 1.0.14 this rule
+# held eighteen alternatives, and every alternative of a rule is evaluated: a line with no directive entered sixteen directive
+# rules, each reading the line's leading white space before failing on the missing backtick. That was 165 rule entries per line of
+# plain text, 44 % of them `inline_trivia`. Every directive opens with white space or block comments and then a backtick (each
+# `kw_*` rule is `inline_trivia` and its word; `` `line `` is `line_space` and its word), so `directive_ahead` excludes no line a
+# directive can take. The item's object is built HERE on every alternative: a consumer that calls this rule reads a shaped object,
+# and a pass-through alternative's node would be a wrapper. The accepted set and every tree are unchanged.
+pp_item := &directive_ahead pp_directive -> {kind: $2.kind, body: $2.body}
          | pp_non_directive_line  -> {kind: "non_directive_line",  body: $1}
          | pp_blank_line          -> {kind: "blank_line",          body: $1}
+pp_directive := pp_define              -> {kind: "define",              body: $1}
+              | pp_undef               -> {kind: "undef",               body: $1}
+              | pp_include             -> {kind: "include",             body: $1}
+              | pp_timescale           -> {kind: "timescale",           body: $1}
+              | pp_default_nettype     -> {kind: "default_nettype",     body: $1}
+              | pp_celldefine          -> {kind: "celldefine",          body: $1}
+              | pp_endcelldefine       -> {kind: "endcelldefine",       body: $1}
+              | pp_resetall            -> {kind: "resetall",            body: $1}
+              | pp_undefineall         -> {kind: "undefineall",         body: $1}
+              | pp_unconnected_drive   -> {kind: "unconnected_drive",   body: $1}
+              | pp_nounconnected_drive -> {kind: "nounconnected_drive", body: $1}
+              | pp_pragma              -> {kind: "pragma",              body: $1}
+              | pp_line                -> {kind: "line",                body: $1}
+              | pp_begin_keywords      -> {kind: "begin_keywords",      body: $1}
+              | pp_end_keywords        -> {kind: "end_keywords",        body: $1}
+              | pp_conditional         -> {kind: "conditional",         body: $1}
+# White space and block comments, as `inline_trivia` reads them, then the backtick. Read only as a lookahead.
+directive_ahead := /(?:[ \t]+|\/\*([^*]|\*+[^*\/])*\*+\/)*`/
 
 # ---------------------------------------------------------------------------
 # Core directives
@@ -413,18 +423,26 @@ macro_body := macro_body_fragment+
 # SV-CORPUS-GRAD.13c.2v.6 — `\`" (§22.5.1: "The `define macro text can also include `", `\`", and ``").
 # SV-CORPUS-GRAD.13c.2v.22 finding 4 — every fragment carries its `body`, the trivia before it included: through 1.0.10 the trivia before a
 # bodiless fragment was dropped, in 2,014 of the corpus's 5,385 defines.
-macro_body_fragment := macro_line_continuation -> {kind: "line_continuation", body: $1}
-                     | macro_token_paste -> {kind: "token_paste", body: $1}
-                     | macro_stringize   -> {kind: "stringize", body: $1}
-                     | macro_escaped_quote -> {kind: "escaped_quote", body: $1}
-                     | macro_directive_word -> {kind: "directive", body: $1}
-                     | macro_reference   -> {kind: "macro_reference", body: $1}
-                     | macro_body_text   -> {kind: "text",   body: $1}
-                     | macro_lparen      -> {kind: "lparen", body: $1}
-                     | macro_rparen      -> {kind: "rparen", body: $1}
-                     | macro_comma       -> {kind: "comma", body: $1}
-                     | macro_question    -> {kind: "question", body: $1}
-                     | macro_colon       -> {kind: "colon", body: $1}
+# SV-CORPUS-GRAD.13c.2v.30 finding 2 (release 1.0.15) — the layout before a fragment is read ONCE. Through 1.0.14 each of the twelve
+# alternatives was a rule of its own that opened with `macro_trivia`, so the white space and comments before a fragment were read
+# again by every alternative tried: 56 % of the rule entries of the UVM macro headers. A fragment's `body` is what it was, the list
+# of its layout and its text, as each of those rules built it; the alternatives keep their order. `macro_reference`,
+# `macro_token_paste` and `macro_stringize` remain for the rules that read a usage or a default value with its own layout.
+macro_body_fragment := macro_trivia macro_fragment_text -> {kind: $2.kind, body: [$1, $2.text]}
+macro_fragment_text := /\\\r?\n/ -> {kind: "line_continuation", text: $1}
+                     | macro_token_paste_text -> {kind: "token_paste", text: $1}
+                     | macro_stringize_text -> {kind: "stringize", text: $1}
+                     | macro_escaped_quote_text -> {kind: "escaped_quote", text: $1}
+                     | macro_directive_word_text -> {kind: "directive", text: $1}
+                     | /`[a-zA-Z_][a-zA-Z0-9_$]*/ -> {kind: "macro_reference", text: $1}
+                     | macro_reference_escaped_text -> {kind: "macro_reference", text: $1}
+                     | macro_text_run_line -> {kind: "text", text: $1}
+                     | macro_text_run_2023 -> {kind: "text", text: $1}
+                     | /\(/ -> {kind: "lparen", text: $1}
+                     | /\)/ -> {kind: "rparen", text: $1}
+                     | /,/ -> {kind: "comma", text: $1}
+                     | /\?/ -> {kind: "question", text: $1}
+                     | /:/ -> {kind: "colon", text: $1}
 
 # Comment-aware — same fix + rationale as macro_default_text above
 # (SV-EXH-PROOF.2.3.1, PGEN-SV-EXH-PROOF-0008).
@@ -436,17 +454,11 @@ macro_body_fragment := macro_line_continuation -> {kind: "line_continuation", bo
 # with the character after it, so the backslash that ends a line is the continuation's.
 # Macro text: a block comment may cross a line only where each newline is preceded by a backslash under
 # 1364-2005 / 1800-2017, anywhere under 1800-2023 (S23:175-179). A `/` that opens no comment is a character.
-macro_body_text := macro_body_text_line
-                | macro_body_text_2023
-@profiles: ["verilog_2005", "sv_2017"]
-macro_body_text_line := macro_trivia macro_text_run_line
 @profiles: ["verilog_2005", "sv_2017"]
 # A run's first lexeme is never a block comment: `macro_trivia` before the run takes every comment that opens it, in every parse.
 macro_text_run_line := (macro_text_chunk_line | macro_text_slash) (macro_text_chunk_line | macro_text_comment_continued | macro_text_slash)* -> $text
 @profiles: ["verilog_2005", "sv_2017"]
 macro_text_chunk_line := /(?:\/\*(?:[^*\\\r\n]|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\[^\r\n]))*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
-@profiles: ["sv_2023", "sv_2023_tolerant"]
-macro_body_text_2023 := macro_trivia macro_text_run_2023
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_text_run_2023 := (macro_text_chunk_2023 | macro_text_slash) (macro_text_chunk_2023 | macro_text_comment_multiline | macro_text_slash)* -> $text
 @profiles: ["sv_2023", "sv_2023_tolerant"]
@@ -464,7 +476,6 @@ macro_text_comment_continued := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 @sample: "/* c \\\n d */"
 macro_text_comment_multiline := /\/\*([^*]|\*+[^*\/])*\*+\//
-macro_line_continuation := macro_trivia /\\\r?\n/
 macro_reference := macro_reference_simple
                  | macro_reference_escaped
 macro_reference_simple := macro_trivia /`[a-zA-Z_][a-zA-Z0-9_$]*/
@@ -474,12 +485,20 @@ macro_reference_simple := macro_trivia /`[a-zA-Z_][a-zA-Z0-9_$]*/
 # which otherwise rendered `\a` + `(x)` as `\a(x)`, one identifier.
 [>! /\S/]
 macro_reference_escaped := macro_trivia /`(?:\\[^ \t\r\n`][^ \t\r\n]*|\\`(?:[^ \t\r\n"][^ \t\r\n]*)?)/
+# The same token without its layout, as a macro body's fragment reads it; the restriction above holds for it too.
+[>! /\S/]
+macro_reference_escaped_text := /`(?:\\[^ \t\r\n`][^ \t\r\n]*|\\`(?:[^ \t\r\n"][^ \t\r\n]*)?)/ -> $text
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 macro_token_paste := macro_trivia /``/
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 macro_stringize := macro_trivia /`"/
+# A macro body's one-token fragments, without their layout (`macro_body_fragment` reads it once).
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
-macro_escaped_quote := macro_trivia /`\\`"/
+macro_token_paste_text := /``/ -> $text
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+macro_stringize_text := /`"/ -> $text
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+macro_escaped_quote_text := /`\\`"/ -> $text
 
 # ---------------------------------------------------------------------------
 # Passthrough lines
@@ -759,6 +778,12 @@ text_block_comment := /\/\*([^*]|\*+[^*\/])*\*+\//
 # `` `endif ``) on the comment's line.
 [>! /\S/, / /, /\t/]
 text_line_comment := /\/\/[^\r\n]*/
+# SV-CORPUS-GRAD.13c.2v.30 finding 3 (release 1.0.15) — IEEE 1800-2023 §5.9: three quotation marks open a triple-quoted string, and
+# the lexer reads the longest token. So a string followed by a quotation mark can read as something else: `""` and then `"3"`
+# is `"""3"`, a triple-quoted string that never closes. The parser already reads it that way. The restriction declares it for
+# GENERATION, which wrote exactly that and had its own text refused (1 of 32,001 samples on the 1.0.14 grammar under sv_2023).
+# It costs the parse nothing: since ENGINE-UNIVERSAL-SERVICES.121 L6 a FORBID restriction leaves its rule on the fused path.
+[>! /"/]
 text_string := /"(?:[^"\\\r\n]|\\(?:\r?\n|[^\r\n]))*"/
 # SV-CORPUS-GRAD.13c.2v.16 — an escaped identifier is TERMINATED by white space: escaped_identifier ::= \ { any
 # printable ASCII character except white space } white_space (A.9.3, all three editions; §5.6.1). The regex takes
@@ -939,7 +964,6 @@ pp_define_escaped_formals := kw_define macro_escaped_formals_name escaped_name_e
                           -> {name: $2, formals: $4, body: $5, end: $6}
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 escaped_name_end := /[ \t]/
-macro_directive_word := macro_trivia macro_directive_word_text
 macro_directive_word_text := macro_directive_word_sv
                            | macro_directive_word_2005
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
@@ -967,11 +991,6 @@ macro_block_comment := macro_block_comment_line
 macro_block_comment_line := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\//
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_block_comment_2023 := /\/\*([^*]|\*+[^*\/])*\*+\//
-macro_lparen := macro_trivia /\(/
-macro_rparen := macro_trivia /\)/
-macro_comma := macro_trivia /,/
-macro_question := macro_trivia /\?/
-macro_colon := macro_trivia /:/
 
 # ---------------------------------------------------------------------------
 # Refusals (SV-CORPUS-GRAD.13c.2v.23)

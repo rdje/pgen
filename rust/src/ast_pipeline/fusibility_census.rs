@@ -55,6 +55,22 @@ use super::{
 };
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+/// `ENGINE-UNIVERSAL-SERVICES.121` L6 — does `rule` carry a follow restriction that the PARSE
+/// direction owns? A FORBID restriction (`[>! LIST ]`) does not: it is a generation-side
+/// declaration (the stimuli generator self-terminates the rule's rendering with a separator the
+/// forbidden set cannot absorb), and no parser emission and no interpreter path reads it. A rule
+/// that carries one therefore parses exactly as the same rule without it, and every gate in this
+/// module plans it that way. A REQUIRE restriction (`[> LIST ]`) is declared for the parse
+/// direction, so its rule keeps the protocol path. Measured before this was written: the
+/// SystemVerilog preprocessor grammar carries 35 FORBID restrictions, 33 of its rules sat outside
+/// the fused graph for that reason alone, and its parse did 6 % to 14 % more work for it.
+fn parse_side_follow_restriction(annotations: &Annotations, rule: &str) -> bool {
+    annotations
+        .lexical_follow_restrictions
+        .get(rule)
+        .is_some_and(|restriction| !restriction.forbid)
+}
+
 /// The per-atom layout mirror of `ast_based_generator.rs`: these two rule names never
 /// skip leading layout before a regex token regardless of policy (the generator's
 /// `skip_leading_whitespace = !matches!(rule_name, …)` special case).
@@ -888,7 +904,7 @@ impl<'a> Classifier<'a> {
             {
                 reasons.push("mid-sequence inline directive".to_string());
             }
-            if ann.lexical_follow_restrictions.contains_key(rule) {
+            if parse_side_follow_restriction(ann, rule) {
                 reasons.push("lexical follow restriction [> …]".to_string());
             }
             for name in rule_level_directive_names(ann, rule) {
@@ -1004,7 +1020,7 @@ impl<'a> Classifier<'a> {
             {
                 reasons.push("mid-sequence inline directive".to_string());
             }
-            if ann.lexical_follow_restrictions.contains_key(rule) {
+            if parse_side_follow_restriction(ann, rule) {
                 reasons.push("lexical follow restriction [> …]".to_string());
             }
             for name in rule_level_directive_names(ann, rule) {
@@ -1540,7 +1556,7 @@ pub fn rule_inline_verdict(
         {
             blockers.push("mid-sequence inline directive".to_string());
         }
-        if ann.lexical_follow_restrictions.contains_key(rule) {
+        if parse_side_follow_restriction(ann, rule) {
             blockers.push("lexical follow restriction [> …]".to_string());
         }
     }
@@ -4131,7 +4147,7 @@ impl<'a> ScanAudit<'a> {
             {
                 return Err(format!("rule '{rule}' has mid-sequence inline directives"));
             }
-            if ann.lexical_follow_restrictions.contains_key(rule) {
+            if parse_side_follow_restriction(ann, rule) {
                 return Err(format!("rule '{rule}' has a lexical follow restriction"));
             }
         }
@@ -7221,6 +7237,66 @@ mod tests {
         assert_eq!(census.cascade_plan.sub_roots, plan.sub_roots);
         assert_eq!(census.cascade_plan.internal, plan.internal);
         assert_eq!(census.cascade_plan.effect_reaching, plan.effect_reaching);
+    }
+
+    fn follow_restricted_leaf(forbid: bool) -> (HashMap<String, ASTNode>, Annotations) {
+        let mut tree = HashMap::new();
+        tree.insert("entry".to_string(), or(vec![rule_ref("leaf")]));
+        tree.insert("leaf".to_string(), or(vec![atom("quoted_string", "x")]));
+        let mut annotations = Annotations::default();
+        annotations.lexical_follow_restrictions.insert(
+            "leaf".to_string(),
+            crate::ast_pipeline::FollowRestriction {
+                forbid,
+                items: vec![crate::ast_pipeline::FollowItem::Literal("x".to_string())],
+            },
+        );
+        (tree, annotations)
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.121` L6 — a FORBID follow restriction (`[>! LIST ]`) is a
+    /// generation-side declaration: the stimuli generator self-terminates the rule's rendering,
+    /// and no parser emission reads it. So the rule it sits on is planned exactly as the same rule
+    /// without it, in the cascade plan and in the inline verdict.
+    #[test]
+    fn a_forbid_follow_restriction_does_not_take_a_rule_off_the_fused_path() {
+        let (tree, annotations) = follow_restricted_leaf(true);
+        let plain =
+            compute_cascade_emission_plan(&tree, None, Some("entry")).expect("plan computes");
+        let restricted = compute_cascade_emission_plan(&tree, Some(&annotations), Some("entry"))
+            .expect("plan computes");
+        assert!(
+            restricted.internal.contains("leaf"),
+            "a FORBID-restricted rule stays fused: sub_roots {:?}, internal {:?}",
+            restricted.sub_roots,
+            restricted.internal
+        );
+        assert_eq!(restricted.sub_roots, plain.sub_roots);
+        assert_eq!(restricted.internal, plain.internal);
+        assert_eq!(restricted.effect_targets, plain.effect_targets);
+        let classifier = Classifier::new(&tree, Some(&annotations)).expect("classifier builds");
+        let (eligible, reasons) = classifier.cascade_rule_verdict("leaf");
+        assert!(eligible, "no reason may name the restriction: {reasons:?}");
+    }
+
+    /// A REQUIRE follow restriction (`[> LIST ]`) is declared for the parse direction, so its
+    /// rule keeps the protocol path and is an effect target for the rules that call it.
+    #[test]
+    fn a_require_follow_restriction_keeps_a_rule_on_the_protocol_path() {
+        let (tree, annotations) = follow_restricted_leaf(false);
+        let restricted = compute_cascade_emission_plan(&tree, Some(&annotations), Some("entry"))
+            .expect("plan computes");
+        assert!(
+            !restricted.internal.contains("leaf") && !restricted.sub_roots.contains("leaf"),
+            "a REQUIRE-restricted rule is not fused: sub_roots {:?}, internal {:?}",
+            restricted.sub_roots,
+            restricted.internal
+        );
+        assert!(restricted.effect_targets.contains("leaf"));
+        let classifier = Classifier::new(&tree, Some(&annotations)).expect("classifier builds");
+        let (eligible, reasons) = classifier.cascade_rule_verdict("leaf");
+        assert!(!eligible);
+        assert!(reasons.iter().any(|reason| reason.contains("follow restriction")), "{reasons:?}");
     }
 
     /// RGX-0078.5.i.7 (D2-B plan seam) — under the CYCLIC-SPINE increment the

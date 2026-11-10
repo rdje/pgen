@@ -1,0 +1,129 @@
+# probe_sha256 46e145fe2d63e3fa59e35ecd37dc8650d3ebbe7629dbd97e8749a73556b4d0e3
+# profile sv_2023 rounds 5
+# host 2026-11-10 20:08:31 load=5.85/6.17/6.45 used_pct=42 cargo=0 rustc=0
+# host 2026-11-10 20:08:31 load=5.85/6.17/6.45 used_pct=42 cargo=0 rustc=0
+1	stage	parse_full_passed	6.16	0.59	6.77	59323755528	26537670447	6573544680	3018922	stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+1	tree	parse_full_passed	6.26	0.50	6.77	62001992581	26582964338	6573970736	3018922	stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+# cmp round=1 SAME_PP_BYTES stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+1	bare	parse_full_passed	5.98	0.49	6.48	57309394911	25390536752	6541858048	3018922	stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+# host 2026-11-10 20:08:52 load=5.90/6.16/6.44 used_pct=42 cargo=0 rustc=0
+2	stage	parse_full_passed	6.11	0.49	6.60	58796807792	25925415797	6574396648	3018922	stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+2	tree	parse_full_passed	6.36	0.50	6.88	62117093114	27053751893	6579049800	3018922	stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+# cmp round=2 SAME_PP_BYTES stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+2	bare	parse_full_passed	6.02	0.47	6.50	57192485810	25469441795	6539924760	3018922	stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+# host 2026-11-10 20:09:12 load=5.50/6.05/6.39 used_pct=42 cargo=0 rustc=0
+3	stage	parse_full_passed	6.25	0.49	6.76	58908119915	26583960703	6572692736	3018922	stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+3	tree	parse_full_passed	6.31	0.50	6.82	62001870900	26782431700	6576887088	3018922	stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+# cmp round=3 SAME_PP_BYTES stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+3	bare	parse_full_passed	5.96	0.47	6.45	57203652734	25245732443	6542595328	3018922	stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+# host 2026-11-10 20:09:32 load=5.56/6.03/6.38 used_pct=42 cargo=0 rustc=0
+4	stage	parse_full_passed	6.12	0.54	6.68	59114086941	26134545576	6572545256	3018922	stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+4	tree	parse_full_passed	6.30	0.58	6.89	62288768128	26969918991	6572561712	3018922	stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+# cmp round=4 SAME_PP_BYTES stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+4	bare	parse_full_passed	6.08	0.51	6.61	57313385709	25856130167	6540907800	3018922	stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+# host 2026-11-10 20:09:52 load=5.34/5.96/6.34 used_pct=38 cargo=0 rustc=0
+5	stage	parse_full_passed	6.12	0.54	6.70	59098405307	26199247526	6571562240	3018922	stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+5	tree	parse_full_passed	6.28	0.56	6.86	62245024926	26898340504	6572643632	3018922	stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+# cmp round=5 SAME_PP_BYTES stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+5	bare	parse_full_passed	5.99	0.47	6.47	57210095288	25363854040	6541333784	3018922	stimuli/sv/uvm/uvm-core-2020.3.1/src/uvm_pkg.sv
+# host 2026-11-10 20:10:13 load=4.89/5.81/6.28 used_pct=37 cargo=0 rustc=0
+1	stage	parse_full_passed	2.90	0.22	3.14	30363799536	12328878382	3247213472	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+1	tree	parse_full_passed	3.07	0.23	3.31	32276560648	12966869725	3134262176	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# cmp round=1 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+1	bare	parse_full_passed	2.87	0.22	3.10	29612982497	12171278128	3226536792	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# host 2026-11-10 20:10:22 load=5.13/5.84/6.28 used_pct=37 cargo=0 rustc=0
+2	stage	parse_full_passed	2.89	0.23	3.13	30286382165	12275287413	3247934368	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+2	tree	parse_full_passed	3.08	0.22	3.31	32249480944	13001861549	3131935648	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# cmp round=2 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+2	bare	parse_full_passed	2.85	0.22	3.08	29600503092	12109315926	3226340232	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# host 2026-11-10 20:10:32 load=4.96/5.78/6.26 used_pct=37 cargo=0 rustc=0
+3	stage	parse_full_passed	2.91	0.23	3.14	30277667380	12323751012	3247721352	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+3	tree	parse_full_passed	3.07	0.23	3.31	32250156727	12985958806	3143027616	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# cmp round=3 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+3	bare	parse_full_passed	2.85	0.21	3.08	29537489904	12091892221	3226323824	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# host 2026-11-10 20:10:42 load=5.12/5.78/6.25 used_pct=37 cargo=0 rustc=0
+4	stage	parse_full_passed	2.94	0.21	3.17	30315149666	12453944479	3246050184	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+4	tree	parse_full_passed	2.84	0.21	3.06	32228693110	12114037766	3130723256	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# cmp round=4 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+4	bare	parse_full_passed	2.72	0.21	2.97	29577758417	11628129252	3226438536	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# host 2026-11-10 20:10:51 load=5.02/5.74/6.23 used_pct=36 cargo=0 rustc=0
+5	stage	parse_full_passed	2.85	0.21	3.07	30232701310	12098580168	3246541752	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+5	tree	parse_full_passed	2.80	0.21	3.03	32211947907	12007140515	3135671224	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# cmp round=5 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+5	bare	parse_full_passed	2.65	0.21	2.87	29602565926	11423997363	3226340232	1330220	stimuli/sv/subs/opentitan/hw/top_darjeeling/ip_autogen/pinmux/rtl/pinmux_reg_top.sv
+# host 2026-11-10 20:11:00 load=4.71/5.65/6.19 used_pct=37 cargo=0 rustc=0
+1	stage	parse_full_passed	2.90	0.25	3.16	33540626954	12456367596	3753692448	1831722	stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+1	tree	parse_full_passed	2.93	0.24	3.18	34894712015	12656507481	3740683576	1831722	stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+# cmp round=1 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+1	bare	parse_full_passed	2.74	0.23	2.98	30995059163	11787038291	3745942792	1831722	stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+# host 2026-11-10 20:11:10 load=4.61/5.59/6.17 used_pct=36 cargo=0 rustc=0
+2	stage	parse_full_passed	2.87	0.23	3.11	33429009800	12288004110	3753315640	1831722	stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+2	tree	parse_full_passed	2.95	0.23	3.20	34865193117	12721378903	3740732704	1831722	stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+# cmp round=2 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+2	bare	parse_full_passed	2.81	0.22	3.04	30985864105	11985284451	3745991968	1831722	stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+# host 2026-11-10 20:11:19 load=4.28/5.49/6.12 used_pct=37 cargo=0 rustc=0
+3	stage	parse_full_passed	2.93	0.25	3.19	33869710369	12697536790	3753332000	1831722	stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+3	tree	parse_full_passed	3.09	0.24	3.33	34740666927	13164177788	3739340088	1831722	stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+# cmp round=3 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+3	bare	parse_full_passed	2.80	0.22	3.03	30979741949	11994948811	3745893664	1831722	stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+# host 2026-11-10 20:11:29 load=4.50/5.52/6.13 used_pct=36 cargo=0 rustc=0
+4	stage	parse_full_passed	3.04	0.24	3.29	33457091894	12965673107	3753069856	1831722	stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+4	tree	parse_full_passed	3.02	0.23	3.26	34677034306	12946158219	3744222496	1831722	stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+# cmp round=4 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+4	bare	parse_full_passed	2.89	0.22	3.12	30942799369	12253304716	3745959200	1831722	stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+# host 2026-11-10 20:11:39 load=4.35/5.45/6.10 used_pct=36 cargo=0 rustc=0
+5	stage	parse_full_passed	3.05	0.24	3.29	33412835391	12842427725	3754773816	1831722	stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+5	tree	parse_full_passed	3.12	0.23	3.35	34798538833	13198145831	3744845112	1831722	stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+# cmp round=5 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+5	bare	parse_full_passed	2.98	0.23	3.22	30948991164	12551324635	3746827552	1831722	stimuli/sv/subs/opentitan/hw/ip/otbn/dv/uvm/env/otbn_env_pkg.sv
+# host 2026-11-10 20:11:49 load=4.21/5.39/6.07 used_pct=36 cargo=0 rustc=0
+1	stage	parse_full_passed	0.67	0.03	0.72	7621596559	2817948853	737887360	256127	stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+1	tree	parse_full_passed	0.72	0.04	0.77	8364160781	3004446689	729269400	256127	stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+# cmp round=1 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+1	bare	parse_full_passed	0.66	0.03	0.71	7295735792	2774228099	734168216	256127	stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+# host 2026-11-10 20:11:51 load=4.28/5.38/6.06 used_pct=36 cargo=0 rustc=0
+2	stage	parse_full_passed	0.67	0.03	0.72	7619016811	2823906018	737756312	256127	stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+2	tree	parse_full_passed	0.70	0.04	0.75	8365558553	2937140404	729957504	256127	stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+# cmp round=2 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+2	bare	parse_full_passed	0.65	0.03	0.70	7291722468	2725960758	734135448	256127	stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+# host 2026-11-10 20:11:54 load=4.28/5.38/6.06 used_pct=36 cargo=0 rustc=0
+3	stage	parse_full_passed	0.66	0.03	0.71	7617347295	2764903607	738198656	256127	stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+3	tree	parse_full_passed	0.70	0.04	0.74	8366275142	2913907793	725550232	256127	stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+# cmp round=3 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+3	bare	parse_full_passed	0.66	0.03	0.71	7293776387	2772697864	735347840	256127	stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+# host 2026-11-10 20:11:56 load=4.65/5.44/6.08 used_pct=36 cargo=0 rustc=0
+4	stage	parse_full_passed	0.67	0.03	0.72	7618120281	2816714685	738673792	256127	stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+4	tree	parse_full_passed	0.72	0.04	0.77	8370719585	3026432496	727057560	256127	stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+# cmp round=4 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+4	bare	parse_full_passed	0.66	0.03	0.71	7292290151	2760929477	733824128	256127	stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+# host 2026-11-10 20:11:58 load=4.65/5.44/6.08 used_pct=40 cargo=0 rustc=0
+5	stage	parse_full_passed	0.66	0.03	0.71	7620000383	2776390472	737969304	256127	stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+5	tree	parse_full_passed	0.72	0.04	0.77	8364254141	3023198726	730121344	256127	stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+# cmp round=5 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+5	bare	parse_full_passed	0.67	0.03	0.72	7297187929	2813098397	734545048	256127	stimuli/sv/subs/opentitan/hw/ip/csrng/dv/env/csrng_env_pkg.sv
+# host 2026-11-10 20:12:01 load=4.60/5.41/6.06 used_pct=36 cargo=0 rustc=0
+1	stage	parse_full_passed	0.02	0.00	0.03	492076450	139256410	38109760	15624	stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+1	tree	parse_full_passed	0.06	0.00	0.07	1118274073	290312422	56640112	15624	stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+# cmp round=1 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+1	bare	parse_full_passed	0.01	0.00	0.02	278184365	95897535	35848768	15624	stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+# host 2026-11-10 20:12:01 load=4.60/5.41/6.06 used_pct=35 cargo=0 rustc=0
+2	stage	parse_full_passed	0.02	0.00	0.03	486908411	137738613	37995096	15624	stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+2	tree	parse_full_passed	0.06	0.00	0.07	1117952556	288669592	56623704	15624	stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+# cmp round=2 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+2	bare	parse_full_passed	0.01	0.00	0.02	277426570	98496544	35881560	15624	stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+# host 2026-11-10 20:12:01 load=4.60/5.41/6.06 used_pct=35 cargo=1 rustc=0
+3	stage	parse_full_passed	0.03	0.00	0.04	487609257	148270105	38224496	15624	stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+3	tree	parse_full_passed	0.06	0.00	0.07	1117467565	293451444	56607320	15624	stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+# cmp round=3 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+3	bare	parse_full_passed	0.01	0.00	0.02	277864882	96395626	36078168	15624	stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+# host 2026-11-10 20:12:02 load=4.60/5.41/6.06 used_pct=35 cargo=0 rustc=0
+4	stage	parse_full_passed	0.02	0.00	0.03	486713883	139231015	38142576	15624	stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+4	tree	parse_full_passed	0.06	0.00	0.07	1116989780	290579260	56410736	15624	stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+# cmp round=4 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+4	bare	parse_full_passed	0.01	0.00	0.02	277992843	96296113	36029040	15624	stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+# host 2026-11-10 20:12:02 load=4.60/5.41/6.06 used_pct=36 cargo=0 rustc=0
+5	stage	parse_full_passed	0.02	0.00	0.03	487398241	137676479	38077016	15624	stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+5	tree	parse_full_passed	0.06	0.00	0.07	1119562746	298164033	61031024	15624	stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+# cmp round=5 SAME_PP_BYTES stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+5	bare	parse_full_passed	0.02	0.00	0.02	277889613	101312521	35897944	15624	stimuli/sv/subs/opentitan/hw/ip/rv_dm/dv/tb.sv
+# host 2026-11-10 20:12:02 load=4.60/5.41/6.06 used_pct=36 cargo=0 rustc=0

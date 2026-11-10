@@ -19,7 +19,20 @@ The main SystemVerilog parser's changelog index is long because its return-annot
 
 ## Releases relevant to this book
 
-This book is **live** and tracks current main HEAD. The schema entries below mirror the "Schema Versioning" table in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state. The newest release (`1.0.6`, `SVPP-0003`) is schema-neutral — it shares schema `4` with `1.0.5` (no new schema row), recorded as the `1.0.6` addendum to the schema-`4` entry; `1.0.5` was the release that bumped the AST-dump schema to `4`.
+This book is **live** and tracks current main HEAD. The schema entries below mirror the "Schema Versioning" table in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state. The newest release is the first entry below. A release that does not change the AST-dump schema shares its schema row with the release before it.
+
+### Release 1.0.15 — the same trees for about half the work (schema `8`, unchanged)
+
+Landed 2026-11-10 (leaf `SV-CORPUS-GRAD.13c.2v.30`, engine leaf `ENGINE-UNIVERSAL-SERVICES.121` L6; ledger `SVPP-0028`, `SVPP-0029`).
+
+- **Release:** parser release `1.0.15`, contract `1.0.15`. AST-dump schema `8`. No verdict and no tree moved.
+- **A line with no directive enters no directive rule.** `pp_item` tried each of its sixteen directive alternatives on every line. They are now the rule `pp_directive`, read only after one look-ahead for white space, comments and a backtick. See [`pp_item` dispatch](rules-top-level.md#pp_item-dispatch).
+- **The white space before a macro fragment is read once.** Each of the twelve fragment kinds was a rule that read it for itself. A fragment's `body` is the same list, `[layout, text]`. See [the macro body](rules-top-level.md#family-macro-body-12-kind-fragment).
+- **Rules:** seven new (`pp_directive`, `directive_ahead`, `macro_fragment_text`, `macro_token_paste_text`, `macro_stringize_text`, `macro_escaped_quote_text`, `macro_reference_escaped_text`) and eleven gone (`macro_line_continuation`, `macro_escaped_quote`, `macro_directive_word`, `macro_body_text` and its two forms, `macro_lparen`, `macro_rparen`, `macro_comma`, `macro_question`, `macro_colon`). The [Grammar Reference](grammar-reference.md) has the list as it is.
+- **In the engine, for every grammar:** a *follow restriction* (`[>! … ]`, a line that tells the sample generator what may not come next) no longer slows the parse of the rule it sits on. This grammar has 37. No other parser changed by a byte.
+- **A generator defect closed.** Under `sv_2023`, the generator could write an empty string against another string, `""` and `"3"`. Three quotation marks open a triple-quoted string, so the parser refused the generator's own text, about once in 32,000 samples. The parser was right. `text_string` now tells the generator to keep a quotation mark away from it.
+- **A generator defect found and still open.** The release's stress test now reads twelve seeds per profile where it read four. Its first run refused 3 of 48,003 samples under `verilog_2005`: a `//` comment followed on the same line by a block comment that crosses a backslash-newline, written in the white space between two macro fragments. The parser takes the `//` comment to the end of the line, so the rest of the block comment is read as macro text; it is right to refuse it. No text a user writes is affected. Release `1.0.12` had closed the same pair inside a text run only. Owned by `SV-CORPUS-GRAD.13c.2v.32`, ledger `SVPP-0030`.
+- **Measured before the release:** the parse of a 42,192-line file with no directive does 58.6 % less work, the UVM library's sources 55.8 % less, the UVM macro headers 53.1 % less, with every item of every file read equal to `1.0.14`'s.
 
 ### Release 1.0.14 — a message cites the standard the reader asked for (schema `8`, unchanged)
 

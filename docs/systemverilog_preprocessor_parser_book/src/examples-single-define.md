@@ -185,13 +185,14 @@ groups them readably; the JSON *value* is identical.)
       recursive-envelope iteration), one element here.
     - **`fragments[0]: { "kind": "text", "body": [ [ " " ], "1" ] }`** —
       the `macro_body_fragment` `"text"` branch
-      (`macro_body_text -> {kind: "text", body: $1}`). `macro_body_fragment`
+      (`macro_text_run_line -> {kind: "text", text: $1}` in `macro_fragment_text`; `macro_body_fragment` puts the
+      layout in front of it). `macro_body_fragment`
       was a 9-kind dispatcher at `1.0.3` (`token_paste`, `stringize`,
       `macro_reference`, `text`, `lparen`, `rparen`, `comma`, `question`,
       `colon`) and has 12 kinds at `1.0.11` (adding `line_continuation`,
       `escaped_quote`, `directive`; see the
       [Grammar Reference](grammar-reference.md#macro_body_fragment)); every kind carries a `body` since `1.0.11`. Its
-      `body` is the un-annotated `macro_body_text` envelope
+      `body` is the list `macro_body_fragment` builds, layout then text:
       `[ [ " " ], "1" ]` — same `[ <trivia-prefix>, "<text>" ]` shape as
       `name`; the replacement text `"1"` is at index `[1]`.
 
@@ -266,7 +267,7 @@ match outcome.status {
         let fragments = define["body"]["fragments"].as_array().unwrap();
         assert_eq!(fragments.len(), 1);
         assert_eq!(fragments[0]["kind"], "text");
-        // The "text" fragment's body is the macro_body_text envelope.
+        // The "text" fragment's body is the list [layout, text].
         assert_eq!(
             extract_text(&fragments[0]["body"]).as_deref(),
             Some("1"),

@@ -2042,5 +2042,27 @@ that agrees is not a value that agrees, which is why the digest exists. The leve
 preprocessor grammar as a release of that parser; the engine's entry of its own for a driven rule is priced again on
 that grammar, where the per-item entry is +16.1 % / +11.2 % / +2.8 % of a parse less than half the size.
 
+**L6, built (2026-11-10, `PGEN-SV-CORPUS-GRAD-0486`; shipped with the SystemVerilog preprocessor parser `1.0.15`) — a declaration for
+the sample generator no longer costs the parse.** A grammar can say what may not come directly after a rule's text: a
+*follow restriction*, written `[>! LIST ]` on the line before the rule (see [Lexical Annotations](lexical-annotations.md)).
+The sample generator reads it, so that it never writes two tokens that would fuse into a different one. The parser
+generator does not read it: a census of the engine's sources finds the directive's reader, its record, the generator
+of samples and the planning gate described next, and no parser emitter. The planning gate was the cost. It decides
+which rules join the fused graph, and it refused every rule that carried a restriction of either direction, so each
+of those rules was reached through its slower protocol method from every fused caller.
+
+The gate now refuses only a *require* restriction (`[> LIST ]`), the direction the book declares for parsing. One
+shipped grammar declares follow restrictions, the SystemVerilog preprocessor's, 37 of them and all of the *forbid*
+kind. On it the census tool reads `cascade_eligible=168` before and `203` after, and the parse does 6 % to 10 % less
+work. The change was written test first, and two emission checks hold it: the grammar emits, byte for byte, the
+parser that a copy without its restrictions emitted under the old engine; and the eight other shipped grammars emit
+the same bytes under both engines. Keeping *require* as a blocker is a choice and not a measurement: no parser
+enforces one today and no grammar declares one.
+
+With the two grammar changes above and this one, that parser does 58.6 % less work on the 42,192-line file, 55.8 %
+less on the UVM library's sources and 53.1 % less on its macro headers than its previous release, and builds the same
+trees: 0 trees and 0 verdicts moved in the corpus sweeps (16,336 files under each of two profiles, 2,943 under the
+third).
+
 The campaign's story so far, including every refuted road,
 is told in [The Speed Journey](speed-journey.md).

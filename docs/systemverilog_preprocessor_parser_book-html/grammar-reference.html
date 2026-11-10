@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-093b29db.js";
+            window.path_to_searchindex_js = "searchindex-5fdcc082.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -221,16 +221,16 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 </thead>
 <tbody>
 <tr><td>grammar file</td><td><a href="https://github.com/rdje/pgen/blob/main/grammars/systemverilog_preprocessor.ebnf"><code>grammars/systemverilog_preprocessor.ebnf</code></a></td></tr>
-<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>213dddf3edfa1a1fc824390402a264b687abc908ffde47d66a286f2d41076bee</code></td></tr>
-<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>de48c359ac465db66ebdeaaaa3d0d09277275930c789e5d25d6ccf9eac497e04</code></td></tr>
-<tr><td>rules</td><td>290</td></tr>
+<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>a45e37a7a62b883ffa47f15e4c3854efea2abc6bf20c14b3564a4bf614e77aaa</code></td></tr>
+<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>3730d84e0a5e6d6644419f10be2f396500f636c6b5b4abd5c17de3298e64fead</code></td></tr>
+<tr><td>rules</td><td>286</td></tr>
 <tr><td>first rule</td><td><a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></td></tr>
 <tr><td>rules marked <code>@entry: true</code></td><td><a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></td></tr>
 <tr><td><code>@default_profile</code></td><td><code>sv_2017</code></td></tr>
 <tr><td>profiles a rule is gated to (<code>@profiles</code>)</td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code>, <code>verilog_2005</code></td></tr>
 <tr><td>profile-gated rules</td><td>58</td></tr>
-<tr><td>rules with a return annotation (<code>-&gt;</code>)</td><td>69</td></tr>
-<tr><td><code>-&gt;</code> annotations written in the grammar</td><td>126: 101 <code>return_object</code>, 3 <code>return_array</code>, 22 <code>return_scalar</code> (one per <code>-&gt;</code>; the generator’s per-branch inventory lists one entry per alternative an annotation types, so it can count more)</td></tr>
+<tr><td>rules with a return annotation (<code>-&gt;</code>)</td><td>75</td></tr>
+<tr><td><code>-&gt;</code> annotations written in the grammar</td><td>134: 105 <code>return_object</code>, 3 <code>return_array</code>, 26 <code>return_scalar</code> (one per <code>-&gt;</code>; the generator’s per-branch inventory lists one entry per alternative an annotation types, so it can count more)</td></tr>
 <tr><td>AST <code>type</code> / <code>kind</code> values the annotations emit</td><td>55</td></tr>
 </tbody>
 </table>
@@ -243,10 +243,10 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 <tr><th>profile</th><th style="text-align: right">gated rules that list it</th></tr>
 </thead>
 <tbody>
-<tr><td><code>sv_2017</code> (the default)</td><td style="text-align: right">31</td></tr>
-<tr><td><code>sv_2023</code></td><td style="text-align: right">34</td></tr>
-<tr><td><code>sv_2023_tolerant</code></td><td style="text-align: right">35</td></tr>
-<tr><td><code>verilog_2005</code></td><td style="text-align: right">22</td></tr>
+<tr><td><code>sv_2017</code> (the default)</td><td style="text-align: right">32</td></tr>
+<tr><td><code>sv_2023</code></td><td style="text-align: right">35</td></tr>
+<tr><td><code>sv_2023_tolerant</code></td><td style="text-align: right">36</td></tr>
+<tr><td><code>verilog_2005</code></td><td style="text-align: right">21</td></tr>
 </tbody>
 </table>
 </div>
@@ -262,17 +262,17 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 <tr><td><a href="#version_specifier_2005"><code>version_specifier_2005</code></a></td><td><code>verilog_2005</code></td></tr>
 <tr><td><a href="#formal_default"><code>formal_default</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#macro_default_chunk_multiline"><code>macro_default_chunk_multiline</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
-<tr><td><a href="#macro_body_text_line"><code>macro_body_text_line</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
 <tr><td><a href="#macro_text_run_line"><code>macro_text_run_line</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
 <tr><td><a href="#macro_text_chunk_line"><code>macro_text_chunk_line</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
-<tr><td><a href="#macro_body_text_2023"><code>macro_body_text_2023</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#macro_text_run_2023"><code>macro_text_run_2023</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#macro_text_chunk_2023"><code>macro_text_chunk_2023</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#macro_text_comment_continued"><code>macro_text_comment_continued</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
 <tr><td><a href="#macro_text_comment_multiline"><code>macro_text_comment_multiline</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#macro_token_paste"><code>macro_token_paste</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#macro_stringize"><code>macro_stringize</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
-<tr><td><a href="#macro_escaped_quote"><code>macro_escaped_quote</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
+<tr><td><a href="#macro_token_paste_text"><code>macro_token_paste_text</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
+<tr><td><a href="#macro_stringize_text"><code>macro_stringize_text</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
+<tr><td><a href="#macro_escaped_quote_text"><code>macro_escaped_quote_text</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#macro_escaped_formals_name"><code>macro_escaped_formals_name</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#directive_name_word_sv"><code>directive_name_word_sv</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#directive_name_word_2005"><code>directive_name_word_2005</code></a></td><td><code>verilog_2005</code></td></tr>
@@ -325,59 +325,59 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 </thead>
 <tbody>
 <tr><td><code>angle</code></td><td><code>kind</code></td><td><a href="#include_path"><code>include_path</code></a></td></tr>
-<tr><td><code>begin_keywords</code></td><td><code>kind</code></td><td><a href="#pp_item"><code>pp_item</code></a></td></tr>
+<tr><td><code>begin_keywords</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
 <tr><td><code>binary</code></td><td><code>kind</code></td><td><a href="#ifdef_implication"><code>ifdef_implication</code></a>, <a href="#ifdef_or"><code>ifdef_or</code></a>, <a href="#ifdef_and"><code>ifdef_and</code></a></td></tr>
 <tr><td><code>blank</code></td><td><code>kind</code></td><td><a href="#pp_blank_line"><code>pp_blank_line</code></a></td></tr>
 <tr><td><code>blank_line</code></td><td><code>kind</code></td><td><a href="#pp_item"><code>pp_item</code></a></td></tr>
-<tr><td><code>celldefine</code></td><td><code>kind</code></td><td><a href="#pp_item"><code>pp_item</code></a></td></tr>
-<tr><td><code>colon</code></td><td><code>kind</code></td><td><a href="#macro_default_leaf"><code>macro_default_leaf</code></a>, <a href="#macro_body_fragment"><code>macro_body_fragment</code></a></td></tr>
-<tr><td><code>comma</code></td><td><code>kind</code></td><td><a href="#macro_default_group_atom"><code>macro_default_group_atom</code></a>, <a href="#macro_body_fragment"><code>macro_body_fragment</code></a></td></tr>
-<tr><td><code>conditional</code></td><td><code>kind</code></td><td><a href="#pp_item"><code>pp_item</code></a></td></tr>
+<tr><td><code>celldefine</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
+<tr><td><code>colon</code></td><td><code>kind</code></td><td><a href="#macro_default_leaf"><code>macro_default_leaf</code></a>, <a href="#macro_fragment_text"><code>macro_fragment_text</code></a></td></tr>
+<tr><td><code>comma</code></td><td><code>kind</code></td><td><a href="#macro_default_group_atom"><code>macro_default_group_atom</code></a>, <a href="#macro_fragment_text"><code>macro_fragment_text</code></a></td></tr>
+<tr><td><code>conditional</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
 <tr><td><code>curly_group</code></td><td><code>kind</code></td><td><a href="#macro_default_curly_group"><code>macro_default_curly_group</code></a></td></tr>
-<tr><td><code>default_nettype</code></td><td><code>kind</code></td><td><a href="#pp_item"><code>pp_item</code></a></td></tr>
-<tr><td><code>define</code></td><td><code>kind</code></td><td><a href="#pp_item"><code>pp_item</code></a></td></tr>
-<tr><td><code>directive</code></td><td><code>kind</code></td><td><a href="#macro_body_fragment"><code>macro_body_fragment</code></a></td></tr>
-<tr><td><code>end_keywords</code></td><td><code>kind</code></td><td><a href="#pp_item"><code>pp_item</code></a></td></tr>
-<tr><td><code>endcelldefine</code></td><td><code>kind</code></td><td><a href="#pp_item"><code>pp_item</code></a></td></tr>
-<tr><td><code>escaped_quote</code></td><td><code>kind</code></td><td><a href="#macro_body_fragment"><code>macro_body_fragment</code></a></td></tr>
+<tr><td><code>default_nettype</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
+<tr><td><code>define</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
+<tr><td><code>directive</code></td><td><code>kind</code></td><td><a href="#macro_fragment_text"><code>macro_fragment_text</code></a></td></tr>
+<tr><td><code>end_keywords</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
+<tr><td><code>endcelldefine</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
+<tr><td><code>escaped_quote</code></td><td><code>kind</code></td><td><a href="#macro_fragment_text"><code>macro_fragment_text</code></a></td></tr>
 <tr><td><code>expression</code></td><td><code>kind</code></td><td><a href="#ifdef_paren_expression"><code>ifdef_paren_expression</code></a></td></tr>
 <tr><td><code>group</code></td><td><code>kind</code></td><td><a href="#ifdef_primary"><code>ifdef_primary</code></a></td></tr>
 <tr><td><code>identifier</code></td><td><code>kind</code></td><td><a href="#pragma_value"><code>pragma_value</code></a>, <a href="#nettype_value"><code>nettype_value</code></a>, <a href="#ifdef_primary"><code>ifdef_primary</code></a></td></tr>
 <tr><td><code>ifdef</code></td><td><code>kind</code></td><td><a href="#pp_if_keyword"><code>pp_if_keyword</code></a></td></tr>
 <tr><td><code>ifndef</code></td><td><code>kind</code></td><td><a href="#pp_if_keyword"><code>pp_if_keyword</code></a></td></tr>
-<tr><td><code>include</code></td><td><code>kind</code></td><td><a href="#pp_item"><code>pp_item</code></a></td></tr>
+<tr><td><code>include</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
 <tr><td><code>keyword</code></td><td><code>kind</code></td><td><a href="#pragma_expression"><code>pragma_expression</code></a></td></tr>
 <tr><td><code>keyword_value</code></td><td><code>kind</code></td><td><a href="#pragma_expression"><code>pragma_expression</code></a></td></tr>
-<tr><td><code>line</code></td><td><code>kind</code></td><td><a href="#pp_item"><code>pp_item</code></a></td></tr>
-<tr><td><code>line_continuation</code></td><td><code>kind</code></td><td><a href="#macro_body_fragment"><code>macro_body_fragment</code></a></td></tr>
+<tr><td><code>line</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
+<tr><td><code>line_continuation</code></td><td><code>kind</code></td><td><a href="#macro_fragment_text"><code>macro_fragment_text</code></a></td></tr>
 <tr><td><code>list</code></td><td><code>kind</code></td><td><a href="#pragma_value"><code>pragma_value</code></a></td></tr>
-<tr><td><code>lparen</code></td><td><code>kind</code></td><td><a href="#macro_body_fragment"><code>macro_body_fragment</code></a></td></tr>
+<tr><td><code>lparen</code></td><td><code>kind</code></td><td><a href="#macro_fragment_text"><code>macro_fragment_text</code></a></td></tr>
 <tr><td><code>macro</code></td><td><code>kind</code></td><td><a href="#include_path"><code>include_path</code></a></td></tr>
-<tr><td><code>macro_reference</code></td><td><code>kind</code></td><td><a href="#macro_default_leaf"><code>macro_default_leaf</code></a>, <a href="#macro_body_fragment"><code>macro_body_fragment</code></a></td></tr>
+<tr><td><code>macro_reference</code></td><td><code>kind</code></td><td><a href="#macro_default_leaf"><code>macro_default_leaf</code></a>, <a href="#macro_fragment_text"><code>macro_fragment_text</code></a></td></tr>
 <tr><td><code>macro_usage</code></td><td><code>kind</code></td><td><a href="#p_macro_usage"><code>p_macro_usage</code></a>, <a href="#line_macro_usage"><code>line_macro_usage</code></a></td></tr>
 <tr><td><code>malformed_directive</code></td><td><code>kind</code></td><td><a href="#pp_group_item"><code>pp_group_item</code></a></td></tr>
 <tr><td><code>non_directive_line</code></td><td><code>kind</code></td><td><a href="#pp_item"><code>pp_item</code></a></td></tr>
 <tr><td><code>not</code></td><td><code>kind</code></td><td><a href="#ifdef_unary"><code>ifdef_unary</code></a></td></tr>
-<tr><td><code>nounconnected_drive</code></td><td><code>kind</code></td><td><a href="#pp_item"><code>pp_item</code></a></td></tr>
+<tr><td><code>nounconnected_drive</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
 <tr><td><code>number</code></td><td><code>kind</code></td><td><a href="#pragma_value"><code>pragma_value</code></a></td></tr>
 <tr><td><code>paren_group</code></td><td><code>kind</code></td><td><a href="#macro_default_paren_group"><code>macro_default_paren_group</code></a></td></tr>
-<tr><td><code>pragma</code></td><td><code>kind</code></td><td><a href="#pp_item"><code>pp_item</code></a></td></tr>
+<tr><td><code>pragma</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
 <tr><td><code>pull0</code></td><td><code>kind</code></td><td><a href="#p_pull_drive"><code>p_pull_drive</code></a></td></tr>
 <tr><td><code>pull1</code></td><td><code>kind</code></td><td><a href="#p_pull_drive"><code>p_pull_drive</code></a></td></tr>
-<tr><td><code>question</code></td><td><code>kind</code></td><td><a href="#macro_default_leaf"><code>macro_default_leaf</code></a>, <a href="#macro_body_fragment"><code>macro_body_fragment</code></a></td></tr>
+<tr><td><code>question</code></td><td><code>kind</code></td><td><a href="#macro_default_leaf"><code>macro_default_leaf</code></a>, <a href="#macro_fragment_text"><code>macro_fragment_text</code></a></td></tr>
 <tr><td><code>quoted</code></td><td><code>kind</code></td><td><a href="#include_path"><code>include_path</code></a></td></tr>
-<tr><td><code>resetall</code></td><td><code>kind</code></td><td><a href="#pp_item"><code>pp_item</code></a></td></tr>
-<tr><td><code>rparen</code></td><td><code>kind</code></td><td><a href="#macro_body_fragment"><code>macro_body_fragment</code></a></td></tr>
+<tr><td><code>resetall</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
+<tr><td><code>rparen</code></td><td><code>kind</code></td><td><a href="#macro_fragment_text"><code>macro_fragment_text</code></a></td></tr>
 <tr><td><code>square_group</code></td><td><code>kind</code></td><td><a href="#macro_default_square_group"><code>macro_default_square_group</code></a></td></tr>
 <tr><td><code>string</code></td><td><code>kind</code></td><td><a href="#pragma_value"><code>pragma_value</code></a></td></tr>
-<tr><td><code>stringize</code></td><td><code>kind</code></td><td><a href="#macro_default_leaf"><code>macro_default_leaf</code></a>, <a href="#macro_body_fragment"><code>macro_body_fragment</code></a></td></tr>
+<tr><td><code>stringize</code></td><td><code>kind</code></td><td><a href="#macro_default_leaf"><code>macro_default_leaf</code></a>, <a href="#macro_fragment_text"><code>macro_fragment_text</code></a></td></tr>
 <tr><td><code>systemverilog_preprocessor_file</code></td><td><code>type</code></td><td><a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></td></tr>
-<tr><td><code>text</code></td><td><code>kind</code></td><td><a href="#macro_default_atom"><code>macro_default_atom</code></a>, <a href="#macro_default_leaf"><code>macro_default_leaf</code></a>, <a href="#macro_default_in_square"><code>macro_default_in_square</code></a>, <a href="#macro_default_in_curly"><code>macro_default_in_curly</code></a>, <a href="#macro_body_fragment"><code>macro_body_fragment</code></a></td></tr>
-<tr><td><code>timescale</code></td><td><code>kind</code></td><td><a href="#pp_item"><code>pp_item</code></a></td></tr>
-<tr><td><code>token_paste</code></td><td><code>kind</code></td><td><a href="#macro_default_leaf"><code>macro_default_leaf</code></a>, <a href="#macro_body_fragment"><code>macro_body_fragment</code></a></td></tr>
-<tr><td><code>unconnected_drive</code></td><td><code>kind</code></td><td><a href="#pp_item"><code>pp_item</code></a></td></tr>
-<tr><td><code>undef</code></td><td><code>kind</code></td><td><a href="#pp_item"><code>pp_item</code></a></td></tr>
-<tr><td><code>undefineall</code></td><td><code>kind</code></td><td><a href="#pp_item"><code>pp_item</code></a></td></tr>
+<tr><td><code>text</code></td><td><code>kind</code></td><td><a href="#macro_default_atom"><code>macro_default_atom</code></a>, <a href="#macro_default_leaf"><code>macro_default_leaf</code></a>, <a href="#macro_default_in_square"><code>macro_default_in_square</code></a>, <a href="#macro_default_in_curly"><code>macro_default_in_curly</code></a>, <a href="#macro_fragment_text"><code>macro_fragment_text</code></a></td></tr>
+<tr><td><code>timescale</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
+<tr><td><code>token_paste</code></td><td><code>kind</code></td><td><a href="#macro_default_leaf"><code>macro_default_leaf</code></a>, <a href="#macro_fragment_text"><code>macro_fragment_text</code></a></td></tr>
+<tr><td><code>unconnected_drive</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
+<tr><td><code>undef</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
+<tr><td><code>undefineall</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
 <tr><td><code>value</code></td><td><code>kind</code></td><td><a href="#pragma_expression"><code>pragma_expression</code></a></td></tr>
 </tbody>
 </table>
@@ -405,29 +405,45 @@ systemverilog_preprocessor_file := pp_item* refused_top_level? -&gt; {type: "sys
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">@quantified_separator: { insert: "\n", satisfied_by: ["\n", "\r\n"] }
-pp_item := pp_define -&gt; {kind: "define",              body: $1}
-        | pp_undef -&gt; {kind: "undef",               body: $1}
-        | pp_include -&gt; {kind: "include",             body: $1}
-        | pp_timescale -&gt; {kind: "timescale",           body: $1}
-        | pp_default_nettype -&gt; {kind: "default_nettype",     body: $1}
-        | pp_celldefine -&gt; {kind: "celldefine",          body: $1}
-        | pp_endcelldefine -&gt; {kind: "endcelldefine",       body: $1}
-        | pp_resetall -&gt; {kind: "resetall",            body: $1}
-        | pp_undefineall -&gt; {kind: "undefineall",         body: $1}
-        | pp_unconnected_drive -&gt; {kind: "unconnected_drive",   body: $1}
-        | pp_nounconnected_drive -&gt; {kind: "nounconnected_drive", body: $1}
-        | pp_pragma -&gt; {kind: "pragma",              body: $1}
-        | pp_line -&gt; {kind: "line",                body: $1}
-        | pp_begin_keywords -&gt; {kind: "begin_keywords",      body: $1}
-        | pp_end_keywords -&gt; {kind: "end_keywords",        body: $1}
-        | pp_conditional -&gt; {kind: "conditional",         body: $1}
+pp_item := &amp;directive_ahead pp_directive -&gt; {kind: $2.kind, body: $2.body}
         | pp_non_directive_line -&gt; {kind: "non_directive_line",  body: $1}
         | pp_blank_line -&gt; {kind: "blank_line",          body: $1}
+</code></pre>
+<h3 id="pp_directive"><a class="header" href="#pp_directive"><code>pp_directive</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#pp_item"><code>pp_item</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">pp_directive := pp_define -&gt; {kind: "define",              body: $1}
+             | pp_undef -&gt; {kind: "undef",               body: $1}
+             | pp_include -&gt; {kind: "include",             body: $1}
+             | pp_timescale -&gt; {kind: "timescale",           body: $1}
+             | pp_default_nettype -&gt; {kind: "default_nettype",     body: $1}
+             | pp_celldefine -&gt; {kind: "celldefine",          body: $1}
+             | pp_endcelldefine -&gt; {kind: "endcelldefine",       body: $1}
+             | pp_resetall -&gt; {kind: "resetall",            body: $1}
+             | pp_undefineall -&gt; {kind: "undefineall",         body: $1}
+             | pp_unconnected_drive -&gt; {kind: "unconnected_drive",   body: $1}
+             | pp_nounconnected_drive -&gt; {kind: "nounconnected_drive", body: $1}
+             | pp_pragma -&gt; {kind: "pragma",              body: $1}
+             | pp_line -&gt; {kind: "line",                body: $1}
+             | pp_begin_keywords -&gt; {kind: "begin_keywords",      body: $1}
+             | pp_end_keywords -&gt; {kind: "end_keywords",        body: $1}
+             | pp_conditional -&gt; {kind: "conditional",         body: $1}
+</code></pre>
+<h3 id="directive_ahead"><a class="header" href="#directive_ahead"><code>directive_ahead</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#pp_item"><code>pp_item</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">directive_ahead := /(?:[ \t]+|\/\*([^*]|\*+[^*\/])*\*+\/)*`/
 </code></pre>
 <h3 id="pp_define"><a class="header" href="#pp_define"><code>pp_define</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_item"><code>pp_item</code></a></li>
+<li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">pp_define := pp_define_escaped_formals
@@ -437,7 +453,7 @@ pp_item := pp_define -&gt; {kind: "define",              body: $1}
 <h3 id="pp_undef"><a class="header" href="#pp_undef"><code>pp_undef</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_item"><code>pp_item</code></a></li>
+<li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">pp_undef := kw_undef undef_name directive_comment_tail newline? -&gt; {name: $2, comment: $3}
@@ -445,7 +461,7 @@ pp_item := pp_define -&gt; {kind: "define",              body: $1}
 <h3 id="pp_include"><a class="header" href="#pp_include"><code>pp_include</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_item"><code>pp_item</code></a></li>
+<li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">pp_include := kw_include include_path directive_comment_tail line_end -&gt; {path: $2, comment: $3}
@@ -453,7 +469,7 @@ pp_item := pp_define -&gt; {kind: "define",              body: $1}
 <h3 id="pp_timescale"><a class="header" href="#pp_timescale"><code>pp_timescale</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_item"><code>pp_item</code></a></li>
+<li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">pp_timescale := kw_timescale timescale_value p_slash timescale_value directive_comment_tail newline? -&gt; {unit: $2, precision: $4, comment: $5}
@@ -462,7 +478,7 @@ pp_item := pp_define -&gt; {kind: "define",              body: $1}
 <h3 id="pp_default_nettype"><a class="header" href="#pp_default_nettype"><code>pp_default_nettype</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_item"><code>pp_item</code></a></li>
+<li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">pp_default_nettype := kw_default_nettype nettype_param directive_comment_tail newline? -&gt; {nettype: $2, comment: $3}
@@ -470,7 +486,7 @@ pp_item := pp_define -&gt; {kind: "define",              body: $1}
 <h3 id="pp_celldefine"><a class="header" href="#pp_celldefine"><code>pp_celldefine</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_item"><code>pp_item</code></a></li>
+<li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">pp_celldefine := kw_celldefine directive_comment_tail newline? -&gt; {comment: $2}
@@ -478,7 +494,7 @@ pp_item := pp_define -&gt; {kind: "define",              body: $1}
 <h3 id="pp_endcelldefine"><a class="header" href="#pp_endcelldefine"><code>pp_endcelldefine</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_item"><code>pp_item</code></a></li>
+<li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">pp_endcelldefine := kw_endcelldefine directive_comment_tail newline? -&gt; {comment: $2}
@@ -486,7 +502,7 @@ pp_item := pp_define -&gt; {kind: "define",              body: $1}
 <h3 id="pp_resetall"><a class="header" href="#pp_resetall"><code>pp_resetall</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_item"><code>pp_item</code></a></li>
+<li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">pp_resetall := kw_resetall directive_comment_tail newline? -&gt; {comment: $2}
@@ -494,7 +510,7 @@ pp_item := pp_define -&gt; {kind: "define",              body: $1}
 <h3 id="pp_undefineall"><a class="header" href="#pp_undefineall"><code>pp_undefineall</code></a></h3>
 <ul>
 <li>live under: <code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code> only</li>
-<li>referenced by: <a href="#pp_item"><code>pp_item</code></a></li>
+<li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
@@ -503,7 +519,7 @@ pp_undefineall := kw_undefineall directive_comment_tail newline? -&gt; {comment:
 <h3 id="pp_unconnected_drive"><a class="header" href="#pp_unconnected_drive"><code>pp_unconnected_drive</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_item"><code>pp_item</code></a></li>
+<li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">pp_unconnected_drive := kw_unconnected_drive drive_param directive_comment_tail newline? -&gt; {drive: $2, comment: $3}
@@ -511,7 +527,7 @@ pp_undefineall := kw_undefineall directive_comment_tail newline? -&gt; {comment:
 <h3 id="pp_nounconnected_drive"><a class="header" href="#pp_nounconnected_drive"><code>pp_nounconnected_drive</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_item"><code>pp_item</code></a></li>
+<li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">pp_nounconnected_drive := kw_nounconnected_drive directive_comment_tail newline? -&gt; {comment: $2}
@@ -519,7 +535,7 @@ pp_undefineall := kw_undefineall directive_comment_tail newline? -&gt; {comment:
 <h3 id="pp_pragma"><a class="header" href="#pp_pragma"><code>pp_pragma</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_item"><code>pp_item</code></a></li>
+<li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">pp_pragma := kw_pragma pragma_name pragma_expression_list? directive_comment_tail line_end -&gt; {name: $2, expressions: $3, comment: $4}
@@ -527,7 +543,7 @@ pp_undefineall := kw_undefineall directive_comment_tail newline? -&gt; {comment:
 <h3 id="pp_line"><a class="header" href="#pp_line"><code>pp_line</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_item"><code>pp_item</code></a></li>
+<li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">pp_line := kw_line line_number line_filename line_level line_terminator -&gt; {number: $2, filename: $3, level: $4}
@@ -535,7 +551,7 @@ pp_undefineall := kw_undefineall directive_comment_tail newline? -&gt; {comment:
 <h3 id="pp_begin_keywords"><a class="header" href="#pp_begin_keywords"><code>pp_begin_keywords</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_item"><code>pp_item</code></a></li>
+<li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">pp_begin_keywords := kw_begin_keywords version_param directive_comment_tail newline? -&gt; {version: $2, comment: $3}
@@ -543,7 +559,7 @@ pp_undefineall := kw_undefineall directive_comment_tail newline? -&gt; {comment:
 <h3 id="pp_end_keywords"><a class="header" href="#pp_end_keywords"><code>pp_end_keywords</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_item"><code>pp_item</code></a></li>
+<li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">pp_end_keywords := kw_end_keywords directive_comment_tail newline? -&gt; {comment: $2}
@@ -868,7 +884,7 @@ macro_argument_stray := /[\[\]{}]/
 <h3 id="pp_conditional"><a class="header" href="#pp_conditional"><code>pp_conditional</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_item"><code>pp_item</code></a></li>
+<li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">pp_conditional := pp_if_branch pp_elsif_branch* pp_else_branch? refused_conditional_end? pp_endif -&gt; {if_branch: $1, elsif_branches: $2, else_branch: $3}
@@ -1142,41 +1158,33 @@ macro_default_chunk_multiline := /(?:\/\*([^*]|\*+[^*\/])*\*+\/|"(?:[^"\\\r\n]|\
 <li>referenced by: <a href="#macro_body"><code>macro_body</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">macro_body_fragment := macro_line_continuation -&gt; {kind: "line_continuation", body: $1}
-                    | macro_token_paste -&gt; {kind: "token_paste", body: $1}
-                    | macro_stringize -&gt; {kind: "stringize", body: $1}
-                    | macro_escaped_quote -&gt; {kind: "escaped_quote", body: $1}
-                    | macro_directive_word -&gt; {kind: "directive", body: $1}
-                    | macro_reference -&gt; {kind: "macro_reference", body: $1}
-                    | macro_body_text -&gt; {kind: "text",   body: $1}
-                    | macro_lparen -&gt; {kind: "lparen", body: $1}
-                    | macro_rparen -&gt; {kind: "rparen", body: $1}
-                    | macro_comma -&gt; {kind: "comma", body: $1}
-                    | macro_question -&gt; {kind: "question", body: $1}
-                    | macro_colon -&gt; {kind: "colon", body: $1}
+<pre><code class="language-ebnf">macro_body_fragment := macro_trivia macro_fragment_text -&gt; {kind: $2.kind, body: [$1, $2.text]}
 </code></pre>
-<h3 id="macro_body_text"><a class="header" href="#macro_body_text"><code>macro_body_text</code></a></h3>
+<h3 id="macro_fragment_text"><a class="header" href="#macro_fragment_text"><code>macro_fragment_text</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
 <li>referenced by: <a href="#macro_body_fragment"><code>macro_body_fragment</code></a></li>
-<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+<li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">macro_body_text := macro_body_text_line
-                | macro_body_text_2023
-</code></pre>
-<h3 id="macro_body_text_line"><a class="header" href="#macro_body_text_line"><code>macro_body_text_line</code></a></h3>
-<ul>
-<li>live under: <code>verilog_2005</code>, <code>sv_2017</code> only</li>
-<li>referenced by: <a href="#macro_body_text"><code>macro_body_text</code></a></li>
-<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
-</ul>
-<pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
-macro_body_text_line := macro_trivia macro_text_run_line
+<pre><code class="language-ebnf">macro_fragment_text := /\\\r?\n/ -&gt; {kind: "line_continuation", text: $1}
+                    | macro_token_paste_text -&gt; {kind: "token_paste", text: $1}
+                    | macro_stringize_text -&gt; {kind: "stringize", text: $1}
+                    | macro_escaped_quote_text -&gt; {kind: "escaped_quote", text: $1}
+                    | macro_directive_word_text -&gt; {kind: "directive", text: $1}
+                    | /`[a-zA-Z_][a-zA-Z0-9_$]*/ -&gt; {kind: "macro_reference", text: $1}
+                    | macro_reference_escaped_text -&gt; {kind: "macro_reference", text: $1}
+                    | macro_text_run_line -&gt; {kind: "text", text: $1}
+                    | macro_text_run_2023 -&gt; {kind: "text", text: $1}
+                    | /\(/ -&gt; {kind: "lparen", text: $1}
+                    | /\)/ -&gt; {kind: "rparen", text: $1}
+                    | /,/ -&gt; {kind: "comma", text: $1}
+                    | /\?/ -&gt; {kind: "question", text: $1}
+                    | /:/ -&gt; {kind: "colon", text: $1}
 </code></pre>
 <h3 id="macro_text_run_line"><a class="header" href="#macro_text_run_line"><code>macro_text_run_line</code></a></h3>
 <ul>
 <li>live under: <code>verilog_2005</code>, <code>sv_2017</code> only</li>
-<li>referenced by: <a href="#macro_body_text_line"><code>macro_body_text_line</code></a></li>
+<li>referenced by: <a href="#macro_fragment_text"><code>macro_fragment_text</code></a></li>
 <li>emits: a typed shape (return_scalar)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
@@ -1191,19 +1199,10 @@ macro_text_run_line := (macro_text_chunk_line | macro_text_slash) (macro_text_ch
 <pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
 macro_text_chunk_line := /(?:\/\*(?:[^*\\\r\n]|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\[^\r\n]))*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
 </code></pre>
-<h3 id="macro_body_text_2023"><a class="header" href="#macro_body_text_2023"><code>macro_body_text_2023</code></a></h3>
-<ul>
-<li>live under: <code>sv_2023</code>, <code>sv_2023_tolerant</code> only</li>
-<li>referenced by: <a href="#macro_body_text"><code>macro_body_text</code></a></li>
-<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
-</ul>
-<pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
-macro_body_text_2023 := macro_trivia macro_text_run_2023
-</code></pre>
 <h3 id="macro_text_run_2023"><a class="header" href="#macro_text_run_2023"><code>macro_text_run_2023</code></a></h3>
 <ul>
 <li>live under: <code>sv_2023</code>, <code>sv_2023_tolerant</code> only</li>
-<li>referenced by: <a href="#macro_body_text_2023"><code>macro_body_text_2023</code></a></li>
+<li>referenced by: <a href="#macro_fragment_text"><code>macro_fragment_text</code></a></li>
 <li>emits: a typed shape (return_scalar)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
@@ -1238,18 +1237,10 @@ macro_text_comment_continued := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/
 @sample: "/* c \\\n d */"
 macro_text_comment_multiline := /\/\*([^*]|\*+[^*\/])*\*+\//
 </code></pre>
-<h3 id="macro_line_continuation"><a class="header" href="#macro_line_continuation"><code>macro_line_continuation</code></a></h3>
-<ul>
-<li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_body_fragment"><code>macro_body_fragment</code></a></li>
-<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
-</ul>
-<pre><code class="language-ebnf">macro_line_continuation := macro_trivia /\\\r?\n/
-</code></pre>
 <h3 id="macro_reference"><a class="header" href="#macro_reference"><code>macro_reference</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#include_macro_usage"><code>include_macro_usage</code></a>, <a href="#macro_default_leaf"><code>macro_default_leaf</code></a>, <a href="#macro_body_fragment"><code>macro_body_fragment</code></a></li>
+<li>referenced by: <a href="#include_macro_usage"><code>include_macro_usage</code></a>, <a href="#macro_default_leaf"><code>macro_default_leaf</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">macro_reference := macro_reference_simple
@@ -1272,10 +1263,19 @@ macro_text_comment_multiline := /\/\*([^*]|\*+[^*\/])*\*+\//
 <pre><code class="language-ebnf">[&gt;! /\S/]
 macro_reference_escaped := macro_trivia /`(?:\\[^ \t\r\n`][^ \t\r\n]*|\\`(?:[^ \t\r\n"][^ \t\r\n]*)?)/
 </code></pre>
+<h3 id="macro_reference_escaped_text"><a class="header" href="#macro_reference_escaped_text"><code>macro_reference_escaped_text</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#macro_fragment_text"><code>macro_fragment_text</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">[&gt;! /\S/]
+macro_reference_escaped_text := /`(?:\\[^ \t\r\n`][^ \t\r\n]*|\\`(?:[^ \t\r\n"][^ \t\r\n]*)?)/ -&gt; $text
+</code></pre>
 <h3 id="macro_token_paste"><a class="header" href="#macro_token_paste"><code>macro_token_paste</code></a></h3>
 <ul>
 <li>live under: <code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code> only</li>
-<li>referenced by: <a href="#macro_default_leaf"><code>macro_default_leaf</code></a>, <a href="#macro_body_fragment"><code>macro_body_fragment</code></a></li>
+<li>referenced by: <a href="#macro_default_leaf"><code>macro_default_leaf</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
@@ -1284,20 +1284,38 @@ macro_token_paste := macro_trivia /``/
 <h3 id="macro_stringize"><a class="header" href="#macro_stringize"><code>macro_stringize</code></a></h3>
 <ul>
 <li>live under: <code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code> only</li>
-<li>referenced by: <a href="#macro_default_leaf"><code>macro_default_leaf</code></a>, <a href="#macro_body_fragment"><code>macro_body_fragment</code></a></li>
+<li>referenced by: <a href="#macro_default_leaf"><code>macro_default_leaf</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 macro_stringize := macro_trivia /`"/
 </code></pre>
-<h3 id="macro_escaped_quote"><a class="header" href="#macro_escaped_quote"><code>macro_escaped_quote</code></a></h3>
+<h3 id="macro_token_paste_text"><a class="header" href="#macro_token_paste_text"><code>macro_token_paste_text</code></a></h3>
 <ul>
 <li>live under: <code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code> only</li>
-<li>referenced by: <a href="#macro_body_fragment"><code>macro_body_fragment</code></a></li>
-<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+<li>referenced by: <a href="#macro_fragment_text"><code>macro_fragment_text</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
-macro_escaped_quote := macro_trivia /`\\`"/
+macro_token_paste_text := /``/ -&gt; $text
+</code></pre>
+<h3 id="macro_stringize_text"><a class="header" href="#macro_stringize_text"><code>macro_stringize_text</code></a></h3>
+<ul>
+<li>live under: <code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code> only</li>
+<li>referenced by: <a href="#macro_fragment_text"><code>macro_fragment_text</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+macro_stringize_text := /`"/ -&gt; $text
+</code></pre>
+<h3 id="macro_escaped_quote_text"><a class="header" href="#macro_escaped_quote_text"><code>macro_escaped_quote_text</code></a></h3>
+<ul>
+<li>live under: <code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code> only</li>
+<li>referenced by: <a href="#macro_fragment_text"><code>macro_fragment_text</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+macro_escaped_quote_text := /`\\`"/ -&gt; $text
 </code></pre>
 <h3 id="pp_non_directive_line"><a class="header" href="#pp_non_directive_line"><code>pp_non_directive_line</code></a></h3>
 <ul>
@@ -2023,7 +2041,8 @@ text_line_comment := /\/\/[^\r\n]*/
 <li>referenced by: <a href="#text_run_head"><code>text_run_head</code></a>, <a href="#text_lexeme"><code>text_lexeme</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">text_string := /"(?:[^"\\\r\n]|\\(?:\r?\n|[^\r\n]))*"/
+<pre><code class="language-ebnf">[&gt;! /"/]
+text_string := /"(?:[^"\\\r\n]|\\(?:\r?\n|[^\r\n]))*"/
 </code></pre>
 <h3 id="text_escaped_identifier"><a class="header" href="#text_escaped_identifier"><code>text_escaped_identifier</code></a></h3>
 <ul>
@@ -2584,18 +2603,10 @@ pp_define_escaped_formals := kw_define macro_escaped_formals_name escaped_name_e
 <pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
 escaped_name_end := /[ \t]/
 </code></pre>
-<h3 id="macro_directive_word"><a class="header" href="#macro_directive_word"><code>macro_directive_word</code></a></h3>
-<ul>
-<li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_body_fragment"><code>macro_body_fragment</code></a></li>
-<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
-</ul>
-<pre><code class="language-ebnf">macro_directive_word := macro_trivia macro_directive_word_text
-</code></pre>
 <h3 id="macro_directive_word_text"><a class="header" href="#macro_directive_word_text"><code>macro_directive_word_text</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_directive_word"><code>macro_directive_word</code></a></li>
+<li>referenced by: <a href="#macro_fragment_text"><code>macro_fragment_text</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">macro_directive_word_text := macro_directive_word_sv
@@ -2640,7 +2651,7 @@ macro_text_slash := /\// !comment_opener_tail
 <h3 id="macro_trivia"><a class="header" href="#macro_trivia"><code>macro_trivia</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_body_text_line"><code>macro_body_text_line</code></a>, <a href="#macro_body_text_2023"><code>macro_body_text_2023</code></a>, <a href="#macro_line_continuation"><code>macro_line_continuation</code></a>, <a href="#macro_reference_simple"><code>macro_reference_simple</code></a>, <a href="#macro_reference_escaped"><code>macro_reference_escaped</code></a>, <a href="#macro_token_paste"><code>macro_token_paste</code></a>, <a href="#macro_stringize"><code>macro_stringize</code></a>, <a href="#macro_escaped_quote"><code>macro_escaped_quote</code></a>, <a href="#macro_directive_word"><code>macro_directive_word</code></a>, <a href="#define_end"><code>define_end</code></a>, <a href="#macro_lparen"><code>macro_lparen</code></a>, <a href="#macro_rparen"><code>macro_rparen</code></a>, <a href="#macro_comma"><code>macro_comma</code></a>, <a href="#macro_question"><code>macro_question</code></a>, <a href="#macro_colon"><code>macro_colon</code></a></li>
+<li>referenced by: <a href="#macro_body_fragment"><code>macro_body_fragment</code></a>, <a href="#macro_reference_simple"><code>macro_reference_simple</code></a>, <a href="#macro_reference_escaped"><code>macro_reference_escaped</code></a>, <a href="#macro_token_paste"><code>macro_token_paste</code></a>, <a href="#macro_stringize"><code>macro_stringize</code></a>, <a href="#define_end"><code>define_end</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">macro_trivia := (space_or_tab | macro_block_comment)*
@@ -2671,46 +2682,6 @@ macro_block_comment_line := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_block_comment_2023 := /\/\*([^*]|\*+[^*\/])*\*+\//
-</code></pre>
-<h3 id="macro_lparen"><a class="header" href="#macro_lparen"><code>macro_lparen</code></a></h3>
-<ul>
-<li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_body_fragment"><code>macro_body_fragment</code></a></li>
-<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
-</ul>
-<pre><code class="language-ebnf">macro_lparen := macro_trivia /\(/
-</code></pre>
-<h3 id="macro_rparen"><a class="header" href="#macro_rparen"><code>macro_rparen</code></a></h3>
-<ul>
-<li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_body_fragment"><code>macro_body_fragment</code></a></li>
-<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
-</ul>
-<pre><code class="language-ebnf">macro_rparen := macro_trivia /\)/
-</code></pre>
-<h3 id="macro_comma"><a class="header" href="#macro_comma"><code>macro_comma</code></a></h3>
-<ul>
-<li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_body_fragment"><code>macro_body_fragment</code></a></li>
-<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
-</ul>
-<pre><code class="language-ebnf">macro_comma := macro_trivia /,/
-</code></pre>
-<h3 id="macro_question"><a class="header" href="#macro_question"><code>macro_question</code></a></h3>
-<ul>
-<li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_body_fragment"><code>macro_body_fragment</code></a></li>
-<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
-</ul>
-<pre><code class="language-ebnf">macro_question := macro_trivia /\?/
-</code></pre>
-<h3 id="macro_colon"><a class="header" href="#macro_colon"><code>macro_colon</code></a></h3>
-<ul>
-<li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_body_fragment"><code>macro_body_fragment</code></a></li>
-<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
-</ul>
-<pre><code class="language-ebnf">macro_colon := macro_trivia /:/
 </code></pre>
 <h3 id="refused_top_level"><a class="header" href="#refused_top_level"><code>refused_top_level</code></a></h3>
 <ul>

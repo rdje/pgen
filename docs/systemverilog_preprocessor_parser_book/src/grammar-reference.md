@@ -41,16 +41,16 @@ The doctrine and its history are in the leaf `PARSER-BOOK-LOCKSTEP` (`docs/tasks
 | fact | value |
 |---|---|
 | grammar file | [`grammars/systemverilog_preprocessor.ebnf`](https://github.com/rdje/pgen/blob/main/grammars/systemverilog_preprocessor.ebnf) |
-| grammar bytes (sha256) — tier 1 compares this with the file | `213dddf3edfa1a1fc824390402a264b687abc908ffde47d66a286f2d41076bee` |
-| raw AST (sha256 of what the code generator reads; comments never reach it) | `de48c359ac465db66ebdeaaaa3d0d09277275930c789e5d25d6ccf9eac497e04` |
-| rules | 290 |
+| grammar bytes (sha256) — tier 1 compares this with the file | `a45e37a7a62b883ffa47f15e4c3854efea2abc6bf20c14b3564a4bf614e77aaa` |
+| raw AST (sha256 of what the code generator reads; comments never reach it) | `3730d84e0a5e6d6644419f10be2f396500f636c6b5b4abd5c17de3298e64fead` |
+| rules | 286 |
 | first rule | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
 | rules marked `@entry: true` | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
 | `@default_profile` | `sv_2017` |
 | profiles a rule is gated to (`@profiles`) | `sv_2017`, `sv_2023`, `sv_2023_tolerant`, `verilog_2005` |
 | profile-gated rules | 58 |
-| rules with a return annotation (`->`) | 69 |
-| `->` annotations written in the grammar | 126: 101 `return_object`, 3 `return_array`, 22 `return_scalar` (one per `->`; the generator's per-branch inventory lists one entry per alternative an annotation types, so it can count more) |
+| rules with a return annotation (`->`) | 75 |
+| `->` annotations written in the grammar | 134: 105 `return_object`, 3 `return_array`, 26 `return_scalar` (one per `->`; the generator's per-branch inventory lists one entry per alternative an annotation types, so it can count more) |
 | AST `type` / `kind` values the annotations emit | 55 |
 
 ## Profiles
@@ -59,10 +59,10 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 
 | profile | gated rules that list it |
 |---|---:|
-| `sv_2017` (the default) | 31 |
-| `sv_2023` | 34 |
-| `sv_2023_tolerant` | 35 |
-| `verilog_2005` | 22 |
+| `sv_2017` (the default) | 32 |
+| `sv_2023` | 35 |
+| `sv_2023_tolerant` | 36 |
+| `verilog_2005` | 21 |
 
 | gated rule | live only under |
 |---|---|
@@ -72,17 +72,17 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 | [`version_specifier_2005`](#version_specifier_2005) | `verilog_2005` |
 | [`formal_default`](#formal_default) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
 | [`macro_default_chunk_multiline`](#macro_default_chunk_multiline) | `verilog_2005`, `sv_2017` |
-| [`macro_body_text_line`](#macro_body_text_line) | `verilog_2005`, `sv_2017` |
 | [`macro_text_run_line`](#macro_text_run_line) | `verilog_2005`, `sv_2017` |
 | [`macro_text_chunk_line`](#macro_text_chunk_line) | `verilog_2005`, `sv_2017` |
-| [`macro_body_text_2023`](#macro_body_text_2023) | `sv_2023`, `sv_2023_tolerant` |
 | [`macro_text_run_2023`](#macro_text_run_2023) | `sv_2023`, `sv_2023_tolerant` |
 | [`macro_text_chunk_2023`](#macro_text_chunk_2023) | `sv_2023`, `sv_2023_tolerant` |
 | [`macro_text_comment_continued`](#macro_text_comment_continued) | `verilog_2005`, `sv_2017` |
 | [`macro_text_comment_multiline`](#macro_text_comment_multiline) | `sv_2023`, `sv_2023_tolerant` |
 | [`macro_token_paste`](#macro_token_paste) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
 | [`macro_stringize`](#macro_stringize) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
-| [`macro_escaped_quote`](#macro_escaped_quote) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
+| [`macro_token_paste_text`](#macro_token_paste_text) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
+| [`macro_stringize_text`](#macro_stringize_text) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
+| [`macro_escaped_quote_text`](#macro_escaped_quote_text) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
 | [`macro_escaped_formals_name`](#macro_escaped_formals_name) | `sv_2023`, `sv_2023_tolerant` |
 | [`directive_name_word_sv`](#directive_name_word_sv) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
 | [`directive_name_word_2005`](#directive_name_word_2005) | `verilog_2005` |
@@ -130,59 +130,59 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 | value | field | emitted by |
 |---|---|---|
 | `angle` | `kind` | [`include_path`](#include_path) |
-| `begin_keywords` | `kind` | [`pp_item`](#pp_item) |
+| `begin_keywords` | `kind` | [`pp_directive`](#pp_directive) |
 | `binary` | `kind` | [`ifdef_implication`](#ifdef_implication), [`ifdef_or`](#ifdef_or), [`ifdef_and`](#ifdef_and) |
 | `blank` | `kind` | [`pp_blank_line`](#pp_blank_line) |
 | `blank_line` | `kind` | [`pp_item`](#pp_item) |
-| `celldefine` | `kind` | [`pp_item`](#pp_item) |
-| `colon` | `kind` | [`macro_default_leaf`](#macro_default_leaf), [`macro_body_fragment`](#macro_body_fragment) |
-| `comma` | `kind` | [`macro_default_group_atom`](#macro_default_group_atom), [`macro_body_fragment`](#macro_body_fragment) |
-| `conditional` | `kind` | [`pp_item`](#pp_item) |
+| `celldefine` | `kind` | [`pp_directive`](#pp_directive) |
+| `colon` | `kind` | [`macro_default_leaf`](#macro_default_leaf), [`macro_fragment_text`](#macro_fragment_text) |
+| `comma` | `kind` | [`macro_default_group_atom`](#macro_default_group_atom), [`macro_fragment_text`](#macro_fragment_text) |
+| `conditional` | `kind` | [`pp_directive`](#pp_directive) |
 | `curly_group` | `kind` | [`macro_default_curly_group`](#macro_default_curly_group) |
-| `default_nettype` | `kind` | [`pp_item`](#pp_item) |
-| `define` | `kind` | [`pp_item`](#pp_item) |
-| `directive` | `kind` | [`macro_body_fragment`](#macro_body_fragment) |
-| `end_keywords` | `kind` | [`pp_item`](#pp_item) |
-| `endcelldefine` | `kind` | [`pp_item`](#pp_item) |
-| `escaped_quote` | `kind` | [`macro_body_fragment`](#macro_body_fragment) |
+| `default_nettype` | `kind` | [`pp_directive`](#pp_directive) |
+| `define` | `kind` | [`pp_directive`](#pp_directive) |
+| `directive` | `kind` | [`macro_fragment_text`](#macro_fragment_text) |
+| `end_keywords` | `kind` | [`pp_directive`](#pp_directive) |
+| `endcelldefine` | `kind` | [`pp_directive`](#pp_directive) |
+| `escaped_quote` | `kind` | [`macro_fragment_text`](#macro_fragment_text) |
 | `expression` | `kind` | [`ifdef_paren_expression`](#ifdef_paren_expression) |
 | `group` | `kind` | [`ifdef_primary`](#ifdef_primary) |
 | `identifier` | `kind` | [`pragma_value`](#pragma_value), [`nettype_value`](#nettype_value), [`ifdef_primary`](#ifdef_primary) |
 | `ifdef` | `kind` | [`pp_if_keyword`](#pp_if_keyword) |
 | `ifndef` | `kind` | [`pp_if_keyword`](#pp_if_keyword) |
-| `include` | `kind` | [`pp_item`](#pp_item) |
+| `include` | `kind` | [`pp_directive`](#pp_directive) |
 | `keyword` | `kind` | [`pragma_expression`](#pragma_expression) |
 | `keyword_value` | `kind` | [`pragma_expression`](#pragma_expression) |
-| `line` | `kind` | [`pp_item`](#pp_item) |
-| `line_continuation` | `kind` | [`macro_body_fragment`](#macro_body_fragment) |
+| `line` | `kind` | [`pp_directive`](#pp_directive) |
+| `line_continuation` | `kind` | [`macro_fragment_text`](#macro_fragment_text) |
 | `list` | `kind` | [`pragma_value`](#pragma_value) |
-| `lparen` | `kind` | [`macro_body_fragment`](#macro_body_fragment) |
+| `lparen` | `kind` | [`macro_fragment_text`](#macro_fragment_text) |
 | `macro` | `kind` | [`include_path`](#include_path) |
-| `macro_reference` | `kind` | [`macro_default_leaf`](#macro_default_leaf), [`macro_body_fragment`](#macro_body_fragment) |
+| `macro_reference` | `kind` | [`macro_default_leaf`](#macro_default_leaf), [`macro_fragment_text`](#macro_fragment_text) |
 | `macro_usage` | `kind` | [`p_macro_usage`](#p_macro_usage), [`line_macro_usage`](#line_macro_usage) |
 | `malformed_directive` | `kind` | [`pp_group_item`](#pp_group_item) |
 | `non_directive_line` | `kind` | [`pp_item`](#pp_item) |
 | `not` | `kind` | [`ifdef_unary`](#ifdef_unary) |
-| `nounconnected_drive` | `kind` | [`pp_item`](#pp_item) |
+| `nounconnected_drive` | `kind` | [`pp_directive`](#pp_directive) |
 | `number` | `kind` | [`pragma_value`](#pragma_value) |
 | `paren_group` | `kind` | [`macro_default_paren_group`](#macro_default_paren_group) |
-| `pragma` | `kind` | [`pp_item`](#pp_item) |
+| `pragma` | `kind` | [`pp_directive`](#pp_directive) |
 | `pull0` | `kind` | [`p_pull_drive`](#p_pull_drive) |
 | `pull1` | `kind` | [`p_pull_drive`](#p_pull_drive) |
-| `question` | `kind` | [`macro_default_leaf`](#macro_default_leaf), [`macro_body_fragment`](#macro_body_fragment) |
+| `question` | `kind` | [`macro_default_leaf`](#macro_default_leaf), [`macro_fragment_text`](#macro_fragment_text) |
 | `quoted` | `kind` | [`include_path`](#include_path) |
-| `resetall` | `kind` | [`pp_item`](#pp_item) |
-| `rparen` | `kind` | [`macro_body_fragment`](#macro_body_fragment) |
+| `resetall` | `kind` | [`pp_directive`](#pp_directive) |
+| `rparen` | `kind` | [`macro_fragment_text`](#macro_fragment_text) |
 | `square_group` | `kind` | [`macro_default_square_group`](#macro_default_square_group) |
 | `string` | `kind` | [`pragma_value`](#pragma_value) |
-| `stringize` | `kind` | [`macro_default_leaf`](#macro_default_leaf), [`macro_body_fragment`](#macro_body_fragment) |
+| `stringize` | `kind` | [`macro_default_leaf`](#macro_default_leaf), [`macro_fragment_text`](#macro_fragment_text) |
 | `systemverilog_preprocessor_file` | `type` | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
-| `text` | `kind` | [`macro_default_atom`](#macro_default_atom), [`macro_default_leaf`](#macro_default_leaf), [`macro_default_in_square`](#macro_default_in_square), [`macro_default_in_curly`](#macro_default_in_curly), [`macro_body_fragment`](#macro_body_fragment) |
-| `timescale` | `kind` | [`pp_item`](#pp_item) |
-| `token_paste` | `kind` | [`macro_default_leaf`](#macro_default_leaf), [`macro_body_fragment`](#macro_body_fragment) |
-| `unconnected_drive` | `kind` | [`pp_item`](#pp_item) |
-| `undef` | `kind` | [`pp_item`](#pp_item) |
-| `undefineall` | `kind` | [`pp_item`](#pp_item) |
+| `text` | `kind` | [`macro_default_atom`](#macro_default_atom), [`macro_default_leaf`](#macro_default_leaf), [`macro_default_in_square`](#macro_default_in_square), [`macro_default_in_curly`](#macro_default_in_curly), [`macro_fragment_text`](#macro_fragment_text) |
+| `timescale` | `kind` | [`pp_directive`](#pp_directive) |
+| `token_paste` | `kind` | [`macro_default_leaf`](#macro_default_leaf), [`macro_fragment_text`](#macro_fragment_text) |
+| `unconnected_drive` | `kind` | [`pp_directive`](#pp_directive) |
+| `undef` | `kind` | [`pp_directive`](#pp_directive) |
+| `undefineall` | `kind` | [`pp_directive`](#pp_directive) |
 | `value` | `kind` | [`pragma_expression`](#pragma_expression) |
 
 ## Every rule, in grammar order
@@ -213,30 +213,50 @@ systemverilog_preprocessor_file := pp_item* refused_top_level? -> {type: "system
 
 ```ebnf
 @quantified_separator: { insert: "\n", satisfied_by: ["\n", "\r\n"] }
-pp_item := pp_define -> {kind: "define",              body: $1}
-        | pp_undef -> {kind: "undef",               body: $1}
-        | pp_include -> {kind: "include",             body: $1}
-        | pp_timescale -> {kind: "timescale",           body: $1}
-        | pp_default_nettype -> {kind: "default_nettype",     body: $1}
-        | pp_celldefine -> {kind: "celldefine",          body: $1}
-        | pp_endcelldefine -> {kind: "endcelldefine",       body: $1}
-        | pp_resetall -> {kind: "resetall",            body: $1}
-        | pp_undefineall -> {kind: "undefineall",         body: $1}
-        | pp_unconnected_drive -> {kind: "unconnected_drive",   body: $1}
-        | pp_nounconnected_drive -> {kind: "nounconnected_drive", body: $1}
-        | pp_pragma -> {kind: "pragma",              body: $1}
-        | pp_line -> {kind: "line",                body: $1}
-        | pp_begin_keywords -> {kind: "begin_keywords",      body: $1}
-        | pp_end_keywords -> {kind: "end_keywords",        body: $1}
-        | pp_conditional -> {kind: "conditional",         body: $1}
+pp_item := &directive_ahead pp_directive -> {kind: $2.kind, body: $2.body}
         | pp_non_directive_line -> {kind: "non_directive_line",  body: $1}
         | pp_blank_line -> {kind: "blank_line",          body: $1}
+```
+
+### `pp_directive`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`pp_item`](#pp_item)
+- emits: a typed shape (return_object)
+
+```ebnf
+pp_directive := pp_define -> {kind: "define",              body: $1}
+             | pp_undef -> {kind: "undef",               body: $1}
+             | pp_include -> {kind: "include",             body: $1}
+             | pp_timescale -> {kind: "timescale",           body: $1}
+             | pp_default_nettype -> {kind: "default_nettype",     body: $1}
+             | pp_celldefine -> {kind: "celldefine",          body: $1}
+             | pp_endcelldefine -> {kind: "endcelldefine",       body: $1}
+             | pp_resetall -> {kind: "resetall",            body: $1}
+             | pp_undefineall -> {kind: "undefineall",         body: $1}
+             | pp_unconnected_drive -> {kind: "unconnected_drive",   body: $1}
+             | pp_nounconnected_drive -> {kind: "nounconnected_drive", body: $1}
+             | pp_pragma -> {kind: "pragma",              body: $1}
+             | pp_line -> {kind: "line",                body: $1}
+             | pp_begin_keywords -> {kind: "begin_keywords",      body: $1}
+             | pp_end_keywords -> {kind: "end_keywords",        body: $1}
+             | pp_conditional -> {kind: "conditional",         body: $1}
+```
+
+### `directive_ahead`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`pp_item`](#pp_item)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+directive_ahead := /(?:[ \t]+|\/\*([^*]|\*+[^*\/])*\*+\/)*`/
 ```
 
 ### `pp_define`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_item`](#pp_item)
+- referenced by: [`pp_directive`](#pp_directive)
 - emits: a typed shape (return_object)
 
 ```ebnf
@@ -248,7 +268,7 @@ pp_define := pp_define_escaped_formals
 ### `pp_undef`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_item`](#pp_item)
+- referenced by: [`pp_directive`](#pp_directive)
 - emits: a typed shape (return_object)
 
 ```ebnf
@@ -258,7 +278,7 @@ pp_undef := kw_undef undef_name directive_comment_tail newline? -> {name: $2, co
 ### `pp_include`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_item`](#pp_item)
+- referenced by: [`pp_directive`](#pp_directive)
 - emits: a typed shape (return_object)
 
 ```ebnf
@@ -268,7 +288,7 @@ pp_include := kw_include include_path directive_comment_tail line_end -> {path: 
 ### `pp_timescale`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_item`](#pp_item)
+- referenced by: [`pp_directive`](#pp_directive)
 - emits: a typed shape (return_object)
 
 ```ebnf
@@ -279,7 +299,7 @@ pp_timescale := kw_timescale timescale_value p_slash timescale_value directive_c
 ### `pp_default_nettype`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_item`](#pp_item)
+- referenced by: [`pp_directive`](#pp_directive)
 - emits: a typed shape (return_object)
 
 ```ebnf
@@ -289,7 +309,7 @@ pp_default_nettype := kw_default_nettype nettype_param directive_comment_tail ne
 ### `pp_celldefine`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_item`](#pp_item)
+- referenced by: [`pp_directive`](#pp_directive)
 - emits: a typed shape (return_object)
 
 ```ebnf
@@ -299,7 +319,7 @@ pp_celldefine := kw_celldefine directive_comment_tail newline? -> {comment: $2}
 ### `pp_endcelldefine`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_item`](#pp_item)
+- referenced by: [`pp_directive`](#pp_directive)
 - emits: a typed shape (return_object)
 
 ```ebnf
@@ -309,7 +329,7 @@ pp_endcelldefine := kw_endcelldefine directive_comment_tail newline? -> {comment
 ### `pp_resetall`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_item`](#pp_item)
+- referenced by: [`pp_directive`](#pp_directive)
 - emits: a typed shape (return_object)
 
 ```ebnf
@@ -319,7 +339,7 @@ pp_resetall := kw_resetall directive_comment_tail newline? -> {comment: $2}
 ### `pp_undefineall`
 
 - live under: `sv_2017`, `sv_2023`, `sv_2023_tolerant` only
-- referenced by: [`pp_item`](#pp_item)
+- referenced by: [`pp_directive`](#pp_directive)
 - emits: a typed shape (return_object)
 
 ```ebnf
@@ -330,7 +350,7 @@ pp_undefineall := kw_undefineall directive_comment_tail newline? -> {comment: $2
 ### `pp_unconnected_drive`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_item`](#pp_item)
+- referenced by: [`pp_directive`](#pp_directive)
 - emits: a typed shape (return_object)
 
 ```ebnf
@@ -340,7 +360,7 @@ pp_unconnected_drive := kw_unconnected_drive drive_param directive_comment_tail 
 ### `pp_nounconnected_drive`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_item`](#pp_item)
+- referenced by: [`pp_directive`](#pp_directive)
 - emits: a typed shape (return_object)
 
 ```ebnf
@@ -350,7 +370,7 @@ pp_nounconnected_drive := kw_nounconnected_drive directive_comment_tail newline?
 ### `pp_pragma`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_item`](#pp_item)
+- referenced by: [`pp_directive`](#pp_directive)
 - emits: a typed shape (return_object)
 
 ```ebnf
@@ -360,7 +380,7 @@ pp_pragma := kw_pragma pragma_name pragma_expression_list? directive_comment_tai
 ### `pp_line`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_item`](#pp_item)
+- referenced by: [`pp_directive`](#pp_directive)
 - emits: a typed shape (return_object)
 
 ```ebnf
@@ -370,7 +390,7 @@ pp_line := kw_line line_number line_filename line_level line_terminator -> {numb
 ### `pp_begin_keywords`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_item`](#pp_item)
+- referenced by: [`pp_directive`](#pp_directive)
 - emits: a typed shape (return_object)
 
 ```ebnf
@@ -380,7 +400,7 @@ pp_begin_keywords := kw_begin_keywords version_param directive_comment_tail newl
 ### `pp_end_keywords`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_item`](#pp_item)
+- referenced by: [`pp_directive`](#pp_directive)
 - emits: a typed shape (return_object)
 
 ```ebnf
@@ -777,7 +797,7 @@ nettype_value := p_nettype_word -> {kind: "identifier", body: $1}
 ### `pp_conditional`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_item`](#pp_item)
+- referenced by: [`pp_directive`](#pp_directive)
 - emits: a typed shape (return_object)
 
 ```ebnf
@@ -1114,46 +1134,36 @@ macro_body := macro_body_fragment+ -> {fragments: $1}
 - emits: a typed shape (return_object)
 
 ```ebnf
-macro_body_fragment := macro_line_continuation -> {kind: "line_continuation", body: $1}
-                    | macro_token_paste -> {kind: "token_paste", body: $1}
-                    | macro_stringize -> {kind: "stringize", body: $1}
-                    | macro_escaped_quote -> {kind: "escaped_quote", body: $1}
-                    | macro_directive_word -> {kind: "directive", body: $1}
-                    | macro_reference -> {kind: "macro_reference", body: $1}
-                    | macro_body_text -> {kind: "text",   body: $1}
-                    | macro_lparen -> {kind: "lparen", body: $1}
-                    | macro_rparen -> {kind: "rparen", body: $1}
-                    | macro_comma -> {kind: "comma", body: $1}
-                    | macro_question -> {kind: "question", body: $1}
-                    | macro_colon -> {kind: "colon", body: $1}
+macro_body_fragment := macro_trivia macro_fragment_text -> {kind: $2.kind, body: [$1, $2.text]}
 ```
 
-### `macro_body_text`
+### `macro_fragment_text`
 
 - live under: every profile (no `@profiles` gate)
 - referenced by: [`macro_body_fragment`](#macro_body_fragment)
-- emits: the default envelope (no `->` annotation)
+- emits: a typed shape (return_object)
 
 ```ebnf
-macro_body_text := macro_body_text_line
-                | macro_body_text_2023
-```
-
-### `macro_body_text_line`
-
-- live under: `verilog_2005`, `sv_2017` only
-- referenced by: [`macro_body_text`](#macro_body_text)
-- emits: the default envelope (no `->` annotation)
-
-```ebnf
-@profiles: ["verilog_2005", "sv_2017"]
-macro_body_text_line := macro_trivia macro_text_run_line
+macro_fragment_text := /\\\r?\n/ -> {kind: "line_continuation", text: $1}
+                    | macro_token_paste_text -> {kind: "token_paste", text: $1}
+                    | macro_stringize_text -> {kind: "stringize", text: $1}
+                    | macro_escaped_quote_text -> {kind: "escaped_quote", text: $1}
+                    | macro_directive_word_text -> {kind: "directive", text: $1}
+                    | /`[a-zA-Z_][a-zA-Z0-9_$]*/ -> {kind: "macro_reference", text: $1}
+                    | macro_reference_escaped_text -> {kind: "macro_reference", text: $1}
+                    | macro_text_run_line -> {kind: "text", text: $1}
+                    | macro_text_run_2023 -> {kind: "text", text: $1}
+                    | /\(/ -> {kind: "lparen", text: $1}
+                    | /\)/ -> {kind: "rparen", text: $1}
+                    | /,/ -> {kind: "comma", text: $1}
+                    | /\?/ -> {kind: "question", text: $1}
+                    | /:/ -> {kind: "colon", text: $1}
 ```
 
 ### `macro_text_run_line`
 
 - live under: `verilog_2005`, `sv_2017` only
-- referenced by: [`macro_body_text_line`](#macro_body_text_line)
+- referenced by: [`macro_fragment_text`](#macro_fragment_text)
 - emits: a typed shape (return_scalar)
 
 ```ebnf
@@ -1172,21 +1182,10 @@ macro_text_run_line := (macro_text_chunk_line | macro_text_slash) (macro_text_ch
 macro_text_chunk_line := /(?:\/\*(?:[^*\\\r\n]|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\[^\r\n]))*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
 ```
 
-### `macro_body_text_2023`
-
-- live under: `sv_2023`, `sv_2023_tolerant` only
-- referenced by: [`macro_body_text`](#macro_body_text)
-- emits: the default envelope (no `->` annotation)
-
-```ebnf
-@profiles: ["sv_2023", "sv_2023_tolerant"]
-macro_body_text_2023 := macro_trivia macro_text_run_2023
-```
-
 ### `macro_text_run_2023`
 
 - live under: `sv_2023`, `sv_2023_tolerant` only
-- referenced by: [`macro_body_text_2023`](#macro_body_text_2023)
+- referenced by: [`macro_fragment_text`](#macro_fragment_text)
 - emits: a typed shape (return_scalar)
 
 ```ebnf
@@ -1229,20 +1228,10 @@ macro_text_comment_continued := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/
 macro_text_comment_multiline := /\/\*([^*]|\*+[^*\/])*\*+\//
 ```
 
-### `macro_line_continuation`
-
-- live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_body_fragment`](#macro_body_fragment)
-- emits: the default envelope (no `->` annotation)
-
-```ebnf
-macro_line_continuation := macro_trivia /\\\r?\n/
-```
-
 ### `macro_reference`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`include_macro_usage`](#include_macro_usage), [`macro_default_leaf`](#macro_default_leaf), [`macro_body_fragment`](#macro_body_fragment)
+- referenced by: [`include_macro_usage`](#include_macro_usage), [`macro_default_leaf`](#macro_default_leaf)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1271,10 +1260,21 @@ macro_reference_simple := macro_trivia /`[a-zA-Z_][a-zA-Z0-9_$]*/
 macro_reference_escaped := macro_trivia /`(?:\\[^ \t\r\n`][^ \t\r\n]*|\\`(?:[^ \t\r\n"][^ \t\r\n]*)?)/
 ```
 
+### `macro_reference_escaped_text`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`macro_fragment_text`](#macro_fragment_text)
+- emits: a typed shape (return_scalar)
+
+```ebnf
+[>! /\S/]
+macro_reference_escaped_text := /`(?:\\[^ \t\r\n`][^ \t\r\n]*|\\`(?:[^ \t\r\n"][^ \t\r\n]*)?)/ -> $text
+```
+
 ### `macro_token_paste`
 
 - live under: `sv_2017`, `sv_2023`, `sv_2023_tolerant` only
-- referenced by: [`macro_default_leaf`](#macro_default_leaf), [`macro_body_fragment`](#macro_body_fragment)
+- referenced by: [`macro_default_leaf`](#macro_default_leaf)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1285,7 +1285,7 @@ macro_token_paste := macro_trivia /``/
 ### `macro_stringize`
 
 - live under: `sv_2017`, `sv_2023`, `sv_2023_tolerant` only
-- referenced by: [`macro_default_leaf`](#macro_default_leaf), [`macro_body_fragment`](#macro_body_fragment)
+- referenced by: [`macro_default_leaf`](#macro_default_leaf)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1293,15 +1293,37 @@ macro_token_paste := macro_trivia /``/
 macro_stringize := macro_trivia /`"/
 ```
 
-### `macro_escaped_quote`
+### `macro_token_paste_text`
 
 - live under: `sv_2017`, `sv_2023`, `sv_2023_tolerant` only
-- referenced by: [`macro_body_fragment`](#macro_body_fragment)
-- emits: the default envelope (no `->` annotation)
+- referenced by: [`macro_fragment_text`](#macro_fragment_text)
+- emits: a typed shape (return_scalar)
 
 ```ebnf
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
-macro_escaped_quote := macro_trivia /`\\`"/
+macro_token_paste_text := /``/ -> $text
+```
+
+### `macro_stringize_text`
+
+- live under: `sv_2017`, `sv_2023`, `sv_2023_tolerant` only
+- referenced by: [`macro_fragment_text`](#macro_fragment_text)
+- emits: a typed shape (return_scalar)
+
+```ebnf
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+macro_stringize_text := /`"/ -> $text
+```
+
+### `macro_escaped_quote_text`
+
+- live under: `sv_2017`, `sv_2023`, `sv_2023_tolerant` only
+- referenced by: [`macro_fragment_text`](#macro_fragment_text)
+- emits: a typed shape (return_scalar)
+
+```ebnf
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+macro_escaped_quote_text := /`\\`"/ -> $text
 ```
 
 ### `pp_non_directive_line`
@@ -2189,6 +2211,7 @@ text_line_comment := /\/\/[^\r\n]*/
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
+[>! /"/]
 text_string := /"(?:[^"\\\r\n]|\\(?:\r?\n|[^\r\n]))*"/
 ```
 
@@ -2873,20 +2896,10 @@ pp_define_escaped_formals := kw_define macro_escaped_formals_name escaped_name_e
 escaped_name_end := /[ \t]/
 ```
 
-### `macro_directive_word`
-
-- live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_body_fragment`](#macro_body_fragment)
-- emits: the default envelope (no `->` annotation)
-
-```ebnf
-macro_directive_word := macro_trivia macro_directive_word_text
-```
-
 ### `macro_directive_word_text`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_directive_word`](#macro_directive_word)
+- referenced by: [`macro_fragment_text`](#macro_fragment_text)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -2941,7 +2954,7 @@ define_end := newline -> $text
 ### `macro_trivia`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_body_text_line`](#macro_body_text_line), [`macro_body_text_2023`](#macro_body_text_2023), [`macro_line_continuation`](#macro_line_continuation), [`macro_reference_simple`](#macro_reference_simple), [`macro_reference_escaped`](#macro_reference_escaped), [`macro_token_paste`](#macro_token_paste), [`macro_stringize`](#macro_stringize), [`macro_escaped_quote`](#macro_escaped_quote), [`macro_directive_word`](#macro_directive_word), [`define_end`](#define_end), [`macro_lparen`](#macro_lparen), [`macro_rparen`](#macro_rparen), [`macro_comma`](#macro_comma), [`macro_question`](#macro_question), [`macro_colon`](#macro_colon)
+- referenced by: [`macro_body_fragment`](#macro_body_fragment), [`macro_reference_simple`](#macro_reference_simple), [`macro_reference_escaped`](#macro_reference_escaped), [`macro_token_paste`](#macro_token_paste), [`macro_stringize`](#macro_stringize), [`define_end`](#define_end)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -2979,56 +2992,6 @@ macro_block_comment_line := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r
 ```ebnf
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_block_comment_2023 := /\/\*([^*]|\*+[^*\/])*\*+\//
-```
-
-### `macro_lparen`
-
-- live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_body_fragment`](#macro_body_fragment)
-- emits: the default envelope (no `->` annotation)
-
-```ebnf
-macro_lparen := macro_trivia /\(/
-```
-
-### `macro_rparen`
-
-- live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_body_fragment`](#macro_body_fragment)
-- emits: the default envelope (no `->` annotation)
-
-```ebnf
-macro_rparen := macro_trivia /\)/
-```
-
-### `macro_comma`
-
-- live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_body_fragment`](#macro_body_fragment)
-- emits: the default envelope (no `->` annotation)
-
-```ebnf
-macro_comma := macro_trivia /,/
-```
-
-### `macro_question`
-
-- live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_body_fragment`](#macro_body_fragment)
-- emits: the default envelope (no `->` annotation)
-
-```ebnf
-macro_question := macro_trivia /\?/
-```
-
-### `macro_colon`
-
-- live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_body_fragment`](#macro_body_fragment)
-- emits: the default envelope (no `->` annotation)
-
-```ebnf
-macro_colon := macro_trivia /:/
 ```
 
 ### `refused_top_level`
