@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-8d5be5ef.js";
+            window.path_to_searchindex_js = "searchindex-e3f3bf23.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -801,6 +801,17 @@ which of its statements is <strong>live today</strong> and which is <strong>cont
 without a step.</p>
 <p><strong>Measured so far, newest first</strong> (each line is one commit; its leaf in <code>docs/tasks/SVPP-EXPANSION.md</code> holds every number):</p>
 <ul>
+<li>2026-11-10, <code>PGEN-ENGINE-UNIVERSAL-SERVICES-0204</code>: the second cause, priced. The tree reader calls the grammar’s
+<code>pp_item</code> rule once per item. The engine runs that call in its instrumented form, because its plan treats <code>pp_item</code>
+as a rule only other rules reach (<a href="#bare-parse-the-fused-cascade-twin-of-the-generated-parser">Bare parse</a>
+has the mechanism). Reading the same bytes item by item costs 6.5 % to 26.1 % more work than reading them through
+the entry rule once. In the whole pipeline that is about two points of <code>pinmux_reg_top.sv</code>’s +14.6 % and under one
+point on the other rows (an estimate from a clock on the reader alone). The simple remedy was measured and set
+aside: it removes the per-item cost, but it makes an ordinary whole-file parse 0.7 % to 3.3 % slower. A larger
+term was found on the way. A line with no directive costs the grammar 165 rule entries, and 44 % of them are the
+line’s leading white space, read again by each of sixteen directive alternatives before each fails on the missing
+backtick. That is measured next, in a trial grammar; changing the grammar is a release of this parser. Nothing was
+built in this step and no reading moved.</li>
 <li>2026-11-10, <code>PGEN-SVPP-EXPANSION-0074</code>: the whole preprocess → parse pipeline after the change in the line below,
 measured on a release build of the probe made from that commit. It is a separate build: the probe the published
 readings use is untouched. The tree reader against the default reader, in seconds: <code>uvm_pkg.sv</code> 6.93 → 7.04 s
@@ -6348,6 +6359,17 @@ predicate, so its item parses are bare whenever nothing observes the frame (the 
 verbosity is set) — the 1.9 MB file under <code>--preprocess --expander tree</code> on the debug probe: the chain’s debug whole-pipeline clock does not resolve L0 (tree 107.75 / 113.96 → 75.52 / 80.34 → 90.64 / 79.39 s user, while the stage reader L0 cannot touch read 86.16 / 85.69 → 63.38 / 63.95 → 71.29 / 70.18 s — the instrument’s noise is above L0’s share); the RELEASE clock on the two pinned probes of one build profile (<code>0f689f8afb22</code> = B1, <code>14323e77c004</code> = L0, five runs each at a quiet host): tree 7.46–7.79 s → 6.94–7.50 s user, the stage control 6.40–6.71 → 6.65–6.78 s, the svpp phase being ~1.3 s of that pipeline; the DIRECT witness, <code>sample</code> over the whole preprocessing phase: under B1 the svpp parser’s 1,166 sampled frames carry 0 <code>cascade_&lt;rule&gt;</code> frames (the protocol graph only), under L0 the 1,201 frames carry 184 <code>cascade_&lt;rule&gt;</code> frames — the fused twin runs on the expander’s path. Measured on <code>uvm_component.svh</code> (122,681 bytes, the debug probe): a bare parse reads the file in
 1.31 s, the protocol form in 1.61 s — the frame is about a fifth of the per-entry cost; the rest is the runtime body’s
 (<code>ENGINE-UNIVERSAL-SERVICES.121</code>; its first two levers landed 2026-10-27, <code>PGEN-ENGINE-UNIVERSAL-SERVICES-0198</code>: the same bare parse 1.20 s → 0.85 / 0.79 s, the regex looked up by slot instead of by pattern text and a miss that builds no error).</p>
+<p><strong>Corrected 2026-11-10 (<code>PGEN-ENGINE-UNIVERSAL-SERVICES-0204</code>): the item loop is fused only below <code>pp_item</code>, not from it.</strong>
+A rule’s method switches to its fused form only if the engine’s plan made the rule a <em>sub-root</em>: a fused rule that
+something outside the fused rules calls. A rule only fused rules call is <em>internal</em>, and its method has no switch.
+The plan knows one way into the grammar, the entry rule, so it classes <code>pp_item</code> as internal. When the expander calls
+<code>parse_pp_item</code> after <code>enter_bare_parse()</code>, the eighteen alternatives of <code>pp_item</code> therefore run in the protocol form,
+and the fused form begins at the first sub-root beneath them (<code>inline_trivia</code>, <code>text_run</code> and others). The 184 fused
+frames the sampler counted above were those rules. Measured in one binary, on the same bytes: <code>pp_item</code> called once per
+item does 26.1 % more work than the entry rule called once on a 42,192-line file with no directive, 20.1 % more on
+the UVM library’s sources and 6.5 % more on its macro headers (work is counted in <em>instructions retired</em>: the machine
+instructions the process executed, which repeat to within 0.3 % on a busy host). The numbers and the lever are in
+<code>ENGINE-UNIVERSAL-SERVICES.121</code> L5.</p>
 <h2 id="unterminated-layout"><a class="header" href="#unterminated-layout">Unterminated layout</a></h2>
 <p>White space and comments after the last item of a file, with no newline (<code>pp_unterminated_layout</code>, release <code>1.0.11</code>). They read as a final <code>blank_line</code> whose <code>text</code> holds them: <code>x</code> then a newline then <code>/* tail */</code> is two items. Through <code>1.0.10</code> the engine’s end-of-input skipper took these bytes before its full-consumption check, so they parsed as part of a file and refused as an item. The grammar’s <code>@whitespace_sensitive: { regex_tokens: true, trailing: true }</code> turns that skipper off, so what a file accepts is what its items tile.</p>
 <h2 id="refusal-rule"><a class="header" href="#refusal-rule">Refusal rule</a></h2>

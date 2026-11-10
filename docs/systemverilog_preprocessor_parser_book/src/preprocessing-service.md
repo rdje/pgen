@@ -16,6 +16,17 @@
 > without a step.
 >
 > **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-11-10, `PGEN-ENGINE-UNIVERSAL-SERVICES-0204`: the second cause, priced. The tree reader calls the grammar's
+>   `pp_item` rule once per item. The engine runs that call in its instrumented form, because its plan treats `pp_item`
+>   as a rule only other rules reach ([Bare parse](glossary.md#bare-parse-the-fused-cascade-twin-of-the-generated-parser)
+>   has the mechanism). Reading the same bytes item by item costs 6.5 % to 26.1 % more work than reading them through
+>   the entry rule once. In the whole pipeline that is about two points of `pinmux_reg_top.sv`'s +14.6 % and under one
+>   point on the other rows (an estimate from a clock on the reader alone). The simple remedy was measured and set
+>   aside: it removes the per-item cost, but it makes an ordinary whole-file parse 0.7 % to 3.3 % slower. A larger
+>   term was found on the way. A line with no directive costs the grammar 165 rule entries, and 44 % of them are the
+>   line's leading white space, read again by each of sixteen directive alternatives before each fails on the missing
+>   backtick. That is measured next, in a trial grammar; changing the grammar is a release of this parser. Nothing was
+>   built in this step and no reading moved.
 > - 2026-11-10, `PGEN-SVPP-EXPANSION-0074`: the whole preprocess → parse pipeline after the change in the line below,
 >   measured on a release build of the probe made from that commit. It is a separate build: the probe the published
 >   readings use is untouched. The tree reader against the default reader, in seconds: `uvm_pkg.sv` 6.93 → 7.04 s

@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-8d5be5ef.js";
+            window.path_to_searchindex_js = "searchindex-e3f3bf23.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -198,6 +198,17 @@ which of its statements is <strong>live today</strong> and which is <strong>cont
 without a step.</p>
 <p><strong>Measured so far, newest first</strong> (each line is one commit; its leaf in <code>docs/tasks/SVPP-EXPANSION.md</code> holds every number):</p>
 <ul>
+<li>2026-11-10, <code>PGEN-ENGINE-UNIVERSAL-SERVICES-0204</code>: the second cause, priced. The tree reader calls the grammar’s
+<code>pp_item</code> rule once per item. The engine runs that call in its instrumented form, because its plan treats <code>pp_item</code>
+as a rule only other rules reach (<a href="glossary.html#bare-parse-the-fused-cascade-twin-of-the-generated-parser">Bare parse</a>
+has the mechanism). Reading the same bytes item by item costs 6.5 % to 26.1 % more work than reading them through
+the entry rule once. In the whole pipeline that is about two points of <code>pinmux_reg_top.sv</code>’s +14.6 % and under one
+point on the other rows (an estimate from a clock on the reader alone). The simple remedy was measured and set
+aside: it removes the per-item cost, but it makes an ordinary whole-file parse 0.7 % to 3.3 % slower. A larger
+term was found on the way. A line with no directive costs the grammar 165 rule entries, and 44 % of them are the
+line’s leading white space, read again by each of sixteen directive alternatives before each fails on the missing
+backtick. That is measured next, in a trial grammar; changing the grammar is a release of this parser. Nothing was
+built in this step and no reading moved.</li>
 <li>2026-11-10, <code>PGEN-SVPP-EXPANSION-0074</code>: the whole preprocess → parse pipeline after the change in the line below,
 measured on a release build of the probe made from that commit. It is a separate build: the probe the published
 readings use is untouched. The tree reader against the default reader, in seconds: <code>uvm_pkg.sv</code> 6.93 → 7.04 s

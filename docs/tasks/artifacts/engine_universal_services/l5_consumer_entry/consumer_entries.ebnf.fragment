@@ -1,0 +1,7 @@
+
+# ENGINE-UNIVERSAL-SERVICES.121 L5 — PRICING ONLY, never part of a shipped grammar. One cascade-ineligible rule (a
+# profile gate that admits every profile) that references the rules the SystemVerilog expander drives as entries.
+# A fused rule with a caller outside the fused graph is a plan sub-root, so the emission gives each of the five an
+# orchestrator and the twin dispatch in its method. The rule itself is never entered.
+@profiles: ["verilog_2005", "sv_2017", "sv_2023", "sv_2023_tolerant"]
+l5_consumer_entries := pp_item | pp_group_item | pp_if_keyword | if_condition | conditional_tail

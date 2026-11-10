@@ -1992,5 +1992,36 @@ The sampler agrees with where the time went: the regex engine's share of the svp
 boundary; SystemVerilog's regex share was already small after L1 and L2 (2 to 4 %), so the guard can move it little —
 what remains there is the parser's own frames, the arena and the semantic runtime's copies.
 
+**L5, measured (2026-11-10, `PGEN-ENGINE-UNIVERSAL-SERVICES-0204`) — nothing built.** A consumer does not have to enter a
+grammar through its entry rule. The SystemVerilog expander calls one rule's method, `pp_item`, once per item, and L0
+let such a consumer ask for the fused form. The sentence above, that the fused twin runs on the expander's path, is true
+only below `pp_item`. A rule's method switches to its fused form only when the cascade plan made the rule a *sub-root*,
+a fused rule that something outside the fused graph calls. The plan is built from one entry rule, so a rule a consumer
+enters from outside is classed *internal*, a rule only fused rules call: its method has no switch, and a direct call
+runs its body in the protocol form down to the first sub-root. The fusibility census says so rule by rule; the 184
+fused frames the L0 sampler counted were those sub-roots.
+
+The cost is read in one binary: the same files through the entry rule once per file, and through `pp_item` once per
+item. A second binary differs only in its parser, where the five driven rules are sub-roots (a trial grammar that is
+never shipped). Work is counted in instructions retired per pass, in billions:
+
+| files | entry rule once | `pp_item` per item | per item, driven rules as sub-roots | entry rule once, same parser |
+|---|---|---|---|---|
+| `pinmux_reg_top.sv`, 42,192 lines, no directive | 4.048 | 5.103 (+26.1 %) | 4.181 | 4.182 (+3.3 %) |
+| the UVM library's sources, 170 files | 8.126 | 9.756 (+20.1 %) | 8.246 | 8.251 (+1.5 %) |
+| the UVM macro headers, 16 files | 1.182 | 1.259 (+6.5 %) | 1.188 | 1.191 (+0.7 %) |
+
+Entering item by item costs 6.5 % to 26.1 % more work. Making the driven rules sub-roots removes that, and it also
+makes the ordinary whole-file parse 0.7 % to 3.3 % more expensive, because the fused graph calls a sub-root through
+its method, one frame per item. A cost on a path that does not ask for the capability is not accepted here, so that
+is not the lever. The form that would cost the whole-file parse nothing keeps the rule internal for its fused callers
+and gives it an entry of its own; it is not built and not measured.
+
+The same reading showed a larger term. The svpp parse of that 42,192-line file makes 6,942,888 rule entries, 165 per
+line, and 44 % of them are `inline_trivia` and `inline_trivia_run`: `pp_item` evaluates all eighteen of its
+alternatives, sixteen of them are directives, and each one reads the line's leading white space before it fails on the
+missing backtick. That work is done on either graph. It is priced next, because it is the larger term and because it
+changes what a per-item entry costs.
+
 The campaign's story so far, including every refuted road,
 is told in [The Speed Journey](speed-journey.md).

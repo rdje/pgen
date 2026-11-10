@@ -229,6 +229,18 @@ verbosity is set) — the 1.9 MB file under `--preprocess --expander tree` on th
 1.31 s, the protocol form in 1.61 s — the frame is about a fifth of the per-entry cost; the rest is the runtime body's
 (`ENGINE-UNIVERSAL-SERVICES.121`; its first two levers landed 2026-10-27, `PGEN-ENGINE-UNIVERSAL-SERVICES-0198`: the same bare parse 1.20 s → 0.85 / 0.79 s, the regex looked up by slot instead of by pattern text and a miss that builds no error).
 
+**Corrected 2026-11-10 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0204`): the item loop is fused only below `pp_item`, not from it.**
+A rule's method switches to its fused form only if the engine's plan made the rule a *sub-root*: a fused rule that
+something outside the fused rules calls. A rule only fused rules call is *internal*, and its method has no switch.
+The plan knows one way into the grammar, the entry rule, so it classes `pp_item` as internal. When the expander calls
+`parse_pp_item` after `enter_bare_parse()`, the eighteen alternatives of `pp_item` therefore run in the protocol form,
+and the fused form begins at the first sub-root beneath them (`inline_trivia`, `text_run` and others). The 184 fused
+frames the sampler counted above were those rules. Measured in one binary, on the same bytes: `pp_item` called once per
+item does 26.1 % more work than the entry rule called once on a 42,192-line file with no directive, 20.1 % more on
+the UVM library's sources and 6.5 % more on its macro headers (work is counted in *instructions retired*: the machine
+instructions the process executed, which repeat to within 0.3 % on a busy host). The numbers and the lever are in
+`ENGINE-UNIVERSAL-SERVICES.121` L5.
+
 ## Unterminated layout
 
 White space and comments after the last item of a file, with no newline (`pp_unterminated_layout`, release `1.0.11`). They read as a final `blank_line` whose `text` holds them: `x` then a newline then `/* tail */` is two items. Through `1.0.10` the engine's end-of-input skipper took these bytes before its full-consumption check, so they parsed as part of a file and refused as an item. The grammar's `@whitespace_sensitive: { regex_tokens: true, trailing: true }` turns that skipper off, so what a file accepts is what its items tile.

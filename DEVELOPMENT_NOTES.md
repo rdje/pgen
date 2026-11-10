@@ -1,5 +1,14 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-10 — `PGEN-SVPP-EXPANSION-0074` / `PGEN-ENGINE-UNIVERSAL-SERVICES-0204`: a witness that did not say where, and a lever that was not free
+
+- **L0's witness counted frames; it did not say where they began.** `sample` showed `cascade_` frames on the expander's path going from 0 to 184, and I wrote that the item loop ran fused. The census says `pp_item` is plan-internal: its method has no switch, and the fused frames were the sub-roots under it. The question a frame count cannot answer is asked of the plan: `--report-fusibility-census --fusibility-census-json`, then the rule's class.
+- **A plan partition can be changed without touching the generator.** One never-entered rule that the cascade gate refuses (a profile gate admitting every profile) and that references a rule makes that rule a sub-root. The control is the unmodified grammar emitted by the same binary and held byte-identical to `generated/`. Two parsers, one source tree, two test binaries: 152 s each at 6.2 GB.
+- **The cheap lever had a cost on the other path.** Sub-roots took the per-item cost away and added 0.7 % to 3.3 % to the whole-file parse. I only saw it because the clock read both modes in both binaries; a clock on the item loop alone would have shown a clean win.
+- **The entry counts were the split.** 165 rule entries per plain line, 44 % of them leading white space, said more than the two samples of `-0072` had: the alternatives a plain line fails are most of its work on either graph.
+- **A control row tells two builds apart from one change.** The scratch probe is a second build of the tree; the stage and bare rows, which slice B cannot touch, agreed with the pinned probe to 0.50 % in instructions.
+- **I killed a launcher that had already launched.** The headroom waiter's gate passed twenty seconds before my `pkill`; the guarded build it had started kept running, re-parented, and I found it as a 6.6 GB `rustc` I took for another session's. Nothing was lost. A waiter's log is read in the same command that kills it.
+
 ## 2026-11-10 — `PGEN-SVPP-EXPANSION-0072` / `-0073`: where the tree reader's time went, and a cursor I assumed
 
 - **Two earlier readings named the grammar's rate as the cost. The larger part was mine.** The reader parsed every conditional whole and then read its body again, on fresh parsers that never entered the fused path. An include guard is a conditional, so that was every header. What showed it was a table with one variable: the same 283 KB wrapped in 0, 1, 2 and 3 more `` `ifndef `` groups.

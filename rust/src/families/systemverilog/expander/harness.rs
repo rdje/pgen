@@ -18,6 +18,11 @@
 //!   under that reading and prints the summed milliseconds — one binary, two readings.
 //! - [`cursor_after_a_failed_rule_method`] prints where a generated rule method that fails leaves the
 //!   parser. The single reading of `conditions.rs` picks its rules from the text because of it.
+//! - [`clock_entry`] reads the same files through the grammar's two entries in one binary: `file`,
+//!   the entry rule once per file, and `items`, `pp_item` driven once per item as the expander's
+//!   item loop drives it. `PGEN_SVPP_ENTRY_LIST` (one path per line), `PGEN_SVPP_ENTRY_PROFILE`
+//!   (default `sv_2017`), `PGEN_SVPP_ENTRY_MODE=file|items`, `PGEN_SVPP_ENTRY_REPEAT` (default 1).
+//!   One mode per process, so the process's own counters (`/usr/bin/time -l`) belong to that mode.
 
 use super::super::keyword_versions::version_for_profile;
 use super::super::preprocessing_service::{Engine, PreprocessContext, preprocess};
@@ -28,7 +33,7 @@ use super::super::preprocessor::{
 use super::conditions::readings;
 use super::fragments::{as_array, as_str, field, render_fragments, render_value};
 use super::tree::{Lines, join_physical_lines, parse_items, svpp_profile};
-use crate::ast_pipeline::{NodeArena, runtime_logger_box};
+use crate::ast_pipeline::{NodeArena, ParseContent, runtime_logger_box};
 use crate::generated_parsers::systemverilog_preprocessor::SystemverilogPreprocessorParser;
 use std::collections::BTreeMap;
 use std::env;
@@ -375,4 +380,70 @@ fn cursor_after_a_failed_rule_method() {
     let failed = parser.parse_conditional_tail().is_err();
     let newline = parser.parse_newline().map(|node| (node.span.start, node.span.end)).map_err(|err| err.to_string());
     println!("SVPP-FAILED-RULE-CURSOR conditional_tail_failed={} newline_after={:?} restored_would_read=Ok((0, 4))", failed, newline);
+}
+
+/// What it costs a consumer to enter the grammar one item at a time
+/// (`ENGINE-UNIVERSAL-SERVICES.121` L5). Both modes read the same bytes under the same profile and
+/// the same bare-parse predicate: `file` calls the entry rule once, `items` calls `pp_item` once
+/// per item ([`parse_items`], the expander's own loop). A file counts as `tiled` when the reading
+/// covers every byte; the item counts of the two modes are printed so a run that tiled the files
+/// differently is seen. The time is the parse alone; reading the file and the arena are outside it.
+#[test]
+#[ignore = "an instrument: PGEN_SVPP_ENTRY_LIST / _PROFILE / _MODE / _REPEAT, run by hand"]
+fn clock_entry() {
+    let list = env::var("PGEN_SVPP_ENTRY_LIST").expect("PGEN_SVPP_ENTRY_LIST=<one path per line>");
+    let profile = env::var("PGEN_SVPP_ENTRY_PROFILE").unwrap_or_else(|_| "sv_2017".to_string());
+    let mode = env::var("PGEN_SVPP_ENTRY_MODE").expect("PGEN_SVPP_ENTRY_MODE=file|items");
+    assert!(matches!(mode.as_str(), "file" | "items"), "PGEN_SVPP_ENTRY_MODE=file|items");
+    let repeat: usize = env::var("PGEN_SVPP_ENTRY_REPEAT").ok().map(|n| n.parse().expect("a count")).unwrap_or(1);
+    let svpp = svpp_profile(Some(&profile)).expect("a svpp profile");
+    let root = repo_root();
+    let mut texts: Vec<String> = Vec::new();
+    let mut unread = 0usize;
+    for path in fs::read_to_string(&list).expect("read the list").lines().filter(|line| !line.trim().is_empty()) {
+        let resolved = if Path::new(path).is_absolute() { PathBuf::from(path) } else { root.join(path) };
+        match fs::read(&resolved).ok().and_then(|bytes| crate::source_text::decode_source_bytes(bytes).ok()) {
+            Some(decoded) => texts.push(decoded.text),
+            None => unread += 1,
+        }
+    }
+    let (mut tiled, mut not_tiled, mut items, mut bytes, mut micros) = (0usize, 0usize, 0usize, 0usize, 0u128);
+    for _ in 0..repeat {
+        for text in &texts {
+            bytes += text.len();
+            let arena = NodeArena::new();
+            let started = Instant::now();
+            let read = if mode == "file" {
+                let mut parser = SystemverilogPreprocessorParser::new(text, &arena, runtime_logger_box("svpp.harness"));
+                parser.set_grammar_profile(Some(svpp));
+                parser.parse().ok().filter(|node| node.span.end as usize == text.len()).and_then(|node| match &node.content {
+                    ParseContent::Shaped(value) => field(value, "items").and_then(as_array).map(|items| items.len()),
+                    _ => None,
+                })
+            } else {
+                parse_items(text, &arena, svpp).ok().map(|items| items.len())
+            };
+            micros += started.elapsed().as_micros();
+            match read {
+                Some(count) => {
+                    tiled += 1;
+                    items += count;
+                }
+                None => not_tiled += 1,
+            }
+        }
+    }
+    println!(
+        "SVPP-ENTRY-CLOCK profile={} mode={} files={} unread={} repeat={} tiled={} not_tiled={} items={} bytes={} parse_ms={}",
+        profile,
+        mode,
+        texts.len(),
+        unread,
+        repeat,
+        tiled,
+        not_tiled,
+        items,
+        bytes,
+        micros / 1000
+    );
 }

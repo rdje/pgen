@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-11-10 - PGEN-ENGINE-UNIVERSAL-SERVICES-0204 (leaf ENGINE-UNIVERSAL-SERVICES.121 L5 MEASURED — what a per-item entry into a grammar costs, and where a plain line's work goes; one test-only instrument and docs; no parser, grammar or generator byte)
+
+- **Why the expander's item loop is not on the fused path**: the generator gives a rule's method the switch to its fused form only for a plan sub-root. `pp_item` and four more of the nine rules the expander drives are plan-internal, so a direct call runs the protocol form down to the first sub-root. L0's `cascade_` frames were those sub-roots.
+- **The price, in one binary**: `pp_item` once per item against the entry rule once per file, instructions per pass: 5.103 against 4.048 G on `pinmux_reg_top.sv` (+26.1 %), 9.756 against 8.126 G on the UVM library's sources (+20.1 %), 1.259 against 1.182 G on its macro headers (+6.5 %).
+- **One lever priced, and set aside**: with the five driven rules made sub-roots (a scratch grammar, never shipped) the item loop reads −18.1 % / −15.5 % / −5.6 %, but the whole-file parse then does +3.29 % / +1.54 % / +0.70 % more work. A cost on a path that does not ask for the capability is not accepted. The form that avoids it (the rule stays internal and gets an entry of its own) is not built.
+- **In the pipeline** the per-item entry is about two points of `pinmux_reg_top.sv`'s +14.6 % and under one point on the other rows (an estimate from the reader-alone clock).
+- **The larger term**: a plain line is 165 rule entries, 44 % of them the leading white space re-read under sixteen directive alternatives that then fail on the missing backtick. Priced next, in a scratch grammar.
+- **Instrument**: `docs/tasks/artifacts/engine_universal_services/l5_consumer_entry/` and the harness reading `clock_entry` (test code). The family's 225 tests pass on the mini tree, clippy rc 0 in both configurations. Not run: the whole-tree suite (`CI-PARITY-GATE-ROT.125`).
+- **Status**: measured, nothing built. No parser or reading moved. No family's `claimed_status` changed.
+
 ## 2026-11-10 - PGEN-SVPP-EXPANSION-0074 (leaf SVPP-EXPANSION.9.3(d) part 3 — the whole-unit rows after slice B, re-read on a release probe built from `-0073`; no reader moved; two tables and docs)
 
 - **The pipeline rows after the conditional is read once**, the tree reader over the stage, cpu seconds, lowest of five: `uvm_pkg.sv` 6.93 → 7.04 s (+1.6 %, was +9.7 %), `pinmux_reg_top.sv` 3.22 → 3.69 s (+14.6 %, was +18.0 %), `otbn_env_pkg.sv` 3.49 → 3.64 s (+4.3 %, was +9.7 %), `csrng_env_pkg.sv` 0.75 → 0.85 s (+13.3 %, was +32.5 %), `rv_dm/dv/tb.sv` 0.02 → 0.10 s (was 0.25 s). In instructions the tree does +13.4 % / +18.5 % / +7.7 % / +21.3 % more work on the four larger rows (was +18.1 / +25.7 / +14.9 / +51.7).
