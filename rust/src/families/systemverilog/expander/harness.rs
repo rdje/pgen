@@ -23,6 +23,9 @@
 //!   item loop drives it. `PGEN_SVPP_ENTRY_LIST` (one path per line), `PGEN_SVPP_ENTRY_PROFILE`
 //!   (default `sv_2017`), `PGEN_SVPP_ENTRY_MODE=file|items`, `PGEN_SVPP_ENTRY_REPEAT` (default 1).
 //!   One mode per process, so the process's own counters (`/usr/bin/time -l`) belong to that mode.
+//!   `PGEN_SVPP_ENTRY_DIGEST=1` also prints a digest of every item's kind and body, so two modes or
+//!   two parsers are held to the same values and not only to the same counts; it adds work, so a
+//!   clocked run leaves it off.
 
 use super::super::keyword_versions::version_for_profile;
 use super::super::preprocessing_service::{Engine, PreprocessContext, preprocess};
@@ -33,7 +36,7 @@ use super::super::preprocessor::{
 use super::conditions::readings;
 use super::fragments::{as_array, as_str, field, render_fragments, render_value};
 use super::tree::{Lines, join_physical_lines, parse_items, svpp_profile};
-use crate::ast_pipeline::{NodeArena, ParseContent, runtime_logger_box};
+use crate::ast_pipeline::{NodeArena, ParseContent, PgenValue, runtime_logger_box};
 use crate::generated_parsers::systemverilog_preprocessor::SystemverilogPreprocessorParser;
 use std::collections::BTreeMap;
 use std::env;
@@ -388,6 +391,8 @@ fn cursor_after_a_failed_rule_method() {
 /// per item ([`parse_items`], the expander's own loop). A file counts as `tiled` when the reading
 /// covers every byte; the item counts of the two modes are printed so a run that tiled the files
 /// differently is seen. The time is the parse alone; reading the file and the arena are outside it.
+/// With `PGEN_SVPP_ENTRY_DIGEST` set, each item's kind and body are folded into one FNV-1a digest
+/// (the body through its `Debug` rendering), the same way in both modes.
 #[test]
 #[ignore = "an instrument: PGEN_SVPP_ENTRY_LIST / _PROFILE / _MODE / _REPEAT, run by hand"]
 fn clock_entry() {
@@ -407,6 +412,13 @@ fn clock_entry() {
             None => unread += 1,
         }
     }
+    let digest_on = env::var("PGEN_SVPP_ENTRY_DIGEST").is_ok();
+    let mut digest = 0xcbf2_9ce4_8422_2325u64;
+    let mut fold = |kind: &str, body: Option<&PgenValue>| {
+        for byte in format!("{}|{:?}\n", kind, body).bytes() {
+            digest = (digest ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    };
     let (mut tiled, mut not_tiled, mut items, mut bytes, mut micros) = (0usize, 0usize, 0usize, 0usize, 0u128);
     for _ in 0..repeat {
         for text in &texts {
@@ -417,11 +429,25 @@ fn clock_entry() {
                 let mut parser = SystemverilogPreprocessorParser::new(text, &arena, runtime_logger_box("svpp.harness"));
                 parser.set_grammar_profile(Some(svpp));
                 parser.parse().ok().filter(|node| node.span.end as usize == text.len()).and_then(|node| match &node.content {
-                    ParseContent::Shaped(value) => field(value, "items").and_then(as_array).map(|items| items.len()),
+                    ParseContent::Shaped(value) => field(value, "items").and_then(as_array).map(|items| {
+                        if digest_on {
+                            for item in items {
+                                fold(field(item, "kind").and_then(as_str).unwrap_or(""), field(item, "body"));
+                            }
+                        }
+                        items.len()
+                    }),
                     _ => None,
                 })
             } else {
-                parse_items(text, &arena, svpp).ok().map(|items| items.len())
+                parse_items(text, &arena, svpp).ok().map(|items| {
+                    if digest_on {
+                        for item in &items {
+                            fold(item.kind, item.body.as_ref());
+                        }
+                    }
+                    items.len()
+                })
             };
             micros += started.elapsed().as_micros();
             match read {
@@ -434,7 +460,7 @@ fn clock_entry() {
         }
     }
     println!(
-        "SVPP-ENTRY-CLOCK profile={} mode={} files={} unread={} repeat={} tiled={} not_tiled={} items={} bytes={} parse_ms={}",
+        "SVPP-ENTRY-CLOCK profile={} mode={} files={} unread={} repeat={} tiled={} not_tiled={} items={} bytes={} parse_ms={} digest={}",
         profile,
         mode,
         texts.len(),
@@ -444,6 +470,7 @@ fn clock_entry() {
         not_tiled,
         items,
         bytes,
-        micros / 1000
+        micros / 1000,
+        if digest_on { format!("{:016x}", digest) } else { "off".to_string() }
     );
 }

@@ -3,7 +3,8 @@
 # test binaries named: `file` (the entry rule once per file) and `items` (pp_item once per item, the expander's
 # loop). One process per reading, read three ways from /usr/bin/time -l. Rounds alternate binary and mode.
 # Prints one TSV line per run:
-#   round  binary  mode  tiled  not_tiled  items  bytes  parse_ms  cpu_s  cycles  instructions
+#   round  binary  mode  tiled  not_tiled  items  bytes  parse_ms  cpu_s  cycles  instructions  digest
+# PGEN_SVPP_ENTRY_DIGEST=1 in the environment turns the item digest on (a value check, not a clocked run).
 # Usage: entry_clock.sh <rounds> <out.tsv> <profile> <list> <repeat> <name=test binary> [<name=test binary> ...]
 # The list holds one path per line: repo-relative under stimuli/, absolute otherwise.
 set -uo pipefail
@@ -31,11 +32,11 @@ for round in $(seq 1 "$rounds"); do
         "$SCRATCH/entry_run.out" "$bin" clock_entry --ignored --nocapture --test-threads 1 2>"$SCRATCH/entry_run.time"
       line="$(grep -o 'SVPP-ENTRY-CLOCK.*' "$SCRATCH/entry_run.out" | head -1)"
       f() { printf '%s\n' "$line" | tr ' ' '\n' | awk -F= -v k="$1" '$1==k {print $2}'; }
-      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$round" "$name" "$mode" \
+      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$round" "$name" "$mode" \
         "$(f tiled)" "$(f not_tiled)" "$(f items)" "$(f bytes)" "$(f parse_ms)" \
         "$(awk '$1=="user" {u=$2} $1=="sys" {s=$2} END {printf "%.2f", u + s}' "$SCRATCH/entry_run.time")" \
         "$(awk 'index($0,"cycles elapsed") {print $1}' "$SCRATCH/entry_run.time")" \
-        "$(awk 'index($0,"instructions retired") {print $1}' "$SCRATCH/entry_run.time")" >>"$out"
+        "$(awk 'index($0,"instructions retired") {print $1}' "$SCRATCH/entry_run.time")" "$(f digest)" >>"$out"
     done
   done
 done

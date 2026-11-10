@@ -18,6 +18,8 @@ DRIVER="$ROOT/docs/tasks/artifacts/svpp_expansion/whole_unit_cost/two_readings.s
 STEM=systemverilog_preprocessor
 [ -x "$PIPELINE" ] || { echo "no mini tree: scripts/engine_mini_tree.sh setup $STEM && scripts/engine_mini_tree.sh build"; exit 2; }
 mkdir -p "$OUT/ctl" "$OUT/sub" "$OUT/base" "$OUT/subb"
+source_stamp() { ( cd "$ROOT" && git ls-files -z rust/src rust/Cargo.toml rust/build.rs | xargs -0 cat | shasum -a 256 | cut -c1-16 ); }
+source_stamp >"$OUT/source_stamp"
 cp "$ROOT/grammars/$STEM.ebnf" "$OUT/ctl/$STEM.ebnf"
 cat "$ROOT/grammars/$STEM.ebnf" "$HERE/consumer_entries.ebnf.fragment" >"$OUT/sub/$STEM.ebnf"
 for side in ctl sub; do

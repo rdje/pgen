@@ -1,5 +1,16 @@
 # CHANGES.md
 
+## 2026-11-10 - PGEN-ENGINE-UNIVERSAL-SERVICES-0205 (leaf ENGINE-UNIVERSAL-SERVICES.121 L5 — the directive alternatives' guard priced in a trial grammar; leaf SV-CORPUS-GRAD.13c.2v.30 opened for svpp 1.0.15; no parser, tracked grammar or generator byte)
+
+- **The trial**: `pp_item`'s sixteen directive alternatives behind one lookahead (white space and block comments, then a backtick). A patch in the instrument's directory, not applied to `grammars/`.
+- **Held equal**: every item's kind and body, digested, under four profiles over three lists and the 12,308-row corpus sample, from both grammars and both ways of entering them; the expander's outputs on the 236 fixtures (four profiles) and the 196-row lane sample, byte-identical tables.
+- **The price**, instructions per pass: the whole-file parse 4.024 → 1.835 G on `pinmux_reg_top.sv` (−54.4 %), 8.109 → 4.431 G on the UVM library's sources (−45.4 %), 1.180 → 1.054 G on its macro headers (−10.7 %); the item loop −58.0 % / −49.4 % / −13.8 %. The tree reader alone, in the lane's context: −37.0 % on `uvm_pkg.sv`, −33.6 % on `pinmux_reg_top.sv`, −24.7 % on the lane sample.
+- **In the pipeline, an estimate**: the tree over the stage about +0.2 % / +9.4 % / +3.0 % / +11.6 % on the four larger rows (they read +2.0 / +14.6 / +4.0 / +13.2).
+- **A second term read**: in the UVM macro headers 56 % of the rule entries are the layout between a macro body's fragments. Not priced yet.
+- **Decided**: the grammar's lever first, as svpp release `1.0.15` (`SV-CORPUS-GRAD.13c.2v.30`). The engine's entry twin is re-priced on that grammar.
+- **My first trial grammar was wrong** and the clock's tiling count said so: it passed the directive item through, and the item loop refused every directive line. I added a value digest to the clock before reading any price.
+- **Status**: priced, nothing shipped. The family's 225 tests pass on the mini tree; clippy rc 0. No family's `claimed_status` changed.
+
 ## 2026-11-10 - PGEN-ENGINE-UNIVERSAL-SERVICES-0204 (leaf ENGINE-UNIVERSAL-SERVICES.121 L5 MEASURED — what a per-item entry into a grammar costs, and where a plain line's work goes; one test-only instrument and docs; no parser, grammar or generator byte)
 
 - **Why the expander's item loop is not on the fused path**: the generator gives a rule's method the switch to its fused form only for a plan sub-root. `pp_item` and four more of the nine rules the expander drives are plan-internal, so a direct call runs the protocol form down to the first sub-root. L0's `cascade_` frames were those sub-roots.

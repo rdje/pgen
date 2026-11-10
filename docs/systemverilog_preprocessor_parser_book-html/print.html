@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e3f3bf23.js";
+            window.path_to_searchindex_js = "searchindex-05050a2b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -801,6 +801,21 @@ which of its statements is <strong>live today</strong> and which is <strong>cont
 without a step.</p>
 <p><strong>Measured so far, newest first</strong> (each line is one commit; its leaf in <code>docs/tasks/SVPP-EXPANSION.md</code> holds every number):</p>
 <ul>
+<li>2026-11-10, <code>PGEN-ENGINE-UNIVERSAL-SERVICES-0205</code>: the larger term of the line below, priced in a trial grammar.
+Today <code>pp_item</code> tries each of its sixteen directive alternatives on every line. In the trial they sit behind one
+look-ahead: white space and comments, then a backtick. A line that does not start that way enters none of them.
+Nothing else changes: every item of every file read (three file lists and a 12,308-file sample of the corpus,
+under each of the four profiles) has the same kind and the same body under both grammars, and the tree reader’s
+outputs on the 236 fixtures and a 196-file corpus sample are identical. The parse of a 42,192-line file with no
+directive does 54 % less work, the UVM library’s sources 45 % less, its macro headers 11 % less. The tree reader on
+its own does 37 % less work on <code>uvm_pkg.sv</code>, 34 % less on <code>pinmux_reg_top.sv</code> and 25 % less on the corpus sample.
+Carried to the pipeline rows two lines below, as an estimate and not yet a measurement: the tree reader over the
+default reader at about +0.2 % on <code>uvm_pkg.sv</code>, +9.4 % on <code>pinmux_reg_top.sv</code>, +3.0 % on <code>otbn_env_pkg.sv</code> and
++11.6 % on <code>csrng_env_pkg.sv</code>. The change is to this parser’s grammar, so it ships as a release of this parser
+(<code>1.0.15</code>, leaf <code>SV-CORPUS-GRAD.13c.2v.30</code>); no tree and no verdict is meant to move, and the release’s identity
+sweeps are what will say so. The same reading named the next term: inside a macro’s text, the white space and
+comments between fragments are read again by each fragment alternative, which is 56 % of the rule entries on the
+UVM macro headers. It is measured next.</li>
 <li>2026-11-10, <code>PGEN-ENGINE-UNIVERSAL-SERVICES-0204</code>: the second cause, priced. The tree reader calls the grammar’s
 <code>pp_item</code> rule once per item. The engine runs that call in its instrumented form, because its plan treats <code>pp_item</code>
 as a rule only other rules reach (<a href="#bare-parse-the-fused-cascade-twin-of-the-generated-parser">Bare parse</a>

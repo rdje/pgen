@@ -2023,5 +2023,24 @@ alternatives, sixteen of them are directives, and each one reads the line's lead
 missing backtick. That work is done on either graph. It is priced next, because it is the larger term and because it
 changes what a per-item entry costs.
 
+**The alternatives' guard, priced (2026-11-10, `PGEN-ENGINE-UNIVERSAL-SERVICES-0205`) — a grammar's lever, not the
+engine's.** A third parser, from a trial grammar: the sixteen directive alternatives sit behind one look-ahead (white
+space and block comments, then a backtick), so a line that cannot be a directive enters none of them. Before any clock
+was read, every item's kind and body were folded into a digest, and the digests agree between the two grammars and
+between the two ways of entering them, under four profiles, over the three file lists and a 12,308-file corpus sample.
+
+| files | entry rule once | with the guard | `pp_item` per item | with the guard |
+|---|---|---|---|---|
+| `pinmux_reg_top.sv` | 4.024 | 1.835 (−54.4 %) | 5.075 | 2.131 (−58.0 %) |
+| the UVM library's sources | 8.109 | 4.431 (−45.4 %) | 9.738 | 4.929 (−49.4 %) |
+| the UVM macro headers | 1.180 | 1.054 (−10.7 %) | 1.257 | 1.084 (−13.8 %) |
+
+The first trial grammar was wrong, and the instrument is what said so. It passed the directive item through instead of
+building the item's object, and the whole-file parse read every file with the right item counts while the per-item
+reading refused every directive line: a pass-through alternative's node is a wrapper in the protocol form. A count
+that agrees is not a value that agrees, which is why the digest exists. The lever goes to the SystemVerilog
+preprocessor grammar as a release of that parser; the engine's entry of its own for a driven rule is priced again on
+that grammar, where the per-item entry is +16.1 % / +11.2 % / +2.8 % of a parse less than half the size.
+
 The campaign's story so far, including every refuted road,
 is told in [The Speed Journey](speed-journey.md).

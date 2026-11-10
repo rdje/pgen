@@ -50,6 +50,13 @@ modes that read the files differently would show.
 | `entry_clock_uvm_src.tsv` | every `.sv` and `.svh` under the UVM library's `src`, 170 files, 2,743,148 bytes |
 | `context_clock.txt` | `two_readings.sh clock` (the tree reader alone, in the lane's context) in each binary, on the five whole-unit rows and the 196-row lane sample |
 | `pinmux_rule_entries.tsv` | every rule's entry count for the preprocessor parse of `pinmux_reg_top.sv` (`--dump-rule-entry-counts-json`) |
+| `uvm_macros_rule_entries.tsv` | the same for the sixteen UVM macro headers |
+| `make_guard_grammar.py` | writes the trial grammar: `pp_item`'s sixteen directive alternatives behind one lookahead |
+| `directive_guard.ebnf.patch` | that trial grammar as a patch against the tracked grammar. Not applied to `grammars/` |
+| `build_candidate.sh` | one more test binary from a patched grammar, beside `base` and from the same source tree |
+| `guard_digests.tsv` | the digest of every item's kind and body: base and guard, `file` and `items`, four profiles, the three lists and the 12,308-row corpus sample |
+| `guard_clock_plain.tsv`, `guard_clock_uvm_macros.tsv`, `guard_clock_uvm_src.tsv` | the clock, base against guard |
+| `guard_context_clock.txt` | the tree reader alone in the lane's context, base against guard |
 
 ## Running it
 
@@ -60,6 +67,18 @@ $D/build_pair.sh
 find stimuli/sv/uvm/uvm-core-2020.3.1/src -type f \( -name '*.sv' -o -name '*.svh' \) | sort >$S/uvm_src.list
 $D/entry_clock.sh 3 $S/entry_uvm_src.tsv sv_2023 "$PWD/$S/uvm_src.list" 3 base="$PWD/$S/base_bin" sub="$PWD/$S/sub_bin"
 ```
+
+A candidate grammar is one more binary, compared with `base`:
+
+```bash
+$D/build_candidate.sh guard $D/directive_guard.ebnf.patch
+PGEN_SVPP_ENTRY_DIGEST=1 $D/entry_clock.sh 1 $S/digest.tsv sv_2023 "$PWD/$S/uvm_src.list" 1 base="$PWD/$S/base_bin" guard="$PWD/$S/guard_bin"
+```
+
+With `PGEN_SVPP_ENTRY_DIGEST=1` each run also prints a digest of every item's kind and body. Read the digests before a
+price: two readings can tile the same files with the same item counts and hold different values. A digest run does extra
+work, so it is not a clocked run. `build_pair.sh` records a stamp of the Rust sources it built from, and
+`build_candidate.sh` refuses another tree.
 
 The list and the binaries are named by absolute path, because the clock runs from the mini tree. The list's own rows
 are repo-relative under `stimuli/`. The third argument after the list is the number of passes over the list in one

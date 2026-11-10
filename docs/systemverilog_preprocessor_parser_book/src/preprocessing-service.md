@@ -16,6 +16,21 @@
 > without a step.
 >
 > **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-11-10, `PGEN-ENGINE-UNIVERSAL-SERVICES-0205`: the larger term of the line below, priced in a trial grammar.
+>   Today `pp_item` tries each of its sixteen directive alternatives on every line. In the trial they sit behind one
+>   look-ahead: white space and comments, then a backtick. A line that does not start that way enters none of them.
+>   Nothing else changes: every item of every file read (three file lists and a 12,308-file sample of the corpus,
+>   under each of the four profiles) has the same kind and the same body under both grammars, and the tree reader's
+>   outputs on the 236 fixtures and a 196-file corpus sample are identical. The parse of a 42,192-line file with no
+>   directive does 54 % less work, the UVM library's sources 45 % less, its macro headers 11 % less. The tree reader on
+>   its own does 37 % less work on `uvm_pkg.sv`, 34 % less on `pinmux_reg_top.sv` and 25 % less on the corpus sample.
+>   Carried to the pipeline rows two lines below, as an estimate and not yet a measurement: the tree reader over the
+>   default reader at about +0.2 % on `uvm_pkg.sv`, +9.4 % on `pinmux_reg_top.sv`, +3.0 % on `otbn_env_pkg.sv` and
+>   +11.6 % on `csrng_env_pkg.sv`. The change is to this parser's grammar, so it ships as a release of this parser
+>   (`1.0.15`, leaf `SV-CORPUS-GRAD.13c.2v.30`); no tree and no verdict is meant to move, and the release's identity
+>   sweeps are what will say so. The same reading named the next term: inside a macro's text, the white space and
+>   comments between fragments are read again by each fragment alternative, which is 56 % of the rule entries on the
+>   UVM macro headers. It is measured next.
 > - 2026-11-10, `PGEN-ENGINE-UNIVERSAL-SERVICES-0204`: the second cause, priced. The tree reader calls the grammar's
 >   `pp_item` rule once per item. The engine runs that call in its instrumented form, because its plan treats `pp_item`
 >   as a rule only other rules reach ([Bare parse](glossary.md#bare-parse-the-fused-cascade-twin-of-the-generated-parser)
