@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-10 - PGEN-SV-CORPUS-GRAD-0487 (leaf SV-CORPUS-GRAD.13c.2v.31, a first correction — the svpp contract's annotation count, left at 126 by release 1.0.15, is 134; docs only)
+
+- **What was wrong**: the svpp parser contract's identity block said 126 annotations on 69 rules. Release `1.0.15` (the commit before this one) changed the count and I did not update that line. The book's totals were right.
+- **Corrected**: 134 annotations on 75 rules (105 `return_object`, 26 `return_scalar`, 3 `return_array`), read from the pipeline's inventory artifact. The line says it was wrong in the release as first committed.
+- **Why no gate caught it**: no gate reads that line. Leaf `SV-CORPUS-GRAD.13c.2v.31` now names it for its gate.
+- **Status**: docs only. No parser, grammar or engine byte. No family's `claimed_status` changed.
+
 ## 2026-11-10 - PGEN-SV-CORPUS-GRAD-0486 (leaf SV-CORPUS-GRAD.13c.2v.30 DONE — svpp release 1.0.15: the directive alternatives behind one lookahead, a macro fragment's layout read once, a generation defect of the shipped grammar fixed, and ENGINE-UNIVERSAL-SERVICES.121 L6; the same trees for under half the work; no verdict moved; .13c.2v.31 and .32 opened)
 
 - **What shipped**: svpp release `1.0.15`. The parser builds the same trees and gives the same verdicts and messages; it does 58.6 % / 53.1 % / 55.8 % less work on a 42,192-line file, the UVM macro headers and the UVM sources (instructions per pass). The AST-dump schema stays `8`.
