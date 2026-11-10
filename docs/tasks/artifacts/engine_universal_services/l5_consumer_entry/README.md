@@ -57,6 +57,12 @@ modes that read the files differently would show.
 | `guard_digests.tsv` | the digest of every item's kind and body: base and guard, `file` and `items`, four profiles, the three lists and the 12,308-row corpus sample |
 | `guard_clock_plain.tsv`, `guard_clock_uvm_macros.tsv`, `guard_clock_uvm_src.tsv` | the clock, base against guard |
 | `guard_context_clock.txt` | the tree reader alone in the lane's context, base against guard |
+| `make_fragment_grammar.py` | writes the second trial grammar: the guard, plus the layout before a macro body's fragment read once |
+| `fragment_layout.ebnf.patch` | that grammar as a patch against the tracked one. Not applied to `grammars/` |
+| `fragment_digests.tsv` | the digests, base against the second trial grammar |
+| `three_clock_plain.tsv`, `three_clock_uvm_macros.tsv`, `three_clock_uvm_src.tsv` | the clock on the three parsers in one run: tracked, guard, both findings |
+| `three_clock_no_backtick.tsv` | the same on an 80,000-line file with no backtick, where the three parsers run the same rules |
+| `fragment_context_clock.txt` | the tree reader alone in the lane's context, base against both findings |
 
 ## Running it
 

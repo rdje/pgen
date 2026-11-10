@@ -16,6 +16,19 @@
 > without a step.
 >
 > **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-11-10, `PGEN-SV-CORPUS-GRAD-0485`: the term the line below ends on, priced. A macro's text is read as a list of
+>   *fragments* (a word, a parenthesis, a `` `` `` paste and so on), each holding the white space and comments in front
+>   of it. Today every one of the twelve fragment alternatives reads that white space for itself. In the trial it is
+>   read once and the fragment is built with the same two parts, so no tree changes: every item of every file read,
+>   macro texts included, has the same kind and body as today, under all four profiles. A simpler remedy, one pattern
+>   for the white space, was not taken because it would have changed the tree wherever a comment sits between two
+>   fragments. With this change and the one in the line below, the parse of the UVM macro headers does 50 % less work
+>   (it was 11 % with the first change alone), the UVM library's sources 51 % less and a 42,192-line file 54 % less.
+>   The tree reader on its own does 41 % less work on `uvm_pkg.sv`, 40 % less on `pinmux_reg_top.sv`, 20 % to 25 %
+>   less on the three OpenTitan DV units, and 40 % less on the corpus sample (12.5 s down to 7.8 s). Carried to the
+>   pipeline rows, again as an estimate: the tree reader over the default reader at about +0.1 % on `uvm_pkg.sv`,
+>   +8.7 % on `pinmux_reg_top.sv`, +2.3 % on `otbn_env_pkg.sv` and +9.5 % on `csrng_env_pkg.sv`. Both changes are for
+>   release `1.0.15`; nothing has shipped.
 > - 2026-11-10, `PGEN-ENGINE-UNIVERSAL-SERVICES-0205`: the larger term of the line below, priced in a trial grammar.
 >   Today `pp_item` tries each of its sixteen directive alternatives on every line. In the trial they sit behind one
 >   look-ahead: white space and comments, then a backtick. A line that does not start that way enters none of them.

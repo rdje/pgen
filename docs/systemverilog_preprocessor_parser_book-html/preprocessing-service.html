@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-05050a2b.js";
+            window.path_to_searchindex_js = "searchindex-093b29db.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -198,6 +198,19 @@ which of its statements is <strong>live today</strong> and which is <strong>cont
 without a step.</p>
 <p><strong>Measured so far, newest first</strong> (each line is one commit; its leaf in <code>docs/tasks/SVPP-EXPANSION.md</code> holds every number):</p>
 <ul>
+<li>2026-11-10, <code>PGEN-SV-CORPUS-GRAD-0485</code>: the term the line below ends on, priced. A macro’s text is read as a list of
+<em>fragments</em> (a word, a parenthesis, a <code> </code> `` paste and so on), each holding the white space and comments in front
+of it. Today every one of the twelve fragment alternatives reads that white space for itself. In the trial it is
+read once and the fragment is built with the same two parts, so no tree changes: every item of every file read,
+macro texts included, has the same kind and body as today, under all four profiles. A simpler remedy, one pattern
+for the white space, was not taken because it would have changed the tree wherever a comment sits between two
+fragments. With this change and the one in the line below, the parse of the UVM macro headers does 50 % less work
+(it was 11 % with the first change alone), the UVM library’s sources 51 % less and a 42,192-line file 54 % less.
+The tree reader on its own does 41 % less work on <code>uvm_pkg.sv</code>, 40 % less on <code>pinmux_reg_top.sv</code>, 20 % to 25 %
+less on the three OpenTitan DV units, and 40 % less on the corpus sample (12.5 s down to 7.8 s). Carried to the
+pipeline rows, again as an estimate: the tree reader over the default reader at about +0.1 % on <code>uvm_pkg.sv</code>,
++8.7 % on <code>pinmux_reg_top.sv</code>, +2.3 % on <code>otbn_env_pkg.sv</code> and +9.5 % on <code>csrng_env_pkg.sv</code>. Both changes are for
+release <code>1.0.15</code>; nothing has shipped.</li>
 <li>2026-11-10, <code>PGEN-ENGINE-UNIVERSAL-SERVICES-0205</code>: the larger term of the line below, priced in a trial grammar.
 Today <code>pp_item</code> tries each of its sixteen directive alternatives on every line. In the trial they sit behind one
 look-ahead: white space and comments, then a backtick. A line that does not start that way enters none of them.

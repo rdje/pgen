@@ -1,0 +1,90 @@
+--- a/grammars/systemverilog_preprocessor.ebnf
++++ b/grammars/systemverilog_preprocessor.ebnf
+@@ -62,24 +62,29 @@
+ # the policy now lives here, in the grammar, per the EBNF-single-source-of-
+ # truth doctrine. Parsing is unaffected: the directive steers stimuli only.)
+ @quantified_separator: { insert: "\n", satisfied_by: ["\n", "\r\n"] }
+-pp_item := pp_define              -> {kind: "define",              body: $1}
+-         | pp_undef               -> {kind: "undef",               body: $1}
+-         | pp_include             -> {kind: "include",             body: $1}
+-         | pp_timescale           -> {kind: "timescale",           body: $1}
+-         | pp_default_nettype     -> {kind: "default_nettype",     body: $1}
+-         | pp_celldefine          -> {kind: "celldefine",          body: $1}
+-         | pp_endcelldefine       -> {kind: "endcelldefine",       body: $1}
+-         | pp_resetall            -> {kind: "resetall",            body: $1}
+-         | pp_undefineall         -> {kind: "undefineall",         body: $1}
+-         | pp_unconnected_drive   -> {kind: "unconnected_drive",   body: $1}
+-         | pp_nounconnected_drive -> {kind: "nounconnected_drive", body: $1}
+-         | pp_pragma              -> {kind: "pragma",              body: $1}
+-         | pp_line                -> {kind: "line",                body: $1}
+-         | pp_begin_keywords      -> {kind: "begin_keywords",      body: $1}
+-         | pp_end_keywords        -> {kind: "end_keywords",        body: $1}
+-         | pp_conditional         -> {kind: "conditional",         body: $1}
++# L5 PRICING SCRATCH — the sixteen directive alternatives behind ONE lookahead: a line whose first lexeme after its
++# white space and block comments is not a backtick enters none of them. The item's object is built here, so the
++# rule's value is the same object under either graph.
++pp_item := &directive_ahead pp_directive -> {kind: $2.kind, body: $2.body}
+          | pp_non_directive_line  -> {kind: "non_directive_line",  body: $1}
+          | pp_blank_line          -> {kind: "blank_line",          body: $1}
++pp_directive := pp_define              -> {kind: "define",              body: $1}
++              | pp_undef               -> {kind: "undef",               body: $1}
++              | pp_include             -> {kind: "include",             body: $1}
++              | pp_timescale           -> {kind: "timescale",           body: $1}
++              | pp_default_nettype     -> {kind: "default_nettype",     body: $1}
++              | pp_celldefine          -> {kind: "celldefine",          body: $1}
++              | pp_endcelldefine       -> {kind: "endcelldefine",       body: $1}
++              | pp_resetall            -> {kind: "resetall",            body: $1}
++              | pp_undefineall         -> {kind: "undefineall",         body: $1}
++              | pp_unconnected_drive   -> {kind: "unconnected_drive",   body: $1}
++              | pp_nounconnected_drive -> {kind: "nounconnected_drive", body: $1}
++              | pp_pragma              -> {kind: "pragma",              body: $1}
++              | pp_line                -> {kind: "line",                body: $1}
++              | pp_begin_keywords      -> {kind: "begin_keywords",      body: $1}
++              | pp_end_keywords        -> {kind: "end_keywords",        body: $1}
++              | pp_conditional         -> {kind: "conditional",         body: $1}
++directive_ahead := /(?:[ \t]+|\/\*([^*]|\*+[^*\/])*\*+\/)*`/
+ 
+ # ---------------------------------------------------------------------------
+ # Core directives
+@@ -413,18 +418,29 @@
+ # SV-CORPUS-GRAD.13c.2v.6 — `\`" (§22.5.1: "The `define macro text can also include `", `\`", and ``").
+ # SV-CORPUS-GRAD.13c.2v.22 finding 4 — every fragment carries its `body`, the trivia before it included: through 1.0.10 the trivia before a
+ # bodiless fragment was dropped, in 2,014 of the corpus's 5,385 defines.
+-macro_body_fragment := macro_line_continuation -> {kind: "line_continuation", body: $1}
+-                     | macro_token_paste -> {kind: "token_paste", body: $1}
+-                     | macro_stringize   -> {kind: "stringize", body: $1}
+-                     | macro_escaped_quote -> {kind: "escaped_quote", body: $1}
+-                     | macro_directive_word -> {kind: "directive", body: $1}
+-                     | macro_reference   -> {kind: "macro_reference", body: $1}
+-                     | macro_body_text   -> {kind: "text",   body: $1}
+-                     | macro_lparen      -> {kind: "lparen", body: $1}
+-                     | macro_rparen      -> {kind: "rparen", body: $1}
+-                     | macro_comma       -> {kind: "comma", body: $1}
+-                     | macro_question    -> {kind: "question", body: $1}
+-                     | macro_colon       -> {kind: "colon", body: $1}
++# FINDING 2 PRICING SCRATCH — the layout before a fragment is read once; the alternatives are the fragments' own text,
++# in the tracked order. Each alternative's object carries the text; the fragment's body is the list [layout, text].
++macro_body_fragment := macro_trivia macro_fragment_core -> {kind: $2.kind, body: [$1, $2.core]}
++macro_fragment_core := /\\\r?\n/ -> {kind: "line_continuation", core: $1}
++                     | macro_core_token_paste -> {kind: "token_paste", core: $1}
++                     | macro_core_stringize -> {kind: "stringize", core: $1}
++                     | macro_core_escaped_quote -> {kind: "escaped_quote", core: $1}
++                     | macro_directive_word_text -> {kind: "directive", core: $1}
++                     | /`[a-zA-Z_][a-zA-Z0-9_$]*/ -> {kind: "macro_reference", core: $1}
++                     | /`(?:\\[^ \t\r\n`][^ \t\r\n]*|\\`(?:[^ \t\r\n"][^ \t\r\n]*)?)/ -> {kind: "macro_reference", core: $1}
++                     | macro_text_run_line -> {kind: "text", core: $1}
++                     | macro_text_run_2023 -> {kind: "text", core: $1}
++                     | /\(/ -> {kind: "lparen", core: $1}
++                     | /\)/ -> {kind: "rparen", core: $1}
++                     | /,/ -> {kind: "comma", core: $1}
++                     | /\?/ -> {kind: "question", core: $1}
++                     | /:/ -> {kind: "colon", core: $1}
++@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
++macro_core_token_paste := /``/ -> $text
++@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
++macro_core_stringize := /`"/ -> $text
++@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
++macro_core_escaped_quote := /`\\`"/ -> $text
+ 
+ # Comment-aware — same fix + rationale as macro_default_text above
+ # (SV-EXH-PROOF.2.3.1, PGEN-SV-EXH-PROOF-0008).

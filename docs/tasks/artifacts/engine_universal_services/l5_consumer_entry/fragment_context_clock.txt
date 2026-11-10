@@ -1,0 +1,96 @@
+## row1 uvm_pkg.sv base
+# load 41.65/24.58/17.34
+1	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=965	cpu_s=1.02	cycles=4092141152	instructions=16405252405
+1	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=743	cpu_s=0.80	cycles=3204845891	instructions=12968854188
+2	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=954	cpu_s=1.01	cycles=4047095099	instructions=16390490153
+2	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=740	cpu_s=0.80	cycles=3195593033	instructions=12964290327
+3	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=953	cpu_s=1.01	cycles=4039640964	instructions=16381033074
+3	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=745	cpu_s=0.81	cycles=3217166814	instructions=12967924405
+## row1 uvm_pkg.sv fragb
+# load 38.80/24.28/17.28
+1	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=518	cpu_s=0.58	cycles=2311768941	instructions=9296525983
+1	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=409	cpu_s=0.46	cycles=1886761305	instructions=7705390480
+2	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=530	cpu_s=0.59	cycles=2336464405	instructions=9294528548
+2	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=409	cpu_s=0.46	cycles=1889213174	instructions=7702392813
+3	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=514	cpu_s=0.57	cycles=2299503530	instructions=9276984553
+3	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=406	cpu_s=0.46	cycles=1882097115	instructions=7694893060
+## row2 pinmux_reg_top.sv base
+# load 38.80/24.28/17.28
+1	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=793	cpu_s=0.86	cycles=3408544264	instructions=11940753002
+1	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=638	cpu_s=0.70	cycles=2785862954	instructions=9398849911
+2	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=780	cpu_s=0.84	cycles=3357313427	instructions=11934067124
+2	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=629	cpu_s=0.69	cycles=2761979888	instructions=9440887743
+3	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=774	cpu_s=0.84	cycles=3343010176	instructions=11939433593
+3	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=618	cpu_s=0.67	cycles=2722294664	instructions=9399689448
+## row2 pinmux_reg_top.sv fragb
+# load 36.25/23.99/17.21
+1	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=413	cpu_s=0.47	cycles=1896964471	instructions=6827939527
+1	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=341	cpu_s=0.39	cycles=1613851781	instructions=5707235116
+2	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=413	cpu_s=0.47	cycles=1907157081	instructions=6798317329
+2	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=346	cpu_s=0.40	cycles=1635378980	instructions=5681185228
+3	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=411	cpu_s=0.47	cycles=1895933855	instructions=6786122486
+3	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=339	cpu_s=0.39	cycles=1604937314	instructions=5690618488
+## row3 otbn_env_pkg.sv base
+# load 33.75/23.67/17.14
+1	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=546	cpu_s=0.60	cycles=2408958723	instructions=10367889361
+1	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=363	cpu_s=0.42	cycles=1708961903	instructions=7541550900
+2	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=537	cpu_s=0.60	cycles=2395577648	instructions=10369524092
+2	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=364	cpu_s=0.42	cycles=1709095645	instructions=7526185611
+3	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=539	cpu_s=0.60	cycles=2403541688	instructions=10360513282
+3	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=382	cpu_s=0.44	cycles=1757584630	instructions=7547127846
+## row3 otbn_env_pkg.sv fragb
+# load 31.53/23.38/17.08
+1	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=363	cpu_s=0.42	cycles=1691432602	instructions=7331196945
+1	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=273	cpu_s=0.33	cycles=1344333906	instructions=6009773479
+2	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=362	cpu_s=0.42	cycles=1688679980	instructions=7320275037
+2	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=275	cpu_s=0.33	cycles=1354862095	instructions=6015643012
+3	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=386	cpu_s=0.44	cycles=1737827582	instructions=7332484540
+3	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=285	cpu_s=0.35	cycles=1384023996	instructions=6018107538
+## row4 csrng_env_pkg.sv base
+# load 31.53/23.38/17.08
+1	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=359	cpu_s=0.42	cycles=1684494779	instructions=6798605541
+1	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=186	cpu_s=0.24	cycles=1009448308	instructions=4082130009
+2	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=355	cpu_s=0.42	cycles=1676328235	instructions=6806320894
+2	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=185	cpu_s=0.25	cycles=1016686321	instructions=4097071036
+3	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=352	cpu_s=0.41	cycles=1669849784	instructions=6816874259
+3	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=187	cpu_s=0.24	cycles=1019362100	instructions=4100849931
+## row4 csrng_env_pkg.sv fragb
+# load 31.53/23.38/17.08
+1	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=203	cpu_s=0.27	cycles=1074179001	instructions=4282896712
+1	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=128	cpu_s=0.18	cycles=776337291	instructions=3066005023
+2	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=205	cpu_s=0.27	cycles=1077829984	instructions=4271633132
+2	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=127	cpu_s=0.18	cycles=765412373	instructions=3055740222
+3	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=206	cpu_s=0.26	cycles=1074893835	instructions=4274824512
+3	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=133	cpu_s=0.19	cycles=780074753	instructions=3050730631
+## row5 tb.sv base
+# load 29.32/23.06/17.00
+1	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=325	cpu_s=0.39	cycles=1560063076	instructions=6294646696
+1	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=156	cpu_s=0.21	cycles=888757835	instructions=3580555415
+2	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=324	cpu_s=0.39	cycles=1555475242	instructions=6306701004
+2	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=156	cpu_s=0.21	cycles=887428834	instructions=3569946691
+3	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=324	cpu_s=0.38	cycles=1551243439	instructions=6297187336
+3	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=155	cpu_s=0.21	cycles=886272331	instructions=3576783102
+## row5 tb.sv fragb
+# load 29.32/23.06/17.00
+1	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=185	cpu_s=0.24	cycles=1005275477	instructions=3949321492
+1	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=104	cpu_s=0.16	cycles=678833261	instructions=2727117816
+2	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=180	cpu_s=0.23	cycles=978472096	instructions=3942501828
+2	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=102	cpu_s=0.16	cycles=670939754	instructions=2719375898
+3	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=1 tree_ms=187	cpu_s=0.24	cycles=999848959	instructions=3934529692
+3	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=1 tree_ms=105	cpu_s=0.16	cycles=676332811	instructions=2723509813
+## lane_sample 196 base
+# load 29.32/23.06/17.00
+1	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=196 tree_ms=22051	cpu_s=21.67	cycles=84829532133	instructions=340124340988
+1	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=196 tree_ms=16819	cpu_s=14.59	cycles=52093384784	instructions=195016284068
+2	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=196 tree_ms=28375	cpu_s=24.97	cycles=89033901756	instructions=340268765498
+2	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=196 tree_ms=12462	cpu_s=12.49	cycles=49355874769	instructions=194801428525
+3	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=196 tree_ms=21945	cpu_s=21.94	cycles=86738564435	instructions=340069790799
+3	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=196 tree_ms=12870	cpu_s=12.88	cycles=50714256550	instructions=194906618502
+## lane_sample 196 fragb
+# load 10.78/18.30/15.89
+1	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=196 tree_ms=12438	cpu_s=12.33	cycles=48571548623	instructions=181985145702
+1	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=196 tree_ms=8866	cpu_s=8.48	cycles=32917361984	instructions=117097182182
+2	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=196 tree_ms=11997	cpu_s=12.00	cycles=47220239236	instructions=181848906827
+2	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=196 tree_ms=7737	cpu_s=7.76	cycles=30637062398	instructions=116734083533
+3	whole	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=whole fixtures=196 tree_ms=12073	cpu_s=12.11	cycles=47998071401	instructions=181840548238
+3	once	SVPP-EXPANDER-CLOCK profile=sv_2023 reading=once fixtures=196 tree_ms=8302	cpu_s=8.20	cycles=32019257852	instructions=116935541868

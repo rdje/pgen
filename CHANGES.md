@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-11-10 - PGEN-SV-CORPUS-GRAD-0485 (leaf SV-CORPUS-GRAD.13c.2v.30 — finding 2 priced: the layout before a macro body's fragment read once, in a form that moves no tree; a second trial grammar, tables and docs; no parser or tracked grammar byte)
+
+- **The form**: `macro_trivia` is read once per fragment and the fragment's `[layout, text]` list is rebuilt, instead of each of twelve alternatives reading the layout. One regex for the layout loop would have changed the tree wherever a comment sits in a macro's layout, so I did not take it.
+- **Held equal**: every item's kind and body, define bodies included, under four profiles over three lists and the 12,308-row corpus sample; the expander's outputs on the 236 fixtures and the lane sample.
+- **Both findings together, against the tracked grammar**, instructions per pass, whole file: 4.052 → 1.857 G on `pinmux_reg_top.sv` (−54.2 %), 1.180 → 0.590 G on the UVM macro headers (−50.0 %), 8.102 → 3.954 G on the UVM sources (−51.2 %). Finding 2's own part: −43.9 % on the macro headers, −10.6 % on the sources.
+- **The tree reader alone, in the lane's context**: −40.6 % on `uvm_pkg.sv`, −39.6 % on `pinmux_reg_top.sv`, −20.1 / −25.3 / −23.8 % on the three DV rows, −40.1 % on the lane sample (12.49 → 7.76 s).
+- **In the pipeline, an estimate**: the tree over the stage about +0.1 % / +8.7 % / +2.3 % / +9.5 % on the four larger rows (they read +2.0 / +14.6 / +4.0 / +13.2).
+- **One figure against it**: on a file with no directive and no macro the grammar with both findings reads 0.6 % more than finding 1 alone; the same rules run there, so it is the emission's and I have not read where.
+- **Status**: priced, nothing shipped. Next: the pre-registration, the stress screen, the `1.0.15` ceremony. No family's `claimed_status` changed.
+
 ## 2026-11-10 - PGEN-ENGINE-UNIVERSAL-SERVICES-0205 (leaf ENGINE-UNIVERSAL-SERVICES.121 L5 — the directive alternatives' guard priced in a trial grammar; leaf SV-CORPUS-GRAD.13c.2v.30 opened for svpp 1.0.15; no parser, tracked grammar or generator byte)
 
 - **The trial**: `pp_item`'s sixteen directive alternatives behind one lookahead (white space and block comments, then a backtick). A patch in the instrument's directory, not applied to `grammars/`.
