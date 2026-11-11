@@ -967,13 +967,40 @@ def measure_one_entries(args: tuple[str, str]) -> tuple | NoDump:
             {"entries": entries, "committed": committed, "memo_hits": memo})
 
 
+# OPS-MEMSAFE.10 (2026-11-11) — WHICH FILES MAY RUN TOGETHER. The probe's resident size on one file reaches 4,698 MB
+# (the three `pinmux_reg_top.sv`), and the pinned sample lists its 40 heaviest files first, in path order, so eight
+# neighbours ran at once: their peaks, each read alone, sum to 15,704 MB at most over eight consecutive rows, against a
+# guard budget of 12,288 MB. Two release ceremonies stopped on this step, 10 s in, and others passed on the same
+# bytes: the sum depended on how the heavy parses overlapped. Measured, one file at a time
+# (rust/target/memsafe10/rss.tsv): every file over 504 MB is at or over 64 KB of input (50 of the 192; 36 s one at a
+# time), and the whole sample takes 43 s with no parallelism at all. So a file at or over HEAVY_INPUT_BYTES runs
+# ALONE, before the pool starts, and only the rest run `jobs` at a time. The peak is then the largest single file, or
+# `jobs` small ones, whichever is larger; it no longer depends on timing. In the whole corpus 107 of 16,336 files are
+# that large, so a census pays for them one at a time too.
+HEAVY_INPUT_BYTES = 64 * 1024
+
+
+def entry_schedule(files: list[str], size_of) -> tuple[list[str], list[str]]:
+    """(the files run one at a time, the files run in the pool), each in the order given. A file whose size cannot
+    be read is light: `measure_one_entries` reports it, and it costs nothing."""
+    heavy, light = [], []
+    for f in files:
+        try:
+            big = size_of(f) >= HEAVY_INPUT_BYTES
+        except OSError:
+            big = False
+        (heavy if big else light).append(f)
+    return heavy, light
+
+
 def measure_entries(probe: str, files: list[str],
                     jobs: int) -> tuple[list[tuple], list[NoDump], dict[str, dict[str, int]]]:
-    """Entries for every file, in parallel.
+    """Entries for every file: the heavy files one at a time, then the rest in parallel (`entry_schedule`).
 
     ⭐ Parallelism is SOUND here and is not for the advisory metric: an entry count is an exact
-    property of (parser, input), so contention cannot move it. The wall-clock pass below is
-    serial for exactly the opposite reason.
+    property of (parser, input), so contention cannot move it, and neither can the order: the rows
+    are sorted and the per-rule sums are sums. The wall-clock pass below is serial for exactly the
+    opposite reason.
     """
     rows: list[tuple] = []
     nodump: list[NoDump] = []
@@ -983,26 +1010,33 @@ def measure_entries(probe: str, files: list[str],
     rule_totals: dict[str, dict[str, int]] = {}
     baseline_rules = baseline_rule_names()
     markers = reach_marker_names()
-    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as ex:
-        for res in ex.map(measure_one_entries, [(probe, f) for f in files]):
-            if isinstance(res, NoDump):
-                nodump.append(res)
-                continue
-            row, per_rule = res[:8], res[8]
-            for column, counts in per_rule.items():
-                for rule, value in counts.items():
-                    slot = rule_totals.setdefault(
-                        rule, {"entries": 0, "committed": 0, "memo_hits": 0})
-                    slot[column] += int(value)
-            # ENGINE-UNIVERSAL-SERVICES.110: commits of rules the baseline table does not know —
-            # the pending change's own rules — counted per FILE before the per-rule fold discards
-            # the file dimension. 0 when there is no baseline yet.
-            new_rule_commits = 0 if baseline_rules is None else sum(
-                int(v) for rule, v in per_rule["committed"].items() if rule not in baseline_rules)
-            # A marker counts ENTRIES, not commits: a rejected parse rolls its import item back, but the
-            # parser still ENTERED it, and the change's readings could only fire after that.
-            reach_marker_entries = sum(int(per_rule["entries"].get(rule, 0)) for rule in markers)
-            rows.append(row + (new_rule_commits, reach_marker_entries))
+    heavy, light = entry_schedule(files, lambda f: os.path.getsize(os.path.join(ROOT, f)))
+
+    def results():
+        for f in heavy:
+            yield measure_one_entries((probe, f))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as ex:
+            yield from ex.map(measure_one_entries, [(probe, f) for f in light])
+
+    for res in results():
+        if isinstance(res, NoDump):
+            nodump.append(res)
+            continue
+        row, per_rule = res[:8], res[8]
+        for column, counts in per_rule.items():
+            for rule, value in counts.items():
+                slot = rule_totals.setdefault(
+                    rule, {"entries": 0, "committed": 0, "memo_hits": 0})
+                slot[column] += int(value)
+        # ENGINE-UNIVERSAL-SERVICES.110: commits of rules the baseline table does not know —
+        # the pending change's own rules — counted per FILE before the per-rule fold discards
+        # the file dimension. 0 when there is no baseline yet.
+        new_rule_commits = 0 if baseline_rules is None else sum(
+            int(v) for rule, v in per_rule["committed"].items() if rule not in baseline_rules)
+        # A marker counts ENTRIES, not commits: a rejected parse rolls its import item back, but the
+        # parser still ENTERED it, and the change's readings could only fire after that.
+        reach_marker_entries = sum(int(per_rule["entries"].get(rule, 0)) for rule in markers)
+        rows.append(row + (new_rule_commits, reach_marker_entries))
     rows.sort(key=lambda r: (sub_corpus_of(r[0]), r[0]))
     return rows, sorted(nodump, key=lambda n: n.path), rule_totals
 

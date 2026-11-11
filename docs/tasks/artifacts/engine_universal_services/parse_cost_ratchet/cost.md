@@ -43,7 +43,7 @@ tier still reported `fresh`.
 |---|---|---|
 | grammar raw ast | `grammars/systemverilog.ebnf` | `e880d4d69928f48d2241c644b461285015741317a849009b39c92cd4da9779d6` |
 | generated parser | `generated/systemverilog_parser.rs` | `1af34c190df0ad5aeae9be84b6204aaad51628b2043a29ab40dff2825ed59ca0` |
-| instrument | `stimuli/sv/corpus_parse_cost.py` | `e8d13fb724f1195fefad22f5dd28c3b10b017303aa0b341e8fc343af47fa1b3d` |
+| instrument | `stimuli/sv/corpus_parse_cost.py` | `5ee21a35e87004baa806bd383086616bbbc7737c3f23b844112db6c5e70ca08a` |
 | sample inputs | `stimuli/sv/parse_cost_sample.tsv` | `c3e01f2d29714af9bb15e977e3ca52c48045616d1cf157a8c13e5bd645016205` |
 
 `sample inputs` digests the manifest ORDER plus every sampled file's bytes: the corpora

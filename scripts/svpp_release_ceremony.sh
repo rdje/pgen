@@ -222,6 +222,9 @@ phase_build() {
 phase_tests() {
   step tests family_tests '^test result: ok\. [0-9]+ passed; 0 failed' 12288 3600 -- bash -c "cd rust && exec cargo test --offline --features '$FEATURES' --lib -- families::systemverilog"
   restore tests restore_after_tests
+  # The pins, read FIRST on the release's own probe (OPS-MEMSAFE.10). They take 30 s, and the re-key reads them again on
+  # the final bytes; the reader switch's run met a pin that the release moved 4 h in, after the family and mirror gates.
+  step tests pins_first 'ADJUDICATION-REPROS: checked=.*failures=0' 16384 7200 -- python3 stimuli/sv/run_adjudication_repros.py
 }
 
 phase_family() {

@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-11 - PGEN-OPS-MEMSAFE-0034 (leaf OPS-MEMSAFE.10 — the parse-cost step of a release run no longer depends on timing to stay under its memory budget; the release run reads its pinned cases first; an operations instrument, the release script)
+
+- **What was wrong**: the step that measures parse cost ran its sample eight files at a time, and its heaviest files are neighbours in the list. One of them alone takes 4.7 GB; eight together could reach 15.7 GB against a 12.3 GB budget. Whether a run was killed depended on how the parses overlapped: two release runs were stopped there, others passed on the same bytes.
+- **What it does now**: a large file runs alone and only the small ones run in parallel. The step peaked at 3.3 GB in its re-baseline run and takes 25 s longer. Every measured count is byte-identical.
+- **Also**: a release run now reads its pinned test cases right after its build. The last run met one that the release moved four hours in.
+- **A correction**: I had reported that the step "starts its eight heaviest files together". The heavy files are rows 20 to 39 of the list, not the first eight; the measurement is in the leaf.
+- **Status**: operations tooling; the cost check, the release script's self-test and the doctrines pass. No grammar, parser or Rust byte.
+
 ## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0501 (leaf DOCTRINE-GAP-OWNERSHIP.25(a) — the main book's family status table is checked on every cell, and the check's own test cases are run at each commit; a governance check, its driver, one book cell)
 
 - **What was wrong in the book**: the status table said the SystemVerilog family declares no external-corpus surface. It has declared one since 2026-09-03. The check that guards the table compared only the status column.
