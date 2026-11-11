@@ -161,3 +161,9 @@ acc_usage_actuals_text_2023.sv	ACCEPT	1800-2023 §22.2 the directive is one line
 rej_line_usage_actuals_lines.sv	REJECT	§22.12 `line owns its line in every edition	`line `L(1,	
 acc_string_continued_closed.sv	ACCEPT	§5.9 a string may continue past a backslash and close there	x "a\	
 rej_string_continued_unterminated.sv	REJECT	§5.9 a string continued past a backslash must still close	x "a\	
+acc_escaped_name_one_space_formals_lines.sv	ACCEPT	1800-2023 §22.5.1 an escaped macro name, one white space, the formal list; sv_2023_tolerant lets the list cross a line	`define \@ (	sv_2023_tolerant
+rej_escaped_name_two_spaces_formals_lines.sv	REJECT	1800-2023 §22.5.1 two white-space characters after an escaped name make the macro object-like: the next line is top-level text and a paste token there is refused	`define \@  (	sv_2023_tolerant
+acc_escaped_name_two_spaces_one_line.sv	ACCEPT	1800-2023 §22.5.1 two white-space characters after an escaped name: an object-like macro whose text opens with a parenthesis	`define \@  (a) x `` y	sv_2023
+rej_layout_comment_tail_after_line_comment.sv	REJECT	1364-2005 §19.3.1 a one-line comment runs to the line's end, so a block comment opened inside it never opened: its tail is macro text and the backtick opens nothing	`define M x//c /*a\	verilog_2005
+acc_layout_comment_crossing_after_line_comment.sv	ACCEPT	1364-2005 §19.3.1 the same position with a tail that is itself a one-line comment (the generator's fixed sample since 1.0.16)	`define M x//c /* c \	verilog_2005
+rej_line_crossing_sample_of_1012_then_star.sv	REJECT	§22.5.1 after a one-line comment the tail ` d */` is macro text, and `*/` then `*` opens a comment that never closes (the fixed sample of 1.0.12 to 1.0.15)	`define M x//c /* c \	

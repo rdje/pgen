@@ -231,9 +231,10 @@ phase_family() {
   done
   # Twelve seeds since 1.0.15 (SV-CORPUS-GRAD.13c.2v.30 finding 3): the shipped 1.0.14 grammar read 0 refused at seeds 1-4, which
   # this step ran, and 1 refused of 32,001 at seeds 5-12, which nothing ran. A sample, not a proof: 48,000 samples per profile.
-  # At 1.0.15 itself the twelve seeds read 3 refused of 48,003 under verilog_2005 (SV-CORPUS-GRAD.13c.2v.32, open): this step stops a
-  # release there until that leaf lands.
-  for prof in sv_2017 sv_2023 verilog_2005; do
+  # At 1.0.15 itself the twelve seeds read 3 refused of 48,003 under verilog_2005 (SV-CORPUS-GRAD.13c.2v.32, closed by 1.0.16).
+  # sv_2023_tolerant since 1.0.16 (SV-CORPUS-GRAD.13c.2v.33): no step had ever run that profile, and it refused 41 of 8,041 samples
+  # at 1.0.15. The census loop above keeps its three profiles; this loop has its own list.
+  for prof in sv_2017 sv_2023 verilog_2005 sv_2023_tolerant; do
     step family "stress_$prof" 'CLOSED-LOOP-STRESS: .*refused=0' 12288 7200 -- python3 "$STRESS" --bin "$DEBUG_PIPELINE" --probe "$DEBUG_PROBE" --count 4000 --seeds 1,2,3,4,5,6,7,8,9,10,11,12 --profile "$prof" --out "$S/stress_final_$prof"
   done
   step family cert_sweep 'CERT-SWEEP: certified=32 of 32' 0 0 -- cert_sweep

@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-5fdcc082.js";
+            window.path_to_searchindex_js = "searchindex-b5dccfb3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -221,16 +221,16 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 </thead>
 <tbody>
 <tr><td>grammar file</td><td><a href="https://github.com/rdje/pgen/blob/main/grammars/systemverilog_preprocessor.ebnf"><code>grammars/systemverilog_preprocessor.ebnf</code></a></td></tr>
-<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>a45e37a7a62b883ffa47f15e4c3854efea2abc6bf20c14b3564a4bf614e77aaa</code></td></tr>
-<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>3730d84e0a5e6d6644419f10be2f396500f636c6b5b4abd5c17de3298e64fead</code></td></tr>
-<tr><td>rules</td><td>286</td></tr>
+<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>34030453e79018d0c5408483fcb38b8667567fbd662afd45e4304f3e0aba0c05</code></td></tr>
+<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>e573fff735bd2b124ec170c4b95f48e5b9e3e658b5b8d4a75affe64adf613cca</code></td></tr>
+<tr><td>rules</td><td>287</td></tr>
 <tr><td>first rule</td><td><a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></td></tr>
 <tr><td>rules marked <code>@entry: true</code></td><td><a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></td></tr>
 <tr><td><code>@default_profile</code></td><td><code>sv_2017</code></td></tr>
 <tr><td>profiles a rule is gated to (<code>@profiles</code>)</td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code>, <code>verilog_2005</code></td></tr>
-<tr><td>profile-gated rules</td><td>58</td></tr>
-<tr><td>rules with a return annotation (<code>-&gt;</code>)</td><td>75</td></tr>
-<tr><td><code>-&gt;</code> annotations written in the grammar</td><td>134: 105 <code>return_object</code>, 3 <code>return_array</code>, 26 <code>return_scalar</code> (one per <code>-&gt;</code>; the generator’s per-branch inventory lists one entry per alternative an annotation types, so it can count more)</td></tr>
+<tr><td>profile-gated rules</td><td>59</td></tr>
+<tr><td>rules with a return annotation (<code>-&gt;</code>)</td><td>76</td></tr>
+<tr><td><code>-&gt;</code> annotations written in the grammar</td><td>135: 105 <code>return_object</code>, 3 <code>return_array</code>, 27 <code>return_scalar</code> (one per <code>-&gt;</code>; the generator’s per-branch inventory lists one entry per alternative an annotation types, so it can count more)</td></tr>
 <tr><td>AST <code>type</code> / <code>kind</code> values the annotations emit</td><td>55</td></tr>
 </tbody>
 </table>
@@ -244,8 +244,8 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 </thead>
 <tbody>
 <tr><td><code>sv_2017</code> (the default)</td><td style="text-align: right">32</td></tr>
-<tr><td><code>sv_2023</code></td><td style="text-align: right">35</td></tr>
-<tr><td><code>sv_2023_tolerant</code></td><td style="text-align: right">36</td></tr>
+<tr><td><code>sv_2023</code></td><td style="text-align: right">36</td></tr>
+<tr><td><code>sv_2023_tolerant</code></td><td style="text-align: right">37</td></tr>
 <tr><td><code>verilog_2005</code></td><td style="text-align: right">21</td></tr>
 </tbody>
 </table>
@@ -274,6 +274,7 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 <tr><td><a href="#macro_stringize_text"><code>macro_stringize_text</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#macro_escaped_quote_text"><code>macro_escaped_quote_text</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#macro_escaped_formals_name"><code>macro_escaped_formals_name</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
+<tr><td><a href="#macro_escaped_formals_name_text"><code>macro_escaped_formals_name_text</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#directive_name_word_sv"><code>directive_name_word_sv</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#directive_name_word_2005"><code>directive_name_word_2005</code></a></td><td><code>verilog_2005</code></td></tr>
 <tr><td><a href="#angle_path"><code>angle_path</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
@@ -1224,7 +1225,7 @@ macro_text_chunk_2023 := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|\/\/(?:[^\r\n\
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
-@sample: "/* c \\\n d */"
+@sample: "/* c \\\n// d */"
 macro_text_comment_continued := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\//
 </code></pre>
 <h3 id="macro_text_comment_multiline"><a class="header" href="#macro_text_comment_multiline"><code>macro_text_comment_multiline</code></a></h3>
@@ -1234,7 +1235,7 @@ macro_text_comment_continued := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
-@sample: "/* c \\\n d */"
+@sample: "/* c \\\n// d */"
 macro_text_comment_multiline := /\/\*([^*]|\*+[^*\/])*\*+\//
 </code></pre>
 <h3 id="macro_reference"><a class="header" href="#macro_reference"><code>macro_reference</code></a></h3>
@@ -1407,7 +1408,16 @@ macro_object_name := macro_name
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
-macro_escaped_formals_name := directive_trivia /\\[^ \t\r\n]+/
+macro_escaped_formals_name := directive_trivia macro_escaped_formals_name_text
+</code></pre>
+<h3 id="macro_escaped_formals_name_text"><a class="header" href="#macro_escaped_formals_name_text"><code>macro_escaped_formals_name_text</code></a></h3>
+<ul>
+<li>live under: <code>sv_2023</code>, <code>sv_2023_tolerant</code> only</li>
+<li>referenced by: <a href="#macro_escaped_formals_name"><code>macro_escaped_formals_name</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
+macro_escaped_formals_name_text := /\\[^ \t\r\n]+/ -&gt; $text
 </code></pre>
 <h3 id="directive_name_word"><a class="header" href="#directive_name_word"><code>directive_name_word</code></a></h3>
 <ul>
@@ -2672,7 +2682,8 @@ macro_text_slash := /\// !comment_opener_tail
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
-macro_block_comment_line := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\//
+macro_block_comment_line := /\/\*(?:[^*\\\r\n]|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\[^\r\n]))*\*+\//
+                         | @sample: "/* c \\\n// d */" /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\//
 </code></pre>
 <h3 id="macro_block_comment_2023"><a class="header" href="#macro_block_comment_2023"><code>macro_block_comment_2023</code></a></h3>
 <ul>

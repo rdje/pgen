@@ -41,16 +41,16 @@ The doctrine and its history are in the leaf `PARSER-BOOK-LOCKSTEP` (`docs/tasks
 | fact | value |
 |---|---|
 | grammar file | [`grammars/systemverilog_preprocessor.ebnf`](https://github.com/rdje/pgen/blob/main/grammars/systemverilog_preprocessor.ebnf) |
-| grammar bytes (sha256) — tier 1 compares this with the file | `a45e37a7a62b883ffa47f15e4c3854efea2abc6bf20c14b3564a4bf614e77aaa` |
-| raw AST (sha256 of what the code generator reads; comments never reach it) | `3730d84e0a5e6d6644419f10be2f396500f636c6b5b4abd5c17de3298e64fead` |
-| rules | 286 |
+| grammar bytes (sha256) — tier 1 compares this with the file | `34030453e79018d0c5408483fcb38b8667567fbd662afd45e4304f3e0aba0c05` |
+| raw AST (sha256 of what the code generator reads; comments never reach it) | `e573fff735bd2b124ec170c4b95f48e5b9e3e658b5b8d4a75affe64adf613cca` |
+| rules | 287 |
 | first rule | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
 | rules marked `@entry: true` | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
 | `@default_profile` | `sv_2017` |
 | profiles a rule is gated to (`@profiles`) | `sv_2017`, `sv_2023`, `sv_2023_tolerant`, `verilog_2005` |
-| profile-gated rules | 58 |
-| rules with a return annotation (`->`) | 75 |
-| `->` annotations written in the grammar | 134: 105 `return_object`, 3 `return_array`, 26 `return_scalar` (one per `->`; the generator's per-branch inventory lists one entry per alternative an annotation types, so it can count more) |
+| profile-gated rules | 59 |
+| rules with a return annotation (`->`) | 76 |
+| `->` annotations written in the grammar | 135: 105 `return_object`, 3 `return_array`, 27 `return_scalar` (one per `->`; the generator's per-branch inventory lists one entry per alternative an annotation types, so it can count more) |
 | AST `type` / `kind` values the annotations emit | 55 |
 
 ## Profiles
@@ -60,8 +60,8 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 | profile | gated rules that list it |
 |---|---:|
 | `sv_2017` (the default) | 32 |
-| `sv_2023` | 35 |
-| `sv_2023_tolerant` | 36 |
+| `sv_2023` | 36 |
+| `sv_2023_tolerant` | 37 |
 | `verilog_2005` | 21 |
 
 | gated rule | live only under |
@@ -84,6 +84,7 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 | [`macro_stringize_text`](#macro_stringize_text) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
 | [`macro_escaped_quote_text`](#macro_escaped_quote_text) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
 | [`macro_escaped_formals_name`](#macro_escaped_formals_name) | `sv_2023`, `sv_2023_tolerant` |
+| [`macro_escaped_formals_name_text`](#macro_escaped_formals_name_text) | `sv_2023`, `sv_2023_tolerant` |
 | [`directive_name_word_sv`](#directive_name_word_sv) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
 | [`directive_name_word_2005`](#directive_name_word_2005) | `verilog_2005` |
 | [`angle_path`](#angle_path) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
@@ -1212,7 +1213,7 @@ macro_text_chunk_2023 := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|\/\/(?:[^\r\n\
 
 ```ebnf
 @profiles: ["verilog_2005", "sv_2017"]
-@sample: "/* c \\\n d */"
+@sample: "/* c \\\n// d */"
 macro_text_comment_continued := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\//
 ```
 
@@ -1224,7 +1225,7 @@ macro_text_comment_continued := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/
 
 ```ebnf
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-@sample: "/* c \\\n d */"
+@sample: "/* c \\\n// d */"
 macro_text_comment_multiline := /\/\*([^*]|\*+[^*\/])*\*+\//
 ```
 
@@ -1437,7 +1438,18 @@ macro_escaped_name := directive_trivia /\\[^ \t\r\n]+/
 
 ```ebnf
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-macro_escaped_formals_name := directive_trivia /\\[^ \t\r\n]+/
+macro_escaped_formals_name := directive_trivia macro_escaped_formals_name_text
+```
+
+### `macro_escaped_formals_name_text`
+
+- live under: `sv_2023`, `sv_2023_tolerant` only
+- referenced by: [`macro_escaped_formals_name`](#macro_escaped_formals_name)
+- emits: a typed shape (return_scalar)
+
+```ebnf
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+macro_escaped_formals_name_text := /\\[^ \t\r\n]+/ -> $text
 ```
 
 ### `directive_name_word`
@@ -2980,7 +2992,8 @@ macro_block_comment := macro_block_comment_line
 
 ```ebnf
 @profiles: ["verilog_2005", "sv_2017"]
-macro_block_comment_line := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\//
+macro_block_comment_line := /\/\*(?:[^*\\\r\n]|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\[^\r\n]))*\*+\//
+                         | @sample: "/* c \\\n// d */" /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\//
 ```
 
 ### `macro_block_comment_2023`

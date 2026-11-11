@@ -471,10 +471,10 @@ macro_text_chunk_2023 := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|\/\/(?:[^\r\n\
 # and strands every fragment still to come (60 refused of 16,060, the first cut here). So under 1800-2023 too the sample's newline is
 # escaped: a bare one after a `//` comment would end the define the same way. The language and the run's `$text` are unchanged.
 @profiles: ["verilog_2005", "sv_2017"]
-@sample: "/* c \\\n d */"
+@sample: "/* c \\\n// d */"
 macro_text_comment_continued := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\//
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-@sample: "/* c \\\n d */"
+@sample: "/* c \\\n// d */"
 macro_text_comment_multiline := /\/\*([^*]|\*+[^*\/])*\*+\//
 macro_reference := macro_reference_simple
                  | macro_reference_escaped
@@ -555,8 +555,16 @@ macro_simple_name := directive_trivia !directive_name_word /[a-zA-Z_][a-zA-Z0-9_
 macro_escaped_name := directive_trivia /\\[^ \t\r\n]+/
 # The same name where 1800-2023's single terminating white space is the grammar's own next element
 # (`escaped_name_end`), so no separator is declared.
+# SV-CORPUS-GRAD.13c.2v.33 — and none may be derived either. The name's pattern ends in an open class, so generation appended
+# a separating space of its own after a name ending in a non-word character (`\@`), in front of `escaped_name_end`'s: two
+# spaces, which the parser reads as an object-like macro whose text opens with `(`. Under sv_2023_tolerant, where a formal list
+# may cross a line, the list's later lines were then top-level text, and a paste token there was refused (41 of 8,041 samples
+# at 1.0.15). The name's text is now a rule that returns `$text`, which declares it one lexical token: generation writes no
+# separator inside or after it, and the single white space is `escaped_name_end`'s. The value is the same string.
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-macro_escaped_formals_name := directive_trivia /\\[^ \t\r\n]+/
+macro_escaped_formals_name := directive_trivia macro_escaped_formals_name_text
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+macro_escaped_formals_name_text := /\\[^ \t\r\n]+/ -> $text
 directive_name_word := directive_name_word_sv
                      | directive_name_word_2005
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
@@ -987,8 +995,16 @@ define_end := newline -> $text
 macro_trivia := (space_or_tab | macro_block_comment)*
 macro_block_comment := macro_block_comment_line
                      | macro_block_comment_2023
+# SV-CORPUS-GRAD.13c.2v.32 — the layout's block comment in two forms. The language is what it was: the second pattern is the
+# rule's pattern through 1.0.15, and the first is the same pattern without its two backslash-newline branches. Generation
+# drew a comment that crosses a line with any text after the newline; after a `//` comment on the same line the parser takes
+# the `//` to the line's end, so that text re-read as macro text and a backtick in it was refused (3 of 48,003 samples under
+# verilog_2005 at 1.0.15). The crossing form is now written as one fixed sample whose second line is itself a `//` comment,
+# which reads the same after a `//` comment as it does alone. A one-line comment keeps any text: after a `//` it is inside
+# that comment whatever it holds.
 @profiles: ["verilog_2005", "sv_2017"]
-macro_block_comment_line := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\//
+macro_block_comment_line := /\/\*(?:[^*\\\r\n]|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\[^\r\n]))*\*+\//
+                          | @sample: "/* c \\\n// d */" /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\//
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_block_comment_2023 := /\/\*([^*]|\*+[^*\/])*\*+\//
 

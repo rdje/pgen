@@ -21,6 +21,20 @@ The main SystemVerilog parser's changelog index is long because its return-annot
 
 This book is **live** and tracks current main HEAD. The schema entries below mirror the "Schema Versioning" table in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state. The newest release is the first entry below. A release that does not change the AST-dump schema shares its schema row with the release before it.
 
+### Release 1.0.16 — the generator writes what the parser reads (schema `8`, unchanged)
+
+Landed 2026-11-11 (leaves `SV-CORPUS-GRAD.13c.2v.32` and `.33`; ledger `SVPP-0030`, `SVPP-0031`).
+
+- **Release:** parser release `1.0.16`, contract `1.0.16`. AST-dump schema `8`. No verdict, no tree and no accepted input moved.
+- **What this release is about.** The grammar has a *sample generator*: it writes texts from the grammar's own rules, and the parser built from the same grammar must accept every one. A text the parser refuses is a defect on one side or the other. This release closes two, and in both the parser was right.
+- **The defect `1.0.15` shipped with is closed.** A block comment in the white space before a macro fragment could be written across a backslash-newline with any text after it. After a `//` comment on the same line, the parser reads to the end of the line as that comment, so the rest of the block comment was read as macro text. The rule `macro_block_comment_line` now has two alternatives: a comment on one line, with any text, and a comment that crosses a line, which the generator writes one fixed way. Together they accept exactly what the rule accepted.
+- **A second defect, found by testing a profile nobody had tested.** The stress test had never been run under `sv_2023_tolerant`. Its first run refused 41 of 8,041 samples. IEEE 1800-2023 lets a macro with parameters have an *escaped name* (a name that starts with a backslash and ends at white space): the name, one white-space character, then `(`. The generator wrote two spaces after a name ending in a character such as `@`, and the parser reads that as a macro without parameters whose text begins with `(`. Where the tolerant profile lets a parameter list run over several lines, the later lines were then read as ordinary text. The name is now its own rule, `macro_escaped_formals_name_text`, which tells the generator it is a single token.
+- **One sample made safer by hand.** The fixed way a line-crossing comment is written now puts a `//` comment on its second line. The older fixed sample was refused if a `*` followed it after a `//` comment. No generated sample had shown that.
+- **The stress test now covers four profiles:** `sv_2017`, `sv_2023`, `verilog_2005` and `sv_2023_tolerant`, twelve seeds and 48,000 samples each. On this release: 0 refused in every one.
+- **Rules:** one new (`macro_escaped_formals_name_text`). Annotations: 135 on 76 rules (it was 134 on 75).
+- **One question left open, and owned** (`SV-CORPUS-GRAD.13c.2v.34`). Under the two 2023 profiles a block comment may hold a newline with no backslash. Whether the generator can write one in the white space before a macro fragment, after a `//` comment on the same line, is not yet measured. The parser refuses the hand-written form, rightly, and this release's 96,000 samples under those profiles read 0 refused.
+- **Measured before the release.** In two test binaries of one source tree, this release's parser against `1.0.15`'s: every item's kind and body are equal under four profiles over a 42,192-line file, the UVM macro headers, the UVM library's sources and a 12,308-file corpus sample (16 of 16 digests), the expander's five output tables are byte-identical, and the work per pass differs by −0.22 % to +0.20 % (instructions retired), which is inside the measurement's own spread of 0.33 %.
+
 ### Release 1.0.15 — the same trees for about half the work (schema `8`, unchanged)
 
 Landed 2026-11-10 (leaf `SV-CORPUS-GRAD.13c.2v.30`, engine leaf `ENGINE-UNIVERSAL-SERVICES.121` L6; ledger `SVPP-0028`, `SVPP-0029`).

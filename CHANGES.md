@@ -1,5 +1,19 @@
 # CHANGES.md
 
+## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0488 (leaves SV-CORPUS-GRAD.13c.2v.32 and .33 DONE — svpp release 1.0.16: two defects of the sample generator closed, the layout's block comment in two forms and an escaped macro name as one token; the stress step reads four profiles; no verdict, tree or accepted input moved; ENGINE-UNIVERSAL-SERVICES.124 routed)
+
+- **What shipped**: svpp release `1.0.16`. The parser accepts what it accepted and builds the same trees; the AST-dump schema stays `8`. What changed is what the grammar's sample generator writes, in two places where the parser rightly refused its text.
+- **The hazard `1.0.15` shipped with is closed** (`.13c.2v.32`, ledger `SVPP-0030`): a block comment in a macro body's layout written across a backslash-newline after a `//` comment. The layout comment now has a one-line alternative with any text and a line-crossing alternative with one fixed sample. Stress under `verilog_2005`: 3 refused of 48,003 before, 0 of 48,000 after.
+- **A second one, found by screening `sv_2023_tolerant` for the first time** (`.13c.2v.33`, ledger `SVPP-0031`): the generator wrote two spaces between an escaped macro name and its formal list, which the grammar reads as a macro without a list. 41 refused of 8,041 at `1.0.15`; 0 of 48,000 after. Under `sv_2023` the same spelling had been accepted with the other reading, 1,183 times in 48,000 samples. The name's text is now a `$text` rule, one token to the generator.
+- **One fixed sample made safe by construction**: the line-crossing comment's sample ends in a `//` comment. The sample of `1.0.12` was refused when a `*` followed it after a `//` comment; no generated sample had shown that.
+- **The ceremony's stress step** reads four profiles at twelve seeds, 48,000 samples each: 0 refused in each.
+- **Held**: `REKEY-MOVERS: IDENTICAL` three times; `ast_moved=0 verdict_moved=0` under three profiles; `SV-PARSER-UNCHANGED`; `CERT-SWEEP: certified=32 of 32`; the library suite `1445 passed; 0 failed; 32 ignored`; the cost clock within ±0.22 % of `1.0.15`.
+- **Engine**: no byte. The generator's own rule (a separator written without reading what follows) is routed to `ENGINE-UNIVERSAL-SERVICES.124` and parked.
+- **Book**: two more stale counts on the svpp book's rules page corrected (125 and "112 entries … thirteen samples" are 135, 135 and thirty).
+- **Opened, not closed**: `.13c.2v.34`. The 2023 form of the first shape (a raw newline in the layout comment after a `//` comment) is rightly refused when written by hand (`furthest_position=19`); whether generation can write it is not measured (0 refused of 96,000 samples; 380 and 387 comments in them hold a raw newline, rule unknown).
+- **The ceremony**: 3 h 55 min, no stop.
+- **Status**: implemented, the ceremony green, focused checks passing; the whole CI mirror is owed to `CI-PARITY-GATE-ROT.125`. No family's `claimed_status` changed.
+
 ## 2026-11-10 - PGEN-SV-CORPUS-GRAD-0487 (leaf SV-CORPUS-GRAD.13c.2v.31, a first correction — the svpp contract's annotation count, left at 126 by release 1.0.15, is 134; docs only)
 
 - **What was wrong**: the svpp parser contract's identity block said 126 annotations on 69 rules. Release `1.0.15` (the commit before this one) changed the count and I did not update that line. The book's totals were right.

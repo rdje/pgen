@@ -178,6 +178,25 @@ This is what makes the regex stimuli generator emit PCRE2-faithful constructs li
 parser would reject. It needs no notation — a rule that already declares `$text`/`$0`/`@transform`
 declares, by that very fact, that it is one token.
 
+**When the grammar itself writes a token's terminator, declare the token.** A terminal whose pattern
+could absorb more characters (it ends in an open class such as `[^ \t\r\n]+`) gets a separating space
+from the generator, so that the next token cannot fuse onto it. If the grammar's next element *is* the
+terminating white space, the text then holds two, and in a grammar where white space is a token two
+can mean something else. The SystemVerilog preprocessor grammar had this: an escaped macro name, then
+a rule that is exactly one white-space character, then `(`. With two spaces the grammar reads a macro
+without a parameter list. The remedy is the declaration above: the name's text became a rule returning
+`$text`, and the generator writes nothing after it.
+
+```ebnf
+name_then_list := name_text one_space "(" …
+name_text      := /\\[^ \t\r\n]+/ -> $text     # one token: no separator is added after it
+one_space      := /[ \t]/
+```
+
+The generator's own rule here is under review (`ENGINE-UNIVERSAL-SERVICES.124`): it adds that space
+without looking at what the grammar writes next whenever the token ends in a character other than a
+letter, a digit or `_`.
+
 ### Literal steering hints participate in boundary tracking
 
 Literal steering hints (`@sample` / `@probe_sample`, both rule-level and branch-local) short-circuit

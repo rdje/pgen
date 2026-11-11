@@ -1,5 +1,14 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-11 — svpp `1.0.16` (`PGEN-SV-CORPUS-GRAD-0488`): a profile nobody had screened, and two readings that agreed on acceptance
+
+- **A screen covers the profiles it is run under and no other.** `sv_2023_tolerant` shipped in `1.0.10` and the stress never ran it. Its first run refused one sample in 200. I added it as a fourth profile to check another fix, not because I suspected it.
+- **Two readings that both accept are invisible to an acceptance test.** Under `sv_2023` the generator meant a macro with a formal list and the parser read one without, 1,183 times in 48,000 samples, and nothing refused. Only a profile where the two readings differ in acceptance showed it. A count of the spelling itself is the instrument that sees it under every profile.
+- **My first count of that spelling was wrong, and the chain stopped on it.** A pattern that gives characters back matched names that hold a parenthesis. Six texts, read one by one in five minutes. An instrument is checked against a known before and after: the corrected one reads 1,183 and 916 before the fix and 0 after.
+- **The comment in the grammar said why no separator was needed, and it was half right.** None was declared. One was derived, from the pattern's open tail. A grammar comment about what a tool will do is a claim about that tool.
+- **Naming the screen in the refutation criterion worked.** This time the pre-registration said which instrument and which four profiles. When the fourth failed there was nothing to interpret: the first candidate was refuted there, the cause was found, the candidate changed, and the amendment was written before the second run.
+- **A fixed sample can be wrong in a way no sample shows.** Reasoning about what could follow the old line-crossing sample produced a refused input in one try. A generated sample of that shape may never have come.
+
 ## 2026-11-10 — svpp `1.0.15` (`PGEN-SV-CORPUS-GRAD-0486`): a screen that re-rolled, a cost that pointed somewhere else, an estimate that did not hold
 
 - **A restructured grammar re-rolls the sample stream.** The stress screen on the candidate refused four samples that had nothing to do with my two changes. The shipped grammar had the defect at a rate of 1 in 32,001, at seeds no ceremony ran. A closed loop that reads 0 is a sample of that size and no more; the step now runs twelve seeds, and that is still a sample.
