@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0502 (leaf SVPP-EXPANSION.9.3(d) part 3, the key's rows — the SystemVerilog answer key no longer expects an accept where a clause of the standard refuses the text; nine files re-ruled; the answer key and its derived tables)
+
+- **What changed**: the corpus answer key held nine files as "must accept" on the word of a tool (a test driver, a tool's log, a design that compiles). Since the pipeline reads directives by the standard, the preprocessor refuses each by a named clause. The key now rules them by that clause.
+- **The rulings**: two files are illegal in every edition (a `` `pragma `` with no name; two pragma expressions with no comma between them). Four are illegal under 1800-2023 only, by its rule that a directive is on one line. Three include one of those and no longer carry a must-accept claim under 1800-2023.
+- **One of them was found on the way**: the list I had reported held eight files (eleven table rows); the table that names files both readers refuse showed a ninth.
+- **The numbers**: 6,315 corpus rows match the key (6,313 before), none unexplained. Under the pipeline 11,586 rows have a verdict (11,584 before). The Verilog-2005 key is unchanged.
+- **Status**: answer key and derived tables; every table that reads the key re-derived and checked; the doctrines pass. No grammar, parser or Rust byte. No family's `claimed_status` changed.
+
 ## 2026-11-11 - PGEN-OPS-MEMSAFE-0034 (leaf OPS-MEMSAFE.10 — the parse-cost step of a release run no longer depends on timing to stay under its memory budget; the release run reads its pinned cases first; an operations instrument, the release script)
 
 - **What was wrong**: the step that measures parse cost ran its sample eight files at a time, and its heaviest files are neighbours in the list. One of them alone takes 4.7 GB; eight together could reach 15.7 GB against a 12.3 GB budget. Whether a run was killed depended on how the parses overlapped: two release runs were stopped there, others passed on the same bytes.

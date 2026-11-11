@@ -14,7 +14,7 @@ Both lanes parse the SAME population — every `.sv` / `.svh` / `.v` file under 
 | grammar raw ast | `grammars/systemverilog.ebnf` | `e880d4d69928f48d2241c644b461285015741317a849009b39c92cd4da9779d6` |
 | sv_2017 results (output) | `stimuli/sv/characterization/results.tsv` | `fec95e7aafee542958110601e65367085c1c750c2fabb3f83b50047d5abdc67f` |
 | sv_2023 results (output) | `stimuli/sv/characterization/results_sv2023.tsv` | `9755a7d270570a2e138f0892bbc9326b752b3d14c1354493cab0d1bc35fd857d` |
-| sv_2017 manifest | `stimuli/sv/characterization/adjudication_manifest.tsv` | `abb165841cf83cf66c077e46b1817f52283d6d762786a153a135ba25fd825b2a` |
+| sv_2017 manifest | `stimuli/sv/characterization/adjudication_manifest.tsv` | `28e6ea9fccde00df7946a2e25771a90e2b120d0852da38e93f1199ab03fe9d21` |
 
 ## The matrix
 

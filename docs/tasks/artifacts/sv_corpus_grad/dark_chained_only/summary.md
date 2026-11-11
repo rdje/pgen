@@ -6,7 +6,7 @@
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| manifest | `stimuli/sv/characterization/adjudication_manifest.tsv` | `abb165841cf83cf66c077e46b1817f52283d6d762786a153a135ba25fd825b2a` |
+| manifest | `stimuli/sv/characterization/adjudication_manifest.tsv` | `28e6ea9fccde00df7946a2e25771a90e2b120d0852da38e93f1199ab03fe9d21` |
 | positions | `stimuli/sv/characterization/positions.tsv` | `2570f719f50b930057e0bfa79e39ba64d104ff8571939837e675a43cb801d0ad` |
 | grammar | `grammars/systemverilog.ebnf` | `782a81ac7348d479dcd36ad4719d5c2e8b4a5df38cee78ff09232f0d8b2e1bf6` |
 
@@ -15,12 +15,12 @@
 | verdict | rows | % | reading |
 |---|---:|---:|---|
 | `PRE-TICK` | 1,878 | 55.3 % | the parse choked **before** the first byte expansion can reach — it would choke identically on the expanded text. REFUTED |
-| `IN-WINDOW` | 1,441 | 42.4 % | choked between the first and last alterable directive — an earlier expansion can change the following token stream. UNDECIDABLE from text |
+| `IN-WINDOW` | 1,440 | 42.4 % | choked between the first and last alterable directive — an earlier expansion can change the following token stream. UNDECIDABLE from text |
 | `NO-ALTERABLE-TICK` | 68 | 2.0 % | the file has **no alterable directive at all** — expansion is a no-op on it. The textual deferral is REFUTED |
 | `PAST-LAST-TICK` | 9 | 0.3 % | choked past every alterable directive — suspicious but still reachable by an earlier expansion's shift. UNDECIDABLE |
-| **TOTAL** | **3,396** | **100.0 %** | |
+| **TOTAL** | **3,395** | **100.0 %** | |
 
-⇒ **1,946 of 3,396 rows (57.3 %) carry a `chained_only` deferral whose TEXTUAL justification their own bytes refute.**
+⇒ **1,946 of 3,395 rows (57.3 %) carry a `chained_only` deferral whose TEXTUAL justification their own bytes refute.**
 
 ## Then the FACT channel — is a cross-file *name* the live explanation?
 

@@ -17,8 +17,8 @@ Both readings run the SAME rows — every `.sv` / `.svh` / `.v` file under `stim
 | sv_2023 pipeline results | `stimuli/sv/characterization/pipeline_results_sv2023.tsv` | `fa9ec824ae3ad5d5f513272e3d86e3ecd32a58b3130442308c7236342b51b012` |
 | sv_2023 library pass dump | `stimuli/sv/characterization/pipeline_library_sv2023.tsv` | `4c671ed214a36f480ed945be9d84b6a789cb542bec4927eb57528dcc102652ab` |
 | unit membership (both readings, byte-identical) | `stimuli/sv/characterization/pipeline_library_members_sv2023.tsv` | `acac7a118b3cfe26a207b0d1bf64e5758093b730c825a75122d3c7fb1b6c3c6c` |
-| sv_2017 re-adjudication table | `stimuli/sv/characterization/pipeline_readjudication.tsv` | `b10dbffa64d1ac59d916755ebd811aaa7150ddde1501b85d0abe1734acb53384` |
-| sv_2023 answer key | `stimuli/sv/characterization/adjudication_manifest_sv2023.tsv` | `5140d532e67ada90d29283e18fdef83c79be605b7fb04d42851f3b219f7ec33c` |
+| sv_2017 re-adjudication table | `stimuli/sv/characterization/pipeline_readjudication.tsv` | `92f4f751323e21d10fb149647a1e48e905bae3654f3e3fc6a803bc234bcc5f85` |
+| sv_2023 answer key | `stimuli/sv/characterization/adjudication_manifest_sv2023.tsv` | `b5c6488e3ea462235f2697cc579a401457814506e747ebfb41a555a4abab7a0d` |
 
 The 2023 run's own parameters (its provenance sidecar): `timeout_s=600` `jobs=3` `files=16336`.
 
@@ -69,13 +69,13 @@ The stop is the REJECTING reading's own origin and the source line there; the 20
 
 | cell | suite | relpath | stop (origin) | text at the stop | 2017 re-adjudication | 2023 key |
 |---|---|---|---|---|---|---|
-| `2017_only_pass_by_edition_clause` | `iverilog` | `ivtest/ivltests/br_gh782b.v` | `br_gh782b.v:1: the directive's line carries none of its arguments — IEEE 1800-2023 §22.2:` | - | `corroborated` | `must_accept / divergence:explained_svpp_macro_use` |
+| `2017_only_pass_by_edition_clause` | `iverilog` | `ivtest/ivltests/br_gh782b.v` | `br_gh782b.v:1: the directive's line carries none of its arguments — IEEE 1800-2023 §22.2:` | - | `corroborated` | `out_of_scope_with_cause / deferred:svpp_owned` |
 | `2017_only_pass_by_edition_clause` | `iverilog` | `ivtest/ivltests/br_gh782c.v` | `br_gh782c.v:33: the directive's line carries none of its arguments — IEEE 1800-202` | - | `-` | `out_of_scope_with_cause:v2005_profile_lane / deferred:v2005_profile_lane` |
 | `2017_only_pass_by_edition_clause` | `iverilog` | `ivtest/ivltests/br_gh782f.v` | `br_gh782f.v:3: the directive's line carries none of its arguments — IEEE 1800-2023 �` | - | `-` | `out_of_scope_with_cause:v2005_profile_lane / deferred:v2005_profile_lane` |
-| `2017_only_pass_by_edition_clause` | `opentitan` | `hw/dv/sv/cip_lib/cip_base_pkg.sv` | `cip_base_vseq__tl_errors.svh:8: the formal argument list continues on the next line �` | - | `chained:accepted_under_expansion` | `chained_must_accept / deferred:chained_only` |
+| `2017_only_pass_by_edition_clause` | `opentitan` | `hw/dv/sv/cip_lib/cip_base_pkg.sv` | `cip_base_vseq__tl_errors.svh:8: the formal argument list continues on the next line �` | - | `chained:accepted_under_expansion` | `chained_only / deferred:chained_only` |
 | `2017_only_pass_by_edition_clause` | `sv2v` | `test/core/dimensions.v` | `dimensions.v:13: the formal argument list continues on the next line — IEEE 1800-2023 §22.2: "Unless s` | - | `-` | `out_of_scope_with_cause:v2005_profile_lane / deferred:v2005_profile_lane` |
-| `2017_only_pass_by_edition_clause` | `verilator` | `test_regress/t/t_array_pattern_concat.v` | `t_array_pattern_concat.v:8: the formal argument list continues on the next line — IEEE 1800-2` | - | `corroborated` | `must_accept / divergence:explained_svpp_macro_use` |
-| `2017_only_pass_by_edition_clause` | `verilator` | `test_regress/t/t_property_until.v` | `t_property_until.v:8: the formal argument list continues on the next line — IEEE 1800-2023 §` | - | `corroborated` | `must_accept / divergence:explained_svpp_macro_use` |
+| `2017_only_pass_by_edition_clause` | `verilator` | `test_regress/t/t_array_pattern_concat.v` | `t_array_pattern_concat.v:8: the formal argument list continues on the next line — IEEE 1800-2` | - | `corroborated` | `out_of_scope_with_cause / deferred:svpp_owned` |
+| `2017_only_pass_by_edition_clause` | `verilator` | `test_regress/t/t_property_until.v` | `t_property_until.v:8: the formal argument list continues on the next line — IEEE 1800-2023 §` | - | `corroborated` | `out_of_scope_with_cause / deferred:svpp_owned` |
 | `2023_only_pass` | `friscv` | `rtl/friscv_alu.sv` | `friscv_alu.sv:195:43` | `assign _srli = (shamt == 5'd01) ? {01'b0, alu_rs1_val[XLEN-1:01]} :` | `chained:rejects_own_file` | `chained_must_accept / deferred:chained_only` |
 | `2023_only_pass` | `iverilog` | `ivtest/ivltests/begin_keywords_1800_2023.v` | `begin_keywords_1800_2023.v:3: this version_specifier is not one this edition's syntax l` | - | `must_reject:refused_engine` | `must_accept / match` |
 | `2023_only_pass` | `iverilog` | `ivtest/ivltests/event_array.v` | `event_array.v:23:19` | `#1 ->my_event[0];` | `-` | `out_of_scope_with_cause:v2005_profile_lane / deferred:v2005_profile_lane` |

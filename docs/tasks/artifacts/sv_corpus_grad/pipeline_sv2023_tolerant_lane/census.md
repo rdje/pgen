@@ -17,8 +17,8 @@ Both readings run the SAME rows — every `.sv` / `.svh` / `.v` file under `stim
 | sv_2023_tolerant pipeline results | `stimuli/sv/characterization/pipeline_results_sv2023_tolerant.tsv` | `aaaec7a340f28bc1bfba334aaf6d8abd135a656c70b5d6564de5d295511a0a7e` |
 | sv_2023_tolerant library pass dump | `stimuli/sv/characterization/pipeline_library_sv2023_tolerant.tsv` | `088846597d1b26011d0c548611a973f314a5b08e191fad88c2f5d72b0f9b4d6c` |
 | unit membership (both readings, byte-identical) | `stimuli/sv/characterization/pipeline_library_members_sv2023_tolerant.tsv` | `acac7a118b3cfe26a207b0d1bf64e5758093b730c825a75122d3c7fb1b6c3c6c` |
-| sv_2017 re-adjudication table | `stimuli/sv/characterization/pipeline_readjudication.tsv` | `b10dbffa64d1ac59d916755ebd811aaa7150ddde1501b85d0abe1734acb53384` |
-| sv_2023 answer key | `stimuli/sv/characterization/adjudication_manifest_sv2023.tsv` | `5140d532e67ada90d29283e18fdef83c79be605b7fb04d42851f3b219f7ec33c` |
+| sv_2017 re-adjudication table | `stimuli/sv/characterization/pipeline_readjudication.tsv` | `92f4f751323e21d10fb149647a1e48e905bae3654f3e3fc6a803bc234bcc5f85` |
+| sv_2023 answer key | `stimuli/sv/characterization/adjudication_manifest_sv2023.tsv` | `b5c6488e3ea462235f2697cc579a401457814506e747ebfb41a555a4abab7a0d` |
 
 The tolerant run's own parameters (its provenance sidecar): `timeout_s=600` `jobs=3` `files=16336`.
 
@@ -64,7 +64,7 @@ The stop is the REJECTING reading's own origin and the source line there; the 20
 |---|---|---|---|---|---|---|
 | `tolerant_only_pass` | `Surelog` | `tests/ForeachSquare/dut.sv` | `dut.sv:7:32` | `foreach(array[i][j])` | `must_reject:match_under_expansion` | `must_reject / match` |
 | `tolerant_only_pass` | `Surelog` | `tests/SynthForeach/dut.sv` | `dut.sv:4:31` | `foreach(data[i][j])` | `must_reject:match_under_expansion` | `must_reject / match` |
-| `tolerant_only_pass` | `opentitan` | `hw/dv/sv/cip_lib/cip_base_pkg.sv` | `cip_base_vseq__tl_errors.svh:8: the formal argument list continues on the next line �` | - | `chained:accepted_under_expansion` | `chained_must_accept / deferred:chained_only` |
+| `tolerant_only_pass` | `opentitan` | `hw/dv/sv/cip_lib/cip_base_pkg.sv` | `cip_base_vseq__tl_errors.svh:8: the formal argument list continues on the next line �` | - | `chained:accepted_under_expansion` | `chained_only / deferred:chained_only` |
 | `tolerant_only_pass` | `opentitan` | `hw/dv/sv/sec_cm/sec_cm_pkg.sv` | `sec_cm_base_if_proxy.sv:21:46` | `pure virtual task automatic inject_fault();` | `chained:hollow` | `chained_must_accept / deferred:chained_only` |
 | `tolerant_only_pass` | `opentitan` | `hw/dv/sv/tl_agent/tl_agent_pkg.sv` | `tl_seq_item.sv:190:18` | `extern function automatic logic [DataWidth-1:0] get_written_data();` | `chained:hollow` | `chained_must_accept / deferred:chained_only` |
 | `tolerant_only_pass` | `opentitan` | `hw/ip/adc_ctrl/dv/env/adc_ctrl_env_pkg.sv` | `adc_ctrl_env_var_filter_cfg.sv:64:1` | `solve max_val, min_val, apply_max_v before filter_cfg[channel][filter].min_v;` | `chained:hollow` | `chained_must_accept / deferred:chained_only` |
@@ -78,10 +78,10 @@ The stop is the REJECTING reading's own origin and the source line there; the 20
 | `tolerant_only_pass` | `opentitan` | `hw/vendor/lowrisc_ibex/dv/uvm/core_ibex/fcov/core_ibex_fcov_if.sv` | `core_ibex_fcov_if.sv:668:52` | `misaligned_insn_bus_err_cross: cross id_stage_i.instr_fetch_err_i,` | `chained:rejects_own_file` | `chained_must_accept / deferred:chained_only` |
 | `tolerant_only_pass` | `opentitan` | `hw/vendor/lowrisc_ibex/dv/uvm/core_ibex/fcov/core_ibex_pmp_fcov_if.sv` | `core_ibex_pmp_fcov_if.sv:478:79` | `cross pmp_region_priv_bits, pmp_region_priv_bits_wr, csr_pmp_mseccfg.rlb iff` | `chained:rejects_own_file` | `chained_must_accept / deferred:chained_only` |
 | `tolerant_only_pass` | `sv2v` | `test/core/dimensions.v` | `dimensions.v:13: the formal argument list continues on the next line — IEEE 1800-2023 §22.2: "Unless s` | - | `-` | `out_of_scope_with_cause:v2005_profile_lane / deferred:v2005_profile_lane` |
-| `tolerant_only_pass` | `verilator` | `test_regress/t/t_array_pattern_concat.v` | `t_array_pattern_concat.v:8: the formal argument list continues on the next line — IEEE 1800-2` | - | `corroborated` | `must_accept / divergence:explained_svpp_macro_use` |
+| `tolerant_only_pass` | `verilator` | `test_regress/t/t_array_pattern_concat.v` | `t_array_pattern_concat.v:8: the formal argument list continues on the next line — IEEE 1800-2` | - | `corroborated` | `out_of_scope_with_cause / deferred:svpp_owned` |
 | `tolerant_only_pass` | `verilator` | `test_regress/t/t_foreach_array.v` | `t_foreach_array.v:64:44` | `foreach (queue[i]) foreach (queue[i][j]) exp_count_que++;` | `must_reject:match_under_expansion` | `must_reject / match` |
 | `tolerant_only_pass` | `verilator` | `test_regress/t/t_foreach_nested.v` | `t_foreach_nested.v:14:31` | `foreach(this.foo.x[i][j])` | `must_reject:match_under_expansion` | `must_reject / match` |
-| `tolerant_only_pass` | `verilator` | `test_regress/t/t_property_until.v` | `t_property_until.v:8: the formal argument list continues on the next line — IEEE 1800-2023 §` | - | `corroborated` | `must_accept / divergence:explained_svpp_macro_use` |
+| `tolerant_only_pass` | `verilator` | `test_regress/t/t_property_until.v` | `t_property_until.v:8: the formal argument list continues on the next line — IEEE 1800-2023 §` | - | `corroborated` | `out_of_scope_with_cause / deferred:svpp_owned` |
 | `tolerant_only_pass` | `verilator` | `test_regress/t/t_randomize_array.v` | `t_randomize_array.v:51:36` | `foreach (unpacked_array[i][j]) begin` | `must_reject:match_under_expansion` | `out_of_scope_with_cause / deferred:svpp_owned` |
 | `tolerant_only_pass` | `verilator` | `test_regress/t/t_randomize_solve_before_foreach.v` | `t_randomize_solve_before_foreach.v:40:26` | `foreach (data[i]) {` | `must_reject:match_under_expansion` | `out_of_scope_with_cause / deferred:svpp_owned` |
 

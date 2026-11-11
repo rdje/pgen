@@ -6,28 +6,28 @@
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| sv manifest | `stimuli/sv/characterization/adjudication_manifest.tsv` | `abb165841cf83cf66c077e46b1817f52283d6d762786a153a135ba25fd825b2a` |
+| sv manifest | `stimuli/sv/characterization/adjudication_manifest.tsv` | `28e6ea9fccde00df7946a2e25771a90e2b120d0852da38e93f1199ab03fe9d21` |
 | v2005 manifest | `stimuli/sv/characterization/adjudication_manifest_v2005.tsv` | `e6eef5b48a81b6a36ce80da012d27e8b8afbc683ce454682331eabe8a24b680c` |
 
 ## The headline
 
-- **ADJUDICATED: 7,733 rows (47.3 %)**
+- **ADJUDICATED: 7,734 rows (47.3 %)**
 - **ROUTED: 2,943 rows (18.0 %)**
-- **NO VERDICT: 5,660 rows (34.6 %)**
+- **NO VERDICT: 5,659 rows (34.6 %)**
 
 ## Every class, bucketed
 
 | bucket | adjudication class | rows | % | why |
 |---|---|---:|---:|---|
-| ADJUDICATED | `match` | 6,313 | 38.6 % | expected and observed agree - the row testifies FOR the parser |
+| ADJUDICATED | `match` | 6,315 | 38.7 % | expected and observed agree - the row testifies FOR the parser |
 | ADJUDICATED | `divergence:explained_svpp_macro_use` | 1,029 | 6.3 % | parse stops on a macro use - positionally gated since .12a |
 | ADJUDICATED | `divergence:explained_svpp_conditional` | 196 | 1.2 % | parse stops on a conditional - positionally gated since .12a |
 | ADJUDICATED | `divergence:explained_svpp_include` | 133 | 0.8 % | parse stops on an `include - positionally gated since .12a |
 | ADJUDICATED | `divergence:explained_store_gate` | 54 | 0.3 % | the sound store gate refuses a provably-undeclared type identifier (SV-PARSE-STRICT boundary); proven per row: the file parses once the demanded name is declared (.13w) |
 | ADJUDICATED | `divergence:explained_svpp_keywords_region` | 4 | 0.0 % | parse stops ON a word a begin_keywords region unreserves - IEEE 1800-2017 §22.14, applied by the expansion stage (SVPP-EXPANSION.8); token-exact tell (SV-CORPUS-GRAD.18) |
-| ADJUDICATED | `divergence:explained_svpp_protected_envelope` | 4 | 0.0 % | IEEE 1800-2017 §34 encrypted envelope - not source text yet |
+| ADJUDICATED | `divergence:explained_svpp_protected_envelope` | 3 | 0.0 % | IEEE 1800-2017 §34 encrypted envelope - not source text yet |
 | ROUTED | `deferred:v2005_profile_lane` | 2,943 | 18.0 % | adjudicated in adjudication_manifest_v2005.tsv, not lost |
-| NO VERDICT | `deferred:chained_only` | 4,729 | 28.9 % | multi-file design: needs `include/`define chaining to parse honestly - the MOST realistic RTL in the corpus, contributing nothing to the claim |
+| NO VERDICT | `deferred:chained_only` | 4,728 | 28.9 % | multi-file design: needs `include/`define chaining to parse honestly - the MOST realistic RTL in the corpus, contributing nothing to the claim |
 | NO VERDICT | `deferred:not_source_text` | 350 | 2.1 % | the file is not SystemVerilog source text at all (a $readmemh memory image, a bare string literal, a tool command line) - it testifies to nothing about the parser; a CORPUS-COMPOSITION fact, stated per row (SV-CORPUS-GRAD.13c.1) |
 | NO VERDICT | `deferred:svpp_owned` | 247 | 1.5 % | conformance owned by the preprocessor lane, by design |
 | NO VERDICT | `deferred:no_unit` | 205 | 1.3 % | an OpenTitan file the suite's own compile declarations compile NOWHERE - a template copy under hw/ip_templates/ (only `.core.tpl` templates, rendered elsewhere) or an include file a core lists that nothing includes - so the design convention's must-accept has no subject; a CORPUS-COMPOSITION fact, derived per row from the tree (SV-CORPUS-GRAD.59) |
@@ -41,7 +41,7 @@
 - **1,170 corroborated** — the parse stops *on* the preprocessor construct. The label is positively verified.
 - **263 undecidable by position** — the label is neither corroborated nor refuted; only running an expander settles them (`.12b`).
 
-⇒ Rows contributing nothing to the confidence claim, counting these: **5,923 (36.3 %)**.
+⇒ Rows contributing nothing to the confidence claim, counting these: **5,922 (36.3 %)**.
 
 ## `NO VERDICT`, by suite — where the silence actually is
 
@@ -51,7 +51,7 @@
 | friscv | `deferred:not_source_text` | 346 |
 | black-parrot | `deferred:chained_only` | 205 |
 | opentitan | `deferred:no_unit` | 205 |
-| Surelog | `deferred:chained_only` | 196 |
+| Surelog | `deferred:chained_only` | 195 |
 | uvm-core | `deferred:chained_only` | 174 |
 | verilator | `deferred:svpp_owned` | 113 |
 | Cores-VeeR-EL2 | `deferred:chained_only` | 102 |
@@ -80,19 +80,19 @@
 
 - **ONE-SIDED POSITIVE — 1,465 rows (9.0 % of the corpus)**: the parse consumed the WHOLE file standalone. ⇒ no *rejects-valid* defect hides behind these rows. ⛔ It says **nothing** about accepts-invalid, and it is **not** a verdict — there is still no expectation to compare against.
   - 1,331 are compilation-unit-shaped; ⚠️ **134 are FRAGMENT-shaped** (`.svh` include payload / excerpt-mode fixture), where accepting is not testimony FOR the parser at all — a fragment is not a legal standalone unit, so the accept may itself BE the over-acceptance.
-- ⛔ **DARK — 3,640 rows (22.3 % of the corpus)**: the parse failed and the deferral is why nobody looked. **This — not the headline 38.7 % — is the population a disposition has to burn down.**
+- ⛔ **DARK — 3,639 rows (22.3 % of the corpus)**: the parse failed and the deferral is why nobody looked. **This — not the headline 38.7 % — is the population a disposition has to burn down.**
 - **NOT SOURCE TEXT — 350 rows (2.1 % of the corpus)** (SV-CORPUS-GRAD.13c.1): the file is a `$readmemh` memory image, a bare string literal or a tool command line, decided from its BYTES by the adjudicator. It never was a parse input, so it is neither testimony nor DARK — it stays in the denominator as a stated fact about the corpus's composition, and the class is PERMANENT and bounded below. ⛔ Before `.13c.1` these rows were counted as DARK `chained_only`, a defect worklist no chaining could ever burn down.
 
 | class | rows | one-sided (unit) | ⚠️ one-sided (fragment) | DARK | not source |
 |---|---:|---:|---:|---:|---:|
-| `deferred:chained_only` | 4,729 | 1,199 | 134 | 3,396 | 0 |
+| `deferred:chained_only` | 4,728 | 1,199 | 134 | 3,395 | 0 |
 | `deferred:not_source_text` | 350 | 0 | 0 | 0 | 350 |
 | `deferred:svpp_owned` | 247 | 107 | 0 | 140 | 0 |
 | `deferred:no_unit` | 205 | 0 | 0 | 0 | 0 |
 | `deferred:impl_varying` | 90 | 6 | 0 | 84 | 0 |
 | `deferred:verilog_ams_lane` | 25 | 5 | 0 | 20 | 0 |
 | `deferred:ni_unimplemented` | 14 | 14 | 0 | 0 | 0 |
-| **TOTAL** | **5,455** | **1,331** | **134** | **3,640** | **350** |
+| **TOTAL** | **5,454** | **1,331** | **134** | **3,639** | **350** |
 
 ## Permanent deferrals — by construction, and BOUNDED (SV-CORPUS-GRAD.13f)
 
@@ -112,11 +112,11 @@ A permanent deferral is a CLAIM: no future work on the parser, the answer key or
 
 ## The DARK half — can the row's own deferral reason even REACH the failure?
 
-A file containing no `` ` `` byte anywhere cannot be altered by macro expansion, conditional resolution or `` `include `` inlining: the preprocessed text is byte-identical to the raw text, so the parse fails identically after chaining. Measured over all 3,640 DARK rows (path oracle: the tracked corpus results file; every manifest row resolved to exactly one results row, 16,336/16,336, with agreeing outcomes — the census aborts otherwise).
+A file containing no `` ` `` byte anywhere cannot be altered by macro expansion, conditional resolution or `` `include `` inlining: the preprocessed text is byte-identical to the raw text, so the parse fails identically after chaining. Measured over all 3,639 DARK rows (path oracle: the tracked corpus results file; every manifest row resolved to exactly one results row, 16,336/16,336, with agreeing outcomes — the census aborts otherwise).
 
 | class | DARK rows | of which NO `` ` `` anywhere | what that means |
 |---|---:|---:|---|
-| `deferred:chained_only` | 3,396 | 49 | ⭐ **REFUTES the TEXTUAL half of the deferral** — no chaining can alter one byte of these files, so the parse fails identically expanded. What remains is the cross-file FACT channel (a `type_name` a sibling file declares), which is narrower, is not expansion, and is separately testable → `.13c` |
+| `deferred:chained_only` | 3,395 | 49 | ⭐ **REFUTES the TEXTUAL half of the deferral** — no chaining can alter one byte of these files, so the parse fails identically expanded. What remains is the cross-file FACT channel (a `type_name` a sibling file declares), which is narrower, is not expansion, and is separately testable → `.13c` |
 | `deferred:not_source_text` | 0 | 0 | ⛔ **NOT MEASURED, and saying so is the point** — the census asks whether expansion could alter a failing PARSE of source text; these rows are not source text, so there is no parse for a directive to reach. They are excluded from DARK by construction (`.13c.1`) and appear here only so the class table is total |
 | `deferred:svpp_owned` | 140 | 10 | ⛔ refutes NOTHING — read them: verible excerpt-mode fragments and verilator `t_preproc_*_bad` EOF/string cases. Preprocessor relevance is the test's PURPOSE, not a directive in its text |
 | `deferred:no_unit` | 0 | 0 | ⛔ **NOT MEASURED, and saying so is the point** — expansion could alter these parses, but no unit of the suite compiles the file (SV-CORPUS-GRAD.59: a template copy rendered elsewhere, an include file nothing includes), so there is no unit for chaining to read it through and no expectation to refute. Excluded from DARK by construction and listed only so the class table is total |
@@ -202,7 +202,6 @@ A file containing no `` ` `` byte anywhere cannot be altered by macro expansion,
 | `deferred:chained_only` | 1 | Surelog: multi-file test unit (2 sources); golden log UnitPython.log completes with no [SNT:]/[FTL:] and the driver names this … |
 | `deferred:chained_only` | 1 | Surelog: multi-file test unit (3 sources); golden log NonSynthUnusedMod.log completes with no [SNT:]/[FTL:] and the driver name… |
 | `deferred:chained_only` | 1 | Surelog: multi-file test unit (3 sources); golden log OneNet.log completes with no [SNT:]/[FTL:] and the driver names this file… |
-| `deferred:chained_only` | 1 | Surelog: multi-file test unit (3 sources); golden log PragmaProtect.log completes with no [SNT:]/[FTL:] and the driver names th… |
 | `deferred:chained_only` | 1 | Surelog: multi-file test unit (4 sources); golden log OldLibrary.log completes with no [SNT:]/[FTL:] and the driver names this … |
 | `deferred:chained_only` | 1 | Surelog: multi-file test unit (4 sources); golden log SimpleClass.log completes with no [SNT:]/[FTL:] and the driver names this… |
 | `deferred:chained_only` | 1 | Surelog: multi-file test unit (5 sources); golden log DashYTest.log completes with no [SNT:]/[FTL:] and the driver names this f… |
@@ -360,13 +359,13 @@ A file containing no `` ` `` byte anywhere cannot be altered by macro expansion,
 
 ## Under the PIPELINE — the same rows re-read through preprocess→parse (SVPP-EXPANSION.6c.1)
 
-> Input: `stimuli/sv/characterization/pipeline_readjudication.tsv` (`b10dbffa64d1ac59d916755ebd811aaa7150ddde1501b85d0abe1734acb53384`) — the re-adjudication table (`stimuli/sv/pipeline_readjudication.py`, held current by PIPELINE-LANE-CURRENCY). A row the pipeline re-read takes its verdict from there; every other row keeps its raw bucket. ⛔ Expected verdicts still come from the spec and the suite convention: a chained-only row testifies only in a DESIGN corpus, and a `parser_question` row is a defect CANDIDATE on the bar until the corpus tree rules it.
+> Input: `stimuli/sv/characterization/pipeline_readjudication.tsv` (`92f4f751323e21d10fb149647a1e48e905bae3654f3e3fc6a803bc234bcc5f85`) — the re-adjudication table (`stimuli/sv/pipeline_readjudication.py`, held current by PIPELINE-LANE-CURRENCY). A row the pipeline re-read takes its verdict from there; every other row keeps its raw bucket. ⛔ Expected verdicts still come from the spec and the suite convention: a chained-only row testifies only in a DESIGN corpus, and a `parser_question` row is a defect CANDIDATE on the bar until the corpus tree rules it.
 
-**Live verdict-coverage tuple under the pipeline — `adjudicated/routed/no-verdict/dark/axis-2-bar` = `11584/2943/1809/1100/0`** (raw: `7733/2943/5660/3640/0`).
+**Live verdict-coverage tuple under the pipeline — `adjudicated/routed/no-verdict/dark/axis-2-bar` = `11586/2943/1807/1098/0`** (raw: `7734/2943/5659/3639/0`).
 
-- **ADJUDICATED: 11,584 rows (70.9 %)** (raw 7,733, +3,851)
+- **ADJUDICATED: 11,586 rows (70.9 %)** (raw 7,734, +3,852)
 - **ROUTED: 2,943 rows (18.0 %)** (raw 2,943, +0)
-- **NO VERDICT: 1,809 rows (11.1 %)** (raw 5,660, -3,851)
+- **NO VERDICT: 1,807 rows (11.1 %)** (raw 5,659, -3,852)
 
 | bucket | class under the pipeline | rows | % | why |
 |---|---|---:|---:|---|
@@ -375,7 +374,7 @@ A file containing no `` ` `` byte anywhere cannot be altered by macro expansion,
 | ADJUDICATED | `pipeline:must_reject:match_under_expansion` | 437 | 2.7 % | a row the key expects rejected IS rejected in its own text under the pipeline — the raw lane could not reach the construct |
 | ADJUDICATED | `pipeline:svpp_owned:corroborated` | 94 | 0.6 % | a svpp-owned row whose own header says must_accept (sv-tests :type: preprocessing, no :should_fail_because:) PASSES under the pipeline — the preprocessor lane answering the question the raw key deferred to it by design (SVPP-EXPANSION.6c.3) |
 | ADJUDICATED | `divergence:explained_store_gate` | 54 | 0.3 % | the sound store gate refuses a provably-undeclared type identifier (SV-PARSE-STRICT boundary); proven per row: the file parses once the demanded name is declared (.13w) |
-| ADJUDICATED | `pipeline:must_reject:refused_engine` | 52 | 0.3 % | a must-reject row the PREPROCESSOR refuses by a rule of its own (E_SVPP_* / an invalid directive, each naming its clause) — the rejection the key expects, at the expansion stage (SVPP-EXPANSION.6c.3) |
+| ADJUDICATED | `pipeline:must_reject:refused_engine` | 54 | 0.3 % | a must-reject row the PREPROCESSOR refuses by a rule of its own (E_SVPP_* / an invalid directive, each naming its clause) — the rejection the key expects, at the expansion stage (SVPP-EXPANSION.6c.3) |
 | ADJUDICATED | `pipeline:chained:explained_store_gate` | 6 | 0.0 % | the sound store gate's refusal UNDER THE PIPELINE (SV-CORPUS-GRAD.57b): a must-accept-as-part-of-its-unit row, no alterable directive before the failure, the demanded type name declared nowhere in its unit (nowhere in the suite, or — `.57c` — only in files outside the row's own unit), proven to parse once declared by the dark worklist's search, `.13w`'s soundness holding — explained, never a pass |
 | ROUTED | `deferred:v2005_profile_lane` | 2,943 | 18.0 % | adjudicated in adjudication_manifest_v2005.tsv, not lost |
 | NO VERDICT | `pipeline:chained:refused_context` | 363 | 2.2 % | an include the derived context cannot supply |
@@ -387,12 +386,12 @@ A file containing no `` ` `` byte anywhere cannot be altered by macro expansion,
 | NO VERDICT | `pipeline:svpp_owned:refused_engine` | 28 | 0.2 % | conformance owned by the preprocessor lane |
 | NO VERDICT | `deferred:verilog_ams_lane` | 25 | 0.2 % | Verilog-AMS, a different language family |
 | NO VERDICT | `pipeline:refused_context` | 22 | 0.1 % | the preprocessor could not supply an include the derived context lacks |
-| NO VERDICT | `pipeline:chained:refused_engine` | 16 | 0.1 % | refused by the preprocessor |
+| NO VERDICT | `pipeline:chained:refused_engine` | 15 | 0.1 % | refused by the preprocessor |
 | NO VERDICT | `pipeline:chained:hollow` | 14 | 0.1 % | the rejection lands in an included file |
 | NO VERDICT | `deferred:ni_unimplemented` | 14 | 0.1 % | upstream marks the construct not-implemented |
 | NO VERDICT | `pipeline:must_reject:refused_context` | 12 | 0.1 % | refused for a context gap |
-| NO VERDICT | `pipeline:refused_engine` | 7 | 0.0 % | the preprocessor refused the row (E_SVPP_* / a malformed directive) |
 | NO VERDICT | `pipeline:svpp_owned:rejects_own_file` | 7 | 0.0 % | conformance owned by the preprocessor lane; rejected |
+| NO VERDICT | `pipeline:refused_engine` | 6 | 0.0 % | the preprocessor refused the row (E_SVPP_* / a malformed directive) |
 | NO VERDICT | `pipeline:svpp_owned:refused_context` | 6 | 0.0 % | conformance owned by the preprocessor lane |
 | NO VERDICT | `pipeline:refuted:vendor_identity_branch` | 5 | 0.0 % | the file's portable branch is the vendor's own `` `error `` stub behind its identity macro — a fact about the row's context |
 | NO VERDICT | `pipeline:svpp_owned:preprocess_only_output` | 5 | 0.0 % | a verilator -E test the preprocessor expanded as its driver asks; the expanded text is compared, not parsed, so its parse rejection is no claim either way (.6c.4) |

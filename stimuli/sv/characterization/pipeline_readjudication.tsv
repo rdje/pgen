@@ -233,7 +233,7 @@ Surelog	tests/PoundParam/dut.v	deferred:svpp_owned	pinned, raw lane demoted	fail
 Surelog	tests/PpLppdr/dut.sv	divergence:explained_svpp_macro_use	IN-WINDOW	pass	-		-	corroborated	
 Surelog	tests/PragmaProtect/pp.top.sv	deferred:chained_only	ONE-SIDED (raw pass)	pass	-		-	chained:accepted_under_expansion	
 Surelog	tests/PragmaProtect/svpp_all/top.sv	deferred:chained_only	ONE-SIDED (raw pass)	pass	-		-	chained:accepted_under_expansion	
-Surelog	tests/PragmaProtect/top.sv	deferred:chained_only	IN-WINDOW	pp_fail	engine		-	chained:refused_engine	invalid `pragma directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/Surelog/tests/PragmaProtect/top.sv:87: IEEE 1800-2017 / 1800-2023 §22.11 Syntax 22-8, IEEE 1364-2005 §19.10 Syntax 19-
+Surelog	tests/PragmaProtect/top.sv	match	match	pp_fail	engine		-	must_reject:refused_engine	invalid `pragma directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/Surelog/tests/PragmaProtect/top.sv:87: IEEE 1800-2017 / 1800-2023 §22.11 Syntax 22-8, IEEE 1364-2005 §19.10 Syntax 19-
 Surelog	tests/PreProcDefine/dut.sv	divergence:explained_svpp_macro_use	STUCK-ON-SVPP-TOKEN	pass	-		-	corroborated	
 Surelog	tests/PreProcMacro/dut.sv	deferred:svpp_owned	-	pass	-		-	svpp_owned:accepted_under_expansion	
 Surelog	tests/PreProcMacroFunc/dut.sv	divergence:explained_svpp_macro_use	IN-WINDOW	pp_fail	engine		-	refused_engine	`endif without matching `ifdef/`ifndef at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/Surelog/tests/PreProcMacroFunc/dut.sv:7 — IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5; IEEE 1364-2005 �
@@ -6021,7 +6021,7 @@ verilator	test_regress/t/t_lint_notredop_bad.v	match	match	fail	own file		other	
 verilator	test_regress/t/t_lint_paramnodefault.v	match	match	fail	own file		other	must_reject:match_under_expansion	stimuli/sv/subs/verilator/test_regress/t/t_lint_paramnodefault.v:8:18
 verilator	test_regress/t/t_lint_pkg_colon_bad.v	match	match	fail	own file		a `::`-scoped name	must_reject:match_under_expansion	stimuli/sv/subs/verilator/test_regress/t/t_lint_pkg_colon_bad.v:8:14
 verilator	test_regress/t/t_lint_pragma_protected.v	divergence:explained_svpp_protected_envelope	IN-WINDOW	pass	-		-	corroborated	
-verilator	test_regress/t/t_lint_pragma_protected_bad.v	divergence:explained_svpp_protected_envelope	IN-WINDOW	pp_fail	engine		-	refused_engine	invalid `pragma directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/verilator/test_regress/t/t_lint_pragma_protected_bad.v:96: IEEE 1800-2017 / 1800-2023 §22.11 Syntax 22-8, IEEE 1364-200
+verilator	test_regress/t/t_lint_pragma_protected_bad.v	match	match	pp_fail	engine		-	must_reject:refused_engine	invalid `pragma directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/verilator/test_regress/t/t_lint_pragma_protected_bad.v:96: IEEE 1800-2017 / 1800-2023 §22.11 Syntax 22-8, IEEE 1364-200
 verilator	test_regress/t/t_lint_unused.v	divergence:explained_svpp_macro_use	STUCK-ON-SVPP-TOKEN	pass	-		-	corroborated	
 verilator	test_regress/t/t_lint_vcmarker_bad.v	match	match	fail	own file		other	must_reject:match_under_expansion	stimuli/sv/subs/verilator/test_regress/t/t_lint_vcmarker_bad.v:7:10
 verilator	test_regress/t/t_lint_warn_line_bad.v	divergence:explained_svpp_macro_use	not-in-audit	pass	-		-	corroborated	

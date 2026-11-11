@@ -2807,6 +2807,39 @@ VERILATOR_PINNED = {
         "pinned .3.52: line 21 `->b.get_event();` - a method CALL as an event trigger target. IEEE 1800-2017 A.6.5 event_trigger ::= -> hierarchical_event_identifier ; | ->> [ delay_or_event_control ] hierarchical_event_identifier ; (docs/systemverilog/2017/md/section-41-data-read-api.md:2191-2194) with A.9.3 hierarchical_identifier (docs/systemverilog/2017/md/section-41-data-read-api.md:3361) - no call; IEEE 1800-2023 the same with a trailing nonrange_select (docs/systemverilog/2023/md/section-Annex_A-normative-formal-syntax.md:2189-2192), still no call. REJECTS at furthest_position=427 on sv_2017 and sv_2023 (the `(`). Controls (rust/target/s352/rep, release probe 1.0.223 a2ca4c477d54c216…): `->b.e;` ACCEPTS on the SV profiles. Pins invalid_event_trigger_on_method_call.sv / control_event_trigger_hierarchical.sv. Verilator's driver expects success; the target is a hierarchical event identifier"),
 }
 
+# ---- SVPP-EXPANSION.9.3(d), the reader switch's key rows (PGEN-SV-CORPUS-GRAD-0502) ---------------------------
+# The pipeline's default reader is the preprocessor grammar's own parser since PGEN-SVPP-EXPANSION-0075, and it
+# refuses this file at a line its own golden calls an error. The key had read the driver's fails=True as lint
+# verdicts after a clean parse (.6b.4); line 96 is not derivable in any edition.
+VERILATOR_PINNED["test_regress/t/t_lint_pragma_protected_bad.v"] = ("must_reject",
+    "pinned SVPP-EXPANSION.9.3(d): line 96 is a bare `pragma, with no pragma_name (the file's own comment on line 95: "
+    "'Should trigger missing pragma warning'). IEEE 1800-2017 22.11 Syntax 22-8 "
+    "(docs/systemverilog/2017/md/section-22-compiler-directives.md:737,739), IEEE 1800-2023 22.11 "
+    "(docs/systemverilog/2023/md/section-22-compiler-directives.md:815,817) and IEEE 1364-2005 19.10 Syntax 19-9 "
+    "(docs/verilog/2005/md/section-19-compiler-directives.md:665,667): `pragma pragma_name [ pragma_expression "
+    "{ , pragma_expression } ], pragma_name ::= simple_identifier - the name is not optional in any edition. The "
+    "suite agrees: the driver is test.lint(fails=True) and its golden names this line, '%Error-BADSTDPRAGMA: "
+    "t/t_lint_pragma_protected_bad.v:96:1: `pragma is missing a pragma_expression.' The key had read every line of "
+    "that golden as a lint verdict after a clean parse (.6b.4); this one is the standard's own syntax. The "
+    "preprocessor refuses the line under every profile since the default reader's switch (movers table class "
+    "pragma_no_name / pragma_one_line_2023)")
+
+# The same directive in a Surelog unit: both readers refuse this file, and the tree refuses it at the line below
+# (the stage stopped earlier, on the undefined name `protected of line 52). The key had the suite's golden log as
+# testimony that the unit parses; the line has no derivation.
+EXTRA_PINNED[("Surelog", "tests/PragmaProtect/top.sv")] = ("must_reject",
+    "pinned SVPP-EXPANSION.9.3(d): line 87 `pragma protect key_block encoding = (enctype = \"base64\")` puts two "
+    "pragma_expressions side by side with no comma. IEEE 1800-2017 22.11 Syntax 22-8 "
+    "(docs/systemverilog/2017/md/section-22-compiler-directives.md:737), IEEE 1800-2023 22.11 "
+    "(docs/systemverilog/2023/md/section-22-compiler-directives.md:815) and IEEE 1364-2005 19.10 Syntax 19-9 "
+    "(docs/verilog/2005/md/section-19-compiler-directives.md:665): `pragma pragma_name [ pragma_expression "
+    "{ , pragma_expression } ] - the expressions are separated by commas, as on the file's own line 86. Reproducer "
+    "on the release probe: the line with a comma after key_block is ACCEPTED and the line as written REFUSED, under "
+    "sv_2017. The preprocessor's corpus census rules the file refused_by_clause "
+    "(docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/residual_dispositions.tsv). Spec outranks the Surelog "
+    "golden log PragmaProtect.log, which completes and records what Surelog tolerates (SV-CORPUS-GRAD.57 had read "
+    "it as testimony that the unit parses)")
+
 
 class VerilatorIndex:
     """Answer key from t/*.py driver conventions + t/*.out goldens."""
@@ -7891,6 +7924,48 @@ SV2023_KEY_OVERRIDES[("verilator", "test_regress/t/t_param_type_fwd_bad.v")] = (
 SV2023_KEY_OVERRIDES[("verilator", "test_regress/t/t_param_type_fwd.v")] = (
     "must_reject",
     f"sv_2023 lane (.3.37, CORRECTING .14b): line 20 `parameter type enum E_t;` in a module body - the forward type IS 1800-2023 syntax ({_TP23}) but the default is omitted outside a parameter_port_list, which IEEE 1800-2023 Annex A footnote 22 (docs/systemverilog/2023/md/section-Annex_A-normative-formal-syntax.md:3483-3484, the twin of 2017's footnote 18): the data_type may be omitted from a type_assignment ONLY within a parameter_port_list forbids. REJECTS under sv_2023 on 1.0.211 (the .14a census).")
+# ---- SVPP-EXPANSION.9.3(d), the reader switch's key rows under 1800-2023 (PGEN-SV-CORPUS-GRAD-0502) -------------
+# IEEE 1800-2023 22.2 puts a compiler directive on one line unless its own clause says otherwise; 1800-2017 has no
+# such sentence. The preprocessor grammar has applied it under sv_2023 since svpp release 1.0.10, and the pipeline
+# reads through that grammar by default since PGEN-SVPP-EXPANSION-0075. A row whose OWN text breaks the rule is
+# must_reject here and stays must_accept on the 2017 lane. A row that only INCLUDES such a file is chained_only:
+# the raw lane cannot see into an include, and the suite's testimony that the unit compiles is its tools', which
+# read the older form.
+_S22 = "docs/systemverilog/2023/md/section-22-compiler-directives.md"
+_ONE_LINE_23 = (f'IEEE 1800-2023 22.2 "Unless specified below as supporting multiple lines, compiler directives shall be '
+                f'all on one line" ({_S22}:89)')
+_DEFINE_23 = (f'22.5.1 lets the macro TEXT alone continue, "the newline character shall be immediately preceded by a '
+              f'backslash" ({_S22}:172-173)')
+SV2023_KEY_OVERRIDES[("iverilog", "ivtest/ivltests/br_gh782b.v")] = (
+    "must_reject",
+    f"sv_2023 lane (SVPP-EXPANSION.9.3(d)): line 1 is `timescale with comments and none of its arguments, which follow "
+    f"on lines 2 to 6 - {_ONE_LINE_23}; 22.7 ({_S22}:660) specifies no multiple-line form. REFUSED at the preprocessor "
+    "under sv_2023 and sv_2023_tolerant (movers table class timescale_one_line_2023; not among the tolerated "
+    "spellings); must_accept on the 2017 lane, whose edition has no such sentence.")
+for _one_line_row in ("test_regress/t/t_array_pattern_concat.v", "test_regress/t/t_property_until.v"):
+    SV2023_KEY_OVERRIDES[("verilator", _one_line_row)] = (
+        "must_reject",
+        f"sv_2023 lane (SVPP-EXPANSION.9.3(d)): lines 8-9, `define checkh(gotv, <newline> expv) ... - the formal "
+        f"argument list continues on the next line with no backslash - {_ONE_LINE_23}; {_DEFINE_23}. REFUSED at the "
+        "preprocessor under sv_2023 (movers table class define_formal_list_one_line_2023); admitted under "
+        "sv_2023_tolerant alone, as the family's sixth tolerated spelling (svpp release 1.0.10); must_accept on the "
+        "2017 lane, whose edition has no such sentence.")
+SV2023_KEY_OVERRIDES[("opentitan", "hw/dv/sv/cip_lib/seq_lib/cip_base_vseq__tl_errors.svh")] = (
+    "must_reject",
+    f"sv_2023 lane (SVPP-EXPANSION.9.3(d)): lines 8-10, `define create_tl_access_error_case(task_name_, with_c_, "
+    f"<newline> seq_t_ = ..., <newline> seqr_t) - the formal argument list continues over two newlines with no "
+    f"backslash - {_ONE_LINE_23}; {_DEFINE_23}. REFUSED at the preprocessor under sv_2023; admitted under "
+    "sv_2023_tolerant alone (the sixth tolerated spelling). The design convention's testimony that the unit compiles "
+    "is its tools', which read the 1800-2017 form; chained_must_accept on the 2017 lane.")
+for _one_line_row in ("hw/dv/sv/cip_lib/cip_base_pkg.sv", "hw/dv/sv/cip_lib/seq_lib/cip_base_vseq.sv",
+             "hw/dv/sv/cip_lib/seq_lib/cip_seq_list.sv"):
+    SV2023_KEY_OVERRIDES[("opentitan", _one_line_row)] = (
+        "chained_only",
+        "sv_2023 lane (SVPP-EXPANSION.9.3(d)): this file's unit includes "
+        "hw/dv/sv/cip_lib/seq_lib/cip_base_vseq__tl_errors.svh, whose `define at lines 8-10 breaks the one-line rule "
+        f"of {_ONE_LINE_23} (that row is must_reject here). The file's own text is not judged by the clause and the "
+        "raw lane cannot see into an include, so the row is adjudicable only with chaining and carries no "
+        "must-accept claim under this edition; chained_must_accept on the 2017 lane.")
 REREAD_OWED = "its 1800-2023 re-read is owed (.14b.3)"
 PARITY_TSV = Path(__file__).resolve().parent.parent.parent / "docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/parity.tsv"
 _PARITY = None

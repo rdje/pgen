@@ -5,7 +5,7 @@ Input: `results.tsv` (16336 rows); generator: `stimuli/sv/adjudicate_external_co
 | suite | rows | match | UNEXPLAINED div | explained div | deferred |
 |---|---|---|---|---|---|
 | Cores-VeeR-EL2 | 102 | 0 | 0 | 0 | 102 |
-| Surelog | 828 | 586 | 0 | 43 | 199 |
+| Surelog | 828 | 587 | 0 | 43 | 198 |
 | black-parrot | 205 | 0 | 0 | 0 | 205 |
 | friscv | 441 | 0 | 0 | 0 | 441 |
 | ispras-sv-tests | 1266 | 802 | 0 | 17 | 447 |
@@ -17,14 +17,14 @@ Input: `results.tsv` (16336 rows); generator: `stimuli/sv/adjudicate_external_co
 | sv2v | 953 | 500 | 0 | 80 | 373 |
 | uvm-core | 174 | 0 | 0 | 0 | 174 |
 | verible | 152 | 120 | 0 | 8 | 24 |
-| verilator | 3263 | 2157 | 0 | 911 | 195 |
-| **total** | **16336** | **6313** | **0** | **1420** | **8603** |
+| verilator | 3263 | 2158 | 0 | 910 | 195 |
+| **total** | **16336** | **6315** | **0** | **1419** | **8602** |
 
 ## Verdict-class detail
 
 | class | count |
 |---|---|
-| deferred:chained_only | 4729 |
+| deferred:chained_only | 4728 |
 | deferred:impl_varying | 90 |
 | deferred:ni_unimplemented | 14 |
 | deferred:no_unit | 205 |
@@ -37,8 +37,8 @@ Input: `results.tsv` (16336 rows); generator: `stimuli/sv/adjudicate_external_co
 | divergence:explained_svpp_include | 133 |
 | divergence:explained_svpp_keywords_region | 4 |
 | divergence:explained_svpp_macro_use | 1029 |
-| divergence:explained_svpp_protected_envelope | 4 |
-| match | 6313 |
+| divergence:explained_svpp_protected_envelope | 3 |
+| match | 6315 |
 
 **The graduation burn-down baseline = the UNEXPLAINED divergence count** (**0**: rejects-valid 0, accepts-invalid 0). Explained divergences are svpp/chaining/timeout-owned or store-gate-owned (`.13w`: the row parses once its undeclared type is declared) with named causes; deferred rows adjudicate in their owning lanes (leaf .4 chaining, SVPP lane).
 

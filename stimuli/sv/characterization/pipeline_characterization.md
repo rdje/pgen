@@ -29,7 +29,7 @@ Suites covered by the pipeline dump: **Cores-VeeR-EL2, Surelog, black-parrot, fr
 | pipeline results (output) | `stimuli/sv/characterization/pipeline_results.tsv` | `1213d5281e55415f243cd5d1f157c0c88fe4189c57f79c2c34f9ae11e6586a2d` |
 | raw results (input) | `stimuli/sv/characterization/results.tsv` | `fec95e7aafee542958110601e65367085c1c750c2fabb3f83b50047d5abdc67f` |
 
-Measured at `HEAD` = `fd310ec63+dirty`; the parse binary is a **release** build (the label above is the identity-carriers doctrine's, which treats the shared probe's digest as provenance, not staleness).
+Measured at `HEAD` = `85e210c1b+dirty`; the parse binary is a **release** build (the label above is the identity-carriers doctrine's, which treats the shared probe's digest as provenance, not staleness).
 
 ## Per suite — raw lane vs pipeline lane
 
@@ -147,8 +147,8 @@ Measured at `HEAD` = `fd310ec63+dirty`; the parse binary is a **release** build 
 
 | adjudication class | rows | pipeline pass | pipeline fail | pp_fail | timeout | crash |
 |---|---:|---:|---:|---:|---:|---:|
-| `match` | 6313 | 5928 | 358 | 27 | 0 | 0 |
-| `deferred:chained_only` | 4729 | 2314 | 2036 | 379 | 0 | 0 |
+| `match` | 6315 | 5928 | 358 | 29 | 0 | 0 |
+| `deferred:chained_only` | 4728 | 2314 | 2036 | 378 | 0 | 0 |
 | `deferred:v2005_profile_lane` | 2943 | 2857 | 71 | 15 | 0 | 0 |
 | `divergence:explained_svpp_macro_use` | 1029 | 1004 | 4 | 21 | 0 | 0 |
 | `deferred:not_source_text` | 350 | 0 | 350 | 0 | 0 | 0 |
@@ -161,7 +161,7 @@ Measured at `HEAD` = `fd310ec63+dirty`; the parse binary is a **release** build 
 | `deferred:verilog_ams_lane` | 25 | 6 | 13 | 6 | 0 | 0 |
 | `deferred:ni_unimplemented` | 14 | 14 | 0 | 0 | 0 | 0 |
 | `divergence:explained_svpp_keywords_region` | 4 | 4 | 0 | 0 | 0 | 0 |
-| `divergence:explained_svpp_protected_envelope` | 4 | 2 | 0 | 2 | 0 | 0 |
+| `divergence:explained_svpp_protected_envelope` | 3 | 2 | 0 | 1 | 0 | 0 |
 
 ## What sits at the origin — the construct on the rejecting line, bucketed
 
