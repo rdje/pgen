@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-12e7d31b.js";
+            window.path_to_searchindex_js = "searchindex-6e28efb0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -242,7 +242,11 @@ content of <code>/tmp/sd.json</code>:</p>
               ],
               "FOO"
             ],
-            "end": "\n"
+            "end": "\n",
+            "keyword": [
+              [],
+              "`define"
+            ]
           },
           "kind": "define"
         }
@@ -295,7 +299,11 @@ shape every per-rule chapter in this book describes:</p>
             }
           ]
         },
-        "end": "\n"
+        "end": "\n",
+        "keyword": [
+          [],
+          "`define"
+        ]
       }
     }
   ]
@@ -321,11 +329,13 @@ one element here.</li>
 <code>pp_define</code> branch (<code>-&gt; {kind: "define", body: $1}</code>). Every
 sv_preprocessor dispatcher below the root uses <code>kind</code>, never <code>type</code>;
 dispatch on <code>obj["kind"]</code>.</li>
-<li><strong><code>body</code></strong> — the <code>pp_define</code> named-field object, from
-<code>pp_define := kw_define macro_name macro_formals? macro_body? newline? -&gt; {name: $2, formals: $3, body: $4}</code>:
+<li><strong><code>body</code></strong> — the <code>pp_define</code> named-field object. This input is read by the rule’s object-like alternative
+(a name that no <code>(</code> follows; <a href="rules-top-level.html#family-core-directives-7-shapes">Top-Level Rules</a> shows the rule as the
+grammar has it; until <code>1.0.17</code> this page quoted a rule the grammar had not had since <code>1.0.9</code>):
 <ul>
-<li><strong><code>name: [ [ " " ], "FOO" ]</code></strong> — <code>$2</code> is the <strong>un-annotated</strong>
-<code>macro_name</code> → <code>identifier</code> rule, so it surfaces as that rule’s
+<li>**<code>keyword: [ [], "</code>define“ ]<code>** — the directive's own word as a token, since </code>1.0.17`.</li>
+<li><strong><code>name: [ [ " " ], "FOO" ]</code></strong> — the <strong>un-annotated</strong>
+name rule, so it surfaces as that rule’s
 recursive envelope, <strong>not</strong> a bare string. The leading <code>[ " " ]</code> is
 the inline-trivia prefix (the space after <code> `define</code>); the
 identifier text <code>"FOO"</code> is at index <code>[1]</code>. See
@@ -333,11 +343,11 @@ identifier text <code>"FOO"</code> is at index <code>[1]</code>. See
 for why un-annotated leaves carry an envelope, and
 <a href="walking-the-ast.html#identifier-and-text-extraction">Walking the AST</a>
 for the robust walk-to-terminal extraction (do not hardcode <code>[1]</code>).</li>
-<li><strong><code>formals: []</code></strong> — <code>$3</code> is the optional <code>macro_formals?</code>. There is
+<li><strong><code>formals: []</code></strong> — there is
 no <code>(...)</code> formal list, so it is the empty array <code>[]</code> — the
-absent-optional convention (<code>[]</code>, <strong>never</strong> <code>null</code>; see
+absent-part convention (<code>[]</code>, <strong>never</strong> <code>null</code>; see
 <a href="json-carrier.html#object--array--string--scalar-mapping">The Json Carrier</a>).</li>
-<li><strong><code>body</code></strong> — <code>$4</code> is the optional <code>macro_body?</code>, present here, so it
+<li><strong><code>body</code></strong> — the optional <code>macro_body?</code>, present here, so it
 is the typed <code>macro_body</code> object <code>{ "fragments": [ … ] }</code> from
 <code>macro_body := macro_body_fragment+ -&gt; {fragments: $1}</code>. (When the
 body is absent — <code> `define MAX</code> — this field is <code>[]</code>, exactly like
@@ -398,7 +408,7 @@ let outcome = parse_grammar_profile_ast_dump_named(
 // The AST-dump schema version this code was written for (the contract's
 // Schema Versioning table). It is not a field of AstDumpPayload: the
 // library publishes the one its parser writes, compared below.
-const SVPP_AST_SCHEMA_VERSION: u32 = 8;
+const SVPP_AST_SCHEMA_VERSION: u32 = 9;
 
 match outcome.status {
     ParseStatus::Success =&gt; {
@@ -429,7 +439,7 @@ match outcome.status {
         assert_eq!(define["name"][0][0], " ");
         assert_eq!(token_text(&amp;define["name"]), Some("FOO"));
 
-        // Absent optional `macro_formals?` is `[]`, never null/missing.
+        // A macro with no formal list has `formals: []`, never null/missing.
         assert!(define["formals"].as_array().unwrap().is_empty());
 
         // `body` is the typed macro_body { fragments: [...] }.

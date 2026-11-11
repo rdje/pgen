@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-12e7d31b.js";
+            window.path_to_searchindex_js = "searchindex-6e28efb0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -338,7 +338,7 @@ fn expression_text(node: &amp;serde_json::Value) -&gt; String {
 }
 <span class="boring">}</span></code></pre>
 <!-- END DERIVED svpp_contract_reference.py -->
-<p>The <code>`endif</code> is read and is not a field of the object, so the three fields are the whole tree. The comment on an <code>`endif</code> line is in no field, and neither are some other comments on a directive’s line: the contract’s <em>Known Gaps</em> lists them, and the next schema carries them (<a href="rules-top-level.html#family-conditional-compilation-tree-release-109">Top-Level Rules</a>). This parser evaluates no condition: which group is live is the expansion stage’s work (<a href="preprocessing-service.html">Preprocessing as a Service</a>).</p>
+<p>Since <code>1.0.17</code> (schema <code>9</code>) the object has a fourth field, <code>endif</code>: the <code>`endif</code> line as <code>{keyword, tail, end}</code>, with its comment in <code>tail</code>. The three group fields are unchanged, and a walker that reads only them reads the same tree (<a href="rules-top-level.html#family-conditional-compilation-tree-release-109">Top-Level Rules</a>). This parser evaluates no condition: which group is live is the expansion stage’s work (<a href="preprocessing-service.html">Preprocessing as a Service</a>).</p>
 <h2 id="walking-the-atom--fragment-lists"><a class="header" href="#walking-the-atom--fragment-lists">Walking the atom / fragment lists</a></h2>
 <p>A macro body is <code>{fragments}</code>, a flat list in source order; each fragment is <code>{kind, body: [layout, text]}</code>, over twelve kinds. A formal’s default value is <code>{atoms}</code>; an atom is a leaf <code>{kind, body}</code> or, since <code>1.0.11</code>, a group <code>{kind, open, atoms, close}</code>, and groups nest. Neither list is a <code>{first, rest}</code> chain, and neither is an expression tree.</p>
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-define -->
@@ -410,7 +410,7 @@ fn join_text(node: &amp;serde_json::Value, out: &amp;mut String) {
 <span class="boring">}</span></code></pre>
 <!-- END DERIVED svpp_contract_reference.py -->
 <p>Do not search a token for “the first string”: the first string is the white space. This page’s helper did exactly that through <code>1.0.16</code>, and returned <code>" "</code> for the name above. For a value that may be a token or a typed object, such as a condition, or a directive’s parameter that is a macro usage, test for an object first, as <code>condition_text</code> does.</p>
-<h2 id="iterating-the-macro_formals-list"><a class="header" href="#iterating-the-macro_formals-list">Iterating the <code>macro_formals</code> list</a></h2>
+<h2 id="iterating-the-macro_formal_list-list"><a class="header" href="#iterating-the-macro_formal_list-list">Iterating the <code>macro_formal_list</code> list</a></h2>
 <p><code>pp_define.formals</code> is a plain array of <code>{name, default}</code> objects, <code>[]</code> for a macro without a formal list. Iterate it directly, as <code>define_summary</code> does above. <code>default</code> is <code>[]</code> when the formal has none. Otherwise it is the two-element list of the <code>=</code> token and the value, and the value is <code>{atoms}</code>, or <code>[]</code> for an empty default (<code>a =</code>).</p>
 <blockquote>
 <p>History: at release <code>1.0.2</code> and before (schema <code>2</code>) <code>formals</code> was a raw <code>{first, rest}</code> envelope. Release <code>1.0.3</code> made it the flat list (<a href="schema-versioning.html">Schema Versioning</a>).</p>

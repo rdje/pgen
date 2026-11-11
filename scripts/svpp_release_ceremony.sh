@@ -38,6 +38,11 @@ SELF="$ROOT/scripts/$(basename "${BASH_SOURCE[0]}")"
 cd "$ROOT" || exit 2
 
 CENSUS=docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census.py
+# SV-CORPUS-GRAD.13c.2v.35 (svpp 1.0.17): the tree holds every byte. The comment census, and the round trip that rebuilds a file's
+# text from its tree in the order the grammar's annotations declare.
+DROPPED=docs/tasks/artifacts/sv_corpus_grad/svpp_dropped_text_census/census.py
+ROUNDTRIP=docs/tasks/artifacts/sv_corpus_grad/svpp_round_trip/roundtrip.py
+SVPP_GRAMMAR=grammars/systemverilog_preprocessor.ebnf
 STRESS=docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/closed_loop_stress.py
 SWEEP=docs/tasks/artifacts/sv_corpus_grad/inline_alt_lift/ast_identity_sweep.py
 CHAR=stimuli/sv/characterization
@@ -245,6 +250,22 @@ phase_family() {
   # at 1.0.15. The census loop above keeps its three profiles; this loop has its own list.
   for prof in sv_2017 sv_2023 verilog_2005 sv_2023_tolerant; do
     step family "stress_$prof" 'CLOSED-LOOP-STRESS: .*refused=0' 12288 7200 -- python3 "$STRESS" --bin "$DEBUG_PIPELINE" --probe "$DEBUG_PROBE" --count 4000 --seeds 1,2,3,4,5,6,7,8,9,10,11,12 --profile "$prof" --out "$S/stress_final_$prof"
+  done
+  # The tree holds every byte (1.0.17, schema 9). Four instruments, all on the release probe:
+  #   the comment census under each profile, `--check` (no dropped marker, every case parsed);
+  #   the round trip over the bank, the corpus and the generated samples the stress steps just wrote (a seed's file is one input);
+  #   and each tree against the PREVIOUS release's: the old tree plus added fields, the same verdict. A release that means to
+  #   change an existing field passes `--accept tree_compat_<profile>=REASON`.
+  step family round_trip_table 'SVPP-ROUND-TRIP-TABLE: key_sets=[0-9]+ conflicts=0' 0 0 -- python3 "$ROUNDTRIP" table --grammar "$SVPP_GRAMMAR"
+  [ "$DRY" = 1 ] || ls docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/bank/*.sv > "$S/list_bank.txt"
+  for prof in sv_2017 sv_2023 sv_2023_tolerant verilog_2005; do
+    step family "dropped_text_$prof" 'SVPP-DROPPED-TEXT-CENSUS-TOTAL: .* refused=0 .* missing=0 ' 0 0 -- python3 "$DROPPED" --probe "$PWD/$RELEASE_PROBE" --profile "$prof" --work "$PWD/$S/dropped_text_$prof" --check
+    step family "round_trip_bank_$prof" 'SVPP-ROUND-TRIP-POPULATION: .* differs=0 .* timeout=0' 0 0 -- python3 "$ROUNDTRIP" population --grammar "$SVPP_GRAMMAR" --profile "$prof" --list "$S/list_bank.txt" --probe "$RELEASE_PROBE" --label bank
+    [ "$DRY" = 1 ] || ls "$S/stress_final_$prof"/seed*.json.txt > "$S/list_generated_$prof.txt"
+    step family "round_trip_generated_$prof" 'SVPP-ROUND-TRIP-POPULATION: .* differs=0 refused=0 timeout=0' 12288 7200 -- python3 "$ROUNDTRIP" population --grammar "$SVPP_GRAMMAR" --profile "$prof" --list "$S/list_generated_$prof.txt" --probe "$RELEASE_PROBE" --label generated
+    files="$S/corpus_files.txt"; [ "$prof" = verilog_2005 ] && files="$S/lane_v2005.txt"
+    step family "round_trip_corpus_$prof" 'SVPP-ROUND-TRIP-POPULATION: .* differs=0 .* timeout=0' 12288 7200 -- python3 "$ROUNDTRIP" population --grammar "$SVPP_GRAMMAR" --profile "$prof" --list "$files" --probe "$RELEASE_PROBE" --label corpus
+    step family "tree_compat_$prof" 'SVPP-ADDED-FIELDS-ONLY: .* shape_changed=0 verdict_moved=0' 12288 7200 -- python3 "$ROUNDTRIP" added --old-probe "$S/before_release_probe" --new-probe "$RELEASE_PROBE" --profile "$prof" --list "$files"
   done
   step family cert_sweep 'CERT-SWEEP: certified=32 of 32' 0 0 -- cert_sweep
   local g verdict

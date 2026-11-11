@@ -308,7 +308,7 @@ fn the_single_define_example_reads_the_tree_it_shows() {
     // The AST-dump schema version this code was written for (the contract's
     // Schema Versioning table). It is not a field of AstDumpPayload: the
     // library publishes the one its parser writes, compared below.
-    const SVPP_AST_SCHEMA_VERSION: u32 = 8;
+    const SVPP_AST_SCHEMA_VERSION: u32 = 9;
 
     match outcome.status {
         ParseStatus::Success => {
@@ -339,7 +339,7 @@ fn the_single_define_example_reads_the_tree_it_shows() {
             assert_eq!(define["name"][0][0], " ");
             assert_eq!(token_text(&define["name"]), Some("FOO"));
 
-            // Absent optional `macro_formals?` is `[]`, never null/missing.
+            // A macro with no formal list has `formals: []`, never null/missing.
             assert!(define["formals"].as_array().unwrap().is_empty());
 
             // `body` is the typed macro_body { fragments: [...] }.
@@ -382,7 +382,7 @@ fn the_conditional_example_reads_the_tree_it_shows() {
     // The AST-dump schema version this code was written for (the contract's
     // Schema Versioning table). It is not a field of AstDumpPayload: the
     // library publishes the one its parser writes, compared below.
-    const SVPP_AST_SCHEMA_VERSION: u32 = 8;
+    const SVPP_AST_SCHEMA_VERSION: u32 = 9;
 
     match outcome.status {
         ParseStatus::Success => {

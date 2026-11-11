@@ -41,16 +41,16 @@ The doctrine and its history are in the leaf `PARSER-BOOK-LOCKSTEP` (`docs/tasks
 | fact | value |
 |---|---|
 | grammar file | [`grammars/systemverilog_preprocessor.ebnf`](https://github.com/rdje/pgen/blob/main/grammars/systemverilog_preprocessor.ebnf) |
-| grammar bytes (sha256) — tier 1 compares this with the file | `34030453e79018d0c5408483fcb38b8667567fbd662afd45e4304f3e0aba0c05` |
-| raw AST (sha256 of what the code generator reads; comments never reach it) | `e573fff735bd2b124ec170c4b95f48e5b9e3e658b5b8d4a75affe64adf613cca` |
-| rules | 287 |
+| grammar bytes (sha256) — tier 1 compares this with the file | `7cce27c0234cef13de85bd072c6278a5927b3838a43385d6f374ca3bf4949b42` |
+| raw AST (sha256 of what the code generator reads; comments never reach it) | `98532e6483924741b288ccddcf7d606d0327cbfd58a4e2f00e206006c95f913d` |
+| rules | 289 |
 | first rule | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
 | rules marked `@entry: true` | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
 | `@default_profile` | `sv_2017` |
 | profiles a rule is gated to (`@profiles`) | `sv_2017`, `sv_2023`, `sv_2023_tolerant`, `verilog_2005` |
-| profile-gated rules | 59 |
+| profile-gated rules | 60 |
 | rules with a return annotation (`->`) | 76 |
-| `->` annotations written in the grammar | 135: 105 `return_object`, 3 `return_array`, 27 `return_scalar` (one per `->`; the generator's per-branch inventory lists one entry per alternative an annotation types, so it can count more) |
+| `->` annotations written in the grammar | 137: 110 `return_object`, 3 `return_array`, 24 `return_scalar` (one per `->`; the generator's per-branch inventory lists one entry per alternative an annotation types, so it can count more) |
 | AST `type` / `kind` values the annotations emit | 55 |
 
 ## Profiles
@@ -60,8 +60,8 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 | profile | gated rules that list it |
 |---|---:|
 | `sv_2017` (the default) | 32 |
-| `sv_2023` | 36 |
-| `sv_2023_tolerant` | 37 |
+| `sv_2023` | 37 |
+| `sv_2023_tolerant` | 38 |
 | `verilog_2005` | 21 |
 
 | gated rule | live only under |
@@ -114,7 +114,8 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 | [`ifdef_and`](#ifdef_and) | `sv_2023`, `sv_2023_tolerant` |
 | [`ifdef_unary`](#ifdef_unary) | `sv_2023`, `sv_2023_tolerant` |
 | [`ifdef_primary`](#ifdef_primary) | `sv_2023`, `sv_2023_tolerant` |
-| [`implication_op`](#implication_op) | `sv_2023`, `sv_2023_tolerant` |
+| [`implication_iff`](#implication_iff) | `sv_2023`, `sv_2023_tolerant` |
+| [`implication_if`](#implication_if) | `sv_2023`, `sv_2023_tolerant` |
 | [`pp_define_escaped_formals`](#pp_define_escaped_formals) | `sv_2023`, `sv_2023_tolerant` |
 | [`escaped_name_end`](#escaped_name_end) | `sv_2023`, `sv_2023_tolerant` |
 | [`macro_directive_word_sv`](#macro_directive_word_sv) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
@@ -152,8 +153,8 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 | `ifdef` | `kind` | [`pp_if_keyword`](#pp_if_keyword) |
 | `ifndef` | `kind` | [`pp_if_keyword`](#pp_if_keyword) |
 | `include` | `kind` | [`pp_directive`](#pp_directive) |
-| `keyword` | `kind` | [`pragma_expression`](#pragma_expression) |
-| `keyword_value` | `kind` | [`pragma_expression`](#pragma_expression) |
+| `keyword` | `kind` | [`pragma_expression_next`](#pragma_expression_next), [`pragma_expression`](#pragma_expression) |
+| `keyword_value` | `kind` | [`pragma_expression_next`](#pragma_expression_next), [`pragma_expression`](#pragma_expression) |
 | `line` | `kind` | [`pp_directive`](#pp_directive) |
 | `line_continuation` | `kind` | [`macro_fragment_text`](#macro_fragment_text) |
 | `list` | `kind` | [`pragma_value`](#pragma_value) |
@@ -184,7 +185,7 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 | `unconnected_drive` | `kind` | [`pp_directive`](#pp_directive) |
 | `undef` | `kind` | [`pp_directive`](#pp_directive) |
 | `undefineall` | `kind` | [`pp_directive`](#pp_directive) |
-| `value` | `kind` | [`pragma_expression`](#pragma_expression) |
+| `value` | `kind` | [`pragma_expression_next`](#pragma_expression_next), [`pragma_expression`](#pragma_expression) |
 
 ## Every rule, in grammar order
 
@@ -262,8 +263,8 @@ directive_ahead := /(?:[ \t]+|\/\*([^*]|\*+[^*\/])*\*+\/)*`/
 
 ```ebnf
 pp_define := pp_define_escaped_formals
-          | kw_define macro_simple_name macro_formals macro_body? define_end -> {name: $2, formals: $3, body: $4, end: $5}
-          | kw_define macro_object_name !formals_open macro_body? define_end -> {name: $2, formals: [], body: $4, end: $5}
+          | kw_define macro_simple_name formals_open macro_formal_list formal_rparen macro_body? define_end -> {name: $2, formals: $4, body: $6, end: $7, keyword: $1, formals_open: $3, formals_close: $5}
+          | kw_define macro_object_name !formals_open macro_body? define_end -> {name: $2, formals: [], body: $4, end: $5, keyword: $1}
 ```
 
 ### `pp_undef`
@@ -273,7 +274,7 @@ pp_define := pp_define_escaped_formals
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_undef := kw_undef undef_name directive_comment_tail newline? -> {name: $2, comment: $3}
+pp_undef := kw_undef undef_name directive_comment_tail newline? -> {name: $2, comment: $3, keyword: $1, end: $4}
 ```
 
 ### `pp_include`
@@ -283,7 +284,7 @@ pp_undef := kw_undef undef_name directive_comment_tail newline? -> {name: $2, co
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_include := kw_include include_path directive_comment_tail line_end -> {path: $2, comment: $3}
+pp_include := kw_include include_path directive_comment_tail line_end -> {path: $2, comment: $3, keyword: $1, end: $4}
 ```
 
 ### `pp_timescale`
@@ -293,8 +294,8 @@ pp_include := kw_include include_path directive_comment_tail line_end -> {path: 
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_timescale := kw_timescale timescale_value p_slash timescale_value directive_comment_tail newline? -> {unit: $2, precision: $4, comment: $5}
-             | kw_timescale p_macro_usage directive_comment_tail newline? -> {macro: $2, comment: $3}
+pp_timescale := kw_timescale timescale_value p_slash timescale_value directive_comment_tail newline? -> {unit: $2, precision: $4, comment: $5, keyword: $1, slash: $3, end: $6}
+             | kw_timescale p_macro_usage directive_comment_tail newline? -> {macro: $2, comment: $3, keyword: $1, end: $4}
 ```
 
 ### `pp_default_nettype`
@@ -304,7 +305,7 @@ pp_timescale := kw_timescale timescale_value p_slash timescale_value directive_c
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_default_nettype := kw_default_nettype nettype_param directive_comment_tail newline? -> {nettype: $2, comment: $3}
+pp_default_nettype := kw_default_nettype nettype_param directive_comment_tail newline? -> {nettype: $2, comment: $3, keyword: $1, end: $4}
 ```
 
 ### `pp_celldefine`
@@ -314,7 +315,7 @@ pp_default_nettype := kw_default_nettype nettype_param directive_comment_tail ne
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_celldefine := kw_celldefine directive_comment_tail newline? -> {comment: $2}
+pp_celldefine := kw_celldefine directive_comment_tail newline? -> {comment: $2, keyword: $1, end: $3}
 ```
 
 ### `pp_endcelldefine`
@@ -324,7 +325,7 @@ pp_celldefine := kw_celldefine directive_comment_tail newline? -> {comment: $2}
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_endcelldefine := kw_endcelldefine directive_comment_tail newline? -> {comment: $2}
+pp_endcelldefine := kw_endcelldefine directive_comment_tail newline? -> {comment: $2, keyword: $1, end: $3}
 ```
 
 ### `pp_resetall`
@@ -334,7 +335,7 @@ pp_endcelldefine := kw_endcelldefine directive_comment_tail newline? -> {comment
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_resetall := kw_resetall directive_comment_tail newline? -> {comment: $2}
+pp_resetall := kw_resetall directive_comment_tail newline? -> {comment: $2, keyword: $1, end: $3}
 ```
 
 ### `pp_undefineall`
@@ -345,7 +346,7 @@ pp_resetall := kw_resetall directive_comment_tail newline? -> {comment: $2}
 
 ```ebnf
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
-pp_undefineall := kw_undefineall directive_comment_tail newline? -> {comment: $2}
+pp_undefineall := kw_undefineall directive_comment_tail newline? -> {comment: $2, keyword: $1, end: $3}
 ```
 
 ### `pp_unconnected_drive`
@@ -355,7 +356,7 @@ pp_undefineall := kw_undefineall directive_comment_tail newline? -> {comment: $2
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_unconnected_drive := kw_unconnected_drive drive_param directive_comment_tail newline? -> {drive: $2, comment: $3}
+pp_unconnected_drive := kw_unconnected_drive drive_param directive_comment_tail newline? -> {drive: $2, comment: $3, keyword: $1, end: $4}
 ```
 
 ### `pp_nounconnected_drive`
@@ -365,7 +366,7 @@ pp_unconnected_drive := kw_unconnected_drive drive_param directive_comment_tail 
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_nounconnected_drive := kw_nounconnected_drive directive_comment_tail newline? -> {comment: $2}
+pp_nounconnected_drive := kw_nounconnected_drive directive_comment_tail newline? -> {comment: $2, keyword: $1, end: $3}
 ```
 
 ### `pp_pragma`
@@ -375,7 +376,7 @@ pp_nounconnected_drive := kw_nounconnected_drive directive_comment_tail newline?
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_pragma := kw_pragma pragma_name pragma_expression_list? directive_comment_tail line_end -> {name: $2, expressions: $3, comment: $4}
+pp_pragma := kw_pragma pragma_name pragma_expression_list? directive_comment_tail line_end -> {name: $2, expressions: $3, comment: $4, keyword: $1, end: $5}
 ```
 
 ### `pp_line`
@@ -385,7 +386,7 @@ pp_pragma := kw_pragma pragma_name pragma_expression_list? directive_comment_tai
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_line := kw_line line_number line_filename line_level line_terminator -> {number: $2, filename: $3, level: $4}
+pp_line := kw_line line_number line_filename line_level line_terminator -> {number: $2, filename: $3, level: $4, keyword: $1, end: $5}
 ```
 
 ### `pp_begin_keywords`
@@ -395,7 +396,7 @@ pp_line := kw_line line_number line_filename line_level line_terminator -> {numb
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_begin_keywords := kw_begin_keywords version_param directive_comment_tail newline? -> {version: $2, comment: $3}
+pp_begin_keywords := kw_begin_keywords version_param directive_comment_tail newline? -> {version: $2, comment: $3, keyword: $1, end: $4}
 ```
 
 ### `pp_end_keywords`
@@ -405,7 +406,7 @@ pp_begin_keywords := kw_begin_keywords version_param directive_comment_tail newl
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_end_keywords := kw_end_keywords directive_comment_tail newline? -> {comment: $2}
+pp_end_keywords := kw_end_keywords directive_comment_tail newline? -> {comment: $2, keyword: $1, end: $3}
 ```
 
 ### `pragma_name`
@@ -421,7 +422,7 @@ pragma_name := identifier
 ### `pragma_keyword`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pragma_expression`](#pragma_expression)
+- referenced by: [`pragma_expression_next`](#pragma_expression_next), [`pragma_expression`](#pragma_expression)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -431,11 +432,23 @@ pragma_keyword := identifier
 ### `pragma_expression_list`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_pragma`](#pp_pragma), [`pragma_value_list`](#pragma_value_list)
+- referenced by: [`pp_pragma`](#pp_pragma), [`pragma_value`](#pragma_value)
 - emits: a typed shape (return_array)
 
 ```ebnf
-pragma_expression_list := pragma_expression (comma pragma_expression)* -> [$1, $2::2*]
+pragma_expression_list := pragma_expression pragma_expression_next* -> [$1, $2*]
+```
+
+### `pragma_expression_next`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`pragma_expression_list`](#pragma_expression_list)
+- emits: a typed shape (return_object)
+
+```ebnf
+pragma_expression_next := comma pragma_keyword assign pragma_value -> {kind: "keyword_value", keyword: $2, value: $4, assign: $3, comma: $1}
+                       | comma pragma_keyword -> {kind: "keyword", keyword: $2, comma: $1}
+                       | comma pragma_value -> {kind: "value", value: $2, comma: $1}
 ```
 
 ### `pragma_expression`
@@ -445,7 +458,7 @@ pragma_expression_list := pragma_expression (comma pragma_expression)* -> [$1, $
 - emits: a typed shape (return_object)
 
 ```ebnf
-pragma_expression := pragma_keyword assign pragma_value -> {kind: "keyword_value", keyword: $1, value: $3}
+pragma_expression := pragma_keyword assign pragma_value -> {kind: "keyword_value", keyword: $1, value: $3, assign: $2}
                   | pragma_keyword -> {kind: "keyword", keyword: $1}
                   | pragma_value -> {kind: "value", value: $1}
 ```
@@ -453,24 +466,14 @@ pragma_expression := pragma_keyword assign pragma_value -> {kind: "keyword_value
 ### `pragma_value`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pragma_expression`](#pragma_expression)
+- referenced by: [`pragma_expression_next`](#pragma_expression_next), [`pragma_expression`](#pragma_expression)
 - emits: a typed shape (return_object)
 
 ```ebnf
-pragma_value := pragma_value_list -> {kind: "list", expressions: $1}
+pragma_value := lparen pragma_expression_list rparen -> {kind: "list", expressions: $2, open: $1, close: $3}
              | pragma_number -> {kind: "number", text: $1}
              | quoted_string -> {kind: "string", text: $1}
              | identifier -> {kind: "identifier", name: $1}
-```
-
-### `pragma_value_list`
-
-- live under: every profile (no `@profiles` gate)
-- referenced by: [`pragma_value`](#pragma_value)
-- emits: a typed shape (return_scalar)
-
-```ebnf
-pragma_value_list := lparen pragma_expression_list rparen -> $2
 ```
 
 ### `pragma_number`
@@ -802,7 +805,7 @@ nettype_value := p_nettype_word -> {kind: "identifier", body: $1}
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_conditional := pp_if_branch pp_elsif_branch* pp_else_branch? refused_conditional_end? pp_endif -> {if_branch: $1, elsif_branches: $2, else_branch: $3}
+pp_conditional := pp_if_branch pp_elsif_branch* pp_else_branch? refused_conditional_end? pp_endif -> {if_branch: $1, elsif_branches: $2, else_branch: $3, endif: $5}
 ```
 
 ### `pp_if_keyword`
@@ -812,8 +815,8 @@ pp_conditional := pp_if_branch pp_elsif_branch* pp_else_branch? refused_conditio
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_if_keyword := kw_ifdef -> {kind: "ifdef"}
-              | kw_ifndef -> {kind: "ifndef"}
+pp_if_keyword := kw_ifdef -> {kind: "ifdef", token: $1}
+              | kw_ifndef -> {kind: "ifndef", token: $1}
 ```
 
 ### `pp_if_branch`
@@ -823,7 +826,7 @@ pp_if_keyword := kw_ifdef -> {kind: "ifdef"}
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_if_branch := pp_if_keyword if_condition conditional_tail? newline? pp_group_item* -> {keyword: $1, macro: $2, tail: $3, items: $5}
+pp_if_branch := pp_if_keyword if_condition conditional_tail? newline? pp_group_item* -> {keyword: $1, macro: $2, tail: $3, items: $5, end: $4}
 ```
 
 ### `pp_elsif_branch`
@@ -833,7 +836,7 @@ pp_if_branch := pp_if_keyword if_condition conditional_tail? newline? pp_group_i
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_elsif_branch := kw_elsif if_condition conditional_tail? newline? pp_group_item* -> {macro: $2, tail: $3, items: $5}
+pp_elsif_branch := kw_elsif if_condition conditional_tail? newline? pp_group_item* -> {macro: $2, tail: $3, items: $5, keyword: $1, end: $4}
 ```
 
 ### `pp_else_branch`
@@ -843,7 +846,7 @@ pp_elsif_branch := kw_elsif if_condition conditional_tail? newline? pp_group_ite
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_else_branch := kw_else conditional_tail? newline? pp_group_item* -> {tail: $2, items: $4}
+pp_else_branch := kw_else conditional_tail? newline? pp_group_item* -> {tail: $2, items: $4, keyword: $1, end: $3}
 ```
 
 ### `pp_endif`
@@ -853,33 +856,43 @@ pp_else_branch := kw_else conditional_tail? newline? pp_group_item* -> {tail: $2
 - emits: a typed shape (return_object)
 
 ```ebnf
-pp_endif := kw_endif conditional_tail? newline? -> {tail: $2}
+pp_endif := kw_endif conditional_tail? newline? -> {tail: $2, keyword: $1, end: $3}
 ```
 
-### `macro_formals`
+### `macro_formal_list`
 
 - live under: every profile (no `@profiles` gate)
 - referenced by: [`pp_define`](#pp_define), [`pp_define_escaped_formals`](#pp_define_escaped_formals)
 - emits: a typed shape (return_array)
 
 ```ebnf
-macro_formals := formals_open macro_formal (formal_comma macro_formal)* formal_rparen -> [$2, $3::2*]
+macro_formal_list := macro_formal macro_formal_next* -> [$1, $2*]
 ```
 
 ### `macro_formal`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_formals`](#macro_formals)
+- referenced by: [`macro_formal_list`](#macro_formal_list)
 - emits: a typed shape (return_object)
 
 ```ebnf
 macro_formal := formal_name formal_default? -> {name: $1, default: $2}
 ```
 
+### `macro_formal_next`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`macro_formal_list`](#macro_formal_list)
+- emits: a typed shape (return_object)
+
+```ebnf
+macro_formal_next := formal_comma formal_name formal_default? -> {name: $2, default: $3, comma: $1}
+```
+
 ### `formal_default`
 
 - live under: `sv_2017`, `sv_2023`, `sv_2023_tolerant` only
-- referenced by: [`macro_formal`](#macro_formal)
+- referenced by: [`macro_formal`](#macro_formal), [`macro_formal_next`](#macro_formal_next)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1602,7 +1615,7 @@ block_comment := /\/\*([^*]|\*+[^*\/])*\*+\//
 ### `directive_trivia`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pragma_number`](#pragma_number), [`macro_simple_name`](#macro_simple_name), [`macro_escaped_name`](#macro_escaped_name), [`macro_escaped_formals_name`](#macro_escaped_formals_name), [`identifier`](#identifier), [`quoted_string`](#quoted_string), [`angle_path`](#angle_path), [`assign`](#assign), [`comma`](#comma), [`colon`](#colon), [`question`](#question), [`bang`](#bang), [`logical_or`](#logical_or), [`logical_and`](#logical_and), [`lparen`](#lparen), [`rparen`](#rparen), [`p_layout`](#p_layout), [`implication_op`](#implication_op)
+- referenced by: [`pragma_number`](#pragma_number), [`macro_simple_name`](#macro_simple_name), [`macro_escaped_name`](#macro_escaped_name), [`macro_escaped_formals_name`](#macro_escaped_formals_name), [`identifier`](#identifier), [`quoted_string`](#quoted_string), [`angle_path`](#angle_path), [`assign`](#assign), [`comma`](#comma), [`colon`](#colon), [`question`](#question), [`bang`](#bang), [`logical_or`](#logical_or), [`logical_and`](#logical_and), [`lparen`](#lparen), [`rparen`](#rparen), [`p_layout`](#p_layout), [`implication_iff`](#implication_iff), [`implication_if`](#implication_if)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1654,7 +1667,7 @@ newline := inline_trivia /\r?\n/
 ### `assign`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pragma_expression`](#pragma_expression)
+- referenced by: [`pragma_expression_next`](#pragma_expression_next), [`pragma_expression`](#pragma_expression)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1664,7 +1677,7 @@ assign := directive_trivia /=/
 ### `comma`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pragma_expression_list`](#pragma_expression_list), [`macro_default_group_atom`](#macro_default_group_atom)
+- referenced by: [`pragma_expression_next`](#pragma_expression_next), [`macro_default_group_atom`](#macro_default_group_atom)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1727,7 +1740,7 @@ logical_and := directive_trivia /&&/
 ### `lparen`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pragma_value_list`](#pragma_value_list), [`macro_usage_arguments`](#macro_usage_arguments), [`macro_argument_group`](#macro_argument_group), [`macro_default_paren_group`](#macro_default_paren_group), [`macro_usage_arguments_lines`](#macro_usage_arguments_lines), [`macro_argument_group_lines`](#macro_argument_group_lines), [`ifdef_paren_expression`](#ifdef_paren_expression), [`ifdef_primary`](#ifdef_primary)
+- referenced by: [`pragma_value`](#pragma_value), [`macro_usage_arguments`](#macro_usage_arguments), [`macro_argument_group`](#macro_argument_group), [`macro_default_paren_group`](#macro_default_paren_group), [`macro_usage_arguments_lines`](#macro_usage_arguments_lines), [`macro_argument_group_lines`](#macro_argument_group_lines), [`ifdef_paren_expression`](#ifdef_paren_expression), [`ifdef_primary`](#ifdef_primary)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1737,7 +1750,7 @@ lparen := directive_trivia /\(/
 ### `formals_open`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_define`](#pp_define), [`macro_formals`](#macro_formals), [`refused_define_list_unclosed`](#refused_define_list_unclosed)
+- referenced by: [`pp_define`](#pp_define), [`pp_define_escaped_formals`](#pp_define_escaped_formals), [`refused_define_list_unclosed`](#refused_define_list_unclosed)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1747,7 +1760,7 @@ formals_open := /\(/
 ### `rparen`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pragma_value_list`](#pragma_value_list), [`macro_usage_arguments`](#macro_usage_arguments), [`macro_argument_group`](#macro_argument_group), [`macro_default_paren_group`](#macro_default_paren_group), [`macro_usage_arguments_lines`](#macro_usage_arguments_lines), [`macro_argument_group_lines`](#macro_argument_group_lines), [`ifdef_paren_expression`](#ifdef_paren_expression), [`ifdef_primary`](#ifdef_primary)
+- referenced by: [`pragma_value`](#pragma_value), [`macro_usage_arguments`](#macro_usage_arguments), [`macro_argument_group`](#macro_argument_group), [`macro_default_paren_group`](#macro_default_paren_group), [`macro_usage_arguments_lines`](#macro_usage_arguments_lines), [`macro_argument_group_lines`](#macro_argument_group_lines), [`ifdef_paren_expression`](#ifdef_paren_expression), [`ifdef_primary`](#ifdef_primary)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -2603,7 +2616,7 @@ p_bt_escaped_identifier := p_layout /`\\[^ \t\r\n]+/
 - emits: a typed shape (return_object)
 
 ```ebnf
-line_macro_usage := line_space !p_directive_word p_bt_identifier macro_usage_arguments? -> {kind: "macro_usage", name: $3, arguments: $4}
+line_macro_usage := line_space !p_directive_word p_bt_identifier macro_usage_arguments? -> {kind: "macro_usage", name: $3, arguments: $4, lead: $1}
 ```
 
 ### `timescale_value`
@@ -2646,8 +2659,8 @@ drive_param := p_pull_drive
 - emits: a typed shape (return_object)
 
 ```ebnf
-p_pull_drive := p_kw_pull0 -> {kind: "pull0"}
-             | p_kw_pull1 -> {kind: "pull1"}
+p_pull_drive := p_kw_pull0 -> {kind: "pull0", token: $1}
+             | p_kw_pull1 -> {kind: "pull1", token: $1}
 ```
 
 ### `version_param`
@@ -2731,7 +2744,7 @@ tolerated_formal_newline := /\r?\n/
 ### `formal_name`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_formal`](#macro_formal)
+- referenced by: [`macro_formal`](#macro_formal), [`macro_formal_next`](#macro_formal_next)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -2741,7 +2754,7 @@ formal_name := formal_ws /[a-zA-Z_][a-zA-Z0-9_$]*/
 ### `formal_comma`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_formals`](#macro_formals)
+- referenced by: [`macro_formal_next`](#macro_formal_next)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -2751,7 +2764,7 @@ formal_comma := formal_ws /,/
 ### `formal_rparen`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_formals`](#macro_formals)
+- referenced by: [`pp_define`](#pp_define), [`pp_define_escaped_formals`](#pp_define_escaped_formals)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -2809,7 +2822,7 @@ if_condition := condition_name
 
 ```ebnf
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_paren_expression := lparen ifdef_implication rparen -> {kind: "expression", expression: $2}
+ifdef_paren_expression := lparen ifdef_implication rparen -> {kind: "expression", expression: $2, open: $1, close: $3}
 ```
 
 ### `ifdef_implication`
@@ -2820,7 +2833,8 @@ ifdef_paren_expression := lparen ifdef_implication rparen -> {kind: "expression"
 
 ```ebnf
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_implication := ifdef_or implication_op ifdef_implication -> {kind: "binary", operator: $2, left: $1, right: $3}
+ifdef_implication := ifdef_or implication_iff ifdef_implication -> {kind: "binary", operator: "<->", left: $1, right: $3, operator_token: $2}
+                  | ifdef_or implication_if ifdef_implication -> {kind: "binary", operator: "->", left: $1, right: $3, operator_token: $2}
                   | ifdef_or -> $1
 ```
 
@@ -2832,7 +2846,7 @@ ifdef_implication := ifdef_or implication_op ifdef_implication -> {kind: "binary
 
 ```ebnf
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_or := ifdef_and logical_or ifdef_or -> {kind: "binary", operator: "||", left: $1, right: $3}
+ifdef_or := ifdef_and logical_or ifdef_or -> {kind: "binary", operator: "||", left: $1, right: $3, operator_token: $2}
          | ifdef_and -> $1
 ```
 
@@ -2844,7 +2858,7 @@ ifdef_or := ifdef_and logical_or ifdef_or -> {kind: "binary", operator: "||", le
 
 ```ebnf
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_and := ifdef_unary logical_and ifdef_and -> {kind: "binary", operator: "&&", left: $1, right: $3}
+ifdef_and := ifdef_unary logical_and ifdef_and -> {kind: "binary", operator: "&&", left: $1, right: $3, operator_token: $2}
           | ifdef_unary -> $1
 ```
 
@@ -2856,7 +2870,7 @@ ifdef_and := ifdef_unary logical_and ifdef_and -> {kind: "binary", operator: "&&
 
 ```ebnf
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_unary := bang ifdef_unary -> {kind: "not", operand: $2}
+ifdef_unary := bang ifdef_unary -> {kind: "not", operand: $2, operator_token: $1}
             | ifdef_primary -> $1
 ```
 
@@ -2868,22 +2882,32 @@ ifdef_unary := bang ifdef_unary -> {kind: "not", operand: $2}
 
 ```ebnf
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_primary := lparen ifdef_implication rparen -> {kind: "group", expression: $2}
+ifdef_primary := lparen ifdef_implication rparen -> {kind: "group", expression: $2, open: $1, close: $3}
               | identifier -> {kind: "identifier", name: $1}
               | p_escaped_identifier -> {kind: "identifier", name: $1}
               | p_macro_usage -> $1
 ```
 
-### `implication_op`
+### `implication_iff`
 
 - live under: `sv_2023`, `sv_2023_tolerant` only
 - referenced by: [`ifdef_implication`](#ifdef_implication)
-- emits: a typed shape (return_scalar)
+- emits: the default envelope (no `->` annotation)
 
 ```ebnf
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-implication_op := directive_trivia /<->/ -> "<->"
-               | directive_trivia /->/ -> "->"
+implication_iff := directive_trivia /<->/
+```
+
+### `implication_if`
+
+- live under: `sv_2023`, `sv_2023_tolerant` only
+- referenced by: [`ifdef_implication`](#ifdef_implication)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+implication_if := directive_trivia /->/
 ```
 
 ### `pp_define_escaped_formals`
@@ -2894,7 +2918,7 @@ implication_op := directive_trivia /<->/ -> "<->"
 
 ```ebnf
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-pp_define_escaped_formals := kw_define macro_escaped_formals_name escaped_name_end macro_formals macro_body? define_end -> {name: $2, formals: $4, body: $5, end: $6}
+pp_define_escaped_formals := kw_define macro_escaped_formals_name escaped_name_end formals_open macro_formal_list formal_rparen macro_body? define_end -> {name: $2, formals: $5, body: $7, end: $8, keyword: $1, name_end: $3, formals_open: $4, formals_close: $6}
 ```
 
 ### `escaped_name_end`

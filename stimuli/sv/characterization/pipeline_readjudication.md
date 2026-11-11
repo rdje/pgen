@@ -10,11 +10,11 @@
 | explained_svpp audit | `docs/tasks/artifacts/sv_corpus_grad/explained_svpp_audit/after/audit.tsv` | `e30149eb2dc125d24f0a27c537984fc2e11b6ba13062e0e62f162e7d02dfeded` |
 | dark chained_only audit | `docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/audit.tsv` | `34a6b27c295d8db8c2282ae8625f0205c281a60da7552430c7b2cb7e49a4b130` |
 | dark chained_only adjudication | `docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/adjudication.tsv` | `92b86d2086aee7f08a6cd70c9d85320a1749eebc1e6fd89760744acdaa604814` |
-| pipeline results (input) | `stimuli/sv/characterization/pipeline_results.tsv` | `1213d5281e55415f243cd5d1f157c0c88fe4189c57f79c2c34f9ae11e6586a2d` |
+| pipeline results (input) | `stimuli/sv/characterization/pipeline_results.tsv` | `8231695f88fa2fdef93a1f78cedb82bd387a9236e5642bd5f378dea0f9189bbb` |
 | refuted dispositions (`.6b`) | `stimuli/sv/characterization/refuted_dispositions.tsv` | `e546004d619a54a8df18cce6fdfa085a04d484a8f0d9b53311bcaf19ac4d97dd` |
-| parse binary | `rust/target/release/parseability_probe` | `4c64de46b76cf8f575dd962606b2c127d56633c1baa8e7cf24271abfd439b1ff` |
+| parse binary | `rust/target/release/parseability_probe` | `659bef713ace767b96d4c9706271110903b0f41bfa8428cef7d5a19fa85b5e76` |
 
-Measured at `HEAD` = `85e210c1b+dirty`; the parse binary is a **release** build (the probe row and this line are provenance, masked by `--check`).
+Measured at `HEAD` = `3fec67494+dirty`; the parse binary is a **release** build (the probe row and this line are provenance, masked by `--check`).
 
 ## The headline
 

@@ -56,7 +56,7 @@ In sv_preprocessor the recursive-envelope shape is what you reach when you desce
 | JSON value | Produced by |
 |---|---|
 | Object `{...}` | A typed return annotation that is an object literal (`{type: "systemverilog_preprocessor_file", ...}`, `{kind: ...}`, `{name: ..., formals: ...}`, etc.). |
-| Array `[...]` | A recursive-envelope sequence/quantified shape, **or** an un-matched optional field (`[]`), **or** a typed `return_array` — three on the surface since `1.0.9`: `macro_formals` (the clean flat `macro_formal[]` list, since `1.0.3` / schema `3`), `macro_simple_name` and `pragma_expression_list`, **or** the un-annotated-leaf envelope `[ <prefix>, "<text>" ]`. |
+| Array `[...]` | A recursive-envelope sequence/quantified shape, **or** an un-matched optional field (`[]`), **or** a typed `return_array` — three on the surface since `1.0.9`: `macro_formal_list` (`macro_formals` until `1.0.17`; the clean flat `macro_formal[]` list, since `1.0.3` / schema `3`), `macro_simple_name` and `pragma_expression_list`, **or** the un-annotated-leaf envelope `[ <prefix>, "<text>" ]`. |
 | String `"..."` | A matched terminal or regex leaf reached through an envelope (identifier text, literal text, keyword text). |
 | `true` / `false` | A `BooleanLiteral` in a typed annotation. The sv_preprocessor surface (112 annotations at `1.0.10`) uses **no** boolean literals: 95 are object literals, 3 array literals (`macro_formals`, `macro_simple_name`, `pragma_expression_list`) and 14 scalars (five `$text` runs, seven positional pass-throughs such as `ifdef_or -> $1`, and the two `implication_op` strings `"->"` and `"<->"`). |
 | Number | A `NumberLiteral` typed transform. Not used by the current sv_preprocessor surface. |
@@ -70,9 +70,9 @@ Two sv_preprocessor-specific points consumers must internalize:
   { "name": [ [ " " ], "MAX" ], "formals": [], "body": [] }
   ```
 
-  Both un-matched optionals (`macro_formals?`, `macro_body?`) are the empty array `[]`. Likewise an empty `` `ifdef X`` / `` `endif`` block captures `{ "elsif_branches": [], "else_branch": [] }` and a `pp_if_branch` with no trailing directive text captures `"tail": []`. Test for an empty array, not for `null` or a missing key.
+  A `` `define `` with no formal list has `formals: []`, and one with no text has `body: []`: an absent part is the empty array. Likewise an empty `` `ifdef X`` / `` `endif`` block captures `{ "elsif_branches": [], "else_branch": [] }` and a `pp_if_branch` with no trailing directive text captures `"tail": []`. Test for an empty array, not for `null` or a missing key.
 
-- **`macro_formals` is the only separated list, and it is now a clean flat array.** As of release `1.0.3` / schema `3` `macro_formals` is a clean flat `macro_formal[]` array (the canonical `[$2, $3::2*]` extraction-spread — the only `return_array` annotation on the surface). The atom/fragment lists (`condition_expr.atoms`, `macro_default_value.atoms`, `macro_body.fragments`) are likewise plain `x+`-style arrays of typed atom objects. At ≤ release `1.0.2` / schema `2` `macro_formals` instead used the raw `{first: <leading macro_formal>, rest: <raw [[comma, macro_formal], …] iteration>}` separator envelope — a Category-A raw-envelope misuse that forced consumers to descend through the `comma` separator wrap. It was corrected to the flat list in `1.0.3` / schema `3` (POST-SV-AUDIT.2.1, `PGEN-POST-SV-AUDIT-0002`), mirroring the SystemVerilog grammar's slice-58 list flatten; see [Walking the AST](walking-the-ast.md#iterating-the-macro_formals-list) and the schema-`3` row of [Schema Versioning](schema-versioning.md).
+- **The formal list is a clean flat array.** Its rule is `macro_formal_list` (`macro_formals` until `1.0.17`). Since release `1.0.3` / schema `3` it is a flat `macro_formal[]` array; since `1.0.17` a formal after the first also holds `comma`, the comma before it, and the list's parentheses are the `` `define ``'s `formals_open` and `formals_close`. A pragma's expression list is flat the same way. The atom/fragment lists (`condition_expr.atoms`, `macro_default_value.atoms`, `macro_body.fragments`) are likewise plain `x+`-style arrays of typed atom objects. At ≤ release `1.0.2` / schema `2` `macro_formals` instead used the raw `{first: <leading macro_formal>, rest: <raw [[comma, macro_formal], …] iteration>}` separator envelope — a Category-A raw-envelope misuse that forced consumers to descend through the `comma` separator wrap. It was corrected to the flat list in `1.0.3` / schema `3` (POST-SV-AUDIT.2.1, `PGEN-POST-SV-AUDIT-0002`), mirroring the SystemVerilog grammar's slice-58 list flatten; see [Walking the AST](walking-the-ast.md#iterating-the-macro_formal_list-list) and the schema-`3` row of [Schema Versioning](schema-versioning.md).
 
 ## Worked example: a single define directive
 
@@ -91,6 +91,7 @@ Input:
     {
       "kind": "define",
       "body": {
+        "keyword": [ [], "`define" ],
         "name": [ [ " " ], "FOO" ],
         "formals": [],
         "body": {
@@ -110,9 +111,9 @@ Carrier walk:
 - The root is the **typed root object** `{ "type": "systemverilog_preprocessor_file", "items": [ … ] }`.
 - `items` is a **recursive-envelope array** (the `pp_item*` iteration) with one element.
 - That element is a **`kind`-tagged dispatch object** `{ "kind": "define", "body": { … } }` — the `pp_item` `"define"` branch.
-- The outer `body` is the **named-field object** for `pp_define`: `{ "name": …, "formals": …, "body": …, "end": … }`. `end` is the string that ends the directive, here the newline (since `1.0.11`; this page showed the tree without it until `1.0.16`).
+- The outer `body` is the **named-field object** for `pp_define`: `{ "keyword": …, "name": …, "formals": …, "body": …, "end": … }`. `keyword` is the directive's own word as a token (since `1.0.17`; nothing stands before it here, so its layout is `[]`). `end` is the string that ends the directive, here the newline (since `1.0.11`; this page showed the tree without it until `1.0.16`).
 - `name` is **not** the bare string `"FOO"`. It is the two-element list the rule `macro_simple_name` returns: `[ [ " " ], "FOO" ]`. The leading `[ " " ]` is the inline-trivia prefix (the space after `` `define``); the identifier text `"FOO"` is at index `[1]`. A robust consumer walks to the terminal string rather than indexing a fixed depth (see [Walking the AST](walking-the-ast.md#identifier-and-text-extraction)).
-- `formals` is an **empty array** (`[]`) because the optional `macro_formals?` was absent — the absent-optional convention.
+- `formals` is an **empty array** (`[]`) because the macro has no formal list — the absent-part convention.
 - The inner `body` (the `pp_define` `body` field) is the typed `macro_body` object `{ "fragments": [ … ] }`.
 - `fragments` is a **recursive-envelope array** (the `macro_body_fragment+` iteration) with one element: `{ "kind": "text", "body": [ [ " " ], "1" ] }` — the `macro_body_fragment` `"text"` branch. Its `body` is the list `[ [ " " ], "1" ]`, the layout before the fragment and then its text; the replacement text `"1"` is at index `[1]`.
 

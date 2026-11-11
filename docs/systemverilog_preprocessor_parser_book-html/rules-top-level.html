@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-12e7d31b.js";
+            window.path_to_searchindex_js = "searchindex-6e28efb0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -183,14 +183,14 @@
                         <h1 id="top-level-rules"><a class="header" href="#top-level-rules">Top-Level Rules</a></h1>
 <p>This chapter is the per-rule shape reference for the PGEN sv_preprocessor parser. It documents the <code>systemverilog_preprocessor_file</code> root, the <code>pp_item</code> dispatch, the fifteen directive shapes (every clause-22 directive since release <code>1.0.8</code>), the conditional-compilation tree, the condition / macro-formal / macro-body atom families, and the passthrough lines — grouped by rule family.</p>
 <blockquote>
-<p><strong>Status:</strong> release <code>1.0.16</code> (AST-dump schema <code>8</code>). <code>1.0.16</code> moves no tree and no accepted input: it closes two defects of the sample generator, and for that an escaped macro name before a formal list is the <code>$text</code> rule <code>macro_escaped_formals_name_text</code> and the layout’s block comment has a one-line and a line-crossing alternative. <code>1.0.15</code> moves no tree: the directive alternatives of <code>pp_item</code> sit behind one look-ahead (<a href="#pp_item-dispatch"><code>pp_item</code> dispatch</a>) and the layout before a macro fragment is read once (<a href="#family-macro-body-12-kind-fragment">the macro body</a>). <code>1.0.14</code> names a string continued past a backslash as <code>string_unterminated</code> and cites the conditional boxes. <code>1.0.13</code> changes only the text of the refusal clauses: each names every standard it is live under (<a href="#family-refusals-release-1012-citations-1013">the refusals</a>). <code>1.0.12</code> names a refused input’s clause (<a href="#family-refusals-release-1012-citations-1013">the refusals</a>) and reads a usage’s actuals over lines where the edition lets a directive cross one. <code>1.0.11</code> carries the bytes the tree dropped (<code>end</code>, <code>text</code>, a <code>body</code> on every dispatch branch and every fragment), hands the file’s end to the grammar, closes a macro default where §22.5.1 says and reads an escaped name in <code>`undef</code> and the <code>`ifdef</code> family. <code>1.0.10</code> added the SystemVerilog family’s sixth tolerated spelling — a <code>`define</code>’s formal argument list continued over physical lines, read under <code>sv_2023_tolerant</code> alone by the gated rule <a href="grammar-reference.html#tolerated_formal_newline"><code>tolerated_formal_newline</code></a>; <code>1.0.9</code> added the four edition profiles and lexed passthrough text; release <code>1.0.8</code> (AST-dump schema <code>6</code>) derives every clause-22 directive, a line that opens with a macro usage, the backslash continuation and the <code>`include</code> macro path — see <a href="schema-versioning.html">Schema Versioning</a>. Earlier: SVPP-Slice-1 landed the full grammar typing in one comprehensive batch; the <code>1.0.2</code> <code>SVPP-0001</code> correctness fix then lifted the inline <code>(kw_ifdef | kw_ifndef)</code> alternation into the named <code>pp_if_keyword</code> rule; the <code>1.0.3</code> POST-SV-AUDIT Category-A fix corrected <code>macro_formals</code> from the raw <code>{first, rest}</code> envelope to the clean <code>[$2, $3::2*]</code> list; <code>1.0.5</code>/schema <code>4</code> added <code>condition_text -&gt; $text</code>; and the <code>1.0.7</code> <code>SVPP-0004</code> macro-default balanced-parentheses correction (schema <code>5</code>) added <code>macro_default_paren_group</code> + <code>macro_default_group_atom</code>. As of parser release <code>1.0.7</code> / AST-dump schema version <code>5</code> the surface is <strong>68 return annotations across 31 distinct rules</strong> in <code>grammars/systemverilog_preprocessor.ebnf</code> (65 <code>return_object</code> + 1 <code>return_array</code> [<code>macro_formals</code>] + 2 <code>return_scalar</code> [<code>condition_text</code>, <code>macro_default_group_atom</code>]). At <code>1.0.10</code> it is <strong>112 return annotations across 60 distinct rules</strong> (95 <code>return_object</code> + 3 <code>return_array</code> + 14 <code>return_scalar</code>, unchanged since <code>1.0.9</code>), counted on every release in the derived <a href="grammar-reference.html">Grammar Reference</a>, which also lists every rule this chapter does not group. Every shape in this chapter is drawn from the live inventory at <code>generated/systemverilog_preprocessor_return_annotations.json</code> (cross-checked against the embedded inventory in <code>rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json</code> — identical content; the contract-embedded copy omits only the cosmetic <code>raw_text</code> field, the <code>(rule, branch_index, annotation_type, normalized_text)</code> tuples are byte-identical, 112 entries at <code>1.0.10</code>). That artifact, not this prose, is the machine-checkable source of truth.</p>
+<p><strong>Status:</strong> release <code>1.0.17</code> (AST-dump schema <code>9</code>). <code>1.0.17</code> adds fields and changes none: every position the annotations did not name (a directive’s own word and the layout before it, its line end, the <code>`endif</code> line, separators, a formal list’s punctuation) is a named field, so a file’s text rebuilds from its tree. <code>1.0.16</code> moved no tree and no accepted input: it closes two defects of the sample generator, and for that an escaped macro name before a formal list is the <code>$text</code> rule <code>macro_escaped_formals_name_text</code> and the layout’s block comment has a one-line and a line-crossing alternative. <code>1.0.15</code> moves no tree: the directive alternatives of <code>pp_item</code> sit behind one look-ahead (<a href="#pp_item-dispatch"><code>pp_item</code> dispatch</a>) and the layout before a macro fragment is read once (<a href="#family-macro-body-12-kind-fragment">the macro body</a>). <code>1.0.14</code> names a string continued past a backslash as <code>string_unterminated</code> and cites the conditional boxes. <code>1.0.13</code> changes only the text of the refusal clauses: each names every standard it is live under (<a href="#family-refusals-release-1012-citations-1013">the refusals</a>). <code>1.0.12</code> names a refused input’s clause (<a href="#family-refusals-release-1012-citations-1013">the refusals</a>) and reads a usage’s actuals over lines where the edition lets a directive cross one. <code>1.0.11</code> carries the bytes the tree dropped (<code>end</code>, <code>text</code>, a <code>body</code> on every dispatch branch and every fragment), hands the file’s end to the grammar, closes a macro default where §22.5.1 says and reads an escaped name in <code>`undef</code> and the <code>`ifdef</code> family. <code>1.0.10</code> added the SystemVerilog family’s sixth tolerated spelling — a <code>`define</code>’s formal argument list continued over physical lines, read under <code>sv_2023_tolerant</code> alone by the gated rule <a href="grammar-reference.html#tolerated_formal_newline"><code>tolerated_formal_newline</code></a>; <code>1.0.9</code> added the four edition profiles and lexed passthrough text; release <code>1.0.8</code> (AST-dump schema <code>6</code>) derives every clause-22 directive, a line that opens with a macro usage, the backslash continuation and the <code>`include</code> macro path — see <a href="schema-versioning.html">Schema Versioning</a>. Earlier: SVPP-Slice-1 landed the full grammar typing in one comprehensive batch; the <code>1.0.2</code> <code>SVPP-0001</code> correctness fix then lifted the inline <code>(kw_ifdef | kw_ifndef)</code> alternation into the named <code>pp_if_keyword</code> rule; the <code>1.0.3</code> POST-SV-AUDIT Category-A fix corrected <code>macro_formals</code> from the raw <code>{first, rest}</code> envelope to the clean <code>[$2, $3::2*]</code> list; <code>1.0.5</code>/schema <code>4</code> added <code>condition_text -&gt; $text</code>; and the <code>1.0.7</code> <code>SVPP-0004</code> macro-default balanced-parentheses correction (schema <code>5</code>) added <code>macro_default_paren_group</code> + <code>macro_default_group_atom</code>. As of parser release <code>1.0.7</code> / AST-dump schema version <code>5</code> the surface is <strong>68 return annotations across 31 distinct rules</strong> in <code>grammars/systemverilog_preprocessor.ebnf</code> (65 <code>return_object</code> + 1 <code>return_array</code> [<code>macro_formals</code>] + 2 <code>return_scalar</code> [<code>condition_text</code>, <code>macro_default_group_atom</code>]). At <code>1.0.10</code> it is <strong>112 return annotations across 60 distinct rules</strong> (95 <code>return_object</code> + 3 <code>return_array</code> + 14 <code>return_scalar</code>, unchanged since <code>1.0.9</code>), counted on every release in the derived <a href="grammar-reference.html">Grammar Reference</a>, which also lists every rule this chapter does not group. Every shape in this chapter is drawn from the live inventory at <code>generated/systemverilog_preprocessor_return_annotations.json</code> (cross-checked against the embedded inventory in <code>rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json</code> — identical content; the contract-embedded copy omits only the cosmetic <code>raw_text</code> field, the <code>(rule, branch_index, annotation_type, normalized_text)</code> tuples are byte-identical, 112 entries at <code>1.0.10</code>). That artifact, not this prose, is the machine-checkable source of truth.</p>
 </blockquote>
 <h2 id="how-to-read-this-chapter"><a class="header" href="#how-to-read-this-chapter">How to read this chapter</a></h2>
 <p>This is a <strong>curated, grouped</strong> reference — not a raw 64-line dump and not a copy of any IEEE 1800 LRM. For each family it gives the <code>kind</code> discriminators and field lists that the parser actually emits, transcribed from each rule’s normalized return-annotation text. Where a rule has per-branch typing, the <code>kind</code> value names the matched branch; where a rule has a single sequence shape, the named fields are listed directly.</p>
 <p>Two conventions appear throughout:</p>
 <ul>
 <li><strong>Dispatch rules</strong> emit <code>{kind: "&lt;branch&gt;", body: $N}</code>, every branch since <code>1.0.11</code>. Consumers dispatch on <code>obj["kind"]</code>.</li>
-<li><strong>Absent optionals are <code>[]</code>, never <code>null</code>.</strong> An un-matched optional grammar element (<code>macro_formals?</code>, <code>macro_body?</code>, <code>directive_tail?</code>, the optional comment tail, …) surfaces as the empty array <code>[]</code>. This was verified empirically against the live parser — see <a href="json-carrier.html">The Json Carrier</a>.</li>
+<li><strong>Absent optionals are <code>[]</code>, never <code>null</code>.</strong> An un-matched optional grammar element (<code>macro_body?</code>, a conditional’s <code>conditional_tail?</code>, a line end at the end of the file, …), and a <code>`define</code>’s <code>formals</code> when it has no formal list, surfaces as the empty array <code>[]</code>. This was verified empirically against the live parser — see <a href="json-carrier.html">The Json Carrier</a>.</li>
 </ul>
 <p>This grammar is <strong>directive- and line-oriented</strong>. Unlike the VHDL and rtl_frontend grammars, it has <strong>no</strong> operator-precedence cascade and <strong>no</strong> <code>binop_chain</code> carrier. One family is a parsed expression: the IEEE 1800-2023 <code>`ifdef ( … )</code> condition, a tree of <code>binary</code>, <code>not</code> and <code>group</code> nodes since <code>1.0.9</code> (<a href="#family-the-1800-2023-condition-expression-sv_2023--sv_2023_tolerant">below</a>). (Through <code>1.0.8</code> an <code>`elsif</code> condition was <code>condition_expr</code>, a flat list of atoms; that rule is gone, and this paragraph described it until <code>1.0.16</code>.)</p>
 <p>The annotation-language conventions (<code>$N</code>, <code>{field: value}</code>, <code>[...]</code>, string literals) follow <code>docs/contracts/PGEN_RETURN_ANNOTATION_PARSER_INTEGRATION_CONTRACT.md</code>.</p>
@@ -283,41 +283,45 @@ directive_ahead := /(?:[ \t]+|\/\*([^*]|\*+[^*\/])*\*+\/)*`/
 </div>
 <p>Every branch carries a <code>body</code> since <code>1.0.11</code> (schema <code>8</code>). Through <code>1.0.10</code> the <code>"celldefine"</code>, <code>"endcelldefine"</code> and <code>"blank_line"</code> branches were bodyless, and a consumer that needed the celldefine comment had to re-parse the line.</p>
 <h2 id="family-core-directives-7-shapes"><a class="header" href="#family-core-directives-7-shapes">Family: core directives (7 shapes)</a></h2>
-<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_define pp_undef pp_include pp_timescale pp_default_nettype pp_celldefine pp_endcelldefine | prose-read-at: 4fda8f2f1ead -->
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_define pp_undef pp_include pp_timescale pp_default_nettype pp_celldefine pp_endcelldefine | prose-read-at: ea23727eb8c0 -->
 <pre><code class="language-ebnf">pp_define := pp_define_escaped_formals
-           | kw_define macro_simple_name macro_formals macro_body? define_end
-          -&gt; {name: $2, formals: $3, body: $4, end: $5}
+           | kw_define macro_simple_name formals_open macro_formal_list formal_rparen macro_body? define_end
+          -&gt; {name: $2, formals: $4, body: $6, end: $7, keyword: $1, formals_open: $3, formals_close: $5}
            | kw_define macro_object_name !formals_open macro_body? define_end
-          -&gt; {name: $2, formals: [], body: $4, end: $5}
+          -&gt; {name: $2, formals: [], body: $4, end: $5, keyword: $1}
 pp_undef := kw_undef undef_name directive_comment_tail newline?
-         -&gt; {name: $2, comment: $3}
+         -&gt; {name: $2, comment: $3, keyword: $1, end: $4}
 pp_include := kw_include include_path directive_comment_tail line_end
-           -&gt; {path: $2, comment: $3}
+           -&gt; {path: $2, comment: $3, keyword: $1, end: $4}
 pp_timescale := kw_timescale timescale_value p_slash timescale_value directive_comment_tail newline?
-             -&gt; {unit: $2, precision: $4, comment: $5}
+             -&gt; {unit: $2, precision: $4, comment: $5, keyword: $1, slash: $3, end: $6}
               | kw_timescale p_macro_usage directive_comment_tail newline?
-             -&gt; {macro: $2, comment: $3}
+             -&gt; {macro: $2, comment: $3, keyword: $1, end: $4}
 pp_default_nettype := kw_default_nettype nettype_param directive_comment_tail newline?
-                   -&gt; {nettype: $2, comment: $3}
+                   -&gt; {nettype: $2, comment: $3, keyword: $1, end: $4}
 pp_celldefine := kw_celldefine directive_comment_tail newline?
-              -&gt; {comment: $2}
+              -&gt; {comment: $2, keyword: $1, end: $3}
 pp_endcelldefine := kw_endcelldefine directive_comment_tail newline?
-                 -&gt; {comment: $2}
+                 -&gt; {comment: $2, keyword: $1, end: $3}
 </code></pre>
 <!-- END DERIVED svpp_contract_reference.py -->
+<p><strong>Since <code>1.0.17</code> (schema <code>9</code>)</strong> each of these also returns <code>keyword</code>, its own word as a token with the layout that stands
+before it on the line, and <code>end</code>, its line end (<code>[[layout], "\n"]</code>, <code>[]</code> at the end of a file with no newline, the string
+<code>"\n"</code> for <code>`include</code>; <code>`define</code> already had <code>end</code>). <code>pp_timescale</code> returns <code>slash</code>, the <code>/</code> as a token.
+<code>pp_define</code> returns <code>formals_open</code> and <code>formals_close</code> when it has a formal list. Nothing that was there moved.</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Rule</th><th>Shape</th><th>Notes</th></tr>
 </thead>
 <tbody>
-<tr><td><code>pp_define</code></td><td><code>{name, formals, body, end}</code></td><td><code>end</code> is a string (since <code>1.0.11</code>): the white space left before the newline and the newline, or what remains at the end of a file with no last newline. Under the two 2023 profiles a macro with an escaped name and a formal list is read by <code>pp_define_escaped_formals</code>, with the same four fields. <code>name</code> is the un-annotated name envelope <code>[[layout], "NAME"]</code>; <code>formals</code> is the typed <code>macro_formals</code> — a clean flat <code>macro_formal[]</code> list as of <code>1.0.3</code> / schema <code>3</code> (the POST-SV-AUDIT Category-A <code>[$2, $3::2*]</code> extraction-spread; was the raw <code>{first, rest}</code> envelope at ≤ <code>1.0.2</code> / schema <code>2</code>) — or <code>[]</code> when absent; <code>body</code> is the typed <code>macro_body</code> or <code>[]</code> when absent.</td></tr>
-<tr><td><code>pp_undef</code></td><td><code>{name, comment}</code></td><td><code>comment</code> is the optional <code>directive_comment_tail</code> (inline trivia + optional line comment).</td></tr>
-<tr><td><code>pp_include</code></td><td><code>{path, comment}</code></td><td><code>path</code> is the typed <code>include_path</code>.</td></tr>
-<tr><td><code>pp_timescale</code></td><td><code>{unit, precision, comment}</code></td><td><code>unit</code> / <code>precision</code> are each a time literal <code>{value, unit}</code> or a macro usage (<code>timescale_value</code>); the <code>/</code> separator is consumed but not surfaced. When the whole specification is one macro usage the shape is <code>{macro, comment}</code>.</td></tr>
-<tr><td><code>pp_default_nettype</code></td><td><code>{nettype, comment}</code></td><td><code>nettype</code> is the typed <code>nettype_value</code>, or a macro usage (<code>nettype_param</code>).</td></tr>
-<tr><td><code>pp_celldefine</code></td><td><code>{comment}</code></td><td>The <code>body</code> of <code>{kind: "celldefine"}</code> since <code>1.0.11</code>.</td></tr>
-<tr><td><code>pp_endcelldefine</code></td><td><code>{comment}</code></td><td>The <code>body</code> of <code>{kind: "endcelldefine"}</code> since <code>1.0.11</code>.</td></tr>
+<tr><td><code>pp_define</code></td><td><code>{keyword, name, formals_open, formals, formals_close, body, end}</code> (<code>formals_open</code> and <code>formals_close</code> only with a formal list)</td><td><code>end</code> is a string (since <code>1.0.11</code>): the white space left before the newline and the newline, or what remains at the end of a file with no last newline. Under the two 2023 profiles a macro with an escaped name and a formal list is read by <code>pp_define_escaped_formals</code>, with the same fields and <code>name_end</code>, the white-space character that ends the name. <code>name</code> is the un-annotated name envelope <code>[[layout], "NAME"]</code>; <code>formals</code> is the typed <code>macro_formal_list</code> (<code>macro_formals</code> until <code>1.0.17</code>) — a clean flat <code>macro_formal[]</code> list as of <code>1.0.3</code> / schema <code>3</code> (the POST-SV-AUDIT Category-A <code>[$2, $3::2*]</code> extraction-spread; was the raw <code>{first, rest}</code> envelope at ≤ <code>1.0.2</code> / schema <code>2</code>) — or <code>[]</code> when absent; <code>body</code> is the typed <code>macro_body</code> or <code>[]</code> when absent.</td></tr>
+<tr><td><code>pp_undef</code></td><td><code>{keyword, name, comment, end}</code></td><td><code>comment</code> is the optional <code>directive_comment_tail</code> (inline trivia + optional line comment).</td></tr>
+<tr><td><code>pp_include</code></td><td><code>{keyword, path, comment, end}</code></td><td><code>path</code> is the typed <code>include_path</code>.</td></tr>
+<tr><td><code>pp_timescale</code></td><td><code>{keyword, unit, slash, precision, comment, end}</code></td><td><code>unit</code> / <code>precision</code> are each a time literal <code>{value, unit}</code> or a macro usage (<code>timescale_value</code>); the <code>/</code> separator is <code>slash</code> since <code>1.0.17</code> (it was consumed and not surfaced). When the whole specification is one macro usage the shape is <code>{keyword, macro, comment, end}</code>.</td></tr>
+<tr><td><code>pp_default_nettype</code></td><td><code>{keyword, nettype, comment, end}</code></td><td><code>nettype</code> is the typed <code>nettype_value</code>, or a macro usage (<code>nettype_param</code>).</td></tr>
+<tr><td><code>pp_celldefine</code></td><td><code>{keyword, comment, end}</code></td><td>The <code>body</code> of <code>{kind: "celldefine"}</code> since <code>1.0.11</code>.</td></tr>
+<tr><td><code>pp_endcelldefine</code></td><td><code>{keyword, comment, end}</code></td><td>The <code>body</code> of <code>{kind: "endcelldefine"}</code> since <code>1.0.11</code>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -346,89 +350,104 @@ p_time_literal := p_unsigned_number p_time_unit
 </div>
 <h2 id="family-the-clause-22-directives-added-in-108-8-shapes"><a class="header" href="#family-the-clause-22-directives-added-in-108-8-shapes">Family: the clause-22 directives added in <code>1.0.8</code> (8 shapes)</a></h2>
 <p>Release <code>1.0.8</code> (<code>SV-CORPUS-GRAD.13c.2v.1</code>) derives the seven IEEE 1800 clause-22 directives the grammar had refused — measured over the SystemVerilog corpus, <code>`begin_keywords</code> stopped 93 files and <code>`resetall</code> 69 at release <code>1.0.7</code>. Each kind carries its body (the <code>pp_undef</code> precedent), so no comment is dropped at the dispatch:</p>
-<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_resetall pp_undefineall pp_unconnected_drive pp_nounconnected_drive pp_pragma pp_line pp_begin_keywords pp_end_keywords | prose-read-at: b018d931eb06 -->
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_resetall pp_undefineall pp_unconnected_drive pp_nounconnected_drive pp_pragma pp_line pp_begin_keywords pp_end_keywords | prose-read-at: d6a032aea5c8 -->
 <pre><code class="language-ebnf">pp_resetall := kw_resetall directive_comment_tail newline?
-            -&gt; {comment: $2}
+            -&gt; {comment: $2, keyword: $1, end: $3}
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 pp_undefineall := kw_undefineall directive_comment_tail newline?
-               -&gt; {comment: $2}
+               -&gt; {comment: $2, keyword: $1, end: $3}
 pp_unconnected_drive := kw_unconnected_drive drive_param directive_comment_tail newline?
-                     -&gt; {drive: $2, comment: $3}
+                     -&gt; {drive: $2, comment: $3, keyword: $1, end: $4}
 pp_nounconnected_drive := kw_nounconnected_drive directive_comment_tail newline?
-                       -&gt; {comment: $2}
+                       -&gt; {comment: $2, keyword: $1, end: $3}
 pp_pragma := kw_pragma pragma_name pragma_expression_list? directive_comment_tail line_end
-          -&gt; {name: $2, expressions: $3, comment: $4}
+          -&gt; {name: $2, expressions: $3, comment: $4, keyword: $1, end: $5}
 pp_line := kw_line line_number line_filename line_level line_terminator
-        -&gt; {number: $2, filename: $3, level: $4}
+        -&gt; {number: $2, filename: $3, level: $4, keyword: $1, end: $5}
 pp_begin_keywords := kw_begin_keywords version_param directive_comment_tail newline?
-                  -&gt; {version: $2, comment: $3}
+                  -&gt; {version: $2, comment: $3, keyword: $1, end: $4}
 pp_end_keywords := kw_end_keywords directive_comment_tail newline?
-                -&gt; {comment: $2}
+                -&gt; {comment: $2, keyword: $1, end: $3}
 </code></pre>
 <!-- END DERIVED svpp_contract_reference.py -->
+<p><strong>Since <code>1.0.17</code> (schema <code>9</code>)</strong> each returns <code>keyword</code> and <code>end</code> as the core directives do (<code>`pragma</code>’s <code>end</code> is the
+string <code>"\n"</code>, because its line must end there). <code>pp_unconnected_drive.drive</code> has <code>token</code>, the word as a token.
+A macro usage that stands as a <code>`line</code> parameter has <code>lead</code>, the white space before it.</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Rule</th><th>Clause</th><th>Shape</th><th>What it accepts — and refuses</th></tr>
 </thead>
 <tbody>
-<tr><td><code>pp_resetall</code></td><td>§22.3</td><td><code>{comment}</code></td><td><code>`resetall</code> with an optional comment</td></tr>
-<tr><td><code>pp_undefineall</code></td><td>§22.5.3 (<em>“takes no arguments”</em>)</td><td><code>{comment}</code></td><td><code>`undefineall</code></td></tr>
-<tr><td><code>pp_unconnected_drive</code></td><td>§22.9</td><td><code>{drive, comment}</code></td><td><code>`unconnected_drive pull0</code> / <code>pull1</code> — <code>drive</code> is <code>{kind: "pull0"}</code> / <code>{kind: "pull1"}</code>; a bare directive or <code>pull2</code> is refused</td></tr>
-<tr><td><code>pp_nounconnected_drive</code></td><td>§22.9</td><td><code>{comment}</code></td><td><code>`nounconnected_drive</code></td></tr>
-<tr><td><code>pp_pragma</code></td><td>§22.11, Syntax 22-8</td><td><code>{name, expressions, comment}</code></td><td><code>name</code> the <code>pragma_name</code> envelope; <code>expressions</code> the comma-separated <code>pragma_expression</code> list (<code>[]</code> when absent). ⛔ Nothing may follow on the line (§22.2 counts <code>`pragma</code> among the directives <em>“that include an indeterminate amount of text”</em>): <code>`pragma p a,</code> is refused</td></tr>
-<tr><td><code>pp_line</code></td><td>§22.12, Syntax 22-9</td><td><code>{number, filename, level}</code></td><td><code>`line 5 "f.sv" 0</code>. ⛔ <em>“only white space may appear on the same line … Comments are not allowed”</em>: the separators are spaces and tabs only, and a comment, a missing parameter, a level other than <code>0</code>/<code>1</code>/<code>2</code> or a number that is not a positive integer is refused</td></tr>
-<tr><td><code>pp_begin_keywords</code></td><td>§22.14, Syntax 22-10</td><td><code>{version, comment}</code></td><td>the nine <code>version_specifier</code>s of IEEE 1800-2023’s list (1800-2017’s eight plus <code>"1800-2023"</code>); any other text — <code>"VAMS-2.3"</code>, an unquoted spelling — is refused. The per-edition admission is the expansion stage’s (<code>W_SVPP_KEYWORDS_VERSION_NOT_IN_EDITION</code>)</td></tr>
-<tr><td><code>pp_end_keywords</code></td><td>§22.14</td><td><code>{comment}</code></td><td><code>`end_keywords</code></td></tr>
+<tr><td><code>pp_resetall</code></td><td>§22.3</td><td><code>{keyword, comment, end}</code></td><td><code>`resetall</code> with an optional comment</td></tr>
+<tr><td><code>pp_undefineall</code></td><td>§22.5.3 (<em>“takes no arguments”</em>)</td><td><code>{keyword, comment, end}</code></td><td><code>`undefineall</code></td></tr>
+<tr><td><code>pp_unconnected_drive</code></td><td>§22.9</td><td><code>{keyword, drive, comment, end}</code></td><td><code>`unconnected_drive pull0</code> / <code>pull1</code> — <code>drive</code> is <code>{kind: "pull0", token}</code> / <code>{kind: "pull1", token}</code> (<code>token</code> since <code>1.0.17</code>); a bare directive or <code>pull2</code> is refused</td></tr>
+<tr><td><code>pp_nounconnected_drive</code></td><td>§22.9</td><td><code>{keyword, comment, end}</code></td><td><code>`nounconnected_drive</code></td></tr>
+<tr><td><code>pp_pragma</code></td><td>§22.11, Syntax 22-8</td><td><code>{keyword, name, expressions, comment, end}</code></td><td><code>name</code> the <code>pragma_name</code> envelope; <code>expressions</code> the comma-separated <code>pragma_expression</code> list (<code>[]</code> when absent). ⛔ Nothing may follow on the line (§22.2 counts <code>`pragma</code> among the directives <em>“that include an indeterminate amount of text”</em>): <code>`pragma p a,</code> is refused</td></tr>
+<tr><td><code>pp_line</code></td><td>§22.12, Syntax 22-9</td><td><code>{keyword, number, filename, level, end}</code></td><td><code>`line 5 "f.sv" 0</code>. ⛔ <em>“only white space may appear on the same line … Comments are not allowed”</em>: the separators are spaces and tabs only, and a comment, a missing parameter, a level other than <code>0</code>/<code>1</code>/<code>2</code> or a number that is not a positive integer is refused</td></tr>
+<tr><td><code>pp_begin_keywords</code></td><td>§22.14, Syntax 22-10</td><td><code>{keyword, version, comment, end}</code></td><td>the nine <code>version_specifier</code>s of IEEE 1800-2023’s list (1800-2017’s eight plus <code>"1800-2023"</code>); any other text — <code>"VAMS-2.3"</code>, an unquoted spelling — is refused. The per-edition admission is the expansion stage’s (<code>W_SVPP_KEYWORDS_VERSION_NOT_IN_EDITION</code>)</td></tr>
+<tr><td><code>pp_end_keywords</code></td><td>§22.14</td><td><code>{keyword, comment, end}</code></td><td><code>`end_keywords</code></td></tr>
 </tbody>
 </table>
 </div>
 <p>The <code>pragma</code> value grammar follows Syntax 22-8 exactly:</p>
-<!-- BEGIN DERIVED svpp_contract_reference.py rules: pragma_expression_list pragma_expression pragma_value | prose-read-at: 4ae98c28ba7e -->
-<pre><code class="language-ebnf">pragma_expression_list := pragma_expression (comma pragma_expression)*
-                       -&gt; [$1, $2::2*]
-pragma_expression := pragma_keyword assign pragma_value -&gt; {kind: "keyword_value", keyword: $1, value: $3}
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: pragma_expression_list pragma_expression_next pragma_expression pragma_value | prose-read-at: 4356567f94e1 -->
+<pre><code class="language-ebnf">pragma_expression_list := pragma_expression pragma_expression_next*
+                       -&gt; [$1, $2*]
+pragma_expression_next := comma pragma_keyword assign pragma_value -&gt; {kind: "keyword_value", keyword: $2, value: $4, assign: $3, comma: $1}
+                        | comma pragma_keyword                     -&gt; {kind: "keyword", keyword: $2, comma: $1}
+                        | comma pragma_value                       -&gt; {kind: "value", value: $2, comma: $1}
+pragma_expression := pragma_keyword assign pragma_value -&gt; {kind: "keyword_value", keyword: $1, value: $3, assign: $2}
                    | pragma_keyword                     -&gt; {kind: "keyword", keyword: $1}
                    | pragma_value                       -&gt; {kind: "value", value: $1}
-pragma_value := pragma_value_list -&gt; {kind: "list", expressions: $1}
+pragma_value := lparen pragma_expression_list rparen -&gt; {kind: "list", expressions: $2, open: $1, close: $3}
               | pragma_number     -&gt; {kind: "number", text: $1}
               | quoted_string     -&gt; {kind: "string", text: $1}
               | identifier        -&gt; {kind: "identifier", name: $1}
 </code></pre>
 <!-- END DERIVED svpp_contract_reference.py -->
+<p><strong>Since <code>1.0.17</code> (schema <code>9</code>)</strong> the separators are fields. A <code>keyword_value</code> expression has <code>assign</code>, the <code>=</code> as a token.
+An expression after the first has <code>comma</code>, the comma before it as a token (<code>pragma_expression_next</code>). A <code>list</code> value has
+<code>open</code> and <code>close</code>, its parentheses as tokens. <code>`pragma p a = (x, y), 5</code> reads its second expression as
+<code>{kind: "value", comma: [[], ","], value: {kind: "number", text: [[" "], "5"]}}</code>.</p>
 <p>So <code>`pragma protect encoding = (enctype = "BASE64", line_length = 76), begin</code> reads as <code>name</code> <code>protect</code> and two expressions: a <code>keyword_value</code> whose value is a <code>list</code> of two <code>keyword_value</code>s (a <code>string</code> and a <code>number</code>), then the bare <code>keyword</code> <code>begin</code>. <code>pragma_number</code> is A.8.7’s <code>number</code> — a real (<code>3.5e-2</code>), a sized or unsized based integral number (<code>4'b10_1x</code>, <code>8 'sd 255</code>, <code>'hFF</code>) or an unsigned decimal.</p>
 <h2 id="family-conditional-compilation-tree-release-109"><a class="header" href="#family-conditional-compilation-tree-release-109">Family: conditional-compilation tree (release <code>1.0.9</code>)</a></h2>
 <p>The <code>pp_item</code> <code>"conditional"</code> branch carries a <code>body</code> that is the typed <code>pp_conditional</code> object, the root of the
 <code> `ifdef</code> / <code> `ifndef</code> … <code> `elsif</code> … <code> `else</code> … <code> `endif</code> tree. Per <code>grammars/systemverilog_preprocessor.ebnf</code>
 (release <code>1.0.9</code>):</p>
-<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_conditional pp_if_keyword pp_if_branch pp_elsif_branch pp_else_branch pp_endif pp_group_item | prose-read-at: 5c3cdbed044d -->
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_conditional pp_if_keyword pp_if_branch pp_elsif_branch pp_else_branch pp_endif pp_group_item | prose-read-at: 8c7b376a7ae9 -->
 <pre><code class="language-ebnf">pp_conditional := pp_if_branch pp_elsif_branch* pp_else_branch? refused_conditional_end? pp_endif
-               -&gt; {if_branch: $1, elsif_branches: $2, else_branch: $3}
-pp_if_keyword := kw_ifdef  -&gt; {kind: "ifdef"}
-               | kw_ifndef -&gt; {kind: "ifndef"}
+               -&gt; {if_branch: $1, elsif_branches: $2, else_branch: $3, endif: $5}
+pp_if_keyword := kw_ifdef  -&gt; {kind: "ifdef", token: $1}
+               | kw_ifndef -&gt; {kind: "ifndef", token: $1}
 pp_if_branch := pp_if_keyword if_condition conditional_tail? newline? pp_group_item*
-             -&gt; {keyword: $1, macro: $2, tail: $3, items: $5}
+             -&gt; {keyword: $1, macro: $2, tail: $3, items: $5, end: $4}
 pp_elsif_branch := kw_elsif if_condition conditional_tail? newline? pp_group_item*
-                -&gt; {macro: $2, tail: $3, items: $5}
+                -&gt; {macro: $2, tail: $3, items: $5, keyword: $1, end: $4}
 pp_else_branch := kw_else conditional_tail? newline? pp_group_item*
-               -&gt; {tail: $2, items: $4}
+               -&gt; {tail: $2, items: $4, keyword: $1, end: $3}
 pp_endif := kw_endif conditional_tail? newline?
-         -&gt; {tail: $2}
+         -&gt; {tail: $2, keyword: $1, end: $3}
 @quantified_separator: { insert: "\n", satisfied_by: ["\n", "\r\n"] }
 @branch_policy: ordered
 pp_group_item := pp_item
                | pp_malformed_directive -&gt; {kind: "malformed_directive", body: $1}
 </code></pre>
 <!-- END DERIVED svpp_contract_reference.py -->
+<p><strong>Since <code>1.0.17</code> (schema <code>9</code>)</strong> the <code>`endif</code> line is in the tree: <code>pp_conditional.endif</code> is <code>{keyword, tail, end}</code>.
+Every branch has <code>end</code>, the end of its keyword’s line; the <code>elsif</code> and <code>else</code> branches have <code>keyword</code>; and
+<code>if_branch.keyword</code> gains <code>token</code> beside <code>kind</code>. A block comment that ends a keyword’s line with no <code>//</code> comment after it
+is in that line’s <code>end</code>.</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>field</th><th>holds</th></tr>
 </thead>
 <tbody>
-<tr><td><code>if_branch.keyword</code> / <code>.macro</code></td><td>the polarity (<code>{kind: "ifdef"}</code> / <code>{kind: "ifndef"}</code>) and the CONDITION (below)</td></tr>
+<tr><td><code>if_branch.keyword</code> / <code>.macro</code></td><td>the polarity (<code>{kind: "ifdef", token}</code> / <code>{kind: "ifndef", token}</code>; <code>token</code> is the word as a token, since <code>1.0.17</code>) and the CONDITION (below)</td></tr>
 <tr><td><code>elsif_branches[i].macro</code></td><td>the <code>`elsif</code> condition — the same three forms (schema <code>7</code>: through schema <code>6</code> this was <code>condition: {atoms}</code>, a run to the line end)</td></tr>
-<tr><td><code>.tail</code> (if / elsif / else)</td><td>a trailing <code>//</code> comment on the directive’s line (<code>[[" "], "// FOO"]</code>), or <code>[]</code>. A block comment that ends the line with no <code>//</code> comment after it is in no field. Neither is the <code>`endif</code> line’s own comment: <code>pp_conditional</code> names its first three elements. Both belong to the class the contract’s <em>Known Gaps</em> counts (measured 2026-11-11 on <code>1.0.16</code>; <code>SV-CORPUS-GRAD.13c.2v.35</code> puts every member in the tree). Any other text after the directive on its line is the group’s FIRST ITEM — 1800-2023 §22.6: the block of text ends at the next <code>`elsif</code> / <code>`else</code> / <code>`endif</code>, and <em>“White space is not considered when determining termination”</em>. A conditional on one line (<code>`ifdef A wire w; `endif</code>) is one <code>conditional</code> whose <code>if_branch.items[0]</code> is the text.</td></tr>
+<tr><td><code>.tail</code> (if / elsif / else)</td><td>a trailing <code>//</code> comment on the directive’s line (<code>[[" "], "// FOO"]</code>), or <code>[]</code>. A block comment that ends the line with no <code>//</code> comment after it is in the branch’s <code>end</code> since <code>1.0.17</code> (it was in no field), and the <code>`endif</code> line is <code>pp_conditional.endif</code>. Any other text after the directive on its line is the group’s FIRST ITEM — 1800-2023 §22.6: the block of text ends at the next <code>`elsif</code> / <code>`else</code> / <code>`endif</code>, and <em>“White space is not considered when determining termination”</em>. A conditional on one line (<code>`ifdef A wire w; `endif</code>) is one <code>conditional</code> whose <code>if_branch.items[0]</code> is the text.</td></tr>
+<tr><td><code>.end</code> (if / elsif / else), <code>.keyword</code> (elsif / else), <code>endif</code></td><td>since <code>1.0.17</code>: the keyword line’s end, <code>[[layout], "\n"]</code> or <code>[]</code> at the end of the file; the <code>`elsif</code> / <code>`else</code> word as a token; and the <code>`endif</code> line, <code>{keyword, tail, end}</code></td></tr>
 <tr><td><code>.items</code></td><td>the group: <code>pp_item</code> kinds, plus <code>{kind: "malformed_directive", body: {text}}</code> — a line inside the group that does not parse, recorded whole. An ignored group need only be lexically valid (§22.6), and whether a group is ignored is the expansion stage’s to decide; the text is still lexed, so an unclosed string or comment refuses the file. At the top level the same line is refused. The conditional keywords are never recorded so.</td></tr>
 </tbody>
 </table>
@@ -446,8 +465,9 @@ pp_group_item := pp_item
 </tbody>
 </table>
 </div>
-<p>The expression <code>node</code> is <code>{kind: "identifier", name}</code>, <code>{kind: "not", operand}</code>, <code>{kind: "binary", operator, left, right}</code> (<code>operator</code> one of <code>"&amp;&amp;"</code>, <code>"||"</code>, <code>"-&gt;"</code>, <code>"&lt;-&gt;"</code>; <code>!</code> binds tightest, then <code>&amp;&amp;</code>, <code>||</code>, and <code>-&gt;</code> / <code>&lt;-&gt;</code>
-lowest, right-associative), <code>{kind: "group", expression}</code> for a parenthesized sub-expression, or a <code>macro_usage</code>.</p>
+<p>The expression <code>node</code> is <code>{kind: "identifier", name}</code>, <code>{kind: "not", operand, operator_token}</code>, <code>{kind: "binary", operator, operator_token, left, right}</code> (<code>operator</code> one of <code>"&amp;&amp;"</code>, <code>"||"</code>, <code>"-&gt;"</code>, <code>"&lt;-&gt;"</code>; <code>!</code> binds tightest, then <code>&amp;&amp;</code>, <code>||</code>, and <code>-&gt;</code> / <code>&lt;-&gt;</code>
+lowest, right-associative), <code>{kind: "group", open, expression, close}</code> for a parenthesized sub-expression, or a <code>macro_usage</code>.
+The <code>expression</code> shape itself is <code>{kind: "expression", open, expression, close}</code>. <code>operator_token</code>, <code>open</code> and <code>close</code> are since <code>1.0.17</code>.</p>
 <p><strong>Consumer walk.</strong> Dispatch a <code>pp_item</code> on <code>kind == "conditional"</code>; read <code>body.if_branch.keyword.kind</code> and its
 <code>macro</code>, dispatching the condition on its shape (an array is the identifier envelope, an object has a <code>kind</code>); recurse
 <code>items</code>, handling <code>malformed_directive</code> as an opaque line; iterate <code>body.elsif_branches</code>; then <code>body.else_branch</code> (<code>[]</code>
@@ -456,38 +476,49 @@ when absent). The tree records every group — this parser does not evaluate con
 <p>Through schema <code>6</code> the <code>`elsif</code> condition was <code>condition_expr</code>, a flat 12-kind atom list running to the line end;
 it is GONE in schema <code>7</code>. The condition is now one of the three shapes in the table above; the third, an
 <code>( ifdef_macro_expression )</code>, derives only under the 1800-2023 profiles:</p>
-<!-- BEGIN DERIVED svpp_contract_reference.py rules: ifdef_paren_expression ifdef_implication ifdef_or ifdef_and ifdef_unary ifdef_primary | prose-read-at: f68a0cd3288a -->
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: ifdef_paren_expression ifdef_implication ifdef_or ifdef_and ifdef_unary ifdef_primary implication_iff implication_if | prose-read-at: e7a5379523c5 -->
 <pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
 ifdef_paren_expression := lparen ifdef_implication rparen
-                       -&gt; {kind: "expression", expression: $2}
+                       -&gt; {kind: "expression", expression: $2, open: $1, close: $3}
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_implication := ifdef_or implication_op ifdef_implication -&gt; {kind: "binary", operator: $2, left: $1, right: $3}
+ifdef_implication := ifdef_or implication_iff ifdef_implication -&gt; {kind: "binary", operator: "&lt;-&gt;", left: $1, right: $3, operator_token: $2}
+                   | ifdef_or implication_if ifdef_implication -&gt; {kind: "binary", operator: "-&gt;", left: $1, right: $3, operator_token: $2}
                    | ifdef_or -&gt; $1
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_or := ifdef_and logical_or ifdef_or -&gt; {kind: "binary", operator: "||", left: $1, right: $3}
+ifdef_or := ifdef_and logical_or ifdef_or -&gt; {kind: "binary", operator: "||", left: $1, right: $3, operator_token: $2}
           | ifdef_and -&gt; $1
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_and := ifdef_unary logical_and ifdef_and -&gt; {kind: "binary", operator: "&amp;&amp;", left: $1, right: $3}
+ifdef_and := ifdef_unary logical_and ifdef_and -&gt; {kind: "binary", operator: "&amp;&amp;", left: $1, right: $3, operator_token: $2}
            | ifdef_unary -&gt; $1
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_unary := bang ifdef_unary -&gt; {kind: "not", operand: $2}
+ifdef_unary := bang ifdef_unary -&gt; {kind: "not", operand: $2, operator_token: $1}
              | ifdef_primary -&gt; $1
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_primary := lparen ifdef_implication rparen -&gt; {kind: "group", expression: $2}
+ifdef_primary := lparen ifdef_implication rparen -&gt; {kind: "group", expression: $2, open: $1, close: $3}
                | identifier -&gt; {kind: "identifier", name: $1}
                | p_escaped_identifier -&gt; {kind: "identifier", name: $1}
                | p_macro_usage -&gt; $1
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+implication_iff := directive_trivia /&lt;-&gt;/
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+implication_if := directive_trivia /-&gt;/
 </code></pre>
 <!-- END DERIVED svpp_contract_reference.py -->
+<p><strong>Since <code>1.0.17</code> (schema <code>9</code>)</strong> the operators and parentheses are fields: <code>open</code> and <code>close</code> on the parenthesized
+expression and on a <code>group</code>, <code>operator_token</code> on a <code>binary</code> and on a <code>not</code> node (the operator as a token; <code>operator</code>
+keeps its string). The two implication operators are two rules, <code>implication_iff</code> and <code>implication_if</code>, where one rule
+returned the operator’s spelling.</p>
 <p><code>`ifdef (A &amp;&amp; !B || C -&gt; D)</code> (the release probe, <code>--profile sv_2023</code>) gives
 <code>{kind: "binary", operator: "-&gt;", left: {kind: "binary", operator: "||", left: {kind: "binary", operator: "&amp;&amp;", …}, …}, right: {kind: "identifier", name: [[" "], "D"]}}</code> — <code>!</code> binds tightest, then <code>&amp;&amp;</code>, <code>||</code>, and <code>-&gt;</code> / <code>&lt;-&gt;</code> lowest.</p>
 <h2 id="family-macro-formals--default-values-7-kind-atom--the-balanced-group"><a class="header" href="#family-macro-formals--default-values-7-kind-atom--the-balanced-group">Family: macro formals + default values (7-kind atom + the balanced group)</a></h2>
-<!-- BEGIN DERIVED svpp_contract_reference.py rules: macro_formals formals_open macro_formal formal_default macro_default_value macro_default_atom macro_default_leaf macro_default_paren_group macro_default_group_atom macro_default_square_group macro_default_curly_group | prose-read-at: 9921781b2610 -->
-<pre><code class="language-ebnf">macro_formals := formals_open macro_formal (formal_comma macro_formal)* formal_rparen
-              -&gt; [$2, $3::2*]
-formals_open := /\(/   # no leading trivia: §22.5.1, see macro_formals
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: macro_formal_list macro_formal macro_formal_next formals_open formal_default macro_default_value macro_default_atom macro_default_leaf macro_default_paren_group macro_default_group_atom macro_default_square_group macro_default_curly_group | prose-read-at: d366b451be25 -->
+<pre><code class="language-ebnf">macro_formal_list := macro_formal macro_formal_next*
+                  -&gt; [$1, $2*]
 macro_formal := formal_name formal_default?
              -&gt; {name: $1, default: $2}
+macro_formal_next := formal_comma formal_name formal_default?
+                  -&gt; {name: $2, default: $3, comma: $1}
+formals_open := /\(/   # no leading trivia: §22.5.1, see macro_formal_list
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 formal_default := formal_assign macro_default_value?
 macro_default_value := macro_default_atom+
@@ -513,14 +544,17 @@ macro_default_curly_group := macro_default_curly_open macro_default_in_curly* ma
                           -&gt; {kind: "curly_group", open: $1, atoms: $2, close: $3}
 </code></pre>
 <!-- END DERIVED svpp_contract_reference.py -->
+<p><strong>Since <code>1.0.17</code> (schema <code>9</code>)</strong> the list’s rule is <code>macro_formal_list</code>: the same flat list, in which a formal after the
+first also has <code>comma</code>, the comma before it as a token (<code>macro_formal_next</code>). The parentheses are fields of the
+<code>`define</code>: <code>formals_open</code> and <code>formals_close</code>.</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Rule</th><th>Shape</th><th>Notes</th></tr>
 </thead>
 <tbody>
-<tr><td><code>macro_formals</code></td><td><code>[macro_formal, …]</code></td><td>A <strong>clean flat list</strong> of typed <code>macro_formal</code> objects, in source order — the canonical <code>[$2, $3::2*]</code> extraction-spread (<code>object_properties</code> idiom), <code>annotation_type: "return_array"</code>. At ≤ release <code>1.0.2</code> / schema <code>2</code> this was the raw <code>{first, rest}</code> separator envelope — a Category-A raw-envelope misuse corrected in <code>1.0.3</code> / schema <code>3</code> (POST-SV-AUDIT.2.1, <code>PGEN-POST-SV-AUDIT-0002</code>). See <a href="walking-the-ast.html#iterating-the-macro_formals-list">Walking the AST</a> and <a href="schema-versioning.html">Schema Versioning</a>. ⛔ <strong><code>formals_open</code> skips nothing</strong> (since <code>1.0.8</code>, ledger <code>SVPP-0008</code>): IEEE 1800-2017 §22.5.1 <em>“The left parenthesis shall follow the text macro name immediately, with no space in between”</em>. So <code>`define M(x) y</code> is function-like (<code>formals: [x]</code>), and <code>`define M (x) y</code> is OBJECT-like — <code>formals: []</code>, the body fragments <code>lparen</code>, <code>text "x"</code>, <code>rparen</code>, <code>text " y"</code>. Through <code>1.0.7</code> both read as function-like.</td></tr>
-<tr><td><code>macro_formal</code></td><td><code>{name, default}</code></td><td><code>name</code> is the name envelope. <code>default</code> is <code>[]</code> when there is no <code>= &lt;default&gt;</code>; otherwise it is the two-element list of the <code>=</code> token and the typed <code>macro_default_value</code>, <code>[[[" "], "="], {atoms: […]}]</code>, with <code>[]</code> in the value’s place for an empty default (<code>a =</code>).</td></tr>
+<tr><td><code>macro_formal_list</code> (<code>macro_formals</code> until <code>1.0.17</code>)</td><td><code>[macro_formal, …]</code></td><td>A <strong>clean flat list</strong> of typed <code>macro_formal</code> objects, in source order — <code>[$1, $2*]</code> since <code>1.0.17</code>, when the parentheses became fields of the <code>`define</code> (through <code>1.0.16</code> the canonical <code>[$2, $3::2*]</code> extraction-spread (<code>object_properties</code> idiom)), <code>annotation_type: "return_array"</code>. At ≤ release <code>1.0.2</code> / schema <code>2</code> this was the raw <code>{first, rest}</code> separator envelope — a Category-A raw-envelope misuse corrected in <code>1.0.3</code> / schema <code>3</code> (POST-SV-AUDIT.2.1, <code>PGEN-POST-SV-AUDIT-0002</code>). See <a href="walking-the-ast.html#iterating-the-macro_formals-list">Walking the AST</a> and <a href="schema-versioning.html">Schema Versioning</a>. ⛔ <strong><code>formals_open</code> skips nothing</strong> (since <code>1.0.8</code>, ledger <code>SVPP-0008</code>): IEEE 1800-2017 §22.5.1 <em>“The left parenthesis shall follow the text macro name immediately, with no space in between”</em>. So <code>`define M(x) y</code> is function-like (<code>formals: [x]</code>), and <code>`define M (x) y</code> is OBJECT-like — <code>formals: []</code>, the body fragments <code>lparen</code>, <code>text "x"</code>, <code>rparen</code>, <code>text " y"</code>. Through <code>1.0.7</code> both read as function-like.</td></tr>
+<tr><td><code>macro_formal</code></td><td><code>{name, default}</code>, and <code>{comma, name, default}</code> for a formal after the first (<code>macro_formal_next</code>, since <code>1.0.17</code>)</td><td><code>name</code> is the name envelope. <code>comma</code> is the comma before the formal, as a token. <code>default</code> is <code>[]</code> when there is no <code>= &lt;default&gt;</code>; otherwise it is the two-element list of the <code>=</code> token and the typed <code>macro_default_value</code>, <code>[[[" "], "="], {atoms: […]}]</code>, with <code>[]</code> in the value’s place for an empty default (<code>a =</code>).</td></tr>
 <tr><td><code>macro_default_value</code></td><td><code>{atoms}</code></td><td><code>atoms</code> is the recursive-envelope <code>macro_default_atom+</code> array.</td></tr>
 <tr><td><code>macro_default_atom</code> (6 leaf kinds + 3 groups)</td><td><code>{kind, body}</code> for <code>"token_paste"</code>, <code>"stringize"</code>, <code>"macro_reference"</code>, <code>"text"</code>, <code>"question"</code>, <code>"colon"</code> and, inside a <code>paren_group</code>, <code>"comma"</code>; <code>{kind, open, atoms, close}</code> for the three matched pairs <code>"paren_group"</code>, <code>"square_group"</code>, <code>"curly_group"</code>. §22.5.1: a comma or <code>)</code> inside a matched pair or an escaped identifier is the default’s own, so <code>`define P(p, a = x[)], b = \y) ) p a b</code> has three formals. Inside <code>[ ]</code> or <code>{ }</code> a parenthesis and a comma are characters (<code>"text"</code>). A bracket or brace no pair closes is a character too: <code>`define T(a = [) a</code> has one formal. Release <code>1.0.11</code>; ledger <code>SVPP-0020</code>.</td><td></td></tr>
 </tbody>
@@ -673,10 +707,10 @@ pp_blank_line := blank_line_text
 <p>(<code>condition_atom</code>, the third atom family through schema <code>6</code>, is gone: the <code>`elsif</code> condition is an identifier, a
 macro usage or a 2023 expression.)</p>
 <h2 id="total-surface-and-the-machine-checkable-source"><a class="header" href="#total-surface-and-the-machine-checkable-source">Total surface and the machine-checkable source</a></h2>
-<p>The full typed surface as of contract <code>1.0.16</code> is <strong>135 return annotations across 76 distinct rules</strong> — <strong>105 <code>annotation_type: "return_object"</code> + 27 <code>return_scalar</code> + 3 <code>return_array</code></strong>. <code>1.0.16</code> adds one, the <code>$text</code> of an escaped macro name before a formal list (<code>macro_escaped_formals_name_text</code>); <code>1.0.15</code> held 134 across 75 (105 + 26 + 3). It was 126 across 69 (101 + 22 + 3) from <code>1.0.12</code> through <code>1.0.14</code>; <code>1.0.15</code> moves no value and regroups the annotations: <code>pp_item</code> holds 3 where it held 18 and <code>pp_directive</code> holds the 16 directive kinds, <code>macro_body_fragment</code> holds 1 where it held 12 and <code>macro_fragment_text</code> holds 14, and the four fragment texts that are rules of their own (<code>macro_token_paste_text</code>, <code>macro_stringize_text</code>, <code>macro_escaped_quote_text</code>, <code>macro_reference_escaped_text</code>) are <code>$text</code> scalars. The detail below is the surface as <code>1.0.12</code> counted it (the arrays are <code>macro_formals</code>, <code>pragma_expression_list</code> since <code>1.0.8</code>, and <code>macro_simple_name</code> since <code>1.0.9</code> — its <code>[$1, $3]</code> rebuilds the name envelope around the lookahead that refuses a directive’s name; the 21 scalars are <code>$text</code> / passthrough results: <code>text_run</code>, <code>group_lexical_line</code>, <code>macro_text_run_line</code>, <code>macro_text_run_2023</code>, <code>macro_usage_arguments</code>, <code>pragma_value_list</code>, <code>macro_default_group_atom</code>, the five <code>ifdef_*</code> levels, <code>implication_op</code>’s two, and since <code>1.0.11</code> <code>blank_line_text</code>’s two, <code>text_run_end</code>’s three and <code>define_end</code>’s two). The history: 64 / 27 at SVPP-Slice-1, 66 / 28 after <code>1.0.2</code>’s <code>pp_if_keyword</code>, 67 / 29 at <code>1.0.5</code>, 68 / 31 at <code>1.0.7</code>, <strong>+32 / +15 at <code>1.0.8</code></strong> — the eight new <code>pp_item</code> branches, the eight directive rules and their <code>pull_drive</code> / <code>pragma_*</code> value grammar, <code>include_macro_usage</code>, and the two new <code>macro_body_fragment</code> kinds — and <strong>+12 / +14 at <code>1.0.9</code></strong> (19 rules added — the group fallback, the text run, the 2023 expression, the parameter macro usages, the escaped-formals define, <code>macro_simple_name</code> — and 5 removed: <code>condition_expr</code> / <code>condition_atom</code> / <code>condition_text</code>, <code>pull_drive</code>, <code>time_literal</code>). This chapter is a curated grouping; the authoritative, machine-checkable enumeration of every <code>(rule, branch_index, annotation_type, normalized_text)</code> tuple is:</p>
+<p>The full typed surface as of contract <code>1.0.17</code> is <strong>137 return annotations across 76 distinct rules</strong> — <strong>110 <code>annotation_type: "return_object"</code> + 24 <code>return_scalar</code> + 3 <code>return_array</code></strong>. <code>1.0.17</code> names the positions the tree dropped (three rules gone, five new); <code>1.0.16</code> held 135 across 76 (105 + 27 + 3), having added one, the <code>$text</code> of an escaped macro name before a formal list (<code>macro_escaped_formals_name_text</code>); <code>1.0.15</code> held 134 across 75 (105 + 26 + 3). It was 126 across 69 (101 + 22 + 3) from <code>1.0.12</code> through <code>1.0.14</code>; <code>1.0.15</code> moves no value and regroups the annotations: <code>pp_item</code> holds 3 where it held 18 and <code>pp_directive</code> holds the 16 directive kinds, <code>macro_body_fragment</code> holds 1 where it held 12 and <code>macro_fragment_text</code> holds 14, and the four fragment texts that are rules of their own (<code>macro_token_paste_text</code>, <code>macro_stringize_text</code>, <code>macro_escaped_quote_text</code>, <code>macro_reference_escaped_text</code>) are <code>$text</code> scalars. The detail below is the surface as <code>1.0.12</code> counted it (the arrays are <code>macro_formals</code>, <code>pragma_expression_list</code> since <code>1.0.8</code>, and <code>macro_simple_name</code> since <code>1.0.9</code> — its <code>[$1, $3]</code> rebuilds the name envelope around the lookahead that refuses a directive’s name; the 21 scalars are <code>$text</code> / passthrough results: <code>text_run</code>, <code>group_lexical_line</code>, <code>macro_text_run_line</code>, <code>macro_text_run_2023</code>, <code>macro_usage_arguments</code>, <code>pragma_value_list</code>, <code>macro_default_group_atom</code>, the five <code>ifdef_*</code> levels, <code>implication_op</code>’s two, and since <code>1.0.11</code> <code>blank_line_text</code>’s two, <code>text_run_end</code>’s three and <code>define_end</code>’s two). The history: 64 / 27 at SVPP-Slice-1, 66 / 28 after <code>1.0.2</code>’s <code>pp_if_keyword</code>, 67 / 29 at <code>1.0.5</code>, 68 / 31 at <code>1.0.7</code>, <strong>+32 / +15 at <code>1.0.8</code></strong> — the eight new <code>pp_item</code> branches, the eight directive rules and their <code>pull_drive</code> / <code>pragma_*</code> value grammar, <code>include_macro_usage</code>, and the two new <code>macro_body_fragment</code> kinds — and <strong>+12 / +14 at <code>1.0.9</code></strong> (19 rules added — the group fallback, the text run, the 2023 expression, the parameter macro usages, the escaped-formals define, <code>macro_simple_name</code> — and 5 removed: <code>condition_expr</code> / <code>condition_atom</code> / <code>condition_text</code>, <code>pull_drive</code>, <code>time_literal</code>). This chapter is a curated grouping; the authoritative, machine-checkable enumeration of every <code>(rule, branch_index, annotation_type, normalized_text)</code> tuple is:</p>
 <ul>
-<li><code>generated/systemverilog_preprocessor_return_annotations.json</code> — the live return-annotation inventory (<code>version: 1</code>, <code>grammar: "systemverilog_preprocessor"</code>, <code>annotation_count: 135</code>; this line read <code>125</code> from <code>1.0.11</code> until <code>1.0.16</code> corrected it).</li>
-<li><code>rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json</code> — the embedded inventory used by the AST shape-contract regression lock (<code>declared_annotation_inventory.annotations</code>, 135 entries; identical tuples — the contract-embedded copy omits only the cosmetic <code>raw_text</code> field; this line read <code>112 entries</code> and <code>thirteen samples</code> until <code>1.0.16</code> corrected it), beside 30 samples whose JSON-pointer claims pin the trees <code>1.0.8</code> changed or added.</li>
+<li><code>generated/systemverilog_preprocessor_return_annotations.json</code> — the live return-annotation inventory (<code>version: 1</code>, <code>grammar: "systemverilog_preprocessor"</code>, <code>annotation_count: 137</code>; this line read <code>125</code> from <code>1.0.11</code> until <code>1.0.16</code> corrected it).</li>
+<li><code>rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json</code> — the embedded inventory used by the AST shape-contract regression lock (<code>declared_annotation_inventory.annotations</code>, 137 entries; identical tuples — the contract-embedded copy omits only the cosmetic <code>raw_text</code> field; this line read <code>112 entries</code> and <code>thirteen samples</code> until <code>1.0.16</code> corrected it), beside 30 samples whose JSON-pointer claims pin the trees <code>1.0.8</code> changed or added.</li>
 </ul>
 <p>If this chapter and either artifact disagree, the artifact wins — and the integration contract <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code> wins over both.</p>
 <h2 id="how-to-follow-per-slice-changes"><a class="header" href="#how-to-follow-per-slice-changes">How to follow per-slice changes</a></h2>

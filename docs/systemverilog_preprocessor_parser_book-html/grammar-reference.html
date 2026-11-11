@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-12e7d31b.js";
+            window.path_to_searchindex_js = "searchindex-6e28efb0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -221,16 +221,16 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 </thead>
 <tbody>
 <tr><td>grammar file</td><td><a href="https://github.com/rdje/pgen/blob/main/grammars/systemverilog_preprocessor.ebnf"><code>grammars/systemverilog_preprocessor.ebnf</code></a></td></tr>
-<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>34030453e79018d0c5408483fcb38b8667567fbd662afd45e4304f3e0aba0c05</code></td></tr>
-<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>e573fff735bd2b124ec170c4b95f48e5b9e3e658b5b8d4a75affe64adf613cca</code></td></tr>
-<tr><td>rules</td><td>287</td></tr>
+<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>7cce27c0234cef13de85bd072c6278a5927b3838a43385d6f374ca3bf4949b42</code></td></tr>
+<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>98532e6483924741b288ccddcf7d606d0327cbfd58a4e2f00e206006c95f913d</code></td></tr>
+<tr><td>rules</td><td>289</td></tr>
 <tr><td>first rule</td><td><a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></td></tr>
 <tr><td>rules marked <code>@entry: true</code></td><td><a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></td></tr>
 <tr><td><code>@default_profile</code></td><td><code>sv_2017</code></td></tr>
 <tr><td>profiles a rule is gated to (<code>@profiles</code>)</td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code>, <code>verilog_2005</code></td></tr>
-<tr><td>profile-gated rules</td><td>59</td></tr>
+<tr><td>profile-gated rules</td><td>60</td></tr>
 <tr><td>rules with a return annotation (<code>-&gt;</code>)</td><td>76</td></tr>
-<tr><td><code>-&gt;</code> annotations written in the grammar</td><td>135: 105 <code>return_object</code>, 3 <code>return_array</code>, 27 <code>return_scalar</code> (one per <code>-&gt;</code>; the generator’s per-branch inventory lists one entry per alternative an annotation types, so it can count more)</td></tr>
+<tr><td><code>-&gt;</code> annotations written in the grammar</td><td>137: 110 <code>return_object</code>, 3 <code>return_array</code>, 24 <code>return_scalar</code> (one per <code>-&gt;</code>; the generator’s per-branch inventory lists one entry per alternative an annotation types, so it can count more)</td></tr>
 <tr><td>AST <code>type</code> / <code>kind</code> values the annotations emit</td><td>55</td></tr>
 </tbody>
 </table>
@@ -244,8 +244,8 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 </thead>
 <tbody>
 <tr><td><code>sv_2017</code> (the default)</td><td style="text-align: right">32</td></tr>
-<tr><td><code>sv_2023</code></td><td style="text-align: right">36</td></tr>
-<tr><td><code>sv_2023_tolerant</code></td><td style="text-align: right">37</td></tr>
+<tr><td><code>sv_2023</code></td><td style="text-align: right">37</td></tr>
+<tr><td><code>sv_2023_tolerant</code></td><td style="text-align: right">38</td></tr>
 <tr><td><code>verilog_2005</code></td><td style="text-align: right">21</td></tr>
 </tbody>
 </table>
@@ -304,7 +304,8 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 <tr><td><a href="#ifdef_and"><code>ifdef_and</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#ifdef_unary"><code>ifdef_unary</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#ifdef_primary"><code>ifdef_primary</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
-<tr><td><a href="#implication_op"><code>implication_op</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
+<tr><td><a href="#implication_iff"><code>implication_iff</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
+<tr><td><a href="#implication_if"><code>implication_if</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#pp_define_escaped_formals"><code>pp_define_escaped_formals</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#escaped_name_end"><code>escaped_name_end</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#macro_directive_word_sv"><code>macro_directive_word_sv</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
@@ -347,8 +348,8 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 <tr><td><code>ifdef</code></td><td><code>kind</code></td><td><a href="#pp_if_keyword"><code>pp_if_keyword</code></a></td></tr>
 <tr><td><code>ifndef</code></td><td><code>kind</code></td><td><a href="#pp_if_keyword"><code>pp_if_keyword</code></a></td></tr>
 <tr><td><code>include</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
-<tr><td><code>keyword</code></td><td><code>kind</code></td><td><a href="#pragma_expression"><code>pragma_expression</code></a></td></tr>
-<tr><td><code>keyword_value</code></td><td><code>kind</code></td><td><a href="#pragma_expression"><code>pragma_expression</code></a></td></tr>
+<tr><td><code>keyword</code></td><td><code>kind</code></td><td><a href="#pragma_expression_next"><code>pragma_expression_next</code></a>, <a href="#pragma_expression"><code>pragma_expression</code></a></td></tr>
+<tr><td><code>keyword_value</code></td><td><code>kind</code></td><td><a href="#pragma_expression_next"><code>pragma_expression_next</code></a>, <a href="#pragma_expression"><code>pragma_expression</code></a></td></tr>
 <tr><td><code>line</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
 <tr><td><code>line_continuation</code></td><td><code>kind</code></td><td><a href="#macro_fragment_text"><code>macro_fragment_text</code></a></td></tr>
 <tr><td><code>list</code></td><td><code>kind</code></td><td><a href="#pragma_value"><code>pragma_value</code></a></td></tr>
@@ -379,7 +380,7 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 <tr><td><code>unconnected_drive</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
 <tr><td><code>undef</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
 <tr><td><code>undefineall</code></td><td><code>kind</code></td><td><a href="#pp_directive"><code>pp_directive</code></a></td></tr>
-<tr><td><code>value</code></td><td><code>kind</code></td><td><a href="#pragma_expression"><code>pragma_expression</code></a></td></tr>
+<tr><td><code>value</code></td><td><code>kind</code></td><td><a href="#pragma_expression_next"><code>pragma_expression_next</code></a>, <a href="#pragma_expression"><code>pragma_expression</code></a></td></tr>
 </tbody>
 </table>
 </div>
@@ -448,8 +449,8 @@ pp_item := &amp;directive_ahead pp_directive -&gt; {kind: $2.kind, body: $2.body
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">pp_define := pp_define_escaped_formals
-          | kw_define macro_simple_name macro_formals macro_body? define_end -&gt; {name: $2, formals: $3, body: $4, end: $5}
-          | kw_define macro_object_name !formals_open macro_body? define_end -&gt; {name: $2, formals: [], body: $4, end: $5}
+          | kw_define macro_simple_name formals_open macro_formal_list formal_rparen macro_body? define_end -&gt; {name: $2, formals: $4, body: $6, end: $7, keyword: $1, formals_open: $3, formals_close: $5}
+          | kw_define macro_object_name !formals_open macro_body? define_end -&gt; {name: $2, formals: [], body: $4, end: $5, keyword: $1}
 </code></pre>
 <h3 id="pp_undef"><a class="header" href="#pp_undef"><code>pp_undef</code></a></h3>
 <ul>
@@ -457,7 +458,7 @@ pp_item := &amp;directive_ahead pp_directive -&gt; {kind: $2.kind, body: $2.body
 <li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_undef := kw_undef undef_name directive_comment_tail newline? -&gt; {name: $2, comment: $3}
+<pre><code class="language-ebnf">pp_undef := kw_undef undef_name directive_comment_tail newline? -&gt; {name: $2, comment: $3, keyword: $1, end: $4}
 </code></pre>
 <h3 id="pp_include"><a class="header" href="#pp_include"><code>pp_include</code></a></h3>
 <ul>
@@ -465,7 +466,7 @@ pp_item := &amp;directive_ahead pp_directive -&gt; {kind: $2.kind, body: $2.body
 <li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_include := kw_include include_path directive_comment_tail line_end -&gt; {path: $2, comment: $3}
+<pre><code class="language-ebnf">pp_include := kw_include include_path directive_comment_tail line_end -&gt; {path: $2, comment: $3, keyword: $1, end: $4}
 </code></pre>
 <h3 id="pp_timescale"><a class="header" href="#pp_timescale"><code>pp_timescale</code></a></h3>
 <ul>
@@ -473,8 +474,8 @@ pp_item := &amp;directive_ahead pp_directive -&gt; {kind: $2.kind, body: $2.body
 <li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_timescale := kw_timescale timescale_value p_slash timescale_value directive_comment_tail newline? -&gt; {unit: $2, precision: $4, comment: $5}
-             | kw_timescale p_macro_usage directive_comment_tail newline? -&gt; {macro: $2, comment: $3}
+<pre><code class="language-ebnf">pp_timescale := kw_timescale timescale_value p_slash timescale_value directive_comment_tail newline? -&gt; {unit: $2, precision: $4, comment: $5, keyword: $1, slash: $3, end: $6}
+             | kw_timescale p_macro_usage directive_comment_tail newline? -&gt; {macro: $2, comment: $3, keyword: $1, end: $4}
 </code></pre>
 <h3 id="pp_default_nettype"><a class="header" href="#pp_default_nettype"><code>pp_default_nettype</code></a></h3>
 <ul>
@@ -482,7 +483,7 @@ pp_item := &amp;directive_ahead pp_directive -&gt; {kind: $2.kind, body: $2.body
 <li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_default_nettype := kw_default_nettype nettype_param directive_comment_tail newline? -&gt; {nettype: $2, comment: $3}
+<pre><code class="language-ebnf">pp_default_nettype := kw_default_nettype nettype_param directive_comment_tail newline? -&gt; {nettype: $2, comment: $3, keyword: $1, end: $4}
 </code></pre>
 <h3 id="pp_celldefine"><a class="header" href="#pp_celldefine"><code>pp_celldefine</code></a></h3>
 <ul>
@@ -490,7 +491,7 @@ pp_item := &amp;directive_ahead pp_directive -&gt; {kind: $2.kind, body: $2.body
 <li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_celldefine := kw_celldefine directive_comment_tail newline? -&gt; {comment: $2}
+<pre><code class="language-ebnf">pp_celldefine := kw_celldefine directive_comment_tail newline? -&gt; {comment: $2, keyword: $1, end: $3}
 </code></pre>
 <h3 id="pp_endcelldefine"><a class="header" href="#pp_endcelldefine"><code>pp_endcelldefine</code></a></h3>
 <ul>
@@ -498,7 +499,7 @@ pp_item := &amp;directive_ahead pp_directive -&gt; {kind: $2.kind, body: $2.body
 <li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_endcelldefine := kw_endcelldefine directive_comment_tail newline? -&gt; {comment: $2}
+<pre><code class="language-ebnf">pp_endcelldefine := kw_endcelldefine directive_comment_tail newline? -&gt; {comment: $2, keyword: $1, end: $3}
 </code></pre>
 <h3 id="pp_resetall"><a class="header" href="#pp_resetall"><code>pp_resetall</code></a></h3>
 <ul>
@@ -506,7 +507,7 @@ pp_item := &amp;directive_ahead pp_directive -&gt; {kind: $2.kind, body: $2.body
 <li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_resetall := kw_resetall directive_comment_tail newline? -&gt; {comment: $2}
+<pre><code class="language-ebnf">pp_resetall := kw_resetall directive_comment_tail newline? -&gt; {comment: $2, keyword: $1, end: $3}
 </code></pre>
 <h3 id="pp_undefineall"><a class="header" href="#pp_undefineall"><code>pp_undefineall</code></a></h3>
 <ul>
@@ -515,7 +516,7 @@ pp_item := &amp;directive_ahead pp_directive -&gt; {kind: $2.kind, body: $2.body
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
-pp_undefineall := kw_undefineall directive_comment_tail newline? -&gt; {comment: $2}
+pp_undefineall := kw_undefineall directive_comment_tail newline? -&gt; {comment: $2, keyword: $1, end: $3}
 </code></pre>
 <h3 id="pp_unconnected_drive"><a class="header" href="#pp_unconnected_drive"><code>pp_unconnected_drive</code></a></h3>
 <ul>
@@ -523,7 +524,7 @@ pp_undefineall := kw_undefineall directive_comment_tail newline? -&gt; {comment:
 <li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_unconnected_drive := kw_unconnected_drive drive_param directive_comment_tail newline? -&gt; {drive: $2, comment: $3}
+<pre><code class="language-ebnf">pp_unconnected_drive := kw_unconnected_drive drive_param directive_comment_tail newline? -&gt; {drive: $2, comment: $3, keyword: $1, end: $4}
 </code></pre>
 <h3 id="pp_nounconnected_drive"><a class="header" href="#pp_nounconnected_drive"><code>pp_nounconnected_drive</code></a></h3>
 <ul>
@@ -531,7 +532,7 @@ pp_undefineall := kw_undefineall directive_comment_tail newline? -&gt; {comment:
 <li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_nounconnected_drive := kw_nounconnected_drive directive_comment_tail newline? -&gt; {comment: $2}
+<pre><code class="language-ebnf">pp_nounconnected_drive := kw_nounconnected_drive directive_comment_tail newline? -&gt; {comment: $2, keyword: $1, end: $3}
 </code></pre>
 <h3 id="pp_pragma"><a class="header" href="#pp_pragma"><code>pp_pragma</code></a></h3>
 <ul>
@@ -539,7 +540,7 @@ pp_undefineall := kw_undefineall directive_comment_tail newline? -&gt; {comment:
 <li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_pragma := kw_pragma pragma_name pragma_expression_list? directive_comment_tail line_end -&gt; {name: $2, expressions: $3, comment: $4}
+<pre><code class="language-ebnf">pp_pragma := kw_pragma pragma_name pragma_expression_list? directive_comment_tail line_end -&gt; {name: $2, expressions: $3, comment: $4, keyword: $1, end: $5}
 </code></pre>
 <h3 id="pp_line"><a class="header" href="#pp_line"><code>pp_line</code></a></h3>
 <ul>
@@ -547,7 +548,7 @@ pp_undefineall := kw_undefineall directive_comment_tail newline? -&gt; {comment:
 <li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_line := kw_line line_number line_filename line_level line_terminator -&gt; {number: $2, filename: $3, level: $4}
+<pre><code class="language-ebnf">pp_line := kw_line line_number line_filename line_level line_terminator -&gt; {number: $2, filename: $3, level: $4, keyword: $1, end: $5}
 </code></pre>
 <h3 id="pp_begin_keywords"><a class="header" href="#pp_begin_keywords"><code>pp_begin_keywords</code></a></h3>
 <ul>
@@ -555,7 +556,7 @@ pp_undefineall := kw_undefineall directive_comment_tail newline? -&gt; {comment:
 <li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_begin_keywords := kw_begin_keywords version_param directive_comment_tail newline? -&gt; {version: $2, comment: $3}
+<pre><code class="language-ebnf">pp_begin_keywords := kw_begin_keywords version_param directive_comment_tail newline? -&gt; {version: $2, comment: $3, keyword: $1, end: $4}
 </code></pre>
 <h3 id="pp_end_keywords"><a class="header" href="#pp_end_keywords"><code>pp_end_keywords</code></a></h3>
 <ul>
@@ -563,7 +564,7 @@ pp_undefineall := kw_undefineall directive_comment_tail newline? -&gt; {comment:
 <li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_end_keywords := kw_end_keywords directive_comment_tail newline? -&gt; {comment: $2}
+<pre><code class="language-ebnf">pp_end_keywords := kw_end_keywords directive_comment_tail newline? -&gt; {comment: $2, keyword: $1, end: $3}
 </code></pre>
 <h3 id="pragma_name"><a class="header" href="#pragma_name"><code>pragma_name</code></a></h3>
 <ul>
@@ -576,7 +577,7 @@ pp_undefineall := kw_undefineall directive_comment_tail newline? -&gt; {comment:
 <h3 id="pragma_keyword"><a class="header" href="#pragma_keyword"><code>pragma_keyword</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pragma_expression"><code>pragma_expression</code></a></li>
+<li>referenced by: <a href="#pragma_expression_next"><code>pragma_expression_next</code></a>, <a href="#pragma_expression"><code>pragma_expression</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">pragma_keyword := identifier
@@ -584,10 +585,20 @@ pp_undefineall := kw_undefineall directive_comment_tail newline? -&gt; {comment:
 <h3 id="pragma_expression_list"><a class="header" href="#pragma_expression_list"><code>pragma_expression_list</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_pragma"><code>pp_pragma</code></a>, <a href="#pragma_value_list"><code>pragma_value_list</code></a></li>
+<li>referenced by: <a href="#pp_pragma"><code>pp_pragma</code></a>, <a href="#pragma_value"><code>pragma_value</code></a></li>
 <li>emits: a typed shape (return_array)</li>
 </ul>
-<pre><code class="language-ebnf">pragma_expression_list := pragma_expression (comma pragma_expression)* -&gt; [$1, $2::2*]
+<pre><code class="language-ebnf">pragma_expression_list := pragma_expression pragma_expression_next* -&gt; [$1, $2*]
+</code></pre>
+<h3 id="pragma_expression_next"><a class="header" href="#pragma_expression_next"><code>pragma_expression_next</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#pragma_expression_list"><code>pragma_expression_list</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">pragma_expression_next := comma pragma_keyword assign pragma_value -&gt; {kind: "keyword_value", keyword: $2, value: $4, assign: $3, comma: $1}
+                       | comma pragma_keyword -&gt; {kind: "keyword", keyword: $2, comma: $1}
+                       | comma pragma_value -&gt; {kind: "value", value: $2, comma: $1}
 </code></pre>
 <h3 id="pragma_expression"><a class="header" href="#pragma_expression"><code>pragma_expression</code></a></h3>
 <ul>
@@ -595,28 +606,20 @@ pp_undefineall := kw_undefineall directive_comment_tail newline? -&gt; {comment:
 <li>referenced by: <a href="#pragma_expression_list"><code>pragma_expression_list</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pragma_expression := pragma_keyword assign pragma_value -&gt; {kind: "keyword_value", keyword: $1, value: $3}
+<pre><code class="language-ebnf">pragma_expression := pragma_keyword assign pragma_value -&gt; {kind: "keyword_value", keyword: $1, value: $3, assign: $2}
                   | pragma_keyword -&gt; {kind: "keyword", keyword: $1}
                   | pragma_value -&gt; {kind: "value", value: $1}
 </code></pre>
 <h3 id="pragma_value"><a class="header" href="#pragma_value"><code>pragma_value</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pragma_expression"><code>pragma_expression</code></a></li>
+<li>referenced by: <a href="#pragma_expression_next"><code>pragma_expression_next</code></a>, <a href="#pragma_expression"><code>pragma_expression</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pragma_value := pragma_value_list -&gt; {kind: "list", expressions: $1}
+<pre><code class="language-ebnf">pragma_value := lparen pragma_expression_list rparen -&gt; {kind: "list", expressions: $2, open: $1, close: $3}
              | pragma_number -&gt; {kind: "number", text: $1}
              | quoted_string -&gt; {kind: "string", text: $1}
              | identifier -&gt; {kind: "identifier", name: $1}
-</code></pre>
-<h3 id="pragma_value_list"><a class="header" href="#pragma_value_list"><code>pragma_value_list</code></a></h3>
-<ul>
-<li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pragma_value"><code>pragma_value</code></a></li>
-<li>emits: a typed shape (return_scalar)</li>
-</ul>
-<pre><code class="language-ebnf">pragma_value_list := lparen pragma_expression_list rparen -&gt; $2
 </code></pre>
 <h3 id="pragma_number"><a class="header" href="#pragma_number"><code>pragma_number</code></a></h3>
 <ul>
@@ -888,7 +891,7 @@ macro_argument_stray := /[\[\]{}]/
 <li>referenced by: <a href="#pp_directive"><code>pp_directive</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_conditional := pp_if_branch pp_elsif_branch* pp_else_branch? refused_conditional_end? pp_endif -&gt; {if_branch: $1, elsif_branches: $2, else_branch: $3}
+<pre><code class="language-ebnf">pp_conditional := pp_if_branch pp_elsif_branch* pp_else_branch? refused_conditional_end? pp_endif -&gt; {if_branch: $1, elsif_branches: $2, else_branch: $3, endif: $5}
 </code></pre>
 <h3 id="pp_if_keyword"><a class="header" href="#pp_if_keyword"><code>pp_if_keyword</code></a></h3>
 <ul>
@@ -896,8 +899,8 @@ macro_argument_stray := /[\[\]{}]/
 <li>referenced by: <a href="#pp_if_branch"><code>pp_if_branch</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_if_keyword := kw_ifdef -&gt; {kind: "ifdef"}
-              | kw_ifndef -&gt; {kind: "ifndef"}
+<pre><code class="language-ebnf">pp_if_keyword := kw_ifdef -&gt; {kind: "ifdef", token: $1}
+              | kw_ifndef -&gt; {kind: "ifndef", token: $1}
 </code></pre>
 <h3 id="pp_if_branch"><a class="header" href="#pp_if_branch"><code>pp_if_branch</code></a></h3>
 <ul>
@@ -905,7 +908,7 @@ macro_argument_stray := /[\[\]{}]/
 <li>referenced by: <a href="#pp_conditional"><code>pp_conditional</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_if_branch := pp_if_keyword if_condition conditional_tail? newline? pp_group_item* -&gt; {keyword: $1, macro: $2, tail: $3, items: $5}
+<pre><code class="language-ebnf">pp_if_branch := pp_if_keyword if_condition conditional_tail? newline? pp_group_item* -&gt; {keyword: $1, macro: $2, tail: $3, items: $5, end: $4}
 </code></pre>
 <h3 id="pp_elsif_branch"><a class="header" href="#pp_elsif_branch"><code>pp_elsif_branch</code></a></h3>
 <ul>
@@ -913,7 +916,7 @@ macro_argument_stray := /[\[\]{}]/
 <li>referenced by: <a href="#pp_conditional"><code>pp_conditional</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_elsif_branch := kw_elsif if_condition conditional_tail? newline? pp_group_item* -&gt; {macro: $2, tail: $3, items: $5}
+<pre><code class="language-ebnf">pp_elsif_branch := kw_elsif if_condition conditional_tail? newline? pp_group_item* -&gt; {macro: $2, tail: $3, items: $5, keyword: $1, end: $4}
 </code></pre>
 <h3 id="pp_else_branch"><a class="header" href="#pp_else_branch"><code>pp_else_branch</code></a></h3>
 <ul>
@@ -921,7 +924,7 @@ macro_argument_stray := /[\[\]{}]/
 <li>referenced by: <a href="#pp_conditional"><code>pp_conditional</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_else_branch := kw_else conditional_tail? newline? pp_group_item* -&gt; {tail: $2, items: $4}
+<pre><code class="language-ebnf">pp_else_branch := kw_else conditional_tail? newline? pp_group_item* -&gt; {tail: $2, items: $4, keyword: $1, end: $3}
 </code></pre>
 <h3 id="pp_endif"><a class="header" href="#pp_endif"><code>pp_endif</code></a></h3>
 <ul>
@@ -929,28 +932,36 @@ macro_argument_stray := /[\[\]{}]/
 <li>referenced by: <a href="#pp_conditional"><code>pp_conditional</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">pp_endif := kw_endif conditional_tail? newline? -&gt; {tail: $2}
+<pre><code class="language-ebnf">pp_endif := kw_endif conditional_tail? newline? -&gt; {tail: $2, keyword: $1, end: $3}
 </code></pre>
-<h3 id="macro_formals"><a class="header" href="#macro_formals"><code>macro_formals</code></a></h3>
+<h3 id="macro_formal_list"><a class="header" href="#macro_formal_list"><code>macro_formal_list</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
 <li>referenced by: <a href="#pp_define"><code>pp_define</code></a>, <a href="#pp_define_escaped_formals"><code>pp_define_escaped_formals</code></a></li>
 <li>emits: a typed shape (return_array)</li>
 </ul>
-<pre><code class="language-ebnf">macro_formals := formals_open macro_formal (formal_comma macro_formal)* formal_rparen -&gt; [$2, $3::2*]
+<pre><code class="language-ebnf">macro_formal_list := macro_formal macro_formal_next* -&gt; [$1, $2*]
 </code></pre>
 <h3 id="macro_formal"><a class="header" href="#macro_formal"><code>macro_formal</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_formals"><code>macro_formals</code></a></li>
+<li>referenced by: <a href="#macro_formal_list"><code>macro_formal_list</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">macro_formal := formal_name formal_default? -&gt; {name: $1, default: $2}
 </code></pre>
+<h3 id="macro_formal_next"><a class="header" href="#macro_formal_next"><code>macro_formal_next</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#macro_formal_list"><code>macro_formal_list</code></a></li>
+<li>emits: a typed shape (return_object)</li>
+</ul>
+<pre><code class="language-ebnf">macro_formal_next := formal_comma formal_name formal_default? -&gt; {name: $2, default: $3, comma: $1}
+</code></pre>
 <h3 id="formal_default"><a class="header" href="#formal_default"><code>formal_default</code></a></h3>
 <ul>
 <li>live under: <code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code> only</li>
-<li>referenced by: <a href="#macro_formal"><code>macro_formal</code></a></li>
+<li>referenced by: <a href="#macro_formal"><code>macro_formal</code></a>, <a href="#macro_formal_next"><code>macro_formal_next</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
@@ -1541,7 +1552,7 @@ line_comment := /\/\/[^\r\n]*/
 <h3 id="directive_trivia"><a class="header" href="#directive_trivia"><code>directive_trivia</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pragma_number"><code>pragma_number</code></a>, <a href="#macro_simple_name"><code>macro_simple_name</code></a>, <a href="#macro_escaped_name"><code>macro_escaped_name</code></a>, <a href="#macro_escaped_formals_name"><code>macro_escaped_formals_name</code></a>, <a href="#identifier"><code>identifier</code></a>, <a href="#quoted_string"><code>quoted_string</code></a>, <a href="#angle_path"><code>angle_path</code></a>, <a href="#assign"><code>assign</code></a>, <a href="#comma"><code>comma</code></a>, <a href="#colon"><code>colon</code></a>, <a href="#question"><code>question</code></a>, <a href="#bang"><code>bang</code></a>, <a href="#logical_or"><code>logical_or</code></a>, <a href="#logical_and"><code>logical_and</code></a>, <a href="#lparen"><code>lparen</code></a>, <a href="#rparen"><code>rparen</code></a>, <a href="#p_layout"><code>p_layout</code></a>, <a href="#implication_op"><code>implication_op</code></a></li>
+<li>referenced by: <a href="#pragma_number"><code>pragma_number</code></a>, <a href="#macro_simple_name"><code>macro_simple_name</code></a>, <a href="#macro_escaped_name"><code>macro_escaped_name</code></a>, <a href="#macro_escaped_formals_name"><code>macro_escaped_formals_name</code></a>, <a href="#identifier"><code>identifier</code></a>, <a href="#quoted_string"><code>quoted_string</code></a>, <a href="#angle_path"><code>angle_path</code></a>, <a href="#assign"><code>assign</code></a>, <a href="#comma"><code>comma</code></a>, <a href="#colon"><code>colon</code></a>, <a href="#question"><code>question</code></a>, <a href="#bang"><code>bang</code></a>, <a href="#logical_or"><code>logical_or</code></a>, <a href="#logical_and"><code>logical_and</code></a>, <a href="#lparen"><code>lparen</code></a>, <a href="#rparen"><code>rparen</code></a>, <a href="#p_layout"><code>p_layout</code></a>, <a href="#implication_iff"><code>implication_iff</code></a>, <a href="#implication_if"><code>implication_if</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">directive_trivia := (space_or_tab | directive_block_comment)*
@@ -1583,7 +1594,7 @@ block_comment_multiline := /\/\*([^*]|\*+[^*\/])*\*+\//
 <h3 id="assign"><a class="header" href="#assign"><code>assign</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pragma_expression"><code>pragma_expression</code></a></li>
+<li>referenced by: <a href="#pragma_expression_next"><code>pragma_expression_next</code></a>, <a href="#pragma_expression"><code>pragma_expression</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">assign := directive_trivia /=/
@@ -1591,7 +1602,7 @@ block_comment_multiline := /\/\*([^*]|\*+[^*\/])*\*+\//
 <h3 id="comma"><a class="header" href="#comma"><code>comma</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pragma_expression_list"><code>pragma_expression_list</code></a>, <a href="#macro_default_group_atom"><code>macro_default_group_atom</code></a></li>
+<li>referenced by: <a href="#pragma_expression_next"><code>pragma_expression_next</code></a>, <a href="#macro_default_group_atom"><code>macro_default_group_atom</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">comma := directive_trivia /,/
@@ -1642,7 +1653,7 @@ logical_and := directive_trivia /&amp;&amp;/
 <h3 id="lparen"><a class="header" href="#lparen"><code>lparen</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pragma_value_list"><code>pragma_value_list</code></a>, <a href="#macro_usage_arguments"><code>macro_usage_arguments</code></a>, <a href="#macro_argument_group"><code>macro_argument_group</code></a>, <a href="#macro_default_paren_group"><code>macro_default_paren_group</code></a>, <a href="#macro_usage_arguments_lines"><code>macro_usage_arguments_lines</code></a>, <a href="#macro_argument_group_lines"><code>macro_argument_group_lines</code></a>, <a href="#ifdef_paren_expression"><code>ifdef_paren_expression</code></a>, <a href="#ifdef_primary"><code>ifdef_primary</code></a></li>
+<li>referenced by: <a href="#pragma_value"><code>pragma_value</code></a>, <a href="#macro_usage_arguments"><code>macro_usage_arguments</code></a>, <a href="#macro_argument_group"><code>macro_argument_group</code></a>, <a href="#macro_default_paren_group"><code>macro_default_paren_group</code></a>, <a href="#macro_usage_arguments_lines"><code>macro_usage_arguments_lines</code></a>, <a href="#macro_argument_group_lines"><code>macro_argument_group_lines</code></a>, <a href="#ifdef_paren_expression"><code>ifdef_paren_expression</code></a>, <a href="#ifdef_primary"><code>ifdef_primary</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">lparen := directive_trivia /\(/
@@ -1650,7 +1661,7 @@ logical_and := directive_trivia /&amp;&amp;/
 <h3 id="formals_open"><a class="header" href="#formals_open"><code>formals_open</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_define"><code>pp_define</code></a>, <a href="#macro_formals"><code>macro_formals</code></a>, <a href="#refused_define_list_unclosed"><code>refused_define_list_unclosed</code></a></li>
+<li>referenced by: <a href="#pp_define"><code>pp_define</code></a>, <a href="#pp_define_escaped_formals"><code>pp_define_escaped_formals</code></a>, <a href="#refused_define_list_unclosed"><code>refused_define_list_unclosed</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">formals_open := /\(/
@@ -1658,7 +1669,7 @@ logical_and := directive_trivia /&amp;&amp;/
 <h3 id="rparen"><a class="header" href="#rparen"><code>rparen</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pragma_value_list"><code>pragma_value_list</code></a>, <a href="#macro_usage_arguments"><code>macro_usage_arguments</code></a>, <a href="#macro_argument_group"><code>macro_argument_group</code></a>, <a href="#macro_default_paren_group"><code>macro_default_paren_group</code></a>, <a href="#macro_usage_arguments_lines"><code>macro_usage_arguments_lines</code></a>, <a href="#macro_argument_group_lines"><code>macro_argument_group_lines</code></a>, <a href="#ifdef_paren_expression"><code>ifdef_paren_expression</code></a>, <a href="#ifdef_primary"><code>ifdef_primary</code></a></li>
+<li>referenced by: <a href="#pragma_value"><code>pragma_value</code></a>, <a href="#macro_usage_arguments"><code>macro_usage_arguments</code></a>, <a href="#macro_argument_group"><code>macro_argument_group</code></a>, <a href="#macro_default_paren_group"><code>macro_default_paren_group</code></a>, <a href="#macro_usage_arguments_lines"><code>macro_usage_arguments_lines</code></a>, <a href="#macro_argument_group_lines"><code>macro_argument_group_lines</code></a>, <a href="#ifdef_paren_expression"><code>ifdef_paren_expression</code></a>, <a href="#ifdef_primary"><code>ifdef_primary</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">rparen := directive_trivia /\)/
@@ -2363,7 +2374,7 @@ p_bt_escaped_identifier := p_layout /`\\[^ \t\r\n]+/
 <li>referenced by: <a href="#line_number"><code>line_number</code></a>, <a href="#line_filename"><code>line_filename</code></a>, <a href="#line_level"><code>line_level</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">line_macro_usage := line_space !p_directive_word p_bt_identifier macro_usage_arguments? -&gt; {kind: "macro_usage", name: $3, arguments: $4}
+<pre><code class="language-ebnf">line_macro_usage := line_space !p_directive_word p_bt_identifier macro_usage_arguments? -&gt; {kind: "macro_usage", name: $3, arguments: $4, lead: $1}
 </code></pre>
 <h3 id="timescale_value"><a class="header" href="#timescale_value"><code>timescale_value</code></a></h3>
 <ul>
@@ -2398,8 +2409,8 @@ p_bt_escaped_identifier := p_layout /`\\[^ \t\r\n]+/
 <li>referenced by: <a href="#drive_param"><code>drive_param</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
-<pre><code class="language-ebnf">p_pull_drive := p_kw_pull0 -&gt; {kind: "pull0"}
-             | p_kw_pull1 -&gt; {kind: "pull1"}
+<pre><code class="language-ebnf">p_pull_drive := p_kw_pull0 -&gt; {kind: "pull0", token: $1}
+             | p_kw_pull1 -&gt; {kind: "pull1", token: $1}
 </code></pre>
 <h3 id="version_param"><a class="header" href="#version_param"><code>version_param</code></a></h3>
 <ul>
@@ -2468,7 +2479,7 @@ tolerated_formal_newline := /\r?\n/
 <h3 id="formal_name"><a class="header" href="#formal_name"><code>formal_name</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_formal"><code>macro_formal</code></a></li>
+<li>referenced by: <a href="#macro_formal"><code>macro_formal</code></a>, <a href="#macro_formal_next"><code>macro_formal_next</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">formal_name := formal_ws /[a-zA-Z_][a-zA-Z0-9_$]*/
@@ -2476,7 +2487,7 @@ tolerated_formal_newline := /\r?\n/
 <h3 id="formal_comma"><a class="header" href="#formal_comma"><code>formal_comma</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_formals"><code>macro_formals</code></a></li>
+<li>referenced by: <a href="#macro_formal_next"><code>macro_formal_next</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">formal_comma := formal_ws /,/
@@ -2484,7 +2495,7 @@ tolerated_formal_newline := /\r?\n/
 <h3 id="formal_rparen"><a class="header" href="#formal_rparen"><code>formal_rparen</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_formals"><code>macro_formals</code></a></li>
+<li>referenced by: <a href="#pp_define"><code>pp_define</code></a>, <a href="#pp_define_escaped_formals"><code>pp_define_escaped_formals</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">formal_rparen := formal_ws /\)/
@@ -2531,7 +2542,7 @@ text_triple_string := /"""(?:[^"\\]|\\[\s\S]|"(?:[^"\\]|\\[\s\S])|""(?:[^"\\]|\\
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_paren_expression := lparen ifdef_implication rparen -&gt; {kind: "expression", expression: $2}
+ifdef_paren_expression := lparen ifdef_implication rparen -&gt; {kind: "expression", expression: $2, open: $1, close: $3}
 </code></pre>
 <h3 id="ifdef_implication"><a class="header" href="#ifdef_implication"><code>ifdef_implication</code></a></h3>
 <ul>
@@ -2540,7 +2551,8 @@ ifdef_paren_expression := lparen ifdef_implication rparen -&gt; {kind: "expressi
 <li>emits: a typed shape (return_object, return_scalar)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_implication := ifdef_or implication_op ifdef_implication -&gt; {kind: "binary", operator: $2, left: $1, right: $3}
+ifdef_implication := ifdef_or implication_iff ifdef_implication -&gt; {kind: "binary", operator: "&lt;-&gt;", left: $1, right: $3, operator_token: $2}
+                  | ifdef_or implication_if ifdef_implication -&gt; {kind: "binary", operator: "-&gt;", left: $1, right: $3, operator_token: $2}
                   | ifdef_or -&gt; $1
 </code></pre>
 <h3 id="ifdef_or"><a class="header" href="#ifdef_or"><code>ifdef_or</code></a></h3>
@@ -2550,7 +2562,7 @@ ifdef_implication := ifdef_or implication_op ifdef_implication -&gt; {kind: "bin
 <li>emits: a typed shape (return_object, return_scalar)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_or := ifdef_and logical_or ifdef_or -&gt; {kind: "binary", operator: "||", left: $1, right: $3}
+ifdef_or := ifdef_and logical_or ifdef_or -&gt; {kind: "binary", operator: "||", left: $1, right: $3, operator_token: $2}
          | ifdef_and -&gt; $1
 </code></pre>
 <h3 id="ifdef_and"><a class="header" href="#ifdef_and"><code>ifdef_and</code></a></h3>
@@ -2560,7 +2572,7 @@ ifdef_or := ifdef_and logical_or ifdef_or -&gt; {kind: "binary", operator: "||",
 <li>emits: a typed shape (return_object, return_scalar)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_and := ifdef_unary logical_and ifdef_and -&gt; {kind: "binary", operator: "&amp;&amp;", left: $1, right: $3}
+ifdef_and := ifdef_unary logical_and ifdef_and -&gt; {kind: "binary", operator: "&amp;&amp;", left: $1, right: $3, operator_token: $2}
           | ifdef_unary -&gt; $1
 </code></pre>
 <h3 id="ifdef_unary"><a class="header" href="#ifdef_unary"><code>ifdef_unary</code></a></h3>
@@ -2570,7 +2582,7 @@ ifdef_and := ifdef_unary logical_and ifdef_and -&gt; {kind: "binary", operator: 
 <li>emits: a typed shape (return_object, return_scalar)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_unary := bang ifdef_unary -&gt; {kind: "not", operand: $2}
+ifdef_unary := bang ifdef_unary -&gt; {kind: "not", operand: $2, operator_token: $1}
             | ifdef_primary -&gt; $1
 </code></pre>
 <h3 id="ifdef_primary"><a class="header" href="#ifdef_primary"><code>ifdef_primary</code></a></h3>
@@ -2580,20 +2592,28 @@ ifdef_unary := bang ifdef_unary -&gt; {kind: "not", operand: $2}
 <li>emits: a typed shape (return_object, return_scalar)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_primary := lparen ifdef_implication rparen -&gt; {kind: "group", expression: $2}
+ifdef_primary := lparen ifdef_implication rparen -&gt; {kind: "group", expression: $2, open: $1, close: $3}
               | identifier -&gt; {kind: "identifier", name: $1}
               | p_escaped_identifier -&gt; {kind: "identifier", name: $1}
               | p_macro_usage -&gt; $1
 </code></pre>
-<h3 id="implication_op"><a class="header" href="#implication_op"><code>implication_op</code></a></h3>
+<h3 id="implication_iff"><a class="header" href="#implication_iff"><code>implication_iff</code></a></h3>
 <ul>
 <li>live under: <code>sv_2023</code>, <code>sv_2023_tolerant</code> only</li>
 <li>referenced by: <a href="#ifdef_implication"><code>ifdef_implication</code></a></li>
-<li>emits: a typed shape (return_scalar)</li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
-implication_op := directive_trivia /&lt;-&gt;/ -&gt; "&lt;-&gt;"
-               | directive_trivia /-&gt;/ -&gt; "-&gt;"
+implication_iff := directive_trivia /&lt;-&gt;/
+</code></pre>
+<h3 id="implication_if"><a class="header" href="#implication_if"><code>implication_if</code></a></h3>
+<ul>
+<li>live under: <code>sv_2023</code>, <code>sv_2023_tolerant</code> only</li>
+<li>referenced by: <a href="#ifdef_implication"><code>ifdef_implication</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
+implication_if := directive_trivia /-&gt;/
 </code></pre>
 <h3 id="pp_define_escaped_formals"><a class="header" href="#pp_define_escaped_formals"><code>pp_define_escaped_formals</code></a></h3>
 <ul>
@@ -2602,7 +2622,7 @@ implication_op := directive_trivia /&lt;-&gt;/ -&gt; "&lt;-&gt;"
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
-pp_define_escaped_formals := kw_define macro_escaped_formals_name escaped_name_end macro_formals macro_body? define_end -&gt; {name: $2, formals: $4, body: $5, end: $6}
+pp_define_escaped_formals := kw_define macro_escaped_formals_name escaped_name_end formals_open macro_formal_list formal_rparen macro_body? define_end -&gt; {name: $2, formals: $5, body: $7, end: $8, keyword: $1, name_end: $3, formals_open: $4, formals_close: $6}
 </code></pre>
 <h3 id="escaped_name_end"><a class="header" href="#escaped_name_end"><code>escaped_name_end</code></a></h3>
 <ul>

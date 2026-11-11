@@ -97,7 +97,10 @@ def main():
     total_missing = sum(row[3] for row in parsed)
     print(f"SVPP-DROPPED-TEXT-CENSUS-TOTAL: profile={args.profile} parsed={len(parsed)} refused={len(rows) - len(parsed)} "
           f"markers={sum(row[2] for row in parsed)} missing={total_missing} cases_missing={sum(1 for row in parsed if row[3])}")
-    if args.check and total_missing:
+    # `--check` holds three things, not one: no dropped marker, every case parsed, and at least one case. A probe that refuses
+    # every case reads `parsed=0 … missing=0` (met on 2026-11-11 with a wrapper that printed no verdict line): zero dropped
+    # markers of zero read is not a pass.
+    if args.check and (total_missing or len(parsed) != len(rows) or not rows):
         sys.exit(1)
 
 

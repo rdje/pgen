@@ -104,6 +104,8 @@ LINE_REF = re.compile(r"\(lines? \d+[^)]*\)|\blines? \d+\s*[–-]\s*\d+")
 # F: the book's sentences that name a current value. (page, pattern, the values its groups must hold)
 SITES = [
     ("glossary.md", r"`annotation_count: (\d+)`", ("count",)),
+    ("glossary.md", r"\((\d+) entries\)\. \*\*(\d+)\*\* entries are `annotation_type: \"return_object\"`, \*\*(\d+)\*\* `return_scalar` "
+                    r"and \*\*(\d+)\*\* `return_array`, over (\d+) distinct rules", ("count", "object", "scalar", "array", "rules")),
     ("glossary.md", r"The parser library's release identity, currently `([\d.]+)`", ("release",)),
     ("glossary.md", r"The AST-dump schema version is currently `(\d+)`", ("schema",)),
     ("quickstart.md", r"\(currently `([\d.]+)`, AST-dump schema `(\d+)`\)", ("release", "schema")),
@@ -547,7 +549,7 @@ def self_test():
     gone = dict(pages)
     gone["glossary.md"] = ""
     fails, _ = check(good, grammar, manifest, ledger, gone)
-    assert sum("not once" in f for f in fails) == 3, fails
+    assert sum("not once" in f for f in fails) == 4, fails
     opened = ledger + "| `SVPP-0002` | g | 1 | 1 | r | d | `Root Caused` | n |\n"
     expect("an open ledger row under Known Gaps: None", "G", l=opened)
     expect("an open ledger row that Known Gaps names", None, l=opened, contract=good.replace("None.\n", "One: SVPP-0002.\n"))

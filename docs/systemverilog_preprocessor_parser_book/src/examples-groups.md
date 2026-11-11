@@ -33,9 +33,9 @@ rust/target/release/parseability_probe --parse-dump-ast-pretty systemverilog_pre
 **Line 2 — a conditional on one line.**
 
 ```json
-{"kind": "conditional", "body": {"if_branch": {"keyword": {"kind": "ifdef"}, "macro": [[" "], "USE_FAST"],
-  "tail": [], "items": [{"kind": "non_directive_line", "body": {"text": [[" "], "wire w; "], "end": ""}}]},
-  "elsif_branches": [], "else_branch": []}}
+{"kind": "conditional", "body": {"if_branch": {"keyword": {"kind": "ifdef", "token": [[], "`ifdef"]}, "macro": [[" "],
+  "USE_FAST"], "tail": [], "items": [{"kind": "non_directive_line", "body": {"text": [[" "], "wire w; "], "end": ""}}],
+  "end": []}, "elsif_branches": [], "else_branch": [], "endif": {"end": [[], "\n"], "keyword": [[], "`endif"], "tail": []}}}
 ```
 
 The text after `` `ifdef USE_FAST `` is the group's first ITEM, and the `` `endif `` on the same line closes the
@@ -45,8 +45,7 @@ conditional. IEEE 1800-2023 §22.6: a block of text ends at the next `` `elsif `
 **Lines 3 – 5 — a comment hides a directive.**
 
 ```json
-{"kind": "non_directive_line", "body": {"text": [[],
-  "assign c = d; /* the old way:\n`else\n   assign c = 0; */"], "end": "\n"}}
+{"kind": "non_directive_line", "body": {"text": [[], "assign c = d; /* the old way:\n`else\n   assign c = 0; */"], "end": "\n"}}
 ```
 
 The block comment opened on line 3 runs to its `*/` on line 5, so the passthrough item spans three lines and the
@@ -56,11 +55,11 @@ literals."* (Release `1.0.8`: ledger `SVPP-0010`.)
 **Lines 6 – 9 — a group line that does not parse, and an `` `elsif `` with text.**
 
 ```json
-{"kind": "conditional", "body": {"if_branch": {"keyword": {"kind": "ifdef"}, "macro": [[" "],
-  "NOT_DEFINED_INC"], "tail": [], "items": [{"kind": "malformed_directive", "body": {"text":
-  "`include NOT_DEFINED_INC", "end": "\n"}}]}, "elsif_branches": [{"macro": [[" "], "FALLBACK"], "tail": [],
-  "items": [{"kind": "non_directive_line", "body": {"text": [[" "], "wire f;"], "end": "\n"}}]}],
-  "else_branch": []}}
+{"kind": "conditional", "body": {"if_branch": {"keyword": {"kind": "ifdef", "token": [[], "`ifdef"]}, "macro": [[" "],
+  "NOT_DEFINED_INC"], "tail": [], "items": [{"kind": "malformed_directive", "body": {"text": "`include NOT_DEFINED_INC",
+  "end": "\n"}}], "end": [[], "\n"]}, "elsif_branches": [{"macro": [[" "], "FALLBACK"], "tail": [], "items": [{"kind": "non_directive_line",
+  "body": {"text": [[" "], "wire f;"], "end": "\n"}}], "end": [], "keyword": [[], "`elsif"]}], "else_branch": [], "endif": {"end": [[],
+  "\n"], "keyword": [[], "`endif"], "tail": []}}}
 ```
 
 `` `include NOT_DEFINED_INC `` is not a valid `` `include ``: the path must be quoted or angle-bracketed. Inside a

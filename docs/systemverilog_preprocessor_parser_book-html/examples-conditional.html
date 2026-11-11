@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-12e7d31b.js";
+            window.path_to_searchindex_js = "searchindex-6e28efb0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -260,12 +260,24 @@ explained in
                       ],
                       "B"
                     ],
-                    "end": "\n"
+                    "end": "\n",
+                    "keyword": [
+                      [],
+                      "`define"
+                    ]
                   },
                   "kind": "define"
                 }
               ],
-              "tail": []
+              "tail": [],
+              "end": [
+                [],
+                "\n"
+              ],
+              "keyword": [
+                [],
+                "`else"
+              ]
             },
             "elsif_branches": [],
             "if_branch": {
@@ -292,19 +304,42 @@ explained in
                       ],
                       "A"
                     ],
-                    "end": "\n"
+                    "end": "\n",
+                    "keyword": [
+                      [],
+                      "`define"
+                    ]
                   },
                   "kind": "define"
                 }
               ],
               "keyword": {
-                "kind": "ifdef"
+                "kind": "ifdef",
+                "token": [
+                  [],
+                  "`ifdef"
+                ]
               },
               "macro": [
                 [
                   " "
                 ],
                 "X"
+              ],
+              "tail": [],
+              "end": [
+                [],
+                "\n"
+              ]
+            },
+            "endif": {
+              "end": [
+                [],
+                "\n"
+              ],
+              "keyword": [
+                [],
+                "`endif"
               ],
               "tail": []
             }
@@ -342,7 +377,11 @@ the fixed <code>keyword: {"kind": "ifdef"}</code> shape included):</p>
       "body": {
         "if_branch": {
           "keyword": {
-            "kind": "ifdef"
+            "kind": "ifdef",
+            "token": [
+              [],
+              "`ifdef"
+            ]
           },
           "macro": [
             [
@@ -375,9 +414,17 @@ the fixed <code>keyword: {"kind": "ifdef"}</code> shape included):</p>
                     }
                   ]
                 },
-                "end": "\n"
+                "end": "\n",
+                "keyword": [
+                  [],
+                  "`define"
+                ]
               }
             }
+          ],
+          "end": [
+            [],
+            "\n"
           ]
         },
         "elsif_branches": [],
@@ -407,10 +454,33 @@ the fixed <code>keyword: {"kind": "ifdef"}</code> shape included):</p>
                     }
                   ]
                 },
-                "end": "\n"
+                "end": "\n",
+                "keyword": [
+                  [],
+                  "`define"
+                ]
               }
             }
+          ],
+          "end": [
+            [],
+            "\n"
+          ],
+          "keyword": [
+            [],
+            "`else"
           ]
+        },
+        "endif": {
+          "end": [
+            [],
+            "\n"
+          ],
+          "keyword": [
+            [],
+            "`endif"
+          ],
+          "tail": []
         }
       }
     }
@@ -491,17 +561,18 @@ tree nests recursively: a <code>pp_conditional</code> can appear inside any bran
 <h2 id="the-if_branchkeyword-shape-and-the-svpp-0001-fix"><a class="header" href="#the-if_branchkeyword-shape-and-the-svpp-0001-fix">The <code>if_branch.keyword</code> shape and the SVPP-0001 fix</a></h2>
 <p><code>pp_if_branch</code>’s <code>keyword: $1</code> is now the typed <strong><code>pp_if_keyword</code></strong>
 polarity object. The grammar is:</p>
-<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_if_keyword pp_if_branch | prose-read-at: f08bb16a7e6c -->
-<pre><code class="language-ebnf">pp_if_keyword := kw_ifdef  -&gt; {kind: "ifdef"}
-               | kw_ifndef -&gt; {kind: "ifndef"}
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_if_keyword pp_if_branch | prose-read-at: 47ec705155ce -->
+<pre><code class="language-ebnf">pp_if_keyword := kw_ifdef  -&gt; {kind: "ifdef", token: $1}
+               | kw_ifndef -&gt; {kind: "ifndef", token: $1}
 pp_if_branch := pp_if_keyword if_condition conditional_tail? newline? pp_group_item*
-             -&gt; {keyword: $1, macro: $2, tail: $3, items: $5}
+             -&gt; {keyword: $1, macro: $2, tail: $3, items: $5, end: $4}
 </code></pre>
 <!-- END DERIVED svpp_contract_reference.py -->
 <p>so for the input above <code>if_branch.keyword</code> is the clean typed object:</p>
-<pre><code class="language-json">"keyword": { "kind": "ifdef" }
+<pre><code class="language-json">"keyword": {"kind": "ifdef", "token": [[], "`ifdef"]}
 </code></pre>
-<p>For an <code> `ifndef</code> guard it would be <code>{ "kind": "ifndef" }</code>. The
+<p><code>token</code> is the word itself as a token, with the layout that stands before it (since <code>1.0.17</code>, schema <code>9</code>). <code>kind</code> is
+unchanged, so a walker that reads the polarity reads it as before. For an <code> `ifndef</code> guard <code>kind</code> would be <code>"ifndef"</code>. The
 consumer reads the conditional polarity directly from
 <code>if_branch.keyword.kind</code> — <code>"ifdef"</code> means <em>defined-true</em> (compile the
 body when the macro is defined), <code>"ifndef"</code> means <em>defined-false</em>
@@ -563,7 +634,7 @@ let outcome = parse_grammar_profile_ast_dump_named(
 // The AST-dump schema version this code was written for (the contract's
 // Schema Versioning table). It is not a field of AstDumpPayload: the
 // library publishes the one its parser writes, compared below.
-const SVPP_AST_SCHEMA_VERSION: u32 = 8;
+const SVPP_AST_SCHEMA_VERSION: u32 = 9;
 
 match outcome.status {
     ParseStatus::Success =&gt; {

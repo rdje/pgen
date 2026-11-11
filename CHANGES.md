@@ -1,5 +1,17 @@
 # CHANGES.md
 
+## 2026-11-12 - PGEN-SV-CORPUS-GRAD-0503 (leaf SV-CORPUS-GRAD.13c.2v.35 DONE — svpp release 1.0.17, AST-dump schema 9: the SystemVerilog preprocessor's tree holds every byte of an accepted file, by added fields only; ledger SVPP-0032 released; the family's claimed status back to Provisional (corpus pending); leaf .13c.2v.40 opened)
+
+- **What was wrong**: the tree a consumer walks held a directive's parameters and its `//` comment and dropped the rest: the directive's own word, its line end, the whole `` `endif `` line, some separators, and the parentheses and commas of a macro's formal list. A tool that rebuilt source text from the tree lost them.
+- **What changed**: each such position is a named field, added beside the existing ones (fourteen names). No field that existed changed, no verdict moved, no accepted input moved. Three internal rules were restructured; a consumer that names them is told which in the book's changelog.
+- **What a consumer does**: nothing, if it reads fields by name. It pins schema `9`. One that compares whole objects or counts keys re-pins.
+- **How it is held, at every release from now on**: a round trip (the file's text rebuilt from its tree: 0 files differ over the bank, the generated samples and the whole corpus, under four editions); the comment census (0 comments missing, was 36 to 46); and a comparison of every corpus file's tree with the previous release's (existing fields unchanged in all, fields added in about 4,090 per edition).
+- **The run**: 4 h 29 min, 125 steps, one stop. The family's quality gate named a rule this release renames; my pre-flight had not run that gate. The gate now refuses a rule name the grammar does not define.
+- **A guess of mine that was wrong**: I had written that I expected thousands of corpus files to carry a comment on an `` `endif `` line. It is 145 files.
+- **Found while closing, and owned (`.13c.2v.40`)**: one of the fourteen fields, the operator of a 1800-2023 parenthesized condition, occurs in no generated sample and no corpus file, and the bank holds three of its five operators. All five rebuild on a hand-written file. The standing check, and why generation never writes that condition, are owed.
+- **Also corrected**: the svpp book's glossary gave the annotation tally of a much older release and named two rules this release removes; it now holds the live tally and a check reads it.
+- **Status**: grammar, the family's identity constants, contract, ledger, the svpp book and its render, the main book's two derived blocks, the release ceremony script, the family's quality gate script. No engine byte. `claimed_status` of `systemverilog_preprocessor`: `Mostly Done` → `Provisional (corpus pending)`. The whole CI mirror was not run.
+
 ## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0502 (leaf SVPP-EXPANSION.9.3(d) part 3, the key's rows — the SystemVerilog answer key no longer expects an accept where a clause of the standard refuses the text; nine files re-ruled; the answer key and its derived tables)
 
 - **What changed**: the corpus answer key held nine files as "must accept" on the word of a tool (a test driver, a tool's log, a design that compiles). Since the pipeline reads directives by the standard, the preprocessor refuses each by a named clause. The key now rules them by that clause.

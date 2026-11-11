@@ -668,7 +668,7 @@
   "declared_annotation_inventory": {
     "pipeline_inventory_artifact": "generated/systemverilog_preprocessor_return_annotations.json",
     "optional_grammar_json_crosscheck": "generated/systemverilog_preprocessor.json",
-    "extracted_at": "2026-11-10",
+    "extracted_at": "2026-11-11",
     "annotations": [
       {
         "annotation_type": "return_scalar",
@@ -703,7 +703,7 @@
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{kind: \"binary\", operator: \"&&\", left: $1, right: $3}",
+        "normalized_text": "{kind: \"binary\", operator: \"&&\", left: $1, right: $3, operator_token: $2}",
         "rule": "ifdef_and"
       },
       {
@@ -715,19 +715,25 @@
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{kind: \"binary\", operator: $2, left: $1, right: $3}",
+        "normalized_text": "{kind: \"binary\", operator: \"<->\", left: $1, right: $3, operator_token: $2}",
+        "rule": "ifdef_implication"
+      },
+      {
+        "annotation_type": "return_object",
+        "branch_index": 1,
+        "normalized_text": "{kind: \"binary\", operator: \"->\", left: $1, right: $3, operator_token: $2}",
         "rule": "ifdef_implication"
       },
       {
         "annotation_type": "return_scalar",
-        "branch_index": 1,
+        "branch_index": 2,
         "normalized_text": "$1",
         "rule": "ifdef_implication"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{kind: \"binary\", operator: \"||\", left: $1, right: $3}",
+        "normalized_text": "{kind: \"binary\", operator: \"||\", left: $1, right: $3, operator_token: $2}",
         "rule": "ifdef_or"
       },
       {
@@ -739,13 +745,13 @@
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{kind: \"expression\", expression: $2}",
+        "normalized_text": "{kind: \"expression\", expression: $2, open: $1, close: $3}",
         "rule": "ifdef_paren_expression"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{kind: \"group\", expression: $2}",
+        "normalized_text": "{kind: \"group\", expression: $2, open: $1, close: $3}",
         "rule": "ifdef_primary"
       },
       {
@@ -769,7 +775,7 @@
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{kind: \"not\", operand: $2}",
+        "normalized_text": "{kind: \"not\", operand: $2, operator_token: $1}",
         "rule": "ifdef_unary"
       },
       {
@@ -777,18 +783,6 @@
         "branch_index": 1,
         "normalized_text": "$1",
         "rule": "ifdef_unary"
-      },
-      {
-        "annotation_type": "return_scalar",
-        "branch_index": 0,
-        "normalized_text": "\"<->\"",
-        "rule": "implication_op"
-      },
-      {
-        "annotation_type": "return_scalar",
-        "branch_index": 1,
-        "normalized_text": "\"->\"",
-        "rule": "implication_op"
       },
       {
         "annotation_type": "return_object",
@@ -817,7 +811,7 @@
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{kind: \"macro_usage\", name: $3, arguments: $4}",
+        "normalized_text": "{kind: \"macro_usage\", name: $3, arguments: $4, lead: $1}",
         "rule": "line_macro_usage"
       },
       {
@@ -943,8 +937,14 @@
       {
         "annotation_type": "return_array",
         "branch_index": 0,
-        "normalized_text": "[$2, $3::2*]",
-        "rule": "macro_formals"
+        "normalized_text": "[$1, $2*]",
+        "rule": "macro_formal_list"
+      },
+      {
+        "annotation_type": "return_object",
+        "branch_index": 0,
+        "normalized_text": "{name: $2, default: $3, comma: $1}",
+        "rule": "macro_formal_next"
       },
       {
         "annotation_type": "return_object",
@@ -1093,13 +1093,13 @@
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{kind: \"pull0\"}",
+        "normalized_text": "{kind: \"pull0\", token: $1}",
         "rule": "p_pull_drive"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 1,
-        "normalized_text": "{kind: \"pull1\"}",
+        "normalized_text": "{kind: \"pull1\", token: $1}",
         "rule": "p_pull_drive"
       },
       {
@@ -1111,7 +1111,7 @@
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{version: $2, comment: $3}",
+        "normalized_text": "{version: $2, comment: $3, keyword: $1, end: $4}",
         "rule": "pp_begin_keywords"
       },
       {
@@ -1123,37 +1123,37 @@
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{comment: $2}",
+        "normalized_text": "{comment: $2, keyword: $1, end: $3}",
         "rule": "pp_celldefine"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{if_branch: $1, elsif_branches: $2, else_branch: $3}",
+        "normalized_text": "{if_branch: $1, elsif_branches: $2, else_branch: $3, endif: $5}",
         "rule": "pp_conditional"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{nettype: $2, comment: $3}",
+        "normalized_text": "{nettype: $2, comment: $3, keyword: $1, end: $4}",
         "rule": "pp_default_nettype"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 1,
-        "normalized_text": "{name: $2, formals: $3, body: $4, end: $5}",
+        "normalized_text": "{name: $2, formals: $4, body: $6, end: $7, keyword: $1, formals_open: $3, formals_close: $5}",
         "rule": "pp_define"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 2,
-        "normalized_text": "{name: $2, formals: [], body: $4, end: $5}",
+        "normalized_text": "{name: $2, formals: [], body: $4, end: $5, keyword: $1}",
         "rule": "pp_define"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{name: $2, formals: $4, body: $5, end: $6}",
+        "normalized_text": "{name: $2, formals: $5, body: $7, end: $8, keyword: $1, name_end: $3, formals_open: $4, formals_close: $6}",
         "rule": "pp_define_escaped_formals"
       },
       {
@@ -1255,31 +1255,31 @@
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{tail: $2, items: $4}",
+        "normalized_text": "{tail: $2, items: $4, keyword: $1, end: $3}",
         "rule": "pp_else_branch"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{macro: $2, tail: $3, items: $5}",
+        "normalized_text": "{macro: $2, tail: $3, items: $5, keyword: $1, end: $4}",
         "rule": "pp_elsif_branch"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{comment: $2}",
+        "normalized_text": "{comment: $2, keyword: $1, end: $3}",
         "rule": "pp_end_keywords"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{comment: $2}",
+        "normalized_text": "{comment: $2, keyword: $1, end: $3}",
         "rule": "pp_endcelldefine"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{tail: $2}",
+        "normalized_text": "{tail: $2, keyword: $1, end: $3}",
         "rule": "pp_endif"
       },
       {
@@ -1291,25 +1291,25 @@
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{keyword: $1, macro: $2, tail: $3, items: $5}",
+        "normalized_text": "{keyword: $1, macro: $2, tail: $3, items: $5, end: $4}",
         "rule": "pp_if_branch"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{kind: \"ifdef\"}",
+        "normalized_text": "{kind: \"ifdef\", token: $1}",
         "rule": "pp_if_keyword"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 1,
-        "normalized_text": "{kind: \"ifndef\"}",
+        "normalized_text": "{kind: \"ifndef\", token: $1}",
         "rule": "pp_if_keyword"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{path: $2, comment: $3}",
+        "normalized_text": "{path: $2, comment: $3, keyword: $1, end: $4}",
         "rule": "pp_include"
       },
       {
@@ -1333,7 +1333,7 @@
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{number: $2, filename: $3, level: $4}",
+        "normalized_text": "{number: $2, filename: $3, level: $4, keyword: $1, end: $5}",
         "rule": "pp_line"
       },
       {
@@ -1351,55 +1351,55 @@
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{comment: $2}",
+        "normalized_text": "{comment: $2, keyword: $1, end: $3}",
         "rule": "pp_nounconnected_drive"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{name: $2, expressions: $3, comment: $4}",
+        "normalized_text": "{name: $2, expressions: $3, comment: $4, keyword: $1, end: $5}",
         "rule": "pp_pragma"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{comment: $2}",
+        "normalized_text": "{comment: $2, keyword: $1, end: $3}",
         "rule": "pp_resetall"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{unit: $2, precision: $4, comment: $5}",
+        "normalized_text": "{unit: $2, precision: $4, comment: $5, keyword: $1, slash: $3, end: $6}",
         "rule": "pp_timescale"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 1,
-        "normalized_text": "{macro: $2, comment: $3}",
+        "normalized_text": "{macro: $2, comment: $3, keyword: $1, end: $4}",
         "rule": "pp_timescale"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{drive: $2, comment: $3}",
+        "normalized_text": "{drive: $2, comment: $3, keyword: $1, end: $4}",
         "rule": "pp_unconnected_drive"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{name: $2, comment: $3}",
+        "normalized_text": "{name: $2, comment: $3, keyword: $1, end: $4}",
         "rule": "pp_undef"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{comment: $2}",
+        "normalized_text": "{comment: $2, keyword: $1, end: $3}",
         "rule": "pp_undefineall"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{kind: \"keyword_value\", keyword: $1, value: $3}",
+        "normalized_text": "{kind: \"keyword_value\", keyword: $1, value: $3, assign: $2}",
         "rule": "pragma_expression"
       },
       {
@@ -1417,13 +1417,31 @@
       {
         "annotation_type": "return_array",
         "branch_index": 0,
-        "normalized_text": "[$1, $2::2*]",
+        "normalized_text": "[$1, $2*]",
         "rule": "pragma_expression_list"
       },
       {
         "annotation_type": "return_object",
         "branch_index": 0,
-        "normalized_text": "{kind: \"list\", expressions: $1}",
+        "normalized_text": "{kind: \"keyword_value\", keyword: $2, value: $4, assign: $3, comma: $1}",
+        "rule": "pragma_expression_next"
+      },
+      {
+        "annotation_type": "return_object",
+        "branch_index": 1,
+        "normalized_text": "{kind: \"keyword\", keyword: $2, comma: $1}",
+        "rule": "pragma_expression_next"
+      },
+      {
+        "annotation_type": "return_object",
+        "branch_index": 2,
+        "normalized_text": "{kind: \"value\", value: $2, comma: $1}",
+        "rule": "pragma_expression_next"
+      },
+      {
+        "annotation_type": "return_object",
+        "branch_index": 0,
+        "normalized_text": "{kind: \"list\", expressions: $2, open: $1, close: $3}",
         "rule": "pragma_value"
       },
       {
@@ -1443,12 +1461,6 @@
         "branch_index": 3,
         "normalized_text": "{kind: \"identifier\", name: $1}",
         "rule": "pragma_value"
-      },
-      {
-        "annotation_type": "return_scalar",
-        "branch_index": 0,
-        "normalized_text": "$2",
-        "rule": "pragma_value_list"
       },
       {
         "annotation_type": "return_object",

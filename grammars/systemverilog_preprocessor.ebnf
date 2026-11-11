@@ -27,6 +27,14 @@
 #   symbols, earlier files, includes); the expansion stage decides it. This parser parses every group's structure,
 #   and inside a conditional group records a line that does not parse as a `malformed_directive` item (§22.6: an
 #   ignored group need only be lexically valid); at the top level, live in every compilation, it refuses it.
+# - EVERY BYTE of an accepted file is in a string of the tree (SV-CORPUS-GRAD.13c.2v.35, release 1.0.17, AST-dump schema 9;
+#   ledger SVPP-0032). Through 1.0.16 the positions no annotation named were dropped: each directive keyword with the layout
+#   before it, each directive's line end with the layout before that, the `endif line, the separators recorded only as a kind
+#   (`timescale's `/`, a pragma's `=` and `,`, a 2023 condition's operators and parentheses) and the punctuation of a formal list
+#   and of a pragma value list. Each is a NAMED FIELD now, added beside the existing ones: `keyword`, `end`, `endif`, `token`,
+#   `slash`, `assign`, `comma`, `open`, `close`, `operator_token`, `formals_open`, `formals_close`, `lead`, `name_end`. No existing
+#   field changes. Held by a round trip that rebuilds a file's text from its tree in the order these annotations declare
+#   (docs/tasks/artifacts/sv_corpus_grad/svpp_round_trip/roundtrip.py).
 #
 # WS-DIRECTIVE.2 — grammar-level layout policy: the preprocessor is
 # line-oriented, so its REGEX TOKENS are whitespace-sensitive (a token like
@@ -105,30 +113,30 @@ directive_ahead := /(?:[ \t]+|\/\*([^*]|\*+[^*\/])*\*+\/)*`/
 # here (the parser could not follow it with `(`); 1800-2023's own escaped-name form is `pp_define_escaped_formals`.
 # Through the first 1.0.9 build the alternative named `macro_name`, and generation rendered the underivable form.
 pp_define := pp_define_escaped_formals
-           | kw_define macro_simple_name macro_formals macro_body? define_end
-          -> {name: $2, formals: $3, body: $4, end: $5}
+           | kw_define macro_simple_name formals_open macro_formal_list formal_rparen macro_body? define_end
+          -> {name: $2, formals: $4, body: $6, end: $7, keyword: $1, formals_open: $3, formals_close: $5}
            | kw_define macro_object_name !formals_open macro_body? define_end
-          -> {name: $2, formals: [], body: $4, end: $5}
+          -> {name: $2, formals: [], body: $4, end: $5, keyword: $1}
 pp_undef := kw_undef undef_name directive_comment_tail newline?
-         -> {name: $2, comment: $3}
+         -> {name: $2, comment: $3, keyword: $1, end: $4}
 # SV-CORPUS-GRAD.13c.2v.4 (SVPP-0007) — §22.4 (both editions): "Only white space or a comment may appear on
 # the same line as the `include compiler directive". The former `newline?` let the line's remainder re-read
 # as a second, passthrough item (`include "a.sv" x was accepted); the line must end here.
 pp_include := kw_include include_path directive_comment_tail line_end
-           -> {path: $2, comment: $3}
+           -> {path: $2, comment: $3, keyword: $1, end: $4}
 # Each parameter may also be a macro usage — a defined macro "can be used anywhere" (1364-2005 §19.3.1,
 # 1800-2017 / 1800-2023 §22.5.1; 1800-2023 §22.2 states the directive case) — and the whole specification may be
 # one (`timescale `TS). The same holds for every fixed-syntax directive's parameters below.
 pp_timescale := kw_timescale timescale_value p_slash timescale_value directive_comment_tail newline?
-             -> {unit: $2, precision: $4, comment: $5}
+             -> {unit: $2, precision: $4, comment: $5, keyword: $1, slash: $3, end: $6}
               | kw_timescale p_macro_usage directive_comment_tail newline?
-             -> {macro: $2, comment: $3}
+             -> {macro: $2, comment: $3, keyword: $1, end: $4}
 pp_default_nettype := kw_default_nettype nettype_param directive_comment_tail newline?
-                   -> {nettype: $2, comment: $3}
+                   -> {nettype: $2, comment: $3, keyword: $1, end: $4}
 pp_celldefine := kw_celldefine directive_comment_tail newline?
-              -> {comment: $2}
+              -> {comment: $2, keyword: $1, end: $3}
 pp_endcelldefine := kw_endcelldefine directive_comment_tail newline?
-                 -> {comment: $2}
+                 -> {comment: $2, keyword: $1, end: $3}
 
 # SV-CORPUS-GRAD.13c.2v.1 (release 1.0.8) — the seven clause-22 directives the grammar did not derive.
 # Each carries its body at the `pp_item` dispatch (the `pp_undef` precedent), so no comment is dropped.
@@ -142,43 +150,45 @@ pp_endcelldefine := kw_endcelldefine directive_comment_tail newline?
 # `pragma` has no defined end (§22.2 names it among the directives "that include an indeterminate amount of
 # text"), so its line must END there: `line_end` is required, and `pragma p a,` is refused.
 pp_resetall := kw_resetall directive_comment_tail newline?
-            -> {comment: $2}
+            -> {comment: $2, keyword: $1, end: $3}
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 pp_undefineall := kw_undefineall directive_comment_tail newline?
-               -> {comment: $2}
+               -> {comment: $2, keyword: $1, end: $3}
 pp_unconnected_drive := kw_unconnected_drive drive_param directive_comment_tail newline?
-                     -> {drive: $2, comment: $3}
+                     -> {drive: $2, comment: $3, keyword: $1, end: $4}
 pp_nounconnected_drive := kw_nounconnected_drive directive_comment_tail newline?
-                       -> {comment: $2}
+                       -> {comment: $2, keyword: $1, end: $3}
 pp_pragma := kw_pragma pragma_name pragma_expression_list? directive_comment_tail line_end
-          -> {name: $2, expressions: $3, comment: $4}
+          -> {name: $2, expressions: $3, comment: $4, keyword: $1, end: $5}
 # §22.12: "only white space may appear on the same line as the `line directive. Comments are not allowed on
 # the same line as a `line directive. All parameters in the `line directive are required." — every separator is
 # `line_space` (spaces and tabs only, never `inline_trivia`, which admits a block comment), and the line ends
 # after the level.
 pp_line := kw_line line_number line_filename line_level line_terminator
-        -> {number: $2, filename: $3, level: $4}
+        -> {number: $2, filename: $3, level: $4, keyword: $1, end: $5}
 pp_begin_keywords := kw_begin_keywords version_param directive_comment_tail newline?
-                  -> {version: $2, comment: $3}
+                  -> {version: $2, comment: $3, keyword: $1, end: $4}
 pp_end_keywords := kw_end_keywords directive_comment_tail newline?
-                -> {comment: $2}
+                -> {comment: $2, keyword: $1, end: $3}
 
 # Syntax 22-8. `pragma_keyword = pragma_value` is tried before the bare keyword, and a bare identifier reads
 # as a keyword; an identifier VALUE is reachable after `=`. clause 34's own examples separate the
 # expressions with commas, as the syntax box does.
 pragma_name := identifier
 pragma_keyword := identifier
-pragma_expression_list := pragma_expression (comma pragma_expression)*
-                       -> [$1, $2::2*]
-pragma_expression := pragma_keyword assign pragma_value -> {kind: "keyword_value", keyword: $1, value: $3}
+pragma_expression_list := pragma_expression pragma_expression_next*
+                       -> [$1, $2*]
+# `.13c.2v.35`: an expression after the first carries the comma that precedes it, with the comma's layout.
+pragma_expression_next := comma pragma_keyword assign pragma_value -> {kind: "keyword_value", keyword: $2, value: $4, assign: $3, comma: $1}
+                        | comma pragma_keyword                     -> {kind: "keyword", keyword: $2, comma: $1}
+                        | comma pragma_value                       -> {kind: "value", value: $2, comma: $1}
+pragma_expression := pragma_keyword assign pragma_value -> {kind: "keyword_value", keyword: $1, value: $3, assign: $2}
                    | pragma_keyword                     -> {kind: "keyword", keyword: $1}
                    | pragma_value                       -> {kind: "value", value: $1}
-pragma_value := pragma_value_list -> {kind: "list", expressions: $1}
+pragma_value := lparen pragma_expression_list rparen -> {kind: "list", expressions: $2, open: $1, close: $3}
               | pragma_number     -> {kind: "number", text: $1}
               | quoted_string     -> {kind: "string", text: $1}
               | identifier        -> {kind: "identifier", name: $1}
-pragma_value_list := lparen pragma_expression_list rparen
-                  -> $2
 # A.8.7 `number`: a real (fixed point or exponent form), a sized or unsized based integral number
 # (`4'b10_1x`, `8 'sd 255`, `'hFF`), or an unsigned decimal — the real forms first, so `3.5e-2` is one token.
 pragma_number := directive_trivia /[0-9][0-9_]*\.[0-9][0-9_]*(?:[eE][+-]?[0-9][0-9_]*)?|[0-9][0-9_]*[eE][+-]?[0-9][0-9_]*|(?:[1-9][0-9_]*[ \t]*)?'[sS]?(?:[dD][ \t]*(?:[0-9][0-9_]*|[xXzZ?]_*)|[bB][ \t]*[01xXzZ?][01xXzZ?_]*|[oO][ \t]*[0-7xXzZ?][0-7xXzZ?_]*|[hH][ \t]*[0-9a-fA-FxXzZ?][0-9a-fA-FxXzZ?_]*)|[0-9][0-9_]*/
@@ -280,7 +290,7 @@ nettype_value := p_nettype_word -> {kind: "identifier", body: $1}
 
 # SV-CORPUS-GRAD.13c.2v.23 — where the closing `endif was due: a refusal, live in the second pass alone.
 pp_conditional := pp_if_branch pp_elsif_branch* pp_else_branch? refused_conditional_end? pp_endif
-               -> {if_branch: $1, elsif_branches: $2, else_branch: $3}
+               -> {if_branch: $1, elsif_branches: $2, else_branch: $3, endif: $5}
 
 # pp_if_keyword: the `ifdef`/`ifndef` polarity, lifted into a NAMED rule
 # (the systemverilog.ebnf `binary_operator` idiom). An inline alternation
@@ -289,20 +299,20 @@ pp_conditional := pp_if_branch pp_elsif_branch* pp_else_branch? refused_conditio
 # (SVPP-0001 / inline-alternation-$N defect class). The named rule fixes
 # it and gives consumers a clean `{kind:"ifdef"|"ifndef"}` polarity
 # discriminator.
-pp_if_keyword := kw_ifdef  -> {kind: "ifdef"}
-               | kw_ifndef -> {kind: "ifndef"}
+pp_if_keyword := kw_ifdef  -> {kind: "ifdef", token: $1}
+               | kw_ifndef -> {kind: "ifndef", token: $1}
 
 # The condition: a text_macro_identifier or a macro usage in every edition; 1800-2023's `( ifdef_macro_expression )`
 # under sv_2023 (if_condition). `elsif takes the same condition (1800-2017: a text_macro_identifier only; through
 # 1.0.8 its condition ran to the line end).
 pp_if_branch := pp_if_keyword if_condition conditional_tail? newline? pp_group_item*
-             -> {keyword: $1, macro: $2, tail: $3, items: $5}
+             -> {keyword: $1, macro: $2, tail: $3, items: $5, end: $4}
 pp_elsif_branch := kw_elsif if_condition conditional_tail? newline? pp_group_item*
-                -> {macro: $2, tail: $3, items: $5}
+                -> {macro: $2, tail: $3, items: $5, keyword: $1, end: $4}
 pp_else_branch := kw_else conditional_tail? newline? pp_group_item*
-               -> {tail: $2, items: $4}
+               -> {tail: $2, items: $4, keyword: $1, end: $3}
 pp_endif := kw_endif conditional_tail? newline?
-         -> {tail: $2}
+         -> {tail: $2, keyword: $1, end: $3}
 
 # ---------------------------------------------------------------------------
 # Macro declaration support
@@ -323,10 +333,14 @@ pp_endif := kw_endif conditional_tail? newline?
 # §22.5.1: "The formal argument names shall be simple_identifiers, separated by commas and optionally white
 # space" — no comment there (SVPP-EXPANSION.5(o)); a newline is white space under 1364-2005 / 1800-2017 (the line
 # discipline). An empty default (`b=)`) is allowed (1800-2017 S17:146-150); formal defaults are IEEE 1800 only.
-macro_formals := formals_open macro_formal (formal_comma macro_formal)* formal_rparen
-              -> [$2, $3::2*]
+# `.13c.2v.35`: the list keeps its flat shape; the parentheses are fields of the `define (`formals_open`, `formals_close`),
+# and a formal after the first carries the comma that precedes it (`comma`).
+macro_formal_list := macro_formal macro_formal_next*
+                  -> [$1, $2*]
 macro_formal := formal_name formal_default?
              -> {name: $1, default: $2}
+macro_formal_next := formal_comma formal_name formal_default?
+                  -> {name: $2, default: $3, comma: $1}
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 formal_default := formal_assign macro_default_value?
 
@@ -633,7 +647,7 @@ logical_and := directive_trivia /&&/
 # newlines and comments — through 1.0.8 a `define body ran on into the next line when that line opened with
 # ( ) , ? : and a comment between formals was skipped.
 lparen := directive_trivia /\(/
-formals_open := /\(/   # no leading trivia: §22.5.1, see macro_formals
+formals_open := /\(/   # no leading trivia: §22.5.1, see macro_formal_list
 rparen := directive_trivia /\)/
 
 # ---------------------------------------------------------------------------
@@ -894,7 +908,7 @@ p_bt_simple_identifier := p_layout /`[a-zA-Z_][a-zA-Z0-9_$]*/
 [>! /\S/]
 p_bt_escaped_identifier := p_layout /`\\[^ \t\r\n]+/
 line_macro_usage := line_space !p_directive_word p_bt_identifier macro_usage_arguments?
-                 -> {kind: "macro_usage", name: $3, arguments: $4}
+                 -> {kind: "macro_usage", name: $3, arguments: $4, lead: $1}
 
 timescale_value := p_time_literal
                  | p_macro_usage
@@ -902,8 +916,8 @@ nettype_param := nettype_value
                | p_macro_usage
 drive_param := p_pull_drive
              | p_macro_usage
-p_pull_drive := p_kw_pull0 -> {kind: "pull0"}
-              | p_kw_pull1 -> {kind: "pull1"}
+p_pull_drive := p_kw_pull0 -> {kind: "pull0", token: $1}
+              | p_kw_pull1 -> {kind: "pull1", token: $1}
 version_param := version_specifier
                | p_macro_usage
 undef_name := p_identifier
@@ -946,30 +960,32 @@ if_condition := condition_name
               | ifdef_paren_expression
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 ifdef_paren_expression := lparen ifdef_implication rparen
-                       -> {kind: "expression", expression: $2}
+                       -> {kind: "expression", expression: $2, open: $1, close: $3}
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_implication := ifdef_or implication_op ifdef_implication -> {kind: "binary", operator: $2, left: $1, right: $3}
+ifdef_implication := ifdef_or implication_iff ifdef_implication -> {kind: "binary", operator: "<->", left: $1, right: $3, operator_token: $2}
+                   | ifdef_or implication_if ifdef_implication -> {kind: "binary", operator: "->", left: $1, right: $3, operator_token: $2}
                    | ifdef_or -> $1
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_or := ifdef_and logical_or ifdef_or -> {kind: "binary", operator: "||", left: $1, right: $3}
+ifdef_or := ifdef_and logical_or ifdef_or -> {kind: "binary", operator: "||", left: $1, right: $3, operator_token: $2}
           | ifdef_and -> $1
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_and := ifdef_unary logical_and ifdef_and -> {kind: "binary", operator: "&&", left: $1, right: $3}
+ifdef_and := ifdef_unary logical_and ifdef_and -> {kind: "binary", operator: "&&", left: $1, right: $3, operator_token: $2}
            | ifdef_unary -> $1
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_unary := bang ifdef_unary -> {kind: "not", operand: $2}
+ifdef_unary := bang ifdef_unary -> {kind: "not", operand: $2, operator_token: $1}
              | ifdef_primary -> $1
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-ifdef_primary := lparen ifdef_implication rparen -> {kind: "group", expression: $2}
+ifdef_primary := lparen ifdef_implication rparen -> {kind: "group", expression: $2, open: $1, close: $3}
                | identifier -> {kind: "identifier", name: $1}
                | p_escaped_identifier -> {kind: "identifier", name: $1}
                | p_macro_usage -> $1
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-implication_op := directive_trivia /<->/ -> "<->"
-                | directive_trivia /->/ -> "->"
+implication_iff := directive_trivia /<->/
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-pp_define_escaped_formals := kw_define macro_escaped_formals_name escaped_name_end macro_formals macro_body? define_end
-                          -> {name: $2, formals: $4, body: $5, end: $6}
+implication_if := directive_trivia /->/
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+pp_define_escaped_formals := kw_define macro_escaped_formals_name escaped_name_end formals_open macro_formal_list formal_rparen macro_body? define_end
+                          -> {name: $2, formals: $5, body: $7, end: $8, keyword: $1, name_end: $3, formals_open: $4, formals_close: $6}
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 escaped_name_end := /[ \t]/
 macro_directive_word_text := macro_directive_word_sv

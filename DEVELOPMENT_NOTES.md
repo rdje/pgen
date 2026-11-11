@@ -1,5 +1,13 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-12 — `SV-CORPUS-GRAD.13c.2v.35`, svpp release `1.0.17` (`PGEN-SV-CORPUS-GRAD-0503`): count what a proof's population holds
+
+- **A round trip over 16,336 files proves the fields those files hold.** `differs=0` read as a statement about fourteen fields. Counting each field's occurrences per population took a minute and showed one of them in no generated sample and no corpus file. A population check reports its denominator per thing claimed, not per file.
+- **A renamed rule is a grep before it is a release.** The ceremony's one stop was a gate script that named `macro_formals`. The grep I ran after the stop takes a second and belongs before the pre-registration.
+- **A lookup that reads a missing key as zero turns "no such rule" into "nobody hit it".** The gate now checks each name against the grammar first, and says which of the two it found.
+- **An expectation written in a leaf is a prediction.** "I expect thousands" stood in the leaf for a day. The count was 145. I record the guess beside the count and not only the count.
+- **The second instrument found what the first could not mark.** The comment census can only lose comments; the round trip lost parentheses. An instrument built from the defect's first example sees that example's class.
+
 ## 2026-11-11 — `SV-CORPUS-GRAD.13c.2v.38`, first slice (`PGEN-SV-CORPUS-GRAD-0494`): a measurement on the probe is not a measurement of the API
 
 - **I had written "I expect the same there" for the SystemVerilog parser.** Eighty seconds of test made it a fact, and gave a second one I would have guessed wrong: the entry rule's span ends before the last newline (19 of 20 bytes), where the preprocessor's covers its whole input.

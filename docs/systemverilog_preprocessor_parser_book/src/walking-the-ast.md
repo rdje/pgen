@@ -169,7 +169,7 @@ fn expression_text(node: &serde_json::Value) -> String {
 ```
 <!-- END DERIVED svpp_contract_reference.py -->
 
-The `` `endif `` is read and is not a field of the object, so the three fields are the whole tree. The comment on an `` `endif `` line is in no field, and neither are some other comments on a directive's line: the contract's *Known Gaps* lists them, and the next schema carries them ([Top-Level Rules](rules-top-level.md#family-conditional-compilation-tree-release-109)). This parser evaluates no condition: which group is live is the expansion stage's work ([Preprocessing as a Service](preprocessing-service.md)).
+Since `1.0.17` (schema `9`) the object has a fourth field, `endif`: the `` `endif `` line as `{keyword, tail, end}`, with its comment in `tail`. The three group fields are unchanged, and a walker that reads only them reads the same tree ([Top-Level Rules](rules-top-level.md#family-conditional-compilation-tree-release-109)). This parser evaluates no condition: which group is live is the expansion stage's work ([Preprocessing as a Service](preprocessing-service.md)).
 
 ## Walking the atom / fragment lists
 
@@ -248,7 +248,7 @@ fn join_text(node: &serde_json::Value, out: &mut String) {
 
 Do not search a token for "the first string": the first string is the white space. This page's helper did exactly that through `1.0.16`, and returned `" "` for the name above. For a value that may be a token or a typed object, such as a condition, or a directive's parameter that is a macro usage, test for an object first, as `condition_text` does.
 
-## Iterating the `macro_formals` list
+## Iterating the `macro_formal_list` list
 
 `pp_define.formals` is a plain array of `{name, default}` objects, `[]` for a macro without a formal list. Iterate it directly, as `define_summary` does above. `default` is `[]` when the formal has none. Otherwise it is the two-element list of the `=` token and the value, and the value is `{atoms}`, or `[]` for an empty default (`a =`).
 

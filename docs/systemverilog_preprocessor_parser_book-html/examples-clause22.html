@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-12e7d31b.js";
+            window.path_to_searchindex_js = "searchindex-6e28efb0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -204,19 +204,18 @@ lines.</p>
 below are copied from that dump; only the define’s fragment list is shortened, where marked.</p>
 <h2 id="item-by-item"><a class="header" href="#item-by-item">Item by item</a></h2>
 <p><strong>1 — <code>`resetall</code> (§22.3)</strong></p>
-<pre><code class="language-json">{"kind": "resetall", "body": {"comment": [[], []]}}
+<pre><code class="language-json">{"kind": "resetall", "body": {"comment": [[], []], "end": [[], "\n"], "keyword": [[], "`resetall"]}}
 </code></pre>
 <p><code>comment</code> is the optional trailing comment (<code>directive_comment_tail</code>), empty here. The body is kept at the dispatch,
 unlike <code>celldefine</code>’s.</p>
 <p><strong>2 — <code>`line 12 "gen/top.sv" 1</code> (§22.12, Syntax 22-9)</strong></p>
-<pre><code class="language-json">{"kind": "line", "body": {"number": [[" "], "12"], "filename": [[" "], "\"gen/top.sv\""], "level": [[" "], "1"]}}
+<pre><code class="language-json">{"kind": "line", "body": {"number": [[" "], "12"], "filename": [[" "], "\"gen/top.sv\""], "level": [[" "], "1"], "end": [[], "\n"], "keyword": [[], "`line"]}}
 </code></pre>
 <p>Each parameter is the usual <code>[[leading white space], "text"]</code> envelope — the token text is the last element. The
 filename keeps its quotes. Level <code>1</code> means <em>the next line is the first after entering an include file</em>.</p>
 <p><strong>3 — <code>`pragma protect begin</code> (§22.11, Syntax 22-8)</strong></p>
-<pre><code class="language-json">{"kind": "pragma", "body": {"name": [[" "], "protect"],
-                            "expressions": [{"kind": "keyword", "keyword": [[" "], "begin"]}],
-                            "comment": [[], []]}}
+<pre><code class="language-json">{"kind": "pragma", "body": {"name": [[" "], "protect"], "expressions": [{"kind": "keyword", "keyword": [[" "], "begin"]}],
+  "comment": [[], []], "end": "\n", "keyword": [[], "`pragma"]}}
 </code></pre>
 <p><code>expressions</code> is the comma-separated <code>pragma_expression</code> list. A bare word is a <code>keyword</code>; <code>key = value</code> is a
 <code>keyword_value</code> whose <code>value</code> is a <code>number</code>, a <code>string</code>, an <code>identifier</code> or a nested <code>list</code>.</p>
@@ -363,7 +362,16 @@ filename keeps its quotes. Level <code>1</code> means <em>the next line is the f
         }
       ]
     },
-    "end": "\n"
+    "end": "\n",
+    "formals_close": [
+      [],
+      ")"
+    ],
+    "formals_open": "(",
+    "keyword": [
+      [],
+      "`define"
+    ]
   }
 }
 </code></pre>
@@ -384,7 +392,7 @@ inside it are characters, not tokens. Through <code>1.0.7</code> the backtick en
 refusal at <code>1.0.7</code>: 4,182 of the 4,477 corpus files it rejected stopped at such a line.</p>
 <p><strong>6 — an <code>`include</code> whose path is a macro (§22.5.1)</strong></p>
 <pre><code class="language-json">{"kind": "include", "body": {"path": {"kind": "macro", "body": {"name": [[" "], "`pkg_file"], "arguments": "(core)"}},
-                             "comment": [[], []]}}
+  "comment": [[], []], "end": "\n", "keyword": [[], "`include"]}}
 </code></pre>
 <p><code>arguments</code> is the <code>( … )</code> span as one string, or <code>[]</code> for a bare <code>`include `NAME</code>. The span is lexed per §22.5.1
 (release <code>1.0.9</code>, ledger <code>SVPP-0015</code>): a <code>)</code> inside a string, a block comment, an escaped identifier or a <code>[ ]</code> / <code>{ }</code>

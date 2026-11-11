@@ -33,7 +33,7 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 
 <!-- BEGIN DERIVED: scripts/report_family_status.sh systemverilog_preprocessor --markdown -->
 
-**Claimed status:** `Mostly Done` · **language owner:** `external-standard` · **standard:** IEEE 1800 SystemVerilog LRM, clause 22 (compiler directives)
+**Claimed status:** `Provisional (corpus pending)` · **language owner:** `external-standard` · **standard:** IEEE 1800 SystemVerilog LRM, clause 22 (compiler directives)
 
 **Distance to `Done`: 3 of the 3 legs are not met.**
 
@@ -56,15 +56,6 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 ⚠️ **The item here is a TREE, not a leaf, and that is a measured limit.** A leaf's status is free prose, and this repository has measured leaves reading `todo` for days after their fix shipped, so a per-leaf list would publish that defect as a number. The two prose arms — the index row and the tree file's own metadata — disagree on some trees, and every disagreement is counted OPEN and shown above: over-reporting is the only safe direction for a list that says how much is left.
 
 <!-- END DERIVED -->
-
-## Why the label reads `Mostly Done` since 2026-11-11
-
-The label read `Provisional (corpus pending)` until 2026-11-11. It moved one step down because this parser has one open defect in a released version. Leg 2 of the bar counts the open entries of the released-parser bug ledger, and a family with one cannot hold the higher label.
-
-- **The defect** (`SVPP-0032` in `docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md`): the tree does not hold every comment written on a directive line. Measured on release `1.0.16`: 38 of 114 numbered comments are in no string of the tree under `sv_2017`, 46 of 126 under `sv_2023`, 36 of 107 under `verilog_2005`.
-- **What it does not touch:** the parser accepts every such text and no verdict moves. The preprocessing service is unaffected, because it reads an item's bytes from its span. A consumer that rebuilds source text from the tree alone loses those comments.
-- **Who closes it:** leaf `SV-CORPUS-GRAD.13c.2v.35`, the release that makes the tree hold every byte (AST-dump schema `9`). The label returns to `Provisional (corpus pending)` in that release's commit.
-- **Why the label moved a day's commits late:** the commit that logged the defect (`PGEN-SV-CORPUS-GRAD-0497`) left the label as it was. The family-status gate computes the label from the ledger, and it runs in a release ceremony and in the CI mirror, not at each commit. It refused the old label in the ceremony of the default reader's switch.
 
 ## How to read this block
 

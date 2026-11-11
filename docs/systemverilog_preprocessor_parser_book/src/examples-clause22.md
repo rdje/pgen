@@ -35,7 +35,7 @@ below are copied from that dump; only the define's fragment list is shortened, w
 **1 — `` `resetall `` (§22.3)**
 
 ```json
-{"kind": "resetall", "body": {"comment": [[], []]}}
+{"kind": "resetall", "body": {"comment": [[], []], "end": [[], "\n"], "keyword": [[], "`resetall"]}}
 ```
 
 `comment` is the optional trailing comment (`directive_comment_tail`), empty here. The body is kept at the dispatch,
@@ -44,7 +44,7 @@ unlike `celldefine`'s.
 **2 — `` `line 12 "gen/top.sv" 1 `` (§22.12, Syntax 22-9)**
 
 ```json
-{"kind": "line", "body": {"number": [[" "], "12"], "filename": [[" "], "\"gen/top.sv\""], "level": [[" "], "1"]}}
+{"kind": "line", "body": {"number": [[" "], "12"], "filename": [[" "], "\"gen/top.sv\""], "level": [[" "], "1"], "end": [[], "\n"], "keyword": [[], "`line"]}}
 ```
 
 Each parameter is the usual `[[leading white space], "text"]` envelope — the token text is the last element. The
@@ -53,9 +53,8 @@ filename keeps its quotes. Level `1` means *the next line is the first after ent
 **3 — `` `pragma protect begin `` (§22.11, Syntax 22-8)**
 
 ```json
-{"kind": "pragma", "body": {"name": [[" "], "protect"],
-                            "expressions": [{"kind": "keyword", "keyword": [[" "], "begin"]}],
-                            "comment": [[], []]}}
+{"kind": "pragma", "body": {"name": [[" "], "protect"], "expressions": [{"kind": "keyword", "keyword": [[" "], "begin"]}],
+  "comment": [[], []], "end": "\n", "keyword": [[], "`pragma"]}}
 ```
 
 `expressions` is the comma-separated `pragma_expression` list. A bare word is a `keyword`; `key = value` is a
@@ -206,7 +205,16 @@ filename keeps its quotes. Level `1` means *the next line is the first after ent
         }
       ]
     },
-    "end": "\n"
+    "end": "\n",
+    "formals_close": [
+      [],
+      ")"
+    ],
+    "formals_open": "(",
+    "keyword": [
+      [],
+      "`define"
+    ]
   }
 }
 ```
@@ -234,7 +242,7 @@ refusal at `1.0.7`: 4,182 of the 4,477 corpus files it rejected stopped at such 
 
 ```json
 {"kind": "include", "body": {"path": {"kind": "macro", "body": {"name": [[" "], "`pkg_file"], "arguments": "(core)"}},
-                             "comment": [[], []]}}
+  "comment": [[], []], "end": "\n", "keyword": [[], "`include"]}}
 ```
 
 `arguments` is the `( … )` span as one string, or `[]` for a bare `` `include `NAME ``. The span is lexed per §22.5.1

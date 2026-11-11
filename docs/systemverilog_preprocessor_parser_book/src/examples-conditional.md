@@ -99,12 +99,24 @@ explained in
                       ],
                       "B"
                     ],
-                    "end": "\n"
+                    "end": "\n",
+                    "keyword": [
+                      [],
+                      "`define"
+                    ]
                   },
                   "kind": "define"
                 }
               ],
-              "tail": []
+              "tail": [],
+              "end": [
+                [],
+                "\n"
+              ],
+              "keyword": [
+                [],
+                "`else"
+              ]
             },
             "elsif_branches": [],
             "if_branch": {
@@ -131,19 +143,42 @@ explained in
                       ],
                       "A"
                     ],
-                    "end": "\n"
+                    "end": "\n",
+                    "keyword": [
+                      [],
+                      "`define"
+                    ]
                   },
                   "kind": "define"
                 }
               ],
               "keyword": {
-                "kind": "ifdef"
+                "kind": "ifdef",
+                "token": [
+                  [],
+                  "`ifdef"
+                ]
               },
               "macro": [
                 [
                   " "
                 ],
                 "X"
+              ],
+              "tail": [],
+              "end": [
+                [],
+                "\n"
+              ]
+            },
+            "endif": {
+              "end": [
+                [],
+                "\n"
+              ],
+              "keyword": [
+                [],
+                "`endif"
               ],
               "tail": []
             }
@@ -186,7 +221,11 @@ the fixed `keyword: {"kind": "ifdef"}` shape included):
       "body": {
         "if_branch": {
           "keyword": {
-            "kind": "ifdef"
+            "kind": "ifdef",
+            "token": [
+              [],
+              "`ifdef"
+            ]
           },
           "macro": [
             [
@@ -219,9 +258,17 @@ the fixed `keyword: {"kind": "ifdef"}` shape included):
                     }
                   ]
                 },
-                "end": "\n"
+                "end": "\n",
+                "keyword": [
+                  [],
+                  "`define"
+                ]
               }
             }
+          ],
+          "end": [
+            [],
+            "\n"
           ]
         },
         "elsif_branches": [],
@@ -251,10 +298,33 @@ the fixed `keyword: {"kind": "ifdef"}` shape included):
                     }
                   ]
                 },
-                "end": "\n"
+                "end": "\n",
+                "keyword": [
+                  [],
+                  "`define"
+                ]
               }
             }
+          ],
+          "end": [
+            [],
+            "\n"
+          ],
+          "keyword": [
+            [],
+            "`else"
           ]
+        },
+        "endif": {
+          "end": [
+            [],
+            "\n"
+          ],
+          "keyword": [
+            [],
+            "`endif"
+          ],
+          "tail": []
         }
       }
     }
@@ -333,22 +403,23 @@ tree nests recursively: a `pp_conditional` can appear inside any branch's
 `pp_if_branch`'s `keyword: $1` is now the typed **`pp_if_keyword`**
 polarity object. The grammar is:
 
-<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_if_keyword pp_if_branch | prose-read-at: f08bb16a7e6c -->
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_if_keyword pp_if_branch | prose-read-at: 47ec705155ce -->
 ```ebnf
-pp_if_keyword := kw_ifdef  -> {kind: "ifdef"}
-               | kw_ifndef -> {kind: "ifndef"}
+pp_if_keyword := kw_ifdef  -> {kind: "ifdef", token: $1}
+               | kw_ifndef -> {kind: "ifndef", token: $1}
 pp_if_branch := pp_if_keyword if_condition conditional_tail? newline? pp_group_item*
-             -> {keyword: $1, macro: $2, tail: $3, items: $5}
+             -> {keyword: $1, macro: $2, tail: $3, items: $5, end: $4}
 ```
 <!-- END DERIVED svpp_contract_reference.py -->
 
 so for the input above `if_branch.keyword` is the clean typed object:
 
 ```json
-"keyword": { "kind": "ifdef" }
+"keyword": {"kind": "ifdef", "token": [[], "`ifdef"]}
 ```
 
-For an `` `ifndef`` guard it would be `{ "kind": "ifndef" }`. The
+`token` is the word itself as a token, with the layout that stands before it (since `1.0.17`, schema `9`). `kind` is
+unchanged, so a walker that reads the polarity reads it as before. For an `` `ifndef`` guard `kind` would be `"ifndef"`. The
 consumer reads the conditional polarity directly from
 `if_branch.keyword.kind` — `"ifdef"` means *defined-true* (compile the
 body when the macro is defined), `"ifndef"` means *defined-false*
@@ -428,7 +499,7 @@ let outcome = parse_grammar_profile_ast_dump_named(
 // The AST-dump schema version this code was written for (the contract's
 // Schema Versioning table). It is not a field of AstDumpPayload: the
 // library publishes the one its parser writes, compared below.
-const SVPP_AST_SCHEMA_VERSION: u32 = 8;
+const SVPP_AST_SCHEMA_VERSION: u32 = 9;
 
 match outcome.status {
     ParseStatus::Success => {

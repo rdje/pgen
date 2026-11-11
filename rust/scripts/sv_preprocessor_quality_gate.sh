@@ -268,6 +268,31 @@ require_tool jq
 require_tool perl
 require_file "$GRAMMAR_FILE"
 
+# The rules whose final hit count must be non-zero. Re-targeted 2026-11-11 (SV-CORPUS-GRAD.13c.2v.35, svpp 1.0.17):
+# `macro_formals` became `macro_formal_list` with `macro_formal_next` (the list keeps its commas), and this list still named
+# the old rule, so the release ceremony stopped here 94 s into the gate with "expected non-zero final hit count for key
+# preprocessor rule 'macro_formals'": a rule that no longer exists reads as a rule nobody hit. Both successors are held, and
+# a name the grammar does not define is now refused before any stage runs, with a message that says which.
+KEY_RULES=(
+    pp_include
+    pp_define
+    pp_conditional
+    pp_if_branch
+    pp_elsif_branch
+    pp_else_branch
+    macro_formal_list
+    macro_formal_next
+    macro_body_fragment
+    macro_token_paste
+    macro_stringize
+)
+for key_rule in "${KEY_RULES[@]}"; do
+    if ! grep -Eq "^${key_rule}[[:space:]]*:=" "$GRAMMAR_FILE"; then
+        echo "error: key preprocessor rule '$key_rule' is not defined in $GRAMMAR_FILE (renamed or removed? re-target KEY_RULES)" >&2
+        exit 1
+    fi
+done
+
 echo "==> SystemVerilog preprocessor quality gate"
 echo "state_dir: $STATE_DIR"
 echo "sample_count: $SAMPLE_COUNT"
@@ -761,17 +786,7 @@ if [[ "$parseability_enabled" -eq 1 ]]; then
     parseability_counterexamples_captured_total="$(jq -er '((.counterexamples // []) | length) | numbers' "$parseability_report_json")"
 fi
 
-for key_rule in \
-    pp_include \
-    pp_define \
-    pp_conditional \
-    pp_if_branch \
-    pp_elsif_branch \
-    pp_else_branch \
-    macro_formals \
-    macro_body_fragment \
-    macro_token_paste \
-    macro_stringize; do
+for key_rule in "${KEY_RULES[@]}"; do
     hit_count="$(extract_rule_hit "$coverage3" "$key_rule")"
     if (( hit_count <= 0 )); then
         echo "error: expected non-zero final hit count for key preprocessor rule '$key_rule'" >&2
@@ -1179,7 +1194,8 @@ key_hit_pp_conditional,$(extract_rule_hit "$coverage3" "pp_conditional")
 key_hit_pp_if_branch,$(extract_rule_hit "$coverage3" "pp_if_branch")
 key_hit_pp_elsif_branch,$(extract_rule_hit "$coverage3" "pp_elsif_branch")
 key_hit_pp_else_branch,$(extract_rule_hit "$coverage3" "pp_else_branch")
-key_hit_macro_formals,$(extract_rule_hit "$coverage3" "macro_formals")
+key_hit_macro_formal_list,$(extract_rule_hit "$coverage3" "macro_formal_list")
+key_hit_macro_formal_next,$(extract_rule_hit "$coverage3" "macro_formal_next")
 key_hit_macro_body_fragment,$(extract_rule_hit "$coverage3" "macro_body_fragment")
 key_hit_macro_token_paste,$(extract_rule_hit "$coverage3" "macro_token_paste")
 key_hit_macro_stringize,$(extract_rule_hit "$coverage3" "macro_stringize")

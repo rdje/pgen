@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-12e7d31b.js";
+            window.path_to_searchindex_js = "searchindex-6e28efb0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -231,7 +231,7 @@
 </thead>
 <tbody>
 <tr><td>Object <code>{...}</code></td><td>A typed return annotation that is an object literal (<code>{type: "systemverilog_preprocessor_file", ...}</code>, <code>{kind: ...}</code>, <code>{name: ..., formals: ...}</code>, etc.).</td></tr>
-<tr><td>Array <code>[...]</code></td><td>A recursive-envelope sequence/quantified shape, <strong>or</strong> an un-matched optional field (<code>[]</code>), <strong>or</strong> a typed <code>return_array</code> — three on the surface since <code>1.0.9</code>: <code>macro_formals</code> (the clean flat <code>macro_formal[]</code> list, since <code>1.0.3</code> / schema <code>3</code>), <code>macro_simple_name</code> and <code>pragma_expression_list</code>, <strong>or</strong> the un-annotated-leaf envelope <code>[ &lt;prefix&gt;, "&lt;text&gt;" ]</code>.</td></tr>
+<tr><td>Array <code>[...]</code></td><td>A recursive-envelope sequence/quantified shape, <strong>or</strong> an un-matched optional field (<code>[]</code>), <strong>or</strong> a typed <code>return_array</code> — three on the surface since <code>1.0.9</code>: <code>macro_formal_list</code> (<code>macro_formals</code> until <code>1.0.17</code>; the clean flat <code>macro_formal[]</code> list, since <code>1.0.3</code> / schema <code>3</code>), <code>macro_simple_name</code> and <code>pragma_expression_list</code>, <strong>or</strong> the un-annotated-leaf envelope <code>[ &lt;prefix&gt;, "&lt;text&gt;" ]</code>.</td></tr>
 <tr><td>String <code>"..."</code></td><td>A matched terminal or regex leaf reached through an envelope (identifier text, literal text, keyword text).</td></tr>
 <tr><td><code>true</code> / <code>false</code></td><td>A <code>BooleanLiteral</code> in a typed annotation. The sv_preprocessor surface (112 annotations at <code>1.0.10</code>) uses <strong>no</strong> boolean literals: 95 are object literals, 3 array literals (<code>macro_formals</code>, <code>macro_simple_name</code>, <code>pragma_expression_list</code>) and 14 scalars (five <code>$text</code> runs, seven positional pass-throughs such as <code>ifdef_or -&gt; $1</code>, and the two <code>implication_op</code> strings <code>"-&gt;"</code> and <code>"&lt;-&gt;"</code>).</td></tr>
 <tr><td>Number</td><td>A <code>NumberLiteral</code> typed transform. Not used by the current sv_preprocessor surface.</td></tr>
@@ -245,10 +245,10 @@
 <p><strong>Absent optionals are <code>[]</code>, never <code>null</code>.</strong> Verified empirically against the live parser: for the input <code> `define MAX</code> (a bare define with neither a formal list nor a body), the captured <code>pp_define</code> shape is</p>
 <pre><code class="language-json">{ "name": [ [ " " ], "MAX" ], "formals": [], "body": [] }
 </code></pre>
-<p>Both un-matched optionals (<code>macro_formals?</code>, <code>macro_body?</code>) are the empty array <code>[]</code>. Likewise an empty <code> `ifdef X</code> / <code> `endif</code> block captures <code>{ "elsif_branches": [], "else_branch": [] }</code> and a <code>pp_if_branch</code> with no trailing directive text captures <code>"tail": []</code>. Test for an empty array, not for <code>null</code> or a missing key.</p>
+<p>A <code>`define</code> with no formal list has <code>formals: []</code>, and one with no text has <code>body: []</code>: an absent part is the empty array. Likewise an empty <code> `ifdef X</code> / <code> `endif</code> block captures <code>{ "elsif_branches": [], "else_branch": [] }</code> and a <code>pp_if_branch</code> with no trailing directive text captures <code>"tail": []</code>. Test for an empty array, not for <code>null</code> or a missing key.</p>
 </li>
 <li>
-<p><strong><code>macro_formals</code> is the only separated list, and it is now a clean flat array.</strong> As of release <code>1.0.3</code> / schema <code>3</code> <code>macro_formals</code> is a clean flat <code>macro_formal[]</code> array (the canonical <code>[$2, $3::2*]</code> extraction-spread — the only <code>return_array</code> annotation on the surface). The atom/fragment lists (<code>condition_expr.atoms</code>, <code>macro_default_value.atoms</code>, <code>macro_body.fragments</code>) are likewise plain <code>x+</code>-style arrays of typed atom objects. At ≤ release <code>1.0.2</code> / schema <code>2</code> <code>macro_formals</code> instead used the raw <code>{first: &lt;leading macro_formal&gt;, rest: &lt;raw [[comma, macro_formal], …] iteration&gt;}</code> separator envelope — a Category-A raw-envelope misuse that forced consumers to descend through the <code>comma</code> separator wrap. It was corrected to the flat list in <code>1.0.3</code> / schema <code>3</code> (POST-SV-AUDIT.2.1, <code>PGEN-POST-SV-AUDIT-0002</code>), mirroring the SystemVerilog grammar’s slice-58 list flatten; see <a href="walking-the-ast.html#iterating-the-macro_formals-list">Walking the AST</a> and the schema-<code>3</code> row of <a href="schema-versioning.html">Schema Versioning</a>.</p>
+<p><strong>The formal list is a clean flat array.</strong> Its rule is <code>macro_formal_list</code> (<code>macro_formals</code> until <code>1.0.17</code>). Since release <code>1.0.3</code> / schema <code>3</code> it is a flat <code>macro_formal[]</code> array; since <code>1.0.17</code> a formal after the first also holds <code>comma</code>, the comma before it, and the list’s parentheses are the <code>`define</code>’s <code>formals_open</code> and <code>formals_close</code>. A pragma’s expression list is flat the same way. The atom/fragment lists (<code>condition_expr.atoms</code>, <code>macro_default_value.atoms</code>, <code>macro_body.fragments</code>) are likewise plain <code>x+</code>-style arrays of typed atom objects. At ≤ release <code>1.0.2</code> / schema <code>2</code> <code>macro_formals</code> instead used the raw <code>{first: &lt;leading macro_formal&gt;, rest: &lt;raw [[comma, macro_formal], …] iteration&gt;}</code> separator envelope — a Category-A raw-envelope misuse that forced consumers to descend through the <code>comma</code> separator wrap. It was corrected to the flat list in <code>1.0.3</code> / schema <code>3</code> (POST-SV-AUDIT.2.1, <code>PGEN-POST-SV-AUDIT-0002</code>), mirroring the SystemVerilog grammar’s slice-58 list flatten; see <a href="walking-the-ast.html#iterating-the-macro_formal_list-list">Walking the AST</a> and the schema-<code>3</code> row of <a href="schema-versioning.html">Schema Versioning</a>.</p>
 </li>
 </ul>
 <h2 id="worked-example-a-single-define-directive"><a class="header" href="#worked-example-a-single-define-directive">Worked example: a single define directive</a></h2>
@@ -262,6 +262,7 @@
     {
       "kind": "define",
       "body": {
+        "keyword": [ [], "`define" ],
         "name": [ [ " " ], "FOO" ],
         "formals": [],
         "body": {
@@ -280,9 +281,9 @@
 <li>The root is the <strong>typed root object</strong> <code>{ "type": "systemverilog_preprocessor_file", "items": [ … ] }</code>.</li>
 <li><code>items</code> is a <strong>recursive-envelope array</strong> (the <code>pp_item*</code> iteration) with one element.</li>
 <li>That element is a <strong><code>kind</code>-tagged dispatch object</strong> <code>{ "kind": "define", "body": { … } }</code> — the <code>pp_item</code> <code>"define"</code> branch.</li>
-<li>The outer <code>body</code> is the <strong>named-field object</strong> for <code>pp_define</code>: <code>{ "name": …, "formals": …, "body": …, "end": … }</code>. <code>end</code> is the string that ends the directive, here the newline (since <code>1.0.11</code>; this page showed the tree without it until <code>1.0.16</code>).</li>
+<li>The outer <code>body</code> is the <strong>named-field object</strong> for <code>pp_define</code>: <code>{ "keyword": …, "name": …, "formals": …, "body": …, "end": … }</code>. <code>keyword</code> is the directive’s own word as a token (since <code>1.0.17</code>; nothing stands before it here, so its layout is <code>[]</code>). <code>end</code> is the string that ends the directive, here the newline (since <code>1.0.11</code>; this page showed the tree without it until <code>1.0.16</code>).</li>
 <li><code>name</code> is <strong>not</strong> the bare string <code>"FOO"</code>. It is the two-element list the rule <code>macro_simple_name</code> returns: <code>[ [ " " ], "FOO" ]</code>. The leading <code>[ " " ]</code> is the inline-trivia prefix (the space after <code> `define</code>); the identifier text <code>"FOO"</code> is at index <code>[1]</code>. A robust consumer walks to the terminal string rather than indexing a fixed depth (see <a href="walking-the-ast.html#identifier-and-text-extraction">Walking the AST</a>).</li>
-<li><code>formals</code> is an <strong>empty array</strong> (<code>[]</code>) because the optional <code>macro_formals?</code> was absent — the absent-optional convention.</li>
+<li><code>formals</code> is an <strong>empty array</strong> (<code>[]</code>) because the macro has no formal list — the absent-part convention.</li>
 <li>The inner <code>body</code> (the <code>pp_define</code> <code>body</code> field) is the typed <code>macro_body</code> object <code>{ "fragments": [ … ] }</code>.</li>
 <li><code>fragments</code> is a <strong>recursive-envelope array</strong> (the <code>macro_body_fragment+</code> iteration) with one element: <code>{ "kind": "text", "body": [ [ " " ], "1" ] }</code> — the <code>macro_body_fragment</code> <code>"text"</code> branch. Its <code>body</code> is the list <code>[ [ " " ], "1" ]</code>, the layout before the fragment and then its text; the replacement text <code>"1"</code> is at index <code>[1]</code>.</li>
 </ul>

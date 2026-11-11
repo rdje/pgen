@@ -75,7 +75,11 @@ content of `/tmp/sd.json`:
               ],
               "FOO"
             ],
-            "end": "\n"
+            "end": "\n",
+            "keyword": [
+              [],
+              "`define"
+            ]
           },
           "kind": "define"
         }
@@ -133,7 +137,11 @@ shape every per-rule chapter in this book describes:
             }
           ]
         },
-        "end": "\n"
+        "end": "\n",
+        "keyword": [
+          [],
+          "`define"
+        ]
       }
     }
   ]
@@ -161,10 +169,12 @@ groups them readably; the JSON *value* is identical.)
   `pp_define` branch (`-> {kind: "define", body: $1}`). Every
   sv_preprocessor dispatcher below the root uses `kind`, never `type`;
   dispatch on `obj["kind"]`.
-- **`body`** — the `pp_define` named-field object, from
-  `pp_define := kw_define macro_name macro_formals? macro_body? newline? -> {name: $2, formals: $3, body: $4}`:
-  - **`name: [ [ " " ], "FOO" ]`** — `$2` is the **un-annotated**
-    `macro_name` → `identifier` rule, so it surfaces as that rule's
+- **`body`** — the `pp_define` named-field object. This input is read by the rule's object-like alternative
+  (a name that no `(` follows; [Top-Level Rules](rules-top-level.md#family-core-directives-7-shapes) shows the rule as the
+  grammar has it; until `1.0.17` this page quoted a rule the grammar had not had since `1.0.9`):
+  - **`keyword: [ [], "`define" ]`** — the directive's own word as a token, since `1.0.17`.
+  - **`name: [ [ " " ], "FOO" ]`** — the **un-annotated**
+    name rule, so it surfaces as that rule's
     recursive envelope, **not** a bare string. The leading `[ " " ]` is
     the inline-trivia prefix (the space after `` `define``); the
     identifier text `"FOO"` is at index `[1]`. See
@@ -172,11 +182,11 @@ groups them readably; the JSON *value* is identical.)
     for why un-annotated leaves carry an envelope, and
     [Walking the AST](walking-the-ast.md#identifier-and-text-extraction)
     for the robust walk-to-terminal extraction (do not hardcode `[1]`).
-  - **`formals: []`** — `$3` is the optional `macro_formals?`. There is
+  - **`formals: []`** — there is
     no `(...)` formal list, so it is the empty array `[]` — the
-    absent-optional convention (`[]`, **never** `null`; see
+    absent-part convention (`[]`, **never** `null`; see
     [The Json Carrier](json-carrier.md#object--array--string--scalar-mapping)).
-  - **`body`** — `$4` is the optional `macro_body?`, present here, so it
+  - **`body`** — the optional `macro_body?`, present here, so it
     is the typed `macro_body` object `{ "fragments": [ … ] }` from
     `macro_body := macro_body_fragment+ -> {fragments: $1}`. (When the
     body is absent — `` `define MAX`` — this field is `[]`, exactly like
@@ -234,7 +244,7 @@ let outcome = parse_grammar_profile_ast_dump_named(
 // The AST-dump schema version this code was written for (the contract's
 // Schema Versioning table). It is not a field of AstDumpPayload: the
 // library publishes the one its parser writes, compared below.
-const SVPP_AST_SCHEMA_VERSION: u32 = 8;
+const SVPP_AST_SCHEMA_VERSION: u32 = 9;
 
 match outcome.status {
     ParseStatus::Success => {
@@ -265,7 +275,7 @@ match outcome.status {
         assert_eq!(define["name"][0][0], " ");
         assert_eq!(token_text(&define["name"]), Some("FOO"));
 
-        // Absent optional `macro_formals?` is `[]`, never null/missing.
+        // A macro with no formal list has `formals: []`, never null/missing.
         assert!(define["formals"].as_array().unwrap().is_empty());
 
         // `body` is the typed macro_body { fragments: [...] }.
