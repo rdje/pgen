@@ -16,6 +16,12 @@
 > without a step.
 >
 > **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-11-11, `PGEN-SV-CORPUS-GRAD-0497`: **decided: the default reader will move to the tree.** The director handed
+>   the decision to the engineer. The reasons: the direction of 2026-10-19 already makes the grammar's tree the one reader
+>   of directives; in the three corpus readings 125 rows move, every one to a preprocessor refusal held to a clause, and
+>   13 of them are texts the stage passes on to the parser as accepted; the cost in the line below stays owed as speed
+>   work and is not treated as a price paid. The default is still `stage` until the switch's own release step lands,
+>   and `expander=stage` stays selectable after it.
 > - 2026-11-10, `PGEN-SV-CORPUS-GRAD-0486`: release `1.0.15` shipped, and the rows below it are now measured, not estimated. The two
 >   changes of the next two lines are in the parser, with a third: the engine no longer slows a rule down because the
 >   grammar tells the sample generator what may not follow it. The parser builds the same trees (0 trees and 0
@@ -27,8 +33,8 @@
 >   +13.3 %. A 15 KB testbench top takes 0.06 s against the default reader's 0.02 s (it was 0.10 s). Counted in
 >   instructions, which do not depend on the host's load, the tree reader's extra work over the default reader is
 >   51 % to 65 % smaller on every row. The estimates in the next two lines were off by up to 8 points, in both
->   directions; they stay as written, as estimates. The default reader is still `stage`: changing it is the
->   director's decision, asked on these rows.
+>   directions; they stay as written, as estimates. The default reader is still `stage`: changing it was put to
+>   the director on these rows, and decided on 2026-11-11 (the line above).
 > - 2026-11-10, `PGEN-SV-CORPUS-GRAD-0485`: the term the line below ends on, priced. A macro's text is read as a list of
 >   *fragments* (a word, a parenthesis, a `` `` `` paste and so on), each holding the white space and comments in front
 >   of it. Today every one of the twelve fragment alternatives reads that white space for itself. In the trial it is

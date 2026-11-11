@@ -313,3 +313,30 @@ doctrine, and deriving it is the job.
 - ⭐ **Decide, then record the reasoning where the work lives.** `H.20`'s promotion is written into the
   frontier header with the argument for it AND the argument against it, so a future session can
   overturn it on evidence rather than re-litigate it from scratch.
+
+**⭐⭐⭐ THE SEVENTH COSTUME: "THE DIRECTOR'S WORD" ON A DEFAULT, A SCHEMA BUMP, A CONTRACT SENTENCE (director, 2026-11-11, `PGEN-SV-CORPUS-GRAD-0497`).**
+A handoff report ended with four "decisions that are yours": which preprocessor reader is the default, when to ship a
+one-field tree fix that moves a schema number, which of two contracts' statements on the integration surface stands, and
+whether to unpark a checker. It also listed four items as "not done". The director's answer:
+
+> *"These are way too technical for me to answer. So please decide yourself, but bear in mind that those decisions of
+> yours shall be sota, signoff, production-grade and shall be highly beneficial to PGEN."*
+
+> *"All these 4 points, you need to decide what needs to be done, but any actions or decisions shall allow PGEN to move
+> further towards reaching its goals and objetives."*
+
+⇒ **A default, a schema bump's timing, a contract's wording and a parked tooling leaf are engineering, even when they
+change what ships, as long as a director record already sets the objective.** Here three did: the 2026-10-19 direction
+(one engine over the svpp AST), accuracy before speed, and "a gap is fixed, never restated as a limit". The work is to
+find the record, decide against it, and report the outcome in plain words.
+
+⇒ **A "not done" list at a handoff is the engineer's queue, not a menu.**
+
+⛔ **What made it feel like the director's:** each item changed something a consumer sees. That is a reason to write the
+change in the book and the contract. It is not a reason to ask. What still goes to the director: a change of objective,
+scope or priority, a push outside the cadence, and anything that destroys evidence.
+
+⭐ **What deciding found.** Before choosing when to ship the one field, the class was measured: the field was one of 36
+to 46 dropped comments in 19 to 22 directive texts (`SV-CORPUS-GRAD.13c.2v.35`). The question as asked had no good
+answer, and asking it would have settled the wrong thing.
+

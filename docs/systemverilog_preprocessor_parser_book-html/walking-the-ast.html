@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-74133b0b.js";
+            window.path_to_searchindex_js = "searchindex-97836981.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -338,7 +338,7 @@ fn expression_text(node: &amp;serde_json::Value) -&gt; String {
 }
 <span class="boring">}</span></code></pre>
 <!-- END DERIVED svpp_contract_reference.py -->
-<p>The <code>`endif</code> is read and is not a field of the object, so the three fields are the whole tree. The comment on an <code>`endif</code> line is in no field (<a href="rules-top-level.html#family-conditional-compilation-tree-release-109">Top-Level Rules</a>). This parser evaluates no condition: which group is live is the expansion stage’s work (<a href="preprocessing-service.html">Preprocessing as a Service</a>).</p>
+<p>The <code>`endif</code> is read and is not a field of the object, so the three fields are the whole tree. The comment on an <code>`endif</code> line is in no field, and neither are some other comments on a directive’s line: the contract’s <em>Known Gaps</em> lists them, and the next schema carries them (<a href="rules-top-level.html#family-conditional-compilation-tree-release-109">Top-Level Rules</a>). This parser evaluates no condition: which group is live is the expansion stage’s work (<a href="preprocessing-service.html">Preprocessing as a Service</a>).</p>
 <h2 id="walking-the-atom--fragment-lists"><a class="header" href="#walking-the-atom--fragment-lists">Walking the atom / fragment lists</a></h2>
 <p>A macro body is <code>{fragments}</code>, a flat list in source order; each fragment is <code>{kind, body: [layout, text]}</code>, over twelve kinds. A formal’s default value is <code>{atoms}</code>; an atom is a leaf <code>{kind, body}</code> or, since <code>1.0.11</code>, a group <code>{kind, open, atoms, close}</code>, and groups nest. Neither list is a <code>{first, rest}</code> chain, and neither is an expression tree.</p>
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-define -->

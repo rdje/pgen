@@ -6609,4 +6609,6 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   flow peaks at 8 – 10 GB. The mini tree ran the SystemVerilog family's 225 tests and clippy on the library in both
   configurations. Also owed there: the probe's pipeline rows of
   `docs/tasks/artifacts/svpp_expansion/whole_unit_cost/whole_unit.tsv` re-read on a release probe built from that commit.
+- **Owed by `PGEN-SV-CORPUS-GRAD-0493` to `-0495` (2026-11-11).** Two test modules were added (`svpp_book_calls.rs`, `sv_book_calls.rs`); their own eight tests and the clippy gate ran, the whole library suite did not.
+- **When it runs, decided 2026-11-11 (`PGEN-SV-CORPUS-GRAD-0497`, the director's delegation in `SV-CORPUS-GRAD.md`).** Once, on the last commit of the program that order lists (the contract identity, the neutral checker, the switch, the schema-`9` tree, L5). Each release ceremony in between runs the library suite and the clippy gate as its own steps.
 - **Not a push trigger** by itself: a green mirror is not one (`feedback_push_pacing`).

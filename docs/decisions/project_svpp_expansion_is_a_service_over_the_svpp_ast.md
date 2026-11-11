@@ -67,3 +67,14 @@ Design before code (`SVPP-EXPANSION.9`): the contract draft; then the Rust API o
 has text early; then the expander over the AST, measured by the pipeline re-key with the (w) – (ac) rows as the
 expected movers; then the SV front end on it. Never a narrowed promise: the expander meets the full clause-22
 requirement under every edition profile.
+
+## 2026-11-11: the default reader moves to the tree (decided under the director's delegation of that day)
+
+- Item 3 of the decision above is carried out: the SystemVerilog front end's default reader becomes the expander over
+  the svpp AST. Decided by the engineer, the director having handed the decision back (*"way too technical for me to
+  answer … decide yourself … sota, signoff, production-grade"*; `docs/decisions/feedback_answer_your_own_technical_questions.md`).
+- Reasons, and the measured cost: `docs/tasks/SV-CORPUS-GRAD.md` (the delegation section) and
+  `docs/tasks/SVPP-EXPANSION.md` `.9.3`(d). The stage stays selectable (`expander=stage`).
+- This supersedes the line "the default reader stays `stage` until the director says otherwise" of 2026-10-19. Until the
+  switch's commit lands, the code's default is still the stage.
+

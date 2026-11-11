@@ -971,7 +971,7 @@ fields of the object: the annotation names `$1`, `$2` and `$3`.
 |---|---|
 | `if_branch.keyword` / `.macro` | the polarity (`{kind: "ifdef"}` / `{kind: "ifndef"}`) and the CONDITION (below) |
 | `elsif_branches[i].macro` | the `` `elsif `` condition — the same three forms (schema `7`: through schema `6` this was `condition: {atoms}`, a run to the line end) |
-| `.tail` (if / elsif / else) | a trailing `//` comment on the directive's line (`[[" "], "// FOO"]`), or `[]`. The `` `endif `` line's own comment is read by `pp_endif` and is in no field of the tree: `pp_conditional` names its first three elements (measured 2026-11-11 on `1.0.16`; `SV-CORPUS-GRAD.13c.2v.35` owns putting it there). Any other text after the directive on its line is the group's FIRST ITEM — 1800-2023 §22.6: the block of text ends at the next `` `elsif `` / `` `else `` / `` `endif ``, and *"White space is not considered when determining termination"*. A conditional on one line (`` `ifdef A wire w; `endif ``) is one `conditional` whose `if_branch.items[0]` is the text. |
+| `.tail` (if / elsif / else) | a trailing `//` comment on the directive's line (`[[" "], "// FOO"]`), or `[]`. A block comment that ends the line with no `//` comment after it is in no field. Neither is the `` `endif `` line's own comment: `pp_conditional` names its first three elements. Both belong to the class [Known Gaps](#known-gaps) counts (measured 2026-11-11 on `1.0.16`; `SV-CORPUS-GRAD.13c.2v.35` puts every member in the tree). Any other text after the directive on its line is the group's FIRST ITEM — 1800-2023 §22.6: the block of text ends at the next `` `elsif `` / `` `else `` / `` `endif ``, and *"White space is not considered when determining termination"*. A conditional on one line (`` `ifdef A wire w; `endif ``) is one `conditional` whose `if_branch.items[0]` is the text. |
 | `.items` | the group: `pp_item` kinds, plus `{kind: "malformed_directive", body: {text}}` — a line inside the group that does not parse, recorded whole. An ignored group need only be lexically valid (§22.6), and whether a group is ignored is the expansion stage's to decide; the text is still lexed, so an unclosed string or comment refuses the file. At the top level the same line is refused. The conditional keywords are never recorded so. |
 
 **The condition** (`macro`) takes one of three shapes:
@@ -1151,22 +1151,32 @@ those of [Contract Identity](#contract-identity). Where this prose and the inven
   - `docs/book/src/roadmap-and-live-status.md`
 
 ## Stable Integration Surface
-- Current downstream-facing contract is narrower than the main SystemVerilog/VHDL/regex host surface.
-- The repository does expose generated-parser registry coverage for `systemverilog_preprocessor`, but it does not currently publish a dedicated general-purpose embedding API profile for it in `pgen::embedding_api`.
-- The practical stable surface today is:
-  - the Rust preprocessor execution/runtime module in `rust/src/families/systemverilog/preprocessor.rs` (reached by the CLIs through `pgen::preprocessing_stage::stage_for("systemverilog")`)
-  - the executable quality and differential gates documented in `PGEN_USER_GUIDE.md`
-  - for the PREPROCESSED text (clause 22 applied) rather than the directive AST: the preprocessing SERVICE, contracted in the companion `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md` (`1.0`, 2026-10-20) — reached in-process through the typed API (`pgen::families::systemverilog::preprocessing_service::{preprocess, preprocess_str}`, over a `FileProvider`: the disk or the consumer's memory) or the neutral socket `pgen::preprocessing_stage::stage_for("systemverilog")`, and as a tool through `ast_pipeline INPUT --preprocess systemverilog` or `parseability_probe … --preprocess --emit-preprocessed OUT [--emit-source-map MAP]`; the book chapter is `docs/systemverilog_preprocessor_parser_book/src/preprocessing-service.md`
+- **The directive AST: the general-purpose embedding API.** `systemverilog_preprocessor` is a registered family of the generic grammar-parser API of `pgen::embedding_api` (`rust/docs/EMBEDDING_API_CONTRACT.md`), and that API is this family's stable host surface:
+  - by name: `parse_grammar_profile_named("systemverilog_preprocessor", profile, input)` and `parse_grammar_profile_ast_dump_named("systemverilog_preprocessor", profile, input, options)`, with their `_with_limits` and `_result` forms;
+  - typed: `GrammarFamily::from_str("systemverilog_preprocessor")`, a profile through `family.profile(spelling)` or `family.default_profile()`, then `parse_grammar_profile` and `parse_grammar_profile_ast_dump`;
+  - the clause of a refusal: `read_grammar_refusal_named` (API `2.3.0`).
 
-> **Open, for the director** (found 2026-11-11, `SV-CORPUS-GRAD.13c.2v.31`). The first two bullets above say this family
-> has no general-purpose embedding API. `rust/docs/EMBEDDING_API_CONTRACT.md` lists `systemverilog_preprocessor` among
-> the registered families of its generic grammar-parser API, with the four profiles resolved within the family since API
-> `2.2.0` and `read_grammar_refusal_named` since `2.3.0`, and the API's own tests parse through it. The two documents
-> disagree on what is promised to a consumer. Which statement stands is a product decision and is not taken here.
+  The four profiles are resolved within the family since API `2.2.0`. The family's tests make these calls as this family's book shows them (`rust/src/families/systemverilog/svpp_book_calls.rs`).
+- **No convenience entry points.** The family has no `parse_systemverilog_preprocessor_*` function of its own. The generic entry points are the surface.
+- **The preprocessed text** (clause 22 applied) rather than the directive AST: the preprocessing SERVICE, contracted in the companion `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md` (`1.0`, 2026-10-20) — reached in-process through the typed API (`pgen::families::systemverilog::preprocessing_service::{preprocess, preprocess_str}`, over a `FileProvider`: the disk or the consumer's memory) or the neutral socket `pgen::preprocessing_stage::stage_for("systemverilog")`, and as a tool through `ast_pipeline INPUT --preprocess systemverilog` or `parseability_probe … --preprocess --emit-preprocessed OUT [--emit-source-map MAP]`; the book chapter is `docs/systemverilog_preprocessor_parser_book/src/preprocessing-service.md`.
+- **The gates** this document lists under [Validation / Release Gates](#validation--release-gates).
+- **Internal, and held by no contract:** the generated parser's module (`pgen::generated_parsers::systemverilog_preprocessor`) and the stage's own module (`rust/src/families/systemverilog/preprocessor.rs`), apart from the names the preprocessing-service contract lists.
+
+> **Decided 2026-11-11** (`SV-CORPUS-GRAD.13c.2v.37`, under the director's delegation of that day). Through contract
+> `1.0.16` this section said the family published no general-purpose embedding API. That described the state before API
+> `2.2.0`. Since then the embedding API contract has listed the family, and the API's own tests and this family's book
+> tests parse through it. The embedding API contract is the higher-precedence document for the host API
+> ([Companion Documentation](#companion-documentation--sv_preprocessor-parser-integration-mdbook)), so its statement
+> stands and this section says the same.
+>
+> **Not yet published through the API:** this family's contract identity. `parser_embedding_api_contract().family_contracts`
+> holds the regex family's entry only, so a consumer pins this family's release and schema from this document. Leaf
+> `SV-CORPUS-GRAD.13c.2v.39` owns publishing it.
 
 ## Build / Availability Requirements
-- Do not treat internal parser-registry exposure as equivalent to a published general-purpose downstream host contract.
-- If a downstream project needs a generic public embedding API for `systemverilog_preprocessor`, that should be treated as new product-surface work, not assumed from current internal registry availability.
+- The generated backend is required: build with `--features generated_parsers`, with `generated/systemverilog_preprocessor_parser.rs` present. `make -C rust SHELL=/bin/bash regenerate_generated_parsers` writes it with the other families' parsers (the family is in that target's list), and `make -C rust SHELL=/bin/bash focus_systemverilog_preprocessor` writes this one alone. `generated/` is not tracked.
+- `PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_PATH` names another file for the build to compile in its place.
+- A build without the generated parser does not register the family: `GrammarFamily::from_str("systemverilog_preprocessor")` then returns a diagnostic, and so does every named entry point.
 
 ## Validation / Release Gates
 - `python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census.py --bank --probe rust/target/release/parseability_probe` — the reproducer bank (170 cases, ACCEPT and REJECT, each with its clause and, for 40, the profile it is read under); needs no corpus.
@@ -1241,7 +1251,19 @@ those of [Contract Identity](#contract-identity). Where this prose and the inven
 
 ## Known Gaps
 
-None. The generator hazard that release `1.0.15` shipped with (a block comment crossing a line in a macro body's layout after a `//` comment) closed in `1.0.16` (`SV-CORPUS-GRAD.13c.2v.32`, ledger `SVPP-0030`), together with a second one found by screening `sv_2023_tolerant` for the first time (`SV-CORPUS-GRAD.13c.2v.33`, ledger `SVPP-0031`). Neither touched an accepted input. One question was open at the release and is answered (`SV-CORPUS-GRAD.13c.2v.34`): can the generator, under the two 2023 profiles, write the first hazard's shape with a raw newline where the older profiles need a backslash-newline? It cannot. It draws a pattern's characters from printable ASCII only, so that comment never holds a newline (7,691 written in 48,000 samples under `sv_2023`, none holding one). The parser refuses the hand-written form, rightly, and two bank cases pin that reading.
+**One, measured 2026-11-11 on `1.0.16`, ledger `SVPP-0032`, owned by `SV-CORPUS-GRAD.13c.2v.35`: some comments on a directive's line are in no field of the tree.** The parser reads them and accepts the file; the tree does not hold their text. No verdict is affected, and the preprocessing service is not (it reads an item's bytes from its span). A consumer that rebuilds source text from the tree, or reads a comment such as `` `endif // GUARD ``, loses them. Where:
+
+| the comment stands | example | directives |
+|---|---|---|
+| before the directive's keyword on its line | ``/* c */ `define X 1`` | every directive |
+| after `` `endif `` | `` `endif // GUARD `` | the conditional |
+| at the end of a conditional keyword's line, as a block comment with no `//` comment after it | `` `ifdef A /* c */ `` | `` `ifdef ``, `` `ifndef ``, `` `elsif ``, `` `else `` |
+| before a value or a separator the tree records as a kind | `` `timescale 1ns /* c */ / 1ps ``, `` `unconnected_drive /* c */ pull0 ``, `` `pragma p a /* c */ = 1 `` | `` `timescale ``, `` `unconnected_drive ``, `` `pragma `` |
+| inside a parenthesized condition, before `(`, an operator or `)` | `` `ifdef ( A /* c */ && B ) `` | 1800-2023 conditions |
+
+The census (`docs/tasks/artifacts/sv_corpus_grad/svpp_dropped_text_census/census.py`, numbered comments in the gaps of 19 to 22 directive texts, by profile): 38 of 114 comments are in no string of the tree under `sv_2017`, 46 of 126 under `sv_2023` and under `sv_2023_tolerant`, 36 of 107 under `verilog_2005`. A comment on a text line, on a blank line, inside a macro usage's actuals or after a `` `define ``'s text is held. The fix is one release that puts every one in the tree, by added fields only, and moves the schema to `9`; a round trip from the tree back to the source bytes will hold it.
+
+Closed before: the generator hazard that release `1.0.15` shipped with (a block comment crossing a line in a macro body's layout after a `//` comment) closed in `1.0.16` (`SV-CORPUS-GRAD.13c.2v.32`, ledger `SVPP-0030`), together with a second one found by screening `sv_2023_tolerant` for the first time (`SV-CORPUS-GRAD.13c.2v.33`, ledger `SVPP-0031`). Neither touched an accepted input. One question was open at the release and is answered (`SV-CORPUS-GRAD.13c.2v.34`): can the generator, under the two 2023 profiles, write the first hazard's shape with a raw newline where the older profiles need a backslash-newline? It cannot. It draws a pattern's characters from printable ASCII only, so that comment never holds a newline (7,691 written in 48,000 samples under `sv_2023`, none holding one). The parser refuses the hand-written form, rightly, and two bank cases pin that reading.
 
 The clause gap of release `1.0.13`, a string continued past a backslash read by the catch-all, closed in `1.0.14` (`SV-CORPUS-GRAD.13c.2v.27`, ledger `SVPP-0027`). The corpus holds one such file.
 
@@ -1251,8 +1273,8 @@ The citation gap of release `1.0.12` closed in `1.0.13` (`SV-CORPUS-GRAD.13c.2v.
 - The EXPANSION stage is contracted in the SV integration contract (section above) for the preprocess→parse PIPELINE's command and verdicts, and — since 2026-10-19, as a SERVICE a downstream project integrates on its own (in-process, in-memory, or as a tool) — in the companion `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md` (`1.0`, `SVPP-EXPANSION.9.2`); this document contracts the directive parser's AST.
 - A directive with a defined end may be followed by text on its line, and since `1.0.9` a directive may be PRECEDED by text on its line (IEEE 1800-2023 §22.2: *"A language element is allowed on the same line before a directive"*); the tree records such text as a `non_directive_line` item that ends where the directive begins. `` `include `` and `` `line `` own their line (§22.4, §22.12); `` `pragma `` and a `` `define ``'s text run to the line end.
 - This parser does not decide LIVENESS (which conditional groups a compilation compiles) — that needs the compilation's symbols and includes, and is the expansion stage's. It records every group's structure, and a line inside a group that does not parse as a `malformed_directive` item.
-- This document is intentionally explicit that `systemverilog_preprocessor` does not yet have the same published host-embedding shape as `systemverilog`, `vhdl`, or `regex`.
-- Downstream consumers should not couple themselves to internal generated parser modules as if they were already a stable public API.
+- The family has no convenience entry points of its own, as `systemverilog`, `vhdl` and `regex` have; it is reached through the generic entry points ([Stable Integration Surface](#stable-integration-surface)).
+- Downstream consumers should not couple themselves to internal generated parser modules: no contract holds them.
 - If a downstream integrator still reports a reproducible preprocessor/runtime bug, use `docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md` and log accepted released-parser issues in `docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md`.
 
 ## Companion Documentation — sv_preprocessor Parser Integration mdBook
@@ -1481,8 +1503,7 @@ those of `1.0.3`.
   `AstDumpPayload`. Signatures are in
   `rust/docs/EMBEDDING_API_CONTRACT.md`; what this family promises
   through them is in
-  [Stable Integration Surface](#stable-integration-surface), with a
-  question open there.
+  [Stable Integration Surface](#stable-integration-surface).
 - **`SVPP-0001`** — the one accepted shape defect the `1.0.1` parser
   shipped, **fixed in parser release `1.0.2` / schema `2`**.
   *Historical:* `pp_if_branch.keyword` (the `$1` bound to the

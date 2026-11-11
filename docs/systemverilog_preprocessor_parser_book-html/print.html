@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-74133b0b.js";
+            window.path_to_searchindex_js = "searchindex-97836981.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -803,6 +803,12 @@ which of its statements is <strong>live today</strong> and which is <strong>cont
 without a step.</p>
 <p><strong>Measured so far, newest first</strong> (each line is one commit; its leaf in <code>docs/tasks/SVPP-EXPANSION.md</code> holds every number):</p>
 <ul>
+<li>2026-11-11, <code>PGEN-SV-CORPUS-GRAD-0497</code>: <strong>decided: the default reader will move to the tree.</strong> The director handed
+the decision to the engineer. The reasons: the direction of 2026-10-19 already makes the grammar’s tree the one reader
+of directives; in the three corpus readings 125 rows move, every one to a preprocessor refusal held to a clause, and
+13 of them are texts the stage passes on to the parser as accepted; the cost in the line below stays owed as speed
+work and is not treated as a price paid. The default is still <code>stage</code> until the switch’s own release step lands,
+and <code>expander=stage</code> stays selectable after it.</li>
 <li>2026-11-10, <code>PGEN-SV-CORPUS-GRAD-0486</code>: release <code>1.0.15</code> shipped, and the rows below it are now measured, not estimated. The two
 changes of the next two lines are in the parser, with a third: the engine no longer slows a rule down because the
 grammar tells the sample generator what may not follow it. The parser builds the same trees (0 trees and 0
@@ -814,8 +820,8 @@ SystemVerilog parse is most of the work, the tree reader now costs this much mor
 +13.3 %. A 15 KB testbench top takes 0.06 s against the default reader’s 0.02 s (it was 0.10 s). Counted in
 instructions, which do not depend on the host’s load, the tree reader’s extra work over the default reader is
 51 % to 65 % smaller on every row. The estimates in the next two lines were off by up to 8 points, in both
-directions; they stay as written, as estimates. The default reader is still <code>stage</code>: changing it is the
-director’s decision, asked on these rows.</li>
+directions; they stay as written, as estimates. The default reader is still <code>stage</code>: changing it was put to
+the director on these rows, and decided on 2026-11-11 (the line above).</li>
 <li>2026-11-10, <code>PGEN-SV-CORPUS-GRAD-0485</code>: the term the line below ends on, priced. A macro’s text is read as a list of
 <em>fragments</em> (a word, a parenthesis, a <code> </code> `` paste and so on), each holding the white space and comments in front
 of it. Today every one of the twelve fragment alternatives reads that white space for itself. In the trial it is
@@ -1613,7 +1619,7 @@ fn expression_text(node: &amp;serde_json::Value) -&gt; String {
 }
 <span class="boring">}</span></code></pre>
 <!-- END DERIVED svpp_contract_reference.py -->
-<p>The <code>`endif</code> is read and is not a field of the object, so the three fields are the whole tree. The comment on an <code>`endif</code> line is in no field (<a href="#family-conditional-compilation-tree-release-109">Top-Level Rules</a>). This parser evaluates no condition: which group is live is the expansion stage’s work (<a href="#preprocessing-as-a-service--the-expander-over-the-svpp-ast">Preprocessing as a Service</a>).</p>
+<p>The <code>`endif</code> is read and is not a field of the object, so the three fields are the whole tree. The comment on an <code>`endif</code> line is in no field, and neither are some other comments on a directive’s line: the contract’s <em>Known Gaps</em> lists them, and the next schema carries them (<a href="#family-conditional-compilation-tree-release-109">Top-Level Rules</a>). This parser evaluates no condition: which group is live is the expansion stage’s work (<a href="#preprocessing-as-a-service--the-expander-over-the-svpp-ast">Preprocessing as a Service</a>).</p>
 <h2 id="walking-the-atom--fragment-lists"><a class="header" href="#walking-the-atom--fragment-lists">Walking the atom / fragment lists</a></h2>
 <p>A macro body is <code>{fragments}</code>, a flat list in source order; each fragment is <code>{kind, body: [layout, text]}</code>, over twelve kinds. A formal’s default value is <code>{atoms}</code>; an atom is a leaf <code>{kind, body}</code> or, since <code>1.0.11</code>, a group <code>{kind, open, atoms, close}</code>, and groups nest. Neither list is a <code>{first, rest}</code> chain, and neither is an expression tree.</p>
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-define -->
@@ -2012,7 +2018,7 @@ pp_group_item := pp_item
 <tbody>
 <tr><td><code>if_branch.keyword</code> / <code>.macro</code></td><td>the polarity (<code>{kind: "ifdef"}</code> / <code>{kind: "ifndef"}</code>) and the CONDITION (below)</td></tr>
 <tr><td><code>elsif_branches[i].macro</code></td><td>the <code>`elsif</code> condition — the same three forms (schema <code>7</code>: through schema <code>6</code> this was <code>condition: {atoms}</code>, a run to the line end)</td></tr>
-<tr><td><code>.tail</code> (if / elsif / else)</td><td>a trailing <code>//</code> comment on the directive’s line (<code>[[" "], "// FOO"]</code>), or <code>[]</code>. The <code>`endif</code> line’s own comment is read by <code>pp_endif</code> and is in no field of the tree: <code>pp_conditional</code> names its first three elements (measured 2026-11-11 on <code>1.0.16</code>; <code>SV-CORPUS-GRAD.13c.2v.35</code> owns putting it there). Any other text after the directive on its line is the group’s FIRST ITEM — 1800-2023 §22.6: the block of text ends at the next <code>`elsif</code> / <code>`else</code> / <code>`endif</code>, and <em>“White space is not considered when determining termination”</em>. A conditional on one line (<code>`ifdef A wire w; `endif</code>) is one <code>conditional</code> whose <code>if_branch.items[0]</code> is the text.</td></tr>
+<tr><td><code>.tail</code> (if / elsif / else)</td><td>a trailing <code>//</code> comment on the directive’s line (<code>[[" "], "// FOO"]</code>), or <code>[]</code>. A block comment that ends the line with no <code>//</code> comment after it is in no field. Neither is the <code>`endif</code> line’s own comment: <code>pp_conditional</code> names its first three elements. Both belong to the class the contract’s <em>Known Gaps</em> counts (measured 2026-11-11 on <code>1.0.16</code>; <code>SV-CORPUS-GRAD.13c.2v.35</code> puts every member in the tree). Any other text after the directive on its line is the group’s FIRST ITEM — 1800-2023 §22.6: the block of text ends at the next <code>`elsif</code> / <code>`else</code> / <code>`endif</code>, and <em>“White space is not considered when determining termination”</em>. A conditional on one line (<code>`ifdef A wire w; `endif</code>) is one <code>conditional</code> whose <code>if_branch.items[0]</code> is the text.</td></tr>
 <tr><td><code>.items</code></td><td>the group: <code>pp_item</code> kinds, plus <code>{kind: "malformed_directive", body: {text}}</code> — a line inside the group that does not parse, recorded whole. An ignored group need only be lexically valid (§22.6), and whether a group is ignored is the expansion stage’s to decide; the text is still lexed, so an unclosed string or comment refuses the file. At the top level the same line is refused. The conditional keywords are never recorded so.</td></tr>
 </tbody>
 </table>

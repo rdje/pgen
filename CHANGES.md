@@ -1,5 +1,17 @@
 # CHANGES.md
 
+## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0497 (the director's delegation of 2026-11-11 — four decisions taken, the svpp contract's integration surface corrected, the dropped-comment class measured; a contract, two book pages, one census instrument, docs)
+
+- **The order**: the director handed back four technical decisions and the "not done" list, to be decided to the bar "sota, signoff, production-grade, highly beneficial to PGEN".
+- **Decided**:
+  - The SystemVerilog front end's default preprocessor reader moves to the one driven by the grammar. It refuses 13 texts the present default passes on as accepted. Its measured cost (2 to 9 % more CPU on large units) stays owed as speed work. The move is its own release step and has not happened yet.
+  - The comment on an `` `endif `` line is not fixed alone. Measured: it is one of 36 to 46 comments on directive lines that the tree does not hold (before any directive keyword, after `` `endif ``, and in a few other gaps). All of them go into the tree in one release.
+  - The preprocessor contract said the family had no general-purpose API; the API contract says it has, and tests call it. The preprocessor contract is corrected.
+  - The checker that holds book examples to the code is being made to serve every parser book.
+- **What a consumer sees now**: the contract's *Stable Integration Surface* and *Build / Availability Requirements* describe the calls that work; *Known Gaps* lists where a comment is lost and says no verdict depends on it.
+- **Found while correcting**: the SystemVerilog parser and its preprocessor do not report their release and schema through the API, so the schema check the books teach compares with nothing (`.13c.2v.39`).
+- **Status**: documents and one measuring script; no parser, grammar or generator byte. No family's `claimed_status` changed.
+
 ## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0496 (leaf SV-CORPUS-GRAD.13c.2v.37 — the svpp book's Profiles page read against the grammar's declarations: equal, nothing to correct; docs only)
 
 - **Read**: the table of profiles and their spellings on the svpp book's Profiles page equals the grammar's `@profile_alias` and `@default_profile` lines.

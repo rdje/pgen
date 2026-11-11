@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-74133b0b.js";
+            window.path_to_searchindex_js = "searchindex-97836981.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -428,7 +428,7 @@ pp_group_item := pp_item
 <tbody>
 <tr><td><code>if_branch.keyword</code> / <code>.macro</code></td><td>the polarity (<code>{kind: "ifdef"}</code> / <code>{kind: "ifndef"}</code>) and the CONDITION (below)</td></tr>
 <tr><td><code>elsif_branches[i].macro</code></td><td>the <code>`elsif</code> condition — the same three forms (schema <code>7</code>: through schema <code>6</code> this was <code>condition: {atoms}</code>, a run to the line end)</td></tr>
-<tr><td><code>.tail</code> (if / elsif / else)</td><td>a trailing <code>//</code> comment on the directive’s line (<code>[[" "], "// FOO"]</code>), or <code>[]</code>. The <code>`endif</code> line’s own comment is read by <code>pp_endif</code> and is in no field of the tree: <code>pp_conditional</code> names its first three elements (measured 2026-11-11 on <code>1.0.16</code>; <code>SV-CORPUS-GRAD.13c.2v.35</code> owns putting it there). Any other text after the directive on its line is the group’s FIRST ITEM — 1800-2023 §22.6: the block of text ends at the next <code>`elsif</code> / <code>`else</code> / <code>`endif</code>, and <em>“White space is not considered when determining termination”</em>. A conditional on one line (<code>`ifdef A wire w; `endif</code>) is one <code>conditional</code> whose <code>if_branch.items[0]</code> is the text.</td></tr>
+<tr><td><code>.tail</code> (if / elsif / else)</td><td>a trailing <code>//</code> comment on the directive’s line (<code>[[" "], "// FOO"]</code>), or <code>[]</code>. A block comment that ends the line with no <code>//</code> comment after it is in no field. Neither is the <code>`endif</code> line’s own comment: <code>pp_conditional</code> names its first three elements. Both belong to the class the contract’s <em>Known Gaps</em> counts (measured 2026-11-11 on <code>1.0.16</code>; <code>SV-CORPUS-GRAD.13c.2v.35</code> puts every member in the tree). Any other text after the directive on its line is the group’s FIRST ITEM — 1800-2023 §22.6: the block of text ends at the next <code>`elsif</code> / <code>`else</code> / <code>`endif</code>, and <em>“White space is not considered when determining termination”</em>. A conditional on one line (<code>`ifdef A wire w; `endif</code>) is one <code>conditional</code> whose <code>if_branch.items[0]</code> is the text.</td></tr>
 <tr><td><code>.items</code></td><td>the group: <code>pp_item</code> kinds, plus <code>{kind: "malformed_directive", body: {text}}</code> — a line inside the group that does not parse, recorded whole. An ignored group need only be lexically valid (§22.6), and whether a group is ignored is the expansion stage’s to decide; the text is still lexed, so an unclosed string or comment refuses the file. At the top level the same line is refused. The conditional keywords are never recorded so.</td></tr>
 </tbody>
 </table>

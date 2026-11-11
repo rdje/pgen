@@ -169,7 +169,7 @@ fn expression_text(node: &serde_json::Value) -> String {
 ```
 <!-- END DERIVED svpp_contract_reference.py -->
 
-The `` `endif `` is read and is not a field of the object, so the three fields are the whole tree. The comment on an `` `endif `` line is in no field ([Top-Level Rules](rules-top-level.md#family-conditional-compilation-tree-release-109)). This parser evaluates no condition: which group is live is the expansion stage's work ([Preprocessing as a Service](preprocessing-service.md)).
+The `` `endif `` is read and is not a field of the object, so the three fields are the whole tree. The comment on an `` `endif `` line is in no field, and neither are some other comments on a directive's line: the contract's *Known Gaps* lists them, and the next schema carries them ([Top-Level Rules](rules-top-level.md#family-conditional-compilation-tree-release-109)). This parser evaluates no condition: which group is live is the expansion stage's work ([Preprocessing as a Service](preprocessing-service.md)).
 
 ## Walking the atom / fragment lists
 
