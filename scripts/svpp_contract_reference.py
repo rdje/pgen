@@ -3,12 +3,13 @@
 
 WHAT THIS PROVES. The svpp parser contract and the svpp book say what the grammar in the tree says:
   A  the instrument reads the grammar whole: every annotation of the tracked inventory is found in the text of its rule;
-  B  every grammar rule the contract shows in a reference section is DERIVED from the grammar (a block between markers,
-     equal to a fresh render), and no hand-typed rule definition stands in a reference section;
+  B  every grammar rule the contract shows in a reference section, and every rule a page of the svpp book shows, is
+     DERIVED from the grammar (a block between markers, equal to a fresh render), and no hand-typed rule definition
+     stands beside them (the book's own Grammar Reference page is derived whole by another script and is not read here);
   C  the prose under a derived block was last read against the rules as they are now (`prose-read-at`), so a rule that
      changes forces its prose to be read again, by `restamp`, an act and not a side effect;
   D  the contract's totals (its derived block and its Contract Identity line) equal the tracked annotation inventory;
-  E  no reference section cites the grammar by line number;
+  E  neither document cites the grammar by line number;
   F  every sentence of the svpp book that names the current release, schema or an inventory count names the real one,
      as does the contract's sentence on the reproducer bank, and each registered sentence still exists (a site that is
      gone fails, so the list cannot rot in silence);
@@ -22,7 +23,7 @@ document whose other parts are derived or gated. The doctrines passed 49 of 49 t
 
 VERBS
   --check            (default) the seven checks; one line per failure, then the verdict
-  splice             rewrite the body of every derived block of the contract from the grammar and the inventory
+  splice             rewrite the body of every derived block, in the contract and the book, from the grammar and the inventory
   restamp            record that the prose under every derived block was read against the present rules
   render RULE...     the named rules as the grammar defines them
   --self-test        each check, passing and failing, on throwaway files
@@ -43,6 +44,7 @@ MANIFEST = "rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json
 LEDGER = "docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md"
 BANK = "docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/bank/MANIFEST.tsv"
 BOOK = "docs/systemverilog_preprocessor_parser_book/src"
+DERIVED_PAGE = "grammar-reference.md"  # derived whole by scripts/report_grammar_reference.sh, held by PARSER-BOOK-LOCKSTEP
 
 BEGIN = re.compile(r"^<!-- BEGIN DERIVED svpp_contract_reference\.py (rules|totals)(?:: ([A-Za-z_0-9 ]+?))?"
                    r"(?: \| prose-read-at: ([0-9a-f]{12}|unread))? -->$")
@@ -162,6 +164,50 @@ def want_body(kind, names, rules, inv):
     return render_rules(rules, names) if kind == "rules" else render_totals(inv)
 
 
+def check_document(label, text, rules, inv, past):
+    """B, C and E for one document. `past` is the pattern of a heading under which a hand-typed rule is history, or None."""
+    fails = []
+    lines, found = blocks(text)
+    covered = set()
+    rule_blocks = 0
+    for begin, end, kind, names, stamp, _h2, heading in found:
+        covered.update(range(begin, end + 1))
+        where = f"{label}, `{heading}`"
+        try:
+            want = want_body(kind, names, rules, inv)
+        except KeyError as gone:
+            fails.append(f"B  {where}: the block names a rule the grammar no longer defines: {gone.args[0]}")
+            continue
+        if "\n".join(lines[begin + 1:end]) != want:
+            fails.append(f"B  {where}: the derived {kind} block is not what the grammar says now ({' '.join(names) or 'totals'}); "
+                         f"run `python3 scripts/svpp_contract_reference.py splice`")
+        if kind == "rules":
+            rule_blocks += 1
+            now = digest(want)
+            if stamp != now:
+                fails.append(f"C  {where}: the prose under this block was read against other rule text (prose-read-at "
+                             f"{stamp or 'absent'}, the rules are now {now}); read the section against the block, correct it, "
+                             f"then `python3 scripts/svpp_contract_reference.py restamp`")
+    h2, inside, hand, cited = "", False, [], []
+    for i, line in enumerate(lines):
+        if line.startswith("## "):
+            h2 = line[3:]
+        current = not (past and past.search(h2))
+        if line.startswith("```"):
+            inside = (not inside) and line.startswith("```ebnf")
+            continue
+        if inside and current and i not in covered and HEAD.match(line):
+            hand.append(f"{i + 1} ({HEAD.match(line).group(1)})")
+        if current and not inside and LINE_REF.search(line) and "grammar" in "\n".join(lines[max(0, i - 3):i + 1]).lower():
+            cited.append(str(i + 1))
+    if hand:
+        fails.append(f"B  {label}: {len(hand)} hand-typed rule definition(s), at line {', '.join(hand[:6])}: "
+                     f"show a rule through a derived block")
+    if cited:
+        fails.append(f"E  {label} cites the grammar by line number, at line {', '.join(cited[:8])}: name the rule")
+    return fails, len(found), rule_blocks
+
+
 def check(contract_text, grammar_text, manifest_text, ledger_text, pages, bank_text=None):
     """Returns (failure lines, facts for the verdict)."""
     fails = []
@@ -175,44 +221,14 @@ def check(contract_text, grammar_text, manifest_text, ledger_text, pages, bank_t
         fails.append(f"A  {len(unseen)} annotation(s) of the inventory are not in their rule's text as this script reads the "
                      f"grammar (first: {', '.join(unseen[:4])}): the extractor or the inventory is behind the grammar")
 
-    # B, C - derived blocks
-    lines, found = blocks(contract_text)
-    covered = set()
-    rule_blocks = 0
-    for begin, end, kind, names, stamp, _h2, heading in found:
-        covered.update(range(begin, end + 1))
-        try:
-            want = want_body(kind, names, rules, inv)
-        except KeyError as gone:
-            fails.append(f"B  `{heading}`: the block names a rule the grammar no longer defines: {gone.args[0]}")
-            continue
-        if "\n".join(lines[begin + 1:end]) != want:
-            fails.append(f"B  `{heading}`: the derived {kind} block is not what the grammar says now ({' '.join(names) or 'totals'}); "
-                         f"run `python3 scripts/svpp_contract_reference.py splice`")
-        if kind == "rules":
-            rule_blocks += 1
-            now = digest(want)
-            if stamp != now:
-                fails.append(f"C  `{heading}`: the prose under this block was read against other rule text (prose-read-at "
-                             f"{stamp or 'absent'}, the rules are now {now}); read the section against the block, correct it, "
-                             f"then `python3 scripts/svpp_contract_reference.py restamp`")
-    h2, inside, hand, cited = "", False, [], []
-    for i, line in enumerate(lines):
-        if line.startswith("## "):
-            h2 = line[3:]
-        current = not PAST.search(h2)
-        if line.startswith("```"):
-            inside = (not inside) and line.startswith("```ebnf")
-            continue
-        if inside and current and i not in covered and HEAD.match(line):
-            hand.append(f"{i + 1} ({HEAD.match(line).group(1)})")
-        if current and not inside and LINE_REF.search(line) and "grammar" in "\n".join(lines[max(0, i - 3):i + 1]).lower():
-            cited.append(str(i + 1))
-    if hand:
-        fails.append(f"B  {len(hand)} hand-typed rule definition(s) in a reference section, at line {', '.join(hand[:6])}: "
-                     f"show a rule through a derived block")
-    if cited:
-        fails.append(f"E  a reference section cites the grammar by line number, at line {', '.join(cited[:8])}: name the rule")
+    # B, C, E - derived blocks, in the contract and in every page of the book but its own derived Grammar Reference
+    n_blocks = rule_blocks = 0
+    for label, text, past in [("the contract", contract_text, PAST)] + [
+            (page, body, None) for page, body in sorted(pages.items()) if page != DERIVED_PAGE]:
+        doc_fails, doc_blocks, doc_rule_blocks = check_document(label, text, rules, inv, past)
+        fails.extend(doc_fails)
+        n_blocks += doc_blocks
+        rule_blocks += doc_rule_blocks
 
     # D - totals of the identity block
     ident = re.search(r"^## Contract Identity\n(.*?)^## ", contract_text, re.S | re.M)
@@ -275,7 +291,7 @@ def check(contract_text, grammar_text, manifest_text, ledger_text, pages, bank_t
         if gaps_text.lstrip().startswith("None"):
             fails.append(f"G  Known Gaps says None and the ledger holds open row(s): {', '.join(open_rows)}")
         fails.extend(f"G  Known Gaps does not name the open ledger row {row}" for row in open_rows if row not in gaps_text)
-    return fails, {"rules": len(rules), "blocks": len(found), "rule_blocks": rule_blocks, "sites": sites,
+    return fails, {"rules": len(rules), "blocks": n_blocks, "rule_blocks": rule_blocks, "sites": sites,
                    "release": values["release"], "schema": values["schema"], "count": inv["count"], "open": len(open_rows)}
 
 
@@ -365,6 +381,17 @@ def self_test():
         check(good.replace(" rules: file item -->", " rules: file nosuch -->"), grammar, manifest, ledger, pages)
     except SystemExit:
         raise SystemExit("self-test FAILED: a block naming a missing rule must be a failure line, not a refusal")
+    paged = dict(pages)
+    paged["rules-top-level.md"] += "\n## A page\n\n```ebnf\nitem := a\n```\n"
+    fails, _ = check(good, grammar, manifest, ledger, paged)
+    assert [f[0] for f in fails] == ["B"] and "rules-top-level.md: 1 hand-typed" in fails[0], fails
+    paged["rules-top-level.md"] = pages["rules-top-level.md"] + "\n## A page\n\n<!-- BEGIN DERIVED svpp_contract_reference.py rules: item -->\n" + END + "\n"
+    spliced_page, _, _ = rewrite(paged["rules-top-level.md"], grammar, manifest, True, True)
+    fails, facts = check(good, grammar, manifest, ledger, dict(paged, **{"rules-top-level.md": spliced_page}))
+    assert not fails and facts["blocks"] == 3 and facts["rule_blocks"] == 2, (fails, facts)
+    fails, _ = check(good, grammar, manifest, ledger, dict(paged, **{DERIVED_PAGE: "```ebnf\nitem := anything\n```\n"}))
+    assert [f[0] for f in fails] == ["B", "C"], fails
+    cases += 3
     bank = "# header\na.sv\tACCEPT\tc\tl\t\nb.sv\tREJECT\tc\tl\tsv_2023\n"
     said = good.replace("prose\n", "prose: the reproducer bank (2 cases, ACCEPT and REJECT, each with its clause and, for 1, the profile it is read under)\n")
     fails, _ = check(said, grammar, manifest, ledger, pages, bank)
@@ -391,10 +418,15 @@ def main(argv):
         return 0
     contract, grammar, manifest, ledger, pages, bank = load()
     if argv[:1] in (["splice"], ["restamp"]):
-        text, changed, total = rewrite(contract, grammar, manifest, argv[0] == "splice", argv[0] == "restamp")
-        if changed:
-            with open(os.path.join(ROOT, CONTRACT), "w", encoding="utf-8") as handle:
-                handle.write(text)
+        changed = total = 0
+        for path, body in [(CONTRACT, contract)] + [(os.path.join(BOOK, page), text) for page, text in sorted(pages.items())
+                                                    if page != DERIVED_PAGE]:
+            text, doc_changed, doc_total = rewrite(body, grammar, manifest, argv[0] == "splice", argv[0] == "restamp")
+            if doc_changed:
+                with open(os.path.join(ROOT, path), "w", encoding="utf-8") as handle:
+                    handle.write(text)
+            changed += doc_changed
+            total += doc_total
         print(f"svpp-contract-reference: {argv[0]} - {changed} of {total} derived block(s) rewritten")
         return 0
     if argv and argv != ["--check"]:

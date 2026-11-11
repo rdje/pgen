@@ -51,36 +51,48 @@ The parsed `dump_json` is what this book's per-rule chapters describe.
 
 The sv_preprocessor grammar root is `systemverilog_preprocessor_file`:
 
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: systemverilog_preprocessor_file | prose-read-at: 4dbe515584c2 -->
 ```ebnf
-systemverilog_preprocessor_file := pp_item*
+@profile_alias: { "2017": sv_2017, "ieee1800-2017": sv_2017, "ieee_1800_2017": sv_2017 }
+@profile_alias: { "2023": sv_2023, "ieee1800-2023": sv_2023, "ieee_1800_2023": sv_2023 }
+@profile_alias: { "1364-2005": verilog_2005, "ieee1364-2005": verilog_2005, "ieee_1364_2005": verilog_2005 }
+@default_profile: sv_2017
+@entry: true
+systemverilog_preprocessor_file := pp_item* refused_top_level?
+-> {type: "systemverilog_preprocessor_file", items: $1}
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
-`systemverilog_preprocessor_file` produces a JSON array of zero or more typed `pp_item` objects.
+`systemverilog_preprocessor_file` produces the object `{type: "systemverilog_preprocessor_file", items}`; `items` is the list of zero or more typed `pp_item` objects. (`refused_top_level?` puts nothing in the tree.)
 
 ## pp_item dispatch
 
-`pp_item` is the primary top-level dispatcher. It is an 18-branch `kind`-tagged shape covering every preprocessor line form (10 branches through `1.0.7`; release `1.0.8` added the eight kinds of the seven clause-22 directives the grammar had not derived):
+`pp_item` is the primary top-level dispatcher. It is an 18-kind `kind`-tagged shape covering every preprocessor line form (10 kinds through `1.0.7`; release `1.0.8` added the eight kinds of the seven clause-22 directives the grammar had not derived). Since `1.0.15` the sixteen directive kinds are the alternatives of `pp_directive`, which `pp_item` enters behind one look-ahead:
 
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_item pp_directive directive_ahead | prose-read-at: adbca619113d -->
 ```ebnf
-pp_item := pp_define              -> {kind: "define",              body: $1}
-         | pp_undef               -> {kind: "undef",               body: $1}
-         | pp_include             -> {kind: "include",             body: $1}
-         | pp_timescale           -> {kind: "timescale",           body: $1}
-         | pp_default_nettype     -> {kind: "default_nettype",     body: $1}
-         | pp_celldefine          -> {kind: "celldefine",          body: $1}
-         | pp_endcelldefine       -> {kind: "endcelldefine",       body: $1}
-         | pp_resetall            -> {kind: "resetall",            body: $1}
-         | pp_undefineall         -> {kind: "undefineall",         body: $1}
-         | pp_unconnected_drive   -> {kind: "unconnected_drive",   body: $1}
-         | pp_nounconnected_drive -> {kind: "nounconnected_drive", body: $1}
-         | pp_pragma              -> {kind: "pragma",              body: $1}
-         | pp_line                -> {kind: "line",                body: $1}
-         | pp_begin_keywords      -> {kind: "begin_keywords",      body: $1}
-         | pp_end_keywords        -> {kind: "end_keywords",        body: $1}
-         | pp_conditional         -> {kind: "conditional",         body: $1}
+pp_item := &directive_ahead pp_directive -> {kind: $2.kind, body: $2.body}
          | pp_non_directive_line  -> {kind: "non_directive_line",  body: $1}
          | pp_blank_line          -> {kind: "blank_line",          body: $1}
+pp_directive := pp_define              -> {kind: "define",              body: $1}
+              | pp_undef               -> {kind: "undef",               body: $1}
+              | pp_include             -> {kind: "include",             body: $1}
+              | pp_timescale           -> {kind: "timescale",           body: $1}
+              | pp_default_nettype     -> {kind: "default_nettype",     body: $1}
+              | pp_celldefine          -> {kind: "celldefine",          body: $1}
+              | pp_endcelldefine       -> {kind: "endcelldefine",       body: $1}
+              | pp_resetall            -> {kind: "resetall",            body: $1}
+              | pp_undefineall         -> {kind: "undefineall",         body: $1}
+              | pp_unconnected_drive   -> {kind: "unconnected_drive",   body: $1}
+              | pp_nounconnected_drive -> {kind: "nounconnected_drive", body: $1}
+              | pp_pragma              -> {kind: "pragma",              body: $1}
+              | pp_line                -> {kind: "line",                body: $1}
+              | pp_begin_keywords      -> {kind: "begin_keywords",      body: $1}
+              | pp_end_keywords        -> {kind: "end_keywords",        body: $1}
+              | pp_conditional         -> {kind: "conditional",         body: $1}
+directive_ahead := /(?:[ \t]+|\/\*([^*]|\*+[^*\/])*\*+\/)*`/
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 Each branch produces an object with:
 

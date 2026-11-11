@@ -31,7 +31,7 @@ pub fn parse_grammar_profile_ast_dump(
 ) -> GrammarAstDumpOutcome;
 ```
 
-Use `GrammarFamily::SystemverilogPreprocessor` + `GrammarProfile::Default`.
+Resolve the family with `GrammarFamily::from_str("systemverilog_preprocessor")` and a profile within it with `family.profile("sv_2017")`, or `family.default_profile()`. (Until `1.0.16` this page named `GrammarFamily::SystemverilogPreprocessor` and `GrammarProfile::Default`; the API has neither. The rest of this page is not yet read against the API: `SV-CORPUS-GRAD.13c.2v.37`.)
 
 ### String-name overloads
 
@@ -40,7 +40,7 @@ For embedders that select grammar / profile by string name (e.g. plugin systems,
 ```rust
 pub fn parse_grammar_profile_named(
     grammar: &str,        // "systemverilog_preprocessor"
-    profile: &str,        // "default"
+    profile: &str,        // "sv_2017" (the default), "sv_2023", "sv_2023_tolerant", "verilog_2005", or an alias
     input: &str,
 ) -> NamedGrammarParseOutcome;
 

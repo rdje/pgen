@@ -616,8 +616,8 @@ Through `1.0.16` these chapters quoted the rules by hand, and nine of the thirty
 The typed surface is **135 return annotations across 76 distinct rules**: 105 `return_object` + 27 `return_scalar` + 3 `return_array`. Derived from `rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json` (`declared_annotation_inventory.annotations`), the tracked copy of the pipeline's `generated/systemverilog_preprocessor_return_annotations.json`, which the AST-shape contract gate holds equal to it.
 <!-- END DERIVED svpp_contract_reference.py -->
 
-The curated per-rule reference, with worked examples that the book gate replays, is
-`docs/systemverilog_preprocessor_parser_book/src/rules-top-level.md`.
+The curated per-rule reference is `docs/systemverilog_preprocessor_parser_book/src/rules-top-level.md`; its grammar
+rules are derived blocks too. The book's worked examples are replayed by no gate (`SV-CORPUS-GRAD.13c.2v.37`).
 
 ### The `AstDumpPayload` envelope
 

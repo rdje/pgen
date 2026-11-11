@@ -333,12 +333,14 @@ tree nests recursively: a `pp_conditional` can appear inside any branch's
 `pp_if_branch`'s `keyword: $1` is now the typed **`pp_if_keyword`**
 polarity object. The grammar is:
 
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_if_keyword pp_if_branch | prose-read-at: f08bb16a7e6c -->
 ```ebnf
 pp_if_keyword := kw_ifdef  -> {kind: "ifdef"}
                | kw_ifndef -> {kind: "ifndef"}
-pp_if_branch  := pp_if_keyword macro_name directive_tail? newline pp_item*
-              -> {keyword: $1, macro: $2, tail: $3, items: $5}
+pp_if_branch := pp_if_keyword if_condition conditional_tail? newline? pp_group_item*
+             -> {keyword: $1, macro: $2, tail: $3, items: $5}
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 so for the input above `if_branch.keyword` is the clean typed object:
 
@@ -403,7 +405,7 @@ The sv_preprocessor family exposes the **generic-by-grammar** host
 surface — there is **no** `parse_systemverilog_preprocessor` convenience
 function (see [Public API Surface](public-api.md)). The stable entry
 point is `parse_grammar_profile_ast_dump_named` (string-name overload,
-grammar `"systemverilog_preprocessor"`, profile `"default"`):
+grammar `"systemverilog_preprocessor"`, profile `"sv_2017"`, the default):
 
 ```rust
 use pgen::embedding_api::{
@@ -427,7 +429,7 @@ fn extract_text(node: &serde_json::Value) -> Option<String> {
 
 let outcome = parse_grammar_profile_ast_dump_named(
     "systemverilog_preprocessor",
-    "default",
+    "sv_2017",
     "`ifdef X\n`define A 1\n`else\n`define B 2\n`endif\n",
     &AstDumpOptions { pretty: true, max_ast_bytes: None },
 );

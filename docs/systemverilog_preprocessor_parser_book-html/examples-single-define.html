@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-43cfa9da.js";
+            window.path_to_searchindex_js = "searchindex-425fc0ce.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -375,7 +375,7 @@ both optionals <code>[]</code>).</p>
 surface — there is <strong>no</strong> <code>parse_systemverilog_preprocessor</code> convenience
 function (see <a href="public-api.html">Public API Surface</a>). The stable entry
 point is <code>parse_grammar_profile_ast_dump_named</code> (string-name overload,
-grammar <code>"systemverilog_preprocessor"</code>, profile <code>"default"</code>):</p>
+grammar <code>"systemverilog_preprocessor"</code>, profile <code>"sv_2017"</code>, the default):</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>use pgen::embedding_api::{
@@ -394,7 +394,7 @@ fn extract_text(node: &amp;serde_json::Value) -&gt; Option&lt;String&gt; {
 
 let outcome = parse_grammar_profile_ast_dump_named(
     "systemverilog_preprocessor",
-    "default",
+    "sv_2017",
     "`define FOO 1\n",
     &amp;AstDumpOptions { pretty: true, max_ast_bytes: None },
 );

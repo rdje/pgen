@@ -34,7 +34,7 @@ use pgen::embedding_api::{parse_grammar_profile_named, ParseStatus};
 
 let outcome = parse_grammar_profile_named(
     "systemverilog_preprocessor",
-    "default",
+    "sv_2017",
     "`define WIDTH 8\n`define DEPTH 16\n",
 );
 

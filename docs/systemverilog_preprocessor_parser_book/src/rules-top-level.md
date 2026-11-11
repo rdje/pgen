@@ -13,7 +13,7 @@ Two conventions appear throughout:
 - **Dispatch rules** emit `{kind: "<branch>", body: $N}`, every branch since `1.0.11`. Consumers dispatch on `obj["kind"]`.
 - **Absent optionals are `[]`, never `null`.** An un-matched optional grammar element (`macro_formals?`, `macro_body?`, `directive_tail?`, the optional comment tail, …) surfaces as the empty array `[]`. This was verified empirically against the live parser — see [The Json Carrier](json-carrier.md).
 
-This grammar is **directive- and line-oriented**. Unlike the VHDL and rtl_frontend grammars, it has **no** operator-precedence cascade and **no** `binop_chain` carrier. `condition_expr` is a flat atom list (`condition_atom+`), not a precedence tree — the `||` / `&&` / `!` / `? :` tokens are carried as individual untyped atoms, not as a parsed expression.
+This grammar is **directive- and line-oriented**. Unlike the VHDL and rtl_frontend grammars, it has **no** operator-precedence cascade and **no** `binop_chain` carrier. One family is a parsed expression: the IEEE 1800-2023 `` `ifdef ( … ) `` condition, a tree of `binary`, `not` and `group` nodes since `1.0.9` ([below](#family-the-1800-2023-condition-expression-sv_2023--sv_2023_tolerant)). (Through `1.0.8` an `` `elsif `` condition was `condition_expr`, a flat list of atoms; that rule is gone, and this paragraph described it until `1.0.16`.)
 
 The annotation-language conventions (`$N`, `{field: value}`, `[...]`, string literals) follow `docs/contracts/PGEN_RETURN_ANNOTATION_PARSER_INTEGRATION_CONTRACT.md`.
 
@@ -28,18 +28,25 @@ The annotation-language conventions (`$N`, `{field: value}`, `[...]`, string lit
 
 Every profile enters at the same rule; what differs is which gated rules exist. The rules each profile adds or withholds are listed in the [Grammar Reference](grammar-reference.md#profiles), and the editions are explained in [Editions and Profiles](profiles.md). The grammar's `@default_profile` is `sv_2017`: a parse that names no profile reads IEEE 1800-2017.
 
-There is no per-grammar convenience function for sv_preprocessor; the stable host surface is the generic `parse_grammar_profile*` family with `GrammarFamily::SystemverilogPreprocessor` + `GrammarProfile::Default` (and the `parse_grammar_profile_named` string overload with `"systemverilog_preprocessor"` / `"default"`). See [Public API Surface](public-api.md).
+There is no per-grammar convenience function for sv_preprocessor; the host surface is the generic `parse_grammar_profile*` family, with the family resolved by `GrammarFamily::from_str("systemverilog_preprocessor")` and a profile by `family.profile("sv_2017")` (an empty spelling gives the default); the `parse_grammar_profile_named` string overload takes `"systemverilog_preprocessor"` and a profile spelling of the table above. The spelling `"default"`, which this book showed until `1.0.16`, is no profile of this family and has been refused since `1.0.9`. See [Public API Surface](public-api.md).
 
 ## `systemverilog_preprocessor_file` (root)
 
 Per `grammars/systemverilog_preprocessor.ebnf`:
 
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: systemverilog_preprocessor_file | prose-read-at: 4dbe515584c2 -->
 ```ebnf
-systemverilog_preprocessor_file := pp_item*
-                                -> {type: "systemverilog_preprocessor_file", items: $1}
+@profile_alias: { "2017": sv_2017, "ieee1800-2017": sv_2017, "ieee_1800_2017": sv_2017 }
+@profile_alias: { "2023": sv_2023, "ieee1800-2023": sv_2023, "ieee_1800_2023": sv_2023 }
+@profile_alias: { "1364-2005": verilog_2005, "ieee1364-2005": verilog_2005, "ieee_1364_2005": verilog_2005 }
+@default_profile: sv_2017
+@entry: true
+systemverilog_preprocessor_file := pp_item* refused_top_level?
+-> {type: "systemverilog_preprocessor_file", items: $1}
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
-The annotation produces a typed JSON object at the root of every parse:
+The rule's second element, `refused_top_level?`, puts nothing in the tree (the annotation reads `$1` alone); it is how a line that derives no item is refused by name ([refusals](#family-refusals-release-1012-citations-1013)). The annotation produces a typed JSON object at the root of every parse:
 
 ```json
 {
@@ -54,6 +61,7 @@ The annotation produces a typed JSON object at the root of every parse:
 
 `pp_item` is the primary top-level dispatcher — an 18-kind `kind`-tagged shape covering every preprocessor line form. Since `1.0.15` its sixteen directive kinds are the alternatives of `pp_directive`, which `pp_item` enters only when the line's first character after its white space and block comments is a backtick; `pp_item` rebuilds the directive's object, so the value is what it was. The shape covers every preprocessor line form (10 branches through `1.0.7`; release `1.0.8` added the eight kinds of the seven clause-22 directives the grammar had not derived — `SV-CORPUS-GRAD.13c.2v.1`):
 
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_item pp_directive directive_ahead | prose-read-at: adbca619113d -->
 ```ebnf
 pp_item := &directive_ahead pp_directive -> {kind: $2.kind, body: $2.body}
          | pp_non_directive_line  -> {kind: "non_directive_line",  body: $1}
@@ -76,13 +84,14 @@ pp_directive := pp_define              -> {kind: "define",              body: $1
               | pp_conditional         -> {kind: "conditional",         body: $1}
 directive_ahead := /(?:[ \t]+|\/\*([^*]|\*+[^*\/])*\*+\/)*`/
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 | `kind` | `body` shape |
 |---|---|
 | `"define"` | `pp_define` — `{name, formals, body, end}` |
 | `"undef"` | `pp_undef` — `{name, comment}` |
 | `"include"` | `pp_include` — `{path, comment}` |
-| `"timescale"` | `pp_timescale` — `{unit, precision, comment}` |
+| `"timescale"` | `pp_timescale` — `{unit, precision, comment}`, or `{macro, comment}` when the whole specification is one macro usage |
 | `"default_nettype"` | `pp_default_nettype` — `{nettype, comment}` |
 | `"celldefine"` | `pp_celldefine` — `{comment}` (`1.0.11`) |
 | `"endcelldefine"` | `pp_endcelldefine` — `{comment}` (`1.0.11`) |
@@ -102,30 +111,37 @@ Every branch carries a `body` since `1.0.11` (schema `8`). Through `1.0.10` the 
 
 ## Family: core directives (7 shapes)
 
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_define pp_undef pp_include pp_timescale pp_default_nettype pp_celldefine pp_endcelldefine | prose-read-at: 4fda8f2f1ead -->
 ```ebnf
-pp_define := kw_define macro_name macro_formals? macro_body? newline?
-          -> {name: $2, formals: $3, body: $4}
-pp_undef := kw_undef macro_name directive_comment_tail newline?
+pp_define := pp_define_escaped_formals
+           | kw_define macro_simple_name macro_formals macro_body? define_end
+          -> {name: $2, formals: $3, body: $4, end: $5}
+           | kw_define macro_object_name !formals_open macro_body? define_end
+          -> {name: $2, formals: [], body: $4, end: $5}
+pp_undef := kw_undef undef_name directive_comment_tail newline?
          -> {name: $2, comment: $3}
 pp_include := kw_include include_path directive_comment_tail line_end
            -> {path: $2, comment: $3}
-pp_timescale := kw_timescale time_literal slash time_literal directive_comment_tail newline?
+pp_timescale := kw_timescale timescale_value p_slash timescale_value directive_comment_tail newline?
              -> {unit: $2, precision: $4, comment: $5}
-pp_default_nettype := kw_default_nettype nettype_value directive_comment_tail newline?
+              | kw_timescale p_macro_usage directive_comment_tail newline?
+             -> {macro: $2, comment: $3}
+pp_default_nettype := kw_default_nettype nettype_param directive_comment_tail newline?
                    -> {nettype: $2, comment: $3}
 pp_celldefine := kw_celldefine directive_comment_tail newline?
               -> {comment: $2}
 pp_endcelldefine := kw_endcelldefine directive_comment_tail newline?
                  -> {comment: $2}
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 | Rule | Shape | Notes |
 |---|---|---|
-| `pp_define` | `{name, formals, body}` | `name` is the un-annotated `macro_name`/`identifier` envelope; `formals` is the typed `macro_formals` — a clean flat `macro_formal[]` list as of `1.0.3` / schema `3` (the POST-SV-AUDIT Category-A `[$2, $3::2*]` extraction-spread; was the raw `{first, rest}` envelope at ≤ `1.0.2` / schema `2`) — or `[]` when absent; `body` is the typed `macro_body` or `[]` when absent. |
+| `pp_define` | `{name, formals, body, end}` | `end` is a string (since `1.0.11`): the white space left before the newline and the newline, or what remains at the end of a file with no last newline. Under the two 2023 profiles a macro with an escaped name and a formal list is read by `pp_define_escaped_formals`, with the same four fields. `name` is the un-annotated name envelope `[[layout], "NAME"]`; `formals` is the typed `macro_formals` — a clean flat `macro_formal[]` list as of `1.0.3` / schema `3` (the POST-SV-AUDIT Category-A `[$2, $3::2*]` extraction-spread; was the raw `{first, rest}` envelope at ≤ `1.0.2` / schema `2`) — or `[]` when absent; `body` is the typed `macro_body` or `[]` when absent. |
 | `pp_undef` | `{name, comment}` | `comment` is the optional `directive_comment_tail` (inline trivia + optional line comment). |
 | `pp_include` | `{path, comment}` | `path` is the typed `include_path`. |
-| `pp_timescale` | `{unit, precision, comment}` | `unit` / `precision` are typed `time_literal` (`{value, unit}`); the `/` separator is consumed but not surfaced. |
-| `pp_default_nettype` | `{nettype, comment}` | `nettype` is the typed `nettype_value`. |
+| `pp_timescale` | `{unit, precision, comment}` | `unit` / `precision` are each a time literal `{value, unit}` or a macro usage (`timescale_value`); the `/` separator is consumed but not surfaced. When the whole specification is one macro usage the shape is `{macro, comment}`. |
+| `pp_default_nettype` | `{nettype, comment}` | `nettype` is the typed `nettype_value`, or a macro usage (`nettype_param`). |
 | `pp_celldefine` | `{comment}` | The `body` of `{kind: "celldefine"}` since `1.0.11`. |
 | `pp_endcelldefine` | `{comment}` | The `body` of `{kind: "endcelldefine"}` since `1.0.11`. |
 
@@ -133,39 +149,48 @@ pp_endcelldefine := kw_endcelldefine directive_comment_tail newline?
 
 ### Include path / nettype / time literal
 
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: include_path nettype_value p_time_literal | prose-read-at: 39d662758d10 -->
 ```ebnf
 include_path := quoted_string       -> {kind: "quoted", text: $1}
               | angle_path          -> {kind: "angle",  text: $1}
               | include_macro_usage -> {kind: "macro",  body: $1}
-nettype_value := identifier -> {kind: "identifier", body: $1}
-               | kw_none    -> {kind: "none"}
-time_literal := unsigned_number time_unit -> {value: $1, unit: $2}
+nettype_value := p_nettype_word -> {kind: "identifier", body: $1}
+p_time_literal := p_unsigned_number p_time_unit
+               -> {value: $1, unit: $2}
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 | Rule | Shape |
 |---|---|
 | `include_path` (3 kinds) | `{kind: "quoted", text}` (`` `include "f.svh"``) / `{kind: "angle", text}` (`` `include <pkg.svh>``) / `{kind: "macro", body}` (`` `include `home(myfile)`` — IEEE 1800 §22.5.1, both editions: *"The `` `include `` directive can be followed by a macro, instead of a string literal"*; `body` is `{name, arguments}`, `name` the macro's backtick-identifier envelope, `arguments` the balanced `( … )` span as one string or `[]` when absent; a directive keyword is refused there — `` `include `else ``; since `1.0.8`, `SV-CORPUS-GRAD.13c.2v.7`). |
-| `nettype_value` (2 kinds) | `{kind: "identifier", body}` (e.g. `wire`) / `{kind: "none"}` (the `none` keyword, bodyless). |
-| `time_literal` | `{value, unit}` — `value` is the un-annotated `unsigned_number` envelope; `unit` is the un-annotated `time_unit` envelope (`s`/`ms`/`us`/`ns`/`ps`/`fs`). |
+| `nettype_value` (1 kind) | `{kind: "identifier", body}`, `body` the word's envelope: `` `default_nettype none `` reads `{kind: "identifier", body: [[" "], "none"]}`. The word is one of Syntax 22-7's eleven. (This row listed a second, bodyless kind `{kind: "none"}` until `1.0.16`; the parser builds none.) |
+| `p_time_literal` | `{value, unit}` — `value` is the un-annotated number envelope; `unit` is the un-annotated unit envelope (`s`/`ms`/`us`/`ns`/`ps`/`fs`): `` `timescale 1ns / 1ps `` reads `unit: {value: [[" "], "1"], unit: [[], "ns"]}`. |
 
 ## Family: the clause-22 directives added in `1.0.8` (8 shapes)
 
 Release `1.0.8` (`SV-CORPUS-GRAD.13c.2v.1`) derives the seven IEEE 1800 clause-22 directives the grammar had refused — measured over the SystemVerilog corpus, `` `begin_keywords `` stopped 93 files and `` `resetall `` 69 at release `1.0.7`. Each kind carries its body (the `pp_undef` precedent), so no comment is dropped at the dispatch:
 
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_resetall pp_undefineall pp_unconnected_drive pp_nounconnected_drive pp_pragma pp_line pp_begin_keywords pp_end_keywords | prose-read-at: b018d931eb06 -->
 ```ebnf
-pp_resetall            := kw_resetall directive_comment_tail newline?             -> {comment: $2}
-pp_undefineall         := kw_undefineall directive_comment_tail newline?          -> {comment: $2}
-pp_unconnected_drive   := kw_unconnected_drive pull_drive directive_comment_tail newline?
-                       -> {drive: $2, comment: $3}
-pp_nounconnected_drive := kw_nounconnected_drive directive_comment_tail newline?  -> {comment: $2}
-pp_pragma              := kw_pragma pragma_name pragma_expression_list? directive_comment_tail line_end
-                       -> {name: $2, expressions: $3, comment: $4}
-pp_line                := kw_line line_number line_filename line_level line_terminator
-                       -> {number: $2, filename: $3, level: $4}
-pp_begin_keywords      := kw_begin_keywords version_specifier directive_comment_tail newline?
-                       -> {version: $2, comment: $3}
-pp_end_keywords        := kw_end_keywords directive_comment_tail newline?         -> {comment: $2}
+pp_resetall := kw_resetall directive_comment_tail newline?
+            -> {comment: $2}
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+pp_undefineall := kw_undefineall directive_comment_tail newline?
+               -> {comment: $2}
+pp_unconnected_drive := kw_unconnected_drive drive_param directive_comment_tail newline?
+                     -> {drive: $2, comment: $3}
+pp_nounconnected_drive := kw_nounconnected_drive directive_comment_tail newline?
+                       -> {comment: $2}
+pp_pragma := kw_pragma pragma_name pragma_expression_list? directive_comment_tail line_end
+          -> {name: $2, expressions: $3, comment: $4}
+pp_line := kw_line line_number line_filename line_level line_terminator
+        -> {number: $2, filename: $3, level: $4}
+pp_begin_keywords := kw_begin_keywords version_param directive_comment_tail newline?
+                  -> {version: $2, comment: $3}
+pp_end_keywords := kw_end_keywords directive_comment_tail newline?
+                -> {comment: $2}
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 | Rule | Clause | Shape | What it accepts — and refuses |
 |---|---|---|---|
@@ -180,8 +205,10 @@ pp_end_keywords        := kw_end_keywords directive_comment_tail newline?       
 
 The `pragma` value grammar follows Syntax 22-8 exactly:
 
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: pragma_expression_list pragma_expression pragma_value | prose-read-at: 4ae98c28ba7e -->
 ```ebnf
-pragma_expression_list := pragma_expression (comma pragma_expression)*  -> [$1, $2::2*]
+pragma_expression_list := pragma_expression (comma pragma_expression)*
+                       -> [$1, $2::2*]
 pragma_expression := pragma_keyword assign pragma_value -> {kind: "keyword_value", keyword: $1, value: $3}
                    | pragma_keyword                     -> {kind: "keyword", keyword: $1}
                    | pragma_value                       -> {kind: "value", value: $1}
@@ -190,6 +217,7 @@ pragma_value := pragma_value_list -> {kind: "list", expressions: $1}
               | quoted_string     -> {kind: "string", text: $1}
               | identifier        -> {kind: "identifier", name: $1}
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 So `` `pragma protect encoding = (enctype = "BASE64", line_length = 76), begin `` reads as `name` `protect` and two expressions: a `keyword_value` whose value is a `list` of two `keyword_value`s (a `string` and a `number`), then the bare `keyword` `begin`. `pragma_number` is A.8.7's `number` — a real (`3.5e-2`), a sized or unsized based integral number (`4'b10_1x`, `8 'sd 255`, `'hFF`) or an unsigned decimal.
 
@@ -199,23 +227,26 @@ The `pp_item` `"conditional"` branch carries a `body` that is the typed `pp_cond
 `` `ifdef`` / `` `ifndef`` … `` `elsif`` … `` `else`` … `` `endif`` tree. Per `grammars/systemverilog_preprocessor.ebnf`
 (release `1.0.9`):
 
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_conditional pp_if_keyword pp_if_branch pp_elsif_branch pp_else_branch pp_endif pp_group_item | prose-read-at: 5c3cdbed044d -->
 ```ebnf
-pp_conditional  := pp_if_branch pp_elsif_branch* pp_else_branch? pp_endif
-                -> {if_branch: $1, elsif_branches: $2, else_branch: $3}
-pp_if_keyword   := kw_ifdef  -> {kind: "ifdef"}
-                 | kw_ifndef -> {kind: "ifndef"}
-pp_if_branch    := pp_if_keyword if_condition conditional_tail? newline? pp_group_item*
-                -> {keyword: $1, macro: $2, tail: $3, items: $5}
+pp_conditional := pp_if_branch pp_elsif_branch* pp_else_branch? refused_conditional_end? pp_endif
+               -> {if_branch: $1, elsif_branches: $2, else_branch: $3}
+pp_if_keyword := kw_ifdef  -> {kind: "ifdef"}
+               | kw_ifndef -> {kind: "ifndef"}
+pp_if_branch := pp_if_keyword if_condition conditional_tail? newline? pp_group_item*
+             -> {keyword: $1, macro: $2, tail: $3, items: $5}
 pp_elsif_branch := kw_elsif if_condition conditional_tail? newline? pp_group_item*
                 -> {macro: $2, tail: $3, items: $5}
-pp_else_branch  := kw_else conditional_tail? newline? pp_group_item*
-                -> {tail: $2, items: $4}
-pp_endif        := kw_endif conditional_tail? newline?
-                -> {tail: $2}
+pp_else_branch := kw_else conditional_tail? newline? pp_group_item*
+               -> {tail: $2, items: $4}
+pp_endif := kw_endif conditional_tail? newline?
+         -> {tail: $2}
+@quantified_separator: { insert: "\n", satisfied_by: ["\n", "\r\n"] }
 @branch_policy: ordered
-pp_group_item   := pp_item
-                 | pp_malformed_directive -> {kind: "malformed_directive", body: $1}
+pp_group_item := pp_item
+               | pp_malformed_directive -> {kind: "malformed_directive", body: $1}
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 | field | holds |
 |---|---|
@@ -247,17 +278,30 @@ Through schema `6` the `` `elsif `` condition was `condition_expr`, a flat 12-ki
 it is GONE in schema `7`. The condition is now one of the three shapes in the table above; the third, an
 `( ifdef_macro_expression )`, derives only under the 1800-2023 profiles:
 
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: ifdef_paren_expression ifdef_implication ifdef_or ifdef_and ifdef_unary ifdef_primary | prose-read-at: f68a0cd3288a -->
 ```ebnf
-ifdef_paren_expression := lparen ifdef_implication rparen -> {kind: "expression", expression: $2}
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+ifdef_paren_expression := lparen ifdef_implication rparen
+                       -> {kind: "expression", expression: $2}
+@profiles: ["sv_2023", "sv_2023_tolerant"]
 ifdef_implication := ifdef_or implication_op ifdef_implication -> {kind: "binary", operator: $2, left: $1, right: $3}
                    | ifdef_or -> $1
-ifdef_or  := ifdef_and logical_or ifdef_or   -> {kind: "binary", operator: "||", left: $1, right: $3} | ifdef_and -> $1
-ifdef_and := ifdef_unary logical_and ifdef_and -> {kind: "binary", operator: "&&", left: $1, right: $3} | ifdef_unary -> $1
-ifdef_unary := bang ifdef_unary -> {kind: "not", operand: $2} | ifdef_primary -> $1
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+ifdef_or := ifdef_and logical_or ifdef_or -> {kind: "binary", operator: "||", left: $1, right: $3}
+          | ifdef_and -> $1
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+ifdef_and := ifdef_unary logical_and ifdef_and -> {kind: "binary", operator: "&&", left: $1, right: $3}
+           | ifdef_unary -> $1
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+ifdef_unary := bang ifdef_unary -> {kind: "not", operand: $2}
+             | ifdef_primary -> $1
+@profiles: ["sv_2023", "sv_2023_tolerant"]
 ifdef_primary := lparen ifdef_implication rparen -> {kind: "group", expression: $2}
                | identifier -> {kind: "identifier", name: $1}
+               | p_escaped_identifier -> {kind: "identifier", name: $1}
                | p_macro_usage -> $1
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 `` `ifdef (A && !B || C -> D) `` (the release probe, `--profile sv_2023`) gives
 `{kind: "binary", operator: "->", left: {kind: "binary", operator: "||", left: {kind: "binary", operator: "&&", …}, …},
@@ -265,13 +309,15 @@ right: {kind: "identifier", name: [[" "], "D"]}}` — `!` binds tightest, then `
 
 ## Family: macro formals + default values (7-kind atom + the balanced group)
 
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: macro_formals formals_open macro_formal formal_default macro_default_value macro_default_atom macro_default_leaf macro_default_paren_group macro_default_group_atom macro_default_square_group macro_default_curly_group | prose-read-at: 9921781b2610 -->
 ```ebnf
 macro_formals := formals_open macro_formal (formal_comma macro_formal)* formal_rparen
               -> [$2, $3::2*]
-formals_open := /\(/
+formals_open := /\(/   # no leading trivia: §22.5.1, see macro_formals
 macro_formal := formal_name formal_default?
              -> {name: $1, default: $2}
-formal_default := formal_assign macro_default_value?   # @profiles: the IEEE 1800 editions
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+formal_default := formal_assign macro_default_value?
 macro_default_value := macro_default_atom+
                     -> {atoms: $1}
 macro_default_atom := macro_default_leaf
@@ -294,11 +340,12 @@ macro_default_square_group := macro_default_square_open macro_default_in_square*
 macro_default_curly_group := macro_default_curly_open macro_default_in_curly* macro_default_curly_close
                           -> {kind: "curly_group", open: $1, atoms: $2, close: $3}
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 | Rule | Shape | Notes |
 |---|---|---|
 | `macro_formals` | `[macro_formal, …]` | A **clean flat list** of typed `macro_formal` objects, in source order — the canonical `[$2, $3::2*]` extraction-spread (`object_properties` idiom), `annotation_type: "return_array"`. At ≤ release `1.0.2` / schema `2` this was the raw `{first, rest}` separator envelope — a Category-A raw-envelope misuse corrected in `1.0.3` / schema `3` (POST-SV-AUDIT.2.1, `PGEN-POST-SV-AUDIT-0002`). See [Walking the AST](walking-the-ast.md#iterating-the-macro_formals-list) and [Schema Versioning](schema-versioning.md). ⛔ **`formals_open` skips nothing** (since `1.0.8`, ledger `SVPP-0008`): IEEE 1800-2017 §22.5.1 *"The left parenthesis shall follow the text macro name immediately, with no space in between"*. So `` `define M(x) y `` is function-like (`formals: [x]`), and `` `define M (x) y `` is OBJECT-like — `formals: []`, the body fragments `lparen`, `text "x"`, `rparen`, `text " y"`. Through `1.0.7` both read as function-like. |
-| `macro_formal` | `{name, default}` | `name` is the macro-name envelope; `default` is the typed `macro_default_value` or `[]` when there is no `= <default>`. |
+| `macro_formal` | `{name, default}` | `name` is the name envelope. `default` is `[]` when there is no `= <default>`; otherwise it is the two-element list of the `=` token and the typed `macro_default_value`, `[[[" "], "="], {atoms: […]}]`, with `[]` in the value's place for an empty default (`a =`). |
 | `macro_default_value` | `{atoms}` | `atoms` is the recursive-envelope `macro_default_atom+` array. |
 | `macro_default_atom` (6 leaf kinds + 3 groups) | `{kind, body}` for `"token_paste"`, `"stringize"`, `"macro_reference"`, `"text"`, `"question"`, `"colon"` and, inside a `paren_group`, `"comma"`; `{kind, open, atoms, close}` for the three matched pairs `"paren_group"`, `"square_group"`, `"curly_group"`. §22.5.1: a comma or `)` inside a matched pair or an escaped identifier is the default's own, so `` `define P(p, a = x[)], b = \y) ) p a b `` has three formals. Inside `[ ]` or `{ }` a parenthesis and a comma are characters (`"text"`). A bracket or brace no pair closes is a character too: `` `define T(a = [) a `` has one formal. Release `1.0.11`; ledger `SVPP-0020`. |
 
@@ -311,6 +358,7 @@ default (`b=)`) is a default with no atoms; a default of any kind is IEEE 1800 o
 
 ## Family: macro body (12-kind fragment)
 
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: macro_body macro_body_fragment macro_fragment_text | prose-read-at: 79c26d6b85e7 -->
 ```ebnf
 macro_body := macro_body_fragment+
            -> {fragments: $1}
@@ -330,13 +378,14 @@ macro_fragment_text := /\\\r?\n/ -> {kind: "line_continuation", text: $1}
                      | /\?/ -> {kind: "question", text: $1}
                      | /:/ -> {kind: "colon", text: $1}
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 | Rule | Shape | Notes |
 |---|---|---|
 | `macro_body` | `{fragments}` | `fragments` is the recursive-envelope `macro_body_fragment+` array (the macro replacement text, tokenized). |
 | `macro_body_fragment` (12 kinds) | `{kind, body}` for every kind since `1.0.11` (since `1.0.15` the rule reads the layout once and `macro_fragment_text` holds one alternative per fragment text; the values are unchanged), `body` being `[trivia, spelling]`: the spaces, tabs and block comments before the fragment and its own text, so a join re-emits the macro text (for `"line_continuation"` the spelling is the backslash-newline). Through `1.0.10` nine kinds carried no body and the trivia before them was lost (2,014 of the corpus's 5,385 defines). The macro-body atom set adds `"comma"`, `"line_continuation"` and `"escaped_quote"` (vs the 8-kind `macro_default_atom`) but, like the default-atom set, has no `"logical_or"` / `"logical_and"` / `"bang"`. |
 
-The `"token_paste"` fragment is the SystemVerilog `` `` `` paste operator; `"stringize"` is the `` `" `` stringize operator; `"escaped_quote"` is `` `\`" `` (§22.5.1: *"The `` `define `` macro text can also include `` `" ``, `` `\`" ``, and ``` `` ```"*; `1.0.8`). Each `"text"` fragment carries the un-annotated `macro_body_text` envelope (a run of literal replacement characters).
+The `"token_paste"` fragment is the SystemVerilog `` `` `` paste operator; `"stringize"` is the `` `" `` stringize operator; `"escaped_quote"` is `` `\`" `` (§22.5.1: *"The `` `define `` macro text can also include `` `" ``, `` `\`" ``, and ``` `` ```"*; `1.0.8`). A `"text"` fragment's second element is the run of literal replacement characters, as one string.
 
 ⭐ **Three changes in `1.0.8` a consumer of the fragments sees** (schema `5` → `6`):
 
@@ -356,15 +405,27 @@ line opening with `(` (`SVPP-0014`). `` `" ``, `` `\`" `` and ``` `` ``` are IEE
 
 ## Family: passthrough text (release `1.0.9`)
 
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_non_directive_line non_directive_text text_run text_lexeme text_run_end pp_blank_line | prose-read-at: b0d0c887f85d -->
 ```ebnf
-pp_non_directive_line := !directive_keyword non_directive_text text_run_end -> {text: $2, end: $3}
+pp_non_directive_line := !directive_keyword non_directive_text text_run_end
+                      -> {text: $2, end: $3}
 non_directive_text := inline_trivia text_run
-text_run := text_lexeme+ -> $text
-text_lexeme := text_block_comment | text_triple_string | text_line_comment | text_string
-             | text_escaped_identifier | text_macro_usage | text_chars | text_slash
-text_run_end := newline -> $text | &mid_line_directive -> $text | end_of_input -> $text
-pp_blank_line := blank_line_text -> {kind: "blank", text: $1}
+text_run := text_run_head text_lexeme* -> $text
+text_lexeme := text_block_comment
+             | text_triple_string
+             | text_line_comment
+             | text_string
+             | text_escaped_identifier
+             | text_macro_usage
+             | text_chars
+             | text_slash
+text_run_end := newline -> $text
+              | &mid_line_directive -> $text
+              | end_of_input -> $text
+pp_blank_line := blank_line_text
+              -> {kind: "blank", text: $1}
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 | Rule | Shape | Notes |
 |---|---|---|

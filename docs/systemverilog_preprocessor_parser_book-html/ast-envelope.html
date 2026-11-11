@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-43cfa9da.js";
+            window.path_to_searchindex_js = "searchindex-425fc0ce.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -223,30 +223,42 @@ of this for consumers.</p>
 <p>The parsed <code>dump_json</code> is what this book’s per-rule chapters describe.</p>
 <h2 id="the-root-rule"><a class="header" href="#the-root-rule">The root rule</a></h2>
 <p>The sv_preprocessor grammar root is <code>systemverilog_preprocessor_file</code>:</p>
-<pre><code class="language-ebnf">systemverilog_preprocessor_file := pp_item*
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: systemverilog_preprocessor_file | prose-read-at: 4dbe515584c2 -->
+<pre><code class="language-ebnf">@profile_alias: { "2017": sv_2017, "ieee1800-2017": sv_2017, "ieee_1800_2017": sv_2017 }
+@profile_alias: { "2023": sv_2023, "ieee1800-2023": sv_2023, "ieee_1800_2023": sv_2023 }
+@profile_alias: { "1364-2005": verilog_2005, "ieee1364-2005": verilog_2005, "ieee_1364_2005": verilog_2005 }
+@default_profile: sv_2017
+@entry: true
+systemverilog_preprocessor_file := pp_item* refused_top_level?
+-&gt; {type: "systemverilog_preprocessor_file", items: $1}
 </code></pre>
-<p><code>systemverilog_preprocessor_file</code> produces a JSON array of zero or more typed <code>pp_item</code> objects.</p>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p><code>systemverilog_preprocessor_file</code> produces the object <code>{type: "systemverilog_preprocessor_file", items}</code>; <code>items</code> is the list of zero or more typed <code>pp_item</code> objects. (<code>refused_top_level?</code> puts nothing in the tree.)</p>
 <h2 id="pp_item-dispatch"><a class="header" href="#pp_item-dispatch">pp_item dispatch</a></h2>
-<p><code>pp_item</code> is the primary top-level dispatcher. It is an 18-branch <code>kind</code>-tagged shape covering every preprocessor line form (10 branches through <code>1.0.7</code>; release <code>1.0.8</code> added the eight kinds of the seven clause-22 directives the grammar had not derived):</p>
-<pre><code class="language-ebnf">pp_item := pp_define              -&gt; {kind: "define",              body: $1}
-         | pp_undef               -&gt; {kind: "undef",               body: $1}
-         | pp_include             -&gt; {kind: "include",             body: $1}
-         | pp_timescale           -&gt; {kind: "timescale",           body: $1}
-         | pp_default_nettype     -&gt; {kind: "default_nettype",     body: $1}
-         | pp_celldefine          -&gt; {kind: "celldefine",          body: $1}
-         | pp_endcelldefine       -&gt; {kind: "endcelldefine",       body: $1}
-         | pp_resetall            -&gt; {kind: "resetall",            body: $1}
-         | pp_undefineall         -&gt; {kind: "undefineall",         body: $1}
-         | pp_unconnected_drive   -&gt; {kind: "unconnected_drive",   body: $1}
-         | pp_nounconnected_drive -&gt; {kind: "nounconnected_drive", body: $1}
-         | pp_pragma              -&gt; {kind: "pragma",              body: $1}
-         | pp_line                -&gt; {kind: "line",                body: $1}
-         | pp_begin_keywords      -&gt; {kind: "begin_keywords",      body: $1}
-         | pp_end_keywords        -&gt; {kind: "end_keywords",        body: $1}
-         | pp_conditional         -&gt; {kind: "conditional",         body: $1}
+<p><code>pp_item</code> is the primary top-level dispatcher. It is an 18-kind <code>kind</code>-tagged shape covering every preprocessor line form (10 kinds through <code>1.0.7</code>; release <code>1.0.8</code> added the eight kinds of the seven clause-22 directives the grammar had not derived). Since <code>1.0.15</code> the sixteen directive kinds are the alternatives of <code>pp_directive</code>, which <code>pp_item</code> enters behind one look-ahead:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_item pp_directive directive_ahead | prose-read-at: adbca619113d -->
+<pre><code class="language-ebnf">pp_item := &amp;directive_ahead pp_directive -&gt; {kind: $2.kind, body: $2.body}
          | pp_non_directive_line  -&gt; {kind: "non_directive_line",  body: $1}
          | pp_blank_line          -&gt; {kind: "blank_line",          body: $1}
+pp_directive := pp_define              -&gt; {kind: "define",              body: $1}
+              | pp_undef               -&gt; {kind: "undef",               body: $1}
+              | pp_include             -&gt; {kind: "include",             body: $1}
+              | pp_timescale           -&gt; {kind: "timescale",           body: $1}
+              | pp_default_nettype     -&gt; {kind: "default_nettype",     body: $1}
+              | pp_celldefine          -&gt; {kind: "celldefine",          body: $1}
+              | pp_endcelldefine       -&gt; {kind: "endcelldefine",       body: $1}
+              | pp_resetall            -&gt; {kind: "resetall",            body: $1}
+              | pp_undefineall         -&gt; {kind: "undefineall",         body: $1}
+              | pp_unconnected_drive   -&gt; {kind: "unconnected_drive",   body: $1}
+              | pp_nounconnected_drive -&gt; {kind: "nounconnected_drive", body: $1}
+              | pp_pragma              -&gt; {kind: "pragma",              body: $1}
+              | pp_line                -&gt; {kind: "line",                body: $1}
+              | pp_begin_keywords      -&gt; {kind: "begin_keywords",      body: $1}
+              | pp_end_keywords        -&gt; {kind: "end_keywords",        body: $1}
+              | pp_conditional         -&gt; {kind: "conditional",         body: $1}
+directive_ahead := /(?:[ \t]+|\/\*([^*]|\*+[^*\/])*\*+\/)*`/
 </code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
 <p>Each branch produces an object with:</p>
 <ul>
 <li><code>kind</code> — one of: <code>"define"</code>, <code>"undef"</code>, <code>"include"</code>, <code>"timescale"</code>, <code>"default_nettype"</code>, <code>"celldefine"</code>, <code>"endcelldefine"</code>, <code>"resetall"</code>, <code>"undefineall"</code>, <code>"unconnected_drive"</code>, <code>"nounconnected_drive"</code>, <code>"pragma"</code>, <code>"line"</code>, <code>"begin_keywords"</code>, <code>"end_keywords"</code>, <code>"conditional"</code>, <code>"non_directive_line"</code>, <code>"blank_line"</code>.</li>

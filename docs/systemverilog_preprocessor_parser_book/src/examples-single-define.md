@@ -211,7 +211,7 @@ The sv_preprocessor family exposes the **generic-by-grammar** host
 surface — there is **no** `parse_systemverilog_preprocessor` convenience
 function (see [Public API Surface](public-api.md)). The stable entry
 point is `parse_grammar_profile_ast_dump_named` (string-name overload,
-grammar `"systemverilog_preprocessor"`, profile `"default"`):
+grammar `"systemverilog_preprocessor"`, profile `"sv_2017"`, the default):
 
 ```rust
 use pgen::embedding_api::{
@@ -230,7 +230,7 @@ fn extract_text(node: &serde_json::Value) -> Option<String> {
 
 let outcome = parse_grammar_profile_ast_dump_named(
     "systemverilog_preprocessor",
-    "default",
+    "sv_2017",
     "`define FOO 1\n",
     &AstDumpOptions { pretty: true, max_ast_bytes: None },
 );

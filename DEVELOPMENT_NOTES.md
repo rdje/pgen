@@ -1,5 +1,12 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-11 — `SV-CORPUS-GRAD.13c.2v.36` (`PGEN-SV-CORPUS-GRAD-0491`): the page a new consumer copies is the page nobody runs
+
+- **A gate that prints OK names what it read.** `svpp-contract-reference: OK` was true of the contract while the book next to it held fourteen drifted quotes. Its verdict line now counts the blocks of both, and its header says which page it does not read and who does.
+- **A quickstart is code.** The book's first example passed a profile the API has refused since `1.0.9`. The book gate replays trees, not calls. Prose that shows a call needs a test that makes the call.
+- **A census that ignores comments in the quote must ignore them in the grammar too.** My first count said 16 differing; two were a trailing comment on the grammar's own line.
+- **When a slice keeps growing, cut it at what is verified.** I corrected the five spellings I had measured and opened a leaf for the pages I had not read, and said on the page itself that it is not read.
+
 ## 2026-11-11 — `SV-CORPUS-GRAD.13c.2v.31` (`PGEN-SV-CORPUS-GRAD-0490`): a quoted rule, and the prose under it
 
 - **Deriving a quote fixes the quote and not the paragraph under it.** The rules of `1.0.11` changed; the quotes were later corrected in two sections and the notes around them still described the old tree. A derived block needs a second mark: which rule text the prose was last read against. Splicing must not move that mark.

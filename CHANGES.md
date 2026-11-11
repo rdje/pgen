@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0491 (leaf SV-CORPUS-GRAD.13c.2v.36 DONE — the svpp book's hand-quoted grammar rules are derived blocks held by SVPP-CONTRACT-REFERENCE, six statements of its rules and envelope pages corrected, and the profile spelling its quickstart showed, which the API refuses, corrected; no grammar, parser or engine byte; .13c.2v.37 opened)
+
+- **What a reader of the svpp book sees now**: every grammar rule on its rules, envelope and example pages is copied from the grammar by a script (fourteen blocks, 62 rules). Fourteen had drifted and one named a rule that no longer exists.
+- **Corrected under them**: `pp_define` has four fields, not three; `` `default_nettype none `` reads `{kind: "identifier", body}` and there is no kind `"none"`; a formal's `default` is the `=` token and the value; the root is an object `{type, items}`, not an array.
+- **The quickstart's call was refused**: it named the profile `"default"`, which is no profile of this family since `1.0.9` (the probe reads `parse_full rejected` under it). Five call examples now read `"sv_2017"`.
+- **What keeps it so**: `SVPP-CONTRACT-REFERENCE` now reads every page of the book but its derived Grammar Reference.
+- **Open, owned**: the book's API pages are not read against the API and nothing runs their calls (`.13c.2v.37`).
+- **Status**: book pages and an operations script; focused checks passing. No family's `claimed_status` changed.
+
 ## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0490 (leaf SV-CORPUS-GRAD.13c.2v.31 DONE — the svpp parser contract shows the grammar through derived blocks and was read again on the shipped parser, six stale sentences of the svpp book corrected, doctrine SVPP-CONTRACT-REFERENCE registered; no grammar, parser or engine byte; .13c.2v.35, .13c.2v.36 and DOCTRINE-GAP-OWNERSHIP.24 opened)
 
 - **What was wrong**: the svpp parser contract quoted 31 grammar rules by hand in its reference chapters and 9 differed from the grammar (11 of 28 one release earlier). Four of its sections described the tree of `1.0.3` to `1.0.10`: `{kind: "none"}` for `` `default_nettype none ``, a flat list of eight default atoms, "schema `3`", "66 annotations on 28 rules". The svpp book told a consumer to pin release `1.0.10` and schema `7`; the parser ships `1.0.16` and schema `8`.
