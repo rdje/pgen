@@ -3,8 +3,8 @@
 A "what does the AST actually look like" walkthrough for the smallest
 sv_preprocessor input that produces a complete typed directive — a single
 `` `define``. Every JSON value shown here is the **real, captured output**
-of `generated/systemverilog_preprocessor_parser.rs` (parser release
-`1.0.3`, AST-dump schema version `3`, 66 return annotations) — not a
+of `generated/systemverilog_preprocessor_parser.rs`, replayed against the
+release probe at every commit that has one — not a
 hypothetical shape — and it is the exact input the AST shape contract
 regression-locks (sample `single_define` in
 `rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json`).
@@ -103,8 +103,9 @@ Downstream code does not call the probe — it calls the public API
 `NamedGrammarAstDumpOutcome` whose `ast_dump` is an `AstDumpPayload`
 (real fields: `dump_json`/`truncated`/`full_bytes`/`emitted_bytes` —
 there is no `root` field). After confirming `truncated == false`,
-`serde_json::from_str(&payload.dump_json)` yields the typed root object
-below — the shape every per-rule chapter in this book describes:
+`serde_json::from_str(&payload.dump_json)` yields the same node the probe
+wrote above, and its `content.Json` is the typed root object below — the
+shape every per-rule chapter in this book describes:
 
 ```json
 {
@@ -213,19 +214,15 @@ function (see [Public API Surface](public-api.md)). The stable entry
 point is `parse_grammar_profile_ast_dump_named` (string-name overload,
 grammar `"systemverilog_preprocessor"`, profile `"sv_2017"`, the default):
 
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: single-define -->
 ```rust
 use pgen::embedding_api::{
     parse_grammar_profile_ast_dump_named, AstDumpOptions, ParseStatus,
 };
 
-/// Walk to the terminal text inside an un-annotated identifier/text
-/// envelope, without assuming a fixed array depth or offset.
-fn extract_text(node: &serde_json::Value) -> Option<String> {
-    match node {
-        serde_json::Value::String(text) => Some(text.clone()),
-        serde_json::Value::Array(items) => items.iter().find_map(extract_text),
-        _ => None,
-    }
+/// The text of a token: a token is the list `[layout, "text"]`.
+fn token_text(token: &serde_json::Value) -> Option<&str> {
+    token.get(1)?.as_str()
 }
 
 let outcome = parse_grammar_profile_ast_dump_named(
@@ -237,7 +234,7 @@ let outcome = parse_grammar_profile_ast_dump_named(
 
 // The AST-dump schema version you integrated against, pinned from the
 // contract (NOT a field of AstDumpPayload):
-const SVPP_AST_SCHEMA_VERSION: u32 = 3;
+const SVPP_AST_SCHEMA_VERSION: u32 = 8;
 
 match outcome.status {
     ParseStatus::Success => {
@@ -245,10 +242,15 @@ match outcome.status {
         assert!(!dump.truncated, "dump_json would hold the truncation envelope");
         let _ = SVPP_AST_SCHEMA_VERSION; // re-check vs the contract on PGEN bumps
 
-        // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes;
-        // parse dump_json to get the typed root object.
-        let root: serde_json::Value =
+        // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes.
+        // dump_json is the parser's node for the entry rule,
+        // {content: {Json: <the tree>}, rule_name, span}: the tree is inside it.
+        let node: serde_json::Value =
             serde_json::from_str(&dump.dump_json).expect("dump_json is valid JSON");
+        assert_eq!(node["rule_name"], "systemverilog_preprocessor_file");
+        assert_eq!(node["span"]["start"], 0);
+        assert_eq!(node["span"]["end"], 14); // the bytes the entry rule read
+        let root = &node["content"]["Json"];
         assert_eq!(root["type"], "systemverilog_preprocessor_file");
 
         let item = &root["items"][0];
@@ -256,9 +258,9 @@ match outcome.status {
 
         let define = &item["body"];
 
-        // `name` is the un-annotated macro_name/identifier envelope:
-        // walk to the terminal rather than indexing a fixed offset.
-        assert_eq!(extract_text(&define["name"]).as_deref(), Some("FOO"));
+        // `name` is a token, [layout, "text"]: the text is its second element.
+        assert_eq!(define["name"][0][0], " ");
+        assert_eq!(token_text(&define["name"]), Some("FOO"));
 
         // Absent optional `macro_formals?` is `[]`, never null/missing.
         assert!(define["formals"].as_array().unwrap().is_empty());
@@ -267,17 +269,18 @@ match outcome.status {
         let fragments = define["body"]["fragments"].as_array().unwrap();
         assert_eq!(fragments.len(), 1);
         assert_eq!(fragments[0]["kind"], "text");
-        // The "text" fragment's body is the list [layout, text].
-        assert_eq!(
-            extract_text(&fragments[0]["body"]).as_deref(),
-            Some("1"),
-        );
+        // A fragment's body is the list [layout, text].
+        assert_eq!(fragments[0]["body"][1], "1");
+
+        // `end` is the string that ends the directive (since 1.0.11).
+        assert_eq!(define["end"], "\n");
     }
     ParseStatus::Failure => {
         eprintln!("parse failed: {:?}", outcome.diagnostic);
     }
 }
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 ## Why this example is the canonical first-test
 

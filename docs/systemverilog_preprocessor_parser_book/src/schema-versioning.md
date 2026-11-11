@@ -68,37 +68,10 @@ This table mirrors the "Schema Versioning" table in `docs/contracts/PGEN_SYSTEMV
 
 ## How to pin to a known shape
 
-1. **Record the parser-release version** your downstream code was written against — `1.0.10` as of this writing. It is recorded in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md` § "Contract Identity".
+1. **Record the parser-release version** your downstream code was written against. The current one is recorded in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md` § "Contract Identity".
 2. **Pin the AST-dump schema version you built against** — currently `8`, from `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md` § "Contract Identity". This is a *compile-time constant in your consumer*, **not** a field of `AstDumpPayload` (that struct exposes only `dump_json`/`truncated`/`full_bytes`/`emitted_bytes`). Check `truncated`, parse `dump_json`, then walk against the schema you pinned; re-validate the pin against the contract whenever you bump PGEN:
 
-   ```rust
-   // Schema version you integrated against, from the contract:
-   const SVPP_AST_SCHEMA_VERSION: u32 = 7;
-
-   let payload = outcome.ast_dump.expect("Success carries an AstDumpPayload");
-   if payload.truncated {
-       return Err("sv_preprocessor AST dump truncated (dump_json holds the diagnostic envelope)".into());
-   }
-   let root: serde_json::Value = serde_json::from_str(&payload.dump_json)?;
-   // SVPP_AST_SCHEMA_VERSION drives which walker you compiled;
-   // re-check the contract's Schema Versioning table on every PGEN bump.
-   // (schema 2 added pp_if_keyword: if_branch.keyword is now
-   // {kind: "ifdef"|"ifndef"}, was the SVPP-0001 malformed object at 1.
-   //  schema 3: pp_define.formals is now a clean macro_formal[] list,
-   //  was the raw {first, rest} envelope at schema 2 — POST-SV-AUDIT.
-   //  schema 4: a condition_atom {kind:"text"} atom's `body` is now a flat
-   //  matched-text string (e.g. " abc"), was the raw [[" "], "abc"] envelope
-   //  at schema 3 — condition_text gained `-> $text`, GRAMMAR-WELLFORMED.H.5.1.3.2.
-   //  schema 5: a parenthesized macro default is one {kind:"paren_group"} atom — SVPP-0004.
-   //  schema 7: elsif {macro, tail, items}; malformed_directive group items; condition objects;
-   //  schema 6: eight new pp_item kinds, a define body continues across `\`-newline,
-   //  string literals and // comments are whole text fragments — SV-CORPUS-GRAD.13c.2v.)
-   match SVPP_AST_SCHEMA_VERSION {
-       6 => walk_schema_v6(&root),
-       7 => walk_schema_v7(&root),
-       other => return Err(format!("unsupported sv_preprocessor schema version: {other}")),
-   }
-   ```
+   The pattern, compiled and run, is the last section of [Walking the AST](walking-the-ast.md#schema-version-aware-walking): the constant, the `truncated` check, and the tree read from `content.Json` of the parsed `dump_json`.
 
 3. **Vendor or pin the generated parser.** The sv_preprocessor parser is on-demand-only (see [Build Recipe](build-recipe.md)); vendor `generated/systemverilog_preprocessor_parser.rs` against the recorded parser-release version, or build it in CI from the pinned `grammars/systemverilog_preprocessor.ebnf`.
 4. **When you bump PGEN**, scan the [Changelog Index](changelog-index.md) for shape-change rows that affect the directives you consume, and re-run your walker's test corpus.

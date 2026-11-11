@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0493 (leaf SV-CORPUS-GRAD.13c.2v.37, second slice — the svpp book's Rust is one test module the family's tests compile and run, its pages derived from it; the first run failed three examples of four, because dump_json parses to the parser's node and not to the tree as the contract and the book said; the walker page rewritten; no grammar or parser byte; .13c.2v.38 opened)
+
+- **What a consumer was told and what is true**: the contract and five pages of the svpp book said the string the API returns parses to the tree's root object. It parses to `{content: {Json: <tree>}, rule_name, span}`. Code written from the book read `Null`.
+- **How it was found**: the book's Rust examples were put in a test module and run for the first time. `1 passed; 3 failed`.
+- **What a reader sees now**: every Rust block on the quickstart, example, walker and schema pages is copied from that module, which the family's tests run on a source holding every item kind. The walker page, which described the tree of several releases ago, is rewritten: eighteen item kinds, three condition forms, grouped defaults, a name read as a token.
+- **Also proven by a run**: the profile spelling `"default"` is refused; the helper the book showed returned the white space before a name.
+- **What keeps it so**: check I of `SVPP-CONTRACT-REFERENCE` (no hand-typed Rust on those pages; the pinned schema is the contract's), and the family's tests.
+- **Open, owned**: the main SystemVerilog parser book makes the same statement about `dump_json` (`.13c.2v.38`).
+- **Status**: a test module, documents, book pages and an operations script; focused checks passing. No family's `claimed_status` changed.
+
 ## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0492 (leaf SV-CORPUS-GRAD.13c.2v.37, first slice — the svpp book's example trees are replayed on the release probe by check H of SVPP-CONTRACT-REFERENCE; the Json Carrier page, which showed a tree the parser stopped building at 1.0.11, corrected; no grammar, parser or engine byte)
 
 - **What was wrong**: the Json Carrier page showed, as "the real captured output", a `define` without its `end` field, and said three item kinds carry no body. Both stopped being true at `1.0.11`.

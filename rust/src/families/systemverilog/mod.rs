@@ -41,6 +41,10 @@ pub mod keyword_versions;
 pub mod preprocessing_service;
 pub mod preprocessor;
 pub mod standard_citations;
+/// The Rust the svpp parser book shows, compiled and run: the book's blocks are derived from this file
+/// (`SV-CORPUS-GRAD.13c.2v.37`, doctrine `SVPP-CONTRACT-REFERENCE`).
+#[cfg(all(test, feature = "generated_parsers", has_generated_systemverilog_preprocessor_parser))]
+mod svpp_book_calls;
 
 use preprocessor::{
     ConditionalExprPolicy, ConditionalSymbolPolicy, Expander, IncludePathPolicy, MacroRedefinitionPolicy,

@@ -29,6 +29,7 @@ cargo build --release --features generated_parsers
 
 The sv_preprocessor family does not yet expose a per-grammar convenience entry point in `pgen::embedding_api`. The stable host surface during this release is the generic-by-grammar `parse_grammar_profile_named` path.
 
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: quickstart-parse -->
 ```rust
 use pgen::embedding_api::{parse_grammar_profile_named, ParseStatus};
 
@@ -48,6 +49,7 @@ match outcome.status {
     }
 }
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 ## 4. Walk the pp_item dispatch
 

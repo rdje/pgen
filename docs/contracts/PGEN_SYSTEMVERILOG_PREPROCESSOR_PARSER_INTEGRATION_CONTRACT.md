@@ -632,7 +632,7 @@ string plus truncation metadata, with exactly four fields:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `dump_json` | string | The canonical (key-sorted) JSON encoding of the typed systemverilog_preprocessor AST. Parse this string to obtain the `systemverilog_preprocessor_file` root object described below. |
+| `dump_json` | string | The canonical (key-sorted) JSON encoding of the parser's node for the entry rule: `{content: {Json: <tree>}, rule_name, span}`. Parse the string; the `systemverilog_preprocessor_file` root object described below is its `content.Json`, `rule_name` names the entry rule and `span` is the byte range it read. Through `1.0.16` this row said the string parses to the root object itself. It does not: run as written, the book's examples read `Null` at the top-level `type` (`SV-CORPUS-GRAD.13c.2v.37`). |
 | `truncated` | bool | `false` for a complete dump; `true` when `max_ast_bytes` was exceeded and `dump_json` instead carries the truncation diagnostic envelope. |
 | `full_bytes` | int | Byte length of the full encoded AST payload (before any truncation). |
 | `emitted_bytes` | int | Byte length actually placed in `dump_json`. Equals `full_bytes` when not truncated. |
@@ -658,16 +658,17 @@ instead.
 > of [Contract Identity](#contract-identity), tracked in
 > [Schema Versioning](#schema-versioning), the grammar family is the fixed
 > `systemverilog_preprocessor` label, and the profile is the one the caller
-> names (unnamed, the grammar's default, `sv_2017`). The "root" is the parsed
-> `systemverilog_preprocessor_file` object documented next. This contract
+> names (unnamed, the grammar's default, `sv_2017`). The "root" is the
+> `systemverilog_preprocessor_file` object documented next, found at
+> `content.Json` of the parsed `dump_json`. This contract
 > documents the surface as it exists in `rust/src/embedding_api.rs`, not
 > an idealized envelope. Where this prose and the inventory disagree, the
 > inventory wins.
 
 ### The `systemverilog_preprocessor_file` root
 
-The parsed `dump_json` is, for a successful systemverilog_preprocessor
-parse, a single typed root object:
+The tree inside the parsed `dump_json`, its `content.Json`, is for a successful
+systemverilog_preprocessor parse a single typed root object:
 
 <!-- BEGIN DERIVED svpp_contract_reference.py rules: systemverilog_preprocessor_file | prose-read-at: 4dbe515584c2 -->
 ```ebnf
@@ -1385,11 +1386,11 @@ those of `1.0.3`.
   [The `AstDumpPayload` envelope](#the-astdumppayload-envelope) for the
   precise accuracy note.
 - **`dump_json`** — the `AstDumpPayload` field holding the canonical
-  (key-sorted) JSON encoding of the typed systemverilog_preprocessor
-  AST. Parse this string to obtain the
-  `systemverilog_preprocessor_file` root object. When `truncated` is
-  `true` this string is replaced by the truncation diagnostic envelope,
-  not the AST.
+  (key-sorted) JSON encoding of the parser's node for the entry rule,
+  `{content: {Json: <tree>}, rule_name, span}`. Parse the string; the
+  `systemverilog_preprocessor_file` root object is its `content.Json`.
+  When `truncated` is `true` this string is replaced by the truncation
+  diagnostic envelope, not the AST.
 - **Truncation diagnostic envelope** — the deterministic JSON object
   that replaces the AST in `dump_json` when `max_ast_bytes` is exceeded.
   It carries `pgen_dump_contract_version` (currently `1`), `kind:

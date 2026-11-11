@@ -14,6 +14,9 @@ WHAT THIS PROVES. The svpp parser contract and the svpp book say what the gramma
      as does the contract's sentence on the reproducer bank, and each registered sentence still exists (a site that is
      gone fails, so the list cannot rot in silence);
   G  the contract's Known Gaps says "None" only while the bug ledger holds no open SVPP row, and names every open one;
+  I  every Rust block of the book's quickstart, example and walker pages is DERIVED from one test module,
+     rust/src/families/systemverilog/svpp_book_calls.rs, which the family's tests compile and run; no hand-typed Rust
+     stands on those pages, and the schema the examples pin is the contract's;
   H  every tree an example page of the svpp book shows is in what the release probe dumps for that page's own input
      (SV-CORPUS-GRAD.13c.2v.37). Where the release probe is absent (a hosted CI checkout builds nothing) H judges
      nothing and the verdict says NOT EVALUATED; PGEN_RELEASE_PROBE overrides the probe's path.
@@ -48,10 +51,15 @@ GRAMMAR = "grammars/systemverilog_preprocessor.ebnf"
 MANIFEST = "rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json"
 LEDGER = "docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md"
 BANK = "docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/bank/MANIFEST.tsv"
+SNIPPETS = "rust/src/families/systemverilog/svpp_book_calls.rs"  # the book's Rust, compiled and run by the family's tests
+# the pages whose every rust block must be a derived snippet of that file
+RUST_PAGES = ("quickstart.md", "examples-single-define.md", "examples-conditional.md", "walking-the-ast.md", "schema-versioning.md")
+SNIPPET_MARK = re.compile(r"^(\s*)// BOOK-SNIPPET-(BEGIN|END) (\S+)\s*$")
+SCHEMA_CONST = re.compile(r"const SVPP_AST_SCHEMA_VERSION: u32 = (\d+);")
 BOOK = "docs/systemverilog_preprocessor_parser_book/src"
 DERIVED_PAGE = "grammar-reference.md"  # derived whole by scripts/report_grammar_reference.sh, held by PARSER-BOOK-LOCKSTEP
 
-BEGIN = re.compile(r"^<!-- BEGIN DERIVED svpp_contract_reference\.py (rules|totals)(?:: ([A-Za-z_0-9 ]+?))?"
+BEGIN = re.compile(r"^<!-- BEGIN DERIVED svpp_contract_reference\.py (rules|totals|snippet)(?:: ([A-Za-z_0-9 -]+?))?"
                    r"(?: \| prose-read-at: ([0-9a-f]{12}|unread))? -->$")
 END = "<!-- END DERIVED svpp_contract_reference.py -->"
 PAST = re.compile(r"Release \d|Resolved Defects|AST-Shape Corrections")
@@ -145,6 +153,27 @@ def render_totals(inv):
             f"`generated/systemverilog_preprocessor_return_annotations.json`, which the AST-shape contract gate holds equal to it.")
 
 
+def snippet_regions(source):
+    """name -> the lines between its BEGIN and END marks, dedented by the BEGIN mark's indentation."""
+    regions, name, indent, body = {}, None, "", []
+    for number, line in enumerate(source.split("\n"), 1):
+        m = SNIPPET_MARK.match(line)
+        if m and m.group(2) == "BEGIN":
+            if name is not None or m.group(3) in regions:
+                raise SystemExit(f"svpp-contract-reference: REFUSED - {SNIPPETS}:{number}: a snippet opened twice or inside another")
+            name, indent, body = m.group(3), m.group(1), []
+        elif m:
+            if name != m.group(3):
+                raise SystemExit(f"svpp-contract-reference: REFUSED - {SNIPPETS}:{number}: END {m.group(3)} closes nothing")
+            regions[name] = "\n".join(body)
+            name = None
+        elif name is not None:
+            body.append(line[len(indent):] if line.startswith(indent) else line.lstrip())
+    if name is not None:
+        raise SystemExit(f"svpp-contract-reference: REFUSED - {SNIPPETS}: snippet {name} is never closed")
+    return regions
+
+
 def blocks(contract_text):
     """(begin line index, end line index, kind, names, stamp, h2, heading) for every derived block; raises on a bad marker."""
     lines = contract_text.split("\n")
@@ -169,8 +198,14 @@ def blocks(contract_text):
     return lines, out
 
 
-def want_body(kind, names, rules, inv):
-    return render_rules(rules, names) if kind == "rules" else render_totals(inv)
+def want_body(kind, names, rules, inv, snippets=None):
+    if kind == "rules":
+        return render_rules(rules, names)
+    if kind == "snippet":
+        if len(names) != 1 or names[0] not in (snippets or {}):
+            raise KeyError(f"snippet {' '.join(names)} (no such region in {SNIPPETS})")
+        return "```rust\n" + snippets[names[0]] + "\n```"
+    return render_totals(inv)
 
 
 def printf_bytes(payload):
@@ -267,7 +302,7 @@ def check_examples(pages, probe):
     return fails, held, True
 
 
-def check_document(label, text, rules, inv, past):
+def check_document(label, text, rules, inv, past, snippets=None, rust_derived=False):
     """B, C and E for one document. `past` is the pattern of a heading under which a hand-typed rule is history, or None."""
     fails = []
     lines, found = blocks(text)
@@ -277,12 +312,12 @@ def check_document(label, text, rules, inv, past):
         covered.update(range(begin, end + 1))
         where = f"{label}, `{heading}`"
         try:
-            want = want_body(kind, names, rules, inv)
+            want = want_body(kind, names, rules, inv, snippets)
         except KeyError as gone:
-            fails.append(f"B  {where}: the block names a rule the grammar no longer defines: {gone.args[0]}")
+            fails.append(f"B  {where}: the block names what no longer exists: {gone.args[0]}")
             continue
         if "\n".join(lines[begin + 1:end]) != want:
-            fails.append(f"B  {where}: the derived {kind} block is not what the grammar says now ({' '.join(names) or 'totals'}); "
+            fails.append(f"B  {where}: the derived {kind} block is not what its source holds now ({' '.join(names) or 'totals'}); "
                          f"run `python3 scripts/svpp_contract_reference.py splice`")
         if kind == "rules":
             rule_blocks += 1
@@ -291,12 +326,15 @@ def check_document(label, text, rules, inv, past):
                 fails.append(f"C  {where}: the prose under this block was read against other rule text (prose-read-at "
                              f"{stamp or 'absent'}, the rules are now {now}); read the section against the block, correct it, "
                              f"then `python3 scripts/svpp_contract_reference.py restamp`")
-    h2, inside, hand, cited = "", False, [], []
+    h2, inside, hand, cited, typed, fenced = "", False, [], [], [], False
     for i, line in enumerate(lines):
         if line.startswith("## "):
             h2 = line[3:]
         current = not (past and past.search(h2))
         if line.startswith("```"):
+            if rust_derived and not fenced and line.startswith("```rust") and i not in covered:
+                typed.append(str(i + 1))
+            fenced = not fenced
             inside = (not inside) and line.startswith("```ebnf")
             continue
         if inside and current and i not in covered and HEAD.match(line):
@@ -308,10 +346,13 @@ def check_document(label, text, rules, inv, past):
                      f"show a rule through a derived block")
     if cited:
         fails.append(f"E  {label} cites the grammar by line number, at line {', '.join(cited[:8])}: name the rule")
+    if typed:
+        fails.append(f"B  {label}: {len(typed)} hand-typed rust block(s), at line {', '.join(typed[:6])}: this page's Rust is "
+                     f"derived from {SNIPPETS}, where the family's tests run it")
     return fails, len(found), rule_blocks
 
 
-def check(contract_text, grammar_text, manifest_text, ledger_text, pages, bank_text=None, probe=None):
+def check(contract_text, grammar_text, manifest_text, ledger_text, pages, bank_text=None, probe=None, snippets_text=None):
     """Returns (failure lines, facts for the verdict)."""
     fails = []
     rules, _ = grammar_rules(grammar_text)
@@ -326,9 +367,11 @@ def check(contract_text, grammar_text, manifest_text, ledger_text, pages, bank_t
 
     # B, C, E - derived blocks, in the contract and in every page of the book but its own derived Grammar Reference
     n_blocks = rule_blocks = 0
+    snippets = snippet_regions(snippets_text) if snippets_text is not None else None
     for label, text, past in [("the contract", contract_text, PAST)] + [
             (page, body, None) for page, body in sorted(pages.items()) if page != DERIVED_PAGE]:
-        doc_fails, doc_blocks, doc_rule_blocks = check_document(label, text, rules, inv, past)
+        doc_fails, doc_blocks, doc_rule_blocks = check_document(label, text, rules, inv, past, snippets,
+                                                                snippets is not None and label in RUST_PAGES)
         fails.extend(doc_fails)
         n_blocks += doc_blocks
         rule_blocks += doc_rule_blocks
@@ -363,6 +406,14 @@ def check(contract_text, grammar_text, manifest_text, ledger_text, pages, bank_t
         if got != want:
             fails.append(f"F  {page}: a sentence names {', '.join(f'{k} {g}' for k, g in zip(keys, got))}; "
                          f"the real {'values are' if len(keys) > 1 else 'value is'} {', '.join(want)}")
+    if snippets_text is not None:
+        pinned = SCHEMA_CONST.findall(snippets_text)
+        if not pinned:
+            fails.append(f"F  {SNIPPETS}: no SVPP_AST_SCHEMA_VERSION constant is found: re-point the site")
+        elif set(pinned) != {values["schema"]}:
+            fails.append(f"F  {SNIPPETS}: the examples pin schema {', '.join(sorted(set(pinned)))}; the contract's schema is {values['schema']}")
+        else:
+            sites += 1
     for page, text in sorted(pages.items()):
         for stale in sorted({r for r in ANY_RELEASE.findall(text) if r != values["release"]}):
             fails.append(f"F  {page}: \"currently `{stale}`\", and the contract's release is `{values['release']}`")
@@ -404,16 +455,17 @@ def check(contract_text, grammar_text, manifest_text, ledger_text, pages, bank_t
 
 def load():
     pages = {name: read(os.path.join(BOOK, name)) for name in sorted(os.listdir(os.path.join(ROOT, BOOK))) if name.endswith(".md")}
-    return read(CONTRACT), read(GRAMMAR), read(MANIFEST), read(LEDGER), pages, read(BANK)
+    return read(CONTRACT), read(GRAMMAR), read(MANIFEST), read(LEDGER), pages, read(BANK), read(SNIPPETS)
 
 
-def rewrite(contract_text, grammar_text, manifest_text, bodies, stamps):
+def rewrite(contract_text, grammar_text, manifest_text, bodies, stamps, snippets_text=None):
     rules, _ = grammar_rules(grammar_text)
     inv = inventory(manifest_text)
     lines, found = blocks(contract_text)
+    snippets = snippet_regions(snippets_text) if snippets_text is not None else None
     changed = 0
     for begin, end, kind, names, stamp, _h2, heading in reversed(found):
-        want = want_body(kind, names, rules, inv)
+        want = want_body(kind, names, rules, inv, snippets)
         if bodies and "\n".join(lines[begin + 1:end]) != want:
             lines[begin + 1:end] = want.split("\n")
             changed += 1
@@ -524,6 +576,26 @@ def self_test():
     finally:
         shutil.rmtree(work, ignore_errors=True)
     cases += 5
+    source = ("mod x {\n    // BOOK-SNIPPET-BEGIN one\n    let a = 1;\n        let b = 2;\n    // BOOK-SNIPPET-END one\n"
+              "    const SVPP_AST_SCHEMA_VERSION: u32 = 3;\n}\n")
+    assert snippet_regions(source) == {"one": "let a = 1;\n    let b = 2;"}
+    rusty = dict(pages)
+    rusty["quickstart.md"] += "\n<!-- BEGIN DERIVED svpp_contract_reference.py snippet: one -->\n" + END + "\n"
+    rusty["quickstart.md"], _, _ = rewrite(rusty["quickstart.md"], grammar, manifest, True, True, source)
+    assert "```rust\nlet a = 1;\n    let b = 2;\n```" in rusty["quickstart.md"]
+    fails, facts = check(good, grammar, manifest, ledger, rusty, snippets_text=source)
+    assert not fails and facts["blocks"] == 3, (fails, facts)
+    fails, _ = check(good, grammar, manifest, ledger, rusty, snippets_text=source.replace("let a = 1;", "let a = 9;"))
+    assert [f[0] for f in fails] == ["B"] and "derived snippet block" in fails[0], fails
+    fails, _ = check(good, grammar, manifest, ledger, dict(rusty, **{"quickstart.md": rusty["quickstart.md"] + "\n```rust\nlet typed = 0;\n```\n"}),
+                     snippets_text=source)
+    assert [f[0] for f in fails] == ["B"] and "hand-typed rust block" in fails[0], fails
+    fails, _ = check(good, grammar, manifest, ledger, rusty, snippets_text=source.replace("u32 = 3;", "u32 = 2;"))
+    assert [f[0] for f in fails] == ["F"] and "pin schema 2" in fails[0], fails
+    fails, _ = check(good, grammar, manifest, ledger, dict(pages, **{"quickstart.md": pages["quickstart.md"]
+                     + "\n<!-- BEGIN DERIVED svpp_contract_reference.py snippet: nosuch -->\n" + END + "\n"}), snippets_text=source)
+    assert [f[0] for f in fails] == ["B"] and "names what no longer exists" in fails[0], fails
+    cases += 6
     bank = "# header\na.sv\tACCEPT\tc\tl\t\nb.sv\tREJECT\tc\tl\tsv_2023\n"
     said = good.replace("prose\n", "prose: the reproducer bank (2 cases, ACCEPT and REJECT, each with its clause and, for 1, the profile it is read under)\n")
     fails, _ = check(said, grammar, manifest, ledger, pages, bank)
@@ -548,12 +620,12 @@ def main(argv):
             print(f"svpp-contract-reference: REFUSED - the grammar defines no rule named: {gone.args[0]}")
             return 2
         return 0
-    contract, grammar, manifest, ledger, pages, bank = load()
+    contract, grammar, manifest, ledger, pages, bank, snippets_text = load()
     if argv[:1] in (["splice"], ["restamp"]):
         changed = total = 0
         for path, body in [(CONTRACT, contract)] + [(os.path.join(BOOK, page), text) for page, text in sorted(pages.items())
                                                     if page != DERIVED_PAGE]:
-            text, doc_changed, doc_total = rewrite(body, grammar, manifest, argv[0] == "splice", argv[0] == "restamp")
+            text, doc_changed, doc_total = rewrite(body, grammar, manifest, argv[0] == "splice", argv[0] == "restamp", snippets_text)
             if doc_changed:
                 with open(os.path.join(ROOT, path), "w", encoding="utf-8") as handle:
                     handle.write(text)
@@ -566,7 +638,7 @@ def main(argv):
         return 2
     live = os.path.join(ROOT, "generated/systemverilog_preprocessor_return_annotations.json")
     probe = os.environ.get("PGEN_RELEASE_PROBE") or os.path.join(ROOT, PROBE)
-    fails, facts = check(contract, grammar, manifest, ledger, pages, bank, probe)
+    fails, facts = check(contract, grammar, manifest, ledger, pages, bank, probe, snippets_text)
     if os.path.exists(live):
         key = lambda r: (r["rule"], r["branch_index"], r["annotation_type"], r["normalized_text"])
         with open(live, encoding="utf-8") as handle:

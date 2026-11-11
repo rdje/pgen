@@ -1,5 +1,12 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-11 — `SV-CORPUS-GRAD.13c.2v.37`, second slice (`PGEN-SV-CORPUS-GRAD-0493`): run the example before believing the page
+
+- **The first run of the book's code found what three readings had not.** I had read the envelope section of the contract twice that day and corrected other things in it. The sentence "parse this string to obtain the root object" survived both readings because nothing I was checking contradicted it. One `cargo test` did, in 121 seconds.
+- **Documentation code belongs in a test file, and the page derives from it.** The reverse direction, a gate that extracts code from the page, would have needed a harness per page. A marked region in one module needs none, and the paths stay a consumer's with `use crate as pgen;`.
+- **A walker in a book should carry the assertion that it is complete.** The dispatcher's last arm records an unknown kind, and the test asserts the record is empty on a source holding every kind. The next kind the grammar adds fails that test before it reaches a consumer.
+- **A defect found in one book is a census question for the others.** Four other parser books make the same statement; I counted them, read one, and wrote down which.
+
 ## 2026-11-11 — `SV-CORPUS-GRAD.13c.2v.37`, first slice (`PGEN-SV-CORPUS-GRAD-0492`): "the real captured output" has a date
 
 - **Measure the population before building the gate.** Fifteen trees on five pages; a forty-line throwaway script found the one stale tree and showed the other fourteen were right, so the gate could be a containment check with no markers on the pages.

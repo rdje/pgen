@@ -14,7 +14,7 @@ is a **canonical-JSON payload string plus truncation metadata** — it has
 
 ```rust
 pub struct AstDumpPayload {
-    pub dump_json: String,    // canonical (key-sorted) JSON encoding of the typed AST
+    pub dump_json: String,    // canonical (key-sorted) JSON: the parser's node for the entry rule
     pub truncated: bool,      // true if max_ast_bytes was exceeded
     pub full_bytes: usize,    // byte length of the full encoded AST (pre-truncation)
     pub emitted_bytes: usize, // byte length actually placed in dump_json
@@ -22,13 +22,25 @@ pub struct AstDumpPayload {
 ```
 
 `dump_json` is a **JSON string you must parse** (e.g.
-`serde_json::from_str`) to obtain the `systemverilog_preprocessor_file`
-**root object** that this book's per-rule chapters describe. There is no
+`serde_json::from_str`). What it parses to is the parser's node for the
+entry rule, not the tree itself:
+
+```json
+{ "content": { "Json": { "type": "systemverilog_preprocessor_file", "items": [ ] } },
+  "rule_name": "systemverilog_preprocessor_file",
+  "span": { "start": 0, "end": 14 } }
+```
+
+The `systemverilog_preprocessor_file` **root object** that this book's
+per-rule chapters describe is `content.Json`; `rule_name` names the entry
+rule and `span` is the byte range it read. (Through `1.0.16` this page
+said the string parses to the root object itself. Run as written, the
+book's examples then read `Null` at the top-level `type`; they are now
+compiled and run, see [Walking the AST](walking-the-ast.md).) There is no
 `root` / `schema_version` / `grammar` / `profile` field on
-`AstDumpPayload` itself: the AST-dump schema version is the `2` tracked
-in [Schema Versioning](schema-versioning.md) (pinned from the contract,
-**not** a payload field); the grammar/profile are fixed
-(`systemverilog_preprocessor` / `default`).
+`AstDumpPayload` itself: the AST-dump schema version is pinned from the
+contract ([Schema Versioning](schema-versioning.md)), and the grammar and
+the profile are the ones the caller named.
 
 When `truncated` is `true`, `dump_json` is **not** the AST — it is a
 deterministic truncation diagnostic envelope carrying
@@ -45,7 +57,7 @@ too small to fit even the diagnostic envelope, the API returns
 ("AST Envelope and pp_item Dispatch") is the authoritative restatement
 of this for consumers.
 
-The parsed `dump_json` is what this book's per-rule chapters describe.
+The `content.Json` of the parsed `dump_json` is what this book's per-rule chapters describe.
 
 ## The root rule
 
@@ -101,33 +113,63 @@ Each branch produces an object with:
 
 A typical consumer dispatch:
 
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-dispatch -->
 ```rust
-fn handle_pp_item(node: &serde_json::Value) {
-    let kind = node.get("kind").and_then(|v| v.as_str()).unwrap_or("");
-    let body = node.get("body");
-    match kind {
-        "define"             => handle_define(body),
-        "undef"              => handle_undef(body),
-        "include"            => handle_include(body),
-        "timescale"          => handle_timescale(body),
-        "default_nettype"    => handle_default_nettype(body),
-        "celldefine"         => set_celldefine_state(true),
-        "endcelldefine"      => set_celldefine_state(false),
-        "resetall"           => reset_directive_state(),            // §22.3
-        "undefineall"        => clear_macro_table(),                // §22.5.3
-        "unconnected_drive"  => handle_unconnected_drive(body),     // body.drive.kind: "pull0" | "pull1"
-        "nounconnected_drive" => clear_unconnected_drive(),
-        "pragma"             => handle_pragma(body),                // name + expressions (Syntax 22-8)
-        "line"               => handle_line(body),                  // number, filename, level
-        "begin_keywords"     => push_keyword_version(body),         // body.version: "\"1800-2017\"" …
-        "end_keywords"       => pop_keyword_version(),
-        "conditional"        => handle_conditional(body),
-        "non_directive_line" => handle_non_directive(body),
-        "blank_line"         => {/* nothing */}
-        _                    => unreachable!("unknown pp_item kind: {}", kind),
+/// What this example collects while it walks.
+#[derive(Debug, Default)]
+struct Seen {
+    defines: Vec<String>,
+    includes: Vec<String>,
+    conditions: Vec<String>,
+    unknown_kinds: Vec<String>,
+}
+
+fn walk_file(root: &serde_json::Value, seen: &mut Seen) {
+    // The root is the only object tagged with `type`.
+    assert_eq!(root["type"], "systemverilog_preprocessor_file");
+    walk_items(&root["items"], seen);
+}
+
+fn walk_items(items: &serde_json::Value, seen: &mut Seen) {
+    for item in items.as_array().into_iter().flatten() {
+        walk_item(item, seen);
+    }
+}
+
+fn walk_item(item: &serde_json::Value, seen: &mut Seen) {
+    let body = &item["body"]; // every kind carries one since release 1.0.11
+    match item["kind"].as_str().unwrap_or("") {
+        "define" => seen.defines.push(define_summary(body)),
+        "include" => seen.includes.push(include_target(&body["path"])),
+        "conditional" => walk_conditional(body, seen),
+        // {name, comment}
+        "undef" => {}
+        // {unit, precision, comment}, or {macro, comment}
+        "timescale" => {}
+        // {nettype, comment}
+        "default_nettype" => {}
+        // {comment}
+        "celldefine" | "endcelldefine" | "resetall" | "undefineall" | "nounconnected_drive" | "end_keywords" => {}
+        // {drive, comment}
+        "unconnected_drive" => {}
+        // {name, expressions, comment}
+        "pragma" => {}
+        // {number, filename, level}
+        "line" => {}
+        // {version, comment}
+        "begin_keywords" => {}
+        // {text, end}: a line that is not a directive
+        "non_directive_line" => {}
+        // {kind: "blank", text}
+        "blank_line" => {}
+        // {text, end}: inside a conditional group only, a line that does not parse, kept whole
+        "malformed_directive" => {}
+        // A kind a later release adds: note it and go on.
+        other => seen.unknown_kinds.push(other.to_string()),
     }
 }
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 The catch-all arm is exactly where a walker written against schema `5` meets release `1.0.8`: the eight clause-22
 kinds are new values of `kind`, so a walker that treats an unknown kind as unreachable must be updated before it
@@ -157,28 +199,26 @@ Per-rule, the AST dump produces JSON in one of two shapes:
 
 The typed surface covers all load-bearing dispatchers. Identifier-leaf and whitespace-leaf rules remain envelope-shaped strings.
 
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-generic -->
 ```rust
-fn walk(node: &serde_json::Value) {
+/// Every `kind` in a tree, in document order: the generic walk.
+/// An object is a typed shape, an array is a list or a token, a string is text.
+fn kinds(node: &serde_json::Value, out: &mut Vec<String>) {
     match node {
-        serde_json::Value::Object(obj) => {
-            // Typed shape — dispatch on `kind` (or `type` at envelope root).
-        }
-        serde_json::Value::Array(items) => {
-            // Recursive-envelope shape — walk children.
-            for item in items {
-                walk(item);
+        serde_json::Value::Object(fields) => {
+            if let Some(kind) = fields.get("kind").and_then(|kind| kind.as_str()) {
+                out.push(kind.to_string());
+            }
+            for value in fields.values() {
+                kinds(value, out);
             }
         }
-        serde_json::Value::String(text) => {
-            // Terminal text — no children.
-        }
-        _ => {
-            // Bool / Number / Null — produced by typed annotations using
-            // `BooleanLiteral` / `NumberLiteral` / `NullLiteral`.
-        }
+        serde_json::Value::Array(items) => items.iter().for_each(|item| kinds(item, out)),
+        _ => {} // a string is text; nothing else needs a visit
     }
 }
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 See [Walking the AST](walking-the-ast.md) for the full walker pattern.
 

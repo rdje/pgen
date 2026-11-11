@@ -3,8 +3,8 @@
 The companion to [Single Define](examples-single-define.md): this one
 walks the **recursive conditional-compilation tree** — the one place the
 sv_preprocessor AST nests. Every JSON value here is the **real, captured
-output** of `generated/systemverilog_preprocessor_parser.rs` (parser
-release `1.0.3`, AST-dump schema version `3`, 66 return annotations) and
+output** of `generated/systemverilog_preprocessor_parser.rs`, replayed against
+the release probe at every commit that has one, and
 is the regression-locked `conditional` sample in
 `rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json`.
 Nothing here is idealized.
@@ -173,8 +173,9 @@ which hands back a `NamedGrammarAstDumpOutcome` whose `ast_dump` is an
 `AstDumpPayload` (real fields:
 `dump_json`/`truncated`/`full_bytes`/`emitted_bytes` — there is no
 `root` field). After confirming `truncated == false`,
-`serde_json::from_str(&payload.dump_json)` yields the typed root object
-below, which is byte-identical to `content.Json` above (no abridgement;
+`serde_json::from_str(&payload.dump_json)` yields the same node the probe
+wrote above; its `content.Json` is the typed root object
+below, byte-identical to `content.Json` above (no abridgement;
 the fixed `keyword: {"kind": "ifdef"}` shape included):
 
 ```json
@@ -407,24 +408,15 @@ function (see [Public API Surface](public-api.md)). The stable entry
 point is `parse_grammar_profile_ast_dump_named` (string-name overload,
 grammar `"systemverilog_preprocessor"`, profile `"sv_2017"`, the default):
 
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: conditional -->
 ```rust
 use pgen::embedding_api::{
     parse_grammar_profile_ast_dump_named, AstDumpOptions, ParseStatus,
 };
 
-/// Walk to the terminal text inside an un-annotated identifier/text
-/// envelope, skipping empty-array placeholders. (The defensive
-/// `<invalid_sequence_access>` skip arm is kept so the helper stays
-/// correct against any pre-`1.0.2` schema-`1` dump a consumer might
-/// still have vendored; the `1.0.2` parser never emits that sentinel.)
-fn extract_text(node: &serde_json::Value) -> Option<String> {
-    match node {
-        serde_json::Value::String(s) if s == "<invalid_sequence_access>" => None,
-        serde_json::Value::String(s) => Some(s.clone()),
-        serde_json::Value::Array(items) => items.iter().find_map(extract_text),
-        serde_json::Value::Object(map) => map.values().find_map(extract_text),
-        _ => None,
-    }
+/// The text of a token: a token is the list `[layout, "text"]`.
+fn token_text(token: &serde_json::Value) -> Option<&str> {
+    token.get(1)?.as_str()
 }
 
 let outcome = parse_grammar_profile_ast_dump_named(
@@ -436,7 +428,7 @@ let outcome = parse_grammar_profile_ast_dump_named(
 
 // The AST-dump schema version you integrated against, pinned from the
 // contract (NOT a field of AstDumpPayload):
-const SVPP_AST_SCHEMA_VERSION: u32 = 3;
+const SVPP_AST_SCHEMA_VERSION: u32 = 8;
 
 match outcome.status {
     ParseStatus::Success => {
@@ -444,33 +436,31 @@ match outcome.status {
         assert!(!dump.truncated, "dump_json would hold the truncation envelope");
         let _ = SVPP_AST_SCHEMA_VERSION; // re-check vs the contract on PGEN bumps
 
-        // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes;
-        // parse dump_json to get the typed root object.
-        let root: serde_json::Value =
+        // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes.
+        // dump_json is the parser's node for the entry rule,
+        // {content: {Json: <the tree>}, rule_name, span}: the tree is inside it.
+        let node: serde_json::Value =
             serde_json::from_str(&dump.dump_json).expect("dump_json is valid JSON");
+        assert_eq!(node["rule_name"], "systemverilog_preprocessor_file");
+        let root = &node["content"]["Json"];
         assert_eq!(root["type"], "systemverilog_preprocessor_file");
 
         let cond = &root["items"][0];
         assert_eq!(cond["kind"], "conditional");
         let body = &cond["body"];
 
-        // --- if_branch ---
+        // --- if_branch: {keyword, macro, tail, items} ---
         let ifb = &body["if_branch"];
-        // `keyword` is the typed pp_if_keyword polarity object as of the
-        // 1.0.2 SVPP-0001 fix: read the `ifdef`/`ifndef` polarity
-        // directly from keyword.kind (was the malformed
-        // <invalid_sequence_access> object at 1.0.1 / schema 1).
+        // `keyword` is the polarity object: read `ifdef` / `ifndef`
+        // from keyword.kind.
         assert_eq!(ifb["keyword"]["kind"], "ifdef");
-        // The guard macro is the outer field.
-        assert_eq!(extract_text(&ifb["macro"]).as_deref(), Some("X"));
+        // The condition is the `macro` field; for a plain name it is a token.
+        assert_eq!(token_text(&ifb["macro"]), Some("X"));
         assert!(ifb["tail"].as_array().unwrap().is_empty());
         let if_items = ifb["items"].as_array().unwrap();
         assert_eq!(if_items.len(), 1);
         assert_eq!(if_items[0]["kind"], "define");
-        assert_eq!(
-            extract_text(&if_items[0]["body"]["name"]).as_deref(),
-            Some("A"),
-        );
+        assert_eq!(token_text(&if_items[0]["body"]["name"]), Some("A"));
 
         // --- elsif_branches: [] (no `elsif) ---
         assert!(body["elsif_branches"].as_array().unwrap().is_empty());
@@ -481,28 +471,23 @@ match outcome.status {
         let else_items = elseb["items"].as_array().unwrap();
         assert_eq!(else_items.len(), 1);
         assert_eq!(else_items[0]["kind"], "define");
-        assert_eq!(
-            extract_text(&else_items[0]["body"]["name"]).as_deref(),
-            Some("B"),
-        );
+        assert_eq!(token_text(&else_items[0]["body"]["name"]), Some("B"));
     }
     ParseStatus::Failure => {
         eprintln!("parse failed: {:?}", outcome.diagnostic);
     }
 }
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 The `keyword` polarity is read directly from the typed
 `if_branch.keyword.kind` discriminator (`"ifdef"` / `"ifndef"`) — no
 text-walk is needed for it any more, as of the `1.0.2` `SVPP-0001`
-fix. The `extract_text` helper still keeps an `Object` arm and a
-defensive `<invalid_sequence_access>` skip versus the
-[Single Define](examples-single-define.md) version, so it stays correct
-even against a pre-`1.0.2` schema-`1` dump a consumer might still have
-vendored. The
+fix. A name is read with `token_text`: a token is `[layout, "text"]`, and
+the text is its second element. The
 [Walking the AST](walking-the-ast.md#walking-the-conditional-compilation-tree)
-chapter has the full recursive `handle_conditional` dispatcher; this
-example is the concrete instantiation of it.
+chapter has the full recursive `walk_conditional`; this
+example is one concrete case of it. Both are compiled and run by the family's tests.
 
 ## Why this example is the canonical conditional-tree test
 

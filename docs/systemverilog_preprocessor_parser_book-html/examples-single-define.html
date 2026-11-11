@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-079c5da5.js";
+            window.path_to_searchindex_js = "searchindex-74133b0b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -184,8 +184,8 @@
 <p>A “what does the AST actually look like” walkthrough for the smallest
 sv_preprocessor input that produces a complete typed directive — a single
 <code> `define</code>. Every JSON value shown here is the <strong>real, captured output</strong>
-of <code>generated/systemverilog_preprocessor_parser.rs</code> (parser release
-<code>1.0.3</code>, AST-dump schema version <code>3</code>, 66 return annotations) — not a
+of <code>generated/systemverilog_preprocessor_parser.rs</code>, replayed against the
+release probe at every commit that has one — not a
 hypothetical shape — and it is the exact input the AST shape contract
 regression-locks (sample <code>single_define</code> in
 <code>rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json</code>).</p>
@@ -267,8 +267,9 @@ covered (<code>0..14</code> — the whole input, including the trailing newline)
 <code>NamedGrammarAstDumpOutcome</code> whose <code>ast_dump</code> is an <code>AstDumpPayload</code>
 (real fields: <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code> —
 there is no <code>root</code> field). After confirming <code>truncated == false</code>,
-<code>serde_json::from_str(&amp;payload.dump_json)</code> yields the typed root object
-below — the shape every per-rule chapter in this book describes:</p>
+<code>serde_json::from_str(&amp;payload.dump_json)</code> yields the same node the probe
+wrote above, and its <code>content.Json</code> is the typed root object below — the
+shape every per-rule chapter in this book describes:</p>
 <pre><code class="language-json">{
   "type": "systemverilog_preprocessor_file",
   "items": [
@@ -376,20 +377,16 @@ surface — there is <strong>no</strong> <code>parse_systemverilog_preprocessor<
 function (see <a href="public-api.html">Public API Surface</a>). The stable entry
 point is <code>parse_grammar_profile_ast_dump_named</code> (string-name overload,
 grammar <code>"systemverilog_preprocessor"</code>, profile <code>"sv_2017"</code>, the default):</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: single-define -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>use pgen::embedding_api::{
     parse_grammar_profile_ast_dump_named, AstDumpOptions, ParseStatus,
 };
 
-/// Walk to the terminal text inside an un-annotated identifier/text
-/// envelope, without assuming a fixed array depth or offset.
-fn extract_text(node: &amp;serde_json::Value) -&gt; Option&lt;String&gt; {
-    match node {
-        serde_json::Value::String(text) =&gt; Some(text.clone()),
-        serde_json::Value::Array(items) =&gt; items.iter().find_map(extract_text),
-        _ =&gt; None,
-    }
+/// The text of a token: a token is the list `[layout, "text"]`.
+fn token_text(token: &amp;serde_json::Value) -&gt; Option&lt;&amp;str&gt; {
+    token.get(1)?.as_str()
 }
 
 let outcome = parse_grammar_profile_ast_dump_named(
@@ -401,7 +398,7 @@ let outcome = parse_grammar_profile_ast_dump_named(
 
 // The AST-dump schema version you integrated against, pinned from the
 // contract (NOT a field of AstDumpPayload):
-const SVPP_AST_SCHEMA_VERSION: u32 = 3;
+const SVPP_AST_SCHEMA_VERSION: u32 = 8;
 
 match outcome.status {
     ParseStatus::Success =&gt; {
@@ -409,10 +406,15 @@ match outcome.status {
         assert!(!dump.truncated, "dump_json would hold the truncation envelope");
         let _ = SVPP_AST_SCHEMA_VERSION; // re-check vs the contract on PGEN bumps
 
-        // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes;
-        // parse dump_json to get the typed root object.
-        let root: serde_json::Value =
+        // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes.
+        // dump_json is the parser's node for the entry rule,
+        // {content: {Json: &lt;the tree&gt;}, rule_name, span}: the tree is inside it.
+        let node: serde_json::Value =
             serde_json::from_str(&amp;dump.dump_json).expect("dump_json is valid JSON");
+        assert_eq!(node["rule_name"], "systemverilog_preprocessor_file");
+        assert_eq!(node["span"]["start"], 0);
+        assert_eq!(node["span"]["end"], 14); // the bytes the entry rule read
+        let root = &amp;node["content"]["Json"];
         assert_eq!(root["type"], "systemverilog_preprocessor_file");
 
         let item = &amp;root["items"][0];
@@ -420,9 +422,9 @@ match outcome.status {
 
         let define = &amp;item["body"];
 
-        // `name` is the un-annotated macro_name/identifier envelope:
-        // walk to the terminal rather than indexing a fixed offset.
-        assert_eq!(extract_text(&amp;define["name"]).as_deref(), Some("FOO"));
+        // `name` is a token, [layout, "text"]: the text is its second element.
+        assert_eq!(define["name"][0][0], " ");
+        assert_eq!(token_text(&amp;define["name"]), Some("FOO"));
 
         // Absent optional `macro_formals?` is `[]`, never null/missing.
         assert!(define["formals"].as_array().unwrap().is_empty());
@@ -431,17 +433,18 @@ match outcome.status {
         let fragments = define["body"]["fragments"].as_array().unwrap();
         assert_eq!(fragments.len(), 1);
         assert_eq!(fragments[0]["kind"], "text");
-        // The "text" fragment's body is the list [layout, text].
-        assert_eq!(
-            extract_text(&amp;fragments[0]["body"]).as_deref(),
-            Some("1"),
-        );
+        // A fragment's body is the list [layout, text].
+        assert_eq!(fragments[0]["body"][1], "1");
+
+        // `end` is the string that ends the directive (since 1.0.11).
+        assert_eq!(define["end"], "\n");
     }
     ParseStatus::Failure =&gt; {
         eprintln!("parse failed: {:?}", outcome.diagnostic);
     }
 }
 <span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
 <h2 id="why-this-example-is-the-canonical-first-test"><a class="header" href="#why-this-example-is-the-canonical-first-test">Why this example is the canonical first-test</a></h2>
 <ul>
 <li><strong>It exercises <code>systemverilog_preprocessor_file → pp_item → pp_define → macro_body → macro_body_fragment</code></strong> — five layers of the typed surface

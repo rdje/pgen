@@ -1812,6 +1812,7 @@ disclaimer. ⭐ The nine were written from the enforcers' own headers precisely 
 - **So the finding reproduces outside its family once** (`rtl_frontend`, one quote), and the instrument is not yet one that reads every grammar.
 - **Owed.** The rule text taken from the frontend's own parse of each grammar instead of a text extractor; the population closed over every family contract, each classified; the one `rtl_frontend` quote read.
 - **Why parked.** No release waits on it, and the family whose contract had drifted is held since the routing commit.
+- **➕ 2026-11-11 (`PGEN-SV-CORPUS-GRAD-0493`, from `SV-CORPUS-GRAD.13c.2v.37`): the same population holds a second defect.** The svpp book's Rust examples, run for the first time, failed three of four: `dump_json` parses to the parser's node, and the tree is its `content.Json`. Four other parser books' envelope pages say the string parses to the root object and name no `content` (`grep -c` counts in `SV-CORPUS-GRAD.13c.2v.38`): `systemverilog` (owned there), `rtl_const_expr`, `rtl_frontend`, `vhdl` (owned here). No book but the svpp one has its Rust compiled.
 - **Tier.** Doctrine tooling, every family.
 
 ### ⛔ `.23` — **THE BOOK LABELS `bash scripts/check_doctrines.sh` AS `~1.0 s` WHILE THE DRIVER'S REAL SERIAL COST IS 20.52 s — THE NUMBER IS RIGHT AND THE COMMAND IT LABELS IS NOT** (`todo`, routed 2026-08-30 by `-0300`, low severity, PARKED behind `.22` and the SV lane)

@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-079c5da5.js";
+            window.path_to_searchindex_js = "searchindex-74133b0b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -447,6 +447,7 @@ cargo build --release --features generated_parsers
 <p><code>rust/build.rs</code> discovers the parser via that environment variable. Absolute paths are safest.</p>
 <h2 id="3-parse-via-the-parser-registry"><a class="header" href="#3-parse-via-the-parser-registry">3. Parse via the parser registry</a></h2>
 <p>The sv_preprocessor family does not yet expose a per-grammar convenience entry point in <code>pgen::embedding_api</code>. The stable host surface during this release is the generic-by-grammar <code>parse_grammar_profile_named</code> path.</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: quickstart-parse -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>use pgen::embedding_api::{parse_grammar_profile_named, ParseStatus};
@@ -467,6 +468,7 @@ match outcome.status {
     }
 }
 <span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
 <h2 id="4-walk-the-pp_item-dispatch"><a class="header" href="#4-walk-the-pp_item-dispatch">4. Walk the pp_item dispatch</a></h2>
 <p>The sv_preprocessor AST root is <code>systemverilog_preprocessor_file</code>, which produces a JSON array of zero or more typed <code>pp_item</code> objects. Each <code>pp_item</code> is a <code>kind</code>-tagged variant for one of 18 line forms (release <code>1.0.8</code>; 10 through <code>1.0.7</code>):</p>
 <pre><code class="language-json">{"kind": "define", "body": {...}}
@@ -1129,20 +1131,29 @@ is a <strong>canonical-JSON payload string plus truncation metadata</strong> —
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>pub struct AstDumpPayload {
-    pub dump_json: String,    // canonical (key-sorted) JSON encoding of the typed AST
+    pub dump_json: String,    // canonical (key-sorted) JSON: the parser's node for the entry rule
     pub truncated: bool,      // true if max_ast_bytes was exceeded
     pub full_bytes: usize,    // byte length of the full encoded AST (pre-truncation)
     pub emitted_bytes: usize, // byte length actually placed in dump_json
 }
 <span class="boring">}</span></code></pre>
 <p><code>dump_json</code> is a <strong>JSON string you must parse</strong> (e.g.
-<code>serde_json::from_str</code>) to obtain the <code>systemverilog_preprocessor_file</code>
-<strong>root object</strong> that this book’s per-rule chapters describe. There is no
+<code>serde_json::from_str</code>). What it parses to is the parser’s node for the
+entry rule, not the tree itself:</p>
+<pre><code class="language-json">{ "content": { "Json": { "type": "systemverilog_preprocessor_file", "items": [ ] } },
+  "rule_name": "systemverilog_preprocessor_file",
+  "span": { "start": 0, "end": 14 } }
+</code></pre>
+<p>The <code>systemverilog_preprocessor_file</code> <strong>root object</strong> that this book’s
+per-rule chapters describe is <code>content.Json</code>; <code>rule_name</code> names the entry
+rule and <code>span</code> is the byte range it read. (Through <code>1.0.16</code> this page
+said the string parses to the root object itself. Run as written, the
+book’s examples then read <code>Null</code> at the top-level <code>type</code>; they are now
+compiled and run, see <a href="#walking-the-ast">Walking the AST</a>.) There is no
 <code>root</code> / <code>schema_version</code> / <code>grammar</code> / <code>profile</code> field on
-<code>AstDumpPayload</code> itself: the AST-dump schema version is the <code>2</code> tracked
-in <a href="#schema-versioning">Schema Versioning</a> (pinned from the contract,
-<strong>not</strong> a payload field); the grammar/profile are fixed
-(<code>systemverilog_preprocessor</code> / <code>default</code>).</p>
+<code>AstDumpPayload</code> itself: the AST-dump schema version is pinned from the
+contract (<a href="#schema-versioning">Schema Versioning</a>), and the grammar and
+the profile are the ones the caller named.</p>
 <p>When <code>truncated</code> is <code>true</code>, <code>dump_json</code> is <strong>not</strong> the AST — it is a
 deterministic truncation diagnostic envelope carrying
 <code>pgen_dump_contract_version</code> (currently <code>1</code>),
@@ -1156,7 +1167,7 @@ too small to fit even the diagnostic envelope, the API returns
 <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code>
 (“AST Envelope and pp_item Dispatch”) is the authoritative restatement
 of this for consumers.</p>
-<p>The parsed <code>dump_json</code> is what this book’s per-rule chapters describe.</p>
+<p>The <code>content.Json</code> of the parsed <code>dump_json</code> is what this book’s per-rule chapters describe.</p>
 <h2 id="the-root-rule"><a class="header" href="#the-root-rule">The root rule</a></h2>
 <p>The sv_preprocessor grammar root is <code>systemverilog_preprocessor_file</code>:</p>
 <!-- BEGIN DERIVED svpp_contract_reference.py rules: systemverilog_preprocessor_file | prose-read-at: 4dbe515584c2 -->
@@ -1201,34 +1212,64 @@ directive_ahead := /(?:[ \t]+|\/\*([^*]|\*+[^*\/])*\*+\/)*`/
 <li><code>body</code> — the child shape for that branch, on every branch since <code>1.0.11</code>.</li>
 </ul>
 <p>A typical consumer dispatch:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-dispatch -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>fn handle_pp_item(node: &amp;serde_json::Value) {
-    let kind = node.get("kind").and_then(|v| v.as_str()).unwrap_or("");
-    let body = node.get("body");
-    match kind {
-        "define"             =&gt; handle_define(body),
-        "undef"              =&gt; handle_undef(body),
-        "include"            =&gt; handle_include(body),
-        "timescale"          =&gt; handle_timescale(body),
-        "default_nettype"    =&gt; handle_default_nettype(body),
-        "celldefine"         =&gt; set_celldefine_state(true),
-        "endcelldefine"      =&gt; set_celldefine_state(false),
-        "resetall"           =&gt; reset_directive_state(),            // §22.3
-        "undefineall"        =&gt; clear_macro_table(),                // §22.5.3
-        "unconnected_drive"  =&gt; handle_unconnected_drive(body),     // body.drive.kind: "pull0" | "pull1"
-        "nounconnected_drive" =&gt; clear_unconnected_drive(),
-        "pragma"             =&gt; handle_pragma(body),                // name + expressions (Syntax 22-8)
-        "line"               =&gt; handle_line(body),                  // number, filename, level
-        "begin_keywords"     =&gt; push_keyword_version(body),         // body.version: "\"1800-2017\"" …
-        "end_keywords"       =&gt; pop_keyword_version(),
-        "conditional"        =&gt; handle_conditional(body),
-        "non_directive_line" =&gt; handle_non_directive(body),
-        "blank_line"         =&gt; {/* nothing */}
-        _                    =&gt; unreachable!("unknown pp_item kind: {}", kind),
+</span>/// What this example collects while it walks.
+#[derive(Debug, Default)]
+struct Seen {
+    defines: Vec&lt;String&gt;,
+    includes: Vec&lt;String&gt;,
+    conditions: Vec&lt;String&gt;,
+    unknown_kinds: Vec&lt;String&gt;,
+}
+
+fn walk_file(root: &amp;serde_json::Value, seen: &amp;mut Seen) {
+    // The root is the only object tagged with `type`.
+    assert_eq!(root["type"], "systemverilog_preprocessor_file");
+    walk_items(&amp;root["items"], seen);
+}
+
+fn walk_items(items: &amp;serde_json::Value, seen: &amp;mut Seen) {
+    for item in items.as_array().into_iter().flatten() {
+        walk_item(item, seen);
+    }
+}
+
+fn walk_item(item: &amp;serde_json::Value, seen: &amp;mut Seen) {
+    let body = &amp;item["body"]; // every kind carries one since release 1.0.11
+    match item["kind"].as_str().unwrap_or("") {
+        "define" =&gt; seen.defines.push(define_summary(body)),
+        "include" =&gt; seen.includes.push(include_target(&amp;body["path"])),
+        "conditional" =&gt; walk_conditional(body, seen),
+        // {name, comment}
+        "undef" =&gt; {}
+        // {unit, precision, comment}, or {macro, comment}
+        "timescale" =&gt; {}
+        // {nettype, comment}
+        "default_nettype" =&gt; {}
+        // {comment}
+        "celldefine" | "endcelldefine" | "resetall" | "undefineall" | "nounconnected_drive" | "end_keywords" =&gt; {}
+        // {drive, comment}
+        "unconnected_drive" =&gt; {}
+        // {name, expressions, comment}
+        "pragma" =&gt; {}
+        // {number, filename, level}
+        "line" =&gt; {}
+        // {version, comment}
+        "begin_keywords" =&gt; {}
+        // {text, end}: a line that is not a directive
+        "non_directive_line" =&gt; {}
+        // {kind: "blank", text}
+        "blank_line" =&gt; {}
+        // {text, end}: inside a conditional group only, a line that does not parse, kept whole
+        "malformed_directive" =&gt; {}
+        // A kind a later release adds: note it and go on.
+        other =&gt; seen.unknown_kinds.push(other.to_string()),
     }
 }
 <span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
 <p>The catch-all arm is exactly where a walker written against schema <code>5</code> meets release <code>1.0.8</code>: the eight clause-22
 kinds are new values of <code>kind</code>, so a walker that treats an unknown kind as unreachable must be updated before it
 reads schema-<code>6</code> output — one reason <code>1.0.8</code> bumped the schema (see <a href="#schema-versioning">Schema Versioning</a>).</p>
@@ -1249,29 +1290,27 @@ directive. A walker that matches <code>pp_item</code> kinds needs no new arm; on
 <li><strong>Recursive-envelope shape</strong> — rules without annotations produce a JSON value derived from grammar shape (sequence → array, alternation → matched-branch shape, etc.).</li>
 </ul>
 <p>The typed surface covers all load-bearing dispatchers. Identifier-leaf and whitespace-leaf rules remain envelope-shaped strings.</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-generic -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>fn walk(node: &amp;serde_json::Value) {
+</span>/// Every `kind` in a tree, in document order: the generic walk.
+/// An object is a typed shape, an array is a list or a token, a string is text.
+fn kinds(node: &amp;serde_json::Value, out: &amp;mut Vec&lt;String&gt;) {
     match node {
-        serde_json::Value::Object(obj) =&gt; {
-            // Typed shape — dispatch on `kind` (or `type` at envelope root).
-        }
-        serde_json::Value::Array(items) =&gt; {
-            // Recursive-envelope shape — walk children.
-            for item in items {
-                walk(item);
+        serde_json::Value::Object(fields) =&gt; {
+            if let Some(kind) = fields.get("kind").and_then(|kind| kind.as_str()) {
+                out.push(kind.to_string());
+            }
+            for value in fields.values() {
+                kinds(value, out);
             }
         }
-        serde_json::Value::String(text) =&gt; {
-            // Terminal text — no children.
-        }
-        _ =&gt; {
-            // Bool / Number / Null — produced by typed annotations using
-            // `BooleanLiteral` / `NumberLiteral` / `NullLiteral`.
-        }
+        serde_json::Value::Array(items) =&gt; items.iter().for_each(|item| kinds(item, out)),
+        _ =&gt; {} // a string is text; nothing else needs a visit
     }
 }
 <span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
 <p>See <a href="#walking-the-ast">Walking the AST</a> for the full walker pattern.</p>
 <h2 id="determinism"><a class="header" href="#determinism">Determinism</a></h2>
 <p>The AST dump is <strong>deterministic</strong> for a given input + parser-release version:</p>
@@ -1359,7 +1398,7 @@ directive. A walker that matches <code>pp_item</code> kinds needs no new arm; on
 <p>Input:</p>
 <pre><code class="language-systemverilog">`define FOO 1
 </code></pre>
-<p>(<code>printf '</code>define FOO 1\n’<code>). This is the real captured output of the live </code>systemverilog_preprocessor<code>parser — the parsed</code>AstDumpPayload.dump_json<code>value (there is no</code>root<code>field;</code>serde_json::from_str(&amp;payload.dump_json)` yields this typed root):</p>
+<p>(<code>printf '</code>define FOO 1\n’<code>). This is the real captured output of the live </code>systemverilog_preprocessor<code>parser — the</code>content.Json<code>of the parsed</code>AstDumpPayload.dump_json<code>(there is no</code>root<code>field; the string parses to the parser's node</code>{content: {Json}, rule_name, span}`, see <a href="#ast-envelope-structure">AST Envelope Structure</a>):</p>
 <pre><code class="language-json">{
   "type": "systemverilog_preprocessor_file",
   "items": [
@@ -1417,212 +1456,240 @@ directive. A walker that matches <code>pp_item</code> kinds needs no new arm; on
 <p>The full annotation-language grammar is <code>docs/contracts/PGEN_RETURN_ANNOTATION_PARSER_INTEGRATION_CONTRACT.md</code>. The per-rule shapes those annotations produce are tabulated in <a href="#top-level-rules">Top-Level Rules</a>.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="walking-the-ast"><a class="header" href="#walking-the-ast">Walking the AST</a></h1>
-<p>This chapter is a recommended walker pattern for downstream consumers traversing the PGEN sv_preprocessor AST-dump JSON. It uses real sv_preprocessor rule and <code>kind</code> names from the live return-annotation inventory (<code>generated/systemverilog_preprocessor_return_annotations.json</code>, 68 annotations across 31 rules, AST-dump schema version <code>5</code>).</p>
-<h2 id="the-dual-shape-walker"><a class="header" href="#the-dual-shape-walker">The dual-shape walker</a></h2>
-<p>Because the AST tree mixes typed objects (the SVPP-Slice-1 surface) and recursive-envelope arrays (terminal/regex leaves and the literal-text runs), the walker dispatches on JSON value kind, then on the <code>type</code> / <code>kind</code> discriminator:</p>
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
-</span>use serde_json::Value as JsonValue;
-
-fn walk(node: &amp;JsonValue) {
-    match node {
-        JsonValue::Object(obj) =&gt; {
-            // Typed-shape node. The root carries `type`; every other
-            // sv_preprocessor typed shape uses a `kind` discriminator
-            // (there is no `binop_chain`/`type`-tagged expression carrier).
-            if obj.get("type").and_then(|v| v.as_str())
-                == Some("systemverilog_preprocessor_file")
-            {
-                if let Some(items) = obj.get("items") {
-                    walk(items); // recursive-envelope array of pp_item shapes
-                }
-                return;
-            }
-            match obj.get("kind").and_then(|v| v.as_str()) {
-                Some("define")       =&gt; walk_define(obj.get("body")),
-                Some("undef")        =&gt; walk_undef(obj.get("body")),
-                Some("include")      =&gt; walk_include(obj.get("body")),
-                Some("timescale")    =&gt; walk_timescale(obj.get("body")),
-                Some("default_nettype") =&gt; walk_default_nettype(obj.get("body")),
-                Some("conditional")  =&gt; walk_conditional(obj.get("body")),
-                Some("non_directive_line") =&gt; walk_non_directive(obj.get("body")),
-                // Bodyless pp_item branches:
-                Some("celldefine")    =&gt; { /* enter celldefine region */ }
-                Some("endcelldefine") =&gt; { /* leave celldefine region */ }
-                Some("blank_line")    =&gt; { /* nothing to do */ }
-                _ =&gt; {
-                    // Unknown kind, a field-only typed object (e.g. the
-                    // pp_define named-field shape, or a condition_atom /
-                    // macro_body_fragment leaf the walker doesn't special-
-                    // case). Fall through to a generic child walk so the
-                    // walker stays robust to shapes it doesn't recognise.
-                    for (_key, value) in obj.iter() {
-                        walk(value);
-                    }
-                }
-            }
-        }
-        JsonValue::Array(items) =&gt; {
-            // Recursive-envelope shape (sequence / quantified / `rest`
-            // iteration / un-matched optional `[]` / leaf envelope) —
-            // walk children.
-            for item in items {
-                walk(item);
-            }
-        }
-        JsonValue::String(_text) =&gt; {
-            // Terminal text — identifier / literal / keyword value.
-            // No children.
-        }
-        JsonValue::Bool(_) | JsonValue::Number(_) | JsonValue::Null =&gt; {
-            // Annotation-produced scalars. The current sv_preprocessor
-            // surface uses none of these (absent optionals are `[]`, not
-            // null), but handle them so future slices don't break the
-            // walker.
-        }
-    }
-}
-<span class="boring">}</span></code></pre>
-<h2 id="why-the-unknown-shape-fallback-matters"><a class="header" href="#why-the-unknown-shape-fallback-matters">Why the unknown-shape fallback matters</a></h2>
-<p>The fallthrough that walks the children of any typed object the walker doesn’t special-case is <strong>important</strong>:</p>
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
-</span>_ =&gt; {
-    for (_key, value) in obj.iter() {
-        walk(value);
-    }
-}
-<span class="boring">}</span></code></pre>
-<p>The sv_preprocessor grammar landed its full surface in one batch (SVPP-Slice-1), but subsequent shape-affecting slices can add new <code>kind</code> values or restructure a shape. A walker that hard-fails on an unrecognized <code>kind</code> will break on every parser-release that extends the grammar. A walker that walks the children of unknown shapes degrades gracefully — it won’t extract structured info for shapes it doesn’t understand, but it will still reach descendants (including any nested <code>pp_conditional</code> tree).</p>
-<p>Recommendation: only hard-fail on unknown shapes when you are explicitly pinning to a specific <code>schema_version</code> and your test corpus exercises every <code>kind</code> value in that schema (see <a href="#schema-versioning">Schema Versioning</a>).</p>
-<h2 id="dispatching-the-pp_item-list"><a class="header" href="#dispatching-the-pp_item-list">Dispatching the <code>pp_item</code> list</a></h2>
-<p>Every parse roots at <code>{ "type": "systemverilog_preprocessor_file", "items": [ ... ] }</code>. The per-item dispatch is the 10-kind <code>pp_item</code>:</p>
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
-</span>fn handle_pp_item(node: &amp;serde_json::Value) {
-    let kind = node.get("kind").and_then(|v| v.as_str()).unwrap_or("");
-    let body = node.get("body");
-    match kind {
-        "define"             =&gt; handle_define(body),          // {name, formals, body}
-        "undef"              =&gt; handle_undef(body),            // {name, comment}
-        "include"            =&gt; handle_include(body),          // {path, comment}
-        "timescale"          =&gt; handle_timescale(body),        // {unit, precision, comment}
-        "default_nettype"    =&gt; handle_default_nettype(body),  // {nettype, comment}
-        "celldefine"         =&gt; set_celldefine_state(true),    // {comment}
-        "endcelldefine"      =&gt; set_celldefine_state(false),   // {comment}
-        "conditional"        =&gt; handle_conditional(body),      // {if_branch, elsif_branches, else_branch}
-        "non_directive_line" =&gt; handle_non_directive(body),    // {text, end}
-        "blank_line"         =&gt; { /* {kind: "blank", text} */ }
-        _                    =&gt; { /* unknown — degrade gracefully */ }
-    }
-}
-<span class="boring">}</span></code></pre>
-<p>Every branch has a <code>body</code> since <code>1.0.11</code> (schema <code>8</code>). Through <code>1.0.10</code> <code>"celldefine"</code>, <code>"endcelldefine"</code> and <code>"blank_line"</code> had none, so a walker pinned to an older schema must not <code>unwrap()</code> it.</p>
-<p><strong>Re-emitting the source.</strong> Since <code>1.0.11</code> the text the tree holds re-emits its bytes: a <code>non_directive_line</code> is its <code>text</code> joined and then its <code>end</code>, a <code>blank_line</code> is its <code>text</code>, a <code>define</code>’s macro text is each fragment’s <code>body</code> joined and then its <code>end</code>. Measured over the corpus under <code>sv_2017</code>: 2,044,028 of 2,044,028 text runs exact. A trivia slot is a list of strings: join it, its element count carries no meaning (<code>[" /* c */ "]</code> since <code>1.0.11</code>, <code>[" ", "/* c */", " "]</code> before).</p>
-<h2 id="walking-the-conditional-compilation-tree"><a class="header" href="#walking-the-conditional-compilation-tree">Walking the conditional-compilation tree</a></h2>
-<p><code>pp_conditional</code> is the one recursive structure. Its body is <code>{if_branch, elsif_branches, else_branch}</code>; each branch’s <code>items</code> is itself a <code>pp_item*</code> array, so the same <code>handle_pp_item</code> dispatcher recurses:</p>
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
-</span>fn handle_conditional(body: Option&lt;&amp;serde_json::Value&gt;) {
-    let Some(c) = body else { return };
-
-    // if_branch: {keyword, macro, tail, items}
-    if let Some(ifb) = c.get("if_branch") {
-        // keyword is the typed pp_if_keyword polarity object as of the
-        // 1.0.2 SVPP-0001 fix: "ifdef" = compile-if-defined,
-        // "ifndef" = compile-if-not-defined. (Was the malformed
-        // &lt;invalid_sequence_access&gt; object at 1.0.1 / schema 1.)
-        let _polarity = ifb
-            .get("keyword")
-            .and_then(|k| k.get("kind"))
-            .and_then(|v| v.as_str()); // Some("ifdef") | Some("ifndef")
-        for it in ifb.get("items").and_then(|v| v.as_array()).into_iter().flatten() {
-            handle_pp_item(it); // recursion: a nested `ifdef` lives here
-        }
-    }
-
-    // elsif_branches: array of {condition, items}; [] when none.
-    for eb in c.get("elsif_branches").and_then(|v| v.as_array()).into_iter().flatten() {
-        // `condition` is a condition_expr -&gt; {atoms: [...]}, a FLAT atom
-        // list (no precedence tree). Evaluate it yourself if needed.
-        let _atoms = eb.get("condition").and_then(|v| v.get("atoms"));
-        for it in eb.get("items").and_then(|v| v.as_array()).into_iter().flatten() {
-            handle_pp_item(it);
-        }
-    }
-
-    // else_branch: {tail, items}; [] (empty array, NOT null/missing)
-    // when there is no `else`.
-    match c.get("else_branch") {
-        Some(serde_json::Value::Array(a)) if a.is_empty() =&gt; { /* no else */ }
-        Some(elseb) =&gt; {
-            for it in elseb.get("items").and_then(|v| v.as_array()).into_iter().flatten() {
-                handle_pp_item(it);
-            }
-        }
-        None =&gt; {}
-    }
-}
-<span class="boring">}</span></code></pre>
-<p><code>pp_conditional</code> does <strong>not</strong> carry the terminating <code>pp_endif</code> in its annotation (<code>pp_endif</code> is matched but not surfaced), so there is no <code>endif</code> field to walk — the branch list is exhaustive on its own.</p>
-<h2 id="walking-the-atom--fragment-lists"><a class="header" href="#walking-the-atom--fragment-lists">Walking the atom / fragment lists</a></h2>
-<p>The condition expression, macro default value, and macro body are flat <code>x+</code> lists of <code>kind</code>-tagged atoms — <strong>not</strong> <code>{first, rest}</code> lists, and <strong>not</strong> an expression tree:</p>
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
-</span>fn handle_atoms(container: &amp;serde_json::Value, key: &amp;str) {
-    // key is "atoms" for condition_expr / macro_default_value,
-    // "fragments" for macro_body.
-    let Some(list) = container.get(key).and_then(|v| v.as_array()) else { return };
-    for atom in list {
-        match atom.get("kind").and_then(|v| v.as_str()) {
-            // Carry a body envelope:
-            Some("macro_reference") =&gt; visit_macro_ref(atom.get("body")),
-            Some("text")            =&gt; visit_text(atom.get("body")),
-            // Bodyless punctuation/operator markers:
-            Some("token_paste") =&gt; { /* `` */ }
-            Some("stringize")   =&gt; { /* `" */ }
-            Some("lparen") | Some("rparen") | Some("comma")
-            | Some("question") | Some("colon")
-            | Some("logical_or") | Some("logical_and") | Some("bang") =&gt; { /* token */ }
-            _ =&gt; { /* unknown — degrade gracefully */ }
-        }
-    }
-}
-<span class="boring">}</span></code></pre>
-<p>The admitted <code>kind</code> set differs by container: <code>macro_body_fragment</code> has 12, <code>macro_default_atom</code> has 6 leaf kinds and the three matched pairs. Walking with a <code>_ =&gt;</code> catch-all keeps the same routine correct across both.</p>
-<h2 id="identifier-and-text-extraction"><a class="header" href="#identifier-and-text-extraction">Identifier and text extraction</a></h2>
-<p>sv_preprocessor identifiers (macro names) and literal-text runs are bound to <strong>un-annotated</strong> leaf rules, so they surface as a recursive envelope, <strong>not</strong> a bare JSON string. The text is the terminal string nested inside that envelope (in practice <code>[ &lt;trivia-prefix&gt;, "&lt;text&gt;" ]</code>, text at index <code>[1]</code>). Walk to the terminal rather than indexing a fixed depth:</p>
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
-</span>fn extract_text(node: &amp;serde_json::Value) -&gt; Option&lt;String&gt; {
-    match node {
-        serde_json::Value::String(text) =&gt; Some(text.clone()),
-        serde_json::Value::Array(items) =&gt; {
-            // The leaf envelope nests through positional sequence arrays;
-            // the payload is the deepest non-empty string. Walk every
-            // child and take the first string we reach, skipping the
-            // empty-array `[]` trivia/optional placeholders.
-            items.iter().find_map(extract_text)
-        }
-        _ =&gt; None,
-    }
-}
-<span class="boring">}</span></code></pre>
-<p>For <code>pp_define</code> the macro name lives at <code>body["name"]</code>; the replacement text is each <code>body["body"]["fragments"][i]["body"]</code> for fragments whose <code>kind == "text"</code>. For the captured input <code> `define FOO 1</code> (see <a href="#worked-example-a-single-define-directive">The Json Carrier</a>), <code>name</code> is <code>[ [ " " ], "FOO" ]</code> and the single fragment’s <code>body</code> is <code>[ [ " " ], "1" ]</code> — <code>extract_text</code> returns <code>"FOO"</code> and <code>"1"</code> respectively. The per-rule chapters (<a href="#top-level-rules">Top-Level Rules</a>) document the field that holds the identifier/text for each rule that produces one. Always treat these as envelopes, never assume a scalar.</p>
-<h2 id="iterating-the-macro_formals-list"><a class="header" href="#iterating-the-macro_formals-list">Iterating the <code>macro_formals</code> list</a></h2>
-<p><code>macro_formals</code> is the <strong>only</strong> separated-list rule on the sv_preprocessor surface. As of release <code>1.0.3</code> / AST-dump schema <code>3</code> it is a <strong>clean flat <code>macro_formal[]</code> array</strong> (the canonical <code>[$2, $3::2*]</code> extraction-spread — the only <code>return_array</code> annotation on the surface), so you iterate it directly with no <code>.first</code> / <code>.rest</code> split and no separator to skip:</p>
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
-</span>fn iter_macro_formals&lt;'a&gt;(formals: &amp;'a serde_json::Value) -&gt; Vec&lt;&amp;'a serde_json::Value&gt; {
-    // Schema 3 (release 1.0.3, POST-SV-AUDIT.2.1): `pp_define.formals`
-    // is a clean flat array of `macro_formal` objects. Just iterate it.
-    formals.as_array().map(|a| a.iter().collect()).unwrap_or_default()
-}
-<span class="boring">}</span></code></pre>
+<p>This chapter is a walker for the tree this parser builds, for a downstream consumer reading the AST-dump JSON.</p>
 <blockquote>
-<p>Schema <code>3</code> note: at ≤ release <code>1.0.2</code> / schema <code>2</code> <code>macro_formals</code> emitted the raw <code>{first, rest}</code> separator envelope — <code>first</code> was the leading <code>macro_formal</code>, <code>rest</code> was the raw <code>[[comma, macro_formal], …]</code> iteration a consumer had to walk past (e.g. <code>formals.get("first")</code> plus <code>formals.get("rest")[i].as_array().last()</code>). For input <code>`define M(a, b, c) a+b+c</code> <code>pp_define.formals</code> was <code>{"first": {"default": [], "name": [[], "a"]}, "rest": [[[[], ","], {"default": [], "name": [[" "], "b"]}], [[[], ","], {"default": [], "name": [[" "], "c"]}]]}</code>; it is now the clean list <code>[{"default": [], "name": [[], "a"]}, {"default": [], "name": [[" "], "b"]}, {"default": [], "name": [[" "], "c"]}]</code>. That raw <code>{first, rest}</code> shape was a Category-A raw-envelope misuse corrected in <code>1.0.3</code> / schema <code>3</code> by the extraction-spread (POST-SV-AUDIT.2.1, <code>PGEN-POST-SV-AUDIT-0002</code>); the shape above is the corrected, gate-locked output. A <code>1.0.2</code> consumer that walked <code>formals.first</code> + <code>formals.rest[][1]</code> must repin to schema <code>3</code>. See <a href="#schema-versioning">Schema Versioning</a>.</p>
+<p><strong>Every Rust block on this page is compiled and run.</strong> A script copies the blocks from one test module, <code>rust/src/families/systemverilog/svpp_book_calls.rs</code>, which the family’s tests build against the parser and run on a source that holds one line of every item kind. The doctrine <code>SVPP-CONTRACT-REFERENCE</code> refuses a commit in which this page and that file differ. Through release <code>1.0.16</code> the code here was typed by hand and described the tree of several releases earlier: it listed ten of the eighteen item kinds, read an <code>`elsif</code> condition from a <code>condition</code> field that release <code>1.0.9</code> replaced by <code>macro</code>, and its text helper returned the white space before a name instead of the name.</p>
 </blockquote>
-<p>Each yielded element is a <code>macro_formal</code> <code>{name, default}</code> object (<code>default</code> is <code>[]</code> when the formal has no <code>= &lt;default&gt;</code>). The atom/fragment lists (<code>condition_expr.atoms</code>, <code>macro_default_value.atoms</code>, <code>macro_body.fragments</code>) are <strong>plain <code>x+</code> arrays</strong> of typed atom objects — iterate them directly with <code>handle_atoms</code> above; <code>macro_formals</code> is now likewise a plain array (the <code>1.0.3</code> POST-SV-AUDIT flatten, mirroring the SystemVerilog grammar’s slice-58 list audit).</p>
+<h2 id="the-dual-shape-walker"><a class="header" href="#the-dual-shape-walker">The dual-shape walker</a></h2>
+<p>The tree mixes two shapes. A <strong>typed shape</strong> is a JSON object, tagged <code>kind</code> (or <code>type</code> at the root). An <strong>envelope</strong> is a JSON array: a list of items, or a token <code>[layout, "text"]</code>. A walker therefore dispatches on the JSON value’s own kind first. The generic walk below visits every node and collects each <code>kind</code> it meets:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-generic -->
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>/// Every `kind` in a tree, in document order: the generic walk.
+/// An object is a typed shape, an array is a list or a token, a string is text.
+fn kinds(node: &amp;serde_json::Value, out: &amp;mut Vec&lt;String&gt;) {
+    match node {
+        serde_json::Value::Object(fields) =&gt; {
+            if let Some(kind) = fields.get("kind").and_then(|kind| kind.as_str()) {
+                out.push(kind.to_string());
+            }
+            for value in fields.values() {
+                kinds(value, out);
+            }
+        }
+        serde_json::Value::Array(items) =&gt; items.iter().for_each(|item| kinds(item, out)),
+        _ =&gt; {} // a string is text; nothing else needs a visit
+    }
+}
+<span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>It needs no knowledge of the grammar, and it reaches every nested conditional, fragment and atom.</p>
+<h2 id="why-the-unknown-shape-fallback-matters"><a class="header" href="#why-the-unknown-shape-fallback-matters">Why the unknown-shape fallback matters</a></h2>
+<p>A release can add a <code>kind</code>. Release <code>1.0.8</code> added eight item kinds, and <code>1.0.11</code> added two kinds of default atom. A walker that panics on a kind it does not name breaks at such a release. A walker that silently ignores it loses text without saying so. The dispatcher of the next section does neither: its last arm records the unknown kind and goes on, and the test behind this page asserts that the record is empty on a source holding every kind. When a release adds a kind, that assertion fails here before it can fail in a consumer.</p>
+<p>Recommendation: record what you skip. Hard-fail on an unknown kind only if you pin a schema version and your own tests hold every kind of that schema (see <a href="#schema-versioning">Schema Versioning</a>).</p>
+<h2 id="dispatching-the-pp_item-list"><a class="header" href="#dispatching-the-pp_item-list">Dispatching the <code>pp_item</code> list</a></h2>
+<p>Every parse roots at <code>{ "type": "systemverilog_preprocessor_file", "items": [ ... ] }</code>. An item is <code>{kind, body}</code>, one of eighteen kinds. Inside a conditional group a nineteenth can appear: <code>malformed_directive</code>, a line that does not parse and is kept whole.</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-dispatch -->
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>/// What this example collects while it walks.
+#[derive(Debug, Default)]
+struct Seen {
+    defines: Vec&lt;String&gt;,
+    includes: Vec&lt;String&gt;,
+    conditions: Vec&lt;String&gt;,
+    unknown_kinds: Vec&lt;String&gt;,
+}
+
+fn walk_file(root: &amp;serde_json::Value, seen: &amp;mut Seen) {
+    // The root is the only object tagged with `type`.
+    assert_eq!(root["type"], "systemverilog_preprocessor_file");
+    walk_items(&amp;root["items"], seen);
+}
+
+fn walk_items(items: &amp;serde_json::Value, seen: &amp;mut Seen) {
+    for item in items.as_array().into_iter().flatten() {
+        walk_item(item, seen);
+    }
+}
+
+fn walk_item(item: &amp;serde_json::Value, seen: &amp;mut Seen) {
+    let body = &amp;item["body"]; // every kind carries one since release 1.0.11
+    match item["kind"].as_str().unwrap_or("") {
+        "define" =&gt; seen.defines.push(define_summary(body)),
+        "include" =&gt; seen.includes.push(include_target(&amp;body["path"])),
+        "conditional" =&gt; walk_conditional(body, seen),
+        // {name, comment}
+        "undef" =&gt; {}
+        // {unit, precision, comment}, or {macro, comment}
+        "timescale" =&gt; {}
+        // {nettype, comment}
+        "default_nettype" =&gt; {}
+        // {comment}
+        "celldefine" | "endcelldefine" | "resetall" | "undefineall" | "nounconnected_drive" | "end_keywords" =&gt; {}
+        // {drive, comment}
+        "unconnected_drive" =&gt; {}
+        // {name, expressions, comment}
+        "pragma" =&gt; {}
+        // {number, filename, level}
+        "line" =&gt; {}
+        // {version, comment}
+        "begin_keywords" =&gt; {}
+        // {text, end}: a line that is not a directive
+        "non_directive_line" =&gt; {}
+        // {kind: "blank", text}
+        "blank_line" =&gt; {}
+        // {text, end}: inside a conditional group only, a line that does not parse, kept whole
+        "malformed_directive" =&gt; {}
+        // A kind a later release adds: note it and go on.
+        other =&gt; seen.unknown_kinds.push(other.to_string()),
+    }
+}
+<span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>Every kind has a <code>body</code> since <code>1.0.11</code> (schema <code>8</code>). Through <code>1.0.10</code> <code>"celldefine"</code>, <code>"endcelldefine"</code> and <code>"blank_line"</code> had none, so a walker pinned to an older schema must not <code>unwrap()</code> it. An <code>`include</code> names its file in one of three shapes:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-include -->
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>/// What an `include` names: `{kind: "quoted" | "angle", text}`, or `{kind: "macro", body: {name, arguments}}`.
+fn include_target(path: &amp;serde_json::Value) -&gt; String {
+    let token = match path["kind"].as_str() {
+        Some("macro") =&gt; &amp;path["body"]["name"],
+        _ =&gt; &amp;path["text"],
+    };
+    token_text(token).unwrap_or("?").to_string()
+}
+<span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p><strong>Re-emitting the source.</strong> Since <code>1.0.11</code> the text the tree holds re-emits its bytes: a <code>non_directive_line</code> is its <code>text</code> joined and then its <code>end</code>, a <code>blank_line</code> is its <code>text</code>, a <code>define</code>’s macro text is each fragment’s <code>body</code> joined and then its <code>end</code>. Measured over the corpus under <code>sv_2017</code> at that release: 2,044,028 of 2,044,028 text runs exact. A layout is a list of strings: join it. How many strings it holds carries no meaning and has changed between releases.</p>
+<h2 id="walking-the-conditional-compilation-tree"><a class="header" href="#walking-the-conditional-compilation-tree">Walking the conditional-compilation tree</a></h2>
+<p><code>pp_conditional</code> is the one recursive structure. Its body is <code>{if_branch, elsif_branches, else_branch}</code>; each branch’s <code>items</code> is a list of items, so the dispatcher above recurses through <code>walk_items</code>. A branch’s condition is its <code>macro</code> field, in one of three shapes: a token for a plain name; <code>{kind: "macro_usage", name, arguments}</code>; or, under the two IEEE 1800-2023 profiles, <code>{kind: "expression", expression}</code>, a tree of <code>binary</code>, <code>not</code>, <code>group</code> and <code>identifier</code> nodes.</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-conditional -->
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>fn walk_conditional(conditional: &amp;serde_json::Value, seen: &amp;mut Seen) {
+    // if_branch: {keyword, macro, tail, items}
+    let if_branch = &amp;conditional["if_branch"];
+    let polarity = if_branch["keyword"]["kind"].as_str().unwrap_or("?"); // "ifdef" or "ifndef"
+    seen.conditions.push(format!("{polarity} {}", condition_text(&amp;if_branch["macro"])));
+    walk_items(&amp;if_branch["items"], seen);
+
+    // elsif_branches: a list of {macro, tail, items}; `[]` when there is none.
+    for branch in conditional["elsif_branches"].as_array().into_iter().flatten() {
+        seen.conditions.push(format!("elsif {}", condition_text(&amp;branch["macro"])));
+        walk_items(&amp;branch["items"], seen);
+    }
+
+    // else_branch: {tail, items}; `[]` (never null, never missing) when there is no `else`.
+    if conditional["else_branch"].is_object() {
+        seen.conditions.push("else".to_string());
+        walk_items(&amp;conditional["else_branch"]["items"], seen);
+    }
+}
+
+/// A condition is a token, a macro usage, or (IEEE 1800-2023) a parenthesized expression.
+fn condition_text(condition: &amp;serde_json::Value) -&gt; String {
+    match condition["kind"].as_str() {
+        None =&gt; token_text(condition).unwrap_or("?").to_string(), // an array: the identifier's token
+        Some("macro_usage") =&gt; token_text(&amp;condition["name"]).unwrap_or("?").to_string(),
+        Some("expression") =&gt; format!("({})", expression_text(&amp;condition["expression"])),
+        Some(other) =&gt; format!("&lt;{other}&gt;"),
+    }
+}
+
+fn expression_text(node: &amp;serde_json::Value) -&gt; String {
+    match node["kind"].as_str().unwrap_or("") {
+        "identifier" | "macro_usage" =&gt; token_text(&amp;node["name"]).unwrap_or("?").to_string(),
+        "not" =&gt; format!("!{}", expression_text(&amp;node["operand"])),
+        "binary" =&gt; format!(
+            "{} {} {}",
+            expression_text(&amp;node["left"]),
+            node["operator"].as_str().unwrap_or("?"),
+            expression_text(&amp;node["right"]),
+        ),
+        "group" =&gt; format!("({})", expression_text(&amp;node["expression"])),
+        other =&gt; format!("&lt;{other}&gt;"),
+    }
+}
+<span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>The <code>`endif</code> is read and is not a field of the object, so the three fields are the whole tree. The comment on an <code>`endif</code> line is in no field (<a href="#family-conditional-compilation-tree-release-109">Top-Level Rules</a>). This parser evaluates no condition: which group is live is the expansion stage’s work (<a href="#preprocessing-as-a-service--the-expander-over-the-svpp-ast">Preprocessing as a Service</a>).</p>
+<h2 id="walking-the-atom--fragment-lists"><a class="header" href="#walking-the-atom--fragment-lists">Walking the atom / fragment lists</a></h2>
+<p>A macro body is <code>{fragments}</code>, a flat list in source order; each fragment is <code>{kind, body: [layout, text]}</code>, over twelve kinds. A formal’s default value is <code>{atoms}</code>; an atom is a leaf <code>{kind, body}</code> or, since <code>1.0.11</code>, a group <code>{kind, open, atoms, close}</code>, and groups nest. Neither list is a <code>{first, rest}</code> chain, and neither is an expression tree.</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-define -->
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>/// `NAME(formal, formal=default) -&gt; text` for a `define`, rebuilt from the tree.
+fn define_summary(define: &amp;serde_json::Value) -&gt; String {
+    let mut out = token_text(&amp;define["name"]).unwrap_or("?").to_string();
+    // `formals` is `[]` for a macro without a formal list.
+    let formals: Vec&lt;String&gt; = define["formals"].as_array().into_iter().flatten().map(formal_summary).collect();
+    if !formals.is_empty() {
+        out.push_str(&amp;format!("({})", formals.join(", ")));
+    }
+    out.push_str(" -&gt;");
+    // `body` is `[]` for a define with no text, otherwise `{fragments}`.
+    for fragment in define["body"]["fragments"].as_array().into_iter().flatten() {
+        // A fragment is `{kind, body: [layout, text]}`.
+        join_text(&amp;fragment["body"], &amp;mut out);
+    }
+    out
+}
+
+fn formal_summary(formal: &amp;serde_json::Value) -&gt; String {
+    let mut out = token_text(&amp;formal["name"]).unwrap_or("?").to_string();
+    // `default` is `[]` when the formal has none; otherwise it is `[the "=" token, the value]`,
+    // and the value is `{atoms}`, or `[]` for an empty default.
+    if let Some(value) = formal["default"].get(1) {
+        out.push('=');
+        default_text(&amp;value["atoms"], &amp;mut out);
+    }
+    out
+}
+
+/// A default's text. An atom is a leaf `{kind, body}` or a group `{kind, open, atoms, close}`.
+fn default_text(atoms: &amp;serde_json::Value, out: &amp;mut String) {
+    for atom in atoms.as_array().into_iter().flatten() {
+        if atom.get("atoms").is_some() {
+            join_text(&amp;atom["open"], out);
+            default_text(&amp;atom["atoms"], out);
+            join_text(&amp;atom["close"], out);
+        } else {
+            join_text(&amp;atom["body"], out);
+        }
+    }
+}
+<span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>Joining a fragment’s <code>body</code> gives its layout and its text, so the loop rebuilds the macro text as written, comments included. The test behind this page reads <code>`define ADD(a, b = (1, 2)) a /* c */ + b</code> back as <code>ADD(a, b= (1, 2)) -&gt; a /* c */ + b</code>.</p>
+<h2 id="identifier-and-text-extraction"><a class="header" href="#identifier-and-text-extraction">Identifier and text extraction</a></h2>
+<p>A name, a number, a file name: each is a <strong>token</strong>, the two-element list <code>[layout, "text"]</code>. The text is the second element. <code>`define FOO 1</code> reads <code>name</code> as <code>[ [ " " ], "FOO" ]</code> (see <a href="#the-json-carrier">The Json Carrier</a>).</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-token -->
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>/// The text of a token. A token is the two-element list `[layout, "text"]`:
+/// the white space before it, as a list of runs, and then its text.
+fn token_text(token: &amp;serde_json::Value) -&gt; Option&lt;&amp;str&gt; {
+    token.get(1)?.as_str()
+}
+
+/// Every string under a node, joined in order. On a token, on a fragment's
+/// `body` or on a default's atom this is the source text it was read from.
+fn join_text(node: &amp;serde_json::Value, out: &amp;mut String) {
+    match node {
+        serde_json::Value::String(text) =&gt; out.push_str(text),
+        serde_json::Value::Array(items) =&gt; items.iter().for_each(|item| join_text(item, out)),
+        _ =&gt; {}
+    }
+}
+<span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>Do not search a token for “the first string”: the first string is the white space. This page’s helper did exactly that through <code>1.0.16</code>, and returned <code>" "</code> for the name above. For a value that may be a token or a typed object, such as a condition, or a directive’s parameter that is a macro usage, test for an object first, as <code>condition_text</code> does.</p>
+<h2 id="iterating-the-macro_formals-list"><a class="header" href="#iterating-the-macro_formals-list">Iterating the <code>macro_formals</code> list</a></h2>
+<p><code>pp_define.formals</code> is a plain array of <code>{name, default}</code> objects, <code>[]</code> for a macro without a formal list. Iterate it directly, as <code>define_summary</code> does above. <code>default</code> is <code>[]</code> when the formal has none. Otherwise it is the two-element list of the <code>=</code> token and the value, and the value is <code>{atoms}</code>, or <code>[]</code> for an empty default (<code>a =</code>).</p>
+<blockquote>
+<p>History: at release <code>1.0.2</code> and before (schema <code>2</code>) <code>formals</code> was a raw <code>{first, rest}</code> envelope. Release <code>1.0.3</code> made it the flat list (<a href="#schema-versioning">Schema Versioning</a>).</p>
+</blockquote>
 <h2 id="avoiding-deep-recursion"><a class="header" href="#avoiding-deep-recursion">Avoiding deep recursion</a></h2>
 <p>A pathologically deep nest of <code> `ifdef</code> / <code> `elsif</code> / <code> `else</code> blocks produces a deep AST tree (each branch’s <code>items</code> recurses through <code>pp_item</code> → <code>pp_conditional</code>). It is much shallower than the VHDL/rtl_frontend expression cascades (there is no per-operator-level descent here), but defensive consumers should still:</p>
 <ol>
@@ -1631,29 +1698,70 @@ fn walk(node: &amp;JsonValue) {
 <li><strong>For pure AST drop</strong>, use a non-recursive drop — <code>serde_json::Value</code>’s default <code>Drop</code> is recursive and can blow the stack on deeply-nested values. PGEN’s test path uses a large-stack worker to avoid this; downstream consumers should consider similar patterns.</li>
 </ol>
 <h2 id="schema-version-aware-walking"><a class="header" href="#schema-version-aware-walking">Schema-version-aware walking</a></h2>
-<p><code>AstDumpPayload</code> has <strong>no</strong> <code>schema_version</code> (or <code>root</code>) field — the real struct is <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code>. The AST-dump schema version is not discoverable at runtime from the payload; you <strong>pin</strong> it from <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity” as a constant in your consumer and re-validate that pin against the contract’s “Schema Versioning” table whenever you bump PGEN. The shape-contract manifest (<code>rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json</code>) is the machine-checkable lock that fails CI if the parser drifts from the pinned schema.</p>
+<p><code>AstDumpPayload</code> has <strong>no</strong> <code>schema_version</code> (or <code>root</code>) field: the struct is <code>dump_json</code> / <code>truncated</code> / <code>full_bytes</code> / <code>emitted_bytes</code>. The schema version cannot be read from the payload. You <strong>pin</strong> it from <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code>, section <em>Contract Identity</em>, as a constant in your consumer, and you read the contract’s <em>Schema Versioning</em> table again whenever you bump PGEN. This book’s examples pin it as <code>SVPP_AST_SCHEMA_VERSION</code>, and a gate holds that constant to the contract.</p>
+<p>Putting the pieces together, on a source that holds one line of every kind:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-entry -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>// The AST-dump schema version you integrated against (from the contract):
-const SVPP_AST_SCHEMA_VERSION: u32 = 3;
+</span>use pgen::embedding_api::{parse_grammar_profile_ast_dump_named, AstDumpOptions, ParseStatus};
 
-let payload = outcome.ast_dump.expect("Success carries an AstDumpPayload");
-if payload.truncated {
-    // dump_json holds the truncation diagnostic envelope, not the AST.
-    return Err("sv_preprocessor AST dump truncated".into());
-}
-let root: serde_json::Value = serde_json::from_str(&amp;payload.dump_json)?;
+let source = EVERY_KIND; // one line of every kind; see the page's last section
+let outcome = parse_grammar_profile_ast_dump_named(
+    "systemverilog_preprocessor",
+    "sv_2023",
+    source,
+    &amp;AstDumpOptions { pretty: false, max_ast_bytes: None },
+);
+assert_eq!(outcome.status, ParseStatus::Success, "{:?}", outcome.diagnostic);
+let dump = outcome.ast_dump.expect("a successful parse carries its dump");
+assert!(!dump.truncated, "a truncated dump_json holds a diagnostic, not the tree");
+// dump_json is the parser's node for the entry rule: the tree is its content.
+let node: serde_json::Value = serde_json::from_str(&amp;dump.dump_json).expect("dump_json is JSON");
+let root = &amp;node["content"]["Json"];
 
-// SVPP_AST_SCHEMA_VERSION selects which walker your code was built for.
-// When you bump PGEN, diff the contract's Schema Versioning table; if the
-// integer schema version moved, update the constant and the walker together.
-match SVPP_AST_SCHEMA_VERSION {
-    3 =&gt; walk_schema_v3(&amp;root), // schema 3: pp_define.formals is a clean macro_formal[] list
-    // schema 2 (1.0.2) had the raw macro_formals {first, rest} envelope;
-    // schema 1 (pre-1.0.2) also had the SVPP-0001 malformed keyword object.
-    other =&gt; eprintln!("no walker compiled for sv_preprocessor AST schema version {other}"),
-}
+let mut seen = Seen::default();
+walk_file(root, &amp;mut seen);
+
+assert_eq!(seen.defines, ["W -&gt; 8", "ADD(a, b= (1, 2)) -&gt; a /* c */ + b"]);
+assert_eq!(seen.includes, ["\"f.svh\"", "`P"]);
+assert_eq!(seen.conditions, ["ifdef A", "elsif (B &amp;&amp; !C)", "else"]);
+assert!(seen.unknown_kinds.is_empty(), "the walker met a kind it does not name: {:?}", seen.unknown_kinds);
 <span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>The source it walks:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-fixture -->
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>/// One line of every kind the parser builds: the eighteen `pp_item` kinds and, inside a conditional group,
+/// a line that does not parse.
+const EVERY_KIND: &amp;str = r#"`define W 8
+`define ADD(a, b = (1, 2)) a /* c */ + b
+`undef W
+`include "f.svh"
+`include `P(1)
+`timescale 1ns / 1ps
+`default_nettype none
+`celldefine
+`endcelldefine
+`resetall
+`undefineall
+`unconnected_drive pull1
+`nounconnected_drive
+`pragma protect begin
+`line 3 "f.sv" 1
+`begin_keywords "1800-2017"
+`end_keywords
+`ifdef A
+x
+`elsif (B &amp;&amp; !C)
+`timescale frump
+`else
+
+`endif
+plain text
+"#;
+<span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
 <p>See <a href="#schema-versioning">Schema Versioning</a> for what triggers a schema bump and what stays stable within a single schema version.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="top-level-rules"><a class="header" href="#top-level-rules">Top-Level Rules</a></h1>
@@ -5017,8 +5125,8 @@ refused_elsif_condition := kw_elsif /[^\r\n]*/
 <p>A “what does the AST actually look like” walkthrough for the smallest
 sv_preprocessor input that produces a complete typed directive — a single
 <code> `define</code>. Every JSON value shown here is the <strong>real, captured output</strong>
-of <code>generated/systemverilog_preprocessor_parser.rs</code> (parser release
-<code>1.0.3</code>, AST-dump schema version <code>3</code>, 66 return annotations) — not a
+of <code>generated/systemverilog_preprocessor_parser.rs</code>, replayed against the
+release probe at every commit that has one — not a
 hypothetical shape — and it is the exact input the AST shape contract
 regression-locks (sample <code>single_define</code> in
 <code>rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json</code>).</p>
@@ -5100,8 +5208,9 @@ covered (<code>0..14</code> — the whole input, including the trailing newline)
 <code>NamedGrammarAstDumpOutcome</code> whose <code>ast_dump</code> is an <code>AstDumpPayload</code>
 (real fields: <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code> —
 there is no <code>root</code> field). After confirming <code>truncated == false</code>,
-<code>serde_json::from_str(&amp;payload.dump_json)</code> yields the typed root object
-below — the shape every per-rule chapter in this book describes:</p>
+<code>serde_json::from_str(&amp;payload.dump_json)</code> yields the same node the probe
+wrote above, and its <code>content.Json</code> is the typed root object below — the
+shape every per-rule chapter in this book describes:</p>
 <pre><code class="language-json">{
   "type": "systemverilog_preprocessor_file",
   "items": [
@@ -5209,20 +5318,16 @@ surface — there is <strong>no</strong> <code>parse_systemverilog_preprocessor<
 function (see <a href="#public-api-surface">Public API Surface</a>). The stable entry
 point is <code>parse_grammar_profile_ast_dump_named</code> (string-name overload,
 grammar <code>"systemverilog_preprocessor"</code>, profile <code>"sv_2017"</code>, the default):</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: single-define -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>use pgen::embedding_api::{
     parse_grammar_profile_ast_dump_named, AstDumpOptions, ParseStatus,
 };
 
-/// Walk to the terminal text inside an un-annotated identifier/text
-/// envelope, without assuming a fixed array depth or offset.
-fn extract_text(node: &amp;serde_json::Value) -&gt; Option&lt;String&gt; {
-    match node {
-        serde_json::Value::String(text) =&gt; Some(text.clone()),
-        serde_json::Value::Array(items) =&gt; items.iter().find_map(extract_text),
-        _ =&gt; None,
-    }
+/// The text of a token: a token is the list `[layout, "text"]`.
+fn token_text(token: &amp;serde_json::Value) -&gt; Option&lt;&amp;str&gt; {
+    token.get(1)?.as_str()
 }
 
 let outcome = parse_grammar_profile_ast_dump_named(
@@ -5234,7 +5339,7 @@ let outcome = parse_grammar_profile_ast_dump_named(
 
 // The AST-dump schema version you integrated against, pinned from the
 // contract (NOT a field of AstDumpPayload):
-const SVPP_AST_SCHEMA_VERSION: u32 = 3;
+const SVPP_AST_SCHEMA_VERSION: u32 = 8;
 
 match outcome.status {
     ParseStatus::Success =&gt; {
@@ -5242,10 +5347,15 @@ match outcome.status {
         assert!(!dump.truncated, "dump_json would hold the truncation envelope");
         let _ = SVPP_AST_SCHEMA_VERSION; // re-check vs the contract on PGEN bumps
 
-        // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes;
-        // parse dump_json to get the typed root object.
-        let root: serde_json::Value =
+        // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes.
+        // dump_json is the parser's node for the entry rule,
+        // {content: {Json: &lt;the tree&gt;}, rule_name, span}: the tree is inside it.
+        let node: serde_json::Value =
             serde_json::from_str(&amp;dump.dump_json).expect("dump_json is valid JSON");
+        assert_eq!(node["rule_name"], "systemverilog_preprocessor_file");
+        assert_eq!(node["span"]["start"], 0);
+        assert_eq!(node["span"]["end"], 14); // the bytes the entry rule read
+        let root = &amp;node["content"]["Json"];
         assert_eq!(root["type"], "systemverilog_preprocessor_file");
 
         let item = &amp;root["items"][0];
@@ -5253,9 +5363,9 @@ match outcome.status {
 
         let define = &amp;item["body"];
 
-        // `name` is the un-annotated macro_name/identifier envelope:
-        // walk to the terminal rather than indexing a fixed offset.
-        assert_eq!(extract_text(&amp;define["name"]).as_deref(), Some("FOO"));
+        // `name` is a token, [layout, "text"]: the text is its second element.
+        assert_eq!(define["name"][0][0], " ");
+        assert_eq!(token_text(&amp;define["name"]), Some("FOO"));
 
         // Absent optional `macro_formals?` is `[]`, never null/missing.
         assert!(define["formals"].as_array().unwrap().is_empty());
@@ -5264,17 +5374,18 @@ match outcome.status {
         let fragments = define["body"]["fragments"].as_array().unwrap();
         assert_eq!(fragments.len(), 1);
         assert_eq!(fragments[0]["kind"], "text");
-        // The "text" fragment's body is the list [layout, text].
-        assert_eq!(
-            extract_text(&amp;fragments[0]["body"]).as_deref(),
-            Some("1"),
-        );
+        // A fragment's body is the list [layout, text].
+        assert_eq!(fragments[0]["body"][1], "1");
+
+        // `end` is the string that ends the directive (since 1.0.11).
+        assert_eq!(define["end"], "\n");
     }
     ParseStatus::Failure =&gt; {
         eprintln!("parse failed: {:?}", outcome.diagnostic);
     }
 }
 <span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
 <h2 id="why-this-example-is-the-canonical-first-test"><a class="header" href="#why-this-example-is-the-canonical-first-test">Why this example is the canonical first-test</a></h2>
 <ul>
 <li><strong>It exercises <code>systemverilog_preprocessor_file → pp_item → pp_define → macro_body → macro_body_fragment</code></strong> — five layers of the typed surface
@@ -5306,8 +5417,8 @@ reference.</p>
 <p>The companion to <a href="#worked-example-single-define">Single Define</a>: this one
 walks the <strong>recursive conditional-compilation tree</strong> — the one place the
 sv_preprocessor AST nests. Every JSON value here is the <strong>real, captured
-output</strong> of <code>generated/systemverilog_preprocessor_parser.rs</code> (parser
-release <code>1.0.3</code>, AST-dump schema version <code>3</code>, 66 return annotations) and
+output</strong> of <code>generated/systemverilog_preprocessor_parser.rs</code>, replayed against
+the release probe at every commit that has one, and
 is the regression-locked <code>conditional</code> sample in
 <code>rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json</code>.
 Nothing here is idealized.</p>
@@ -5453,8 +5564,9 @@ which hands back a <code>NamedGrammarAstDumpOutcome</code> whose <code>ast_dump<
 <code>AstDumpPayload</code> (real fields:
 <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code> — there is no
 <code>root</code> field). After confirming <code>truncated == false</code>,
-<code>serde_json::from_str(&amp;payload.dump_json)</code> yields the typed root object
-below, which is byte-identical to <code>content.Json</code> above (no abridgement;
+<code>serde_json::from_str(&amp;payload.dump_json)</code> yields the same node the probe
+wrote above; its <code>content.Json</code> is the typed root object
+below, byte-identical to <code>content.Json</code> above (no abridgement;
 the fixed <code>keyword: {"kind": "ifdef"}</code> shape included):</p>
 <pre><code class="language-json">{
   "type": "systemverilog_preprocessor_file",
@@ -5663,25 +5775,16 @@ surface — there is <strong>no</strong> <code>parse_systemverilog_preprocessor<
 function (see <a href="#public-api-surface">Public API Surface</a>). The stable entry
 point is <code>parse_grammar_profile_ast_dump_named</code> (string-name overload,
 grammar <code>"systemverilog_preprocessor"</code>, profile <code>"sv_2017"</code>, the default):</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: conditional -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>use pgen::embedding_api::{
     parse_grammar_profile_ast_dump_named, AstDumpOptions, ParseStatus,
 };
 
-/// Walk to the terminal text inside an un-annotated identifier/text
-/// envelope, skipping empty-array placeholders. (The defensive
-/// `&lt;invalid_sequence_access&gt;` skip arm is kept so the helper stays
-/// correct against any pre-`1.0.2` schema-`1` dump a consumer might
-/// still have vendored; the `1.0.2` parser never emits that sentinel.)
-fn extract_text(node: &amp;serde_json::Value) -&gt; Option&lt;String&gt; {
-    match node {
-        serde_json::Value::String(s) if s == "&lt;invalid_sequence_access&gt;" =&gt; None,
-        serde_json::Value::String(s) =&gt; Some(s.clone()),
-        serde_json::Value::Array(items) =&gt; items.iter().find_map(extract_text),
-        serde_json::Value::Object(map) =&gt; map.values().find_map(extract_text),
-        _ =&gt; None,
-    }
+/// The text of a token: a token is the list `[layout, "text"]`.
+fn token_text(token: &amp;serde_json::Value) -&gt; Option&lt;&amp;str&gt; {
+    token.get(1)?.as_str()
 }
 
 let outcome = parse_grammar_profile_ast_dump_named(
@@ -5693,7 +5796,7 @@ let outcome = parse_grammar_profile_ast_dump_named(
 
 // The AST-dump schema version you integrated against, pinned from the
 // contract (NOT a field of AstDumpPayload):
-const SVPP_AST_SCHEMA_VERSION: u32 = 3;
+const SVPP_AST_SCHEMA_VERSION: u32 = 8;
 
 match outcome.status {
     ParseStatus::Success =&gt; {
@@ -5701,33 +5804,31 @@ match outcome.status {
         assert!(!dump.truncated, "dump_json would hold the truncation envelope");
         let _ = SVPP_AST_SCHEMA_VERSION; // re-check vs the contract on PGEN bumps
 
-        // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes;
-        // parse dump_json to get the typed root object.
-        let root: serde_json::Value =
+        // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes.
+        // dump_json is the parser's node for the entry rule,
+        // {content: {Json: &lt;the tree&gt;}, rule_name, span}: the tree is inside it.
+        let node: serde_json::Value =
             serde_json::from_str(&amp;dump.dump_json).expect("dump_json is valid JSON");
+        assert_eq!(node["rule_name"], "systemverilog_preprocessor_file");
+        let root = &amp;node["content"]["Json"];
         assert_eq!(root["type"], "systemverilog_preprocessor_file");
 
         let cond = &amp;root["items"][0];
         assert_eq!(cond["kind"], "conditional");
         let body = &amp;cond["body"];
 
-        // --- if_branch ---
+        // --- if_branch: {keyword, macro, tail, items} ---
         let ifb = &amp;body["if_branch"];
-        // `keyword` is the typed pp_if_keyword polarity object as of the
-        // 1.0.2 SVPP-0001 fix: read the `ifdef`/`ifndef` polarity
-        // directly from keyword.kind (was the malformed
-        // &lt;invalid_sequence_access&gt; object at 1.0.1 / schema 1).
+        // `keyword` is the polarity object: read `ifdef` / `ifndef`
+        // from keyword.kind.
         assert_eq!(ifb["keyword"]["kind"], "ifdef");
-        // The guard macro is the outer field.
-        assert_eq!(extract_text(&amp;ifb["macro"]).as_deref(), Some("X"));
+        // The condition is the `macro` field; for a plain name it is a token.
+        assert_eq!(token_text(&amp;ifb["macro"]), Some("X"));
         assert!(ifb["tail"].as_array().unwrap().is_empty());
         let if_items = ifb["items"].as_array().unwrap();
         assert_eq!(if_items.len(), 1);
         assert_eq!(if_items[0]["kind"], "define");
-        assert_eq!(
-            extract_text(&amp;if_items[0]["body"]["name"]).as_deref(),
-            Some("A"),
-        );
+        assert_eq!(token_text(&amp;if_items[0]["body"]["name"]), Some("A"));
 
         // --- elsif_branches: [] (no `elsif) ---
         assert!(body["elsif_branches"].as_array().unwrap().is_empty());
@@ -5738,27 +5839,22 @@ match outcome.status {
         let else_items = elseb["items"].as_array().unwrap();
         assert_eq!(else_items.len(), 1);
         assert_eq!(else_items[0]["kind"], "define");
-        assert_eq!(
-            extract_text(&amp;else_items[0]["body"]["name"]).as_deref(),
-            Some("B"),
-        );
+        assert_eq!(token_text(&amp;else_items[0]["body"]["name"]), Some("B"));
     }
     ParseStatus::Failure =&gt; {
         eprintln!("parse failed: {:?}", outcome.diagnostic);
     }
 }
 <span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
 <p>The <code>keyword</code> polarity is read directly from the typed
 <code>if_branch.keyword.kind</code> discriminator (<code>"ifdef"</code> / <code>"ifndef"</code>) — no
 text-walk is needed for it any more, as of the <code>1.0.2</code> <code>SVPP-0001</code>
-fix. The <code>extract_text</code> helper still keeps an <code>Object</code> arm and a
-defensive <code>&lt;invalid_sequence_access&gt;</code> skip versus the
-<a href="#worked-example-single-define">Single Define</a> version, so it stays correct
-even against a pre-<code>1.0.2</code> schema-<code>1</code> dump a consumer might still have
-vendored. The
+fix. A name is read with <code>token_text</code>: a token is <code>[layout, "text"]</code>, and
+the text is its second element. The
 <a href="#walking-the-conditional-compilation-tree">Walking the AST</a>
-chapter has the full recursive <code>handle_conditional</code> dispatcher; this
-example is the concrete instantiation of it.</p>
+chapter has the full recursive <code>walk_conditional</code>; this
+example is one concrete case of it. Both are compiled and run by the family’s tests.</p>
 <h2 id="why-this-example-is-the-canonical-conditional-tree-test"><a class="header" href="#why-this-example-is-the-canonical-conditional-tree-test">Why this example is the canonical conditional-tree test</a></h2>
 <ul>
 <li><strong>It exercises every <code>pp_conditional</code> node</strong> —
@@ -6218,39 +6314,11 @@ walk(json.load(open("groups.json"))["content"]["Json"]["items"])
 <h2 id="how-to-pin-to-a-known-shape"><a class="header" href="#how-to-pin-to-a-known-shape">How to pin to a known shape</a></h2>
 <ol>
 <li>
-<p><strong>Record the parser-release version</strong> your downstream code was written against — <code>1.0.10</code> as of this writing. It is recorded in <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity”.</p>
+<p><strong>Record the parser-release version</strong> your downstream code was written against. The current one is recorded in <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity”.</p>
 </li>
 <li>
 <p><strong>Pin the AST-dump schema version you built against</strong> — currently <code>8</code>, from <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity”. This is a <em>compile-time constant in your consumer</em>, <strong>not</strong> a field of <code>AstDumpPayload</code> (that struct exposes only <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code>). Check <code>truncated</code>, parse <code>dump_json</code>, then walk against the schema you pinned; re-validate the pin against the contract whenever you bump PGEN:</p>
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
-</span>// Schema version you integrated against, from the contract:
-const SVPP_AST_SCHEMA_VERSION: u32 = 7;
-
-let payload = outcome.ast_dump.expect("Success carries an AstDumpPayload");
-if payload.truncated {
-    return Err("sv_preprocessor AST dump truncated (dump_json holds the diagnostic envelope)".into());
-}
-let root: serde_json::Value = serde_json::from_str(&amp;payload.dump_json)?;
-// SVPP_AST_SCHEMA_VERSION drives which walker you compiled;
-// re-check the contract's Schema Versioning table on every PGEN bump.
-// (schema 2 added pp_if_keyword: if_branch.keyword is now
-// {kind: "ifdef"|"ifndef"}, was the SVPP-0001 malformed object at 1.
-//  schema 3: pp_define.formals is now a clean macro_formal[] list,
-//  was the raw {first, rest} envelope at schema 2 — POST-SV-AUDIT.
-//  schema 4: a condition_atom {kind:"text"} atom's `body` is now a flat
-//  matched-text string (e.g. " abc"), was the raw [[" "], "abc"] envelope
-//  at schema 3 — condition_text gained `-&gt; $text`, GRAMMAR-WELLFORMED.H.5.1.3.2.
-//  schema 5: a parenthesized macro default is one {kind:"paren_group"} atom — SVPP-0004.
-//  schema 7: elsif {macro, tail, items}; malformed_directive group items; condition objects;
-//  schema 6: eight new pp_item kinds, a define body continues across `\`-newline,
-//  string literals and // comments are whole text fragments — SV-CORPUS-GRAD.13c.2v.)
-match SVPP_AST_SCHEMA_VERSION {
-    6 =&gt; walk_schema_v6(&amp;root),
-    7 =&gt; walk_schema_v7(&amp;root),
-    other =&gt; return Err(format!("unsupported sv_preprocessor schema version: {other}")),
-}
-<span class="boring">}</span></code></pre>
+<p>The pattern, compiled and run, is the last section of <a href="#schema-version-aware-walking">Walking the AST</a>: the constant, the <code>truncated</code> check, and the tree read from <code>content.Json</code> of the parsed <code>dump_json</code>.</p>
 </li>
 <li>
 <p><strong>Vendor or pin the generated parser.</strong> The sv_preprocessor parser is on-demand-only (see <a href="#build-recipe">Build Recipe</a>); vendor <code>generated/systemverilog_preprocessor_parser.rs</code> against the recorded parser-release version, or build it in CI from the pinned <code>grammars/systemverilog_preprocessor.ebnf</code>.</p>
