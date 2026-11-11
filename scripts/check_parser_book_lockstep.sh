@@ -35,6 +35,11 @@ done
 # probe embeds the generated parser on disk (a stale probe's family is NOT EVALUATED, by name — never a pass, never a
 # false failure); no probe at all is NOT EVALUATED too. A block that DIFFERS shows a tree the parser no longer emits.
 ex_line=""; ex_breach=0
+# the replay's own readings (the pattern reading of an elided tree, the printf decoder), each passing and failing: no probe needed
+if ! python3 -I scripts/replay_book_examples.py --self-test >/dev/null 2>&1; then
+  echo "$TAG: BREACHED (1) — the example replay's self-test fails: python3 scripts/replay_book_examples.py --self-test" >&2
+  worst=1
+fi
 if [ -x rust/target/release/parseability_probe ]; then
   ex_out="$(python3 -I scripts/replay_book_examples.py --require-current-probe 2>&1)"; ex_rc=$?
   ex_line="$(printf '%s\n' "$ex_out" | grep -E '^REPLAY-EXAMPLES' | tail -1)"

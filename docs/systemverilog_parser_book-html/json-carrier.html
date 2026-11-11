@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-aeccb72c.js";
+            window.path_to_searchindex_js = "searchindex-b3c7c893.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-46dce2de.js"></script>
@@ -798,7 +798,10 @@ and appears in the item array as an ordinary typed item:</p>
 endmodule
 </code></pre>
 <pre><code class="language-json">"items": [
-  { "kind": "compiler_directive", "body": "`timescale 1ns / 1ps" },
+  { "kind": "compiler_directive",
+    "body": { "kind": "timescale",
+              "unit": { "value": "1", "unit": { "kind": "ns" } },
+              "precision": { "value": "1", "unit": { "kind": "ps" } } } },
   { "kind": "module_or_generate", "body": { "...": "the wire declaration" } }
 ]
 </code></pre>
@@ -809,17 +812,17 @@ endmodule
 endclass
 </code></pre>
 <pre><code class="language-json">"items": [
-  { "kind": "compiler_directive", "body": "`undef EVIL_MACRO" },
+  { "kind": "compiler_directive", "body": { "kind": "undef", "name": { "body": "EVIL_MACRO" } } },
   { "kind": "sv_2017", "body": { "...": "the int property" } }
 ]
 </code></pre>
 <p>⚠️ <strong>Consumer impact.</strong> <code>non_port_module_item</code> and <code>class_item</code> can now yield the kind
 <code>compiler_directive</code>, which previously appeared only under <code>source_text</code>. A consumer that
-matches those item kinds exhaustively must add the arm. The node itself is byte-identical to
-the top-level one — same <code>kind</code>, same string <code>body</code> — so no schema change is involved; only
-the container is new. ⚠️ The string bodies shown above are the <code>1.0.178</code>–<code>1.0.216</code> shape;
-since <code>1.0.217</code> (schema 29) the body is the typed node described in
-<a href="#typed-compiler-directives-schema-29">Typed Compiler Directives</a>, at both containers alike.</p>
+matches those item kinds exhaustively must add the arm. The node itself is the
+top-level one, the same <code>kind</code> and the same <code>body</code>, so only the container is new. The body is the typed
+node described in <a href="#typed-compiler-directives-schema-29">Typed Compiler Directives</a>, at both containers
+alike. (From <code>1.0.178</code> to <code>1.0.216</code> it was the directive’s text as one string, which this section showed
+until 2026-11-11.)</p>
 <h2 id="typed-compiler-directives-schema-29"><a class="header" href="#typed-compiler-directives-schema-29">Typed Compiler Directives (schema 29)</a></h2>
 <p><em>Parser release <code>1.0.217</code> (<code>SV-CORPUS-GRAD.3.39</code>, ledger <code>SV-0090</code>). Schema <code>28 → 29</code>.</em></p>
 <p>Through <code>1.0.216</code> every tolerated directive — at file top level and at the in-scope item positions —

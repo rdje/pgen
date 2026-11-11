@@ -1183,68 +1183,25 @@ those of [Contract Identity](#contract-identity). Where this prose and the inven
 - `make -C rust SHELL=/bin/bash sv_preprocessor_curated_differential_gate`
 - `make -C rust SHELL=/bin/bash sv_preprocessor_template_differential_gate`
 
-## Runtime Execution Stage — the EXPANSION (`SVPP-EXPANSION`, 2026-09-09; the directive parser's grammar, release and schema unchanged)
-- The generated `systemverilog_preprocessor` parser this contract describes reads DIRECTIVES into an AST. The
-  EXPANSION — executing those directives on a file so the `systemverilog` parser reads IEEE 1800-2017 text with
-  clause 22 already applied — is a **sibling deliverable** in the runtime module `rust/src/families/systemverilog/preprocessor.rs`,
-  governed by the `SVPP-EXPANSION` tree and contracted in the SV integration contract's *"Front End — the
-  preprocess→parse pipeline"* section (`docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md`),
-  where the command, the four-part context, the source-map rule, the refusal codes and the library live.
-- Behaviour a consumer of the runtime module relies on, landed 2026-09-09 (each rule with its clause and a
-  corpus reproducer in `docs/tasks/SVPP-EXPANSION.md` `.5`, `.6b.2`, `.6b.5`): a missing or extra macro actual is
-  REFUSED (`E_SVPP_MISSING_MACRO_ARGUMENT` / `E_SVPP_EXTRA_MACRO_ARGUMENT`), recursion is REFUSED by provenance
-  (`E_SVPP_RECURSIVE_MACRO`), `//` comments are stripped from macro text, a well-formed `` `line `` is consumed,
-  a `` `pragma protect `` envelope is consumed (`E_SVPP_UNTERMINATED_PROTECTED_ENVELOPE` when open at EOF), block
-  comments span lines, a `$ident` is never substituted, the fifteen `` `SV_COV_* `` macros are predefined
-  (§40.3.1), `--unit-file` (`--sv-unit-file` through `1.0.247`) folds a predecessor file's macro table into the unit, and the event log gained the
-  `LineDirective` and `ProtectedEnvelope` kinds. The single-command chain is
-  `parseability_probe --parse systemverilog FILE --profile P --preprocess …` (exit 3 = the preprocessor refused).
-- **`` `begin_keywords `` regions (IEEE 1800-2017 §22.14), landed 2026-09-14 (`SVPP-EXPANSION.8`).** The
-  expansion stage applies the clause as TEXT: inside a region, every token the PARSE PROFILE reserves and
-  the region's `version_specifier` does not is re-emitted as an ESCAPED identifier (`logic` → `\logic `),
-  which §5.6.2 makes not a keyword and §5.6.1 makes the same identifier as the unescaped spelling. The
-  profile is `SvPreprocessorConfig::parse_profile` — `--profile` on both commands (`parseability_probe`
-  and, since `ENGINE-UNIVERSAL-SERVICES.113`, `ast_pipeline --preprocess systemverilog`; `--sv-keyword-profile`
-  accepted through `1.0.247`); `None` is the parser's unprofiled reading, which reserves IEEE 1800-2017
-  Table B.1. Regions nest and are UNIT state (they carry across `--unit-file` boundaries, per the clause).
-  The per-version tables are `rust/src/families/systemverilog/keyword_versions.rs` (the family's own component),
-  derived from the in-repo LRM text and held equal to it by the `SV-KEYWORD-VERSIONS` doctrine. New
-  diagnostics: `E_SVPP_UNKNOWN_KEYWORDS_VERSION` (§22.14's *"It shall be an error if an implementation does
-  not recognize the version_specifier"*), `W_SVPP_KEYWORDS_VERSION_ABOVE_PROFILE` (the region reserves more
-  than the profile — text cannot create a keyword, so the region is applied only in the direction it can),
-  `W_SVPP_KEYWORDS_VERSION_NOT_IN_EDITION`, `W_SVPP_UNMATCHED_END_KEYWORDS`,
-  `W_SVPP_MALFORMED_KEYWORDS_DIRECTIVE`; new event kind `KeywordsRegion`. ⛔ A consumer walking the AST sees
-  the ESCAPED spelling at a rendered site — `{kind: "escaped_identifier"}`-shaped, body `\logic ` — and the
-  source map maps it back to the unescaped bytes the author wrote.
-- **The order around a ``` `` ``` paste, landed 2026-09-15 (`SVPP-EXPANSION.5`(i)).** A paste constructs an
-  identifier (§22.5.1), and the identifier is often a macro name: an operand that is a DEFINED macro usage is
-  expanded before the join (`` `A``b```C `` → `abc`), an UNDEFINED usage joined by a paste is looked up as the
-  whole constructed name in place (`` `CHOICE_``FOO```SUFFIX `` → `` `CHOICE_FOO_MAGIC ``, `` `QA``_b `` →
-  `` `QA_b ``), and a constructed function-like usage (`` `uvm_pack_``TYPE``(ARG, p) ``) collects its arguments
-  as written. These are Verilator 5.050's and sv2v's readings, measured against both with a re-runnable
-  three-way probe; Icarus 13.0 reads the left side as soon as it is joined and is recorded as the outlier. The
-  paste tokens now survive substitution and are consumed by the rescan; inside any string literal they are
-  removed at substitution as before.
-- **The `` `"…`" `` string region, landed 2026-09-15 (`SVPP-EXPANSION.5`(j)).** §22.5.1's three things — *"the
-  quotation mark, substitution of actual arguments, and expansions of embedded macros"* — are done by ONE renderer in
-  the rescan, for the object-macro path (never rendered before: OpenTitan `otbn_ssctrl_if.sv`'s
-  `` `define SSCTRL_PATH `"`SSCTRL_HPATH`" `` reached the parser with its markers on) and the function-macro path
-  (whose substitution now emits the region with the actuals in place); an embedded usage is expanded, `` `\`" `` is
-  `\"` (the clause's own `msg` example was mis-rendered), an undefined or argument-less usage stays as written. A region
-  in a SOURCE line is not rendered (the form is defined for macro text; Verilator renders it, Icarus does not — recorded).
-  With it, `()` is one empty actual when the macro declares formals (`.5`(j′), §22.5.1 *"empty … by nothing if no
-  default"*), the reading both reference tools take.
-- **A plain `"…"` string in macro text is opaque, landed 2026-09-15 (`SVPP-EXPANSION.5`(k)).** §22.5.1 `:370-372`: the
-  characters of a plain string literal "become part of the string in the replaced macro text", its own example
-  `` `define H(x) "Hello, x" `` printing `Hello, x`. `SvPreprocessorConfig::plain_string_substitution` /
-  `--stage-opt plain_string_substitution=…` (`--sv-plain-string-substitution` through `1.0.247`) names the two measured deviations — `paste_delimited` (only a formal marked by paste
-  tokens on both sides is substituted: OpenTitan's `"…[``i``]…"`) and `all` (every formal, every paste: Icarus 13.0) —
-  with `standard` the default. The engine had read `all` since the runtime module's first commit, which mangled 66 of
-  the corpus's 72 in-string formal sites (a message's prose replaced by an actual) to serve 6.
-- The live measurement of the expansion is the SV parser book's chapter
-  `docs/systemverilog_parser_book/src/preprocess-parse-pipeline.md`, not this family's status page: this
-  family's corpus leg stays NOT MEASURED because no corpus of directive files is wired, and the expansion's
-  corpus is the SystemVerilog family's.
+## Runtime Execution Stage — the EXPANSION (`SVPP-EXPANSION`; a sibling deliverable, contracted elsewhere)
+- The parser this contract describes reads DIRECTIVES into a tree. EXECUTING them on a file, so that the `systemverilog`
+  parser reads text with clause 22 already applied (conditionals decided, macros substituted, includes read), is the
+  preprocessing service: the family's own component under `rust/src/families/systemverilog/`.
+- Its contract is `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md`: the surfaces, the context, the
+  five outputs, the option table, the event kinds, the diagnostic and refusal codes and the semantics a consumer may rely
+  on, each with its clause. `SVPP-EXPANSION-CONTRACT-CURRENCY` re-derives those vocabularies from the code at every commit.
+- The preprocess→parse pipeline's command and verdicts are in the SystemVerilog integration contract, section *Front End*
+  (`docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md`). The command is
+  `parseability_probe --parse systemverilog FILE --profile P --preprocess …`.
+- The live measurement of the expansion is the SystemVerilog parser book's chapter
+  `docs/systemverilog_parser_book/src/preprocess-parse-pipeline.md`, not this family's status page: this family's corpus
+  leg stays NOT MEASURED because no corpus of directive files is wired, and the expansion's corpus is the SystemVerilog
+  family's.
+- Until 2026-11-11 this section listed the stage's behaviour as it landed between 2026-09-09 and 2026-09-15. Two of the
+  diagnostic codes it named are no longer the code's: an unknown `` `begin_keywords `` version is the warning
+  `W_SVPP_UNKNOWN_KEYWORDS_VERSION` (the section said `E_SVPP_UNKNOWN_KEYWORDS_VERSION`), and an unmatched
+  `` `end_keywords `` is a refusal, `E_SVPP_KEYWORDS_REGION` (the section said the warning `W_SVPP_UNMATCHED_END_KEYWORDS`).
+  The list is not kept here any more: the service's own contract holds it, under a gate.
 
 ## Known Gaps
 

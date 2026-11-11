@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-aeccb72c.js";
+            window.path_to_searchindex_js = "searchindex-b3c7c893.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-46dce2de.js"></script>
@@ -184,8 +184,8 @@
 <ul>
 <li><strong>How to build the generated parser and wire it into your project.</strong> See <a href="#build-recipe">Build Recipe</a> and <a href="#public-api-surface">Public API Surface</a>.</li>
 <li><strong>What the AST envelope looks like.</strong> See <a href="#ast-envelope-structure">AST Envelope Structure</a>, <a href="#parsecontent-variants">ParseContent Variants</a>, and <a href="#walking-the-ast">Walking the AST</a>.</li>
-<li><strong>The shape every grammar rule produces in the AST dump.</strong> See <a href="#top-level-rules">Per-Rule Shape Reference</a>. As the return-annotation campaign progresses, this section grows to cover every rule that has a stable typed shape.</li>
-<li><strong>Worked examples by SystemVerilog feature</strong> — what does the AST look like for a minimal module? An interface? A class? Each example chapter pins a current production AST so consumers can write their walkers against a concrete, tested reference.</li>
+<li><strong>The shape every grammar rule produces in the AST dump.</strong> <a href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference</a> lists every rule with its profiles and the shape it builds; it is derived from the grammar at every commit. <a href="#top-level-rules">Top-Level Rules</a> explains the root and the top-level items, and <a href="#the-json-carrier">Json Carrier</a> explains shapes by topic.</li>
+<li><strong>A worked example and a walker.</strong> <a href="#worked-example-minimal-module">Minimal Module</a> shows the tree the parser builds for the smallest module, and a gate compares the page with the parser. <a href="#walking-the-ast">Walking the AST</a> reads the kind and name of each design unit of a six-declaration source; the family’s tests run its code. (This line promised example chapters for an interface and a class until 2026-11-11; the book has the one example page.)</li>
 <li><strong>Schema versioning policy.</strong> See <a href="#schema-versioning">Schema Versioning</a>. ⛔ The live schema version is <strong>not restated here</strong> — it is held in <code>docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md</code> § <em>SystemVerilog AST-dump schema version</em>, which is authoritative. This sentence used to carry the number and published <code>13</code> while the contract carried <code>26</code>.</li>
 <li><strong>A release-by-release index of what changed and why.</strong> See <a href="#changelog-index">Changelog Index</a>.</li>
 </ul>
@@ -198,7 +198,7 @@
 <h2 id="how-to-use-this-book"><a class="header" href="#how-to-use-this-book">How to use this book</a></h2>
 <ol>
 <li><strong>First-time integrators</strong>: read <a href="#quickstart-for-downstream-consumers">Quickstart</a>, then <a href="#build-recipe">Build Recipe</a>, then <a href="#public-api-surface">Public API Surface</a>.</li>
-<li><strong>Walking the AST</strong>: read <a href="#ast-envelope-structure">AST Envelope Structure</a>, then look up the per-rule chapters for the rules you consume.</li>
+<li><strong>Walking the AST</strong>: read <a href="#ast-envelope-structure">AST Envelope Structure</a> and <a href="#walking-the-ast">Walking the AST</a>, then look up the rules you consume in <a href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference</a>.</li>
 <li><strong>Pinning to a known shape</strong>: read <a href="#schema-versioning">Schema Versioning</a> for the policy and <a href="#changelog-index">Changelog Index</a> for the per-release shape changes.</li>
 <li><strong>Reporting issues</strong>: follow <code>docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md</code> for the bug-report protocol; accepted released-parser bugs land in <code>docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md</code> under the <code>SV-NNNN</code> ID family.</li>
 </ol>
@@ -2606,7 +2606,10 @@ and appears in the item array as an ordinary typed item:</p>
 endmodule
 </code></pre>
 <pre><code class="language-json">"items": [
-  { "kind": "compiler_directive", "body": "`timescale 1ns / 1ps" },
+  { "kind": "compiler_directive",
+    "body": { "kind": "timescale",
+              "unit": { "value": "1", "unit": { "kind": "ns" } },
+              "precision": { "value": "1", "unit": { "kind": "ps" } } } },
   { "kind": "module_or_generate", "body": { "...": "the wire declaration" } }
 ]
 </code></pre>
@@ -2617,17 +2620,17 @@ endmodule
 endclass
 </code></pre>
 <pre><code class="language-json">"items": [
-  { "kind": "compiler_directive", "body": "`undef EVIL_MACRO" },
+  { "kind": "compiler_directive", "body": { "kind": "undef", "name": { "body": "EVIL_MACRO" } } },
   { "kind": "sv_2017", "body": { "...": "the int property" } }
 ]
 </code></pre>
 <p>⚠️ <strong>Consumer impact.</strong> <code>non_port_module_item</code> and <code>class_item</code> can now yield the kind
 <code>compiler_directive</code>, which previously appeared only under <code>source_text</code>. A consumer that
-matches those item kinds exhaustively must add the arm. The node itself is byte-identical to
-the top-level one — same <code>kind</code>, same string <code>body</code> — so no schema change is involved; only
-the container is new. ⚠️ The string bodies shown above are the <code>1.0.178</code>–<code>1.0.216</code> shape;
-since <code>1.0.217</code> (schema 29) the body is the typed node described in
-<a href="#typed-compiler-directives-schema-29">Typed Compiler Directives</a>, at both containers alike.</p>
+matches those item kinds exhaustively must add the arm. The node itself is the
+top-level one, the same <code>kind</code> and the same <code>body</code>, so only the container is new. The body is the typed
+node described in <a href="#typed-compiler-directives-schema-29">Typed Compiler Directives</a>, at both containers
+alike. (From <code>1.0.178</code> to <code>1.0.216</code> it was the directive’s text as one string, which this section showed
+until 2026-11-11.)</p>
 <h2 id="typed-compiler-directives-schema-29"><a class="header" href="#typed-compiler-directives-schema-29">Typed Compiler Directives (schema 29)</a></h2>
 <p><em>Parser release <code>1.0.217</code> (<code>SV-CORPUS-GRAD.3.39</code>, ledger <code>SV-0090</code>). Schema <code>28 → 29</code>.</em></p>
 <p>Through <code>1.0.216</code> every tolerated directive — at file top level and at the in-scope item positions —
@@ -20898,7 +20901,9 @@ AST-dump schema version”). It stayed <code>1</code> across the additive
 slice-campaign rows below (whose <code>1.x.0</code> minor-notation tracked
 per-slice progress under integer schema <code>1</code>), moved to <code>2</code> at
 POST-SV-AUDIT.2.4a (release <code>1.0.116</code>), to <code>3</code> at POST-SV-AUDIT.2.4b
-(release <code>1.0.117</code>), and is now <strong><code>29</code></strong> — via the schema-<code>4</code> stream
+(release <code>1.0.117</code>), and has moved one step at a time since (the current
+number is the contract’s, and the table below ends at it; this note said
+“is now <code>29</code>” until 2026-11-11) — via the schema-<code>4</code> stream
 LRM-delimiter fix (<code>1.0.140</code>, ledger <code>SV-0002</code>), the schema-<code>5</code>
 covergroup-bins-brace fix (<code>1.0.145</code>, ledger <code>SV-0007</code>), the schema-<code>6</code>
 UDP truth-table typed-carrier restore (<code>1.0.147</code>, ledger <code>SV-0009</code>),
@@ -21318,33 +21323,39 @@ two vintages’ <code>--emit-raw-ast-json</code> dumps, <code>PGEN_REACH_PATH_DU
 stands at the path), never re-pinned by hand; a red test that describes the grammar correctly is a
 grammar defect and is fixed in the grammar.</li>
 </ol>
-<h2 id="future-major-version"><a class="header" href="#future-major-version">Future major version</a></h2>
-<p>A schema 1.0.0 milestone will land when the SV annotation campaign completes — that is, when every rule in <code>grammars/systemverilog.ebnf</code> carries either a return annotation or a deliberate decision to remain raw envelope. At that point all shape definitions move to Tier 2 (locked) and no further default fall-through changes are expected.</p>
-<p>The campaign is in early phase; reaching schema 1.0.0 is on the order of months of slice work.</p>
+<h2 id="where-the-schema-stands-and-what-is-not-planned"><a class="header" href="#where-the-schema-stands-and-what-is-not-planned">Where the schema stands, and what is not planned</a></h2>
+<p>The schema is one integer. It moves by the rules at the top of this page, one step per release that changes a shape, and
+the table above is its whole history. The current number is the contract’s Contract Identity block; the linked library
+publishes it (<code>parser_embedding_api_contract().family_contracts["systemverilog"].ast_dump_schema_version</code>).</p>
+<p>How much of the grammar builds typed shapes is counted on <a href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference</a>, <em>At a glance</em>: the
+rules that carry a return annotation, and the annotations themselves. A rule without one builds its default shape, arrays
+and strings.</p>
+<p>Until 2026-11-11 this section announced a “schema 1.0.0 milestone” months away, at the end of an annotation campaign “in
+early phase”. No such milestone is planned: the integer above is the schema.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="glossary"><a class="header" href="#glossary">Glossary</a></h1>
 <p>Terms used throughout this book.</p>
 <h2 id="ast-envelope"><a class="header" href="#ast-envelope">AST envelope</a></h2>
-<p>The JSON tree that <code>parse_grammar_profile_ast_dump_named</code> returns. See <a href="#ast-envelope-structure">AST Envelope Structure</a>.</p>
+<p>What <code>parse_grammar_profile_ast_dump_named</code> returns in <code>dump_json</code>, once parsed: the parser’s node for the entry rule, <code>{content: {Json: &lt;the tree&gt;}, rule_name, span}</code>. The tree this book describes is its <code>content.Json</code>. See <a href="#ast-envelope-structure">AST Envelope Structure</a>.</p>
 <h2 id="ast-shape-contract-manifest"><a class="header" href="#ast-shape-contract-manifest">AST shape contract manifest</a></h2>
 <p>The file <code>rust/test_data/ast_shape_contract/systemverilog_v1.json</code>. Records per-rule expected JSON shape for each entry in the test corpus. Drift in the AST dump fails a <code>cargo test</code> regression-lock test, surfacing the change.</p>
 <h2 id="annotation-campaign"><a class="header" href="#annotation-campaign">Annotation campaign</a></h2>
 <p>The systematic effort to add return annotations (<code>-&gt; ...</code>) to grammar rules in <code>grammars/systemverilog.ebnf</code>. Each slice annotates one rule (or a small family) and bumps the schema version. The regex parser campaign (42+ slices) is the model for the SV campaign.</p>
 <h2 id="parsecontent"><a class="header" href="#parsecontent">ParseContent</a></h2>
-<p>The internal AST-pipeline representation used by PGEN’s parser hooks and codegen. Variants include <code>Terminal</code>, <code>Sequence</code>, <code>Quantified</code>, <code>Or</code>, <code>Alternative</code>, <code>Json</code>. See <a href="#parsecontent-variants">Parse Content Variants</a>.</p>
+<p>The parser’s internal content of a node. Its variants are <code>Terminal</code>, <code>TransformedTerminal</code>, <code>Shaped</code> (written as <code>Json</code>), <code>Sequence</code>, <code>Alternative</code> and <code>Quantified</code>. A consumer never names it. See <a href="#parsecontent-variants">Parse Content Variants</a>.</p>
 <h2 id="parseability_probe"><a class="header" href="#parseability_probe">parseability_probe</a></h2>
-<p>The CLI wrapper around <code>pgen::embedding_api</code> used for terminal-side verification, AST inspection, and bug-report reproducers. 4 sub-commands: <code>--supports</code>, <code>--parse</code>, <code>--parse-dump-ast</code>, <code>--parse-dump-ast-pretty</code>. See the <a href="../../reference/PARSEABILITY_PROBE.html"><code>parseability_probe</code> CLI Reference</a> for the full flag set, exit codes, output formats, and registered grammars.</p>
+<p>The CLI wrapper around <code>pgen::embedding_api</code> used for terminal-side verification, AST inspection, and bug-report reproducers. Among its commands: <code>--supports</code>, <code>--parse</code>, <code>--parse-dump-ast</code>, <code>--parse-dump-ast-pretty</code>. See the <a href="../../reference/PARSEABILITY_PROBE.html"><code>parseability_probe</code> CLI Reference</a> for the full flag set, exit codes, output formats, and registered grammars.</p>
 <h2 id="profile"><a class="header" href="#profile">Profile</a></h2>
-<p>A named configuration of the grammar that selects which top-level entry rule to start parsing from, and which profile-gated rules are active. SV profiles: <code>sv_2017</code>, <code>sv_2023</code>, <code>verilog_2005</code>, and — opt-in, since <code>1.0.249</code> — <code>sv_2023_tolerant</code> (<code>sv_2023</code> plus a closed list of five simulator-tolerated spellings — four since <code>1.0.249</code>, the fifth since <code>1.0.250</code>; see <em>Tool tolerance</em>). The three edition profiles are strict; nothing selects the tolerant one unless the caller names it. The accepted request <em>spellings</em> on top of the canonical names (<code>2017</code>/<code>ieee1800-2017</code>/<code>ieee_1800_2017</code> → <code>sv_2017</code>, the <code>2023</code> group → <code>sv_2023</code>, the <code>1364-2005</code> group → <code>verilog_2005</code>) are declared by the grammar itself via <code>@profile_alias</code> in <code>grammars/systemverilog.ebnf</code> (since <code>PROFILE-ALIAS.2</code>, 2026-07-07) — the generated parser carries them in its <code>GRAMMAR_PROFILE_ALIASES</code> constant and resolves them case-insensitively inside <code>set_grammar_profile</code>, so every entry point (CLI, registry, embedding) accepts the same spellings. An undeclared spelling passes through un-coerced and simply matches no <code>@profiles</code> list.</p>
+<p>A named configuration of the grammar that selects which profile-gated rules are active. One entry rule serves every profile. SV profiles: <code>sv_2017</code>, <code>sv_2023</code>, <code>verilog_2005</code>, and — opt-in, since <code>1.0.249</code> — <code>sv_2023_tolerant</code> (<code>sv_2023</code> plus a closed list of five simulator-tolerated spellings — four since <code>1.0.249</code>, the fifth since <code>1.0.250</code>; see <em>Tool tolerance</em>). The three edition profiles are strict; nothing selects the tolerant one unless the caller names it. The accepted request <em>spellings</em> on top of the canonical names (<code>2017</code>/<code>ieee1800-2017</code>/<code>ieee_1800_2017</code> → <code>sv_2017</code>, the <code>2023</code> group → <code>sv_2023</code>, the <code>1364-2005</code> group → <code>verilog_2005</code>) are declared by the grammar itself via <code>@profile_alias</code> in <code>grammars/systemverilog.ebnf</code> (since <code>PROFILE-ALIAS.2</code>, 2026-07-07) — the generated parser carries them in its <code>GRAMMAR_PROFILE_ALIASES</code> constant and resolves them case-insensitively inside <code>set_grammar_profile</code>, so every entry point (CLI, registry, embedding) accepts the same spellings. An undeclared spelling passes through un-coerced and simply matches no <code>@profiles</code> list.</p>
 <p><code>verilog_2005</code> (aliases <code>1364-2005</code> / <code>ieee1364-2005</code> / <code>ieee_1364_2005</code>; introduced parser-side by <code>VERILOG-2005-PROFILE.2</code>, embedding API <code>1.3.0</code>) is a strict IEEE 1364-2005 (Verilog) parsing profile on the SystemVerilog grammar: shared core constructs ride the <code>sv_2017</code> baseline, and SystemVerilog-only constructs are rejected. It is realized purely by <code>@profiles: [...]</code> gating on the one grammar — no separate parser. The profile is built to wellformedness coherence (<code>--lint-grammar</code> reports <code>0</code> <code>verilog_2005</code> profile-orphans): the Verilog-2005 core is admitted to the <code>sv_2017</code> baseline variants, the SV-only surface (classes, packages, interfaces, programs, assertions, covergroups, constraints, clocking, checkers, DPI, <code>typedef</code>, <code>++</code>/<code>--</code>, jump statements, <code>final</code>, SV-only integer atom types, <code>unique</code>/<code>priority</code>, …) is whole-rule gated out, and keyword reservation is profile-faithful (the IEEE 1364-2005 Annex B keyword set is reserved under <code>verilog_2005</code>, while SV-only reserved words such as <code>logic</code>/<code>class</code>/<code>typedef</code>/<code>int</code> parse as ordinary identifiers). So <code>module m; endmodule</code> and <code>wire logic;</code> (a net named <code>logic</code>) parse under <code>--profile verilog_2005</code> while <code>class C; endclass</code>, <code>int x;</code>, <code>logic x;</code>, <code>initial assert (1);</code>, <code>always_comb q = 1'b0;</code>, <code>do … while (…);</code>, <code>foreach (a[i]) …</code>, <code>shortreal r;</code>, <code>interconnect w;</code>, <code>wait fork;</code>, <code>task t (ref integer a);</code>, and <code>-&gt; #5 e;</code> are rejected (each still accepted under <code>sv_2017</code>/<code>sv_2023</code>). The bare-keyword SV-only alternatives inside shared core rules are gated via shape-preserving named lifts (<code>always_keyword_sv_only</code>, <code>loop_statement_sv_only</code>, <code>integer_vector_type_sv_only</code>, <code>non_integer_type_sv_only</code>, <code>net_port_type_interconnect_sv_only</code>, <code>interconnect_net_declaration_sv_only</code>, <code>port_direction_sv_only</code>, <code>tf_port_direction_const_ref_sv_only</code>, <code>wait_statement_sv_only</code>, <code>event_trigger_control_sv_only</code>), plus a whole-rule gate on <code>interface_port_header</code> — the <code>sv_2017</code>/<code>sv_2023</code> ASTs are byte-identical to before, so no release/schema bump. The profile’s <strong>repo-standard conformance surface</strong> (landed by <code>VERILOG-2005-PROFILE.4.3</code>) is <code>make -C rust SHELL=/bin/bash verilog_2005_conformance_gate</code>: against the tracked contract <code>rust/test_data/grammar_quality/verilog_2005_conformance_contract_v0.json</code> it asserts the <code>--lint-grammar</code> 0-profile-orphan lock, the curated 12-accept + 34-reject corpus (<code>rust/test_data/grammar_quality/verilog_2005_conformance/</code>) as a full per-file × per-profile matrix (138 checks across all three profiles + 2 alias-normalization probes), and the profiled certificate-coverage baseline (<code>--grammar-profile verilog_2005</code>: <code>total=1138 proof=2 witness=826 UNKNOWN=310</code>, <code>sample_parse_failures=0</code>, deterministic at seeds 0/7/42 — a baseline pin, not a closure claim: 277 of the 310 are NO-reach-path candidates under the profile, i.e. the gated SV-only surface being profile-unreachable by design). The downstream write-up is § “Dialect Profile — <code>verilog_2005</code>” in <code>docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md</code>; tracker status <code>Mostly Done</code>. Two pre-existing all-profile grammar defects bounding today’s reject surface are ledgered as <code>SV-0023</code> (event-trigger <code>-&gt;&gt;</code>/delay-form LRM fidelity) and <code>SV-0024</code> (un-braced multi-identifier port expressions — the bare <code>module m (interconnect w);</code> form still accepts under <code>verilog_2005</code> until it lands; the corpus pins the ANSI form).</p>
 <h2 id="reading-of-the-pipeline-lane"><a class="header" href="#reading-of-the-pipeline-lane">Reading (of the pipeline lane)</a></h2>
-<p>One run of the whole preprocess→parse corpus lane — its library pass and every row — under one edition profile. There are two: the primary <code>sv_2017</code> reading, over which the verdict-coverage tuple is defined, and the <code>sv_2023</code> reading (<code>PGEN_PIPELINE_PROFILE=sv_2023</code>). Each run leaves a <em>provenance sidecar</em> beside its dump: the profile, the parse binary’s digest and the dumps’ digests. See <a href="#the-preprocessparse-pipeline">The Preprocess→Parse Pipeline</a>.</p>
+<p>One run of the whole preprocess→parse corpus lane — its library pass and every row — under one profile. There are three: the primary <code>sv_2017</code> reading, over which the verdict-coverage tuple is defined, the <code>sv_2023</code> reading (<code>PGEN_PIPELINE_PROFILE=sv_2023</code>) and the <code>sv_2023_tolerant</code> reading. Each run leaves a <em>provenance sidecar</em> beside its dump: the profile, the parse binary’s digest and the dumps’ digests. See <a href="#the-preprocessparse-pipeline">The Preprocess→Parse Pipeline</a>.</p>
 <h2 id="recursive-envelope"><a class="header" href="#recursive-envelope">Recursive envelope</a></h2>
 <p>The default JSON shape produced by un-annotated rules — a recursive composition of arrays (for sequences and iterations), strings (for terminals), and matched-branch passthroughs (for alternations). See <a href="#ast-envelope-structure">AST Envelope Structure</a>.</p>
 <h2 id="return-annotation"><a class="header" href="#return-annotation">Return annotation</a></h2>
-<p>A <code>-&gt; ...</code> clause appended to a grammar rule definition that overrides the default envelope shape with a typed JSON value. Example: <code>simple_identifier -&gt; {type: "identifier", name: $1}</code>. See <code>docs/contracts/PGEN_RETURN_ANNOTATION_PARSER_INTEGRATION_CONTRACT.md</code>.</p>
+<p>A <code>-&gt; ...</code> clause appended to a grammar rule definition that overrides the default envelope shape with a typed JSON value. Example, from the grammar: <code>source_text := source_text_item* -&gt; [$1**]</code> makes <code>source_text</code> a flat list of its items. See <code>docs/contracts/PGEN_RETURN_ANNOTATION_PARSER_INTEGRATION_CONTRACT.md</code>.</p>
 <h2 id="schema-version"><a class="header" href="#schema-version">Schema version</a></h2>
-<p>Tracks the AST output shape. Bumped only when the output shape changes in a way consumers may need to adapt to. Currently <code>1</code>. See <a href="#schema-versioning">Schema Versioning</a>.</p>
+<p>Tracks the shape of the AST dump. It moves only when the shape changes in a way a consumer may need to adapt to. The current number is in the contract’s Contract Identity block, and the linked library publishes it: <code>parser_embedding_api_contract().family_contracts["systemverilog"].ast_dump_schema_version</code>. See <a href="#schema-versioning">Schema Versioning</a>. (This entry said “Currently <code>1</code>” until 2026-11-11.)</p>
 <h2 id="slice"><a class="header" href="#slice">Slice</a></h2>
 <p>The unit of work in the annotation campaign. One slice = one rule (or a small family of related rules) annotated, the manifest updated, the contract bumped, the book amended, and a regression-lock test landed.</p>
 <h2 id="speed-ratio"><a class="header" href="#speed-ratio">Speed ratio</a></h2>
@@ -21356,7 +21367,7 @@ grammar defect and is fixed in the grammar.</li>
 <h2 id="tool-tolerance"><a class="header" href="#tool-tolerance">Tool tolerance</a></h2>
 <p>A spelling the commercial simulators accept that neither IEEE 1800-2017 nor 1800-2023 derives and whose clause text speaks against it (for example <code>foreach (a[i][j])</code>, or a lifetime in a method prototype). The edition profiles <code>sv_2017</code>, <code>sv_2023</code> and <code>verilog_2005</code> reject it, by the strict-LRM default. Since <code>1.0.249</code> the OPT-IN profile <code>sv_2023_tolerant</code> accepts a closed list of such spellings and nothing else beyond <code>sv_2023</code> — four since <code>1.0.249</code>, a fifth since <code>1.0.250</code> (a hierarchical name of three or more parts inside <code>binsof(…)</code>, the reference form of the dotted cross item; ruled by <code>SV-CORPUS-GRAD.44</code>, admitted by <code>.45</code>); each is pinned from both sides (rejected under the strict profiles, accepted under the tolerant one) and yields its own AST <code>kind</code>, so a consumer can tell a tolerated spelling from a standard one. The list, the standard’s rewrite for each, and the kinds are in <a href="#the-json-carrier">The Json Carrier</a> (<em>The Opt-In Tolerance Profile</em>); a spelling joins the list only by a ruling, never because a file failed to parse.</p>
 <h2 id="typed-shape"><a class="header" href="#typed-shape">Typed shape</a></h2>
-<p>The JSON shape produced by an annotated rule. Always a JSON object with at least a <code>type</code> field and usually a <code>kind</code> discriminator. Consumers walking typed shapes dispatch on <code>obj["type"]</code> / <code>obj["kind"]</code>.</p>
+<p>The JSON object an annotated rule builds. It carries a <code>kind</code> field that says which alternative of the rule was read; the root alone carries <code>type</code> instead. A consumer dispatches on <code>kind</code>. See <a href="#walking-the-ast">Walking the AST</a>.</p>
 <h2 id="grammar-reference-derived"><a class="header" href="#grammar-reference-derived">Grammar Reference (derived)</a></h2>
 <p>The chapter <a href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference</a>: every rule of <code>grammars/systemverilog.ebnf</code> in grammar order, with the profiles it is live under, the rules that reference it, whether it emits a typed shape, and its definition rendered from the raw AST the code generator reads; above them, the profile-gated rules and every AST <code>type</code> / <code>kind</code> value with the rules that emit it. GENERATED by <code>scripts/report_grammar_reference.sh</code>, never edited by hand; the parser book gate holds it to the grammar in two tiers (the grammar bytes’ sha256 it names equals the file’s; a fresh derivation equals what is published when the debug <code>ast_pipeline</code> exists). Added 2026-11-04 (<code>PARSER-BOOK-LOCKSTEP.2</code>) on the director’s order that every PGEN parser’s book stay in lockstep with its EBNF.</p>
 <div style="break-before: page; page-break-before: always;"></div>

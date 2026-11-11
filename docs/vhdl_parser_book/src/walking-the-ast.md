@@ -210,7 +210,9 @@ if payload.truncated {
     // dump_json holds the truncation diagnostic envelope, not the AST.
     return Err("VHDL AST dump truncated".into());
 }
-let root: serde_json::Value = serde_json::from_str(&payload.dump_json)?;
+let node: serde_json::Value = serde_json::from_str(&payload.dump_json)?;
+// dump_json is the parser's node for the entry rule, {content, rule_name, span}; the tree is its content.Json
+let root = &node["content"]["Json"];
 
 // VHDL_AST_SCHEMA_VERSION selects which walker your code was built for.
 // When you bump PGEN, diff the contract's Schema Versioning table; if the

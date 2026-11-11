@@ -233,9 +233,10 @@ if let ParseStatus::Success = outcome.status {
     let _ = VHDL_AST_SCHEMA_VERSION; // re-check vs the contract on PGEN bumps
 
     // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes;
-    // parse dump_json to get the typed root object.
-    let root: serde_json::Value =
-        serde_json::from_str(&d.dump_json).expect("dump_json is valid JSON");
+    // parse dump_json: the parser's node for the entry rule; the typed root object is inside it.
+    let node: serde_json::Value = serde_json::from_str(&d.dump_json).expect("dump_json is valid JSON");
+    // dump_json is the parser's node for the entry rule, {content, rule_name, span}; the tree is its content.Json
+    let root = &node["content"]["Json"];
     assert_eq!(root["type"], "vhdl_file");
     // ... navigate to the architecture body's signal-assignment rhs,
     // then fold the binop_chain: fold(&rhs) == "(b + (c mul d))".

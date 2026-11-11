@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-939aff4d.js";
+            window.path_to_searchindex_js = "searchindex-8668b6b3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-67855521.js"></script>
@@ -200,7 +200,9 @@ is a <strong>canonical-JSON payload string plus truncation metadata</strong> —
 }
 <span class="boring">}</span></code></pre>
 <p><code>dump_json</code> is a <strong>JSON string you must parse</strong> (e.g.
-<code>serde_json::from_str</code>) to obtain the <code>vhdl_file</code> <strong>root object</strong> that
+<code>serde_json::from_str</code>). What it parses to is the parser’s node for the
+entry rule, <code>{content: {Json: &lt;the tree&gt;}, rule_name, span}</code>; the tree is its
+<code>content.Json</code>: the <code>vhdl_file</code> <strong>root object</strong> that
 this book’s per-rule chapters describe. There is no <code>root</code> /
 <code>schema_version</code> / <code>grammar</code> / <code>profile</code> field on <code>AstDumpPayload</code>
 itself: the AST-dump schema version is the <code>2</code> tracked in

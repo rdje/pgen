@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-aeccb72c.js";
+            window.path_to_searchindex_js = "searchindex-b3c7c893.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-46dce2de.js"></script>
@@ -186,8 +186,8 @@
 <ul>
 <li><strong>How to build the generated parser and wire it into your project.</strong> See <a href="build-recipe.html">Build Recipe</a> and <a href="public-api.html">Public API Surface</a>.</li>
 <li><strong>What the AST envelope looks like.</strong> See <a href="ast-envelope.html">AST Envelope Structure</a>, <a href="parse-content-variants.html">ParseContent Variants</a>, and <a href="walking-the-ast.html">Walking the AST</a>.</li>
-<li><strong>The shape every grammar rule produces in the AST dump.</strong> See <a href="rules-top-level.html">Per-Rule Shape Reference</a>. As the return-annotation campaign progresses, this section grows to cover every rule that has a stable typed shape.</li>
-<li><strong>Worked examples by SystemVerilog feature</strong> — what does the AST look like for a minimal module? An interface? A class? Each example chapter pins a current production AST so consumers can write their walkers against a concrete, tested reference.</li>
+<li><strong>The shape every grammar rule produces in the AST dump.</strong> <a href="grammar-reference.html">Grammar Reference</a> lists every rule with its profiles and the shape it builds; it is derived from the grammar at every commit. <a href="rules-top-level.html">Top-Level Rules</a> explains the root and the top-level items, and <a href="json-carrier.html">Json Carrier</a> explains shapes by topic.</li>
+<li><strong>A worked example and a walker.</strong> <a href="examples-minimal-module.html">Minimal Module</a> shows the tree the parser builds for the smallest module, and a gate compares the page with the parser. <a href="walking-the-ast.html">Walking the AST</a> reads the kind and name of each design unit of a six-declaration source; the family’s tests run its code. (This line promised example chapters for an interface and a class until 2026-11-11; the book has the one example page.)</li>
 <li><strong>Schema versioning policy.</strong> See <a href="schema-versioning.html">Schema Versioning</a>. ⛔ The live schema version is <strong>not restated here</strong> — it is held in <code>docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md</code> § <em>SystemVerilog AST-dump schema version</em>, which is authoritative. This sentence used to carry the number and published <code>13</code> while the contract carried <code>26</code>.</li>
 <li><strong>A release-by-release index of what changed and why.</strong> See <a href="changelog-index.html">Changelog Index</a>.</li>
 </ul>
@@ -200,7 +200,7 @@
 <h2 id="how-to-use-this-book"><a class="header" href="#how-to-use-this-book">How to use this book</a></h2>
 <ol>
 <li><strong>First-time integrators</strong>: read <a href="quickstart.html">Quickstart</a>, then <a href="build-recipe.html">Build Recipe</a>, then <a href="public-api.html">Public API Surface</a>.</li>
-<li><strong>Walking the AST</strong>: read <a href="ast-envelope.html">AST Envelope Structure</a>, then look up the per-rule chapters for the rules you consume.</li>
+<li><strong>Walking the AST</strong>: read <a href="ast-envelope.html">AST Envelope Structure</a> and <a href="walking-the-ast.html">Walking the AST</a>, then look up the rules you consume in <a href="grammar-reference.html">Grammar Reference</a>.</li>
 <li><strong>Pinning to a known shape</strong>: read <a href="schema-versioning.html">Schema Versioning</a> for the policy and <a href="changelog-index.html">Changelog Index</a> for the per-release shape changes.</li>
 <li><strong>Reporting issues</strong>: follow <code>docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md</code> for the bug-report protocol; accepted released-parser bugs land in <code>docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md</code> under the <code>SV-NNNN</code> ID family.</li>
 </ol>

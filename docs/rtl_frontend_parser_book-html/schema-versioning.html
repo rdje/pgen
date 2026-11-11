@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-4ad0ec47.js";
+            window.path_to_searchindex_js = "searchindex-4eaa0310.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-8a885aee.js"></script>
@@ -253,7 +253,9 @@ let payload = outcome.ast_dump.expect("Success carries an AstDumpPayload");
 if payload.truncated {
     return Err("rtl_frontend AST dump truncated (dump_json holds the diagnostic envelope)".into());
 }
-let root: serde_json::Value = serde_json::from_str(&amp;payload.dump_json)?;
+let node: serde_json::Value = serde_json::from_str(&amp;payload.dump_json)?;
+// dump_json is the parser's node for the entry rule, {content, rule_name, span}; the tree is its content.Json
+let root = &amp;node["content"]["Json"];
 // RTL_FRONTEND_AST_SCHEMA_VERSION drives which walker you compiled;
 // re-check the contract's Schema Versioning table on every PGEN bump.
 // (schema 3: the 15 Category-A list rules — e.g. port_list,

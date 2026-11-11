@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-4ad0ec47.js";
+            window.path_to_searchindex_js = "searchindex-4eaa0310.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-8a885aee.js"></script>
@@ -252,8 +252,8 @@ whole input).</p>
 (<a href="public-api.html">Public API Surface</a>), which hands back an
 <code>AstDumpPayload</code> (real fields: <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code>
 — there is no <code>root</code> field). After confirming <code>truncated == false</code>,
-<code>serde_json::from_str(&amp;payload.dump_json)</code> yields the <strong>unwrapped</strong>
-typed AST (the same value the probe shows under <code>content.Json</code>):</p>
+<code>serde_json::from_str(&amp;payload.dump_json)</code> yields the node the probe writes,
+<code>{content: {Json: &lt;the tree&gt;}, rule_name, span}</code>; the typed AST is its <code>content.Json</code>:</p>
 <pre><code class="language-json">{
   "type": "rtl_frontend_file",
   "items": [
@@ -358,9 +358,10 @@ match outcome.status {
         let _ = RTL_FRONTEND_AST_SCHEMA_VERSION; // re-check vs the contract on PGEN bumps
 
         // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes;
-        // parse dump_json to get the typed root object.
-        let root: serde_json::Value =
-            serde_json::from_str(&amp;dump.dump_json).expect("dump_json is valid JSON");
+        // parse dump_json: the parser's node for the entry rule; the typed root object is inside it.
+        let node: serde_json::Value = serde_json::from_str(&amp;dump.dump_json).expect("dump_json is valid JSON");
+        // dump_json is the parser's node for the entry rule, {content, rule_name, span}; the tree is its content.Json
+        let root = &amp;node["content"]["Json"];
         assert_eq!(root["type"], "rtl_frontend_file");
 
         let unit = &amp;root["items"][0];

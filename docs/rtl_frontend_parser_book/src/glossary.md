@@ -4,7 +4,7 @@ Terms used throughout this book. Where a term has a normative definition, the in
 
 ## AST envelope
 
-The typed rtl_frontend AST. It is obtained by **parsing the `dump_json` string** of the `AstDumpPayload` (the real struct has exactly `dump_json`/`truncated`/`full_bytes`/`emitted_bytes` — there is **no** `root` field). After confirming `truncated == false`, `serde_json::from_str(&payload.dump_json)` yields the `rtl_frontend_file` root object this book's per-rule chapters describe. See [AST Envelope Structure](ast-envelope.md).
+The typed rtl_frontend AST. It is obtained by **parsing the `dump_json` string** of the `AstDumpPayload` (the real struct has exactly `dump_json`/`truncated`/`full_bytes`/`emitted_bytes` — there is **no** `root` field). After confirming `truncated == false`, `serde_json::from_str(&payload.dump_json)` yields the parser's node for the entry rule, `{content: {Json: <the tree>}, rule_name, span}`; its `content.Json` is the `rtl_frontend_file` root object this book's per-rule chapters describe (until 2026-11-11 this book said the string parses to the root object itself). See [AST Envelope Structure](ast-envelope.md).
 
 ## AST shape contract manifest
 

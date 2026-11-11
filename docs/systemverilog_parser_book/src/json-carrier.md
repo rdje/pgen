@@ -650,7 +650,10 @@ endmodule
 
 ```json
 "items": [
-  { "kind": "compiler_directive", "body": "`timescale 1ns / 1ps" },
+  { "kind": "compiler_directive",
+    "body": { "kind": "timescale",
+              "unit": { "value": "1", "unit": { "kind": "ns" } },
+              "precision": { "value": "1", "unit": { "kind": "ps" } } } },
   { "kind": "module_or_generate", "body": { "...": "the wire declaration" } }
 ]
 ```
@@ -666,18 +669,18 @@ endclass
 
 ```json
 "items": [
-  { "kind": "compiler_directive", "body": "`undef EVIL_MACRO" },
+  { "kind": "compiler_directive", "body": { "kind": "undef", "name": { "body": "EVIL_MACRO" } } },
   { "kind": "sv_2017", "body": { "...": "the int property" } }
 ]
 ```
 
 ⚠️ **Consumer impact.** `non_port_module_item` and `class_item` can now yield the kind
 `compiler_directive`, which previously appeared only under `source_text`. A consumer that
-matches those item kinds exhaustively must add the arm. The node itself is byte-identical to
-the top-level one — same `kind`, same string `body` — so no schema change is involved; only
-the container is new. ⚠️ The string bodies shown above are the `1.0.178`–`1.0.216` shape;
-since `1.0.217` (schema 29) the body is the typed node described in
-[Typed Compiler Directives](#typed-compiler-directives-schema-29), at both containers alike.
+matches those item kinds exhaustively must add the arm. The node itself is the
+top-level one, the same `kind` and the same `body`, so only the container is new. The body is the typed
+node described in [Typed Compiler Directives](#typed-compiler-directives-schema-29), at both containers
+alike. (From `1.0.178` to `1.0.216` it was the directive's text as one string, which this section showed
+until 2026-11-11.)
 
 ## Typed Compiler Directives (schema 29)
 

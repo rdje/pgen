@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0500 (leaf DOCTRINE-GAP-OWNERSHIP.24, second slice — the VHDL and the two RTL parser books told consumers the API's string parses to the tree's root; a test now holds the truth for all seven parsers and the books are corrected; the example replay reads abridged trees; a test, book pages, two operations scripts)
+
+- **What consumers of the VHDL, RTL-frontend and RTL-constant-expression parsers were told**: parse the string the API returns and read the tree's root. The string parses to a wrapper with three fields; the tree is inside it. Code written from those books read nothing where it expected the root's type. 20 places in the three books said so and are corrected.
+- **How it is known**: a new test asks every parser the build holds (seven) and checks the wrapper's shape.
+- **The example replay does more**: a tree shown with parts left out (`"..."`) is now compared with the parser as a pattern, and the per-topic "Json Carrier" pages of the SystemVerilog books are read too. It found two trees on the SystemVerilog page that showed the shape of an older release; both corrected.
+- **Not done**: the Rust in those three books is still typed by hand and compiled by nothing.
+- **Status**: focused checks passing. No grammar or parser byte. No family's `claimed_status` changed.
+
 ## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0499 (leaves SV-CORPUS-GRAD.13c.2v.38 and .37, DOCTRINE-GAP-OWNERSHIP.24 first slice — the SystemVerilog parser book's walker, API, build and top-level pages described a tree, an API and a build that do not exist; rewritten on tested code and on blocks copied from the source; test-only Rust, book pages, an operations script)
 
 - **What a consumer of the SystemVerilog parser was told, and what is true**:

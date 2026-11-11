@@ -44,7 +44,9 @@ This determinism is a **hard guarantee** of the schema. Any non-determinism is a
 > slice-campaign rows below (whose `1.x.0` minor-notation tracked
 > per-slice progress under integer schema `1`), moved to `2` at
 > POST-SV-AUDIT.2.4a (release `1.0.116`), to `3` at POST-SV-AUDIT.2.4b
-> (release `1.0.117`), and is now **`29`** — via the schema-`4` stream
+> (release `1.0.117`), and has moved one step at a time since (the current
+> number is the contract's, and the table below ends at it; this note said
+> "is now `29`" until 2026-11-11) — via the schema-`4` stream
 > LRM-delimiter fix (`1.0.140`, ledger `SV-0002`), the schema-`5`
 > covergroup-bins-brace fix (`1.0.145`, ledger `SV-0007`), the schema-`6`
 > UDP truth-table typed-carrier restore (`1.0.147`, ledger `SV-0009`),
@@ -465,8 +467,15 @@ each under the memory guard, sequentially.
     stands at the path), never re-pinned by hand; a red test that describes the grammar correctly is a
     grammar defect and is fixed in the grammar.
 
-## Future major version
+## Where the schema stands, and what is not planned
 
-A schema 1.0.0 milestone will land when the SV annotation campaign completes — that is, when every rule in `grammars/systemverilog.ebnf` carries either a return annotation or a deliberate decision to remain raw envelope. At that point all shape definitions move to Tier 2 (locked) and no further default fall-through changes are expected.
+The schema is one integer. It moves by the rules at the top of this page, one step per release that changes a shape, and
+the table above is its whole history. The current number is the contract's Contract Identity block; the linked library
+publishes it (`parser_embedding_api_contract().family_contracts["systemverilog"].ast_dump_schema_version`).
 
-The campaign is in early phase; reaching schema 1.0.0 is on the order of months of slice work.
+How much of the grammar builds typed shapes is counted on [Grammar Reference](grammar-reference.md), *At a glance*: the
+rules that carry a return annotation, and the annotations themselves. A rule without one builds its default shape, arrays
+and strings.
+
+Until 2026-11-11 this section announced a "schema 1.0.0 milestone" months away, at the end of an annotation campaign "in
+early phase". No such milestone is planned: the integer above is the schema.

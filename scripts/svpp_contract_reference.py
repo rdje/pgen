@@ -20,9 +20,9 @@ WHAT THIS PROVES. The svpp parser contract and the svpp book say what the gramma
      The main SystemVerilog parser book has three blocks under the same rule so far (its quickstart call, its
      minimal-module example and its schema-pin pattern, from rust/src/families/systemverilog/sv_book_calls.rs;
      SV-CORPUS-GRAD.13c.2v.38);
-  H  every tree an example page of the svpp book shows is in what the release probe dumps for that page's own input
-     (SV-CORPUS-GRAD.13c.2v.37). Where the release probe is absent (a hosted CI checkout builds nothing) H judges
-     nothing and the verdict says NOT EVALUATED; PGEN_RELEASE_PROBE overrides the probe's path;
+  (H, the replay of the book's example trees, was this script's from PGEN-SV-CORPUS-GRAD-0492 to -0499. It duplicated
+     scripts/replay_book_examples.py, which PARSER-BOOK-LOCKSTEP runs for every book and which now reads the Json Carrier
+     page too; the letter is retired, DOCTRINE-GAP-OWNERSHIP.24.)
   J  the contract identity a family's component publishes through the embedding API (its contract version, parser
      release and AST-dump schema, three constants in rust/src/families/) is its contract document's Contract Identity
      block, for the svpp parser and for the SystemVerilog parser (SV-CORPUS-GRAD.13c.2v.39).
@@ -46,10 +46,7 @@ import hashlib
 import json
 import os
 import re
-import shutil
-import subprocess
 import sys
-import tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 CONTRACT = "docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md"
@@ -122,9 +119,6 @@ SITES = [
     ("rules-top-level.md", r"beside (\d+) samples", ("samples",)),
 ]
 ANY_RELEASE = re.compile(r"currently `(\d+\.\d+\.\d+)`")
-# H: the pages whose json blocks are trees of the page's own input (its `printf '...' > file` line, else its systemverilog block)
-EXAMPLE_PAGES = ("examples-single-define.md", "examples-conditional.md", "examples-clause22.md", "examples-groups.md", "json-carrier.md")
-PROBE = "rust/target/release/parseability_probe"
 FENCE = re.compile(r"^```(\w*)\n(.*?)^```", re.S | re.M)
 BANK_SENTENCE = re.compile(r"the reproducer bank \((\d+) cases, ACCEPT and REJECT, each with its clause and, for (\d+), the profile")
 
@@ -286,100 +280,6 @@ def want_body(kind, names, rules, inv, snippets=None):
     return render_totals(inv)
 
 
-def printf_bytes(payload):
-    """The bytes `printf '<payload>'` writes, for the escapes the book uses; None for anything else."""
-    out, i = [], 0
-    while i < len(payload):
-        ch = payload[i]
-        if ch == "%":
-            return None
-        if ch == "\\":
-            nxt = payload[i + 1:i + 2]
-            if nxt not in ("n", "t", "r", "\\"):
-                return None
-            out.append({"n": "\n", "t": "\t", "r": "\r", "\\": "\\"}[nxt])
-            i += 2
-            continue
-        out.append(ch)
-        i += 1
-    return "".join(out).encode("utf-8")
-
-
-def scratch(prefix):
-    """A scratch directory inside the repository, under rust/target (created if a fresh checkout has none); never the system's."""
-    base = os.path.join(ROOT, "rust", "target")
-    os.makedirs(base, exist_ok=True)
-    return tempfile.mkdtemp(prefix=prefix, dir=base)
-
-
-def subtrees(value):
-    yield value
-    if isinstance(value, dict):
-        for child in value.values():
-            yield from subtrees(child)
-    elif isinstance(value, list):
-        for child in value:
-            yield from subtrees(child)
-
-
-def check_examples(pages, probe):
-    """H. Returns (failure lines, trees found, whether anything was judged)."""
-    if not os.path.exists(probe):
-        return [], 0, False
-    fails, held = [], 0
-    work = scratch("svpp_contract_reference.")
-    try:
-        for page in EXAMPLE_PAGES:
-            blocks_ = FENCE.findall(pages.get(page, ""))
-            source = profile = None
-            for lang, body in blocks_:
-                m = re.search(r"^printf '(.*)' > \S+\s*$", body, re.M)
-                if lang == "bash" and m and "--parse-dump-ast" in body:
-                    source = printf_bytes(m.group(1))
-                    named = re.search(r"--profile (\w+)", body)
-                    profile = named.group(1) if named else None
-                    break
-            if source is None:
-                listed = [body for lang, body in blocks_ if lang == "systemverilog"]
-                source = listed[0].encode("utf-8") if listed else None
-            shown = [body for lang, body in blocks_ if lang == "json"]
-            if source is None or not shown:
-                fails.append(f"H  {page}: no input or no json block is found on the page: re-point the example")
-                continue
-            inp, out = os.path.join(work, page + ".sv"), os.path.join(work, page + ".json")
-            with open(inp, "wb") as handle:
-                handle.write(source)
-            run = subprocess.run([probe, "--parse-dump-ast", "systemverilog_preprocessor", inp, out, "--profile", profile or "sv_2017"],
-                                 capture_output=True, text=True)
-            if "parse_full passed" not in run.stdout + run.stderr or not os.path.exists(out):
-                fails.append(f"H  {page}: the parser refuses the page's own input under {profile or 'sv_2017'}")
-                continue
-            with open(out, encoding="utf-8") as handle:
-                parts = list(subtrees(json.load(handle)))
-            whole = {json.dumps(part, sort_keys=True) for part in parts}
-            for number, body in enumerate(shown, 1):
-                try:
-                    want, members = json.loads(body), None
-                except ValueError:
-                    try:
-                        want, members = None, json.loads("{" + body + "}")
-                    except ValueError:
-                        fails.append(f"H  {page}: json block {number} is neither a JSON value nor a list of members")
-                        continue
-                if members is not None:
-                    ok = any(isinstance(part, dict) and all(k in part and part[k] == v for k, v in members.items()) for part in parts)
-                else:
-                    ok = json.dumps(want, sort_keys=True) in whole
-                if ok:
-                    held += 1
-                else:
-                    fails.append(f"H  {page}: json block {number} is not in the release probe's dump of the page's input: "
-                                 f"the page shows a tree the parser does not build")
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
-    return fails, held, True
-
-
 def check_document(label, text, rules, inv, past, snippets=None, rust_derived=False):
     """B, C and E for one document. `past` is the pattern of a heading under which a hand-typed rule is history, or None."""
     fails = []
@@ -430,7 +330,7 @@ def check_document(label, text, rules, inv, past, snippets=None, rust_derived=Fa
     return fails, len(found), rule_blocks
 
 
-def check(contract_text, grammar_text, manifest_text, ledger_text, pages, bank_text=None, probe=None, snippets_text=None):
+def check(contract_text, grammar_text, manifest_text, ledger_text, pages, bank_text=None, snippets_text=None):
     """Returns (failure lines, facts for the verdict)."""
     fails = []
     rules, _ = grammar_rules(grammar_text)
@@ -523,11 +423,7 @@ def check(contract_text, grammar_text, manifest_text, ledger_text, pages, bank_t
         if gaps_text.lstrip().startswith("None"):
             fails.append(f"G  Known Gaps says None and the ledger holds open row(s): {', '.join(open_rows)}")
         fails.extend(f"G  Known Gaps does not name the open ledger row {row}" for row in open_rows if row not in gaps_text)
-    trees, judged = 0, None
-    if probe is not None:
-        example_fails, trees, judged = check_examples(pages, probe)
-        fails.extend(example_fails)
-    return fails, {"rules": len(rules), "blocks": n_blocks, "rule_blocks": rule_blocks, "sites": sites, "trees": trees, "judged": judged,
+    return fails, {"rules": len(rules), "blocks": n_blocks, "rule_blocks": rule_blocks, "sites": sites,
                    "release": values["release"], "schema": values["schema"], "count": inv["count"], "open": len(open_rows)}
 
 
@@ -670,31 +566,6 @@ def self_test():
     fails, _ = check(good, grammar, manifest, ledger, dict(paged, **{DERIVED_PAGE: "```ebnf\nitem := anything\n```\n"}))
     assert [f[0] for f in fails] == ["B", "C"], fails
     cases += 3
-    work = scratch("svpp_contract_reference.selftest.")
-    try:
-        dump = os.path.join(work, "dump.json")
-        with open(dump, "w", encoding="utf-8") as handle:
-            json.dump({"content": {"Json": {"type": "file", "items": [{"kind": "a", "body": [[" "], "x"]}]}}}, handle)
-        fake = os.path.join(work, "probe.sh")
-        with open(fake, "w", encoding="utf-8") as handle:
-            handle.write(f"#!/bin/bash\ncp '{dump}' \"$4\"\necho 'parse_full passed'\n")
-        os.chmod(fake, 0o755)
-        page = ("```bash\nprintf 'x\\n' > x.sv\nprobe --parse-dump-ast-pretty g x.sv x.json\n```\n\n"
-                "```json\n{\"kind\": \"a\", \"body\": [[\" \"], \"x\"]}\n```\n\n```json\n\"kind\": \"a\"\n```\n")
-        shown = {name: page for name in EXAMPLE_PAGES}
-        assert printf_bytes("a\\n\\\\b") == b"a\n\\b" and printf_bytes("%s") is None
-        fails, held, judged = check_examples(shown, fake)
-        assert not fails and held == 2 * len(EXAMPLE_PAGES) and judged, (fails, held)
-        stale = dict(shown, **{"json-carrier.md": page.replace('"x"]}', '"y"]}')})
-        fails, held, judged = check_examples(stale, fake)
-        assert len(fails) == 1 and fails[0].startswith("H  json-carrier.md: json block 1 is not in"), fails
-        fails, held, judged = check_examples(dict(shown, **{"json-carrier.md": "no blocks"}), fake)
-        assert len(fails) == 1 and "no input or no json block" in fails[0], fails
-        fails, held, judged = check_examples(shown, os.path.join(work, "absent"))
-        assert not fails and not judged
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
-    cases += 5
     source = ("mod x {\n    // BOOK-SNIPPET-BEGIN one\n    let a = 1;\n        let b = 2;\n    // BOOK-SNIPPET-END one\n"
               "    const SVPP_AST_SCHEMA_VERSION: u32 = 3;\n}\n")
     assert snippet_regions(source) == {"one": "let a = 1;\n    let b = 2;"}
@@ -814,8 +685,7 @@ def main(argv):
         print(__doc__)
         return 2
     live = os.path.join(ROOT, "generated/systemverilog_preprocessor_return_annotations.json")
-    probe = os.environ.get("PGEN_RELEASE_PROBE") or os.path.join(ROOT, PROBE)
-    fails, facts = check(contract, grammar, manifest, ledger, pages, bank, probe, snippets_text)
+    fails, facts = check(contract, grammar, manifest, ledger, pages, bank, snippets_text)
     if os.path.exists(live):
         key = lambda r: (r["rule"], r["branch_index"], r["annotation_type"], r["normalized_text"])
         with open(live, encoding="utf-8") as handle:
@@ -836,9 +706,7 @@ def main(argv):
     print(f"svpp-contract-reference: OK (release {facts['release']}, schema {facts['schema']}, {facts['count']} annotations; "
           f"{facts['rules']} grammar rules read, {facts['blocks']} derived block(s) equal to a fresh render, "
           f"{facts['rule_blocks']} with their prose read against the present rules, {facts['sites']} registered sentence(s) held, "
-          f"{facts['open']} open ledger row(s), {len(COMPONENTS)} published identities equal to their contracts; "
-          + (f"{facts['trees']} example tree(s) of the book found in the release probe's dumps)" if facts["judged"]
-             else f"the book's example trees NOT EVALUATED, no release probe at {os.path.relpath(probe, ROOT)})"))
+          f"{facts['open']} open ledger row(s), {len(COMPONENTS)} published identities equal to their contracts)")
     return 0
 
 

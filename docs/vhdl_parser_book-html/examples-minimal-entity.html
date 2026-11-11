@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-939aff4d.js";
+            window.path_to_searchindex_js = "searchindex-8668b6b3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-67855521.js"></script>
@@ -249,8 +249,8 @@ whole input).</p>
 (<a href="public-api.html">Public API Surface</a>), which hands back an
 <code>AstDumpPayload</code> (real fields: <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code>
 — there is no <code>root</code> field). After confirming <code>truncated == false</code>,
-<code>serde_json::from_str(&amp;payload.dump_json)</code> yields the <strong>unwrapped</strong>
-typed AST (the same value the probe shows under <code>content.Json</code>) — the
+<code>serde_json::from_str(&amp;payload.dump_json)</code> yields the node the probe writes,
+<code>{content: {Json: &lt;the tree&gt;}, rule_name, span}</code>; the typed AST is its <code>content.Json</code> — the
 shape every per-rule chapter in this book describes:</p>
 <pre><code class="language-json">{
   "type": "vhdl_file",
@@ -322,9 +322,10 @@ match outcome.status {
         let _ = VHDL_AST_SCHEMA_VERSION; // re-check vs the contract on PGEN bumps
 
         // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes;
-        // parse dump_json to get the typed root object.
-        let root: serde_json::Value =
-            serde_json::from_str(&amp;dump.dump_json).expect("dump_json is valid JSON");
+        // parse dump_json: the parser's node for the entry rule; the typed root object is inside it.
+        let node: serde_json::Value = serde_json::from_str(&amp;dump.dump_json).expect("dump_json is valid JSON");
+        // dump_json is the parser's node for the entry rule, {content, rule_name, span}; the tree is its content.Json
+        let root = &amp;node["content"]["Json"];
         assert_eq!(root["type"], "vhdl_file");
 
         let unit = &amp;root["design_units"][0];

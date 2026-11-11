@@ -22,7 +22,9 @@ pub struct AstDumpPayload {
 ```
 
 `dump_json` is a **JSON string you must parse** (e.g.
-`serde_json::from_str`) to obtain the `rtl_const_expr` **root object**
+`serde_json::from_str`). What it parses to is the parser's node for the
+entry rule, `{content: {Json: <the tree>}, rule_name, span}`; the tree is its
+`content.Json`: the `rtl_const_expr` **root object**
 that this book's per-rule chapters describe. There is no `root` /
 `schema_version` / `grammar` / `profile` field on `AstDumpPayload`
 itself: the AST-dump schema version is the `2` tracked in

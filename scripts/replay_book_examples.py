@@ -7,12 +7,18 @@ dump: as the whole probe envelope, as the typed tree (`content.Json`), or as any
 a `"key": value` fragment (the regex book's `"pattern": [...]`) matches when some object in the tree carries those
 pairs. Verdicts per block:
   reproduces     — found in the dump, byte for byte as JSON values
+  matches        — valid JSON holding elisions (a `"..."` / `"…"` key, value or list element), found in the dump as a
+                   PATTERN: every pair the block states is in the tree, an elision stands for what it leaves out
   DIFFERS        — valid JSON, found nowhere in the dump: the page shows a tree the parser no longer emits
-  abbreviated    — not valid JSON (an ellipsis, a comment): not machine-checkable, counted, never passed
+  abbreviated    — not valid JSON (a comment, a bare ellipsis): not machine-checkable, counted, never passed
+  unpaired       — on a page that is not an example page, found in the dump of no input of its own `##` section
   no-input       — the section names no input this tool can read
   parse-refused  — the probe refused the input (the page may document a refusal)
 Inputs: a `## Input` code block (the SystemVerilog, svpp, VHDL and RTL books), its `## Reproducing the dump` probe line
-for `--profile`; the regex book's input is the code span in each `##` heading.
+for `--profile`; the regex book's input is the code span in each `##` heading. A page listed in SECTION_PAGES is read by
+section: each JSON block is looked for in the dump of every input its `##` section shows (a fenced block in the family's
+language, or the `printf '…' > file` line of a probe command), under the profile a probe line names or each profile in
+turn. On a `strict` page a block found nowhere DIFFERS; on a `report` page it is `unpaired`, counted and listed.
 Usage: python3 scripts/replay_book_examples.py [--probe BIN] [--book FAMILY] [--verbose]
 Exit: 0 = no block DIFFERS; 1 = at least one DIFFERS; 2 = cannot evaluate (no probe)."""
 import argparse, hashlib, json, os, re, subprocess, sys
@@ -22,6 +28,12 @@ ROOT = Path(subprocess.run(["git", "-C", os.path.dirname(os.path.abspath(__file_
                            capture_output=True, text=True).stdout.strip())
 BOOKS = {"systemverilog_preprocessor": "input_block", "systemverilog": "input_block", "vhdl": "input_block",
          "rtl_frontend": "input_block", "rtl_const_expr": "input_block", "regex": "heading_span"}
+# pages that are not example pages, read by section: {family: {page: "strict" | "report"}}
+SECTION_PAGES = {"systemverilog_preprocessor": {"json-carrier.md": "strict"}, "systemverilog": {"json-carrier.md": "strict"}}
+# the fence language of an input block, and the profiles tried in turn when no probe line names one
+SECTION_INPUT = {"systemverilog_preprocessor": ("systemverilog", ["sv_2017", "sv_2023", "sv_2023_tolerant", "verilog_2005"]),
+                 "systemverilog": ("systemverilog", ["sv_2017", "sv_2023", "sv_2023_tolerant", "verilog_2005"])}
+ELISION = ("...", "…")
 SCRATCH = ROOT / "rust" / "target" / "parser_book_lockstep" / "replay"
 FENCE = re.compile(r"^```([A-Za-z0-9_+-]*)\s*$")
 
@@ -56,6 +68,8 @@ def elided(v):
 
 
 def load_json(body):
+    """(value, wrapped) for a block that states a whole value or `"key": value` pairs; (None, False) when it elides part of
+    the tree or is not JSON. `load_pattern` reads the elided ones."""
     for cand in (body, "{" + body + "}"):
         try:
             v = json.loads(cand)
@@ -63,6 +77,125 @@ def load_json(body):
             continue
         return (None, False) if elided(v) else (v, cand is not body)
     return None, False
+
+
+def load_pattern(body):
+    """(value, wrapped) for a block that is JSON and elides part of the tree; (None, False) otherwise."""
+    for cand in (body, "{" + body + "}"):
+        try:
+            v = json.loads(cand)
+        except ValueError:
+            continue
+        return (v, cand is not body) if elided(v) else (None, False)
+    return None, False
+
+
+def pattern_matches(pat, value):
+    """`pat` read as a pattern over `value`: an elision string matches anything; an object with no elision key matches an
+    object holding exactly its pairs; an object WITH an elision key is abridged, and matches when its stated pairs are
+    together on the value or on one object below it (the page left out the levels between); a list matches element by
+    element, an elision element standing for any run of elements."""
+    if isinstance(pat, str) and pat in ELISION:
+        return True
+    if isinstance(pat, dict):
+        stated = {k: v for k, v in pat.items() if k not in ELISION}
+        if not stated:
+            return True  # {"...": "words"}: something the page does not show
+        if len(stated) == len(pat):
+            return isinstance(value, dict) and set(value) == set(stated) and all(pattern_matches(v, value[k]) for k, v in stated.items())
+        return any(isinstance(d, dict) and all(k in d and pattern_matches(v, d[k]) for k, v in stated.items()) for d in subtrees(value))
+    if isinstance(pat, list):
+        if not isinstance(value, list):
+            return False
+
+        def run(i, j):
+            if i == len(pat):
+                return j == len(value)
+            if isinstance(pat[i], str) and pat[i] in ELISION:
+                return any(run(i + 1, k) for k in range(j, len(value) + 1))
+            return j < len(value) and pattern_matches(pat[i], value[j]) and run(i + 1, j + 1)
+        return run(0, 0)
+    return pat == value
+
+
+def found_pattern(pat, wrapped, dump):
+    tree = dump.get("content", {}).get("Json", dump) if isinstance(dump, dict) else dump
+    for st in subtrees(tree):
+        if wrapped:
+            if isinstance(st, dict) and all(k in st and pattern_matches(v, st[k]) for k, v in pat.items() if k not in ELISION):
+                return True
+        elif pattern_matches(pat, st):
+            return True
+    return False
+
+
+def judge(body, dumps):
+    """The verdict of one JSON block against the dumps of its candidate inputs: reproduces, matches, DIFFERS or abbreviated."""
+    pub, wrapped = load_json(body)
+    if pub is not None:
+        return "reproduces" if any(found(pub, wrapped, d) for d in dumps) else "DIFFERS"
+    pat, wrapped = load_pattern(body)
+    if pat is None:
+        return "abbreviated"
+    return "matches" if any(found_pattern(pat, wrapped, d) for d in dumps) else "DIFFERS"
+
+
+def printf_text(payload):
+    """The text a shell `printf '<payload>'` writes: the escapes \\n \\t \\r \\\\ and %%; anything else refuses (None)."""
+    out, i = [], 0
+    while i < len(payload):
+        c = payload[i]
+        if c == "\\" and i + 1 < len(payload):
+            n = payload[i + 1]
+            if n not in "ntr\\":
+                return None
+            out.append({"n": "\n", "t": "\t", "r": "\r", "\\": "\\"}[n])
+            i += 2
+        elif c == "%":
+            if payload[i + 1:i + 2] != "%":
+                return None
+            out.append("%")
+            i += 2
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def replay_sections(probe, family, page, mode):
+    """A page that is not an example page: each JSON block against every input its `##` section shows."""
+    language, profiles = SECTION_INPUT[family]
+    bl = blocks(page.read_text(encoding="utf-8"))
+    by_section = {}
+    for n, lang, body, h2, _ in bl:
+        entry = by_section.setdefault(h2, {"inputs": [], "named": None})
+        if lang == language:
+            entry["inputs"].append(body + "\n")
+        elif lang in ("bash", "sh", "shell") and "parseability_probe" in body:
+            m = re.search(r"^printf '(.*)' > \S+\s*$", body, re.M)
+            text = printf_text(m.group(1)) if m else None
+            if text is not None:
+                entry["inputs"].append(text)
+            named = re.search(r"--profile\s+(\S+)", body)
+            if named:
+                entry["named"] = named.group(1)
+    rows, cache = [], {}
+    for n, lang, body, h2, _ in bl:
+        if lang != "json":
+            continue
+        entry = by_section[h2]
+        if load_json(body)[0] is None and load_pattern(body)[0] is None:
+            rows.append((page, n, "abbreviated", "")); continue
+        if not entry["inputs"]:
+            rows.append((page, n, "no-input", h2[:60])); continue
+        if h2 not in cache:
+            tried = [entry["named"]] if entry["named"] else profiles
+            cache[h2] = [d for text in entry["inputs"] for p in tried for d, _ in [parse(probe, family, text, ["--profile", p])] if d is not None]
+        verdict = judge(body, cache[h2]) if cache[h2] else "parse-refused"
+        if verdict == "DIFFERS" and mode == "report":
+            verdict = "unpaired"
+        rows.append((page, n, verdict, h2[:60] if verdict in ("unpaired", "DIFFERS", "parse-refused") else ""))
+    return rows
 
 
 def subtrees(v):
@@ -124,8 +257,7 @@ def replay_page(probe, family, page, verbose):
                 continue
             if not ok:
                 rows.append((page, n, "parse-refused", dumps[0][1])); continue
-            pub, wrapped = load_json(body)
-            rows.append((page, n, "abbreviated" if pub is None else ("reproduces" if any(found(pub, wrapped, d) for d in ok) else "DIFFERS"), ""))
+            rows.append((page, n, judge(body, ok), ""))
         return rows
     # regex: the candidate inputs are the code spans of the `##` heading the block sits under and of the prose between
     # that heading's previous block and this one ("exact probe output for `(?(1)y|n)`"); a block reproduces when one of
@@ -165,7 +297,44 @@ def replay_page(probe, family, page, verbose):
     return rows
 
 
+def self_test():
+    """The pattern reading and the printf decoder, each passing and failing, on values written here."""
+    tree = {"kind": "a", "items": [{"kind": "d", "body": {"kind": "t", "v": "1"}}, {"kind": "m", "body": {"deep": {"x": {"lvl": "mul", "leaf": 42}}}}]}
+    cases = [
+        (pattern_matches("...", tree), True, "an elision string matches anything"),
+        (pattern_matches({"kind": "a", "items": "…"}, tree), True, "an object with exactly the stated keys, one value elided"),
+        (pattern_matches({"kind": "a"}, tree), False, "an object without an elision key must hold exactly its pairs"),
+        (pattern_matches({"kind": "a", "...": "the items"}, tree), True, "an abridged object holding its stated pair"),
+        (pattern_matches({"kind": "b", "...": "x"}, tree), False, "an abridged object whose stated pair is nowhere"),
+        (pattern_matches([{"kind": "d", "body": {"kind": "t", "v": "1"}}, "..."], tree["items"]), True, "a list with an elided tail"),
+        (pattern_matches([{"kind": "d", "body": {"kind": "t", "v": "2"}}, "..."], tree["items"]), False, "a list whose stated element differs"),
+        (pattern_matches(["...", {"kind": "m", "...": "body"}], tree["items"]), True, "a list with an elided head"),
+        (pattern_matches([{"kind": "m", "...": "body"}], tree["items"]), False, "a list of another length"),
+        (pattern_matches({"...": "levels left out", "x": {"lvl": "mul", "leaf": 42}}, tree["items"][1]), True, "stated pairs found on an object below"),
+        (pattern_matches({"...": "levels left out", "x": {"lvl": "add", "leaf": 42}}, tree["items"][1]), False, "stated pairs found on no object below"),
+        (found_pattern({"items": [{"kind": "d", "body": {"...": "t"}}, "..."]}, True, {"content": {"Json": tree}}), True, "stated pairs on some object of a dump"),
+        (found_pattern({"items": [{"kind": "z", "body": {"...": "t"}}, "..."]}, True, {"content": {"Json": tree}}), False, "stated pairs on no object of a dump"),
+        (load_pattern('{"a": 1}')[0], None, "a block with no elision is not a pattern"),
+        (load_json('{"a": "..."}')[0], None, "a block with an elision is not an exact value"),
+        (judge('{"a": /* c */ 1}', [tree]), "abbreviated", "a block that is not JSON is judged by nothing"),
+        (judge('{"kind": "d", "body": {"kind": "t", "v": "1"}}', [{"content": {"Json": tree}}]), "reproduces", "an exact block found"),
+        (judge('{"kind": "d", "body": {"kind": "t", "v": "9"}}', [{"content": {"Json": tree}}]), "DIFFERS", "an exact block not found"),
+        (judge('{"kind": "d", "body": {"kind": "t", "...": "v"}}', [{"content": {"Json": tree}}]), "matches", "a pattern found"),
+        (judge('{"kind": "d", "body": {"kind": "u", "...": "v"}}', [{"content": {"Json": tree}}]), "DIFFERS", "a pattern not found"),
+        (printf_text("`define A 1\\n"), "`define A 1\n", "printf decodes a newline"),
+        (printf_text("100%%\\t"), "100%\t", "printf decodes a percent sign and a tab"),
+        (printf_text("%s"), None, "printf with a conversion is refused"),
+    ]
+    bad = [(label, got, want) for got, want, label in cases if got != want]
+    for label, got, want in bad:
+        print(f"REPLAY-EXAMPLES: self-test FAILED: {label}: got {got!r}, wanted {want!r}")
+    print(f"REPLAY-EXAMPLES: self-test {'FAILED' if bad else 'OK'} ({len(cases)} cases)")
+    return 1 if bad else 0
+
+
 def main():
+    if "--self-test" in sys.argv[1:]:
+        return self_test()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--probe", default="rust/target/release/parseability_probe")
     ap.add_argument("--book", choices=sorted(BOOKS))
@@ -196,13 +365,16 @@ def main():
     total = {}
     worst = 0
     for fam in fams:
-        for page in sorted((ROOT / "docs" / f"{fam}_parser_book" / "src").glob("examples-*.md")):
-            for pg, n, verdict, note in replay_page(probe, fam, page, a.verbose):
-                total[verdict] = total.get(verdict, 0) + 1
-                if verdict == "DIFFERS":
-                    worst = 1
-                if a.verbose or verdict in ("DIFFERS", "parse-refused", "no-input"):
-                    print(f"  {verdict:13s} {pg.relative_to(ROOT)}:{n} {note}")
+        src = ROOT / "docs" / f"{fam}_parser_book" / "src"
+        rows = [row for page in sorted(src.glob("examples-*.md")) for row in replay_page(probe, fam, page, a.verbose)]
+        for name, mode in sorted(SECTION_PAGES.get(fam, {}).items()):
+            rows.extend(replay_sections(probe, fam, src / name, mode))
+        for pg, n, verdict, note in rows:
+            total[verdict] = total.get(verdict, 0) + 1
+            if verdict == "DIFFERS":
+                worst = 1
+            if a.verbose or verdict in ("DIFFERS", "parse-refused", "no-input", "unpaired"):
+                print(f"  {verdict:13s} {pg.relative_to(ROOT)}:{n} {note}")
     print("REPLAY-EXAMPLES: " + " ".join(f"{k}={v}" for k, v in sorted(total.items()))
           + (f" NOT-EVALUATED (the probe does not embed the parser on disk): {', '.join(stale)}" if stale else ""))
     return worst

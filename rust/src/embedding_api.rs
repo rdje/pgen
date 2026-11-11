@@ -5348,6 +5348,47 @@ mod tests {
         )
     }
 
+    /// `dump_json` is the parser's node for the entry rule, for every family: `{content: {<variant>: …}, rule_name, span}`.
+    /// A consumer finds the tree inside `content` (at `content.Json` when the entry rule carries a return annotation),
+    /// never at the top level, where five parser books said it was (`SV-CORPUS-GRAD.13c.2v.38`,
+    /// `DOCTRINE-GAP-OWNERSHIP.24`). A family the build registers and this table does not sample fails the test.
+    #[cfg(feature = "generated_parsers")]
+    #[test]
+    fn dump_json_is_the_entry_rules_node_for_every_registered_family() {
+        let samples = [
+            ("json", "{}"),
+            ("regex", "a"),
+            ("rtl_const_expr", "a + b"),
+            ("rtl_frontend", "module m;\nassign y = a + b;\nendmodule\n"),
+            ("systemverilog", "module m; endmodule\n"),
+            ("systemverilog_preprocessor", "`define FOO 1\n"),
+            ("vhdl", "entity e is end;\narchitecture a of e is begin x <= b + c * d; end;\n"),
+        ];
+        let registered: Vec<&str> = GrammarFamily::registered().iter().map(|family| family.as_str()).collect();
+        let unsampled: Vec<&&str> = registered
+            .iter()
+            .filter(|family| **family != "scratch" && !samples.iter().any(|(sampled, _)| sampled == *family))
+            .collect();
+        assert!(unsampled.is_empty(), "a registered family has no sample in this test: {unsampled:?}");
+        let mut read = Vec::new();
+        for (family, sample) in samples {
+            if !registered.contains(&family) {
+                continue;
+            }
+            let outcome = parse_grammar_profile_ast_dump_named(family, "", sample, &AstDumpOptions::default());
+            assert_eq!(outcome.status, ParseStatus::Success, "{family}: {:?}", outcome.diagnostic);
+            let dump = outcome.ast_dump.expect("Success carries an AST dump");
+            let node: serde_json::Value = serde_json::from_str(&dump.dump_json).expect("dump_json is valid JSON");
+            let mut keys: Vec<&str> = node.as_object().expect("the node is an object").keys().map(String::as_str).collect();
+            keys.sort_unstable();
+            assert_eq!(keys, ["content", "rule_name", "span"], "{family}: the node's three keys");
+            assert_eq!(node["content"].as_object().map(|content| content.len()), Some(1), "{family}: content is one variant");
+            read.push(family);
+        }
+        assert!(!read.is_empty(), "no sampled family is registered in this build");
+        println!("DUMP-ENVELOPE: families={} {}", read.len(), read.join(" "));
+    }
+
     #[test]
     fn regex_parser_pgen_rgx_0091_embedding_version_consts_match_contract_identity() {
         // PGEN-RGX-0091 drift gate: the embedding-API regex version constants

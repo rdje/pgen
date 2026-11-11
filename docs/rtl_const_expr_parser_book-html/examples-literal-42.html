@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-f56b4143.js";
+            window.path_to_searchindex_js = "searchindex-e77ead42.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-f797e937.js"></script>
@@ -203,7 +203,8 @@ printf '42' &gt; /tmp/l42.rce
 (<a href="public-api.html">Public API Surface</a>), which hands back an
 <code>AstDumpPayload</code> (real fields: <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code>
 — there is no <code>root</code> field). After confirming <code>truncated == false</code>,
-<code>serde_json::from_str(&amp;payload.dump_json)</code> yields the typed root object
+<code>serde_json::from_str(&amp;payload.dump_json)</code> yields the parser’s node for the entry
+rule, <code>{content: {Json: &lt;the tree&gt;}, rule_name, span}</code>; its <code>content.Json</code> is the typed root object
 this book’s per-rule chapters describe.</p>
 <p>The root is <code>{type: "rtl_const_expr", expr: &lt;conditional_expr&gt;}</code>. Because
 the expression grammar is a ten-level precedence cascade and <code>42</code> uses
@@ -289,9 +290,10 @@ if let ParseStatus::Success = outcome.status {
     let _ = RTL_CONST_EXPR_AST_SCHEMA_VERSION; // re-check vs the contract on PGEN bumps
 
     // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes;
-    // parse dump_json to get the typed root object.
-    let root: serde_json::Value =
-        serde_json::from_str(&amp;d.dump_json).expect("dump_json is valid JSON");
+    // parse dump_json: the parser's node for the entry rule; the typed root object is inside it.
+    let node: serde_json::Value = serde_json::from_str(&amp;d.dump_json).expect("dump_json is valid JSON");
+    // dump_json is the parser's node for the entry rule, {content, rule_name, span}; the tree is its content.Json
+    let root = &amp;node["content"]["Json"];
     assert_eq!(root["type"], "rtl_const_expr");
     let leaf = unwrap_chain(&amp;root["expr"]);
     assert_eq!(leaf["type"], "literal");

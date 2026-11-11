@@ -88,8 +88,8 @@ Downstream code does not call the probe — it calls the public API
 ([Public API Surface](public-api.md)), which hands back an
 `AstDumpPayload` (real fields: `dump_json`/`truncated`/`full_bytes`/`emitted_bytes`
 — there is no `root` field). After confirming `truncated == false`,
-`serde_json::from_str(&payload.dump_json)` yields the **unwrapped**
-typed AST (the same value the probe shows under `content.Json`):
+`serde_json::from_str(&payload.dump_json)` yields the node the probe writes,
+`{content: {Json: <the tree>}, rule_name, span}`; the typed AST is its `content.Json`:
 
 ```json
 {
@@ -199,9 +199,10 @@ match outcome.status {
         let _ = RTL_FRONTEND_AST_SCHEMA_VERSION; // re-check vs the contract on PGEN bumps
 
         // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes;
-        // parse dump_json to get the typed root object.
-        let root: serde_json::Value =
-            serde_json::from_str(&dump.dump_json).expect("dump_json is valid JSON");
+        // parse dump_json: the parser's node for the entry rule; the typed root object is inside it.
+        let node: serde_json::Value = serde_json::from_str(&dump.dump_json).expect("dump_json is valid JSON");
+        // dump_json is the parser's node for the entry rule, {content, rule_name, span}; the tree is its content.Json
+        let root = &node["content"]["Json"];
         assert_eq!(root["type"], "rtl_frontend_file");
 
         let unit = &root["items"][0];

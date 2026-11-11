@@ -73,7 +73,9 @@ This table mirrors the "Schema Versioning" table in `docs/contracts/PGEN_VHDL_PA
    if payload.truncated {
        return Err("VHDL AST dump truncated (dump_json holds the diagnostic envelope)".into());
    }
-   let root: serde_json::Value = serde_json::from_str(&payload.dump_json)?;
+   let node: serde_json::Value = serde_json::from_str(&payload.dump_json)?;
+   // dump_json is the parser's node for the entry rule, {content, rule_name, span}; the tree is its content.Json
+   let root = &node["content"]["Json"];
    // VHDL_AST_SCHEMA_VERSION drives which walker you compiled; re-check the
    // contract's Schema Versioning table on every PGEN bump.
    // (schema 3: the 17 Category-A list rules — e.g. library_clause,
