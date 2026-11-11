@@ -17,8 +17,9 @@ WHAT THIS PROVES. The svpp parser contract and the svpp book say what the gramma
   I  every Rust block of the book's quickstart, example and walker pages is DERIVED from one test module,
      rust/src/families/systemverilog/svpp_book_calls.rs, which the family's tests compile and run; no hand-typed Rust
      stands on those pages, and the schema the examples pin is the contract's;
-     The main SystemVerilog parser book has two blocks under the same rule so far (its minimal-module example and its
-     schema-pin pattern, from rust/src/families/systemverilog/sv_book_calls.rs; SV-CORPUS-GRAD.13c.2v.38);
+     The main SystemVerilog parser book has three blocks under the same rule so far (its quickstart call, its
+     minimal-module example and its schema-pin pattern, from rust/src/families/systemverilog/sv_book_calls.rs;
+     SV-CORPUS-GRAD.13c.2v.38);
   H  every tree an example page of the svpp book shows is in what the release probe dumps for that page's own input
      (SV-CORPUS-GRAD.13c.2v.37). Where the release probe is absent (a hosted CI checkout builds nothing) H judges
      nothing and the verdict says NOT EVALUATED; PGEN_RELEASE_PROBE overrides the probe's path.
@@ -60,7 +61,7 @@ RUST_PAGES = ("quickstart.md", "examples-single-define.md", "examples-conditiona
 SV_BOOK = "docs/systemverilog_parser_book/src"
 SV_CONTRACT = "docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md"
 SV_SNIPPETS = "rust/src/families/systemverilog/sv_book_calls.rs"
-SV_PAGES = ("examples-minimal-module.md", "walking-the-ast.md")   # pages holding derived snippet blocks
+SV_PAGES = ("examples-minimal-module.md", "walking-the-ast.md", "quickstart.md")   # pages holding derived snippet blocks
 SV_RUST_PAGES = ("examples-minimal-module.md",)                    # pages with no hand-typed Rust left
 SV_SCHEMA_CONST = re.compile(r"const SV_AST_SCHEMA_VERSION: u32 = (\d+);")
 SNIPPET_MARK = re.compile(r"^(\s*)// BOOK-SNIPPET-(BEGIN|END) (\S+)\s*$")

@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0495 (leaf SV-CORPUS-GRAD.13c.2v.38, second slice — the SystemVerilog parser book's quickstart call is run by a test and its block derived; it ran as written; test-only code and a book page)
+
+- **What was checked**: after the preprocessor book's quickstart turned out to name a refused profile, the SystemVerilog book's quickstart call was put under test. It returns `Success` with no diagnostic, as the page says.
+- **What keeps it so**: the page's block is copied from the test module, and the family's tests run it.
+- **Status**: a test, a book page; focused checks passing. No family's `claimed_status` changed.
+
 ## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0494 (leaf SV-CORPUS-GRAD.13c.2v.38, first slice — the main SystemVerilog parser book's minimal example, run as written, read the tree's root as Null; it, the walker page's schema-pin block and the envelope page are corrected, and the two blocks are derived from a test module; no grammar or parser byte)
 
 - **What a consumer of the SystemVerilog parser was told and what is true**: the book said the string the API returns parses to the `systemverilog_file` root object. It parses to `{content: {Json: <tree>}, rule_name, span}`. The book's own example, run for the first time, failed on that.

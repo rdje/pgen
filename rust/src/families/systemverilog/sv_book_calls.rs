@@ -1,14 +1,40 @@
 //! The Rust the `systemverilog` parser book shows, compiled and run (`SV-CORPUS-GRAD.13c.2v.38`).
 //!
 //! `pgen` is this crate under the name a consumer links it by: the paths inside the marked regions are a
-//! consumer's own. The regions are the text of two blocks of the book (its minimal-module example and the
-//! schema-pin pattern of its walker page): `python3 scripts/svpp_contract_reference.py splice` copies them into
+//! consumer's own. The regions are the text of three blocks of the book (its quickstart call, its minimal-module
+//! example and the schema-pin pattern of its walker page): `python3 scripts/svpp_contract_reference.py splice` copies them into
 //! the pages, and the doctrine `SVPP-CONTRACT-REFERENCE` refuses a commit in which page and region differ, or in
 //! which the schema they pin is not the contract's. The book's other Rust is not compiled yet (the leaf above).
 //!
 //! Run as the book showed it through SystemVerilog release `1.0.246`, the first region failed: it read the tree
 //! at the top of `dump_json`, where the parser's node for the entry rule stands. The tree is its `content.Json`.
 use crate as pgen;
+
+#[test]
+fn the_quickstart_call_parses() {
+    // BOOK-SNIPPET-BEGIN quickstart-parse
+    use pgen::embedding_api::{parse_grammar_profile_named, ParseStatus};
+
+    let outcome = parse_grammar_profile_named(
+        "systemverilog",
+        "sv_2017",
+        "module m; endmodule\n",
+    );
+
+    match outcome.status {
+        ParseStatus::Success => {
+            // Outcome's `diagnostic` is None on success.
+            // For the AST dump, call `parse_grammar_profile_ast_dump_named`
+            // (see Public API Surface).
+        }
+        ParseStatus::Failure => {
+            eprintln!("parse failed: {:?}", outcome.diagnostic);
+        }
+    }
+    // BOOK-SNIPPET-END quickstart-parse
+    assert_eq!(outcome.status, ParseStatus::Success, "{:?}", outcome.diagnostic);
+    assert!(outcome.diagnostic.is_none(), "the book says a successful outcome carries no diagnostic");
+}
 
 #[test]
 fn the_minimal_module_example_reads_the_tree_it_shows() {

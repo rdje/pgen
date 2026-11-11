@@ -27,6 +27,7 @@ cargo build --release --features generated_parsers,sv_2017
 
 ## 3. Parse and walk
 
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: quickstart-parse -->
 ```rust
 use pgen::embedding_api::{parse_grammar_profile_named, ParseStatus};
 
@@ -47,6 +48,7 @@ match outcome.status {
     }
 }
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 For typed AST output, use `parse_grammar_profile_ast_dump_named` instead. The AST dump is the JSON shape this book documents per-rule.
 
