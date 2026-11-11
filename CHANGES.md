@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0496 (leaf SV-CORPUS-GRAD.13c.2v.37 — the svpp book's Profiles page read against the grammar's declarations: equal, nothing to correct; docs only)
+
+- **Read**: the table of profiles and their spellings on the svpp book's Profiles page equals the grammar's `@profile_alias` and `@default_profile` lines.
+- **Recorded**: what is still owed in the leaf, and why the `.121` L5 clock was not started (the host is loaded by other sessions).
+- **Status**: docs only. No family's `claimed_status` changed.
+
 ## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0495 (leaf SV-CORPUS-GRAD.13c.2v.38, second slice — the SystemVerilog parser book's quickstart call is run by a test and its block derived; it ran as written; test-only code and a book page)
 
 - **What was checked**: after the preprocessor book's quickstart turned out to name a refused profile, the SystemVerilog book's quickstart call was put under test. It returns `Success` with no diagnostic, as the page says.
