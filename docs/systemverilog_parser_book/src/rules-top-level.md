@@ -13,82 +13,78 @@ This chapter describes the entry points of the SystemVerilog grammar and the AST
 
 Both profiles share `grammars/systemverilog.ebnf` as the single source. The profile selection determines which top-level dispatcher rule is used at parse time.
 
-## `systemverilog_file` (typed since SV-Slice-1)
+## `systemverilog_file`: the root
 
-Per `grammars/systemverilog.ebnf` line 184:
-
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: systemverilog_file | prose-read-at: 449372a77eeb -->
 ```ebnf
+@profile_alias: { "2017": sv_2017, "ieee1800-2017": sv_2017, "ieee_1800_2017": sv_2017 }
+@profile_alias: { "2023": sv_2023, "ieee1800-2023": sv_2023, "ieee_1800_2023": sv_2023 }
+@profile_alias: { "1364-2005": verilog_2005, "ieee1364-2005": verilog_2005, "ieee_1364_2005": verilog_2005 }
+@branch_policy: priority_first
+@priority: [12, 3, 2, 1, 1]
+@coverage_target: 4
+@critical_path: true
+@entry: true
 systemverilog_file := trivia source_text trivia
                    -> {type: "systemverilog_file", source_text: $2}
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
-The annotation produces a typed JSON object at the root of every `sv_2017` / `sv_2023` parse. For an input like `"module m; endmodule\n"`:
+The root of every parse is `{type: "systemverilog_file", source_text: [...]}`. It is the one object in the tree tagged
+`type`; every other typed shape carries `kind`. The `@` lines are the declarations the grammar places before the rule: the
+spellings a profile request may use, settings for the generator of test inputs, and that this is the entry rule.
 
-```json
-{
-  "type": "systemverilog_file",
-  "source_text": [/* source_text envelope */]
-}
-```
+## `source_text`: the list of top-level items
 
-The `source_text` field is a flat array of `source_text_item` shapes (since SV-Slice-2 — see [`source_text` (flat array since SV-Slice-2)](#source_text-flat-array-since-sv-slice-2) below). Consumers walking the SV AST should dispatch on `obj["type"] == "systemverilog_file"` at the root level.
-
-## `source_text` (flat array since SV-Slice-2)
-
-Per `grammars/systemverilog.ebnf` line 2273:
-
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: source_text source_text_item source_text_item_unit_sv_only | prose-read-at: 7d33a1c81f18 -->
 ```ebnf
 source_text := source_text_item*
             -> [$1**]
+source_text_item := description                       -> {kind: "description", body: $1}
+                  | source_text_item_unit_sv_only
+                  | package_import_declaration         -> {kind: "package_import_declaration", body: $1}
+                  | timeunits_declaration              -> {kind: "timeunits_declaration", body: $1}
+                  | &opaque_directive_line compiler_directive
+                                                       -> {kind: "compiler_directive", body: $2}
+@branch_policy: priority_first
+@priority: [24, 16, 16, 12, 10, 8, 4]
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+source_text_item_unit_sv_only := local_parameter_declaration semi -> {kind: "local_parameter_declaration", body: $1}
+                               | parameter_declaration_with_default semi       -> {kind: "parameter_declaration", body: $1}
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
-The `[$1**]` flatten-spread idiom produces a clean flat array of `source_text_item` shapes. Pre-SV-Slice-2 this was the raw Quantified envelope of the iteration; consumers walking `obj["source_text"]` had to descend through a Quantified wrap. Post-fix the array is consumer-ready — iterate directly:
+`source_text` is a flat array with one element per top-level item, in the order of the source. Each element is a
+`source_text_item`, an object whose `kind` says what the item is; a design unit is `{kind: "description", body}`. For
+`module m; endmodule` the array has one element.
 
-```rust
-for item in obj["source_text"].as_array().unwrap() {
-    walk_source_text_item(item);
-}
-```
+## `description`: a design unit
 
-For `module m; endmodule\n`, `source_text` has length 1 (the single `module_declaration` source-text item). For a multi-construct file (multiple modules + interfaces + packages), it carries one item per top-level construct in source order.
-
-The inner `source_text_item` shapes are still **raw envelope** (Or of `description | local_parameter_declaration semi | parameter_declaration semi | package_import_declaration | bind_directive | ...`). Per-branch typing of source_text_item is a follow-up slice (will assign each branch a `kind:` discriminator).
-
-See `rust/test_data/ast_shape_contract/systemverilog_v1.json` for the calibrated regression-lock sample.
-
-## `description` (un-annotated)
-
-`description` is the per-construct top-level alternative — module / interface / class / package / etc. Per LRM A.1.2:
-
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: description description_unit_item_sv_only | prose-read-at: 2482300bd6a6 -->
 ```ebnf
-description = module_declaration
-            | udp_declaration
-            | interface_declaration
-            | program_declaration
-            | package_declaration
-            | (attribute_instance* package_item)
-            | (attribute_instance* bind_directive)
-            | config_declaration
+description := module_declaration                 -> {kind: "module_declaration", body: $1}
+             | udp_declaration                    -> {kind: "udp_declaration", body: $1}
+             | interface_declaration              -> {kind: "interface_declaration", body: $1}
+             | program_declaration                -> {kind: "program_declaration", body: $1}
+             | package_declaration                -> {kind: "package_declaration", body: $1}
+             | description_unit_item_sv_only
+             | attribute_instance* bind_directive -> {kind: "bind_directive", attributes: $1, body: $2}
+             | config_declaration                 -> {kind: "config_declaration", body: $1}
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+description_unit_item_sv_only := attribute_instance* package_item -> {kind: "package_item", attributes: $1, body: $2}
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
-Un-annotated `description` produces the matched-branch shape directly (no extra wrapping). When a slice annotates the per-branch dispatch, this rule will likely become:
+`description`'s `kind` names what is declared. A class or a function declared at the top level arrives under
+`{kind: "package_item"}`. [Walking the AST](walking-the-ast.md) reads through these wrappers to each unit's name.
 
-```ebnf
-description -> {type: "description", kind: "<branch>", body: $1}
-```
+## Every other rule
 
-(or similar) — actual annotation lands per-slice with the corresponding manifest update.
+[Grammar Reference](grammar-reference.md) lists every rule of the grammar in grammar order, each with its profiles, the
+rules that refer to it and the shape it builds. It is derived from the grammar and held to it at every commit.
+[Json Carrier](json-carrier.md) explains the shapes by topic.
 
-## After the first slice
-
-Once the first annotation slice lands, this chapter will document:
-
-- The `-> ...` annotation that landed on each top-level rule.
-- A worked example (input → JSON tree) for `module m; endmodule\n`.
-- The cumulative manifest entries.
-
-For now, consult the [Walking the AST](walking-the-ast.md) walker pattern and use the recursive-envelope walk path for top-level rules.
-
-## How to follow per-slice changes
-
-Each annotation slice gets a row in [Schema Versioning](schema-versioning.md) and a Highlights section in `docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md`. A row in the [Changelog Index](changelog-index.md) ties the two together with a one-paragraph summary.
+> Until 2026-11-11 this page described the tree of the first two annotation slices: it called `description`
+> "un-annotated" and the items of `source_text` "raw envelope", cited the grammar by line number, and ended with a section
+> on what "the first slice" would add. The rules above are copied from the grammar by a script, and a gate refuses the page
+> when they differ (`SV-CORPUS-GRAD.13c.2v.38`).

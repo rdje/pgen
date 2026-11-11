@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-1b8e48a7.js";
+            window.path_to_searchindex_js = "searchindex-aeccb72c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-46dce2de.js"></script>
@@ -198,58 +198,69 @@
 </table>
 </div>
 <p>Both profiles share <code>grammars/systemverilog.ebnf</code> as the single source. The profile selection determines which top-level dispatcher rule is used at parse time.</p>
-<h2 id="systemverilog_file-typed-since-sv-slice-1"><a class="header" href="#systemverilog_file-typed-since-sv-slice-1"><code>systemverilog_file</code> (typed since SV-Slice-1)</a></h2>
-<p>Per <code>grammars/systemverilog.ebnf</code> line 184:</p>
-<pre><code class="language-ebnf">systemverilog_file := trivia source_text trivia
+<h2 id="systemverilog_file-the-root"><a class="header" href="#systemverilog_file-the-root"><code>systemverilog_file</code>: the root</a></h2>
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: systemverilog_file | prose-read-at: 449372a77eeb -->
+<pre><code class="language-ebnf">@profile_alias: { "2017": sv_2017, "ieee1800-2017": sv_2017, "ieee_1800_2017": sv_2017 }
+@profile_alias: { "2023": sv_2023, "ieee1800-2023": sv_2023, "ieee_1800_2023": sv_2023 }
+@profile_alias: { "1364-2005": verilog_2005, "ieee1364-2005": verilog_2005, "ieee_1364_2005": verilog_2005 }
+@branch_policy: priority_first
+@priority: [12, 3, 2, 1, 1]
+@coverage_target: 4
+@critical_path: true
+@entry: true
+systemverilog_file := trivia source_text trivia
                    -&gt; {type: "systemverilog_file", source_text: $2}
 </code></pre>
-<p>The annotation produces a typed JSON object at the root of every <code>sv_2017</code> / <code>sv_2023</code> parse. For an input like <code>"module m; endmodule\n"</code>:</p>
-<pre><code class="language-json">{
-  "type": "systemverilog_file",
-  "source_text": [/* source_text envelope */]
-}
-</code></pre>
-<p>The <code>source_text</code> field is a flat array of <code>source_text_item</code> shapes (since SV-Slice-2 — see <a href="#source_text-flat-array-since-sv-slice-2"><code>source_text</code> (flat array since SV-Slice-2)</a> below). Consumers walking the SV AST should dispatch on <code>obj["type"] == "systemverilog_file"</code> at the root level.</p>
-<h2 id="source_text-flat-array-since-sv-slice-2"><a class="header" href="#source_text-flat-array-since-sv-slice-2"><code>source_text</code> (flat array since SV-Slice-2)</a></h2>
-<p>Per <code>grammars/systemverilog.ebnf</code> line 2273:</p>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>The root of every parse is <code>{type: "systemverilog_file", source_text: [...]}</code>. It is the one object in the tree tagged
+<code>type</code>; every other typed shape carries <code>kind</code>. The <code>@</code> lines are the declarations the grammar places before the rule: the
+spellings a profile request may use, settings for the generator of test inputs, and that this is the entry rule.</p>
+<h2 id="source_text-the-list-of-top-level-items"><a class="header" href="#source_text-the-list-of-top-level-items"><code>source_text</code>: the list of top-level items</a></h2>
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: source_text source_text_item source_text_item_unit_sv_only | prose-read-at: 7d33a1c81f18 -->
 <pre><code class="language-ebnf">source_text := source_text_item*
             -&gt; [$1**]
+source_text_item := description                       -&gt; {kind: "description", body: $1}
+                  | source_text_item_unit_sv_only
+                  | package_import_declaration         -&gt; {kind: "package_import_declaration", body: $1}
+                  | timeunits_declaration              -&gt; {kind: "timeunits_declaration", body: $1}
+                  | &amp;opaque_directive_line compiler_directive
+                                                       -&gt; {kind: "compiler_directive", body: $2}
+@branch_policy: priority_first
+@priority: [24, 16, 16, 12, 10, 8, 4]
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+source_text_item_unit_sv_only := local_parameter_declaration semi -&gt; {kind: "local_parameter_declaration", body: $1}
+                               | parameter_declaration_with_default semi       -&gt; {kind: "parameter_declaration", body: $1}
 </code></pre>
-<p>The <code>[$1**]</code> flatten-spread idiom produces a clean flat array of <code>source_text_item</code> shapes. Pre-SV-Slice-2 this was the raw Quantified envelope of the iteration; consumers walking <code>obj["source_text"]</code> had to descend through a Quantified wrap. Post-fix the array is consumer-ready — iterate directly:</p>
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
-</span>for item in obj["source_text"].as_array().unwrap() {
-    walk_source_text_item(item);
-}
-<span class="boring">}</span></code></pre>
-<p>For <code>module m; endmodule\n</code>, <code>source_text</code> has length 1 (the single <code>module_declaration</code> source-text item). For a multi-construct file (multiple modules + interfaces + packages), it carries one item per top-level construct in source order.</p>
-<p>The inner <code>source_text_item</code> shapes are still <strong>raw envelope</strong> (Or of <code>description | local_parameter_declaration semi | parameter_declaration semi | package_import_declaration | bind_directive | ...</code>). Per-branch typing of source_text_item is a follow-up slice (will assign each branch a <code>kind:</code> discriminator).</p>
-<p>See <code>rust/test_data/ast_shape_contract/systemverilog_v1.json</code> for the calibrated regression-lock sample.</p>
-<h2 id="description-un-annotated"><a class="header" href="#description-un-annotated"><code>description</code> (un-annotated)</a></h2>
-<p><code>description</code> is the per-construct top-level alternative — module / interface / class / package / etc. Per LRM A.1.2:</p>
-<pre><code class="language-ebnf">description = module_declaration
-            | udp_declaration
-            | interface_declaration
-            | program_declaration
-            | package_declaration
-            | (attribute_instance* package_item)
-            | (attribute_instance* bind_directive)
-            | config_declaration
+<!-- END DERIVED svpp_contract_reference.py -->
+<p><code>source_text</code> is a flat array with one element per top-level item, in the order of the source. Each element is a
+<code>source_text_item</code>, an object whose <code>kind</code> says what the item is; a design unit is <code>{kind: "description", body}</code>. For
+<code>module m; endmodule</code> the array has one element.</p>
+<h2 id="description-a-design-unit"><a class="header" href="#description-a-design-unit"><code>description</code>: a design unit</a></h2>
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: description description_unit_item_sv_only | prose-read-at: 2482300bd6a6 -->
+<pre><code class="language-ebnf">description := module_declaration                 -&gt; {kind: "module_declaration", body: $1}
+             | udp_declaration                    -&gt; {kind: "udp_declaration", body: $1}
+             | interface_declaration              -&gt; {kind: "interface_declaration", body: $1}
+             | program_declaration                -&gt; {kind: "program_declaration", body: $1}
+             | package_declaration                -&gt; {kind: "package_declaration", body: $1}
+             | description_unit_item_sv_only
+             | attribute_instance* bind_directive -&gt; {kind: "bind_directive", attributes: $1, body: $2}
+             | config_declaration                 -&gt; {kind: "config_declaration", body: $1}
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+description_unit_item_sv_only := attribute_instance* package_item -&gt; {kind: "package_item", attributes: $1, body: $2}
 </code></pre>
-<p>Un-annotated <code>description</code> produces the matched-branch shape directly (no extra wrapping). When a slice annotates the per-branch dispatch, this rule will likely become:</p>
-<pre><code class="language-ebnf">description -&gt; {type: "description", kind: "&lt;branch&gt;", body: $1}
-</code></pre>
-<p>(or similar) — actual annotation lands per-slice with the corresponding manifest update.</p>
-<h2 id="after-the-first-slice"><a class="header" href="#after-the-first-slice">After the first slice</a></h2>
-<p>Once the first annotation slice lands, this chapter will document:</p>
-<ul>
-<li>The <code>-&gt; ...</code> annotation that landed on each top-level rule.</li>
-<li>A worked example (input → JSON tree) for <code>module m; endmodule\n</code>.</li>
-<li>The cumulative manifest entries.</li>
-</ul>
-<p>For now, consult the <a href="walking-the-ast.html">Walking the AST</a> walker pattern and use the recursive-envelope walk path for top-level rules.</p>
-<h2 id="how-to-follow-per-slice-changes"><a class="header" href="#how-to-follow-per-slice-changes">How to follow per-slice changes</a></h2>
-<p>Each annotation slice gets a row in <a href="schema-versioning.html">Schema Versioning</a> and a Highlights section in <code>docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md</code>. A row in the <a href="changelog-index.html">Changelog Index</a> ties the two together with a one-paragraph summary.</p>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p><code>description</code>’s <code>kind</code> names what is declared. A class or a function declared at the top level arrives under
+<code>{kind: "package_item"}</code>. <a href="walking-the-ast.html">Walking the AST</a> reads through these wrappers to each unit’s name.</p>
+<h2 id="every-other-rule"><a class="header" href="#every-other-rule">Every other rule</a></h2>
+<p><a href="grammar-reference.html">Grammar Reference</a> lists every rule of the grammar in grammar order, each with its profiles, the
+rules that refer to it and the shape it builds. It is derived from the grammar and held to it at every commit.
+<a href="json-carrier.html">Json Carrier</a> explains the shapes by topic.</p>
+<blockquote>
+<p>Until 2026-11-11 this page described the tree of the first two annotation slices: it called <code>description</code>
+“un-annotated” and the items of <code>source_text</code> “raw envelope”, cited the grammar by line number, and ended with a section
+on what “the first slice” would add. The rules above are copied from the grammar by a script, and a gate refuses the page
+when they differ (<code>SV-CORPUS-GRAD.13c.2v.38</code>).</p>
+</blockquote>
 
                     </main>
 

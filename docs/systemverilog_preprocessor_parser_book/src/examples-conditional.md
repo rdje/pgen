@@ -44,10 +44,9 @@ single, already-understood `pp_define` (see
 
 ## Reproducing the dump
 
-The sv_preprocessor parser is on-demand-only (see
-[Build Recipe](build-recipe.md)). With
-`generated/systemverilog_preprocessor_parser.rs` in place, build the probe
-with the generated backend and dump the AST:
+`generated/` is not tracked; [Build Recipe](build-recipe.md) writes the
+parser. With `generated/systemverilog_preprocessor_parser.rs` in place, build
+the probe with the generated backend and dump the AST:
 
 ```bash
 cd rust

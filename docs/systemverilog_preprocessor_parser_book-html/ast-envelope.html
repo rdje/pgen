@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-dd7ac420.js";
+            window.path_to_searchindex_js = "searchindex-18466913.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -190,15 +190,23 @@
 authoritative API contract is <code>rust/docs/EMBEDDING_API_CONTRACT.md</code>). It
 is a <strong>canonical-JSON payload string plus truncation metadata</strong> — it has
 <strong>exactly four fields</strong>:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api AstDumpPayload -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>pub struct AstDumpPayload {
-    pub dump_json: String,    // canonical (key-sorted) JSON: the parser's node for the entry rule
-    pub truncated: bool,      // true if max_ast_bytes was exceeded
-    pub full_bytes: usize,    // byte length of the full encoded AST (pre-truncation)
-    pub emitted_bytes: usize, // byte length actually placed in dump_json
+    pub dump_json: String,
+    pub truncated: bool,
+    pub full_bytes: usize,
+    pub emitted_bytes: usize,
 }
 <span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<ul>
+<li><code>dump_json</code>: canonical (key-sorted) JSON, the parser’s node for the entry rule.</li>
+<li><code>truncated</code>: true when <code>max_ast_bytes</code> was exceeded; <code>dump_json</code> then holds the truncation envelope and not the tree.</li>
+<li><code>full_bytes</code>: the byte length of the whole encoded tree, before any truncation.</li>
+<li><code>emitted_bytes</code>: the byte length placed in <code>dump_json</code>.</li>
+</ul>
 <p><code>dump_json</code> is a <strong>JSON string you must parse</strong> (e.g.
 <code>serde_json::from_str</code>). What it parses to is the parser’s node for the
 entry rule, not the tree itself:</p>

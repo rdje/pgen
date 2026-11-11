@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-dd7ac420.js";
+            window.path_to_searchindex_js = "searchindex-18466913.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -200,10 +200,9 @@ while having no formal parameter list and a single-fragment body, so the
 tree is shallow enough to reason about by hand, with two instructive
 exceptions (the <code>name</code> and the fragment <code>body</code> envelopes, below).</p>
 <h2 id="reproducing-the-dump"><a class="header" href="#reproducing-the-dump">Reproducing the dump</a></h2>
-<p>The sv_preprocessor parser is on-demand-only (see
-<a href="build-recipe.html">Build Recipe</a>). With
-<code>generated/systemverilog_preprocessor_parser.rs</code> in place, build the probe
-with the generated backend and dump the AST:</p>
+<p><code>generated/</code> is not tracked; <a href="build-recipe.html">Build Recipe</a> writes the
+parser. With <code>generated/systemverilog_preprocessor_parser.rs</code> in place, build
+the probe with the generated backend and dump the AST:</p>
 <pre><code class="language-bash">cd rust
 cargo build --release --features generated_parsers --bin parseability_probe
 printf '`define FOO 1\n' &gt; /tmp/sd.svpp

@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-1b8e48a7.js";
+            window.path_to_searchindex_js = "searchindex-aeccb72c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-46dce2de.js"></script>
@@ -188,16 +188,16 @@
 <h2 id="1-cold-clone-build"><a class="header" href="#1-cold-clone-build">1. Cold-clone build</a></h2>
 <pre><code class="language-bash">git clone https://github.com/rdje/pgen.git
 cd pgen
-make -C rust SHELL=/opt/homebrew/bin/bash sv_stimuli_quality_gate
+make -C rust SHELL=/bin/bash regenerate_generated_parsers
 </code></pre>
-<p>The gate produces the generated parser at <code>rust/target/sv_stimuli_quality_gate/work/systemverilog_parser.rs</code> and runs it against the stimuli corpus to verify behavior.</p>
-<h2 id="2-wire-the-generated-parser-into-your-downstream-cargo-build"><a class="header" href="#2-wire-the-generated-parser-into-your-downstream-cargo-build">2. Wire the generated parser into your downstream Cargo build</a></h2>
-<pre><code class="language-bash"># In your downstream project, before invoking cargo:
-export PGEN_SYSTEMVERILOG_PARSER_PATH=/absolute/path/to/pgen/rust/target/sv_stimuli_quality_gate/work/systemverilog_parser.rs
-
-cargo build --release --features generated_parsers,sv_2017
+<p>This writes every family’s parser into <code>generated/</code>, <code>generated/systemverilog_parser.rs</code> among them. It is
+the step the project’s CI runs on a cold clone.</p>
+<h2 id="2-build-with-the-generated-parser"><a class="header" href="#2-build-with-the-generated-parser">2. Build with the generated parser</a></h2>
+<pre><code class="language-bash">cd rust &amp;&amp; cargo build --release --features generated_parsers
 </code></pre>
-<p><code>rust/build.rs</code> discovers the parser via that environment variable. Both relative-to-<code>rust/</code> and absolute paths work; absolute paths are the safest.</p>
+<p>A build with that feature compiles in the parsers under <code>generated/</code>. The profile is an argument of the call, not a
+feature. <code>PGEN_SYSTEMVERILOG_PARSER_PATH</code> names another file for the build to compile in place of
+<code>generated/systemverilog_parser.rs</code> (<a href="build-recipe.html">Build Recipe</a>).</p>
 <h2 id="3-parse-and-walk"><a class="header" href="#3-parse-and-walk">3. Parse and walk</a></h2>
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: quickstart-parse -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
@@ -224,30 +224,29 @@ match outcome.status {
 <!-- END DERIVED svpp_contract_reference.py -->
 <p>For typed AST output, use <code>parse_grammar_profile_ast_dump_named</code> instead. The AST dump is the JSON shape this book documents per-rule.</p>
 <h2 id="4-write-the-ast-walker"><a class="header" href="#4-write-the-ast-walker">4. Write the AST walker</a></h2>
-<p>See <a href="walking-the-ast.html">Walking the AST</a> for the recommended walker pattern. The short version:</p>
+<p>See <a href="walking-the-ast.html">Walking the AST</a> for a walker that reads each design unit’s kind and name. The generic walk it starts from visits every typed shape:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-generic -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use serde_json::Value as JsonValue;
-
-fn walk(node: &amp;JsonValue) {
+</span>/// Every `kind` in a tree: the generic walk. An object is a typed shape, an array is a list
+/// (or an untyped sequence), a string is text. An object's fields come sorted by name; an
+/// array keeps the order of the source.
+fn kinds(node: &amp;serde_json::Value, out: &amp;mut Vec&lt;String&gt;) {
     match node {
-        JsonValue::Object(obj) =&gt; {
-            // Typed-shape node; dispatch on `type` / `kind` fields.
-            // See per-rule chapters for the field set per rule.
-        }
-        JsonValue::Array(items) =&gt; {
-            // Sequence / un-typed shape; walk children.
-            for item in items {
-                walk(item);
+        serde_json::Value::Object(fields) =&gt; {
+            if let Some(kind) = fields.get("kind").and_then(|kind| kind.as_str()) {
+                out.push(kind.to_string());
+            }
+            for value in fields.values() {
+                kinds(value, out);
             }
         }
-        JsonValue::String(_) =&gt; {
-            // Terminal text — no children.
-        }
-        _ =&gt; {}
+        serde_json::Value::Array(items) =&gt; items.iter().for_each(|item| kinds(item, out)),
+        _ =&gt; {} // a string is text; a bool, a number or null is a value an annotation wrote
     }
 }
 <span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
 <h2 id="5-track-the-contract-version"><a class="header" href="#5-track-the-contract-version">5. Track the contract version</a></h2>
 <p>Pin your downstream code to the parser-release version recorded in <code>docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity”. When you bump to a new PGEN version, scan the <a href="changelog-index.html">Changelog Index</a> for shape-change rows that affect the rules you consume.</p>
 

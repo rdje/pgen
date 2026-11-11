@@ -501,3 +501,53 @@ fn the_walker_names_every_kind_the_parser_builds() {
         assert!(all_kinds.iter().any(|kind| kind == nested), "the generic walk did not meet `{nested}`: {all_kinds:?}");
     }
 }
+
+#[test]
+fn the_typed_entry_points_resolve_the_family_and_its_profiles() {
+    // BOOK-SNIPPET-BEGIN typed
+    use pgen::embedding_api::{parse_grammar_profile, GrammarFamily, ParseStatus};
+    use std::str::FromStr;
+
+    let family = GrammarFamily::from_str("systemverilog_preprocessor").expect("the build holds this parser");
+    assert_eq!(family.default_profile().as_str(), "sv_2017");
+    let profile = family.profile("sv_2023").expect("a profile or an alias the grammar declares");
+    let outcome = parse_grammar_profile(family, profile, "`define FOO 1\n");
+    assert_eq!(outcome.status, ParseStatus::Success);
+
+    // A spelling the grammar does not declare is a diagnostic. "default" is one.
+    let refused = family.profile("default").expect_err("no such profile");
+    assert_eq!(refused.code, "E_UNSUPPORTED_PROFILE");
+    // BOOK-SNIPPET-END typed
+}
+
+#[test]
+fn the_contract_metadata_names_the_backend_and_the_linked_parser() {
+    // BOOK-SNIPPET-BEGIN availability
+    let published = pgen::embedding_api::parser_embedding_api_contract();
+    // The build holds this family's parser.
+    assert_eq!(published.generated_backends.get("systemverilog_preprocessor"), Some(&true));
+    // The linked parser's identity (embedding API 2.4.0): the contract's Contract Identity block.
+    let identity = &published.family_contracts["systemverilog_preprocessor"];
+    println!(
+        "contract {} release {} schema {}",
+        identity.integration_contract_version, identity.parser_release_version, identity.ast_dump_schema_version
+    );
+    // BOOK-SNIPPET-END availability
+    assert_eq!(identity.generated_backend_required_artifact, "generated/systemverilog_preprocessor_parser.rs");
+}
+
+#[test]
+fn the_refusal_reading_names_the_clause() {
+    // BOOK-SNIPPET-BEGIN refusal-clause
+    use pgen::embedding_api::read_grammar_refusal_named;
+
+    let refusal = read_grammar_refusal_named("systemverilog_preprocessor", "sv_2017", "`timescale frump\n")
+        .expect("the grammar and the profile are known")
+        .expect("the grammar names a clause for this input");
+    assert_eq!(refusal.code, "timescale_malformed");
+    assert_eq!(refusal.rule, "refused_timescale");
+    assert!(refusal.clause.contains("§22.7"));
+    // `start..end` are byte offsets of the input.
+    assert_eq!((refusal.start, refusal.end), (0, 16));
+    // BOOK-SNIPPET-END refusal-clause
+}

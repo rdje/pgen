@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-1b8e48a7.js";
+            window.path_to_searchindex_js = "searchindex-aeccb72c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-46dce2de.js"></script>
@@ -181,69 +181,42 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="build-recipe"><a class="header" href="#build-recipe">Build Recipe</a></h1>
-<p>The PGEN SystemVerilog parser is <strong>not in the default <code>cargo test --features generated_parsers</code> build</strong>. It is produced on-demand by the <code>sv_stimuli_quality_gate</code> make target (and similar gates) into <code>rust/target/&lt;gate&gt;/work/systemverilog_parser.rs</code> and discarded after the gate run.</p>
-<p>This is intentional — the generated SV parser is a large file (~MB scale) and regenerating it on every <code>cargo build</code> would be costly. Downstream consumers receive the parser via one of three mechanisms:</p>
-<ol>
-<li><strong>Run the gate locally</strong>, copy the generated file to a stable location, and point <code>PGEN_SYSTEMVERILOG_PARSER_PATH</code> at it (this is the recommended path for downstream development).</li>
-<li><strong>Vendor the generated file</strong> under your downstream project’s source tree and check it into your VCS, tracked against the parser-release version recorded in the contract.</li>
-<li><strong>Run the gate in CI</strong> as part of your downstream build pipeline.</li>
-</ol>
+<p>The PGEN SystemVerilog parser is generated from <code>grammars/systemverilog.ebnf</code> into <code>generated/systemverilog_parser.rs</code>. <code>generated/</code> is not
+tracked: a clone holds the grammar, and one make target writes the parser.</p>
 <h2 id="cold-clone-build"><a class="header" href="#cold-clone-build">Cold-clone build</a></h2>
-<p>From a fresh clone of <code>github.com/rdje/pgen</code>:</p>
 <pre><code class="language-bash">git clone https://github.com/rdje/pgen.git
 cd pgen
-make -C rust SHELL=/opt/homebrew/bin/bash sv_stimuli_quality_gate
+make -C rust SHELL=/bin/bash regenerate_generated_parsers
+cd rust &amp;&amp; cargo build --release --features "generated_parsers ebnf_dual_run" --bin parseability_probe
 </code></pre>
-<p>The gate:</p>
-<ol>
-<li>Reads <code>grammars/systemverilog.ebnf</code> (and the per-profile wrappers).</li>
-<li>Generates the parser via PGEN’s codegen.</li>
-<li>Writes the parser to <code>rust/target/sv_stimuli_quality_gate/work/systemverilog_parser.rs</code>.</li>
-<li>Compiles it.</li>
-<li>Runs the SV stimuli corpus against it.</li>
-<li>Validates AST shape contract (<code>rust/test_data/ast_shape_contract/systemverilog_v1.json</code>).</li>
-</ol>
-<h2 id="pinning-the-generated-parser"><a class="header" href="#pinning-the-generated-parser">Pinning the generated parser</a></h2>
-<p>Once <code>sv_stimuli_quality_gate</code> succeeds, the parser at <code>rust/target/sv_stimuli_quality_gate/work/systemverilog_parser.rs</code> is the version that matches the current source tree’s grammar + codegen. To pin it:</p>
-<pre><code class="language-bash">cp rust/target/sv_stimuli_quality_gate/work/systemverilog_parser.rs \
-   /your/vendoring/location/systemverilog_parser.rs
-sha256sum /your/vendoring/location/systemverilog_parser.rs
-</code></pre>
-<p>Record the SHA256 in your downstream project’s manifest. When you bump the PGEN version, re-run the gate and verify the SHA changed only because of expected grammar/codegen changes (cross-reference <a href="changelog-index.html">Changelog Index</a> for the parser-release version).</p>
-<h2 id="wiring-into-a-downstream-cargo-build"><a class="header" href="#wiring-into-a-downstream-cargo-build">Wiring into a downstream Cargo build</a></h2>
-<p>PGEN’s <code>rust/build.rs</code> discovers the generated parser via <code>PGEN_SYSTEMVERILOG_PARSER_PATH</code>. Set it before invoking cargo:</p>
-<pre><code class="language-bash">export PGEN_SYSTEMVERILOG_PARSER_PATH=/absolute/path/to/systemverilog_parser.rs
-cargo build --release --features generated_parsers,sv_2017
-</code></pre>
-<p>The path is resolved relative to <code>rust/</code> if not absolute. <strong>Use absolute paths to avoid surprises.</strong> The build.rs will complain at compile time if the path doesn’t exist or doesn’t point at a valid generated parser file.</p>
-<h2 id="cargo-features"><a class="header" href="#cargo-features">Cargo features</a></h2>
-<p>The PGEN crate exposes these features relevant to SV consumers:</p>
-<ul>
-<li><code>generated_parsers</code> — required to enable any generated parser backend.</li>
-<li><code>sv_2017</code> — enable the IEEE 1800-2017 profile.</li>
-<li><code>sv_2023</code> — enable the IEEE 1800-2023 profile.</li>
-</ul>
-<p>Both profiles share the same <code>grammars/systemverilog.ebnf</code> source; the profile distinguishes which top-level entry rule the parser starts at.</p>
+<p><code>regenerate_generated_parsers</code> writes every family’s parser into <code>generated/</code>, this one among them. It is the step the
+project’s own CI runs on a cold clone (12 workflows under <code>.github/workflows/</code> name it), so it is the recipe that is
+exercised. To write this family’s parser alone, once the tree has been built: <code>make -C rust SHELL=/bin/bash focus_systemverilog</code>.</p>
+<h2 id="using-the-parser-from-your-crate"><a class="header" href="#using-the-parser-from-your-crate">Using the parser from your crate</a></h2>
+<p>Depend on the <code>pgen</code> crate with the feature <code>generated_parsers</code>. A build with that feature compiles in every
+<code>generated/&lt;family&gt;_parser.rs</code> it finds and registers the family with the embedding API; a build without the file does
+not register it, and every call then returns a diagnostic (<a href="public-api.html">Public API</a>).</p>
+<p><code>PGEN_SYSTEMVERILOG_PARSER_PATH</code> names another file for the build to compile in place of
+<code>generated/systemverilog_parser.rs</code>. Give it an absolute path.</p>
+<p>There is no feature per profile. The profile (<code>sv_2017</code>, <code>sv_2023</code>, <code>verilog_2005</code>, the opt-in <code>sv_2023_tolerant</code>) is an argument of the call, and one parser serves them all: a rule the editions define differently carries one alternative per edition.</p>
 <h2 id="verifying-the-build"><a class="header" href="#verifying-the-build">Verifying the build</a></h2>
-<p>After cargo finishes, verify the parser is wired in:</p>
-<pre><code class="language-bash">cargo run --release --features generated_parsers,sv_2017 \
-    --bin parseability_probe -- \
-    --parse systemverilog /path/to/input.sv \
-    --profile sv_2017
+<pre><code class="language-bash">printf 'module m; endmodule\n' &gt; rust/target/minimal.sv
+./rust/target/release/parseability_probe --parse systemverilog rust/target/minimal.sv --profile sv_2017
 </code></pre>
-<p>If the probe reports <code>parse_full passed for grammar 'systemverilog' on '/path/to/input.sv'</code>, the integration is good.</p>
+<p>The probe prints <code>parse_full passed for grammar 'systemverilog' on 'rust/target/minimal.sv'</code>.</p>
+<p>At run time, <code>parser_embedding_api_contract().generated_backends["systemverilog"]</code> says whether the build holds the parser,
+and <code>family_contracts["systemverilog"]</code> names its release and schema (<a href="public-api.html">Public API</a>).</p>
+<h2 id="gates"><a class="header" href="#gates">Gates</a></h2>
+<pre><code class="language-bash">make -C rust SHELL=/opt/homebrew/bin/bash systemverilog_parser_book_gate
+</code></pre>
+<p>The book gate checks that this book’s Grammar Reference is the grammar’s, builds the book, checks the rule names of the
+Json Carrier page against the grammar, and checks the tracked HTML. The release gates are listed in
+<code>docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md</code>.</p>
 <blockquote>
-<p>See the <a href="../../reference/PARSEABILITY_PROBE.html"><code>parseability_probe</code> CLI Reference</a> for the full flag set (<code>--parse-dump-ast</code>, <code>--parse-dump-ast-pretty</code>, <code>--max-bytes</code>, <code>--trace</code>, <code>--trace-log-file</code>, etc.) and the supported grammar / profile matrix.</p>
+<p>Until 2026-11-11 this page said the parser was “not in the default build” and was written by <code>sv_stimuli_quality_gate</code>
+into <code>rust/target/</code>, and it told the reader to build with <code>--features generated_parsers,sv_2017</code>. The crate has no
+feature named <code>sv_2017</code> or <code>sv_2023</code>, so that command failed. (<code>SV-CORPUS-GRAD.13c.2v.38</code>)</p>
 </blockquote>
-<h2 id="build--availability-requirements"><a class="header" href="#build--availability-requirements">Build / availability requirements</a></h2>
-<p>Per the integration contract:</p>
-<ul>
-<li>Downstream consumers should treat the generated backend as <strong>required</strong> for real host integration.</li>
-<li>Startup should inspect <code>parser_embedding_api_contract().supports_systemverilog_generated_backend</code> to verify the backend is available.</li>
-<li>Build-time generated-parser discovery is mediated by <code>rust/build.rs</code>, not by direct use of internal parser modules.</li>
-<li><strong>The standard-library bundle is in the binary</strong> (embedding API <code>2.1.0</code>, <code>ENGINE-UNIVERSAL-SERVICES.73</code>): the <code>std::</code> predefined classes (<code>process</code>, <code>semaphore</code>, <code>mailbox</code>) are preloaded from <code>parser_libs/sv_&lt;profile&gt;_std/package/std.facts.json</code> embedded at build time, so no directory has to travel with the binary. <code>PGEN_PARSER_LIBS_DIR=&lt;dir&gt;</code> overrides it; a directory named there without the bundle refuses the parse by name. Before <code>2.1.0</code> a moved tree silently parsed with no stdlib and rejected <code>mailbox m;</code>.</li>
-</ul>
-<p>See <code>docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md</code> § “Build / Availability Requirements” for the full list.</p>
 
                     </main>
 

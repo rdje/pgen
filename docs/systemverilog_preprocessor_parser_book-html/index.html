@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-dd7ac420.js";
+            window.path_to_searchindex_js = "searchindex-18466913.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -195,7 +195,7 @@
 <li>It is <strong>not</strong> the main systemverilog parser. The preprocessor is a separate parser family with a line-oriented deterministic grammar.</li>
 </ul>
 <h2 id="status"><a class="header" href="#status">Status</a></h2>
-<p>The PGEN systemverilog_preprocessor parser is <strong>on-demand-only</strong> in the default build. The single typing slice (<code>SVPP-Slice-1</code>) landed on 2026-05-14 covering the full current grammar (40+ rules / 63 new annotations on top of the baseline 1).</p>
+<p>The parser is generated from <code>grammars/systemverilog_preprocessor.ebnf</code> by the same make target as every other PGEN parser (<a href="build-recipe.html">Build Recipe</a>). Its release, its schema number and what it is measured on are on <a href="status-and-distance.html">Status and Distance</a>, which a script derives. (This paragraph called the parser “on-demand-only” and described its first typing slice of 2026-05-14 until 2026-11-11.)</p>
 
                     </main>
 

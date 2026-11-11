@@ -134,3 +134,209 @@ fn the_schema_pin_pattern_reads_the_tree() {
     assert_eq!(outcome.status, ParseStatus::Success, "{:?}", outcome.diagnostic);
     read(outcome).expect("the pattern reads the tree");
 }
+
+// BOOK-SNIPPET-BEGIN walk-generic
+/// Every `kind` in a tree: the generic walk. An object is a typed shape, an array is a list
+/// (or an untyped sequence), a string is text. An object's fields come sorted by name; an
+/// array keeps the order of the source.
+fn kinds(node: &serde_json::Value, out: &mut Vec<String>) {
+    match node {
+        serde_json::Value::Object(fields) => {
+            if let Some(kind) = fields.get("kind").and_then(|kind| kind.as_str()) {
+                out.push(kind.to_string());
+            }
+            for value in fields.values() {
+                kinds(value, out);
+            }
+        }
+        serde_json::Value::Array(items) => items.iter().for_each(|item| kinds(item, out)),
+        _ => {} // a string is text; a bool, a number or null is a value an annotation wrote
+    }
+}
+// BOOK-SNIPPET-END walk-generic
+
+// BOOK-SNIPPET-BEGIN walk-wrappers
+/// Follow `body` through the wrappers (`description`, `package_item`, `declaration`, and the
+/// edition a rule was read under, such as `sv_2017`) to the first shape whose kind ends in
+/// `_declaration`.
+fn declared(mut node: &serde_json::Value) -> Option<&serde_json::Value> {
+    loop {
+        if node["kind"].as_str().is_some_and(|kind| kind.ends_with("_declaration")) {
+            return Some(node);
+        }
+        node = node.get("body")?;
+    }
+}
+// BOOK-SNIPPET-END walk-wrappers
+
+// BOOK-SNIPPET-BEGIN walk-name
+/// The `name` field nearest a shape's own root, as text. A name is `{body: "<identifier>"}`.
+fn nearest_name(node: &serde_json::Value) -> Option<&str> {
+    let mut level = vec![node];
+    while !level.is_empty() {
+        let mut next = Vec::new();
+        for shape in level {
+            match shape {
+                serde_json::Value::Object(fields) => {
+                    if let Some(name) = fields.get("name").and_then(|name| name["body"].as_str()) {
+                        return Some(name);
+                    }
+                    next.extend(fields.values());
+                }
+                serde_json::Value::Array(items) => next.extend(items.iter()),
+                _ => {}
+            }
+        }
+        level = next;
+    }
+    None
+}
+// BOOK-SNIPPET-END walk-name
+
+// BOOK-SNIPPET-BEGIN walk-units
+/// What a source declares at its top level: each declaration's kind and its name.
+fn design_units(root: &serde_json::Value) -> Vec<(String, String)> {
+    // The root is the only object tagged `type`; every other typed shape carries `kind`.
+    assert_eq!(root["type"], "systemverilog_file");
+    let mut units = Vec::new();
+    for description in root["source_text"].as_array().into_iter().flatten() {
+        match declared(description) {
+            Some(shape) => {
+                let kind = shape["kind"].as_str().unwrap_or_default().to_string();
+                units.push((kind, nearest_name(shape).unwrap_or("?").to_string()));
+            }
+            // A top-level item that declares nothing: keep walking it with `kinds`.
+            None => units.push(("?".to_string(), String::new())),
+        }
+    }
+    units
+}
+// BOOK-SNIPPET-END walk-units
+
+// BOOK-SNIPPET-BEGIN walk-fixture
+/// One declaration of each kind this page's walker opens.
+const DESIGN: &str = "package p; typedef int t; endpackage
+module m #(parameter W = 8) (input logic [W-1:0] a, output logic b);
+  wire w;
+  assign b = a[0];
+endmodule
+interface i; endinterface
+program g; endprogram
+class c; int x; function void f(); endfunction endclass
+function int top_f(int q); return q; endfunction
+";
+// BOOK-SNIPPET-END walk-fixture
+
+#[test]
+fn the_walker_reads_the_design_units() {
+    // BOOK-SNIPPET-BEGIN walk-entry
+    use pgen::embedding_api::{parse_grammar_profile_ast_dump_named, AstDumpOptions, ParseStatus};
+
+    let outcome =
+        parse_grammar_profile_ast_dump_named("systemverilog", "sv_2017", DESIGN, &AstDumpOptions::default());
+    assert_eq!(outcome.status, ParseStatus::Success, "{:?}", outcome.diagnostic);
+    let dump = outcome.ast_dump.expect("Success carries an AST dump");
+    let node: serde_json::Value = serde_json::from_str(&dump.dump_json).expect("dump_json is valid JSON");
+    let root = &node["content"]["Json"];
+
+    let units = design_units(root);
+    let read: Vec<(&str, &str)> = units.iter().map(|(kind, name)| (kind.as_str(), name.as_str())).collect();
+    assert_eq!(
+        read,
+        [
+            ("package_declaration", "p"),
+            ("module_declaration", "m"),
+            ("interface_declaration", "i"),
+            ("program_declaration", "g"),
+            ("class_declaration", "c"),
+            ("function_declaration", "top_f"),
+        ]
+    );
+    // BOOK-SNIPPET-END walk-entry
+
+    // What the page says of the tree, held here: one object carries `type`, and the wrappers it names exist.
+    fn typed(node: &serde_json::Value, out: &mut Vec<String>) {
+        match node {
+            serde_json::Value::Object(fields) => {
+                if let Some(tag) = fields.get("type").and_then(|tag| tag.as_str()) {
+                    out.push(tag.to_string());
+                }
+                fields.values().for_each(|value| typed(value, out));
+            }
+            serde_json::Value::Array(items) => items.iter().for_each(|item| typed(item, out)),
+            _ => {}
+        }
+    }
+    let mut tags = Vec::new();
+    typed(root, &mut tags);
+    assert_eq!(tags, ["systemverilog_file"], "the root is the only object tagged `type`");
+    let mut seen = Vec::new();
+    kinds(root, &mut seen);
+    for wrapper in ["description", "package_item", "declaration", "sv_2017"] {
+        assert!(seen.iter().any(|kind| kind == wrapper), "the tree holds the wrapper `{wrapper}`");
+    }
+}
+
+#[test]
+fn the_convenience_entry_points_return_the_typed_outcomes() {
+    // BOOK-SNIPPET-BEGIN convenience
+    use pgen::embedding_api::{AstDumpOptions, GrammarAstDumpOutcome, GrammarParseOutcome, ParseStatus};
+    use pgen::families::systemverilog::embed::{
+        parse_systemverilog_2017, parse_systemverilog_2017_ast_dump, parse_systemverilog_2023,
+        parse_systemverilog_2023_ast_dump,
+    };
+
+    // Parse only. The outcome is the typed one: its grammar and profile are resolved values.
+    let parsed: GrammarParseOutcome = parse_systemverilog_2017("module m; endmodule\n");
+    assert_eq!(parsed.status, ParseStatus::Success);
+    assert_eq!(parsed.grammar.as_str(), "systemverilog");
+    assert_eq!(parsed.profile.as_str(), "sv_2017");
+    let parsed_2023: GrammarParseOutcome = parse_systemverilog_2023("module m; endmodule\n");
+    assert_eq!(parsed_2023.profile.as_str(), "sv_2023");
+
+    // Parse and dump the tree.
+    let options = AstDumpOptions::default();
+    let dumped: GrammarAstDumpOutcome = parse_systemverilog_2017_ast_dump("module m; endmodule\n", &options);
+    assert!(dumped.ast_dump.is_some());
+    let dumped_2023: GrammarAstDumpOutcome = parse_systemverilog_2023_ast_dump("module m; endmodule\n", &options);
+    assert_eq!(dumped_2023.status, ParseStatus::Success);
+    // BOOK-SNIPPET-END convenience
+}
+
+#[test]
+fn the_generic_entry_points_resolve_a_family_and_a_profile() {
+    // BOOK-SNIPPET-BEGIN generic
+    use pgen::embedding_api::{parse_grammar_profile, GrammarFamily, ParseStatus};
+    use std::str::FromStr;
+
+    let family = GrammarFamily::from_str("systemverilog").expect("the build holds this parser");
+    let profile = family.profile("sv_2017").expect("a profile or an alias the grammar declares");
+    let outcome = parse_grammar_profile(family, profile, "module m; endmodule\n");
+    assert_eq!(outcome.status, ParseStatus::Success);
+
+    // A spelling the grammar does not declare is a diagnostic.
+    let refused = family.profile("sv_1999").expect_err("no such profile");
+    assert_eq!(refused.code, "E_UNSUPPORTED_PROFILE");
+    // BOOK-SNIPPET-END generic
+}
+
+#[test]
+fn the_contract_metadata_names_the_backend_and_the_stable_codes() {
+    // BOOK-SNIPPET-BEGIN availability
+    let published = pgen::embedding_api::parser_embedding_api_contract();
+    // The build holds this family's parser.
+    assert_eq!(published.generated_backends.get("systemverilog"), Some(&true));
+    // The diagnostic codes that stay stable across patch and minor releases.
+    assert_eq!(
+        published.stable_diagnostic_codes,
+        [
+            "E_BACKEND_UNAVAILABLE",
+            "E_INPUT_TOO_LARGE",
+            "E_INVALID_ARGUMENT",
+            "E_INVALID_LIMITS",
+            "E_PARSE_FAILURE",
+            "E_UNSUPPORTED_PROFILE",
+        ]
+    );
+    // BOOK-SNIPPET-END availability
+}

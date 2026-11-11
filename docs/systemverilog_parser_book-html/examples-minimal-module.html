@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-1b8e48a7.js";
+            window.path_to_searchindex_js = "searchindex-aeccb72c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-46dce2de.js"></script>
@@ -186,42 +186,63 @@
 <pre><code class="language-systemverilog">module m; endmodule
 </code></pre>
 <p>(Note the trailing newline — the parser typically requires it for EOF handling on the final construct.)</p>
-<h2 id="pre-annotation-recursive-envelope"><a class="header" href="#pre-annotation-recursive-envelope">Pre-annotation (recursive envelope)</a></h2>
-<p>Until the annotation campaign types <code>systemverilog_file</code> and its descendants, the AST dump for the minimal module is the recursive-envelope shape — a JSON tree of arrays and strings reflecting the grammar’s sequence / quantified / alternation structure.</p>
-<p>The exact shape is recorded in <code>rust/test_data/ast_shape_contract/systemverilog_v1.json</code> once the parser has been run for first calibration:</p>
+<h2 id="reproducing-the-dump"><a class="header" href="#reproducing-the-dump">Reproducing the dump</a></h2>
+<pre><code class="language-bash">printf 'module m; endmodule\n' &gt; rust/target/minimal.sv
+rust/target/release/parseability_probe \
+    --parse-dump-ast-pretty systemverilog rust/target/minimal.sv rust/target/minimal.json --profile sv_2017
+</code></pre>
+<h2 id="the-tree"><a class="header" href="#the-tree">The tree</a></h2>
+<p>The dump is the parser’s node for the entry rule, <code>{content: {Json: &lt;the tree&gt;}, rule_name, span}</code>
+(<a href="ast-envelope.html">AST Envelope</a>). The tree, under <code>sv_2017</code>:</p>
 <pre><code class="language-json">{
-  "version": 1,
-  "grammar": "systemverilog",
-  "samples": [
+  "source_text": [
     {
-      "name": "minimal_module",
-      "input": "module m; endmodule\n",
-      "rule_under_test": "systemverilog_file",
-      "current_content_kind": "&lt;calibrated_after_first_run&gt;",
-      "expected_json_object_keys_present": [],
-      ...
+      "body": {
+        "body": {
+          "body": {
+            "end_label": [],
+            "header": {
+              "attributes": [],
+              "imports": [],
+              "keyword": {
+                "kind": "module"
+              },
+              "lifetime": [],
+              "name": {
+                "body": "m"
+              },
+              "parameters": [],
+              "ports": []
+            },
+            "items": [],
+            "kind": "ansi",
+            "timeunits": []
+          },
+          "kind": "sv_2017"
+        },
+        "kind": "module_declaration"
+      },
+      "kind": "description"
     }
-  ]
+  ],
+  "type": "systemverilog_file"
 }
 </code></pre>
-<p>The <code>current_content_kind</code> field is the regression-lock key — once calibrated, any drift in the AST dump shape will fail the <code>cargo test</code> AST-shape contract test, surfacing the change to the slice that introduced it.</p>
-<h2 id="post-annotation-typed-shape--landing-per-slice"><a class="header" href="#post-annotation-typed-shape--landing-per-slice">Post-annotation (typed shape — landing per slice)</a></h2>
-<p>Once the first annotation slice lands and types <code>systemverilog_file</code>, this section will show:</p>
-<pre><code class="language-json">// Hypothetical post-slice shape — actual annotation lands per-slice:
-{
-  "type": "systemverilog_file",
-  "items": [
-    {
-      "type": "description",
-      "kind": "module_declaration",
-      "name": "m",
-      "ports": [],
-      "items": []
-    }
-  ]
-}
-</code></pre>
-<p>(The actual shape lands when the slice is implemented and verified; this example is a placeholder showing the expected pattern.)</p>
+<p>Read from the outside in:</p>
+<ul>
+<li>The root, tagged <code>type: "systemverilog_file"</code>, holds <code>source_text</code>: a list with one item per top-level item of the source. Here it has one.</li>
+<li>The item is a <code>description</code> whose <code>body</code> is a <code>module_declaration</code>.</li>
+<li>Under it comes the edition the rule was read under, <code>sv_2017</code>, then the form of the header: <code>ansi</code>, the form whose port list is part of the header.</li>
+<li><code>header</code> holds the keyword (<code>module</code>), the name as <code>{body: "m"}</code>, and an empty list for each thing this module does not have: attributes, imports, a lifetime, parameters, ports.</li>
+<li><code>items</code> is the module’s body, empty here. <code>end_label</code> and <code>timeunits</code> are empty too.</li>
+</ul>
+<p>An object’s fields are sorted by name, which is why <code>kind</code> comes after <code>body</code>.</p>
+<blockquote>
+<p>Until 2026-11-11 this page showed no tree the parser builds: a “pre-annotation” block whose values were placeholders
+(<code>&lt;calibrated_after_first_run&gt;</code>) and a “hypothetical post-slice shape” with fields <code>items</code>, <code>name</code> and <code>ports</code> on a
+<code>description</code>. The tree above is the release probe’s, and the book’s replay gate compares it with the parser’s dump at
+every commit that has the probe (<code>SV-CORPUS-GRAD.13c.2v.38</code>).</p>
+</blockquote>
 <h2 id="walker-code-for-this-input"><a class="header" href="#walker-code-for-this-input">Walker code for this input</a></h2>
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: minimal-module -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]

@@ -1,67 +1,50 @@
 # ParseContent Variants
 
-This chapter documents the `ParseContent` variants that the generated parser produces internally, and how each maps to the public AST-dump JSON shape consumers receive.
+This chapter says how the parser's internal node becomes the JSON a consumer reads. A consumer never names
+`ParseContent`: it parses `dump_json` and walks JSON ([Walking the AST](walking-the-ast.md)). The chapter is for tooling
+that looks inside PGEN.
 
-> **Note:** `ParseContent` is the internal AST-pipeline representation used by PGEN's parser hooks and codegen. Downstream consumers do not call `ParseContent` directly — they call `parse_grammar_profile_ast_dump_named` and walk the resulting JSON. This chapter is included as reference for tooling that introspects PGEN's behaviour or for downstream maintainers debugging shape issues.
+## The node and its content
 
-## The variants
+The parser builds one node for each rule it reads: `{rule_name, content, span}`. `dump_json` is the entry rule's node
+([AST Envelope](ast-envelope.md)). `content` is this type, copied from `rust/src/ast_pipeline/mod.rs`:
 
-PGEN's `ast_pipeline::ParseContent` enum has these variants:
-
+<!-- BEGIN DERIVED svpp_contract_reference.py item: ast_pipeline ParseContent -->
 ```rust
-pub enum ParseContent {
-    Terminal(String),                      // matched literal text
-    Sequence(Vec<UnifiedReturnAST>),       // ordered children (e.g. from `a b c`)
-    Quantified(Vec<UnifiedReturnAST>),     // iterations of `expr*` / `expr+`
-    Or(Box<UnifiedReturnAST>),             // matched branch of an alternation
-    Alternative(Box<UnifiedReturnAST>),    // boxed inner shape (per-branch wrap)
-    Json(serde_json::Value),               // typed JSON value (from annotations)
-    // (other variants for internal codegen use)
+pub enum ParseContent<'input> {
+    Terminal(&'input str),
+    TransformedTerminal(String),
+    #[serde(rename = "Json")]
+    Shaped(PgenValue<'input>),
+    Sequence(Vec<&'input ParseNode<'input>>),
+    Alternative(&'input ParseNode<'input>),
+    Quantified(Vec<&'input ParseNode<'input>>, &'static &'static str),
 }
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
-## How each variant lands in the AST dump JSON
+`Shaped` is the value a rule's return annotation built. It is written under the name `Json`, which is why the tree of an
+annotated entry rule is found at `content.Json`.
 
-| `ParseContent` variant | JSON shape consumers see |
+## What a consumer sees
+
+The SystemVerilog entry rule is annotated, so its content is `Json` and everything under it is plain JSON. Where an
+annotation refers to a child that has no annotation of its own, the child is written as plain JSON too:
+
+| the child's content | written as |
 |---|---|
-| `Terminal(text)`        | `"<text>"` (string) |
-| `Sequence(children)`    | `[<child0_json>, <child1_json>, ...]` |
-| `Quantified(iters)`     | `[<iter0_json>, <iter1_json>, ...]` |
-| `Or(inner)`             | `<inner_json>` (transparent) |
-| `Alternative(inner)`    | `<inner_json>` (transparent) |
-| `Json(value)`           | `<value>` directly (typed object/string/number/bool/null) |
+| `Terminal`, `TransformedTerminal` | a string |
+| `Sequence` | an array of its children |
+| `Quantified` | an array with one element per iteration |
+| `Alternative` | the value of the alternative that was read |
+| `Json` | the value itself |
 
-So at the JSON layer, consumers see either:
+An optional element that matched nothing is `[]`.
 
-- A **JSON string** (from `Terminal`), or
-- A **JSON array** (from `Sequence` / `Quantified`), or
-- A **JSON object / number / bool / null** (from typed `Json` annotations).
+So a consumer meets objects (typed shapes), arrays, strings, and the scalars an annotation wrote. The generic walk of
+[Walking the AST](walking-the-ast.md#what-the-tree-is-made-of) reads all of them. [Grammar Reference](grammar-reference.md)
+says, rule by rule, whether a rule builds a typed shape or its default one.
 
-`Or` and `Alternative` are transparent — they pass their inner shape through.
-
-## When you'll see each shape
-
-In a fully-annotated grammar (the goal of the campaign), most rules produce typed `Json(object)` shapes and consumers walk a tree of typed objects with occasional arrays for ordered children.
-
-In a partially-annotated grammar (the current state of the SV parser), un-annotated rules produce recursive `Sequence` / `Quantified` arrays — JSON arrays of strings and other arrays, walked by structural recursion. Annotated rules produce typed objects in the middle of those arrays.
-
-The annotation-system is designed so you can walk either shape with the same dispatch:
-
-```rust
-match node {
-    JsonValue::Object(obj) => { /* typed shape */ }
-    JsonValue::Array(items) => { /* recursive-envelope shape */ }
-    JsonValue::String(text) => { /* terminal */ }
-    JsonValue::Bool(_) | JsonValue::Number(_) | JsonValue::Null => {
-        /* annotation-produced scalar */
-    }
-}
-```
-
-See [Walking the AST](walking-the-ast.md) for the recommended walker pattern.
-
-## Why two shapes coexist
-
-The annotation campaign types rules incrementally. Each slice annotates one rule (or a small family of related rules) and bumps the schema version. At any point in time the grammar has a mix of annotated rules (typed shape) and un-annotated rules (envelope shape). The downstream AST is the natural composition of both.
-
-The schema version 1.0.0 milestone (see [Schema Versioning](schema-versioning.md)) lands when every rule is either annotated or has a deliberate "stay un-annotated" decision — at which point the AST shape is fully locked.
+> Until 2026-11-11 this page listed variants the type does not have (`Or`, and a `Json` holding a `serde_json::Value`)
+> and described the SystemVerilog grammar as partly annotated on its way to "schema version 1.0.0". The type above is
+> copied from the source (`SV-CORPUS-GRAD.13c.2v.38`).

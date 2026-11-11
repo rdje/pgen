@@ -7,23 +7,21 @@ A minimal "compile this, walk that" recipe for embedding the PGEN sv_preprocesso
 ```bash
 git clone https://github.com/rdje/pgen.git
 cd pgen
-# Regenerate the sv_preprocessor parser from the EBNF source:
-cd rust && cargo build --release --features ebnf_dual_run --bin ast_pipeline
-./target/release/ast_pipeline ../grammars/systemverilog_preprocessor.ebnf \
-    --generate-parser --output ../generated/systemverilog_preprocessor_parser.rs
+make -C rust SHELL=/bin/bash regenerate_generated_parsers
 ```
 
-The generated parser lands at `generated/systemverilog_preprocessor_parser.rs`.
+This writes every family's parser into `generated/`, `generated/systemverilog_preprocessor_parser.rs` among them. It is
+the step the project's CI runs on a cold clone.
 
-## 2. Wire the generated parser into your downstream Cargo build
+## 2. Build with the generated parser
 
 ```bash
-export PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_PATH=/absolute/path/to/pgen/generated/systemverilog_preprocessor_parser.rs
-
-cargo build --release --features generated_parsers
+cd rust && cargo build --release --features generated_parsers
 ```
 
-`rust/build.rs` discovers the parser via that environment variable. Absolute paths are safest.
+A build with that feature compiles in the parsers under `generated/`. The profile is an argument of the call, not a
+feature. `PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_PATH` names another file for the build to compile in place of
+`generated/systemverilog_preprocessor_parser.rs` ([Build Recipe](build-recipe.md)).
 
 ## 3. Parse via the parser registry
 

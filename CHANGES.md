@@ -1,5 +1,16 @@
 # CHANGES.md
 
+## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0499 (leaves SV-CORPUS-GRAD.13c.2v.38 and .37, DOCTRINE-GAP-OWNERSHIP.24 first slice — the SystemVerilog parser book's walker, API, build and top-level pages described a tree, an API and a build that do not exist; rewritten on tested code and on blocks copied from the source; test-only Rust, book pages, an operations script)
+
+- **What a consumer of the SystemVerilog parser was told, and what is true**:
+  - The walker page dispatched on node types `module`, `interface` and `class`. The tree has no such types: every node but the root is identified by a `kind`. The page now shows a walker that reads each design unit's kind and name, and a test runs it.
+  - The minimal example showed placeholders, not a tree. It now shows the tree the parser builds, and a gate compares it with the parser at every commit.
+  - The build recipe told the reader to pass a Cargo feature (`sv_2017`) that does not exist, so the command failed. It now gives the build the project's CI runs.
+  - The API page gave four functions the wrong return type, one field the wrong type, and showed a field that does not exist.
+- **What keeps it so**: signatures and types on the API pages of both books are copied from the Rust source by a script, grammar rules from the grammar, examples from a test module the tests run. A gate refuses a page that differs.
+- **A correction of mine**: I had written that nothing replayed the books' example trees. A tool has done so since 2026-11-04; my search missed it.
+- **Status**: focused checks passing (the two book test modules, 15 tests; the clippy gate). No grammar or parser byte. No family's `claimed_status` changed.
+
 ## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0498 (leaf SV-CORPUS-GRAD.13c.2v.39 — the SystemVerilog parser and its preprocessor report their release and schema through the embedding API, 2.4.0; the books' schema check compares with it; a gate holds the reported values to the contract documents)
 
 - **What a consumer can do now**: ask the linked library which AST schema its SystemVerilog parser (or preprocessor parser) writes, and refuse to run tree-walking code written for another one. Until now only the regex parser reported this.

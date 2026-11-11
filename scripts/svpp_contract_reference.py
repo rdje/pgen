@@ -59,13 +59,17 @@ LEDGER = "docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md"
 BANK = "docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/bank/MANIFEST.tsv"
 SNIPPETS = "rust/src/families/systemverilog/svpp_book_calls.rs"  # the book's Rust, compiled and run by the family's tests
 # the pages whose every rust block must be a derived snippet of that file
-RUST_PAGES = ("quickstart.md", "examples-single-define.md", "examples-conditional.md", "walking-the-ast.md", "schema-versioning.md")
+RUST_PAGES = ("quickstart.md", "examples-single-define.md", "examples-conditional.md", "walking-the-ast.md", "schema-versioning.md",
+              "public-api.md", "ast-envelope.md")
 # The main SystemVerilog parser book: two blocks so far are derived from its own test module (SV-CORPUS-GRAD.13c.2v.38).
 SV_BOOK = "docs/systemverilog_parser_book/src"
 SV_CONTRACT = "docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md"
 SV_SNIPPETS = "rust/src/families/systemverilog/sv_book_calls.rs"
-SV_PAGES = ("examples-minimal-module.md", "walking-the-ast.md", "quickstart.md")   # pages holding derived snippet blocks
-SV_RUST_PAGES = ("examples-minimal-module.md",)                    # pages with no hand-typed Rust left
+# pages holding derived blocks: no hand-typed rule and no hand-typed Rust stands on them
+SV_PAGES = ("examples-minimal-module.md", "walking-the-ast.md", "quickstart.md", "public-api.md", "ast-envelope.md",
+            "rules-top-level.md", "parse-content-variants.md")
+SV_RUST_PAGES = SV_PAGES
+SV_REFERENCE = "docs/systemverilog_parser_book/src/grammar-reference.md"  # derived from the frontend's raw AST (PARSER-BOOK-LOCKSTEP)
 SV_SCHEMA_CONST = re.compile(r"const SV_AST_SCHEMA_VERSION: u32 = (\d+);")
 # J: (family, its contract document, the component that publishes its identity through the embedding API)
 COMPONENTS = (
@@ -77,12 +81,23 @@ IDENTITY_CONSTS = (
     ("parser release", re.compile(r'pub const PARSER_RELEASE_VERSION: &str = "([\d.]+)";'), re.compile(r"^- Parser release version:\n\s+- `([\d.]+)`", re.M)),
     ("AST-dump schema", re.compile(r"pub const AST_DUMP_SCHEMA_VERSION: u32 = (\d+);"), re.compile(r"^- \S+ AST-dump schema version:\n\s+- `(\d+)`", re.M)),
 )
+# `item` blocks: a public function's signature or a public type's definition, copied from the Rust source that declares it.
+# The block names a source by its key here, then the items: `item: embedding_api parse_grammar_profile ParseLimits`.
+ITEM_SOURCES = {
+    "embedding_api": "rust/src/embedding_api.rs",
+    "preprocessing_service": "rust/src/families/systemverilog/preprocessing_service.rs",
+    "preprocessing_stage": "rust/src/preprocessing_stage.rs",
+    "ast_pipeline": "rust/src/ast_pipeline/mod.rs",
+}
+ITEM_TEXT = {}  # key -> source text; filled on first use (the self-test fills it with throwaway sources)
+ITEM_HEAD = r"^pub (?:const fn|fn|struct|enum|trait|type|const) {name}\b"
+SV_GRAMMAR = "grammars/systemverilog.ebnf"
 SNIPPET_MARK = re.compile(r"^(\s*)// BOOK-SNIPPET-(BEGIN|END) (\S+)\s*$")
 SCHEMA_CONST = re.compile(r"const SVPP_AST_SCHEMA_VERSION: u32 = (\d+);")
 BOOK = "docs/systemverilog_preprocessor_parser_book/src"
 DERIVED_PAGE = "grammar-reference.md"  # derived whole by scripts/report_grammar_reference.sh, held by PARSER-BOOK-LOCKSTEP
 
-BEGIN = re.compile(r"^<!-- BEGIN DERIVED svpp_contract_reference\.py (rules|totals|snippet)(?:: ([A-Za-z_0-9 -]+?))?"
+BEGIN = re.compile(r"^<!-- BEGIN DERIVED svpp_contract_reference\.py (rules|totals|snippet|item)(?:: ([A-Za-z_0-9 -]+?))?"
                    r"(?: \| prose-read-at: ([0-9a-f]{12}|unread))? -->$")
 END = "<!-- END DERIVED svpp_contract_reference.py -->"
 PAST = re.compile(r"Release \d|Resolved Defects|AST-Shape Corrections")
@@ -169,6 +184,42 @@ def render_rules(rules, names):
     return "```ebnf\n" + "\n".join(rules[n] for n in names) + "\n```"
 
 
+def render_items(key, names):
+    """The named public items of one Rust source, as it declares them: a function's signature (its body replaced by `;`),
+    a type's whole definition, a constant's line. Attribute lines are left out. A name the source does not declare at
+    column 0, or declares twice, raises KeyError."""
+    if key not in ITEM_SOURCES:
+        raise KeyError(f"item source `{key}` (known: {', '.join(sorted(ITEM_SOURCES))})")
+    if key not in ITEM_TEXT:
+        ITEM_TEXT[key] = read(ITEM_SOURCES[key])
+    lines = ITEM_TEXT[key].split("\n")
+    out = []
+    for name in names:
+        head = re.compile(ITEM_HEAD.format(name=re.escape(name)))
+        starts = [i for i, line in enumerate(lines) if head.match(line)]
+        if len(starts) != 1:
+            raise KeyError(f"item `{name}` is declared {len(starts)} times at column 0 of {ITEM_SOURCES[key]}")
+        i = starts[0]
+        is_fn = re.match(r"^pub (?:const )?fn ", lines[i]) is not None
+        body, k, depth = [], i, 0
+        while k < len(lines):
+            line = lines[k].rstrip()
+            code = line.split("//")[0].rstrip()
+            if not line.lstrip().startswith("///"):
+                body.append(line)
+            if is_fn and code.endswith("{"):
+                body[-1] = code[:-1].rstrip() + ";"
+                break
+            depth += code.count("{") - code.count("}")
+            if not is_fn and depth == 0 and code.endswith((";", "}")):
+                break
+            k += 1
+        else:
+            raise KeyError(f"item `{name}` of {ITEM_SOURCES[key]} is never closed")
+        out.append("\n".join(body))
+    return "```rust\n" + "\n\n".join(out) + "\n```"
+
+
 def render_totals(inv):
     return (f"The typed surface is **{inv['count']} return annotations across {inv['rules']} distinct rules**: "
             f"{inv['object']} `return_object` + {inv['scalar']} `return_scalar` + {inv['array']} `return_array`. "
@@ -228,6 +279,10 @@ def want_body(kind, names, rules, inv, snippets=None):
         if len(names) != 1 or names[0] not in (snippets or {}):
             raise KeyError(f"snippet {' '.join(names)} (no such region in {SNIPPETS})")
         return "```rust\n" + snippets[names[0]] + "\n```"
+    if kind == "item":
+        if len(names) < 2:
+            raise KeyError("an item block names its source key and at least one item")
+        return render_items(names[0], names[1:])
     return render_totals(inv)
 
 
@@ -371,7 +426,7 @@ def check_document(label, text, rules, inv, past, snippets=None, rust_derived=Fa
         fails.append(f"E  {label} cites the grammar by line number, at line {', '.join(cited[:8])}: name the rule")
     if typed:
         fails.append(f"B  {label}: {len(typed)} hand-typed rust block(s), at line {', '.join(typed[:6])}: this page's Rust is "
-                     f"derived from {SNIPPETS}, where the family's tests run it")
+                     f"derived, a `snippet` of the book's test module (the family's tests run it) or an `item` of the Rust source")
     return fails, len(found), rule_blocks
 
 
@@ -476,15 +531,24 @@ def check(contract_text, grammar_text, manifest_text, ledger_text, pages, bank_t
                    "release": values["release"], "schema": values["schema"], "count": inv["count"], "open": len(open_rows)}
 
 
-def check_sv_book(pages, snippets_text, contract_text):
-    """Check I for the SystemVerilog parser book. Returns (failure lines, derived blocks)."""
-    fails, total = [], 0
+def check_sv_book(pages, snippets_text, contract_text, grammar_text="", reference_text=None):
+    """Checks A, B, C, E and I for the SystemVerilog parser book. Returns (failure lines, derived blocks, rule blocks)."""
+    fails, total, rule_total = [], 0, 0
     snippets = snippet_regions(snippets_text)
+    rules, order = grammar_rules(grammar_text)
+    if reference_text is not None:
+        # A, for this grammar: the extractor's rules are the rules of the book's Grammar Reference, which another
+        # script derives from the frontend's own reading of the grammar.
+        listed = re.findall(r"^### `([A-Za-z_][A-Za-z_0-9]*)`$", reference_text, re.M)
+        if listed != order:
+            fails.append(f"A  the SystemVerilog grammar: the instrument reads {len(order)} rules and the book's derived Grammar "
+                         f"Reference lists {len(listed)}, or in another order: the instrument does not read this grammar whole")
     for page in SV_PAGES:
-        doc_fails, doc_blocks, _ = check_document(f"the SystemVerilog book's {page}", pages.get(page, ""), {}, None, None, snippets,
-                                                  page in SV_RUST_PAGES)
+        doc_fails, doc_blocks, doc_rules = check_document(f"the SystemVerilog book's {page}", pages.get(page, ""), rules, None, None,
+                                                          snippets, page in SV_RUST_PAGES)
         fails.extend(doc_fails)
         total += doc_blocks
+        rule_total += doc_rules
         if not doc_blocks:
             fails.append(f"B  the SystemVerilog book's {page}: no derived snippet block is found: re-point the page")
     schema = re.search(r"- SystemVerilog AST-dump schema version:\n\s+- `(\d+)`", contract_text)
@@ -493,7 +557,7 @@ def check_sv_book(pages, snippets_text, contract_text):
         fails.append(f"F  the SystemVerilog contract's schema or the constant in {SV_SNIPPETS} is not found: re-point the site")
     elif pinned != {schema.group(1)}:
         fails.append(f"F  {SV_SNIPPETS}: the examples pin schema {', '.join(sorted(pinned))}; the SystemVerilog contract's schema is {schema.group(1)}")
-    return fails, total
+    return fails, total, rule_total
 
 
 def check_published_identity(family, contract_text, component_text):
@@ -654,14 +718,45 @@ def self_test():
     sv_contract = "- SystemVerilog AST-dump schema version:\n  - `34` (x)\n"
     sv_page, _, _ = rewrite("# P\n\n<!-- BEGIN DERIVED svpp_contract_reference.py snippet: minimal-module -->\n" + END + "\n", grammar, manifest, True, True, sv_source)
     sv_pages = {page: sv_page for page in SV_PAGES}
-    assert check_sv_book(sv_pages, sv_source, sv_contract) == ([], len(SV_PAGES))
-    fails, _ = check_sv_book(sv_pages, sv_source, sv_contract.replace("`34`", "`35`"))
+    assert check_sv_book(sv_pages, sv_source, sv_contract) == ([], len(SV_PAGES), 0)
+    fails, _, _ = check_sv_book(sv_pages, sv_source, sv_contract.replace("`34`", "`35`"))
     assert len(fails) == 1 and fails[0].startswith("F  ") and "pin schema 34" in fails[0], fails
-    fails, _ = check_sv_book(dict(sv_pages, **{"examples-minimal-module.md": sv_page + "\n```rust\nlet x = 0;\n```\n"}), sv_source, sv_contract)
+    fails, _, _ = check_sv_book(dict(sv_pages, **{"examples-minimal-module.md": sv_page + "\n```rust\nlet x = 0;\n```\n"}), sv_source, sv_contract)
     assert len(fails) == 1 and "hand-typed rust block" in fails[0], fails
-    fails, _ = check_sv_book(dict(sv_pages, **{"walking-the-ast.md": "no block"}), sv_source, sv_contract)
+    fails, _, _ = check_sv_book(dict(sv_pages, **{"walking-the-ast.md": "no block"}), sv_source, sv_contract)
     assert len(fails) == 1 and "no derived snippet block" in fails[0], fails
     cases += 10
+    # the SystemVerilog book's rules come from its own grammar, and the instrument is held to that grammar's Grammar Reference
+    sv_grammar = "root := a b\n     -> {type: \"r\", x: $1}\n\na := /a/\nb := /b/\n"
+    reference = "### `root`\n\n### `a`\n\n### `b`\n"
+    ruled, _, _ = rewrite(sv_page + "\n<!-- BEGIN DERIVED svpp_contract_reference.py rules: root -->\n" + END + "\n", sv_grammar, manifest, True, True, sv_source)
+    assert "root := a b" in ruled and "prose-read-at" in ruled
+    assert check_sv_book(dict(sv_pages, **{"rules-top-level.md": ruled}), sv_source, sv_contract, sv_grammar, reference) == ([], len(SV_PAGES) + 1, 1)
+    fails, _, _ = check_sv_book(dict(sv_pages, **{"rules-top-level.md": ruled}), sv_source, sv_contract, sv_grammar.replace("x: $1", "x: $2"), reference)
+    assert sorted(f[0] for f in fails) == ["B", "C"], fails
+    fails, _, _ = check_sv_book(dict(sv_pages, **{"rules-top-level.md": ruled + "\n```ebnf\na := /a/\n```\n"}), sv_source, sv_contract, sv_grammar, reference)
+    assert len(fails) == 1 and "hand-typed rule definition" in fails[0], fails
+    fails, _, _ = check_sv_book(dict(sv_pages, **{"rules-top-level.md": ruled}), sv_source, sv_contract, sv_grammar, reference + "### `c`\n")
+    assert len(fails) == 1 and fails[0].startswith("A  ") and "reads 3 rules" in fails[0], fails
+    cases += 4
+    # item blocks: a signature, a type, a constant with a trailing comment; a name the source does not declare
+    ITEM_SOURCES["t"] = "throwaway"
+    ITEM_TEXT["t"] = ("/// doc\n#[derive(Debug)]\npub struct S {\n    /// field doc\n    #[serde(rename = \"k\")]\n    pub a: usize,\n}\n\n"
+                      "pub const N: usize = 1; // one\n\npub fn f(\n    a: &str,\n) -> Result<(), E> {\n    body();\n}\n\npub struct T(u8);\n")
+    want = ("```rust\npub fn f(\n    a: &str,\n) -> Result<(), E>;\n\npub struct S {\n    #[serde(rename = \"k\")]\n    pub a: usize,\n}\n\n"
+            "pub const N: usize = 1; // one\n\npub struct T(u8);\n```")
+    assert render_items("t", ["f", "S", "N", "T"]) == want, render_items("t", ["f", "S", "N", "T"])
+    item_page, _, _ = rewrite("# P\n\n<!-- BEGIN DERIVED svpp_contract_reference.py item: t f S -->\n" + END + "\n", grammar, manifest, True, True, sv_source)
+    assert check_document("p", item_page, {}, None, None, {}, True)[0] == []
+    ITEM_TEXT["t"] = ITEM_TEXT["t"].replace("a: &str", "a: &[u8]")
+    fails = check_document("p", item_page, {}, None, None, {}, True)[0]
+    assert len(fails) == 1 and "derived item block is not what its source holds now" in fails[0], fails
+    fails = check_document("p", item_page.replace("item: t f S", "item: t f Gone"), {}, None, None, {}, True)[0]
+    assert len(fails) == 1 and "declared 0 times" in fails[0], fails
+    fails = check_document("p", item_page.replace("item: t f S", "item: nosuch f"), {}, None, None, {}, True)[0]
+    assert len(fails) == 1 and "item source `nosuch`" in fails[0], fails
+    del ITEM_SOURCES["t"], ITEM_TEXT["t"]
+    cases += 5
     bank = "# header\na.sv\tACCEPT\tc\tl\t\nb.sv\tREJECT\tc\tl\tsv_2023\n"
     said = good.replace("prose\n", "prose: the reproducer bank (2 cases, ACCEPT and REJECT, each with its clause and, for 1, the profile it is read under)\n")
     fails, _ = check(said, grammar, manifest, ledger, pages, bank)
@@ -703,9 +798,11 @@ def main(argv):
         changed = total = 0
         documents = [(CONTRACT, contract, snippets_text)] + [(os.path.join(BOOK, page), text, snippets_text)
                                                              for page, text in sorted(pages.items()) if page != DERIVED_PAGE]
-        documents += [(os.path.join(SV_BOOK, page), read(os.path.join(SV_BOOK, page)), read(SV_SNIPPETS)) for page in SV_PAGES]
-        for path, body, source in documents:
-            text, doc_changed, doc_total = rewrite(body, grammar, manifest, argv[0] == "splice", argv[0] == "restamp", source)
+        documents = [doc + (grammar,) for doc in documents]
+        sv_grammar = read(SV_GRAMMAR)
+        documents += [(os.path.join(SV_BOOK, page), read(os.path.join(SV_BOOK, page)), read(SV_SNIPPETS), sv_grammar) for page in SV_PAGES]
+        for path, body, source, grammar_of in documents:
+            text, doc_changed, doc_total = rewrite(body, grammar_of, manifest, argv[0] == "splice", argv[0] == "restamp", source)
             if doc_changed:
                 with open(os.path.join(ROOT, path), "w", encoding="utf-8") as handle:
                     handle.write(text)
@@ -724,9 +821,11 @@ def main(argv):
         with open(live, encoding="utf-8") as handle:
             if sorted(map(key, json.load(handle)["annotations"])) != sorted(map(key, inventory(manifest)["rows"])):
                 fails.append("D  the tracked inventory copy differs from generated/systemverilog_preprocessor_return_annotations.json")
-    sv_fails, sv_blocks = check_sv_book({page: read(os.path.join(SV_BOOK, page)) for page in SV_PAGES}, read(SV_SNIPPETS), read(SV_CONTRACT))
+    sv_fails, sv_blocks, sv_rule_blocks = check_sv_book({page: read(os.path.join(SV_BOOK, page)) for page in SV_PAGES}, read(SV_SNIPPETS),
+                                                        read(SV_CONTRACT), read(SV_GRAMMAR), read(SV_REFERENCE))
     fails.extend(sv_fails)
     facts["blocks"] += sv_blocks
+    facts["rule_blocks"] += sv_rule_blocks
     for family, document, component in COMPONENTS:
         fails.extend(check_published_identity(family, read(document), read(component)))
     for line in fails:

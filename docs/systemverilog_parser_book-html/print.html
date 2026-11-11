@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-1b8e48a7.js";
+            window.path_to_searchindex_js = "searchindex-aeccb72c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-46dce2de.js"></script>
@@ -438,16 +438,16 @@ the certificate (<code>fully_certified</code>).</p>
 <h2 id="1-cold-clone-build"><a class="header" href="#1-cold-clone-build">1. Cold-clone build</a></h2>
 <pre><code class="language-bash">git clone https://github.com/rdje/pgen.git
 cd pgen
-make -C rust SHELL=/opt/homebrew/bin/bash sv_stimuli_quality_gate
+make -C rust SHELL=/bin/bash regenerate_generated_parsers
 </code></pre>
-<p>The gate produces the generated parser at <code>rust/target/sv_stimuli_quality_gate/work/systemverilog_parser.rs</code> and runs it against the stimuli corpus to verify behavior.</p>
-<h2 id="2-wire-the-generated-parser-into-your-downstream-cargo-build"><a class="header" href="#2-wire-the-generated-parser-into-your-downstream-cargo-build">2. Wire the generated parser into your downstream Cargo build</a></h2>
-<pre><code class="language-bash"># In your downstream project, before invoking cargo:
-export PGEN_SYSTEMVERILOG_PARSER_PATH=/absolute/path/to/pgen/rust/target/sv_stimuli_quality_gate/work/systemverilog_parser.rs
-
-cargo build --release --features generated_parsers,sv_2017
+<p>This writes every family’s parser into <code>generated/</code>, <code>generated/systemverilog_parser.rs</code> among them. It is
+the step the project’s CI runs on a cold clone.</p>
+<h2 id="2-build-with-the-generated-parser"><a class="header" href="#2-build-with-the-generated-parser">2. Build with the generated parser</a></h2>
+<pre><code class="language-bash">cd rust &amp;&amp; cargo build --release --features generated_parsers
 </code></pre>
-<p><code>rust/build.rs</code> discovers the parser via that environment variable. Both relative-to-<code>rust/</code> and absolute paths work; absolute paths are the safest.</p>
+<p>A build with that feature compiles in the parsers under <code>generated/</code>. The profile is an argument of the call, not a
+feature. <code>PGEN_SYSTEMVERILOG_PARSER_PATH</code> names another file for the build to compile in place of
+<code>generated/systemverilog_parser.rs</code> (<a href="#build-recipe">Build Recipe</a>).</p>
 <h2 id="3-parse-and-walk"><a class="header" href="#3-parse-and-walk">3. Parse and walk</a></h2>
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: quickstart-parse -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
@@ -474,134 +474,137 @@ match outcome.status {
 <!-- END DERIVED svpp_contract_reference.py -->
 <p>For typed AST output, use <code>parse_grammar_profile_ast_dump_named</code> instead. The AST dump is the JSON shape this book documents per-rule.</p>
 <h2 id="4-write-the-ast-walker"><a class="header" href="#4-write-the-ast-walker">4. Write the AST walker</a></h2>
-<p>See <a href="#walking-the-ast">Walking the AST</a> for the recommended walker pattern. The short version:</p>
+<p>See <a href="#walking-the-ast">Walking the AST</a> for a walker that reads each design unit’s kind and name. The generic walk it starts from visits every typed shape:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-generic -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use serde_json::Value as JsonValue;
-
-fn walk(node: &amp;JsonValue) {
+</span>/// Every `kind` in a tree: the generic walk. An object is a typed shape, an array is a list
+/// (or an untyped sequence), a string is text. An object's fields come sorted by name; an
+/// array keeps the order of the source.
+fn kinds(node: &amp;serde_json::Value, out: &amp;mut Vec&lt;String&gt;) {
     match node {
-        JsonValue::Object(obj) =&gt; {
-            // Typed-shape node; dispatch on `type` / `kind` fields.
-            // See per-rule chapters for the field set per rule.
-        }
-        JsonValue::Array(items) =&gt; {
-            // Sequence / un-typed shape; walk children.
-            for item in items {
-                walk(item);
+        serde_json::Value::Object(fields) =&gt; {
+            if let Some(kind) = fields.get("kind").and_then(|kind| kind.as_str()) {
+                out.push(kind.to_string());
+            }
+            for value in fields.values() {
+                kinds(value, out);
             }
         }
-        JsonValue::String(_) =&gt; {
-            // Terminal text — no children.
-        }
-        _ =&gt; {}
+        serde_json::Value::Array(items) =&gt; items.iter().for_each(|item| kinds(item, out)),
+        _ =&gt; {} // a string is text; a bool, a number or null is a value an annotation wrote
     }
 }
 <span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
 <h2 id="5-track-the-contract-version"><a class="header" href="#5-track-the-contract-version">5. Track the contract version</a></h2>
 <p>Pin your downstream code to the parser-release version recorded in <code>docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity”. When you bump to a new PGEN version, scan the <a href="#changelog-index">Changelog Index</a> for shape-change rows that affect the rules you consume.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="build-recipe"><a class="header" href="#build-recipe">Build Recipe</a></h1>
-<p>The PGEN SystemVerilog parser is <strong>not in the default <code>cargo test --features generated_parsers</code> build</strong>. It is produced on-demand by the <code>sv_stimuli_quality_gate</code> make target (and similar gates) into <code>rust/target/&lt;gate&gt;/work/systemverilog_parser.rs</code> and discarded after the gate run.</p>
-<p>This is intentional — the generated SV parser is a large file (~MB scale) and regenerating it on every <code>cargo build</code> would be costly. Downstream consumers receive the parser via one of three mechanisms:</p>
-<ol>
-<li><strong>Run the gate locally</strong>, copy the generated file to a stable location, and point <code>PGEN_SYSTEMVERILOG_PARSER_PATH</code> at it (this is the recommended path for downstream development).</li>
-<li><strong>Vendor the generated file</strong> under your downstream project’s source tree and check it into your VCS, tracked against the parser-release version recorded in the contract.</li>
-<li><strong>Run the gate in CI</strong> as part of your downstream build pipeline.</li>
-</ol>
+<p>The PGEN SystemVerilog parser is generated from <code>grammars/systemverilog.ebnf</code> into <code>generated/systemverilog_parser.rs</code>. <code>generated/</code> is not
+tracked: a clone holds the grammar, and one make target writes the parser.</p>
 <h2 id="cold-clone-build"><a class="header" href="#cold-clone-build">Cold-clone build</a></h2>
-<p>From a fresh clone of <code>github.com/rdje/pgen</code>:</p>
 <pre><code class="language-bash">git clone https://github.com/rdje/pgen.git
 cd pgen
-make -C rust SHELL=/opt/homebrew/bin/bash sv_stimuli_quality_gate
+make -C rust SHELL=/bin/bash regenerate_generated_parsers
+cd rust &amp;&amp; cargo build --release --features "generated_parsers ebnf_dual_run" --bin parseability_probe
 </code></pre>
-<p>The gate:</p>
-<ol>
-<li>Reads <code>grammars/systemverilog.ebnf</code> (and the per-profile wrappers).</li>
-<li>Generates the parser via PGEN’s codegen.</li>
-<li>Writes the parser to <code>rust/target/sv_stimuli_quality_gate/work/systemverilog_parser.rs</code>.</li>
-<li>Compiles it.</li>
-<li>Runs the SV stimuli corpus against it.</li>
-<li>Validates AST shape contract (<code>rust/test_data/ast_shape_contract/systemverilog_v1.json</code>).</li>
-</ol>
-<h2 id="pinning-the-generated-parser"><a class="header" href="#pinning-the-generated-parser">Pinning the generated parser</a></h2>
-<p>Once <code>sv_stimuli_quality_gate</code> succeeds, the parser at <code>rust/target/sv_stimuli_quality_gate/work/systemverilog_parser.rs</code> is the version that matches the current source tree’s grammar + codegen. To pin it:</p>
-<pre><code class="language-bash">cp rust/target/sv_stimuli_quality_gate/work/systemverilog_parser.rs \
-   /your/vendoring/location/systemverilog_parser.rs
-sha256sum /your/vendoring/location/systemverilog_parser.rs
-</code></pre>
-<p>Record the SHA256 in your downstream project’s manifest. When you bump the PGEN version, re-run the gate and verify the SHA changed only because of expected grammar/codegen changes (cross-reference <a href="#changelog-index">Changelog Index</a> for the parser-release version).</p>
-<h2 id="wiring-into-a-downstream-cargo-build"><a class="header" href="#wiring-into-a-downstream-cargo-build">Wiring into a downstream Cargo build</a></h2>
-<p>PGEN’s <code>rust/build.rs</code> discovers the generated parser via <code>PGEN_SYSTEMVERILOG_PARSER_PATH</code>. Set it before invoking cargo:</p>
-<pre><code class="language-bash">export PGEN_SYSTEMVERILOG_PARSER_PATH=/absolute/path/to/systemverilog_parser.rs
-cargo build --release --features generated_parsers,sv_2017
-</code></pre>
-<p>The path is resolved relative to <code>rust/</code> if not absolute. <strong>Use absolute paths to avoid surprises.</strong> The build.rs will complain at compile time if the path doesn’t exist or doesn’t point at a valid generated parser file.</p>
-<h2 id="cargo-features"><a class="header" href="#cargo-features">Cargo features</a></h2>
-<p>The PGEN crate exposes these features relevant to SV consumers:</p>
-<ul>
-<li><code>generated_parsers</code> — required to enable any generated parser backend.</li>
-<li><code>sv_2017</code> — enable the IEEE 1800-2017 profile.</li>
-<li><code>sv_2023</code> — enable the IEEE 1800-2023 profile.</li>
-</ul>
-<p>Both profiles share the same <code>grammars/systemverilog.ebnf</code> source; the profile distinguishes which top-level entry rule the parser starts at.</p>
+<p><code>regenerate_generated_parsers</code> writes every family’s parser into <code>generated/</code>, this one among them. It is the step the
+project’s own CI runs on a cold clone (12 workflows under <code>.github/workflows/</code> name it), so it is the recipe that is
+exercised. To write this family’s parser alone, once the tree has been built: <code>make -C rust SHELL=/bin/bash focus_systemverilog</code>.</p>
+<h2 id="using-the-parser-from-your-crate"><a class="header" href="#using-the-parser-from-your-crate">Using the parser from your crate</a></h2>
+<p>Depend on the <code>pgen</code> crate with the feature <code>generated_parsers</code>. A build with that feature compiles in every
+<code>generated/&lt;family&gt;_parser.rs</code> it finds and registers the family with the embedding API; a build without the file does
+not register it, and every call then returns a diagnostic (<a href="#public-api-surface">Public API</a>).</p>
+<p><code>PGEN_SYSTEMVERILOG_PARSER_PATH</code> names another file for the build to compile in place of
+<code>generated/systemverilog_parser.rs</code>. Give it an absolute path.</p>
+<p>There is no feature per profile. The profile (<code>sv_2017</code>, <code>sv_2023</code>, <code>verilog_2005</code>, the opt-in <code>sv_2023_tolerant</code>) is an argument of the call, and one parser serves them all: a rule the editions define differently carries one alternative per edition.</p>
 <h2 id="verifying-the-build"><a class="header" href="#verifying-the-build">Verifying the build</a></h2>
-<p>After cargo finishes, verify the parser is wired in:</p>
-<pre><code class="language-bash">cargo run --release --features generated_parsers,sv_2017 \
-    --bin parseability_probe -- \
-    --parse systemverilog /path/to/input.sv \
-    --profile sv_2017
+<pre><code class="language-bash">printf 'module m; endmodule\n' &gt; rust/target/minimal.sv
+./rust/target/release/parseability_probe --parse systemverilog rust/target/minimal.sv --profile sv_2017
 </code></pre>
-<p>If the probe reports <code>parse_full passed for grammar 'systemverilog' on '/path/to/input.sv'</code>, the integration is good.</p>
+<p>The probe prints <code>parse_full passed for grammar 'systemverilog' on 'rust/target/minimal.sv'</code>.</p>
+<p>At run time, <code>parser_embedding_api_contract().generated_backends["systemverilog"]</code> says whether the build holds the parser,
+and <code>family_contracts["systemverilog"]</code> names its release and schema (<a href="#public-api-surface">Public API</a>).</p>
+<h2 id="gates"><a class="header" href="#gates">Gates</a></h2>
+<pre><code class="language-bash">make -C rust SHELL=/opt/homebrew/bin/bash systemverilog_parser_book_gate
+</code></pre>
+<p>The book gate checks that this book’s Grammar Reference is the grammar’s, builds the book, checks the rule names of the
+Json Carrier page against the grammar, and checks the tracked HTML. The release gates are listed in
+<code>docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md</code>.</p>
 <blockquote>
-<p>See the <a href="../../reference/PARSEABILITY_PROBE.html"><code>parseability_probe</code> CLI Reference</a> for the full flag set (<code>--parse-dump-ast</code>, <code>--parse-dump-ast-pretty</code>, <code>--max-bytes</code>, <code>--trace</code>, <code>--trace-log-file</code>, etc.) and the supported grammar / profile matrix.</p>
+<p>Until 2026-11-11 this page said the parser was “not in the default build” and was written by <code>sv_stimuli_quality_gate</code>
+into <code>rust/target/</code>, and it told the reader to build with <code>--features generated_parsers,sv_2017</code>. The crate has no
+feature named <code>sv_2017</code> or <code>sv_2023</code>, so that command failed. (<code>SV-CORPUS-GRAD.13c.2v.38</code>)</p>
 </blockquote>
-<h2 id="build--availability-requirements"><a class="header" href="#build--availability-requirements">Build / availability requirements</a></h2>
-<p>Per the integration contract:</p>
-<ul>
-<li>Downstream consumers should treat the generated backend as <strong>required</strong> for real host integration.</li>
-<li>Startup should inspect <code>parser_embedding_api_contract().supports_systemverilog_generated_backend</code> to verify the backend is available.</li>
-<li>Build-time generated-parser discovery is mediated by <code>rust/build.rs</code>, not by direct use of internal parser modules.</li>
-<li><strong>The standard-library bundle is in the binary</strong> (embedding API <code>2.1.0</code>, <code>ENGINE-UNIVERSAL-SERVICES.73</code>): the <code>std::</code> predefined classes (<code>process</code>, <code>semaphore</code>, <code>mailbox</code>) are preloaded from <code>parser_libs/sv_&lt;profile&gt;_std/package/std.facts.json</code> embedded at build time, so no directory has to travel with the binary. <code>PGEN_PARSER_LIBS_DIR=&lt;dir&gt;</code> overrides it; a directory named there without the bundle refuses the parse by name. Before <code>2.1.0</code> a moved tree silently parsed with no stdlib and rejected <code>mailbox m;</code>.</li>
-</ul>
-<p>See <code>docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md</code> § “Build / Availability Requirements” for the full list.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="public-api-surface"><a class="header" href="#public-api-surface">Public API Surface</a></h1>
 <p>The stable downstream contract is the <code>pgen::embedding_api</code> host surface, <strong>not</strong> internal generated-parser types. This chapter enumerates the entry points downstream consumers should call.</p>
 <p>All entry points return <code>Outcome</code> types (<code>NamedGrammarParseOutcome</code>, <code>GrammarAstDumpOutcome</code>, etc.) that carry an <code>api_version</code>, <code>grammar</code>, <code>profile</code>, <code>status</code>, and <code>diagnostic</code>/<code>ast_dump</code> payload. The <code>Outcome</code> types are stable and source-compatible across patch / minor releases.</p>
 <h2 id="convenience-entry-points"><a class="header" href="#convenience-entry-points">Convenience entry points</a></h2>
-<p>Since embedding API <code>2.0.0</code> (<code>ENGINE-UNIVERSAL-SERVICES.112</code>) these live beside the family that
-owns them — <code>pgen::families::systemverilog::embed</code> — because the neutral API names no language;
-each is one line over the generic entry points below.</p>
+<p>Since embedding API <code>2.0.0</code> (<code>ENGINE-UNIVERSAL-SERVICES.112</code>) these live beside the family that owns them,
+<code>pgen::families::systemverilog::embed</code>, because the neutral API names no language. Each is one line over the generic
+entry points below, and each returns the typed outcome. For each edition there are six: the parse, the parse with an AST
+dump, and their <code>_with_limits</code>, <code>_result</code> and <code>_with_limits_result</code> forms.</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: convenience -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use pgen::families::systemverilog::embed::*;
+</span>use pgen::embedding_api::{AstDumpOptions, GrammarAstDumpOutcome, GrammarParseOutcome, ParseStatus};
+use pgen::families::systemverilog::embed::{
+    parse_systemverilog_2017, parse_systemverilog_2017_ast_dump, parse_systemverilog_2023,
+    parse_systemverilog_2023_ast_dump,
+};
 
-// Parse-only (no AST dump):
-pub fn parse_systemverilog_2017(input: &amp;str) -&gt; NamedGrammarParseOutcome;
-pub fn parse_systemverilog_2023(input: &amp;str) -&gt; NamedGrammarParseOutcome;
+// Parse only. The outcome is the typed one: its grammar and profile are resolved values.
+let parsed: GrammarParseOutcome = parse_systemverilog_2017("module m; endmodule\n");
+assert_eq!(parsed.status, ParseStatus::Success);
+assert_eq!(parsed.grammar.as_str(), "systemverilog");
+assert_eq!(parsed.profile.as_str(), "sv_2017");
+let parsed_2023: GrammarParseOutcome = parse_systemverilog_2023("module m; endmodule\n");
+assert_eq!(parsed_2023.profile.as_str(), "sv_2023");
 
-// Parse + AST dump (the version this book documents per-rule):
-pub fn parse_systemverilog_2017_ast_dump(
-    input: &amp;str,
-    options: &amp;AstDumpOptions,
-) -&gt; NamedGrammarAstDumpOutcome;
-pub fn parse_systemverilog_2023_ast_dump(
-    input: &amp;str,
-    options: &amp;AstDumpOptions,
-) -&gt; NamedGrammarAstDumpOutcome;
+// Parse and dump the tree.
+let options = AstDumpOptions::default();
+let dumped: GrammarAstDumpOutcome = parse_systemverilog_2017_ast_dump("module m; endmodule\n", &amp;options);
+assert!(dumped.ast_dump.is_some());
+let dumped_2023: GrammarAstDumpOutcome = parse_systemverilog_2023_ast_dump("module m; endmodule\n", &amp;options);
+assert_eq!(dumped_2023.status, ParseStatus::Success);
 <span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
 <h2 id="generic-entry-points"><a class="header" href="#generic-entry-points">Generic entry points</a></h2>
-<p>For tools that select the grammar family at runtime. <code>GrammarFamily</code> and <code>GrammarProfile</code> are
-RESOLVED values since <code>2.0.0</code>: <code>GrammarFamily::from_str("systemverilog")?</code> and
-<code>family.profile("sv_2017")?</code> (every spelling comes from the grammar’s own <code>@profiles</code> /
-<code>@profile_alias</code>); the <code>1.x</code> enum variants are gone.</p>
+<p>For tools that select the grammar family at run time. <code>GrammarFamily</code> and <code>GrammarProfile</code> are resolved values since
+<code>2.0.0</code>: every spelling comes from the grammar’s own <code>@profiles</code> and <code>@profile_alias</code> declarations.</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: generic -->
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use pgen::embedding_api::{parse_grammar_profile, GrammarFamily, ParseStatus};
+use std::str::FromStr;
+
+let family = GrammarFamily::from_str("systemverilog").expect("the build holds this parser");
+let profile = family.profile("sv_2017").expect("a profile or an alias the grammar declares");
+let outcome = parse_grammar_profile(family, profile, "module m; endmodule\n");
+assert_eq!(outcome.status, ParseStatus::Success);
+
+// A spelling the grammar does not declare is a diagnostic.
+let refused = family.profile("sv_1999").expect_err("no such profile");
+assert_eq!(refused.code, "E_UNSUPPORTED_PROFILE");
+<span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>The signatures, copied from <code>rust/src/embedding_api.rs</code>:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api parse_grammar_profile parse_grammar_profile_with_limits parse_grammar_profile_result parse_grammar_profile_ast_dump parse_grammar_profile_ast_dump_with_limits -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>pub fn parse_grammar_profile(
     grammar: GrammarFamily,
     profile: GrammarProfile,
     input: &amp;str,
+) -&gt; GrammarParseOutcome;
+
+pub fn parse_grammar_profile_with_limits(
+    grammar: GrammarFamily,
+    profile: GrammarProfile,
+    input: &amp;str,
+    limits: &amp;ParseLimits,
 ) -&gt; GrammarParseOutcome;
 
 pub fn parse_grammar_profile_result(
@@ -616,14 +619,26 @@ pub fn parse_grammar_profile_ast_dump(
     input: &amp;str,
     options: &amp;AstDumpOptions,
 ) -&gt; GrammarAstDumpOutcome;
+
+pub fn parse_grammar_profile_ast_dump_with_limits(
+    grammar: GrammarFamily,
+    profile: GrammarProfile,
+    input: &amp;str,
+    limits: &amp;ParseLimits,
+    options: &amp;AstDumpOptions,
+) -&gt; GrammarAstDumpOutcome;
 <span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
 <h2 id="string-name-overloads"><a class="header" href="#string-name-overloads">String-name overloads</a></h2>
-<p>For embedders that select grammar / profile by string name (e.g. plugin systems, cross-language bindings):</p>
+<p>For embedders that select the grammar and the profile by name (plugin systems, bindings from another language). The
+grammar is <code>"systemverilog"</code>; the profile is <code>"sv_2017"</code>, <code>"sv_2023"</code>, <code>"verilog_2005"</code>, the opt-in <code>"sv_2023_tolerant"</code>
+(since <code>1.0.249</code>), or an alias the grammar declares.</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api parse_grammar_profile_named parse_grammar_profile_named_with_limits parse_grammar_profile_ast_dump_named parse_grammar_profile_ast_dump_named_with_limits -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>pub fn parse_grammar_profile_named(
-    grammar: &amp;str,        // "systemverilog"
-    profile: &amp;str,        // "sv_2017" | "sv_2023" | "verilog_2005" | "sv_2023_tolerant" (opt-in, since 1.0.249)
+    grammar: &amp;str,
+    profile: &amp;str,
     input: &amp;str,
 ) -&gt; NamedGrammarParseOutcome;
 
@@ -633,31 +648,61 @@ pub fn parse_grammar_profile_named_with_limits(
     input: &amp;str,
     limits: &amp;ParseLimits,
 ) -&gt; NamedGrammarParseOutcome;
+
+pub fn parse_grammar_profile_ast_dump_named(
+    grammar: &amp;str,
+    profile: &amp;str,
+    input: &amp;str,
+    options: &amp;AstDumpOptions,
+) -&gt; NamedGrammarAstDumpOutcome;
+
+pub fn parse_grammar_profile_ast_dump_named_with_limits(
+    grammar: &amp;str,
+    profile: &amp;str,
+    input: &amp;str,
+    limits: &amp;ParseLimits,
+    options: &amp;AstDumpOptions,
+) -&gt; NamedGrammarAstDumpOutcome;
 <span class="boring">}</span></code></pre>
-<h2 id="astdumpoptions"><a class="header" href="#astdumpoptions">AstDumpOptions</a></h2>
+<!-- END DERIVED svpp_contract_reference.py -->
+<h2 id="options-limits-and-outcomes"><a class="header" href="#options-limits-and-outcomes">Options, limits and outcomes</a></h2>
+<!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api AstDumpOptions ParseLimits EMBEDDING_API_DEFAULT_MAX_INPUT_BYTES -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>pub struct AstDumpOptions {
-    pub pretty: bool,                 // pretty-print the JSON
-    pub max_ast_bytes: Option&lt;usize&gt;, // truncation cap (bytes); None = no cap
-}
-<span class="boring">}</span></code></pre>
-<h2 id="parselimits"><a class="header" href="#parselimits">ParseLimits</a></h2>
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
-</span>pub struct ParseLimits {
-    pub max_input_bytes: Option&lt;usize&gt;,  // input-size cap; None = no cap
-    // (other fields may be added in minor releases)
+    pub pretty: bool,
+    pub max_ast_bytes: Option&lt;usize&gt;,
 }
 
-impl Default for ParseLimits {
-    fn default() -&gt; Self;
+pub struct ParseLimits {
+    pub max_input_bytes: usize,
 }
+
+pub const EMBEDDING_API_DEFAULT_MAX_INPUT_BYTES: usize = 1_048_576; // 1 MiB
 <span class="boring">}</span></code></pre>
-<h2 id="outcome-types"><a class="header" href="#outcome-types">Outcome types</a></h2>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p><code>AstDumpOptions::default()</code> is compact JSON with no cap. <code>ParseLimits::default()</code> holds the constant above.</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api GrammarParseOutcome GrammarAstDumpOutcome NamedGrammarParseOutcome NamedGrammarAstDumpOutcome ParseStatus ParseDiagnostic ParseDiagnosticLocation AstDumpPayload -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>pub struct NamedGrammarParseOutcome {
+</span>pub struct GrammarParseOutcome {
+    pub api_version: String,
+    pub grammar: GrammarFamily,
+    pub profile: GrammarProfile,
+    pub status: ParseStatus,
+    pub diagnostic: Option&lt;ParseDiagnostic&gt;,
+}
+
+pub struct GrammarAstDumpOutcome {
+    pub api_version: String,
+    pub grammar: GrammarFamily,
+    pub profile: GrammarProfile,
+    pub status: ParseStatus,
+    pub diagnostic: Option&lt;ParseDiagnostic&gt;,
+    pub ast_dump: Option&lt;AstDumpPayload&gt;,
+}
+
+pub struct NamedGrammarParseOutcome {
     pub api_version: String,
     pub grammar: String,
     pub profile: String,
@@ -674,45 +719,75 @@ pub struct NamedGrammarAstDumpOutcome {
     pub ast_dump: Option&lt;AstDumpPayload&gt;,
 }
 
-pub enum ParseStatus { Success, Failure }
+pub enum ParseStatus {
+    Success,
+    Failure,
+}
 
 pub struct ParseDiagnostic {
-    pub code: String,        // e.g. "E_PARSE_FAILURE"
+    pub code: String,
     pub message: String,
-    // (other fields)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub location: Option&lt;ParseDiagnosticLocation&gt;,
+}
+
+pub struct ParseDiagnosticLocation {
+    pub byte_offset: usize,
+    pub line: usize,
+    pub column: usize,
+}
+
+pub struct AstDumpPayload {
+    pub dump_json: String,
+    pub truncated: bool,
+    pub full_bytes: usize,
+    pub emitted_bytes: usize,
 }
 <span class="boring">}</span></code></pre>
-<h2 id="stable-diagnostics"><a class="header" href="#stable-diagnostics">Stable diagnostics</a></h2>
-<p>These diagnostic codes are stable across patch / minor releases:</p>
-<ul>
-<li><code>E_BACKEND_UNAVAILABLE</code> — the generated parser backend is not present in this build.</li>
-<li><code>E_PARSE_FAILURE</code> — the input failed to parse.</li>
-<li><code>E_INPUT_TOO_LARGE</code> — the input exceeds the configured <code>max_input_bytes</code> limit.</li>
-<li><code>E_INVALID_LIMITS</code> — the supplied <code>ParseLimits</code> are not valid.</li>
-<li><code>E_INVALID_ARGUMENT</code> — the supplied grammar / profile / input is not valid.</li>
-<li><code>E_UNSUPPORTED_PROFILE</code> — the supplied profile is not supported by the selected grammar family.</li>
-</ul>
-<h2 id="backend-availability-check"><a class="header" href="#backend-availability-check">Backend availability check</a></h2>
+<!-- END DERIVED svpp_contract_reference.py -->
+<h2 id="stable-diagnostics-and-whether-the-build-holds-the-parser"><a class="header" href="#stable-diagnostics-and-whether-the-build-holds-the-parser">Stable diagnostics, and whether the build holds the parser</a></h2>
+<p><code>parser_embedding_api_contract()</code> returns what this build serves. An embedder checks it at start-up:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: availability -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>pub fn parser_embedding_api_contract() -&gt; ParserEmbeddingApiContract;
-
-pub struct ParserEmbeddingApiContract {
-    pub supports_systemverilog_generated_backend: bool,
-    // (other fields)
-}
+</span>let published = pgen::embedding_api::parser_embedding_api_contract();
+// The build holds this family's parser.
+assert_eq!(published.generated_backends.get("systemverilog"), Some(&amp;true));
+// The diagnostic codes that stay stable across patch and minor releases.
+assert_eq!(
+    published.stable_diagnostic_codes,
+    [
+        "E_BACKEND_UNAVAILABLE",
+        "E_INPUT_TOO_LARGE",
+        "E_INVALID_ARGUMENT",
+        "E_INVALID_LIMITS",
+        "E_PARSE_FAILURE",
+        "E_UNSUPPORTED_PROFILE",
+    ]
+);
 <span class="boring">}</span></code></pre>
-<p>Embedders should check this at startup and refuse to operate (or fall back gracefully) if the SV backend is unavailable.</p>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>The six codes: <code>E_BACKEND_UNAVAILABLE</code> (the build does not hold the generated parser), <code>E_INPUT_TOO_LARGE</code> (the input
+exceeds <code>max_input_bytes</code>), <code>E_INVALID_ARGUMENT</code> (a grammar, profile or input that is not valid), <code>E_INVALID_LIMITS</code>,
+<code>E_PARSE_FAILURE</code> (the input did not parse) and <code>E_UNSUPPORTED_PROFILE</code> (a profile the family does not declare).</p>
+<p>The same value publishes the linked parser’s identity since <code>2.4.0</code>: <code>family_contracts["systemverilog"]</code> holds the
+contract version, the parser release and the AST-dump schema (<a href="#schema-version-aware-walking">Walking the AST</a>
+compares the schema).</p>
+<blockquote>
+<p>Until 2026-11-11 this page gave the convenience entry points a return type they do not have
+(<code>NamedGrammarParseOutcome</code>; they return the typed <code>GrammarParseOutcome</code>), typed <code>ParseLimits::max_input_bytes</code> as
+<code>Option&lt;usize&gt;</code> (it is <code>usize</code>), and showed a field <code>supports_systemverilog_generated_backend</code> the API does not have.
+The blocks above are copied from the source or from a test the family’s tests run (<code>SV-CORPUS-GRAD.13c.2v.38</code>).</p>
+</blockquote>
 <h2 id="stack-robustness-embedding-api-131"><a class="header" href="#stack-robustness-embedding-api-131">Stack robustness (embedding API <code>1.3.1</code>)</a></h2>
-<p>Every SystemVerilog embedding parse runs its generated-parser work on a dedicated
-<strong>256 MiB-stack</strong> thread (one short-lived thread per call — concurrent host threads never
-serialize on a shared worker). This guarantees the engine’s 4096-frame recursion ceiling fires
-as a clean <code>E_PARSE_FAILURE</code> diagnostic before the OS guard page can abort the host process:
-measured pre-fix (<code>SV-CORPUS-GRAD.8c.3</code>, 2026-07-22), a ~400-deep parenthesized expression —
-≈4 KB of text — was enough to SIGABRT a release embedder at the default 8 MB main stack,
-because the ceiling needs ≈8 MB of real stack in release (≈70 MB in debug) to be reachable.
-A parser-worker panic likewise surfaces as <code>E_PARSE_FAILURE</code>, never a host abort. Host code
-needs no change; the guarantee holds on any caller thread, including small worker-pool stacks.</p>
+<p>Every SystemVerilog parse through the API runs on a dedicated thread, one short-lived thread per call, so concurrent host
+threads never wait on a shared worker. The thread’s stack is reserved from the host’s memory: the larger of 96 MiB and
+1/64 of physical memory (<code>rust/src/dedicated_parse_stack.rs</code>); <code>PGEN_PARSE_STACK_BYTES</code> names another size. With that
+room the engine’s 4096-frame recursion ceiling is reached as a clean <code>E_PARSE_FAILURE</code> before the OS guard page can abort
+the host process. Measured before the fix (<code>SV-CORPUS-GRAD.8c.3</code>, 2026-07-22): a parenthesized expression about 400 deep,
+4 KB of text, aborted a release embedder on the default 8 MB main stack. A panic in the parse thread also surfaces as
+<code>E_PARSE_FAILURE</code>. Host code needs no change, and the guarantee holds on any caller thread. (This section said “a 256 MiB
+stack” until 2026-11-11; the reservation has been derived from the host since <code>ENGINE-UNIVERSAL-SERVICES.87</code>.)</p>
 <h2 id="standard-library-bundle-embedding-api-210"><a class="header" href="#standard-library-bundle-embedding-api-210">Standard-library bundle (embedding API <code>2.1.0</code>)</a></h2>
 <p>Every SystemVerilog parse begins by preloading the IEEE 1800 §G.2 predefined classes (<code>process</code>,
 <code>semaphore</code>, <code>mailbox</code>) as <code>type_name</code> facts, so <code>mailbox m;</code> resolves without user code declaring
@@ -1725,15 +1800,23 @@ directory that would resolve an ambiguous name by the side door is never emitted
 authoritative API contract is <code>rust/docs/EMBEDDING_API_CONTRACT.md</code>). It
 is a <strong>canonical-JSON payload string plus truncation metadata</strong> — it has
 <strong>exactly four fields</strong>:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api AstDumpPayload -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>pub struct AstDumpPayload {
-    pub dump_json: String,    // canonical (key-sorted) JSON: the parser's node for the entry rule
-    pub truncated: bool,      // true if max_ast_bytes was exceeded
-    pub full_bytes: usize,    // byte length of the full encoded AST (pre-truncation)
-    pub emitted_bytes: usize, // byte length actually placed in dump_json
+    pub dump_json: String,
+    pub truncated: bool,
+    pub full_bytes: usize,
+    pub emitted_bytes: usize,
 }
 <span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<ul>
+<li><code>dump_json</code>: canonical (key-sorted) JSON, the parser’s node for the entry rule.</li>
+<li><code>truncated</code>: true when <code>max_ast_bytes</code> was exceeded; <code>dump_json</code> then holds the truncation envelope and not the tree.</li>
+<li><code>full_bytes</code>: the byte length of the whole encoded tree, before any truncation.</li>
+<li><code>emitted_bytes</code>: the byte length placed in <code>dump_json</code>.</li>
+</ul>
 <p><code>dump_json</code> is a <strong>JSON string you must parse</strong> (e.g.
 <code>serde_json::from_str</code>). What it parses to is the parser’s node for the
 entry rule, not the tree itself:</p>
@@ -1773,9 +1856,19 @@ restatement of this for consumers.</p>
 <p>The SystemVerilog grammar root is the <code>systemverilog_file</code> rule (the
 parser-generation default and the embedding-API entry). It is
 <strong>typed</strong> — it wraps the <code>source_text</code> body:</p>
-<pre><code class="language-ebnf">systemverilog_file := trivia source_text trivia
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: systemverilog_file | prose-read-at: 449372a77eeb -->
+<pre><code class="language-ebnf">@profile_alias: { "2017": sv_2017, "ieee1800-2017": sv_2017, "ieee_1800_2017": sv_2017 }
+@profile_alias: { "2023": sv_2023, "ieee1800-2023": sv_2023, "ieee_1800_2023": sv_2023 }
+@profile_alias: { "1364-2005": verilog_2005, "ieee1364-2005": verilog_2005, "ieee_1364_2005": verilog_2005 }
+@branch_policy: priority_first
+@priority: [12, 3, 2, 1, 1]
+@coverage_target: 4
+@critical_path: true
+@entry: true
+systemverilog_file := trivia source_text trivia
                    -&gt; {type: "systemverilog_file", source_text: $2}
 </code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
 <pre><code class="language-json">{ "type": "systemverilog_file", "source_text": [ /* source_text_item shapes */ ] }
 </code></pre>
 <p>Dispatch on <code>root["type"] == "systemverilog_file"</code>, then iterate
@@ -1809,33 +1902,31 @@ shapes, each carrying a <code>kind</code> discriminator).</p>
 <li>An <strong>optional rule</strong> (<code>expr?</code>) produces either the matched shape (if matched) or <code>[]</code> (if un-matched).</li>
 </ul>
 <p>For a 3-element sequence rule like <code>a b c</code>, the envelope shape is <code>[&lt;a-shape&gt;, &lt;b-shape&gt;, &lt;c-shape&gt;]</code>.</p>
-<h2 id="mixing-typed-and-envelope-shapes"><a class="header" href="#mixing-typed-and-envelope-shapes">Mixing typed and envelope shapes</a></h2>
-<p>Until the annotation campaign covers every rule, the AST tree carries a mix of typed objects and recursive arrays. Consumers need to handle both:</p>
+<h2 id="typed-shapes-and-arrays-in-one-tree"><a class="header" href="#typed-shapes-and-arrays-in-one-tree">Typed shapes and arrays in one tree</a></h2>
+<p>The tree holds typed objects, and arrays where a rule has no annotation. One walk reads both:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-generic -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>fn walk(node: &amp;serde_json::Value) {
+</span>/// Every `kind` in a tree: the generic walk. An object is a typed shape, an array is a list
+/// (or an untyped sequence), a string is text. An object's fields come sorted by name; an
+/// array keeps the order of the source.
+fn kinds(node: &amp;serde_json::Value, out: &amp;mut Vec&lt;String&gt;) {
     match node {
-        serde_json::Value::Object(obj) =&gt; {
-            // Typed shape — dispatch on `type` / `kind`.
-            // See per-rule chapters.
-        }
-        serde_json::Value::Array(items) =&gt; {
-            // Recursive-envelope shape — walk children.
-            for item in items {
-                walk(item);
+        serde_json::Value::Object(fields) =&gt; {
+            if let Some(kind) = fields.get("kind").and_then(|kind| kind.as_str()) {
+                out.push(kind.to_string());
+            }
+            for value in fields.values() {
+                kinds(value, out);
             }
         }
-        serde_json::Value::String(text) =&gt; {
-            // Terminal text — no children.
-        }
-        _ =&gt; {
-            // Bool / Number / Null — produced by typed annotations using
-            // `BooleanLiteral` / `NumberLiteral` / `NullLiteral`.
-        }
+        serde_json::Value::Array(items) =&gt; items.iter().for_each(|item| kinds(item, out)),
+        _ =&gt; {} // a string is text; a bool, a number or null is a value an annotation wrote
     }
 }
 <span class="boring">}</span></code></pre>
-<p>See <a href="#walking-the-ast">Walking the AST</a> for the full walker pattern.</p>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>See <a href="#walking-the-ast">Walking the AST</a> for a walker that reads names out of the typed shapes.</p>
 <h2 id="determinism"><a class="header" href="#determinism">Determinism</a></h2>
 <p>The AST dump is <strong>deterministic</strong> for a given input + parser-release version:</p>
 <ul>
@@ -1848,66 +1939,54 @@ shapes, each carrying a <code>kind</code> discriminator).</p>
 <p>If <code>AstDumpOptions.max_ast_bytes</code> is set and the encoded JSON exceeds it, the dump is truncated and <code>truncated: true</code> is set on the payload. The truncated payload is still valid JSON (the truncation happens at a node boundary). Consumers should check the <code>truncated</code> flag and either bail or note the truncation.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="parsecontent-variants"><a class="header" href="#parsecontent-variants">ParseContent Variants</a></h1>
-<p>This chapter documents the <code>ParseContent</code> variants that the generated parser produces internally, and how each maps to the public AST-dump JSON shape consumers receive.</p>
-<blockquote>
-<p><strong>Note:</strong> <code>ParseContent</code> is the internal AST-pipeline representation used by PGEN’s parser hooks and codegen. Downstream consumers do not call <code>ParseContent</code> directly — they call <code>parse_grammar_profile_ast_dump_named</code> and walk the resulting JSON. This chapter is included as reference for tooling that introspects PGEN’s behaviour or for downstream maintainers debugging shape issues.</p>
-</blockquote>
-<h2 id="the-variants"><a class="header" href="#the-variants">The variants</a></h2>
-<p>PGEN’s <code>ast_pipeline::ParseContent</code> enum has these variants:</p>
+<p>This chapter says how the parser’s internal node becomes the JSON a consumer reads. A consumer never names
+<code>ParseContent</code>: it parses <code>dump_json</code> and walks JSON (<a href="#walking-the-ast">Walking the AST</a>). The chapter is for tooling
+that looks inside PGEN.</p>
+<h2 id="the-node-and-its-content"><a class="header" href="#the-node-and-its-content">The node and its content</a></h2>
+<p>The parser builds one node for each rule it reads: <code>{rule_name, content, span}</code>. <code>dump_json</code> is the entry rule’s node
+(<a href="#ast-envelope-structure">AST Envelope</a>). <code>content</code> is this type, copied from <code>rust/src/ast_pipeline/mod.rs</code>:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py item: ast_pipeline ParseContent -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>pub enum ParseContent {
-    Terminal(String),                      // matched literal text
-    Sequence(Vec&lt;UnifiedReturnAST&gt;),       // ordered children (e.g. from `a b c`)
-    Quantified(Vec&lt;UnifiedReturnAST&gt;),     // iterations of `expr*` / `expr+`
-    Or(Box&lt;UnifiedReturnAST&gt;),             // matched branch of an alternation
-    Alternative(Box&lt;UnifiedReturnAST&gt;),    // boxed inner shape (per-branch wrap)
-    Json(serde_json::Value),               // typed JSON value (from annotations)
-    // (other variants for internal codegen use)
+</span>pub enum ParseContent&lt;'input&gt; {
+    Terminal(&amp;'input str),
+    TransformedTerminal(String),
+    #[serde(rename = "Json")]
+    Shaped(PgenValue&lt;'input&gt;),
+    Sequence(Vec&lt;&amp;'input ParseNode&lt;'input&gt;&gt;),
+    Alternative(&amp;'input ParseNode&lt;'input&gt;),
+    Quantified(Vec&lt;&amp;'input ParseNode&lt;'input&gt;&gt;, &amp;'static &amp;'static str),
 }
 <span class="boring">}</span></code></pre>
-<h2 id="how-each-variant-lands-in-the-ast-dump-json"><a class="header" href="#how-each-variant-lands-in-the-ast-dump-json">How each variant lands in the AST dump JSON</a></h2>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p><code>Shaped</code> is the value a rule’s return annotation built. It is written under the name <code>Json</code>, which is why the tree of an
+annotated entry rule is found at <code>content.Json</code>.</p>
+<h2 id="what-a-consumer-sees"><a class="header" href="#what-a-consumer-sees">What a consumer sees</a></h2>
+<p>The SystemVerilog entry rule is annotated, so its content is <code>Json</code> and everything under it is plain JSON. Where an
+annotation refers to a child that has no annotation of its own, the child is written as plain JSON too:</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th><code>ParseContent</code> variant</th><th>JSON shape consumers see</th></tr>
+<tr><th>the child’s content</th><th>written as</th></tr>
 </thead>
 <tbody>
-<tr><td><code>Terminal(text)</code></td><td><code>"&lt;text&gt;"</code> (string)</td></tr>
-<tr><td><code>Sequence(children)</code></td><td><code>[&lt;child0_json&gt;, &lt;child1_json&gt;, ...]</code></td></tr>
-<tr><td><code>Quantified(iters)</code></td><td><code>[&lt;iter0_json&gt;, &lt;iter1_json&gt;, ...]</code></td></tr>
-<tr><td><code>Or(inner)</code></td><td><code>&lt;inner_json&gt;</code> (transparent)</td></tr>
-<tr><td><code>Alternative(inner)</code></td><td><code>&lt;inner_json&gt;</code> (transparent)</td></tr>
-<tr><td><code>Json(value)</code></td><td><code>&lt;value&gt;</code> directly (typed object/string/number/bool/null)</td></tr>
+<tr><td><code>Terminal</code>, <code>TransformedTerminal</code></td><td>a string</td></tr>
+<tr><td><code>Sequence</code></td><td>an array of its children</td></tr>
+<tr><td><code>Quantified</code></td><td>an array with one element per iteration</td></tr>
+<tr><td><code>Alternative</code></td><td>the value of the alternative that was read</td></tr>
+<tr><td><code>Json</code></td><td>the value itself</td></tr>
 </tbody>
 </table>
 </div>
-<p>So at the JSON layer, consumers see either:</p>
-<ul>
-<li>A <strong>JSON string</strong> (from <code>Terminal</code>), or</li>
-<li>A <strong>JSON array</strong> (from <code>Sequence</code> / <code>Quantified</code>), or</li>
-<li>A <strong>JSON object / number / bool / null</strong> (from typed <code>Json</code> annotations).</li>
-</ul>
-<p><code>Or</code> and <code>Alternative</code> are transparent — they pass their inner shape through.</p>
-<h2 id="when-youll-see-each-shape"><a class="header" href="#when-youll-see-each-shape">When you’ll see each shape</a></h2>
-<p>In a fully-annotated grammar (the goal of the campaign), most rules produce typed <code>Json(object)</code> shapes and consumers walk a tree of typed objects with occasional arrays for ordered children.</p>
-<p>In a partially-annotated grammar (the current state of the SV parser), un-annotated rules produce recursive <code>Sequence</code> / <code>Quantified</code> arrays — JSON arrays of strings and other arrays, walked by structural recursion. Annotated rules produce typed objects in the middle of those arrays.</p>
-<p>The annotation-system is designed so you can walk either shape with the same dispatch:</p>
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
-</span>match node {
-    JsonValue::Object(obj) =&gt; { /* typed shape */ }
-    JsonValue::Array(items) =&gt; { /* recursive-envelope shape */ }
-    JsonValue::String(text) =&gt; { /* terminal */ }
-    JsonValue::Bool(_) | JsonValue::Number(_) | JsonValue::Null =&gt; {
-        /* annotation-produced scalar */
-    }
-}
-<span class="boring">}</span></code></pre>
-<p>See <a href="#walking-the-ast">Walking the AST</a> for the recommended walker pattern.</p>
-<h2 id="why-two-shapes-coexist"><a class="header" href="#why-two-shapes-coexist">Why two shapes coexist</a></h2>
-<p>The annotation campaign types rules incrementally. Each slice annotates one rule (or a small family of related rules) and bumps the schema version. At any point in time the grammar has a mix of annotated rules (typed shape) and un-annotated rules (envelope shape). The downstream AST is the natural composition of both.</p>
-<p>The schema version 1.0.0 milestone (see <a href="#schema-versioning">Schema Versioning</a>) lands when every rule is either annotated or has a deliberate “stay un-annotated” decision — at which point the AST shape is fully locked.</p>
+<p>An optional element that matched nothing is <code>[]</code>.</p>
+<p>So a consumer meets objects (typed shapes), arrays, strings, and the scalars an annotation wrote. The generic walk of
+<a href="#what-the-tree-is-made-of">Walking the AST</a> reads all of them. <a href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference</a>
+says, rule by rule, whether a rule builds a typed shape or its default one.</p>
+<blockquote>
+<p>Until 2026-11-11 this page listed variants the type does not have (<code>Or</code>, and a <code>Json</code> holding a <code>serde_json::Value</code>)
+and described the SystemVerilog grammar as partly annotated on its way to “schema version 1.0.0”. The type above is
+copied from the source (<code>SV-CORPUS-GRAD.13c.2v.38</code>).</p>
+</blockquote>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="the-json-carrier"><a class="header" href="#the-json-carrier">The Json Carrier</a></h1>
 <p>This chapter is a flat reference table of every <code>systemverilog.ebnf</code> rule that carries a <code>-&gt; ...</code> return annotation, and the JSON shape that annotation produces.</p>
@@ -2456,7 +2535,7 @@ unaffected and still accepts both notations:</p>
 <pre><code class="language-systemverilog">adder #(8, 16)  a1();   // fine — ordinary instantiation, positional allowed
 adder #(.W(8))  a2();   // fine
 </code></pre>
-<h3 id="what-a-consumer-sees"><a class="header" href="#what-a-consumer-sees">What a consumer sees</a></h3>
+<h3 id="what-a-consumer-sees-1"><a class="header" href="#what-a-consumer-sees-1">What a consumer sees</a></h3>
 <p>The <code>use</code> clause is carried as a raw token sequence inside its <code>config_rule_statement</code>, whose <code>kind</code>
 discriminator (<code>inst_use</code> / <code>cell_use</code> / <code>inst_liblist</code> / <code>cell_liblist</code> / <code>default_liblist</code>) tells
 you which shape to expect:</p>
@@ -2858,7 +2937,7 @@ alias and no convenience entry point — use the generic named entry (<code>pars
 </tbody>
 </table>
 </div>
-<h3 id="what-a-consumer-sees-1"><a class="header" href="#what-a-consumer-sees-1">What a consumer sees</a></h3>
+<h3 id="what-a-consumer-sees-1-1"><a class="header" href="#what-a-consumer-sees-1-1">What a consumer sees</a></h3>
 <p>Every tolerated spelling arrives under a <code>kind</code> no standard spelling produces, so a consumer can accept, flag or
 refuse it explicitly. The standard spellings keep their existing kinds and shapes under this profile.</p>
 <div class="table-wrapper">
@@ -2913,89 +2992,169 @@ any forced sample, and the sentence is corrected here.</li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="walking-the-ast"><a class="header" href="#walking-the-ast">Walking the AST</a></h1>
-<p>This chapter is a recommended walker pattern for downstream consumers traversing the SystemVerilog AST dump JSON.</p>
-<h2 id="the-dual-shape-walker"><a class="header" href="#the-dual-shape-walker">The dual-shape walker</a></h2>
-<p>Because the annotation campaign types rules incrementally, the AST tree carries a mix of typed objects and recursive-envelope arrays. The walker dispatches on JSON value kind:</p>
+<p>This chapter shows how to walk the tree the SystemVerilog parser dumps. Every Rust block on this page is copied from
+<code>rust/src/families/systemverilog/sv_book_calls.rs</code>, a test module the family’s tests compile and run.</p>
+<h2 id="what-the-tree-is-made-of"><a class="header" href="#what-the-tree-is-made-of">What the tree is made of</a></h2>
+<p>The tree is JSON. Four things appear in it:</p>
+<ul>
+<li><strong>An object with a <code>kind</code> field</strong> is a <em>typed shape</em>: a rule’s return annotation built it and named its fields. <code>kind</code> says which alternative of the rule was read.</li>
+<li><strong>The root</strong> is the one object tagged <code>type</code> instead: <code>{type: "systemverilog_file", source_text: [...]}</code>.</li>
+<li><strong>An array</strong> is a list (a module’s items, a header’s ports) or an <em>untyped sequence</em>: the children of a rule that has no annotation, in the order of the source. An optional element that matched nothing is <code>[]</code>.</li>
+<li><strong>A string</strong> is text the parser matched. A bool, a number or null is a value an annotation wrote.</li>
+</ul>
+<p>An object’s fields come sorted by name, so their order says nothing about the source. An array keeps the order of the source.</p>
+<p>The generic walk visits everything and needs to know no rule:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-generic -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use serde_json::Value as JsonValue;
-
-fn walk(node: &amp;JsonValue) {
+</span>/// Every `kind` in a tree: the generic walk. An object is a typed shape, an array is a list
+/// (or an untyped sequence), a string is text. An object's fields come sorted by name; an
+/// array keeps the order of the source.
+fn kinds(node: &amp;serde_json::Value, out: &amp;mut Vec&lt;String&gt;) {
     match node {
-        JsonValue::Object(obj) =&gt; {
-            // Typed-shape node — dispatch on `type` / `kind` fields.
-            let ty = obj.get("type").and_then(|v| v.as_str()).unwrap_or("");
-            match ty {
-                "module"      =&gt; walk_module(obj),
-                "interface"   =&gt; walk_interface(obj),
-                "class"       =&gt; walk_class(obj),
-                // ... (other typed shapes; see per-rule chapters)
-                _ =&gt; {
-                    // Unknown typed shape — fall through to generic
-                    // child walk. This keeps the walker robust to new
-                    // typed shapes added in subsequent slices.
-                    for (_key, value) in obj.iter() {
-                        walk(value);
+        serde_json::Value::Object(fields) =&gt; {
+            if let Some(kind) = fields.get("kind").and_then(|kind| kind.as_str()) {
+                out.push(kind.to_string());
+            }
+            for value in fields.values() {
+                kinds(value, out);
+            }
+        }
+        serde_json::Value::Array(items) =&gt; items.iter().for_each(|item| kinds(item, out)),
+        _ =&gt; {} // a string is text; a bool, a number or null is a value an annotation wrote
+    }
+}
+<span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>A walker written for one purpose opens the shapes it knows and falls back to this walk for the rest. The fallback matters: a release may add a <code>kind</code>, and a walker that stops on a kind it does not know breaks on every such release. Stop on an unknown kind only where you compare schemas first (<a href="#schema-version-aware-walking">Schema-version-aware walking</a>).</p>
+<h2 id="wrappers"><a class="header" href="#wrappers">Wrappers</a></h2>
+<p>Many shapes hold one field, <code>body</code>, around the shape that carries the content:</p>
+<ul>
+<li><code>description</code> around each design unit at the top level;</li>
+<li><code>package_item</code> and <code>declaration</code> around a class or a function declared at the top level;</li>
+<li>the edition a rule was read under, <code>sv_2017</code>, <code>sv_2023</code> or <code>verilog_2005</code>. A rule the editions define differently has one alternative per edition, and the tree records which one was read.</li>
+</ul>
+<p>In the source used below, the path from the root’s list to the module’s header is <code>description</code> → <code>module_declaration</code> → <code>sv_2017</code> → <code>ansi</code> → <code>header</code>.</p>
+<p>Follow <code>body</code> until the kind you want:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-wrappers -->
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>/// Follow `body` through the wrappers (`description`, `package_item`, `declaration`, and the
+/// edition a rule was read under, such as `sv_2017`) to the first shape whose kind ends in
+/// `_declaration`.
+fn declared(mut node: &amp;serde_json::Value) -&gt; Option&lt;&amp;serde_json::Value&gt; {
+    loop {
+        if node["kind"].as_str().is_some_and(|kind| kind.ends_with("_declaration")) {
+            return Some(node);
+        }
+        node = node.get("body")?;
+    }
+}
+<span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<h2 id="names"><a class="header" href="#names">Names</a></h2>
+<p>A name is an object, <code>{body: "&lt;identifier&gt;"}</code>, in a field called <code>name</code>. A declaration’s own name is the <code>name</code> field nearest its root. Names further down belong to what it contains: its parameters, its ports, its items.</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-name -->
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>/// The `name` field nearest a shape's own root, as text. A name is `{body: "&lt;identifier&gt;"}`.
+fn nearest_name(node: &amp;serde_json::Value) -&gt; Option&lt;&amp;str&gt; {
+    let mut level = vec![node];
+    while !level.is_empty() {
+        let mut next = Vec::new();
+        for shape in level {
+            match shape {
+                serde_json::Value::Object(fields) =&gt; {
+                    if let Some(name) = fields.get("name").and_then(|name| name["body"].as_str()) {
+                        return Some(name);
                     }
+                    next.extend(fields.values());
                 }
+                serde_json::Value::Array(items) =&gt; next.extend(items.iter()),
+                _ =&gt; {}
             }
         }
-        JsonValue::Array(items) =&gt; {
-            // Recursive-envelope shape — walk children.
-            for item in items {
-                walk(item);
+        level = next;
+    }
+    None
+}
+<span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<h2 id="putting-it-together"><a class="header" href="#putting-it-together">Putting it together</a></h2>
+<p>The design units a source declares:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-units -->
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>/// What a source declares at its top level: each declaration's kind and its name.
+fn design_units(root: &amp;serde_json::Value) -&gt; Vec&lt;(String, String)&gt; {
+    // The root is the only object tagged `type`; every other typed shape carries `kind`.
+    assert_eq!(root["type"], "systemverilog_file");
+    let mut units = Vec::new();
+    for description in root["source_text"].as_array().into_iter().flatten() {
+        match declared(description) {
+            Some(shape) =&gt; {
+                let kind = shape["kind"].as_str().unwrap_or_default().to_string();
+                units.push((kind, nearest_name(shape).unwrap_or("?").to_string()));
             }
-        }
-        JsonValue::String(text) =&gt; {
-            // Terminal text — no children. Use as identifier / literal
-            // value if your traversal needs it.
-        }
-        JsonValue::Bool(_) | JsonValue::Number(_) | JsonValue::Null =&gt; {
-            // Annotation-produced scalars (booleans for negation flags,
-            // numbers for typed integer transforms, null for absent
-            // optional fields). No children.
+            // A top-level item that declares nothing: keep walking it with `kinds`.
+            None =&gt; units.push(("?".to_string(), String::new())),
         }
     }
+    units
 }
 <span class="boring">}</span></code></pre>
-<h2 id="why-the-unknown-typed-shape-fallback-matters"><a class="header" href="#why-the-unknown-typed-shape-fallback-matters">Why the unknown-typed-shape fallback matters</a></h2>
-<p>The walker pattern above includes a fallthrough that walks the children of any typed object the walker doesn’t know about:</p>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>On this source:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-fixture -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>_ =&gt; {
-    for (_key, value) in obj.iter() {
-        walk(value);
-    }
-}
+</span>/// One declaration of each kind this page's walker opens.
+const DESIGN: &amp;str = "package p; typedef int t; endpackage
+module m #(parameter W = 8) (input logic [W-1:0] a, output logic b);
+  wire w;
+  assign b = a[0];
+endmodule
+interface i; endinterface
+program g; endprogram
+class c; int x; function void f(); endfunction endclass
+function int top_f(int q); return q; endfunction
+";
 <span class="boring">}</span></code></pre>
-<p>This is <strong>important</strong> because the annotation campaign adds new typed shapes over time. A walker that hard-fails on unknown <code>type</code> values will break on every parser-release that adds a new typed rule. A walker that walks children of unknown typed shapes degrades gracefully — it won’t extract structured info for shapes it doesn’t understand, but it’ll still find descendants.</p>
-<p>Recommendation: only hard-fail on unknown shapes when you’re explicitly pinning to a specific AST-dump schema version (the constant you pin from the contract — see <a href="#schema-version-aware-walking">Schema-version-aware walking</a> below) and your test corpus covers every <code>type</code> value in that schema.</p>
-<h2 id="identifier-extraction"><a class="header" href="#identifier-extraction">Identifier extraction</a></h2>
-<p>For SystemVerilog identifiers (module names, signal names, etc.), look for the rule that produces the identifier and walk to its terminal text:</p>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>the call, and what it reads:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-entry -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>fn extract_identifier(node: &amp;JsonValue) -&gt; Option&lt;&amp;str&gt; {
-    // Once `simple_identifier` carries a typed annotation, this
-    // becomes obj.get("name").as_str() directly. Until then, walk
-    // to the matched terminal text.
-    match node {
-        JsonValue::String(text) =&gt; Some(text.as_str()),
-        JsonValue::Array(items) if items.len() == 1 =&gt; {
-            extract_identifier(&amp;items[0])
-        }
-        _ =&gt; None,
-    }
-}
+</span>use pgen::embedding_api::{parse_grammar_profile_ast_dump_named, AstDumpOptions, ParseStatus};
+
+let outcome =
+    parse_grammar_profile_ast_dump_named("systemverilog", "sv_2017", DESIGN, &amp;AstDumpOptions::default());
+assert_eq!(outcome.status, ParseStatus::Success, "{:?}", outcome.diagnostic);
+let dump = outcome.ast_dump.expect("Success carries an AST dump");
+let node: serde_json::Value = serde_json::from_str(&amp;dump.dump_json).expect("dump_json is valid JSON");
+let root = &amp;node["content"]["Json"];
+
+let units = design_units(root);
+let read: Vec&lt;(&amp;str, &amp;str)&gt; = units.iter().map(|(kind, name)| (kind.as_str(), name.as_str())).collect();
+assert_eq!(
+    read,
+    [
+        ("package_declaration", "p"),
+        ("module_declaration", "m"),
+        ("interface_declaration", "i"),
+        ("program_declaration", "g"),
+        ("class_declaration", "c"),
+        ("function_declaration", "top_f"),
+    ]
+);
 <span class="boring">}</span></code></pre>
-<p>The per-rule chapters (e.g. <a href="#top-level-rules">Top-Level Rules</a>) document the path for each rule that produces an identifier in its envelope.</p>
-<h2 id="avoiding-deep-recursion"><a class="header" href="#avoiding-deep-recursion">Avoiding deep recursion</a></h2>
-<p>SystemVerilog can produce very deep AST trees — a real-world module with N hierarchical instances + class hierarchies + always blocks easily reaches 200-500 levels of nesting. Stack-recursive walkers can blow the default Rust thread stack on large inputs.</p>
-<p>Recommendations:</p>
-<ol>
-<li><strong>Use an explicit stack-based walker</strong> (push children, pop work items in a loop) instead of recursive function calls. The walker becomes iterative; stack depth is irrelevant.</li>
-<li><strong>Or use the stacker crate</strong> to grow the thread stack as needed. PGEN itself uses this approach internally for the parser; consumers can do the same for AST traversal.</li>
-<li><strong>For pure AST drop</strong> (releasing all the JSON values once parsing is done), use a non-recursive drop — <code>serde_json::Value</code>’s default <code>Drop</code> is recursive and can blow the stack on deeply-nested values. PGEN’s test path uses <code>run_with_regex_worker_stack</code> (a 64MB-stack worker) to avoid this; downstream consumers should consider similar patterns.</li>
-</ol>
+<!-- END DERIVED svpp_contract_reference.py -->
+<blockquote>
+<p>Until 2026-11-11 this page showed a walker that dispatched on <code>type</code> values <code>"module"</code>, <code>"interface"</code> and <code>"class"</code>,
+and an <code>extract_identifier</code> that walked “to the matched terminal text”. The tree has neither: <code>type</code> is on the root
+alone, and a name is <code>{body: "&lt;identifier&gt;"}</code>. The code above is run by the family’s tests on the source shown
+(<code>SV-CORPUS-GRAD.13c.2v.38</code>).</p>
+</blockquote>
 <h2 id="schema-version-aware-walking"><a class="header" href="#schema-version-aware-walking">Schema-version-aware walking</a></h2>
 <p><code>AstDumpPayload</code> has <strong>no</strong> <code>schema_version</code> (or <code>root</code>) field — the real struct is <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code>. The AST-dump schema version is not in the payload. You <strong>pin</strong> it from <code>docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity” as a constant in your consumer. Since embedding API <code>2.4.0</code> the library says which schema its parser writes, <code>parser_embedding_api_contract().family_contracts["systemverilog"].ast_dump_schema_version</code>: compare the two before you walk, and when they differ read the contract’s “Schema Versioning” table for what changed. The shape-contract manifest (<code>rust/test_data/ast_shape_contract/systemverilog_v1.json</code>) is the machine-checkable lock that fails CI if the parser drifts from the pinned schema.</p>
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: schema-pin -->
@@ -3049,58 +3208,69 @@ walk(root);
 </table>
 </div>
 <p>Both profiles share <code>grammars/systemverilog.ebnf</code> as the single source. The profile selection determines which top-level dispatcher rule is used at parse time.</p>
-<h2 id="systemverilog_file-typed-since-sv-slice-1"><a class="header" href="#systemverilog_file-typed-since-sv-slice-1"><code>systemverilog_file</code> (typed since SV-Slice-1)</a></h2>
-<p>Per <code>grammars/systemverilog.ebnf</code> line 184:</p>
-<pre><code class="language-ebnf">systemverilog_file := trivia source_text trivia
+<h2 id="systemverilog_file-the-root"><a class="header" href="#systemverilog_file-the-root"><code>systemverilog_file</code>: the root</a></h2>
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: systemverilog_file | prose-read-at: 449372a77eeb -->
+<pre><code class="language-ebnf">@profile_alias: { "2017": sv_2017, "ieee1800-2017": sv_2017, "ieee_1800_2017": sv_2017 }
+@profile_alias: { "2023": sv_2023, "ieee1800-2023": sv_2023, "ieee_1800_2023": sv_2023 }
+@profile_alias: { "1364-2005": verilog_2005, "ieee1364-2005": verilog_2005, "ieee_1364_2005": verilog_2005 }
+@branch_policy: priority_first
+@priority: [12, 3, 2, 1, 1]
+@coverage_target: 4
+@critical_path: true
+@entry: true
+systemverilog_file := trivia source_text trivia
                    -&gt; {type: "systemverilog_file", source_text: $2}
 </code></pre>
-<p>The annotation produces a typed JSON object at the root of every <code>sv_2017</code> / <code>sv_2023</code> parse. For an input like <code>"module m; endmodule\n"</code>:</p>
-<pre><code class="language-json">{
-  "type": "systemverilog_file",
-  "source_text": [/* source_text envelope */]
-}
-</code></pre>
-<p>The <code>source_text</code> field is a flat array of <code>source_text_item</code> shapes (since SV-Slice-2 — see <a href="#source_text-flat-array-since-sv-slice-2"><code>source_text</code> (flat array since SV-Slice-2)</a> below). Consumers walking the SV AST should dispatch on <code>obj["type"] == "systemverilog_file"</code> at the root level.</p>
-<h2 id="source_text-flat-array-since-sv-slice-2"><a class="header" href="#source_text-flat-array-since-sv-slice-2"><code>source_text</code> (flat array since SV-Slice-2)</a></h2>
-<p>Per <code>grammars/systemverilog.ebnf</code> line 2273:</p>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>The root of every parse is <code>{type: "systemverilog_file", source_text: [...]}</code>. It is the one object in the tree tagged
+<code>type</code>; every other typed shape carries <code>kind</code>. The <code>@</code> lines are the declarations the grammar places before the rule: the
+spellings a profile request may use, settings for the generator of test inputs, and that this is the entry rule.</p>
+<h2 id="source_text-the-list-of-top-level-items"><a class="header" href="#source_text-the-list-of-top-level-items"><code>source_text</code>: the list of top-level items</a></h2>
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: source_text source_text_item source_text_item_unit_sv_only | prose-read-at: 7d33a1c81f18 -->
 <pre><code class="language-ebnf">source_text := source_text_item*
             -&gt; [$1**]
+source_text_item := description                       -&gt; {kind: "description", body: $1}
+                  | source_text_item_unit_sv_only
+                  | package_import_declaration         -&gt; {kind: "package_import_declaration", body: $1}
+                  | timeunits_declaration              -&gt; {kind: "timeunits_declaration", body: $1}
+                  | &amp;opaque_directive_line compiler_directive
+                                                       -&gt; {kind: "compiler_directive", body: $2}
+@branch_policy: priority_first
+@priority: [24, 16, 16, 12, 10, 8, 4]
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+source_text_item_unit_sv_only := local_parameter_declaration semi -&gt; {kind: "local_parameter_declaration", body: $1}
+                               | parameter_declaration_with_default semi       -&gt; {kind: "parameter_declaration", body: $1}
 </code></pre>
-<p>The <code>[$1**]</code> flatten-spread idiom produces a clean flat array of <code>source_text_item</code> shapes. Pre-SV-Slice-2 this was the raw Quantified envelope of the iteration; consumers walking <code>obj["source_text"]</code> had to descend through a Quantified wrap. Post-fix the array is consumer-ready — iterate directly:</p>
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
-</span>for item in obj["source_text"].as_array().unwrap() {
-    walk_source_text_item(item);
-}
-<span class="boring">}</span></code></pre>
-<p>For <code>module m; endmodule\n</code>, <code>source_text</code> has length 1 (the single <code>module_declaration</code> source-text item). For a multi-construct file (multiple modules + interfaces + packages), it carries one item per top-level construct in source order.</p>
-<p>The inner <code>source_text_item</code> shapes are still <strong>raw envelope</strong> (Or of <code>description | local_parameter_declaration semi | parameter_declaration semi | package_import_declaration | bind_directive | ...</code>). Per-branch typing of source_text_item is a follow-up slice (will assign each branch a <code>kind:</code> discriminator).</p>
-<p>See <code>rust/test_data/ast_shape_contract/systemverilog_v1.json</code> for the calibrated regression-lock sample.</p>
-<h2 id="description-un-annotated"><a class="header" href="#description-un-annotated"><code>description</code> (un-annotated)</a></h2>
-<p><code>description</code> is the per-construct top-level alternative — module / interface / class / package / etc. Per LRM A.1.2:</p>
-<pre><code class="language-ebnf">description = module_declaration
-            | udp_declaration
-            | interface_declaration
-            | program_declaration
-            | package_declaration
-            | (attribute_instance* package_item)
-            | (attribute_instance* bind_directive)
-            | config_declaration
+<!-- END DERIVED svpp_contract_reference.py -->
+<p><code>source_text</code> is a flat array with one element per top-level item, in the order of the source. Each element is a
+<code>source_text_item</code>, an object whose <code>kind</code> says what the item is; a design unit is <code>{kind: "description", body}</code>. For
+<code>module m; endmodule</code> the array has one element.</p>
+<h2 id="description-a-design-unit"><a class="header" href="#description-a-design-unit"><code>description</code>: a design unit</a></h2>
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: description description_unit_item_sv_only | prose-read-at: 2482300bd6a6 -->
+<pre><code class="language-ebnf">description := module_declaration                 -&gt; {kind: "module_declaration", body: $1}
+             | udp_declaration                    -&gt; {kind: "udp_declaration", body: $1}
+             | interface_declaration              -&gt; {kind: "interface_declaration", body: $1}
+             | program_declaration                -&gt; {kind: "program_declaration", body: $1}
+             | package_declaration                -&gt; {kind: "package_declaration", body: $1}
+             | description_unit_item_sv_only
+             | attribute_instance* bind_directive -&gt; {kind: "bind_directive", attributes: $1, body: $2}
+             | config_declaration                 -&gt; {kind: "config_declaration", body: $1}
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+description_unit_item_sv_only := attribute_instance* package_item -&gt; {kind: "package_item", attributes: $1, body: $2}
 </code></pre>
-<p>Un-annotated <code>description</code> produces the matched-branch shape directly (no extra wrapping). When a slice annotates the per-branch dispatch, this rule will likely become:</p>
-<pre><code class="language-ebnf">description -&gt; {type: "description", kind: "&lt;branch&gt;", body: $1}
-</code></pre>
-<p>(or similar) — actual annotation lands per-slice with the corresponding manifest update.</p>
-<h2 id="after-the-first-slice"><a class="header" href="#after-the-first-slice">After the first slice</a></h2>
-<p>Once the first annotation slice lands, this chapter will document:</p>
-<ul>
-<li>The <code>-&gt; ...</code> annotation that landed on each top-level rule.</li>
-<li>A worked example (input → JSON tree) for <code>module m; endmodule\n</code>.</li>
-<li>The cumulative manifest entries.</li>
-</ul>
-<p>For now, consult the <a href="#walking-the-ast">Walking the AST</a> walker pattern and use the recursive-envelope walk path for top-level rules.</p>
-<h2 id="how-to-follow-per-slice-changes"><a class="header" href="#how-to-follow-per-slice-changes">How to follow per-slice changes</a></h2>
-<p>Each annotation slice gets a row in <a href="#schema-versioning">Schema Versioning</a> and a Highlights section in <code>docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md</code>. A row in the <a href="#changelog-index">Changelog Index</a> ties the two together with a one-paragraph summary.</p>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p><code>description</code>’s <code>kind</code> names what is declared. A class or a function declared at the top level arrives under
+<code>{kind: "package_item"}</code>. <a href="#walking-the-ast">Walking the AST</a> reads through these wrappers to each unit’s name.</p>
+<h2 id="every-other-rule"><a class="header" href="#every-other-rule">Every other rule</a></h2>
+<p><a href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference</a> lists every rule of the grammar in grammar order, each with its profiles, the
+rules that refer to it and the shape it builds. It is derived from the grammar and held to it at every commit.
+<a href="#the-json-carrier">Json Carrier</a> explains the shapes by topic.</p>
+<blockquote>
+<p>Until 2026-11-11 this page described the tree of the first two annotation slices: it called <code>description</code>
+“un-annotated” and the items of <code>source_text</code> “raw envelope”, cited the grammar by line number, and ended with a section
+on what “the first slice” would add. The rules above are copied from the grammar by a script, and a gate refuses the page
+when they differ (<code>SV-CORPUS-GRAD.13c.2v.38</code>).</p>
+</blockquote>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="grammar-reference--every-rule-derived-from-the-ebnf"><a class="header" href="#grammar-reference--every-rule-derived-from-the-ebnf">Grammar Reference — Every Rule, Derived from the EBNF</a></h1>
 <p>This chapter lists <strong>every rule</strong> of <code>grammars/systemverilog.ebnf</code>, the grammar this parser is generated from, so a downstream consumer
@@ -20578,42 +20748,63 @@ class_scoped_tf_call := class_scoped_tf_call_with_args -&gt; {kind: "with_args",
 <pre><code class="language-systemverilog">module m; endmodule
 </code></pre>
 <p>(Note the trailing newline — the parser typically requires it for EOF handling on the final construct.)</p>
-<h2 id="pre-annotation-recursive-envelope"><a class="header" href="#pre-annotation-recursive-envelope">Pre-annotation (recursive envelope)</a></h2>
-<p>Until the annotation campaign types <code>systemverilog_file</code> and its descendants, the AST dump for the minimal module is the recursive-envelope shape — a JSON tree of arrays and strings reflecting the grammar’s sequence / quantified / alternation structure.</p>
-<p>The exact shape is recorded in <code>rust/test_data/ast_shape_contract/systemverilog_v1.json</code> once the parser has been run for first calibration:</p>
+<h2 id="reproducing-the-dump"><a class="header" href="#reproducing-the-dump">Reproducing the dump</a></h2>
+<pre><code class="language-bash">printf 'module m; endmodule\n' &gt; rust/target/minimal.sv
+rust/target/release/parseability_probe \
+    --parse-dump-ast-pretty systemverilog rust/target/minimal.sv rust/target/minimal.json --profile sv_2017
+</code></pre>
+<h2 id="the-tree"><a class="header" href="#the-tree">The tree</a></h2>
+<p>The dump is the parser’s node for the entry rule, <code>{content: {Json: &lt;the tree&gt;}, rule_name, span}</code>
+(<a href="#ast-envelope-structure">AST Envelope</a>). The tree, under <code>sv_2017</code>:</p>
 <pre><code class="language-json">{
-  "version": 1,
-  "grammar": "systemverilog",
-  "samples": [
+  "source_text": [
     {
-      "name": "minimal_module",
-      "input": "module m; endmodule\n",
-      "rule_under_test": "systemverilog_file",
-      "current_content_kind": "&lt;calibrated_after_first_run&gt;",
-      "expected_json_object_keys_present": [],
-      ...
+      "body": {
+        "body": {
+          "body": {
+            "end_label": [],
+            "header": {
+              "attributes": [],
+              "imports": [],
+              "keyword": {
+                "kind": "module"
+              },
+              "lifetime": [],
+              "name": {
+                "body": "m"
+              },
+              "parameters": [],
+              "ports": []
+            },
+            "items": [],
+            "kind": "ansi",
+            "timeunits": []
+          },
+          "kind": "sv_2017"
+        },
+        "kind": "module_declaration"
+      },
+      "kind": "description"
     }
-  ]
+  ],
+  "type": "systemverilog_file"
 }
 </code></pre>
-<p>The <code>current_content_kind</code> field is the regression-lock key — once calibrated, any drift in the AST dump shape will fail the <code>cargo test</code> AST-shape contract test, surfacing the change to the slice that introduced it.</p>
-<h2 id="post-annotation-typed-shape--landing-per-slice"><a class="header" href="#post-annotation-typed-shape--landing-per-slice">Post-annotation (typed shape — landing per slice)</a></h2>
-<p>Once the first annotation slice lands and types <code>systemverilog_file</code>, this section will show:</p>
-<pre><code class="language-json">// Hypothetical post-slice shape — actual annotation lands per-slice:
-{
-  "type": "systemverilog_file",
-  "items": [
-    {
-      "type": "description",
-      "kind": "module_declaration",
-      "name": "m",
-      "ports": [],
-      "items": []
-    }
-  ]
-}
-</code></pre>
-<p>(The actual shape lands when the slice is implemented and verified; this example is a placeholder showing the expected pattern.)</p>
+<p>Read from the outside in:</p>
+<ul>
+<li>The root, tagged <code>type: "systemverilog_file"</code>, holds <code>source_text</code>: a list with one item per top-level item of the source. Here it has one.</li>
+<li>The item is a <code>description</code> whose <code>body</code> is a <code>module_declaration</code>.</li>
+<li>Under it comes the edition the rule was read under, <code>sv_2017</code>, then the form of the header: <code>ansi</code>, the form whose port list is part of the header.</li>
+<li><code>header</code> holds the keyword (<code>module</code>), the name as <code>{body: "m"}</code>, and an empty list for each thing this module does not have: attributes, imports, a lifetime, parameters, ports.</li>
+<li><code>items</code> is the module’s body, empty here. <code>end_label</code> and <code>timeunits</code> are empty too.</li>
+</ul>
+<p>An object’s fields are sorted by name, which is why <code>kind</code> comes after <code>body</code>.</p>
+<blockquote>
+<p>Until 2026-11-11 this page showed no tree the parser builds: a “pre-annotation” block whose values were placeholders
+(<code>&lt;calibrated_after_first_run&gt;</code>) and a “hypothetical post-slice shape” with fields <code>items</code>, <code>name</code> and <code>ports</code> on a
+<code>description</code>. The tree above is the release probe’s, and the book’s replay gate compares it with the parser’s dump at
+every commit that has the probe (<code>SV-CORPUS-GRAD.13c.2v.38</code>).</p>
+</blockquote>
 <h2 id="walker-code-for-this-input"><a class="header" href="#walker-code-for-this-input">Walker code for this input</a></h2>
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: minimal-module -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]

@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-dd7ac420.js";
+            window.path_to_searchindex_js = "searchindex-18466913.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -184,14 +184,42 @@
 <p>The stable downstream contract is the <code>pgen::embedding_api</code> host surface, <strong>not</strong> internal generated-parser types. This chapter enumerates the entry points downstream sv_preprocessor consumers should call.</p>
 <p>All entry points return <code>Outcome</code> types (<code>NamedGrammarParseOutcome</code>, <code>NamedGrammarAstDumpOutcome</code>, etc.) that carry an <code>api_version</code>, <code>grammar</code>, <code>profile</code>, <code>status</code>, and <code>diagnostic</code>/<code>ast_dump</code> payload. The <code>Outcome</code> types are stable and source-compatible across patch / minor releases.</p>
 <h2 id="entry-points-for-the-sv_preprocessor-family"><a class="header" href="#entry-points-for-the-sv_preprocessor-family">Entry points for the sv_preprocessor family</a></h2>
-<p>The sv_preprocessor family does not yet expose per-grammar convenience entry points (e.g. there is no <code>parse_systemverilog_preprocessor</code> function). The stable host surface during this release is the generic-by-grammar entry points.</p>
-<h3 id="generic-entry-points"><a class="header" href="#generic-entry-points">Generic entry points</a></h3>
+<p>The family has no convenience entry points of its own (there is no <code>parse_systemverilog_preprocessor</code> function). Its
+host surface is the generic entry points, typed or by name.</p>
+<h3 id="typed-entry-points"><a class="header" href="#typed-entry-points">Typed entry points</a></h3>
+<p>Resolve the family, then a profile within it:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: typed -->
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use pgen::embedding_api::{parse_grammar_profile, GrammarFamily, ParseStatus};
+use std::str::FromStr;
+
+let family = GrammarFamily::from_str("systemverilog_preprocessor").expect("the build holds this parser");
+assert_eq!(family.default_profile().as_str(), "sv_2017");
+let profile = family.profile("sv_2023").expect("a profile or an alias the grammar declares");
+let outcome = parse_grammar_profile(family, profile, "`define FOO 1\n");
+assert_eq!(outcome.status, ParseStatus::Success);
+
+// A spelling the grammar does not declare is a diagnostic. "default" is one.
+let refused = family.profile("default").expect_err("no such profile");
+assert_eq!(refused.code, "E_UNSUPPORTED_PROFILE");
+<span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>The signatures, copied from <code>rust/src/embedding_api.rs</code>:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api parse_grammar_profile parse_grammar_profile_with_limits parse_grammar_profile_result parse_grammar_profile_ast_dump parse_grammar_profile_ast_dump_with_limits -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>pub fn parse_grammar_profile(
     grammar: GrammarFamily,
     profile: GrammarProfile,
     input: &amp;str,
+) -&gt; GrammarParseOutcome;
+
+pub fn parse_grammar_profile_with_limits(
+    grammar: GrammarFamily,
+    profile: GrammarProfile,
+    input: &amp;str,
+    limits: &amp;ParseLimits,
 ) -&gt; GrammarParseOutcome;
 
 pub fn parse_grammar_profile_result(
@@ -206,15 +234,26 @@ pub fn parse_grammar_profile_ast_dump(
     input: &amp;str,
     options: &amp;AstDumpOptions,
 ) -&gt; GrammarAstDumpOutcome;
+
+pub fn parse_grammar_profile_ast_dump_with_limits(
+    grammar: GrammarFamily,
+    profile: GrammarProfile,
+    input: &amp;str,
+    limits: &amp;ParseLimits,
+    options: &amp;AstDumpOptions,
+) -&gt; GrammarAstDumpOutcome;
 <span class="boring">}</span></code></pre>
-<p>Resolve the family with <code>GrammarFamily::from_str("systemverilog_preprocessor")</code> and a profile within it with <code>family.profile("sv_2017")</code>, or <code>family.default_profile()</code>. (Until <code>1.0.16</code> this page named <code>GrammarFamily::SystemverilogPreprocessor</code> and <code>GrammarProfile::Default</code>; the API has neither. The rest of this page is not yet read against the API: <code>SV-CORPUS-GRAD.13c.2v.37</code>.)</p>
+<!-- END DERIVED svpp_contract_reference.py -->
 <h3 id="string-name-overloads"><a class="header" href="#string-name-overloads">String-name overloads</a></h3>
-<p>For embedders that select grammar / profile by string name (e.g. plugin systems, cross-language bindings):</p>
+<p>For embedders that select the grammar and the profile by name (plugin systems, bindings from another language). The
+grammar is <code>"systemverilog_preprocessor"</code>; the profile is <code>"sv_2017"</code> (the default), <code>"sv_2023"</code>, <code>"sv_2023_tolerant"</code>,
+<code>"verilog_2005"</code>, or an alias (<a href="profiles.html">Profiles</a>).</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api parse_grammar_profile_named parse_grammar_profile_named_with_limits parse_grammar_profile_ast_dump_named parse_grammar_profile_ast_dump_named_with_limits -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>pub fn parse_grammar_profile_named(
-    grammar: &amp;str,        // "systemverilog_preprocessor"
-    profile: &amp;str,        // "sv_2017" (the default), "sv_2023", "sv_2023_tolerant", "verilog_2005", or an alias
+    grammar: &amp;str,
+    profile: &amp;str,
     input: &amp;str,
 ) -&gt; NamedGrammarParseOutcome;
 
@@ -224,28 +263,41 @@ pub fn parse_grammar_profile_named_with_limits(
     input: &amp;str,
     limits: &amp;ParseLimits,
 ) -&gt; NamedGrammarParseOutcome;
+
+pub fn parse_grammar_profile_ast_dump_named(
+    grammar: &amp;str,
+    profile: &amp;str,
+    input: &amp;str,
+    options: &amp;AstDumpOptions,
+) -&gt; NamedGrammarAstDumpOutcome;
+
+pub fn parse_grammar_profile_ast_dump_named_with_limits(
+    grammar: &amp;str,
+    profile: &amp;str,
+    input: &amp;str,
+    limits: &amp;ParseLimits,
+    options: &amp;AstDumpOptions,
+) -&gt; NamedGrammarAstDumpOutcome;
 <span class="boring">}</span></code></pre>
-<h2 id="astdumpoptions"><a class="header" href="#astdumpoptions">AstDumpOptions</a></h2>
+<!-- END DERIVED svpp_contract_reference.py -->
+<h2 id="options-limits-and-outcomes"><a class="header" href="#options-limits-and-outcomes">Options, limits and outcomes</a></h2>
+<!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api AstDumpOptions ParseLimits EMBEDDING_API_DEFAULT_MAX_INPUT_BYTES -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>pub struct AstDumpOptions {
-    pub pretty: bool,                 // pretty-print the JSON
-    pub max_ast_bytes: Option&lt;usize&gt;, // truncation cap (bytes); None = no cap
-}
-<span class="boring">}</span></code></pre>
-<h2 id="parselimits"><a class="header" href="#parselimits">ParseLimits</a></h2>
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
-</span>pub struct ParseLimits {
-    pub max_input_bytes: Option&lt;usize&gt;,  // input-size cap; None = no cap
-    // (other fields may be added in minor releases)
+    pub pretty: bool,
+    pub max_ast_bytes: Option&lt;usize&gt;,
 }
 
-impl Default for ParseLimits {
-    fn default() -&gt; Self;
+pub struct ParseLimits {
+    pub max_input_bytes: usize,
 }
+
+pub const EMBEDDING_API_DEFAULT_MAX_INPUT_BYTES: usize = 1_048_576; // 1 MiB
 <span class="boring">}</span></code></pre>
-<h2 id="outcome-types"><a class="header" href="#outcome-types">Outcome types</a></h2>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p><code>AstDumpOptions::default()</code> is compact JSON with no cap. <code>ParseLimits::default()</code> holds the constant above.</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api GrammarParseOutcome GrammarAstDumpOutcome NamedGrammarParseOutcome NamedGrammarAstDumpOutcome ParseStatus ParseDiagnostic ParseDiagnosticLocation AstDumpPayload -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>pub struct GrammarParseOutcome {
@@ -265,43 +317,112 @@ pub struct GrammarAstDumpOutcome {
     pub ast_dump: Option&lt;AstDumpPayload&gt;,
 }
 
-pub enum ParseStatus { Success, Failure }
+pub struct NamedGrammarParseOutcome {
+    pub api_version: String,
+    pub grammar: String,
+    pub profile: String,
+    pub status: ParseStatus,
+    pub diagnostic: Option&lt;ParseDiagnostic&gt;,
+}
+
+pub struct NamedGrammarAstDumpOutcome {
+    pub api_version: String,
+    pub grammar: String,
+    pub profile: String,
+    pub status: ParseStatus,
+    pub diagnostic: Option&lt;ParseDiagnostic&gt;,
+    pub ast_dump: Option&lt;AstDumpPayload&gt;,
+}
+
+pub enum ParseStatus {
+    Success,
+    Failure,
+}
 
 pub struct ParseDiagnostic {
-    pub code: String,        // e.g. "E_PARSE_FAILURE"
+    pub code: String,
     pub message: String,
-    // (other fields)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub location: Option&lt;ParseDiagnosticLocation&gt;,
+}
+
+pub struct ParseDiagnosticLocation {
+    pub byte_offset: usize,
+    pub line: usize,
+    pub column: usize,
+}
+
+pub struct AstDumpPayload {
+    pub dump_json: String,
+    pub truncated: bool,
+    pub full_bytes: usize,
+    pub emitted_bytes: usize,
 }
 <span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
 <h2 id="stable-diagnostics"><a class="header" href="#stable-diagnostics">Stable diagnostics</a></h2>
-<p>These diagnostic codes are stable across patch / minor releases:</p>
+<p>These diagnostic codes are stable across patch and minor releases (<code>parser_embedding_api_contract().stable_diagnostic_codes</code>):</p>
 <ul>
-<li><code>E_BACKEND_UNAVAILABLE</code> — the generated parser backend is not present in this build.</li>
-<li><code>E_PARSE_FAILURE</code> — the input failed to parse.</li>
-<li><code>E_INPUT_TOO_LARGE</code> — the input exceeds the configured <code>max_input_bytes</code> limit.</li>
-<li><code>E_INVALID_LIMITS</code> — the supplied <code>ParseLimits</code> are not valid.</li>
-<li><code>E_INVALID_ARGUMENT</code> — the supplied grammar / profile / input is not valid.</li>
-<li><code>E_UNSUPPORTED_PROFILE</code> — the supplied profile is not supported by the selected grammar family.</li>
+<li><code>E_BACKEND_UNAVAILABLE</code> — the build does not hold the generated parser.</li>
+<li><code>E_PARSE_FAILURE</code> — the input did not parse.</li>
+<li><code>E_INPUT_TOO_LARGE</code> — the input exceeds <code>max_input_bytes</code>.</li>
+<li><code>E_INVALID_LIMITS</code> — the supplied limits are not valid.</li>
+<li><code>E_INVALID_ARGUMENT</code> — a grammar, profile or input that is not valid.</li>
+<li><code>E_UNSUPPORTED_PROFILE</code> — a profile the family does not declare.</li>
 </ul>
 <h2 id="backend-availability-and-the-linked-parsers-identity"><a class="header" href="#backend-availability-and-the-linked-parsers-identity">Backend availability and the linked parser’s identity</a></h2>
-<p><code>parser_embedding_api_contract()</code> returns what this build serves. Two of its maps are keyed by the family’s name:</p>
-<ul>
-<li><code>generated_backends["systemverilog_preprocessor"]</code> is present and <code>true</code> when the build holds this family’s parser. An embedder checks it at start-up.</li>
-<li><code>family_contracts["systemverilog_preprocessor"]</code> (embedding API <code>2.4.0</code>) holds <code>integration_contract_version</code>, <code>parser_release_version</code> and <code>ast_dump_schema_version</code>: the contract’s Contract Identity, as constants of the linked library. Compare <code>ast_dump_schema_version</code> with the schema your walker was written for; <a href="examples-single-define.html">Single <code>define</code></a> does.</li>
-</ul>
-<p>Until 2026-11-11 this section showed a field <code>supports_systemverilog_preprocessor_generated_backend</code>. The API has no such field.</p>
+<p><code>parser_embedding_api_contract()</code> returns what this build serves. An embedder reads it at start-up:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: availability -->
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>let published = pgen::embedding_api::parser_embedding_api_contract();
+// The build holds this family's parser.
+assert_eq!(published.generated_backends.get("systemverilog_preprocessor"), Some(&amp;true));
+// The linked parser's identity (embedding API 2.4.0): the contract's Contract Identity block.
+let identity = &amp;published.family_contracts["systemverilog_preprocessor"];
+println!(
+    "contract {} release {} schema {}",
+    identity.integration_contract_version, identity.parser_release_version, identity.ast_dump_schema_version
+);
+<span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p><code>family_contracts["systemverilog_preprocessor"]</code> (embedding API <code>2.4.0</code>) holds <code>integration_contract_version</code>,
+<code>parser_release_version</code> and <code>ast_dump_schema_version</code>: the contract’s Contract Identity, as constants of the linked
+library. Compare <code>ast_dump_schema_version</code> with the schema your walker was written for; <a href="examples-single-define.html">Single <code>define</code></a> does.</p>
 <h2 id="reading-the-clause-of-a-refusal"><a class="header" href="#reading-the-clause-of-a-refusal">Reading the clause of a refusal</a></h2>
-<p><code>read_grammar_refusal_named</code> (embedding API <code>2.3.0</code>) takes the grammar’s name, a profile and the input, and returns the clause the grammar names for an input it refused.</p>
+<p><code>read_grammar_refusal_named</code> (embedding API <code>2.3.0</code>) takes the grammar’s name, a profile and the input, and returns the
+clause the grammar names for an input it refused.</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: refusal-clause -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>use pgen::embedding_api::read_grammar_refusal_named;
 
-let refusal = read_grammar_refusal_named("systemverilog_preprocessor", "sv_2017", "`timescale frump\n")?;
-if let Some(refusal) = refusal {
-    println!("{}: {} (bytes {}..{})", refusal.code, refusal.clause, refusal.start, refusal.end);
-}
+let refusal = read_grammar_refusal_named("systemverilog_preprocessor", "sv_2017", "`timescale frump\n")
+    .expect("the grammar and the profile are known")
+    .expect("the grammar names a clause for this input");
+assert_eq!(refusal.code, "timescale_malformed");
+assert_eq!(refusal.rule, "refused_timescale");
+assert!(refusal.clause.contains("§22.7"));
+// `start..end` are byte offsets of the input.
+assert_eq!((refusal.start, refusal.end), (0, 16));
 <span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api read_grammar_refusal_named -->
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn read_grammar_refusal_named(
+    grammar: &amp;str,
+    profile: &amp;str,
+    input: &amp;str,
+) -&gt; Result&lt;Option&lt;crate::ast_pipeline::semantic_runtime::GrammarRefusal&gt;, ParseDiagnostic&gt;;
+<span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
 <p>An unknown grammar or profile is the same <code>ParseDiagnostic</code> a parse returns. <code>Ok(None)</code> means no rule matched. Ask after a parse reports failure: it costs one more parse of the input and never changes the verdict. Inside the crate, <code>parser_registry::read_grammar_refusal</code> is the same reading. The codes are <a href="rules-top-level.html#family-refusals-release-1012-citations-1013">the refusals</a>.</p>
+<blockquote>
+<p>Until 2026-11-11 this page typed <code>ParseLimits::max_input_bytes</code> as <code>Option&lt;usize&gt;</code> (it is <code>usize</code>), showed a field
+<code>supports_systemverilog_preprocessor_generated_backend</code> the API does not have, and its signatures were typed by hand.
+Every block above is copied from the source or from a test the family’s tests run (<code>SV-CORPUS-GRAD.13c.2v.37</code>).</p>
+</blockquote>
 <h2 id="preprocessing-expansion-is-a-separate-service"><a class="header" href="#preprocessing-expansion-is-a-separate-service">Preprocessing (expansion) is a separate service</a></h2>
 <p>The entry points above return the <strong>directive AST</strong>. A consumer that wants the <strong>preprocessed text</strong> — directives
 executed, macros substituted, includes resolved, with a source map, an event stream and coded diagnostics — uses the

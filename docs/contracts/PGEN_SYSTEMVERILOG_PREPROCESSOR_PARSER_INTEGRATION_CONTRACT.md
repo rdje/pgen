@@ -1286,10 +1286,10 @@ order stated at the end of this section.
 
 | Surface | Path | Authoritative for |
 |---|---|---|
-| **This contract** | `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md` | The downstream integration surface: AST-dump envelope, `systemverilog_preprocessor_file` root, the 10-branch `pp_item` dispatch, the conditional-compilation tree, and the macro-body / macro-default fragment streams. See [AST Envelope and pp_item Dispatch](#ast-envelope-and-pp_item-dispatch) and [Conditional Compilation and Macro Body Fragments](#conditional-compilation-and-macro-body-fragments). |
-| **Per-parser mdBook** | `docs/systemverilog_preprocessor_parser_book/` (source `src/*.md`; tracked HTML at `docs/systemverilog_preprocessor_parser_book-html/`) | The per-rule reference and teaching surface: build recipe, public API, AST-envelope walkthrough, every rule shape, per-feature worked examples (including the conditional worked example with the `SVPP-0001` schema-`1`→`2` fix transition), schema-versioning timeline, glossary, changelog index. Curated, not machine-checked. Listed in `README.md` § "Per-Parser Integration Reference Books". |
+| **This contract** | `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md` | The downstream integration surface: AST-dump envelope, `systemverilog_preprocessor_file` root, the `pp_item` dispatch, the conditional-compilation tree, and the macro-body / macro-default fragment streams. See [AST Envelope and pp_item Dispatch](#ast-envelope-and-pp_item-dispatch) and [Conditional Compilation and Macro Body Fragments](#conditional-compilation-and-macro-body-fragments). |
+| **Per-parser mdBook** | `docs/systemverilog_preprocessor_parser_book/` (source `src/*.md`; tracked HTML at `docs/systemverilog_preprocessor_parser_book-html/`) | The per-rule reference and teaching surface: build recipe, public API, AST-envelope walkthrough, every rule's shape, worked examples, the schema timeline, glossary, changelog index. The grammar rules, the Rust and the signatures it shows are copied from the grammar, from a test module the family's tests run and from the API's source (`SVPP-CONTRACT-REFERENCE`), and its example trees are replayed on the release probe (`PARSER-BOOK-LOCKSTEP`). Its prose is curated. |
 | **Shape-contract manifest** | `rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json` | The machine-checkable shape lock embedded in the regression test. Content-identical to the live inventory on the `(rule, branch_index, annotation_type, normalized_text)` tuples (the embedded copy omits only the diagnostic `raw_text` field). Drift fails the AST-shape-contract test. |
-| **Declared-annotation inventory** | `generated/systemverilog_preprocessor_return_annotations.json` | The live machine-checkable enumeration of every typed-shape annotation the systemverilog_preprocessor grammar emits (`version: 1`, `grammar: "systemverilog_preprocessor"`, `annotation_count: 66`, **28 distinct rules**; 65 `return_object` + 1 `return_array` — the `return_array` is `macro_formals`, the `1.0.3` POST-SV-AUDIT Category-A correction). The generator-side source of truth for the typed surface. |
+| **Declared-annotation inventory** | `generated/systemverilog_preprocessor_return_annotations.json` | The enumeration of every typed-shape annotation the grammar emits, written by the pipeline when the parser is generated. `generated/` is not tracked; the tracked copy is the manifest's `declared_annotation_inventory`, and its counts are this document's Contract Identity block and *Verified surface totals*, both held to it. |
 | **Embedding-API contract** | `rust/docs/EMBEDDING_API_CONTRACT.md` | The canonical host-API truth: the `AstDumpPayload` struct (`dump_json` / `truncated` / `full_bytes` / `emitted_bytes`), the entry-point signatures, the truncation diagnostic envelope, and the stable diagnostics. The struct shape this contract documents is transcribed from there. |
 | **Preprocessing-service contract (`1.0`)** | `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md` | The EXPANDER over this family's AST as a downstream service (`SVPP-EXPANSION.9`): its surfaces (in-process, in-memory file provider, tool), the context, the five outputs (`text`, `source_map`, `events`, `diagnostics`, `included_files`), the three consumption modes, and its own release / output-schema axes. Chapter: `docs/systemverilog_preprocessor_parser_book/src/preprocessing-service.md`. |
 | **Released-parser bug ledger** | `docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md` | The accepted-bug log for the released systemverilog_preprocessor parser; the `SVPP-0001` defect lives there (status `Released`, fixed in parser release `1.0.2` / schema `2`). Consult before integrating around a suspected parser defect; file new accepted bugs here per `docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md`. |
@@ -1307,82 +1307,36 @@ lower-precedence surface.
 
 ### Gate Recipe
 
-The exact, copy-pasteable per-family commands a downstream integrator or
-releaser runs. Each is verified against the repo (`rust/Makefile`,
-`docs/systemverilog_preprocessor_parser_book/src/build-recipe.md`,
-`rust/src/ast_shape_contract.rs`); none are invented — do not substitute
-flags.
+The commands a downstream integrator or a releaser runs.
 
-**1. On-demand parser regen.** The systemverilog_preprocessor parser is
-on-demand-only (not in the default `cargo test --features
-generated_parsers` build). Build `ast_pipeline`, then regenerate the
-parser from `grammars/systemverilog_preprocessor.ebnf` (run from
-`rust/`, per
-`docs/systemverilog_preprocessor_parser_book/src/build-recipe.md`
-§ "Cold-clone build"):
+**1. The parser.** `generated/systemverilog_preprocessor_parser.rs` is not tracked.
+`make -C rust SHELL=/bin/bash regenerate_generated_parsers` writes it with every other family's parser; it is the step the
+project's CI runs on a cold clone. `make -C rust SHELL=/bin/bash focus_systemverilog_preprocessor` writes this one alone.
+A build with `--features generated_parsers` compiles it in, and `PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_PATH` names
+another file in its place. The commands are on the book's page
+`docs/systemverilog_preprocessor_parser_book/src/build-recipe.md`.
 
-```bash
-cd rust && cargo build --release --features ebnf_dual_run --bin ast_pipeline
-./target/release/ast_pipeline ../grammars/systemverilog_preprocessor.ebnf \
-    --generate-parser --output ../generated/systemverilog_preprocessor_parser.rs
-```
-
-To wire the regenerated parser into a cargo build, point
-`PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_PATH` at the absolute path of the
-generated file before `cargo build --release --features
-generated_parsers` (see
-`docs/systemverilog_preprocessor_parser_book/src/build-recipe.md`
-§ "Wiring into a downstream Cargo build").
-
-**2. Per-family book gate.** Builds the sv_preprocessor parser book and
-verifies the tracked HTML landing pages (Makefile target
-`systemverilog_preprocessor_parser_book_gate`, `rust/Makefile`
-line 751, which runs
-`rust/scripts/systemverilog_preprocessor_parser_book_gate.sh`):
+**2. The book gate.**
 
 ```bash
 make -C rust SHELL=/opt/homebrew/bin/bash systemverilog_preprocessor_parser_book_gate
 ```
 
-> Shell note: this contract (and the book's `build-recipe.md`)
-> deliberately use the Homebrew bash-4+ path
-> `SHELL=/opt/homebrew/bin/bash`, consistent with the other per-family
-> contracts. `README.md` § "Per-Parser Integration Reference Books"
-> still prints the `SHELL=/bin/bash systemverilog_preprocessor_parser_book_gate`
-> form; that README-wide discrepancy is tracked as
-> `DOC-README-SHELL-0001` — prefer the Homebrew path used here.
+It runs `rust/scripts/systemverilog_preprocessor_parser_book_gate.sh`: the book's Grammar Reference is the grammar's, the
+book builds, the tracked HTML is present.
 
-**3. AST-shape-contract regression lock.** With the generated backend
-wired in (`PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_PATH` exported), run
-the shape-contract test that diffs the running generated parser against
-`rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json`
-(test fn
-`systemverilog_preprocessor_ast_shape_contract_holds_against_running_generated_parser`
-in the `pgen::ast_shape_contract` library module,
-`rust/src/ast_shape_contract.rs` line 817):
+**3. The AST-shape-contract lock.**
 
 ```bash
 cargo test --lib --features generated_parsers systemverilog_preprocessor_ast_shape_contract
 ```
 
-The substring `systemverilog_preprocessor_ast_shape_contract` selects
-exactly the
-`systemverilog_preprocessor_ast_shape_contract_holds_against_running_generated_parser`
-test (it does not match the `vhdl_*` / `rtl_*` shape-contract tests in
-the same module). Any drift between the running parser's emitted shapes
-and the locked manifest fails this test, surfacing the change before
-release. (The `1.0.2` `SVPP-0001` fix is locked here — the corrected
-`pp_if_branch.keyword` / new `pp_if_keyword` shape is part of the locked
-66-entry baseline; any reversion to the pre-fix
-`<invalid_sequence_access>` shape fails this test immediately. The
-schema was bumped `1 → 2` in same-commit lockstep with this fix.)
+The filter selects `systemverilog_preprocessor_ast_shape_contract_holds_against_running_generated_parser`
+(`rust/src/ast_shape_contract.rs`), which compares the shapes the running parser builds with
+`rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json`. A shape that moves without the manifest fails it.
 
-**4. Validation / release gates.** Anyone publishing a parser-release
-version bump also runs the per-family gates enumerated in
-[Validation / Release Gates](#validation--release-gates) (the
-`sv_preprocessor_quality_gate`, `sv_preprocessor_curated_differential_gate`,
-and `sv_preprocessor_template_differential_gate` targets). That section
-is the canonical list; it is not repeated here.
+**4. The release gates.** [Validation / Release Gates](#validation--release-gates) lists them, and a release of this
+family goes through `scripts/svpp_release_ceremony.sh`, which runs them in order and stops on each one's printed verdict.
 
 ## Glossary
 

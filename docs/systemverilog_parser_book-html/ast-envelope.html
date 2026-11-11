@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-1b8e48a7.js";
+            window.path_to_searchindex_js = "searchindex-aeccb72c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-46dce2de.js"></script>
@@ -190,15 +190,23 @@
 authoritative API contract is <code>rust/docs/EMBEDDING_API_CONTRACT.md</code>). It
 is a <strong>canonical-JSON payload string plus truncation metadata</strong> — it has
 <strong>exactly four fields</strong>:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api AstDumpPayload -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>pub struct AstDumpPayload {
-    pub dump_json: String,    // canonical (key-sorted) JSON: the parser's node for the entry rule
-    pub truncated: bool,      // true if max_ast_bytes was exceeded
-    pub full_bytes: usize,    // byte length of the full encoded AST (pre-truncation)
-    pub emitted_bytes: usize, // byte length actually placed in dump_json
+    pub dump_json: String,
+    pub truncated: bool,
+    pub full_bytes: usize,
+    pub emitted_bytes: usize,
 }
 <span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<ul>
+<li><code>dump_json</code>: canonical (key-sorted) JSON, the parser’s node for the entry rule.</li>
+<li><code>truncated</code>: true when <code>max_ast_bytes</code> was exceeded; <code>dump_json</code> then holds the truncation envelope and not the tree.</li>
+<li><code>full_bytes</code>: the byte length of the whole encoded tree, before any truncation.</li>
+<li><code>emitted_bytes</code>: the byte length placed in <code>dump_json</code>.</li>
+</ul>
 <p><code>dump_json</code> is a <strong>JSON string you must parse</strong> (e.g.
 <code>serde_json::from_str</code>). What it parses to is the parser’s node for the
 entry rule, not the tree itself:</p>
@@ -238,9 +246,19 @@ restatement of this for consumers.</p>
 <p>The SystemVerilog grammar root is the <code>systemverilog_file</code> rule (the
 parser-generation default and the embedding-API entry). It is
 <strong>typed</strong> — it wraps the <code>source_text</code> body:</p>
-<pre><code class="language-ebnf">systemverilog_file := trivia source_text trivia
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: systemverilog_file | prose-read-at: 449372a77eeb -->
+<pre><code class="language-ebnf">@profile_alias: { "2017": sv_2017, "ieee1800-2017": sv_2017, "ieee_1800_2017": sv_2017 }
+@profile_alias: { "2023": sv_2023, "ieee1800-2023": sv_2023, "ieee_1800_2023": sv_2023 }
+@profile_alias: { "1364-2005": verilog_2005, "ieee1364-2005": verilog_2005, "ieee_1364_2005": verilog_2005 }
+@branch_policy: priority_first
+@priority: [12, 3, 2, 1, 1]
+@coverage_target: 4
+@critical_path: true
+@entry: true
+systemverilog_file := trivia source_text trivia
                    -&gt; {type: "systemverilog_file", source_text: $2}
 </code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
 <pre><code class="language-json">{ "type": "systemverilog_file", "source_text": [ /* source_text_item shapes */ ] }
 </code></pre>
 <p>Dispatch on <code>root["type"] == "systemverilog_file"</code>, then iterate
@@ -274,33 +292,31 @@ shapes, each carrying a <code>kind</code> discriminator).</p>
 <li>An <strong>optional rule</strong> (<code>expr?</code>) produces either the matched shape (if matched) or <code>[]</code> (if un-matched).</li>
 </ul>
 <p>For a 3-element sequence rule like <code>a b c</code>, the envelope shape is <code>[&lt;a-shape&gt;, &lt;b-shape&gt;, &lt;c-shape&gt;]</code>.</p>
-<h2 id="mixing-typed-and-envelope-shapes"><a class="header" href="#mixing-typed-and-envelope-shapes">Mixing typed and envelope shapes</a></h2>
-<p>Until the annotation campaign covers every rule, the AST tree carries a mix of typed objects and recursive arrays. Consumers need to handle both:</p>
+<h2 id="typed-shapes-and-arrays-in-one-tree"><a class="header" href="#typed-shapes-and-arrays-in-one-tree">Typed shapes and arrays in one tree</a></h2>
+<p>The tree holds typed objects, and arrays where a rule has no annotation. One walk reads both:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-generic -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>fn walk(node: &amp;serde_json::Value) {
+</span>/// Every `kind` in a tree: the generic walk. An object is a typed shape, an array is a list
+/// (or an untyped sequence), a string is text. An object's fields come sorted by name; an
+/// array keeps the order of the source.
+fn kinds(node: &amp;serde_json::Value, out: &amp;mut Vec&lt;String&gt;) {
     match node {
-        serde_json::Value::Object(obj) =&gt; {
-            // Typed shape — dispatch on `type` / `kind`.
-            // See per-rule chapters.
-        }
-        serde_json::Value::Array(items) =&gt; {
-            // Recursive-envelope shape — walk children.
-            for item in items {
-                walk(item);
+        serde_json::Value::Object(fields) =&gt; {
+            if let Some(kind) = fields.get("kind").and_then(|kind| kind.as_str()) {
+                out.push(kind.to_string());
+            }
+            for value in fields.values() {
+                kinds(value, out);
             }
         }
-        serde_json::Value::String(text) =&gt; {
-            // Terminal text — no children.
-        }
-        _ =&gt; {
-            // Bool / Number / Null — produced by typed annotations using
-            // `BooleanLiteral` / `NumberLiteral` / `NullLiteral`.
-        }
+        serde_json::Value::Array(items) =&gt; items.iter().for_each(|item| kinds(item, out)),
+        _ =&gt; {} // a string is text; a bool, a number or null is a value an annotation wrote
     }
 }
 <span class="boring">}</span></code></pre>
-<p>See <a href="walking-the-ast.html">Walking the AST</a> for the full walker pattern.</p>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>See <a href="walking-the-ast.html">Walking the AST</a> for a walker that reads names out of the typed shapes.</p>
 <h2 id="determinism"><a class="header" href="#determinism">Determinism</a></h2>
 <p>The AST dump is <strong>deterministic</strong> for a given input + parser-release version:</p>
 <ul>

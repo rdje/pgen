@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-dd7ac420.js";
+            window.path_to_searchindex_js = "searchindex-18466913.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -211,10 +211,9 @@ every node of the conditional family while keeping each branch body to a
 single, already-understood <code>pp_define</code> (see
 <a href="examples-single-define.html">Single Define</a>).</p>
 <h2 id="reproducing-the-dump"><a class="header" href="#reproducing-the-dump">Reproducing the dump</a></h2>
-<p>The sv_preprocessor parser is on-demand-only (see
-<a href="build-recipe.html">Build Recipe</a>). With
-<code>generated/systemverilog_preprocessor_parser.rs</code> in place, build the probe
-with the generated backend and dump the AST:</p>
+<p><code>generated/</code> is not tracked; <a href="build-recipe.html">Build Recipe</a> writes the
+parser. With <code>generated/systemverilog_preprocessor_parser.rs</code> in place, build
+the probe with the generated backend and dump the AST:</p>
 <pre><code class="language-bash">cd rust
 cargo build --release --features generated_parsers --bin parseability_probe
 printf '`ifdef X\n`define A 1\n`else\n`define B 2\n`endif\n' &gt; /tmp/cc.svpp

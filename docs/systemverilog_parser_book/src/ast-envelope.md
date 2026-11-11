@@ -12,14 +12,21 @@ authoritative API contract is `rust/docs/EMBEDDING_API_CONTRACT.md`). It
 is a **canonical-JSON payload string plus truncation metadata** — it has
 **exactly four fields**:
 
+<!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api AstDumpPayload -->
 ```rust
 pub struct AstDumpPayload {
-    pub dump_json: String,    // canonical (key-sorted) JSON: the parser's node for the entry rule
-    pub truncated: bool,      // true if max_ast_bytes was exceeded
-    pub full_bytes: usize,    // byte length of the full encoded AST (pre-truncation)
-    pub emitted_bytes: usize, // byte length actually placed in dump_json
+    pub dump_json: String,
+    pub truncated: bool,
+    pub full_bytes: usize,
+    pub emitted_bytes: usize,
 }
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
+
+- `dump_json`: canonical (key-sorted) JSON, the parser's node for the entry rule.
+- `truncated`: true when `max_ast_bytes` was exceeded; `dump_json` then holds the truncation envelope and not the tree.
+- `full_bytes`: the byte length of the whole encoded tree, before any truncation.
+- `emitted_bytes`: the byte length placed in `dump_json`.
 
 `dump_json` is a **JSON string you must parse** (e.g.
 `serde_json::from_str`). What it parses to is the parser's node for the
@@ -69,10 +76,20 @@ The SystemVerilog grammar root is the `systemverilog_file` rule (the
 parser-generation default and the embedding-API entry). It is
 **typed** — it wraps the `source_text` body:
 
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: systemverilog_file | prose-read-at: 449372a77eeb -->
 ```ebnf
+@profile_alias: { "2017": sv_2017, "ieee1800-2017": sv_2017, "ieee_1800_2017": sv_2017 }
+@profile_alias: { "2023": sv_2023, "ieee1800-2023": sv_2023, "ieee_1800_2023": sv_2023 }
+@profile_alias: { "1364-2005": verilog_2005, "ieee1364-2005": verilog_2005, "ieee_1364_2005": verilog_2005 }
+@branch_policy: priority_first
+@priority: [12, 3, 2, 1, 1]
+@coverage_target: 4
+@critical_path: true
+@entry: true
 systemverilog_file := trivia source_text trivia
                    -> {type: "systemverilog_file", source_text: $2}
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 ```json
 { "type": "systemverilog_file", "source_text": [ /* source_text_item shapes */ ] }
@@ -122,35 +139,33 @@ When a grammar rule has no return annotation, the rule produces a JSON value der
 
 For a 3-element sequence rule like `a b c`, the envelope shape is `[<a-shape>, <b-shape>, <c-shape>]`.
 
-## Mixing typed and envelope shapes
+## Typed shapes and arrays in one tree
 
-Until the annotation campaign covers every rule, the AST tree carries a mix of typed objects and recursive arrays. Consumers need to handle both:
+The tree holds typed objects, and arrays where a rule has no annotation. One walk reads both:
 
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-generic -->
 ```rust
-fn walk(node: &serde_json::Value) {
+/// Every `kind` in a tree: the generic walk. An object is a typed shape, an array is a list
+/// (or an untyped sequence), a string is text. An object's fields come sorted by name; an
+/// array keeps the order of the source.
+fn kinds(node: &serde_json::Value, out: &mut Vec<String>) {
     match node {
-        serde_json::Value::Object(obj) => {
-            // Typed shape — dispatch on `type` / `kind`.
-            // See per-rule chapters.
-        }
-        serde_json::Value::Array(items) => {
-            // Recursive-envelope shape — walk children.
-            for item in items {
-                walk(item);
+        serde_json::Value::Object(fields) => {
+            if let Some(kind) = fields.get("kind").and_then(|kind| kind.as_str()) {
+                out.push(kind.to_string());
+            }
+            for value in fields.values() {
+                kinds(value, out);
             }
         }
-        serde_json::Value::String(text) => {
-            // Terminal text — no children.
-        }
-        _ => {
-            // Bool / Number / Null — produced by typed annotations using
-            // `BooleanLiteral` / `NumberLiteral` / `NullLiteral`.
-        }
+        serde_json::Value::Array(items) => items.iter().for_each(|item| kinds(item, out)),
+        _ => {} // a string is text; a bool, a number or null is a value an annotation wrote
     }
 }
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
-See [Walking the AST](walking-the-ast.md) for the full walker pattern.
+See [Walking the AST](walking-the-ast.md) for a walker that reads names out of the typed shapes.
 
 ## Determinism
 

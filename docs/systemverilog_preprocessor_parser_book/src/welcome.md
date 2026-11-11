@@ -16,4 +16,4 @@ This book is the **canonical AST reference** for downstream consumers of PGEN's 
 
 ## Status
 
-The PGEN systemverilog_preprocessor parser is **on-demand-only** in the default build. The single typing slice (`SVPP-Slice-1`) landed on 2026-05-14 covering the full current grammar (40+ rules / 63 new annotations on top of the baseline 1).
+The parser is generated from `grammars/systemverilog_preprocessor.ebnf` by the same make target as every other PGEN parser ([Build Recipe](build-recipe.md)). Its release, its schema number and what it is measured on are on [Status and Distance](status-and-distance.md), which a script derives. (This paragraph called the parser "on-demand-only" and described its first typing slice of 2026-05-14 until 2026-11-11.)

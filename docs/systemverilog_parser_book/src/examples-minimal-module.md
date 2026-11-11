@@ -10,52 +10,69 @@ module m; endmodule
 
 (Note the trailing newline — the parser typically requires it for EOF handling on the final construct.)
 
-## Pre-annotation (recursive envelope)
+## Reproducing the dump
 
-Until the annotation campaign types `systemverilog_file` and its descendants, the AST dump for the minimal module is the recursive-envelope shape — a JSON tree of arrays and strings reflecting the grammar's sequence / quantified / alternation structure.
+```bash
+printf 'module m; endmodule\n' > rust/target/minimal.sv
+rust/target/release/parseability_probe \
+    --parse-dump-ast-pretty systemverilog rust/target/minimal.sv rust/target/minimal.json --profile sv_2017
+```
 
-The exact shape is recorded in `rust/test_data/ast_shape_contract/systemverilog_v1.json` once the parser has been run for first calibration:
+## The tree
+
+The dump is the parser's node for the entry rule, `{content: {Json: <the tree>}, rule_name, span}`
+([AST Envelope](ast-envelope.md)). The tree, under `sv_2017`:
 
 ```json
 {
-  "version": 1,
-  "grammar": "systemverilog",
-  "samples": [
+  "source_text": [
     {
-      "name": "minimal_module",
-      "input": "module m; endmodule\n",
-      "rule_under_test": "systemverilog_file",
-      "current_content_kind": "<calibrated_after_first_run>",
-      "expected_json_object_keys_present": [],
-      ...
+      "body": {
+        "body": {
+          "body": {
+            "end_label": [],
+            "header": {
+              "attributes": [],
+              "imports": [],
+              "keyword": {
+                "kind": "module"
+              },
+              "lifetime": [],
+              "name": {
+                "body": "m"
+              },
+              "parameters": [],
+              "ports": []
+            },
+            "items": [],
+            "kind": "ansi",
+            "timeunits": []
+          },
+          "kind": "sv_2017"
+        },
+        "kind": "module_declaration"
+      },
+      "kind": "description"
     }
-  ]
+  ],
+  "type": "systemverilog_file"
 }
 ```
 
-The `current_content_kind` field is the regression-lock key — once calibrated, any drift in the AST dump shape will fail the `cargo test` AST-shape contract test, surfacing the change to the slice that introduced it.
+Read from the outside in:
 
-## Post-annotation (typed shape — landing per slice)
+- The root, tagged `type: "systemverilog_file"`, holds `source_text`: a list with one item per top-level item of the source. Here it has one.
+- The item is a `description` whose `body` is a `module_declaration`.
+- Under it comes the edition the rule was read under, `sv_2017`, then the form of the header: `ansi`, the form whose port list is part of the header.
+- `header` holds the keyword (`module`), the name as `{body: "m"}`, and an empty list for each thing this module does not have: attributes, imports, a lifetime, parameters, ports.
+- `items` is the module's body, empty here. `end_label` and `timeunits` are empty too.
 
-Once the first annotation slice lands and types `systemverilog_file`, this section will show:
+An object's fields are sorted by name, which is why `kind` comes after `body`.
 
-```json
-// Hypothetical post-slice shape — actual annotation lands per-slice:
-{
-  "type": "systemverilog_file",
-  "items": [
-    {
-      "type": "description",
-      "kind": "module_declaration",
-      "name": "m",
-      "ports": [],
-      "items": []
-    }
-  ]
-}
-```
-
-(The actual shape lands when the slice is implemented and verified; this example is a placeholder showing the expected pattern.)
+> Until 2026-11-11 this page showed no tree the parser builds: a "pre-annotation" block whose values were placeholders
+> (`<calibrated_after_first_run>`) and a "hypothetical post-slice shape" with fields `items`, `name` and `ports` on a
+> `description`. The tree above is the release probe's, and the book's replay gate compares it with the parser's dump at
+> every commit that has the probe (`SV-CORPUS-GRAD.13c.2v.38`).
 
 ## Walker code for this input
 

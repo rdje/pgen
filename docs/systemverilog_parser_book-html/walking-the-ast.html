@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-1b8e48a7.js";
+            window.path_to_searchindex_js = "searchindex-aeccb72c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-46dce2de.js"></script>
@@ -181,89 +181,169 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="walking-the-ast"><a class="header" href="#walking-the-ast">Walking the AST</a></h1>
-<p>This chapter is a recommended walker pattern for downstream consumers traversing the SystemVerilog AST dump JSON.</p>
-<h2 id="the-dual-shape-walker"><a class="header" href="#the-dual-shape-walker">The dual-shape walker</a></h2>
-<p>Because the annotation campaign types rules incrementally, the AST tree carries a mix of typed objects and recursive-envelope arrays. The walker dispatches on JSON value kind:</p>
+<p>This chapter shows how to walk the tree the SystemVerilog parser dumps. Every Rust block on this page is copied from
+<code>rust/src/families/systemverilog/sv_book_calls.rs</code>, a test module the family’s tests compile and run.</p>
+<h2 id="what-the-tree-is-made-of"><a class="header" href="#what-the-tree-is-made-of">What the tree is made of</a></h2>
+<p>The tree is JSON. Four things appear in it:</p>
+<ul>
+<li><strong>An object with a <code>kind</code> field</strong> is a <em>typed shape</em>: a rule’s return annotation built it and named its fields. <code>kind</code> says which alternative of the rule was read.</li>
+<li><strong>The root</strong> is the one object tagged <code>type</code> instead: <code>{type: "systemverilog_file", source_text: [...]}</code>.</li>
+<li><strong>An array</strong> is a list (a module’s items, a header’s ports) or an <em>untyped sequence</em>: the children of a rule that has no annotation, in the order of the source. An optional element that matched nothing is <code>[]</code>.</li>
+<li><strong>A string</strong> is text the parser matched. A bool, a number or null is a value an annotation wrote.</li>
+</ul>
+<p>An object’s fields come sorted by name, so their order says nothing about the source. An array keeps the order of the source.</p>
+<p>The generic walk visits everything and needs to know no rule:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-generic -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use serde_json::Value as JsonValue;
-
-fn walk(node: &amp;JsonValue) {
+</span>/// Every `kind` in a tree: the generic walk. An object is a typed shape, an array is a list
+/// (or an untyped sequence), a string is text. An object's fields come sorted by name; an
+/// array keeps the order of the source.
+fn kinds(node: &amp;serde_json::Value, out: &amp;mut Vec&lt;String&gt;) {
     match node {
-        JsonValue::Object(obj) =&gt; {
-            // Typed-shape node — dispatch on `type` / `kind` fields.
-            let ty = obj.get("type").and_then(|v| v.as_str()).unwrap_or("");
-            match ty {
-                "module"      =&gt; walk_module(obj),
-                "interface"   =&gt; walk_interface(obj),
-                "class"       =&gt; walk_class(obj),
-                // ... (other typed shapes; see per-rule chapters)
-                _ =&gt; {
-                    // Unknown typed shape — fall through to generic
-                    // child walk. This keeps the walker robust to new
-                    // typed shapes added in subsequent slices.
-                    for (_key, value) in obj.iter() {
-                        walk(value);
+        serde_json::Value::Object(fields) =&gt; {
+            if let Some(kind) = fields.get("kind").and_then(|kind| kind.as_str()) {
+                out.push(kind.to_string());
+            }
+            for value in fields.values() {
+                kinds(value, out);
+            }
+        }
+        serde_json::Value::Array(items) =&gt; items.iter().for_each(|item| kinds(item, out)),
+        _ =&gt; {} // a string is text; a bool, a number or null is a value an annotation wrote
+    }
+}
+<span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>A walker written for one purpose opens the shapes it knows and falls back to this walk for the rest. The fallback matters: a release may add a <code>kind</code>, and a walker that stops on a kind it does not know breaks on every such release. Stop on an unknown kind only where you compare schemas first (<a href="#schema-version-aware-walking">Schema-version-aware walking</a>).</p>
+<h2 id="wrappers"><a class="header" href="#wrappers">Wrappers</a></h2>
+<p>Many shapes hold one field, <code>body</code>, around the shape that carries the content:</p>
+<ul>
+<li><code>description</code> around each design unit at the top level;</li>
+<li><code>package_item</code> and <code>declaration</code> around a class or a function declared at the top level;</li>
+<li>the edition a rule was read under, <code>sv_2017</code>, <code>sv_2023</code> or <code>verilog_2005</code>. A rule the editions define differently has one alternative per edition, and the tree records which one was read.</li>
+</ul>
+<p>In the source used below, the path from the root’s list to the module’s header is <code>description</code> → <code>module_declaration</code> → <code>sv_2017</code> → <code>ansi</code> → <code>header</code>.</p>
+<p>Follow <code>body</code> until the kind you want:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-wrappers -->
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>/// Follow `body` through the wrappers (`description`, `package_item`, `declaration`, and the
+/// edition a rule was read under, such as `sv_2017`) to the first shape whose kind ends in
+/// `_declaration`.
+fn declared(mut node: &amp;serde_json::Value) -&gt; Option&lt;&amp;serde_json::Value&gt; {
+    loop {
+        if node["kind"].as_str().is_some_and(|kind| kind.ends_with("_declaration")) {
+            return Some(node);
+        }
+        node = node.get("body")?;
+    }
+}
+<span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<h2 id="names"><a class="header" href="#names">Names</a></h2>
+<p>A name is an object, <code>{body: "&lt;identifier&gt;"}</code>, in a field called <code>name</code>. A declaration’s own name is the <code>name</code> field nearest its root. Names further down belong to what it contains: its parameters, its ports, its items.</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-name -->
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>/// The `name` field nearest a shape's own root, as text. A name is `{body: "&lt;identifier&gt;"}`.
+fn nearest_name(node: &amp;serde_json::Value) -&gt; Option&lt;&amp;str&gt; {
+    let mut level = vec![node];
+    while !level.is_empty() {
+        let mut next = Vec::new();
+        for shape in level {
+            match shape {
+                serde_json::Value::Object(fields) =&gt; {
+                    if let Some(name) = fields.get("name").and_then(|name| name["body"].as_str()) {
+                        return Some(name);
                     }
+                    next.extend(fields.values());
                 }
+                serde_json::Value::Array(items) =&gt; next.extend(items.iter()),
+                _ =&gt; {}
             }
         }
-        JsonValue::Array(items) =&gt; {
-            // Recursive-envelope shape — walk children.
-            for item in items {
-                walk(item);
+        level = next;
+    }
+    None
+}
+<span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<h2 id="putting-it-together"><a class="header" href="#putting-it-together">Putting it together</a></h2>
+<p>The design units a source declares:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-units -->
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>/// What a source declares at its top level: each declaration's kind and its name.
+fn design_units(root: &amp;serde_json::Value) -&gt; Vec&lt;(String, String)&gt; {
+    // The root is the only object tagged `type`; every other typed shape carries `kind`.
+    assert_eq!(root["type"], "systemverilog_file");
+    let mut units = Vec::new();
+    for description in root["source_text"].as_array().into_iter().flatten() {
+        match declared(description) {
+            Some(shape) =&gt; {
+                let kind = shape["kind"].as_str().unwrap_or_default().to_string();
+                units.push((kind, nearest_name(shape).unwrap_or("?").to_string()));
             }
-        }
-        JsonValue::String(text) =&gt; {
-            // Terminal text — no children. Use as identifier / literal
-            // value if your traversal needs it.
-        }
-        JsonValue::Bool(_) | JsonValue::Number(_) | JsonValue::Null =&gt; {
-            // Annotation-produced scalars (booleans for negation flags,
-            // numbers for typed integer transforms, null for absent
-            // optional fields). No children.
+            // A top-level item that declares nothing: keep walking it with `kinds`.
+            None =&gt; units.push(("?".to_string(), String::new())),
         }
     }
+    units
 }
 <span class="boring">}</span></code></pre>
-<h2 id="why-the-unknown-typed-shape-fallback-matters"><a class="header" href="#why-the-unknown-typed-shape-fallback-matters">Why the unknown-typed-shape fallback matters</a></h2>
-<p>The walker pattern above includes a fallthrough that walks the children of any typed object the walker doesn’t know about:</p>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>On this source:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-fixture -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>_ =&gt; {
-    for (_key, value) in obj.iter() {
-        walk(value);
-    }
-}
+</span>/// One declaration of each kind this page's walker opens.
+const DESIGN: &amp;str = "package p; typedef int t; endpackage
+module m #(parameter W = 8) (input logic [W-1:0] a, output logic b);
+  wire w;
+  assign b = a[0];
+endmodule
+interface i; endinterface
+program g; endprogram
+class c; int x; function void f(); endfunction endclass
+function int top_f(int q); return q; endfunction
+";
 <span class="boring">}</span></code></pre>
-<p>This is <strong>important</strong> because the annotation campaign adds new typed shapes over time. A walker that hard-fails on unknown <code>type</code> values will break on every parser-release that adds a new typed rule. A walker that walks children of unknown typed shapes degrades gracefully — it won’t extract structured info for shapes it doesn’t understand, but it’ll still find descendants.</p>
-<p>Recommendation: only hard-fail on unknown shapes when you’re explicitly pinning to a specific AST-dump schema version (the constant you pin from the contract — see <a href="#schema-version-aware-walking">Schema-version-aware walking</a> below) and your test corpus covers every <code>type</code> value in that schema.</p>
-<h2 id="identifier-extraction"><a class="header" href="#identifier-extraction">Identifier extraction</a></h2>
-<p>For SystemVerilog identifiers (module names, signal names, etc.), look for the rule that produces the identifier and walk to its terminal text:</p>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>the call, and what it reads:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-entry -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>fn extract_identifier(node: &amp;JsonValue) -&gt; Option&lt;&amp;str&gt; {
-    // Once `simple_identifier` carries a typed annotation, this
-    // becomes obj.get("name").as_str() directly. Until then, walk
-    // to the matched terminal text.
-    match node {
-        JsonValue::String(text) =&gt; Some(text.as_str()),
-        JsonValue::Array(items) if items.len() == 1 =&gt; {
-            extract_identifier(&amp;items[0])
-        }
-        _ =&gt; None,
-    }
-}
+</span>use pgen::embedding_api::{parse_grammar_profile_ast_dump_named, AstDumpOptions, ParseStatus};
+
+let outcome =
+    parse_grammar_profile_ast_dump_named("systemverilog", "sv_2017", DESIGN, &amp;AstDumpOptions::default());
+assert_eq!(outcome.status, ParseStatus::Success, "{:?}", outcome.diagnostic);
+let dump = outcome.ast_dump.expect("Success carries an AST dump");
+let node: serde_json::Value = serde_json::from_str(&amp;dump.dump_json).expect("dump_json is valid JSON");
+let root = &amp;node["content"]["Json"];
+
+let units = design_units(root);
+let read: Vec&lt;(&amp;str, &amp;str)&gt; = units.iter().map(|(kind, name)| (kind.as_str(), name.as_str())).collect();
+assert_eq!(
+    read,
+    [
+        ("package_declaration", "p"),
+        ("module_declaration", "m"),
+        ("interface_declaration", "i"),
+        ("program_declaration", "g"),
+        ("class_declaration", "c"),
+        ("function_declaration", "top_f"),
+    ]
+);
 <span class="boring">}</span></code></pre>
-<p>The per-rule chapters (e.g. <a href="rules-top-level.html">Top-Level Rules</a>) document the path for each rule that produces an identifier in its envelope.</p>
-<h2 id="avoiding-deep-recursion"><a class="header" href="#avoiding-deep-recursion">Avoiding deep recursion</a></h2>
-<p>SystemVerilog can produce very deep AST trees — a real-world module with N hierarchical instances + class hierarchies + always blocks easily reaches 200-500 levels of nesting. Stack-recursive walkers can blow the default Rust thread stack on large inputs.</p>
-<p>Recommendations:</p>
-<ol>
-<li><strong>Use an explicit stack-based walker</strong> (push children, pop work items in a loop) instead of recursive function calls. The walker becomes iterative; stack depth is irrelevant.</li>
-<li><strong>Or use the stacker crate</strong> to grow the thread stack as needed. PGEN itself uses this approach internally for the parser; consumers can do the same for AST traversal.</li>
-<li><strong>For pure AST drop</strong> (releasing all the JSON values once parsing is done), use a non-recursive drop — <code>serde_json::Value</code>’s default <code>Drop</code> is recursive and can blow the stack on deeply-nested values. PGEN’s test path uses <code>run_with_regex_worker_stack</code> (a 64MB-stack worker) to avoid this; downstream consumers should consider similar patterns.</li>
-</ol>
+<!-- END DERIVED svpp_contract_reference.py -->
+<blockquote>
+<p>Until 2026-11-11 this page showed a walker that dispatched on <code>type</code> values <code>"module"</code>, <code>"interface"</code> and <code>"class"</code>,
+and an <code>extract_identifier</code> that walked “to the matched terminal text”. The tree has neither: <code>type</code> is on the root
+alone, and a name is <code>{body: "&lt;identifier&gt;"}</code>. The code above is run by the family’s tests on the source shown
+(<code>SV-CORPUS-GRAD.13c.2v.38</code>).</p>
+</blockquote>
 <h2 id="schema-version-aware-walking"><a class="header" href="#schema-version-aware-walking">Schema-version-aware walking</a></h2>
 <p><code>AstDumpPayload</code> has <strong>no</strong> <code>schema_version</code> (or <code>root</code>) field — the real struct is <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code>. The AST-dump schema version is not in the payload. You <strong>pin</strong> it from <code>docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity” as a constant in your consumer. Since embedding API <code>2.4.0</code> the library says which schema its parser writes, <code>parser_embedding_api_contract().family_contracts["systemverilog"].ast_dump_schema_version</code>: compare the two before you walk, and when they differ read the contract’s “Schema Versioning” table for what changed. The shape-contract manifest (<code>rust/test_data/ast_shape_contract/systemverilog_v1.json</code>) is the machine-checkable lock that fails CI if the parser drifts from the pinned schema.</p>
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: schema-pin -->

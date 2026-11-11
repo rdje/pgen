@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-1b8e48a7.js";
+            window.path_to_searchindex_js = "searchindex-aeccb72c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-46dce2de.js"></script>
@@ -184,38 +184,69 @@
 <p>The stable downstream contract is the <code>pgen::embedding_api</code> host surface, <strong>not</strong> internal generated-parser types. This chapter enumerates the entry points downstream consumers should call.</p>
 <p>All entry points return <code>Outcome</code> types (<code>NamedGrammarParseOutcome</code>, <code>GrammarAstDumpOutcome</code>, etc.) that carry an <code>api_version</code>, <code>grammar</code>, <code>profile</code>, <code>status</code>, and <code>diagnostic</code>/<code>ast_dump</code> payload. The <code>Outcome</code> types are stable and source-compatible across patch / minor releases.</p>
 <h2 id="convenience-entry-points"><a class="header" href="#convenience-entry-points">Convenience entry points</a></h2>
-<p>Since embedding API <code>2.0.0</code> (<code>ENGINE-UNIVERSAL-SERVICES.112</code>) these live beside the family that
-owns them — <code>pgen::families::systemverilog::embed</code> — because the neutral API names no language;
-each is one line over the generic entry points below.</p>
+<p>Since embedding API <code>2.0.0</code> (<code>ENGINE-UNIVERSAL-SERVICES.112</code>) these live beside the family that owns them,
+<code>pgen::families::systemverilog::embed</code>, because the neutral API names no language. Each is one line over the generic
+entry points below, and each returns the typed outcome. For each edition there are six: the parse, the parse with an AST
+dump, and their <code>_with_limits</code>, <code>_result</code> and <code>_with_limits_result</code> forms.</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: convenience -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>use pgen::families::systemverilog::embed::*;
+</span>use pgen::embedding_api::{AstDumpOptions, GrammarAstDumpOutcome, GrammarParseOutcome, ParseStatus};
+use pgen::families::systemverilog::embed::{
+    parse_systemverilog_2017, parse_systemverilog_2017_ast_dump, parse_systemverilog_2023,
+    parse_systemverilog_2023_ast_dump,
+};
 
-// Parse-only (no AST dump):
-pub fn parse_systemverilog_2017(input: &amp;str) -&gt; NamedGrammarParseOutcome;
-pub fn parse_systemverilog_2023(input: &amp;str) -&gt; NamedGrammarParseOutcome;
+// Parse only. The outcome is the typed one: its grammar and profile are resolved values.
+let parsed: GrammarParseOutcome = parse_systemverilog_2017("module m; endmodule\n");
+assert_eq!(parsed.status, ParseStatus::Success);
+assert_eq!(parsed.grammar.as_str(), "systemverilog");
+assert_eq!(parsed.profile.as_str(), "sv_2017");
+let parsed_2023: GrammarParseOutcome = parse_systemverilog_2023("module m; endmodule\n");
+assert_eq!(parsed_2023.profile.as_str(), "sv_2023");
 
-// Parse + AST dump (the version this book documents per-rule):
-pub fn parse_systemverilog_2017_ast_dump(
-    input: &amp;str,
-    options: &amp;AstDumpOptions,
-) -&gt; NamedGrammarAstDumpOutcome;
-pub fn parse_systemverilog_2023_ast_dump(
-    input: &amp;str,
-    options: &amp;AstDumpOptions,
-) -&gt; NamedGrammarAstDumpOutcome;
+// Parse and dump the tree.
+let options = AstDumpOptions::default();
+let dumped: GrammarAstDumpOutcome = parse_systemverilog_2017_ast_dump("module m; endmodule\n", &amp;options);
+assert!(dumped.ast_dump.is_some());
+let dumped_2023: GrammarAstDumpOutcome = parse_systemverilog_2023_ast_dump("module m; endmodule\n", &amp;options);
+assert_eq!(dumped_2023.status, ParseStatus::Success);
 <span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
 <h2 id="generic-entry-points"><a class="header" href="#generic-entry-points">Generic entry points</a></h2>
-<p>For tools that select the grammar family at runtime. <code>GrammarFamily</code> and <code>GrammarProfile</code> are
-RESOLVED values since <code>2.0.0</code>: <code>GrammarFamily::from_str("systemverilog")?</code> and
-<code>family.profile("sv_2017")?</code> (every spelling comes from the grammar’s own <code>@profiles</code> /
-<code>@profile_alias</code>); the <code>1.x</code> enum variants are gone.</p>
+<p>For tools that select the grammar family at run time. <code>GrammarFamily</code> and <code>GrammarProfile</code> are resolved values since
+<code>2.0.0</code>: every spelling comes from the grammar’s own <code>@profiles</code> and <code>@profile_alias</code> declarations.</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: generic -->
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use pgen::embedding_api::{parse_grammar_profile, GrammarFamily, ParseStatus};
+use std::str::FromStr;
+
+let family = GrammarFamily::from_str("systemverilog").expect("the build holds this parser");
+let profile = family.profile("sv_2017").expect("a profile or an alias the grammar declares");
+let outcome = parse_grammar_profile(family, profile, "module m; endmodule\n");
+assert_eq!(outcome.status, ParseStatus::Success);
+
+// A spelling the grammar does not declare is a diagnostic.
+let refused = family.profile("sv_1999").expect_err("no such profile");
+assert_eq!(refused.code, "E_UNSUPPORTED_PROFILE");
+<span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>The signatures, copied from <code>rust/src/embedding_api.rs</code>:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api parse_grammar_profile parse_grammar_profile_with_limits parse_grammar_profile_result parse_grammar_profile_ast_dump parse_grammar_profile_ast_dump_with_limits -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>pub fn parse_grammar_profile(
     grammar: GrammarFamily,
     profile: GrammarProfile,
     input: &amp;str,
+) -&gt; GrammarParseOutcome;
+
+pub fn parse_grammar_profile_with_limits(
+    grammar: GrammarFamily,
+    profile: GrammarProfile,
+    input: &amp;str,
+    limits: &amp;ParseLimits,
 ) -&gt; GrammarParseOutcome;
 
 pub fn parse_grammar_profile_result(
@@ -230,14 +261,26 @@ pub fn parse_grammar_profile_ast_dump(
     input: &amp;str,
     options: &amp;AstDumpOptions,
 ) -&gt; GrammarAstDumpOutcome;
+
+pub fn parse_grammar_profile_ast_dump_with_limits(
+    grammar: GrammarFamily,
+    profile: GrammarProfile,
+    input: &amp;str,
+    limits: &amp;ParseLimits,
+    options: &amp;AstDumpOptions,
+) -&gt; GrammarAstDumpOutcome;
 <span class="boring">}</span></code></pre>
+<!-- END DERIVED svpp_contract_reference.py -->
 <h2 id="string-name-overloads"><a class="header" href="#string-name-overloads">String-name overloads</a></h2>
-<p>For embedders that select grammar / profile by string name (e.g. plugin systems, cross-language bindings):</p>
+<p>For embedders that select the grammar and the profile by name (plugin systems, bindings from another language). The
+grammar is <code>"systemverilog"</code>; the profile is <code>"sv_2017"</code>, <code>"sv_2023"</code>, <code>"verilog_2005"</code>, the opt-in <code>"sv_2023_tolerant"</code>
+(since <code>1.0.249</code>), or an alias the grammar declares.</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api parse_grammar_profile_named parse_grammar_profile_named_with_limits parse_grammar_profile_ast_dump_named parse_grammar_profile_ast_dump_named_with_limits -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>pub fn parse_grammar_profile_named(
-    grammar: &amp;str,        // "systemverilog"
-    profile: &amp;str,        // "sv_2017" | "sv_2023" | "verilog_2005" | "sv_2023_tolerant" (opt-in, since 1.0.249)
+    grammar: &amp;str,
+    profile: &amp;str,
     input: &amp;str,
 ) -&gt; NamedGrammarParseOutcome;
 
@@ -247,31 +290,61 @@ pub fn parse_grammar_profile_named_with_limits(
     input: &amp;str,
     limits: &amp;ParseLimits,
 ) -&gt; NamedGrammarParseOutcome;
+
+pub fn parse_grammar_profile_ast_dump_named(
+    grammar: &amp;str,
+    profile: &amp;str,
+    input: &amp;str,
+    options: &amp;AstDumpOptions,
+) -&gt; NamedGrammarAstDumpOutcome;
+
+pub fn parse_grammar_profile_ast_dump_named_with_limits(
+    grammar: &amp;str,
+    profile: &amp;str,
+    input: &amp;str,
+    limits: &amp;ParseLimits,
+    options: &amp;AstDumpOptions,
+) -&gt; NamedGrammarAstDumpOutcome;
 <span class="boring">}</span></code></pre>
-<h2 id="astdumpoptions"><a class="header" href="#astdumpoptions">AstDumpOptions</a></h2>
+<!-- END DERIVED svpp_contract_reference.py -->
+<h2 id="options-limits-and-outcomes"><a class="header" href="#options-limits-and-outcomes">Options, limits and outcomes</a></h2>
+<!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api AstDumpOptions ParseLimits EMBEDDING_API_DEFAULT_MAX_INPUT_BYTES -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>pub struct AstDumpOptions {
-    pub pretty: bool,                 // pretty-print the JSON
-    pub max_ast_bytes: Option&lt;usize&gt;, // truncation cap (bytes); None = no cap
-}
-<span class="boring">}</span></code></pre>
-<h2 id="parselimits"><a class="header" href="#parselimits">ParseLimits</a></h2>
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
-</span>pub struct ParseLimits {
-    pub max_input_bytes: Option&lt;usize&gt;,  // input-size cap; None = no cap
-    // (other fields may be added in minor releases)
+    pub pretty: bool,
+    pub max_ast_bytes: Option&lt;usize&gt;,
 }
 
-impl Default for ParseLimits {
-    fn default() -&gt; Self;
+pub struct ParseLimits {
+    pub max_input_bytes: usize,
 }
+
+pub const EMBEDDING_API_DEFAULT_MAX_INPUT_BYTES: usize = 1_048_576; // 1 MiB
 <span class="boring">}</span></code></pre>
-<h2 id="outcome-types"><a class="header" href="#outcome-types">Outcome types</a></h2>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p><code>AstDumpOptions::default()</code> is compact JSON with no cap. <code>ParseLimits::default()</code> holds the constant above.</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api GrammarParseOutcome GrammarAstDumpOutcome NamedGrammarParseOutcome NamedGrammarAstDumpOutcome ParseStatus ParseDiagnostic ParseDiagnosticLocation AstDumpPayload -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>pub struct NamedGrammarParseOutcome {
+</span>pub struct GrammarParseOutcome {
+    pub api_version: String,
+    pub grammar: GrammarFamily,
+    pub profile: GrammarProfile,
+    pub status: ParseStatus,
+    pub diagnostic: Option&lt;ParseDiagnostic&gt;,
+}
+
+pub struct GrammarAstDumpOutcome {
+    pub api_version: String,
+    pub grammar: GrammarFamily,
+    pub profile: GrammarProfile,
+    pub status: ParseStatus,
+    pub diagnostic: Option&lt;ParseDiagnostic&gt;,
+    pub ast_dump: Option&lt;AstDumpPayload&gt;,
+}
+
+pub struct NamedGrammarParseOutcome {
     pub api_version: String,
     pub grammar: String,
     pub profile: String,
@@ -288,45 +361,75 @@ pub struct NamedGrammarAstDumpOutcome {
     pub ast_dump: Option&lt;AstDumpPayload&gt;,
 }
 
-pub enum ParseStatus { Success, Failure }
+pub enum ParseStatus {
+    Success,
+    Failure,
+}
 
 pub struct ParseDiagnostic {
-    pub code: String,        // e.g. "E_PARSE_FAILURE"
+    pub code: String,
     pub message: String,
-    // (other fields)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub location: Option&lt;ParseDiagnosticLocation&gt;,
+}
+
+pub struct ParseDiagnosticLocation {
+    pub byte_offset: usize,
+    pub line: usize,
+    pub column: usize,
+}
+
+pub struct AstDumpPayload {
+    pub dump_json: String,
+    pub truncated: bool,
+    pub full_bytes: usize,
+    pub emitted_bytes: usize,
 }
 <span class="boring">}</span></code></pre>
-<h2 id="stable-diagnostics"><a class="header" href="#stable-diagnostics">Stable diagnostics</a></h2>
-<p>These diagnostic codes are stable across patch / minor releases:</p>
-<ul>
-<li><code>E_BACKEND_UNAVAILABLE</code> — the generated parser backend is not present in this build.</li>
-<li><code>E_PARSE_FAILURE</code> — the input failed to parse.</li>
-<li><code>E_INPUT_TOO_LARGE</code> — the input exceeds the configured <code>max_input_bytes</code> limit.</li>
-<li><code>E_INVALID_LIMITS</code> — the supplied <code>ParseLimits</code> are not valid.</li>
-<li><code>E_INVALID_ARGUMENT</code> — the supplied grammar / profile / input is not valid.</li>
-<li><code>E_UNSUPPORTED_PROFILE</code> — the supplied profile is not supported by the selected grammar family.</li>
-</ul>
-<h2 id="backend-availability-check"><a class="header" href="#backend-availability-check">Backend availability check</a></h2>
+<!-- END DERIVED svpp_contract_reference.py -->
+<h2 id="stable-diagnostics-and-whether-the-build-holds-the-parser"><a class="header" href="#stable-diagnostics-and-whether-the-build-holds-the-parser">Stable diagnostics, and whether the build holds the parser</a></h2>
+<p><code>parser_embedding_api_contract()</code> returns what this build serves. An embedder checks it at start-up:</p>
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: availability -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>pub fn parser_embedding_api_contract() -&gt; ParserEmbeddingApiContract;
-
-pub struct ParserEmbeddingApiContract {
-    pub supports_systemverilog_generated_backend: bool,
-    // (other fields)
-}
+</span>let published = pgen::embedding_api::parser_embedding_api_contract();
+// The build holds this family's parser.
+assert_eq!(published.generated_backends.get("systemverilog"), Some(&amp;true));
+// The diagnostic codes that stay stable across patch and minor releases.
+assert_eq!(
+    published.stable_diagnostic_codes,
+    [
+        "E_BACKEND_UNAVAILABLE",
+        "E_INPUT_TOO_LARGE",
+        "E_INVALID_ARGUMENT",
+        "E_INVALID_LIMITS",
+        "E_PARSE_FAILURE",
+        "E_UNSUPPORTED_PROFILE",
+    ]
+);
 <span class="boring">}</span></code></pre>
-<p>Embedders should check this at startup and refuse to operate (or fall back gracefully) if the SV backend is unavailable.</p>
+<!-- END DERIVED svpp_contract_reference.py -->
+<p>The six codes: <code>E_BACKEND_UNAVAILABLE</code> (the build does not hold the generated parser), <code>E_INPUT_TOO_LARGE</code> (the input
+exceeds <code>max_input_bytes</code>), <code>E_INVALID_ARGUMENT</code> (a grammar, profile or input that is not valid), <code>E_INVALID_LIMITS</code>,
+<code>E_PARSE_FAILURE</code> (the input did not parse) and <code>E_UNSUPPORTED_PROFILE</code> (a profile the family does not declare).</p>
+<p>The same value publishes the linked parser’s identity since <code>2.4.0</code>: <code>family_contracts["systemverilog"]</code> holds the
+contract version, the parser release and the AST-dump schema (<a href="walking-the-ast.html#schema-version-aware-walking">Walking the AST</a>
+compares the schema).</p>
+<blockquote>
+<p>Until 2026-11-11 this page gave the convenience entry points a return type they do not have
+(<code>NamedGrammarParseOutcome</code>; they return the typed <code>GrammarParseOutcome</code>), typed <code>ParseLimits::max_input_bytes</code> as
+<code>Option&lt;usize&gt;</code> (it is <code>usize</code>), and showed a field <code>supports_systemverilog_generated_backend</code> the API does not have.
+The blocks above are copied from the source or from a test the family’s tests run (<code>SV-CORPUS-GRAD.13c.2v.38</code>).</p>
+</blockquote>
 <h2 id="stack-robustness-embedding-api-131"><a class="header" href="#stack-robustness-embedding-api-131">Stack robustness (embedding API <code>1.3.1</code>)</a></h2>
-<p>Every SystemVerilog embedding parse runs its generated-parser work on a dedicated
-<strong>256 MiB-stack</strong> thread (one short-lived thread per call — concurrent host threads never
-serialize on a shared worker). This guarantees the engine’s 4096-frame recursion ceiling fires
-as a clean <code>E_PARSE_FAILURE</code> diagnostic before the OS guard page can abort the host process:
-measured pre-fix (<code>SV-CORPUS-GRAD.8c.3</code>, 2026-07-22), a ~400-deep parenthesized expression —
-≈4 KB of text — was enough to SIGABRT a release embedder at the default 8 MB main stack,
-because the ceiling needs ≈8 MB of real stack in release (≈70 MB in debug) to be reachable.
-A parser-worker panic likewise surfaces as <code>E_PARSE_FAILURE</code>, never a host abort. Host code
-needs no change; the guarantee holds on any caller thread, including small worker-pool stacks.</p>
+<p>Every SystemVerilog parse through the API runs on a dedicated thread, one short-lived thread per call, so concurrent host
+threads never wait on a shared worker. The thread’s stack is reserved from the host’s memory: the larger of 96 MiB and
+1/64 of physical memory (<code>rust/src/dedicated_parse_stack.rs</code>); <code>PGEN_PARSE_STACK_BYTES</code> names another size. With that
+room the engine’s 4096-frame recursion ceiling is reached as a clean <code>E_PARSE_FAILURE</code> before the OS guard page can abort
+the host process. Measured before the fix (<code>SV-CORPUS-GRAD.8c.3</code>, 2026-07-22): a parenthesized expression about 400 deep,
+4 KB of text, aborted a release embedder on the default 8 MB main stack. A panic in the parse thread also surfaces as
+<code>E_PARSE_FAILURE</code>. Host code needs no change, and the guarantee holds on any caller thread. (This section said “a 256 MiB
+stack” until 2026-11-11; the reservation has been derived from the host since <code>ENGINE-UNIVERSAL-SERVICES.87</code>.)</p>
 <h2 id="standard-library-bundle-embedding-api-210"><a class="header" href="#standard-library-bundle-embedding-api-210">Standard-library bundle (embedding API <code>2.1.0</code>)</a></h2>
 <p>Every SystemVerilog parse begins by preloading the IEEE 1800 §G.2 predefined classes (<code>process</code>,
 <code>semaphore</code>, <code>mailbox</code>) as <code>type_name</code> facts, so <code>mailbox m;</code> resolves without user code declaring

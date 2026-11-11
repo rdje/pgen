@@ -9,21 +9,21 @@ A minimal "compile this, walk that" recipe for embedding the PGEN SystemVerilog 
 ```bash
 git clone https://github.com/rdje/pgen.git
 cd pgen
-make -C rust SHELL=/opt/homebrew/bin/bash sv_stimuli_quality_gate
+make -C rust SHELL=/bin/bash regenerate_generated_parsers
 ```
 
-The gate produces the generated parser at `rust/target/sv_stimuli_quality_gate/work/systemverilog_parser.rs` and runs it against the stimuli corpus to verify behavior.
+This writes every family's parser into `generated/`, `generated/systemverilog_parser.rs` among them. It is
+the step the project's CI runs on a cold clone.
 
-## 2. Wire the generated parser into your downstream Cargo build
+## 2. Build with the generated parser
 
 ```bash
-# In your downstream project, before invoking cargo:
-export PGEN_SYSTEMVERILOG_PARSER_PATH=/absolute/path/to/pgen/rust/target/sv_stimuli_quality_gate/work/systemverilog_parser.rs
-
-cargo build --release --features generated_parsers,sv_2017
+cd rust && cargo build --release --features generated_parsers
 ```
 
-`rust/build.rs` discovers the parser via that environment variable. Both relative-to-`rust/` and absolute paths work; absolute paths are the safest.
+A build with that feature compiles in the parsers under `generated/`. The profile is an argument of the call, not a
+feature. `PGEN_SYSTEMVERILOG_PARSER_PATH` names another file for the build to compile in place of
+`generated/systemverilog_parser.rs` ([Build Recipe](build-recipe.md)).
 
 ## 3. Parse and walk
 
@@ -54,30 +54,29 @@ For typed AST output, use `parse_grammar_profile_ast_dump_named` instead. The AS
 
 ## 4. Write the AST walker
 
-See [Walking the AST](walking-the-ast.md) for the recommended walker pattern. The short version:
+See [Walking the AST](walking-the-ast.md) for a walker that reads each design unit's kind and name. The generic walk it starts from visits every typed shape:
 
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-generic -->
 ```rust
-use serde_json::Value as JsonValue;
-
-fn walk(node: &JsonValue) {
+/// Every `kind` in a tree: the generic walk. An object is a typed shape, an array is a list
+/// (or an untyped sequence), a string is text. An object's fields come sorted by name; an
+/// array keeps the order of the source.
+fn kinds(node: &serde_json::Value, out: &mut Vec<String>) {
     match node {
-        JsonValue::Object(obj) => {
-            // Typed-shape node; dispatch on `type` / `kind` fields.
-            // See per-rule chapters for the field set per rule.
-        }
-        JsonValue::Array(items) => {
-            // Sequence / un-typed shape; walk children.
-            for item in items {
-                walk(item);
+        serde_json::Value::Object(fields) => {
+            if let Some(kind) = fields.get("kind").and_then(|kind| kind.as_str()) {
+                out.push(kind.to_string());
+            }
+            for value in fields.values() {
+                kinds(value, out);
             }
         }
-        JsonValue::String(_) => {
-            // Terminal text — no children.
-        }
-        _ => {}
+        serde_json::Value::Array(items) => items.iter().for_each(|item| kinds(item, out)),
+        _ => {} // a string is text; a bool, a number or null is a value an annotation wrote
     }
 }
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 ## 5. Track the contract version
 

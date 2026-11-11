@@ -12,14 +12,21 @@ authoritative API contract is `rust/docs/EMBEDDING_API_CONTRACT.md`). It
 is a **canonical-JSON payload string plus truncation metadata** — it has
 **exactly four fields**:
 
+<!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api AstDumpPayload -->
 ```rust
 pub struct AstDumpPayload {
-    pub dump_json: String,    // canonical (key-sorted) JSON: the parser's node for the entry rule
-    pub truncated: bool,      // true if max_ast_bytes was exceeded
-    pub full_bytes: usize,    // byte length of the full encoded AST (pre-truncation)
-    pub emitted_bytes: usize, // byte length actually placed in dump_json
+    pub dump_json: String,
+    pub truncated: bool,
+    pub full_bytes: usize,
+    pub emitted_bytes: usize,
 }
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
+
+- `dump_json`: canonical (key-sorted) JSON, the parser's node for the entry rule.
+- `truncated`: true when `max_ast_bytes` was exceeded; `dump_json` then holds the truncation envelope and not the tree.
+- `full_bytes`: the byte length of the whole encoded tree, before any truncation.
+- `emitted_bytes`: the byte length placed in `dump_json`.
 
 `dump_json` is a **JSON string you must parse** (e.g.
 `serde_json::from_str`). What it parses to is the parser's node for the

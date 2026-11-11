@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-dd7ac420.js";
+            window.path_to_searchindex_js = "searchindex-18466913.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -185,18 +185,16 @@
 <h2 id="1-cold-clone-build"><a class="header" href="#1-cold-clone-build">1. Cold-clone build</a></h2>
 <pre><code class="language-bash">git clone https://github.com/rdje/pgen.git
 cd pgen
-# Regenerate the sv_preprocessor parser from the EBNF source:
-cd rust &amp;&amp; cargo build --release --features ebnf_dual_run --bin ast_pipeline
-./target/release/ast_pipeline ../grammars/systemverilog_preprocessor.ebnf \
-    --generate-parser --output ../generated/systemverilog_preprocessor_parser.rs
+make -C rust SHELL=/bin/bash regenerate_generated_parsers
 </code></pre>
-<p>The generated parser lands at <code>generated/systemverilog_preprocessor_parser.rs</code>.</p>
-<h2 id="2-wire-the-generated-parser-into-your-downstream-cargo-build"><a class="header" href="#2-wire-the-generated-parser-into-your-downstream-cargo-build">2. Wire the generated parser into your downstream Cargo build</a></h2>
-<pre><code class="language-bash">export PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_PATH=/absolute/path/to/pgen/generated/systemverilog_preprocessor_parser.rs
-
-cargo build --release --features generated_parsers
+<p>This writes every family’s parser into <code>generated/</code>, <code>generated/systemverilog_preprocessor_parser.rs</code> among them. It is
+the step the project’s CI runs on a cold clone.</p>
+<h2 id="2-build-with-the-generated-parser"><a class="header" href="#2-build-with-the-generated-parser">2. Build with the generated parser</a></h2>
+<pre><code class="language-bash">cd rust &amp;&amp; cargo build --release --features generated_parsers
 </code></pre>
-<p><code>rust/build.rs</code> discovers the parser via that environment variable. Absolute paths are safest.</p>
+<p>A build with that feature compiles in the parsers under <code>generated/</code>. The profile is an argument of the call, not a
+feature. <code>PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_PATH</code> names another file for the build to compile in place of
+<code>generated/systemverilog_preprocessor_parser.rs</code> (<a href="build-recipe.html">Build Recipe</a>).</p>
 <h2 id="3-parse-via-the-parser-registry"><a class="header" href="#3-parse-via-the-parser-registry">3. Parse via the parser registry</a></h2>
 <p>The sv_preprocessor family does not yet expose a per-grammar convenience entry point in <code>pgen::embedding_api</code>. The stable host surface during this release is the generic-by-grammar <code>parse_grammar_profile_named</code> path.</p>
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: quickstart-parse -->
