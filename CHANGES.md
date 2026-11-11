@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0492 (leaf SV-CORPUS-GRAD.13c.2v.37, first slice — the svpp book's example trees are replayed on the release probe by check H of SVPP-CONTRACT-REFERENCE; the Json Carrier page, which showed a tree the parser stopped building at 1.0.11, corrected; no grammar, parser or engine byte)
+
+- **What was wrong**: the Json Carrier page showed, as "the real captured output", a `define` without its `end` field, and said three item kinds carry no body. Both stopped being true at `1.0.11`.
+- **What a reader sees now**: that page shows the tree the shipped parser builds, and its statements about bodies, about conditions and about rule names are the present ones.
+- **What keeps it so**: every tree the five example pages show (15) must be in the release probe's dump of the page's own input. Where no release probe is built the check says NOT EVALUATED.
+- **Measured on the other four pages**: 13 of their 13 trees are what the parser builds.
+- **Still open in the leaf**: a test for the book's Rust calls, and the API pages read against the API.
+- **Status**: a book page and an operations script; focused checks passing. No family's `claimed_status` changed.
+
 ## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0491 (leaf SV-CORPUS-GRAD.13c.2v.36 DONE — the svpp book's hand-quoted grammar rules are derived blocks held by SVPP-CONTRACT-REFERENCE, six statements of its rules and envelope pages corrected, and the profile spelling its quickstart showed, which the API refuses, corrected; no grammar, parser or engine byte; .13c.2v.37 opened)
 
 - **What a reader of the svpp book sees now**: every grammar rule on its rules, envelope and example pages is copied from the grammar by a script (fourteen blocks, 62 rules). Fourteen had drifted and one named a rule that no longer exists.

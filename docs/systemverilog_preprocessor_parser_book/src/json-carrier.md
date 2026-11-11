@@ -24,17 +24,17 @@ When a rule in `grammars/systemverilog_preprocessor.ebnf` carries a return annot
    { "kind": "define", "body": { /* pp_define shape */ } }
    ```
 
-   Bodyless dispatch branches carry only the discriminator: `{ "kind": "celldefine" }`, `{ "kind": "blank_line" }`, the punctuation atoms `{ "kind": "lparen" }`, `{ "kind": "comma" }`, etc.
+   Since `1.0.11` (schema `8`) every dispatch branch carries a `body`: `` `celldefine `` reads `{ "kind": "celldefine", "body": { "comment": [[], []] } }`, and a punctuation fragment reads `{ "kind": "lparen", "body": [[" "], "("] }`, its layout and its text. (Through `1.0.10` these were bare, `{ "kind": "celldefine" }`, and this page showed them so until `1.0.16`.) A few leaf discriminators are bare by nature: `{ "kind": "ifdef" }`, `{ "kind": "pull0" }`.
 
 3. **Named-field object.** Single-sequence rules emit a flat object of named fields. For example, `pp_define` (real captured shape — see the worked example below):
 
    ```json
-   { "name": [ [ " " ], "FOO" ], "formals": [], "body": { "fragments": [ /* ... */ ] } }
+   { "name": [ [ " " ], "FOO" ], "formals": [], "body": { "fragments": [ /* ... */ ] }, "end": "\n" }
    ```
 
-   `name` is `$2` of the `pp_define` sequence, bound to the **un-annotated** `macro_name` → `identifier` rule, so it carries that rule's recursive envelope `[ <trivia-prefix>, "<text>" ]` rather than a bare string. The text is at index `[1]`.
+   `name` is `$2` of the `pp_define` sequence, the rule `macro_simple_name`, whose annotation `[$1, $3]` returns the two-element list `[ <layout>, "<text>" ]` rather than a bare string. The text is at index `[1]`. `end` is the string that ends the directive (since `1.0.11`).
 
-There is **no** `binop_chain`-style expression carrier (the grammar is directive/line-oriented, not expression-precedence-oriented). As of release `1.0.7` / schema `5` the 68-annotation surface is **65 `return_object` + 1 `return_array`** (`macro_formals`, since `1.0.3`) **+ 2 `return_scalar`** (`condition_text -> $text` since `1.0.5`; `macro_default_group_atom` since the `1.0.7` `SVPP-0004` fix, which also added the `macro_default_paren_group` `return_object`). Since `1.0.11` it is **101 `return_object` + 21 `return_scalar` + 3 `return_array`**, 125 annotations. Through `1.0.10`, from `1.0.9`, it was **95 `return_object` + 3 `return_array` + 14 `return_scalar`** — 112 annotations on 60 rules, listed rule by rule in the [Grammar Reference](grammar-reference.md).
+There is **no** `binop_chain`-style expression carrier (the grammar is directive/line-oriented, not expression-precedence-oriented). As of release `1.0.7` / schema `5` the 68-annotation surface is **65 `return_object` + 1 `return_array`** (`macro_formals`, since `1.0.3`) **+ 2 `return_scalar`** (`condition_text -> $text` since `1.0.5`; `macro_default_group_atom` since the `1.0.7` `SVPP-0004` fix, which also added the `macro_default_paren_group` `return_object`). At `1.0.11` it was **101 `return_object` + 21 `return_scalar` + 3 `return_array`**, 125 annotations. All of this is history: the present totals are on [Top-Level Rules](rules-top-level.md), where a gate holds them to the inventory. Through `1.0.10`, from `1.0.9`, it was **95 `return_object` + 3 `return_array` + 14 `return_scalar`** — 112 annotations on 60 rules, listed rule by rule in the [Grammar Reference](grammar-reference.md).
 
 ### Recursive-envelope shape (rules without annotations)
 
@@ -47,9 +47,9 @@ When a rule has no return annotation, the parser emits a JSON value derived mech
 - A **quantified rule** (`x*`, `x+`) produces a JSON array of the per-iteration shapes.
 - An **optional rule** (`x?`) produces the matched shape if matched, or `[]` if un-matched.
 
-In sv_preprocessor the recursive-envelope shape is what you reach when you descend below the typed surface: `identifier` / `macro_name` tokens, the `macro_default_text` runs, `unsigned_number`, `time_unit`, `macro_reference`, and the keyword/punctuation token rules. (As of release `1.0.5` / schema `4`, `condition_text` is **no longer** raw envelope — it gained a `-> $text` annotation, so a `condition_atom` "text" atom's `body` is a flat matched-text string; see [No expression cascade](#no-expression-cascade) below.) The `body` field of any `{kind, body}` dispatch object is whatever shape the matched sub-rule produces — typed if that sub-rule is itself annotated, envelope otherwise.
+In sv_preprocessor the recursive-envelope shape is what you reach when you descend below the typed surface: `identifier` tokens, the `macro_default_text` runs, `p_unsigned_number`, `p_time_unit`, and the keyword/punctuation token rules. below.) The `body` field of any `{kind, body}` dispatch object is whatever shape the matched sub-rule produces — typed if that sub-rule is itself annotated, envelope otherwise.
 
-> **Rule of thumb — un-annotated leaves are envelopes, not bare strings.** A field bound to an un-annotated rule (most importantly every identifier-valued field: `name`, `macro`, and the `macro_body_fragment` `"text"` atom's `body`, the list `[layout, text]`) surfaces as that rule's **recursive envelope**, not a bare JSON string. (The exception as of schema `4`: a `condition_atom` `"text"` atom's `body` is now a flat **string** because `condition_text` is `$text`-annotated — see [No expression cascade](#no-expression-cascade).) The text is nested inside the envelope, reached by walking to the terminal. Do not assume `obj["name"]` is a string — the worked example below shows the real captured shape, where `name` is `[ [ " " ], "FOO" ]` (the trivia prefix at `[0]`, the identifier text `"FOO"` at `[1]`), not the string `"FOO"`.
+> **Rule of thumb — un-annotated leaves are envelopes, not bare strings.** A field bound to an un-annotated rule (most importantly every identifier-valued field: `name`, `macro`, and the `macro_body_fragment` `"text"` atom's `body`, the list `[layout, text]`) surfaces as that rule's **recursive envelope**, not a bare JSON string..) The text is nested inside the envelope, reached by walking to the terminal. Do not assume `obj["name"]` is a string — the worked example below shows the real captured shape, where `name` is `[ [ " " ], "FOO" ]` (the trivia prefix at `[0]`, the identifier text `"FOO"` at `[1]`), not the string `"FOO"`.
 
 ## Object / array / string / scalar mapping
 
@@ -97,7 +97,8 @@ Input:
           "fragments": [
             { "kind": "text", "body": [ [ " " ], "1" ] }
           ]
-        }
+        },
+        "end": "\n"
       }
     }
   ]
@@ -109,8 +110,8 @@ Carrier walk:
 - The root is the **typed root object** `{ "type": "systemverilog_preprocessor_file", "items": [ … ] }`.
 - `items` is a **recursive-envelope array** (the `pp_item*` iteration) with one element.
 - That element is a **`kind`-tagged dispatch object** `{ "kind": "define", "body": { … } }` — the `pp_item` `"define"` branch.
-- The outer `body` is the **named-field object** for `pp_define`: `{ "name": …, "formals": …, "body": … }`.
-- `name` is **not** the bare string `"FOO"`. It is the recursive envelope of the un-annotated `macro_name` → `identifier` rule: `[ [ " " ], "FOO" ]`. The leading `[ " " ]` is the inline-trivia prefix (the space after `` `define``); the identifier text `"FOO"` is at index `[1]`. A robust consumer walks to the terminal string rather than indexing a fixed depth (see [Walking the AST](walking-the-ast.md#identifier-and-text-extraction)).
+- The outer `body` is the **named-field object** for `pp_define`: `{ "name": …, "formals": …, "body": …, "end": … }`. `end` is the string that ends the directive, here the newline (since `1.0.11`; this page showed the tree without it until `1.0.16`).
+- `name` is **not** the bare string `"FOO"`. It is the two-element list the rule `macro_simple_name` returns: `[ [ " " ], "FOO" ]`. The leading `[ " " ]` is the inline-trivia prefix (the space after `` `define``); the identifier text `"FOO"` is at index `[1]`. A robust consumer walks to the terminal string rather than indexing a fixed depth (see [Walking the AST](walking-the-ast.md#identifier-and-text-extraction)).
 - `formals` is an **empty array** (`[]`) because the optional `macro_formals?` was absent — the absent-optional convention.
 - The inner `body` (the `pp_define` `body` field) is the typed `macro_body` object `{ "fragments": [ … ] }`.
 - `fragments` is a **recursive-envelope array** (the `macro_body_fragment+` iteration) with one element: `{ "kind": "text", "body": [ [ " " ], "1" ] }` — the `macro_body_fragment` `"text"` branch. Its `body` is the list `[ [ " " ], "1" ]`, the layout before the fragment and then its text; the replacement text `"1"` is at index `[1]`.
@@ -119,9 +120,11 @@ The per-rule field names come straight from the live inventory's `normalized_tex
 
 ## No expression cascade
 
-A consumer coming from the VHDL or rtl_frontend books should note: there is **no `binop_chain` carrier** here. The `` `elsif`` condition (`condition_expr`) is a flat `{atoms: [...]}` list of `condition_atom` objects — the `||` / `&&` / `!` / `?` / `:` tokens are individual untyped `{kind: "logical_or"}` / `{kind: "logical_and"}` / `{kind: "bang"}` / `{kind: "question"}` / `{kind: "colon"}` atoms in source order, not a parsed precedence tree. Any boolean evaluation of a conditional is the consumer's responsibility. The same flat-list shape backs `macro_default_value.atoms` and `macro_body.fragments`.
+A consumer coming from the VHDL or rtl_frontend books should note: there is **no `binop_chain` carrier** here. A macro's default value (`atoms`) and a macro body (`fragments`) are flat lists in source order; since `1.0.11` a default may nest groups (`paren_group`, `square_group`, `curly_group`).
 
-As of release `1.0.5` / schema `4`, a `condition_atom` **text** atom carries its run as a flat string: `{kind: "text", body: " abc"}` (the whole matched `condition_text` span, including any leading trivia), because `condition_text` is now `$text`-annotated. At schema `3` and earlier `body` was the raw `inline_trivia`+content envelope (e.g. `[[" "], "abc"]`) — a consumer that walked that envelope must now read `body` as a string. This applies only to the `condition_atom` text atom; the `macro_body_fragment` / `macro_default_atom` text atoms still carry the raw `macro_body_text` / `macro_default_text` envelope (those line-context rules are deliberately left un-annotated — see [Schema Versioning](schema-versioning.md#future-major-version)).
+One construct is a parsed tree: the IEEE 1800-2023 condition `` `ifdef ( … ) ``, whose `expression` is built of `{kind: "binary", operator, left, right}`, `{kind: "not", operand}` and `{kind: "group", expression}` nodes ([Top-Level Rules](rules-top-level.md#family-the-1800-2023-condition-expression-sv_2023--sv_2023_tolerant)). This parser evaluates no condition; that is the expansion stage's work.
+
+Through schema `6` an `` `elsif `` condition was `condition_expr`, a flat list of `condition_atom` objects. Release `1.0.9` (schema `7`) removed both rules, and this section described them until `1.0.16`.
 
 ## Determinism
 
@@ -136,14 +139,14 @@ Re-running the parse on the same input produces an identical JSON value. This is
 
 ## Un-annotated-on-purpose rules
 
-Some rules remain un-annotated by design — terminal/regex leaves (`identifier`, `macro_name`, `bt_identifier`/`macro_reference`, `unsigned_number`, `quoted_string`, `angle_path`, `time_unit`, the keyword and punctuation tokens) and the line-oriented literal-text runs (`macro_default_text`, `non_directive_text`, `directive_tail`, `directive_comment_tail`). Their text is reachable through the recursive-envelope walk from the nearest typed parent (e.g. `include_path.kind == "quoted"` → `text` is the matched quoted-string envelope; `macro_body_fragment.kind == "text"` → `body` is the list `[layout, text]`). (`condition_text` was in this list at schema `3`; as of schema `4` it is `$text`-annotated and so its `condition_atom` text-atom `body` is a flat string, not an envelope — see [No expression cascade](#no-expression-cascade).)
+Some rules remain un-annotated by design — terminal/regex leaves (`identifier`, `p_identifier`, `bt_identifier`, `p_unsigned_number`, `quoted_string`, `angle_path`, `p_time_unit`, the keyword and punctuation tokens) and the line-oriented literal-text runs (`macro_default_text`, `non_directive_text`, `directive_comment_tail`). Their text is reachable through the recursive-envelope walk from the nearest typed parent (e.g. `include_path.kind == "quoted"` → `text` is the matched quoted-string envelope; `macro_body_fragment.kind == "text"` → `body` is the list `[layout, text]`).
 
 ## How to read the annotation text
 
 The `normalized_text` field of each inventory entry is the EBNF `-> ...` clause:
 
 - `$N` — positional reference to the Nth body element (1-indexed).
-- `{field: value, ...}` — typed object literal (`annotation_type: "return_object"`; the sv_preprocessor surface uses this for **all 64** annotations).
+- `{field: value, ...}` — typed object literal (`annotation_type: "return_object"`, the form of most of this grammar's annotations).
 - `[v1, v2, ...]` — array literal.
 - `"text"` — string literal.
 

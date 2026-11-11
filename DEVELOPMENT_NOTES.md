@@ -1,5 +1,11 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-11 — `SV-CORPUS-GRAD.13c.2v.37`, first slice (`PGEN-SV-CORPUS-GRAD-0492`): "the real captured output" has a date
+
+- **Measure the population before building the gate.** Fifteen trees on five pages; a forty-line throwaway script found the one stale tree and showed the other fourteen were right, so the gate could be a containment check with no markers on the pages.
+- **Containment, not equality.** A page shows a part of a tree as often as a whole one. "This value occurs in the dump of this page's input" holds both, and fails on the first field the parser adds.
+- **I repeated a sentence about a gate without opening the gate.** "The book gate replays the examples" stood in a leaf and then in the contract. The script is 77 lines.
+
 ## 2026-11-11 — `SV-CORPUS-GRAD.13c.2v.36` (`PGEN-SV-CORPUS-GRAD-0491`): the page a new consumer copies is the page nobody runs
 
 - **A gate that prints OK names what it read.** `svpp-contract-reference: OK` was true of the contract while the book next to it held fourteen drifted quotes. Its verdict line now counts the blocks of both, and its header says which page it does not read and who does.
