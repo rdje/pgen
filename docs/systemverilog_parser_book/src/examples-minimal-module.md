@@ -72,15 +72,19 @@ let outcome = parse_grammar_profile_ast_dump_named(
     &AstDumpOptions { pretty: true, max_ast_bytes: None },
 );
 
-// AST-dump schema version you integrated against, pinned from the
-// contract (NOT a field of AstDumpPayload):
+// The AST-dump schema version this code was written for (the contract's
+// Schema Versioning table). It is not a field of AstDumpPayload: the
+// library publishes the one its parser writes, compared below.
 const SV_AST_SCHEMA_VERSION: u32 = 34;
 
 match outcome.status {
     ParseStatus::Success => {
         let ast_dump = outcome.ast_dump.expect("Success outcome carries AST dump");
         assert!(!ast_dump.truncated, "dump_json would hold the truncation envelope");
-        let _ = SV_AST_SCHEMA_VERSION; // re-check vs the contract on PGEN bumps
+        // Refuse a library whose parser writes another schema (embedding API 2.4.0).
+        let published = pgen::embedding_api::parser_embedding_api_contract();
+        let identity = &published.family_contracts["systemverilog"];
+        assert_eq!(identity.ast_dump_schema_version, SV_AST_SCHEMA_VERSION);
 
         // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes.
         // dump_json is the parser's node for the entry rule,

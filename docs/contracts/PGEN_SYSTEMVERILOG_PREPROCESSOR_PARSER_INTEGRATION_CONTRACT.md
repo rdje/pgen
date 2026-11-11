@@ -1158,6 +1158,7 @@ those of [Contract Identity](#contract-identity). Where this prose and the inven
 
   The four profiles are resolved within the family since API `2.2.0`. The family's tests make these calls as this family's book shows them (`rust/src/families/systemverilog/svpp_book_calls.rs`).
 - **No convenience entry points.** The family has no `parse_systemverilog_preprocessor_*` function of its own. The generic entry points are the surface.
+- **The identity of the linked parser, since API `2.4.0`** (`SV-CORPUS-GRAD.13c.2v.39`): `parser_embedding_api_contract().family_contracts["systemverilog_preprocessor"]` holds this document's contract version, parser release and AST-dump schema. A consumer keeps the schema its walker was written for as a constant and compares the two at start-up; the book's examples do (`docs/systemverilog_preprocessor_parser_book/src/walking-the-ast.md`). `generated_backends["systemverilog_preprocessor"]` says whether the build holds the parser.
 - **The preprocessed text** (clause 22 applied) rather than the directive AST: the preprocessing SERVICE, contracted in the companion `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md` (`1.0`, 2026-10-20) — reached in-process through the typed API (`pgen::families::systemverilog::preprocessing_service::{preprocess, preprocess_str}`, over a `FileProvider`: the disk or the consumer's memory) or the neutral socket `pgen::preprocessing_stage::stage_for("systemverilog")`, and as a tool through `ast_pipeline INPUT --preprocess systemverilog` or `parseability_probe … --preprocess --emit-preprocessed OUT [--emit-source-map MAP]`; the book chapter is `docs/systemverilog_preprocessor_parser_book/src/preprocessing-service.md`.
 - **The gates** this document lists under [Validation / Release Gates](#validation--release-gates).
 - **Internal, and held by no contract:** the generated parser's module (`pgen::generated_parsers::systemverilog_preprocessor`) and the stage's own module (`rust/src/families/systemverilog/preprocessor.rs`), apart from the names the preprocessing-service contract lists.
@@ -1168,10 +1169,6 @@ those of [Contract Identity](#contract-identity). Where this prose and the inven
 > tests parse through it. The embedding API contract is the higher-precedence document for the host API
 > ([Companion Documentation](#companion-documentation--sv_preprocessor-parser-integration-mdbook)), so its statement
 > stands and this section says the same.
->
-> **Not yet published through the API:** this family's contract identity. `parser_embedding_api_contract().family_contracts`
-> holds the regex family's entry only, so a consumer pins this family's release and schema from this document. Leaf
-> `SV-CORPUS-GRAD.13c.2v.39` owns publishing it.
 
 ## Build / Availability Requirements
 - The generated backend is required: build with `--features generated_parsers`, with `generated/systemverilog_preprocessor_parser.rs` present. `make -C rust SHELL=/bin/bash regenerate_generated_parsers` writes it with the other families' parsers (the family is in that target's list), and `make -C rust SHELL=/bin/bash focus_systemverilog_preprocessor` writes this one alone. `generated/` is not tracked.

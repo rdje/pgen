@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-97836981.js";
+            window.path_to_searchindex_js = "searchindex-dd7ac420.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -239,7 +239,7 @@
 </table>
 </div>
 <blockquote>
-<p>Note on the version columns: the contract’s “Schema version” column uses the integer <code>6</code> / <code>5</code> / <code>4</code> / <code>3</code> / <code>2</code> rows plus the <code>1.0.0</code> / <code>0.1.0</code> milestone labels above; the AST-dump schema version consumers pin against is the integer <strong><code>4</code></strong>. That integer is <strong>not</strong> a runtime field of <code>AstDumpPayload</code> (the real struct is <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code>) — you pin it from this contract/book at integration time, not by reading the payload (see <a href="walking-the-ast.html">Walking the AST</a>); use the contract’s milestone labels when reading the changelog.</p>
+<p>Note on the version columns: the contract’s “Schema version” column uses the integer <code>6</code> / <code>5</code> / <code>4</code> / <code>3</code> / <code>2</code> rows plus the <code>1.0.0</code> / <code>0.1.0</code> milestone labels above; the AST-dump schema version consumers pin against is the integer of the newest row (the <em>currently</em> line at the top of this page). That integer is <strong>not</strong> a field of <code>AstDumpPayload</code> (the struct is <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code>). You pin it from the contract at integration time, and since embedding API <code>2.4.0</code> you compare it at run time with the one the library publishes (see <a href="walking-the-ast.html">Walking the AST</a>). This note read “the integer <code>4</code>” until 2026-11-11; it had not been updated since schema <code>4</code>.</p>
 </blockquote>
 <h2 id="how-to-pin-to-a-known-shape"><a class="header" href="#how-to-pin-to-a-known-shape">How to pin to a known shape</a></h2>
 <ol>
@@ -247,11 +247,11 @@
 <p><strong>Record the parser-release version</strong> your downstream code was written against. The current one is recorded in <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity”.</p>
 </li>
 <li>
-<p><strong>Pin the AST-dump schema version you built against</strong> — currently <code>8</code>, from <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity”. This is a <em>compile-time constant in your consumer</em>, <strong>not</strong> a field of <code>AstDumpPayload</code> (that struct exposes only <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code>). Check <code>truncated</code>, parse <code>dump_json</code>, then walk against the schema you pinned; re-validate the pin against the contract whenever you bump PGEN:</p>
+<p><strong>Pin the AST-dump schema version you built against</strong> — currently <code>8</code>, from <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity”. This is a <em>compile-time constant in your consumer</em>, <strong>not</strong> a field of <code>AstDumpPayload</code> (that struct exposes only <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code>). Since embedding API <code>2.4.0</code> the library publishes the schema its parser writes: <code>parser_embedding_api_contract().family_contracts["systemverilog_preprocessor"].ast_dump_schema_version</code>. Compare your constant with it, check <code>truncated</code>, parse <code>dump_json</code>, then walk:</p>
 <p>The pattern, compiled and run, is the last section of <a href="walking-the-ast.html#schema-version-aware-walking">Walking the AST</a>: the constant, the <code>truncated</code> check, and the tree read from <code>content.Json</code> of the parsed <code>dump_json</code>.</p>
 </li>
 <li>
-<p><strong>Vendor or pin the generated parser.</strong> The sv_preprocessor parser is on-demand-only (see <a href="build-recipe.html">Build Recipe</a>); vendor <code>generated/systemverilog_preprocessor_parser.rs</code> against the recorded parser-release version, or build it in CI from the pinned <code>grammars/systemverilog_preprocessor.ebnf</code>.</p>
+<p><strong>Build the parser from the pinned grammar.</strong> <code>generated/systemverilog_preprocessor_parser.rs</code> is not tracked: <code>make -C rust SHELL=/bin/bash regenerate_generated_parsers</code> writes it from <code>grammars/systemverilog_preprocessor.ebnf</code> with the other families’ parsers (see <a href="build-recipe.html">Build Recipe</a>). The release the linked parser carries is <code>family_contracts["systemverilog_preprocessor"].parser_release_version</code>.</p>
 </li>
 <li>
 <p><strong>When you bump PGEN</strong>, scan the <a href="changelog-index.html">Changelog Index</a> for shape-change rows that affect the directives you consume, and re-run your walker’s test corpus.</p>

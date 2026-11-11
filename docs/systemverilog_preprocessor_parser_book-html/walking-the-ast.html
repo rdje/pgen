@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-97836981.js";
+            window.path_to_searchindex_js = "searchindex-dd7ac420.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -423,7 +423,7 @@ fn join_text(node: &amp;serde_json::Value, out: &amp;mut String) {
 <li><strong>For pure AST drop</strong>, use a non-recursive drop — <code>serde_json::Value</code>’s default <code>Drop</code> is recursive and can blow the stack on deeply-nested values. PGEN’s test path uses a large-stack worker to avoid this; downstream consumers should consider similar patterns.</li>
 </ol>
 <h2 id="schema-version-aware-walking"><a class="header" href="#schema-version-aware-walking">Schema-version-aware walking</a></h2>
-<p><code>AstDumpPayload</code> has <strong>no</strong> <code>schema_version</code> (or <code>root</code>) field: the struct is <code>dump_json</code> / <code>truncated</code> / <code>full_bytes</code> / <code>emitted_bytes</code>. The schema version cannot be read from the payload. You <strong>pin</strong> it from <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code>, section <em>Contract Identity</em>, as a constant in your consumer, and you read the contract’s <em>Schema Versioning</em> table again whenever you bump PGEN. This book’s examples pin it as <code>SVPP_AST_SCHEMA_VERSION</code>, and a gate holds that constant to the contract.</p>
+<p><code>AstDumpPayload</code> has <strong>no</strong> <code>schema_version</code> (or <code>root</code>) field: the struct is <code>dump_json</code> / <code>truncated</code> / <code>full_bytes</code> / <code>emitted_bytes</code>. The schema version cannot be read from the payload. You <strong>pin</strong> it from <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code>, section <em>Contract Identity</em>, as a constant in your consumer. Since embedding API <code>2.4.0</code> the library says which schema its parser writes, <code>parser_embedding_api_contract().family_contracts["systemverilog_preprocessor"].ast_dump_schema_version</code>, so compare the two before you walk: a mismatch means the walker was written for another tree, and the contract’s <em>Schema Versioning</em> table says what changed. This book’s examples pin the constant as <code>SVPP_AST_SCHEMA_VERSION</code> and make that comparison (<a href="examples-single-define.html">Single <code>define</code></a>); a gate holds the constant to the contract.</p>
 <p>Putting the pieces together, on a source that holds one line of every kind:</p>
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-entry -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]

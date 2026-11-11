@@ -50,15 +50,19 @@ fn the_minimal_module_example_reads_the_tree_it_shows() {
         &AstDumpOptions { pretty: true, max_ast_bytes: None },
     );
 
-    // AST-dump schema version you integrated against, pinned from the
-    // contract (NOT a field of AstDumpPayload):
+    // The AST-dump schema version this code was written for (the contract's
+    // Schema Versioning table). It is not a field of AstDumpPayload: the
+    // library publishes the one its parser writes, compared below.
     const SV_AST_SCHEMA_VERSION: u32 = 34;
 
     match outcome.status {
         ParseStatus::Success => {
             let ast_dump = outcome.ast_dump.expect("Success outcome carries AST dump");
             assert!(!ast_dump.truncated, "dump_json would hold the truncation envelope");
-            let _ = SV_AST_SCHEMA_VERSION; // re-check vs the contract on PGEN bumps
+            // Refuse a library whose parser writes another schema (embedding API 2.4.0).
+            let published = pgen::embedding_api::parser_embedding_api_contract();
+            let identity = &published.family_contracts["systemverilog"];
+            assert_eq!(identity.ast_dump_schema_version, SV_AST_SCHEMA_VERSION);
 
             // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes.
             // dump_json is the parser's node for the entry rule,
@@ -91,8 +95,19 @@ fn the_schema_pin_pattern_reads_the_tree() {
 
     fn read(outcome: NamedGrammarAstDumpOutcome) -> Result<(), Box<dyn std::error::Error>> {
         // BOOK-SNIPPET-BEGIN schema-pin
-        // The AST-dump schema version you integrated against (from the contract):
+        // The AST-dump schema version this walker was written for (from the contract):
         const SV_AST_SCHEMA_VERSION: u32 = 34;
+
+        // The linked library publishes the schema its parser writes (embedding API
+        // 2.4.0). A walker written for another schema must not run.
+        let published = pgen::embedding_api::parser_embedding_api_contract();
+        let written = published.family_contracts["systemverilog"].ast_dump_schema_version;
+        if written != SV_AST_SCHEMA_VERSION {
+            return Err(format!(
+                "this walker reads systemverilog AST schema {SV_AST_SCHEMA_VERSION}; the library writes {written}"
+            )
+            .into());
+        }
 
         let payload = outcome.ast_dump.expect("Success carries an AstDumpPayload");
         if payload.truncated {
@@ -103,13 +118,9 @@ fn the_schema_pin_pattern_reads_the_tree() {
         let node: serde_json::Value = serde_json::from_str(&payload.dump_json)?;
         let root = &node["content"]["Json"];
 
-        // SV_AST_SCHEMA_VERSION says which tree your walker was written for.
-        // When you bump PGEN, read the contract's Schema Versioning table; if the
-        // schema version moved, update the constant and the walker together.
-        match SV_AST_SCHEMA_VERSION {
-            34 => walk(root),
-            other => eprintln!("no walker compiled for systemverilog AST schema version {other}"),
-        }
+        // When the check above refuses, read the contract's Schema Versioning table,
+        // then update the walker and the constant together.
+        walk(root);
         // BOOK-SNIPPET-END schema-pin
         Ok(())
     }

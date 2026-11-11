@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-31cf5c85.js";
+            window.path_to_searchindex_js = "searchindex-1b8e48a7.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-46dce2de.js"></script>
@@ -265,12 +265,23 @@ fn walk(node: &amp;JsonValue) {
 <li><strong>For pure AST drop</strong> (releasing all the JSON values once parsing is done), use a non-recursive drop — <code>serde_json::Value</code>’s default <code>Drop</code> is recursive and can blow the stack on deeply-nested values. PGEN’s test path uses <code>run_with_regex_worker_stack</code> (a 64MB-stack worker) to avoid this; downstream consumers should consider similar patterns.</li>
 </ol>
 <h2 id="schema-version-aware-walking"><a class="header" href="#schema-version-aware-walking">Schema-version-aware walking</a></h2>
-<p><code>AstDumpPayload</code> has <strong>no</strong> <code>schema_version</code> (or <code>root</code>) field — the real struct is <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code>. The AST-dump schema version is not discoverable at runtime from the payload; you <strong>pin</strong> it from <code>docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity” as a constant in your consumer and re-validate that pin against the contract’s “Schema Versioning” table whenever you bump PGEN. The shape-contract manifest (<code>rust/test_data/ast_shape_contract/systemverilog_v1.json</code>) is the machine-checkable lock that fails CI if the parser drifts from the pinned schema.</p>
+<p><code>AstDumpPayload</code> has <strong>no</strong> <code>schema_version</code> (or <code>root</code>) field — the real struct is <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code>. The AST-dump schema version is not in the payload. You <strong>pin</strong> it from <code>docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity” as a constant in your consumer. Since embedding API <code>2.4.0</code> the library says which schema its parser writes, <code>parser_embedding_api_contract().family_contracts["systemverilog"].ast_dump_schema_version</code>: compare the two before you walk, and when they differ read the contract’s “Schema Versioning” table for what changed. The shape-contract manifest (<code>rust/test_data/ast_shape_contract/systemverilog_v1.json</code>) is the machine-checkable lock that fails CI if the parser drifts from the pinned schema.</p>
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: schema-pin -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>// The AST-dump schema version you integrated against (from the contract):
+</span>// The AST-dump schema version this walker was written for (from the contract):
 const SV_AST_SCHEMA_VERSION: u32 = 34;
+
+// The linked library publishes the schema its parser writes (embedding API
+// 2.4.0). A walker written for another schema must not run.
+let published = pgen::embedding_api::parser_embedding_api_contract();
+let written = published.family_contracts["systemverilog"].ast_dump_schema_version;
+if written != SV_AST_SCHEMA_VERSION {
+    return Err(format!(
+        "this walker reads systemverilog AST schema {SV_AST_SCHEMA_VERSION}; the library writes {written}"
+    )
+    .into());
+}
 
 let payload = outcome.ast_dump.expect("Success carries an AstDumpPayload");
 if payload.truncated {
@@ -281,13 +292,9 @@ if payload.truncated {
 let node: serde_json::Value = serde_json::from_str(&amp;payload.dump_json)?;
 let root = &amp;node["content"]["Json"];
 
-// SV_AST_SCHEMA_VERSION says which tree your walker was written for.
-// When you bump PGEN, read the contract's Schema Versioning table; if the
-// schema version moved, update the constant and the walker together.
-match SV_AST_SCHEMA_VERSION {
-    34 =&gt; walk(root),
-    other =&gt; eprintln!("no walker compiled for systemverilog AST schema version {other}"),
-}
+// When the check above refuses, read the contract's Schema Versioning table,
+// then update the walker and the constant together.
+walk(root);
 <span class="boring">}</span></code></pre>
 <!-- END DERIVED svpp_contract_reference.py -->
 <p>See <a href="schema-versioning.html">Schema Versioning</a> for what triggers a schema bump and what stays stable within a single schema version.</p>

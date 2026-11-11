@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0498 (leaf SV-CORPUS-GRAD.13c.2v.39 — the SystemVerilog parser and its preprocessor report their release and schema through the embedding API, 2.4.0; the books' schema check compares with it; a gate holds the reported values to the contract documents)
+
+- **What a consumer can do now**: ask the linked library which AST schema its SystemVerilog parser (or preprocessor parser) writes, and refuse to run tree-walking code written for another one. Until now only the regex parser reported this.
+- **What the books taught before**: keep the schema number as a constant and "re-check it against the contract". The example code compared that constant with nothing. The examples now make the comparison, and the family's tests run them.
+- **What keeps the reported values true**: a test per family reads the contract document, and a check at every commit refuses a contract and a constant that differ.
+- **Also corrected**: the preprocessor book told consumers to pin "schema 4" (schema 8 ships), called the parser "on-demand-only", and showed an API field that does not exist.
+- **Status**: API, two family components, tests, books; focused checks passing (the SystemVerilog family's and the API's tests, the clippy gate). No grammar or parser byte. No family's `claimed_status` changed.
+
 ## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0497 (the director's delegation of 2026-11-11 — four decisions taken, the svpp contract's integration surface corrected, the dropped-comment class measured; a contract, two book pages, one census instrument, docs)
 
 - **The order**: the director handed back four technical decisions and the "not done" list, to be decided to the bar "sota, signoff, production-grade, highly beneficial to PGEN".

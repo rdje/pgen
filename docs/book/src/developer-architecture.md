@@ -248,7 +248,10 @@ words of the languages it parses:
   own family only — its name, its profiles, its rules — and it is classed by WHERE it lives:
   `rust/src/families/<name>.rs` or anything under `rust/src/families/<name>/` is that family's, with no
   register row to type (the SystemVerilog preprocessor and its IEEE 1800-2017 §22.14 keyword tables live at
-  `rust/src/families/systemverilog/`, the regex nesting ceiling and PCRE2 contract at `families/regex.rs`; a
+  `rust/src/families/systemverilog/`, the regex nesting ceiling and PCRE2 contract at `families/regex.rs`, the
+  preprocessor grammar's contract identity at `families/systemverilog_preprocessor.rs`; a component may also
+  publish its family's *contract identity* — the release and AST schema number of the parser a build links,
+  which the embedding API hands to a consumer; a
   family's own contract probe under `bin/` is the one component classed by an explicit row). The *registry*
   (the build-derived list of generated parsers), the *api* (the embedding surface), the *bin* (operator tools)
   and the *harness* (test suites) files each carry a ceiling of production-code tokens that only falls — a

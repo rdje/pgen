@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-97836981.js";
+            window.path_to_searchindex_js = "searchindex-dd7ac420.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -283,17 +283,13 @@ pub struct ParseDiagnostic {
 <li><code>E_INVALID_ARGUMENT</code> — the supplied grammar / profile / input is not valid.</li>
 <li><code>E_UNSUPPORTED_PROFILE</code> — the supplied profile is not supported by the selected grammar family.</li>
 </ul>
-<h2 id="backend-availability-check"><a class="header" href="#backend-availability-check">Backend availability check</a></h2>
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
-</span>pub fn parser_embedding_api_contract() -&gt; ParserEmbeddingApiContract;
-
-pub struct ParserEmbeddingApiContract {
-    pub supports_systemverilog_preprocessor_generated_backend: bool,
-    // (other fields)
-}
-<span class="boring">}</span></code></pre>
-<p>Embedders should check this at startup and refuse to operate (or fall back gracefully) if the sv_preprocessor backend is unavailable.</p>
+<h2 id="backend-availability-and-the-linked-parsers-identity"><a class="header" href="#backend-availability-and-the-linked-parsers-identity">Backend availability and the linked parser’s identity</a></h2>
+<p><code>parser_embedding_api_contract()</code> returns what this build serves. Two of its maps are keyed by the family’s name:</p>
+<ul>
+<li><code>generated_backends["systemverilog_preprocessor"]</code> is present and <code>true</code> when the build holds this family’s parser. An embedder checks it at start-up.</li>
+<li><code>family_contracts["systemverilog_preprocessor"]</code> (embedding API <code>2.4.0</code>) holds <code>integration_contract_version</code>, <code>parser_release_version</code> and <code>ast_dump_schema_version</code>: the contract’s Contract Identity, as constants of the linked library. Compare <code>ast_dump_schema_version</code> with the schema your walker was written for; <a href="examples-single-define.html">Single <code>define</code></a> does.</li>
+</ul>
+<p>Until 2026-11-11 this section showed a field <code>supports_systemverilog_preprocessor_generated_backend</code>. The API has no such field.</p>
 <h2 id="reading-the-clause-of-a-refusal"><a class="header" href="#reading-the-clause-of-a-refusal">Reading the clause of a refusal</a></h2>
 <p><code>read_grammar_refusal_named</code> (embedding API <code>2.3.0</code>) takes the grammar’s name, a profile and the input, and returns the clause the grammar names for an input it refused.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]

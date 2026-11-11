@@ -88,6 +88,44 @@ pub fn component(family: &str) -> Option<&'static FamilyHooks> {
     components().iter().find(|(name, _)| *name == family).map(|(_, hooks)| *hooks)
 }
 
+/// A family contract document's Contract Identity block, for the tests that hold a family's published
+/// constants equal to it: `(contract version, parser release, AST-dump schema)`. Each value is the first
+/// backticked token on the line after `- Contract version:`, `- Parser release version:` and the line that
+/// ends `AST-dump schema version:`.
+#[cfg(test)]
+pub(crate) fn contract_identity_of(document: &str) -> (String, String, u32) {
+    fn backticked(line: &str) -> Option<String> {
+        let start = line.find('`')? + 1;
+        let end = start + line[start..].find('`')?;
+        Some(line[start..end].trim().to_string())
+    }
+    let (mut contract, mut release, mut schema) = (None, None, None);
+    let mut lines = document.lines();
+    while let Some(line) = lines.next() {
+        let line = line.trim();
+        let slot = if line == "- Contract version:" {
+            &mut contract
+        } else if line == "- Parser release version:" {
+            &mut release
+        } else if line.starts_with("- ") && line.ends_with("AST-dump schema version:") {
+            &mut schema
+        } else {
+            continue;
+        };
+        if slot.is_none() {
+            *slot = lines.next().and_then(backticked);
+        }
+    }
+    (
+        contract.expect("the document declares `- Contract version:` and a backticked value on the next line"),
+        release.expect("the document declares `- Parser release version:` and a backticked value on the next line"),
+        schema
+            .expect("the document declares a line ending `AST-dump schema version:` and a backticked value on the next line")
+            .parse()
+            .expect("the AST-dump schema version is an integer"),
+    )
+}
+
 // The family modules and the `components()` table, DERIVED by build.rs from `src/families`
 // (unconditional: a component is a source-tree fact). The registry's build-derived row table
 // (`$OUT_DIR/generated_parser_table.rs`) names a module's `HOOKS` only for the families that have

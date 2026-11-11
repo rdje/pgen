@@ -114,18 +114,14 @@ These diagnostic codes are stable across patch / minor releases:
 - `E_INVALID_ARGUMENT` — the supplied grammar / profile / input is not valid.
 - `E_UNSUPPORTED_PROFILE` — the supplied profile is not supported by the selected grammar family.
 
-## Backend availability check
+## Backend availability and the linked parser's identity
 
-```rust
-pub fn parser_embedding_api_contract() -> ParserEmbeddingApiContract;
+`parser_embedding_api_contract()` returns what this build serves. Two of its maps are keyed by the family's name:
 
-pub struct ParserEmbeddingApiContract {
-    pub supports_systemverilog_preprocessor_generated_backend: bool,
-    // (other fields)
-}
-```
+- `generated_backends["systemverilog_preprocessor"]` is present and `true` when the build holds this family's parser. An embedder checks it at start-up.
+- `family_contracts["systemverilog_preprocessor"]` (embedding API `2.4.0`) holds `integration_contract_version`, `parser_release_version` and `ast_dump_schema_version`: the contract's Contract Identity, as constants of the linked library. Compare `ast_dump_schema_version` with the schema your walker was written for; [Single `define`](examples-single-define.md) does.
 
-Embedders should check this at startup and refuse to operate (or fall back gracefully) if the sv_preprocessor backend is unavailable.
+Until 2026-11-11 this section showed a field `supports_systemverilog_preprocessor_generated_backend`. The API has no such field.
 
 ## Reading the clause of a refusal
 

@@ -52,8 +52,16 @@ Root-level parser-family handoff docs (`PGEN_*_PARSER_INTEGRATION_CONTRACT.md`) 
   - default via `AstDumpOptions::default()`
 
 ## Versioning
-- Contract version constant: `EMBEDDING_API_VERSION = "2.3.0"` (this line read `2.0.0` through `2.1.0` — corrected
+- Contract version constant: `EMBEDDING_API_VERSION = "2.4.0"` (this line read `2.0.0` through `2.1.0` — corrected
   forward 2026-10-18)
+  - `2.4.0` (2026-11-11, `SV-CORPUS-GRAD.13c.2v.39`): additive. `systemverilog` and `systemverilog_preprocessor` publish
+    their contract identity in `parser_embedding_api_contract().family_contracts`, as `regex` has since `2.0.0`: the
+    integration contract version, the parser release, the AST-dump schema, the generated artifact and its environment
+    override. A consumer compares the schema its walker was written for with
+    `family_contracts["<family>"].ast_dump_schema_version` and refuses a mismatch; through `2.3.0` that comparison had
+    nothing to read for these two families. Each family's values are constants of its own component, held equal to
+    its contract document's Contract Identity block by a test and by `SVPP-CONTRACT-REFERENCE`. No parse, verdict or
+    AST changes.
   - `2.3.0` (2026-11-05, `SV-CORPUS-GRAD.13c.2v.23`, with `systemverilog_preprocessor` release `1.0.12`): additive,
     `read_grammar_refusal_named(grammar, profile, input) -> Result<Option<GrammarRefusal>, ParseDiagnostic>`: the clause a
     grammar's `@refusal` rules name for an input it refused, read in a second pass over the same bytes. An unknown
@@ -392,6 +400,9 @@ Grammar parser API:
   - `reason`
 - If `max_ast_bytes` is too small to fit truncation diagnostics envelope itself, API returns `E_INVALID_LIMITS`.
 - Family-specific AST schema promises are defined in the matching family integration contract.
+  - The schema NUMBER a linked parser writes is `family_contracts["<family>"].ast_dump_schema_version` for a family
+    that publishes its identity (`regex`; `systemverilog` and `systemverilog_preprocessor` since `2.4.0`). It is not a
+    field of `AstDumpPayload`.
   - For regex specifically:
     - schema version is exposed as `parser_embedding_api_contract().regex_ast_dump_schema_version`
     - the stable schema definition lives in `docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md`
@@ -408,6 +419,10 @@ Grammar parser API:
   - regex integration contract version
   - regex generated-backend requirements
 - Downstream bug reports should copy those exact version values from `parser_embedding_api_contract()` rather than inferring them from stale docs or memory.
+- Since `2.4.0` the same map carries `systemverilog` and `systemverilog_preprocessor`:
+  `parser_embedding_api_contract().family_contracts["systemverilog"]` holds `integration_contract_version`,
+  `parser_release_version` and `ast_dump_schema_version`. A family that publishes no identity has no entry; read the
+  map with `get`.
 - Input is accepted as `&str` and consumed without ownership transfer (zero-copy call boundary).
 - Session model is intentionally stateless per-call for deterministic embedding behavior:
   - one input payload per call,

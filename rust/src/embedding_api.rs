@@ -97,7 +97,12 @@ use std::str::FromStr;
 /// `2.3.0` (`SV-CORPUS-GRAD.13c.2v.23`, with `systemverilog_preprocessor` release `1.0.12`): additive,
 /// [`read_grammar_refusal_named`], the clause a grammar's `@refusal` rules name for an input it refused.
 /// No parse, verdict or AST changes.
-pub const EMBEDDING_API_VERSION: &str = "2.3.0";
+///
+/// `2.4.0` (`SV-CORPUS-GRAD.13c.2v.39`): additive, two more families publish their contract identity in
+/// [`ParserEmbeddingApiContract::family_contracts`] (through `2.3.0` one family did), so a consumer can
+/// compare the AST-dump schema its walker was written for with the one the linked parser writes.
+/// No parse, verdict or AST changes.
+pub const EMBEDDING_API_VERSION: &str = "2.4.0";
 
 /// Stable schema version for serialized embedding API metadata.
 pub const EMBEDDING_API_SCHEMA_VERSION: u32 = 3;

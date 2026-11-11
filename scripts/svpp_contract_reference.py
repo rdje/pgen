@@ -22,7 +22,10 @@ WHAT THIS PROVES. The svpp parser contract and the svpp book say what the gramma
      SV-CORPUS-GRAD.13c.2v.38);
   H  every tree an example page of the svpp book shows is in what the release probe dumps for that page's own input
      (SV-CORPUS-GRAD.13c.2v.37). Where the release probe is absent (a hosted CI checkout builds nothing) H judges
-     nothing and the verdict says NOT EVALUATED; PGEN_RELEASE_PROBE overrides the probe's path.
+     nothing and the verdict says NOT EVALUATED; PGEN_RELEASE_PROBE overrides the probe's path;
+  J  the contract identity a family's component publishes through the embedding API (its contract version, parser
+     release and AST-dump schema, three constants in rust/src/families/) is its contract document's Contract Identity
+     block, for the svpp parser and for the SystemVerilog parser (SV-CORPUS-GRAD.13c.2v.39).
 
 WHY IT EXISTS. Measured 2026-11-10 and -11: the contract's reference sections described the tree of before 1.0.11 (three
 item kinds "carry no body"), 11 of the 28 rules they quoted differed from the grammar at 6fdacc2c6 and 9 of 31 at
@@ -31,7 +34,7 @@ schema `7` and release `1.0.10` while the parser shipped schema `8` and `1.0.16`
 document whose other parts are derived or gated. The doctrines passed 49 of 49 through all of it.
 
 VERBS
-  --check            (default) the seven checks; one line per failure, then the verdict
+  --check            (default) every check; one line per failure, then the verdict
   splice             rewrite the body of every derived block, in the contract and the book, from the grammar and the inventory
   restamp            record that the prose under every derived block was read against the present rules
   render RULE...     the named rules as the grammar defines them
@@ -64,6 +67,16 @@ SV_SNIPPETS = "rust/src/families/systemverilog/sv_book_calls.rs"
 SV_PAGES = ("examples-minimal-module.md", "walking-the-ast.md", "quickstart.md")   # pages holding derived snippet blocks
 SV_RUST_PAGES = ("examples-minimal-module.md",)                    # pages with no hand-typed Rust left
 SV_SCHEMA_CONST = re.compile(r"const SV_AST_SCHEMA_VERSION: u32 = (\d+);")
+# J: (family, its contract document, the component that publishes its identity through the embedding API)
+COMPONENTS = (
+    ("systemverilog_preprocessor", CONTRACT, "rust/src/families/systemverilog_preprocessor.rs"),
+    ("systemverilog", SV_CONTRACT, "rust/src/families/systemverilog/mod.rs"),
+)
+IDENTITY_CONSTS = (
+    ("contract version", re.compile(r'pub const INTEGRATION_CONTRACT_VERSION: &str = "([\d.]+)";'), re.compile(r"^- Contract version:\n\s+- `([\d.]+)`", re.M)),
+    ("parser release", re.compile(r'pub const PARSER_RELEASE_VERSION: &str = "([\d.]+)";'), re.compile(r"^- Parser release version:\n\s+- `([\d.]+)`", re.M)),
+    ("AST-dump schema", re.compile(r"pub const AST_DUMP_SCHEMA_VERSION: u32 = (\d+);"), re.compile(r"^- \S+ AST-dump schema version:\n\s+- `(\d+)`", re.M)),
+)
 SNIPPET_MARK = re.compile(r"^(\s*)// BOOK-SNIPPET-(BEGIN|END) (\S+)\s*$")
 SCHEMA_CONST = re.compile(r"const SVPP_AST_SCHEMA_VERSION: u32 = (\d+);")
 BOOK = "docs/systemverilog_preprocessor_parser_book/src"
@@ -483,6 +496,18 @@ def check_sv_book(pages, snippets_text, contract_text):
     return fails, total
 
 
+def check_published_identity(family, contract_text, component_text):
+    """Check J: what a family's component publishes through the embedding API is its contract's Contract Identity block."""
+    fails = []
+    for name, constant, declared in IDENTITY_CONSTS:
+        published, document = constant.findall(component_text), declared.search(contract_text)
+        if len(published) != 1 or not document:
+            fails.append(f"J  {family}: the {name} is not found once in the component and in the contract's Contract Identity block: re-point the site")
+        elif published[0] != document.group(1):
+            fails.append(f"J  {family}: the component publishes {name} {published[0]}; the contract's Contract Identity block says {document.group(1)}")
+    return fails
+
+
 def load():
     pages = {name: read(os.path.join(BOOK, name)) for name in sorted(os.listdir(os.path.join(ROOT, BOOK))) if name.endswith(".md")}
     return read(CONTRACT), read(GRAMMAR), read(MANIFEST), read(LEDGER), pages, read(BANK), read(SNIPPETS)
@@ -646,6 +671,18 @@ def self_test():
     fails, _ = check(good, grammar, manifest, ledger, pages, bank)
     assert [f[0] for f in fails] == ["F"] and "not once" in fails[0], fails
     cases += 6
+    # J: the published identity
+    component = ('pub const INTEGRATION_CONTRACT_VERSION: &str = "1.0.2";\npub const PARSER_RELEASE_VERSION: &str = "1.0.2";\n'
+                 "pub const AST_DUMP_SCHEMA_VERSION: u32 = 3;\n")
+    document = "- Contract version:\n  - `1.0.2`\n- Parser release version:\n  - `1.0.2`\n  - history: `1.0.1`\n- x AST-dump schema version:\n  - `3` (first release)\n"
+    assert check_published_identity("f", document, component) == []
+    fails = check_published_identity("f", document, component.replace("u32 = 3", "u32 = 4"))
+    assert len(fails) == 1 and "publishes AST-dump schema 4" in fails[0] and "says 3" in fails[0], fails
+    fails = check_published_identity("f", document.replace("  - `1.0.2`\n- Parser", "  - `1.0.3`\n- Parser"), component)
+    assert len(fails) == 1 and "publishes contract version 1.0.2" in fails[0], fails
+    fails = check_published_identity("f", document, component.replace("pub const PARSER_RELEASE_VERSION", "const PARSER_RELEASE_VERSION"))
+    assert len(fails) == 1 and "re-point the site" in fails[0], fails
+    cases += 4
     print(f"svpp-contract-reference: self-test OK ({cases} cases)")
     return 0
 
@@ -690,6 +727,8 @@ def main(argv):
     sv_fails, sv_blocks = check_sv_book({page: read(os.path.join(SV_BOOK, page)) for page in SV_PAGES}, read(SV_SNIPPETS), read(SV_CONTRACT))
     fails.extend(sv_fails)
     facts["blocks"] += sv_blocks
+    for family, document, component in COMPONENTS:
+        fails.extend(check_published_identity(family, read(document), read(component)))
     for line in fails:
         print(f"svpp-contract-reference: FAIL {line}")
     if fails:
@@ -698,7 +737,7 @@ def main(argv):
     print(f"svpp-contract-reference: OK (release {facts['release']}, schema {facts['schema']}, {facts['count']} annotations; "
           f"{facts['rules']} grammar rules read, {facts['blocks']} derived block(s) equal to a fresh render, "
           f"{facts['rule_blocks']} with their prose read against the present rules, {facts['sites']} registered sentence(s) held, "
-          f"{facts['open']} open ledger row(s); "
+          f"{facts['open']} open ledger row(s), {len(COMPONENTS)} published identities equal to their contracts; "
           + (f"{facts['trees']} example tree(s) of the book found in the release probe's dumps)" if facts["judged"]
              else f"the book's example trees NOT EVALUATED, no release probe at {os.path.relpath(probe, ROOT)})"))
     return 0

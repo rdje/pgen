@@ -40,8 +40,11 @@ minimal example then read `Null` at the top-level `type`
 [Minimal Module](examples-minimal-module.md). There is no `root` /
 `schema_version` / `grammar` / `profile` field on `AstDumpPayload` itself:
 the AST-dump schema version is pinned from the contract
-([Schema Versioning](schema-versioning.md)), and the grammar and the
-profile are the ones the caller named.
+([Schema Versioning](schema-versioning.md)) and, since embedding API
+`2.4.0`, compared with the one the library publishes
+(`parser_embedding_api_contract().family_contracts["systemverilog"]`,
+see [Walking the AST](walking-the-ast.md#schema-version-aware-walking));
+the grammar and the profile are the ones the caller named.
 
 When `truncated` is `true`, `dump_json` is **not** the AST — it is a
 deterministic truncation diagnostic envelope carrying

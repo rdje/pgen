@@ -264,7 +264,7 @@ A pathologically deep nest of `` `ifdef`` / `` `elsif`` / `` `else`` blocks prod
 
 ## Schema-version-aware walking
 
-`AstDumpPayload` has **no** `schema_version` (or `root`) field: the struct is `dump_json` / `truncated` / `full_bytes` / `emitted_bytes`. The schema version cannot be read from the payload. You **pin** it from `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md`, section *Contract Identity*, as a constant in your consumer, and you read the contract's *Schema Versioning* table again whenever you bump PGEN. This book's examples pin it as `SVPP_AST_SCHEMA_VERSION`, and a gate holds that constant to the contract.
+`AstDumpPayload` has **no** `schema_version` (or `root`) field: the struct is `dump_json` / `truncated` / `full_bytes` / `emitted_bytes`. The schema version cannot be read from the payload. You **pin** it from `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md`, section *Contract Identity*, as a constant in your consumer. Since embedding API `2.4.0` the library says which schema its parser writes, `parser_embedding_api_contract().family_contracts["systemverilog_preprocessor"].ast_dump_schema_version`, so compare the two before you walk: a mismatch means the walker was written for another tree, and the contract's *Schema Versioning* table says what changed. This book's examples pin the constant as `SVPP_AST_SCHEMA_VERSION` and make that comparison ([Single `define`](examples-single-define.md)); a gate holds the constant to the contract.
 
 Putting the pieces together, on a source that holds one line of every kind:
 

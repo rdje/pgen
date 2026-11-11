@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-97836981.js";
+            window.path_to_searchindex_js = "searchindex-dd7ac420.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -750,17 +750,13 @@ pub struct ParseDiagnostic {
 <li><code>E_INVALID_ARGUMENT</code> — the supplied grammar / profile / input is not valid.</li>
 <li><code>E_UNSUPPORTED_PROFILE</code> — the supplied profile is not supported by the selected grammar family.</li>
 </ul>
-<h2 id="backend-availability-check"><a class="header" href="#backend-availability-check">Backend availability check</a></h2>
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
-</span>pub fn parser_embedding_api_contract() -&gt; ParserEmbeddingApiContract;
-
-pub struct ParserEmbeddingApiContract {
-    pub supports_systemverilog_preprocessor_generated_backend: bool,
-    // (other fields)
-}
-<span class="boring">}</span></code></pre>
-<p>Embedders should check this at startup and refuse to operate (or fall back gracefully) if the sv_preprocessor backend is unavailable.</p>
+<h2 id="backend-availability-and-the-linked-parsers-identity"><a class="header" href="#backend-availability-and-the-linked-parsers-identity">Backend availability and the linked parser’s identity</a></h2>
+<p><code>parser_embedding_api_contract()</code> returns what this build serves. Two of its maps are keyed by the family’s name:</p>
+<ul>
+<li><code>generated_backends["systemverilog_preprocessor"]</code> is present and <code>true</code> when the build holds this family’s parser. An embedder checks it at start-up.</li>
+<li><code>family_contracts["systemverilog_preprocessor"]</code> (embedding API <code>2.4.0</code>) holds <code>integration_contract_version</code>, <code>parser_release_version</code> and <code>ast_dump_schema_version</code>: the contract’s Contract Identity, as constants of the linked library. Compare <code>ast_dump_schema_version</code> with the schema your walker was written for; <a href="#worked-example-single-define">Single <code>define</code></a> does.</li>
+</ul>
+<p>Until 2026-11-11 this section showed a field <code>supports_systemverilog_preprocessor_generated_backend</code>. The API has no such field.</p>
 <h2 id="reading-the-clause-of-a-refusal"><a class="header" href="#reading-the-clause-of-a-refusal">Reading the clause of a refusal</a></h2>
 <p><code>read_grammar_refusal_named</code> (embedding API <code>2.3.0</code>) takes the grammar’s name, a profile and the input, and returns the clause the grammar names for an input it refused.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
@@ -1704,7 +1700,7 @@ fn join_text(node: &amp;serde_json::Value, out: &amp;mut String) {
 <li><strong>For pure AST drop</strong>, use a non-recursive drop — <code>serde_json::Value</code>’s default <code>Drop</code> is recursive and can blow the stack on deeply-nested values. PGEN’s test path uses a large-stack worker to avoid this; downstream consumers should consider similar patterns.</li>
 </ol>
 <h2 id="schema-version-aware-walking"><a class="header" href="#schema-version-aware-walking">Schema-version-aware walking</a></h2>
-<p><code>AstDumpPayload</code> has <strong>no</strong> <code>schema_version</code> (or <code>root</code>) field: the struct is <code>dump_json</code> / <code>truncated</code> / <code>full_bytes</code> / <code>emitted_bytes</code>. The schema version cannot be read from the payload. You <strong>pin</strong> it from <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code>, section <em>Contract Identity</em>, as a constant in your consumer, and you read the contract’s <em>Schema Versioning</em> table again whenever you bump PGEN. This book’s examples pin it as <code>SVPP_AST_SCHEMA_VERSION</code>, and a gate holds that constant to the contract.</p>
+<p><code>AstDumpPayload</code> has <strong>no</strong> <code>schema_version</code> (or <code>root</code>) field: the struct is <code>dump_json</code> / <code>truncated</code> / <code>full_bytes</code> / <code>emitted_bytes</code>. The schema version cannot be read from the payload. You <strong>pin</strong> it from <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code>, section <em>Contract Identity</em>, as a constant in your consumer. Since embedding API <code>2.4.0</code> the library says which schema its parser writes, <code>parser_embedding_api_contract().family_contracts["systemverilog_preprocessor"].ast_dump_schema_version</code>, so compare the two before you walk: a mismatch means the walker was written for another tree, and the contract’s <em>Schema Versioning</em> table says what changed. This book’s examples pin the constant as <code>SVPP_AST_SCHEMA_VERSION</code> and make that comparison (<a href="#worked-example-single-define">Single <code>define</code></a>); a gate holds the constant to the contract.</p>
 <p>Putting the pieces together, on a source that holds one line of every kind:</p>
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-entry -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
@@ -5343,15 +5339,19 @@ let outcome = parse_grammar_profile_ast_dump_named(
     &amp;AstDumpOptions { pretty: true, max_ast_bytes: None },
 );
 
-// The AST-dump schema version you integrated against, pinned from the
-// contract (NOT a field of AstDumpPayload):
+// The AST-dump schema version this code was written for (the contract's
+// Schema Versioning table). It is not a field of AstDumpPayload: the
+// library publishes the one its parser writes, compared below.
 const SVPP_AST_SCHEMA_VERSION: u32 = 8;
 
 match outcome.status {
     ParseStatus::Success =&gt; {
         let dump = outcome.ast_dump.expect("Success carries an AST dump");
         assert!(!dump.truncated, "dump_json would hold the truncation envelope");
-        let _ = SVPP_AST_SCHEMA_VERSION; // re-check vs the contract on PGEN bumps
+        // Refuse a library whose parser writes another schema (embedding API 2.4.0).
+        let published = pgen::embedding_api::parser_embedding_api_contract();
+        let identity = &amp;published.family_contracts["systemverilog_preprocessor"];
+        assert_eq!(identity.ast_dump_schema_version, SVPP_AST_SCHEMA_VERSION);
 
         // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes.
         // dump_json is the parser's node for the entry rule,
@@ -5800,15 +5800,19 @@ let outcome = parse_grammar_profile_ast_dump_named(
     &amp;AstDumpOptions { pretty: true, max_ast_bytes: None },
 );
 
-// The AST-dump schema version you integrated against, pinned from the
-// contract (NOT a field of AstDumpPayload):
+// The AST-dump schema version this code was written for (the contract's
+// Schema Versioning table). It is not a field of AstDumpPayload: the
+// library publishes the one its parser writes, compared below.
 const SVPP_AST_SCHEMA_VERSION: u32 = 8;
 
 match outcome.status {
     ParseStatus::Success =&gt; {
         let dump = outcome.ast_dump.expect("Success carries an AST dump");
         assert!(!dump.truncated, "dump_json would hold the truncation envelope");
-        let _ = SVPP_AST_SCHEMA_VERSION; // re-check vs the contract on PGEN bumps
+        // Refuse a library whose parser writes another schema (embedding API 2.4.0).
+        let published = pgen::embedding_api::parser_embedding_api_contract();
+        let identity = &amp;published.family_contracts["systemverilog_preprocessor"];
+        assert_eq!(identity.ast_dump_schema_version, SVPP_AST_SCHEMA_VERSION);
 
         // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes.
         // dump_json is the parser's node for the entry rule,
@@ -6315,7 +6319,7 @@ walk(json.load(open("groups.json"))["content"]["Json"]["items"])
 </table>
 </div>
 <blockquote>
-<p>Note on the version columns: the contract’s “Schema version” column uses the integer <code>6</code> / <code>5</code> / <code>4</code> / <code>3</code> / <code>2</code> rows plus the <code>1.0.0</code> / <code>0.1.0</code> milestone labels above; the AST-dump schema version consumers pin against is the integer <strong><code>4</code></strong>. That integer is <strong>not</strong> a runtime field of <code>AstDumpPayload</code> (the real struct is <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code>) — you pin it from this contract/book at integration time, not by reading the payload (see <a href="#walking-the-ast">Walking the AST</a>); use the contract’s milestone labels when reading the changelog.</p>
+<p>Note on the version columns: the contract’s “Schema version” column uses the integer <code>6</code> / <code>5</code> / <code>4</code> / <code>3</code> / <code>2</code> rows plus the <code>1.0.0</code> / <code>0.1.0</code> milestone labels above; the AST-dump schema version consumers pin against is the integer of the newest row (the <em>currently</em> line at the top of this page). That integer is <strong>not</strong> a field of <code>AstDumpPayload</code> (the struct is <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code>). You pin it from the contract at integration time, and since embedding API <code>2.4.0</code> you compare it at run time with the one the library publishes (see <a href="#walking-the-ast">Walking the AST</a>). This note read “the integer <code>4</code>” until 2026-11-11; it had not been updated since schema <code>4</code>.</p>
 </blockquote>
 <h2 id="how-to-pin-to-a-known-shape"><a class="header" href="#how-to-pin-to-a-known-shape">How to pin to a known shape</a></h2>
 <ol>
@@ -6323,11 +6327,11 @@ walk(json.load(open("groups.json"))["content"]["Json"]["items"])
 <p><strong>Record the parser-release version</strong> your downstream code was written against. The current one is recorded in <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity”.</p>
 </li>
 <li>
-<p><strong>Pin the AST-dump schema version you built against</strong> — currently <code>8</code>, from <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity”. This is a <em>compile-time constant in your consumer</em>, <strong>not</strong> a field of <code>AstDumpPayload</code> (that struct exposes only <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code>). Check <code>truncated</code>, parse <code>dump_json</code>, then walk against the schema you pinned; re-validate the pin against the contract whenever you bump PGEN:</p>
+<p><strong>Pin the AST-dump schema version you built against</strong> — currently <code>8</code>, from <code>docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md</code> § “Contract Identity”. This is a <em>compile-time constant in your consumer</em>, <strong>not</strong> a field of <code>AstDumpPayload</code> (that struct exposes only <code>dump_json</code>/<code>truncated</code>/<code>full_bytes</code>/<code>emitted_bytes</code>). Since embedding API <code>2.4.0</code> the library publishes the schema its parser writes: <code>parser_embedding_api_contract().family_contracts["systemverilog_preprocessor"].ast_dump_schema_version</code>. Compare your constant with it, check <code>truncated</code>, parse <code>dump_json</code>, then walk:</p>
 <p>The pattern, compiled and run, is the last section of <a href="#schema-version-aware-walking">Walking the AST</a>: the constant, the <code>truncated</code> check, and the tree read from <code>content.Json</code> of the parsed <code>dump_json</code>.</p>
 </li>
 <li>
-<p><strong>Vendor or pin the generated parser.</strong> The sv_preprocessor parser is on-demand-only (see <a href="#build-recipe">Build Recipe</a>); vendor <code>generated/systemverilog_preprocessor_parser.rs</code> against the recorded parser-release version, or build it in CI from the pinned <code>grammars/systemverilog_preprocessor.ebnf</code>.</p>
+<p><strong>Build the parser from the pinned grammar.</strong> <code>generated/systemverilog_preprocessor_parser.rs</code> is not tracked: <code>make -C rust SHELL=/bin/bash regenerate_generated_parsers</code> writes it from <code>grammars/systemverilog_preprocessor.ebnf</code> with the other families’ parsers (see <a href="#build-recipe">Build Recipe</a>). The release the linked parser carries is <code>family_contracts["systemverilog_preprocessor"].parser_release_version</code>.</p>
 </li>
 <li>
 <p><strong>When you bump PGEN</strong>, scan the <a href="#changelog-index">Changelog Index</a> for shape-change rows that affect the directives you consume, and re-run your walker’s test corpus.</p>

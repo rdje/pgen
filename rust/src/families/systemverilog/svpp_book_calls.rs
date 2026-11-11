@@ -305,15 +305,19 @@ fn the_single_define_example_reads_the_tree_it_shows() {
         &AstDumpOptions { pretty: true, max_ast_bytes: None },
     );
 
-    // The AST-dump schema version you integrated against, pinned from the
-    // contract (NOT a field of AstDumpPayload):
+    // The AST-dump schema version this code was written for (the contract's
+    // Schema Versioning table). It is not a field of AstDumpPayload: the
+    // library publishes the one its parser writes, compared below.
     const SVPP_AST_SCHEMA_VERSION: u32 = 8;
 
     match outcome.status {
         ParseStatus::Success => {
             let dump = outcome.ast_dump.expect("Success carries an AST dump");
             assert!(!dump.truncated, "dump_json would hold the truncation envelope");
-            let _ = SVPP_AST_SCHEMA_VERSION; // re-check vs the contract on PGEN bumps
+            // Refuse a library whose parser writes another schema (embedding API 2.4.0).
+            let published = pgen::embedding_api::parser_embedding_api_contract();
+            let identity = &published.family_contracts["systemverilog_preprocessor"];
+            assert_eq!(identity.ast_dump_schema_version, SVPP_AST_SCHEMA_VERSION);
 
             // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes.
             // dump_json is the parser's node for the entry rule,
@@ -375,15 +379,19 @@ fn the_conditional_example_reads_the_tree_it_shows() {
         &AstDumpOptions { pretty: true, max_ast_bytes: None },
     );
 
-    // The AST-dump schema version you integrated against, pinned from the
-    // contract (NOT a field of AstDumpPayload):
+    // The AST-dump schema version this code was written for (the contract's
+    // Schema Versioning table). It is not a field of AstDumpPayload: the
+    // library publishes the one its parser writes, compared below.
     const SVPP_AST_SCHEMA_VERSION: u32 = 8;
 
     match outcome.status {
         ParseStatus::Success => {
             let dump = outcome.ast_dump.expect("Success carries an AST dump");
             assert!(!dump.truncated, "dump_json would hold the truncation envelope");
-            let _ = SVPP_AST_SCHEMA_VERSION; // re-check vs the contract on PGEN bumps
+            // Refuse a library whose parser writes another schema (embedding API 2.4.0).
+            let published = pgen::embedding_api::parser_embedding_api_contract();
+            let identity = &published.family_contracts["systemverilog_preprocessor"];
+            assert_eq!(identity.ast_dump_schema_version, SVPP_AST_SCHEMA_VERSION);
 
             // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes.
             // dump_json is the parser's node for the entry rule,

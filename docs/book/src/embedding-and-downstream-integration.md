@@ -26,8 +26,11 @@ This matters especially for:
 
 ### Current API surface
 
-The embedding API version is **`2.3.0`** (`2.3.0` adds `read_grammar_refusal_named`, the clause a grammar names for an
-input it refused; see [Annotation System](annotation-system.md)). The supported grammar families and their selectable
+The embedding API version is **`2.4.0`**. `2.4.0` makes the SystemVerilog parser and its preprocessor report their
+release and AST schema number through the API, so a consumer can check at start-up that its tree-walking code was
+written for the schema the linked parser writes (the regex parser already reported its own). `2.3.0` added
+`read_grammar_refusal_named`, the clause a grammar names for an input it refused; see
+[Annotation System](annotation-system.md). The supported grammar families and their selectable
 profile strings are (since `2.2.0` the SystemVerilog preprocessor declares the SystemVerilog editions as well, so resolve a profile
 within its family — `GrammarFamily::from_str("systemverilog")?.profile("sv_2023")?`):
 

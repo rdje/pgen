@@ -29,7 +29,7 @@ used, but not yet something another project can lean on. A **spec** is a contrac
 
 | # | Service | Contract | Axes | Tier | Currency gate | Verdict |
 |---|---|---|---|---|---|---|
-| 1 | Embedding API — parse, AST dump, typed outcomes, by-name forms | `rust/docs/EMBEDDING_API_CONTRACT.md` | API `2.3.0`; per family: parser release + AST-dump schema | engine | `embedding_api_gate`, `PUBLISHED-VERSION-CURRENCY` | **block** |
+| 1 | Embedding API — parse, AST dump, typed outcomes, by-name forms | `rust/docs/EMBEDDING_API_CONTRACT.md` | API `2.4.0`; per family: parser release + AST-dump schema (published through the API by `regex`, `systemverilog` and `systemverilog_preprocessor`) | engine | `embedding_api_gate`, `PUBLISHED-VERSION-CURRENCY` | **block** |
 | 2 | AST / JSON carrier — `AstDumpPayload`, the typed shapes, the annotation inventories | the embedding contract; each family's contract and `json-carrier.md` | per-family AST-dump schema | engine carrier, family shapes | `PARSER-BOOK-CURRENCY`; the shape-contract manifests | **block** |
 | 3 | Parse limits + the dedicated parse stack | the embedding contract (`1.3.x`) | the API version | engine | `embedding_api_gate` | **block** |
 | 4 | SystemVerilog standard-library bundle (embedded; one override) | the embedding contract (`2.1.0`); the SV contract | the API version; the SV release | family component | `embedding_api_gate`; `SV-CONTRACT-CURRENCY` | **block**, family-scoped |
