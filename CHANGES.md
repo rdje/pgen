@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0501 (leaf DOCTRINE-GAP-OWNERSHIP.25(a) — the main book's family status table is checked on every cell, and the check's own test cases are run at each commit; a governance check, its driver, one book cell)
+
+- **What was wrong in the book**: the status table said the SystemVerilog family declares no external-corpus surface. It has declared one since 2026-09-03. The check that guards the table compared only the status column.
+- **What holds it now**: the check compares the status, the language owner and the corpus surface of every row with the register, in both directions.
+- **What else it found**: the check has a set of test cases that each break one input and expect the check to fail. Five of the 21 had stopped breaking anything, because they rewrote release numbers that have since moved, and nothing ran the set. They are repaired, four are added, and the check runs all 25 at every commit and fails if one stops failing or is removed.
+- **Status**: docs and governance tooling only; the doctrines pass. No family's `claimed_status` changed.
+
 ## 2026-11-11 - PGEN-SVPP-EXPANSION-0075 (leaf SVPP-EXPANSION.9.3(d) part 3, the switch — the SystemVerilog preprocess-then-parse pipeline reads compiler directives through the preprocessor grammar's own parser by default; preprocessing service 1.1.0, expansion contract 1.1; no grammar or parser byte; the svpp family's claimed status moves to Mostly Done until its open defect closes)
 
 - **What changed for a consumer**: with `--preprocess` (or the preprocessing service) and no reader named, directives are read by the grammar, per edition. The hand-written reader stays available as `expander=stage`. A build without the preprocessor parser keeps the old reader as its default.

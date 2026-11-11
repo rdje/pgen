@@ -17,6 +17,9 @@ CHECK="$ROOT/scripts/check_published_version_currency.sh"
 WORK="$ROOT/rust/target/done_bar_audit/pvc_probe"
 rm -rf "$WORK"; mkdir -p "$WORK"
 
+# The check runs this driver (its part (5)); the runs of the check this driver makes must not run it again.
+export PGEN_PVC_IN_PROBE=1
+
 pass=0
 fail=0
 arm() {
@@ -42,13 +45,50 @@ echo "==========================================================================
 # CTRL-1 — the untouched tree passes (the .5a fix landed: guide == contract identity == tracker).
 arm "CTRL-1 untouched tree passes" 0 "published-version-currency: OK" --
 
+# ⛔ DOCTRINE-GAP-OWNERSHIP.25(a), 2026-11-11: FIVE ARMS OF THIS DRIVER HAD STOPPED MUTATING ANYTHING. RED-1, RED-2 and
+# RED-4 rewrote a value they spelled out (`1.1.106`, `In Progress`), RED-11 and RED-13 published a value the contract
+# then held (`true`, `0`). Each release moved the value, the `sed` matched nothing, the mutant equalled the tracked
+# file and the check passed on it: the driver read 16/21, and nothing ran the driver. A mutation now names the FIELD
+# and writes a value derived to differ from the live one; `must_differ` refuses a mutant that equals its source; and
+# the check runs this driver on every commit (its last step), so a rotted arm is a red commit.
+set_field() {
+    # set_field SRC DST SECTION KEY VALUE — the backticked value on the line after KEY, inside SECTION
+    python3 - "$1" "$2" "$3" "$4" "$5" <<'PY'
+import re, sys
+src, dst, section, key, value = sys.argv[1:6]
+lines = open(src, encoding="utf-8").read().split("\n")
+inside = done = False
+for i, line in enumerate(lines):
+    if line.startswith(section):
+        inside = True
+        continue
+    if inside and line.startswith(key) and i + 1 < len(lines):
+        lines[i + 1] = re.sub(r"`[^`]*`", "`%s`" % value, lines[i + 1], count=1)
+        done = True
+        break
+if not done:
+    raise SystemExit("set_field: no %r under %r in %s" % (key, section, src))
+open(dst, "w", encoding="utf-8").write("\n".join(lines))
+PY
+}
+must_differ() {
+    # a mutant that equals its source proves nothing: refuse it here, before an arm reads it
+    if cmp -s "$1" "$2"; then
+        printf '  ⛔ %-56s the mutant equals its source — the mutation matched nothing\n' "$3"
+        fail=$((fail + 1))
+    fi
+}
+
 # RED-1 — THE HISTORICAL DEFECT, verbatim: a guide still publishing the stale 1.1.29/1.1.31 pair.
-sed -e 's/`1\.1\.106`/`1.1.29`/' -e 's/`1\.1\.109`/`1.1.31`/' PGEN_USER_GUIDE.md >"$WORK/guide_stale_pair.md"
+set_field PGEN_USER_GUIDE.md "$WORK/guide_stale_pair.tmp" "### Regex Parser Flavor" "- parser release version:" "1.1.29"
+set_field "$WORK/guide_stale_pair.tmp" "$WORK/guide_stale_pair.md" "### Regex Parser Flavor" "- integration contract version:" "1.1.31"
+must_differ PGEN_USER_GUIDE.md "$WORK/guide_stale_pair.md" "RED-1"
 arm "RED-1 stale published pair fails, named" 1 "publishes parser release '1.1.29'" \
     -- "PGEN_PVC_GUIDE=$WORK/guide_stale_pair.md"
 
-# RED-2 — a stale published STATUS fails: the guide claims `Done` against an `In Progress` row.
-sed -e '/^### Regex Parser Flavor/,/^### / s/^  - `In Progress`$/  - `Done`/' PGEN_USER_GUIDE.md >"$WORK/guide_stale_status.md"
+# RED-2 — a stale published STATUS fails: the guide claims `Done`, which no register row claims for regex.
+set_field PGEN_USER_GUIDE.md "$WORK/guide_stale_status.md" "### Regex Parser Flavor" "- family status:" "Done"
+must_differ PGEN_USER_GUIDE.md "$WORK/guide_stale_status.md" "RED-2"
 arm "RED-2 stale published status fails, named" 1 "publishes regex family status 'Done'" \
     -- "PGEN_PVC_GUIDE=$WORK/guide_stale_status.md"
 
@@ -59,9 +99,9 @@ arm "RED-3 empty extraction refuses, never vacuous" 1 "could not extract the gui
 
 # RED-4 — the CONTRACT side moving without the guide fails too (the drift direction that actually
 # happened: releases advanced ~77 times while the guide stood still).
-sed -e '/^## Contract Identity/,/^## / s/`1\.1\.106`/`1.1.107`/' \
-    docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md >"$WORK/contract_advanced.md"
-arm "RED-4 contract advance without guide fails" 1 "declares '1.1.107'" \
+set_field docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md "$WORK/contract_advanced.md" "## Contract Identity" "- Parser release version:" "9.9.999"
+must_differ docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md "$WORK/contract_advanced.md" "RED-4"
+arm "RED-4 contract advance without guide fails" 1 "declares '9.9.999'" \
     -- "PGEN_PVC_CONTRACT=$WORK/contract_advanced.md"
 
 # ------------------------------------------------------------------------------------------------
@@ -105,6 +145,16 @@ else:
         lines = [l for l in lines if not is_family_row(l, arg)]
     elif mode == "add-row":                      # publish a family the register does not carry
         lines.append("| `%s` | Done | pgen | *(none declared)* |\n" % arg)
+    elif mode in ("owner", "surface"):           # DOCTRINE-GAP-OWNERSHIP.25(a): the two cells nothing held; arg = family=value
+        family, value = arg.split("=", 1)
+        out = []
+        for line in lines:
+            if is_family_row(line, family):
+                cells = line.split("|")
+                cells[3 if mode == "owner" else 4] = " %s " % value
+                line = "|".join(cells)
+            out.append(line)
+        lines = out
     elif mode == "empty-table":                  # markers present, zero rows
         lines = [l for l in lines if not is_family_row(l)]
     else:
@@ -211,8 +261,11 @@ PY
 # `fully_certified` while the contract's union UNKNOWN is 1. Every NUMBER in the block is still
 # correct in this mutant — which is the point. A checker that held only the six numbers would pass
 # this, and the one cell that actually misdirects a reader would stay unwatched.
-mutate_sv_page sv_false_verdict.md set "fully_certified_via_union=true"
-arm "RED-11 false fully_certified verdict fails" 1 "publishes fully_certified_via_union = 'true' but the contract declares False" \
+live_verdict="$(python3 -c "import json; print(json.load(open('$ROOT/$SVCONTRACT'))['expected_union_unknown'] == 0)")"
+if [[ "$live_verdict" == True ]]; then false_verdict=false; else false_verdict=true; fi
+mutate_sv_page sv_false_verdict.md set "fully_certified_via_union=$false_verdict"
+must_differ "$ROOT/$SVPAGE" "$WORK/sv_false_verdict.md" "RED-11"
+arm "RED-11 false fully_certified verdict fails" 1 "publishes fully_certified_via_union = '$false_verdict' but the contract declares $live_verdict" \
     -- "PGEN_PVC_SV_CERT_UNION_PAGE=$WORK/sv_false_verdict.md"
 
 # RED-12 — a published NUMBER drifts from the contract. `1362` is not an arbitrary mutant: it is the
@@ -226,10 +279,11 @@ arm "RED-12 stale published total fails, named" 1 "publishes expected_total = '1
 python3 -c "
 import json,sys
 d=json.load(open('$ROOT/$SVCONTRACT'))
-d['expected_union_unknown']=0
+d['expected_union_unknown']=d['expected_union_unknown']+7
 json.dump(d,open('$WORK/sv_contract_advanced.json','w'),indent=2)
 "
-arm "RED-13 contract advance without the book fails" 1 "publishes expected_union_unknown = '1' but the contract declares 0" \
+live_unknown="$(python3 -c "import json; print(json.load(open('$ROOT/$SVCONTRACT'))['expected_union_unknown'])")"
+arm "RED-13 contract advance without the book fails" 1 "publishes expected_union_unknown = '$live_unknown' but the contract declares $((live_unknown + 7))" \
     -- "PGEN_PVC_SV_CERT_UNION_CONTRACT=$WORK/sv_contract_advanced.json"
 
 # RED-14 — contract→book direction: a number that quietly stops being published. Without this arm the
@@ -268,6 +322,34 @@ arm "RED-19 non-integer published cell fails" 1 "must publish an integer" \
 printf 'not json at all\n' >"$WORK/sv_contract_broken.json"
 arm "RED-20 unreadable contract refuses" 1 "is unreadable" \
     -- "PGEN_PVC_SV_CERT_UNION_CONTRACT=$WORK/sv_contract_broken.json"
+
+# ------------------------------------------------------------------------------------------------
+# DOCTRINE-GAP-OWNERSHIP.25(a) — the snapshot table's OWNER and CORPUS-SURFACE cells.
+#
+# RED-21 — THE DEFECT, verbatim: the row of `systemverilog` saying no corpus surface is declared, as the tracked
+# page did from 2026-09-03 to 2026-11-11 while the register declared one.
+mutate_book book_surface_none.md surface 'systemverilog=*(none declared)*'
+must_differ "$ROOT/$BOOK" "$WORK/book_surface_none.md" "RED-21"
+arm "RED-21 a declared corpus surface published as none" 1 "publishes leg-3 corpus surface '*(none declared)*' for family 'systemverilog'" \
+    -- "PGEN_PVC_BOOK_PAGE=$WORK/book_surface_none.md"
+
+# RED-22 — the other direction: a surface published for a family whose register declares none.
+mutate_book book_surface_invented.md surface 'vhdl=`vhdl_external_corpus_conformance_gate`'
+must_differ "$ROOT/$BOOK" "$WORK/book_surface_invented.md" "RED-22"
+arm "RED-22 a corpus surface the register does not declare" 1 "for family 'vhdl' but the register declares none" \
+    -- "PGEN_PVC_BOOK_PAGE=$WORK/book_surface_invented.md"
+
+# RED-23 — another gate's name in the cell is not agreement.
+mutate_book book_surface_other.md surface 'systemverilog=`sv_external_corpus_triage_gate`'
+must_differ "$ROOT/$BOOK" "$WORK/book_surface_other.md" "RED-23"
+arm "RED-23 another gate named as the surface" 1 "publishes leg-3 corpus surface '\`sv_external_corpus_triage_gate\`' for family 'systemverilog'" \
+    -- "PGEN_PVC_BOOK_PAGE=$WORK/book_surface_other.md"
+
+# RED-24 — the language owner, the third cell.
+mutate_book book_owner.md owner 'rtl_frontend=pgen'
+must_differ "$ROOT/$BOOK" "$WORK/book_owner.md" "RED-24"
+arm "RED-24 a language owner the register does not hold" 1 "publishes language owner 'pgen' for family 'rtl_frontend'" \
+    -- "PGEN_PVC_BOOK_PAGE=$WORK/book_owner.md"
 
 echo "------------------------------------------------------------------------------"
 printf 'published-version-currency probes: %d/%d passed\n' "$pass" "$((pass + fail))"

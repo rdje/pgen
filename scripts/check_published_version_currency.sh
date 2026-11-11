@@ -42,7 +42,7 @@
 # would otherwise publish "no such family" as agreement.
 #
 # TESTABILITY SEAMS (probe driver: docs/tasks/artifacts/done_bar/run_published_version_currency_probes.sh
-# — 21 arms, every one asserting BOTH the exit code and a substring of the message):
+# — every arm asserting BOTH the exit code and a substring of the message; RUN by this script, part (5), with a floor):
 #   PGEN_PVC_GUIDE / PGEN_PVC_CONTRACT / PGEN_PVC_TRACKER — override the three inputs one at a time;
 #   PGEN_PVC_BOOK_PAGE — override the book snapshot page;
 #   PGEN_PVC_SV_CERT_UNION_PAGE / PGEN_PVC_SV_CERT_UNION_CONTRACT — override tier 4's two inputs.
@@ -106,7 +106,14 @@ if [[ "$guide_status" != "$tracker_status" ]]; then
 fi
 
 # ---------------------------------------------------------------------------------------------
-# (3) The BOOK's per-family snapshot table == the register's claimed_status, BOTH directions.
+# (3) The BOOK's per-family snapshot table == the register, BOTH directions, ALL THREE published cells:
+#     the claimed status, the language owner, and the leg-3 corpus surface.
+#
+# ⛔ THE OWNER AND THE SURFACE WERE HELD BY NOTHING UNTIL DOCTRINE-GAP-OWNERSHIP.25(a) (2026-11-11). This arm read
+# the status cell alone, and the row of `systemverilog` said *(none declared)* under "Leg-3 corpus surface" from
+# 2026-09-03, the day DONE-BAR.3b declared `sv_external_corpus_conformance_gate` in the register, until that leaf.
+# A row of four cells of which one is compared is a table three-quarters unwatched. The surface cell is
+# *(none declared)* exactly when the register's `leg3_surface` is null, and the gate's name in backticks otherwise.
 #
 # Both directions matter and they catch different defects: register→table catches a family that
 # quietly stopped being published; table→register catches a published row for a family the register
@@ -129,11 +136,14 @@ block = page.split(BEGIN, 1)[1].split(END, 1)[0]
 
 # Rows look like:  | `family` | Status | owner | leg-3 |
 published = {}
+published_owner, published_surface = {}, {}
 for line in block.splitlines():
     cells = [c.strip() for c in line.split("|")]
     if len(cells) < 6 or not cells[1].startswith("`"):
         continue
     published[cells[1].strip("`")] = cells[2]
+    published_owner[cells[1].strip("`")] = cells[3]
+    published_surface[cells[1].strip("`")] = cells[4]
 
 if not published:
     print("REFUSE|the snapshot block in %s yielded ZERO family rows — an empty table agrees with "
@@ -147,6 +157,10 @@ except Exception as exc:
     raise SystemExit(0)
 
 claims = {name: entry.get("claimed_status") for name, entry in families.items()}
+owners = {name: entry.get("language_owner") for name, entry in families.items()}
+NONE_DECLARED = "*(none declared)*"
+surfaces = {name: ("`%s`" % entry["leg3_surface"].get("gate") if isinstance(entry.get("leg3_surface"), dict) else NONE_DECLARED)
+            for name, entry in families.items()}
 
 problems = []
 for name in sorted(claims):
@@ -163,6 +177,17 @@ for name in sorted(set(claims) & set(published)):
         problems.append("the book snapshot publishes '%s' for family '%s' but the register's "
                         "claimed_status is '%s' — update the register first, then this table"
                         % (published[name], name, claims[name]))
+for name in sorted(set(claims) & set(published)):
+    if published_owner[name] != owners[name]:
+        problems.append("the book snapshot publishes language owner '%s' for family '%s' but the register's "
+                        "language_owner is '%s' — update the register first, then this table"
+                        % (published_owner[name], name, owners[name]))
+    if published_surface[name] != surfaces[name]:
+        problems.append("the book snapshot publishes leg-3 corpus surface '%s' for family '%s' but the register "
+                        "%s — the cell is %s"
+                        % (published_surface[name], name,
+                           "declares none" if surfaces[name] == NONE_DECLARED else "declares the gate " + surfaces[name],
+                           surfaces[name]))
 
 print("OK|%d" % len(published) if not problems else "FAIL|" + "\n".join(problems))
 PY
@@ -313,7 +338,44 @@ case "$sv_union_report" in
     *)         note "the SV recognized-union published-tuple comparison produced no verdict — a check that cannot see must refuse, not pass" ;;
 esac
 
+# ---------------------------------------------------------------------------------------------
+# (5) THE PROBE DRIVER IS RUN, on every commit (DOCTRINE-GAP-OWNERSHIP.25(a), 2026-11-11).
+#
+# WHY. The driver's header promised "21 arms, every one asserting BOTH the exit code and a substring", and on that day
+# it read 16/21: five arms rewrote a value they spelled out, the releases since had moved the value, and the mutants
+# equalled the tracked files. Nothing ran the driver, so nothing said so. An arm that cannot fail is a check that is
+# not there. It is 2.4 s; it runs here, with a FLOOR on the arm count, and a rotted or deleted arm is a red commit.
+# The driver sets PGEN_PVC_IN_PROBE for the runs of this script it makes, and that is the only thing that skips it:
+# a caller who sets a seam by hand is asking about one input, and still gets the driver's verdict on the instrument.
+PROBE_DRIVER="$ROOT/docs/tasks/artifacts/done_bar/run_published_version_currency_probes.sh"
+PROBE_FLOOR=25
+probe_arms=""
+if [[ -z "${PGEN_PVC_IN_PROBE:-}" ]]; then
+    if [[ ! -s "$PROBE_DRIVER" ]]; then
+        note "the probe driver '$PROBE_DRIVER' is missing — the check's own arms are part of the check"
+    else
+        probe_out="$(env -u PGEN_PVC_GUIDE -u PGEN_PVC_CONTRACT -u PGEN_PVC_TRACKER -u PGEN_PVC_BOOK_PAGE \
+                         -u PGEN_PVC_SV_CERT_UNION_PAGE -u PGEN_PVC_SV_CERT_UNION_CONTRACT bash "$PROBE_DRIVER" 2>&1)" \
+            && probe_rc=0 || probe_rc=$?
+        # (under `set -e` a failing command substitution ends the script: the first cut of this part went red on a
+        # rotted arm and printed nothing. Every pipeline below that may match nothing ends in `|| true`.)
+        probe_line="$(printf '%s\n' "$probe_out" | grep -E '^published-version-currency probes: [0-9]+/[0-9]+ passed$' | tail -n 1 || true)"
+        probe_pass="${probe_line#published-version-currency probes: }"; probe_pass="${probe_pass%%/*}"
+        probe_total="${probe_line#*/}"; probe_total="${probe_total%% passed}"
+        if [[ -z "$probe_line" ]]; then
+            note "the probe driver printed no count line (rc=$probe_rc) — a driver that cannot say how many arms ran has not run them"
+        elif [[ "$probe_rc" -ne 0 || "$probe_pass" != "$probe_total" ]]; then
+            { printf '%s\n' "$probe_out" | grep -A6 '⛔' | head -n 30 >&2; } || true
+            note "the probe driver read $probe_pass/$probe_total (rc=$probe_rc) — an arm of this check no longer fails when it must"
+        elif [[ "$probe_total" -lt "$PROBE_FLOOR" ]]; then
+            note "the probe driver ran $probe_total arms, under its floor of $PROBE_FLOOR — arms were deleted"
+        else
+            probe_arms="; probe arms ${probe_pass}/${probe_total}"
+        fi
+    fi
+fi
+
 if [[ "$fail" -eq 0 ]]; then
-    echo "published-version-currency: OK (guide ${guide_release}/${guide_contract} == contract identity; published status '${guide_status}' == tracker; book snapshot ${book_rows}/${book_rows} families == register; SV cert-union ${sv_union_rows}/${sv_union_rows} published rows == contract)"
+    echo "published-version-currency: OK (guide ${guide_release}/${guide_contract} == contract identity; published status '${guide_status}' == tracker; book snapshot ${book_rows}/${book_rows} families == register, status, owner and corpus surface; SV cert-union ${sv_union_rows}/${sv_union_rows} published rows == contract${probe_arms})"
 fi
 exit "$fail"
