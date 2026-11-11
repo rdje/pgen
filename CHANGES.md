@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0489 (leaf SV-CORPUS-GRAD.13c.2v.34 DONE — answered: generation under the 2023 profiles cannot write a layout block comment holding a raw newline; two bank cases, the main book says what the sampler draws, and a wrong inference of -0488 corrected; no grammar, parser or engine byte)
+
+- **The question** (opened by `PGEN-SV-CORPUS-GRAD-0488`): under `sv_2023` and `sv_2023_tolerant` a layout block comment may hold a newline with no backslash; after a `//` comment on the same line the parser rightly refuses it when the tail is a stray backtick. Can generation write it?
+- **It cannot.** The composition is written: with a trial sample forcing the newline, `refused=108` of 48,108 under `sv_2023` and `refused=107` of 48,107 under `sv_2023_tolerant`. The newline is not: the rule wrote 7,691 comments in 48,000 samples under `sv_2023` and 7,857 in 48,000 under `sv_2023_tolerant`, none holding a newline.
+- **Why**: the generator samples a class from its printable ASCII characters only (`generate_from_regex_class`; the library test `regex_negated_class_avoids_control_character_samples`). Inside a token, a newline comes only from a literal or a declared `@sample`.
+- **Corrected**: `PGEN-SV-CORPUS-GRAD-0488` said the sampler draws a raw newline inside a comment, from a text-level count of 380 and 387 comments. Those were pairings made by the count: 380 of 380 under `sv_2023` and 385 of 387 under `sv_2023_tolerant` open after a `//` on their own line; the other 2 open inside a triple-quoted string. The contract's *Known Gaps*, the svpp book's status page and its changelog said "open"; they now carry the answer.
+- **Bank**: two cases pin the parser's reading under `sv_2023` (the form after a `//` comment refused, the comment alone accepted).
+- **Main book**: *Lexical Annotations* gains "A class is sampled from its printable characters".
+- **Status**: docs, bank cases and book pages; focused checks passing. No family's `claimed_status` changed.
+
 ## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0488 (leaves SV-CORPUS-GRAD.13c.2v.32 and .33 DONE — svpp release 1.0.16: two defects of the sample generator closed, the layout's block comment in two forms and an escaped macro name as one token; the stress step reads four profiles; no verdict, tree or accepted input moved; ENGINE-UNIVERSAL-SERVICES.124 routed)
 
 - **What shipped**: svpp release `1.0.16`. The parser accepts what it accepted and builds the same trees; the AST-dump schema stays `8`. What changed is what the grammar's sample generator writes, in two places where the parser rightly refused its text.

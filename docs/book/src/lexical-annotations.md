@@ -278,6 +278,31 @@ single-character class such as `[ ]+` (which the regex library reads as a litera
 `(?:\r?\n)+`. The compound-tail rule below asks its first-set question only after this exemption
 (`ENGINE-UNIVERSAL-SERVICES.98` correction, 2026-09-30 — the CI mirror caught `[ ]+` receiving a newline).
 
+### A class is sampled from its printable characters
+
+When the generator writes a character for a class (`[a-z]`, `[^*]`, `.`), it draws from the class's
+characters between `0x20` (space) and `0x7E` (`~`), the printable ASCII range. A class that holds at
+least one of those never yields a newline, a tab, another control character or a non-ASCII character,
+even where the class admits them, as `[^*]` does. Only a class with no printable character at all
+(`[\r\n]`) is sampled from its first range.
+
+Two consequences for a grammar author:
+
+- **Inside a token, a newline appears only where the grammar writes one**: as a literal of the
+  pattern (`\\\r?\n`) or in a declared `@sample`. A rule whose pattern merely *admits* a newline is
+  never generated with one. (*After* a token the generator may still write a newline of its own, as
+  the separator of an open tail that a space would not stop; see *Whitespace runs need no separator*
+  above.)
+- **The generated samples do not exercise the non-printable part of a class.** If a rule's reading
+  depends on a newline or a tab inside a token, declare a sample that holds it, or test it by hand.
+
+The SystemVerilog preprocessor grammar relies on the first: under IEEE 1800-2023 a block comment in
+macro text may hold a newline with no backslash before it, and one written after a `//` comment on the
+same line would be read as that `//` comment's text and end the directive early. The rule's pattern
+admits the newline; the generator never writes it (7,691 such comments in 48,000 samples, none holding
+one; `SV-CORPUS-GRAD.13c.2v.34`). The library test `regex_negated_class_avoids_control_character_samples`
+pins the behaviour.
+
 ### A token's first character never decides its right boundary; a `/` never spells a comment
 
 Two holes in the boundary tracking were measured on three-rule grammars and closed together

@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-b5dccfb3.js";
+            window.path_to_searchindex_js = "searchindex-0f84f383.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -211,7 +211,7 @@
 <li><strong>One sample made safer by hand.</strong> The fixed way a line-crossing comment is written now puts a <code>//</code> comment on its second line. The older fixed sample was refused if a <code>*</code> followed it after a <code>//</code> comment. No generated sample had shown that.</li>
 <li><strong>The stress test now covers four profiles:</strong> <code>sv_2017</code>, <code>sv_2023</code>, <code>verilog_2005</code> and <code>sv_2023_tolerant</code>, twelve seeds and 48,000 samples each. On this release: 0 refused in every one.</li>
 <li><strong>Rules:</strong> one new (<code>macro_escaped_formals_name_text</code>). Annotations: 135 on 76 rules (it was 134 on 75).</li>
-<li><strong>One question left open, and owned</strong> (<code>SV-CORPUS-GRAD.13c.2v.34</code>). Under the two 2023 profiles a block comment may hold a newline with no backslash. Whether the generator can write one in the white space before a macro fragment, after a <code>//</code> comment on the same line, is not yet measured. The parser refuses the hand-written form, rightly, and this release’s 96,000 samples under those profiles read 0 refused.</li>
+<li><strong>One question was open at the release and answered the same day</strong> (<code>SV-CORPUS-GRAD.13c.2v.34</code>). Under the two 2023 profiles a block comment may hold a newline with no backslash. Can the generator write one in the white space before a macro fragment, after a <code>//</code> comment on the same line? It cannot: it draws a pattern’s characters from printable ASCII only, so that comment never holds a newline (7,691 written in 48,000 samples under <code>sv_2023</code>, none holding one). The parser refuses the hand-written form, rightly; two bank cases pin that reading. No parser byte changed for this.</li>
 <li><strong>Measured before the release.</strong> In two test binaries of one source tree, this release’s parser against <code>1.0.15</code>’s: every item’s kind and body are equal under four profiles over a 42,192-line file, the UVM macro headers, the UVM library’s sources and a 12,308-file corpus sample (16 of 16 digests), the expander’s five output tables are byte-identical, and the work per pass differs by −0.22 % to +0.20 % (instructions retired), which is inside the measurement’s own spread of 0.33 %.</li>
 </ul>
 <h3 id="release-1015--the-same-trees-for-about-half-the-work-schema-8-unchanged"><a class="header" href="#release-1015--the-same-trees-for-about-half-the-work-schema-8-unchanged">Release 1.0.15 — the same trees for about half the work (schema <code>8</code>, unchanged)</a></h3>

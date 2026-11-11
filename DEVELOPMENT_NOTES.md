@@ -1,5 +1,12 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-11 — `SV-CORPUS-GRAD.13c.2v.34` (`PGEN-SV-CORPUS-GRAD-0489`): which rule wrote this text
+
+- **A count over generated text cannot say which rule wrote it.** I counted comments holding a raw newline, got 380, and concluded the sampler draws newlines. Every one of them was a `/*` inside a `//` comment paired by my pattern with a `*/` lines later. I committed the inference; it stood for under an hour.
+- **Mark the rule, then count.** A literal marker in the rule's pattern (`/*QZX`) makes every text it writes recognisable, with the sampler otherwise unchanged. A marker in a declared sample forces the case under test. The generator reads the grammar at run time, so neither needs a build when the release's parser still accepts the marked text.
+- **Split a hazard into its factors.** "Can generation write X after Y" was two questions: is X derived after Y (yes, 108 times in 48,108), and can X hold the character that hurts (no). Zero refused samples in 96,000 had told me neither.
+- **The code said it in one line**, `start.max(0x20)`, and a test already pinned it. I measured first and read second; the order was right, and reading second took two minutes.
+
 ## 2026-11-11 — svpp `1.0.16` (`PGEN-SV-CORPUS-GRAD-0488`): a profile nobody had screened, and two readings that agreed on acceptance
 
 - **A screen covers the profiles it is run under and no other.** `sv_2023_tolerant` shipped in `1.0.10` and the stress never ran it. Its first run refused one sample in 200. I added it as a fourth profile to check another fix, not because I suspected it.
