@@ -59,6 +59,7 @@ Once the first annotation slice lands and types `systemverilog_file`, this secti
 
 ## Walker code for this input
 
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: minimal-module -->
 ```rust
 use pgen::embedding_api::{
     parse_grammar_profile_ast_dump_named, AstDumpOptions, ParseStatus,
@@ -73,7 +74,7 @@ let outcome = parse_grammar_profile_ast_dump_named(
 
 // AST-dump schema version you integrated against, pinned from the
 // contract (NOT a field of AstDumpPayload):
-const SV_AST_SCHEMA_VERSION: u32 = 3;
+const SV_AST_SCHEMA_VERSION: u32 = 34;
 
 match outcome.status {
     ParseStatus::Success => {
@@ -81,18 +82,25 @@ match outcome.status {
         assert!(!ast_dump.truncated, "dump_json would hold the truncation envelope");
         let _ = SV_AST_SCHEMA_VERSION; // re-check vs the contract on PGEN bumps
 
-        // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes;
-        // parse dump_json to get the typed root object.
-        let root: serde_json::Value = serde_json::from_str(&ast_dump.dump_json)
+        // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes.
+        // dump_json is the parser's node for the entry rule,
+        // {content: {Json: <the tree>}, rule_name, span}: the tree is inside it.
+        let node: serde_json::Value = serde_json::from_str(&ast_dump.dump_json)
             .expect("dump_json is valid JSON");
+        assert_eq!(node["rule_name"], "systemverilog_file");
+        // `span` is the byte range the entry rule read; here the last newline is not in it.
+        assert_eq!(node["span"]["start"], 0);
+        assert_eq!(node["span"]["end"], 19);
+        let root = &node["content"]["Json"];
         assert_eq!(root["type"], "systemverilog_file");
-        println!("AST root: {}", serde_json::to_string_pretty(&root).unwrap());
+        println!("AST root: {}", serde_json::to_string_pretty(root).unwrap());
     }
     ParseStatus::Failure => {
         eprintln!("parse failed: {:?}", outcome.diagnostic);
     }
 }
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 ## Why this example is the canonical first-test
 

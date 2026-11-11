@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-414b0755.js";
+            window.path_to_searchindex_js = "searchindex-31cf5c85.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-46dce2de.js"></script>
@@ -193,20 +193,30 @@ is a <strong>canonical-JSON payload string plus truncation metadata</strong> —
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>pub struct AstDumpPayload {
-    pub dump_json: String,    // canonical (key-sorted) JSON encoding of the typed AST
+    pub dump_json: String,    // canonical (key-sorted) JSON: the parser's node for the entry rule
     pub truncated: bool,      // true if max_ast_bytes was exceeded
     pub full_bytes: usize,    // byte length of the full encoded AST (pre-truncation)
     pub emitted_bytes: usize, // byte length actually placed in dump_json
 }
 <span class="boring">}</span></code></pre>
 <p><code>dump_json</code> is a <strong>JSON string you must parse</strong> (e.g.
-<code>serde_json::from_str</code>) to obtain the <code>systemverilog_file</code> <strong>root
-object</strong> that this book’s per-rule chapters describe. There is no <code>root</code>
-/ <code>schema_version</code> / <code>grammar</code> / <code>profile</code> field on <code>AstDumpPayload</code>
-itself: the AST-dump schema version is the <code>1</code> tracked in
-<a href="schema-versioning.html">Schema Versioning</a> (pinned from the contract,
-<strong>not</strong> a payload field); the grammar/profile are fixed
-(<code>systemverilog</code> / <code>sv_2017</code> | <code>sv_2023</code>).</p>
+<code>serde_json::from_str</code>). What it parses to is the parser’s node for the
+entry rule, not the tree itself:</p>
+<pre><code class="language-json">{ "content": { "Json": { "type": "systemverilog_file", "source_text": [ ] } },
+  "rule_name": "systemverilog_file",
+  "span": { "start": 0, "end": 19 } }
+</code></pre>
+<p>The <code>systemverilog_file</code> <strong>root object</strong> that this book’s per-rule
+chapters describe is <code>content.Json</code>; <code>rule_name</code> names the entry rule and
+<code>span</code> is the byte range it read (for <code>module m; endmodule</code> and a newline, 0 to 19: the last newline is not in it). Through release <code>1.0.246</code> this page said
+the string parses to the root object itself. Run as written, the book’s
+minimal example then read <code>Null</code> at the top-level <code>type</code>
+(<code>SV-CORPUS-GRAD.13c.2v.38</code>); that example is now compiled and run, see
+<a href="examples-minimal-module.html">Minimal Module</a>. There is no <code>root</code> /
+<code>schema_version</code> / <code>grammar</code> / <code>profile</code> field on <code>AstDumpPayload</code> itself:
+the AST-dump schema version is pinned from the contract
+(<a href="schema-versioning.html">Schema Versioning</a>), and the grammar and the
+profile are the ones the caller named.</p>
 <p>When <code>truncated</code> is <code>true</code>, <code>dump_json</code> is <strong>not</strong> the AST — it is a
 deterministic truncation diagnostic envelope carrying
 <code>pgen_dump_contract_version</code> (currently <code>1</code>),

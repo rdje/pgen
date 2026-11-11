@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0494 (leaf SV-CORPUS-GRAD.13c.2v.38, first slice — the main SystemVerilog parser book's minimal example, run as written, read the tree's root as Null; it, the walker page's schema-pin block and the envelope page are corrected, and the two blocks are derived from a test module; no grammar or parser byte)
+
+- **What a consumer of the SystemVerilog parser was told and what is true**: the book said the string the API returns parses to the `systemverilog_file` root object. It parses to `{content: {Json: <tree>}, rule_name, span}`. The book's own example, run for the first time, failed on that.
+- **Also wrong there**: the example and the walker page pinned AST-dump schema `3`; the contract's schema is `34`. The envelope page said "the schema version is the `1`".
+- **What a reader sees now**: the example and the schema-pin pattern are copied from a test module that the family's tests run, and a gate holds them and the pinned schema.
+- **Not done, counted in the leaf**: 19 other Rust blocks of that book are compiled by nothing, its 15 example trees are replayed by nothing, and 5 grammar rules are quoted by hand.
+- **Status**: a test module, book pages and an operations script; focused checks passing. No family's `claimed_status` changed.
+
 ## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0493 (leaf SV-CORPUS-GRAD.13c.2v.37, second slice — the svpp book's Rust is one test module the family's tests compile and run, its pages derived from it; the first run failed three examples of four, because dump_json parses to the parser's node and not to the tree as the contract and the book said; the walker page rewritten; no grammar or parser byte; .13c.2v.38 opened)
 
 - **What a consumer was told and what is true**: the contract and five pages of the svpp book said the string the API returns parses to the tree's root object. It parses to `{content: {Json: <tree>}, rule_name, span}`. Code written from the book read `Null`.

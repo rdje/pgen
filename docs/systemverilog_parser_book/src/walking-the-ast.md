@@ -99,26 +99,28 @@ Recommendations:
 
 `AstDumpPayload` has **no** `schema_version` (or `root`) field — the real struct is `dump_json`/`truncated`/`full_bytes`/`emitted_bytes`. The AST-dump schema version is not discoverable at runtime from the payload; you **pin** it from `docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md` § "Contract Identity" as a constant in your consumer and re-validate that pin against the contract's "Schema Versioning" table whenever you bump PGEN. The shape-contract manifest (`rust/test_data/ast_shape_contract/systemverilog_v1.json`) is the machine-checkable lock that fails CI if the parser drifts from the pinned schema.
 
+<!-- BEGIN DERIVED svpp_contract_reference.py snippet: schema-pin -->
 ```rust
 // The AST-dump schema version you integrated against (from the contract):
-const SV_AST_SCHEMA_VERSION: u32 = 3;
+const SV_AST_SCHEMA_VERSION: u32 = 34;
 
 let payload = outcome.ast_dump.expect("Success carries an AstDumpPayload");
 if payload.truncated {
     // dump_json holds the truncation diagnostic envelope, not the AST.
     return Err("systemverilog AST dump truncated".into());
 }
-let root: serde_json::Value = serde_json::from_str(&payload.dump_json)?;
+// dump_json is the parser's node for the entry rule; the tree is its content.Json.
+let node: serde_json::Value = serde_json::from_str(&payload.dump_json)?;
+let root = &node["content"]["Json"];
 
-// SV_AST_SCHEMA_VERSION selects which walker your code was built for.
-// When you bump PGEN, diff the contract's Schema Versioning table; if the
-// integer schema version moved, update the constant and the walker together.
+// SV_AST_SCHEMA_VERSION says which tree your walker was written for.
+// When you bump PGEN, read the contract's Schema Versioning table; if the
+// schema version moved, update the constant and the walker together.
 match SV_AST_SCHEMA_VERSION {
-    3 => walk_schema_v3(&root), // current: list_of_*_identifiers / *_list_of_arguments / parameter_port_list type_only / assignment_pattern named are clean factored record lists (was structured {first:{…},rest} / {first_name,first_value,rest} at schema 2)
-    2 => walk_schema_v2(&root), // legacy: net_alias is {lvalues: […]}; the above rules still {first:{…},rest}
-    1 => walk_schema_v1(&root), // legacy: net_alias was {first, second, rest}
+    34 => walk(root),
     other => eprintln!("no walker compiled for systemverilog AST schema version {other}"),
 }
 ```
+<!-- END DERIVED svpp_contract_reference.py -->
 
 See [Schema Versioning](schema-versioning.md) for what triggers a schema bump and what stays stable within a single schema version.

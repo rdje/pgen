@@ -1,5 +1,10 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-11 — `SV-CORPUS-GRAD.13c.2v.38`, first slice (`PGEN-SV-CORPUS-GRAD-0494`): a measurement on the probe is not a measurement of the API
+
+- **I had written "I expect the same there" for the SystemVerilog parser.** Eighty seconds of test made it a fact, and gave a second one I would have guessed wrong: the entry rule's span ends before the last newline (19 of 20 bytes), where the preprocessor's covers its whole input.
+- **Cut the slice where the tool ends.** The checker is one family's script. I made it read two blocks of a second family and wrote down that it is now misnamed and where the neutral form is owned, instead of renaming a doctrine at the end of a long run.
+
 ## 2026-11-11 — `SV-CORPUS-GRAD.13c.2v.37`, second slice (`PGEN-SV-CORPUS-GRAD-0493`): run the example before believing the page
 
 - **The first run of the book's code found what three readings had not.** I had read the envelope section of the contract twice that day and corrected other things in it. The sentence "parse this string to obtain the root object" survived both readings because nothing I was checking contradicted it. One `cargo test` did, in 121 seconds.

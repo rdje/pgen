@@ -14,7 +14,7 @@ is a **canonical-JSON payload string plus truncation metadata** — it has
 
 ```rust
 pub struct AstDumpPayload {
-    pub dump_json: String,    // canonical (key-sorted) JSON encoding of the typed AST
+    pub dump_json: String,    // canonical (key-sorted) JSON: the parser's node for the entry rule
     pub truncated: bool,      // true if max_ast_bytes was exceeded
     pub full_bytes: usize,    // byte length of the full encoded AST (pre-truncation)
     pub emitted_bytes: usize, // byte length actually placed in dump_json
@@ -22,13 +22,26 @@ pub struct AstDumpPayload {
 ```
 
 `dump_json` is a **JSON string you must parse** (e.g.
-`serde_json::from_str`) to obtain the `systemverilog_file` **root
-object** that this book's per-rule chapters describe. There is no `root`
-/ `schema_version` / `grammar` / `profile` field on `AstDumpPayload`
-itself: the AST-dump schema version is the `1` tracked in
-[Schema Versioning](schema-versioning.md) (pinned from the contract,
-**not** a payload field); the grammar/profile are fixed
-(`systemverilog` / `sv_2017` | `sv_2023`).
+`serde_json::from_str`). What it parses to is the parser's node for the
+entry rule, not the tree itself:
+
+```json
+{ "content": { "Json": { "type": "systemverilog_file", "source_text": [ ] } },
+  "rule_name": "systemverilog_file",
+  "span": { "start": 0, "end": 19 } }
+```
+
+The `systemverilog_file` **root object** that this book's per-rule
+chapters describe is `content.Json`; `rule_name` names the entry rule and
+`span` is the byte range it read (for `module m; endmodule` and a newline, 0 to 19: the last newline is not in it). Through release `1.0.246` this page said
+the string parses to the root object itself. Run as written, the book's
+minimal example then read `Null` at the top-level `type`
+(`SV-CORPUS-GRAD.13c.2v.38`); that example is now compiled and run, see
+[Minimal Module](examples-minimal-module.md). There is no `root` /
+`schema_version` / `grammar` / `profile` field on `AstDumpPayload` itself:
+the AST-dump schema version is pinned from the contract
+([Schema Versioning](schema-versioning.md)), and the grammar and the
+profile are the ones the caller named.
 
 When `truncated` is `true`, `dump_json` is **not** the AST — it is a
 deterministic truncation diagnostic envelope carrying

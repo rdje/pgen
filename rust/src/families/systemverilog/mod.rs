@@ -45,6 +45,9 @@ pub mod standard_citations;
 /// (`SV-CORPUS-GRAD.13c.2v.37`, doctrine `SVPP-CONTRACT-REFERENCE`).
 #[cfg(all(test, feature = "generated_parsers", has_generated_systemverilog_preprocessor_parser))]
 mod svpp_book_calls;
+/// The Rust the SystemVerilog parser book shows, compiled and run (`SV-CORPUS-GRAD.13c.2v.38`).
+#[cfg(all(test, feature = "generated_parsers", has_generated_systemverilog_parser))]
+mod sv_book_calls;
 
 use preprocessor::{
     ConditionalExprPolicy, ConditionalSymbolPolicy, Expander, IncludePathPolicy, MacroRedefinitionPolicy,

@@ -17,6 +17,8 @@ WHAT THIS PROVES. The svpp parser contract and the svpp book say what the gramma
   I  every Rust block of the book's quickstart, example and walker pages is DERIVED from one test module,
      rust/src/families/systemverilog/svpp_book_calls.rs, which the family's tests compile and run; no hand-typed Rust
      stands on those pages, and the schema the examples pin is the contract's;
+     The main SystemVerilog parser book has two blocks under the same rule so far (its minimal-module example and its
+     schema-pin pattern, from rust/src/families/systemverilog/sv_book_calls.rs; SV-CORPUS-GRAD.13c.2v.38);
   H  every tree an example page of the svpp book shows is in what the release probe dumps for that page's own input
      (SV-CORPUS-GRAD.13c.2v.37). Where the release probe is absent (a hosted CI checkout builds nothing) H judges
      nothing and the verdict says NOT EVALUATED; PGEN_RELEASE_PROBE overrides the probe's path.
@@ -54,6 +56,13 @@ BANK = "docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/bank/MANIFEST.tsv
 SNIPPETS = "rust/src/families/systemverilog/svpp_book_calls.rs"  # the book's Rust, compiled and run by the family's tests
 # the pages whose every rust block must be a derived snippet of that file
 RUST_PAGES = ("quickstart.md", "examples-single-define.md", "examples-conditional.md", "walking-the-ast.md", "schema-versioning.md")
+# The main SystemVerilog parser book: two blocks so far are derived from its own test module (SV-CORPUS-GRAD.13c.2v.38).
+SV_BOOK = "docs/systemverilog_parser_book/src"
+SV_CONTRACT = "docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md"
+SV_SNIPPETS = "rust/src/families/systemverilog/sv_book_calls.rs"
+SV_PAGES = ("examples-minimal-module.md", "walking-the-ast.md")   # pages holding derived snippet blocks
+SV_RUST_PAGES = ("examples-minimal-module.md",)                    # pages with no hand-typed Rust left
+SV_SCHEMA_CONST = re.compile(r"const SV_AST_SCHEMA_VERSION: u32 = (\d+);")
 SNIPPET_MARK = re.compile(r"^(\s*)// BOOK-SNIPPET-(BEGIN|END) (\S+)\s*$")
 SCHEMA_CONST = re.compile(r"const SVPP_AST_SCHEMA_VERSION: u32 = (\d+);")
 BOOK = "docs/systemverilog_preprocessor_parser_book/src"
@@ -453,6 +462,26 @@ def check(contract_text, grammar_text, manifest_text, ledger_text, pages, bank_t
                    "release": values["release"], "schema": values["schema"], "count": inv["count"], "open": len(open_rows)}
 
 
+def check_sv_book(pages, snippets_text, contract_text):
+    """Check I for the SystemVerilog parser book. Returns (failure lines, derived blocks)."""
+    fails, total = [], 0
+    snippets = snippet_regions(snippets_text)
+    for page in SV_PAGES:
+        doc_fails, doc_blocks, _ = check_document(f"the SystemVerilog book's {page}", pages.get(page, ""), {}, None, None, snippets,
+                                                  page in SV_RUST_PAGES)
+        fails.extend(doc_fails)
+        total += doc_blocks
+        if not doc_blocks:
+            fails.append(f"B  the SystemVerilog book's {page}: no derived snippet block is found: re-point the page")
+    schema = re.search(r"- SystemVerilog AST-dump schema version:\n\s+- `(\d+)`", contract_text)
+    pinned = set(SV_SCHEMA_CONST.findall(snippets_text))
+    if not schema or not pinned:
+        fails.append(f"F  the SystemVerilog contract's schema or the constant in {SV_SNIPPETS} is not found: re-point the site")
+    elif pinned != {schema.group(1)}:
+        fails.append(f"F  {SV_SNIPPETS}: the examples pin schema {', '.join(sorted(pinned))}; the SystemVerilog contract's schema is {schema.group(1)}")
+    return fails, total
+
+
 def load():
     pages = {name: read(os.path.join(BOOK, name)) for name in sorted(os.listdir(os.path.join(ROOT, BOOK))) if name.endswith(".md")}
     return read(CONTRACT), read(GRAMMAR), read(MANIFEST), read(LEDGER), pages, read(BANK), read(SNIPPETS)
@@ -595,7 +624,18 @@ def self_test():
     fails, _ = check(good, grammar, manifest, ledger, dict(pages, **{"quickstart.md": pages["quickstart.md"]
                      + "\n<!-- BEGIN DERIVED svpp_contract_reference.py snippet: nosuch -->\n" + END + "\n"}), snippets_text=source)
     assert [f[0] for f in fails] == ["B"] and "names what no longer exists" in fails[0], fails
-    cases += 6
+    sv_source = "fn t() {\n    // BOOK-SNIPPET-BEGIN minimal-module\n    const SV_AST_SCHEMA_VERSION: u32 = 34;\n    // BOOK-SNIPPET-END minimal-module\n}\n"
+    sv_contract = "- SystemVerilog AST-dump schema version:\n  - `34` (x)\n"
+    sv_page, _, _ = rewrite("# P\n\n<!-- BEGIN DERIVED svpp_contract_reference.py snippet: minimal-module -->\n" + END + "\n", grammar, manifest, True, True, sv_source)
+    sv_pages = {page: sv_page for page in SV_PAGES}
+    assert check_sv_book(sv_pages, sv_source, sv_contract) == ([], len(SV_PAGES))
+    fails, _ = check_sv_book(sv_pages, sv_source, sv_contract.replace("`34`", "`35`"))
+    assert len(fails) == 1 and fails[0].startswith("F  ") and "pin schema 34" in fails[0], fails
+    fails, _ = check_sv_book(dict(sv_pages, **{"examples-minimal-module.md": sv_page + "\n```rust\nlet x = 0;\n```\n"}), sv_source, sv_contract)
+    assert len(fails) == 1 and "hand-typed rust block" in fails[0], fails
+    fails, _ = check_sv_book(dict(sv_pages, **{"walking-the-ast.md": "no block"}), sv_source, sv_contract)
+    assert len(fails) == 1 and "no derived snippet block" in fails[0], fails
+    cases += 10
     bank = "# header\na.sv\tACCEPT\tc\tl\t\nb.sv\tREJECT\tc\tl\tsv_2023\n"
     said = good.replace("prose\n", "prose: the reproducer bank (2 cases, ACCEPT and REJECT, each with its clause and, for 1, the profile it is read under)\n")
     fails, _ = check(said, grammar, manifest, ledger, pages, bank)
@@ -623,9 +663,11 @@ def main(argv):
     contract, grammar, manifest, ledger, pages, bank, snippets_text = load()
     if argv[:1] in (["splice"], ["restamp"]):
         changed = total = 0
-        for path, body in [(CONTRACT, contract)] + [(os.path.join(BOOK, page), text) for page, text in sorted(pages.items())
-                                                    if page != DERIVED_PAGE]:
-            text, doc_changed, doc_total = rewrite(body, grammar, manifest, argv[0] == "splice", argv[0] == "restamp", snippets_text)
+        documents = [(CONTRACT, contract, snippets_text)] + [(os.path.join(BOOK, page), text, snippets_text)
+                                                             for page, text in sorted(pages.items()) if page != DERIVED_PAGE]
+        documents += [(os.path.join(SV_BOOK, page), read(os.path.join(SV_BOOK, page)), read(SV_SNIPPETS)) for page in SV_PAGES]
+        for path, body, source in documents:
+            text, doc_changed, doc_total = rewrite(body, grammar, manifest, argv[0] == "splice", argv[0] == "restamp", source)
             if doc_changed:
                 with open(os.path.join(ROOT, path), "w", encoding="utf-8") as handle:
                     handle.write(text)
@@ -644,6 +686,9 @@ def main(argv):
         with open(live, encoding="utf-8") as handle:
             if sorted(map(key, json.load(handle)["annotations"])) != sorted(map(key, inventory(manifest)["rows"])):
                 fails.append("D  the tracked inventory copy differs from generated/systemverilog_preprocessor_return_annotations.json")
+    sv_fails, sv_blocks = check_sv_book({page: read(os.path.join(SV_BOOK, page)) for page in SV_PAGES}, read(SV_SNIPPETS), read(SV_CONTRACT))
+    fails.extend(sv_fails)
+    facts["blocks"] += sv_blocks
     for line in fails:
         print(f"svpp-contract-reference: FAIL {line}")
     if fails:
