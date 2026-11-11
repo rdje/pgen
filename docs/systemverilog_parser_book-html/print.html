@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-b3c7c893.js";
+            window.path_to_searchindex_js = "searchindex-50408d81.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-46dce2de.js"></script>
@@ -275,13 +275,13 @@ inapplicable one.</li>
 <tr><th>Lane</th><th style="text-align: right">Rows</th><th style="text-align: right">Adjudicated</th><th style="text-align: right">Permanently unadjudicable (named, bounded)</th><th style="text-align: right"><strong>Still awaiting a verdict</strong></th><th style="text-align: right">Unexplained</th><th style="text-align: right">Bar rows</th><th><code>full_pass</code></th></tr>
 </thead>
 <tbody>
-<tr><td><code>sv_2017</code> — the corpus, raw rows read under the pipeline where it re-read them</td><td style="text-align: right">16 336</td><td style="text-align: right">11 583</td><td style="text-align: right">684</td><td style="text-align: right"><strong>1 126</strong></td><td style="text-align: right">0</td><td style="text-align: right">0</td><td><code>false</code></td></tr>
+<tr><td><code>sv_2017</code> — the corpus, raw rows read under the pipeline where it re-read them</td><td style="text-align: right">16 336</td><td style="text-align: right">11 584</td><td style="text-align: right">684</td><td style="text-align: right"><strong>1 125</strong></td><td style="text-align: right">0</td><td style="text-align: right">0</td><td><code>false</code></td></tr>
 <tr><td><code>verilog_2005</code> — the routed rows, read raw under IEEE 1364-2005</td><td style="text-align: right">2 943</td><td style="text-align: right">2 896</td><td style="text-align: right">33</td><td style="text-align: right"><strong>14</strong></td><td style="text-align: right">0</td><td style="text-align: right">0</td><td><code>false</code></td></tr>
-<tr><td><strong>Both lanes — the corpus</strong></td><td style="text-align: right">16 336</td><td style="text-align: right">14 479</td><td style="text-align: right">717</td><td style="text-align: right"><strong>1 140</strong></td><td style="text-align: right">0</td><td style="text-align: right">0</td><td><code>false</code></td></tr>
+<tr><td><strong>Both lanes — the corpus</strong></td><td style="text-align: right">16 336</td><td style="text-align: right">14 480</td><td style="text-align: right">717</td><td style="text-align: right"><strong>1 139</strong></td><td style="text-align: right">0</td><td style="text-align: right">0</td><td><code>false</code></td></tr>
 </tbody>
 </table>
 </div>
-<p>The three row counts sum to the denominator (14 479 + 717 + 1 140 = 16 336). <strong>1 140 rows still stand between this corpus and leg 3</strong> — every one in a named class with an owning leaf; the permanently unadjudicable rows stay in the raw table above as no-verdict rows and are never relabelled. The re-adjudication table is current with the raw classes (0 stale rows). The pre-<code>.3f</code> bit (<code>no_verdict == 0</code> on the raw lane, unreachable by construction) reads <code>false</code> and is kept by name as <code>full_pass_raw_lane</code>.</p>
+<p>The three row counts sum to the denominator (14 480 + 717 + 1 139 = 16 336). <strong>1 139 rows still stand between this corpus and leg 3</strong> — every one in a named class with an owning leaf; the permanently unadjudicable rows stay in the raw table above as no-verdict rows and are never relabelled. The re-adjudication table is current with the raw classes (0 stale rows). The pre-<code>.3f</code> bit (<code>no_verdict == 0</code> on the raw lane, unreachable by construction) reads <code>false</code> and is kept by name as <code>full_pass_raw_lane</code>.</p>
 <p><strong>What remains between here and <code>Done</code>.</strong> Derived from the task-tree index: the trees still OPEN whose work is attributed to this family, out of the 117 trees the index carries. <strong>5 trees own this family’s remaining work</strong>, and <strong>27</strong> cross-cutting trees can gate any family.</p>
 <div class="table-wrapper">
 <table>
@@ -823,7 +823,7 @@ which is a different deliverable from the expansion stage described here.)</p>
 <tr><th>Stage</th><th>What it does</th><th>Where it lives</th><th>Its own CLI</th></tr>
 </thead>
 <tbody>
-<tr><td><strong>Preprocessor</strong> (expansion)</td><td>object-like and function-like macros with defaults, <code>`"</code> stringize, <code>``</code> token paste, nested expansion, <code>`undef</code>, <code>`__FILE__</code> / <code>`__LINE__</code>; <code>`include</code> with a search path, cycle and depth guards; <code>`ifdef</code> / <code>`ifndef</code> / <code>`elsif</code> / <code>`else</code> / <code>`endif</code>; a byte-indexed source map, an event log and diagnostics</td><td><code>rust/src/families/systemverilog/preprocessor.rs</code> (the family’s component, behind the engine’s <code>preprocessing_stage</code>)</td><td><code>ast_pipeline INPUT.sv --preprocess systemverilog</code></td></tr>
+<tr><td><strong>Preprocessor</strong> (expansion)</td><td>object-like and function-like macros with defaults, <code>`"</code> stringize, <code>``</code> token paste, nested expansion, <code>`undef</code>, <code>`__FILE__</code> / <code>`__LINE__</code>; <code>`include</code> with a search path, cycle and depth guards; <code>`ifdef</code> / <code>`ifndef</code> / <code>`elsif</code> / <code>`else</code> / <code>`endif</code>; a byte-indexed source map, an event log and diagnostics. The directives are read by the preprocessor grammar’s parser (since service <code>1.1.0</code>; see <em>Boundaries</em>)</td><td><code>rust/src/families/systemverilog/</code> (<code>expander/</code> reads the directives, <code>preprocessor.rs</code> executes them; the family’s component, behind the engine’s <code>preprocessing_stage</code>)</td><td><code>ast_pipeline INPUT.sv --preprocess systemverilog</code></td></tr>
 <tr><td><strong>Parser</strong></td><td>the generated SystemVerilog parser, profile <code>sv_2017</code> / <code>sv_2023</code> / <code>verilog_2005</code></td><td><code>generated/systemverilog_parser.rs</code></td><td><code>parseability_probe --parse systemverilog FILE</code></td></tr>
 </tbody>
 </table>
@@ -1774,13 +1774,15 @@ the one the arm always declared. The policy record: <code>docs/tasks/SVPP-EXPANS
 </ul>
 <h2 id="boundaries"><a class="header" href="#boundaries">Boundaries</a></h2>
 <ul>
-<li>The expansion engine is hand-written Rust (<code>rust/src/families/systemverilog/preprocessor.rs</code> — the
-SystemVerilog family’s own component since <code>ENGINE-UNIVERSAL-SERVICES.113</code>, published to the engine as one
-neutral preprocessing stage, <code>rust/src/preprocessing_stage.rs</code>, which knows nothing of the backtick), not a
-grammar; its
-<em>directive</em> structure is separately described by the <code>systemverilog_preprocessor</code> grammar, whose
-parser does not expand anything. The two are different deliverables and this chapter is about
-the first.</li>
+<li>Since preprocessing service <code>1.1.0</code> (2026-11-11) the DIRECTIVES are read by the <code>systemverilog_preprocessor</code>
+grammar’s own parser, by the edition the profile names: a directive that edition’s clause 22 does not derive is
+refused at the preprocessor, with its clause. What EXECUTES them (the macro table, the substitution, the events, the
+source map) is hand-written Rust, <code>rust/src/families/systemverilog/preprocessor.rs</code>: the SystemVerilog family’s own
+component since <code>ENGINE-UNIVERSAL-SERVICES.113</code>, published to the engine as one neutral preprocessing stage,
+<code>rust/src/preprocessing_stage.rs</code>, which knows nothing of the backtick. The older reader of directives, a line loop in
+that same file, stays selectable with <code>--expander stage</code>; a build without the preprocessor grammar’s parser has that
+reader alone. The preprocessor grammar’s parser is a deliverable of its own, with its own book; this chapter is about
+the pipeline.</li>
 <li>The pipeline preprocesses one compilation unit at a time and parses its last file; a
 multi-file design still needs the library flags for cross-file declarations.</li>
 <li>Nothing yet reads a build system’s own context (<code>.core</code>, <code>.f</code>, <code>+incdir+</code>); on the command line

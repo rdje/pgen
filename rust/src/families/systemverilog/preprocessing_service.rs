@@ -40,7 +40,10 @@ use std::sync::Arc;
 /// The service's own release line (the contract's first stability axis) — independent of the
 /// `systemverilog_preprocessor` parser's release and of the SystemVerilog parser's. Any change a
 /// consumer could observe in the five outputs for an unchanged input and context moves it.
-pub const PREPROCESSING_SERVICE_VERSION: &str = "1.0.0";
+/// `1.1.0` (`SVPP-EXPANSION.9.3`(d) part 3, the switch): the reader nobody names is the expander over
+/// the grammar's AST, which refuses texts the stage passed on; the outputs' shape is unchanged, so
+/// the schema below stays `1`.
+pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.0";
 
 /// The preprocessed-output schema (the contract's second stability axis): the shape of the five
 /// outputs. `1` is the serde form of [`PreprocessedOutput`] / `StageOutput` as it has been since
@@ -48,16 +51,24 @@ pub const PREPROCESSING_SERVICE_VERSION: &str = "1.0.0";
 /// source-map entry. Carried by the probe's `--emit-source-map` JSON carrier.
 pub const PREPROCESSED_OUTPUT_SCHEMA_VERSION: u32 = OUTPUT_SCHEMA_VERSION;
 
-/// `SVPP-EXPANSION.9.3` — which READER expands the text: the line-oriented stage (`Stage`, the
-/// default until `.9.3`(d)'s acceptance harness is green) or the expander over the
-/// `systemverilog_preprocessor` grammar's AST (`Tree`; every item kind the grammar yields is read since
-/// (d) part 1; the stage stays the default until the tree's lane readings are green). The same choice is the stage option `expander=stage|tree` and the probe's
-/// `--expander`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// `SVPP-EXPANSION.9.3` — which READER expands the text: the expander over the
+/// `systemverilog_preprocessor` grammar's AST (`Tree`) or the line-oriented stage (`Stage`). The
+/// default is the tree in a build that holds that grammar's parser, and the stage in a build that
+/// does not (the switch, service `1.1.0`; `Expander::DEFAULT`). The same choice is the stage option
+/// `expander=stage|tree` and the probe's `--expander`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Engine {
-    #[default]
     Stage,
     Tree,
+}
+
+impl Default for Engine {
+    fn default() -> Self {
+        match Expander::DEFAULT {
+            Expander::Stage => Self::Stage,
+            Expander::Tree => Self::Tree,
+        }
+    }
 }
 
 impl Engine {
@@ -72,7 +83,7 @@ impl Engine {
 /// The context — a VALUE, never an implicit filesystem (the contract's "The context" table).
 #[derive(Clone)]
 pub struct PreprocessContext {
-    /// `SVPP-EXPANSION.9.3`: the reader — see [`Engine`]. `Stage` unless asked otherwise.
+    /// `SVPP-EXPANSION.9.3`: the reader — see [`Engine`]. [`Engine::default`] unless asked otherwise.
     pub engine: Engine,
     /// The edition profile the EXPANDED text will be parsed under (`sv_2017`, `sv_2023`,
     /// `verilog_2005`, or an alias the svpp contract lists); `None` is the unprofiled reading.
@@ -92,7 +103,7 @@ pub struct PreprocessContext {
 impl Default for PreprocessContext {
     fn default() -> Self {
         Self {
-            engine: Engine::Stage,
+            engine: Engine::default(),
             profile: None,
             defines: Vec::new(),
             include_dirs: Vec::new(),
@@ -223,13 +234,13 @@ impl fmt::Display for PreprocessRefusal {
 impl std::error::Error for PreprocessRefusal {}
 
 /// The stage's request for a typed call: the unit and the context's value members. The engine
-/// rides as the declared option `expander` (appended last, so it overrides a caller's own
-/// `expander=` option exactly as the typed field says).
+/// rides as the declared option `expander`, ALWAYS, and appended last, so the typed field decides
+/// the reader whatever a caller's own `expander=` option says. (Through service `1.0.0` the stage
+/// was not named here because it was the default; with the default moved, a context that asks
+/// for the stage must say so.)
 fn request_for(unit: &[PathBuf], ctx: &PreprocessContext) -> StageRequest {
     let mut options = ctx.options.clone();
-    if ctx.engine != Engine::Stage {
-        options.push(("expander".to_string(), ctx.engine.as_expander().as_str().to_string()));
-    }
+    options.push(("expander".to_string(), ctx.engine.as_expander().as_str().to_string()));
     StageRequest {
         unit: unit.to_vec(),
         include_dirs: ctx.include_dirs.clone(),
@@ -478,7 +489,7 @@ mod tests {
 
     #[test]
     fn the_stability_axes_are_the_contracts() {
-        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.0.0");
+        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.0");
         assert_eq!(PREPROCESSED_OUTPUT_SCHEMA_VERSION, 1);
         assert_eq!(PREPROCESSING.service_version, PREPROCESSING_SERVICE_VERSION);
         // every kind has a code, and no two kinds share one

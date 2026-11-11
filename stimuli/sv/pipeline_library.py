@@ -248,6 +248,9 @@ def main() -> int:
 
     # 4. parse in order, publish
     rows: list[list[str]] = []
+    # SVPP-EXPANSION.9.3(d): the WHOLE message of each refused unit, for `<out>.pp_messages`. The column below is cut at 200
+    # and begins with a path, so a clause the message cites survives the cut or not by the path's length.
+    pp_messages: list[tuple[str, str, str]] = []
     variant_exports: dict[str, dict[str, pathlib.Path | None]] = collections.defaultdict(dict)  # pkg → {rel: facts or None}
     published: set[str] = set()
     notes_of: dict[str, list[str]] = collections.defaultdict(list)
@@ -274,7 +277,9 @@ def main() -> int:
         origin = m.group(1) if m else ""
         if status == "pp_fail":
             m = re.search(r"preprocess_failed[^:]*: ([^\n]*)", err)
-            origin = (m.group(1) if m else "")[:200]
+            whole = m.group(1) if m else ""
+            origin = whole[:200]
+            pp_messages.append((suite, rel, whole.replace("\t", " ")))
         exported: list[str] = []
         notes = notes_of[rel]
         if rel in cyclic:
@@ -323,6 +328,10 @@ def main() -> int:
     tmp = out.with_suffix(out.suffix + f".tmp.{os.getpid()}")
     tmp.write_text("".join("\t".join(r) + "\n" for r in rows))
     tmp.replace(out)
+    side = pathlib.Path(str(out) + ".pp_messages")
+    tmp_s = pathlib.Path(f"{side}.tmp.{os.getpid()}")
+    tmp_s.write_text("".join("\t".join(r) + "\n" for r in sorted(pp_messages)))
+    tmp_s.replace(side)
     by = collections.Counter((r[0], r[1]) for r in rows)
     suites = sorted({r[0] for r in rows})
     print("PIPELINE-LIBRARY: " + " ".join(

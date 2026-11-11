@@ -17,7 +17,7 @@ Suites covered by the pipeline dump: **Cores-VeeR-EL2, Surelog, black-parrot, fr
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| parse binary | `rust/target/release/parseability_probe` | `f1a7ce9d847142a94159d72cdc294647577d65097268714323b4ed03932e4005` |
+| parse binary | `rust/target/release/parseability_probe` | `4c64de46b76cf8f575dd962606b2c127d56633c1baa8e7cf24271abfd439b1ff` |
 | grammar | `grammars/systemverilog.ebnf` | `782a81ac7348d479dcd36ad4719d5c2e8b4a5df38cee78ff09232f0d8b2e1bf6` |
 | grammar raw ast | `grammars/systemverilog.ebnf` | `e880d4d69928f48d2241c644b461285015741317a849009b39c92cd4da9779d6` |
 | generated parser | `generated/systemverilog_parser.rs` | `1af34c190df0ad5aeae9be84b6204aaad51628b2043a29ab40dff2825ed59ca0` |
@@ -25,11 +25,11 @@ Suites covered by the pipeline dump: **Cores-VeeR-EL2, Surelog, black-parrot, fr
 | context (per-file defines) | `stimuli/sv/pipeline_context_defines.tsv` | `72d1969494e96fbcec75e3a6504a57f2d86ac45fa397a65b10c700b17b6a8384` |
 | context (per-file unit predecessors) | `stimuli/sv/pipeline_context_units.tsv` | `b074739dca938b719b7d8d389b63e694efd01b757386a06fd5d6bbe28d2485cd` |
 | context (per-file include fragments) | `stimuli/sv/pipeline_context_fragments.tsv` | `375ff910bce93b1c2f677d9396718ef2ee0f1f59576df3eef55ebc47848bc727` |
-| library pass dump | `stimuli/sv/characterization/pipeline_library.tsv` | `619377609de2e338c4813cae2035146132d80931f15fdc300ec45b5c61f8b135` |
-| pipeline results (output) | `stimuli/sv/characterization/pipeline_results.tsv` | `c6937a91aca617608a29b9b9a5cd3b845b5eef49a90ba02f942b4afbe004f3ee` |
+| library pass dump | `stimuli/sv/characterization/pipeline_library.tsv` | `10a04bb2e85d90486776a4c719a87352c52059a4f095ece2054a6c17880be3c2` |
+| pipeline results (output) | `stimuli/sv/characterization/pipeline_results.tsv` | `1213d5281e55415f243cd5d1f157c0c88fe4189c57f79c2c34f9ae11e6586a2d` |
 | raw results (input) | `stimuli/sv/characterization/results.tsv` | `fec95e7aafee542958110601e65367085c1c750c2fabb3f83b50047d5abdc67f` |
 
-Measured at `HEAD` = `812e76c57+dirty`; the parse binary is a **release** build (the label above is the identity-carriers doctrine's, which treats the shared probe's digest as provenance, not staleness).
+Measured at `HEAD` = `fd310ec63+dirty`; the parse binary is a **release** build (the label above is the identity-carriers doctrine's, which treats the shared probe's digest as provenance, not staleness).
 
 ## Per suite — raw lane vs pipeline lane
 
@@ -39,17 +39,17 @@ Measured at `HEAD` = `812e76c57+dirty`; the parse binary is a **release** build 
 | Surelog | 828 | 718 | 110 | 0 | 751 | 56 | 21 | 0 | 0 | +33 |
 | black-parrot | 205 | 37 | 168 | 0 | 33 | 1 | 171 | 0 | 0 | -4 |
 | friscv | 441 | 38 | 403 | 0 | 63 | 347 | 31 | 0 | 0 | +25 |
-| ispras-sv-tests | 1266 | 1125 | 141 | 0 | 1256 | 10 | 0 | 0 | 0 | +131 |
-| iverilog | 3799 | 3214 | 585 | 0 | 3628 | 154 | 17 | 0 | 0 | +414 |
+| ispras-sv-tests | 1266 | 1125 | 141 | 0 | 1255 | 10 | 1 | 0 | 0 | +130 |
+| iverilog | 3799 | 3214 | 585 | 0 | 3628 | 152 | 19 | 0 | 0 | +414 |
 | opentitan | 3983 | 987 | 2996 | 0 | 1853 | 1979 | 151 | 0 | 0 | +866 |
 | scr1 | 50 | 8 | 42 | 0 | 49 | 1 | 0 | 0 | 0 | +41 |
 | slang | 92 | 72 | 20 | 0 | 72 | 14 | 6 | 0 | 0 | +0 |
-| sv-tests | 1028 | 856 | 172 | 0 | 1000 | 21 | 7 | 0 | 0 | +144 |
-| sv2v | 953 | 713 | 240 | 0 | 803 | 118 | 32 | 0 | 0 | +90 |
+| sv-tests | 1028 | 856 | 172 | 0 | 1000 | 13 | 15 | 0 | 0 | +144 |
+| sv2v | 953 | 713 | 240 | 0 | 803 | 111 | 39 | 0 | 0 | +90 |
 | uvm-core | 174 | 33 | 141 | 0 | 34 | 140 | 0 | 0 | 0 | +1 |
 | verible | 152 | 121 | 31 | 0 | 130 | 20 | 2 | 0 | 0 | +9 |
-| verilator | 3263 | 2081 | 1182 | 0 | 2950 | 260 | 53 | 0 | 0 | +869 |
-| **total** | 16336 | 10022 | 6314 | 0 | 12707 | 3136 | 493 | 0 | 0 | +2685 |
+| verilator | 3263 | 2081 | 1182 | 0 | 2950 | 239 | 74 | 0 | 0 | +869 |
+| **total** | 16336 | 10022 | 6314 | 0 | 12706 | 3098 | 532 | 0 | 0 | +2684 |
 
 ## Transitions — raw status → pipeline status
 
@@ -75,13 +75,14 @@ Measured at `HEAD` = `812e76c57+dirty`; the parse binary is a **release** build 
 | friscv | `fail` → `pp_fail` | 31 |
 | friscv | `fail` → `pass` | 25 |
 | ispras-sv-tests | `pass` → `pass` | 1124 |
-| ispras-sv-tests | `fail` → `pass` | 132 |
+| ispras-sv-tests | `fail` → `pass` | 131 |
 | ispras-sv-tests | `fail` → `fail` | 9 |
+| ispras-sv-tests | `fail` → `pp_fail` | 1 |
 | ispras-sv-tests | `pass` → `fail` | 1 |
 | iverilog | `pass` → `pass` | 3211 |
 | iverilog | `fail` → `pass` | 417 |
-| iverilog | `fail` → `fail` | 154 |
-| iverilog | `fail` → `pp_fail` | 14 |
+| iverilog | `fail` → `fail` | 152 |
+| iverilog | `fail` → `pp_fail` | 16 |
 | iverilog | `pass` → `pp_fail` | 3 |
 | opentitan | `fail` → `fail` | 1917 |
 | opentitan | `fail` → `pass` | 963 |
@@ -100,14 +101,14 @@ Measured at `HEAD` = `812e76c57+dirty`; the parse binary is a **release** build 
 | slang | `fail` → `pp_fail` | 2 |
 | sv-tests | `pass` → `pass` | 853 |
 | sv-tests | `fail` → `pass` | 147 |
-| sv-tests | `fail` → `fail` | 21 |
-| sv-tests | `fail` → `pp_fail` | 4 |
+| sv-tests | `fail` → `fail` | 13 |
+| sv-tests | `fail` → `pp_fail` | 12 |
 | sv-tests | `pass` → `pp_fail` | 3 |
 | sv2v | `pass` → `pass` | 690 |
-| sv2v | `fail` → `fail` | 118 |
 | sv2v | `fail` → `pass` | 113 |
+| sv2v | `fail` → `fail` | 111 |
 | sv2v | `pass` → `pp_fail` | 23 |
-| sv2v | `fail` → `pp_fail` | 9 |
+| sv2v | `fail` → `pp_fail` | 16 |
 | uvm-core | `fail` → `fail` | 136 |
 | uvm-core | `pass` → `pass` | 29 |
 | uvm-core | `fail` → `pass` | 5 |
@@ -118,8 +119,8 @@ Measured at `HEAD` = `812e76c57+dirty`; the parse binary is a **release** build 
 | verible | `fail` → `pp_fail` | 2 |
 | verilator | `pass` → `pass` | 2062 |
 | verilator | `fail` → `pass` | 888 |
-| verilator | `fail` → `fail` | 256 |
-| verilator | `fail` → `pp_fail` | 38 |
+| verilator | `fail` → `fail` | 235 |
+| verilator | `fail` → `pp_fail` | 59 |
 | verilator | `pass` → `pp_fail` | 15 |
 | verilator | `pass` → `fail` | 4 |
 
@@ -146,21 +147,21 @@ Measured at `HEAD` = `812e76c57+dirty`; the parse binary is a **release** build 
 
 | adjudication class | rows | pipeline pass | pipeline fail | pp_fail | timeout | crash |
 |---|---:|---:|---:|---:|---:|---:|
-| `match` | 6313 | 5928 | 382 | 3 | 0 | 0 |
+| `match` | 6313 | 5928 | 358 | 27 | 0 | 0 |
 | `deferred:chained_only` | 4729 | 2314 | 2036 | 379 | 0 | 0 |
-| `deferred:v2005_profile_lane` | 2943 | 2858 | 71 | 14 | 0 | 0 |
+| `deferred:v2005_profile_lane` | 2943 | 2857 | 71 | 15 | 0 | 0 |
 | `divergence:explained_svpp_macro_use` | 1029 | 1004 | 4 | 21 | 0 | 0 |
 | `deferred:not_source_text` | 350 | 0 | 350 | 0 | 0 | 0 |
-| `deferred:svpp_owned` | 247 | 95 | 86 | 66 | 0 | 0 |
+| `deferred:svpp_owned` | 247 | 95 | 79 | 73 | 0 | 0 |
 | `deferred:no_unit` | 205 | 71 | 131 | 3 | 0 | 0 |
 | `divergence:explained_svpp_conditional` | 196 | 194 | 1 | 1 | 0 | 0 |
 | `divergence:explained_svpp_include` | 133 | 128 | 0 | 5 | 0 | 0 |
 | `deferred:impl_varying` | 90 | 89 | 1 | 0 | 0 | 0 |
 | `divergence:explained_store_gate` | 54 | 0 | 54 | 0 | 0 | 0 |
-| `deferred:verilog_ams_lane` | 25 | 6 | 19 | 0 | 0 | 0 |
+| `deferred:verilog_ams_lane` | 25 | 6 | 13 | 6 | 0 | 0 |
 | `deferred:ni_unimplemented` | 14 | 14 | 0 | 0 | 0 | 0 |
 | `divergence:explained_svpp_keywords_region` | 4 | 4 | 0 | 0 | 0 | 0 |
-| `divergence:explained_svpp_protected_envelope` | 4 | 2 | 1 | 1 | 0 | 0 |
+| `divergence:explained_svpp_protected_envelope` | 4 | 2 | 0 | 2 | 0 | 0 |
 
 ## What sits at the origin — the construct on the rejecting line, bucketed
 
@@ -171,7 +172,7 @@ Measured at `HEAD` = `812e76c57+dirty`; the parse binary is a **release** build 
 | construct at the origin line | rows | one example (origin — line) |
 |---|---:|---|
 | class header with a base class (`extends`) | 1929 | `stimuli/sv/subs/Cores-VeeR-EL2/testbench/uvm/mem/hdl/dccm_transaction_sequence_item.sv:4:63` — `class dccm_transaction_sequence_item extends uvm_sequence_item;` |
-| other | 980 | `stimuli/sv/subs/Cores-VeeR-EL2/design/include/el2_dec_csr_equ_m.svh:86:16` — `logic postsync;` |
+| other | 942 | `stimuli/sv/subs/Cores-VeeR-EL2/design/include/el2_dec_csr_equ_m.svh:86:16` — `logic postsync;` |
 | a parameter port list `#(` | 97 | `stimuli/sv/subs/Surelog/tests/ClassExtendParam/dut.sv:3:58` — `virtual class uvm_sequence #(type REQ = uvm_sequence_item,` |
 | a `typedef` | 49 | `stimuli/sv/subs/Surelog/tests/NetType/dut.sv:18:24` — `typedef some_other_type myalias;` |
 | a function / task header | 31 | `stimuli/sv/subs/Surelog/tests/BitSelectHier/dut.sv:37:32` — `extern function uvm_mem_mam_cfg reconfigure(uvm_mem_mam_cfg cfg = null);` |
@@ -254,25 +255,25 @@ Measured at `HEAD` = `812e76c57+dirty`; the parse binary is a **release** build 
 | `` `NUM_END_POINTS is neither a defined macro nor a compiler directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/sub `` | 14 |
 | `failed to resolve include '…' at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/friscv/dep/hardfloat/test/source/tes` | 13 |
 | `` `EN_MASKING is neither a defined macro nor a compiler directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/op `` | 11 |
-| `` `error is neither a defined macro nor a compiler directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/verilat `` | 10 |
+| `` `error is neither a defined macro nor a compiler directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/verilat `` | 9 |
 | `` `DRIVE_CLK is neither a defined macro nor a compiler directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/ope `` | 8 |
-| `unterminated conditional block in '…' — IEEE N-N §N.N Syntax N-N` | 6 |
 | ```a macro-string or paste token (`", `\`", ``) outside macro text at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/iv``` | 6 |
 | `E_SVPP_MISSING_MACRO_ARGUMENT at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/Surelog/tests/DiffSimpleIncludeAndMa` | 5 |
 | `E_SVPP_MISSING_MACRO_ARGUMENT at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/Surelog/tests/SimpleIncludeAndMacros` | 5 |
 | `` `SEC_VOLATILE_RAW_UNLOCK_EN is neither a defined macro nor a compiler directive at /Volumes/SSD/Documents/github/pgen/st `` | 5 |
 | `` `SRAM_WORD_ADDR_WIDTH is neither a defined macro nor a compiler directive at /Volumes/SSD/Documents/github/pgen/stimuli/ `` | 5 |
 | `` `DEFINE_INSTR is neither a defined macro nor a compiler directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/ `` | 5 |
+| ``invalid `line directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/sv-tests/tests/chapter-N/N.N--line-illegal`` | 5 |
 | ```a macro-string or paste token (`", `\`", ``) outside macro text at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/sv``` | 5 |
 | `` `SRAM_TYPE is neither a defined macro nor a compiler directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/ope `` | 4 |
 | `` `DEFINE_FP_INSTR is neither a defined macro nor a compiler directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/su `` | 4 |
+| ``invalid `begin_keywords directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/verilator/test_regress/t/t_prepr`` | 4 |
 | `failed to resolve include '…' at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/black-parrot/bp_me/src/v/network/bp_` | 3 |
 | `` `INSTR_EXEC is neither a defined macro nor a compiler directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/op `` | 3 |
 | `` `VERILATOR_TEST_STATUS_ADDR is neither a defined macro nor a compiler directive at /Volumes/SSD/Documents/github/pgen/st `` | 3 |
 | `` `VECTOR_INCLUDE is neither a defined macro nor a compiler directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/sub `` | 3 |
 | `` `DEFINE_C_INSTR is neither a defined macro nor a compiler directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/sub `` | 3 |
 | `E_SVPP_MISSING_MACRO_ARGUMENT at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/sv-tests/tests/chapter-N/N.N.N--defi` | 3 |
-| `` `systemc_header is neither a defined macro nor a compiler directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/sub `` | 3 |
 
 ## The library the lane built (the design suites' packages, in dependency order)
 

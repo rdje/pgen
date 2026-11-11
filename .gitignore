@@ -440,6 +440,11 @@ stimuli/*/characterization/pipeline_results_sv2023.tsv.tmp.*
 # … and each reading's provenance sidecar (which run wrote the dump): derived, like the dump.
 stimuli/*/characterization/pipeline_results*.tsv.provenance
 stimuli/*/characterization/pipeline_results*.tsv.provenance.tmp.*
+# … and each reading's whole refusal messages (SVPP-EXPANSION.9.3(d)): derived, like the dump.
+stimuli/*/characterization/pipeline_results*.tsv.pp_messages
+stimuli/*/characterization/pipeline_results*.tsv.pp_messages.tmp.*
+stimuli/*/characterization/pipeline_library*.tsv.pp_messages
+stimuli/*/characterization/pipeline_library*.tsv.pp_messages.tmp.*
 stimuli/*/characterization/pipeline_library_sv2023.tsv
 stimuli/*/characterization/pipeline_library_members_sv2023.tsv
 stimuli/*/characterization/pipeline_library_sv2023/

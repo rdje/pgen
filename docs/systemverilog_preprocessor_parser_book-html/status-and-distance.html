@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-18466913.js";
+            window.path_to_searchindex_js = "searchindex-12e7d31b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -210,7 +210,7 @@ inapplicable one.</li>
 </ol>
 <h2 id="where-systemverilog_preprocessor-stands"><a class="header" href="#where-systemverilog_preprocessor-stands">Where <code>systemverilog_preprocessor</code> stands</a></h2>
 <!-- BEGIN DERIVED: scripts/report_family_status.sh systemverilog_preprocessor --markdown -->
-<p><strong>Claimed status:</strong> <code>Provisional (corpus pending)</code> · <strong>language owner:</strong> <code>external-standard</code> · <strong>standard:</strong> IEEE 1800 SystemVerilog LRM, clause 22 (compiler directives)</p>
+<p><strong>Claimed status:</strong> <code>Mostly Done</code> · <strong>language owner:</strong> <code>external-standard</code> · <strong>standard:</strong> IEEE 1800 SystemVerilog LRM, clause 22 (compiler directives)</p>
 <p><strong>Distance to <code>Done</code>: 3 of the 3 legs are not met.</strong></p>
 <div class="table-wrapper">
 <table>
@@ -239,6 +239,14 @@ inapplicable one.</li>
 </div>
 <p>⚠️ <strong>The item here is a TREE, not a leaf, and that is a measured limit.</strong> A leaf’s status is free prose, and this repository has measured leaves reading <code>todo</code> for days after their fix shipped, so a per-leaf list would publish that defect as a number. The two prose arms — the index row and the tree file’s own metadata — disagree on some trees, and every disagreement is counted OPEN and shown above: over-reporting is the only safe direction for a list that says how much is left.</p>
 <!-- END DERIVED -->
+<h2 id="why-the-label-reads-mostly-done-since-2026-11-11"><a class="header" href="#why-the-label-reads-mostly-done-since-2026-11-11">Why the label reads <code>Mostly Done</code> since 2026-11-11</a></h2>
+<p>The label read <code>Provisional (corpus pending)</code> until 2026-11-11. It moved one step down because this parser has one open defect in a released version. Leg 2 of the bar counts the open entries of the released-parser bug ledger, and a family with one cannot hold the higher label.</p>
+<ul>
+<li><strong>The defect</strong> (<code>SVPP-0032</code> in <code>docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md</code>): the tree does not hold every comment written on a directive line. Measured on release <code>1.0.16</code>: 38 of 114 numbered comments are in no string of the tree under <code>sv_2017</code>, 46 of 126 under <code>sv_2023</code>, 36 of 107 under <code>verilog_2005</code>.</li>
+<li><strong>What it does not touch:</strong> the parser accepts every such text and no verdict moves. The preprocessing service is unaffected, because it reads an item’s bytes from its span. A consumer that rebuilds source text from the tree alone loses those comments.</li>
+<li><strong>Who closes it:</strong> leaf <code>SV-CORPUS-GRAD.13c.2v.35</code>, the release that makes the tree hold every byte (AST-dump schema <code>9</code>). The label returns to <code>Provisional (corpus pending)</code> in that release’s commit.</li>
+<li><strong>Why the label moved a day’s commits late:</strong> the commit that logged the defect (<code>PGEN-SV-CORPUS-GRAD-0497</code>) left the label as it was. The family-status gate computes the label from the ledger, and it runs in a release ceremony and in the CI mirror, not at each commit. It refused the old label in the ceremony of the default reader’s switch.</li>
+</ul>
 <h2 id="how-to-read-this-block"><a class="header" href="#how-to-read-this-block">How to read this block</a></h2>
 <p>The <strong>corpus</strong> line does not print a pass rate, and it says why rather than leaving a blank: a blank
 reads as <em>nothing to see</em> and a zero reads as <em>done</em>. The reason is one of a small set of classes

@@ -28,6 +28,10 @@
 #     library pass's two dumps with their digests. Written only after the dump is in place, so a
 #     sidecar whose dump_sha256 does not match the dump beside it names a different run — the census
 #     of two readings (pipeline_sv2023_lane/census.py) refuses on exactly that.
+#   <the dump>.pp_messages  (SVPP-EXPANSION.9.3(d); ignored like the dump) — the WHOLE message of every row the
+#     preprocessor refuses, as suite<TAB>relpath<TAB>message, sorted. The dump's own last column is cut at 200
+#     bytes and begins with a path, so whether a clause the message cites survives the cut depends on the path's
+#     length. A reader that classes a refusal by its clause reads this file, never the cut column.
 #
 # Environment:
 #   PGEN_PARSE_PROBE_BIN   the probe (default rust/target/release/parseability_probe; a debug probe
@@ -153,7 +157,13 @@ parse_one() {
   fp=""; origin=""
   case "$err" in *furthest_position=*) fp="${err##*furthest_position=}"; fp="${fp%%[!0-9]*}" ;; esac
   case "$err" in *'[origin='*) origin="${err##*\[origin=}"; origin="${origin%%]*}" ;; esac
-  if [ "$status" = pp_fail ]; then origin="$(printf '%s' "$err" | grep -m1 'preprocess_failed' | sed -E "s/.*failed to preprocess: //; s/.*preprocess_failed[^:]*: //" | tr '\t' ' ' | cut -c1-200)"; fi
+  if [ "$status" = pp_fail ]; then
+    # the whole message to the side file, its first 200 bytes to the dump's column (the column's bytes are unchanged)
+    local whole
+    whole="$(printf '%s' "$err" | grep -m1 'preprocess_failed' | sed -E "s/.*failed to preprocess: //; s/.*preprocess_failed[^:]*: //" | tr '\t' ' ')"
+    origin="$(printf '%s' "$whole" | cut -c1-200)"
+    printf '%s\t%s\t%s\n' "$suite" "$rel" "$whole" >> "$PP_MESSAGES_TMP"
+  fi
   printf '%s\t%s\t%s\t%d.%02d\t%s\t%s\t%s\n' "$suite" "$status" "$rel" "$((ms/1000))" "$(( (ms%1000)/10 ))" "$rc" "$fp" "$origin"
 }
 export -f parse_one
@@ -177,9 +187,16 @@ t_start=$(date +%s)
 # published a rows=0 report from it), and a run whose dump path was moved aside meanwhile (the doctrine's
 # --self-test does that on the real path) wrote its rows into an unlinked inode and finished with nothing.
 OUT_TMP="$OUT.tmp.$$"
-trap 'rm -f "$LIST" "$OUT_TMP"' EXIT
+# SVPP-EXPANSION.9.3(d): the refused rows' whole messages accumulate beside the dump and are published after it
+PP_MESSAGES="$OUT.pp_messages"
+PP_MESSAGES_TMP="$PP_MESSAGES.tmp.$$"
+: > "$PP_MESSAGES_TMP"
+export PP_MESSAGES_TMP
+trap 'rm -f "$LIST" "$OUT_TMP" "$PP_MESSAGES_TMP"' EXIT
 xargs -P "$JOBS" -I{} bash -c 'parse_one "$@"' _ {} < "$LIST" | sort -t$'\t' -k1,1 -k3,3 > "$OUT_TMP"
 mv -f "$OUT_TMP" "$OUT"
+sort -t$'\t' -k1,1 -k2,2 -o "$PP_MESSAGES_TMP" "$PP_MESSAGES_TMP"
+mv -f "$PP_MESSAGES_TMP" "$PP_MESSAGES"
 t_end=$(date +%s)
 # SV-CORPUS-GRAD.38 — the run's provenance, beside the dump it describes (atomic, after the dump)
 python3 - "$OUT" "$PROFILE" "$PROBE" "$TIMEOUT_S" "$JOBS" "$total" "${PGEN_PIPELINE_LIBRARY:-1}" "$LIB_TSV" "$LIB_MEMBERS" <<'PY'

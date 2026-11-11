@@ -130,6 +130,7 @@ Each row is a run on this repository's 24 GB shared host, read from its logs (`d
 | `1.0.14` | 23 h 33 min | 35 min | 4 min | 1 h 50 min | 1 h 54 min | 11 h 32 min | 4 min | 3 | release | the driver's first run and the lanes' first on the release probe; the whole holds a 7 h 33 min stop at the director's handoff and a 9 h 43 min wait for room before one lane, both since removed; each lane ran in 12 to 15 min |
 | `1.0.15` | 3 h 50 min | 28 min | 3 min | 1 h 02 min | 1 h 13 min | 58 min | 4 min | 3 | release | one stop, at the AST shape gate (its rule inventory re-pinned by hand), resumed 2 min later; no wait for room; each lane ran in 12 to 14 min |
 | `1.0.16` | 3 h 55 min | 25 min | 2 min | 1 h 11 min | 1 h 15 min | 58 min | 4 min | 3 | release | no stop and no wait for room; the stress step's first run under four profiles (17 min); each lane ran in 12 to 14 min |
+| `1.0.16-reader-switch` | 5 h 51 min | 27 min | 1 min | 1 h 12 min | 2 h 12 min | 1 h 34 min | 4 min | 3 | release | the default reader's switch, no grammar byte; seven stops, none in source, each resumed (the whole holds them); the mirror's family-status gate ran twice (3,693 s and 3,513 s) and the sv_2023 lane twice; each lane ran in 16 to 20 min beside other sessions' jobs |
 
 <!-- END DERIVED svpp_ceremony_durations.py -->
 

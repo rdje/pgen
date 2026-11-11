@@ -9,9 +9,16 @@ Each mover joins to a recorded ruling by what the tree's refusal says, and to wh
 mover no rule names is refused: the class is the ruling, so an unnamed row has none. The verdict columns are what is
 compared. A refusal's citation may move between releases (1.0.14 moves them), so a rule reads the message's lead phrase.
 
+A row both readers refuse moves no verdict, and can still move a table: the re-adjudication classes a refusal by its message
+(`context`, a definition the derived context does not supply; `engine`, the file's own text). Where the stage stopped on a
+name it could not expand and the tree stops on a directive line its grammar does not derive, that landing moves. Such a row
+is named here with the two statuses equal (found by the switch's ceremony, which stopped on three of them, undeclared).
+
 VERBS
-  derive --tree-dir DIR      write the table from DIR/lane_tree_<profile>.tsv; refuse a mover no rule names
-  check  --tree-dir DIR      re-derive, compare with the tracked table; a row or a class that moved is RED
+  derive --tree-dir DIR [--stage-dir DIR]   write the table from DIR/lane_tree_<profile>.tsv; refuse a mover no rule names
+  check  --tree-dir DIR [--stage-dir DIR]   re-derive, compare with the tracked table; a row or a class that moved is RED
+                             --stage-dir: where the stage readings are (default: the characterization directory, which
+                             holds them only until the switch's own ceremony re-derives the lanes under the tree)
   summary                    the tracked table by profile, by move and by class
   --self-test                each verb on throwaway files
 
@@ -74,8 +81,22 @@ BY_MESSAGE = [
 ]
 
 
+BOTH_REFUSE = "both_refuse"
+BOTH_RULING = ("Refused under both readers, so no verdict moves. The stage stopped on a name it could not expand; the tree stops on a "
+               "directive line its grammar does not derive, so the re-adjudication's landing of the refusal moves. SVPP-EXPANSION.9.3(d)")
+
+
 class Refused(Exception):
     pass
+
+
+def landing_of(path, message):
+    """The re-adjudication's own reading of a refusal's message, imported so that this table and that one cannot disagree."""
+    tools = str(ROOT / "stimuli" / "sv")
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import pipeline_readjudication
+    return pipeline_readjudication.landing_of("pp_fail", path, message)
 
 
 def read_lane(path):
@@ -107,20 +128,27 @@ def name_row(relpath, message):
     return None
 
 
-def derive(root, tree_dir):
+def derive(root, tree_dir, stage_dir=None):
     table, unnamed = [], []
     for profile, (stage_name, key_name) in PROFILES.items():
-        stage = read_lane(Path(root) / CHAR / stage_name)
+        stage = read_lane((Path(stage_dir) if stage_dir else Path(root) / CHAR) / stage_name)
         tree = read_lane(Path(tree_dir) / f"lane_tree_{profile}.tsv")
         if set(stage) != set(tree):
             raise Refused(f"{profile}: the two readings hold different rows ({len(stage)} / {len(tree)})")
         key = read_key(Path(root) / CHAR / key_name)
         for row in sorted(stage):
-            if stage[row][1] == tree[row][1]:
-                continue
             suite, path = row
             relpath = path.split(f"stimuli/sv/subs/{suite}/", 1)[-1]
             message = tree[row][6] if len(tree[row]) > 6 else ""
+            if stage[row][1] == tree[row][1]:
+                if stage[row][1] == "pp_fail":
+                    before = landing_of(path, stage[row][6] if len(stage[row]) > 6 else "")
+                    after = landing_of(path, message)
+                    if before != after:
+                        expected, adjudication = (key[(suite, relpath)][3:5] if (suite, relpath) in key else ("?", "?"))
+                        table.append([profile, suite, relpath, "pp_fail", "pp_fail", f"{BOTH_REFUSE}_{before}_to_{after}",
+                                      expected, adjudication, BOTH_RULING])
+                continue
             named = name_row(relpath, message)
             if named is None:
                 unnamed.append(f"{profile} {path} {stage[row][1]}->{tree[row][1]} {message[:100]}")
@@ -160,15 +188,15 @@ def line_of(table):
     return " ".join(f"{p}={by_profile[p]}" for p in PROFILES)
 
 
-def cmd_derive(root, tree_dir):
-    table = derive(root, tree_dir)
+def cmd_derive(root, tree_dir, stage_dir=None):
+    table = derive(root, tree_dir, stage_dir)
     write_table(root, table, tree_dir)
     print(f"TREE-SWITCH-MOVERS: DERIVED rows={len(table)} {line_of(table)}")
     return 0
 
 
-def cmd_check(root, tree_dir):
-    fresh = {tuple(r[:6]) for r in derive(root, tree_dir)}
+def cmd_check(root, tree_dir, stage_dir=None):
+    fresh = {tuple(r[:6]) for r in derive(root, tree_dir, stage_dir)}
     held = {tuple(r[:6]) for r in read_table(root)}
     if fresh != held:
         for row in sorted(fresh - held)[:20]:
@@ -224,11 +252,15 @@ def self_test(root):
     def row(path, verdict, message=""):
         return f"s\t{verdict}\t{path}\t0.1\t0\t\t{message}\n"
 
-    def fill(tree_a="invalid `line directive at a.sv:1", verdict_a="pp_fail"):
+    path_c = "stimuli/sv/subs/s/c.sv"
+
+    def fill(tree_a="invalid `line directive at a.sv:1", verdict_a="pp_fail", both=None, stage_at=None):
         for profile, (stage_name, key_name) in PROFILES.items():
-            (base / CHAR / stage_name).write_text(row(path_a, "fail") + row(path_b, "pass"))
+            extra_stage = row(path_c, "pp_fail", both[0]) if both else ""
+            extra_tree = row(path_c, "pp_fail", both[1]) if both else ""
+            ((stage_at or base / CHAR) / stage_name).write_text(row(path_a, "fail") + row(path_b, "pass") + extra_stage)
             (base / CHAR / key_name).write_text("s\ta.sv\tfail\tmust_reject\tmatch\tb\n")
-            (lanes / f"lane_tree_{profile}.tsv").write_text(row(path_a, verdict_a, tree_a) + row(path_b, "pp_fail", "an unterminated string literal"))
+            (lanes / f"lane_tree_{profile}.tsv").write_text(row(path_a, verdict_a, tree_a) + row(path_b, "pp_fail", "an unterminated string literal") + extra_tree)
 
     check("no reading REFUSES", "does not exist" in refused(lambda: derive(base, lanes)))
     fill()
@@ -239,6 +271,19 @@ def self_test(root):
     check("the key's expectation is carried", table[0][6] == "must_reject" and table[1][6] == "?")
     fill(tree_a="a refusal nobody has ruled on")
     check("a mover no ruling names REFUSES", "no ruling names" in refused(lambda: derive(base, lanes)))
+    undefined, directive = "`X is neither a defined macro nor a compiler directive at c.sv:2", "invalid `pragma directive at c.sv:9"
+    fill(both=(undefined, directive))
+    table = derive(base, lanes)
+    check("a row both readers refuse whose landing moved is named, with equal statuses",
+          len(table) == 9 and [r[3:6] for r in table if r[2] == "c.sv"] == [["pp_fail", "pp_fail", "both_refuse_context_to_engine"]] * 3)
+    fill(both=(undefined, "`Y is neither a defined macro nor a compiler directive at c.sv:5"))
+    check("a row both readers refuse with the same landing is no mover", len(derive(base, lanes)) == 6)
+    elsewhere = base / "before"
+    elsewhere.mkdir()
+    fill(both=(undefined, directive), stage_at=elsewhere)
+    for stage_name, _key in PROFILES.values():
+        (base / CHAR / stage_name).write_text(row(path_a, "pp_fail", "invalid `line directive at a.sv:1"))
+    check("the stage readings are read where --stage-dir says, once the lanes hold the tree's", len(derive(base, lanes, elsewhere)) == 9)
     fill()
     check("the citation may move, the lead phrase holds",
           name_row("x", "invalid `line directive at a:1: IEEE 1364-2005 §19.7")[0] == "line_malformed")
@@ -264,8 +309,9 @@ def main(argv):
             return self_test(ROOT)
         if argv[:1] == ["summary"]:
             return cmd_summary(ROOT)
-        if len(argv) == 3 and argv[1] == "--tree-dir" and argv[0] in ("derive", "check"):
-            return (cmd_derive if argv[0] == "derive" else cmd_check)(ROOT, ROOT / argv[2])
+        if len(argv) in (3, 5) and argv[1] == "--tree-dir" and argv[0] in ("derive", "check") and (len(argv) == 3 or argv[3] == "--stage-dir"):
+            stage_dir = ROOT / argv[4] if len(argv) == 5 else None
+            return (cmd_derive if argv[0] == "derive" else cmd_check)(ROOT, ROOT / argv[2], stage_dir)
     except Refused as refusal:
         print(f"TREE-SWITCH-MOVERS-REFUSED: {refusal}", file=sys.stderr)
         return 2

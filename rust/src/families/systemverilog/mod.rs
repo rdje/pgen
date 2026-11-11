@@ -67,7 +67,7 @@ const STAGE_OPTIONS: &[StageOptionSpec] = &[
     StageOptionSpec { key: "plain_string_substitution", values: "standard|paste_delimited|all", default: "standard", doc: "what a formal's name inside a plain \"…\" string in macro text means (SVPP-EXPANSION.5 (k))" },
     StageOptionSpec { key: "strict_warning_codes", values: "all|none|CODE[,CODE…]", default: "none (or PGEN_SVPP_STRICT_WARNING_CODES)", doc: "warning codes promoted to errors" },
     StageOptionSpec { key: "undefined_macro_policy", values: "error|keep", default: "error", doc: "what a backtick that survives expansion outside a comment or string means — an undefined macro, a function-like macro without its argument list, a stray macro-string token or an unknown directive: refused with its clause (SVPP-EXPANSION.6f), or kept as written for a consumer that resolves the rest itself" },
-    StageOptionSpec { key: "expander", values: "stage|tree", default: "stage", doc: "which reader expands the text: the line-oriented stage, or the expander over the systemverilog_preprocessor grammar's AST (SVPP-EXPANSION.9.3; every item kind the grammar yields is read; the stage stays the default until the tree's lane readings are green)" },
+    StageOptionSpec { key: "expander", values: "stage|tree", default: "tree", doc: "which reader expands the text: the expander over the systemverilog_preprocessor grammar's AST, or the line-oriented stage (SVPP-EXPANSION.9.3; the tree is the default since service 1.1.0; a build without that grammar's parser carries the stage alone and uses it)" },
 ];
 
 /// The pre-`.113` spellings, accepted one release: the family's own prefix on the universal

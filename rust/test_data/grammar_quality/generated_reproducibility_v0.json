@@ -1,7 +1,7 @@
 {
   "_comment": "GENERATED-REPRODUCIBILITY baseline. DERIVED — never hand-edit. Rewrite with: bash scripts/check_generated_reproducibility.sh --rebaseline",
   "_what_this_proves": "every artifact below re-derived BYTE-IDENTICALLY from HEAD at the recorded commit. Tier 1 re-hashes these three fields and demands a re-verify the moment any of them moves.",
-  "verified_at_commit": "812e76c570bb37348df8e743aad735e93af414ba",
+  "verified_at_commit": "fd310ec63b9b4c94d8d2279ea0fe36efdfb0d695",
   "emission_sha": "2c26aca2c5b2321c81f30669e31500faa4f87e9285ecc0030275e2a1aed7e8e0",
   "artifacts": {
     "return_annotation": { "parser_sha": "72df221463709846d0a7c1c4e89caac6b6c9beb1336d8724dafff76067fdfbf1", "input_sha": "6c360912aa3624c01330b55b111a3580544855a667e60ecd1ed6bf396987de75" },

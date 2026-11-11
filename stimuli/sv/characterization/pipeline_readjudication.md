@@ -10,20 +10,20 @@
 | explained_svpp audit | `docs/tasks/artifacts/sv_corpus_grad/explained_svpp_audit/after/audit.tsv` | `e30149eb2dc125d24f0a27c537984fc2e11b6ba13062e0e62f162e7d02dfeded` |
 | dark chained_only audit | `docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/audit.tsv` | `5204c2b0481a07752469a1ac98ae3a300963421f39d07c8c53abb2794306846a` |
 | dark chained_only adjudication | `docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/adjudication.tsv` | `92b86d2086aee7f08a6cd70c9d85320a1749eebc1e6fd89760744acdaa604814` |
-| pipeline results (input) | `stimuli/sv/characterization/pipeline_results.tsv` | `c6937a91aca617608a29b9b9a5cd3b845b5eef49a90ba02f942b4afbe004f3ee` |
-| refuted dispositions (`.6b`) | `stimuli/sv/characterization/refuted_dispositions.tsv` | `88eb52df31416d515c25ead49d4a64780d40b81632dcd390934e6b6fc62b698e` |
-| parse binary | `rust/target/release/parseability_probe` | `f1a7ce9d847142a94159d72cdc294647577d65097268714323b4ed03932e4005` |
+| pipeline results (input) | `stimuli/sv/characterization/pipeline_results.tsv` | `1213d5281e55415f243cd5d1f157c0c88fe4189c57f79c2c34f9ae11e6586a2d` |
+| refuted dispositions (`.6b`) | `stimuli/sv/characterization/refuted_dispositions.tsv` | `e546004d619a54a8df18cce6fdfa085a04d484a8f0d9b53311bcaf19ac4d97dd` |
+| parse binary | `rust/target/release/parseability_probe` | `4c64de46b76cf8f575dd962606b2c127d56633c1baa8e7cf24271abfd439b1ff` |
 
-Measured at `HEAD` = `812e76c57+dirty`; the parse binary is a **release** build (the probe row and this line are provenance, masked by `--check`).
+Measured at `HEAD` = `fd310ec63+dirty`; the parse binary is a **release** build (the probe row and this line are provenance, masked by `--check`).
 
 ## The headline
 
 - rows re-read: **6,724** (manifest rows in the three populations that the lane ran; 0 such rows have no lane row)
-- **explained_svpp** — must-accept rows the raw lane explained away by preprocessing (`divergence:explained_svpp_*`; `.12a`'s position test, `.12b`'s 263): 1,366 rows → `corroborated` 1,332, `refused_context` 22, `refused_engine` 6, `refuted:vendor_identity_branch` 5, `refuted:preprocessor_item` 1
-- **chained_only** — multi-file design rows the raw lane could not judge (`deferred:chained_only`; a `deferred:no_unit` row — SV-CORPUS-GRAD.59, a file no unit compiles — is NOT re-read: there is no unit to read it through; `.13c`'s strata, `.13d`'s expansion-owned rows): 4,715 rows → `chained:accepted_under_expansion` 2,314, `chained:accepted_in_unit` 1,492, `chained:refused_context` 364, `chained:unreached_in_unit` 261, `chained:rejects_own_file` 249, `chained:refused_engine` 15, `chained:hollow` 14, `chained:explained_store_gate` 6
+- **explained_svpp** — must-accept rows the raw lane explained away by preprocessing (`divergence:explained_svpp_*`; `.12a`'s position test, `.12b`'s 263): 1,366 rows → `corroborated` 1,332, `refused_context` 22, `refused_engine` 7, `refuted:vendor_identity_branch` 5
+- **chained_only** — multi-file design rows the raw lane could not judge (`deferred:chained_only`; a `deferred:no_unit` row — SV-CORPUS-GRAD.59, a file no unit compiles — is NOT re-read: there is no unit to read it through; `.13c`'s strata, `.13d`'s expansion-owned rows): 4,715 rows → `chained:accepted_under_expansion` 2,314, `chained:accepted_in_unit` 1,492, `chained:refused_context` 363, `chained:unreached_in_unit` 261, `chained:rejects_own_file` 249, `chained:refused_engine` 16, `chained:hollow` 14, `chained:explained_store_gate` 6
 - **svpp_owned** — rows whose conformance the raw lane routed to the preprocessor lane (`deferred:svpp_owned`) and for which this lane derives no expectation yet: 34 rows → `svpp_owned:refused_engine` 23, `svpp_owned:rejects_own_file` 7, `svpp_owned:refused_context` 3, `svpp_owned:accepted_under_expansion` 1
-- **svpp_owned_expected** — svpp_owned rows whose own suite convention this lane reads as must_accept — sv-tests `:type: preprocessing` tests without `:should_fail_because:` (`.6c.3`), verilator preprocessor tests whose driver expects success or whose golden is a lint verdict (`.6c.4`; a `-E` driver's must_accept is "must preprocess") — the answer key's own functions in their pipeline mode; a should-fail header, a preprocessor- or parse-stage golden, or sv2v's `error/` contract joins must_reject: 107 rows → `svpp_owned:corroborated` 94, `svpp_owned:preprocess_only_output` 5, `svpp_owned:refused_context` 4, `svpp_owned:refused_engine` 2, `svpp_owned:refuted:key_question` 2
-- **must_reject** — rows the answer key expects REJECTED — the manifest's `expected`, or a pin the raw lane demoted (`.6b.1`); a pipeline pass here is an over-acceptance candidate: 502 rows → `must_reject:match_under_expansion` 466, `must_reject:refused_engine` 22, `must_reject:refused_context` 13, `must_reject:hollow` 1
+- **svpp_owned_expected** — svpp_owned rows whose own suite convention this lane reads as must_accept — sv-tests `:type: preprocessing` tests without `:should_fail_because:` (`.6c.3`), verilator preprocessor tests whose driver expects success or whose golden is a lint verdict (`.6c.4`; a `-E` driver's must_accept is "must preprocess") — the answer key's own functions in their pipeline mode; a should-fail header, a preprocessor- or parse-stage golden, or sv2v's `error/` contract joins must_reject: 107 rows → `svpp_owned:corroborated` 94, `svpp_owned:refused_engine` 5, `svpp_owned:preprocess_only_output` 5, `svpp_owned:refused_context` 3
+- **must_reject** — rows the answer key expects REJECTED — the manifest's `expected`, or a pin the raw lane demoted (`.6b.1`); a pipeline pass here is an over-acceptance candidate: 502 rows → `must_reject:match_under_expansion` 437, `must_reject:refused_engine` 52, `must_reject:refused_context` 12, `must_reject:hollow` 1
 
 ## explained_svpp — the `.12a` position verdict against the parse that actually happened
 
@@ -31,7 +31,7 @@ A `STUCK-ON-SVPP-TOKEN` row was one the raw parse stopped ON the directive; `IN-
 
 | position verdict (`.12a`) | rows | `corroborated` | `accepted_in_unit` | `refuted` | `hollow` | `unreached_in_unit` | `refused_context` | `refused_engine` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `IN-WINDOW` | 208 | 203 | 0 | 1 | 0 | 0 | 2 | 2 |
+| `IN-WINDOW` | 208 | 203 | 0 | 0 | 0 | 0 | 2 | 3 |
 | `STUCK-ON-SVPP-TOKEN` | 1139 | 1112 | 0 | 5 | 0 | 0 | 18 | 4 |
 | `not-in-audit` | 19 | 17 | 0 | 0 | 0 | 0 | 2 | 0 |
 
@@ -41,7 +41,6 @@ A `STUCK-ON-SVPP-TOKEN` row was one the raw parse stopped ON the directive; `IN-
 |---|---:|---|
 | *(awaiting a disposition)* | 0 | not yet looked at |
 | `vendor_identity_branch` | 5 | the file's portable branch is the vendor's own `` `error `` stub behind `` `ifndef VERILATOR ``; the vendor branch needs the tool's identity predefine, which the lane does not carry (measured `.6b.3`: defining it recognises 5 files and rejects 24 on vendor extensions) — a fact about the row's context |
-| `preprocessor_item` | 1 | an expansion-stage rule not yet implemented (named) — the expansion stage's own |
 
 **The refuted rows, by the construct on the rejecting line** (the same buckets as the lane report):
 
@@ -80,7 +79,7 @@ A `STUCK-ON-SVPP-TOKEN` row was one the raw parse stopped ON the directive; `IN-
 | verilator | `divergence:explained_svpp_conditional` | 1 | 159 |
 | verilator | `divergence:explained_svpp_include` | 0 | 4 |
 | verilator | `divergence:explained_svpp_macro_use` | 4 | 705 |
-| verilator | `divergence:explained_svpp_protected_envelope` | 1 | 1 |
+| verilator | `divergence:explained_svpp_protected_envelope` | 0 | 1 |
 
 ## chained_only — the `.13c` strata against the parse under the derived context
 
@@ -88,7 +87,7 @@ A `STUCK-ON-SVPP-TOKEN` row was one the raw parse stopped ON the directive; `IN-
 
 | `.13c` stratum | rows | `accepted_under_expansion` | `accepted_in_unit` | `rejects_own_file` | `explained_store_gate` | `hollow` | `unreached_in_unit` | `refused_context` | `refused_engine` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `IN-WINDOW` | 1430 | 1078 | 52 | 22 | 0 | 10 | 4 | 250 | 14 |
+| `IN-WINDOW` | 1430 | 1078 | 52 | 22 | 0 | 10 | 4 | 249 | 15 |
 | `NO-ALTERABLE-TICK/CROSS-LIBRARY` | 3 | 0 | 0 | 3 | 0 | 0 | 0 | 0 | 0 |
 | `NO-ALTERABLE-TICK/FACT-GATED-CROSS-FILE` | 43 | 8 | 18 | 15 | 0 | 0 | 2 | 0 | 0 |
 | `NO-ALTERABLE-TICK/FACT-GATED-LOCAL-TYPE` | 2 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -103,7 +102,7 @@ A `STUCK-ON-SVPP-TOKEN` row was one the raw parse stopped ON the directive; `IN-
 | `PRE-TICK/NO-FACT-GATE-AT-FAILURE` | 10 | 0 | 4 | 2 | 0 | 0 | 0 | 4 | 0 |
 | `PRE-TICK/UNDECLARED-ANYWHERE` | 14 | 0 | 2 | 0 | 0 | 0 | 0 | 12 | 0 |
 
-**The expansion-owned stratum** (`IN-WINDOW` + `PAST-LAST-TICK` with no cross-file channel — `.13d`'s pre-registered population): **1,437** rows in the audit; under the pipeline `accepted_under_expansion` 1082, `accepted_in_unit` 54, `rejects_own_file` 22, `explained_store_gate` 0, `hollow` 10, `unreached_in_unit` 4, `refused_context` 251, `refused_engine` 14.
+**The expansion-owned stratum** (`IN-WINDOW` + `PAST-LAST-TICK` with no cross-file channel — `.13d`'s pre-registered population): **1,437** rows in the audit; under the pipeline `accepted_under_expansion` 1082, `accepted_in_unit` 54, `rejects_own_file` 22, `explained_store_gate` 0, `hollow` 10, `unreached_in_unit` 4, `refused_context` 250, `refused_engine` 15.
 
 **The rows that still reject in their own file after expansion, by construct** (chained_only, all strata — the barrier BEHIND the macro barrier):
 
@@ -134,8 +133,8 @@ Every row whose expected verdict is `must_reject` — the manifest's column, or 
 | prior stratum | rows | `match_under_expansion` | `accepts_invalid` | `hollow` | `refused_context` | `refused_engine` |
 |---|---:|---:|---:|---:|---:|---:|
 | `deferred:chained_only` | 14 | 14 | 0 | 0 | 0 | 0 |
-| `match` | 382 | 381 | 0 | 0 | 1 | 0 |
-| `pinned, raw lane demoted` | 106 | 71 | 0 | 1 | 12 | 22 |
+| `match` | 382 | 357 | 0 | 0 | 0 | 25 |
+| `pinned, raw lane demoted` | 106 | 66 | 0 | 1 | 12 | 27 |
 
 ## svpp_owned — the rows routed to the preprocessor lane
 

@@ -1,6 +1,13 @@
 # Preprocessing as a Service — the Expander over the svpp AST
 
-> **Status (2026-11-07): contract `1.0` (`SVPP-EXPANSION.9.2`). The expander over this grammar's AST exists behind
+> **Status (2026-11-11): contract `1.1`, service release `1.1.0` (`SVPP-EXPANSION.9.3`(d) part 3, the switch).** The
+> directives are read by this grammar's own parser: the *tree reader*, the expander over the svpp AST, is the reader
+> nobody has to name. The line-oriented *stage* stays selectable (`expander=stage`, `--expander stage`,
+> `Engine::Stage`), and a build without this grammar's parser carries the stage alone. The three corpus readings moved by
+> 39, 47 and 39 rows of 16,336, every one to a refusal at the preprocessor held to a clause: *What the switch moved*.
+>
+> **Before the switch (the status of 2026-11-07, kept as written; in it and in the dated lines below "the default
+> reader" is the stage):** contract `1.0` (`SVPP-EXPANSION.9.2`). The expander over this grammar's AST exists behind
 > `expander=tree` for every item kind the grammar yields (`.9.3`(a) – (d)); a line the grammar rejects is refused with the
 > clause the stage names; the three pipeline-lane readings under the tree are read and adjudicated row by row
 > (sv_2017, sv_2023, sv_2023_tolerant) and were re-read on `1.0.13`'s pinned probe on 2026-11-07 (`PGEN-SVPP-EXPANSION-0070`:
@@ -16,6 +23,13 @@
 > without a step.
 >
 > **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-11-11, the switch: before the default moved, the three corpus readings were taken under the tree on the
+>   released binary (svpp `1.0.16`): sv_2017 `pass=12706 fail=3098 pp_fail=532`, sv_2023 `pass=12740 fail=3056
+>   pp_fail=540`, sv_2023_tolerant `pass=12762 fail=3042 pp_fail=532`, of 16,336 files each. Against the stage's
+>   readings 39, 47 and 39 rows differ, the same rows as on `1.0.13`, and the table of expected movers was re-derived on
+>   them. A whole reading (the library pass and every row, three jobs) took 947 to 1,164 s. The family's 247 tests then
+>   found one thing the tree did not do: under the opt-in `undefined_macro_policy=keep` it refused a backtick that begins
+>   no directive and no usage, which that option promises to keep. It keeps it now (*What the switch moved*).
 > - 2026-11-11, `PGEN-SV-CORPUS-GRAD-0497`: **decided: the default reader will move to the tree.** The director handed
 >   the decision to the engineer. The reasons: the direction of 2026-10-19 already makes the grammar's tree the one reader
 >   of directives; in the three corpus readings 125 rows move, every one to a preprocessor refusal held to a clause, and
@@ -302,17 +316,23 @@ same macro engine; a kind the current sub-slice does not read is a refusal namin
 ## One engine, and what it buys
 
 PGEN's SystemVerilog parser does not use a different preprocessor behind the scenes: its `--preprocess` front end and
-the service are the same code. Today that code is the hand-written stage; after `.9.3` it is the expander over svpp's
-AST, and the SystemVerilog front end runs on it (`.9.4`). The consequence a downstream project relies on: the text and
+the service are the same code. Since service `1.1.0` the directives are read by the expander over svpp's AST, in the
+service and in the SystemVerilog front end alike; what executes them (the macro table, the substitution, the events, the
+source map) is the code the stage always had. The consequence a downstream project relies on: the text and
 the verdict it receives are the ones PGEN's own corpus lanes measure
 (`docs/systemverilog_parser_book/src/preprocess-parse-pipeline.md`), and a disagreement between the directive parser and
-the expander — the class `SVPP-EXPANSION.5`(w) – (ad) names today — closes structurally rather than ticket by ticket.
+the expander, the class `SVPP-EXPANSION.5`(w) – (ad) named, is closed by construction: there is one reader.
 
-## What the switch will move
+## What the switch moved
 
-The switch makes the tree reader the default. Before it runs, the rows it may move are named, each with its ruling, in `docs/tasks/artifacts/svpp_expansion/tree_switch_movers.tsv`. `scripts/svpp_tree_switch_movers.py` derives that table from the tree readings and the stage's tracked readings, and it refuses a row no ruling names.
+The switch made the tree reader the default (service `1.1.0`, 2026-11-11). The rows it moves were named before it ran,
+each with its ruling, in `docs/tasks/artifacts/svpp_expansion/tree_switch_movers.tsv`. `scripts/svpp_tree_switch_movers.py`
+derives that table from the tree readings and the stage's readings and refuses a row no ruling names; the release's
+re-key (`scripts/sv_rekey_movers.py --declared-movers`) accepted those rows and would have refused any other.
 
-Read on `1.0.13`, 16,336 rows per profile: 39 rows move under sv_2017, 47 under sv_2023 and 39 under sv_2023_tolerant. Each move is into `pp_fail`, a refusal at the preprocessor. Most of them were already refused later, by the parser (`fail`). The tree refuses them earlier and names the clause.
+Read on the `1.0.16` release binary, 16,336 rows per profile: 39 rows moved under sv_2017, 47 under sv_2023 and 39 under
+sv_2023_tolerant. Each move is into `pp_fail`, a refusal at the preprocessor. Most of them were already refused later,
+by the parser (`fail`). The tree refuses them earlier and names the clause.
 
 | what the tree refuses | the clause | example |
 |---|---|---|
@@ -323,22 +343,64 @@ Read on `1.0.13`, 16,336 rows per profile: 39 rows move under sv_2017, 47 under 
 | a formal list over several lines, under sv_2023 alone | 1800-2023 §22.2 | `` `define M(a, `` with `b) a` on the next line |
 | an open string inside a dead `` `ifdef `` group | §22.6; IEEE 1364-2005 §19.4 | `` `define first_half "start of string `` |
 
-Thirteen rows pass today and would be refused (1 under sv_2017, 8 under sv_2023, 4 under sv_2023_tolerant). Each is a place where the stage accepts more than its edition allows, and eleven rows across the profiles need the answer key's expectation re-read in the switch's own commit.
+Thirteen rows passed before and are refused now (1 under sv_2017, 8 under sv_2023, 4 under sv_2023_tolerant). Each is a
+place where the stage accepted more than its edition allows.
+
+**An edition contrast, measured.** Seven files pass under sv_2017 and are refused under sv_2023, each by IEEE 1800-2023
+§22.2, which puts a directive on one line where the older editions do not. The corpus census of the two editions counts
+them in a cell of their own (`2017_only_pass_by_edition_clause`); a file that passed under sv_2017 alone for any other
+reason would still be counted as a regression candidate, and there is none.
+
+**What the release run found, beyond the rows above** (2026-11-11, `PGEN-SVPP-EXPANSION-0075`).
+
+- **A file both readers refuse can be refused for another reason.** The tree reads a whole file through the grammar
+  before it expands a name, so a directive line the grammar does not derive is refused first, wherever it is. The stage
+  read line by line and stopped at the first thing it could not do. Three corpus files show the difference: the stage
+  stopped on a name it could not expand (`` `protected `` in one), and the tree stops on a directive line further down
+  (a `` `pragma `` whose expressions are not separated by commas). No verdict moves. A consumer that reads
+  `PreprocessRefusal.code` or the message sees the directive's refusal where it saw the undefined name. The movers
+  table names these files too, with their two statuses equal: 134 rows, of which 125 are rows whose verdict moves.
+- **One file the answer key expects rejected is now rejected for its own error.** `t_pp_defnettype_bad.v` holds
+  `` `default_nettype bad_none_such ``. The stage stopped earlier on an undefined name, which says nothing about the
+  directive; the tree refuses the directive by §22.8. The corpus count of rows with a verdict under the pipeline moved
+  from 11,583 to 11,584.
+- **A pinned example had to be read per edition.** A macro whose formal list continues on the next line is accepted
+  under `sv_2017`, refused under `sv_2023` (1800-2023 §22.2) and accepted under `sv_2023_tolerant`. The pipeline's pin
+  listed all three profiles as accepting, which was true only while the reader ignored the edition. It is three pins
+  now, one per reading (`stimuli/sv/adjudication_repros/`, the files `*macro_formal_list_newline*`).
+- **The edition census reads whole messages.** The lane's result file cuts a refusal message at 200 bytes, after a
+  path, so a clause it cites could be cut off. The lane and the library pass now write each whole message beside
+  their result file (`<file>.pp_messages`), and the census reads the clause there.
+
+**The answer key.** Eleven rows across the profiles carry an expectation of *accept* that the clause contradicts under
+that profile (the 2023 key inherits them from the 2017 key; one is a `` `pragma `` with no name). Their key rows are not
+re-read yet: `SVPP-EXPANSION.9.3`(d) owns it, as a change of its own.
 
 `sv_2023_tolerant` admits the formal list over several lines, which is why it moves fewer rows than `sv_2023`.
 
-`verilog_2005` has no pipeline lane, so both readers were replayed in-process over the 2,943 rows its census reads: 2,880 agree, and the tree alone refuses 57. In 56 of those, macro text holds `` `" `` or `` `` ``, tokens IEEE 1364-2005 clause 19 does not have, so `` `define S(x) `"x`" `` is refused under that profile and read under the 1800 profiles.
+`verilog_2005` has no pipeline lane, so both readers were replayed in-process over the 2,943 rows its census reads (on
+2026-11-07): 2,880 agree, and the tree alone refuses 57. In 56 of those, macro text holds `` `" `` or `` `` ``, tokens
+IEEE 1364-2005 clause 19 does not have, so `` `define S(x) `"x`" `` is refused under that profile and read under the 1800
+profiles.
 
-The cost decides when the switch runs. On a loaded host the lanes do not resolve it, so a clock on a quiet host comes first (`SVPP-EXPANSION.9.3`(d) part 3).
+**`undefined_macro_policy=keep` keeps what it kept.** The option asks that a backtick the preprocessor cannot resolve
+stays as written, for a consumer that resolves the rest itself. The grammar does not read a backtick that begins no
+directive and no usage (`` `+ ``, a lone `` ` ``), nor `` `" `` outside macro text. Under `keep`, a file the grammar
+refuses for that reason is read by the line-oriented reader, which keeps the token. A refusal of any other kind stands
+under `keep` too.
+
+**The cost.** On whole compilation units the tree reader costs 2 % to 9 % more CPU than the stage (the line of
+2026-11-10 above, release `1.0.15`), and a 15 KB file takes 0.06 s against 0.02 s. That cost is owed work, not an
+accepted price: `ENGINE-UNIVERSAL-SERVICES.121` L5 holds the next two levers.
 
 ## What is not yet true, said plainly
 
-- The tree reader is not the default yet, so there is no `expand(ast, ctx)` and no AST-level intercept (`.9.3`); the
-  divergences between the two readers are the ledgered rows `SVPP-EXPANSION.5`(w) – (ad), each adjudicated with its
-  clause, and the rows above.
+- There is no public `expand(ast, ctx)` and no AST-level intercept yet (`.9.3`(e)): a consumer intercepts through the
+  context (its own `FileProvider`, its predefines).
 - The source map has no expansion chain yet (schema `1`); schema `2` adds it (`.9.3`).
-- The by-name / JSON in-process form and the module path of the typed API (a service of this family, or a third family
-  name) are director questions; the names are the contract and will not move.
+- A by-name / JSON in-process form is not offered: the typed Rust API and the stage socket are the in-process surfaces,
+  and the tool's `--emit-preprocessed` / `--emit-source-map` files are what a consumer in another language reads.
+- Eleven answer-key rows await their re-reading (above).
 
 ## Where the authority is
 

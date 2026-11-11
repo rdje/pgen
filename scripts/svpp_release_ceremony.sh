@@ -15,10 +15,13 @@
 #       Before any release byte moves, on a tree holding the release's source. The doctrines (a source breach found at the commit
 #       throws away the re-key), the before-copies of the readings (scripts/sv_rekey_movers.py snapshot) and of the two probes,
 #       the sweep lists. A doctrine that can only pass after the chain is named with --doctrine-may-fail, one at a time.
-#   run --scratch DIR --previous DIR [--lane-jobs N] [--messages-may-move] [--resume [--rerun-from STEP]] [--accept STEP=REASON]…
+#   run --scratch DIR --previous DIR [--lane-jobs N] [--messages-may-move] [--declared-movers TABLE] [--resume [--rerun-from STEP]] [--accept STEP=REASON]…
 #       The whole chain, strictly sequential. --previous is the last release's scratch directory (its bin/identity.tsv and release
 #       probe are the svpp census's BEFORE). --messages-may-move declares that this release rewords preprocessor messages; the
-#       re-key then counts a message-only row and still refuses a moved verdict. --resume skips the steps already recorded ok
+#       re-key then counts a message-only row and still refuses a moved verdict. --declared-movers names the table of the
+#       verdicts this release moves on purpose (the reader switch, SVPP-EXPANSION.9.3(d) part 3): the re-key accepts those
+#       rows, with the statuses the table gives, and refuses any other mover and any named row that did not move.
+#       --resume skips the steps already recorded ok
 #       and refuses if the source moved since; with --rerun-from it runs STEP and every step after it again, recorded or not
 #       (a tool fixed after its step ran). --accept lets one named step pass RED, and steps.tsv keeps the reason.
 #   steps --scratch DIR --previous DIR [--lane-jobs N]
@@ -49,7 +52,7 @@ LANE_PROBE=$RELEASE_PROBE
 FAMILY_GATES="sv_preprocessor_quality_gate sv_preprocessor_aggregate_contract_gate sv_preprocessor_reachability_closure_gate sv_preprocessor_zero_plausible_gap_proof_gate sv_preprocessor_curated_differential_gate sv_preprocessor_template_differential_gate sv_preprocessor_syntax_closure_gate sv_syntax_closure_gate sv_preprocessor_formal_exhaustive_closure_gate systemverilog_preprocessor_parser_book_gate ast_shape_contract_gate annotation_differential_parity_gate return_parity_gate stimuli_module_parity_gate annotation_stimuli_quality_gate ebnf_stimuli_quality_gate"
 MIRROR_GATES="ebnf_frontend_dual_run_diff stimuli_cross_family_platform_gate silent_success_sentinel_gate sv_parser_family_status_gate"
 
-S=""; PREVIOUS=""; LANE_JOBS=3; MESSAGES_FLAG=""; RESUME=0; DRY=0; RERUN_FROM=""; RERUN_REACHED=0
+S=""; PREVIOUS=""; LANE_JOBS=3; MESSAGES_FLAG=""; DECLARED_FLAG=""; MOVERS_VERDICT='REKEY-MOVERS: (IDENTICAL|VERDICTS-IDENTICAL)'; RESUME=0; DRY=0; RERUN_FROM=""; RERUN_REACHED=0
 declare -a ACCEPT=() DOCTRINE_MAY_FAIL=()
 STEP_COUNT=0; PHASE_NAMES=""; UNRESOLVED=0
 
@@ -63,6 +66,9 @@ parse_args() {
       --previous) PREVIOUS="${2:-}"; shift 2 ;;
       --lane-jobs) LANE_JOBS="${2:-}"; shift 2 ;;
       --messages-may-move) MESSAGES_FLAG="--messages-may-move"; shift ;;
+      --declared-movers)
+        [ -f "${2:-}" ] || refuse "--declared-movers names no file: ${2:-}"
+        DECLARED_FLAG="--declared-movers $2"; MOVERS_VERDICT='REKEY-MOVERS: (IDENTICAL|VERDICTS-IDENTICAL|DECLARED-ONLY)'; shift 2 ;;
       --resume) RESUME=1; shift ;;
       --rerun-from) RERUN_FROM="${2:-}"; shift 2 ;;
       --accept) ACCEPT+=("${2:-}"); shift 2 ;;
@@ -258,7 +264,7 @@ phase_mirror() {
   restore mirror restore_after_mirror
 }
 
-movers() { step rekey "movers_$1" 'REKEY-MOVERS: (IDENTICAL|VERDICTS-IDENTICAL)' 0 0 -- python3 scripts/sv_rekey_movers.py compare "$S" "$1" $MESSAGES_FLAG; }
+movers() { step rekey "movers_$1" "$MOVERS_VERDICT" 0 0 -- python3 scripts/sv_rekey_movers.py compare "$S" "$1" $MESSAGES_FLAG $DECLARED_FLAG; }
 
 phase_rekey() {
   local p lane files

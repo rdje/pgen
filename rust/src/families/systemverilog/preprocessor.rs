@@ -186,21 +186,37 @@ macro_rules! refuse_coded {
 }
 
 
-/// `SVPP-EXPANSION.9.3`(a) — which READER expands the text. `Stage` is the line-oriented stage
-/// this file has always been (the default until `.9.3`(d)'s acceptance harness is green); `Tree`
-/// is the expander over the `systemverilog_preprocessor` grammar's AST (`super::expander`), which
-/// reads every item ONCE by the profile's edition and hands the macro engine, the events, the
-/// source map and the refusals of this file the same work. Selected by the stage option
-/// `expander=stage|tree`, the typed API's `PreprocessContext::engine`, and the probe's
-/// `--expander`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// `SVPP-EXPANSION.9.3`(a) — which READER expands the text. `Tree` is the expander over the
+/// `systemverilog_preprocessor` grammar's AST (`super::expander`), which reads every item ONCE by
+/// the profile's edition and hands the macro engine, the events, the source map and the refusals
+/// of this file the same work. `Stage` is the line-oriented stage this file has always been.
+/// Selected by the stage option `expander=stage|tree`, the typed API's
+/// `PreprocessContext::engine`, and the probe's `--expander`; [`Expander::DEFAULT`] when none is
+/// named.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Expander {
-    #[default]
     Stage,
     Tree,
 }
 
+impl Default for Expander {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
 impl Expander {
+    /// The reader used when none is named. Since the switch (`SVPP-EXPANSION.9.3`(d) part 3,
+    /// preprocessing service `1.1.0`): the tree, in a build that holds the
+    /// `systemverilog_preprocessor` grammar's parser. A build without that parser carries the
+    /// stage alone (`expander=tree` is refused there by name), so the stage is its default.
+    pub const DEFAULT: Expander =
+        if cfg!(all(feature = "generated_parsers", has_generated_systemverilog_preprocessor_parser)) {
+            Expander::Tree
+        } else {
+            Expander::Stage
+        };
+
     pub fn parse(raw: &str) -> Option<Self> {
         match raw {
             "stage" => Some(Self::Stage),
@@ -255,7 +271,7 @@ pub struct SvPreprocessorConfig {
 impl Default for SvPreprocessorConfig {
     fn default() -> Self {
         Self {
-            expander: Expander::Stage,
+            expander: Expander::DEFAULT,
             include_dirs: Vec::new(),
             max_include_depth: 64,
             include_path_policy: IncludePathPolicy::AllowAbsolute,
@@ -1611,7 +1627,7 @@ pub(super) fn preprocess_file_internal(
 /// source-map chunk it produces names the line of the use (the same rule `.3`'s origin mapping
 /// documents). Before this, a re-entered expansion numbered its lines from 1, so a diagnostic
 /// named `tlul_assert.sv:4` — a comment line — for a `` `else `` that sat inside a macro body.
-fn preprocess_text_internal(
+pub(super) fn preprocess_text_internal(
     content: &str,
     file_path: &Path,
     state: &mut PreprocessorState,
@@ -5032,7 +5048,7 @@ mod tests {
     }
 
     use super::{
-        ConditionalSymbolPolicy, IncludePathPolicy, MacroDefinition, MacroParameter,
+        ConditionalSymbolPolicy, Expander, IncludePathPolicy, MacroDefinition, MacroParameter,
         MacroRedefinitionPolicy, PlainStringSubstitutionPolicy, PredefinedMacro,
         PreprocessedOutput, PreprocessorDiagnosticSeverity, PreprocessorEventKind,
         SvPreprocessorConfig, UndefinedMacroPolicy, expand_function_macro, normalize_macro_body_for_directives,
@@ -5716,6 +5732,12 @@ module m;\n  `FIELD_BEGIN(ID,UVM_ALL_ON)\nendmodule\n",
     // ── SVPP-EXPANSION.8 — IEEE 1800-2017 §22.14 `begin_keywords regions ──────────────────────
 
     fn preprocess_with_profile(source: &str, profile: Option<&str>) -> PreprocessedOutput {
+        preprocess_with_profile_by(source, profile, Expander::DEFAULT)
+    }
+
+    /// The same under a NAMED reader: the tests that pin the line-oriented stage's own reading of a text
+    /// the grammar's reader refuses name `Expander::Stage` (the switch, `SVPP-EXPANSION.9.3`(d) part 3).
+    fn preprocess_with_profile_by(source: &str, profile: Option<&str>, expander: Expander) -> PreprocessedOutput {
         // ⛔ A COUNTER, not just the clock: a dozen tests share this helper and `cargo test` runs
         // them in parallel, so two calls inside one clock tick would share a scratch directory and
         // overwrite each other's `top.sv`. Observed once before this line existed.
@@ -5726,6 +5748,7 @@ module m;\n  `FIELD_BEGIN(ID,UVM_ALL_ON)\nendmodule\n",
         fs::write(&input, source).expect("write input");
         let config = SvPreprocessorConfig {
             parse_profile: profile.map(str::to_string),
+            expander,
             ..SvPreprocessorConfig::default()
         };
         preprocess_systemverilog_file(&input, &config).expect("preprocess")
@@ -5922,9 +5945,14 @@ module m;\n  `FIELD_BEGIN(ID,UVM_ALL_ON)\nendmodule\n",
     /// warning makes the clause fatal here for an operator who wants that.
     #[test]
     fn an_unrecognized_version_specifier_is_reported_and_opens_no_region() {
-        let output = preprocess_with_profile(
+        // The STAGE's reading: a warning, and no region. The grammar's reader refuses the directive
+        // (IEEE 1800-2017 §22.14: "It shall be an error if an implementation does not recognize the
+        // version_specifier"; the movers class `keywords_unknown_specifier`), which is the default
+        // since the switch and is pinned by `expander::refusal_citations`.
+        let output = preprocess_with_profile_by(
             "`begin_keywords \"1364-2010\"\nreg logic;\n`end_keywords\n",
             Some("sv_2017"),
+            Expander::Stage,
         );
         let diagnostic = output
             .diagnostics
@@ -5952,6 +5980,7 @@ module m;\n  `FIELD_BEGIN(ID,UVM_ALL_ON)\nendmodule\n",
         let config = SvPreprocessorConfig {
             parse_profile: Some("sv_2017".to_string()),
             strict_warning_codes: parse_strict_warning_codes("W_SVPP_UNKNOWN_KEYWORDS_VERSION"),
+            expander: Expander::Stage,
             ..SvPreprocessorConfig::default()
         };
         let error = preprocess_systemverilog_file(&input, &config)
@@ -5963,9 +5992,12 @@ module m;\n  `FIELD_BEGIN(ID,UVM_ALL_ON)\nendmodule\n",
     /// than the profile, are each reported — the second because text cannot create a keyword.
     #[test]
     fn a_region_the_profile_cannot_fully_express_is_reported() {
-        let output = preprocess_with_profile(
+        // The STAGE's reading: two warnings. The grammar's reader refuses a specifier its edition's
+        // syntax does not list (IEEE 1364-2005 §19.11 Syntax 19-10; the movers class `keywords_edition`).
+        let output = preprocess_with_profile_by(
             "`begin_keywords \"1800-2005\"\nmodule m; endmodule\n`end_keywords\n",
             Some("verilog_2005"),
+            Expander::Stage,
         );
         let codes: Vec<&str> = output.diagnostics.iter().map(|d| d.code.as_str()).collect();
         assert!(
@@ -8069,7 +8101,9 @@ module m;\n  `FIELD_BEGIN(ID,UVM_ALL_ON)\nendmodule\n",
     #[test]
     fn a_line_directive_is_consumed_and_renames_the_following_lines() {
         // iverilog ivltests/line_directive.v — §22.12: the directive sets the line number and file
-        // name of the FOLLOWING line; a malformed one (level 3) is not this stage's and passes through
+        // name of the FOLLOWING line; a malformed one (level 3) is not this stage's and passes through.
+        // That last reading is the STAGE's, named here: the grammar's reader refuses a level that is not
+        // 0, 1 or 2 (§22.12 Syntax 22-9; the movers class `line_malformed`), the default since the switch.
         let dir = create_repo_scratch_dir("svpp_line_directive");
         let input = dir.join("top.sv");
         fs::write(
@@ -8077,8 +8111,13 @@ module m;\n  `FIELD_BEGIN(ID,UVM_ALL_ON)\nendmodule\n",
             "module t;\ninitial begin\n  $display(`__LINE__);\n`line 10 \"real_source.v\" 0\n  $display(`__FILE__, `__LINE__);\n  $display(`__LINE__);\n`line 1 \"f\" 3\nend\nendmodule\n",
         )
         .expect("write");
-        let out = preprocess_systemverilog_file(&input, &SvPreprocessorConfig::default())
-            .expect("expand");
+        let stage = SvPreprocessorConfig { expander: Expander::Stage, ..SvPreprocessorConfig::default() };
+        let out = preprocess_systemverilog_file(&input, &stage).expect("expand");
+        let refused = preprocess_systemverilog_file(&input, &SvPreprocessorConfig { expander: Expander::Tree, ..SvPreprocessorConfig::default() });
+        if Expander::DEFAULT == Expander::Tree {
+            let text = format!("{:#}", refused.expect_err("the grammar's reader refuses the level 3"));
+            assert!(text.contains("invalid `line directive") && text.contains("top.sv:7"), "{text}");
+        }
         assert!(out.text.contains("$display(3);"), "{}", out.text);
         assert!(
             out.text.contains("$display(\"real_source.v\", 10);"),
@@ -8214,8 +8253,12 @@ module m;\n  `FIELD_BEGIN(ID,UVM_ALL_ON)\nendmodule\n",
             "module top();\n`define USE\n`ifdef USE\n  assign a = b;\n  assign c = d;/*\n`else\n  assign a = 1'b0;\n  assign c = 1'b0;*/\n`endif\n`include \"inc.svh\"  /* multi-line\n   comment */\n  int after;\nendmodule\n",
         )
         .expect("write");
-        let out = preprocess_systemverilog_file(&input, &SvPreprocessorConfig::default())
-            .expect("expand");
+        // The comment after the filename is emitted by the STAGE, named here. The grammar's reader gives
+        // it to the directive (§22.4: "Only white space or a comment may appear on the same line as the
+        // `include"), so it is not in the text: `expander::tree::tests::
+        // a_comment_after_an_include_belongs_to_the_directive_not_to_the_text`.
+        let stage = SvPreprocessorConfig { expander: Expander::Stage, ..SvPreprocessorConfig::default() };
+        let out = preprocess_systemverilog_file(&input, &stage).expect("expand");
         assert!(
             out.text
                 .contains("assign c = d;/*\n`else\n  assign a = 1'b0;\n  assign c = 1'b0;*/"),

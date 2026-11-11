@@ -13,6 +13,7 @@
 use super::super::keyword_versions::version_for_profile;
 use super::super::preprocessor::{
     IncludePathPolicy, MacroRedefinitionPolicy, PreprocessorEventKind, PreprocessorState, RefusalKind, RefusalSite,
+    UndefinedMacroPolicy, preprocess_text_internal,
     contains_line_start_backtick, define_formal_list_unclosed, define_leaves_block_comment_open, expand_builtin_macro,
     expand_directive_argument, expand_macros_in_text, has_unclosed_function_macro_invocation,
     include_directive_remainder, leaves_block_comment_open,
@@ -600,6 +601,18 @@ pub(super) fn expand_text(
     let items = match items {
         Ok(items) => items,
         Err(failure) => {
+            // `undefined_macro_policy=keep` (`SVPP-EXPANSION.6f`) asks that a backtick the readers cannot
+            // resolve stays as written, "for a consumer that resolves the rest itself". The grammar does
+            // not tile a backtick that begins no directive and no usage, nor a macro-string token outside
+            // macro text (its refusal `backtick_outside_macro`). Under `keep`, a file the grammar refuses
+            // for THAT reason is read by the line-oriented reader, which keeps the token, as it did while
+            // it was the default (the switch, `.9.3`(d) part 3). Any other refusal of the grammar stands
+            // under `keep` as well. Nothing of this file has been walked yet.
+            if state.config.undefined_macro_policy == UndefinedMacroPolicy::Keep
+                && grammar_clause(content, profile).is_some_and(|answer| answer.code == "backtick_outside_macro")
+            {
+                return preprocess_text_internal(content, file_path, state, depth, line_base);
+            }
             // the stage refuses in LINE ORDER: the items that tiled are walked first (a define the
             // stage would refuse, an include it cannot find, …), then the failing line is read
             let prefix = Walk {
@@ -718,7 +731,7 @@ fn grammar_refusal(
         Some(line),
         format!(
             "expander=tree: the systemverilog_preprocessor grammar (profile {}) rejects {}: {} — \
-             expander=stage (the default) reads this file by its own rules",
+             expander=stage reads this file by its own rules",
             profile, where_, failure.message
         ),
     )
@@ -1541,11 +1554,45 @@ mod tests {
         assert!(refused.message.contains("sv_2017, sv_2023, sv_2023_tolerant, verilog_2005"));
     }
 
+    /// `undefined_macro_policy=keep` under the tree (`SVPP-EXPANSION.9.3`(d) part 3): a backtick that begins
+    /// no directive and no usage is kept as written, as the option says and as the stage keeps it (the file
+    /// is read by the line-oriented reader); a refusal of the grammar of any other kind stands under `keep`.
     #[test]
-    fn the_stage_stays_the_default_reader() {
-        assert_eq!(PreprocessContext::default().engine, Engine::Stage);
-        let refused = preprocess_str("t.sv", "`ifdef A\n`endif\n", &ctx(Engine::Stage, "sv_2017"));
-        assert!(refused.is_ok(), "the stage reads a conditional today");
+    fn keep_keeps_a_stray_backtick_and_no_other_refusal() {
+        let keep = |engine, profile: &str| PreprocessContext {
+            options: vec![("undefined_macro_policy".to_string(), "keep".to_string())],
+            ..ctx(engine, profile)
+        };
+        for text in ["module t; endmodule\n`+\n", "`define FOO BAR\nmodule t; initial $display(`\"x `FOO`\"); endmodule\n"] {
+            let tree = preprocess_str("t.sv", text, &keep(Engine::Tree, "sv_2017")).expect("kept under the tree");
+            let stage = preprocess_str("t.sv", text, &keep(Engine::Stage, "sv_2017")).expect("kept under the stage");
+            assert_eq!(tree.text, stage.text, "{text:?}");
+            assert!(tree.text.contains('`'), "{}", tree.text);
+            assert!(preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017")).is_err(), "refused without keep: {text:?}");
+        }
+        let over_two_lines = "`timescale 1ns /\n 1ps\n";
+        assert!(preprocess_str("t.sv", over_two_lines, &keep(Engine::Tree, "sv_2023")).is_err(), "IEEE 1800-2023 §22.2 stands under keep");
+        assert!(preprocess_str("t.sv", over_two_lines, &keep(Engine::Tree, "sv_2017")).is_ok());
+    }
+
+    /// The switch (`SVPP-EXPANSION.9.3`(d) part 3): in a build that holds the grammar's parser, as
+    /// this test's is, the reader nobody names is the tree, at every surface; the stage stays
+    /// selectable.
+    #[test]
+    fn the_tree_is_the_default_reader_and_the_stage_stays_selectable() {
+        use super::super::super::preprocessor::{Expander, SvPreprocessorConfig};
+        assert_eq!(Expander::DEFAULT, Expander::Tree);
+        assert_eq!(Expander::default(), Expander::Tree);
+        assert_eq!(SvPreprocessorConfig::default().expander, Expander::Tree);
+        assert_eq!(Engine::default(), Engine::Tree);
+        assert_eq!(PreprocessContext::default().engine, Engine::Tree);
+        let read = preprocess_str("t.sv", "`ifdef A\n`endif\n", &ctx(Engine::Stage, "sv_2017"));
+        assert!(read.is_ok(), "the stage still reads a conditional when it is named");
+        // One of the texts the two readers judge differently, read by the default: a `timescale over two
+        // lines under sv_2023 (IEEE 1800-2023 §22.2), which the stage passes on and the tree refuses.
+        let unnamed = PreprocessContext { profile: Some("sv_2023".to_string()), ..PreprocessContext::default() };
+        assert!(preprocess_str("t.sv", "`timescale 1ns /\n 1ps\n", &unnamed).is_err(), "the default reader is the tree");
+        assert!(preprocess_str("t.sv", "`timescale 1ns /\n 1ps\n", &ctx(Engine::Stage, "sv_2023")).is_ok(), "the stage passes it on");
     }
 
     // ── the helpers ─────────────────────────────────────────────────────────────────────────

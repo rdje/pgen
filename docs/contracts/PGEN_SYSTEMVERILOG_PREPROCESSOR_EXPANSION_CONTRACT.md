@@ -12,7 +12,7 @@ that will consume the AST from svpp and apply expansion"* — recorded verbatim 
 `docs/decisions/project_svpp_expansion_is_a_service_over_the_svpp_ast.md`). It is the first row of the PGEN service
 register (`docs/tasks/PGEN-SERVICES.md`, `docs/decisions/project_pgen_is_a_service_provider_shared_contracted_services.md`).
 
-## Status — `1.0` (2026-10-20, `SVPP-EXPANSION.9.2`; drafted as `0.1` on 2026-10-19 by `.9.1`)
+## Status — `1.1` (2026-11-11, `SVPP-EXPANSION.9.3`(d) part 3, the switch; `1.0` on 2026-10-20 by `.9.2`; drafted as `0.1` on 2026-10-19 by `.9.1`)
 This document contracts a surface that is being BUILT in measured steps. Every statement below is tagged: **LIVE**
 (true of the committed tree, re-verifiable by the command beside it, and — for every vocabulary and version this
 document publishes — held equal to the code on every commit by `scripts/check_svpp_expansion_contract_currency.sh`,
@@ -24,12 +24,13 @@ today and may PLAN against a CONTRACTED one; it must not assume a contracted sur
 ## Contract Identity (the service register's five columns)
 - Service:
   - the **SystemVerilog preprocessing service** — layer 2 over the `systemverilog_preprocessor` family's AST (layer 1).
-    Placement (a service of the `systemverilog_preprocessor` family, or a third family name) is an OPEN director
-    question; the surfaces below do not depend on the answer.
+    Placement, decided 2026-11-11 by what was built: the service is the SystemVerilog family's own component
+    (`pgen::families::systemverilog::preprocessing_service`), behind the engine's neutral stage socket. There is no
+    third family name.
 - Contract (this document) version:
-  - `1.0` (2026-10-20, `SVPP-EXPANSION.9.2`). `1.1` is reached with `.9.3` (the expander over the AST, schema `2`).
+  - `1.1` (2026-11-11, `SVPP-EXPANSION.9.3`(d) part 3): the reader nobody names is the expander over the svpp AST. `1.0` (2026-10-20, `SVPP-EXPANSION.9.2`). The output schema stays `1`: the five outputs keep their shape; schema `2`, the expansion chain in the source map, is still `.9.3`'s.
 - Stability axes (the two lines below are the ones the currency gate reads; each is a constant in the code):
-  - Service release version: `1.0.0` — `PREPROCESSING_SERVICE_VERSION` in
+  - Service release version: `1.1.0` — `PREPROCESSING_SERVICE_VERSION` in
     `rust/src/families/systemverilog/preprocessing_service.rs`, declared to the engine as the stage's `service_version`
     (`pgen::preprocessing_stage::PreprocessingStage`) and written into the probe's `--emit-source-map` carrier. The
     runtime module's own line, independent of svpp's parser release (`1.0.9`) and of the SystemVerilog parser's: any
@@ -109,8 +110,8 @@ use pgen::families::systemverilog::preprocessor::RefusalKind;                   
 pub fn preprocess(unit: &[&Path], ctx: &PreprocessContext) -> Result<Vec<PreprocessedOutput>, PreprocessRefusal>;
 pub fn preprocess_str(name: &str, text: &str, ctx: &PreprocessContext) -> Result<PreprocessedOutput, PreprocessRefusal>;
 
-pub struct PreprocessContext {              // Default: no profile, no defines, no include dirs, no options, the disk, the stage
-    pub engine: Engine,                     // Stage (the default) | Tree — the reader (`.9.3`; = the option `expander`); Tree reads every item kind the grammar yields (sub-slices (a) – (d)); the stage stays the default until (d)'s harness is green
+pub struct PreprocessContext {              // Default: no profile, no defines, no include dirs, no options, the disk, the default reader
+    pub engine: Engine,                     // Tree (the default since 1.1.0, in a build that holds the svpp parser) | Stage — the reader (`.9.3`; = the option `expander`)
     pub profile: Option<String>,            // sv_2017 | sv_2023 | verilog_2005 (and the svpp contract's aliases)
     pub defines: Vec<String>,               // "NAME" or "NAME=VALUE", in order
     pub include_dirs: Vec<PathBuf>,
@@ -176,8 +177,9 @@ Sub-slices (a) – (d part 2) landed 2026-10-21 (`PGEN-SVPP-EXPANSION-0055` – 
 (part 2: every directive's production, an open string or comment, in the stage's own spellings), and the first lane
 reading under the tree is read (sv_2017: 42 of 16,336 verdicts moved, every one a refusal held to a clause; the per-file
 time 11× the stage's on the debug probe the lane pins — `SVPP-EXPANSION.9.3`(d), `ENGINE-UNIVERSAL-SERVICES.121`).
-The default stays `Stage` until that cost has a measured mitigation; `parse` / `expand` as PUBLIC names are (e), after
-(d)'s acceptance.
+The default moved to `Tree` with service `1.1.0` (2026-11-11, the switch): the cost fell to 2 % to 9 % of a whole unit's
+CPU on the release binary (`1.0.15`), the three corpus readings under the tree were read row by row, and the re-key of
+that release accepted the declared rows and no other. `parse` / `expand` as PUBLIC names are (e).
 
 ## The context — a value, not a filesystem
 | Member | LIVE spelling (socket / tool) | Meaning |
@@ -187,7 +189,7 @@ The default stays `Stage` until that cost has a measured mitigation; `parse` / `
 | include directories | `include_dirs` / `--include-dir DIR` | searched in order for a relative `` `include `` |
 | the unit's earlier files | `unit` / `--unit-file FILE` | preprocessed first, in order; their macro tables and open keyword regions carry into the later files; their text is not parsed by the pipeline |
 | declared options | `options` / `--stage-opt KEY=VALUE` | the nine keys below; an undeclared key is refused by name |
-| the reader | `engine` / `--expander stage\|tree` (the declared option `expander`) | `Stage`, the line-oriented stage (the default until `.9.3`(d)); `Tree`, the expander over the svpp AST — since `.9.3`(d) part 1 it reads every item kind the grammar yields from the tree with the same macro engine, events, source map and refusals; a line the grammar rejects is refused with the stage's clause where the stage's readers have one, else with the grammar's byte |
+| the reader | `engine` / `--expander stage\|tree` (the declared option `expander`) | `Tree`, the expander over the svpp AST, **the default since `1.1.0`**: it reads every item kind the grammar yields from the tree, with the stage's macro engine, events, source map and refusals, and a line the grammar rejects is refused with the clause the grammar names. `Stage`, the line-oriented reader, stays selectable. A build without the `systemverilog_preprocessor` parser carries the stage alone and uses it. |
 | file provider | `file_provider` / — (every CLI reads the disk) | `path → bytes` for the unit's files and every include, plus `exists` (the include search) and `canonicalize` (the spelling every output names a file by); `DiskFileProvider` is the default, `MemoryFileProvider` serves memory over an optional fallback, a consumer's own implementation serves anything |
 
 The declared options (LIVE; re-verify with `ast_pipeline --preprocess systemverilog --list-stage-options <file>`; the
@@ -203,11 +205,11 @@ table below is held equal to the stage's `STAGE_OPTIONS` by the currency gate, k
 | `plain_string_substitution` | `standard\|paste_delimited\|all` | `standard` |
 | `strict_warning_codes` | `all\|none\|CODE[,CODE…]` | `none (or PGEN_SVPP_STRICT_WARNING_CODES)` |
 | `undefined_macro_policy` | `error\|keep` | `error` |
-| `expander` | `stage\|tree` | `stage` |
+| `expander` | `stage\|tree` | `tree` |
 
 `plain_string_substitution` is `SVPP-EXPANSION.5`(k), `undefined_macro_policy` is `SVPP-EXPANSION.6f`, `expander` is
-`SVPP-EXPANSION.9.3` (the reader; `tree` reads every item kind the grammar yields — since (d) part 1 no kind is refused by name, since (d) part 2 every line the grammar rejects is refused with its clause — until (d) flips the default on a measured reading of the tree's cost). A new key is
-ADDITIVE; a default never moves without a service release bump.
+`SVPP-EXPANSION.9.3` (the reader; `tree` is the default since service `1.1.0`, the switch). A new key is
+ADDITIVE; a default never moves without a service release bump: `expander`'s moved with `1.1.0`.
 
 ## The outputs (preprocessed-output schema `1`, LIVE)
 The serde form of `StageOutput` — the same bytes the tool's `--output` / `--*-json` files hold:
@@ -215,6 +217,9 @@ The serde form of `StageOutput` — the same bytes the tool's `--output` / `--*-
   outside a comment or a string: an undefined macro, a function-like macro without its actuals, a stray macro-string
   token or an unknown directive is a REFUSAL with its clause (the parser never sees the text); under `keep` it is passed
   through for a consumer that resolves the rest itself.
+  Since `1.1.0` the grammar's reader is the default, and it does not read a backtick that begins no directive and no
+  usage, nor a macro-string token outside macro text; under `keep`, a file it refuses for that reason is read by the
+  line-oriented reader, which passes the token through as before. Any other refusal stands under `keep`.
 - `source_map: Vec<{output_start, output_end, source: {file, line, column_start, column_end}}>` — sorted by
   `output_start`, byte offsets into `text`; `origin_of_position(byte)` is the binary search. Rule: every expanded byte
   maps to the location it came from; a token a `` `begin_keywords `` region rendered as an ESCAPED identifier maps to
@@ -284,7 +289,7 @@ restate them with a different meaning, and a disagreement between the two is a d
   CLOSED 2026-10-26 (`PGEN-SVPP-EXPANSION-0068`: the scanner returns why, the one shared site says it; verdicts unmoved). Each
   is an EXPECTED MOVER of `.9.3`'s reading — the pipeline re-key on the same corpus must move exactly these rows and
   `AST-IDENTITY-SWEEP ast_moved=0` elsewhere — and none is a documented limit: each is fixed, by `.9.3` or before it.
-- No expansion chain in the source map (`.9.3`, schema `2`); no by-name / JSON in-process form (a director question);
+- No expansion chain in the source map (`.9.3`, schema `2`); no by-name / JSON in-process form (not offered, see *Decided 2026-11-11*);
   the intercept mode (`expand(ast, ctx)`) is `.9.3` — today a consumer intercepts through the context (its own
   `FileProvider`, its predefines), not through the AST.
 - Parse cost: the expander must not cost the parser — the SystemVerilog parse-cost ratchet (`PARSE-COST-RATCHET`) is
@@ -314,9 +319,15 @@ restate them with a different meaning, and a disagreement between the two is a d
 - The pipeline re-key on the SAME corpus: `REKEY-MOVERS` identical on the three readings except the adjudicated
   (w) – (ad) rows; the svpp census unchanged (the AST side does not move); the parse-cost ratchet unmoved.
 
-## Open for the director (not decided here)
-- The name and placement of layer 2 (a service of the `systemverilog_preprocessor` family, or a third family name).
-- Whether the by-name / JSON surface ships with `.9.2` or after the typed Rust API.
+## Decided 2026-11-11 (the two questions this section held open)
+- **The name and placement of layer 2.** It is a service of the SystemVerilog family's component, as built since
+  `.9.2`; no third family name.
+- **A by-name / JSON in-process form.** Not offered. The typed Rust API and the neutral stage socket are the in-process
+  surfaces, and the tool's `--emit-preprocessed` / `--emit-source-map` files are the form a consumer in another language
+  reads. A by-name form is built when a consumer needs one and says what it must carry.
+
+Both were decided by the engineer under the director's delegation of that day
+(`docs/decisions/feedback_answer_your_own_technical_questions.md`).
 
 ## Companion documentation and precedence
 | Surface | Path | Authoritative for |

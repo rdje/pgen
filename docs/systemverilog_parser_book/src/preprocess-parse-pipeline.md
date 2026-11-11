@@ -22,7 +22,7 @@ which is a different deliverable from the expansion stage described here.)
 
 | Stage | What it does | Where it lives | Its own CLI |
 |---|---|---|---|
-| **Preprocessor** (expansion) | object-like and function-like macros with defaults, `` `" `` stringize, ``` `` ``` token paste, nested expansion, `` `undef ``, `` `__FILE__ `` / `` `__LINE__ ``; `` `include `` with a search path, cycle and depth guards; `` `ifdef `` / `` `ifndef `` / `` `elsif `` / `` `else `` / `` `endif ``; a byte-indexed source map, an event log and diagnostics | `rust/src/families/systemverilog/preprocessor.rs` (the family's component, behind the engine's `preprocessing_stage`) | `ast_pipeline INPUT.sv --preprocess systemverilog` |
+| **Preprocessor** (expansion) | object-like and function-like macros with defaults, `` `" `` stringize, ``` `` ``` token paste, nested expansion, `` `undef ``, `` `__FILE__ `` / `` `__LINE__ ``; `` `include `` with a search path, cycle and depth guards; `` `ifdef `` / `` `ifndef `` / `` `elsif `` / `` `else `` / `` `endif ``; a byte-indexed source map, an event log and diagnostics. The directives are read by the preprocessor grammar's parser (since service `1.1.0`; see *Boundaries*) | `rust/src/families/systemverilog/` (`expander/` reads the directives, `preprocessor.rs` executes them; the family's component, behind the engine's `preprocessing_stage`) | `ast_pipeline INPUT.sv --preprocess systemverilog` |
 | **Parser** | the generated SystemVerilog parser, profile `sv_2017` / `sv_2023` / `verilog_2005` | `generated/systemverilog_parser.rs` | `parseability_probe --parse systemverilog FILE` |
 
 The two compose through one type: `PreprocessedOutput { text, source_map, events, diagnostics,
@@ -1015,13 +1015,15 @@ as standard text, not as a tolerance, and friscv's `rtl/friscv_alu.sv` passes un
 
 ## Boundaries
 
-- The expansion engine is hand-written Rust (`rust/src/families/systemverilog/preprocessor.rs` — the
-  SystemVerilog family's own component since `ENGINE-UNIVERSAL-SERVICES.113`, published to the engine as one
-  neutral preprocessing stage, `rust/src/preprocessing_stage.rs`, which knows nothing of the backtick), not a
-  grammar; its
-  *directive* structure is separately described by the `systemverilog_preprocessor` grammar, whose
-  parser does not expand anything. The two are different deliverables and this chapter is about
-  the first.
+- Since preprocessing service `1.1.0` (2026-11-11) the DIRECTIVES are read by the `systemverilog_preprocessor`
+  grammar's own parser, by the edition the profile names: a directive that edition's clause 22 does not derive is
+  refused at the preprocessor, with its clause. What EXECUTES them (the macro table, the substitution, the events, the
+  source map) is hand-written Rust, `rust/src/families/systemverilog/preprocessor.rs`: the SystemVerilog family's own
+  component since `ENGINE-UNIVERSAL-SERVICES.113`, published to the engine as one neutral preprocessing stage,
+  `rust/src/preprocessing_stage.rs`, which knows nothing of the backtick. The older reader of directives, a line loop in
+  that same file, stays selectable with `--expander stage`; a build without the preprocessor grammar's parser has that
+  reader alone. The preprocessor grammar's parser is a deliverable of its own, with its own book; this chapter is about
+  the pipeline.
 - The pipeline preprocesses one compilation unit at a time and parses its last file; a
   multi-file design still needs the library flags for cross-file declarations.
 - Nothing yet reads a build system's own context (`.core`, `.f`, `+incdir+`); on the command line

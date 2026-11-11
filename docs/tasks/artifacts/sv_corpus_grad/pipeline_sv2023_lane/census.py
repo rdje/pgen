@@ -177,8 +177,55 @@ def verify_identity(report: dict, sidecars: dict, on_disk: dict, base: str = "sv
     return refusals
 
 
-def matrix(res_base: dict, res_other: dict, base_short: str = "2017", other_short: str = "2023") -> dict:
-    """The join. A key in one reading only is a population breach: counted, never silently dropped."""
+# SVPP-EXPANSION.9.3(d) part 3 (the reader switch): the preprocessor reads directives by the profile's edition, and
+# IEEE 1800-2023 §22.2 puts a directive on one line where the older editions do not. A row that passes under sv_2017 and
+# is REFUSED AT THE PREPROCESSOR under a 2023 profile with that clause in its message is an edition contrast, named by the
+# standard: its own cell, never a regression candidate. Any other 2017-only pass stays one.
+#
+# The clause is read in the WHOLE message, from the side file the dump's producer writes beside it (`<dump>.pp_messages`), never
+# in the dump's own message column: that column is cut at 200 and begins with a path, so a citation survives the cut or not by
+# the path's length. The switch's ceremony read `2017_only_pass_by_edition_clause=2 2017_only_pass=5` from the cut column on
+# seven rows that all cite the clause. A dump without its side file, or with another run's, is REFUSED, not read.
+EDITION_CLAUSE = re.compile(r"IEEE 1800-2023 §22\.2")
+BY_CLAUSE = "_by_edition_clause"
+PP_MESSAGES_SUFFIX = ".pp_messages"
+
+
+def full_messages(dump: Path, key_of) -> dict | None:
+    """key -> the whole refusal message of each row the reading refuses at the preprocessor (rows of suite, repo-relative
+    path, message). None when the dump has no side file."""
+    side = Path(str(dump) + PP_MESSAGES_SUFFIX)
+    if not side.is_file():
+        return None
+    out = {}
+    for line in side.read_text(encoding="utf-8", errors="replace").splitlines():
+        parts = line.split("\t", 2)
+        if len(parts) == 3:
+            out[key_of(parts[0], parts[1])] = parts[2]
+    return out
+
+
+def side_file_breaches(rows: dict, messages: dict | None, name: str) -> list:
+    """Why the side file cannot stand for this dump: it is absent, or its rows are not the rows the dump refuses."""
+    if messages is None:
+        return [f"{name}{PP_MESSAGES_SUFFIX} is absent: the reading was written before its producer kept whole messages, so the "
+                "edition-clause cell cannot be derived. Re-run the lane"]
+    refused = {k for k, r in rows.items() if r[1] == "pp_fail"}
+    if refused != set(messages):
+        return [f"{name}{PP_MESSAGES_SUFFIX} names {len(messages)} rows and the dump refuses {len(refused)} at the preprocessor "
+                f"({len(refused - set(messages))} refused rows without a message, {len(set(messages) - refused)} messages for rows "
+                "not refused): the side file is another run's"]
+    return []
+
+
+def refused_by_edition_clause(rows: dict, messages: dict) -> set:
+    """The keys the reading refuses at the preprocessor with a clause of 1800-2023 alone in the whole message."""
+    return {k for k, r in rows.items() if r[1] == "pp_fail" and EDITION_CLAUSE.search(messages.get(k, ""))}
+
+
+def matrix(res_base: dict, res_other: dict, base_short: str = "2017", other_short: str = "2023", by_clause: set | None = None) -> dict:
+    """The join. A key in one reading only is a population breach: counted, never silently dropped. `by_clause` is the
+    set of keys the OTHER reading refuses by a clause of its own edition: a base-only pass among them is its own cell."""
     keys = set(res_base) | set(res_other)
     only_base = sorted(k for k in keys if k not in res_other)
     only_other = sorted(k for k in keys if k not in res_base)
@@ -191,8 +238,10 @@ def matrix(res_base: dict, res_other: dict, base_short: str = "2017", other_shor
         pa, pb = a == "pass", b == "pass"
         cell = ("both_pass" if pa and pb else "both_nonpass" if not pa and not pb else
                 base_only if pa else other_only)
+        if cell == base_only and by_clause and k in by_clause:
+            cell = base_only + BY_CLAUSE
         cells[cell] += 1
-        if cell in (base_only, other_only):
+        if cell in (base_only, other_only, base_only + BY_CLAUSE):
             moved.append((cell, k, a, b))
     return {"rows": len(both), "only_in_base": only_base, "only_in_other": only_other,
             "cells": dict(cells), "status_pairs": dict(pairs), "moved": moved,
@@ -293,7 +342,23 @@ def derive() -> dict:
     lib = {t: pv.read_tsv(spec["library"], 10) for t, spec in READINGS.items()}
     mem = {t: pv.read_tsv(spec["members"], 3) for t, spec in READINGS.items()}
     by_key = {t: {(r[0], pv.suite_relpath(r[0], r[2])): r for r in rows} for t, rows in lane.items()}
-    m = matrix({k: r[1] for k, r in by_key[BASE].items()}, {k: r[1] for k, r in by_key[OTHER].items()}, bs, os_)
+    # the contrast is the 2023 editions' against 2017; the tolerant pair compares two 2023 profiles and has none
+    edition_pair = BASE == "sv_2017"
+    lib_b = {r[2]: r for r in lib[BASE]}
+    lib_o = {r[2]: r for r in lib[OTHER]}
+    by_clause = lib_by_clause = None
+    if edition_pair:
+        messages = full_messages(READINGS[OTHER]["results"], lambda s, p: (s, pv.suite_relpath(s, p)))
+        lib_messages = full_messages(READINGS[OTHER]["library"], lambda s, p: p)
+        breaches = (side_file_breaches(by_key[OTHER], messages, rel(READINGS[OTHER]["results"]))
+                    + side_file_breaches(lib_o, lib_messages, rel(READINGS[OTHER]["library"])))
+        if breaches:
+            for b in breaches:
+                print(f"{TAG}: REFUSED — {b}", file=sys.stderr)
+            raise SystemExit(2)
+        by_clause = refused_by_edition_clause(by_key[OTHER], messages)
+        lib_by_clause = refused_by_edition_clause(lib_o, lib_messages)
+    m = matrix({k: r[1] for k, r in by_key[BASE].items()}, {k: r[1] for k, r in by_key[OTHER].items()}, bs, os_, by_clause)
     key23 = read_key(KEY_2023)
     readj = read_readj(READJ_2017)
     readj_by_key = {(r["suite"], r["relpath"]): r for r in readj}
@@ -310,9 +375,7 @@ def derive() -> dict:
                        "key_2023": f"{kr.get('expected', '(not in the 2023 key)')} / {kr.get('adjudication', '')}".rstrip(" /"),
                        "unit": ""})
 
-    lib_b = {r[2]: r for r in lib[BASE]}
-    lib_o = {r[2]: r for r in lib[OTHER]}
-    lm = matrix({k: r[1] for k, r in lib_b.items()}, {k: r[1] for k, r in lib_o.items()}, bs, os_)
+    lm = matrix({k: r[1] for k, r in lib_b.items()}, {k: r[1] for k, r in lib_o.items()}, bs, os_, lib_by_clause)
     published = {t: published_packages(rows) for t, rows in lib.items()}
     for cell, k, a, b in lm["moved"]:
         stop = lib_b[k] if cell == lm["other_only"] else lib_o[k]
@@ -399,6 +462,9 @@ def render_md(d: dict) -> str:
     out.append(f"| `both_pass` | {cells.get('both_pass', 0)} | parses under both {'editions' if OTHER == 'sv_2023' else 'profiles'} |")
     out.append(f"| `both_nonpass` | {cells.get('both_nonpass', 0)} | parses under neither |")
     out.append(f"| `{other_only}` | {cells.get(other_only, 0)} | {pair['other_only_meaning']} |")
+    if cells.get(base_only + BY_CLAUSE):
+        out.append(f"| `{base_only}{BY_CLAUSE}` | {cells[base_only + BY_CLAUSE]} | an edition contrast: the 2023 profile refuses the row at the "
+                   f"preprocessor by IEEE 1800-2023 §22.2 (a directive on one line), a clause the older editions do not have |")
     out.append(f"| `{base_only}` | {cells.get(base_only, 0)} | {pair['base_only_meaning']} |")
     out.append("")
     out.append(f"### Status pairs ({BASE}, {OTHER})\n")
@@ -425,7 +491,9 @@ def render_md(d: dict) -> str:
     out.append(f"Package files joined: **{lm['rows']}**; only in one reading: **{len(lm['only_in_base']) + len(lm['only_in_other'])}**. "
                f"Packages published: **{len(d['published'][BASE])}** under `{BASE}`, **{len(d['published'][OTHER])}** under `{OTHER}`.\n")
     out.append("| cell | package files |\n|---|---:|")
-    for c in ("both_pass", "both_nonpass", other_only, base_only):
+    for c in ("both_pass", "both_nonpass", other_only, base_only + BY_CLAUSE, base_only):
+        if c.endswith(BY_CLAUSE) and not lcells.get(c):
+            continue  # the cell exists only where an edition clause refuses a row: a reading without one renders as before
         out.append(f"| `{c}` | {lcells.get(c, 0)} |")
     out.append("")
     only_o = sorted(set(d["published"][OTHER]) - set(d["published"][BASE]))
@@ -474,7 +542,9 @@ def headline(d: dict) -> str:
     c, lc = m["cells"], lm["cells"]
     members = [r for r in d["detail"] if r["kind"] == "member"]
     return (f"{TAG}: rows={m['rows']} both_pass={c.get('both_pass', 0)} both_nonpass={c.get('both_nonpass', 0)} "
-            f"{m['other_only']}={c.get(m['other_only'], 0)} {m['base_only']}={c.get(m['base_only'], 0)} "
+            f"{m['other_only']}={c.get(m['other_only'], 0)} "
+            + (f"{m['base_only']}{BY_CLAUSE}={c[m['base_only'] + BY_CLAUSE]} " if c.get(m['base_only'] + BY_CLAUSE) else "")
+            + f"{m['base_only']}={c.get(m['base_only'], 0)} "
             f"population_breaches={len(m['only_in_base']) + len(m['only_in_other'])} | "
             f"library: files={lm['rows']} {lm['other_only']}={lc.get(lm['other_only'], 0)} {lm['base_only']}={lc.get(lm['base_only'], 0)} "
             f"published_{bs}={len(d['published'][BASE])} published_{os_}={len(d['published'][OTHER])} | "
@@ -485,8 +555,10 @@ def headline(d: dict) -> str:
 
 def self_test() -> int:
     fails = []
+    arms = []          # counted, not written: the line below read `arms=30` with 33 arms in the file
 
     def check(name, cond):
+        arms.append(name)
         print(f"  {'PASS' if cond else 'FAIL'}  {name}")
         if not cond:
             fails.append(name)
@@ -498,6 +570,27 @@ def self_test() -> int:
     check("a 2023-only pass is classified and named", m["cells"].get("2023_only_pass") == 1 and ("2023_only_pass", ("s", "y.sv"), "fail", "pass") in m["moved"])
     check("a 2017-only pass is classified and named", m["cells"].get("2017_only_pass") == 1 and ("2017_only_pass", ("s", "z.sv"), "pass", "fail") in m["moved"])
     check("pp_fail and timeout are not-pass, and their pair is counted", m["cells"].get("both_nonpass") == 2 and m["status_pairs"].get(("fail", "timeout")) == 1)
+    rows_o = {("s", "z.sv"): ["s", "pp_fail", "p", "0", "3", "", "invalid `timescale directive at f:1: the directive's line carries none of its arguments — IEEE 1800-2023 §22.2: \"…\""],
+              ("s", "y.sv"): ["s", "pp_fail", "p", "0", "3", "", "failed to resolve include"], ("s", "x.sv"): ["s", "pass", "p", "0", "0", "", ""]}
+    whole = {k: r[6] for k, r in rows_o.items() if r[1] == "pp_fail"}
+    named = refused_by_edition_clause(rows_o, whole)
+    check("a refusal citing the 2023 one-line clause is an edition refusal, another refusal is not", named == {("s", "z.sv")})
+    me = matrix(a, {**b, ("s", "z.sv"): "pp_fail"}, by_clause=named)
+    check("a 2017-only pass refused by the 2023 clause is its own cell, and is still listed",
+          me["cells"].get("2017_only_pass" + BY_CLAUSE) == 1 and me["cells"].get("2017_only_pass", 0) == 0
+          and ("2017_only_pass" + BY_CLAUSE, ("s", "z.sv"), "pass", "pp_fail") in me["moved"])
+    later = refused_by_edition_clause({("s", "z.sv"): ["s", "fail", "p", "0", "1", "", rows_o[("s", "z.sv")][6]]}, whole)
+    mn = matrix(a, b, by_clause=later)
+    check("the same row refused later, by the parser, stays a regression candidate", later == set() and mn["cells"].get("2017_only_pass") == 1)
+    cut = {k: r[:6] + [r[6][:60]] for k, r in rows_o.items()}
+    check("the clause is read in the whole message: a dump column cut before the citation still classes the row",
+          not EDITION_CLAUSE.search(cut[("s", "z.sv")][6]) and refused_by_edition_clause(cut, whole) == {("s", "z.sv")})
+    check("a dump without its side file is a breach, named", len(side_file_breaches(rows_o, None, "d.tsv")) == 1
+          and "d.tsv.pp_messages is absent" in side_file_breaches(rows_o, None, "d.tsv")[0])
+    check("a side file that misses a refused row, or names a row not refused, is another run's",
+          len(side_file_breaches(rows_o, {("s", "z.sv"): "m"}, "d.tsv")) == 1
+          and len(side_file_breaches(rows_o, {**whole, ("s", "x.sv"): "m"}, "d.tsv")) == 1)
+    check("a side file naming exactly the refused rows stands for the dump", side_file_breaches(rows_o, whole, "d.tsv") == [])
     m2 = matrix(a, {**b, ("s", "extra.sv"): "pass"})
     check("a key in one reading only is a POPULATION BREACH, counted, never dropped", m2["only_in_other"] == [("s", "extra.sv")] and m2["rows"] == 5)
     mt = matrix(a, b, "2023", "tolerant")
@@ -560,7 +653,7 @@ def self_test() -> int:
     check("the FIRST identity row of a label wins", rows["parse binary"][1] == sha)
     check("every pair names a known base and its own output directory",
           all(v["base"] in SUFFIX and k in SUFFIX and v["dir"] for k, v in PAIRS.items()) and len({v["dir"] for v in PAIRS.values()}) == len(PAIRS))
-    print(f"PIPELINE-SV2023-CENSUS-SELFTEST: arms=30 failed={len(fails)}")
+    print(f"PIPELINE-SV2023-CENSUS-SELFTEST: arms={len(arms)} failed={len(fails)}")
     return 1 if fails else 0
 
 

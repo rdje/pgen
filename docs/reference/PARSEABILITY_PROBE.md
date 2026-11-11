@@ -40,9 +40,16 @@ Global flags (any sub-command):
 | `--trace-log-file` | `[FILE]` | Redirect runtime trace output to `FILE`. If `FILE` is omitted, a timestamped file under the working directory is used. May be specified at most once. |
 | `--max-bytes` | `N` (positive integer) | Truncate the AST dump output if encoded JSON exceeds `N` bytes. Only meaningful for `--parse-dump-ast` / `--parse-dump-ast-pretty`. May be specified at most once. |
 | `--preprocess` | _(none)_ | `systemverilog` only. Run the SystemVerilog **preprocessor** on `<input_file>` in-process (macros, `` `include ``, conditionals) and parse the **expanded** text — the preprocess→parse pipeline in one command (`SVPP-EXPANSION.3`). A rejection carries `[origin=FILE:LINE:COL]`, the position mapped back through the preprocessor's source map. If the preprocessor refuses the input the parser never runs and the exit code is `3`. |
-| `--sv-include-dir` | `DIR` (repeatable, ordered) | With `--preprocess`: an `` `include `` search directory. |
-| `--sv-define` | `NAME` or `NAME=TEXT` (repeatable, ordered) | With `--preprocess`: a predefined macro, seeded before the first line as if `` `define NAME TEXT `` stood at the top of the unit; `NAME` alone = empty text. |
-| `--sv-unit-file` | `F` (repeatable, ordered) | With `--preprocess`: a file preprocessed **before** `<input_file>` in the same compilation unit (its macros carry over, IEEE 1800-2017 §22.5.1); its own text is discarded. |
+| `--include-dir` | `DIR` (repeatable, ordered) | With `--preprocess`: an `` `include `` search directory. |
+| `--symbol` (alias `--define`) | `NAME` or `NAME=TEXT` (repeatable, ordered) | With `--preprocess`: a predefined macro, seeded before the first line as if `` `define NAME TEXT `` stood at the top of the unit; `NAME` alone = empty text. |
+| `--unit-file` | `F` (repeatable, ordered) | With `--preprocess`: a file preprocessed **before** `<input_file>` in the same compilation unit (its macros carry over, IEEE 1800-2017 §22.5.1); its own text is discarded. |
+| `--stage-opt` | `KEY=VALUE` (repeatable) | With `--preprocess`: one of the preprocessing stage's declared options; an undeclared key is refused by name. The option table is in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_EXPANSION_CONTRACT.md`. |
+| `--expander` | `stage` or `tree` | With `--preprocess`: which reader reads the directives; the same as `--stage-opt expander=…`. `tree`, the preprocessor grammar's own parser, is the default since preprocessing service `1.1.0` in a build that holds that parser; `stage` is the line-oriented reader. |
+| `--emit-preprocessed` | `OUT` | With `--preprocess`: write the preprocessed text to `OUT`. |
+| `--emit-source-map` | `MAP` | With `--preprocess`: write the versioned JSON carrier of the other four outputs (source map, events, diagnostics, included files) to `MAP`. |
+
+The spellings `--sv-include-dir`, `--sv-define` and `--sv-unit-file` are older names of the first three. They are still
+accepted and rewritten, with a deprecation line on stderr. (Until 2026-11-11 this table listed the older names alone.)
 
 Two environment variables are honored as fallback defaults:
 
