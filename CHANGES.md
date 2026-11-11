@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0490 (leaf SV-CORPUS-GRAD.13c.2v.31 DONE — the svpp parser contract shows the grammar through derived blocks and was read again on the shipped parser, six stale sentences of the svpp book corrected, doctrine SVPP-CONTRACT-REFERENCE registered; no grammar, parser or engine byte; .13c.2v.35, .13c.2v.36 and DOCTRINE-GAP-OWNERSHIP.24 opened)
+
+- **What was wrong**: the svpp parser contract quoted 31 grammar rules by hand in its reference chapters and 9 differed from the grammar (11 of 28 one release earlier). Four of its sections described the tree of `1.0.3` to `1.0.10`: `{kind: "none"}` for `` `default_nettype none ``, a flat list of eight default atoms, "schema `3`", "66 annotations on 28 rules". The svpp book told a consumer to pin release `1.0.10` and schema `7`; the parser ships `1.0.16` and schema `8`.
+- **What a consumer sees now**: every grammar rule in the contract's reference chapters is copied from the grammar by a script, the notes under them were read against the shipped parser's own dumps, and the book's six sentences name the real release, schema and counts.
+- **What keeps it so**: doctrine `SVPP-CONTRACT-REFERENCE`, the 50th, on every commit. A grammar change fails it until the blocks are spliced and, separately, until the prose under them is read again and stamped.
+- **Found and owned, not fixed**: the comment on an `` `endif `` line is in no field of the tree (`.13c.2v.35`, a schema bump, the director's word asked on timing); the svpp book quotes 62 rules by hand, 17 not the grammar's (`.13c.2v.36`); the contract says this family has no general-purpose embedding API while the embedding API contract lists it (stated in the contract as open for the director).
+- **Status**: documents, book pages and two operations scripts; focused checks passing. No family's `claimed_status` changed.
+
 ## 2026-11-11 - PGEN-SV-CORPUS-GRAD-0489 (leaf SV-CORPUS-GRAD.13c.2v.34 DONE — answered: generation under the 2023 profiles cannot write a layout block comment holding a raw newline; two bank cases, the main book says what the sampler draws, and a wrong inference of -0488 corrected; no grammar, parser or engine byte)
 
 - **The question** (opened by `PGEN-SV-CORPUS-GRAD-0488`): under `sv_2023` and `sv_2023_tolerant` a layout block comment may hold a newline with no backslash; after a `//` comment on the same line the parser rightly refuses it when the tail is a stray backtick. Can generation write it?

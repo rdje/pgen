@@ -1805,6 +1805,15 @@ a reader learns what each doctrine does and why it exists, which is a review jud
 disclaimer. ⭐ The nine were written from the enforcers' own headers precisely so the prose is
 *checkable against a tracked source* rather than persuasive.
 
+### ⛔ `.24` — **A FAMILY CONTRACT THAT QUOTES ITS GRAMMAR BY HAND IS HELD TO IT FOR ONE FAMILY OF NINE** (`todo`, ROUTED + PARKED 2026-11-11 by `SV-CORPUS-GRAD.13c.2v.31`, `PGEN-SV-CORPUS-GRAD-0490`)
+
+- **Where it comes from.** `SVPP-CONTRACT-REFERENCE` derives the grammar rules the svpp parser contract shows and holds its prose to them. It is that family's own script.
+- **Measured in the other families** (the same extractor and comparison, every `ebnf` block outside a release or resolved-defect section of `docs/contracts/PGEN_*_PARSER_INTEGRATION_CONTRACT.md` against `grammars/<family>.ebnf`): `systemverilog` quotes 0 rules; `regex` 0; `return_annotation` 0; `semantic_annotation` 0; `vhdl` 7, all equal to the grammar; `rtl_frontend` 21, of which 1 differs. `rtl_const_expr` and `pnr` were not read: the extractor refused the first grammar (it reads a rule as defined twice) and found no grammar file named for the second. It read 0 rules in the regex grammar, so that 0 is "none found by an extractor that does not read this layout".
+- **So the finding reproduces outside its family once** (`rtl_frontend`, one quote), and the instrument is not yet one that reads every grammar.
+- **Owed.** The rule text taken from the frontend's own parse of each grammar instead of a text extractor; the population closed over every family contract, each classified; the one `rtl_frontend` quote read.
+- **Why parked.** No release waits on it, and the family whose contract had drifted is held since the routing commit.
+- **Tier.** Doctrine tooling, every family.
+
 ### ⛔ `.23` — **THE BOOK LABELS `bash scripts/check_doctrines.sh` AS `~1.0 s` WHILE THE DRIVER'S REAL SERIAL COST IS 20.52 s — THE NUMBER IS RIGHT AND THE COMMAND IT LABELS IS NOT** (`todo`, routed 2026-08-30 by `-0300`, low severity, PARKED behind `.22` and the SV lane)
 
 - **WHY + WHERE.** `docs/book/src/gate-flow.md:343` reads

@@ -119,9 +119,9 @@ Steps 4 and 5 are enforced, not suggested. That is the whole point.
 
 <!-- BEGIN DERIVED: scripts/report_doctrines.sh --markdown -->
 
-**49 doctrines are registered and enforced.** By archetype: artifact-consistency + oracle **1**, evidence **7**, evidence + structural **2**, oracle **8**, oracle + structural **1**, structural **25**, structural + oracle **5**.
+**50 doctrines are registered and enforced.** By archetype: artifact-consistency + oracle **1**, evidence **7**, evidence + structural **2**, oracle **8**, oracle + structural **1**, structural **26**, structural + oracle **5**.
 
-**Depth, derived:** median **1926** bytes per description, thinnest **660** (`SVPP-EXPANSION-CONTRACT-CURRENCY`) — every one of the 49 clears the 500-byte one-clause floor. ⚠️ Length is a proxy for depth, not a measure of it; that this floor is clear does not make any single description complete.
+**Depth, derived:** median **1926** bytes per description, thinnest **660** (`SVPP-EXPANSION-CONTRACT-CURRENCY`) — every one of the 50 clears the 500-byte one-clause floor. ⚠️ Length is a proxy for depth, not a measure of it; that this floor is clear does not make any single description complete.
 
 Rows are in **registration order**, oldest first — so the bottom of this table is what the repository learned most recently.
 
@@ -176,6 +176,7 @@ Rows are in **registration order**, oldest first — so the bottom of this table
 | 47 | [`SV-CEREMONY-INSTRUMENTS`](#sv-ceremony-instruments) | structural | `scripts/check_sv_ceremony_instruments.sh` |
 | 48 | [`SV-TOLERANT-PROFILE-SUPERSET`](#sv-tolerant-profile-superset) | structural | `scripts/check_sv_tolerant_profile.sh` |
 | 49 | [`CI-MIRROR-DOCS-SURFACES`](#ci-mirror-docs-surfaces) | structural | `scripts/check_ci_mirror_docs_surfaces.sh` |
+| 50 | [`SVPP-CONTRACT-REFERENCE`](#svpp-contract-reference) | structural | `scripts/check_svpp_contract_reference.sh` |
 
 ### `MEMORY-ARCH`
 
@@ -470,5 +471,11 @@ the opt-in tolerance profile `sv_2023_tolerant` is **`sv_2023` plus a closed lis
 *structural* · enforced by `scripts/check_ci_mirror_docs_surfaces.sh`
 
 the push mirror's six **WORKING-TREE docs-surface audits** — the root-markdown, top-level-docs, contract-docs and reference-docs allowlists (exact-set comparisons against `git ls-files`), the docs/book surface derived from `SUMMARY.md`, and the active-docs rehome-path audit — hold at the **COMMIT** that changes a doc, not first at the push. Run through the mirror script's own audits-only mode (`PGEN_CI_WORKFLOW_LOCAL_AUDITS_ONLY`), so there is one definition and no fork. Founding measurement, `CI-PARITY-GATE-ROT.119`(d), 2026-10-19: runs 5 and 6 of the push mirror were refused 65 s and 71 s in by audits nothing else ran, each a ≈5.5 h re-run, with every pre-commit doctrine green on both commits. Self-test 4 arms (green; a planted stray contract doc in an index COPY; a bare rehomed basename in a scratch tree; an export-reading audit name refused). ≈0.5 s.
+
+### `SVPP-CONTRACT-REFERENCE`
+
+*structural* · enforced by `scripts/check_svpp_contract_reference.sh`
+
+the **svpp parser contract and the svpp book say what the grammar in the tree says** (`SV-CORPUS-GRAD.13c.2v.31`, 2026-11-11). Seven checks: **A** the instrument reads the grammar whole (every annotation of the tracked inventory is found in its rule's text); **B** every grammar rule a reference section of the contract shows is a **derived block** equal to a fresh render (`scripts/svpp_contract_reference.py splice`), and no hand-typed rule definition stands there; **C** the prose under a derived block was last read against the rules as they are now: a `prose-read-at` digest that only the `restamp` verb moves, so a rule that changes forces its prose to be read again; **D** the contract's totals and its Contract Identity annotation count equal the tracked inventory; **E** no reference section cites the grammar by line number; **F** every sentence of the svpp book naming the current release, schema or an inventory count, and the contract's sentence on the reproducer bank, names the real value, and a registered sentence that is gone fails; **G** Known Gaps says None only while the bug ledger holds no open SVPP row. **Founding measurement:** 11 of the 28 rules the contract quoted differed from the grammar at `6fdacc2c6` and 9 of 31 at `107b8422e`; its reference sections described the tree of before `1.0.11` and its glossary was pinned to `1.0.3`; the book told a consumer to pin schema `7` and release `1.0.10` while the parser shipped schema `8` and `1.0.16`; 49 of 49 doctrines passed throughout. The script runs its own self-test first.
 
 <!-- END DERIVED -->

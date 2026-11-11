@@ -1,5 +1,13 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-11 — `SV-CORPUS-GRAD.13c.2v.31` (`PGEN-SV-CORPUS-GRAD-0490`): a quoted rule, and the prose under it
+
+- **Deriving a quote fixes the quote and not the paragraph under it.** The rules of `1.0.11` changed; the quotes were later corrected in two sections and the notes around them still described the old tree. A derived block needs a second mark: which rule text the prose was last read against. Splicing must not move that mark.
+- **A document's glossary is the last thing anyone re-reads.** The contract's was pinned to a release thirteen behind and said so in its first paragraph.
+- **Count the quotes before designing the gate.** 28 quoted, 11 differing, at the commit where two sections had just been corrected by hand: hand correction had not converged.
+- **The dump is the reader.** `` `default_nettype none `` was still documented as `{kind: "none"}`; the parser reads `{kind: "identifier", body}`. One `--parse-dump-ast` on a fourteen-line fixture read fourteen directive shapes.
+- **Reading for one thing finds another.** The `` `endif `` comment missing from the tree came out of checking a table's column header against a dump.
+
 ## 2026-11-11 — `SV-CORPUS-GRAD.13c.2v.34` (`PGEN-SV-CORPUS-GRAD-0489`): which rule wrote this text
 
 - **A count over generated text cannot say which rule wrote it.** I counted comments holding a raw newline, got 380, and concluded the sampler draws newlines. Every one of them was a `/*` inside a `//` comment paired by my pattern with a `*/` lines later. I committed the inference; it stood for under an hour.

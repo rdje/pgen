@@ -1,0 +1,423 @@
+#!/usr/bin/env python3
+"""scripts/svpp_contract_reference.py - doctrine SVPP-CONTRACT-REFERENCE (SV-CORPUS-GRAD.13c.2v.31, 2026-11-11).
+
+WHAT THIS PROVES. The svpp parser contract and the svpp book say what the grammar in the tree says:
+  A  the instrument reads the grammar whole: every annotation of the tracked inventory is found in the text of its rule;
+  B  every grammar rule the contract shows in a reference section is DERIVED from the grammar (a block between markers,
+     equal to a fresh render), and no hand-typed rule definition stands in a reference section;
+  C  the prose under a derived block was last read against the rules as they are now (`prose-read-at`), so a rule that
+     changes forces its prose to be read again, by `restamp`, an act and not a side effect;
+  D  the contract's totals (its derived block and its Contract Identity line) equal the tracked annotation inventory;
+  E  no reference section cites the grammar by line number;
+  F  every sentence of the svpp book that names the current release, schema or an inventory count names the real one,
+     as does the contract's sentence on the reproducer bank, and each registered sentence still exists (a site that is
+     gone fails, so the list cannot rot in silence);
+  G  the contract's Known Gaps says "None" only while the bug ledger holds no open SVPP row, and names every open one.
+
+WHY IT EXISTS. Measured 2026-11-10 and -11: the contract's reference sections described the tree of before 1.0.11 (three
+item kinds "carry no body"), 11 of the 28 rules they quoted differed from the grammar at 6fdacc2c6 and 9 of 31 at
+107b8422e, the Contract Identity block kept an annotation count one release old, and the svpp book told a consumer to pin
+schema `7` and release `1.0.10` while the parser shipped schema `8` and `1.0.16`. Every one is a hand-written sentence in a
+document whose other parts are derived or gated. The doctrines passed 49 of 49 through all of it.
+
+VERBS
+  --check            (default) the seven checks; one line per failure, then the verdict
+  splice             rewrite the body of every derived block of the contract from the grammar and the inventory
+  restamp            record that the prose under every derived block was read against the present rules
+  render RULE...     the named rules as the grammar defines them
+  --self-test        each check, passing and failing, on throwaway files
+
+EXIT 0 ok; 1 a check failed; 2 refused (an input that cannot be read).
+"""
+import hashlib
+import json
+import os
+import re
+import sys
+import tempfile
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+CONTRACT = "docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md"
+GRAMMAR = "grammars/systemverilog_preprocessor.ebnf"
+MANIFEST = "rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json"
+LEDGER = "docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md"
+BANK = "docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/bank/MANIFEST.tsv"
+BOOK = "docs/systemverilog_preprocessor_parser_book/src"
+
+BEGIN = re.compile(r"^<!-- BEGIN DERIVED svpp_contract_reference\.py (rules|totals)(?:: ([A-Za-z_0-9 ]+?))?"
+                   r"(?: \| prose-read-at: ([0-9a-f]{12}|unread))? -->$")
+END = "<!-- END DERIVED svpp_contract_reference.py -->"
+PAST = re.compile(r"Release \d|Resolved Defects|AST-Shape Corrections")
+HEAD = re.compile(r"^([A-Za-z_][A-Za-z_0-9]*)\s*:=")
+LINE_REF = re.compile(r"\(lines? \d+[^)]*\)|\blines? \d+\s*[–-]\s*\d+")
+
+# F: the book's sentences that name a current value. (page, pattern, the values its groups must hold)
+SITES = [
+    ("glossary.md", r"`annotation_count: (\d+)`", ("count",)),
+    ("glossary.md", r"The parser library's release identity, currently `([\d.]+)`", ("release",)),
+    ("glossary.md", r"The AST-dump schema version is currently `(\d+)`", ("schema",)),
+    ("quickstart.md", r"\(currently `([\d.]+)`, AST-dump schema `(\d+)`\)", ("release", "schema")),
+    ("schema-versioning.md", r"\*\*Parser release version\*\* — currently `([\d.]+)`", ("release",)),
+    ("schema-versioning.md", r"\*\*AST-dump schema version\*\* — currently `(\d+)`", ("schema",)),
+    ("schema-versioning.md", r"schema version you built against\*\* — currently `(\d+)`", ("schema",)),
+    ("rules-top-level.md", r"\*\*Status:\*\* release `([\d.]+)` \(AST-dump schema `(\d+)`\)", ("release", "schema")),
+    ("rules-top-level.md", r"as of contract `([\d.]+)` is \*\*(\d+) return annotations across (\d+) distinct rules\*\* — "
+                           r"\*\*(\d+) `annotation_type: \"return_object\"` \+ (\d+) `return_scalar` \+ (\d+) `return_array`\*\*",
+     ("release", "count", "rules", "object", "scalar", "array")),
+    ("rules-top-level.md", r"`annotation_count: (\d+)`", ("count",)),
+    ("rules-top-level.md", r"`declared_annotation_inventory\.annotations`, (\d+) entries", ("count",)),
+    ("rules-top-level.md", r"beside (\d+) samples", ("samples",)),
+]
+ANY_RELEASE = re.compile(r"currently `(\d+\.\d+\.\d+)`")
+BANK_SENTENCE = re.compile(r"the reproducer bank \((\d+) cases, ACCEPT and REJECT, each with its clause and, for (\d+), the profile")
+
+
+def read(path):
+    with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
+        return handle.read()
+
+
+def grammar_rules(text):
+    """Every rule: the `@` lines directly above it, its head line and its continuation lines. Comments are not part of it."""
+    lines = text.split("\n")
+    rules, order, i = {}, [], 0
+    while i < len(lines):
+        m = HEAD.match(lines[i])
+        if not m:
+            i += 1
+            continue
+        j, ats = i - 1, []
+        while j >= 0 and lines[j].startswith("@"):
+            ats.insert(0, lines[j].rstrip())
+            j -= 1
+        body, k = [lines[i].rstrip()], i + 1
+        while k < len(lines) and lines[k].strip() and (lines[k][0] in " \t" or lines[k].startswith(("->", "|"))):
+            body.append(lines[k].rstrip())
+            k += 1
+        if m.group(1) in rules:
+            raise SystemExit(f"svpp-contract-reference: REFUSED - the grammar defines `{m.group(1)}` twice")
+        rules[m.group(1)] = "\n".join(ats + body)
+        order.append(m.group(1))
+        i = k
+    return rules, order
+
+
+def squeeze(text):
+    return re.sub(r"\s+", "", text)
+
+
+def digest(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
+def inventory(manifest_text):
+    data = json.loads(manifest_text)
+    rows = data["declared_annotation_inventory"]["annotations"]
+    kinds = {"return_object": 0, "return_scalar": 0, "return_array": 0}
+    for row in rows:
+        kinds[row["annotation_type"]] = kinds.get(row["annotation_type"], 0) + 1
+    return {"rows": rows, "count": len(rows), "rules": len({r["rule"] for r in rows}), "object": kinds["return_object"],
+            "scalar": kinds["return_scalar"], "array": kinds["return_array"], "samples": len(data["samples"])}
+
+
+def render_rules(rules, names):
+    missing = [n for n in names if n not in rules]
+    if missing:
+        raise KeyError(", ".join(missing))
+    return "```ebnf\n" + "\n".join(rules[n] for n in names) + "\n```"
+
+
+def render_totals(inv):
+    return (f"The typed surface is **{inv['count']} return annotations across {inv['rules']} distinct rules**: "
+            f"{inv['object']} `return_object` + {inv['scalar']} `return_scalar` + {inv['array']} `return_array`. "
+            f"Derived from `{MANIFEST}` (`declared_annotation_inventory.annotations`), the tracked copy of the pipeline's "
+            f"`generated/systemverilog_preprocessor_return_annotations.json`, which the AST-shape contract gate holds equal to it.")
+
+
+def blocks(contract_text):
+    """(begin line index, end line index, kind, names, stamp, h2, heading) for every derived block; raises on a bad marker."""
+    lines = contract_text.split("\n")
+    out, h2, heading, open_at = [], "", "", None
+    for i, line in enumerate(lines):
+        if line.startswith("## "):
+            h2 = heading = line[3:]
+        elif line.startswith("### "):
+            heading = line[4:]
+        if line.startswith("<!-- BEGIN DERIVED svpp_contract_reference.py"):
+            m = BEGIN.match(line)
+            if not m or open_at is not None:
+                raise SystemExit(f"svpp-contract-reference: REFUSED - line {i + 1}: a derived-block marker that cannot be read")
+            open_at = (i, m.group(1), (m.group(2) or "").split(), m.group(3), h2, heading)
+        elif line == END:
+            if open_at is None:
+                raise SystemExit(f"svpp-contract-reference: REFUSED - line {i + 1}: an END marker with no BEGIN")
+            out.append((open_at[0], i) + open_at[1:])
+            open_at = None
+    if open_at is not None:
+        raise SystemExit(f"svpp-contract-reference: REFUSED - line {open_at[0] + 1}: a BEGIN marker with no END")
+    return lines, out
+
+
+def want_body(kind, names, rules, inv):
+    return render_rules(rules, names) if kind == "rules" else render_totals(inv)
+
+
+def check(contract_text, grammar_text, manifest_text, ledger_text, pages, bank_text=None):
+    """Returns (failure lines, facts for the verdict)."""
+    fails = []
+    rules, _ = grammar_rules(grammar_text)
+    inv = inventory(manifest_text)
+
+    # A - the instrument reads each rule whole
+    unseen = [f"{r['rule']}[{r['branch_index']}]" for r in inv["rows"]
+              if r["rule"] not in rules or squeeze(r["normalized_text"]) not in squeeze(rules[r["rule"]])]
+    if unseen:
+        fails.append(f"A  {len(unseen)} annotation(s) of the inventory are not in their rule's text as this script reads the "
+                     f"grammar (first: {', '.join(unseen[:4])}): the extractor or the inventory is behind the grammar")
+
+    # B, C - derived blocks
+    lines, found = blocks(contract_text)
+    covered = set()
+    rule_blocks = 0
+    for begin, end, kind, names, stamp, _h2, heading in found:
+        covered.update(range(begin, end + 1))
+        try:
+            want = want_body(kind, names, rules, inv)
+        except KeyError as gone:
+            fails.append(f"B  `{heading}`: the block names a rule the grammar no longer defines: {gone.args[0]}")
+            continue
+        if "\n".join(lines[begin + 1:end]) != want:
+            fails.append(f"B  `{heading}`: the derived {kind} block is not what the grammar says now ({' '.join(names) or 'totals'}); "
+                         f"run `python3 scripts/svpp_contract_reference.py splice`")
+        if kind == "rules":
+            rule_blocks += 1
+            now = digest(want)
+            if stamp != now:
+                fails.append(f"C  `{heading}`: the prose under this block was read against other rule text (prose-read-at "
+                             f"{stamp or 'absent'}, the rules are now {now}); read the section against the block, correct it, "
+                             f"then `python3 scripts/svpp_contract_reference.py restamp`")
+    h2, inside, hand, cited = "", False, [], []
+    for i, line in enumerate(lines):
+        if line.startswith("## "):
+            h2 = line[3:]
+        current = not PAST.search(h2)
+        if line.startswith("```"):
+            inside = (not inside) and line.startswith("```ebnf")
+            continue
+        if inside and current and i not in covered and HEAD.match(line):
+            hand.append(f"{i + 1} ({HEAD.match(line).group(1)})")
+        if current and not inside and LINE_REF.search(line) and "grammar" in "\n".join(lines[max(0, i - 3):i + 1]).lower():
+            cited.append(str(i + 1))
+    if hand:
+        fails.append(f"B  {len(hand)} hand-typed rule definition(s) in a reference section, at line {', '.join(hand[:6])}: "
+                     f"show a rule through a derived block")
+    if cited:
+        fails.append(f"E  a reference section cites the grammar by line number, at line {', '.join(cited[:8])}: name the rule")
+
+    # D - totals of the identity block
+    ident = re.search(r"^## Contract Identity\n(.*?)^## ", contract_text, re.S | re.M)
+    ident_text = ident.group(1) if ident else ""
+    m = re.search(r"- Annotation count:\n\s+- `(\d+)` \((\d+) `return_object` \+ (\d+) `return_scalar` \+ (\d+) `return_array`; "
+                  r"(\d+) distinct rules\)", ident_text)
+    got = tuple(int(x) for x in m.groups()) if m else None
+    want = (inv["count"], inv["object"], inv["scalar"], inv["array"], inv["rules"])
+    if got != want:
+        fails.append(f"D  the Contract Identity block's annotation count reads {got}, the inventory holds {want} "
+                     f"(count, object, scalar, array, distinct rules)")
+    release = re.search(r"- Parser release version:\n\s+- `([\d.]+)`", ident_text)
+    schema = re.search(r"AST-dump schema version:\n\s+- `(\d+)`", ident_text)
+    if not release or not schema:
+        raise SystemExit("svpp-contract-reference: REFUSED - the Contract Identity block names no release or no schema")
+    values = {"release": release.group(1), "schema": schema.group(1), **{k: str(inv[k]) for k in
+              ("count", "rules", "object", "scalar", "array", "samples")}}
+
+    # F - the book's sentences
+    sites = 0
+    for page, pattern, keys in SITES:
+        hits = re.findall(pattern, pages.get(page, ""))
+        if len(hits) != 1:
+            fails.append(f"F  {page}: the sentence /{pattern[:60]}/ is found {len(hits)} times, not once: re-point the site")
+            continue
+        sites += 1
+        got = hits[0] if isinstance(hits[0], tuple) else (hits[0],)
+        want = tuple(values[k] for k in keys)
+        if got != want:
+            fails.append(f"F  {page}: a sentence names {', '.join(f'{k} {g}' for k, g in zip(keys, got))}; "
+                         f"the real {'values are' if len(keys) > 1 else 'value is'} {', '.join(want)}")
+    for page, text in sorted(pages.items()):
+        for stale in sorted({r for r in ANY_RELEASE.findall(text) if r != values["release"]}):
+            fails.append(f"F  {page}: \"currently `{stale}`\", and the contract's release is `{values['release']}`")
+
+    if bank_text is not None:
+        rows = [line.split("\t") for line in bank_text.split("\n") if line and not line.startswith("#")]
+        want = (str(len(rows)), str(sum(1 for cells in rows if len(cells) > 4 and cells[4].strip())))
+        hits = BANK_SENTENCE.findall(contract_text)
+        if len(hits) != 1:
+            fails.append(f"F  the contract: its sentence on the reproducer bank is found {len(hits)} times, not once")
+        elif hits[0] != want:
+            fails.append(f"F  the contract: the reproducer bank is said to hold {hits[0][0]} cases, {hits[0][1]} profiled; "
+                         f"its manifest holds {want[0]} and {want[1]}")
+        else:
+            sites += 1
+
+    # G - Known Gaps and the ledger
+    open_rows = []
+    for line in ledger_text.split("\n"):
+        if line.startswith("| `SVPP-"):
+            cells = [c.strip() for c in line.split("|")]
+            if len(cells) > 7 and not cells[7].startswith("`Released`"):
+                open_rows.append(cells[1].strip("`"))
+    gaps = re.search(r"^## Known Gaps\n\n(.*?)^## ", contract_text, re.S | re.M)
+    gaps_text = gaps.group(1) if gaps else ""
+    if not gaps:
+        fails.append("G  the contract has no Known Gaps section")
+    elif open_rows:
+        if gaps_text.lstrip().startswith("None"):
+            fails.append(f"G  Known Gaps says None and the ledger holds open row(s): {', '.join(open_rows)}")
+        fails.extend(f"G  Known Gaps does not name the open ledger row {row}" for row in open_rows if row not in gaps_text)
+    return fails, {"rules": len(rules), "blocks": len(found), "rule_blocks": rule_blocks, "sites": sites,
+                   "release": values["release"], "schema": values["schema"], "count": inv["count"], "open": len(open_rows)}
+
+
+def load():
+    pages = {name: read(os.path.join(BOOK, name)) for name in sorted(os.listdir(os.path.join(ROOT, BOOK))) if name.endswith(".md")}
+    return read(CONTRACT), read(GRAMMAR), read(MANIFEST), read(LEDGER), pages, read(BANK)
+
+
+def rewrite(contract_text, grammar_text, manifest_text, bodies, stamps):
+    rules, _ = grammar_rules(grammar_text)
+    inv = inventory(manifest_text)
+    lines, found = blocks(contract_text)
+    changed = 0
+    for begin, end, kind, names, stamp, _h2, heading in reversed(found):
+        want = want_body(kind, names, rules, inv)
+        if bodies and "\n".join(lines[begin + 1:end]) != want:
+            lines[begin + 1:end] = want.split("\n")
+            changed += 1
+        if stamps and kind == "rules" and stamp != digest(want):
+            lines[begin] = (f"<!-- BEGIN DERIVED svpp_contract_reference.py rules: {' '.join(names)} | prose-read-at: "
+                            f"{digest(want)} -->")
+            changed += 1
+    return "\n".join(lines), changed, len(found)
+
+
+def self_test():
+    grammar = ('# a comment\n@entry: true\nfile := item* tail?\n-> {type: "file", items: $1}\n\nitem := a -> {kind: "a", body: $1}\n'
+               '      | b -> {kind: "b", body: $1}\n# between rules\na := /x/ -> $text\nb := /y/\n')
+    rows = [{"rule": "file", "branch_index": 0, "annotation_type": "return_object", "normalized_text": '{type: "file", items: $1}'},
+            {"rule": "item", "branch_index": 0, "annotation_type": "return_object", "normalized_text": '{kind: "a", body: $1}'},
+            {"rule": "item", "branch_index": 1, "annotation_type": "return_object", "normalized_text": '{kind: "b", body: $1}'},
+            {"rule": "a", "branch_index": 0, "annotation_type": "return_scalar", "normalized_text": "$text"}]
+    manifest = json.dumps({"samples": [1, 2], "declared_annotation_inventory": {"annotations": rows}})
+    ledger = "| `SVPP-0001` | g | 1 | 1 | r | d | `Released` | n |\n"
+    pages = {page: "" for page, _, _ in SITES}
+    filled = {"release": "1.0.2", "schema": "3", "count": "4", "rules": "3", "object": "3", "scalar": "1", "array": "0", "samples": "2"}
+    for page, pattern, keys in SITES:
+        text = pattern
+        for key in keys:
+            text = re.sub(r"\((?:\\d\+|\[\\d\.\]\+)\)", filled[key], text, count=1)
+        pages[page] += re.sub(r"\\(.)", r"\1", text) + "\n"
+    skeleton = ("# C\n\n## Contract Identity\n- Parser release version:\n  - `1.0.2`\n- x AST-dump schema version:\n  - `3`\n"
+                "- Annotation count:\n  - `4` (3 `return_object` + 1 `return_scalar` + 0 `return_array`; 3 distinct rules)\n\n"
+                "## Release 1.0.1 Highlights\n\n```ebnf\nitem := old\n```\n\n## Reference\n\n### The root\n\n"
+                "<!-- BEGIN DERIVED svpp_contract_reference.py rules: file item -->\n" + END + "\n\nprose\n\n"
+                "<!-- BEGIN DERIVED svpp_contract_reference.py totals -->\n" + END + "\n\n## Known Gaps\n\nNone.\n\n## End\n")
+    good, _, n = rewrite(skeleton, grammar, manifest, True, True)
+    assert n == 2
+    rules, order = grammar_rules(grammar)
+    assert order == ["file", "item", "a", "b"] and rules["file"].startswith("@entry: true\nfile :=") and "between" not in rules["item"]
+    cases = 0
+
+    def expect(label, letter, contract=good, g=grammar, m=manifest, l=ledger, p=pages):
+        nonlocal cases
+        fails, _ = check(contract, g, m, l, p)
+        letters = sorted({f[0] for f in fails})
+        if letters != ([letter] if letter else []):
+            raise SystemExit(f"self-test FAILED: {label}: wanted {letter or 'no failure'}, got {fails}")
+        cases += 1
+
+    expect("the good contract", None)
+    expect("an annotation the extractor does not see", "A", m=json.dumps({"samples": [1, 2], "declared_annotation_inventory": {
+        "annotations": rows[:3] + [{"rule": "a", "branch_index": 0, "annotation_type": "return_scalar", "normalized_text": "$0"}]}}))
+    changed = grammar.replace("item* tail?", "item*")
+    fails, _ = check(good, changed, manifest, ledger, pages)
+    assert sorted({f[0] for f in fails}) == ["B", "C"], fails
+    spliced, _, _ = rewrite(good, changed, manifest, True, False)
+    expect("a rule changed, block spliced, prose not read again", "C", contract=spliced, g=changed)
+    restamped, _, _ = rewrite(spliced, changed, manifest, False, True)
+    expect("then restamped", None, contract=restamped, g=changed)
+    expect("a hand-typed rule in a reference section", "B", contract=good.replace("prose\n", "prose\n\n```ebnf\nitem := a\n```\n"))
+    expect("a hand-typed rule in a past release's section is history", None)
+    expect("a grammar line reference", "E", contract=good.replace("prose\n", "per the grammar (line 12)\n"))
+    expect("the identity count", "D", contract=good.replace("- `4` (3 `return_object`", "- `5` (3 `return_object`"))
+    stale = dict(pages)
+    stale["quickstart.md"] = stale["quickstart.md"].replace("`1.0.2`", "`1.0.1`")
+    fails, _ = check(good, grammar, manifest, ledger, stale)
+    assert fails and all(f[0] == "F" for f in fails), fails
+    gone = dict(pages)
+    gone["glossary.md"] = ""
+    fails, _ = check(good, grammar, manifest, ledger, gone)
+    assert sum("not once" in f for f in fails) == 3, fails
+    opened = ledger + "| `SVPP-0002` | g | 1 | 1 | r | d | `Root Caused` | n |\n"
+    expect("an open ledger row under Known Gaps: None", "G", l=opened)
+    expect("an open ledger row that Known Gaps names", None, l=opened, contract=good.replace("None.\n", "One: SVPP-0002.\n"))
+    try:
+        check(good.replace(" rules: file item -->", " rules: file nosuch -->"), grammar, manifest, ledger, pages)
+    except SystemExit:
+        raise SystemExit("self-test FAILED: a block naming a missing rule must be a failure line, not a refusal")
+    bank = "# header\na.sv\tACCEPT\tc\tl\t\nb.sv\tREJECT\tc\tl\tsv_2023\n"
+    said = good.replace("prose\n", "prose: the reproducer bank (2 cases, ACCEPT and REJECT, each with its clause and, for 1, the profile it is read under)\n")
+    fails, _ = check(said, grammar, manifest, ledger, pages, bank)
+    assert not fails, fails
+    fails, _ = check(said, grammar, manifest, ledger, pages, bank + "c.sv\tACCEPT\tc\tl\t\n")
+    assert [f[0] for f in fails] == ["F"] and "holds 3 and 1" in fails[0], fails
+    fails, _ = check(good, grammar, manifest, ledger, pages, bank)
+    assert [f[0] for f in fails] == ["F"] and "not once" in fails[0], fails
+    cases += 6
+    print(f"svpp-contract-reference: self-test OK ({cases} cases)")
+    return 0
+
+
+def main(argv):
+    if "--self-test" in argv:
+        return self_test()
+    if argv[:1] == ["render"]:
+        rules, _ = grammar_rules(read(GRAMMAR))
+        try:
+            print(render_rules(rules, argv[1:]))
+        except KeyError as gone:
+            print(f"svpp-contract-reference: REFUSED - the grammar defines no rule named: {gone.args[0]}")
+            return 2
+        return 0
+    contract, grammar, manifest, ledger, pages, bank = load()
+    if argv[:1] in (["splice"], ["restamp"]):
+        text, changed, total = rewrite(contract, grammar, manifest, argv[0] == "splice", argv[0] == "restamp")
+        if changed:
+            with open(os.path.join(ROOT, CONTRACT), "w", encoding="utf-8") as handle:
+                handle.write(text)
+        print(f"svpp-contract-reference: {argv[0]} - {changed} of {total} derived block(s) rewritten")
+        return 0
+    if argv and argv != ["--check"]:
+        print(__doc__)
+        return 2
+    live = os.path.join(ROOT, "generated/systemverilog_preprocessor_return_annotations.json")
+    fails, facts = check(contract, grammar, manifest, ledger, pages, bank)
+    if os.path.exists(live):
+        key = lambda r: (r["rule"], r["branch_index"], r["annotation_type"], r["normalized_text"])
+        with open(live, encoding="utf-8") as handle:
+            if sorted(map(key, json.load(handle)["annotations"])) != sorted(map(key, inventory(manifest)["rows"])):
+                fails.append("D  the tracked inventory copy differs from generated/systemverilog_preprocessor_return_annotations.json")
+    for line in fails:
+        print(f"svpp-contract-reference: FAIL {line}")
+    if fails:
+        print(f"svpp-contract-reference: {len(fails)} failure(s)")
+        return 1
+    print(f"svpp-contract-reference: OK (release {facts['release']}, schema {facts['schema']}, {facts['count']} annotations; "
+          f"{facts['rules']} grammar rules read, {facts['blocks']} derived block(s) equal to a fresh render, "
+          f"{facts['rule_blocks']} with their prose read against the present rules, {facts['sites']} registered sentence(s) held, "
+          f"{facts['open']} open ledger row(s))")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
