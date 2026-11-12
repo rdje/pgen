@@ -2090,6 +2090,45 @@ The full CI mirror stays owed (`CI-PARITY-GATE-ROT.125`). With this item L5 is c
 L2, L4 and L6 are built; L3, a driven rule's own fused entry and the default value's pieces read as one pattern are
 not built, each on its own measurement.
 
+**What a generator change owes before its commit (`ENGINE-UNIVERSAL-SERVICES.127`,
+`PGEN-ENGINE-UNIVERSAL-SERVICES-0214`).** A change to what the generator writes moves the text of the generated
+SystemVerilog parser, however small it is. Two gates that run before every commit hold that file's digest, and the
+published corpus reports name the probe built from it. So the commit waits until the probes are rebuilt and every
+corpus reading is taken again on them. That is the *re-derivation chain*. For the change above it took 4 h 46 min,
+4 min of it the planned stop:
+
+| phase of the chain | what it does | time |
+|---|---|---|
+| build | the debug pair and the release probe, built from the new emission | 25 min |
+| tests | the preprocessor family's tests and its pins | 1 min |
+| family | that family's censuses, generation stress, round trips and gates, and the parse-cost table | 1 h 39 min |
+| mirror | four gates that otherwise only the full CI mirror runs | 1 h 16 min |
+| re-key | the raw and pipeline lanes on the new probes, the AST identity sweeps, the adjudication and the tables | 1 h 17 min |
+| final | the status blocks, the certificate, the two parser books' renders and gates, the kept binaries | 4 min |
+
+The three AST identity sweeps are 165 s of it. The chain is kept whole all the same: each published report names the
+probe that printed it, and a report is not relabelled for a probe that did not print it. Whether the sweeps imply any
+of the other readings has not been established, and nothing here claims it. What is done instead:
+
+- **Emission changes are batched.** Every one found together goes through one chain and one commit, each with its own
+  leaf. The two changes above did.
+- **The emission is proven before the chain starts.** `scripts/emission_delta.py` takes the change as a
+  *declarations* file (the blocks, single lines and rewordings it adds) and rebuilds each old artifact from the new
+  one. It says which two emissions it compared: the old copy is held to the digests the reproducibility baseline
+  recorded at the previous commit, the new one to the baseline in the tree. And it has its own *control*: one byte
+  changed at three places in a copy of each artifact must read `rebuilt_equals_before=NO`. On the change above it
+  prints `identity BEFORE: 11 of 11`, `identity AFTER: 11 of 11`, the eleven lines of the table, and
+  `EMISSION-DELTA-CONTROL: RED on every changed copy (changes=33 artifacts=11)`.
+- **The chain has one tracked launcher**, `scripts/emission_chain.sh`. It runs the release ceremony's driver with the
+  two things an emission change differs in declared by name, re-derives the parse-cost baseline at the driver's
+  planned stop, checks that the rule-entry table moved only if the change said it may, and resumes. Each of its
+  checks stops the chain on its printed verdict.
+
+The first chain ran from two scratch scripts written for it, and none of their own checks could stop it. Its emission
+check held the change as constants in its own text, and its control was run by hand. Both tools' self-tests now run
+on every commit (doctrine `SV-CEREMONY-INSTRUMENTS`). The launcher has not yet run a whole chain: it is held by its
+self-test, which drives it against a stand-in driver, and by its command listing, which is what the first chain ran.
+
 The same reading showed a larger term. The svpp parse of that 42,192-line file makes 6,942,888 rule entries, 165 per
 line, and 44 % of them are `inline_trivia` and `inline_trivia_run`: `pp_item` evaluates all eighteen of its
 alternatives, sixteen of them are directives, and each one reads the line's leading white space before it fails on the

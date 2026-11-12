@@ -1,0 +1,28 @@
+{
+  "change": "PGEN-ENGINE-UNIVERSAL-SERVICES-0213: ENGINE-UNIVERSAL-SERVICES.121 L5 (position, speculate) and .126 (one parser, one whole parse)",
+  "blocks": [
+    {
+      "name": "position+speculate",
+      "first": "/// `ENGINE-UNIVERSAL-SERVICES.121` L5 — the byte the next rule method reads from.",
+      "signature": "pub fn speculate<F, T>(&mut self, f: F) -> ParseResult<T>",
+      "hash": "1b252c7427b4"
+    },
+    {
+      "name": "enter_whole_parse",
+      "first": "/// `ENGINE-UNIVERSAL-SERVICES.126` — ONE PARSER, ONE WHOLE PARSE.",
+      "signature": "fn enter_whole_parse(&mut self) -> ParseResult<()> {",
+      "hash": "03cf37d6c02b"
+    }
+  ],
+  "lines": {
+    "whole_parse_entered: bool,": 1,
+    "whole_parse_entered: false,": 1,
+    "self.enter_whole_parse()?;": 2
+  },
+  "rewordings": [
+    {
+      "new": "with error: {:?} - cursor left at {}",
+      "old": "with error: {:?} - backtracked to {}"
+    }
+  ]
+}

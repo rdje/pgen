@@ -1,5 +1,14 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-12 — `ENGINE-UNIVERSAL-SERVICES.127` (`PGEN-ENGINE-UNIVERSAL-SERVICES-0214`): I had reported seven findings as if reporting them were the end of them
+
+- **The banner was an error this repository already has a record for.** `docs/decisions/feedback_every_finding_is_owned_and_scheduled_never_just_logged.md` describes a session that listed its findings under "Findings for your review" and fixed none. I used the same heading, and handed one decision back ("say so if you want reuse built") that had been mine to take since 2026-11-11. The director's answer was one sentence returning all seven.
+- **Four tests for each finding: logged, owned by a leaf, reachable from the index, scheduled.** Two failed the fourth (`todo`, measure first; "at the next disk check"). One failed the first in a way I had not seen: the chain's procedure lived in my harness's own memory and in scratch scripts, which no other harness reads and a disk census may remove.
+- **My own launcher had the defect its driver was written to end.** The ceremony driver's header says what it replaced: scratch scripts cloned per release, verdicts read by eye. I wrote two of those for the emission chain. One of their checks read a breach and the chain went on. The breach was the expected one and the chain's BEFORE was right, which I know only because I compared the probes today.
+- **A feature I drafted was refused by its first run.** I wrote the emission check to read the old artifacts from a git revision. `generated/` is not tracked, and the run said so in a tenth of a second. What replaced it is better than what I had meant: the tool now says which emission each directory holds, from the digests the reproducibility baseline tracks.
+- **A control run by hand can be the wrong script on the wrong files.** Mine was, once. As a verb of the instrument it runs on the files just read, after a reading that holds, or not at all.
+- **What I did not do.** I did not look for a shorter chain, and the launcher has not run a real one. Both are said where a reader will meet them.
+
 ## 2026-11-12 — `ENGINE-UNIVERSAL-SERVICES.121` L5 and `.126` (`PGEN-ENGINE-UNIVERSAL-SERVICES-0213`): the consumer saw a cursor; the instrument found a fact and a coverage record beside it
 
 - **The finding had been filed under one symptom for two days.** "A failed rule method leaves the cursor moved" was what the expander met. The engine's own helper restores four things. Reading each of them after a failed direct call took one small harness mode and showed two more: a declaration left in the store, and failed rules counted by coverage. When one boundary lacks a restore, the list of what the restore covers is the list of what to measure. Promoted to `docs/knowledge/a-rule-method-that-fails-is-put-back-by-its-caller.md`.

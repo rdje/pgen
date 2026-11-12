@@ -1,0 +1,31 @@
+$ python3 -I scripts/emission_delta.py --declarations docs/tasks/artifacts/engine_universal_services/l5_speculative_entry/declarations_0213.json --before-dir rust/target/svpp_cursor/gen_before --before-baseline-rev 36cd08a1b^ --after-baseline --red-control
+emission delta: BEFORE rust/target/svpp_cursor/gen_before  AFTER generated  artifacts=11  change: PGEN-ENGINE-UNIVERSAL-SERVICES-0213: ENGINE-UNIVERSAL-SERVICES.121 L5 (position, speculate) and .126 (one parser, one whole parse)
+identity BEFORE: 11 of 11 parser digests of the baseline at cdabfded836c are artifacts of rust/target/svpp_cursor/gen_before
+identity AFTER: 11 of 11 parser digests of the baseline in the working tree are artifacts of generated
+ebnf.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=145 (the old wording in BEFORE: 145) rebuilt_equals_before=yes
+control ebnf.rs: 3 of 3 one-byte changes read rebuilt_equals_before=NO (line 39436 in parse_character_class_negation, line 78872 in parse_expression_return, line 118308 in parse_optimization_directive)
+json_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=10 (the old wording in BEFORE: 10) rebuilt_equals_before=yes
+control json_parser.rs: 3 of 3 one-byte changes read rebuilt_equals_before=NO (line 3274 in parse_value, line 6546 in parse_array, line 9821 in memoized_call)
+regex_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=277 (the old wording in BEFORE: 277) rebuilt_equals_before=yes
+control regex_parser.rs: 3 of 3 one-byte changes read rebuilt_equals_before=NO (line 118611 in parse_class_zero_width, line 237224 in parse_callout_number_core, line 355832 in parse_code_element)
+return_annotation_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=36 (the old wording in BEFORE: 36) rebuilt_equals_before=yes
+control return_annotation_parser.rs: 3 of 3 one-byte changes read rebuilt_equals_before=NO (line 8758 in parse_primary_expression, line 17515 in parse_positional_reference, line 26272 in memoized_call)
+rtl_const_expr_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=49 (the old wording in BEFORE: 49) rebuilt_equals_before=yes
+control rtl_const_expr_parser.rs: 3 of 3 one-byte changes read rebuilt_equals_before=NO (line 8465 in parse_additive_expr, line 16933 in parse_unary_expr, line 25393 in byte_window_lossy)
+rtl_frontend_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=170 (the old wording in BEFORE: 170) rebuilt_equals_before=yes
+control rtl_frontend_parser.rs: 3 of 3 one-byte changes read rebuilt_equals_before=NO (line 38179 in parse_parameter_override_list, line 76359 in parse_primary_expr, line 114535 in parse_star)
+scratch_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=3 (the old wording in BEFORE: 3) rebuilt_equals_before=yes
+control scratch_parser.rs: 3 of 3 one-byte changes read rebuilt_equals_before=NO (line 1354 in resolve_unified_semantic_value_against_content, line 2710 in parse_name, line 4062 in semantic_encloses_full_parens)
+semantic_annotation_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=127 (the old wording in BEFORE: 127) rebuilt_equals_before=yes
+control semantic_annotation_parser.rs: 3 of 3 one-byte changes read rebuilt_equals_before=NO (line 46755 in parse_expression_value, line 93509 in parse_conditional_expression, line 140264 in parse_line_comment)
+systemverilog_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=1754 (the old wording in BEFORE: 1754) rebuilt_equals_before=yes
+control systemverilog_parser.rs: 3 of 3 one-byte changes read rebuilt_equals_before=NO (line 471143 in parse_block_data_type, line 942286 in parse_net_declaration, line 1413429 in parse_system_timing_check)
+systemverilog_preprocessor_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=296 (the old wording in BEFORE: 296) rebuilt_equals_before=yes
+control systemverilog_preprocessor_parser.rs: 3 of 3 one-byte changes read rebuilt_equals_before=NO (line 95938 in parse_pp_endif, line 191875 in parse_kw_begin_keywords, line 287814 in parse_ifdef_unary)
+vhdl_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=226 (the old wording in BEFORE: 226) rebuilt_equals_before=yes
+control vhdl_parser.rs: 3 of 3 one-byte changes read rebuilt_equals_before=NO (line 46708 in parse_subprogram_body, line 93415 in parse_signal_assignment_rhs, line 140122 in parse_kw_then)
+block position+speculate: 1 distinct hash(es) over 11 artifacts
+block enter_whole_parse: 1 distinct hash(es) over 11 artifacts
+EMISSION-DELTA: OK, every artifact is its BEFORE text plus the declared material (blocks=2 single_lines=3 rewordings=1); nothing else moved
+EMISSION-DELTA-CONTROL: RED on every changed copy (changes=33 artifacts=11)
+exit=0

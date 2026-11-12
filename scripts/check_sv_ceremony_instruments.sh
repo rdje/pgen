@@ -14,7 +14,7 @@
 # derived durations block equals the tracked table.
 #
 # CONTRACT (DOCTRINE_ENFORCEMENT.md §4): exit 0 = the doctrine holds; 1 = a breach (the instrument's own output on stderr).
-# Deterministic: each self-test works on a throwaway tree under rust/target and removes it. About 5 s (measured with nine, 2026-11-12).
+# Deterministic: each self-test works on a throwaway tree under rust/target and removes it. About 6.5 s (measured with eleven, 2026-11-12).
 #
 # USAGE:
 #   bash scripts/check_sv_ceremony_instruments.sh              # the doctrine
@@ -79,9 +79,14 @@ run closed_loop_stress CLOSED-LOOP-STRESS-SELF-TEST 21 python3 docs/tasks/artifa
 # their first release.
 run svpp_target_drive SVPP-TARGET-DRIVE-SELF-TEST 11 python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/target_drive.py --self-test
 run svpp_malformed_directive_census SVPP-MALFORMED-DIRECTIVE-CENSUS-SELF-TEST 11 python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/malformed_directive_census.py --self-test
+# Since ENGINE-UNIVERSAL-SERVICES.127: an engine emission change runs this same ceremony, through a launcher, after an
+# instrument has said what the change did to every generated artifact. The first such chain (PGEN-ENGINE-UNIVERSAL-SERVICES-0213)
+# ran from scratch scripts whose checks stopped nothing, with an emission check whose control was a separate act by hand.
+run emission_delta EMISSION-DELTA-SELF-TEST 34 python3 -I scripts/emission_delta.py --self-test
+run emission_chain EMISSION-CHAIN-SELF-TEST 51 bash scripts/emission_chain.sh --self-test
 if ! out=$(python3 scripts/svpp_ceremony_durations.py --check-book 2>&1); then
   printf '%s\n' "$out" >&2
   breach=1
 fi
 [ "$breach" = 0 ] || exit 1
-echo "sv-ceremony-instruments: OK (nine self-tests at or over their floors; the book's durations block equals the table)"
+echo "sv-ceremony-instruments: OK (eleven self-tests at or over their floors; the book's durations block equals the table)"

@@ -20,8 +20,8 @@ finding it opened and closed in the same commit, leaf `.126` (one parser, one wh
 | File | What it is |
 |---|---|
 | `driven_entry_readings.txt` | the lines `parse_harness_driven_entry_suite` prints. Nine `DRIVEN-ENTRY:` lines: three grammars, three set-ups of the parser; in each, what a failed direct call left and what a failed speculative call left. Fifty-four `PARSER-REUSE:` lines: two whole parses in a row on one parser, and what the second read |
-| `emission_delta.py` | the instrument that checks what the generator change did to every generated artifact |
-| `emission_delta_0213.txt` | its output for `PGEN-ENGINE-UNIVERSAL-SERVICES-0213`, eleven artifacts; then its RED control (one byte changed inside the rule method `parse_value` of a copy of `json_parser.rs` reads `rebuilt_equals_before=NO`) and the same pair without the changed byte |
+| `declarations_0213.json` | what `PGEN-ENGINE-UNIVERSAL-SERVICES-0213` declares it added to every generated artifact: two blocks with their hashes, three single lines with their counts, one rewording. It is the input of `scripts/emission_delta.py` |
+| `emission_delta_0213.txt` | the output of the instrument's first form for `-0213`, eleven artifacts; then its RED control (one byte changed inside the rule method `parse_value` of a copy of `json_parser.rs` reads `rebuilt_equals_before=NO`) and the same pair without the changed byte. The first form was a script in this directory that held the declarations as constants; it is in commit `36cd08a1b`. The tracked tool reads the same thirteen lines from the same pair (`../emission_chain/reread_0213.txt`) |
 | `parser_reuse/` | leaf `.126`: a scratch grammar, a stand-alone probe, and its readings before the guard (`readings_before.txt`) and after (`readings_after.txt`) |
 
 ## The driven-entry readings
@@ -49,7 +49,9 @@ probe: ``error[E0599]: no method named `position` ``. That is its RED control.
 ```bash
 mkdir -p rust/target/emission_before && cp generated/*.rs rust/target/emission_before/   # before the generator change
 make -C rust SHELL=/bin/bash regenerate_generated_parsers                                 # after it, under the memory guard
-python3 -I docs/tasks/artifacts/engine_universal_services/l5_speculative_entry/emission_delta.py rust/target/emission_before generated
+python3 -I scripts/emission_delta.py \
+  --declarations docs/tasks/artifacts/engine_universal_services/l5_speculative_entry/declarations_0213.json \
+  --before-dir rust/target/emission_before --before-baseline-rev HEAD --after-baseline --red-control
 ```
 
 For each artifact it finds the declared blocks in the new text (each must be there exactly once) and the declared
@@ -61,8 +63,9 @@ The first form of this check hashed the lines `diff` marks as added. `diff` may 
 `}` lines to an insertion, and it did so differently in five artifacts: two hashes for one text. Rebuilding the old
 file asks the question directly.
 
-The declarations at the top of the script name this commit's blocks, lines and wording. For another generator
-change, copy the script and change the declarations.
+Since `ENGINE-UNIVERSAL-SERVICES.127` the instrument is `scripts/emission_delta.py` and a change is its
+declarations file: another generator change writes its own declarations and copies no script. The tool, its
+identity checks, its control and the chain's launcher are described in `../emission_chain/README.md`.
 
 ## The parser-reuse probe (`.126`)
 
