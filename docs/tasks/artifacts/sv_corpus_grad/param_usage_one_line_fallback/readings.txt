@@ -77,8 +77,8 @@ REFERENCE: Verilator 5.050 2026-07-01 rev vUNKNOWN-built20260701
 REFERENCE: Icarus Verilog version 13.0 (stable) (v13_0)
 
 # 5. The corpus, read as text: the two lanes' files, as the lanes' own tables list them
-CORPUS: lane=sv listed=16336 files=16336 parameter_usages_with_a_list=2 unequal_brackets_or_braces=0 include_or_line_usages_with_a_list=7 unequal=0 defines_with_a_default=1519 unequal=0
-CORPUS: lane=verilog_2005 listed=2943 files=2943 parameter_usages_with_a_list=0 unequal_brackets_or_braces=0 include_or_line_usages_with_a_list=1 unequal=0 defines_with_a_default=0 unequal=0
+CORPUS: lane=sv listed=16336 files=16336 parameter_usages_with_a_list=2 unequal_brackets_or_braces=0 include_or_line_usages_with_a_list=7 unequal=0 defines_with_a_default=1519 unequal=0 with_a_parenthesis_inside_brackets_or_braces=0
+CORPUS: lane=verilog_2005 listed=2943 files=2943 parameter_usages_with_a_list=0 unequal_brackets_or_braces=0 include_or_line_usages_with_a_list=1 unequal=0 defines_with_a_default=0 unequal=0 with_a_parenthesis_inside_brackets_or_braces=0
 
 # 6. Fourteen shapes of a list, read three ways: the parser's tree (the list as a directive's parameter), the service's
 #    scanner (the list in text, sv_2017, the default reader), and Verilator. `closed:` shows what the list holds.

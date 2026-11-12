@@ -127,12 +127,23 @@ def formal_list(data, open_at):
             return None
         i += 1
     return None
+def parenthesis_inside_a_pair(b):
+    """a `(` met while a bracket or a brace is the innermost open pair"""
+    stack = []
+    for c in strings.sub(b'""', b).decode("latin-1"):
+        if c in "([{":
+            if c == "(" and stack and stack[-1] in "[{":
+                return True
+            stack.append(c)
+        elif c in ")]}" and stack and "([{".index(stack[-1]) == ")]}".index(c):
+            stack.pop()
+    return False
 for lane, table in lanes.items():
     listed = [line.rstrip("\n").split("\t")[2] for line in open(table, encoding="utf-8") if line.count("\t") >= 2]
     files = [f for f in listed if pathlib.Path(f).is_file()]
     if not files:
         raise SystemExit(f"PARAM-USAGE-FALLBACK-REFUSED: {table} lists {len(listed)} files and none is on disk")
-    p_n = p_u = i_n = i_u = d_n = d_u = 0
+    p_n = p_u = i_n = i_u = d_n = d_u = d_p = 0
     for f in files:
         data = pathlib.Path(f).read_bytes()
         for m in list(param.finditer(data)) + list(second.finditer(data)):
@@ -146,8 +157,10 @@ for lane, table in lanes.items():
             if fl is not None and b"=" in fl:
                 d_n += 1
                 d_u += unequal(fl)
+                d_p += parenthesis_inside_a_pair(fl)
     print(f"CORPUS: lane={lane} listed={len(listed)} files={len(files)} parameter_usages_with_a_list={p_n} unequal_brackets_or_braces={p_u} "
-          f"include_or_line_usages_with_a_list={i_n} unequal={i_u} defines_with_a_default={d_n} unequal={d_u}")
+          f"include_or_line_usages_with_a_list={i_n} unequal={i_u} defines_with_a_default={d_n} unequal={d_u} "
+          f"with_a_parenthesis_inside_brackets_or_braces={d_p}")
 EOF
 echo
 echo "# 6. Fourteen shapes of a list, read three ways: the parser's tree (the list as a directive's parameter), the service's"

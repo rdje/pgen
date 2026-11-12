@@ -24,6 +24,9 @@ Leaves `SV-CORPUS-GRAD.13c.2v.45` (ledger `SVPP-0035`) and `.13c.2v.46` (ledger 
 | `run.sh` | every reading of the two leaves, with no build: the release probe's tree, the grammar interpreter on the released grammar, on a copy without the second alternative and on the candidate, the pipeline under both readers, Verilator and Icarus where the host has them, a text census of the two corpus lanes, and fourteen shapes of a list read by the tree, the service and Verilator |
 | `readings.txt` | what `run.sh` printed on 2026-11-12, on the release probe `9068f31332dc` and the grammar svpp `1.0.18` shipped |
 | `candidate_45.patch` | the change `.13c.2v.45` proposes to the grammar, as a patch. Not applied: it rides release `1.0.19` |
+| `enumerate.py` | every string up to a length over `( ) [ ] { } , a`, as a list and as a default, read by a model of the service's scanner and by a grammar: the release probe's tree, or the interpreter on the released grammar with a patch applied. It first holds its model to the real service |
+| `enumeration.txt` | what `enumerate.py all candidate_1019.patch` printed on 2026-11-12 |
+| `candidate_1019.patch` | the change both leaves propose together (28 changed lines): `candidate_45.patch`, and an opener that always opens its pair, in a list and in a default. Not applied |
 
 ## How to read `readings.txt`
 
@@ -36,5 +39,8 @@ Leaves `SV-CORPUS-GRAD.13c.2v.45` (ledger `SVPP-0035`) and `.13c.2v.46` (ledger 
   directive's parameter (`closed:` and the list's text, or `none`). `service` is PGEN's preprocessing service with
   the same list in a line of text (`closed:` and the arguments it took, or `unclosed` and what was still open).
   `verilator` is Verilator on that text. The closing `SHAPES:` line counts the agreements.
+- `ENUMERATED:` (in `enumeration.txt`) one line per reader, kind and profile: how many strings were read, how many
+  the grammar and the model of the scanner read alike, and the differences in three classes. `MODEL-CHECK:` says
+  how the model itself compares with the real service.
 - `CORPUS:` how many texts of each kind the two corpus lanes hold, and how many of them have unequal counts of
   brackets or braces. It reads the files as text, on one line per list: it is a census of candidates, not a parse.

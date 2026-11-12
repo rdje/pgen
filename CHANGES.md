@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-11-12 - PGEN-SV-CORPUS-GRAD-0511 (leaf SV-CORPUS-GRAD.13c.2v.46, measured — every short bracket string enumerated against the preprocessing service's rule, and a grammar change that differs on none, screened on the interpreter; documents and artifact scripts only)
+
+- **Why**: the leaf owed a full comparison of the parser's reading and the service's before any grammar change. Fourteen shapes were a sample.
+- **How**: the service's rule fits in twelve lines, so the script carries a copy and first proves the copy against the real service (134 texts, no difference). Then every string of up to five characters over brackets, braces, parentheses, a comma and a letter is read by the released parser and compared.
+- **Measured on the released parser**: of 37,448 argument lists, 3,978 are read differently; of 4,501 default values, 318. Every difference is the same kind: the parser closes a list the service leaves open. Never the reverse.
+- **The change**: an opening bracket or brace always opens a pair, and inside a pair a parenthesis opens a nested group. With it the grammar interpreter reads all 37,448 lists, and every default tried, as the service does.
+- **Two consequences, written down before the release**: three texts that one of the family's own tests expects the parser to accept become refused (the pipeline already refuses them). And in a default value a parenthesis inside brackets or braces becomes a nested group in the tree instead of loose characters; no corpus file has that shape (0 of 1,519 defaults).
+- **Not done**: the change is a patch file. It has not been built into a parser, run through the family's gates or under the generation stress.
+- **Status**: one script, its recorded output, one patch file, documents. No source byte. Statuses unchanged.
+
 ## 2026-11-12 - PGEN-SV-CORPUS-GRAD-0510 (leaf SV-CORPUS-GRAD.13c.2v.46, a reading — fourteen bracket shapes read by the parser's tree, the preprocessing service and Verilator; documents and the artifact's script only)
 
 - **Why**: the previous commit decided that the parser will read an unclosed bracket as the preprocessing service does, on three texts. Three texts say little about how far the two differ.

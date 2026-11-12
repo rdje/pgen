@@ -1,5 +1,12 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-12 — `SV-CORPUS-GRAD.13c.2v.46`, measured (`PGEN-SV-CORPUS-GRAD-0511`): a twelve-line model let one side be enumerated without a build
+
+- **I had filed the comparison as work that needed a test binary.** The scanner is Rust, so I planned an in-process test and waited. Its rule is a stack and fits in twelve lines. A copy of it, held to the real service on a sample first, let the other side be enumerated by the probe on disk and by the interpreter.
+- **One file can hold every case only where cases cannot reach each other.** Under the 2023 profiles a list is one line, so 37,448 cases are one parse. Under the older editions an open list runs into the next case, and a lone quote as a separator made the whole file unparseable. Those readings take one file each, and a shorter length.
+- **The enumeration found one class, which is what makes the change small.** Three kinds of difference were possible. All 4,296 differences are the same kind. A candidate either removes that kind or it does not, and the count says which.
+- **The tree's shape was the part I had not priced.** Lists are returned as text, so nesting them changes nothing a consumer sees. Defaults are returned as atoms. The count of corpus defaults with the shape, zero, came before the sentence that the change moves no corpus tree.
+
 ## 2026-11-12 — `SV-CORPUS-GRAD.13c.2v.46`, a reading (`PGEN-SV-CORPUS-GRAD-0510`): a second opinion that agreed on three texts
 
 - **"Reads as Verilator does" was true of the three texts I had and I let it stand as a reason.** Reading the scanner's source to plan the comparison test showed a stack; a stack and a depth count part ways where kinds are mixed. Ten more shapes: four differences. The decision did not change, since the standard matches pairs by kind, but one of its four reasons was narrower than I had written it.
