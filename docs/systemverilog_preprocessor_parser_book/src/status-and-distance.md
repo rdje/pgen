@@ -59,12 +59,13 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 
 ## Why the label reads `Mostly Done` since 2026-11-12
 
-The label read `Provisional (corpus pending)` on the day release `1.0.17` shipped. It moved one step down the same day, because a defect was found in that release and logged. Leg 2 of the bar counts the open entries of the released-parser bug ledger, and a family with one cannot hold the higher label.
+The label read `Provisional (corpus pending)` on the day release `1.0.17` shipped. It moved one step down the same day, because two defects were found in that release and logged. Leg 2 of the bar counts the open entries of the released-parser bug ledger, and a family with one cannot hold the higher label.
 
-- **The defect** (`SVPP-0033` in `docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md`): the stimuli generator can write an escaped identifier in a macro's default value with no white space after it, for example `` `define M(a=[\b]) x ``. The standard ends an escaped identifier at white space, so the parser reads `\b])` as the identifier and refuses the text. The parser is right; the generated text is wrong.
+- **A defect of the parser** (`SVPP-0034`): under the 2005 and 2017 editions, a comment inside a macro whose text ends with a backslash, `/* … \*/`, is not ended by its `*/`. `` `define M /*x\*/ y `` is refused, and in `` `define M /*x\*/ y /*z*/ w `` the parser reads `y` as part of the comment, so the macro's text is `w`. The standard ends a block comment at `*/` whatever stands before it. The 2023 editions read it rightly. No file of the corpus holds such a comment (0 of 16,336). In the grammar since release `1.0.12`; found by the same deeper stress run as the next one.
+- **A defect of the generator** (`SVPP-0033` in `docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md`): the stimuli generator can write an escaped identifier in a macro's default value with no white space after it, for example `` `define M(a=[\b]) x ``. The standard ends an escaped identifier at white space, so the parser reads `\b])` as the identifier and refuses the text. The parser is right; the generated text is wrong.
 - **How it was found:** by running the release's generation stress at a depth where it finishes what it starts ([glossary](glossary.md#generation-stress-depth-budget-dead-branch)). At a budget of 40 the parser refused 82 of 144,082 samples under the three SystemVerilog editions and none under Verilog-2005. At the budget every release had used, the generator never finished a default value's text, so no release met it.
-- **What it does not touch:** no accepted input and no verdict. A consumer that only parses is unaffected.
-- **Who closes it:** leaf `SV-CORPUS-GRAD.13c.2v.41`, a release that changes only what generation writes. The label returns to `Provisional (corpus pending)` in that release's commit.
+- **What the generator's defect does not touch:** no accepted input and no verdict. A consumer that only parses is unaffected by it. The parser's defect does touch a verdict and a tree, on the input described above.
+- **Who closes them:** leaves `SV-CORPUS-GRAD.13c.2v.41` and `.13c.2v.42`, in one release, `1.0.18`. The label returns to `Provisional (corpus pending)` in that release's commit.
 
 ## How to read this block
 

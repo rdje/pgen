@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-bd1fbe46.js";
+            window.path_to_searchindex_js = "searchindex-34a03faf.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -240,12 +240,13 @@ inapplicable one.</li>
 <p>⚠️ <strong>The item here is a TREE, not a leaf, and that is a measured limit.</strong> A leaf’s status is free prose, and this repository has measured leaves reading <code>todo</code> for days after their fix shipped, so a per-leaf list would publish that defect as a number. The two prose arms — the index row and the tree file’s own metadata — disagree on some trees, and every disagreement is counted OPEN and shown above: over-reporting is the only safe direction for a list that says how much is left.</p>
 <!-- END DERIVED -->
 <h2 id="why-the-label-reads-mostly-done-since-2026-11-12"><a class="header" href="#why-the-label-reads-mostly-done-since-2026-11-12">Why the label reads <code>Mostly Done</code> since 2026-11-12</a></h2>
-<p>The label read <code>Provisional (corpus pending)</code> on the day release <code>1.0.17</code> shipped. It moved one step down the same day, because a defect was found in that release and logged. Leg 2 of the bar counts the open entries of the released-parser bug ledger, and a family with one cannot hold the higher label.</p>
+<p>The label read <code>Provisional (corpus pending)</code> on the day release <code>1.0.17</code> shipped. It moved one step down the same day, because two defects were found in that release and logged. Leg 2 of the bar counts the open entries of the released-parser bug ledger, and a family with one cannot hold the higher label.</p>
 <ul>
-<li><strong>The defect</strong> (<code>SVPP-0033</code> in <code>docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md</code>): the stimuli generator can write an escaped identifier in a macro’s default value with no white space after it, for example <code>`define M(a=[\b]) x</code>. The standard ends an escaped identifier at white space, so the parser reads <code>\b])</code> as the identifier and refuses the text. The parser is right; the generated text is wrong.</li>
+<li><strong>A defect of the parser</strong> (<code>SVPP-0034</code>): under the 2005 and 2017 editions, a comment inside a macro whose text ends with a backslash, <code>/* … \*/</code>, is not ended by its <code>*/</code>. <code>`define M /*x\*/ y</code> is refused, and in <code>`define M /*x\*/ y /*z*/ w</code> the parser reads <code>y</code> as part of the comment, so the macro’s text is <code>w</code>. The standard ends a block comment at <code>*/</code> whatever stands before it. The 2023 editions read it rightly. No file of the corpus holds such a comment (0 of 16,336). In the grammar since release <code>1.0.12</code>; found by the same deeper stress run as the next one.</li>
+<li><strong>A defect of the generator</strong> (<code>SVPP-0033</code> in <code>docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md</code>): the stimuli generator can write an escaped identifier in a macro’s default value with no white space after it, for example <code>`define M(a=[\b]) x</code>. The standard ends an escaped identifier at white space, so the parser reads <code>\b])</code> as the identifier and refuses the text. The parser is right; the generated text is wrong.</li>
 <li><strong>How it was found:</strong> by running the release’s generation stress at a depth where it finishes what it starts (<a href="glossary.html#generation-stress-depth-budget-dead-branch">glossary</a>). At a budget of 40 the parser refused 82 of 144,082 samples under the three SystemVerilog editions and none under Verilog-2005. At the budget every release had used, the generator never finished a default value’s text, so no release met it.</li>
-<li><strong>What it does not touch:</strong> no accepted input and no verdict. A consumer that only parses is unaffected.</li>
-<li><strong>Who closes it:</strong> leaf <code>SV-CORPUS-GRAD.13c.2v.41</code>, a release that changes only what generation writes. The label returns to <code>Provisional (corpus pending)</code> in that release’s commit.</li>
+<li><strong>What the generator’s defect does not touch:</strong> no accepted input and no verdict. A consumer that only parses is unaffected by it. The parser’s defect does touch a verdict and a tree, on the input described above.</li>
+<li><strong>Who closes them:</strong> leaves <code>SV-CORPUS-GRAD.13c.2v.41</code> and <code>.13c.2v.42</code>, in one release, <code>1.0.18</code>. The label returns to <code>Provisional (corpus pending)</code> in that release’s commit.</li>
 </ul>
 <h2 id="how-to-read-this-block"><a class="header" href="#how-to-read-this-block">How to read this block</a></h2>
 <p>The <strong>corpus</strong> line does not print a pass rate, and it says why rather than leaving a blank: a blank

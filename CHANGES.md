@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-12 - PGEN-SV-CORPUS-GRAD-0505 (leaf SV-CORPUS-GRAD.13c.2v.42 and ledger SVPP-0034 opened — a defect of the released svpp parser, recorded before its fix: under the 2005 and 2017 editions a comment in a macro that ends with a backslash is not ended by its terminator; documents only)
+
+- **The defect**: under the default edition (IEEE 1800-2017) and Verilog-2005, a block comment inside a macro whose text ends with a backslash, `/* … \*/`, is not ended by its `*/`. `` `define M /*x\*/ y `` is refused. `` `define M /*x\*/ y /*z*/ w `` is accepted, but the parser reads `y` as part of the comment, so the macro's text is `w`.
+- **What the standard says**: a block comment ends at `*/`, whatever stands before it. The 2023 editions read it rightly.
+- **How long, and who is affected**: in the grammar since release 1.0.12. No file of the corpus holds such a comment (0 of 16,336), so no published corpus number is affected. A consumer parsing a define with such a comment under those two editions gets a refusal or a shortened macro.
+- **How it was found**: while screening the fix for the generator defect logged in the previous commit. With that fix in, one generated sample in 48,001 was still refused, and it was the parser that was wrong.
+- **Status**: documents only (ledger, contract, the svpp status page, the task tree). No grammar, parser or Rust byte in this commit. The fix is screened and goes into release 1.0.18 with the generator's; the family's `claimed_status` stays `Mostly Done` until then.
+
 ## 2026-11-12 - PGEN-SV-CORPUS-GRAD-0504 (leaf SV-CORPUS-GRAD.13c.2v.40 (a), (c), and (b) diagnosed; leaf .13c.2v.41 and ledger SVPP-0033 opened — the svpp release run counts what its round trip's trees held; the generation stress counts what it never completes, and run deeper it finds a generator defect; the svpp family's claimed status moves to Mostly Done)
 
 - **What was missing in the round trip**: release 1.0.17's round trip read "no file differs" over 52,079 trees. Three kinds of tree object, all of a 1800-2023 parenthesized condition, were in none of them. The release run now counts, for each of the grammar's 87 kinds of object, how many the rebuilt trees held, and stops on a zero. A new bank case holds the five 2023 condition operators and inner parentheses; all 87 are held.
