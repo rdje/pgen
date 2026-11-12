@@ -149,3 +149,53 @@ for lane, table in lanes.items():
     print(f"CORPUS: lane={lane} listed={len(listed)} files={len(files)} parameter_usages_with_a_list={p_n} unequal_brackets_or_braces={p_u} "
           f"include_or_line_usages_with_a_list={i_n} unequal={i_u} defines_with_a_default={d_n} unequal={d_u}")
 EOF
+echo
+echo "# 6. Fourteen shapes of a list, read three ways: the parser's tree (the list as a directive's parameter), the service's"
+echo "#    scanner (the list in text, sv_2017, the default reader), and Verilator. \`closed:\` shows what the list holds."
+python3 -I - "$P" "$W" <<'PYEOF' || exit 2
+import json, pathlib, re, shutil, subprocess, sys
+probe, w = sys.argv[1], pathlib.Path(sys.argv[2])
+shapes = ["[)", "{)", "])", "})", "[)])", "[}])", "x[1,(])", "[(])", "{(})", "[{])", "{[}])", "(])", "({)})", "[(]))"]
+verilator = shutil.which("verilator")
+def tree(shape, profile):
+    f = w / "shape_tree.sv"; f.write_text("`timescale `M(" + shape + "\nend\n")
+    out = w / "shape_tree.json"; out.unlink(missing_ok=True)
+    subprocess.run([probe, "--parse-dump-ast-pretty", "systemverilog_preprocessor", str(f), str(out), "--profile", profile], capture_output=True)
+    try:
+        args = json.loads(out.read_text())["content"]["Json"]["items"][0]["body"]["macro"]["arguments"]
+    except Exception:
+        return "no-tree"
+    return "none" if args == [] else "closed:" + args.replace("\n", "\\n")
+def service(shape):
+    f = w / "shape_pipe.sv"; f.write_text("`define M(a=,b=,c=,d=) <a|b|c|d>\nmodule m; wire q `M(" + shape + " ; endmodule\n")
+    out = w / "shape_pipe.pp"; out.unlink(missing_ok=True)
+    done = subprocess.run([probe, "--parse", "systemverilog", str(f), "--preprocess", "--profile", "sv_2017", "--emit-preprocessed", str(out)], capture_output=True, text=True)
+    text = done.stdout + done.stderr
+    m = re.search(r"never closes: (the `.` opened|the input ends|the string literal|the escaped identifier)", text)
+    if m:
+        return "unclosed(" + m.group(1).replace("the ", "").replace(" opened", " open").replace("input ends", "end of input") + ")"
+    if "without a complete argument list" in text:
+        return "unclosed"
+    if out.is_file():
+        m = re.search(r"wire q <(.*)\|\|\|> ; endmodule", out.read_text())
+        if m:
+            return "closed:(" + m.group(1) + ")"
+    return "other"
+def reference(shape):
+    if not verilator:
+        return "not-on-this-host"
+    f = w / "shape_ref.v"; f.write_text("`define M(a=,b=,c=,d=) <a|b|c|d>\nmodule m; wire q `M(" + shape + " ; endmodule\n")
+    done = subprocess.run([verilator, "-E", f.name], capture_output=True, text=True, cwd=w)
+    if "EOF in define argument list" in done.stderr:
+        return "unclosed"
+    m = re.search(r"wire q <(.*)\|\|\|> ; endmodule", done.stdout)
+    return "closed:(" + m.group(1) + ")" if m else "other"
+agree_service = agree_reference = 0
+for shape in shapes:
+    t23, t17, s, r = tree(shape, "sv_2023"), tree(shape, "sv_2017"), service(shape), reference(shape)
+    same = lambda a, b: (a.startswith("closed:") and a == b) or (not a.startswith("closed:") and not b.startswith("closed:"))
+    agree_service += same(t23, s)
+    agree_reference += same(s, r)
+    print(f"SHAPE: list=M({shape} tree_sv_2023={t23} tree_sv_2017={t17} service={s} verilator={r}")
+print(f"SHAPES: {len(shapes)} read; the sv_2023 tree and the service agree on {agree_service}; the service and Verilator agree on {agree_reference}")
+PYEOF

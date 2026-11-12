@@ -1,5 +1,10 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-12 — `SV-CORPUS-GRAD.13c.2v.46`, a reading (`PGEN-SV-CORPUS-GRAD-0510`): a second opinion that agreed on three texts
+
+- **"Reads as Verilator does" was true of the three texts I had and I let it stand as a reason.** Reading the scanner's source to plan the comparison test showed a stack; a stack and a depth count part ways where kinds are mixed. Ten more shapes: four differences. The decision did not change, since the standard matches pairs by kind, but one of its four reasons was narrower than I had written it.
+- **Read the mechanism before quoting an agreement.** Two tools that agree on the cases at hand may be running different rules. The fourteen shapes fit a depth count for Verilator and a stack for the service; neither fit is a reading of Verilator's source.
+
 ## 2026-11-12 — `SV-CORPUS-GRAD.13c.2v.45` and `.13c.2v.46` (`PGEN-SV-CORPUS-GRAD-0509`): a fallback kept for one edition is live under the others
 
 - **"Not measured" stood two commits, and the measurement took four small files.** The rule's second alternative returns text, so no tree count could say whether it was reached. A text built from the rule's own logic could: make the first form fail after it has matched something the second form reads differently.

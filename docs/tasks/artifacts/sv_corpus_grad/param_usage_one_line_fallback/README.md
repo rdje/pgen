@@ -21,7 +21,7 @@ Leaves `SV-CORPUS-GRAD.13c.2v.45` (ledger `SVPP-0035`) and `.13c.2v.46` (ledger 
 | File | What it is |
 |---|---|
 | `texts/` | ten small texts: five read by the preprocessor parser alone (`param_*`, `corpus_two_usages`), five read by the whole pipeline and by the reference tools (`pipe_*`) |
-| `run.sh` | every reading of the two leaves, with no build: the release probe's tree, the grammar interpreter on the released grammar, on a copy without the second alternative and on the candidate, the pipeline under both readers, Verilator and Icarus where the host has them, and a text census of the two corpus lanes |
+| `run.sh` | every reading of the two leaves, with no build: the release probe's tree, the grammar interpreter on the released grammar, on a copy without the second alternative and on the candidate, the pipeline under both readers, Verilator and Icarus where the host has them, a text census of the two corpus lanes, and fourteen shapes of a list read by the tree, the service and Verilator |
 | `readings.txt` | what `run.sh` printed on 2026-11-12, on the release probe `9068f31332dc` and the grammar svpp `1.0.18` shipped |
 | `candidate_45.patch` | the change `.13c.2v.45` proposes to the grammar, as a patch. Not applied: it rides release `1.0.19` |
 
@@ -32,5 +32,9 @@ Leaves `SV-CORPUS-GRAD.13c.2v.45` (ledger `SVPP-0035`) and `.13c.2v.46` (ledger 
   the one text and the two profiles where the candidate's whole tree differs from the released grammar's.
 - `PIPELINE:` whether the service and then the SystemVerilog parser accept the text, per profile and reader.
 - `REFERENCE:` what Verilator and Icarus do with the same text. They are a second opinion, not the requirement.
+- `SHAPE:` one list read three ways. `tree_sv_2023` and `tree_sv_2017` are the parser's tree with the list as a
+  directive's parameter (`closed:` and the list's text, or `none`). `service` is PGEN's preprocessing service with
+  the same list in a line of text (`closed:` and the arguments it took, or `unclosed` and what was still open).
+  `verilator` is Verilator on that text. The closing `SHAPES:` line counts the agreements.
 - `CORPUS:` how many texts of each kind the two corpus lanes hold, and how many of them have unequal counts of
   brackets or braces. It reads the files as text, on one line per list: it is a census of candidates, not a parse.

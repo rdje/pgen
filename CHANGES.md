@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-12 - PGEN-SV-CORPUS-GRAD-0510 (leaf SV-CORPUS-GRAD.13c.2v.46, a reading — fourteen bracket shapes read by the parser's tree, the preprocessing service and Verilator; documents and the artifact's script only)
+
+- **Why**: the previous commit decided that the parser will read an unclosed bracket as the preprocessing service does, on three texts. Three texts say little about how far the two differ.
+- **Measured**: fourteen shapes of an argument list. The parser's tree and the service agree on 6. The 8 where they differ are all lists the parser closes and the service does not: an opening bracket or brace alone, or one kind left open inside a pair of another.
+- **A correction to how the last commit could be read**: the service and Verilator agree on 10 of the 14, not on all. On the 4 others a closing bracket of one kind meets an opening one of another, and Verilator treats them as a pair; the service does not. The standard speaks of matched pairs of each kind, so the service's reading stays the one the parser moves to.
+- **Recorded**: the service's rule in words, and the shape of a grammar that reads the same way. The full comparison over every short string is still owed before any grammar change.
+- **Status**: documents, one script section, its recorded output (99 lines). No source byte. Statuses unchanged.
+
 ## 2026-11-12 - PGEN-SV-CORPUS-GRAD-0509 (leaves SV-CORPUS-GRAD.13c.2v.45 and .13c.2v.46 OPENED — two defects of the released preprocessor parser's tree, measured and logged; ledger SVPP-0035 and SVPP-0036; the family's label reads Mostly Done until release 1.0.19; no grammar byte)
 
 - **The question**: the last release left one thing unmeasured. The rule that reads the argument list of a macro used as a directive's parameter has two forms, and nobody knew whether the second was ever reached under the 2005 and 2017 editions.
