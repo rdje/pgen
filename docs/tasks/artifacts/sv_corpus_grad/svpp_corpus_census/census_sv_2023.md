@@ -10,9 +10,9 @@ Reading: **sv_2023** (`--profile sv_2023`)
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| systemverilog_preprocessor raw ast | `grammars/systemverilog_preprocessor.ebnf` | `98532e6483924741b288ccddcf7d606d0327cbfd58a4e2f00e206006c95f913d` |
-| parse binary | `rust/target/release/parseability_probe` | `659bef713ace767b96d4c9706271110903b0f41bfa8428cef7d5a19fa85b5e76` |
-| parse binary (before) | `rust/target/svpp_switch11/bin/release/parseability_probe` | `4c64de46b76cf8f575dd962606b2c127d56633c1baa8e7cf24271abfd439b1ff` |
+| systemverilog_preprocessor raw ast | `grammars/systemverilog_preprocessor.ebnf` | `660110fcddd13e7822e170825e83543f9b4ea104701136f064856879d373f645` |
+| parse binary | `rust/target/release/parseability_probe` | `8f99c99d317f6d09f84ccc85a17caa7389b18950372bcd139b4b1482f00f75ab` |
+| parse binary (before) | `rust/target/svpp_1017/bin/release/parseability_probe` | `659bef713ace767b96d4c9706271110903b0f41bfa8428cef7d5a19fa85b5e76` |
 | the before binary's reading | `--profile sv_2023`, like for like | — |
 
 Population: every path in `stimuli/sv/characterization/results.tsv` (a gitignored lane dump) — **16,336 files**,
@@ -44,7 +44,7 @@ Selected by each suite's naming convention (`ERROR_TESTS` in the script): **82**
 | `fail → fail` | 95 |
 | `pass → pass` | 16,241 |
 
-AST identity over the 16,241 files both binaries accept: **12,157 byte-identical**, **4,084 moved** (each listed in `movers_sv_2023.tsv`).
+AST identity over the 16,241 files both binaries accept: **16,241 byte-identical**, **0 moved** (each listed in `movers_sv_2023.tsv`).
 
 ## Rejections by the line that stops the parse
 

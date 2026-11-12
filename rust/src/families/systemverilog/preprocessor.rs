@@ -3391,7 +3391,8 @@ fn parse_macro_parameter_list(input: &str, standard: Standard) -> Result<(Vec<Ma
     // `list_of_formal_arguments ::= formal_argument { , formal_argument }` (IEEE 1364-2005 §19.3.1 Syntax 19-1 the
     // same): one formal at least. verilator `t_timing_split.v:20` (`` `define foo8() \ ``) and sv2v's own error test
     // `test/error/macro_args_empty.sv` are the form; the `systemverilog_preprocessor` grammar refuses it by the
-    // production (`macro_formals := formals_open macro_formal …`), and the clause is named HERE so both readers
+    // production (`macro_formal_list := macro_formal macro_formal_next*`, which `pp_define` requires between its
+    // parentheses; the rule was `macro_formals` until 1.0.17), and the clause is named HERE so both readers
     // refuse it alike (`.9.3`(d) part 2: the tree's clause pass runs this reader over the line the grammar rejects).
     if param_segment.trim().is_empty() {
         refuse!(RefusalKind::DefineMalformed, None, None;

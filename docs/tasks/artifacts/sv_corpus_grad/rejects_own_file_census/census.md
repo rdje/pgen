@@ -8,10 +8,10 @@ under the lane's own derived context — **never edited by hand**. `--check` re-
 | input | path | sha256 |
 |---|---|---|
 | re-adjudication table | `stimuli/sv/characterization/pipeline_readjudication.tsv` | `92f4f751323e21d10fb149647a1e48e905bae3654f3e3fc6a803bc234bcc5f85` |
-| sv_2017 dump | `stimuli/sv/characterization/pipeline_results.tsv` | `8231695f88fa2fdef93a1f78cedb82bd387a9236e5642bd5f378dea0f9189bbb` |
-| sv_2023 dump | `stimuli/sv/characterization/pipeline_results_sv2023.tsv` | `26fe8bd9c2f9016cce09c85f074149a79743ad09ca959f03b5d46bbe37259ae7` |
-| sv_2023_tolerant dump | `stimuli/sv/characterization/pipeline_results_sv2023_tolerant.tsv` | `39b7168f3e4c947f9a647fa255025860b6ce4212766375e089ef0bda6db5035d` |
-| expansion binary | `rust/target/debug/ast_pipeline` | `2fe1d4ce236aa299a45801cb74e25da185595a8952eb1cefaded175ae7c446c6` |
+| sv_2017 dump | `stimuli/sv/characterization/pipeline_results.tsv` | `bc3937bef33528ad0cadd9eaab83f1a0e0b9a7309cd34cc8ee757619fd77dff8` |
+| sv_2023 dump | `stimuli/sv/characterization/pipeline_results_sv2023.tsv` | `eb896264fc04e065fcd560661d44aa67261902a18a217d7fd2d962254ac048f7` |
+| sv_2023_tolerant dump | `stimuli/sv/characterization/pipeline_results_sv2023_tolerant.tsv` | `d9b9bb40a30a91e59f5135015be1a912a3609544ed94986f76b3cfed4d3c42b7` |
+| expansion binary | `rust/target/debug/ast_pipeline` | `176bca8c7eb4ae3e3563899f46d1d4fb26f3fe794cb0657bc714688d7d648d99` |
 
 ## The classes — 256 rows
 

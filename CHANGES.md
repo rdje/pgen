@@ -1,5 +1,17 @@
 # CHANGES.md
 
+## 2026-11-12 - PGEN-SV-CORPUS-GRAD-0506 (leaves SV-CORPUS-GRAD.13c.2v.41 and .13c.2v.42 DONE — svpp release 1.0.18, AST-dump schema 9 unchanged: a comment that ends with a backslash ends at its terminator, and the generator's default values parse; ledger SVPP-0033 and SVPP-0034 released; the family's claimed status back to Provisional (corpus pending); ENGINE-UNIVERSAL-SERVICES.125 routed)
+
+- **A defect of the parser, closed**: under the default edition (IEEE 1800-2017) and Verilog-2005, a block comment inside a macro whose text ended with a backslash was not ended by its `*/`. A define was refused, or the text after the comment was read as comment and the macro expanded to less than was written. The standard ends a block comment at `*/`, and the parser now does. It had stood since release 1.0.12; no file of the corpus holds such a comment.
+- **A defect of the generator, closed**: in a macro's default value the test-input generator could write an escaped identifier with no white space after it, or a lone quote, and the parser rightly refused the text. A default value's text is now declared piece by piece in the grammar, so the generator knows where a name ends and which characters open a string.
+- **What moved**: no tree and no verdict anywhere in the corpus. Under the 2005 and 2017 editions, a define holding a comment that ends `\*/` now reads its whole text.
+- **How both were found**: by running the release's generation stress at a depth where it completes what it starts. No earlier release had: at the depth they used, the generator never finished a default value with text in it.
+- **How it is held**: five pinned cases, a test of the tree, and the stress at a depth budget of 48 at every release, which stops on a refused sample or on an alternative it picked and never completed (0 and 0 under the four editions).
+- **Cost**: no corpus file reads slower. A file made only of defines with default values reads +6.46 % more instructions; the clock on a quiet host is owed with the speed work.
+- **The run**: 4 h 27 min, 125 steps, no stop. The family quality gate that stopped the last release was run before this one started.
+- **Routed, not fixed here**: the generator samples a pattern alternative by alternative and never re-reads what it wrote. That is the engine's; `ENGINE-UNIVERSAL-SERVICES.125` holds it with a count over ten grammars (two patterns show it, both in SystemVerilog grammars).
+- **Status**: grammar, the family's identity constants, one test, five bank cases, contract, ledger, the svpp book and its render, the main book's roadmap rows, the release ceremony script. No engine byte. `claimed_status` of `systemverilog_preprocessor`: `Mostly Done` → `Provisional (corpus pending)`. The whole CI mirror was not run.
+
 ## 2026-11-12 - PGEN-SV-CORPUS-GRAD-0505 (leaf SV-CORPUS-GRAD.13c.2v.42 and ledger SVPP-0034 opened — a defect of the released svpp parser, recorded before its fix: under the 2005 and 2017 editions a comment in a macro that ends with a backslash is not ended by its terminator; documents only)
 
 - **The defect**: under the default edition (IEEE 1800-2017) and Verilog-2005, a block comment inside a macro whose text ends with a backslash, `/* … \*/`, is not ended by its `*/`. `` `define M /*x\*/ y `` is refused. `` `define M /*x\*/ y /*z*/ w `` is accepted, but the parser reads `y` as part of the comment, so the macro's text is `w`.

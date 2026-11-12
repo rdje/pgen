@@ -21,6 +21,18 @@ The main SystemVerilog parser's changelog index is long because its return-annot
 
 This book is **live** and tracks current main HEAD. The schema entries below mirror the "Schema Versioning" table in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state. The newest release is the first entry below. A release that does not change the AST-dump schema shares its schema row with the release before it.
 
+### Release 1.0.18 — a comment that ends with a backslash; what the generator writes in a default value (schema `9`, unchanged)
+
+Landed 2026-11-12 (leaves `SV-CORPUS-GRAD.13c.2v.41` and `.13c.2v.42`; ledger `SVPP-0033`, `SVPP-0034`).
+
+- **Release:** parser release `1.0.18`, contract `1.0.18`. AST-dump schema `9`, unchanged. Two defects closed. No verdict and no tree moved anywhere in the corpus.
+- **A defect of the parser** (`SVPP-0034`). In the 2005 and 2017 editions, a block comment inside a macro whose text ended with a backslash, `/* … \*/`, was not ended by its `*/`. `` `define M /*x\*/ y `` was refused. `` `define M /*x\*/ y /*z*/ w `` was accepted, but the parser read `y` as part of the comment, so the macro's text was `w`. The standard ends a block comment at `*/` whatever stands before it, and the parser now does. The 2023 editions always did. The defect had stood since release `1.0.12`; no file of the corpus holds such a comment.
+- **A defect of the generator** (`SVPP-0033`). PGEN ships two things for this language: the parser, and a generator of test inputs for it. In a macro's default value the generator could write an *escaped identifier* (a name that starts with a backslash and, by the standard, ends at white space) with no white space after it: `` `define M(a=[\b]) x ``. The parser reads `\b])` as the name, the parameter list never closes, and the text is refused. The parser was right; the generated text was wrong. A rarer second form was a lone `"` that paired with a later quote.
+- **Why no earlier release saw either.** The release's [generation stress](glossary.md#generation-stress-depth-budget-dead-branch) ran at a depth budget where the generator started default values and never finished one with text in it. Run deeper, the parser refused 82 of 144,082 samples; and with the generator's defect fixed, the one sample still refused was the parser's own.
+- **What changed.** In the grammar: a backslash in a comment is a character, in three patterns; and a default value's text, which was one pattern, is a sequence of named pieces, so the generator knows where an identifier ends and which characters open a string or a comment.
+- **What a consumer does.** Pin `1.0.18`. If you parse under the 2005 or 2017 edition, a define holding a comment that ends `\*/` now reads its whole text. If you generate test inputs from this grammar, default values now come out parseable.
+- **What keeps it true.** Five pinned cases and a test of the tree. The stress runs at a budget of 48 at every release and stops on a refused sample or on an alternative it picked and never completed.
+
 ### Release 1.0.17 — the tree holds every byte of the file (schema `9`)
 
 Landed 2026-11-12 (leaf `SV-CORPUS-GRAD.13c.2v.35`; ledger `SVPP-0032`).

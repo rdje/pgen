@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-34a03faf.js";
+            window.path_to_searchindex_js = "searchindex-6fc2b809.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -221,16 +221,16 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 </thead>
 <tbody>
 <tr><td>grammar file</td><td><a href="https://github.com/rdje/pgen/blob/main/grammars/systemverilog_preprocessor.ebnf"><code>grammars/systemverilog_preprocessor.ebnf</code></a></td></tr>
-<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>7cce27c0234cef13de85bd072c6278a5927b3838a43385d6f374ca3bf4949b42</code></td></tr>
-<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>98532e6483924741b288ccddcf7d606d0327cbfd58a4e2f00e206006c95f913d</code></td></tr>
-<tr><td>rules</td><td>289</td></tr>
+<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>71418d78e372777c89d8c394d0bd9372325b12c8aebcbda5174ee8017afa8c53</code></td></tr>
+<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>660110fcddd13e7822e170825e83543f9b4ea104701136f064856879d373f645</code></td></tr>
+<tr><td>rules</td><td>295</td></tr>
 <tr><td>first rule</td><td><a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></td></tr>
 <tr><td>rules marked <code>@entry: true</code></td><td><a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></td></tr>
 <tr><td><code>@default_profile</code></td><td><code>sv_2017</code></td></tr>
 <tr><td>profiles a rule is gated to (<code>@profiles</code>)</td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code>, <code>verilog_2005</code></td></tr>
-<tr><td>profile-gated rules</td><td>60</td></tr>
-<tr><td>rules with a return annotation (<code>-&gt;</code>)</td><td>76</td></tr>
-<tr><td><code>-&gt;</code> annotations written in the grammar</td><td>137: 110 <code>return_object</code>, 3 <code>return_array</code>, 24 <code>return_scalar</code> (one per <code>-&gt;</code>; the generator’s per-branch inventory lists one entry per alternative an annotation types, so it can count more)</td></tr>
+<tr><td>profile-gated rules</td><td>62</td></tr>
+<tr><td>rules with a return annotation (<code>-&gt;</code>)</td><td>78</td></tr>
+<tr><td><code>-&gt;</code> annotations written in the grammar</td><td>139: 110 <code>return_object</code>, 3 <code>return_array</code>, 26 <code>return_scalar</code> (one per <code>-&gt;</code>; the generator’s per-branch inventory lists one entry per alternative an annotation types, so it can count more)</td></tr>
 <tr><td>AST <code>type</code> / <code>kind</code> values the annotations emit</td><td>55</td></tr>
 </tbody>
 </table>
@@ -243,10 +243,10 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 <tr><th>profile</th><th style="text-align: right">gated rules that list it</th></tr>
 </thead>
 <tbody>
-<tr><td><code>sv_2017</code> (the default)</td><td style="text-align: right">32</td></tr>
+<tr><td><code>sv_2017</code> (the default)</td><td style="text-align: right">34</td></tr>
 <tr><td><code>sv_2023</code></td><td style="text-align: right">37</td></tr>
 <tr><td><code>sv_2023_tolerant</code></td><td style="text-align: right">38</td></tr>
-<tr><td><code>verilog_2005</code></td><td style="text-align: right">21</td></tr>
+<tr><td><code>verilog_2005</code></td><td style="text-align: right">23</td></tr>
 </tbody>
 </table>
 </div>
@@ -262,6 +262,8 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 <tr><td><a href="#version_specifier_2005"><code>version_specifier_2005</code></a></td><td><code>verilog_2005</code></td></tr>
 <tr><td><a href="#formal_default"><code>formal_default</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#macro_default_chunk_multiline"><code>macro_default_chunk_multiline</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
+<tr><td><a href="#macro_default_piece_multiline"><code>macro_default_piece_multiline</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
+<tr><td><a href="#macro_default_run_multiline"><code>macro_default_run_multiline</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
 <tr><td><a href="#macro_text_run_line"><code>macro_text_run_line</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
 <tr><td><a href="#macro_text_chunk_line"><code>macro_text_chunk_line</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
 <tr><td><a href="#macro_text_run_2023"><code>macro_text_run_2023</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
@@ -1135,18 +1137,74 @@ macro_default_stray := space_or_tab_opt /[\[\]{}]/
 <ul>
 <li>live under: <code>verilog_2005</code>, <code>sv_2017</code> only</li>
 <li>referenced by: <a href="#macro_default_chunk"><code>macro_default_chunk</code></a></li>
-<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+<li>emits: a typed shape (return_scalar)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
-macro_default_chunk_multiline := /(?:\/\*([^*]|\*+[^*\/])*\*+\/|"(?:[^"\\\r\n]|\\.)*"|\\[^ \t\r\n]*|[^`(),?:\[\]{}\\\r\n])+/
+macro_default_chunk_multiline := macro_default_piece_multiline+ -&gt; $text
 </code></pre>
 <h3 id="macro_default_chunk_line"><a class="header" href="#macro_default_chunk_line"><code>macro_default_chunk_line</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
 <li>referenced by: <a href="#macro_default_chunk"><code>macro_default_chunk</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">macro_default_chunk_line := macro_default_piece_line+ -&gt; $text
+</code></pre>
+<h3 id="macro_default_piece_multiline"><a class="header" href="#macro_default_piece_multiline"><code>macro_default_piece_multiline</code></a></h3>
+<ul>
+<li>live under: <code>verilog_2005</code>, <code>sv_2017</code> only</li>
+<li>referenced by: <a href="#macro_default_chunk_multiline"><code>macro_default_chunk_multiline</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">macro_default_chunk_line := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|"(?:[^"\\\r\n]|\\.)*"|\\[^ \t\r\n]*|[^`(),?:\[\]{}\\\r\n])+/
+<pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
+macro_default_piece_multiline := macro_default_run_multiline
+                              | macro_default_escaped
+                              | macro_default_opener_char
+</code></pre>
+<h3 id="macro_default_piece_line"><a class="header" href="#macro_default_piece_line"><code>macro_default_piece_line</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#macro_default_chunk_line"><code>macro_default_chunk_line</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">macro_default_piece_line := macro_default_run_line
+                         | macro_default_escaped
+                         | macro_default_opener_char
+</code></pre>
+<h3 id="macro_default_run_multiline"><a class="header" href="#macro_default_run_multiline"><code>macro_default_run_multiline</code></a></h3>
+<ul>
+<li>live under: <code>verilog_2005</code>, <code>sv_2017</code> only</li>
+<li>referenced by: <a href="#macro_default_piece_multiline"><code>macro_default_piece_multiline</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
+macro_default_run_multiline := /(?:\/\*([^*]|\*+[^*\/])*\*+\/|"(?:[^"\\\r\n]|\\.)*"|[^`(),?:\[\]{}\\\r\n"\/])+/
+</code></pre>
+<h3 id="macro_default_run_line"><a class="header" href="#macro_default_run_line"><code>macro_default_run_line</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#macro_default_piece_line"><code>macro_default_piece_line</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">macro_default_run_line := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|"(?:[^"\\\r\n]|\\.)*"|[^`(),?:\[\]{}\\\r\n"\/])+/
+</code></pre>
+<h3 id="macro_default_escaped"><a class="header" href="#macro_default_escaped"><code>macro_default_escaped</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#macro_default_piece_multiline"><code>macro_default_piece_multiline</code></a>, <a href="#macro_default_piece_line"><code>macro_default_piece_line</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">[&gt;! /\S/]
+macro_default_escaped := /\\[^ \t\r\n]*/
+</code></pre>
+<h3 id="macro_default_opener_char"><a class="header" href="#macro_default_opener_char"><code>macro_default_opener_char</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#macro_default_piece_multiline"><code>macro_default_piece_multiline</code></a>, <a href="#macro_default_piece_line"><code>macro_default_piece_line</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@sample: "."
+macro_default_opener_char := /["\/.]/
 </code></pre>
 <h3 id="space_or_tab_opt"><a class="header" href="#space_or_tab_opt"><code>space_or_tab_opt</code></a></h3>
 <ul>
@@ -1209,7 +1267,7 @@ macro_text_run_line := (macro_text_chunk_line | macro_text_slash) (macro_text_ch
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
-macro_text_chunk_line := /(?:\/\*(?:[^*\\\r\n]|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\[^\r\n]))*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
+macro_text_chunk_line := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
 </code></pre>
 <h3 id="macro_text_run_2023"><a class="header" href="#macro_text_run_2023"><code>macro_text_run_2023</code></a></h3>
 <ul>
@@ -1237,7 +1295,7 @@ macro_text_chunk_2023 := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|\/\/(?:[^\r\n\
 </ul>
 <pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
 @sample: "/* c \\\n// d */"
-macro_text_comment_continued := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\//
+macro_text_comment_continued := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\))*\*+\//
 </code></pre>
 <h3 id="macro_text_comment_multiline"><a class="header" href="#macro_text_comment_multiline"><code>macro_text_comment_multiline</code></a></h3>
 <ul>
@@ -2702,8 +2760,8 @@ macro_text_slash := /\// !comment_opener_tail
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
-macro_block_comment_line := /\/\*(?:[^*\\\r\n]|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\[^\r\n]))*\*+\//
-                         | @sample: "/* c \\\n// d */" /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\//
+macro_block_comment_line := /\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\//
+                         | @sample: "/* c \\\n// d */" /\/\*(?:[^*\\\r\n]|\\\r?\n|\\|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\))*\*+\//
 </code></pre>
 <h3 id="macro_block_comment_2023"><a class="header" href="#macro_block_comment_2023"><code>macro_block_comment_2023</code></a></h3>
 <ul>

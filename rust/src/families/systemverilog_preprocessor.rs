@@ -11,8 +11,8 @@ use super::{FamilyContract, FamilyHooks};
 /// `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md`. A release moves the
 /// document and these three together; the test below and `SVPP-CONTRACT-REFERENCE` refuse a commit where
 /// they differ.
-pub const INTEGRATION_CONTRACT_VERSION: &str = "1.0.17";
-pub const PARSER_RELEASE_VERSION: &str = "1.0.17";
+pub const INTEGRATION_CONTRACT_VERSION: &str = "1.0.18";
+pub const PARSER_RELEASE_VERSION: &str = "1.0.18";
 pub const AST_DUMP_SCHEMA_VERSION: u32 = 9;
 
 /// What the embedding API publishes for this family (`parser_embedding_api_contract().family_contracts`).
@@ -64,5 +64,48 @@ mod tests {
         assert_eq!(identity.parser_release_version, PARSER_RELEASE_VERSION);
         assert_eq!(identity.ast_dump_schema_version, AST_DUMP_SCHEMA_VERSION);
         assert_eq!(identity.generated_backend_env_override, "PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_PATH");
+    }
+
+    /// A block comment ends at its `*/` whatever stands before it (1800-2017 §5.4, 1364-2005 §3.3). From release 1.0.12
+    /// through 1.0.17, under `verilog_2005` and `sv_2017`, a comment in a macro's text or layout whose text ends with a
+    /// backslash ran on to the next `*/`: the first define below was refused and the second read its text as `w`
+    /// (ledger SVPP-0034, `SV-CORPUS-GRAD.13c.2v.42`).
+    #[cfg(all(feature = "generated_parsers", has_generated_systemverilog_preprocessor_parser))]
+    #[test]
+    fn a_comment_whose_text_ends_with_a_backslash_ends_at_its_terminator() {
+        use crate::embedding_api::{
+            parse_grammar_profile_ast_dump_named, parse_grammar_profile_named, AstDumpOptions, ParseStatus,
+        };
+        const FAMILY: &str = "systemverilog_preprocessor";
+        for profile in ["verilog_2005", "sv_2017", "sv_2023", "sv_2023_tolerant"] {
+            let refused_through_1_0_17 = parse_grammar_profile_named(FAMILY, profile, "`define M /*x\\*/ y\n");
+            assert_eq!(
+                refused_through_1_0_17.status,
+                ParseStatus::Success,
+                "{profile}: {:?}",
+                refused_through_1_0_17.diagnostic
+            );
+            let outcome = parse_grammar_profile_ast_dump_named(
+                FAMILY,
+                profile,
+                "`define M /*x\\*/ y /*z*/ w\n",
+                &AstDumpOptions { pretty: false, max_ast_bytes: None },
+            );
+            assert_eq!(outcome.status, ParseStatus::Success, "{profile}: {:?}", outcome.diagnostic);
+            let dump = outcome.ast_dump.expect("Success carries an AST dump");
+            let node: serde_json::Value = serde_json::from_str(&dump.dump_json).expect("dump_json is valid JSON");
+            let fragment = &node["content"]["Json"]["items"][0]["body"]["body"]["fragments"][0];
+            assert_eq!(
+                fragment["body"],
+                serde_json::json!([[" ", "/*x\\*/", " "], "y /*z*/ w"]),
+                "{profile}: the comment is layout, and the macro's text is everything after it"
+            );
+        }
+        // In a default value a leaf's layout is read before the default's own text: the parenthesis after the comment
+        // closes the pair. `verilog_2005` has no default values.
+        for profile in ["sv_2017", "sv_2023", "sv_2023_tolerant"] {
+            let outcome = parse_grammar_profile_named(FAMILY, profile, "`define M(a=(/*x\\*/) /*y*/ `D) b\n");
+            assert_eq!(outcome.status, ParseStatus::Success, "{profile}: {:?}", outcome.diagnostic);
+        }
     }
 }

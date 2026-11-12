@@ -1,5 +1,14 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-12 — `SV-CORPUS-GRAD.13c.2v.41`, `.13c.2v.42`, svpp release `1.0.18` (`PGEN-SV-CORPUS-GRAD-0506`): a refused generated sample is a question, not a verdict on the generator
+
+- **I had filed the stress's refusals under "generation", and the third form was the parser's.** Eighty-two refused samples were the generator's fault, then seven more. The last one, 1 in 48,001, looked like more of the same. Read against the standard it was a comment the parser ended in the wrong place, in every release since `1.0.12`. Each refused sample gets read against the standard before it gets a class.
+- **Screen where the language allows.** A candidate that leaves the language alone runs against the released parser straight from the grammar file: two candidates, twelve seeds under four profiles each, between 01:51 and 02:28, with no build. The third moved the language and needed its own parser; the mini tree built it in 41 seconds.
+- **Each screen found the next thing.** Fixing the first form exposed the second, and fixing the second exposed the parser's. A screen that reads 0 after a fix is the only evidence that nothing stood behind it; I wrote "not predicted: whether a second class stands behind the first" and it was the right thing not to predict.
+- **Amend the pre-registration before the reading, and say what was read.** Three amendments, each timestamped against what had printed. The third fixed a noise bar I had written badly, before any cost existed to tempt me.
+- **A census needs a control that can fail.** My first control for the sampler census could not go red by construction, and my sampler lacked one rule the engine's has. Both showed in the tool's own first output. Run the control, read it, and distrust a control that passes the first time.
+- **The pre-flight paid.** The family quality gate, the tests and three more gates ran before the run started; the run had no stop.
+
 ## 2026-11-12 — `SV-CORPUS-GRAD.13c.2v.40` (`PGEN-SV-CORPUS-GRAD-0504`): a generator that falls back silently makes "0 refused" a statement about less than you think
 
 - **The generator already kept the record.** `--coverage-output` holds, per alternative, how often it was picked, how often completed, and why not. I had run the stress in several release ceremonies without asking for it. The first read of `if_condition::root` answered in one line what I was about to investigate.

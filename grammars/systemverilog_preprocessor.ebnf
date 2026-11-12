@@ -422,9 +422,39 @@ macro_default_text := space_or_tab_opt macro_default_chunk
 # Its comment crosses a line under 1800-2017 only (1800-2023 §22.2, as `block_comment`).
 macro_default_chunk := macro_default_chunk_multiline
                      | macro_default_chunk_line
+# SV-CORPUS-GRAD.13c.2v.41 (release 1.0.18; ledger SVPP-0033) — the text is a run of PIECES. Through 1.0.17 each of the two
+# rules below was ONE pattern whose alternatives were a comment, a string, an escaped identifier and any other character. The
+# parser read it rightly. Generation drew from the pattern alternative by alternative and wrote two things the pattern itself
+# reads another way:
+#   `\b` and then `]`, a comment or a string with nothing between. An escaped identifier runs to the next white space (A.9.3,
+#   §5.6.1), so the parser read `\b]` as the identifier and the formal list never closed (82 of 144,082 samples at a depth
+#   budget of 40; `define M(a=[\b]) x). The identifier is a piece of its own now and carries the follow restriction that
+#   `macro_argument_escaped`, `text_escaped_identifier` and `p_escaped_identifier` carry.
+#   a lone `"` from the any-other-character class, which the parser paired with the next string's opening quote (1 of 48,001
+#   samples under sv_2017 with the identifier alone fixed). A quote or a slash that no string or comment took is a piece of its
+#   own, and generation writes none: as at `macro_argument_square_char`, every opener in a generated text is one a pair opened.
+# The language is the same. At each position the old pattern tried comment, string, identifier, character, in that order; a run
+# is comment, string, and the characters other than `"` and `/`; an identifier starts only at a backslash, where no run can;
+# and a `"` or `/` reaches `macro_default_opener_char` only after the run's string and comment failed on it, which is when the
+# old pattern took it as a character. `$text` keeps the tree: one string, the text the old pattern matched.
 @profiles: ["verilog_2005", "sv_2017"]
-macro_default_chunk_multiline := /(?:\/\*([^*]|\*+[^*\/])*\*+\/|"(?:[^"\\\r\n]|\\.)*"|\\[^ \t\r\n]*|[^`(),?:\[\]{}\\\r\n])+/
-macro_default_chunk_line := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|"(?:[^"\\\r\n]|\\.)*"|\\[^ \t\r\n]*|[^`(),?:\[\]{}\\\r\n])+/
+macro_default_chunk_multiline := macro_default_piece_multiline+ -> $text
+macro_default_chunk_line := macro_default_piece_line+ -> $text
+@profiles: ["verilog_2005", "sv_2017"]
+macro_default_piece_multiline := macro_default_run_multiline
+                               | macro_default_escaped
+                               | macro_default_opener_char
+macro_default_piece_line := macro_default_run_line
+                          | macro_default_escaped
+                          | macro_default_opener_char
+@profiles: ["verilog_2005", "sv_2017"]
+macro_default_run_multiline := /(?:\/\*([^*]|\*+[^*\/])*\*+\/|"(?:[^"\\\r\n]|\\.)*"|[^`(),?:\[\]{}\\\r\n"\/])+/
+macro_default_run_line := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|"(?:[^"\\\r\n]|\\.)*"|[^`(),?:\[\]{}\\\r\n"\/])+/
+[>! /\S/]
+macro_default_escaped := /\\[^ \t\r\n]*/
+# The `.` is here for generation only: a run takes every `.` before this rule is tried, so the parser reads `"` and `/` here.
+@sample: "."
+macro_default_opener_char := /["\/.]/
 space_or_tab_opt := space_or_tab*
 
 macro_body := macro_body_fragment+
@@ -472,7 +502,7 @@ macro_fragment_text := /\\\r?\n/ -> {kind: "line_continuation", text: $1}
 # A run's first lexeme is never a block comment: `macro_trivia` before the run takes every comment that opens it, in every parse.
 macro_text_run_line := (macro_text_chunk_line | macro_text_slash) (macro_text_chunk_line | macro_text_comment_continued | macro_text_slash)* -> $text
 @profiles: ["verilog_2005", "sv_2017"]
-macro_text_chunk_line := /(?:\/\*(?:[^*\\\r\n]|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\[^\r\n]))*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
+macro_text_chunk_line := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_text_run_2023 := (macro_text_chunk_2023 | macro_text_slash) (macro_text_chunk_2023 | macro_text_comment_multiline | macro_text_slash)* -> $text
 @profiles: ["sv_2023", "sv_2023_tolerant"]
@@ -486,7 +516,7 @@ macro_text_chunk_2023 := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|\/\/(?:[^\r\n\
 # escaped: a bare one after a `//` comment would end the define the same way. The language and the run's `$text` are unchanged.
 @profiles: ["verilog_2005", "sv_2017"]
 @sample: "/* c \\\n// d */"
-macro_text_comment_continued := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\//
+macro_text_comment_continued := /\/\*(?:[^*\\\r\n]|\\\r?\n|\\|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\))*\*+\//
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 @sample: "/* c \\\n// d */"
 macro_text_comment_multiline := /\/\*([^*]|\*+[^*\/])*\*+\//
@@ -1018,9 +1048,16 @@ macro_block_comment := macro_block_comment_line
 # verilog_2005 at 1.0.15). The crossing form is now written as one fixed sample whose second line is itself a `//` comment,
 # which reads the same after a `//` comment as it does alone. A one-line comment keeps any text: after a `//` it is inside
 # that comment whatever it holds.
+# SV-CORPUS-GRAD.13c.2v.42 (release 1.0.18; ledger SVPP-0034) — a backslash in a comment is a character. From 1.0.12 through 1.0.17
+# these two patterns, the macro text chunk's comment alternative and `macro_text_comment_continued` took a backslash WITH the
+# character after it, so that a backslash before a newline stayed the continuation's. In `/*x\*/` that pair was `\*`: the comment
+# did not end, and it ran to the next `*/` on the line (`define M /*x\*/ y /*z*/ w read its text as `w`) or the define was
+# refused (`define M /*x\*/ y). §5.4 (1364-2005 §3.3): "A block comment shall start with /* and end with */". The one-line form is
+# the plain comment now, which is what 1800-2023's rule reads on one line; the crossing form takes a backslash alone, and a
+# backslash-newline as before.
 @profiles: ["verilog_2005", "sv_2017"]
-macro_block_comment_line := /\/\*(?:[^*\\\r\n]|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\[^\r\n]))*\*+\//
-                          | @sample: "/* c \\\n// d */" /\/\*(?:[^*\\\r\n]|\\\r?\n|\\[^\r\n]|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\[^\r\n]))*\*+\//
+macro_block_comment_line := /\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\//
+                          | @sample: "/* c \\\n// d */" /\/\*(?:[^*\\\r\n]|\\\r?\n|\\|\*+(?:[^*\/\\\r\n]|\\\r?\n|\\))*\*+\//
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_block_comment_2023 := /\/\*([^*]|\*+[^*\/])*\*+\//
 

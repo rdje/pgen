@@ -257,8 +257,14 @@ phase_family() {
   # At 1.0.15 itself the twelve seeds read 3 refused of 48,003 under verilog_2005 (SV-CORPUS-GRAD.13c.2v.32, closed by 1.0.16).
   # sv_2023_tolerant since 1.0.16 (SV-CORPUS-GRAD.13c.2v.33): no step had ever run that profile, and it refused 41 of 8,041 samples
   # at 1.0.15. The census loop above keeps its three profiles; this loop has its own list.
+  # Depth 48 since 1.0.18 (SV-CORPUS-GRAD.13c.2v.40 and .41). At the generator's default budget (24) a seed under sv_2023 completed
+  # 143 of 220 branches, and 25 were picked and never completed: the 1800-2023 condition's rules, a default value's leaves and
+  # groups. The generator writes a sibling and says nothing, so `refused=0` was a statement about text that held none of them; run
+  # at 40 on 1.0.17 it read 82 refused of 144,082 (ledger SVPP-0033). Scanned on one seed: 16 dead at 28, 5 at 32, 0 at 40 and at
+  # 48; twelve seeds at 40 left one branch dead under two profiles, and none at 48. `--require-no-dead-branch` stops the step when
+  # a grammar edit makes 48 too shallow.
   for prof in sv_2017 sv_2023 verilog_2005 sv_2023_tolerant; do
-    step family "stress_$prof" 'CLOSED-LOOP-STRESS: .*refused=0' 12288 7200 -- python3 "$STRESS" --bin "$DEBUG_PIPELINE" --probe "$DEBUG_PROBE" --count 4000 --seeds 1,2,3,4,5,6,7,8,9,10,11,12 --profile "$prof" --out "$S/stress_final_$prof"
+    step family "stress_$prof" 'CLOSED-LOOP-STRESS: .* refused=0 .* dead_branches=0 ' 12288 7200 -- python3 "$STRESS" --bin "$DEBUG_PIPELINE" --probe "$DEBUG_PROBE" --count 4000 --seeds 1,2,3,4,5,6,7,8,9,10,11,12 --profile "$prof" --max-depth 48 --require-no-dead-branch --out "$S/stress_final_$prof"
   done
   # The tree holds every byte (1.0.17, schema 9). Four instruments, all on the release probe:
   #   the comment census under each profile, `--check` (no dropped marker, every case parsed);
