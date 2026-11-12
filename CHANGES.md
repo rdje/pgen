@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-12 - PGEN-ENGINE-UNIVERSAL-SERVICES-0207 (leaf ENGINE-UNIVERSAL-SERVICES.121 L5, a reading — where svpp 1.0.18's default-value cost is; documents only)
+
+- **Asked by the last cost reading**: a file made only of defines with default values reads 6.33 % more instructions on `1.0.18`. Which work was added?
+- **Read with the parser's own entry counter**, old release parser against new, on that file: 659,640 → 756,440 rule entries, +14.67 %.
+- **Result**: every added entry is in the six rules the release added to read a default value piece by piece; no other rule's count moved.
+- **Still owed**: whether the engine can read such pieces as the single pattern they replaced, for every grammar. Not designed.
+- **Status**: a scratch log and the task trees. No source byte.
+
 ## 2026-11-12 - PGEN-SV-CORPUS-GRAD-0508 (leaf SV-CORPUS-GRAD.13c.2v.44 DONE — no generated sample gives the parser a malformed directive inside a conditional group; the bank now pins it under every directive word and the release run counts it and steers generation under each edition; a sentence of the previous entry corrected)
 
 - **A correction first**: the previous entry said the family's quality gate, which steers generation, completes the nineteen alternatives the random stress never picks. Its generator counts them completed. Its samples do not hold them: parsed by the release parser, the steered samples of all four editions and of the gate itself hold no malformed directive. I had read a generator's count as text the parser read.
