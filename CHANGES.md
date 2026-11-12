@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-12 - PGEN-ENGINE-UNIVERSAL-SERVICES-0211 (leaf ENGINE-UNIVERSAL-SERVICES.121 L5 — the entry twin set against a whole run on svpp 1.0.18 and decided: not built; documents and one table)
+
+- **The share that decides it**: the surcharge of entering the preprocessor parser one item at a time is 0.63 % of a whole preprocess-and-parse run on a large generated file and 0.67 % on the UVM package.
+- **Decision**: the engine feature that would remove it changes every emitted parser of every grammar. For about two thirds of a percent of a run it is not built. The same for reading a default value's pieces as one pattern: no corpus file shows that cost.
+- **Re-opened** if a consumer's run comes to be dominated by its item loop, or a corpus file shows the term.
+- **Also read**: the tree reader costs 3.94 % to 9.84 % more instructions than the stage reader on the four large units of the table, on the released parser.
+- **Still owed in this lane**: one item, the cursor a failed rule method leaves behind. Then the full CI mirror.
+- **Status**: one table, the task tree, the main book's parser-performance page, two pages of the svpp book and its render. No source byte.
+
 ## 2026-11-12 - PGEN-ENGINE-UNIVERSAL-SERVICES-0210 (leaf ENGINE-UNIVERSAL-SERVICES.121 L5 — one figure aligned in two summary lines; documents only)
 
 - **What**: the previous entry and the index quoted the earlier reading as +26.1 %, its first round; the leaf quotes the lowest of its three rounds, +25.9 %, as it does for the new reading. Both lines now say +25.9 %, and no longer name which change moved it. The commit message of the previous commit keeps the first-round figure.

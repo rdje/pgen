@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-bba4d11d.js";
+            window.path_to_searchindex_js = "searchindex-b0c2cec8.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -334,7 +334,7 @@ frames the sampler counted above were those rules. Measured in one binary, on th
 item does 26.1 % more work than the entry rule called once on a 42,192-line file with no directive, 20.1 % more on
 the UVM library’s sources and 6.5 % more on its macro headers (work is counted in <em>instructions retired</em>: the machine
 instructions the process executed, which repeat to within 0.3 % on a busy host). The numbers and the lever are in
-<code>ENGINE-UNIVERSAL-SERVICES.121</code> L5.</p>
+<code>ENGINE-UNIVERSAL-SERVICES.121</code> L5. Read again on release <code>1.0.18</code> (2026-11-12): 15.7 %, 15.1 % and 6.4 % more work, which is 0.63 % and 0.67 % of a whole preprocess-and-parse run of the first two. The engine lever that would remove it changes every emitted parser; for that gain it is not built.</p>
 <h2 id="unterminated-layout"><a class="header" href="#unterminated-layout">Unterminated layout</a></h2>
 <p>White space and comments after the last item of a file, with no newline (<code>pp_unterminated_layout</code>, release <code>1.0.11</code>). They read as a final <code>blank_line</code> whose <code>text</code> holds them: <code>x</code> then a newline then <code>/* tail */</code> is two items. Through <code>1.0.10</code> the engine’s end-of-input skipper took these bytes before its full-consumption check, so they parsed as part of a file and refused as an item. The grammar’s <code>@whitespace_sensitive: { regex_tokens: true, trailing: true }</code> turns that skipper off, so what a file accepts is what its items tile.</p>
 <h2 id="round-trip-tree-to-text"><a class="header" href="#round-trip-tree-to-text">Round trip (tree to text)</a></h2>

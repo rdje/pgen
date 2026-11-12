@@ -116,7 +116,7 @@
 >   else the host is doing; it counts work, not time). Two causes were found. A conditional's text is read again at every
 >   nesting level, and an include guard is a conditional, so every guarded header is read at least twice; the next slice
 >   reads it once. And the reader enters the grammar once per item by its slower path, which is the engine's to fix for
->   every grammar (`ENGINE-UNIVERSAL-SERVICES.121`, lever L5). No reader and no verdict moved.
+>   every grammar (`ENGINE-UNIVERSAL-SERVICES.121`, lever L5; priced on release `1.0.18` at about two thirds of a percent of a whole run, and not built, 2026-11-12). No reader and no verdict moved.
 > - 2026-10-26, `PGEN-SVPP-EXPANSION-0068`: `.5`(ad) — a usage whose actual list never closes is refused with its cause under both
 >   readers (an open string, comment or pair, the escaped identifier that holds the `)`, or the end of the input); sv2v's
 >   `` `PRINT(\\) `` now names the escaped identifier, where it ends, and the conforming `` `PRINT(\\ ) ``; no verdict moved.

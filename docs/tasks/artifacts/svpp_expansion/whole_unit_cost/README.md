@@ -37,6 +37,7 @@ bare run.
 | `whole_unit_after_slice_b.tsv` | the same five rows on a release probe built from the slice-B commit (`PGEN_ROW_PROBE`); its stage and bare rows are the control that holds the two builds equal |
 | `nesting_after_slice_b.tsv` | `nesting.sh` on that probe |
 | `whole_unit_release_1015.tsv` | the same five rows on the release probe of svpp `1.0.15` (`46e145fe2d63`), five rounds |
+| `whole_unit_release_1018.tsv` | the same five rows on the release probe of svpp `1.0.18` (`8f99c99d317f`), five rounds (`ENGINE-UNIVERSAL-SERVICES.121` L5, 2026-11-12) |
 | `whole_unit_release_1015_pinmux.tsv` | `pinmux_reg_top.sv` alone on that probe, nine rounds: its seconds were the noisiest of the five |
 | `nesting_release_1015.tsv` | `nesting.sh` on that probe |
 | `two_readings.sh` | slice B's driver: the tree's two readings of a conditional (read once / parsed whole and re-read) compared row by row, and clocked, in one release test binary of the mini tree |

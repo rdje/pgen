@@ -239,7 +239,7 @@ frames the sampler counted above were those rules. Measured in one binary, on th
 item does 26.1 % more work than the entry rule called once on a 42,192-line file with no directive, 20.1 % more on
 the UVM library's sources and 6.5 % more on its macro headers (work is counted in *instructions retired*: the machine
 instructions the process executed, which repeat to within 0.3 % on a busy host). The numbers and the lever are in
-`ENGINE-UNIVERSAL-SERVICES.121` L5.
+`ENGINE-UNIVERSAL-SERVICES.121` L5. Read again on release `1.0.18` (2026-11-12): 15.7 %, 15.1 % and 6.4 % more work, which is 0.63 % and 0.67 % of a whole preprocess-and-parse run of the first two. The engine lever that would remove it changes every emitted parser; for that gain it is not built.
 
 ## Unterminated layout
 

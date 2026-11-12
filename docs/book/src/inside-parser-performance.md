@@ -2017,6 +2017,21 @@ its method, one frame per item. A cost on a path that does not ask for the capab
 is not the lever. The form that would cost the whole-file parse nothing keeps the rule internal for its fused callers
 and gives it an entry of its own; it is not built and not measured.
 
+**Priced again on the released grammar, and not built (2026-11-12, `PGEN-ENGINE-UNIVERSAL-SERVICES-0211`).** The same clock on the grammar of
+svpp release `1.0.18`, in one release test binary, per pass in billions of instructions:
+
+| files | entry rule once | `pp_item` per item |
+|---|---|---|
+| `pinmux_reg_top.sv` | 1.294 | 1.498 (+15.7 %) |
+| the UVM library's sources | 2.738 | 3.151 (+15.1 %) |
+| the UVM macro headers | 0.460 | 0.489 (+6.4 %) |
+
+Set against a whole preprocess-and-parse run of the same text on the release probe, that surcharge is 0.63 % of the run
+for `pinmux_reg_top.sv` and 0.67 % for the UVM package (the tree reader's whole share of those runs is 8.42 % and
+7.46 %). An entry of its own for a driven rule is an emitter change for every grammar: every emitted parser moves.
+For about two thirds of a percent of a run it is not built. It is re-opened if a consumer's run comes to be dominated
+by its item loop.
+
 The same reading showed a larger term. The svpp parse of that 42,192-line file makes 6,942,888 rule entries, 165 per
 line, and 44 % of them are `inline_trivia` and `inline_trivia_run`: `pp_item` evaluates all eighteen of its
 alternatives, sixteen of them are directives, and each one reads the line's leading white space before it fails on the
