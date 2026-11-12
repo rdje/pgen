@@ -1,9 +1,14 @@
 # CHANGES.md
 
+## 2026-11-12 - PGEN-ENGINE-UNIVERSAL-SERVICES-0210 (leaf ENGINE-UNIVERSAL-SERVICES.121 L5 — one figure aligned in two summary lines; documents only)
+
+- **What**: the previous entry and the index quoted the earlier reading as +26.1 %, its first round; the leaf quotes the lowest of its three rounds, +25.9 %, as it does for the new reading. Both lines now say +25.9 %, and no longer name which change moved it. The commit message of the previous commit keeps the first-round figure.
+- **Status**: two lines. No measurement moved, no source byte.
+
 ## 2026-11-12 - PGEN-ENGINE-UNIVERSAL-SERVICES-0209 (leaf ENGINE-UNIVERSAL-SERVICES.121 L5, a reading — the entry twin priced again on the released preprocessor grammar; documents only)
 
 - **The question, owed since the last speed slice**: the tree reader asks the preprocessor parser for one item at a time. What does that cost over reading the whole file in one entry, on the grammar now released?
-- **Read**: +15.73 % instructions on a large file with no directives, +6.43 % on the UVM macro headers, +15.05 % on the UVM sources. It was +26.1 % on the first before the last two speed changes.
+- **Read**: +15.73 % instructions on a large file with no directives, +6.43 % on the UVM macro headers, +15.05 % on the UVM sources. It was +25.9 % on the first in the reading of 2026-11-10, before release `1.0.15`.
 - **What it means**: an engine feature that removes the surcharge (a fused entry for a rule driven one item at a time) took most of it away in an earlier trial; that trial is not re-run on this grammar. Whether it is worth an emitter change for every grammar depends on its share of a whole run, which is not yet read on this grammar either. Not decided.
 - **A build note**: the small side tree's fixed memory budget (6,144 MB) is below what this build needs (7,635 MB at its peak); it ran under the standard guard instead.
 - **Status**: three small tables, the task trees. No source byte.
