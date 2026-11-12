@@ -14,7 +14,7 @@
 # derived durations block equals the tracked table.
 #
 # CONTRACT (DOCTRINE_ENFORCEMENT.md §4): exit 0 = the doctrine holds; 1 = a breach (the instrument's own output on stderr).
-# Deterministic: each self-test works on a throwaway tree under rust/target and removes it. About 8 s.
+# Deterministic: each self-test works on a throwaway tree under rust/target and removes it. About 4 s (3.5 s with seven, 2026-11-12).
 #
 # USAGE:
 #   bash scripts/check_sv_ceremony_instruments.sh              # the doctrine
@@ -70,9 +70,13 @@ run svpp_tree_switch_movers TREE-SWITCH-MOVERS-SELF-TEST 15 python3 scripts/svpp
 # Since SV-CORPUS-GRAD.13c.2v.40: the round trip decides, at every release since 1.0.17, whether the tree holds its file. It ran
 # in that release's ceremony with a self-test no gate ran.
 run svpp_round_trip SVPP-ROUND-TRIP-SELF-TEST 27 python3 docs/tasks/artifacts/sv_corpus_grad/svpp_round_trip/roundtrip.py --self-test
+# Since SV-CORPUS-GRAD.13c.2v.43: the generation stress stops a release on a refused sample or a dead branch, and what it
+# calls dead is a definition (an ordered rule's fallback is not). It had no test: its first definition stopped on one pick
+# in 48,000 samples, and a second, on counts alone, spared four branches picked up to 2,480 times.
+run closed_loop_stress CLOSED-LOOP-STRESS-SELF-TEST 21 python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/closed_loop_stress.py --self-test
 if ! out=$(python3 scripts/svpp_ceremony_durations.py --check-book 2>&1); then
   printf '%s\n' "$out" >&2
   breach=1
 fi
 [ "$breach" = 0 ] || exit 1
-echo "sv-ceremony-instruments: OK (six self-tests at or over their floors; the book's durations block equals the table)"
+echo "sv-ceremony-instruments: OK (seven self-tests at or over their floors; the book's durations block equals the table)"

@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-11-12 - PGEN-SV-CORPUS-GRAD-0507 (leaf SV-CORPUS-GRAD.13c.2v.43 DONE — the release stress's dead branch has a tested definition: an ordered rule's fallback is not one; the stress gains a self-test, run on every commit; and why the stress never picks nineteen reachable branches is diagnosed)
+
+- **A release check that could stop a release for nothing, tightened**: the generation stress stops a release when an alternative was picked and never completed. One pick in 48,000 samples met that wording at depth 40, on an alternative the generator only tries where its rule's first choice has already run out of depth. Such an alternative is now counted apart, as an untested fallback, and does not stop the run.
+- **How it is decided**: from the grammar's own declaration. Two rules of the preprocessor grammar are declared ordered; only their later alternatives can be fallbacks. Every other alternative picked and never completed is dead, as before.
+- **A first attempt, rejected**: a rule on counts alone passed its own test and the case that prompted it, and then spared four genuinely dead alternatives in a run already on disk. It is recorded with its numbers.
+- **Checked on every stored run**: the depth-40 runs no longer stop on the fallback; every alternative the old wording called dead for want of depth is still dead; the `1.0.18` release run reads the same.
+- **The stress now has a self-test** (21 arms), run on every commit with the six other release instruments. Twelve mutants of the script each turn it red; one survived at first and named a missing arm.
+- **Why the random stress never writes nineteen reachable alternatives**: all nineteen lie behind the second alternative of those two ordered rules. More samples would not reach them; the family's quality gate, which steers generation, completes them all.
+- **Status**: one instrument, one operations gate, a comment in the release script, the toolbox, the doctrine table and its book page (which named five instruments where six were registered; seven now), the svpp book's glossary and changelog sentence, the contract's sentence. No grammar byte, no engine byte, no parser byte, no release. Not done: the same question under the 2023 editions.
+
 ## 2026-11-12 - PGEN-SV-CORPUS-GRAD-0506 (leaves SV-CORPUS-GRAD.13c.2v.41 and .13c.2v.42 DONE — svpp release 1.0.18, AST-dump schema 9 unchanged: a comment that ends with a backslash ends at its terminator, and the generator's default values parse; ledger SVPP-0033 and SVPP-0034 released; the family's claimed status back to Provisional (corpus pending); ENGINE-UNIVERSAL-SERVICES.125 routed)
 
 - **A defect of the parser, closed**: under the default edition (IEEE 1800-2017) and Verilog-2005, a block comment inside a macro whose text ended with a backslash was not ended by its `*/`. A define was refused, or the text after the comment was read as comment and the macro expanded to less than was written. The standard ends a block comment at `*/`, and the parser now does. It had stood since release 1.0.12; no file of the corpus holds such a comment.

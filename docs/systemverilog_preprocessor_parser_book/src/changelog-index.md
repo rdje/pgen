@@ -31,7 +31,7 @@ Landed 2026-11-12 (leaves `SV-CORPUS-GRAD.13c.2v.41` and `.13c.2v.42`; ledger `S
 - **Why no earlier release saw either.** The release's [generation stress](glossary.md#generation-stress-depth-budget-dead-branch) ran at a depth budget where the generator started default values and never finished one with text in it. Run deeper, the parser refused 82 of 144,082 samples; and with the generator's defect fixed, the one sample still refused was the parser's own.
 - **What changed.** In the grammar: a backslash in a comment is a character, in three patterns; and a default value's text, which was one pattern, is a sequence of named pieces, so the generator knows where an identifier ends and which characters open a string or a comment.
 - **What a consumer does.** Pin `1.0.18`. If you parse under the 2005 or 2017 edition, a define holding a comment that ends `\*/` now reads its whole text. If you generate test inputs from this grammar, default values now come out parseable.
-- **What keeps it true.** Five pinned cases and a test of the tree. The stress runs at a budget of 48 at every release and stops on a refused sample or on an alternative it picked and never completed.
+- **What keeps it true.** Five pinned cases and a test of the tree. The stress runs at a budget of 48 at every release and stops on a refused sample or on a [dead branch](glossary.md#generation-stress-depth-budget-dead-branch): an alternative it picked and never completed.
 
 ### Release 1.0.17 — the tree holds every byte of the file (schema `9`)
 

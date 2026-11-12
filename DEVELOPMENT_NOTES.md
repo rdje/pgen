@@ -1,5 +1,13 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-12 — `SV-CORPUS-GRAD.13c.2v.43` (`PGEN-SV-CORPUS-GRAD-0507`): a definition is tested on every run on disk, not on the case that prompted it
+
+- **My first fix passed everything I had written for it and was wrong.** I spared a branch whose picks fit inside its siblings' failures. Eighteen arms green, eight mutants red, the depth-40 case fixed. Then I ran it over the depth scan that had been on disk since the day before, and it spared four alternatives picked up to 2,480 times. The stored runs were one command away the whole time; they go first now.
+- **Counts cannot say where a pick happened. The generator's source can.** The record holds picks and completions per alternative, not places. I tried to infer places from sibling counts and built on a premise (every alternative is tried where a group fails) that the generator's own pruning at the last depth level makes false. The attempt order was twenty lines of source away, and it gave an exact rule for ordered rules and no rule at all for the others, which is the truth.
+- **The same reading answered a question I had left open.** "Why generation never picks the malformed-directive item" had stood undiagnosed for two commits. The rule is declared ordered. Reading how a thing is chosen before measuring how often it is chosen would have answered it the first day.
+- **A surviving mutant is a missing arm.** Eleven of twelve mutants went red; the twelfth showed that no arm held a never-picked first alternative beside a real fallback.
+- **I had registered a sixth instrument and left three descriptions saying five.** Found only because this slice added a seventh. A count in prose beside a list in code is two copies.
+
 ## 2026-11-12 — `SV-CORPUS-GRAD.13c.2v.41`, `.13c.2v.42`, svpp release `1.0.18` (`PGEN-SV-CORPUS-GRAD-0506`): a refused generated sample is a question, not a verdict on the generator
 
 - **I had filed the stress's refusals under "generation", and the third form was the parser's.** Eighty-two refused samples were the generator's fault, then seven more. The last one, 1 in 48,001, looked like more of the same. Read against the standard it was a comment the parser ended in the wrong place, in every release since `1.0.12`. Each refused sample gets read against the standard before it gets a class.
