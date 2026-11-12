@@ -882,6 +882,140 @@ sooner than it should. That footprint is tracked as `ENGINE-UNIVERSAL-SERVICES.6
 ceiling now removed (`.65`, above) it is — together with the quadratic depth cost (`.68`) — what
 actually bounds ingestion today.
 
+## Driving A Generated Parser Rule By Rule
+
+A consumer does not have to parse a whole text through the grammar's entry rule. Every rule of a grammar is a public
+method of its generated parser, `parse_<rule>()`, and a consumer may call these one at a time on one parser. PGEN's own
+SystemVerilog preprocessing service does: it reads a file one preprocessor item at a time, so that each item keeps its
+own position in the text.
+
+Four terms, as this section uses them:
+
+| term | what it is |
+|---|---|
+| **rule method** | `parse_<rule>()`: the generated method that reads one rule of the grammar from the parser's cursor |
+| **cursor** | the byte the next rule method reads from; `parser.position()` returns it |
+| **driven entry** | a rule method called by the consumer itself, not by another rule of the grammar |
+| **residue** | what a rule method that failed leaves changed in the parser |
+
+### A rule method that fails does not put the parser back
+
+Inside a grammar this is never seen. When a rule tries an alternative, an optional piece or one more repetition, the
+generated code runs the attempt under an internal helper, `try_parse`, and if the attempt fails the helper puts the
+parser back: the cursor, the semantic store, the coverage record. So a failed rule is undone by whoever called it.
+
+A driven entry has no caller inside the grammar. If it fails, the parser stays wherever the attempt stopped. Measured
+on three small grammars, each under three set-ups of the parser (as built, after `enter_bare_parse()`, with coverage
+on); the readings agree across the set-ups, and the last column needs coverage on:
+
+| grammar | the driven entry, and its input | cursor after the failure | facts left in the semantic store | rules the coverage then counts |
+|---|---|---|---|---|
+| a regex-shaped one: `group := "(" /[a-z]+/ ")"` | `parse_group()` on `(ab` | 3 | 0 | `group` |
+| a VHDL-shaped one: `entity := "entity" name "is" "end" ";"` | `parse_entity()` on `entity a is ;` | 12 | 0 | `entity`, `name` |
+| one whose `decl` rule emits a fact: `pair := decl "!"` | `parse_pair()` on `decl a;?` | 7 | 1 | `decl`, `pair`, `word` |
+
+The cursor started at 0 in every row. In all nine readings the next rule method called on that parser then failed,
+where on a fresh parser it matches at byte 0. The third row is the one that matters most to a language with
+declarations: the name `a` stays declared in the store although the rule that declared it failed.
+
+### `speculate`: the same rollback, for the consumer
+
+Every generated parser offers the rollback to its outside caller:
+
+```rust
+pub fn position(&self) -> usize
+pub fn speculate<F, T>(&mut self, f: F) -> ParseResult<T>
+where
+    F: FnOnce(&mut Self) -> ParseResult<T>
+```
+
+`speculate` runs `f` under the same `try_parse` an alternative runs under.
+
+- If `f` returns `Ok`, the parser stands where `f` left it and the value is returned.
+- If `f` returns `Err`, the parser stands exactly where it stood before `f` (cursor, semantic store, coverage record),
+  and the error returned is `f`'s own.
+
+Example, on the SystemVerilog preprocessor grammar. `conditional_tail` is an end-of-line comment after a directive;
+three spaces and a newline are not one, but the rule reads the spaces before it finds that out.
+
+```rust
+let text = "   \nx\n";
+let arena = NodeArena::new();
+let mut parser = SystemverilogPreprocessorParser::new(text, &arena, runtime_logger_box("example"));
+parser.set_grammar_profile(Some("sv_2017"));
+
+// Called directly: the failure leaves the cursor at byte 3, and `newline` then reads bytes 3..4.
+assert!(parser.parse_conditional_tail().is_err());
+assert_eq!(parser.position(), 3);
+```
+
+```rust
+// On a second, fresh parser, through `speculate`: the cursor is back at 0, and `newline` reads the whole line.
+assert!(parser.speculate(|p| p.parse_conditional_tail()).is_err());
+assert_eq!(parser.position(), 0);
+let newline = parser.speculate(|p| p.parse_newline())?;
+assert_eq!((newline.span.start, newline.span.end), (0, 4));
+assert_eq!(parser.position(), 4);
+```
+
+Both halves are a test of the SystemVerilog family, `a_failed_rule_method_and_the_speculative_entry`, which runs them
+on the protocol graph and under the fused twin.
+
+What `speculate` does **not** undo is what a failed alternative inside a grammar does not undo either:
+
+- `furthest_position()`: the deepest byte any attempt reached. It only grows, by design, so that a refusal can name
+  where the text went wrong.
+- the per-rule call counters, which count attempts.
+- the memo (the parser's table of results already computed at a position), which `try_parse` keeps for every failed
+  attempt inside a grammar too.
+
+### Why the rule methods themselves were not changed
+
+A rule method could restore the parser itself when it fails. That was priced and refused:
+
+- restoring the cursor alone would leave the fact and the coverage entries of the table above;
+- restoring everything needs a snapshot of the semantic store at every rule entry, on every parse of every grammar,
+  to serve a caller that the callers inside the grammar already are. A cost on a path that does not ask for a
+  capability is not accepted in this engine.
+
+`speculate` adds two methods to every generated parser and changes no existing one. That is checked, not assumed: the
+old and new text of all eleven generated artifacts are compared line by line (see *Inside the Parser* for the
+counts).
+
+Other parser tools with a moving cursor also hand the rewind to the caller. In winnow (Rust) the input stream offers
+`checkpoint` and `reset`, and the combinators `alt`, `opt` and `peek` call them around the parser they wrap. ANTLR 4
+offers `mark`, `seek` and `release` on its input stream. pest's `sequence` restores the position when its closure
+fails. PGEN takes the closure form: there is no checkpoint value to reset out of order or to forget.
+
+### When to use it
+
+Use `speculate` when the consumer cannot know in advance whether a rule matches and must go on if it does not: an
+optional piece, a choice between two rules. Where the consumer can tell from the text which rule comes next, calling
+that one rule directly is also correct, and that is what the SystemVerilog preprocessing service does today.
+
+### One parser, one whole parse
+
+A *whole parse* is a call of `parse()`, `parse_from(entry)`, `parse_full()` or `parse_full_from(entry)`: the parser
+reads its text from the grammar's entry rule (or a named one). A parser runs **one** whole parse. A second one on the
+same parser is refused by name:
+
+```text
+a second whole parse on one parser is refused, build a new parser to parse again: the cursor of the first parse stands at position 2
+```
+
+Why it is refused and not run again. Before a whole parse the parser resets its event records and its semantic store,
+but not its cursor, its memo or `furthest_position`. So a second whole parse used to enter the entry rule at the byte
+the first one stopped at. Measured on a two-rule grammar and the text `ab`: the first `parse_full()` returned the node
+for bytes 0..2, and the second returned `Backtrack at position 2`, a refusal of a text the same parser had just
+accepted, with a message that named nothing. No caller in this repository did that (64 places build a parser; none
+runs a second whole parse on it), so it was a trap for a consumer, not a wrong result anywhere in PGEN.
+
+The refusal comes before anything is reset, so after it the parser still holds what the first parse left: the same
+cursor, the same facts, the same coverage. Rule methods called directly are not whole parses and are not counted.
+Making a second whole parse work would mean resetting every structure a parse writes, the fused twin's tables among
+them; it is not built, and it is re-opened when a consumer needs to parse twice on one parser
+(`ENGINE-UNIVERSAL-SERVICES.126`).
+
 ## Linter-Oriented Downstream Surfaces
 
 One downstream direction now tracked explicitly is linter enablement. The idea is not that PGEN should become a linter by itself. The idea is that PGEN should be able to hand downstream tools a stronger front-end product than "just a parse tree."

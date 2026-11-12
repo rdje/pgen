@@ -1,5 +1,20 @@
 # CHANGES.md
 
+## 2026-11-12 - PGEN-ENGINE-UNIVERSAL-SERVICES-0213 (leaves ENGINE-UNIVERSAL-SERVICES.121 and .126 DONE — every generated parser offers `speculate` and `position`, and a second whole parse on one parser is refused by name; one emission change for every grammar, re-derived through the release chain; no grammar byte, no release)
+
+- **The problem**: a consumer may call one rule of a generated parser at a time (the SystemVerilog preprocessing service reads a file that way). When such a call failed, the parser stayed wherever the attempt had stopped, and the next call read from the wrong place.
+- **Measured, and it is more than the position**: on three small test grammars a failed call left the reading position 3, 12 and 7 bytes into the text. On the grammar that records declarations it also left a declaration made by the rule that failed. With coverage counting on, the failed rules were counted as exercised.
+- **Why it never shows inside a grammar**: there, whoever tries a rule puts the parser back when the rule fails. A call from outside has nobody doing that.
+- **What was built**: `speculate` runs a rule and, if it fails, puts the parser back exactly as it was; `position` says where the parser stands. It calls the engine's existing rollback, so nothing was written twice.
+- **The other remedy, refused**: making every rule put the parser back itself would add work at every rule of every parse, for a caller the grammar already has.
+- **Found on the way, and fixed in the same commit (leaf `.126`)**: parsing a second time with the same parser object started where the first parse stopped, and refused a text the first had accepted, with a message that named nothing. No code in PGEN did that (64 places build a parser, none parses twice on it; the whole test suite agrees). A second whole parse is now refused by name. Making it work instead is not built: nothing needs it, and a missed reset would answer wrongly without saying so.
+- **Also corrected**: a trace line said a failed rule had "backtracked" to a position; the rule backtracks nothing, and the line now says where the cursor was left.
+- **What it costs a normal parse: nothing, and that is checked**: each of the eleven generated parsers equals its previous text once the declared additions are removed and the reworded trace line put back, byte for byte.
+- **Re-derived on the new parsers** (4 h 46 min from the first step to the last, the planned stop inside it): the corpus trees are identical to the previous release probe's under three profiles (`ast_moved=0 verdict_moved=0`), every lane and table reads `IDENTICAL`, the parse-cost entry counts are the same bytes, the whole library suite reads `test result: ok. 1470 passed; 0 failed; 31 ignored`.
+- **New instruments**: the parse harness drives a parser call by call on any grammar and reports what each call left (`compile_and_drive`; the `DRIVEN-ENTRY:` and `PARSER-REUSE:` lines; `TOOLBOX.md` §1.4b). `emission_delta.py` proves what a generator change did to every generated parser.
+- **Still open**: the preprocessing service still tells its optional pieces from the text ahead; reading them through `speculate` is recorded in its leaf, to be measured first. The full CI mirror is next.
+- **Status**: the generator, the parse harness and its new suite, one family test, two comments; the main book (four pages), the svpp book's glossary and render, the toolbox, two knowledge cards, the task trees; the reproducibility and parse-cost baselines and the lane reports the chain re-published. Family statuses unchanged.
+
 ## 2026-11-12 - PGEN-ENGINE-UNIVERSAL-SERVICES-0212 (the resume pointer's next action corrected; documents only)
 
 - **What**: `MEMORY.md` still listed as owed two questions the previous commit decided (the entry twin, the default value's pieces read as one pattern). It now names the one item left in the speed lane, the cursor a failed rule method leaves behind, then the full CI mirror.

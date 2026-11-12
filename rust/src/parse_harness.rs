@@ -33,6 +33,15 @@
 //!
 //! [`ParseNode`]: crate::ast_pipeline::ParseNode
 //!
+//! # A consumer that drives rule methods ([`compile_and_drive`], `ENGINE-UNIVERSAL-SERVICES.121` L5)
+//!
+//! [`compile_and_parse`] runs one parse from an entry rule. [`compile_and_drive`] runs a
+//! [`DriveScript`] instead: calls made in order on ONE parser — a rule method directly or through the
+//! parser's `speculate`, or a whole parse — and after each call what the parser holds: its cursor, the
+//! semantic facts in its store, the rules its coverage counts. It is how a failed rule method's
+//! residue, and a second whole parse on one parser, are measured on a grammar that is not a shipped
+//! family's.
+//!
 //! # Cost & reuse
 //!
 //! The dominant cost is the throwaway crate's **first** `cargo build`, which compiles the `pgen` lib as
@@ -119,6 +128,82 @@ impl Default for CompileAndParseOptions {
             read_refusal: false,
         }
     }
+}
+
+/// How one [`DrivenEntry`] calls the generated parser.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DrivenCall {
+    /// `parse_<rule>()`: the rule's method, called directly.
+    Direct,
+    /// `speculate(|parser| parser.parse_<rule>())`: the rule's method under the parser's rollback.
+    Speculative,
+    /// `parse_full()`: a whole parse from the grammar's entry rule (`ENGINE-UNIVERSAL-SERVICES.126`).
+    WholeParse,
+    /// `parse_full_from("<rule>")`: a whole parse from the named rule as its entry.
+    WholeParseFrom,
+}
+
+/// One call of a [`DriveScript`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrivenEntry {
+    /// The grammar rule the call names; empty for [`DrivenCall::WholeParse`].
+    pub rule: String,
+    /// The call.
+    pub call: DrivenCall,
+}
+
+impl DrivenEntry {
+    /// `parse_<rule>()`, called directly.
+    pub fn direct(rule: &str) -> Self {
+        Self { rule: rule.to_string(), call: DrivenCall::Direct }
+    }
+
+    /// `speculate(|parser| parser.parse_<rule>())`.
+    pub fn speculative(rule: &str) -> Self {
+        Self { rule: rule.to_string(), call: DrivenCall::Speculative }
+    }
+
+    /// `parse_full()`.
+    pub fn whole_parse() -> Self {
+        Self { rule: String::new(), call: DrivenCall::WholeParse }
+    }
+
+    /// `parse_full_from("<rule>")`.
+    pub fn whole_parse_from(rule: &str) -> Self {
+        Self { rule: rule.to_string(), call: DrivenCall::WholeParseFrom }
+    }
+}
+
+/// What a consumer does to one parser, call by call ([`compile_and_drive`]).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct DriveScript {
+    /// The calls, in order, on one parser over the whole input.
+    pub entries: Vec<DrivenEntry>,
+    /// Call `enable_coverage()` first. An instrument is then on, so the rule methods run the protocol
+    /// graph whatever [`bare`](Self::bare) asks.
+    pub coverage: bool,
+    /// Call `enter_bare_parse()` first: the rule methods run the fused twin where the parser has one.
+    pub bare: bool,
+}
+
+/// What one [`DrivenEntry`] left behind, read off the parser right after the call. For a whole parse
+/// that matched, `span` is the entry node's.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+pub struct DrivenEntryOutcome {
+    /// The matched node's span; `None` when the rule method failed.
+    pub span: Option<(usize, usize)>,
+    /// The failure's message; `None` when the rule method matched.
+    pub error: Option<String>,
+    /// The parser's cursor before the call.
+    pub cursor_before: usize,
+    /// The parser's cursor after it.
+    pub cursor_after: usize,
+    /// The facts in the parser's semantic store after the call.
+    pub facts: usize,
+    /// The rules the parser's coverage counts after the call, sorted (empty with coverage off).
+    pub covered: Vec<String>,
+    /// `furthest_position` after the call.
+    pub furthest_position: usize,
 }
 
 /// A structured failure of the compile-and-run plumbing. Every variant carries enough context to act on
@@ -248,7 +333,51 @@ pub fn compile_and_parse(
         opts.entry_rule,
         input.len()
     );
+    compile_and_run(grammar_ebnf, input, opts, &ProbeProgram::Parse, parse_probe_stdout)
+}
 
+/// Drive `script` on the REAL generated parser for `grammar_ebnf` over `input`: one parser, the
+/// script's calls in order, and after each call what the parser holds.
+///
+/// The plumbing, the options and the errors are [`compile_and_parse`]'s; `opts.entry_rule` and
+/// `opts.read_refusal` are not read. A call that fails is not an error: its [`DrivenEntryOutcome`]
+/// carries the failure and the state the parser was left in, which is what this entry point exists to
+/// read. A rule the grammar does not have is a [`HarnessError::Compile`].
+///
+/// # Errors
+/// [`HarnessError`], for the plumbing failures [`compile_and_parse`] reports.
+pub fn compile_and_drive(
+    grammar_ebnf: &Path,
+    input: &str,
+    script: &DriveScript,
+    opts: &CompileAndParseOptions,
+) -> Result<Vec<DrivenEntryOutcome>, HarnessError> {
+    crate::pgen_trace_low!(
+        "parse-harness: compile_and_drive grammar={} entries={} input_len={}",
+        grammar_ebnf.display(),
+        script.entries.len(),
+        input.len()
+    );
+    compile_and_run(grammar_ebnf, input, opts, &ProbeProgram::Drive(script), parse_drive_stdout)
+}
+
+/// What the throwaway crate's `main` does with the generated parser.
+enum ProbeProgram<'a> {
+    /// One parse from the entry rule ([`compile_and_parse`]).
+    Parse,
+    /// A consumer's rule-method calls on one parser ([`compile_and_drive`]).
+    Drive(&'a DriveScript),
+}
+
+/// The plumbing both entry points share: resolve the tool and the working directory, run `program`
+/// in the throwaway crate, and hand its standard output to `read`.
+fn compile_and_run<T>(
+    grammar_ebnf: &Path,
+    input: &str,
+    opts: &CompileAndParseOptions,
+    program: &ProbeProgram<'_>,
+    read: fn(&str) -> Result<T, HarnessError>,
+) -> Result<T, HarnessError> {
     if !grammar_ebnf.is_file() {
         return Err(HarnessError::GrammarNotFound(grammar_ebnf.to_path_buf()));
     }
@@ -284,7 +413,9 @@ pub fn compile_and_parse(
     };
     std::fs::create_dir_all(&workdir)?;
 
-    let result = run_in_workdir(&workdir, &grammar_ebnf, &ast_pipeline_bin, &manifest_dir, input, opts);
+    let result =
+        run_in_workdir(&workdir, &grammar_ebnf, &ast_pipeline_bin, &manifest_dir, input, opts, program)
+            .and_then(|stdout| read(&stdout));
 
     // Cleanup policy: remove a harness-owned workdir on SUCCESS unless keep_workdir; always keep it on
     // failure (for debugging) and never remove a caller-provided dir.
@@ -306,7 +437,8 @@ fn run_in_workdir(
     manifest_dir: &Path,
     input: &str,
     opts: &CompileAndParseOptions,
-) -> Result<ParseOutcome, HarnessError> {
+    program: &ProbeProgram<'_>,
+) -> Result<String, HarnessError> {
     let crate_dir = workdir.join("probe_crate");
     let src_dir = crate_dir.join("src");
     std::fs::create_dir_all(&src_dir)?;
@@ -351,10 +483,11 @@ fn run_in_workdir(
         crate_dir.join("Cargo.toml"),
         render_cargo_toml(manifest_dir),
     )?;
-    std::fs::write(
-        src_dir.join("main.rs"),
-        render_probe_main(&parser_src, &struct_name, opts.read_refusal),
-    )?;
+    let main_source = match program {
+        ProbeProgram::Parse => render_probe_main(&parser_src, &struct_name, opts.read_refusal),
+        ProbeProgram::Drive(script) => render_drive_main(&parser_src, &struct_name, script),
+    };
+    std::fs::write(src_dir.join("main.rs"), main_source)?;
 
     // ── Step 4: compile the throwaway (isolated CARGO_TARGET_DIR → no lock contention with an outer build).
     crate::pgen_trace!(TraceLevel::Medium, "parse-harness: cargo build (isolated target {})", target_dir.display());
@@ -393,8 +526,7 @@ fn run_in_workdir(
             stderr: String::from_utf8_lossy(&run_out.stderr).into_owned(),
         });
     }
-    let stdout = String::from_utf8_lossy(&run_out.stdout).into_owned();
-    parse_probe_stdout(&stdout)
+    Ok(String::from_utf8_lossy(&run_out.stdout).into_owned())
 }
 
 /// The throwaway crate + its bin are named this so the harness knows the built binary path.
@@ -529,7 +661,83 @@ fn main() {{
     )
 }
 
-fn parse_probe_stdout(stdout: &str) -> Result<ParseOutcome, HarnessError> {
+/// The throwaway `main` of [`compile_and_drive`]: the script's calls written out as the method calls
+/// they are, each followed by a reading of the parser.
+fn render_drive_main(parser_src: &Path, struct_name: &str, script: &DriveScript) -> String {
+    let mut setup = String::new();
+    if script.coverage {
+        setup.push_str("    parser.enable_coverage();\n");
+    }
+    if script.bare {
+        setup.push_str("    parser.enter_bare_parse();\n");
+    }
+    let mut calls = String::new();
+    for entry in &script.entries {
+        let rule = &entry.rule;
+        let call = match entry.call {
+            DrivenCall::Direct => format!("parser.parse_{rule}()"),
+            DrivenCall::Speculative => format!("parser.speculate(|parser| parser.parse_{rule}())"),
+            DrivenCall::WholeParse => "parser.parse_full()".to_string(),
+            DrivenCall::WholeParseFrom => format!("parser.parse_full_from({rule:?})"),
+        };
+        calls.push_str(&format!(
+            r#"    {{
+        let cursor_before = parser.position();
+        let result = {call};
+        let mut covered: Vec<String> = parser.exercised_rule_names().into_iter().collect();
+        covered.sort_unstable();
+        driven.push(serde_json::json!({{
+            "span": result.as_ref().ok().map(|node| (node.span.start as usize, node.span.end as usize)),
+            "error": result.as_ref().err().map(|err| err.to_string()),
+            "cursor_before": cursor_before,
+            "cursor_after": parser.position(),
+            "facts": parser.semantic_runtime_state().facts().len(),
+            "covered": covered,
+            "furthest_position": parser.furthest_position(),
+        }}));
+    }}
+"#
+        ));
+    }
+    format!(
+        r#"// GENERATED by pgen::parse_harness (compile_and_drive) — throwaway probe, do not edit.
+#[allow(unused_imports)]
+use pgen::ast_pipeline;
+
+#[allow(warnings)]
+mod generated {{
+    include!({parser_src:?});
+}}
+
+fn main() {{
+    let args: Vec<String> = std::env::args().collect();
+    let input_path = args
+        .get(1)
+        .expect("usage: probe <input_file> [unused] [requested_profile]");
+    let profile: Option<&str> = args.get(3).map(|s| s.as_str()).filter(|s| !s.is_empty());
+    let input = pgen::source_text::read_source_file(input_path)
+        .expect("read input file")
+        .text;
+
+    let node_arena = pgen::NodeArena::new();
+    let mut parser = generated::{struct_name}::new(&input, &node_arena, Box::new(pgen::NoOpLogger));
+    if let Some(requested) = profile {{
+        parser.set_grammar_profile(Some(requested));
+    }}
+{setup}    let mut driven: Vec<serde_json::Value> = Vec::new();
+{calls}
+    println!("{begin}");
+    println!("{{}}", serde_json::to_string(&driven).expect("serialize the driven entries"));
+    println!("{end}");
+}}
+"#,
+        begin = JSON_BEGIN,
+        end = JSON_END,
+    )
+}
+
+/// The JSON a probe printed between its two sentinel lines.
+fn sentinel_wrapped_json(stdout: &str) -> Result<serde_json::Value, HarnessError> {
     let begin = stdout.find(JSON_BEGIN).ok_or_else(|| HarnessError::OutputParse {
         detail: "missing begin sentinel".to_string(),
         stdout: stdout.to_string(),
@@ -542,12 +750,21 @@ fn parse_probe_stdout(stdout: &str) -> Result<ParseOutcome, HarnessError> {
             stdout: stdout.to_string(),
         })?;
     let json_str = stdout[after_begin..after_begin + end_rel].trim();
+    serde_json::from_str(json_str).map_err(|e| HarnessError::OutputParse {
+        detail: format!("invalid JSON: {e}"),
+        stdout: stdout.to_string(),
+    })
+}
 
-    let value: serde_json::Value =
-        serde_json::from_str(json_str).map_err(|e| HarnessError::OutputParse {
-            detail: format!("invalid JSON: {e}"),
-            stdout: stdout.to_string(),
-        })?;
+fn parse_drive_stdout(stdout: &str) -> Result<Vec<DrivenEntryOutcome>, HarnessError> {
+    serde_json::from_value(sentinel_wrapped_json(stdout)?).map_err(|err| HarnessError::OutputParse {
+        detail: format!("malformed driven entries: {err}"),
+        stdout: stdout.to_string(),
+    })
+}
+
+fn parse_probe_stdout(stdout: &str) -> Result<ParseOutcome, HarnessError> {
+    let value = sentinel_wrapped_json(stdout)?;
 
     let accepted = value.get("accepted").and_then(|v| v.as_bool()).ok_or_else(|| {
         HarnessError::OutputParse {

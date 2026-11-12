@@ -2032,6 +2032,64 @@ for `pinmux_reg_top.sv` and 0.67 % for the UVM package (the tree reader's whole 
 For about two thirds of a percent of a run it is not built. It is re-opened if a consumer's run comes to be dominated
 by its item loop.
 
+**L5's last item: a rule method that fails, and the speculative entry (2026-11-12,
+`PGEN-ENGINE-UNIVERSAL-SERVICES-0213`) — built, at no cost to a parse.** The consumer that enters a grammar item by item
+met a second thing: a rule's method that fails does not put the parser back. Inside a grammar the caller does that
+(every alternative, option and repetition runs its attempt under the internal `try_parse`), so it is never seen there.
+A consumer calling the method directly has no such caller. Read on three small grammars, a failed call left the cursor
+3, 12 and 7 bytes into the text, one semantic fact in the store, and the failed rules counted by coverage; the table
+and the terms are in *Embedding and Downstream Integration § Driving A Generated Parser Rule By Rule*.
+
+Two remedies were set side by side. Making every rule method restore itself costs a snapshot of the semantic store at
+every rule entry of every parse, for a caller the grammar's own callers already are; it was refused without being
+built. Offering the existing rollback to the outside caller costs a parse nothing: every generated parser now has
+`speculate(…)`, which runs a rule method under that same `try_parse`, and `position()`, which returns the cursor.
+
+"Costs a parse nothing" is checked, not argued. The *emission delta* rebuilds each old generated parser from the new
+one, by taking out what the change declares it added and putting one reworded trace line back, and compares the result
+with the old file byte for byte. The same commit carries a second small change, *one parser, one whole parse*
+(`ENGINE-UNIVERSAL-SERVICES.126`, described in the embedding chapter), so the declared additions are: the block of
+the two methods (47 lines), the block of the whole-parse guard (24 lines), one field, its initial value, and the
+guard's two calls at the top of `parse()` and `parse_from()`.
+
+| generated artifact | trace lines reworded | rebuilt text equals the old file |
+|---|---|---|
+| `ebnf.rs` | 145 | yes |
+| `json_parser.rs` | 10 | yes |
+| `regex_parser.rs` | 277 | yes |
+| `return_annotation_parser.rs` | 36 | yes |
+| `rtl_const_expr_parser.rs` | 49 | yes |
+| `rtl_frontend_parser.rs` | 170 | yes |
+| `scratch_parser.rs` | 3 | yes |
+| `semantic_annotation_parser.rs` | 127 | yes |
+| `systemverilog_parser.rs` | 1,754 | yes |
+| `systemverilog_preprocessor_parser.rs` | 296 | yes |
+| `vhdl_parser.rs` | 226 | yes |
+
+Each block is the same text in all eleven. So no rule body, no helper and no line of the fused twin changed in any
+parser. What a parse pays for the guard is one test and one store per whole parse, before the first rule is entered.
+The reworded line is the one a failed rule method prints when tracing is on: it said `backtracked to N`, where `N` is
+only where the failure left the cursor, and now says `cursor left at N`.
+
+An emission change owes a re-derivation here even when no parse-path line moves, because two gates name the generated
+SystemVerilog parser's digest. The chain ran once for both changes (4 h 46 min from the first step to the last, the planned stop inside it), on probes built from the new
+emission, and read what release `1.0.18` read:
+
+| reading | this emission |
+|---|---|
+| AST identity sweep, previous release probe against the rebuilt one, `sv_2017` | `AST-IDENTITY-SWEEP: profile=sv_2017 files=16336 both_accepted=10022 identical=10022 ast_moved=0 verdict_moved=0 both_nonaccepting=6314` |
+| the same, `sv_2023` | `AST-IDENTITY-SWEEP: profile=sv_2023 files=16336 both_accepted=10048 identical=10048 ast_moved=0 verdict_moved=0 both_nonaccepting=6288` |
+| the same, `verilog_2005` | `AST-IDENTITY-SWEEP: profile=verilog_2005 files=2943 both_accepted=2548 identical=2548 ast_moved=0 verdict_moved=0 both_nonaccepting=395` |
+| the raw lanes, the pipeline lanes and their tables against the previous dumps | `REKEY-MOVERS: IDENTICAL` on all three sets |
+| the pipeline lane, `sv_2017` | `PIPELINE-LANE: files=16336 pass=12706 fail=3098 pp_fail=532 timeout=0 crash=0` |
+| the parse-cost table's per-file rule-entry counts | the same bytes as the previous baseline |
+| the whole library suite | `test result: ok. 1470 passed; 0 failed; 31 ignored` |
+
+No clock was read: with no parse-path line moved and the entry counts identical, there is nothing for one to find.
+The full CI mirror stays owed (`CI-PARITY-GATE-ROT.125`). With this item L5 is closed, and with it the leaf: L0, L1,
+L2, L4 and L6 are built; L3, a driven rule's own fused entry and the default value's pieces read as one pattern are
+not built, each on its own measurement.
+
 The same reading showed a larger term. The svpp parse of that 42,192-line file makes 6,942,888 rule entries, 165 per
 line, and 44 % of them are `inline_trivia` and `inline_trivia_run`: `pp_item` evaluates all eighteen of its
 alternatives, sixteen of them are directives, and each one reads the line's leading white space before it fails on the

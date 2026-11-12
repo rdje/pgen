@@ -47,6 +47,10 @@ pub mod parse_harness_combinator_suite;
 /// tell the rules exist, and the second pass names the clause, on the generated parser and the interpreter.
 #[cfg(all(test, feature = "ebnf_dual_run"))]
 mod parse_harness_refusal_suite;
+/// `ENGINE-UNIVERSAL-SERVICES.121` L5 — what a failed rule method leaves in the parser (cursor, semantic
+/// facts, coverage), read against the speculative entry on three small grammars' generated parsers.
+#[cfg(all(test, feature = "ebnf_dual_run"))]
+mod parse_harness_driven_entry_suite;
 /// PARSE-HARNESS.6.2 — the semantic-directive orchestration isolating suite: the `.6.1` sibling for the
 /// store-gated-outcome surface (`@predicate` pre/branch/post gates, `@emit_fact` + the query vocabulary,
 /// the scope tree, C3-B rollback, `$reference` resolution, branch-start inline actions, library no-op

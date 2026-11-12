@@ -186,12 +186,15 @@ const ENDIF: &str = "`endif";
 /// The cursor of [`read_items_once`]: one parser over the whole content, and the byte the next
 /// piece starts at.
 ///
-/// A generated rule method that FAILS may leave the parser past the input it consumed before
-/// failing (measured: `conditional_tail` on `` `endif `` followed by a space leaves it past the
-/// space), and the parser offers no way to put it back. So this reader never calls a rule to find
-/// out whether it matches: it looks at the text ahead — past the grammar's inline trivia — and
+/// A generated rule method that FAILS leaves the parser past the input it consumed before failing
+/// (measured: `conditional_tail` on `` `endif `` followed by a space leaves it past the space). When
+/// this reader was written the parser offered no way to put it back, so it never calls a rule to
+/// find out whether it matches: it looks at the text ahead — past the grammar's inline trivia — and
 /// calls the one rule that text opens. The grammar still does the reading; a rule that fails where
-/// the text promised it, or a node that does not start at the cursor, abandons the reading.
+/// the text promised it, or a node that does not start at the cursor, abandons the reading. Since
+/// `ENGINE-UNIVERSAL-SERVICES.121` L5 the parser's `speculate` puts a failed rule back; reading the
+/// optional pieces through it instead of predicting them is `SVPP-EXPANSION.9.3`(d) part 3's open
+/// item, not measured.
 struct OnceReader<'input> {
     content: &'input str,
     parser: SystemverilogPreprocessorParser<'input>,

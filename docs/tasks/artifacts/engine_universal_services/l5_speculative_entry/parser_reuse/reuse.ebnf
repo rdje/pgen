@@ -1,0 +1,5 @@
+@entry: true
+pattern := item+
+item := group | literal
+group := "(" /[a-z]+/ ")"
+literal := /[a-z]/

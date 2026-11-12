@@ -16,8 +16,10 @@
 //!   single reading in every output of every unit file, or in the refusal: the `tree_readings`
 //!   column, `same` or `DIFFER`; `reread` counts the conditionals the single reading still re-read. `PGEN_SVPP_REPLAY_CLOCK=once|whole` instead runs the tree alone
 //!   under that reading and prints the summed milliseconds — one binary, two readings.
-//! - [`cursor_after_a_failed_rule_method`] prints where a generated rule method that fails leaves the
-//!   parser. The single reading of `conditions.rs` picks its rules from the text because of it.
+//! - [`a_failed_rule_method_and_the_speculative_entry`] (a test, not an instrument) holds where a
+//!   generated rule method that fails leaves the parser, and that the parser's `speculate` puts it
+//!   back. The single reading of `conditions.rs` was written before `speculate` existed and picks
+//!   its rules from the text ahead.
 //! - [`clock_entry`] reads the same files through the grammar's two entries in one binary: `file`,
 //!   the entry rule once per file, and `items`, `pp_item` driven once per item as the expander's
 //!   item loop drives it. `PGEN_SVPP_ENTRY_LIST` (one path per line), `PGEN_SVPP_ENTRY_PROFILE`
@@ -36,7 +38,7 @@ use super::super::preprocessor::{
 use super::conditions::readings;
 use super::fragments::{as_array, as_str, field, render_fragments, render_value};
 use super::tree::{Lines, join_physical_lines, parse_items, svpp_profile};
-use crate::ast_pipeline::{NodeArena, ParseContent, PgenValue, runtime_logger_box};
+use crate::ast_pipeline::{NodeArena, ParseContent, ParseNode, PgenValue, runtime_logger_box};
 use crate::generated_parsers::systemverilog_preprocessor::SystemverilogPreprocessorParser;
 use std::collections::BTreeMap;
 use std::env;
@@ -368,21 +370,46 @@ fn replay_fixtures() {
     );
 }
 
-/// What a generated rule method leaves behind when it fails, printed and not asserted: the engine's
-/// behaviour is `ENGINE-UNIVERSAL-SERVICES.121` L5's to settle. `conditional_tail := inline_trivia
-/// line_comment` on three spaces and a newline consumes the spaces and then fails; a parser put back
-/// where the rule started would read the `newline` that follows as bytes 0..4.
+/// What a generated rule method leaves behind when it fails, and what the parser's `speculate`
+/// leaves (`ENGINE-UNIVERSAL-SERVICES.121` L5), on this family's own grammar. `conditional_tail :=
+/// inline_trivia line_comment` on three spaces and a newline consumes the spaces and then fails.
+/// Called directly, it leaves the cursor at byte 3 and the `newline` read next spans 3..4. Called
+/// through `speculate`, the cursor is back at byte 0 and the `newline` spans 0..4, on the protocol
+/// graph and under the fused twin alike. The engine's own suite is
+/// `parse_harness_driven_entry_suite`, on three grammars that are not this one.
 #[test]
-#[ignore = "an instrument: prints where a failed rule method leaves the parser"]
-fn cursor_after_a_failed_rule_method() {
+fn a_failed_rule_method_and_the_speculative_entry() {
     let text = "   \nx\n";
-    let arena = NodeArena::new();
-    let mut parser = SystemverilogPreprocessorParser::new(text, &arena, runtime_logger_box("svpp.harness"));
-    parser.set_grammar_profile(Some("sv_2017"));
-    parser.enter_bare_parse();
-    let failed = parser.parse_conditional_tail().is_err();
-    let newline = parser.parse_newline().map(|node| (node.span.start, node.span.end)).map_err(|err| err.to_string());
-    println!("SVPP-FAILED-RULE-CURSOR conditional_tail_failed={} newline_after={:?} restored_would_read=Ok((0, 4))", failed, newline);
+    let span = |node: ParseNode<'_>| (node.span.start as usize, node.span.end as usize);
+    for bare in [false, true] {
+        let arena = NodeArena::new();
+        let fresh = || {
+            let mut parser = SystemverilogPreprocessorParser::new(text, &arena, runtime_logger_box("svpp.harness"));
+            parser.set_grammar_profile(Some("sv_2017"));
+            if bare {
+                parser.enter_bare_parse();
+            }
+            parser
+        };
+
+        let mut direct = fresh();
+        let direct_error = direct.parse_conditional_tail().expect_err("three spaces are no conditional tail");
+        assert_eq!(direct.position(), 3, "bare={bare}: a rule method that fails leaves the cursor where it stopped");
+        assert_eq!(direct.parse_newline().map(span), Ok((3, 4)), "bare={bare}: the next rule reads from there");
+
+        let mut speculative = fresh();
+        let error = speculative
+            .speculate(|parser| parser.parse_conditional_tail())
+            .expect_err("three spaces are no conditional tail");
+        assert_eq!(error, direct_error, "bare={bare}: the speculative entry returns the rule's own error");
+        assert_eq!(speculative.position(), 0, "bare={bare}: a failed speculative entry puts the cursor back");
+        assert_eq!(
+            speculative.speculate(|parser| parser.parse_newline()).map(span),
+            Ok((0, 4)),
+            "bare={bare}: the next rule reads the whole line"
+        );
+        assert_eq!(speculative.position(), 4, "bare={bare}: a speculative entry that matches keeps what it read");
+    }
 }
 
 /// What it costs a consumer to enter the grammar one item at a time

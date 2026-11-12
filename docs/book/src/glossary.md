@@ -120,3 +120,20 @@ The census tables in the task tree use these columns; see
 ⛔ **`RC 0` beside a recorded refusal is not a contradiction.** The columns describe the refusal
 EVENT; `RC` describes the VERDICT. A parse can contact the ceiling, have the guard refuse, backtrack,
 and still find an accepting derivation.
+
+## Driving a parser rule by rule
+
+Terms of `ENGINE-UNIVERSAL-SERVICES.121` L5. The chapter is *Embedding and Downstream Integration § Driving A
+Generated Parser Rule By Rule*.
+
+| term | what it is |
+|---|---|
+| **rule method** | `parse_<rule>()`: the public method a generated parser has for each rule of its grammar. It reads that rule from the parser's cursor and returns its node or an error |
+| **cursor** | the byte offset the next rule method reads from. `position()` returns it |
+| **driven entry** | a rule method called by a consumer directly, not by another rule of the grammar. |
+| **residue** | what a rule method that failed leaves changed in the parser: the cursor past what it read, the facts its sub-rules emitted into the semantic store, their entries on the coverage stack. Measured by the *driven-entry reading*. Inside a grammar there is none, because the caller's `try_parse` undoes it |
+| **speculative entry** | a driven entry run through `speculate(…)`: if it fails, the parser is put back as it stood before (cursor, semantic store, coverage stack), and the error returned is the rule's own. It leaves no residue |
+| **driven-entry reading** | one line of the instrument `compile_and_drive` (the `DRIVEN-ENTRY:` line): for one grammar and one set-up of the parser, what a failed direct call left and what a failed speculative call left. Units: a byte offset, a count of facts, a list of rule names |
+| **control** (of a suite) | a reading the suite takes to prove its instrument can see the thing under test. In the driven-entry suite it is the direct call's residue: a reading that showed none could not show its removal |
+| **whole parse** | a call of `parse()`, `parse_from(entry)`, `parse_full()` or `parse_full_from(entry)`: one reading of the parser's text from an entry rule. A parser runs one; a second on the same parser is refused by name (`ENGINE-UNIVERSAL-SERVICES.126`). A rule method called directly is not a whole parse |
+| **emission delta** | for one generated artifact, what a generator change did to its text: the lines and blocks that arrived, the lines that were reworded, and whether anything else moved. It answers: *did this generator change touch anything it did not mean to?* Since `-0213` it is checked by rebuilding: the old artifact must equal the new one with the declared additions taken out and the declared rewording put back, byte for byte (`emission_delta.py`) |

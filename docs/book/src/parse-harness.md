@@ -256,6 +256,61 @@ parse **rejection** is a successful `Ok(ParseOutcome { accepted: false, .. })`, 
 codegen/compile/run failure, unparseable probe output), each carrying the failing step + captured tool
 output so it is actionable.
 
+### Driving rule methods on one parser: `compile_and_drive`
+
+`compile_and_parse` runs one parse from an entry rule. A second entry point of the same harness,
+`compile_and_drive` (`ENGINE-UNIVERSAL-SERVICES.121` L5), runs a *script* instead: calls made in order on **one**
+parser, the way a consumer that enters a grammar rule by rule makes them. A call is a rule method called directly
+(`DrivenEntry::direct`), a rule method under the parser's rollback (`DrivenEntry::speculative`), or a whole parse
+(`DrivenEntry::whole_parse()` for `parse_full()`, `DrivenEntry::whole_parse_from(rule)` for `parse_full_from`). After
+each call it reads the parser and returns what the call left:
+
+```rust
+use pgen::parse_harness::{compile_and_drive, CompileAndParseOptions, DriveScript, DrivenEntry};
+
+let script = DriveScript {
+    entries: vec![
+        DrivenEntry::direct("group"),       // parser.parse_group()
+        DrivenEntry::speculative("open"),   // parser.speculate(|p| p.parse_open())
+    ],
+    coverage: false,   // true: call enable_coverage() first
+    bare: false,       // true: call enter_bare_parse() first (the fused twin, where the parser has one)
+};
+let outcomes = compile_and_drive(grammar_path, "(ab", &script, &CompileAndParseOptions::default())?;
+```
+
+Each `DrivenEntryOutcome` holds, for one call:
+
+| field | what it is |
+|---|---|
+| `span` | the matched node's bytes, or `None` when the rule method failed |
+| `error` | the failure's message, or `None` |
+| `cursor_before`, `cursor_after` | the parser's cursor (`position()`) around the call |
+| `facts` | how many facts the parser's semantic store holds after the call |
+| `covered` | the rules the parser's coverage counts after the call, sorted (empty with coverage off) |
+| `furthest_position` | the deepest byte any attempt has reached so far |
+
+A rule method that fails is not a harness error: its outcome is what the entry point exists to read. This is the
+instrument behind the residue table in *Embedding and Downstream Integration § Driving A Generated Parser Rule By
+Rule*.
+
+The suite built on it, `parse_harness_driven_entry_suite`, drives three small grammars (one shaped after a regex
+group, one after a VHDL entity header, one whose declaration emits a semantic fact) three ways each, under three
+set-ups of the parser. For every reading it prints one line:
+
+```text
+DRIVEN-ENTRY: driven_fact_then_failure [coverage] direct failure left cursor=7 facts=1 covered=["decl", "pair", "word"], the next rule read None; speculative failure left cursor=0 facts=0 covered=[], the next rule read Some((0, 7))
+```
+
+The first half of the line is the suite's *control*: it shows that the instrument sees a residue where there is one.
+A reading that could not show a residue could not show its removal either. The second half is the property under
+test.
+
+The suite's second test holds *one parser, one whole parse* (`ENGINE-UNIVERSAL-SERVICES.126`) on the same grammars:
+two whole parses in a row on one parser, in the three orders of `parse_full` and `parse_full_from`, on a text the
+grammar accepts and on one it refuses. It prints one `PARSER-REUSE:` line per pair and fails unless the second parse
+is refused by name and leaves the cursor, the facts, the coverage and `furthest_position` as the first left them.
+
 ### How it works (the plumbing)
 
 The harness adds nothing to the trusted surface beyond this five-step plumbing:

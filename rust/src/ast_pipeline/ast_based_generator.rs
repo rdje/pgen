@@ -1347,6 +1347,9 @@ impl AstBasedGenerator {
                 // expanded by the fold.
                 coverage_deltas: Vec<Vec<u32>>,
                 coverage_enabled: bool,
+                // `ENGINE-UNIVERSAL-SERVICES.126` — set by the first whole parse (`parse`,
+                // `parse_from` and what calls them); a second one is refused by name.
+                whole_parse_entered: bool,
                 #cascade_struct_fields
                 #refusal_struct_fields
             }
@@ -2071,6 +2074,7 @@ impl AstBasedGenerator {
                     coverage_stack: Vec::new(),
                     coverage_deltas: Vec::new(),
                     coverage_enabled: false,
+                    whole_parse_entered: false,
                     #cascade_field_init
                 }
             }
@@ -2768,6 +2772,31 @@ impl AstBasedGenerator {
                 );
             }
 
+            /// `ENGINE-UNIVERSAL-SERVICES.126` — ONE PARSER, ONE WHOLE PARSE.
+            ///
+            /// A whole parse (`parse`, `parse_from`, and `parse_full`, `parse_full_from`,
+            /// `read_refusal` through them) starts from the parser as `new` built it. The reset it
+            /// runs first, `prepare_parse_state`, clears the event records and the semantic store,
+            /// and nothing resets the cursor, the memo tables or `furthest_position`. So a second
+            /// whole parse on the same parser entered the entry rule at the byte the first one
+            /// stopped at, and refused a text the first had accepted with a message that named
+            /// nothing (measured: `Ok((0, 2))`, then `Backtrack at position 2`).
+            ///
+            /// The second whole parse is refused here, by name, before anything is reset, so the
+            /// parser still holds what the first parse left. The engine's own callers build one
+            /// parser per parse, and `read_refusal` takes its parser by value for the same reason.
+            /// Rule methods called directly do not pass here and are not counted.
+            fn enter_whole_parse(&mut self) -> ParseResult<()> {
+                if self.whole_parse_entered {
+                    return Err(ParseError::InvalidSyntax {
+                        message: "a second whole parse on one parser is refused, build a new parser to parse again: the cursor of the first parse stands",
+                        position: self.position,
+                    });
+                }
+                self.whole_parse_entered = true;
+                Ok(())
+            }
+
             pub fn parse(&mut self) -> ParseResult<ParseNode<'input>> {
                 // RGX-0078.5.j.4 `-0212`: the slimmed carrier stores u32 span
                 // offsets; refuse over-length inputs up front (one branch per
@@ -2781,6 +2810,7 @@ impl AstBasedGenerator {
                         position: 0,
                     });
                 }
+                self.enter_whole_parse()?;
                 self.prepare_parse_state();
                 #bare_parse_compute
                 let parse_outcome = self.#parse_method();
@@ -2810,6 +2840,7 @@ impl AstBasedGenerator {
                         position: 0,
                     });
                 }
+                self.enter_whole_parse()?;
                 self.prepare_parse_state();
                 #bare_parse_clear
                 let parse_outcome = match entry {
@@ -2832,6 +2863,48 @@ impl AstBasedGenerator {
             /// as before. `furthest_position` parity between the two graphs is exact by construction.
             pub fn enter_bare_parse(&mut self) -> bool {
                 #enter_bare_parse_body
+            }
+
+            /// `ENGINE-UNIVERSAL-SERVICES.121` L5 — the byte the next rule method reads from. A
+            /// consumer that drives rule methods one at a time reads its place here instead of
+            /// inferring it from the span of the last node it was given.
+            pub fn position(&self) -> usize {
+                self.position
+            }
+
+            /// `ENGINE-UNIVERSAL-SERVICES.121` L5 — ONE SPECULATIVE ENTRY, for a consumer that drives
+            /// rule methods directly and goes on after one of them fails.
+            ///
+            /// A rule method that fails does not put the parser back. Inside a grammar that is never
+            /// seen: every alternative, option, repetition and lookahead runs its attempt under
+            /// `try_parse`, which restores the cursor, the recursion guard's stacks, the coverage
+            /// stack and the semantic runtime state when the attempt fails. A rule method called from
+            /// outside has no such caller. Its failure leaves the cursor past what it read, the facts
+            /// its sub-rules emitted in the semantic store, and their entries on the coverage stack
+            /// (`parse_harness_driven_entry_suite` holds all three on three grammars).
+            ///
+            /// `speculate` is that caller. `f` runs under the same `try_parse` an alternative runs
+            /// under: on `Ok` the parser stands where `f` left it, on `Err` it stands where it stood
+            /// before `f`, and the error is `f`'s own. What a failed alternative leaves behind, a
+            /// failed speculative entry leaves too: `furthest_position` (monotone by design), the
+            /// per-rule call counters, and the memo.
+            ///
+            /// The rule methods themselves are not changed: restoring in each of them would repeat,
+            /// on every failed rule call of every parse, what `try_parse` already does for the callers
+            /// inside the grammar.
+            pub fn speculate<F, T>(&mut self, f: F) -> ParseResult<T>
+            where
+                F: FnOnce(&mut Self) -> ParseResult<T>,
+            {
+                let mut failure: Option<ParseError> = None;
+                let value = self.try_parse(|parser| {
+                    f(parser).inspect_err(|error| failure = Some(error.clone()))
+                });
+                match value {
+                    Some(value) => Ok(value),
+                    // `try_parse` returns `None` only for an `Err` of `f`, which set `failure`.
+                    None => Err(failure.unwrap_or(ParseError::Backtrack { position: self.position })),
+                }
             }
 
             /// FINAL-PHASE-PREDICATE.2: discharge whole-input `phase: final`
@@ -4788,7 +4861,7 @@ impl AstBasedGenerator {
                     Err(e) => {
                         #negative_case_record
                         if self.trace_enabled() {
-                            self.logger.log_error(#file_label, self.position as u32, &format!("❌ Exiting rule '{}' with error: {:?} - backtracked to {}", #rule_name, e, self.position));
+                            self.logger.log_error(#file_label, self.position as u32, &format!("❌ Exiting rule '{}' with error: {:?} - cursor left at {}", #rule_name, e, self.position));
                         }
                     }
                 }
@@ -7814,7 +7887,7 @@ impl AstBasedGenerator {
                                 );
                             }
                             if self.trace_enabled() {
-                                self.logger.log_error(#file_label, self.position as u32, &format!("❌ Exiting rule '{}' with error: {:?} - backtracked to {}", rule_name, e, self.position));
+                                self.logger.log_error(#file_label, self.position as u32, &format!("❌ Exiting rule '{}' with error: {:?} - cursor left at {}", rule_name, e, self.position));
                             }
                         }
                     }

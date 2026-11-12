@@ -241,6 +241,18 @@ the UVM library's sources and 6.5 % more on its macro headers (work is counted i
 instructions the process executed, which repeat to within 0.3 % on a busy host). The numbers and the lever are in
 `ENGINE-UNIVERSAL-SERVICES.121` L5. Read again on release `1.0.18` (2026-11-12): 15.7 %, 15.1 % and 6.4 % more work, which is 0.63 % and 0.67 % of a whole preprocess-and-parse run of the first two. The engine lever that would remove it changes every emitted parser; for that gain it is not built.
 
+**A rule method that fails, and `speculate` (2026-11-12, `PGEN-ENGINE-UNIVERSAL-SERVICES-0213`).** A *rule method* is
+the parser's public method for one rule of the grammar, `parse_<rule>()`. When one is called directly and fails, the
+parser is not put back: `parse_conditional_tail()` on three spaces and a newline reads the spaces, fails, and leaves
+the *cursor* (the byte the next rule method reads from) at byte 3, so a `newline` read next covers bytes 3..4 and not
+the whole line 0..4. Inside the grammar this never shows, because a rule that tries a piece puts the parser back
+itself when the piece fails. Since this date every generated parser also offers that to its caller:
+`parser.speculate(|p| p.parse_conditional_tail())` returns the same error and leaves the cursor at byte 0, and
+`parser.position()` returns the cursor. Both readings are a test of this family
+(`a_failed_rule_method_and_the_speculative_entry`), on the protocol form and under the fused twin. The expander does
+not call `speculate` today: it looks at the text ahead and calls the one rule that text opens. The engine's chapter is
+*Embedding and Downstream Integration § Driving A Generated Parser Rule By Rule* in the main book.
+
 ## Unterminated layout
 
 White space and comments after the last item of a file, with no newline (`pp_unterminated_layout`, release `1.0.11`). They read as a final `blank_line` whose `text` holds them: `x` then a newline then `/* tail */` is two items. Through `1.0.10` the engine's end-of-input skipper took these bytes before its full-consumption check, so they parsed as part of a file and refused as an item. The grammar's `@whitespace_sensitive: { regex_tokens: true, trailing: true }` turns that skipper off, so what a file accepts is what its items tile.

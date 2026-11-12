@@ -1,0 +1,27 @@
+ebnf.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=145 (the old wording in BEFORE: 145) rebuilt_equals_before=yes
+json_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=10 (the old wording in BEFORE: 10) rebuilt_equals_before=yes
+regex_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=277 (the old wording in BEFORE: 277) rebuilt_equals_before=yes
+return_annotation_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=36 (the old wording in BEFORE: 36) rebuilt_equals_before=yes
+rtl_const_expr_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=49 (the old wording in BEFORE: 49) rebuilt_equals_before=yes
+rtl_frontend_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=170 (the old wording in BEFORE: 170) rebuilt_equals_before=yes
+scratch_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=3 (the old wording in BEFORE: 3) rebuilt_equals_before=yes
+semantic_annotation_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=127 (the old wording in BEFORE: 127) rebuilt_equals_before=yes
+systemverilog_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=1754 (the old wording in BEFORE: 1754) rebuilt_equals_before=yes
+systemverilog_preprocessor_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=296 (the old wording in BEFORE: 296) rebuilt_equals_before=yes
+vhdl_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=226 (the old wording in BEFORE: 226) rebuilt_equals_before=yes
+block position+speculate: 1 distinct hash(es) over 11 artifacts
+block enter_whole_parse: 1 distinct hash(es) over 11 artifacts
+EMISSION-DELTA: OK — every artifact is its BEFORE text plus the declared blocks and lines, with one trace wording changed; nothing else moved
+
+# RED control of emission_delta.py, the final script on the final emission (2026-11-12): ONE BYTE changed inside the rule method parse_value (line 1749) of a copy of generated/json_parser.rs
+json_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=10 (the old wording in BEFORE: 10) rebuilt_equals_before=NO
+block position+speculate: 1 distinct hash(es) over 1 artifacts
+block enter_whole_parse: 1 distinct hash(es) over 1 artifacts
+EMISSION-DELTA: RED
+exit=1
+# GREEN twin: the same pair without the changed byte
+json_parser.rs position+speculate=47 lines 1b252c7427b4 enter_whole_parse=24 lines 03cf37d6c02b single_lines=1+1+2 reworded_lines=10 (the old wording in BEFORE: 10) rebuilt_equals_before=yes
+block position+speculate: 1 distinct hash(es) over 1 artifacts
+block enter_whole_parse: 1 distinct hash(es) over 1 artifacts
+EMISSION-DELTA: OK — every artifact is its BEFORE text plus the declared blocks and lines, with one trace wording changed; nothing else moved
+exit=0

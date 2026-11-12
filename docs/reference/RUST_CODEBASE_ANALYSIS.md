@@ -1059,6 +1059,16 @@ Role:
   - negative-case telemetry
   - deterministic-partition telemetry
   - semantic-runtime hooks
+- **A generated parser driven rule by rule (`ENGINE-UNIVERSAL-SERVICES.121` L5 and `.126`).**
+  Every emitted parser has one public method per rule. A rule method that fails restores nothing: inside a
+  grammar its caller does, through the private `try_parse` (the cursor, the recursion guard's stacks, the
+  coverage stack, the semantic checkpoint). For a caller outside the grammar the emission offers
+  `speculate(f)`, which runs `f` under that same `try_parse`, and `position()`. A whole parse (`parse`,
+  `parse_from`, and `parse_full`, `parse_full_from`, `read_refusal` through them) is entered once per parser:
+  `enter_whole_parse()` refuses a second one by name, before any reset. `parse_harness::compile_and_drive`
+  reads a parser after each driven call, and `parse_harness_driven_entry_suite.rs` holds both behaviours on
+  three small grammars. The book page is *Embedding and Downstream Integration § Driving A Generated Parser
+  Rule By Rule*.
 
 Assessment:
 - The project is not generating “simple recognizers”; it is generating instrumented parsing systems.

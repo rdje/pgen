@@ -1,0 +1,7 @@
+# parser_reuse/run.sh <an ast_pipeline built before the whole-parse guard>, 2026-11-12 (ENGINE-UNIVERSAL-SERVICES.126, the reading that opened the leaf)
+PARSER-REUSE: input="ab" parse_full #1: cursor 0 -> 2 result=Ok((0, 2)) furthest=2
+PARSER-REUSE: input="ab" parse_full #2: cursor 2 -> 2 result=Err("Backtrack at position 2") furthest=2
+PARSER-REUSE: input="ab" a fresh parser: result=Ok((0, 2))
+PARSER-REUSE: input="a(b" parse_full #1: cursor 0 -> 1 result=Err("Parser did not consume full input at position 1") furthest=1
+PARSER-REUSE: input="a(b" parse_full #2: cursor 1 -> 1 result=Err("Backtrack at position 1") furthest=1
+PARSER-REUSE: input="a(b" a fresh parser: result=Err("Parser did not consume full input at position 1")

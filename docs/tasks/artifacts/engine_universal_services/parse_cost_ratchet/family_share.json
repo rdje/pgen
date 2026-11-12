@@ -17,7 +17,7 @@
     "generated parser": {
       "kind": "bytes",
       "path": "generated/systemverilog_parser.rs",
-      "sha256": "1af34c190df0ad5aeae9be84b6204aaad51628b2043a29ab40dff2825ed59ca0"
+      "sha256": "81d5f2081a8fdde3468697a7d67a89187b824e8065063fe657a65d76065f5e3f"
     },
     "grammar": {
       "kind": "ebnf_raw_ast",
