@@ -1,5 +1,16 @@
 # CHANGES.md
 
+## 2026-11-12 - PGEN-OPS-MEMSAFE-0036 (leaf OPS-MEMSAFE.5, the recurring disk cleanup — 29,896 MB freed; the cleanup record now carries the date of the last check; leaf `.11` OPENED, parked; documents only)
+
+- **Why**: the cleanup record still showed 2026-11-10 (the seventh finding of `-0213`). Two checks had run since and removed nothing, and a check that removes nothing did not rewrite the record.
+- **Fixed at the cause**: the record now has a census date that every pass rewrites, whether or not it deletes.
+- **This pass**: the build tree went from 173,633 MB to 143,737 MB. Removed: four build caches that gates rebuild for themselves (6,201 MB), and six libraries of package facts left in two scratch directories, identical copies of output the pipeline lane rebuilds at every run (23,700 MB). The scripts, logs and tables beside them are kept.
+- **Checked before**: no tracked file under the build tree, a clean tree, no running job of this project, no mirror run directory, and no process holding a file under any of the ten directories. **After**: the measured parser binaries are the same bytes.
+- **Kept, with a date**: the main debug build cache (94 GB of the 144 GB left). Its sweep has been put off at five passes in a row because a release build was always next. It is now the last step of the next preprocessor release's chain.
+- **Found** (leaf `.11`, parked): each pass hand-writes its safety checks. Mine stopped twice before deleting anything, once on my own logging pipe and once silently on a tool's exit code. Both stops were on the safe side. A tracked cleanup tool is owed; due at the first pass after the next release.
+- **A correction**: the mirror's record in the previous commit gave an end time of 22:40 for a read that ended at 21:30. Fixed in the leaf.
+- **Status**: documents only. Disk 39 % used, 2.3 TB free. Statuses unchanged.
+
 ## 2026-11-12 - PGEN-CI-PARITY-GATE-ROT-0131 (leaf CI-PARITY-GATE-ROT.125 READ — the full CI mirror, run 14, is green on `36cd08a1b`; leaf `.126` OPENED — the mirror's copy of the tree is not a repository of its own; documents only)
 
 - **Why**: the full CI mirror had not run since 2026-11-04. It was owed once, on the last commit of the program the director ordered (the schema-`9` tree, the switch of the default reader, L5).

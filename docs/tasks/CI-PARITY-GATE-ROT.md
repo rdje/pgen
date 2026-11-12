@@ -6612,7 +6612,7 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
 - **Owed by `PGEN-SV-CORPUS-GRAD-0493` to `-0495` (2026-11-11).** Two test modules were added (`svpp_book_calls.rs`, `sv_book_calls.rs`); their own eight tests and the clippy gate ran, the whole library suite did not.
 - **When it runs, decided 2026-11-11 (`PGEN-SV-CORPUS-GRAD-0497`, the director's delegation in `SV-CORPUS-GRAD.md`).** Once, on the last commit of the program that order lists (the contract identity, the neutral checker, the switch, the schema-`9` tree, L5). Each release ceremony in between runs the library suite and the clippy gate as its own steps.
 - **Not a push trigger** by itself: a green mirror is not one (`feedback_push_pacing`).
-- **Read (2026-11-12, 21:16 – 22:40). Mirror run 14, GREEN, `PGEN-CI-PARITY-GATE-ROT-0131`.**
+- **Read (2026-11-12, 21:16 – 21:30; the end time first read 22:40, which no clock showed: corrected by `PGEN-OPS-MEMSAFE-0036`). Mirror run 14, GREEN, `PGEN-CI-PARITY-GATE-ROT-0131`.**
   `make -C rust SHELL=/bin/bash ci_workflow_local_gate_guarded`, started 15:21:09 on `36cd08a1b`
   (`PGEN-ENGINE-UNIVERSAL-SERVICES-0213`, L5: the last commit of the program the order above lists), the tree clean
   (`MIRROR-START 2026-11-12 15:21:09 HEAD=36cd08a1b dirty=0`). Log `rust/target/mirror_125/mirror.log` (83 lines):

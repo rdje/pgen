@@ -1,5 +1,12 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-12 — `OPS-MEMSAFE.5` pass and `.11` (`PGEN-OPS-MEMSAFE-0036`): a record written only on deletion goes stale exactly when nothing is wrong
+
+- **The stale date was a format defect, not a missed pass.** Two passes had run and found nothing to remove, and the record is rewritten by a removal. A reader saw a file two days old and could not tell a held cadence from a dropped one. The record now dates the census.
+- **My gates stopped the pass twice, and neither stop was one I had designed.** A `tee` after the script held a log under `rust/target`, and the job census counted it, correctly. Then `lsof +D` returned 1 for "nothing open" and `pipefail` ended the script with no message. A gate script needs a message on every exit, and a tool's exit code is read only after its meaning for "nothing found" is known.
+- **I wrote a time I had not read.** The mirror's record said its read ended at 22:40; the commit is stamped 21:30. I had estimated the hour from how long the work felt. A time in a record is copied from a clock.
+- **"After the pending build" had no after.** Five passes put the debug cache's sweep off for the next ceremony. A deferral tied to a recurring event needs a place in that event's own steps, so it is now the chain's last step.
+
 ## 2026-11-12 — `CI-PARITY-GATE-ROT.125` run 14 and `.126` (`PGEN-CI-PARITY-GATE-ROT-0131`): I read what the script reads and not what its children can ask
 
 - **The narrowing was half a reading.** To commit beside a six-hour mirror I read its script for every path it takes from the working tree after the export. Three kinds of file, all early or per job. That answered what the script reads. The gates it launches run `git`, and the export is a plain directory under `rust/target`: `git` there walks up to the live repository.

@@ -54,7 +54,7 @@ and gates any heavy job.
 - ID: `OPS-MEMSAFE`
   Status: `complete`
   Goal: mechanical host-resource (RAM + disk) budget enforcement for spawned jobs
-  Children: `OPS-MEMSAFE.1`, `OPS-MEMSAFE.2`, `OPS-MEMSAFE.3`, `OPS-MEMSAFE.4`, `OPS-MEMSAFE.5`, `OPS-MEMSAFE.6`, `OPS-MEMSAFE.7`, `OPS-MEMSAFE.8`, `OPS-MEMSAFE.9`
+  Children: `OPS-MEMSAFE.1`, `OPS-MEMSAFE.2`, `OPS-MEMSAFE.3`, `OPS-MEMSAFE.4`, `OPS-MEMSAFE.5`, `OPS-MEMSAFE.6`, `OPS-MEMSAFE.7`, `OPS-MEMSAFE.8`, `OPS-MEMSAFE.9`, `OPS-MEMSAFE.10`, `OPS-MEMSAFE.11`
 
 - ID: `OPS-MEMSAFE.6`
   Status: `done`
@@ -83,6 +83,7 @@ and gates any heavy job.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
+| parked | `OPS-MEMSAFE.11` | `todo` (opened 2026-11-12, `PGEN-OPS-MEMSAFE-0036`; governance) | The §8 pass has no tracked tool: each pass hand-writes its gates. Due at the first pass after svpp `1.0.19` ships. |
 | — | `OPS-MEMSAFE.9` | `done` 2026-11-06 (`PGEN-OPS-MEMSAFE-0033`) | The director's order: watch the trend. The guard's one stop is Memory Used over 90 % and still rising; a launch at 86 % is still refused. |
 | — | `OPS-MEMSAFE.8` | `done` 2026-11-05 (`PGEN-OPS-MEMSAFE-0032`) | The director's RAM policy, session directive §23: a launch refused at 86 %, a stop after 5 min at 86 % or 2 min at 88 %, one sample at 90 %, a restart at 80 %. |
 | — | `OPS-MEMSAFE.7` | `done` 2026-11-05 (`PGEN-OPS-MEMSAFE-0031`) | The director's order: Memory Used under 88 %, 90 % only briefly, never for hours. A seconds account per level, exit 93 `used-ceiling`, and a launch at 88 % exit 96. |
@@ -218,6 +219,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 | `2026-11-03` | `OPS-MEMSAFE.5` (recurring) | `scripts/check_no_background_jobs.sh` OK (no project-owned job live) · `git ls-files rust/target target` (0 tracked) · the pinned probes checksummed before (debug `f72a98f806a2`, release `f873ebba3fec`) · the candidates listed and sized first (7 paths: the three `parse_harness_*` targets, `ebnf_frontend_build`, two scratch / gate `incremental/` caches, the root `target/coldprobe`) · scratch target dirs' binaries kept (cited) · `rust/target/debug/incremental` kept by decision (the next build is the `1.0.10` ceremony's) | 7,852 MB freed (`rust/target` `du` 247,974 → 240,835; `target/` 713 → 0); the pinned probes the same bytes after; `ast_pipeline` full-featured; `cargo sweep` deferred by the sequencing rule; disk 38 % used |
 | `2026-11-06` | `OPS-MEMSAFE.5` (recurring) | `scripts/check_no_background_jobs.sh` OK · `git ls-files rust/target` 0 · `lsof +D` 0 on each of 16 candidates, the deletion gated by `set -euo pipefail` · the cited-path census re-derived first (943 stale `*.log` / `*.bin` > 7 d, 45.7 MB, 0 uncited, 4 KEEP-marked) · pinned probes checksummed before and after · `sv_ceremony_binaries.sh verify rust/target/svpp12` after | 19,387 MB freed (`du` 102,319 → 82,932 MB); the three pinned binaries the same bytes (`6ecfa9a5cbe4`, `6f1357528e19`, `23139804ab0e`); `verify` `OK … notes=0`; `debug/{deps,incremental}` kept and `cargo sweep` deferred (the sequencing rule: the next build is the `1.0.13` ceremony's); disk 31 % used, 2.6 TB free; `PGEN-OPS-MEMSAFE-0034`; record overwritten |
 | `2026-11-10` | `OPS-MEMSAFE.5` (recurring) | `scripts/check_no_background_jobs.sh` OK · `git ls-files rust/target` 0 · `lsof +D` 0 on each of 7 candidates, the deletion gated by `set -euo pipefail` · pinned probes checksummed before and after · `sv_ceremony_binaries.sh verify rust/target/svpp14` before and after | 7,316 MB freed (`du` 112,275 → 104,959 MB): the three `parse_harness_*` targets, `ebnf_frontend_build`, two scratch `incremental/` caches, `svpp11/bin`; the three pinned binaries the same bytes (`b5787d910a94`, `62710bf7f02d`, `6d56da51c22d`); `verify` `OK … notes=1` (the uplifted debug `ast_pipeline`); the 943 stale `*.log` / `*.bin` unchanged since the 2026-11-06 census, 0 deleted; `debug/{deps,incremental}` kept (the next build is the reader switch's); disk 35 % used, 2.4 TB free; `PGEN-OPS-MEMSAFE-0035`; record overwritten |
+| `2026-11-12` | `OPS-MEMSAFE.5` (recurring) | one gated script (`set -euo pipefail`, a message on every stop): `git ls-files rust/target` 0 · the tree clean · `scripts/check_no_background_jobs.sh` OK · no mirror run directory · `lsof +D` 0 lines on each of 10 candidates · pinned binaries checksummed after · `sv_ceremony_binaries.sh verify rust/target/emission_0213` before and after | 29,896 MB freed (`du` 173,633 → 143,737 MB): the three `parse_harness_*` targets, `ebnf_frontend_build`, six duplicated `lib_<profile>` package-facts libraries (`svpp93/p13`, `svpp18/switch`); the pinned binaries the same bytes (`9068f31332dc`, `022690e0c150`, `8474fbff7651`); `verify` `OK … notes=0`; `debug/{deps,incremental}` (94 GB) kept, its sweep scheduled as the last step of the svpp `1.0.19` chain; 1,173 stale `*.log` / `*.bin` (608 MB) kept, not re-classified; the record now carries a census date; disk 39 % used, 2.3 TB free; `PGEN-OPS-MEMSAFE-0036` |
 
 ## Commit Log
 
@@ -234,6 +236,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 
 ## Changelog
 
+- `2026-11-12` (21:35): the `.5` recurring cleanup (`PGEN-OPS-MEMSAFE-0036`) — 29,896 MB: four gate-local build caches and six duplicated package-facts libraries; the record gains a census date, because a pass that removed nothing left it showing 2026-11-10 for two days; leaf `.11` opened and parked (the pass has no tracked tool; this pass's hand-written gates stopped twice, both times before deleting anything). Mirror run 14's marker routed into `.4`.
 - `2026-11-05`: Leaf `.8` opened and closed on the director's RAM policy (§23).
 - `2026-11-05`: Leaf `.7` opened and closed on the director's RAM order, installed under the running svpp `1.0.11` chain; no chain step breached it (peak 89 %).
 - `2026-11-03` (23:24): the `.5` recurring cleanup (`PGEN-OPS-MEMSAFE-0027`) — 7,852 MB: the three `parse_harness_*` targets, `ebnf_frontend_build`, two `incremental/` caches, the root `target/coldprobe`; `rust/target/debug/incremental` (34.6 GB) kept for the `1.0.10` ceremony's build; the pinned probes the same bytes after.
@@ -741,3 +744,33 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 - [x] **NO REGRESSION** — the binding baseline is byte-identical: the re-baseline changed `advisory.json` (the machine-dependent wall clock, `30562 ms -> 28323 ms`, advisory) and the `instrument` digest row of `cost.md`, and nothing else; `entries.tsv` and `rule_costs.tsv` are not in the diff. `parse-cost-ratchet: OK (identity fresh for: generated parser, grammar raw ast, instrument, sample inputs; 192 pinned sample files)`. `ENTRY-SCHEDULE: heavy ['b', 'd'] light ['a', 'gone', 'c'] ok` on a five-file case (the threshold itself, one byte under it, a file that is gone). `SVPP-RELEASE-CEREMONY-SELF-TEST: pass=17 fail=0`, and `steps` lists `pins_first` after `family_tests`. `sv-ceremony-instruments: OK`. No grammar, parser, generator or Rust byte; no clippy surface.
 - [x] **LOCKSTEP** — this leaf (its opening text corrected above); `docs/TASK_TREE.md`; `CHANGES.md`; `MEMORY.md`; the baseline's `cost.md`. No book page describes the entry pass's concurrency or lists the ceremony's steps (`grep -rn 'family_tests\|ADJUDICATION-REPROS' docs/book/src docs/systemverilog_preprocessor_parser_book/src docs/systemverilog_parser_book/src` prints changelog lines only).
 - [x] **NEUTRALITY TIER** — the SystemVerilog family's operations instrument and its release script. No engine, grammar or parser byte.
+
+## Leaf `.11` — the §8 pass has no tracked tool: each pass hand-writes its gates (`todo`, parked; opened 2026-11-12 by the pass of that day, `PGEN-OPS-MEMSAFE-0036`; governance)
+
+- **What happened in the pass of 2026-11-12.** I wrote the pass as a scratch script (`rust/target/mirror_125/cleanup_0036.sh`), as every
+  pass before it was written. Its gates stopped it twice before anything was deleted, and neither stop was the gate I meant.
+  - First stop: `STOP: a project-owned background job is running`. The job was my own `tee`, which I had put after the script to
+    keep its output; it held the log under `rust/target`. The census was right and my launch line was wrong.
+  - Second stop: exit 1 and an empty log. `lsof +D <path>` exits 1 when it finds no open file, and under `set -euo pipefail` the
+    line that counted its output ended the script without a word. The third run reads `lsof`'s lines, not its exit code, and
+    every stop prints its line number.
+  - Both failed in the safe direction. A gate that had failed the other way would have deleted 30 GB on a reading it never took,
+    which is the 2026-11-05 addendum of `docs/decisions/feedback_disk_hygiene_proactive.md` again.
+- **Census (2026-11-12).** `ls scripts | grep -i -E "clean|hygiene|disk"` → 0 files. `grep -n "ARTIFACT_CLEANUP" TOOLBOX.md` → 0
+  lines. The verification log's rows for the earlier passes name a scratch script (`rust/target/svpp93/p3/cleanup_census.sh`,
+  2026-10-26) or none.
+- **A second thing the pass showed: the record went stale by design.** `docs/ARTIFACT_CLEANUP.md` was rewritten only by a pass
+  that removed something. Two passes removed nothing (2026-11-11 02:00, 2026-11-12 01:47) and the file showed 2026-11-10 for
+  two days. Fixed in this commit: the record carries a census date that every pass rewrites.
+- **A third: the sweep of `rust/target/debug` has been put off at five passes in a row** (the verification log's rows of
+  2026-11-02, -03, -06, -10 and -12: `cargo sweep` deferred each time, and `debug/incremental` kept at the last four), each
+  time because a ceremony's build was next. `debug/{deps,incremental}` is 94 GB of the 144 GB left. The sequencing rule is
+  sound, and a lane that always has a next build never reaches its "after". Decided: the sweep is the last step of the svpp
+  `1.0.19` chain, after its commit, when the build it protects has run.
+- **Owed.** `scripts/artifact_cleanup.sh`: `census` (read-only: sizes, the candidates of the inventory's classes, the record's
+  age), `apply <paths>` (the gates of this pass, each stopping with its reason; a path outside `rust/target` or on the KEEP
+  list refused), a self-test on a scratch tree with a held-open file and a planted mirror run directory, and the record's
+  census line printed for the pass to paste. `TOOLBOX.md` names it.
+- **When.** At the first pass after svpp `1.0.19` ships. Until then a pass copies the gates of
+  `rust/target/mirror_125/cleanup_0036.sh`, which is why that file is kept.
+
