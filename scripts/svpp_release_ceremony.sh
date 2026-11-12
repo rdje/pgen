@@ -176,6 +176,15 @@ sv_parser_unchanged() {
   [ -n "$now" ] && [ "$now" != "?" ] && [ "$before" = "$now" ] && echo "SV-PARSER-UNCHANGED"
 }
 
+round_trip_coverage() {
+  # Each population's file is named, never globbed: a population that wrote none is a refusal, not a smaller sum.
+  local prof label files=()
+  for prof in sv_2017 sv_2023 sv_2023_tolerant verilog_2005; do
+    for label in bank generated corpus; do files+=("$S/coverage_${label}_$prof.json"); done
+  done
+  python3 "$ROUNDTRIP" coverage --grammar "$SVPP_GRAMMAR" "${files[@]}"
+}
+
 cert_sweep() {
   local seed certified=0
   for seed in $(seq 0 31); do
@@ -260,13 +269,17 @@ phase_family() {
   [ "$DRY" = 1 ] || ls docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/bank/*.sv > "$S/list_bank.txt"
   for prof in sv_2017 sv_2023 sv_2023_tolerant verilog_2005; do
     step family "dropped_text_$prof" 'SVPP-DROPPED-TEXT-CENSUS-TOTAL: .* refused=0 .* missing=0 ' 0 0 -- python3 "$DROPPED" --probe "$PWD/$RELEASE_PROBE" --profile "$prof" --work "$PWD/$S/dropped_text_$prof" --check
-    step family "round_trip_bank_$prof" 'SVPP-ROUND-TRIP-POPULATION: .* differs=0 .* timeout=0' 0 0 -- python3 "$ROUNDTRIP" population --grammar "$SVPP_GRAMMAR" --profile "$prof" --list "$S/list_bank.txt" --probe "$RELEASE_PROBE" --label bank
+    step family "round_trip_bank_$prof" 'SVPP-ROUND-TRIP-POPULATION: .* differs=0 .* timeout=0' 0 0 -- python3 "$ROUNDTRIP" population --grammar "$SVPP_GRAMMAR" --profile "$prof" --list "$S/list_bank.txt" --probe "$RELEASE_PROBE" --label bank --coverage-out "$S/coverage_bank_$prof.json"
     [ "$DRY" = 1 ] || ls "$S/stress_final_$prof"/seed*.json.txt > "$S/list_generated_$prof.txt"
-    step family "round_trip_generated_$prof" 'SVPP-ROUND-TRIP-POPULATION: .* differs=0 refused=0 timeout=0' 12288 7200 -- python3 "$ROUNDTRIP" population --grammar "$SVPP_GRAMMAR" --profile "$prof" --list "$S/list_generated_$prof.txt" --probe "$RELEASE_PROBE" --label generated
+    step family "round_trip_generated_$prof" 'SVPP-ROUND-TRIP-POPULATION: .* differs=0 refused=0 timeout=0' 12288 7200 -- python3 "$ROUNDTRIP" population --grammar "$SVPP_GRAMMAR" --profile "$prof" --list "$S/list_generated_$prof.txt" --probe "$RELEASE_PROBE" --label generated --coverage-out "$S/coverage_generated_$prof.json"
     files="$S/corpus_files.txt"; [ "$prof" = verilog_2005 ] && files="$S/lane_v2005.txt"
-    step family "round_trip_corpus_$prof" 'SVPP-ROUND-TRIP-POPULATION: .* differs=0 .* timeout=0' 12288 7200 -- python3 "$ROUNDTRIP" population --grammar "$SVPP_GRAMMAR" --profile "$prof" --list "$files" --probe "$RELEASE_PROBE" --label corpus
+    step family "round_trip_corpus_$prof" 'SVPP-ROUND-TRIP-POPULATION: .* differs=0 .* timeout=0' 12288 7200 -- python3 "$ROUNDTRIP" population --grammar "$SVPP_GRAMMAR" --profile "$prof" --list "$files" --probe "$RELEASE_PROBE" --label corpus --coverage-out "$S/coverage_corpus_$prof.json"
     step family "tree_compat_$prof" 'SVPP-ADDED-FIELDS-ONLY: .* shape_changed=0 verdict_moved=0' 12288 7200 -- python3 "$ROUNDTRIP" added --old-probe "$S/before_release_probe" --new-probe "$RELEASE_PROBE" --profile "$prof" --list "$files"
   done
+  # What the rebuilt trees HELD, per annotation shape, over the twelve populations above (SV-CORPUS-GRAD.13c.2v.40). At 1.0.17 the
+  # round trip read differs=0 on 52,079 trees, and three shapes of a 1800-2023 condition (`->`, `<->`, a nested parenthesis) were
+  # in none of them: no generated sample, no corpus file and no bank case held one. A shape nothing held stops the release.
+  step family round_trip_coverage 'SVPP-ROUND-TRIP-COVERAGE: .* never=0 ' 0 0 -- round_trip_coverage
   step family cert_sweep 'CERT-SWEEP: certified=32 of 32' 0 0 -- cert_sweep
   local g verdict
   for g in $FAMILY_GATES; do

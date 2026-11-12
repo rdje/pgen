@@ -1,5 +1,13 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-12 — `SV-CORPUS-GRAD.13c.2v.40` (`PGEN-SV-CORPUS-GRAD-0504`): a generator that falls back silently makes "0 refused" a statement about less than you think
+
+- **The generator already kept the record.** `--coverage-output` holds, per alternative, how often it was picked, how often completed, and why not. I had run the stress in several release ceremonies without asking for it. The first read of `if_condition::root` answered in one line what I was about to investigate.
+- **I wrote the result before the run, and the run disagreed.** While the deeper stress ran I drafted the leaf, the book and the ceremony change for "0 refused". It refused 82. The drafts were scripts that refuse to apply on any other log, which is the only reason a wrong sentence did not reach the tree. Draft the text if it saves time; make it unable to land without its number.
+- **A count by name hid a shape.** `open` occurs hundreds of times, so my first count read it as held; the condition's inner parenthesis was in no tree. The unit of a coverage count has to be the thing claimed: the object with its labels.
+- **An intermediate object is not a gap.** Twelve shapes read "never held" because their parent unpacks them. I resolved the copy through the grammar and set them aside by name, with the parent, so the list that stops a release holds only things a tree can hold.
+- **A scratch binary is not the release's binary.** The doctrine run before the commit had rebuilt `ast_pipeline`. I noticed by fingerprint before the long run, restored it, and repeated the short measurements on the restored one; they were byte-identical, which I could only say after repeating them.
+
 ## 2026-11-12 — `SV-CORPUS-GRAD.13c.2v.35`, svpp release `1.0.17` (`PGEN-SV-CORPUS-GRAD-0503`): count what a proof's population holds
 
 - **A round trip over 16,336 files proves the fields those files hold.** `differs=0` read as a statement about fourteen fields. Counting each field's occurrences per population took a minute and showed one of them in no generated sample and no corpus file. A population check reports its denominator per thing claimed, not per file.

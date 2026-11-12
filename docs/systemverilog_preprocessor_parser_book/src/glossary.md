@@ -246,6 +246,22 @@ instructions the process executed, which repeat to within 0.3 % on a busy host).
 White space and comments after the last item of a file, with no newline (`pp_unterminated_layout`, release `1.0.11`). They read as a final `blank_line` whose `text` holds them: `x` then a newline then `/* tail */` is two items. Through `1.0.10` the engine's end-of-input skipper took these bytes before its full-consumption check, so they parsed as part of a file and refused as an item. The grammar's `@whitespace_sensitive: { regex_tokens: true, trailing: true }` turns that skipper off, so what a file accepts is what its items tile.
 
 
+## Round trip (tree to text)
+
+The check that an accepted file's tree holds every byte of the file (release `1.0.17`). A tool reads, from the grammar's annotations, the order in which each kind of object's fields were read; it walks the tree in that order, joins the strings, and compares the result with the file's text. A byte in no field, or a field out of order, is a difference. It runs at every release over the bank of pinned cases, the stress test's generated samples and the whole corpus, in each edition (`docs/tasks/artifacts/sv_corpus_grad/svpp_round_trip/roundtrip.py`).
+
+## Comment census
+
+A set of directive texts with a numbered comment written in every gap between tokens and at every line end. Each is parsed and each number is searched for in the tree; a number in no string is a dropped comment. It found the 36 to 46 dropped comments that release `1.0.17` closed. It can only notice a lost comment; lost punctuation is found by the round trip.
+
+## Shape, and shape coverage
+
+A *shape* is one kind of object the tree can hold: its field names together with the fixed labels the grammar writes into it, for example `{kind: "binary", operator: "<->", left, right, operator_token}`. Two operators are two shapes. The grammar has 87. *Shape coverage* is the count, per shape, of how many objects the round trip's rebuilt trees held. A round trip over thousands of files proves nothing about a shape none of them holds, so the release run stops when a shape's count is zero. Found the day `1.0.17` shipped: three shapes had a count of zero.
+
+## Generation stress, depth budget, dead branch
+
+The *generation stress* writes 48,000 random samples per edition from the grammar and gives each to the parser; a sample the parser refuses is a defect in one of the two. The generator works under a *depth budget*: how deeply rules may nest in one sample. When an alternative it picked cannot be finished inside the budget it writes another alternative of the same rule and reports nothing. A *dead branch* is an alternative that was picked and never finished in any seed: text the stress never contained. Since 2026-11-12 the stress counts dead branches. At the default budget of 24 one seed has 25; at 40 it has none. The release run keeps the default budget until ledger entry `SVPP-0033`, which the deeper run found, is released.
+
 ## Refusal rule
 
 A rule marked `@refusal` that names the clause a refused input breaks. It accepts nothing: it runs only in a second pass a consumer asks for after a parse refused, so it cannot move a verdict. Each carries a stable `code` and a `clause`. See [the refusals](rules-top-level.md#family-refusals-release-1012-citations-1013).

@@ -31,7 +31,7 @@
       }
     },
     "systemverilog_preprocessor": {
-      "claimed_status": "Provisional (corpus pending)",
+      "claimed_status": "Mostly Done",
       "gate_prefixes": [
         "systemverilog_preprocessor_",
         "sv_preprocessor_"

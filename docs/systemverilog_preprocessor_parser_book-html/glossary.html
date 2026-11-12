@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6e28efb0.js";
+            window.path_to_searchindex_js = "searchindex-bd1fbe46.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -337,6 +337,14 @@ instructions the process executed, which repeat to within 0.3 % on a busy host).
 <code>ENGINE-UNIVERSAL-SERVICES.121</code> L5.</p>
 <h2 id="unterminated-layout"><a class="header" href="#unterminated-layout">Unterminated layout</a></h2>
 <p>White space and comments after the last item of a file, with no newline (<code>pp_unterminated_layout</code>, release <code>1.0.11</code>). They read as a final <code>blank_line</code> whose <code>text</code> holds them: <code>x</code> then a newline then <code>/* tail */</code> is two items. Through <code>1.0.10</code> the engine’s end-of-input skipper took these bytes before its full-consumption check, so they parsed as part of a file and refused as an item. The grammar’s <code>@whitespace_sensitive: { regex_tokens: true, trailing: true }</code> turns that skipper off, so what a file accepts is what its items tile.</p>
+<h2 id="round-trip-tree-to-text"><a class="header" href="#round-trip-tree-to-text">Round trip (tree to text)</a></h2>
+<p>The check that an accepted file’s tree holds every byte of the file (release <code>1.0.17</code>). A tool reads, from the grammar’s annotations, the order in which each kind of object’s fields were read; it walks the tree in that order, joins the strings, and compares the result with the file’s text. A byte in no field, or a field out of order, is a difference. It runs at every release over the bank of pinned cases, the stress test’s generated samples and the whole corpus, in each edition (<code>docs/tasks/artifacts/sv_corpus_grad/svpp_round_trip/roundtrip.py</code>).</p>
+<h2 id="comment-census"><a class="header" href="#comment-census">Comment census</a></h2>
+<p>A set of directive texts with a numbered comment written in every gap between tokens and at every line end. Each is parsed and each number is searched for in the tree; a number in no string is a dropped comment. It found the 36 to 46 dropped comments that release <code>1.0.17</code> closed. It can only notice a lost comment; lost punctuation is found by the round trip.</p>
+<h2 id="shape-and-shape-coverage"><a class="header" href="#shape-and-shape-coverage">Shape, and shape coverage</a></h2>
+<p>A <em>shape</em> is one kind of object the tree can hold: its field names together with the fixed labels the grammar writes into it, for example <code>{kind: "binary", operator: "&lt;-&gt;", left, right, operator_token}</code>. Two operators are two shapes. The grammar has 87. <em>Shape coverage</em> is the count, per shape, of how many objects the round trip’s rebuilt trees held. A round trip over thousands of files proves nothing about a shape none of them holds, so the release run stops when a shape’s count is zero. Found the day <code>1.0.17</code> shipped: three shapes had a count of zero.</p>
+<h2 id="generation-stress-depth-budget-dead-branch"><a class="header" href="#generation-stress-depth-budget-dead-branch">Generation stress, depth budget, dead branch</a></h2>
+<p>The <em>generation stress</em> writes 48,000 random samples per edition from the grammar and gives each to the parser; a sample the parser refuses is a defect in one of the two. The generator works under a <em>depth budget</em>: how deeply rules may nest in one sample. When an alternative it picked cannot be finished inside the budget it writes another alternative of the same rule and reports nothing. A <em>dead branch</em> is an alternative that was picked and never finished in any seed: text the stress never contained. Since 2026-11-12 the stress counts dead branches. At the default budget of 24 one seed has 25; at 40 it has none. The release run keeps the default budget until ledger entry <code>SVPP-0033</code>, which the deeper run found, is released.</p>
 <h2 id="refusal-rule"><a class="header" href="#refusal-rule">Refusal rule</a></h2>
 <p>A rule marked <code>@refusal</code> that names the clause a refused input breaks. It accepts nothing: it runs only in a second pass a consumer asks for after a parse refused, so it cannot move a verdict. Each carries a stable <code>code</code> and a <code>clause</code>. See <a href="rules-top-level.html#family-refusals-release-1012-citations-1013">the refusals</a>.</p>
 <h2 id="declared-deltas"><a class="header" href="#declared-deltas">Declared deltas</a></h2>

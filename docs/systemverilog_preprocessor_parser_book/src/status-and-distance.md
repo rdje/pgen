@@ -33,7 +33,7 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 
 <!-- BEGIN DERIVED: scripts/report_family_status.sh systemverilog_preprocessor --markdown -->
 
-**Claimed status:** `Provisional (corpus pending)` · **language owner:** `external-standard` · **standard:** IEEE 1800 SystemVerilog LRM, clause 22 (compiler directives)
+**Claimed status:** `Mostly Done` · **language owner:** `external-standard` · **standard:** IEEE 1800 SystemVerilog LRM, clause 22 (compiler directives)
 
 **Distance to `Done`: 3 of the 3 legs are not met.**
 
@@ -56,6 +56,15 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 ⚠️ **The item here is a TREE, not a leaf, and that is a measured limit.** A leaf's status is free prose, and this repository has measured leaves reading `todo` for days after their fix shipped, so a per-leaf list would publish that defect as a number. The two prose arms — the index row and the tree file's own metadata — disagree on some trees, and every disagreement is counted OPEN and shown above: over-reporting is the only safe direction for a list that says how much is left.
 
 <!-- END DERIVED -->
+
+## Why the label reads `Mostly Done` since 2026-11-12
+
+The label read `Provisional (corpus pending)` on the day release `1.0.17` shipped. It moved one step down the same day, because a defect was found in that release and logged. Leg 2 of the bar counts the open entries of the released-parser bug ledger, and a family with one cannot hold the higher label.
+
+- **The defect** (`SVPP-0033` in `docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md`): the stimuli generator can write an escaped identifier in a macro's default value with no white space after it, for example `` `define M(a=[\b]) x ``. The standard ends an escaped identifier at white space, so the parser reads `\b])` as the identifier and refuses the text. The parser is right; the generated text is wrong.
+- **How it was found:** by running the release's generation stress at a depth where it finishes what it starts ([glossary](glossary.md#generation-stress-depth-budget-dead-branch)). At a budget of 40 the parser refused 82 of 144,082 samples under the three SystemVerilog editions and none under Verilog-2005. At the budget every release had used, the generator never finished a default value's text, so no release met it.
+- **What it does not touch:** no accepted input and no verdict. A consumer that only parses is unaffected.
+- **Who closes it:** leaf `SV-CORPUS-GRAD.13c.2v.41`, a release that changes only what generation writes. The label returns to `Provisional (corpus pending)` in that release's commit.
 
 ## How to read this block
 

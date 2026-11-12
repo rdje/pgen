@@ -67,9 +67,12 @@ run svpp_release_ceremony SVPP-RELEASE-CEREMONY-SELF-TEST 17 bash scripts/svpp_r
 run svpp_ceremony_durations SVPP-CEREMONY-DURATIONS-SELF-TEST 11 python3 scripts/svpp_ceremony_durations.py --self-test
 run sv_ceremony_binaries SV-CEREMONY-BINARIES-SELF-TEST 9 bash scripts/sv_ceremony_binaries.sh --self-test
 run svpp_tree_switch_movers TREE-SWITCH-MOVERS-SELF-TEST 15 python3 scripts/svpp_tree_switch_movers.py --self-test
+# Since SV-CORPUS-GRAD.13c.2v.40: the round trip decides, at every release since 1.0.17, whether the tree holds its file. It ran
+# in that release's ceremony with a self-test no gate ran.
+run svpp_round_trip SVPP-ROUND-TRIP-SELF-TEST 27 python3 docs/tasks/artifacts/sv_corpus_grad/svpp_round_trip/roundtrip.py --self-test
 if ! out=$(python3 scripts/svpp_ceremony_durations.py --check-book 2>&1); then
   printf '%s\n' "$out" >&2
   breach=1
 fi
 [ "$breach" = 0 ] || exit 1
-echo "sv-ceremony-instruments: OK (five self-tests at or over their floors; the book's durations block equals the table)"
+echo "sv-ceremony-instruments: OK (six self-tests at or over their floors; the book's durations block equals the table)"
