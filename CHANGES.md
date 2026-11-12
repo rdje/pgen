@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-11-12 - PGEN-ENGINE-UNIVERSAL-SERVICES-0212 (the resume pointer's next action corrected; documents only)
+
+- **What**: `MEMORY.md` still listed as owed two questions the previous commit decided (the entry twin, the default value's pieces read as one pattern). It now names the one item left in the speed lane, the cursor a failed rule method leaves behind, then the full CI mirror.
+- **Status**: one line of the resume pointer. No source byte.
+
 ## 2026-11-12 - PGEN-ENGINE-UNIVERSAL-SERVICES-0211 (leaf ENGINE-UNIVERSAL-SERVICES.121 L5 — the entry twin set against a whole run on svpp 1.0.18 and decided: not built; documents and one table)
 
 - **The share that decides it**: the surcharge of entering the preprocessor parser one item at a time is 0.63 % of a whole preprocess-and-parse run on a large generated file and 0.67 % on the UVM package.
