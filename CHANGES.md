@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-11-12 - PGEN-ENGINE-UNIVERSAL-SERVICES-0208 (leaf ENGINE-UNIVERSAL-SERVICES.121 L5 — one sentence of the previous note corrected; documents only)
+
+- **What**: the previous note said in which order the parser tries the new rules on a default value. The entry counts hold how often each rule is entered, not the order. The sentence is replaced by the per-define counts, with the correction marked.
+- **Status**: one task-tree line. No number moved, no source byte.
+
 ## 2026-11-12 - PGEN-ENGINE-UNIVERSAL-SERVICES-0207 (leaf ENGINE-UNIVERSAL-SERVICES.121 L5, a reading — where svpp 1.0.18's default-value cost is; documents only)
 
 - **Asked by the last cost reading**: a file made only of defines with default values reads 6.33 % more instructions on `1.0.18`. Which work was added?
