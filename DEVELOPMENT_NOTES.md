@@ -1,5 +1,15 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-12 — `SV-CORPUS-GRAD.13c.2v.45` and `.13c.2v.46` (`PGEN-SV-CORPUS-GRAD-0509`): a fallback kept for one edition is live under the others
+
+- **"Not measured" stood two commits, and the measurement took four small files.** The rule's second alternative returns text, so no tree count could say whether it was reached. A text built from the rule's own logic could: make the first form fail after it has matched something the second form reads differently.
+- **The fallback was never designed for the editions it serves.** One rule had to hold two forms because one form is gated to two profiles. Under those two profiles the other form stayed live behind it. Nobody chose that; it is what an ordered choice does with a gated first alternative.
+- **Taking the alternative out of a copy was the proof.** I reasoned that the second alternative produced the reading. The interpreter on a copy without it said so in one run, per profile. Reasoning about which branch of an ordered choice matched is exactly what I get wrong.
+- **I first read the corpus's one file with such usages as "trees differ".** Both grammars refuse that file for another reason, no tree was written, and my comparison of two missing files printed a difference. A comparison prints its verdict only when both sides exist.
+- **The larger finding came from reading the same text one layer up.** The parser's answer looked complete. The service refused the text, with a sentence that named a bracket. Two parts of one family were reading one sentence of the standard with two implementations, and their one shared test compared matched pairs only.
+- **A second opinion settled which one moves.** Verilator reads as the service does; Icarus counts parentheses only, which is 1364-2005's text. Neither is the requirement, but the standard names the three pairs alike and the grammar already nests parentheses.
+- **Opening the ledger rows cost the family its label for a few hours, and that is the ledger working.**
+
 ## 2026-11-12 — `ENGINE-UNIVERSAL-SERVICES.127` (`PGEN-ENGINE-UNIVERSAL-SERVICES-0214`): I had reported seven findings as if reporting them were the end of them
 
 - **The banner was an error this repository already has a record for.** `docs/decisions/feedback_every_finding_is_owned_and_scheduled_never_just_logged.md` describes a session that listed its findings under "Findings for your review" and fixed none. I used the same heading, and handed one decision back ("say so if you want reuse built") that had been mine to take since 2026-11-11. The director's answer was one sentence returning all seven.

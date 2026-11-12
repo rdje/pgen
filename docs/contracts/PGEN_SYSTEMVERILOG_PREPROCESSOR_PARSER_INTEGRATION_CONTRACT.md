@@ -1265,7 +1265,12 @@ those of [Contract Identity](#contract-identity). Where this prose and the inven
 
 ## Known Gaps
 
-None.
+**Two, measured 2026-11-12 on `1.0.18`. Both are in the tree and neither moves a verdict. They close in release `1.0.19`.**
+
+- **A list that an older edition does not close** (ledger `SVPP-0035`, `SV-CORPUS-GRAD.13c.2v.45`). Under `verilog_2005` and `sv_2017`, for a macro usage written as a directive's parameter: when a bracket or brace opened on the usage's line is closed on a later line and no `)` follows, the tree holds a list that ends at the `)` inside that pair. `` `timescale `T([) `` followed by a line holding `]` reads the list `([)`. Under those editions the pair shields the `)` (§22.5.1), so the usage has no list.
+- **An opening bracket or brace that nothing closes** (ledger `SVPP-0036`, `SV-CORPUS-GRAD.13c.2v.46`). The parser reads it as a character: `` `timescale `T([) `` has the list `([)`, and `` `define T(a = [) a `` has one formal whose default is `[`. PGEN's preprocessing service keeps such a list open and refuses the text, as Verilator does. The service's reading stands, and the parser moves to it.
+
+A consumer that parses and expands through the pipeline is not affected: the service refuses each of these texts under both of its readers. A consumer that reads this parser's tree alone sees a list, or a default, on a text the service refuses. No corpus file holds either shape.
 
 Closed by `1.0.18`, two defects found on 2026-11-12 by running the release's generation stress deeper than any release had:
 

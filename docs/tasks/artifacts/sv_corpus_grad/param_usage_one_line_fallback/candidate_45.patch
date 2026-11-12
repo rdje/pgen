@@ -1,0 +1,16 @@
+--- a/grammars/systemverilog_preprocessor.ebnf
++++ b/grammars/systemverilog_preprocessor.ebnf
+@@ -891,9 +891,11 @@
+ # 1ps) read as the usage `T followed by two lines of text. Under 1800-2023 the directive is one line (§22.2), so a list that
+ # does not close there is no list: the usage ends at its name, the text follows, and the definition decides. `include and `line
+ # own their line in every edition (§22.4, §22.12) and keep `macro_usage_arguments`.
+-@branch_policy: ordered
+ p_macro_usage_arguments := macro_usage_arguments_lines
+-                         | macro_usage_arguments
++                         | macro_usage_arguments_line
++@profiles: ["sv_2023", "sv_2023_tolerant"]
++macro_usage_arguments_line := macro_usage_arguments
++                           -> $text
+ @profiles: ["verilog_2005", "sv_2017"]
+ macro_usage_arguments_lines := lparen macro_argument_line_atom* rparen
+                             -> $text

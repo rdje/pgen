@@ -33,7 +33,7 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 
 <!-- BEGIN DERIVED: scripts/report_family_status.sh systemverilog_preprocessor --markdown -->
 
-**Claimed status:** `Provisional (corpus pending)` · **language owner:** `external-standard` · **standard:** IEEE 1800 SystemVerilog LRM, clause 22 (compiler directives)
+**Claimed status:** `Mostly Done` · **language owner:** `external-standard` · **standard:** IEEE 1800 SystemVerilog LRM, clause 22 (compiler directives)
 
 **Distance to `Done`: 3 of the 3 legs are not met.**
 
@@ -56,6 +56,16 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 ⚠️ **The item here is a TREE, not a leaf, and that is a measured limit.** A leaf's status is free prose, and this repository has measured leaves reading `todo` for days after their fix shipped, so a per-leaf list would publish that defect as a number. The two prose arms — the index row and the tree file's own metadata — disagree on some trees, and every disagreement is counted OPEN and shown above: over-reporting is the only safe direction for a list that says how much is left.
 
 <!-- END DERIVED -->
+
+## Why the label reads `Mostly Done` since 2026-11-12
+
+The label read `Provisional (corpus pending)` when release `1.0.18` shipped. It moved one step down the same day, because two defects were found in that release and logged. Leg 2 of the bar counts the open entries of the released-parser bug ledger, and a family with one cannot hold the higher label.
+
+- **A list that an older edition does not close** (`SVPP-0035` in `docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md`). A macro usage can stand where a directive takes a parameter, as in `` `timescale `T(1ns, 1ps) ``. Under the 2005 and 2017 editions its argument list may run over several lines. When a bracket opened on the usage's line is closed on a later line and no `)` follows, the tree holds a list that ends at the `)` inside the brackets: `` `timescale `T([) `` followed by a line holding `]` reads the list `([)`. The standard says a `)` inside a matched pair of brackets ends nothing, so that usage has no list.
+- **An opening bracket or brace that nothing closes** (`SVPP-0036`). The parser reads it as an ordinary character, so `` `timescale `T([) `` has the list `([)`. PGEN's own preprocessing service reads the bracket as the start of a pair, keeps the list open, and refuses the text. So does Verilator. The service's reading stands; the parser will read as it does.
+- **How they were found:** by answering a question the last release left open (does any text reach the second alternative of the rule that reads such a list?), then reading the same texts through the whole pipeline and through two other tools.
+- **What they do not touch:** no verdict. The preprocessing service refuses each of these texts under both of its readers. No file of the corpus holds either shape (16,336 and 2,943 files read as text).
+- **Who closes them:** leaves `SV-CORPUS-GRAD.13c.2v.45` and `.13c.2v.46`, in one release, `1.0.19`. The label returns to `Provisional (corpus pending)` in that release's commit.
 
 ## How to read this block
 

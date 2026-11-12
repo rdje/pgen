@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-d11ec98b.js";
+            window.path_to_searchindex_js = "searchindex-a448b007.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -210,7 +210,7 @@ inapplicable one.</li>
 </ol>
 <h2 id="where-systemverilog_preprocessor-stands"><a class="header" href="#where-systemverilog_preprocessor-stands">Where <code>systemverilog_preprocessor</code> stands</a></h2>
 <!-- BEGIN DERIVED: scripts/report_family_status.sh systemverilog_preprocessor --markdown -->
-<p><strong>Claimed status:</strong> <code>Provisional (corpus pending)</code> · <strong>language owner:</strong> <code>external-standard</code> · <strong>standard:</strong> IEEE 1800 SystemVerilog LRM, clause 22 (compiler directives)</p>
+<p><strong>Claimed status:</strong> <code>Mostly Done</code> · <strong>language owner:</strong> <code>external-standard</code> · <strong>standard:</strong> IEEE 1800 SystemVerilog LRM, clause 22 (compiler directives)</p>
 <p><strong>Distance to <code>Done</code>: 3 of the 3 legs are not met.</strong></p>
 <div class="table-wrapper">
 <table>
@@ -239,6 +239,15 @@ inapplicable one.</li>
 </div>
 <p>⚠️ <strong>The item here is a TREE, not a leaf, and that is a measured limit.</strong> A leaf’s status is free prose, and this repository has measured leaves reading <code>todo</code> for days after their fix shipped, so a per-leaf list would publish that defect as a number. The two prose arms — the index row and the tree file’s own metadata — disagree on some trees, and every disagreement is counted OPEN and shown above: over-reporting is the only safe direction for a list that says how much is left.</p>
 <!-- END DERIVED -->
+<h2 id="why-the-label-reads-mostly-done-since-2026-11-12"><a class="header" href="#why-the-label-reads-mostly-done-since-2026-11-12">Why the label reads <code>Mostly Done</code> since 2026-11-12</a></h2>
+<p>The label read <code>Provisional (corpus pending)</code> when release <code>1.0.18</code> shipped. It moved one step down the same day, because two defects were found in that release and logged. Leg 2 of the bar counts the open entries of the released-parser bug ledger, and a family with one cannot hold the higher label.</p>
+<ul>
+<li><strong>A list that an older edition does not close</strong> (<code>SVPP-0035</code> in <code>docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md</code>). A macro usage can stand where a directive takes a parameter, as in <code>`timescale `T(1ns, 1ps)</code>. Under the 2005 and 2017 editions its argument list may run over several lines. When a bracket opened on the usage’s line is closed on a later line and no <code>)</code> follows, the tree holds a list that ends at the <code>)</code> inside the brackets: <code>`timescale `T([)</code> followed by a line holding <code>]</code> reads the list <code>([)</code>. The standard says a <code>)</code> inside a matched pair of brackets ends nothing, so that usage has no list.</li>
+<li><strong>An opening bracket or brace that nothing closes</strong> (<code>SVPP-0036</code>). The parser reads it as an ordinary character, so <code>`timescale `T([)</code> has the list <code>([)</code>. PGEN’s own preprocessing service reads the bracket as the start of a pair, keeps the list open, and refuses the text. So does Verilator. The service’s reading stands; the parser will read as it does.</li>
+<li><strong>How they were found:</strong> by answering a question the last release left open (does any text reach the second alternative of the rule that reads such a list?), then reading the same texts through the whole pipeline and through two other tools.</li>
+<li><strong>What they do not touch:</strong> no verdict. The preprocessing service refuses each of these texts under both of its readers. No file of the corpus holds either shape (16,336 and 2,943 files read as text).</li>
+<li><strong>Who closes them:</strong> leaves <code>SV-CORPUS-GRAD.13c.2v.45</code> and <code>.13c.2v.46</code>, in one release, <code>1.0.19</code>. The label returns to <code>Provisional (corpus pending)</code> in that release’s commit.</li>
+</ul>
 <h2 id="how-to-read-this-block"><a class="header" href="#how-to-read-this-block">How to read this block</a></h2>
 <p>The <strong>corpus</strong> line does not print a pass rate, and it says why rather than leaving a blank: a blank
 reads as <em>nothing to see</em> and a zero reads as <em>done</em>. The reason is one of a small set of classes

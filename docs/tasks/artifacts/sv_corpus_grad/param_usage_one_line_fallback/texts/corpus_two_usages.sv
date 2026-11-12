@@ -1,0 +1,5 @@
+`define NODS_INDIRECT(x) x
+`ifndef `NODS_INDIRECT(NODS_DEFINED)
+`endif
+`ifdef `NODS_INDIRECT(NODS_UNDEFINED)
+`endif

@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-d11ec98b.js";
+            window.path_to_searchindex_js = "searchindex-a448b007.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -212,6 +212,7 @@
 <li><strong>What a consumer does.</strong> Pin <code>1.0.18</code>. If you parse under the 2005 or 2017 edition, a define holding a comment that ends <code>\*/</code> now reads its whole text. If you generate test inputs from this grammar, default values now come out parseable.</li>
 <li><strong>What keeps it true.</strong> Five pinned cases and a test of the tree. The stress runs at a budget of 48 at every release and stops on a refused sample or on a <a href="glossary.html#generation-stress-depth-budget-dead-branch">dead branch</a>: an alternative it picked and never completed.</li>
 <li><strong>What it costs.</strong> Nothing readable on real files: on seven corpus files named before the reading (the four of the previous release’s clock and the three with the most default values) the parse and dump move by at most 0.51 % in instructions, inside what the same parser moves against itself. A file made only of defines with default values reads 6.33 % more, because a default value’s text is now read piece by piece. Whether the engine can read such pieces as cheaply as the single pattern is owed with the speed work.</li>
+<li><strong>Found after the release, on the same day, and open</strong> (ledger <code>SVPP-0035</code>, <code>SVPP-0036</code>; <a href="status-and-distance.html#why-the-label-reads-mostly-done-since-2026-11-12">Status and Distance</a>). Both concern the argument list of a macro usage written as a directive’s parameter, and a macro’s default value. Under the 2005 and 2017 editions, when a bracket opened on the usage’s line is closed on a later line and no <code>)</code> follows, the tree holds a list that ends inside the brackets. And under every edition the parser reads an opening bracket or brace that nothing closes as a character, where PGEN’s preprocessing service keeps the list open and refuses the text. No verdict is touched and no corpus file holds either shape. Both close in release <code>1.0.19</code>.</li>
 </ul>
 <h3 id="release-1017--the-tree-holds-every-byte-of-the-file-schema-9"><a class="header" href="#release-1017--the-tree-holds-every-byte-of-the-file-schema-9">Release 1.0.17 — the tree holds every byte of the file (schema <code>9</code>)</a></h3>
 <p>Landed 2026-11-12 (leaf <code>SV-CORPUS-GRAD.13c.2v.35</code>; ledger <code>SVPP-0032</code>).</p>
