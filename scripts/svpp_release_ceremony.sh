@@ -44,6 +44,8 @@ DROPPED=docs/tasks/artifacts/sv_corpus_grad/svpp_dropped_text_census/census.py
 ROUNDTRIP=docs/tasks/artifacts/sv_corpus_grad/svpp_round_trip/roundtrip.py
 SVPP_GRAMMAR=grammars/systemverilog_preprocessor.ebnf
 STRESS=docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/closed_loop_stress.py
+TARGET_DRIVE=docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/target_drive.py
+MALFORMED_CENSUS=docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/malformed_directive_census.py
 SWEEP=docs/tasks/artifacts/sv_corpus_grad/inline_alt_lift/ast_identity_sweep.py
 CHAR=stimuli/sv/characterization
 RELEASE_PROBE=rust/target/release/parseability_probe
@@ -268,6 +270,24 @@ phase_family() {
   # on ONE pick of `p_macro_usage_arguments::root#1`, at the one place where the rule's first alternative had run out of depth.
   for prof in sv_2017 sv_2023 verilog_2005 sv_2023_tolerant; do
     step family "stress_$prof" 'CLOSED-LOOP-STRESS: .* refused=0 .* dead_branches=0 ' 12288 7200 -- python3 "$STRESS" --bin "$DEBUG_PIPELINE" --probe "$DEBUG_PROBE" --count 4000 --seeds 1,2,3,4,5,6,7,8,9,10,11,12 --profile "$prof" --max-depth 48 --require-no-dead-branch --out "$S/stress_final_$prof"
+  done
+  # Steered generation under EACH profile, since SV-CORPUS-GRAD.13c.2v.44: the family quality gate steers under the default
+  # profile only. This drives every target of the engine's reach report under the profile and stops when the generator cannot
+  # complete a branch the report calls reachable, when it completes one the report calls unreachable, or when the parser refuses
+  # a steered sample (572 to 775 of them a profile). About 5 s a profile.
+  # WHAT IT DOES NOT SHOW: that the parser read each construct. The generator completes some branches only in helper probes, and
+  # the parser reads text written from an ordered rule's later alternative through the earlier one. The steered samples hold NO
+  # malformed-directive item under any profile; the bank pins those, and the census below counts it.
+  for prof in sv_2017 sv_2023 verilog_2005 sv_2023_tolerant; do
+    step family "target_drive_$prof" 'SVPP-TARGET-DRIVE: .* reachable_not_completed=0 unreachable_but_completed=0 .* parser_rejections=0 generation_errors=0 ' 12288 7200 -- python3 "$TARGET_DRIVE" --bin "$DEBUG_PIPELINE" --profile "$prof" --out "$S/target_drive_$prof"
+  done
+  # What no generated sample holds, the bank holds, counted: a malformed directive inside a conditional group, under each of the
+  # directive words the profile has (fifteen; fourteen under verilog_2005, where `undefineall is no keyword). The bank held 3 of
+  # 15 before SV-CORPUS-GRAD.13c.2v.44. A case removed, or a word added to `group_directive_word`, stops the release here.
+  [ "$DRY" = 1 ] || ls docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/bank/*.sv > "$S/list_bank_malformed.txt"
+  for prof in sv_2017 sv_2023 verilog_2005 sv_2023_tolerant; do
+    words=15; [ "$prof" = verilog_2005 ] && words=14
+    step family "malformed_census_$prof" "SVPP-MALFORMED-DIRECTIVE-CENSUS: .* directive_words_held=$words of 15 " 0 0 -- python3 "$MALFORMED_CENSUS" --probe "$RELEASE_PROBE" --profile "$prof" --list "$S/list_bank_malformed.txt" --require-words "$words"
   done
   # The tree holds every byte (1.0.17, schema 9). Four instruments, all on the release probe:
   #   the comment census under each profile, `--check` (no dropped marker, every case parsed);

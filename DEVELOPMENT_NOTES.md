@@ -1,5 +1,13 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-12 — `SV-CORPUS-GRAD.13c.2v.44` (`PGEN-SV-CORPUS-GRAD-0508`): a generator's branch count is not text the parser read
+
+- **I published "the quality gate writes them" from a number, and it was false.** `completed=220` is the generator saying it finished 220 branches. I wrote it into the book as the parser being exercised. One command, parse the samples and count the items, said zero. The claim stood for one commit.
+- **Two different reasons the count overstates.** The target drive finishes branches in helper probes that are never files. And for an ordered rule the generator's text for the second alternative is usually text the first alternative reads, so the parser never takes the second. Either alone would have produced the zero.
+- **The question to ask of any generation-side coverage number: which instrument is on the PARSER's side of it?** Here it is the tree. A shape count, a rule-entry count or a tree walk answers "did the parser read it"; a branch record answers "did the generator write from it".
+- **What generation cannot reach has to be pinned by hand, and counted.** The bank held three of fifteen directive words and nothing said so. A census with a floor in the release run turns "the bank covers it" from a belief into a line.
+- **Two survivors again, of two kinds.** One mutant showed a missing arm. The other showed an arm that could not fail: its fixture joined two strings into a word that was not a directive, so the wrong code and the right code agreed. A fixture is checked against the mutant it is meant to kill.
+
 ## 2026-11-12 — `SV-CORPUS-GRAD.13c.2v.43` (`PGEN-SV-CORPUS-GRAD-0507`): a definition is tested on every run on disk, not on the case that prompted it
 
 - **My first fix passed everything I had written for it and was wrong.** I spared a branch whose picks fit inside its siblings' failures. Eighteen arms green, eight mutants red, the depth-40 case fixed. Then I ran it over the depth scan that had been on disk since the day before, and it spared four alternatives picked up to 2,480 times. The stored runs were one command away the whole time; they go first now.

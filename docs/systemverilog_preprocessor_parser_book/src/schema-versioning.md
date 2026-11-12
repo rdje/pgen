@@ -101,7 +101,7 @@ bash scripts/svpp_release_ceremony.sh run --scratch rust/target/svpp14 --previou
 |---|---|---|
 | `build` | regenerates the parser, builds the debug pair and the release probe, keeps a copy of each | the SystemVerilog fingerprint moved |
 | `tests` | the family's tests on the regenerated parser | any failure |
-| `family` | the corpus census under three profiles, the bank, the stress test, the certificate over 32 seeds, the family's gates, reproducibility, the library suite, clippy, parse cost | an unadjudicated rejection, a refused sample, a closure surface that is not true |
+| `family` | the corpus census under three profiles, the bank, the stress test, steered generation and the bank's count of malformed directives under four profiles, the certificate over 32 seeds, the family's gates, reproducibility, the library suite, clippy, parse cost | an unadjudicated rejection, a refused sample, a closure surface that is not true |
 | `mirror` | the four gates only the push mirror runs that read a grammar | any of them red, because the re-key must not run after it |
 | `rekey` | the three raw lanes and the three pipeline readings on the new bytes, the AST sweeps, the re-adjudication, the derived censuses | a verdict, an AST or a key that moved |
 | `final` | the derived status blocks, the books, the last binary verification | any of them red |

@@ -1,5 +1,16 @@
 # CHANGES.md
 
+## 2026-11-12 - PGEN-SV-CORPUS-GRAD-0508 (leaf SV-CORPUS-GRAD.13c.2v.44 DONE — no generated sample gives the parser a malformed directive inside a conditional group; the bank now pins it under every directive word and the release run counts it and steers generation under each edition; a sentence of the previous entry corrected)
+
+- **A correction first**: the previous entry said the family's quality gate, which steers generation, completes the nineteen alternatives the random stress never picks. Its generator counts them completed. Its samples do not hold them: parsed by the release parser, the steered samples of all four editions and of the gate itself hold no malformed directive. I had read a generator's count as text the parser read.
+- **What that leaves**: the parser's reading of a malformed directive inside a conditional group is exercised by hand-written cases only. The grammar lets fifteen directive words stand in one; the bank's cases held three.
+- **Fixed**: four bank cases, one per edition, hold all fifteen (fourteen under Verilog-2005, which has no `undefineall`). The bank: 180 cases, 0 failures; the round trip over it holds under four editions.
+- **Held at every release**: the release run counts those words in the bank with a floor, and steers generation under each of the four editions where only the default one was steered (572 to 775 steered samples an edition, none refused). Eight steps, about 5 s each for the steered ones.
+- **The reach question, answered per edition**: under each of the four, every reachable alternative the random stress never picks lies behind one of the grammar's two ordered rules.
+- **Two instruments with self-tests**, run on every commit with the seven others. Mutants: one of each survived at first; one named a missing arm, the other an arm that could not fail.
+- **Not done**: the eight steps have not yet run inside a release; one alternative of a second ordered rule is not measured; the generator's inability to write text that only a later alternative reads is the engine's, and is noted, not routed.
+- **Status**: the bank, two instruments, the release script, an operations gate, the contract's bank count, the svpp book's glossary and release-run table, the toolbox, the doctrine table and its book page. No grammar byte, no engine byte, no parser byte, no release.
+
 ## 2026-11-12 - PGEN-ENGINE-UNIVERSAL-SERVICES-0206 (leaf ENGINE-UNIVERSAL-SERVICES.121 L5, a reading — svpp 1.0.18's default-value cost clocked again after its release run; documents only)
 
 - **Why**: the release's own cost reading ran beside its release run and was noisy (the old parser moved against itself by up to 2.53 %). The clean reading was owed.

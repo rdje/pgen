@@ -14,7 +14,7 @@
 # derived durations block equals the tracked table.
 #
 # CONTRACT (DOCTRINE_ENFORCEMENT.md §4): exit 0 = the doctrine holds; 1 = a breach (the instrument's own output on stderr).
-# Deterministic: each self-test works on a throwaway tree under rust/target and removes it. About 4 s (3.5 s with seven, 2026-11-12).
+# Deterministic: each self-test works on a throwaway tree under rust/target and removes it. About 5 s (measured with nine, 2026-11-12).
 #
 # USAGE:
 #   bash scripts/check_sv_ceremony_instruments.sh              # the doctrine
@@ -74,9 +74,14 @@ run svpp_round_trip SVPP-ROUND-TRIP-SELF-TEST 27 python3 docs/tasks/artifacts/sv
 # calls dead is a definition (an ordered rule's fallback is not). It had no test: its first definition stopped on one pick
 # in 48,000 samples, and a second, on counts alone, spared four branches picked up to 2,480 times.
 run closed_loop_stress CLOSED-LOOP-STRESS-SELF-TEST 21 python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/closed_loop_stress.py --self-test
+# Since SV-CORPUS-GRAD.13c.2v.44: the release run steers generation under each profile, and counts the directive words the bank
+# holds in a malformed directive (no generated sample holds one). Both steps are new; their judges are tested here before
+# their first release.
+run svpp_target_drive SVPP-TARGET-DRIVE-SELF-TEST 11 python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/target_drive.py --self-test
+run svpp_malformed_directive_census SVPP-MALFORMED-DIRECTIVE-CENSUS-SELF-TEST 11 python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/malformed_directive_census.py --self-test
 if ! out=$(python3 scripts/svpp_ceremony_durations.py --check-book 2>&1); then
   printf '%s\n' "$out" >&2
   breach=1
 fi
 [ "$breach" = 0 ] || exit 1
-echo "sv-ceremony-instruments: OK (seven self-tests at or over their floors; the book's durations block equals the table)"
+echo "sv-ceremony-instruments: OK (nine self-tests at or over their floors; the book's durations block equals the table)"

@@ -1236,7 +1236,7 @@ those of [Contract Identity](#contract-identity). Where this prose and the inven
 - A build without the generated parser does not register the family: `GrammarFamily::from_str("systemverilog_preprocessor")` then returns a diagnostic, and so does every named entry point.
 
 ## Validation / Release Gates
-- `python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census.py --bank --probe rust/target/release/parseability_probe` — the reproducer bank (176 cases, ACCEPT and REJECT, each with its clause and, for 42, the profile it is read under); needs no corpus.
+- `python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census.py --bank --probe rust/target/release/parseability_probe` — the reproducer bank (180 cases, ACCEPT and REJECT, each with its clause and, for 45, the profile it is read under); needs no corpus.
 - the same census under each edition: `--profile sv_2023`, and `--profile verilog_2005` over the v2005 lane's own population — each with its own disposition table, `--check-dispositions --profile P`; every reading prints `SVPP-CORPUS-CENSUS-ERROR-TESTS:` and refuses an accepted suite error test without a written reason.
 - `python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census.py --probe rust/target/release/parseability_probe --before <the previous release's probe>` then `--check-dispositions` — the generated parser over the 16,336-file SystemVerilog corpus, transitions and AST identity against the previous release, every rejection adjudicated (run at every release of this family; it reads the SV raw lane's dump).
 - `make -C rust SHELL=/bin/bash sv_preprocessor_quality_gate`
