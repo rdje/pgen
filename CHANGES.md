@@ -1,5 +1,16 @@
 # CHANGES.md
 
+## 2026-11-12 - PGEN-CI-PARITY-GATE-ROT-0131 (leaf CI-PARITY-GATE-ROT.125 READ — the full CI mirror, run 14, is green on `36cd08a1b`; leaf `.126` OPENED — the mirror's copy of the tree is not a repository of its own; documents only)
+
+- **Why**: the full CI mirror had not run since 2026-11-04. It was owed once, on the last commit of the program the director ordered (the schema-`9` tree, the switch of the default reader, L5).
+- **Result**: green. 33 file audits, then the commands of 12 workflows executed in a fresh copy of the tracked files, all `ok`, in 5 h 55 min under the memory guard. It covers the 58 commits since the previous run. The exit gate (`sota_exit_gate`) ran end to end inside it.
+- **What it does not cover**: the four commits made after it started (documents, four scripts, one status label). They hold their focused checks: the 50 doctrines at each commit, and the book gates, run again on the last of them.
+- **Memory**: the guarded jobs peaked at 10,301 MB of a 12,288 MB budget. The host's Memory Used peaked at 89 %, one point under the level where the guard stops a job, and the pressure came from processes outside the mirror. Recorded as a near-miss; nothing was stopped.
+- **A gap found in the mirror itself** (leaf `.126`): its copy of the tree sits inside the repository and has no `.git` of its own, so a gate that runs `git` there is answered by the live repository. Two consequences: such a gate sees an empty list of tracked files where a hosted runner sees them all, and it sees commits made while the mirror runs.
+- **A rule I had narrowed, put back**: I made those four commits while the mirror was running, after reading which files its script reads. I had not asked what `git` answers inside the copy. Checked after the run: no `git` call a gate can reach could tell those commits apart, so the verdict stands. Until `.126` is fixed: no commit while a mirror runs.
+- **Scheduled**: the fix of `.126` goes with the next full mirror, because proving it costs one.
+- **Status**: documents only (the two leaves, the main book's operations chapter and glossary, one knowledge card). No source byte. A green mirror is not a push trigger. Statuses unchanged.
+
 ## 2026-11-12 - PGEN-SV-CORPUS-GRAD-0511 (leaf SV-CORPUS-GRAD.13c.2v.46, measured — every short bracket string enumerated against the preprocessing service's rule, and a grammar change that differs on none, screened on the interpreter; documents and artifact scripts only)
 
 - **Why**: the leaf owed a full comparison of the parser's reading and the service's before any grammar change. Fourteen shapes were a sample.

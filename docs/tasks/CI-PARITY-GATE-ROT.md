@@ -6592,7 +6592,7 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
 - **Owed.** Each site builds the full set or its own `--target-dir` (the pinned site moves with the parity gate's assertion);
   then invariant (12)'s scope widens from tracked Makefiles to tracked gate scripts, RED-first on these four.
 
-### `.125` — the deferred-verification register: full CI after the agreed feature set (`todo`, DEFERRED, opened 2026-11-05 by the director's session directive §22, `PGEN-OPS-MEMSAFE-0029`)
+### `.125` — the deferred-verification register: full CI after the agreed feature set (`todo`, a STANDING register; ✅ mirror run 14 GREEN 2026-11-12 on `36cd08a1b`, `PGEN-CI-PARITY-GATE-ROT-0131`; DEFERRED again for what came after; opened 2026-11-05 by the director's session directive §22, `PGEN-OPS-MEMSAFE-0029`)
 
 - **Why.** Directive §22 (`docs/decisions/feedback_small_checks_per_slice_full_verification_after_feature_completion.md`):
   no full CI, broad regression suite, exhaustive audit or verification matrix between implementation slices, and deferred
@@ -6612,3 +6612,117 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
 - **Owed by `PGEN-SV-CORPUS-GRAD-0493` to `-0495` (2026-11-11).** Two test modules were added (`svpp_book_calls.rs`, `sv_book_calls.rs`); their own eight tests and the clippy gate ran, the whole library suite did not.
 - **When it runs, decided 2026-11-11 (`PGEN-SV-CORPUS-GRAD-0497`, the director's delegation in `SV-CORPUS-GRAD.md`).** Once, on the last commit of the program that order lists (the contract identity, the neutral checker, the switch, the schema-`9` tree, L5). Each release ceremony in between runs the library suite and the clippy gate as its own steps.
 - **Not a push trigger** by itself: a green mirror is not one (`feedback_push_pacing`).
+- **Read (2026-11-12, 21:16 – 22:40). Mirror run 14, GREEN, `PGEN-CI-PARITY-GATE-ROT-0131`.**
+  `make -C rust SHELL=/bin/bash ci_workflow_local_gate_guarded`, started 15:21:09 on `36cd08a1b`
+  (`PGEN-ENGINE-UNIVERSAL-SERVICES-0213`, L5: the last commit of the program the order above lists), the tree clean
+  (`MIRROR-START 2026-11-12 15:21:09 HEAD=36cd08a1b dirty=0`). Log `rust/target/mirror_125/mirror.log` (83 lines):
+  33 audits, `ok prepare generated/`, then 12 replayed jobs, each `ok`: `annotation-contract-gate`,
+  `annotation-nonbootstrap-e2e-gate`, `branch-protection-contract-gate`, `differential-regression-gate`,
+  `ebnf-frontend-dual-run-diff`, `rtl-frontend-generated-contract-gate`, `stimuli-cross-family-platform-gate`,
+  `lib-unit-test-gate`, `mdbook-docs-gate`, `fixed-point-gate`, `performance-gate`, `sota-exit-gate`. Then
+  `all selected local workflow commands passed (12 replayed)`, the run directory `run.wN6aeR` removed on success,
+  `✅ Local GitHub workflow parity gate passed.` and `MIRROR-RC=0 2026-11-12 21:16:25`.
+  - **The guard's reading**: `memory-guard: completed exit=0 peak_tree_rss=10301MB elapsed=21312s peak_used=89%
+    peak_swapout=7041/s pressure_samples=16` (5 h 55 min; marker `rust/target/generated_logs/memory_guard/guard.5234.marker`).
+    Four host-pressure warnings, each naming the largest process outside the guarded tree (another repository's
+    session, a browser helper, an agent process, a `git`); none is a kill. Memory Used peaked one point under the
+    guard's stop level (90 % and rising): the near-miss row is `OPS-MEMSAFE.4`'s.
+  - **What it covers**: the 58 commits `5f3f4fadd..36cd08a1b` (svpp `1.0.11` to `1.0.18` and the program: the contract
+    identity, the neutral checker, the switch, the schema-`9` tree, L5). They read "fully verified" from here.
+  - **`sota_exit_gate`, end to end**: the `sota-exit-gate` replay runs `make -C rust SHELL=/bin/bash sota_exit_gate`
+    (`.github/workflows/sota-exit-gate.yml` line 75), so the separate run this leaf reserved is not needed.
+  - **What the mirror does not run**, so nothing here speaks for it: of the 16 tracked workflow files it replays 12.
+    The four others are `memory-architecture-gate` (the doctrines: the pre-commit hook runs them at every commit),
+    `generated-clippy-correctness-gate`, `rtl-const-expr-cert-gate` and `sv-cert-recognized-union-gate` (the mirror
+    audits their surfaces; `.4`'s table already lists the last two as outside the replays).
+  - **After the run, the measured binaries are untouched**: `scripts/sv_ceremony_binaries.sh verify
+    rust/target/emission_0213` → `SV-CEREMONY-BINARIES: OK verify copies=3 published=3 reports=6 memo=OK recorded=2
+    notes=0`.
+- **The two debts above, discharged (2026-11-12).**
+  - `PGEN-SVPP-EXPANSION-0073`: the whole library suite and `make clippy_on_rust_change` ran as steps of `-0213`'s
+    chain, on the tree committed as `36cd08a1b` (`rust/target/emission_0213/master.log` lines 140 to 142:
+    `test result: ok. 1470 passed; 0 failed; 31 ignored`, 236 s; `✅ clippy_on_rust_change completed.`, rc 0, 306 s).
+    Run 14's `lib-unit-test-gate` ran the suite again in the export (`ok`; its log went with the run directory, so
+    the count quoted is the chain's). The mirror itself does not run `clippy_on_rust_change`. The whole-unit rows
+    were re-read on release probes three times since: `whole_unit_after_slice_b.tsv` (`PGEN-SVPP-EXPANSION-0074`),
+    `whole_unit_release_1015.tsv` and `whole_unit_release_1018.tsv`, all beside `whole_unit.tsv`.
+  - `PGEN-SV-CORPUS-GRAD-0493` to `-0495`: the two test modules are in the 1470 and in run 14's suite.
+- **Owed to it from here: everything after run 14.** Today that is four commits: `1b8045233` (`-0214`), `84386491a`
+  (`-0509`), `e6fab8a58` (`-0510`), `f99a49a71` (`-0511`): documents, four scripts under `scripts/`, one status label
+  in the family register. `git diff --name-only 36cd08a1b f99a49a71` names 0 paths under `grammars/`, `rust/src`,
+  `rust/build.rs`, `rust/Makefile`, `rust/scripts`, `.github`, `stimuli`. Their focused checks: the 50 doctrines at
+  each commit (this mirror's six working-tree audits are one of them, `CI-MIRROR-DOCS-SURFACES`), and on `f99a49a71`
+  `make -C rust SHELL=/bin/bash mdbook_docs_gate` → `✅ All 10 per-parser book gates passed.` and
+  `✅ mdBook docs gate passed.` (3 s; the tree clean after it). They read "implemented, focused checks passing".
+- **I made those four commits while run 14 was replaying. What I had read, and what I had missed.** Before the first
+  of them I read the mirror's script: the export and the 33 audits come first, and after them the script reads from
+  the working tree one workflow file as each job starts (`assert_workflow_command`, line 3380), and
+  `rust/src/lib.rs` and `rust/build.rs` in the preflight (lines 3476 and 3478). On that I narrowed my rule from "no
+  commit while a mirror runs" to "no commit under `rust/src`, `rust/build.rs`, `grammars/` or `.github/workflows`".
+  I had not asked what `git` answers inside the export. It answers for the live repository (`.126`, opened by this
+  commit). Read after the run: every `git` call a gate script can reach either asks whether a stamped commit exists
+  and is an ancestor of `HEAD`, which appended commits cannot change, or names a grammar, a generator source or the
+  scratch slot, and the four commits touch none (the 0 above). So run 14's verdict is `36cd08a1b`'s. The rule is
+  whole again until `.126` closes: no commit while a mirror replays.
+
+### `.126` — the mirror's export is not a repository of its own: inside it `git` answers for the live repository (`todo`, scheduled with the next full mirror; opened 2026-11-12 by `.125`'s run 14, `PGEN-CI-PARITY-GATE-ROT-0131`; build-flow tier, governance)
+
+- **What it is.** The mirror copies the tracked files into `rust/target/ci_workflow_local_gate/run.*/export` and replays
+  each workflow's command there, as a stand-in for the directory `actions/checkout` hands a runner. That directory is
+  inside this repository's working tree and has no `.git` of its own. So a `git` command run from it finds the live
+  repository.
+- **Measured (2026-11-12, on `f99a49a71`).**
+  - The script sets no boundary: `grep -cE "git init|GIT_DIR|GIT_CEILING_DIRECTORIES|GIT_WORK_TREE"
+    rust/scripts/ci_workflow_local_gate.sh` → `0`. `copy_tracked_worktree` (lines 290 to 297) is a `cp -a` per
+    `git ls-files` entry and nothing else.
+  - From a directory under `rust/target` (`rust/target/mirror_125/probe_dir`, made and removed for this):
+    `git rev-parse --show-toplevel` → the repository's root; `git rev-parse --short=9 HEAD` → `f99a49a71`;
+    `git ls-files | wc -l` → `0`; `git ls-files 'grammars/*.ebnf' | wc -l` → `0`; `git diff --quiet -- CHANGES.md`
+    → rc 0.
+- **Two consequences.**
+  1. **Against the hosted checkout.** On a runner the checkout is a repository, and a listing of tracked files run
+     from it lists them. In the export a listing relative to the current directory is empty, and a `git diff` of a
+     relative path is quiet whatever the file holds. A gate that enumerates through `git` reads another population in
+     the mirror than on the runner.
+  2. **Against the exported tree.** `HEAD` and the object store are the live repository's at the moment of the call.
+     A commit made while the mirror replays is visible to a replay that asks. The export itself is fixed at the
+     mirror's start.
+- **Who asks `git` from gate code (census, 2026-11-12).**
+  - `rust/src`, `rust/build.rs`, `rust/tests`: `grep -rn '"git"'` → 0 lines.
+  - `rust/scripts/**`: shell calls of `git` in `clippy_on_rust_change.sh` and in `lib/codegen_input_change.sh` (its one
+    caller); the mirror replays neither. `ci_workflow_local_gate.sh` itself calls `git` in its audits, from the
+    working tree.
+  - Scripts under `scripts/` that a code line of `rust/Makefile` or `rust/scripts/**` calls and that invoke `git`:
+    `check_baseline_identity.sh` (`rev-parse --git-dir`, `rev-parse --is-shallow-repository`, `cat-file -e`,
+    `merge-base --is-ancestor <stamp> HEAD`; called with `--verify` by `sv_cert_recognized_union_gate.sh:177`,
+    `sv_syntax_closure_gate.sh:100` and `verilog_2005_conformance_gate.sh:158`), `check_scratch_slot_header.sh`
+    (`git show HEAD:<slot>`; `rust/Makefile:360`), `check_parse_cost_ratchet.sh` (`git log -n 80 HEAD -- <grammar>`,
+    `git show <rev>:<grammar>`; `rust/Makefile:2181`), `check_generated_reproducibility.sh` (`git ls-files` of the
+    generator's sources, `git rev-parse HEAD`; `rust/Makefile:2207`), `preserve_scratch_probe.sh`
+    (`rust/Makefile:418`).
+  - `check_baseline_identity.sh` has a branch for exactly this case, `not a git repository, so verified_at_commit
+    cannot be checked` (line 426). The export never takes it: `rev-parse --git-dir` succeeds there.
+  - **Not determined:** which of these five a replay executes. I read the call sites; I did not trace the 12 replayed
+    targets through their recipes.
+- **Why run 14's verdict stands** (`.125`): each reading in that list is one of two kinds. Either it asks whether a
+  commit exists and is an ancestor of `HEAD`, and history here is append-only, so the four commits made during the
+  replay cannot change the answer. Or it names a grammar, a generator source or the scratch slot, and
+  `git diff --name-only 36cd08a1b f99a49a71` names 0 paths under `grammars/`, `rust/src`, `rust/build.rs`,
+  `rust/Makefile`, `rust/scripts`, `.github`, `stimuli`.
+- **Decided now, until this leaf closes:** no commit while a mirror replays. Editing documents in the working tree
+  stays allowed: after the audits the script reads from it one workflow file as each job starts (line 3380), and
+  `rust/src/lib.rs` and `rust/build.rs` in the preflight (lines 3476, 3478).
+- **Owed.**
+  - (a) RED, cheap: a filtered run of one light workflow (`PGEN_CI_WORKFLOW_LOCAL_FILTER=branch-protection-contract-gate`)
+    whose replayed command also prints `git rev-parse --show-toplevel`; today it prints the live repository's root.
+  - (b) The fix is one of two, chosen by which reproduces the runner's readings. The export becomes a repository of
+    one commit holding the exported tree, shallow as `actions/checkout`'s default is, so that listings work and
+    `check_baseline_identity.sh` reads `shallow clone` as it does on the runner. Or the replays run with
+    `GIT_CEILING_DIRECTORIES` set to the run directory, so that `git` finds no repository and the scripts take the
+    branch they already have. The first is the faithful one; the second is three lines. Measure both on (a).
+  - (c) The trace this leaf did not make: which replayed targets reach a `git` call, read from a run with
+    `GIT_TRACE` set in the replay's environment.
+  - (d) GREEN: a full mirror, 12 replays `ok`, and (a) printing the export's own root or no repository.
+- **When.** With the next activation of `.125`, because (d) costs a full mirror (5 h 55 min on run 14). Until then
+  the rule above removes the exposure this session met, and consequence 1 is the mirror's standing difference from
+  the runner, listed beside `.119`(c) and `.120`(b).

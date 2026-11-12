@@ -1,5 +1,13 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-12 — `CI-PARITY-GATE-ROT.125` run 14 and `.126` (`PGEN-CI-PARITY-GATE-ROT-0131`): I read what the script reads and not what its children can ask
+
+- **The narrowing was half a reading.** To commit beside a six-hour mirror I read its script for every path it takes from the working tree after the export. Three kinds of file, all early or per job. That answered what the script reads. The gates it launches run `git`, and the export is a plain directory under `rust/target`: `git` there walks up to the live repository.
+- **Nothing going wrong is not the test of a narrowed rule.** The run was green and my commits were documents. I still read every reachable `git` call afterwards, because a green run would not have told me whether a gate had compared against a `HEAD` that moved under it. Each call is an ancestor check or names a grammar or generator file. That is why the verdict stands, and it is a property of those four commits, not of the rule.
+- **The script has never set a boundary** (`git log -S` of `git init`, `GIT_DIR` and `GIT_CEILING_DIRECTORIES` on it: 0 commits). `check_baseline_identity.sh` even has a branch for "not a git repository", written for an export, that the export never takes. A branch written for a case is worth one run that proves the case reaches it.
+- **Two debts in the register were already paid and still listed.** The clippy flow and the whole-unit rows had been run by later chains. A register entry needs the reading that discharges it written beside it, or it is carried forever.
+- **Lesson promoted**: `docs/knowledge/an-export-inside-the-working-tree-answers-git-for-the-live-repository.md`.
+
 ## 2026-11-12 — `SV-CORPUS-GRAD.13c.2v.46`, measured (`PGEN-SV-CORPUS-GRAD-0511`): a twelve-line model let one side be enumerated without a build
 
 - **I had filed the comparison as work that needed a test binary.** The scanner is Rust, so I planned an in-process test and waited. Its rule is a stack and fits in twelve lines. A copy of it, held to the real service on a sample first, let the other side be enumerated by the probe on disk and by the interpreter.

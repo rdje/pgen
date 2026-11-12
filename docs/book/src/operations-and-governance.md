@@ -282,6 +282,54 @@ PGEN_CI_WORKFLOW_LOCAL_PREPARE=0 make -C rust SHELL=/bin/bash ci_workflow_local_
 which is worth doing only for a narrowed run whose selected replays do not
 compile the crate; the gate then warns loudly rather than preparing.
 
+### What a full run stands for, and when it last ran
+
+A full run takes about six hours, so it does not run after every commit. Between two runs each
+commit carries its own *focused checks* (the doctrines at the commit, and the gates that read what
+the commit changed) and reads "implemented, focused checks passing". The full run is a debt kept in
+one place, the *deferred-verification register* (leaf `CI-PARITY-GATE-ROT.125`), and paid when an
+agreed set of work is finished or before a push, whichever comes first.
+
+| run | date | commit | result | time under the guard |
+|---|---|---|---|---|
+| 13 | 2026-11-04 | `5f3f4fadd` | green, 12 replays | 5 h 47 min |
+| 14 | 2026-11-12 | `36cd08a1b` | green, 33 audits and 12 replays | 5 h 55 min |
+
+Run 14 covers the 58 commits since run 13. Its `sota-exit-gate` replay runs
+`make -C rust SHELL=/bin/bash sota_exit_gate`, so the exit gate is proven end to end on that commit.
+Commits made after a run wait for the next one.
+
+Two limits of what a green run says:
+
+- **It replays 12 of the 16 tracked workflows.** The doctrines (`memory-architecture-gate`) are not
+  replayed because the pre-commit hook runs them at every commit. Three more are audited as files
+  and not executed: `generated-clippy-correctness-gate`, `rtl-const-expr-cert-gate` and
+  `sv-cert-recognized-union-gate`.
+- **It is not a reason to push.** Pushes follow their own rule: 400 unpushed commits, or the
+  director's order.
+
+### What a running mirror can see of the live repository
+
+The export directory is a copy made when the run starts. Two things still reach a running mirror
+from outside it.
+
+1. **The script reads three kinds of file from the working tree after the copy**: one workflow file
+   as each job starts (to check the command it is about to replay is the one the workflow runs), and
+   `rust/src/lib.rs` and `rust/build.rs` just before the first job.
+2. **`git` inside the export answers for the live repository.** The export has no `.git` directory
+   of its own and sits inside the repository's working tree. A gate that runs `git` there gets the
+   live repository's `HEAD` and history, and a listing of tracked files relative to the export is
+   empty. A hosted runner's checkout is a repository in its own right, so this is a standing
+   difference between the mirror and the runner (leaf `CI-PARITY-GATE-ROT.126`, scheduled with the
+   next full run, because proving its fix costs one).
+
+The working rule until that leaf closes: **no commit while a mirror replays.** Run 14 did not keep
+it. Four commits of documents and scripts were made during its replays, on a reading of the script
+that covered point 1 and missed point 2. Checked after the run: every `git` call a gate script can
+reach asks either whether a recorded commit is an ancestor of `HEAD`, which later commits cannot
+change, or about grammar and generator files, which those four commits do not touch. Run 14's
+verdict is the verdict of the commit it started on.
+
 ### The regeneration recipe has exactly one home
 
 That bootstrap sequence — `regex_parser_bootstrap`, then `annotation_parsers`,

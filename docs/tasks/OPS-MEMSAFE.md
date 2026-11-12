@@ -343,6 +343,19 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
   - The same day's mirror run 13 (`ci_workflow_local_gate_guarded`, budget 12,288 MB) peaked at **12,004 MB (97.7 %)**, swap-out
     peak 5,075/s, one pressure sample, 20,834 s, exit 0, with the director's other project running alongside. That is the
     fourth reading above 97 % on this host since 2026-11-03.
+- 📌 **ROUTED IN 2026-11-12 (`CI-PARITY-GATE-ROT.125`, mirror run 14, `PGEN-CI-PARITY-GATE-ROT-0131`) — Memory Used one point
+  under the stop level, with the guarded tree at 84 % of its budget.** Recorded, not worked; no guard fired.
+
+| marker | command | budget_mb | peak_rss_mb | util | peak Memory Used | swap-out peak | pressure samples | elapsed_s | exit |
+|---|---|---|---|---|---|---|---|---|---|
+| `guard.5234` | `ci_workflow_local_gate_guarded` on `36cd08a1b` | 12288 | 10,301 | 84 % | **89 %** | 7,041 pages/s | 16 | 21,312 | 0 |
+
+  - The guard stops a job at Memory Used 90 % and still rising (`used_levels=launch=86% stop=90%+2pts/15s`). This run
+    read 89 % at its highest while its own tree held 3,004 MB at the swap-out peak (`tree_mb_at_peak_swapout=3004`): the
+    pressure came from outside the tree. The four warnings in `rust/target/mirror_125/mirror.log` name the largest
+    process outside it each time: another repository's session, a browser helper, an agent process, a `git`.
+  - Against run 13 on the same budget: the tree's peak is lower (10,301 MB against 12,004 MB) and the host's pressure
+    higher (16 pressure samples against 1). The mirror's own need is not what brought the host near the level.
 
 ### The real questions this leaf owns
 

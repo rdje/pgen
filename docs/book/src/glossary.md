@@ -141,3 +141,16 @@ Generated Parser Rule By Rule*.
 | **identity** (of an emission) | that a directory of generated artifacts is the emission a commit pinned: every parser digest the reproducibility baseline held at that commit is the digest of one of its files. Without it, an emission delta that holds says only what the new text adds to *that* old text, whatever emission the old text is. |
 | **re-derivation chain** | the release ceremony's steps run on probes built from a new emission: the builds, the family's gates, the lanes, the AST identity sweeps against the previous probe, the tables. A generator change that moves the generated SystemVerilog parser's text owes it before its commit (4 h 46 min the first time). Launched by `scripts/emission_chain.sh`. |
 | **planned stop** | the one place the re-derivation chain stops by design: its parse-cost step, because the parse-cost baseline names the generated SystemVerilog parser. The launcher re-derives the baseline there and resumes; a second stop at that step is a failure. |
+
+## Verifying a commit
+
+Terms of `CI-PARITY-GATE-ROT.125` and `.126`. The chapter is *Operations and Governance § Workflow Parity*.
+
+| term | what it is |
+|---|---|
+| **CI mirror** (also *full run*, *push mirror*) | one run of `make -C rust SHELL=/bin/bash ci_workflow_local_gate_guarded`: 33 audits of files, then the command of each of 12 tracked workflows executed in the export directory, under the memory guard. About six hours. It answers: *would the hosted workflows pass on this commit?* |
+| **export directory** | the copy of the tracked files a CI mirror makes when it starts and runs its replays in. It stands in for the directory `actions/checkout` hands a hosted runner. It has no `.git` directory of its own |
+| **audit** (of the mirror) | a check the mirror decides by reading files, before anything is built. 33 of them; six read the working tree and also run at every commit as a doctrine |
+| **replay** | one tracked workflow's command, executed in the export directory. A replay is `ok` or stops the run |
+| **focused checks** | what a commit runs for itself between two CI mirrors: the doctrines, and the gates that read what the commit changed. A commit that has only these reads "implemented, focused checks passing" |
+| **deferred-verification register** | the one leaf (`CI-PARITY-GATE-ROT.125`) that lists which commits still wait for a CI mirror, and records each run with its verdict. Unit: commits since the last green run |
