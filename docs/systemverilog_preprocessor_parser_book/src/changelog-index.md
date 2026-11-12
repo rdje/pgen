@@ -32,6 +32,7 @@ Landed 2026-11-12 (leaves `SV-CORPUS-GRAD.13c.2v.41` and `.13c.2v.42`; ledger `S
 - **What changed.** In the grammar: a backslash in a comment is a character, in three patterns; and a default value's text, which was one pattern, is a sequence of named pieces, so the generator knows where an identifier ends and which characters open a string or a comment.
 - **What a consumer does.** Pin `1.0.18`. If you parse under the 2005 or 2017 edition, a define holding a comment that ends `\*/` now reads its whole text. If you generate test inputs from this grammar, default values now come out parseable.
 - **What keeps it true.** Five pinned cases and a test of the tree. The stress runs at a budget of 48 at every release and stops on a refused sample or on a [dead branch](glossary.md#generation-stress-depth-budget-dead-branch): an alternative it picked and never completed.
+- **What it costs.** Nothing readable on real files: on seven corpus files named before the reading (the four of the previous release's clock and the three with the most default values) the parse and dump move by at most 0.51 % in instructions, inside what the same parser moves against itself. A file made only of defines with default values reads 6.33 % more, because a default value's text is now read piece by piece. Whether the engine can read such pieces as cheaply as the single pattern is owed with the speed work.
 
 ### Release 1.0.17 — the tree holds every byte of the file (schema `9`)
 

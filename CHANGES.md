@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-12 - PGEN-ENGINE-UNIVERSAL-SERVICES-0206 (leaf ENGINE-UNIVERSAL-SERVICES.121 L5, a reading — svpp 1.0.18's default-value cost clocked again after its release run; documents only)
+
+- **Why**: the release's own cost reading ran beside its release run and was noisy (the old parser moved against itself by up to 2.53 %). The clean reading was owed.
+- **Read again, same script, same two release parsers, after the run**: the old parser against itself now moves by at most 0.58 %.
+- **Result**: no corpus file clocked moves by more than 0.51 %. The gains of 1.7 to 2.5 % in the first reading were noise. A file made only of defines with default values reads +6.33 % more instructions (the first reading: +6.46 %).
+- **Said in the book and the contract now**: the `1.0.18` entry states the cost.
+- **Still owed**: why the piece-by-piece read costs more than the single pattern, and whether the engine can close that for every grammar.
+- **Status**: a scratch log, the task trees, the svpp book's changelog and render, the contract. No source byte.
+
 ## 2026-11-12 - PGEN-SV-CORPUS-GRAD-0507 (leaf SV-CORPUS-GRAD.13c.2v.43 DONE — the release stress's dead branch has a tested definition: an ordered rule's fallback is not one; the stress gains a self-test, run on every commit; and why the stress never picks nineteen reachable branches is diagnosed)
 
 - **A release check that could stop a release for nothing, tightened**: the generation stress stops a release when an alternative was picked and never completed. One pick in 48,000 samples met that wording at depth 40, on an alternative the generator only tries where its rule's first choice has already run out of depth. Such an alternative is now counted apart, as an untested fallback, and does not stop the run.
