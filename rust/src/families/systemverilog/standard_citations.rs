@@ -52,6 +52,7 @@ pub enum Rule {
     UndefinedMacro,
     BacktickWithoutName,
     StringInActuals,
+    StringOnOneLine,
     PairInActuals,
     EscapedIdentifierEnds,
     EscapedIdentifierInActuals,
@@ -84,7 +85,7 @@ pub enum Rule {
 }
 
 impl Rule {
-    pub const ALL: [Rule; 39] = [
+    pub const ALL: [Rule; 40] = [
         Rule::EndKeywordsUnpaired,
         Rule::BeginKeywordsNotQuoted,
         Rule::BeginKeywordsUnknownSpecifier,
@@ -95,6 +96,7 @@ impl Rule {
         Rule::UndefinedMacro,
         Rule::BacktickWithoutName,
         Rule::StringInActuals,
+        Rule::StringOnOneLine,
         Rule::PairInActuals,
         Rule::EscapedIdentifierEnds,
         Rule::EscapedIdentifierInActuals,
@@ -169,6 +171,10 @@ impl Rule {
             (Rule::StringInActuals, V2005) => "IEEE 1364-2005 §19.3.1 Syntax 19-3: an actual argument is an expression, so a `)` inside a string delimits nothing",
             (Rule::StringInActuals, Sv2017) => "IEEE 1800-2017 §22.5.1: a `)` inside double quotes delimits nothing",
             (Rule::StringInActuals, Sv2023) => "IEEE 1800-2023 §22.5.1: a `)` inside double quotes delimits nothing",
+
+            (Rule::StringOnOneLine, V2005) => "IEEE 1364-2005 §3.6: a string is \"contained on a single line\"",
+            (Rule::StringOnOneLine, Sv2017) => "IEEE 1800-2017 §5.9: a string literal \"shall be contained in a single line unless the newline character is immediately preceded by a \\ (backslash)\"",
+            (Rule::StringOnOneLine, Sv2023) => "IEEE 1800-2023 §5.9: a quoted string \"shall be contained in a single line unless the newline character is immediately preceded by a \\ (backslash)\"",
 
             (Rule::PairInActuals, V2005) => "IEEE 1364-2005 §19.3.1 Syntax 19-3: an actual argument is an expression, so a `)` inside a matched pair delimits nothing",
             (Rule::PairInActuals, Sv2017) => "IEEE 1800-2017 §22.5.1: a `)` inside a matched pair delimits nothing",

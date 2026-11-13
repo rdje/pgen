@@ -30,11 +30,16 @@ today and may PLAN against a CONTRACTED one; it must not assume a contracted sur
 - Contract (this document) version:
   - `1.1` (2026-11-11, `SVPP-EXPANSION.9.3`(d) part 3): the reader nobody names is the expander over the svpp AST. `1.0` (2026-10-20, `SVPP-EXPANSION.9.2`). The output schema stays `1`: the five outputs keep their shape; schema `2`, the expansion chain in the source map, is still `.9.3`'s.
 - Stability axes (the two lines below are the ones the currency gate reads; each is a constant in the code):
-  - Service release version: `1.1.0` — `PREPROCESSING_SERVICE_VERSION` in
+  - Service release version: `1.1.1` — `PREPROCESSING_SERVICE_VERSION` in
     `rust/src/families/systemverilog/preprocessing_service.rs`, declared to the engine as the stage's `service_version`
     (`pgen::preprocessing_stage::PreprocessingStage`) and written into the probe's `--emit-source-map` carrier. The
-    runtime module's own line, independent of svpp's parser release (`1.0.9`) and of the SystemVerilog parser's: any
+    runtime module's own line, independent of svpp's parser release and of the SystemVerilog parser's: any
     change a consumer could observe in the five outputs for an unchanged input and context moves it.
+    `1.1.1` (2026-11-13, `SV-CORPUS-GRAD.13c.2v.48`, ledger `SVPP-0038`): the scanner that finds the end of a usage's
+    argument list and of a define's formal list reads a quotation mark by the edition. A string that meets a line end
+    with no backslash before it closes no list, and under 1800-2023 three quotation marks open a triple-quoted string.
+    A text whose list closed only because a string ran across a line end is refused where the older reader expanded
+    it. The default reader already refused it. No corpus reading moves. `1.1.0` (2026-11-11): the default reader moved.
   - Preprocessed-output schema version: `1` — `OUTPUT_SCHEMA_VERSION` in `rust/src/preprocessing_stage.rs`, re-exported
     as `PREPROCESSED_OUTPUT_SCHEMA_VERSION` by the service module. The shape of the five outputs: schema `1` is the
     serde form of `pgen::preprocessing_stage::StageOutput` below (as it has been since `ENGINE-UNIVERSAL-SERVICES.113`),
@@ -289,6 +294,14 @@ restate them with a different meaning, and a disagreement between the two is a d
   CLOSED 2026-10-26 (`PGEN-SVPP-EXPANSION-0068`: the scanner returns why, the one shared site says it; verdicts unmoved). Each
   is an EXPECTED MOVER of `.9.3`'s reading — the pipeline re-key on the same corpus must move exactly these rows and
   `AST-IDENTITY-SWEEP ast_moved=0` elsewhere — and none is a documented limit: each is fixed, by `.9.3` or before it.
+- **A 1800-2023 triple-quoted string outside an argument list is read one quotation mark at a time** (found 2026-11-13;
+  `SV-CORPUS-GRAD.13c.2v.50`, ledger `SVPP-0041`, open; release `1.0.21`). Under `sv_2023` and `sv_2023_tolerant`, with
+  both readers: a formal's name is substituted and a macro usage is expanded inside a triple-quoted string that holds a
+  quotation mark of its own (§22.5.1: "Macro substitution and argument substitution shall not occur within string
+  literals"); `//` inside one cuts the macro text; a macro text whose triple-quoted string crosses a line is refused,
+  the standard's own example included; under the stage reader a line of such a string that begins with a directive is
+  read as the directive. Three of these pass with a changed string literal. Argument lists are right since service
+  `1.1.1`. Not a documented limit: it is the next item of the lane.
 - No expansion chain in the source map (`.9.3`, schema `2`); no by-name / JSON in-process form (not offered, see *Decided 2026-11-11*);
   the intercept mode (`expand(ast, ctx)`) is `.9.3` — today a consumer intercepts through the context (its own
   `FileProvider`, its predefines), not through the AST.

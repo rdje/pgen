@@ -268,12 +268,46 @@ macro_argument_in_curly := macro_argument_text | macro_argument_group | macro_ar
 macro_argument_square_char := /[)}]/
 @sample: ")"
 macro_argument_curly_char := /[)\]]/
-macro_argument_lexeme := macro_argument_string
+# SV-CORPUS-GRAD.13c.2v.48 (release 1.0.20; ledger SVPP-0038) — a quote is read by the edition. 1800-2023 §5.9: three quotation
+# marks open a triple-quoted string, one lexeme to the next three, line ends and quotes inside it included. Where three
+# quotation marks stand, that opener is read, never an empty string and then a quote: `""` and then `"x"` is `"""x"`, a
+# triple-quoted string that does not close. The standard does not say in words that the longest token is taken. Its operators
+# are read that way (`<<=` is one token, not `<<` and `=`), and Verilator 5.050 answers `s = """3";` and `s = """";` with
+# `EOF in unterminated """ string`. Under the older editions the same characters are an empty string and a string.
+# Through 1.0.19 a list had one string atom for every edition, and so had the service's scanner: both read three quotes as two
+# strings, and agreed by accident wherever the triple-quoted string held no quote of its own.
+macro_argument_lexeme := macro_argument_quoted
                        | directive_block_comment
                        | macro_argument_escaped
                        | macro_argument_slash
 macro_argument_text := /[^()\[\]{}"\\\/\r\n]+/
 macro_argument_string := /"(?:[^"\\\r\n]|\\[^\r\n])*"/
+macro_argument_quoted := macro_argument_quoted_2023
+                       | macro_argument_string_older
+@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_string_older := macro_argument_string
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+macro_argument_quoted_2023 := macro_argument_triple_string
+                            | macro_argument_string_2023
+# A list of this form is on ONE line: `include and `line own their line in every edition (§22.4, §22.12), and 1800-2023 §22.2
+# says "Unless specified below as supporting multiple lines, compiler directives shall be all on one line". §22.5.1 lets a
+# newline inside a triple-quoted string go on only in a macro definition ("Newline characters within a triple-quoted string
+# literal used in a macro will not terminate the macro definition"). So in a directive's parameter a triple-quoted string
+# closes on its line, or the list does not close. `text_triple_string`, which crosses lines, stays the lexeme of passthrough
+# text and of a default's value. The first candidate of release 1.0.20 used it here too, and the tree accepted
+# `timescale `T("""a<newline>)""", 1), which the service's older reader refuses because it reads a directive's parameter on
+# its line. The family's standing test now gives the scanner that line, and holds the two together with a newline in the
+# alphabet.
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+macro_argument_triple_string := /"""(?:[^"\\\r\n]|\\[^\r\n]|"(?:[^"\\\r\n]|\\[^\r\n])|""(?:[^"\\\r\n]|\\[^\r\n]))*"""/
+# The triple-quoted string's opener (see `macro_argument_lexeme`): where three quotation marks stand, no string of one pair of quotes starts.
+# The lookahead holds it for the parser. The restriction declares it for GENERATION, which the parser's lookahead does not
+# reach: it writes no quote right after a string, so an empty string and the next string never make three in a row.
+[>! /"/]
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+macro_argument_string_2023 := !triple_quote_ahead macro_argument_string
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+triple_quote_ahead := /"""/
 # SV-CORPUS-GRAD.13c.2v.16 — an escaped identifier is TERMINATED by white space: escaped_identifier ::= \ { any
 # printable ASCII character except white space } white_space (A.9.3, all three editions; §5.6.1). The regex takes
 # every non-white-space character, so the parser already holds it; the restriction declares it for GENERATION,
@@ -450,19 +484,29 @@ macro_default_chunk := macro_default_chunk_multiline
 # is comment, string, and the characters other than `"` and `/`; an identifier starts only at a backslash, where no run can;
 # and a `"` or `/` reaches `macro_default_opener_char` only after the run's string and comment failed on it, which is when the
 # old pattern took it as a character. `$text` keeps the tree: one string, the text the old pattern matched.
+# SV-CORPUS-GRAD.13c.2v.48 (release 1.0.20) — each edition has ONE form of a default's text. The one-line form is live under
+# the 1800-2023 profiles alone (through 1.0.19 it carried no profile and stood behind the other as a second alternative; its
+# language is inside the other's, so no text reached it under 1800-2017, and it is gated all the same: `.13c.2v.45`'s lesson).
+# Under 1800-2023 a quote is a piece of its own, read as in an actual: a triple-quoted string, or a string where three
+# quotation marks do not stand. The run below holds comments and the characters that open nothing.
 @profiles: ["verilog_2005", "sv_2017"]
 macro_default_chunk_multiline := macro_default_piece_multiline+ -> $text
+@profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_default_chunk_line := macro_default_piece_line+ -> $text
 @profiles: ["verilog_2005", "sv_2017"]
 macro_default_piece_multiline := macro_default_run_multiline
                                | macro_default_escaped
                                | macro_default_opener_char
-macro_default_piece_line := macro_default_run_line
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+macro_default_piece_line := text_triple_string
+                          | macro_default_run_line
+                          | macro_argument_string_2023
                           | macro_default_escaped
                           | macro_default_opener_char
 @profiles: ["verilog_2005", "sv_2017"]
 macro_default_run_multiline := /(?:\/\*([^*]|\*+[^*\/])*\*+\/|"(?:[^"\\\r\n]|\\.)*"|[^`(),?:\[\]{}\\\r\n"\/])+/
-macro_default_run_line := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|"(?:[^"\\\r\n]|\\.)*"|[^`(),?:\[\]{}\\\r\n"\/])+/
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+macro_default_run_line := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|[^`(),?:\[\]{}\\\r\n"\/])+/
 [>! /\S/]
 macro_default_escaped := /\\[^ \t\r\n]*/
 # The `.` is here for generation only: a run takes every `.` before this rule is tried, so the parser reads `/` here.
@@ -829,7 +873,7 @@ end_of_input := /\z/
 text_run := text_run_head text_lexeme* -> $text
 text_run_head := text_triple_string
                | text_line_comment
-               | text_string
+               | text_quoted
                | text_escaped_identifier
                | text_macro_usage
                | text_chars
@@ -837,7 +881,7 @@ text_run_head := text_triple_string
 text_lexeme := text_block_comment
              | text_triple_string
              | text_line_comment
-             | text_string
+             | text_quoted
              | text_escaped_identifier
              | text_macro_usage
              | text_chars
@@ -849,12 +893,24 @@ text_block_comment := /\/\*([^*]|\*+[^*\/])*\*+\//
 [>! /\S/, / /, /\t/]
 text_line_comment := /\/\/[^\r\n]*/
 # SV-CORPUS-GRAD.13c.2v.30 finding 3 (release 1.0.15) — IEEE 1800-2023 §5.9: three quotation marks open a triple-quoted string, and
-# the lexer reads the longest token. So a string followed by a quotation mark can read as something else: `""` and then `"3"`
-# is `"""3"`, a triple-quoted string that never closes. The parser already reads it that way. The restriction declares it for
+# where three stand that opener is read (what this rests on: `macro_argument_lexeme`). So a string followed by a quotation mark can read as something else: `""` and then `"3"`
+# is `"""3"`, a triple-quoted string that never closes. (This note said the parser already read it that way; it did not until
+# release 1.0.20, see `text_quoted` below.) The restriction declares it for
 # GENERATION, which wrote exactly that and had its own text refused (1 of 32,001 samples on the 1.0.14 grammar under sv_2023).
 # It costs the parse nothing: since ENGINE-UNIVERSAL-SERVICES.121 L6 a FORBID restriction leaves its rule on the fused path.
 [>! /"/]
 text_string := /"(?:[^"\\\r\n]|\\(?:\r?\n|[^\r\n]))*"/
+# SV-CORPUS-GRAD.13c.2v.49 (release 1.0.20; ledger SVPP-0039) — the note above said the parser already read `""` and then `"3"`
+# as a triple-quoted string that never closes. It did not: where the triple-quoted string failed, this rule read the first two
+# quotes as an empty string, and through 1.0.19 `x = """3";` was accepted under the 1800-2023 profiles. Under those profiles a
+# string of one pair of quotes is now read only where three quotation marks do not stand; the older editions have no
+# triple-quoted string and read as before.
+text_quoted := text_string_2023
+             | text_string_older
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+text_string_2023 := !triple_quote_ahead text_string
+@profiles: ["verilog_2005", "sv_2017"]
+text_string_older := text_string
 # SV-CORPUS-GRAD.13c.2v.16 — an escaped identifier is TERMINATED by white space: escaped_identifier ::= \ { any
 # printable ASCII character except white space } white_space (A.9.3, all three editions; §5.6.1). The regex takes
 # every non-white-space character, so the parser already holds it; the restriction declares it for GENERATION,

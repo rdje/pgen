@@ -5905,6 +5905,8 @@ owning leaf, and `H.20.1` lowers the ceiling when it lands.
   binding nor a `[> …]` line): `LANG-CAPABILITY-AUDIT.10.13`, `.10.14` and `.10.19` own them. Why nothing stopped on the
   row for nine chains is `H.20.2`'s, which records what this release wired and what stays owed.
 
+- ➕ **2026-11-13 (svpp release `1.0.20`, `PGEN-SV-CORPUS-GRAD-0513`): the row was read at the release that moved it, as this leaf arranged.** The release's pre-flight ran the gate before the chain: `systemverilog_preprocessor … 154 143 … fail`, and the all-rows line was not printed. Classed with the same tool on the `1.0.19` grammar and the release's (`rust/target/svpp_1020/dual_classify.py`, which reproduces the table above on `1.0.19`'s dump): 12 rows new and 1 gone, every one a `@profiles` line bound to the previous rule or read as the gated rule's first token (`@profiles` rows 68 → 79; the release gates ten more rules by edition); the unmapped constructs 38 → 39, the grammar's 39 `[> …]` lines. Both ceilings re-pinned with that attribution beside them (143 → 154, 38 → 39). After: `154 154 … pass` and `EBNF dual-run differential passed for all tracked grammars` (`rust/target/svpp_1020/preflight_dual_run2.log`, and the chain's mirror step).
+
 #### Acceptance Checklist (enforced) — `H.20.4`
 
 - [x] **REPRODUCE / ISSUE** — `make -C rust SHELL=/bin/bash ebnf_frontend_dual_run_diff` on the release's tree before the fix: `systemverilog_preprocessor … 143 … 80 … fail`, rc 0 (`rust/target/svpp_1019/preflight_dual_run.log`); the same row at 142 in `rust/target/emission_0213/step_mirror_ebnf_frontend_dual_run_diff.log`.

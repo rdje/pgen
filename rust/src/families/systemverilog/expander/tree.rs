@@ -11,6 +11,7 @@
 //! whole-rule reading, kept for a text that reading gives up on.
 
 use super::super::keyword_versions::version_for_profile;
+use super::super::standard_citations::Standard;
 use super::super::preprocessor::{
     IncludePathPolicy, MacroRedefinitionPolicy, PreprocessorEventKind, PreprocessorState, RefusalKind, RefusalSite,
     UndefinedMacroPolicy, preprocess_text_internal,
@@ -501,7 +502,7 @@ fn plain_text_item(
         }
         // the continuation question, after every physical line: a function-like usage whose argument
         // list is still open continues on the next line — of this item, or of the next one
-        while has_unclosed_function_macro_invocation(&logical, &state.macros) {
+        while has_unclosed_function_macro_invocation(&logical, &state.macros, state.expansion.standard) {
             if pending.is_empty() {
                 if *index + 1 >= items.len() {
                     break;
@@ -740,12 +741,12 @@ fn grammar_refusal(
 /// The stage's collection of a `` `define ``'s physical lines — its continuation, formal-list and
 /// 1800-2023 block-comment rules — used on the REFUSAL path only: when the grammar rejects a file at
 /// a line that opens a define, the stage's own reader names the clause the line breaks.
-fn collect_define(content: &str, at: usize, lrm_2023: bool) -> String {
+fn collect_define(content: &str, at: usize, lrm_2023: bool, standard: Standard) -> String {
     let lines = split_lines_preserve_terminator(&content[at..]);
     let mut raw = lines.first().cloned().unwrap_or_default();
     let mut index = 0usize;
     loop {
-        if define_formal_list_unclosed(&raw) && index + 1 < lines.len() {
+        if define_formal_list_unclosed(&raw, standard) && index + 1 < lines.len() {
             raw = format!("{}\n{}", raw.trim_end_matches(['\r', '\n']), lines[index + 1]);
             index += 1;
             continue;
@@ -807,7 +808,7 @@ fn clause_bearing_refusal(
     let first = &content[at..line_end];
     let trimmed = after_inline_trivia(first);
     if let Some(("define", _)) = parse_directive_line(trimmed) {
-        let joined = collect_define(content, at, lrm_2023);
+        let joined = collect_define(content, at, lrm_2023, state.expansion.standard);
         if !lrm_2023 && define_leaves_block_comment_open(&joined) {
             return Err(refusal(
                 RefusalKind::DefineMalformed,
@@ -1436,6 +1437,49 @@ mod tests {
     }
 
     #[test]
+    fn a_string_that_meets_a_bare_line_end_closes_no_argument_list_under_either_reader() {
+        // `.13c.2v.48` (release 1.0.20; ledger SVPP-0038). 1800-2017 and 1800-2023 §5.9, 1364-2005 §3.6: a string
+        // literal stays on its line unless a backslash precedes the newline. Through service 1.1.0 the scanner's quote
+        // state crossed line ends: the stage expanded the first text below under sv_2017 (RED on release 1.0.19's probe,
+        // `--expander stage`: `parse_full passed`), where the tree refused it by this grammar's own string.
+        let define = "`define T(a, b) 1ns/1ps\n`define M(x) <x>\n";
+        for (text, profiles) in [
+            ("`timescale `T(\"x\ny\", 1)\nmodule m; endmodule\n", &["verilog_2005", "sv_2017", "sv_2023"][..]),
+            ("module m; initial $display(`M(\"a\nb\")); endmodule\n", &["verilog_2005", "sv_2017", "sv_2023"][..]),
+            // under the older editions three quotation marks are an empty string and an opening quote
+            ("module m; initial $display(`M(\"\"\"a\nb\"\"\")); endmodule\n", &["verilog_2005", "sv_2017"][..]),
+            // 1800-2023 §22.2: a compiler directive is all on one line, and §22.5.1 lets a newline inside a
+            // triple-quoted string go on only in a macro definition. So in a directive's parameter the list does not
+            // close on a later line. The first candidate of release 1.0.20 let the tree's list cross the line here
+            // while the stage, which reads the parameter on its line, refused: found by running the two side by side.
+            ("`timescale `T(\"\"\"a\n)\"\"\", 1)\nmodule m; endmodule\n", &["sv_2023", "sv_2023_tolerant"][..]),
+        ] {
+            for profile in profiles {
+                for engine in [Engine::Stage, Engine::Tree] {
+                    let refused = preprocess_str("t.sv", &format!("{define}{text}"), &ctx(engine, profile));
+                    assert!(refused.is_err(), "{text:?} under {profile}, {engine:?}: the service expands it");
+                }
+            }
+        }
+        // the stage names the string and the clause it rests on
+        let refused = preprocess_str("t.sv", &format!("{define}module m; initial $display(`M(\"a\nb\")); endmodule\n"), &ctx(Engine::Stage, "sv_2017"))
+            .expect_err("a string across a bare line end");
+        assert!(refused.message.contains("is not closed on its line") && refused.message.contains("§5.9"), "{}", refused.message);
+        // a string continued by a backslash, and 1800-2023's triple-quoted string, are read whole by both readers
+        for (text, profile) in [
+            ("module m; initial $display(`M(\"a\\\nb\")); endmodule\n", "sv_2017"),
+            ("module m; initial $display(`M(\"\"\"a\n)\"b\"\"\")); endmodule\n", "sv_2023"),
+            // a triple-quoted string that stays on the directive's line, a `)` and a quote inside it
+            ("`timescale `T(\"\"\"a)\"b\"\"\", 1)\nmodule m; endmodule\n", "sv_2023"),
+            // and one in a default, where a newline inside it does not end the definition (1800-2023 §22.5.1)
+            ("`define D(a = \"\"\"x\ny)\"\"\") a\nmodule m; string s = `D(); endmodule\n", "sv_2023"),
+        ] {
+            let (stage, tree) = both(&format!("{define}{text}"), profile);
+            assert_eq!(stage, tree, "{text:?} under {profile}");
+        }
+    }
+
+    #[test]
     fn plain_lines_and_blank_lines_match_the_stage_in_all_five_outputs() {
         let text = "module m;\n  logic a;\n\n  logic b;\nendmodule\n";
         let (stage, tree) = both(text, "sv_2017");
@@ -1952,11 +1996,13 @@ mod tests {
         }
         // a string literal left open inside an actual: the tree's lexeme reader refuses it first (§5.9,
         // `-0063`), the stage reaches the shared site and names the open string — the same verdict
-        // (`pp_fail`) for a different reason, the class of `-0061`'s seven rows
+        // (`pp_fail`) for a different reason, the class of `-0061`'s seven rows. Since release 1.0.20
+        // (`.13c.2v.48`) the stage names the same clause as the tree: the string meets its line's end.
         let text = format!("{define}`PRINT(\"abc)\n");
         let stage = preprocess_str("t.sv", &text, &ctx(Engine::Stage, "sv_2017")).expect_err("stage refuses");
         let tree = preprocess_str("t.sv", &text, &ctx(Engine::Tree, "sv_2017")).expect_err("tree refuses");
-        assert!(stage.message.contains("the string literal opened at t.sv:2 is not closed before the end of the input"), "{}", stage.message);
+        assert!(stage.message.contains("the string literal opened at t.sv:2 is not closed on its line"), "{}", stage.message);
+        assert!(stage.message.contains("§5.9"), "{}", stage.message);
         assert!(tree.message.contains("an unterminated string literal at t.sv:2"), "{}", tree.message);
         // the spelling the message points to reads the actual `\\`, the text Verilator and Icarus print
         let (stage, tree) = both(&format!("{define}module top;\n`PRINT(\\\\ )\nendmodule\n"), "sv_2017");

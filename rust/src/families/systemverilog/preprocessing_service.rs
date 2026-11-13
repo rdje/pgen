@@ -43,7 +43,12 @@ use std::sync::Arc;
 /// `1.1.0` (`SVPP-EXPANSION.9.3`(d) part 3, the switch): the reader nobody names is the expander over
 /// the grammar's AST, which refuses texts the stage passed on; the outputs' shape is unchanged, so
 /// the schema below stays `1`.
-pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.0";
+/// `1.1.1` (`SV-CORPUS-GRAD.13c.2v.48`, ledger `SVPP-0038`): the scanner that delimits a usage's
+/// actuals and a define's formal list reads a quote by the edition. A string that meets a bare
+/// line end closes no list (through `1.1.0` its quote state ran on to the next quote, whatever lay
+/// between), and under 1800-2023 three quotation marks open a triple-quoted string. A text whose
+/// list closed only that way is refused where it expanded; the outputs' shape is unchanged.
+pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.1";
 
 /// The preprocessed-output schema (the contract's second stability axis): the shape of the five
 /// outputs. `1` is the serde form of [`PreprocessedOutput`] / `StageOutput` as it has been since
@@ -489,7 +494,7 @@ mod tests {
 
     #[test]
     fn the_stability_axes_are_the_contracts() {
-        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.0");
+        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.1");
         assert_eq!(PREPROCESSED_OUTPUT_SCHEMA_VERSION, 1);
         assert_eq!(PREPROCESSING.service_version, PREPROCESSING_SERVICE_VERSION);
         // every kind has a code, and no two kinds share one

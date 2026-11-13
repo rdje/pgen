@@ -1,0 +1,7 @@
+KEYWORD-THEN-NON-ASCII: corpus files=16336 unread=0 sites=0
+KEYWORD-THEN-NON-ASCII: corpus_sample files=12308 unread=0 sites=0
+KEYWORD-THEN-NON-ASCII: verilog_2005_lane files=2943 unread=0 sites=0
+KEYWORD-THEN-NON-ASCII: fixtures_236 files=236 unread=0 sites=0
+KEYWORD-THEN-NON-ASCII: nexsim_realistic files=488 unread=0 sites=0
+KEYWORD-THEN-NON-ASCII: curated files=21 unread=0 sites=0
+KEYWORD-THEN-NON-ASCII: adjudication_repros files=995 unread=0 sites=0

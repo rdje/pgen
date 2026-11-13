@@ -7,10 +7,12 @@ answers:
   - "two tools agree on my three examples — is the reading settled"
   - "how do I drive one grammar rule on thousands of small texts without building a probe"
   - "why did the differential pass and a defect remain"
+  - "the differential read zero and the service's two readers still disagree on a text — what did it not compare"
+  - "where does a written case's expected value come from"
 tags: [differential, enumeration, grammar, scanner, speculate, svpp, testing]
 date: 2026-11-12
-provenance: SV-CORPUS-GRAD.13c.2v.46 and .13c.2v.47 (svpp release 1.0.19; ledger SVPP-0036, SVPP-0037), .13c.2v.48 (ledger SVPP-0038)
-reverify: "scripts/engine_mini_tree.sh test the_grammar_and_the_scanner_close_a_list_at_the_same_byte -- --nocapture | grep -c 'SVPP-PAIRS-DIFFERENTIAL: .* differ=0 '   # 11"
+provenance: SV-CORPUS-GRAD.13c.2v.46 and .13c.2v.47 (svpp release 1.0.19; ledger SVPP-0036, SVPP-0037), .13c.2v.48 and .13c.2v.49 (svpp release 1.0.20; ledger SVPP-0038, SVPP-0039)
+reverify: "scripts/engine_mini_tree.sh test the_grammar_and_the_scanner_close_a_list_at_the_same_byte -- --nocapture | grep -c 'SVPP-PAIRS-DIFFERENTIAL: .* differ=0 '   # 22"
 ---
 
 # Two readers of one sentence are enumerated against each other
@@ -48,4 +50,20 @@ defaults differed: a quote that no string closes, and a comment opener, read as 
 - A difference that stays open is left out of the standing test and read by an instrument, with its leaf named in
   the test. A test that needs a defect in order to pass hides the day the defect goes.
 
-**How to check.** `TOOLBOX.md` §1.5k: the standing test and the `pairs_census` instrument, in the mini tree.
+**What the differential did not compare (2026-11-13, release 1.0.20).** The open difference was closed: the scanner
+got the edition, the grammar got 1800-2023's triple-quoted string, and the test read 0 with a quote and a newline
+together. The first candidate was still wrong. It let a triple-quoted string cross a line inside a directive's
+parameter, and the service's older reader refused the text the tree accepted. The test had given the scanner the whole
+text. The service gives it one line there, because a directive is one line under that edition. And I had written a
+case for exactly that text, with the value the two functions printed. The clause says the opposite. It was found by
+running the service's two readers on eight written texts, before any release chain.
+
+- The differential holds two functions together. A service is more than its function: what it hands the function
+  decides too. Give each side what its caller gives it, and say so in the test.
+- Run the service's whole readers on the written texts as well. A row where one refuses and the other accepts is the
+  finding the differential cannot make.
+- A written case's expected value comes from the clause. A case filled in from what the two readers print pins their
+  agreement, and their agreement is what the test already measures.
+
+**How to check.** `TOOLBOX.md` §1.5k: the standing test and the `pairs_census` instrument, in the mini tree. §1.5l:
+the two readers side by side.

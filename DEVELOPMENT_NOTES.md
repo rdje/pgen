@@ -1,5 +1,19 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-13 — svpp release `1.0.20` (`PGEN-SV-CORPUS-GRAD-0513`): the release was right on what it tested, and the standard's own example was not among it
+
+- **I ran the standard's example because my own bank case quoted its sentence.** The case says a default value may hold a triple-quoted string across a line, and quotes §22.5.1: "will not terminate the macro definition". The standard prints an example under that sentence, for the macro text. It was refused. Five weeks earlier a leaf had quoted the neighbouring sentence, "not contained in a triple-quoted string literal or in a block comment", and implemented the block comment. A quoted sentence reads as an implemented one.
+- **The corpus could not have shown it.** 4 of 16,336 files hold three quotation marks in a row. Every gate was green about the texts it read. The examples a standard prints are the one population that covers a clause on purpose, and I had never run them as a population.
+- **Three of the five faces are silent.** The pipeline passes with a string literal whose content the preprocessor changed. A refusal gets found; a changed string does not.
+- **I did not fold it into the release.** The fix touches about sixteen scanners that each track a string with a flag, and the stage's line-by-line reading. The two fixes at hand were screened. I logged it with twelve texts and the released probe's readings, kept the label down, and put it next in the lane.
+- **My first candidate was wrong and my test agreed with it.** The differential gave the scanner the whole text; the service gives it one line for a directive's parameter. And I had filled in a written case from what the two functions printed. A written case's value comes from the clause.
+- **What found it was the cheapest instrument I have:** both readers on eight written texts with their macros defined, half a second. It had existed since October. I had not run it on this release's texts until the release was otherwise ready.
+- **"The lexer takes the longest token" was in three published places, attributed to the standard.** The standard does not say it. The reading is right, and what it rests on is now written: the two productions, how the standard's operators are read, and a second tool.
+- **A flag I mistyped gave me a 2017 reading labelled 2023.** `ast_pipeline --preprocess` takes `--profile`; `--grammar-profile` is accepted and means something else there. Two runs of mine were the default edition. I saw it because one message cited 1800-2017.
+- **A filter in my own runner hid a row.** It dropped lines that begin with a define from the expanded text, and one text's finding was exactly such a line. The row read the same for both readers until I removed the filter.
+- **The clock ran on a loaded host and was still decidable.** Instructions retired moved by 0.06 % to 0.18 % between rounds while the seconds moved by 20 % on one list. The rule named both columns before the run.
+- **Lessons promoted**: `docs/knowledge/a-sentence-of-a-standard-is-implemented-condition-by-condition-and-its-own-example-is-run.md` (new); `docs/knowledge/two-readers-of-one-sentence-are-enumerated-against-each-other.md` (extended: what a differential does not compare).
+
 ## 2026-11-13 — `OPS-MEMSAFE.5` pass (`PGEN-OPS-MEMSAFE-0037`): I scheduled a sweep for a backlog I had not measured
 
 - **Five passes said "kept, a build is next", and the sixth said "scheduled".** None asked how old the cache was. The dry run answered in a minute: 3 GiB of 103 GB older than a day.

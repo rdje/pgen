@@ -1,6 +1,14 @@
 # Preprocessing as a Service — the Expander over the svpp AST
 
-> **Status (2026-11-11): contract `1.1`, service release `1.1.0` (`SVPP-EXPANSION.9.3`(d) part 3, the switch).** The
+> **Status (2026-11-13): contract `1.1`, service release `1.1.1`.** `1.1.1` (`SV-CORPUS-GRAD.13c.2v.48`) is a correction
+> of the older reader: a string that crosses a line end with no backslash before it no longer closes a macro's argument
+> list, and under 1800-2023 three quotation marks open a triple-quoted string. The default reader already refused such a
+> text, and no corpus reading moves. **Open, found the same day:** outside an argument list the service still reads a
+> triple-quoted string one quotation mark at a time. Under the 2023 profiles an argument can be substituted, and a macro
+> usage expanded, inside such a string when it holds a quotation mark of its own, and the standard's example of a
+> multi-line one in a macro definition is refused (ledger `SVPP-0041`, release `1.0.21`; the texts are in
+> `docs/tasks/artifacts/sv_corpus_grad/triple_quoted_string_outside_lists/`). Release `1.1.0` (2026-11-11,
+> `SVPP-EXPANSION.9.3`(d) part 3) was the switch: the
 > directives are read by this grammar's own parser: the *tree reader*, the expander over the svpp AST, is the reader
 > nobody has to name. The line-oriented *stage* stays selectable (`expander=stage`, `--expander stage`,
 > `Engine::Stage`), and a build without this grammar's parser carries the stage alone. The three corpus readings moved by
@@ -23,6 +31,17 @@
 > without a step.
 >
 > **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-11-13, `PGEN-SV-CORPUS-GRAD-0513`, service `1.1.1`: the scanner that finds the end of a macro's argument list reads a
+>   quotation mark by the edition. A string that meets a line end with no backslash before it closes no list, and the
+>   older reader refuses the usage with that cause (`the string literal … is not closed on its line`, §5.9) where it
+>   expanded it. Under 1800-2023 three quotation marks open a triple-quoted string. No corpus list moves: 0 of 54,273
+>   under `sv_2017` and `sv_2023`, 0 of 768 under `verilog_2005`. In the same commit the reader of conditionals was held
+>   to the grammar: at each of its decisions from the text ahead, a test asks the grammar's own rule. One of its four
+>   copies was wrong, where a keyword ends before a character outside ASCII (5,053 of 130,701 enumerated decisions, no
+>   text on disk, and each such text was read rightly by the grammar's whole reading). Fixed. Reading those pieces
+>   through the grammar was built and clocked beside the prediction in one binary: 11.7 %, 6.3 % and 11.1 % more parse
+>   time on the three lists, 9.7 %, 6.4 % and 10.2 % more instructions, against 0.2 % between rounds. The prediction
+>   stays; the test stays.
 > - 2026-11-11, the switch: before the default moved, the three corpus readings were taken under the tree on the
 >   released binary (svpp `1.0.16`): sv_2017 `pass=12706 fail=3098 pp_fail=532`, sv_2023 `pass=12740 fail=3056
 >   pp_fail=540`, sv_2023_tolerant `pass=12762 fail=3042 pp_fail=532`, of 16,336 files each. Against the stage's

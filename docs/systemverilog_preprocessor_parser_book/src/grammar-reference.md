@@ -41,14 +41,14 @@ The doctrine and its history are in the leaf `PARSER-BOOK-LOCKSTEP` (`docs/tasks
 | fact | value |
 |---|---|
 | grammar file | [`grammars/systemverilog_preprocessor.ebnf`](https://github.com/rdje/pgen/blob/main/grammars/systemverilog_preprocessor.ebnf) |
-| grammar bytes (sha256) — tier 1 compares this with the file | `b9b09a08a4a1c756596a90ddc98b257e142c45df528e26196cc9bef0abd76fce` |
-| raw AST (sha256 of what the code generator reads; comments never reach it) | `23778ad9abae57662c191f9c1db65f99d33c233eeee5a9bc7a31f34e94af820f` |
-| rules | 297 |
+| grammar bytes (sha256) — tier 1 compares this with the file | `b1ee0a2c73f0566b26053fab6c95a55a539a741b5520e6ec1b28dce5bcaacb25` |
+| raw AST (sha256 of what the code generator reads; comments never reach it) | `523c87f6101f92254ee1bb4c5deec5f27d76e506271aa7f75be606b37b1b380c` |
+| rules | 306 |
 | first rule | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
 | rules marked `@entry: true` | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
 | `@default_profile` | `sv_2017` |
 | profiles a rule is gated to (`@profiles`) | `sv_2017`, `sv_2023`, `sv_2023_tolerant`, `verilog_2005` |
-| profile-gated rules | 64 |
+| profile-gated rules | 74 |
 | rules with a return annotation (`->`) | 79 |
 | `->` annotations written in the grammar | 140: 110 `return_object`, 3 `return_array`, 27 `return_scalar` (one per `->`; the generator's per-branch inventory lists one entry per alternative an annotation types, so it can count more) |
 | AST `type` / `kind` values the annotations emit | 55 |
@@ -59,10 +59,10 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 
 | profile | gated rules that list it |
 |---|---:|
-| `sv_2017` (the default) | 35 |
-| `sv_2023` | 38 |
-| `sv_2023_tolerant` | 39 |
-| `verilog_2005` | 24 |
+| `sv_2017` (the default) | 37 |
+| `sv_2023` | 46 |
+| `sv_2023_tolerant` | 47 |
+| `verilog_2005` | 26 |
 
 | gated rule | live only under |
 |---|---|
@@ -70,10 +70,18 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 | [`version_specifier_2023`](#version_specifier_2023) | `sv_2023`, `sv_2023_tolerant` |
 | [`version_specifier_2017`](#version_specifier_2017) | `sv_2017` |
 | [`version_specifier_2005`](#version_specifier_2005) | `verilog_2005` |
+| [`macro_argument_string_older`](#macro_argument_string_older) | `verilog_2005`, `sv_2017` |
+| [`macro_argument_quoted_2023`](#macro_argument_quoted_2023) | `sv_2023`, `sv_2023_tolerant` |
+| [`macro_argument_triple_string`](#macro_argument_triple_string) | `sv_2023`, `sv_2023_tolerant` |
+| [`macro_argument_string_2023`](#macro_argument_string_2023) | `sv_2023`, `sv_2023_tolerant` |
+| [`triple_quote_ahead`](#triple_quote_ahead) | `sv_2023`, `sv_2023_tolerant` |
 | [`formal_default`](#formal_default) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
 | [`macro_default_chunk_multiline`](#macro_default_chunk_multiline) | `verilog_2005`, `sv_2017` |
+| [`macro_default_chunk_line`](#macro_default_chunk_line) | `sv_2023`, `sv_2023_tolerant` |
 | [`macro_default_piece_multiline`](#macro_default_piece_multiline) | `verilog_2005`, `sv_2017` |
+| [`macro_default_piece_line`](#macro_default_piece_line) | `sv_2023`, `sv_2023_tolerant` |
 | [`macro_default_run_multiline`](#macro_default_run_multiline) | `verilog_2005`, `sv_2017` |
+| [`macro_default_run_line`](#macro_default_run_line) | `sv_2023`, `sv_2023_tolerant` |
 | [`macro_text_run_line`](#macro_text_run_line) | `verilog_2005`, `sv_2017` |
 | [`macro_text_chunk_line`](#macro_text_chunk_line) | `verilog_2005`, `sv_2017` |
 | [`macro_text_run_2023`](#macro_text_run_2023) | `sv_2023`, `sv_2023_tolerant` |
@@ -96,6 +104,8 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 | [`logical_and`](#logical_and) | `sv_2023`, `sv_2023_tolerant` |
 | [`kw_undefineall`](#kw_undefineall) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
 | [`directive_keyword_word_sv`](#directive_keyword_word_sv) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
+| [`text_string_2023`](#text_string_2023) | `sv_2023`, `sv_2023_tolerant` |
+| [`text_string_older`](#text_string_older) | `verilog_2005`, `sv_2017` |
 | [`p_layout_multiline`](#p_layout_multiline) | `verilog_2005`, `sv_2017` |
 | [`macro_usage_arguments_line`](#macro_usage_arguments_line) | `sv_2023`, `sv_2023_tolerant` |
 | [`macro_usage_arguments_lines`](#macro_usage_arguments_lines) | `verilog_2005`, `sv_2017` |
@@ -735,7 +745,7 @@ macro_argument_curly_char := /[)\]]/
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-macro_argument_lexeme := macro_argument_string
+macro_argument_lexeme := macro_argument_quoted
                       | directive_block_comment
                       | macro_argument_escaped
                       | macro_argument_slash
@@ -754,11 +764,79 @@ macro_argument_text := /[^()\[\]{}"\\\/\r\n]+/
 ### `macro_argument_string`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_argument_lexeme`](#macro_argument_lexeme)
+- referenced by: [`macro_argument_string_older`](#macro_argument_string_older), [`macro_argument_string_2023`](#macro_argument_string_2023)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
 macro_argument_string := /"(?:[^"\\\r\n]|\\[^\r\n])*"/
+```
+
+### `macro_argument_quoted`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`macro_argument_lexeme`](#macro_argument_lexeme)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+macro_argument_quoted := macro_argument_quoted_2023
+                      | macro_argument_string_older
+```
+
+### `macro_argument_string_older`
+
+- live under: `verilog_2005`, `sv_2017` only
+- referenced by: [`macro_argument_quoted`](#macro_argument_quoted)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_string_older := macro_argument_string
+```
+
+### `macro_argument_quoted_2023`
+
+- live under: `sv_2023`, `sv_2023_tolerant` only
+- referenced by: [`macro_argument_quoted`](#macro_argument_quoted)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+macro_argument_quoted_2023 := macro_argument_triple_string
+                           | macro_argument_string_2023
+```
+
+### `macro_argument_triple_string`
+
+- live under: `sv_2023`, `sv_2023_tolerant` only
+- referenced by: [`macro_argument_quoted_2023`](#macro_argument_quoted_2023)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+macro_argument_triple_string := /"""(?:[^"\\\r\n]|\\[^\r\n]|"(?:[^"\\\r\n]|\\[^\r\n])|""(?:[^"\\\r\n]|\\[^\r\n]))*"""/
+```
+
+### `macro_argument_string_2023`
+
+- live under: `sv_2023`, `sv_2023_tolerant` only
+- referenced by: [`macro_argument_quoted_2023`](#macro_argument_quoted_2023), [`macro_default_piece_line`](#macro_default_piece_line)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+[>! /"/]
+macro_argument_string_2023 := !triple_quote_ahead macro_argument_string
+```
+
+### `triple_quote_ahead`
+
+- live under: `sv_2023`, `sv_2023_tolerant` only
+- referenced by: [`macro_argument_string_2023`](#macro_argument_string_2023), [`text_string_2023`](#text_string_2023)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+triple_quote_ahead := /"""/
 ```
 
 ### `macro_argument_escaped`
@@ -1121,11 +1199,12 @@ macro_default_chunk_multiline := macro_default_piece_multiline+ -> $text
 
 ### `macro_default_chunk_line`
 
-- live under: every profile (no `@profiles` gate)
+- live under: `sv_2023`, `sv_2023_tolerant` only
 - referenced by: [`macro_default_chunk`](#macro_default_chunk)
 - emits: a typed shape (return_scalar)
 
 ```ebnf
+@profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_default_chunk_line := macro_default_piece_line+ -> $text
 ```
 
@@ -1144,12 +1223,15 @@ macro_default_piece_multiline := macro_default_run_multiline
 
 ### `macro_default_piece_line`
 
-- live under: every profile (no `@profiles` gate)
+- live under: `sv_2023`, `sv_2023_tolerant` only
 - referenced by: [`macro_default_chunk_line`](#macro_default_chunk_line)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-macro_default_piece_line := macro_default_run_line
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+macro_default_piece_line := text_triple_string
+                         | macro_default_run_line
+                         | macro_argument_string_2023
                          | macro_default_escaped
                          | macro_default_opener_char
 ```
@@ -1167,12 +1249,13 @@ macro_default_run_multiline := /(?:\/\*([^*]|\*+[^*\/])*\*+\/|"(?:[^"\\\r\n]|\\.
 
 ### `macro_default_run_line`
 
-- live under: every profile (no `@profiles` gate)
+- live under: `sv_2023`, `sv_2023_tolerant` only
 - referenced by: [`macro_default_piece_line`](#macro_default_piece_line)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-macro_default_run_line := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|"(?:[^"\\\r\n]|\\.)*"|[^`(),?:\[\]{}\\\r\n"\/])+/
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+macro_default_run_line := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|[^`(),?:\[\]{}\\\r\n"\/])+/
 ```
 
 ### `macro_default_escaped`
@@ -2260,7 +2343,7 @@ text_run := text_run_head text_lexeme* -> $text
 ```ebnf
 text_run_head := text_triple_string
               | text_line_comment
-              | text_string
+              | text_quoted
               | text_escaped_identifier
               | text_macro_usage
               | text_chars
@@ -2277,7 +2360,7 @@ text_run_head := text_triple_string
 text_lexeme := text_block_comment
             | text_triple_string
             | text_line_comment
-            | text_string
+            | text_quoted
             | text_escaped_identifier
             | text_macro_usage
             | text_chars
@@ -2308,12 +2391,45 @@ text_line_comment := /\/\/[^\r\n]*/
 ### `text_string`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`text_run_head`](#text_run_head), [`text_lexeme`](#text_lexeme)
+- referenced by: [`text_string_2023`](#text_string_2023), [`text_string_older`](#text_string_older)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
 [>! /"/]
 text_string := /"(?:[^"\\\r\n]|\\(?:\r?\n|[^\r\n]))*"/
+```
+
+### `text_quoted`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`text_run_head`](#text_run_head), [`text_lexeme`](#text_lexeme)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+text_quoted := text_string_2023
+            | text_string_older
+```
+
+### `text_string_2023`
+
+- live under: `sv_2023`, `sv_2023_tolerant` only
+- referenced by: [`text_quoted`](#text_quoted)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+text_string_2023 := !triple_quote_ahead text_string
+```
+
+### `text_string_older`
+
+- live under: `verilog_2005`, `sv_2017` only
+- referenced by: [`text_quoted`](#text_quoted)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["verilog_2005", "sv_2017"]
+text_string_older := text_string
 ```
 
 ### `text_escaped_identifier`
@@ -2897,7 +3013,7 @@ p_directive_word_sv := p_layout /`undefineall\b/
 ### `text_triple_string`
 
 - live under: `sv_2023`, `sv_2023_tolerant` only
-- referenced by: [`text_run_head`](#text_run_head), [`text_lexeme`](#text_lexeme)
+- referenced by: [`macro_default_piece_line`](#macro_default_piece_line), [`text_run_head`](#text_run_head), [`text_lexeme`](#text_lexeme)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf

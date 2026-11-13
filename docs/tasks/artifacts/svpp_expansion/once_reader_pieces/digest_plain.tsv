@@ -1,0 +1,6 @@
+# profile sv_2023 rounds 1 repeat 1 list plain.list (1 files)
+# binary cand sha256 7cf69fa75b5c
+# load 7.84/9.91/11.39
+1	cand	once	1	0	42192	1328188	198	0.20	809532601	2696858159	5d068ddd7544fa70
+1	cand	once_speculated	1	0	42192	1328188	219	0.22	889224193	2899817659	5d068ddd7544fa70
+# load 7.54/9.81/11.35

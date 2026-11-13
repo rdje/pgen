@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-20ad5648.js";
+            window.path_to_searchindex_js = "searchindex-1a90d7d4.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -182,7 +182,15 @@
                     <main>
                         <h1 id="preprocessing-as-a-service--the-expander-over-the-svpp-ast"><a class="header" href="#preprocessing-as-a-service--the-expander-over-the-svpp-ast">Preprocessing as a Service — the Expander over the svpp AST</a></h1>
 <blockquote>
-<p><strong>Status (2026-11-11): contract <code>1.1</code>, service release <code>1.1.0</code> (<code>SVPP-EXPANSION.9.3</code>(d) part 3, the switch).</strong> The
+<p><strong>Status (2026-11-13): contract <code>1.1</code>, service release <code>1.1.1</code>.</strong> <code>1.1.1</code> (<code>SV-CORPUS-GRAD.13c.2v.48</code>) is a correction
+of the older reader: a string that crosses a line end with no backslash before it no longer closes a macro’s argument
+list, and under 1800-2023 three quotation marks open a triple-quoted string. The default reader already refused such a
+text, and no corpus reading moves. <strong>Open, found the same day:</strong> outside an argument list the service still reads a
+triple-quoted string one quotation mark at a time. Under the 2023 profiles an argument can be substituted, and a macro
+usage expanded, inside such a string when it holds a quotation mark of its own, and the standard’s example of a
+multi-line one in a macro definition is refused (ledger <code>SVPP-0041</code>, release <code>1.0.21</code>; the texts are in
+<code>docs/tasks/artifacts/sv_corpus_grad/triple_quoted_string_outside_lists/</code>). Release <code>1.1.0</code> (2026-11-11,
+<code>SVPP-EXPANSION.9.3</code>(d) part 3) was the switch: the
 directives are read by this grammar’s own parser: the <em>tree reader</em>, the expander over the svpp AST, is the reader
 nobody has to name. The line-oriented <em>stage</em> stays selectable (<code>expander=stage</code>, <code>--expander stage</code>,
 <code>Engine::Stage</code>), and a build without this grammar’s parser carries the stage alone. The three corpus readings moved by
@@ -204,6 +212,17 @@ which of its statements is <strong>live today</strong> and which is <strong>cont
 without a step.</p>
 <p><strong>Measured so far, newest first</strong> (each line is one commit; its leaf in <code>docs/tasks/SVPP-EXPANSION.md</code> holds every number):</p>
 <ul>
+<li>2026-11-13, <code>PGEN-SV-CORPUS-GRAD-0513</code>, service <code>1.1.1</code>: the scanner that finds the end of a macro’s argument list reads a
+quotation mark by the edition. A string that meets a line end with no backslash before it closes no list, and the
+older reader refuses the usage with that cause (<code>the string literal … is not closed on its line</code>, §5.9) where it
+expanded it. Under 1800-2023 three quotation marks open a triple-quoted string. No corpus list moves: 0 of 54,273
+under <code>sv_2017</code> and <code>sv_2023</code>, 0 of 768 under <code>verilog_2005</code>. In the same commit the reader of conditionals was held
+to the grammar: at each of its decisions from the text ahead, a test asks the grammar’s own rule. One of its four
+copies was wrong, where a keyword ends before a character outside ASCII (5,053 of 130,701 enumerated decisions, no
+text on disk, and each such text was read rightly by the grammar’s whole reading). Fixed. Reading those pieces
+through the grammar was built and clocked beside the prediction in one binary: 11.7 %, 6.3 % and 11.1 % more parse
+time on the three lists, 9.7 %, 6.4 % and 10.2 % more instructions, against 0.2 % between rounds. The prediction
+stays; the test stays.</li>
 <li>2026-11-11, the switch: before the default moved, the three corpus readings were taken under the tree on the
 released binary (svpp <code>1.0.16</code>): sv_2017 <code>pass=12706 fail=3098 pp_fail=532</code>, sv_2023 <code>pass=12740 fail=3056 pp_fail=540</code>, sv_2023_tolerant <code>pass=12762 fail=3042 pp_fail=532</code>, of 16,336 files each. Against the stage’s
 readings 39, 47 and 39 rows differ, the same rows as on <code>1.0.13</code>, and the table of expected movers was re-derived on

@@ -557,13 +557,15 @@ const PROFILES: [(&str, Standard); 4] = [
 fn a_refusal_reads_the_standard_it_was_asked_for() {
     const EVERY: &[Standard] = &Standard::ALL;
     const NOT_2023: &[Standard] = &[Standard::V2005, Standard::Sv2017];
-    let rows: [(&str, Rule, bool, &[Standard]); 16] = [
+    let rows: [(&str, Rule, bool, &[Standard]); 17] = [
         ("`end_keywords\n", Rule::EndKeywordsUnpaired, true, EVERY),
         ("`define A(x) x\nlogic a = `A;\n", Rule::MacroCallParentheses, true, EVERY),
         ("`not_defined\nlogic a;\n", Rule::UndefinedMacro, true, EVERY),
         ("x `\" y\n", Rule::MacroTokenOutsideMacroText, false, EVERY),
         ("x ` y\n", Rule::BacktickWithoutName, false, EVERY),
-        ("`define A(x) x\nlogic a = `A(\"open\n", Rule::StringInActuals, false, EVERY),
+        // a string open where the input ends, and one that meets its line's end (`SV-CORPUS-GRAD.13c.2v.48`)
+        ("`define A(x) x\nlogic a = `A(\"open", Rule::StringInActuals, false, EVERY),
+        ("`define A(x) x\nlogic a = `A(\"open\n", Rule::StringOnOneLine, false, EVERY),
         ("`define A(x) x\nlogic a = `A((1\n", Rule::PairInActuals, false, EVERY),
         ("`define include 1\n", Rule::DirectiveAsMacroName, false, EVERY),
         ("`define A \"open\n", Rule::MacroTextSplitAcrossString, false, EVERY),

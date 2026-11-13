@@ -5,6 +5,9 @@
 # Prints one TSV line per run:
 #   round  binary  mode  tiled  not_tiled  items  bytes  parse_ms  cpu_s  cycles  instructions  digest
 # PGEN_SVPP_ENTRY_DIGEST=1 in the environment turns the item digest on (a value check, not a clocked run).
+# PGEN_L5_MODES names the modes read (default "file items"). "once once_speculated" reads the expander's single
+# reading in its two forms (SVPP-EXPANSION.9.3(d) part 3, step 2): a conditional's optional pieces and keywords
+# told from the text ahead, or taken from the grammar's rules through the parser's speculative entry.
 # Usage: entry_clock.sh <rounds> <out.tsv> <profile> <list> <repeat> <name=test binary> [<name=test binary> ...]
 # The list holds one path per line: repo-relative under stimuli/, absolute otherwise.
 set -uo pipefail
@@ -26,7 +29,7 @@ cd "$ROOT/rust/target/engine_mini/rust" || exit 2
 for round in $(seq 1 "$rounds"); do
   for pair in "$@"; do
     name="${pair%%=*}"; bin="${pair#*=}"
-    for mode in file items; do
+    for mode in ${PGEN_L5_MODES:-file items}; do
       PGEN_SVPP_ENTRY_LIST="$list" PGEN_SVPP_ENTRY_PROFILE="$profile" PGEN_SVPP_ENTRY_MODE="$mode" \
         PGEN_SVPP_ENTRY_REPEAT="$repeat" /usr/bin/time -l -p sh -c 'o="$1"; shift; exec "$@" >"$o" 2>&1' sh \
         "$SCRATCH/entry_run.out" "$bin" clock_entry --ignored --nocapture --test-threads 1 2>"$SCRATCH/entry_run.time"

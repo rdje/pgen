@@ -238,7 +238,16 @@ envelope_divergence_ceiling() {
         #     2 the .10.13 class, arm 2's `regex_flags` eating the leading `m` after `/\[/` and `/\{/`.
         # The svpp release ceremony now stops on a red row of this table (scripts/svpp_release_ceremony.sh,
         # phase_mirror), so the next row past this ceiling is read at the release that adds it.
-        systemverilog_preprocessor) echo 143 ;;
+        # 143 -> 154 by SV-CORPUS-GRAD.13c.2v.48 and .13c.2v.49 (svpp release 1.0.20, 2026-11-13), read in that
+        # release's pre-flight and ATTRIBUTED the same way (the 1.0.19 grammar and the release's, one tool build, rows
+        # compared by rule, token and both arms): 12 rows new and 1 gone, every one the .10.14 class on a `@profiles`
+        # line. The release gates ten more rules by edition (the quotation mark read by the edition:
+        # macro_argument_string_older, macro_argument_quoted_2023, macro_argument_triple_string,
+        # macro_argument_string_2023, triple_quote_ahead, macro_default_piece_line, macro_default_run_line,
+        # text_string_2023, text_string_older, and the default's chunk); each line is bound by arm 2 to the tail of
+        # the rule before it or read as the gated rule's own first token. `@profiles` rows 68 -> 79; `@refusal` 28,
+        # `@sample` 8, `@quantified_separator` 1, `[> …]` lines 36 and `regex_flags` 2 as before. No row of any other class.
+        systemverilog_preprocessor) echo 154 ;;
         # ⚠️ NOT a defect count — arm 1 RESOLVES `include(…)` and splices in 1398 rules while
         # arm 2 stops at the directive, so the two arms describe different rule sets. This is
         # the one grammar where the token counts cannot be read as parity, and the report's
@@ -258,7 +267,10 @@ envelope_unmapped_ceiling() {
         # after a rule that ends in a return annotation — the grammar spells around both, .13c.2v.20.
         # 33 -> 38 by GRAMMAR-WELLFORMED.H.20.4 (svpp release 1.0.19): still exactly the grammar's `[> …]` lines, 38 of
         # them since release 1.0.18 (`grep -c '^\[>' grammars/systemverilog_preprocessor.ebnf`), and no other construct.
-        systemverilog_preprocessor) echo 38 ;;
+        # 38 -> 39 by svpp release 1.0.20: the grammar's 39 `[> …]` lines, the new one on macro_argument_string_2023
+        # (generation writes no quotation mark right after a string, so an empty string and the next string never
+        # make three in a row).
+        systemverilog_preprocessor) echo 39 ;;
         *) echo 0 ;;
     esac
 }

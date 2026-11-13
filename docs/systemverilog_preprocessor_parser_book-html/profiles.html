@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-20ad5648.js";
+            window.path_to_searchindex_js = "searchindex-1a90d7d4.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -231,6 +231,8 @@ under each profile it splits:</p>
 <tr><td><code>`ifdef (A &amp;&amp; !B) … `endif</code></td><td>refused</td><td>refused</td><td>accepted</td><td>only 1800-2023’s Syntax 22-5 has <code>( ifdef_macro_expression )</code></td></tr>
 <tr><td><code>`elsif (A || B)</code></td><td>refused</td><td>refused</td><td>accepted</td><td>the same production for <code>`elsif</code></td></tr>
 <tr><td><code>string s = """a</code> / <code>b""";</code></td><td>refused</td><td>refused</td><td>accepted</td><td>the triple-quoted string is new in 1800-2023 (§5.9)</td></tr>
+<tr><td><code>x = """3";</code></td><td>accepted</td><td>accepted</td><td>refused</td><td>under 1800-2023 three quotation marks open a triple-quoted string, and nothing closes this one; the older editions read an empty string and then the string <code>"3"</code>. Accepted under every profile through <code>1.0.19</code></td></tr>
+<tr><td><code>`define M(a = """x</code> / <code>y""") a</code> (two lines)</td><td>refused</td><td>refused</td><td>accepted</td><td>1800-2023 §22.5.1: a newline inside a triple-quoted string does not end a macro definition. Refused through <code>1.0.19</code></td></tr>
 <tr><td><code>`begin_keywords "1800-2023"</code></td><td>refused</td><td>refused</td><td>accepted</td><td>each edition’s own <code>version_specifier</code> list</td></tr>
 <tr><td><code>`begin_keywords "1800-2005"</code></td><td>refused</td><td>accepted</td><td>accepted</td><td>1364-2005 knows only the four <code>1364-*</code> specifiers</td></tr>
 <tr><td><code>`timescale 1ns</code> / <code>/ 1ps</code> (two lines)</td><td>accepted</td><td>accepted</td><td>refused</td><td>1800-2023 §22.2: <em>“compiler directives shall be all on one line”</em>; the earlier editions have no line rule for a directive’s tokens</td></tr>

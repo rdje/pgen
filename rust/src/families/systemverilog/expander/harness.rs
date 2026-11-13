@@ -16,14 +16,24 @@
 //!   single reading in every output of every unit file, or in the refusal: the `tree_readings`
 //!   column, `same` or `DIFFER`; `reread` counts the conditionals the single reading still re-read. `PGEN_SVPP_REPLAY_CLOCK=once|whole` instead runs the tree alone
 //!   under that reading and prints the summed milliseconds — one binary, two readings.
+//!   `PGEN_SVPP_REPLAY_PIECES=speculated` runs the single reading in its other form (a
+//!   conditional's optional pieces and keywords taken from the grammar's rules through `speculate`).
 //! - [`a_failed_rule_method_and_the_speculative_entry`] (a test, not an instrument) holds where a
 //!   generated rule method that fails leaves the parser, and that the parser's `speculate` puts it
 //!   back. The single reading of `conditions.rs` was written before `speculate` existed and picks
 //!   its rules from the text ahead.
+//! - [`the_single_readings_copies_answer_as_the_grammar_does`] (a test) and [`copies_census`] (the
+//!   same reading over a file list: `PGEN_SVPP_COPIES_LIST`, `PGEN_SVPP_COPIES_PROFILE`) hold the
+//!   single reading's copies of the grammar against the grammar: at every decision of the reader,
+//!   what the text ahead predicts beside what the grammar's rule answers through `speculate`
+//!   (`SVPP-EXPANSION.9.3`(d) part 3, step 1), and the reader's two forms against each other.
 //! - [`clock_entry`] reads the same files through the grammar's two entries in one binary: `file`,
 //!   the entry rule once per file, and `items`, `pp_item` driven once per item as the expander's
 //!   item loop drives it. `PGEN_SVPP_ENTRY_LIST` (one path per line), `PGEN_SVPP_ENTRY_PROFILE`
-//!   (default `sv_2017`), `PGEN_SVPP_ENTRY_MODE=file|items`, `PGEN_SVPP_ENTRY_REPEAT` (default 1).
+//!   (default `sv_2017`), `PGEN_SVPP_ENTRY_MODE=file|items|once|once_speculated`,
+//!   `PGEN_SVPP_ENTRY_REPEAT` (default 1). `once` and `once_speculated` are the single reading's
+//!   two forms (step 2): a conditional's optional pieces and keywords told from the text ahead, or
+//!   taken from the grammar's rules through `speculate`.
 //!   One mode per process, so the process's own counters (`/usr/bin/time -l`) belong to that mode.
 //!   `PGEN_SVPP_ENTRY_DIGEST=1` also prints a digest of every item's kind and body, so two modes or
 //!   two parsers are held to the same values and not only to the same counts; it adds work, so a
@@ -31,14 +41,15 @@
 
 use super::super::keyword_versions::version_for_profile;
 use super::super::preprocessing_service::{Engine, PreprocessContext, preprocess};
+use super::super::standard_citations::Standard;
 use super::super::preprocessor::{
     macro_text_for_edition, normalize_macro_body_for_directives, parse_define_directive,
-    arg_list_end_with_strings_staying_on_their_line, parse_directive_line, parse_macro_invocation_arg_ranges,
+    arg_list_end_with_strings_crossing_lines, parse_directive_line, parse_macro_invocation_arg_ranges,
     strip_line_comments_from_macro_text,
 };
-use super::conditions::readings;
+use super::conditions::{Pieces, read_items_once, readings};
 use super::fragments::{as_array, as_str, field, render_fragments, render_value};
-use super::tree::{Lines, join_physical_lines, parse_items, svpp_profile};
+use super::tree::{Item, Lines, join_physical_lines, parse_items, svpp_profile};
 use crate::ast_pipeline::{NodeArena, ParseContent, ParseNode, PgenValue, runtime_logger_box};
 use crate::generated_parsers::systemverilog_preprocessor::SystemverilogPreprocessorParser;
 use std::collections::BTreeMap;
@@ -232,6 +243,14 @@ fn replay_fixtures() {
     if let Some(reading) = clock.as_deref() {
         assert!(matches!(reading, "once" | "whole"), "PGEN_SVPP_REPLAY_CLOCK=once|whole");
     }
+    // the single reading's form (`SVPP-EXPANSION.9.3`(d) part 3, step 3): the whole-rule reading it
+    // is held to does not depend on it
+    let pieces = match env::var("PGEN_SVPP_REPLAY_PIECES").ok().as_deref() {
+        None | Some("predicted") => Pieces::Predicted,
+        Some("speculated") => Pieces::Speculated,
+        Some(other) => panic!("PGEN_SVPP_REPLAY_PIECES=predicted|speculated, not {other}"),
+    };
+    readings::set_pieces(pieces);
     let (mut clock_micros, mut clock_rows) = (0u128, 0usize);
     let (mut readings_differ, mut read_once, mut reread_under_once, mut abandoned, mut reread_under_whole) = (0usize, 0u64, 0u64, 0u64, 0u64);
     let to_json = |output: &super::super::preprocessor::PreprocessedOutput| {
@@ -366,9 +385,16 @@ fn replay_fixtures() {
     println!("SVPP-EXPANDER-REPLAY profile={} fixtures={} {}", profile, verdicts.values().sum::<usize>(), summary);
     println!(
         "SVPP-EXPANDER-READINGS profile={} tree_readings_differ={} conditionals_read_once={} reread_under_the_single_reading={} \
-         texts_abandoned={} reread_under_the_whole_rule_reading={}",
-        profile, readings_differ, read_once, reread_under_once, abandoned, reread_under_whole
+         texts_abandoned={} reread_under_the_whole_rule_reading={} pieces={}",
+        profile,
+        readings_differ,
+        read_once,
+        reread_under_once,
+        abandoned,
+        reread_under_whole,
+        if pieces == Pieces::Speculated { "speculated" } else { "predicted" }
     );
+    readings::set_pieces(Pieces::Predicted);
 }
 
 /// What a generated rule method leaves behind when it fails, and what the parser's `speculate`
@@ -514,7 +540,14 @@ fn pairs_differential(form: PairsForm, profile: &str, bare: bool, alphabet: &[u8
 /// scanner does, `None` for a list left open. The whole answer is `None` for a default whose text
 /// holds a comma outside every pair: that comma starts a second formal, whose name is another question.
 fn pairs_read(form: PairsForm, profile: &str, bare: bool, text: &str) -> Option<(Option<usize>, Option<usize>)> {
-    let scanned = parse_macro_invocation_arg_ranges(text, 0);
+    // The one-line form is a directive's parameter, which the service reads on its line (`` `include ``
+    // and `` `line `` in every edition, every directive under 1800-2023 §22.2): the scanner gets the
+    // text up to its first line end, as it does there. The grammar's rule gets the whole text.
+    let scanner_text = match form {
+        PairsForm::ListOnOneLine => &text[..text.find(['\n', '\r']).unwrap_or(text.len())],
+        _ => text,
+    };
+    let scanned = parse_macro_invocation_arg_ranges(scanner_text, 0, Standard::of_profile(Some(profile)));
     if form == PairsForm::Default && matches!(&scanned, Some((ranges, _)) if ranges.len() != 1) {
         return None;
     }
@@ -546,27 +579,50 @@ fn pairs_read(form: PairsForm, profile: &str, bare: bool, text: &str) -> Option<
 /// where a list may cross lines, its string stopped at a backslash before a line end while the
 /// scanner's string continued (the written cases below). The pairs alphabet is the three pairs, a
 /// comma and a letter; the wide one adds a quote, a backslash, a slash, a star and a space; the form
-/// that may cross lines gets a newline with the pairs alphabet. Outside this test: a newline in the
-/// one-line form or in a default, where the line discipline decides and not the pairs; and a quote
-/// together with a newline, where the scanner's string still crosses a bare line end and the
-/// grammar's does not (`.13c.2v.48`, open; [`pairs_census`] reads it).
+/// that may cross lines gets a newline with both. Since release `1.0.20` (`.13c.2v.48`) a quote and
+/// a newline stand together: through `1.0.19` the scanner's string crossed a bare line end, which
+/// the standard's does not (59 of 1,118,480 strings of up to five characters). The quotes alphabet
+/// reaches three quotation marks in a row, which 1800-2023 reads as a triple-quoted string and the
+/// older editions as two strings. The one-line form is read with a newline in the alphabet too:
+/// the scanner then gets the text up to its first line end, which is what the service gives it for
+/// a directive's parameter, so a list that only a later line closes is open for both (the first
+/// candidate of `1.0.20` let a triple-quoted string cross a line there, and only the two readers
+/// run side by side showed it). Outside this test: a newline in a default, where a define's own
+/// line discipline decides and not the pairs.
 #[test]
 fn the_grammar_and_the_scanner_close_a_list_at_the_same_byte() {
     const PAIRS: &[u8] = b"()[]{},a";
     const PAIRS_AND_NEWLINE: &[u8] = b"()[]{},a\n";
     const WIDE: &[u8] = b"()[]{},a\"\\/* ";
-    let runs: [(PairsForm, &str, bool, &[u8], usize); 11] = [
+    const WIDE_AND_NEWLINE: &[u8] = b"()[]{},a\"\\/* \n";
+    const QUOTES: &[u8] = b"()\",a";
+    const QUOTES_AND_NEWLINE: &[u8] = b"()\",a\n";
+    // three symbols, so that nine of them are read: a triple-quoted string that holds a line end and
+    // is followed by the list's `)` takes eight
+    const QUOTE_NEWLINE_CLOSER: &[u8] = b"\"\n)";
+    let runs: [(PairsForm, &str, bool, &[u8], usize); 22] = [
+        (PairsForm::ListOnOneLine, "sv_2023", false, QUOTE_NEWLINE_CLOSER, 9),
+        (PairsForm::ListOnOneLine, "sv_2017", false, QUOTE_NEWLINE_CLOSER, 9),
+        (PairsForm::ListOnOneLine, "sv_2023", false, WIDE_AND_NEWLINE, 4),
+        (PairsForm::ListOnOneLine, "sv_2017", false, WIDE_AND_NEWLINE, 4),
+        (PairsForm::ListOnOneLine, "sv_2023", false, QUOTES_AND_NEWLINE, 6),
+        (PairsForm::ListOnOneLine, "sv_2017", false, QUOTES_AND_NEWLINE, 6),
         (PairsForm::ListOnOneLine, "sv_2023", false, PAIRS, 5),
         (PairsForm::ListOnOneLine, "sv_2023", false, WIDE, 4),
         (PairsForm::ListOnOneLine, "sv_2017", false, PAIRS, 4),
         (PairsForm::ListOnOneLine, "sv_2023", true, PAIRS, 4),
         (PairsForm::ListAcrossLines, "sv_2017", false, PAIRS_AND_NEWLINE, 4),
-        (PairsForm::ListAcrossLines, "sv_2017", false, WIDE, 4),
+        (PairsForm::ListAcrossLines, "sv_2017", false, WIDE_AND_NEWLINE, 4),
+        (PairsForm::ListAcrossLines, "verilog_2005", false, WIDE_AND_NEWLINE, 3),
+        (PairsForm::ListOnOneLine, "sv_2023", false, QUOTES, 7),
+        (PairsForm::ListOnOneLine, "sv_2017", false, QUOTES, 7),
         (PairsForm::ListAcrossLines, "verilog_2005", false, PAIRS_AND_NEWLINE, 4),
         (PairsForm::Default, "sv_2017", false, PAIRS, 4),
         (PairsForm::Default, "sv_2017", false, WIDE, 4),
         (PairsForm::Default, "sv_2023", false, WIDE, 4),
         (PairsForm::Default, "sv_2017", true, PAIRS, 3),
+        (PairsForm::Default, "sv_2023", false, QUOTES, 6),
+        (PairsForm::Default, "sv_2017", false, QUOTES, 6),
     ];
     let mut failed = Vec::new();
     for (form, profile, bare, alphabet, max_len) in runs {
@@ -588,10 +644,22 @@ fn the_grammar_and_the_scanner_close_a_list_at_the_same_byte() {
     }
     // Written cases, longer than the enumeration reaches: `true` for a list both close at the text's last byte,
     // `false` for one both leave open.
-    let written: [(PairsForm, &str, &str, bool); 12] = [
+    let written: [(PairsForm, &str, &str, bool); 20] = [
         // a string that continues onto the next line after a backslash (1800-2017 §5.9)
         (PairsForm::ListAcrossLines, "sv_2017", "(\"a\\\n b\")", true),
         (PairsForm::ListAcrossLines, "verilog_2005", "(\"a\\\n b\", [\")\\\n\"])", true),
+        // and one that meets a bare line end: no string, and no later quote closes it (`.13c.2v.48`)
+        (PairsForm::ListAcrossLines, "sv_2017", "(\"a\n b\")", false),
+        (PairsForm::ListAcrossLines, "verilog_2005", "(\"a\r\n b\")", false),
+        (PairsForm::ListAcrossLines, "sv_2017", "(\"\"\"a\n b\"\"\")", false),
+        // 1800-2023's triple-quoted string: one lexeme, a quote inside it included. A line end inside it
+        // leaves a directive's parameter list open: the directive is one line (§22.2)
+        (PairsForm::ListOnOneLine, "sv_2023", "(\"\"\"a)\"b\"\"\")", true),
+        (PairsForm::ListOnOneLine, "sv_2023", "(\"\"\"a\n)\"\"\", 1)", false),
+        (PairsForm::ListOnOneLine, "sv_2023", "(\"\"\"a\")", false),
+        // the same characters under 1800-2017: an empty string, then the string "a"
+        (PairsForm::ListOnOneLine, "sv_2017", "(\"\"\"a\")", true),
+        (PairsForm::ListOnOneLine, "sv_2017", "(\"\"\"a)\"b\"\"\")", false),
         // a delimiter inside a string, a comment or an escaped identifier delimits nothing
         (PairsForm::ListOnOneLine, "sv_2023", "(\")\", [\")\"])", true),
         (PairsForm::ListOnOneLine, "sv_2017", "(/* ) */ a)", true),
@@ -653,17 +721,20 @@ fn pairs_census() {
     }
 }
 
-/// `SV-CORPUS-GRAD.13c.2v.48`: does any corpus text hold a list the scanner closes only because a
-/// string crosses a bare line end? Over a file list (`PGEN_SVPP_PAIRS_LIST`, one path per line): at
-/// every `(` that follows a backtick word, or the name of a `` `define ``, the list's end as the
-/// scanner reads it beside its end under the leaf's candidate, where such a string leaves the list
-/// open. The sites are found in the raw text, so a `(` inside a comment or an inactive branch counts
-/// too: the census can read more sites than the service ever scans, never fewer. It prints one
-/// `SVPP-STRING-LINE-END-CENSUS:` line and the first sites the candidate would move.
+/// `SV-CORPUS-GRAD.13c.2v.48`: does any corpus text hold a list the scanner closed only because its
+/// quote state crossed a line end? Over a file list (`PGEN_SVPP_PAIRS_LIST`, one path per line) and
+/// under a profile (`PGEN_SVPP_PAIRS_PROFILE`, default `sv_2017`): at every `(` that follows a
+/// backtick word, or the name of a `` `define ``, the list's end as the scanner read it through
+/// service `1.1.0` beside its end now, where a string stays on its line and 1800-2023 has the
+/// triple-quoted string. The sites are found in the raw text, so a `(` inside a comment or an
+/// inactive branch counts too: the census can read more sites than the service ever scans, never
+/// fewer. It prints one `SVPP-STRING-LINE-END-CENSUS:` line and the first sites that moved.
 #[test]
 #[ignore = "an instrument: PGEN_SVPP_PAIRS_LIST, run by hand"]
 fn string_line_end_census() {
     let list = env::var("PGEN_SVPP_PAIRS_LIST").expect("PGEN_SVPP_PAIRS_LIST=<one path per line>");
+    let profile = env::var("PGEN_SVPP_PAIRS_PROFILE").unwrap_or_else(|_| "sv_2017".to_string());
+    let standard = Standard::of_profile(Some(&profile));
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf();
     let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'$';
     let (mut files, mut unread, mut sites, mut moved) = (0usize, 0usize, 0usize, 0usize);
@@ -698,18 +769,18 @@ fn string_line_end_census() {
                 continue;
             }
             sites += 1;
-            let released = parse_macro_invocation_arg_ranges(&text, at).map(|(_, next)| next);
-            let candidate = arg_list_end_with_strings_staying_on_their_line(&text, at);
-            if released != candidate {
+            let before = arg_list_end_with_strings_crossing_lines(&text, at);
+            let now = parse_macro_invocation_arg_ranges(&text, at, standard).map(|(_, next)| next);
+            if before != now {
                 moved += 1;
                 if first.len() < 12 {
                     let line = 1 + bytes[..at].iter().filter(|&&b| b == b'\n').count();
-                    first.push(format!("{rel}:{line}: closes at {released:?}, under the candidate {candidate:?}"));
+                    first.push(format!("{rel}:{line}: closed at {before:?} through service 1.1.0, {now:?} now"));
                 }
             }
         }
     }
-    println!("SVPP-STRING-LINE-END-CENSUS: files={files} unread={unread} sites={sites} moved={moved}");
+    println!("SVPP-STRING-LINE-END-CENSUS: profile={profile} files={files} unread={unread} sites={sites} moved={moved}");
     for line in &first {
         println!("   {line}");
     }
@@ -729,7 +800,13 @@ fn clock_entry() {
     let list = env::var("PGEN_SVPP_ENTRY_LIST").expect("PGEN_SVPP_ENTRY_LIST=<one path per line>");
     let profile = env::var("PGEN_SVPP_ENTRY_PROFILE").unwrap_or_else(|_| "sv_2017".to_string());
     let mode = env::var("PGEN_SVPP_ENTRY_MODE").expect("PGEN_SVPP_ENTRY_MODE=file|items");
-    assert!(matches!(mode.as_str(), "file" | "items"), "PGEN_SVPP_ENTRY_MODE=file|items");
+    assert!(
+        matches!(mode.as_str(), "file" | "items" | "once" | "once_speculated"),
+        "PGEN_SVPP_ENTRY_MODE=file|items|once|once_speculated"
+    );
+    readings::set_pieces(if mode == "once_speculated" { Pieces::Speculated } else { Pieces::Predicted });
+    let mut item_digest = FNV_OFFSET;
+    let mut abandoned = 0usize;
     let repeat: usize = env::var("PGEN_SVPP_ENTRY_REPEAT").ok().map(|n| n.parse().expect("a count")).unwrap_or(1);
     let svpp = svpp_profile(Some(&profile)).expect("a svpp profile");
     let root = repo_root();
@@ -769,12 +846,23 @@ fn clock_entry() {
                     }),
                     _ => None,
                 })
-            } else {
+            } else if mode == "items" {
                 parse_items(text, &arena, svpp).ok().map(|items| {
                     if digest_on {
                         for item in &items {
                             fold(item.kind, item.body.as_ref());
                         }
+                    }
+                    items.len()
+                })
+            } else {
+                // the expander's own order: the single reading, then the whole-rule reading of a
+                // text the single reading gave up on
+                let once = read_items_once(text, &arena, svpp);
+                abandoned += usize::from(once.is_none());
+                once.or_else(|| parse_items(text, &arena, svpp).ok()).map(|items| {
+                    if digest_on {
+                        fold_items(&mut item_digest, &items);
                     }
                     items.len()
                 })
@@ -789,8 +877,12 @@ fn clock_entry() {
             }
         }
     }
+    readings::set_pieces(Pieces::Predicted);
+    if mode.starts_with("once") {
+        digest = item_digest;
+    }
     println!(
-        "SVPP-ENTRY-CLOCK profile={} mode={} files={} unread={} repeat={} tiled={} not_tiled={} items={} bytes={} parse_ms={} digest={}",
+        "SVPP-ENTRY-CLOCK profile={} mode={} files={} unread={} repeat={} tiled={} not_tiled={} items={} bytes={} parse_ms={} digest={} abandoned={}",
         profile,
         mode,
         texts.len(),
@@ -801,6 +893,281 @@ fn clock_entry() {
         items,
         bytes,
         micros / 1000,
-        if digest_on { format!("{:016x}", digest) } else { "off".to_string() }
+        if digest_on { format!("{:016x}", digest) } else { "off".to_string() },
+        abandoned
     );
+}
+
+const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+
+fn fold_text(digest: &mut u64, text: &str) {
+    for byte in text.bytes() {
+        *digest = (*digest ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3);
+    }
+}
+
+/// Every item's range, kind and body, and a conditional's branches (keyword, directive line,
+/// condition, items) and `` `endif `` line, folded into one FNV-1a digest.
+fn fold_items(digest: &mut u64, items: &[Item<'_>]) {
+    for item in items {
+        fold_text(digest, &format!("{:?}|{}|{:?}\n", item.range, item.kind, item.body));
+        if let Some(conditional) = &item.conditional {
+            for branch in &conditional.branches {
+                fold_text(digest, &format!("branch {:?}|{:?}|{}|{:?}\n", branch.keyword, branch.head, branch.kw_end, branch.condition));
+                fold_items(digest, &branch.items);
+            }
+            fold_text(digest, &format!("endif {:?}\n", conditional.endif));
+        }
+    }
+}
+
+/// What one run of the copies' census read over a set of texts.
+#[derive(Default)]
+struct CopiesRun {
+    texts: usize,
+    /// texts the single reading tiled, and texts it gave up on (the whole-rule reading takes them)
+    read_once: usize,
+    abandoned: usize,
+    census: readings::CopyCensus,
+    /// texts whose items the reader's two forms read differently: only the prediction gave up
+    /// (the whole-rule reading takes the text, so nothing is read wrongly), only the speculative
+    /// form gave up, or both tiled the text and hold different items (a disagreement that passed
+    /// unseen)
+    forms_differ: usize,
+    only_the_prediction_gave_up: usize,
+    only_the_speculative_form_gave_up: usize,
+    both_tiled_and_differ: usize,
+    first: Vec<String>,
+}
+
+impl CopiesRun {
+    /// One text under a svpp profile: the prediction with the census on, then the speculative
+    /// form, and the two readings' items held equal.
+    fn read(&mut self, name: &str, text: &str, svpp: &str) {
+        self.texts += 1;
+        let digest_of = |items: Option<Vec<Item<'_>>>| {
+            items.map(|items| {
+                let mut digest = FNV_OFFSET;
+                fold_items(&mut digest, &items);
+                (items.len(), digest)
+            })
+        };
+        let arena = NodeArena::new();
+        readings::set_pieces(Pieces::Predicted);
+        readings::census_begin();
+        let predicted = digest_of(read_items_once(text, &arena, svpp));
+        let census = readings::census_end();
+        for which in 0..3 {
+            self.census.decisions[which] += census.decisions[which];
+            self.census.differ[which] += census.differ[which];
+        }
+        for line in census.first {
+            if self.first.len() < 16 {
+                self.first.push(format!("{name}: {line}"));
+            }
+        }
+        let arena = NodeArena::new();
+        readings::set_pieces(Pieces::Speculated);
+        let speculated = digest_of(read_items_once(text, &arena, svpp));
+        readings::set_pieces(Pieces::Predicted);
+        match predicted {
+            Some(_) => self.read_once += 1,
+            None => self.abandoned += 1,
+        }
+        if predicted != speculated {
+            self.forms_differ += 1;
+            match (predicted.is_some(), speculated.is_some()) {
+                (false, _) => self.only_the_prediction_gave_up += 1,
+                (true, false) => self.only_the_speculative_form_gave_up += 1,
+                (true, true) => self.both_tiled_and_differ += 1,
+            }
+            if self.first.len() < 16 {
+                self.first.push(format!(
+                    "{name}: the forms differ: predicted {:?}, through speculate {:?}",
+                    predicted.map(|(items, _)| items),
+                    speculated.map(|(items, _)| items)
+                ));
+            }
+        }
+    }
+
+    fn line(&self, what: &str, profile: &str) -> String {
+        format!(
+            "SVPP-COPIES-CENSUS: {what} profile={profile} texts={} read_once={} abandoned={} keyword={} keyword_differ={} \
+             tail={} tail_differ={} line_end={} line_end_differ={} forms_differ={} only_the_prediction_gave_up={} \
+             only_the_speculative_form_gave_up={} both_tiled_and_differ={}",
+            self.texts,
+            self.read_once,
+            self.abandoned,
+            self.census.decisions[readings::KEYWORD],
+            self.census.differ[readings::KEYWORD],
+            self.census.decisions[readings::TAIL],
+            self.census.differ[readings::TAIL],
+            self.census.decisions[readings::LINE_END],
+            self.census.differ[readings::LINE_END],
+            self.forms_differ,
+            self.only_the_prediction_gave_up,
+            self.only_the_speculative_form_gave_up,
+            self.both_tiled_and_differ
+        )
+    }
+
+    fn clean(&self) -> bool {
+        self.census.differ == [0, 0, 0] && self.forms_differ == 0
+    }
+}
+
+/// Every string over `alphabet` up to `max` symbols, shortest first.
+fn strings_over(alphabet: &[&str], max: usize) -> Vec<String> {
+    let mut all = vec![String::new()];
+    let mut last = vec![String::new()];
+    for _ in 0..max {
+        let mut next = Vec::with_capacity(last.len() * alphabet.len());
+        for prefix in &last {
+            for symbol in alphabet {
+                next.push(format!("{prefix}{symbol}"));
+            }
+        }
+        all.extend(next.iter().cloned());
+        last = next;
+    }
+    all
+}
+
+/// The written edges of the single reading's four copies: how a keyword token ends (`\b` in the
+/// grammar, a character test in the reader), what inline trivia is, what opens a tail, how a line
+/// ends.
+const COPIES_EDGES: [&str; 24] = [
+    "`ifdef A\n`endif\n",
+    "`ifdef A // t\n`else // u\n`endif // v\n",
+    "`ifdef A\r\n`elsif B\r\n`else\r\n`endif\r\n",
+    "`ifdef A\r`endif\n",
+    "`ifdef A /* c */ // tail\n /* c */ `endif /* d */ // t\n",
+    "`ifdef A //\n`endif //",
+    "`ifdef A\n\t `else\n`endif\x0c\n",
+    "`ifdef A\n`endif/**/x\n",
+    "`ifdef A\n`elsif B/**/\n`endif\n",
+    "`ifdef A\n`ifdefx\n`endif\n",
+    "`ifdef A\n`endif_\n`endif\n",
+    "`ifdef A\n`endif$\n`endif\n",
+    "`ifdef A /*/ x\n`endif\n",
+    "`ifdef A /*/ */ // t\r\n`endif\r\n",
+    "`ifdef A /* open\n`endif\n",
+    "`ifdef A/* a */ /* b */\n`endif",
+    "`ifdef A // t\u{2028}x\n`endif\n",
+    "`ifdef A\n`ifndef B\n`else\n`endif\n`elsif C\n`endif\n",
+    // a word character outside ASCII after a keyword
+    "`ifdef A\n`endif\u{e9}\n`endif\n",
+    "`ifdef A\n`endif\u{301}\n`endif\n",
+    "`ifdef A\n`endif\u{b2}\n`endif\n",
+    "`ifdef A\n`else\u{200d}\n`endif\n",
+    "`ifdef A\n`endif\u{203f}x\n`endif\n",
+    "`ifdef A\n`elsif\u{2160} B\n`endif\n",
+];
+
+/// The written edges, then every string of up to four symbols placed after a condition, after an
+/// `` `endif `` and before one.
+fn copies_edge_texts() -> Vec<(String, String)> {
+    let mut texts: Vec<(String, String)> =
+        COPIES_EDGES.iter().enumerate().map(|(index, text)| (format!("edge {index} {text:?}"), text.to_string())).collect();
+    let alphabet = [" ", "\t", "/", "*", "\n", "\r", "x", "`else", "\u{301}", "\u{b2}"];
+    for filler in strings_over(&alphabet, 4) {
+        for (form, text) in [
+            ("after a condition", format!("`ifdef A{filler}\n`endif\n")),
+            ("after `endif", format!("`ifdef A\n`endif{filler}\n")),
+            ("before `endif", format!("`ifdef A\n{filler}`endif\n")),
+        ] {
+            texts.push((format!("{form} {filler:?}"), text));
+        }
+    }
+    texts
+}
+
+/// `SVPP-EXPANSION.9.3`(d) part 3, step 1 — is the single reading's copy of the grammar right?
+/// [`super::conditions::read_items_once`] tells a conditional keyword, a directive's `//` tail and
+/// a line end from the text ahead, through its own copies of four of the grammar's facts. Here
+/// every such prediction is read beside the answer of the grammar's rule at the same byte, taken
+/// through the parser's `speculate`, and the reader's other form — the optional pieces and the
+/// keywords taken from the grammar's rules — is held to the same items. Over the written edges and
+/// 33,333 enumerated texts under two editions, and over the family's fixtures under four profiles.
+#[test]
+fn the_single_readings_copies_answer_as_the_grammar_does() {
+    let root = repo_root();
+    let edges = copies_edge_texts();
+    let mut failures = Vec::new();
+    for profile in ["sv_2017", "sv_2023"] {
+        let svpp = svpp_profile(Some(profile)).expect("a svpp profile");
+        let mut run = CopiesRun::default();
+        for (name, text) in &edges {
+            run.read(name, text, svpp);
+        }
+        println!("{}", run.line("edges", profile));
+        for line in &run.first {
+            println!("   {line}");
+        }
+        assert!(run.census.decisions.iter().all(|&count| count > 0), "{profile}: every decision is read");
+        if !run.clean() {
+            failures.push(run.line("edges", profile));
+        }
+    }
+    let mut fixtures: Vec<PathBuf> = Vec::new();
+    for dir in [
+        "rust/test_data/grammar_quality/systemverilog_nexsim_realistic_corpus",
+        "rust/test_data/grammar_quality/systemverilog_preprocessor_curated",
+        "stimuli/sv/adjudication_repros",
+    ] {
+        for entry in fs::read_dir(root.join(dir)).unwrap_or_else(|_| panic!("read {dir}")) {
+            let path = entry.expect("a directory entry").path();
+            if matches!(path.extension().and_then(|ext| ext.to_str()), Some("sv" | "svh")) {
+                fixtures.push(path);
+            }
+        }
+    }
+    fixtures.sort();
+    assert!(fixtures.len() >= 1500, "the three fixture directories hold {} texts", fixtures.len());
+    for profile in ["verilog_2005", "sv_2017", "sv_2023", "sv_2023_tolerant"] {
+        let svpp = svpp_profile(Some(profile)).expect("a svpp profile");
+        let mut run = CopiesRun::default();
+        for path in &fixtures {
+            let Some(text) = fs::read(path).ok().and_then(|bytes| crate::source_text::decode_source_bytes(bytes).ok()) else {
+                continue;
+            };
+            run.read(&path.strip_prefix(&root).unwrap_or(path).display().to_string(), &text.text, svpp);
+        }
+        println!("{}", run.line("fixtures", profile));
+        for line in &run.first {
+            println!("   {line}");
+        }
+        if !run.clean() {
+            failures.push(run.line("fixtures", profile));
+        }
+    }
+    assert!(failures.is_empty(), "the copy and the grammar disagree:\n{}", failures.join("\n"));
+}
+
+/// The copies' census of [`the_single_readings_copies_answer_as_the_grammar_does`] over a file
+/// list (`PGEN_SVPP_COPIES_LIST`, one path per line: repo-relative, or absolute) under a profile
+/// (`PGEN_SVPP_COPIES_PROFILE`, default `sv_2017`). Each file's own text is read; a file reached
+/// only as an include of another is read when the list names it. Prints one
+/// `SVPP-COPIES-CENSUS:` line and the first disagreements.
+#[test]
+#[ignore = "an instrument: PGEN_SVPP_COPIES_LIST / _PROFILE, run by hand"]
+fn copies_census() {
+    let list = env::var("PGEN_SVPP_COPIES_LIST").expect("PGEN_SVPP_COPIES_LIST=<one path per line>");
+    let profile = env::var("PGEN_SVPP_COPIES_PROFILE").unwrap_or_else(|_| "sv_2017".to_string());
+    let svpp = svpp_profile(Some(&profile)).expect("a svpp profile");
+    let root = repo_root();
+    let mut run = CopiesRun::default();
+    let mut unread = 0usize;
+    for rel in fs::read_to_string(&list).expect("read the list").lines().filter(|line| !line.trim().is_empty()) {
+        let path = if Path::new(rel).is_absolute() { PathBuf::from(rel) } else { root.join(rel) };
+        match fs::read(&path).ok().and_then(|bytes| crate::source_text::decode_source_bytes(bytes).ok()) {
+            Some(decoded) => run.read(rel, &decoded.text, svpp),
+            None => unread += 1,
+        }
+    }
+    println!("{} unread={unread}", run.line("list", &profile));
+    for line in &run.first {
+        println!("   {line}");
+    }
 }

@@ -52,6 +52,8 @@ under each profile it splits:
 | `` `ifdef (A && !B) … `endif `` | refused | refused | accepted | only 1800-2023's Syntax 22-5 has `( ifdef_macro_expression )` |
 | `` `elsif (A \|\| B) `` | refused | refused | accepted | the same production for `` `elsif `` |
 | `string s = """a` / `b""";` | refused | refused | accepted | the triple-quoted string is new in 1800-2023 (§5.9) |
+| `x = """3";` | accepted | accepted | refused | under 1800-2023 three quotation marks open a triple-quoted string, and nothing closes this one; the older editions read an empty string and then the string `"3"`. Accepted under every profile through `1.0.19` |
+| `` `define M(a = """x `` / `y""") a` (two lines) | refused | refused | accepted | 1800-2023 §22.5.1: a newline inside a triple-quoted string does not end a macro definition. Refused through `1.0.19` |
 | `` `begin_keywords "1800-2023" `` | refused | refused | accepted | each edition's own `version_specifier` list |
 | `` `begin_keywords "1800-2005" `` | refused | accepted | accepted | 1364-2005 knows only the four `1364-*` specifiers |
 | `` `timescale 1ns `` / `/ 1ps` (two lines) | accepted | accepted | refused | 1800-2023 §22.2: *"compiler directives shall be all on one line"*; the earlier editions have no line rule for a directive's tokens |

@@ -1265,8 +1265,13 @@ impl PreprocessorState {
                 None => "<expanded>".to_string(),
             }
         };
-        let cause = match scan_macro_invocation_arg_list(text, j) {
+        let cause = match scan_macro_invocation_arg_list(text, j, self.expansion.standard) {
             ArgListScan::Closed { .. } | ArgListScan::Unclosed(UnclosedArgList::NoList) => return String::new(),
+            ArgListScan::Unclosed(UnclosedArgList::StringMeetsLineEnd { at }) => format!(
+                "the string literal opened at {} is not closed on its line ({})",
+                place(at),
+                Rule::StringOnOneLine.cite(self.expansion.standard)
+            ),
             ArgListScan::Unclosed(UnclosedArgList::OpenString { at }) => format!(
                 "the string literal opened at {} is not closed before the end of the input ({})",
                 place(at),
@@ -1779,7 +1784,7 @@ pub(super) fn preprocess_text_internal(
                 )
             {
                 let (joined, last) =
-                    collect_multiline_macro_invocation(&lines, line_index, raw_line.clone(), &state.macros);
+                    collect_multiline_macro_invocation(&lines, line_index, raw_line.clone(), &state.macros, state.expansion.standard);
                 raw_line = joined;
                 line_index = last;
             }
@@ -1791,7 +1796,7 @@ pub(super) fn preprocess_text_internal(
                     // separated by commas and optionally white space", and §5.3 white space includes
                     // newlines. The list closes at its `)`, wherever that is; only then does the
                     // macro TEXT's own backslash-newline rule apply.
-                    if define_formal_list_unclosed(&raw_line)
+                    if define_formal_list_unclosed(&raw_line, state.expansion.standard)
                         && continuation_index + 1 < lines.len()
                     {
                         raw_line = format!(
@@ -2396,6 +2401,7 @@ pub(super) fn preprocess_text_internal(
                 line_index,
                 raw_line,
                 &state.macros,
+                state.expansion.standard,
             );
             let expanded = expand_macros_in_text(
                 &logical_line,
@@ -2577,7 +2583,7 @@ fn remainder_as_pending(remainder: &str) -> Option<String> {
 /// `SVPP-EXPANSION.5`(a): does this `` `define `` line open a formal-argument list it has not closed?
 /// (`.5`(ac): answered by the one scanner that delimits every list — a `)` inside a string, a comment, an
 /// open `[ ]` / `{ }` pair or an escaped identifier does not close it.)
-pub(super) fn define_formal_list_unclosed(line: &str) -> bool {
+pub(super) fn define_formal_list_unclosed(line: &str, standard: Standard) -> bool {
     let trimmed = line.trim_start_matches([' ', '\t']);
     let Some(rest) = trimmed.strip_prefix("`define") else {
         return false;
@@ -2588,7 +2594,11 @@ pub(super) fn define_formal_list_unclosed(line: &str) -> bool {
     if !after_name.starts_with('(') {
         return false;
     }
-    parse_macro_invocation_arg_ranges(after_name, 0).is_none()
+    // A list that a later line may close is one to read on for; a string that met its line's end is not (`.13c.2v.48`).
+    matches!(
+        scan_macro_invocation_arg_list(after_name, 0, standard),
+        ArgListScan::Unclosed(cause) if !matches!(cause, UnclosedArgList::StringMeetsLineEnd { .. })
+    )
 }
 
 fn collect_multiline_macro_invocation(
@@ -2596,10 +2606,11 @@ fn collect_multiline_macro_invocation(
     start_index: usize,
     initial_line: String,
     macros: &HashMap<String, MacroDefinition>,
+    standard: Standard,
 ) -> (String, usize) {
     let mut combined = initial_line;
     let mut current_index = start_index;
-    while has_unclosed_function_macro_invocation(&combined, macros)
+    while has_unclosed_function_macro_invocation(&combined, macros, standard)
         && current_index + 1 < lines.len()
     {
         combined.push_str(&lines[current_index + 1]);
@@ -3383,7 +3394,7 @@ fn parse_macro_parameter_list(input: &str, standard: Standard) -> Result<(Vec<Ma
     // that delimits a usage's actuals (IEEE 1800-2017 / 1800-2023 §22.5.1 names "actual arguments and defaults" in
     // one sentence). (v)'s case, verilator t_preproc_def09.v:56 `(a="==)",b="((((",c=() )`, closed inside "==)"
     // and handed the rest of the list to the macro text; (ac)'s, `(p, a = x[)], b = \y) )`, closed inside `x[)]`.
-    let (ranges, next) = parse_macro_invocation_arg_ranges(input, 0)
+    let (ranges, next) = parse_macro_invocation_arg_ranges(input, 0, standard)
         .with_context(|| "unterminated macro parameter list")?;
     let close_idx = next - 1;
     let param_segment = &input[1..close_idx];
@@ -3833,7 +3844,7 @@ pub(super) fn expand_macros_in_text(
             while j < bytes.len() && bytes[j].is_ascii_whitespace() {
                 j += 1;
             }
-            let Some((arg_ranges, next_index)) = parse_macro_invocation_arg_ranges(text, j) else {
+            let Some((arg_ranges, next_index)) = parse_macro_invocation_arg_ranges(text, j, settings.standard) else {
                 out.push('`');
                 out.push_str(name);
                 i = ident_end;
@@ -3980,7 +3991,7 @@ fn expand_usage_at(
             while k < bytes.len() && bytes[k].is_ascii_whitespace() {
                 k += 1;
             }
-            match parse_macro_invocation_arg_ranges(text, k) {
+            match parse_macro_invocation_arg_ranges(text, k, settings.standard) {
                 Some((_, next)) => next,
                 None => return Ok(None),
             }
@@ -4199,6 +4210,7 @@ fn join_paste_chain(
 pub(super) fn has_unclosed_function_macro_invocation(
     text: &str,
     macros: &HashMap<String, MacroDefinition>,
+    standard: Standard,
 ) -> bool {
     let bytes = text.as_bytes();
     let mut i = 0usize;
@@ -4295,11 +4307,16 @@ pub(super) fn has_unclosed_function_macro_invocation(
                 return true;
             }
             if open_paren_idx < bytes.len() && bytes[open_paren_idx] == b'(' {
-                if let Some((_, next_index)) = parse_macro_invocation_args(text, open_paren_idx) {
-                    i = next_index;
-                    continue;
+                match scan_macro_invocation_arg_list(text, open_paren_idx, standard) {
+                    ArgListScan::Closed { next, .. } => {
+                        i = next;
+                        continue;
+                    }
+                    // `.13c.2v.48`: a string that met its line's end is closed by no later line. Reading on would
+                    // take the rest of the file into this one; the expansion refuses the usage where it stands.
+                    ArgListScan::Unclosed(UnclosedArgList::StringMeetsLineEnd { .. }) => return false,
+                    ArgListScan::Unclosed(_) => return true,
                 }
-                return true;
             }
         }
 
@@ -4396,17 +4413,6 @@ fn strip_line_comments_from_actual(actual: &str, mask: &[bool]) -> (String, Vec<
     )
 }
 
-fn parse_macro_invocation_args(input: &str, open_paren_idx: usize) -> Option<(Vec<String>, usize)> {
-    let (ranges, next) = parse_macro_invocation_arg_ranges(input, open_paren_idx)?;
-    Some((
-        ranges
-            .iter()
-            .map(|&(s, e)| input[s..e].to_string())
-            .collect(),
-        next,
-    ))
-}
-
 /// The byte range of `input[start..end]` with its surrounding white space trimmed off (empty when
 /// the segment is blank), so an actual's bytes can be located in the text they were written in.
 fn trimmed_range(input: &str, start: usize, end: usize) -> (usize, usize) {
@@ -4430,6 +4436,9 @@ enum UnclosedArgList {
     NoList,
     /// a string literal opened at this byte is still open at the end of the input
     OpenString { at: usize },
+    /// a string literal opened at this byte meets the end of its line with no backslash before it
+    /// (`SV-CORPUS-GRAD.13c.2v.48`): no later line can close it, so the list is not one to read on for
+    StringMeetsLineEnd { at: usize },
     /// a block comment opened at this byte is still open at the end of the input
     OpenBlockComment { at: usize },
     /// an inner `(` / `[` / `{` opened at this byte is still open at the end of the input
@@ -4456,8 +4465,9 @@ enum ArgListScan {
 pub(super) fn parse_macro_invocation_arg_ranges(
     input: &str,
     open_paren_idx: usize,
+    standard: Standard,
 ) -> Option<(Vec<(usize, usize)>, usize)> {
-    match scan_macro_invocation_arg_list(input, open_paren_idx) {
+    match scan_macro_invocation_arg_list(input, open_paren_idx, standard) {
         ArgListScan::Closed { ranges, next } => Some((ranges, next)),
         ArgListScan::Unclosed(_) => None,
     }
@@ -4478,27 +4488,47 @@ pub(super) fn parse_macro_invocation_arg_ranges(
 /// based literal's or an assignment pattern's, and a quote state once swallowed every comma after
 /// `COND_ = 1'b1`, dropping OpenTitan's third actual since the scanner's first commit).
 ///
-/// `SV-CORPUS-GRAD.13c.2v.48` (open; ledger `SVPP-0038`): the quote state runs across line ends, so `` `M("a `` / `` b") ``
-/// closes its list at the second line's `)`. 1800-2017 §5.9 keeps a string literal on its line unless a
-/// backslash precedes the newline, and 1800-2023 §5.9 adds the triple-quoted string, which may cross
-/// lines. Reading both rightly takes the edition, which this scanner does not have. The candidate
-/// reading below is the first half, measured and not live.
-fn scan_macro_invocation_arg_list(input: &str, open_paren_idx: usize) -> ArgListScan {
-    scan_macro_invocation_arg_list_reading(input, open_paren_idx, false)
+/// `SV-CORPUS-GRAD.13c.2v.48` (release 1.0.20; ledger `SVPP-0038`): a quote is read by the edition.
+/// A string literal stays on its line unless a backslash precedes the newline (1364-2005 §3.6,
+/// 1800-2017 §5.9, 1800-2023 §5.9): one that meets a bare line end is no string, no later line can
+/// close it, and the list is open for good ([`UnclosedArgList::StringMeetsLineEnd`]). Under 1800-2023
+/// three quotation marks open a triple-quoted string, which runs to the next three and may cross
+/// lines. Through service `1.1.0` the quote state ran to the next quote whatever lay between, so
+/// `` `M("a `` / `` b") `` closed its list on the second line, and a triple-quoted string was read
+/// right only because its three quotes are, to that state, an empty string and an opening quote.
+fn scan_macro_invocation_arg_list(input: &str, open_paren_idx: usize, standard: Standard) -> ArgListScan {
+    let reading = if standard == Standard::Sv2023 { StringReading::OneLineOrTripleQuoted } else { StringReading::OneLine };
+    scan_macro_invocation_arg_list_reading(input, open_paren_idx, reading)
 }
 
-/// `SV-CORPUS-GRAD.13c.2v.48`'s candidate, for `harness::string_line_end_census` alone: where the list
-/// closes when a string that meets a bare line end is no string and leaves the list open. It does not
-/// know a triple-quoted string, so it is not the fix.
+/// How the scanner reads a quote.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum StringReading {
+    /// through service `1.1.0`, kept for `harness::string_line_end_census`'s BEFORE alone
+    #[cfg(test)]
+    AcrossLines,
+    /// 1364-2005 and 1800-2017
+    OneLine,
+    /// 1800-2023
+    OneLineOrTripleQuoted,
+}
+
+/// The census's BEFORE (`harness::string_line_end_census`): where the scanner closed a list while its
+/// quote state crossed line ends.
 #[cfg(test)]
-pub(super) fn arg_list_end_with_strings_staying_on_their_line(input: &str, open_paren_idx: usize) -> Option<usize> {
-    match scan_macro_invocation_arg_list_reading(input, open_paren_idx, true) {
+pub(super) fn arg_list_end_with_strings_crossing_lines(input: &str, open_paren_idx: usize) -> Option<usize> {
+    match scan_macro_invocation_arg_list_reading(input, open_paren_idx, StringReading::AcrossLines) {
         ArgListScan::Closed { next, .. } => Some(next),
         ArgListScan::Unclosed(_) => None,
     }
 }
 
-fn scan_macro_invocation_arg_list_reading(input: &str, open_paren_idx: usize, strings_stay_on_their_line: bool) -> ArgListScan {
+fn scan_macro_invocation_arg_list_reading(input: &str, open_paren_idx: usize, reading: StringReading) -> ArgListScan {
+    #[cfg(test)]
+    let one_line = reading != StringReading::AcrossLines;
+    #[cfg(not(test))]
+    let one_line = true;
+    let triple_quoted = reading == StringReading::OneLineOrTripleQuoted;
     let bytes = input.as_bytes();
     if open_paren_idx >= bytes.len() || bytes[open_paren_idx] != b'(' {
         return ArgListScan::Unclosed(UnclosedArgList::NoList);
@@ -4510,6 +4540,8 @@ fn scan_macro_invocation_arg_list_reading(input: &str, open_paren_idx: usize, st
     let mut start = open_paren_idx + 1;
     let mut args = Vec::new();
     let mut in_double_quote: Option<usize> = None;
+    // a 1800-2023 triple-quoted string, open since this byte
+    let mut in_triple_quote: Option<usize> = None;
     let mut in_line_comment = false;
     let mut in_block_comment: Option<usize> = None;
     let mut escaped = false;
@@ -4541,7 +4573,19 @@ fn scan_macro_invocation_arg_list_reading(input: &str, open_paren_idx: usize, st
         if escaped {
             escaped = false;
             // a backslash escapes the line end, and a line end may be two bytes
-            i += if strings_stay_on_their_line && b == b'\r' && bytes.get(i + 1) == Some(&b'\n') { 2 } else { 1 };
+            i += if one_line && b == b'\r' && bytes.get(i + 1) == Some(&b'\n') { 2 } else { 1 };
+            continue;
+        }
+        if in_triple_quote.is_some() {
+            // 1800-2023 §5.9: every character to the next three quotation marks, line ends included
+            if b == b'\\' {
+                i += 2;
+            } else if b == b'"' && bytes.get(i + 1) == Some(&b'"') && bytes.get(i + 2) == Some(&b'"') {
+                in_triple_quote = None;
+                i += 3;
+            } else {
+                i += 1;
+            }
             continue;
         }
         if b == b'\\' && in_double_quote.is_some() {
@@ -4550,13 +4594,18 @@ fn scan_macro_invocation_arg_list_reading(input: &str, open_paren_idx: usize, st
             continue;
         }
         if b == b'"' {
+            if in_double_quote.is_none() && triple_quoted && bytes.get(i + 1) == Some(&b'"') && bytes.get(i + 2) == Some(&b'"') {
+                in_triple_quote = Some(i);
+                i += 3;
+                continue;
+            }
             in_double_quote = if in_double_quote.is_some() { None } else { Some(i) };
             i += 1;
             continue;
         }
         if let Some(at) = in_double_quote {
-            if strings_stay_on_their_line && (b == b'\n' || b == b'\r') {
-                return ArgListScan::Unclosed(UnclosedArgList::OpenString { at });
+            if one_line && (b == b'\n' || b == b'\r') {
+                return ArgListScan::Unclosed(UnclosedArgList::StringMeetsLineEnd { at });
             }
             i += 1;
             continue;
@@ -4625,7 +4674,7 @@ fn scan_macro_invocation_arg_list_reading(input: &str, open_paren_idx: usize, st
             _ => i += 1,
         }
     }
-    ArgListScan::Unclosed(if let Some(at) = in_double_quote {
+    ArgListScan::Unclosed(if let Some(at) = in_double_quote.or(in_triple_quote) {
         UnclosedArgList::OpenString { at }
     } else if let Some(at) = in_block_comment {
         UnclosedArgList::OpenBlockComment { at }

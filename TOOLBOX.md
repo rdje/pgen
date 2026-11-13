@@ -810,15 +810,19 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
   `speculate` on a fresh parser per string:
   - the standing test `the_grammar_and_the_scanner_close_a_list_at_the_same_byte`: every string of up to four or five
     characters over the pairs alphabet `( ) [ ] { } , a` and over the wide one (plus a quote, a backslash, a slash, a star,
-    a space), as a one-line list, as a list that may cross lines, and as a formal's default; eleven runs and twelve written
-    cases; it prints one `SVPP-PAIRS-DIFFERENTIAL:` line per run and fails on a string the two close at different bytes;
+    a space), as a one-line list, as a list that may cross lines, and as a formal's default; since svpp `1.0.20` also
+    over the quotes alphabet `( ) " , a` up to seven characters (three quotation marks in a row are a triple-quoted
+    string under 1800-2023 and two strings before it), each with a newline, and over `" \n )` up to nine;
+    twenty-two runs and twenty written cases; it prints one `SVPP-PAIRS-DIFFERENTIAL:` line per run and fails on a
+    string the two close at different bytes. For the one-line form the scanner is given the text up to its first line
+    end: that is what the service gives it for a directive's parameter;
   - the instrument `pairs_census` (`--ignored`): the same reading for an alphabet and a length of the caller's
     (`PGEN_SVPP_PAIRS_FORM=one_line|lines|default`, `_PROFILE`, `_ALPHABET`, `_LEN`, `_BARE`); it prints
     `SVPP-PAIRS-CENSUS: … differ=N grammar_closes_scanner_does_not=… scanner_closes_grammar_does_not=…`, the differing
     strings by what they hold (a quote, a `/*`, a `//`, a backslash, pairs only) and the first three of each class;
-  - the instrument `string_line_end_census` (`--ignored`, `PGEN_SVPP_PAIRS_LIST=<file list>`): over corpus files, every
-    argument list the scanner closes beside its end under `SV-CORPUS-GRAD.13c.2v.48`'s candidate
-    (`SVPP-STRING-LINE-END-CENSUS: files=… sites=… moved=…`).
+  - the instrument `string_line_end_census` (`--ignored`, `PGEN_SVPP_PAIRS_LIST=<file list>`, `PGEN_SVPP_PAIRS_PROFILE`):
+    over corpus files, every argument list as the scanner closed it through service `1.1.0` (a string ran across line
+    ends) beside its end now (`SVPP-STRING-LINE-END-CENSUS: profile=… files=… sites=… moved=…`).
 - **WHEN:** before any edit to a rule that reads a usage's actuals or a formal's default (`macro_argument_*`,
   `macro_default_*`, `macro_usage_arguments*`), and before any edit to the scanner. RED first on the tree as it is, then the
   edit. A new delimiter or lexeme in either reader goes into the alphabet before the edit, so that the test can see it.
@@ -831,12 +835,60 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
   ```
 - **OUTPUT (measured 2026-11-12):** on svpp `1.0.18`'s parser the standing test reads `differ=3978` of 37,448 one-line
   lists and `differ=318` of 4,501 defaults over the pairs alphabet, every one `grammar_closes_scanner_does_not`; on
-  `1.0.19`'s, `differ=0` in every run, 12.7 s for 189,401 strings in a debug build.
-- ⛔ **A quote together with a line end is outside the standing test**: the scanner lets a string cross a bare line end and
-  the grammar does not (59 of 1,118,480 strings of up to five characters; `SV-CORPUS-GRAD.13c.2v.48`, ledger `SVPP-0038`,
-  open). A test must not need a defect in order to pass, so the combination is left out and `pairs_census` reads it.
+  `1.0.19`'s, `differ=0` in every run, 12.7 s for 189,401 strings in a debug build. On `1.0.20`'s (measured
+  2026-11-13): 22 runs, 686,801 strings, `differ=0`, 35 s in a debug build.
+- **A quote together with a line end is inside the standing test since svpp `1.0.20`.** Through `1.0.19` it was left
+  out, because the scanner let a string cross a bare line end and the grammar did not (59 of 1,118,480 strings of up to
+  five characters; `SV-CORPUS-GRAD.13c.2v.48`, ledger `SVPP-0038`, closed). A test must not need a defect in order to
+  pass, so a difference that is open is left out and read by `pairs_census`, and it goes in the day it closes.
+- ⛔ **Give each reader what the service gives it, and run the service's two readers as well.** The differential holds
+  two functions together. The service is more than its scanner: its line discipline decides what the scanner is handed.
+  The first candidate of `1.0.20` let a triple-quoted string cross a line inside a directive's parameter; the test read
+  0, because it gave the scanner the whole text, and a written case pinned what the two functions printed. The older
+  reader, which hands the scanner one line, refused the text the tree accepted. It was found by `replay_fixtures`
+  (§1.5l) on eight written texts. After an edit here, run the written texts through both readers too, and take a
+  written case's expected value from the clause, never from the two readers' output.
 - ⚠️ The differential compares two readers with each other, not with the standard. Where they agree and are both wrong it
   reads 0. The written cases carry the standard's answer for each text; add one for every clause the alphabet cannot spell.
+
+### 1.5l The copies' census and the two readers side by side — does the expander read what the grammar reads?
+- **WHAT:** two readings in `rust/src/families/systemverilog/expander/harness.rs`, both in process on the mini tree.
+  - **The copies' census.** The expander reads a conditional piece by piece (`conditions::read_items_once`) and chooses
+    the next rule from the text ahead. That look repeats four facts of the grammar: what inline trivia is, where a
+    keyword ends, that a trailing comment opens with `//`, how a line ends. The standing test
+    `the_single_readings_copies_answer_as_the_grammar_does` asks the grammar's own rule, through the parser's
+    `speculate`, at every such decision, and reads each text with the reader's other form (the pieces taken from the
+    grammar) as well. It prints `SVPP-COPIES-CENSUS: … keyword=N keyword_differ=… tail=N tail_differ=… line_end=N
+    line_end_differ=… forms_differ=… only_the_prediction_gave_up=… only_the_speculative_form_gave_up=…
+    both_tiled_and_differ=…` and fails unless every difference is 0. Unit of the first three pairs: decisions. Of the
+    last four: texts. `both_tiled_and_differ` is the one that would mean a wrong reading; `only_the_prediction_gave_up`
+    means the grammar's whole reading took the text (correct, slower). The instrument `copies_census` (`--ignored`,
+    `PGEN_SVPP_COPIES_LIST=<file list>`, `PGEN_SVPP_COPIES_PROFILE`) reads a file list the same way.
+  - **The two readers side by side.** The instrument `replay_fixtures` (`--ignored`, `PGEN_SVPP_REPLAY_LIST`,
+    `_PROFILE`, `_OUT`) runs the service's stage reader and tree reader on each listed file and writes one row per file:
+    `same`, `same_refusal`, `differs:refusal` (both refuse, with different words), `differs:<outputs>`,
+    `stage_refused`, `tree_refused`. A `stage_refused` or `tree_refused` row is a text one reader accepts and the other
+    refuses. `PGEN_SVPP_REPLAY_PIECES=speculated` runs the tree's conditional reader in its other form.
+- **WHEN:** the census before any edit to `conditions.rs`'s reader or to the grammar's `inline_trivia`, `newline`,
+  `conditional_tail` or a conditional keyword's token. The side-by-side reading after any edit to a rule or a scanner
+  that decides where a list, a string or a directive ends: write the texts the edit is about, with their macros
+  defined, and read every row.
+- **HOW:**
+  ```bash
+  scripts/engine_mini_tree.sh test the_single_readings_copies_answer_as_the_grammar_does -- --nocapture
+  PGEN_SVPP_COPIES_LIST=$PWD/list.txt PGEN_SVPP_COPIES_PROFILE=sv_2023 \
+    scripts/engine_mini_tree.sh test copies_census -- --ignored --nocapture
+  PGEN_SVPP_REPLAY_LIST=$PWD/texts.list PGEN_SVPP_REPLAY_PROFILE=sv_2023 PGEN_SVPP_REPLAY_OUT=$PWD/rows.tsv \
+    scripts/engine_mini_tree.sh test replay_fixtures -- --ignored --nocapture
+  ```
+  The lists hold one path per line, absolute or relative to the repository root.
+- **OUTPUT (measured 2026-11-13):** on svpp `1.0.19`'s reader the census read `keyword_differ=5053` of 130,701 decisions
+  over 33,357 written and enumerated texts (a keyword followed by a character outside ASCII), `forms_differ=1474`, all
+  of them `only_the_prediction_gave_up`; 0 on the 1,504 fixture texts and on a 12,308-file corpus sample. On
+  `1.0.20`'s: every difference 0, 24 s in a debug build. The clock of the reader's two forms, and why the prediction
+  stays: `docs/tasks/artifacts/svpp_expansion/once_reader_pieces/README.md`.
+- ⚠️ The census compares the reader with the grammar, not with the standard. The enumerated texts are short; a decision
+  the alphabet cannot spell needs a written edge in `COPIES_EDGES`.
 
 ### 1.6 The differential-equivalence gate — is the interpreter byte-identical to the generated parser?
 - **WHAT:** `make -C rust SHELL=/bin/bash parse_harness_equivalence_gate` (module `rust/src/parse_harness_equivalence.rs`) — the certifying oracle for the interpreter (1.5). For each registered grammar it runs the interpreter AND the shipped generated parser over ONE deterministic stimuli corpus (seeds 0/7/42, bounded generation, large-stack workers) and asserts **byte-identical** verdict + typed AST. Report-first API (`evaluate_grammar_equivalence` collects divergences, never panics) + 3 enforcing gate tests. PARSE-HARNESS.5.
