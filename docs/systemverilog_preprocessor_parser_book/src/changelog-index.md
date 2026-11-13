@@ -21,6 +21,20 @@ The main SystemVerilog parser's changelog index is long because its return-annot
 
 This book is **live** and tracks current main HEAD. The schema entries below mirror the "Schema Versioning" table in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state. The newest release is the first entry below. A release that does not change the AST-dump schema shares its schema row with the release before it.
 
+### Release 1.0.19 — a list closes where the preprocessing service closes it (schema `10`)
+
+Landed 2026-11-13 (leaves `SV-CORPUS-GRAD.13c.2v.45`, `.13c.2v.46` and `.13c.2v.47`; ledger `SVPP-0035`, `SVPP-0036`, `SVPP-0037`).
+
+- **Release:** parser release `1.0.19`, contract `1.0.19`. AST-dump schema `10`. Three defects of the tree closed. No verdict and no tree moved anywhere in the corpus.
+- **The sentence at stake.** A macro's argument list ends at its `)`. The standard adds that a `)` or a comma does not count when it stands inside a matched pair of parentheses, brackets, braces or double quotes, or inside an escaped identifier (1800 §22.5.1). PGEN reads that sentence twice: in this parser, and in the preprocessing service that expands macros.
+- **What was wrong.** The two did not agree on an *opener that nothing closes*: a `[`, a `{` or a `"` with no partner, or a comment that never ends. The service says the list is still open and refuses the text. The parser took the opener as an ordinary character and closed the list at the next `)`. So `` `define T(a = [) a `` came out of the parser as a macro with one argument whose default is `[`, on a text the service refuses (`SVPP-0036`).
+- **Two more, found on the way.** Under the 2005 and 2017 editions a list may run over several lines. A list that those editions do not close was read by the 2023 rule instead, and reported (`SVPP-0035`). And a string that continues on the next line after a backslash, which the standard allows, was not read as a string inside such a list (`SVPP-0037`).
+- **How far apart they were.** Every string of up to five characters over `( ) [ ] { } , a` was given to both: they parted on 3,978 of 37,448 argument lists and 318 of 4,501 default values. In every one the parser closed a list the service leaves open.
+- **What changed in the tree.** Those texts are refused, or read without a list. And one shape moved on valid text, which is why the schema number moved: in a default value, a parenthesis inside brackets or braces is now a nested group (`x[f(1)]` holds a group for `(1)`), as a parenthesis outside any pair always was. No corpus file holds that shape.
+- **What a consumer does.** Pin `1.0.19` and schema `10`. If you walk a default value's groups, handle a `paren_group` inside a `square_group` or a `curly_group`. If you only use the pipeline, nothing: its verdicts are the same.
+- **What keeps it true.** A [standing test](glossary.md#pairs-differential) gives every short string of delimiters to the parser's rules and to the service's scanner, inside one process, at every build of the family. Eleven pinned cases.
+- **What is still open.** One difference is left, in the service and not in the parser: its older reader lets a string cross a line end with no backslash (`SVPP-0038`). The default reader refuses such a text. It closes in the next release, and the status label waits for it.
+
 ### Release 1.0.18 — a comment that ends with a backslash; what the generator writes in a default value (schema `9`, unchanged)
 
 Landed 2026-11-12 (leaves `SV-CORPUS-GRAD.13c.2v.41` and `.13c.2v.42`; ledger `SVPP-0033`, `SVPP-0034`).

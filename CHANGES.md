@@ -1,5 +1,22 @@
 # CHANGES.md
 
+## 2026-11-13 - PGEN-SV-CORPUS-GRAD-0512 (leaves SV-CORPUS-GRAD.13c.2v.45, .13c.2v.46 and .13c.2v.47 DONE — preprocessor parser release 1.0.19, AST-dump schema 10: a macro's argument list closes where the preprocessing service closes it; ledger SVPP-0035, SVPP-0036 and SVPP-0037 released; SVPP-0038 opened as .13c.2v.48, so the family's label stays Mostly Done)
+
+- **What the release fixes**: the standard says where a macro's argument list ends, and PGEN reads that sentence in two places, the preprocessor parser and the preprocessing service. They disagreed on a bracket, brace or quote that nothing closes. The service keeps the list open and refuses the text. The parser closed the list at the next `)`. So `` `define T(a = [) a `` came out of the parser as a valid macro, on a text the service refuses.
+- **How far apart they were**: every string of up to five characters over brackets, braces, parentheses, a comma and a letter was given to both. They differed on 3,978 of 37,448 argument lists and 318 of 4,501 default values, always the same way.
+- **A standing test now holds the two together.** It runs inside the family's test suite, on 189,401 short strings, and fails on the first one the two read differently.
+- **The test found three more differences when its alphabet was widened**, none of which was on a list:
+  - in a default value, a quote that no string closes and a comment opener were read as characters: fixed here, with the brackets;
+  - under the 2005 and 2017 editions, a string that continues on the next line after a backslash was not read inside a multi-line list: fixed here (ledger `SVPP-0037`);
+  - the service's older reader lets a string cross a line end with no backslash, which the standard forbids. The default reader already refuses such a text. This one is in the service, needs the edition inside its scanner, and is **not** fixed here: ledger `SVPP-0038`, leaf `.13c.2v.48`, next release.
+- **The schema number moved to 10** because one tree shape changed on valid text: in a default value, a parenthesis inside brackets or braces is now a nested group. No corpus file has that shape.
+- **Nothing moved in the corpus**: no verdict and no tree, under any edition. The release's own comparison of every corpus tree with the previous release's reads 16,248 identical trees under the default edition and 88 files refused by both.
+- **The label**: `systemverilog_preprocessor` stays `Mostly Done`. The three entries that lowered it are closed; one new entry is open (`SVPP-0038`). It returns to `Provisional (corpus pending)` with release `1.0.20`.
+- **Also found and fixed, in a gate** (`GRAMMAR-WELLFORMED.H.20.4`): a check that compares PGEN's two grammar front ends had printed a failing row for this grammar since release `1.0.10`, and nine release runs passed it because the check exits green in its report form. Every one of the 143 rows is of a known kind; the limit is re-set with that attribution, and the release run now stops on a failing row.
+- **Also found and fixed, in the status bar** (`DONE-BAR.5j`): the check that counts a family's open bug entries did not count the new one, because its ledger row names a component ("expansion stage") next to the family's name. So the status gate computed the *higher* label and called my lower one wrong, which stopped the release run. Of 300 ledger rows, two were invisible this way. The check now reads the family's name itself.
+- **Rescheduled**: the measurement of the service's hand-written copies of grammar facts (finding 4 of `-0213`) moves to release `1.0.20`, with `SVPP-0038`: both change the service's code.
+- **Status**: release `1.0.19`, schema `10`. The release chain took 5 h 40 min (two stops, neither in source, each resumed: the bank step (two cases of `1.0.11` pinned the reading this release reverses) and the family status gate (`DONE-BAR.5j`)). `systemverilog_preprocessor`: `Mostly Done`, unchanged. Other families unchanged.
+
 ## 2026-11-12 - PGEN-OPS-MEMSAFE-0036 (leaf OPS-MEMSAFE.5, the recurring disk cleanup — 29,896 MB freed; the cleanup record now carries the date of the last check; leaf `.11` OPENED, parked; documents only)
 
 - **Why**: the cleanup record still showed 2026-11-10 (the seventh finding of `-0213`). Two checks had run since and removed nothing, and a check that removes nothing did not rewrite the record.

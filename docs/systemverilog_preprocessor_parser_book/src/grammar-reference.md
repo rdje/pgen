@@ -41,16 +41,16 @@ The doctrine and its history are in the leaf `PARSER-BOOK-LOCKSTEP` (`docs/tasks
 | fact | value |
 |---|---|
 | grammar file | [`grammars/systemverilog_preprocessor.ebnf`](https://github.com/rdje/pgen/blob/main/grammars/systemverilog_preprocessor.ebnf) |
-| grammar bytes (sha256) — tier 1 compares this with the file | `71418d78e372777c89d8c394d0bd9372325b12c8aebcbda5174ee8017afa8c53` |
-| raw AST (sha256 of what the code generator reads; comments never reach it) | `660110fcddd13e7822e170825e83543f9b4ea104701136f064856879d373f645` |
-| rules | 295 |
+| grammar bytes (sha256) — tier 1 compares this with the file | `b9b09a08a4a1c756596a90ddc98b257e142c45df528e26196cc9bef0abd76fce` |
+| raw AST (sha256 of what the code generator reads; comments never reach it) | `23778ad9abae57662c191f9c1db65f99d33c233eeee5a9bc7a31f34e94af820f` |
+| rules | 297 |
 | first rule | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
 | rules marked `@entry: true` | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
 | `@default_profile` | `sv_2017` |
 | profiles a rule is gated to (`@profiles`) | `sv_2017`, `sv_2023`, `sv_2023_tolerant`, `verilog_2005` |
-| profile-gated rules | 62 |
-| rules with a return annotation (`->`) | 78 |
-| `->` annotations written in the grammar | 139: 110 `return_object`, 3 `return_array`, 26 `return_scalar` (one per `->`; the generator's per-branch inventory lists one entry per alternative an annotation types, so it can count more) |
+| profile-gated rules | 64 |
+| rules with a return annotation (`->`) | 79 |
+| `->` annotations written in the grammar | 140: 110 `return_object`, 3 `return_array`, 27 `return_scalar` (one per `->`; the generator's per-branch inventory lists one entry per alternative an annotation types, so it can count more) |
 | AST `type` / `kind` values the annotations emit | 55 |
 
 ## Profiles
@@ -59,10 +59,10 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 
 | profile | gated rules that list it |
 |---|---:|
-| `sv_2017` (the default) | 34 |
-| `sv_2023` | 37 |
-| `sv_2023_tolerant` | 38 |
-| `verilog_2005` | 23 |
+| `sv_2017` (the default) | 35 |
+| `sv_2023` | 38 |
+| `sv_2023_tolerant` | 39 |
+| `verilog_2005` | 24 |
 
 | gated rule | live only under |
 |---|---|
@@ -97,6 +97,7 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 | [`kw_undefineall`](#kw_undefineall) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
 | [`directive_keyword_word_sv`](#directive_keyword_word_sv) | `sv_2017`, `sv_2023`, `sv_2023_tolerant` |
 | [`p_layout_multiline`](#p_layout_multiline) | `verilog_2005`, `sv_2017` |
+| [`macro_usage_arguments_line`](#macro_usage_arguments_line) | `sv_2023`, `sv_2023_tolerant` |
 | [`macro_usage_arguments_lines`](#macro_usage_arguments_lines) | `verilog_2005`, `sv_2017` |
 | [`macro_argument_line_atom`](#macro_argument_line_atom) | `verilog_2005`, `sv_2017` |
 | [`macro_argument_group_lines`](#macro_argument_group_lines) | `verilog_2005`, `sv_2017` |
@@ -104,6 +105,7 @@ A rule with no `@profiles` line is live under every profile. A gated rule is liv
 | [`macro_argument_curly_lines`](#macro_argument_curly_lines) | `verilog_2005`, `sv_2017` |
 | [`macro_argument_in_square_lines`](#macro_argument_in_square_lines) | `verilog_2005`, `sv_2017` |
 | [`macro_argument_in_curly_lines`](#macro_argument_in_curly_lines) | `verilog_2005`, `sv_2017` |
+| [`macro_argument_string_lines`](#macro_argument_string_lines) | `verilog_2005`, `sv_2017` |
 | [`macro_argument_line_break`](#macro_argument_line_break) | `verilog_2005`, `sv_2017` |
 | [`macro_argument_line_comment`](#macro_argument_line_comment) | `verilog_2005`, `sv_2017` |
 | [`formal_newline`](#formal_newline) | `verilog_2005`, `sv_2017` |
@@ -622,7 +624,7 @@ include_macro_usage := !directive_keyword macro_reference macro_usage_arguments?
 ### `macro_usage_arguments`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`include_macro_usage`](#include_macro_usage), [`p_macro_usage_arguments`](#p_macro_usage_arguments), [`line_macro_usage`](#line_macro_usage)
+- referenced by: [`include_macro_usage`](#include_macro_usage), [`macro_usage_arguments_line`](#macro_usage_arguments_line), [`line_macro_usage`](#line_macro_usage)
 - emits: a typed shape (return_scalar)
 
 ```ebnf
@@ -647,7 +649,7 @@ macro_argument_atom := macro_argument_text
 ### `macro_argument_group`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_argument_atom`](#macro_argument_atom)
+- referenced by: [`macro_argument_atom`](#macro_argument_atom), [`macro_argument_in_square`](#macro_argument_in_square), [`macro_argument_in_curly`](#macro_argument_in_curly)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -682,6 +684,7 @@ macro_argument_curly := /\{/ macro_argument_in_curly* /\}/
 
 ```ebnf
 macro_argument_in_square := macro_argument_text
+                         | macro_argument_group
                          | macro_argument_square
                          | macro_argument_curly
                          | macro_argument_lexeme
@@ -696,6 +699,7 @@ macro_argument_in_square := macro_argument_text
 
 ```ebnf
 macro_argument_in_curly := macro_argument_text
+                        | macro_argument_group
                         | macro_argument_square
                         | macro_argument_curly
                         | macro_argument_lexeme
@@ -710,7 +714,7 @@ macro_argument_in_curly := macro_argument_text
 
 ```ebnf
 @sample: ")"
-macro_argument_square_char := /[(){}]/
+macro_argument_square_char := /[)}]/
 ```
 
 ### `macro_argument_curly_char`
@@ -721,7 +725,7 @@ macro_argument_square_char := /[(){}]/
 
 ```ebnf
 @sample: ")"
-macro_argument_curly_char := /[()\[\]]/
+macro_argument_curly_char := /[)\]]/
 ```
 
 ### `macro_argument_lexeme`
@@ -787,7 +791,7 @@ macro_argument_slash := /\// !comment_opener_tail
 
 ```ebnf
 @sample: "}"
-macro_argument_stray := /[\[\]{}]/
+macro_argument_stray := /[\]}]/
 ```
 
 ### `nettype_value`
@@ -944,7 +948,7 @@ macro_default_leaf := macro_token_paste -> {kind: "token_paste", body: $1}
 ### `macro_default_paren_group`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_default_atom`](#macro_default_atom)
+- referenced by: [`macro_default_atom`](#macro_default_atom), [`macro_default_in_square`](#macro_default_in_square), [`macro_default_in_curly`](#macro_default_in_curly)
 - emits: a typed shape (return_object)
 
 ```ebnf
@@ -1030,6 +1034,7 @@ macro_default_curly_close := space_or_tab_opt /\}/
 
 ```ebnf
 macro_default_in_square := macro_default_leaf
+                        | macro_default_paren_group
                         | macro_default_square_group
                         | macro_default_curly_group
                         | macro_default_in_square_char -> {kind: "text", body: $1}
@@ -1043,6 +1048,7 @@ macro_default_in_square := macro_default_leaf
 
 ```ebnf
 macro_default_in_curly := macro_default_leaf
+                       | macro_default_paren_group
                        | macro_default_square_group
                        | macro_default_curly_group
                        | macro_default_in_curly_char -> {kind: "text", body: $1}
@@ -1056,7 +1062,7 @@ macro_default_in_curly := macro_default_leaf
 
 ```ebnf
 @sample: ")"
-macro_default_in_square_char := space_or_tab_opt /[(){},]/
+macro_default_in_square_char := space_or_tab_opt /[)},]/
 ```
 
 ### `macro_default_in_curly_char`
@@ -1067,7 +1073,7 @@ macro_default_in_square_char := space_or_tab_opt /[(){},]/
 
 ```ebnf
 @sample: ")"
-macro_default_in_curly_char := space_or_tab_opt /[()\[\],]/
+macro_default_in_curly_char := space_or_tab_opt /[)\],]/
 ```
 
 ### `macro_default_stray`
@@ -1078,7 +1084,7 @@ macro_default_in_curly_char := space_or_tab_opt /[()\[\],]/
 
 ```ebnf
 @sample: "}"
-macro_default_stray := space_or_tab_opt /[\[\]{}]/
+macro_default_stray := space_or_tab_opt /[\]}]/
 ```
 
 ### `macro_default_text`
@@ -1188,7 +1194,7 @@ macro_default_escaped := /\\[^ \t\r\n]*/
 
 ```ebnf
 @sample: "."
-macro_default_opener_char := /["\/.]/
+macro_default_opener_char := /[\/.]/ !comment_opener_tail
 ```
 
 ### `space_or_tab_opt`
@@ -2355,7 +2361,7 @@ text_slash := /\// !comment_opener_tail
 ### `comment_opener_tail`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_argument_slash`](#macro_argument_slash), [`text_slash`](#text_slash), [`macro_text_slash`](#macro_text_slash)
+- referenced by: [`macro_argument_slash`](#macro_argument_slash), [`macro_default_opener_char`](#macro_default_opener_char), [`text_slash`](#text_slash), [`macro_text_slash`](#macro_text_slash)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -2502,9 +2508,19 @@ p_macro_usage := !p_directive_word p_bt_identifier p_macro_usage_arguments? -> {
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-@branch_policy: ordered
 p_macro_usage_arguments := macro_usage_arguments_lines
-                        | macro_usage_arguments
+                        | macro_usage_arguments_line
+```
+
+### `macro_usage_arguments_line`
+
+- live under: `sv_2023`, `sv_2023_tolerant` only
+- referenced by: [`p_macro_usage_arguments`](#p_macro_usage_arguments)
+- emits: a typed shape (return_scalar)
+
+```ebnf
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+macro_usage_arguments_line := macro_usage_arguments -> $text
 ```
 
 ### `macro_usage_arguments_lines`
@@ -2530,6 +2546,7 @@ macro_argument_line_atom := macro_argument_text
                          | macro_argument_group_lines
                          | macro_argument_square_lines
                          | macro_argument_curly_lines
+                         | macro_argument_string_lines
                          | macro_argument_lexeme
                          | macro_argument_line_comment
                          | macro_argument_line_break
@@ -2539,7 +2556,7 @@ macro_argument_line_atom := macro_argument_text
 ### `macro_argument_group_lines`
 
 - live under: `verilog_2005`, `sv_2017` only
-- referenced by: [`macro_argument_line_atom`](#macro_argument_line_atom)
+- referenced by: [`macro_argument_line_atom`](#macro_argument_line_atom), [`macro_argument_in_square_lines`](#macro_argument_in_square_lines), [`macro_argument_in_curly_lines`](#macro_argument_in_curly_lines)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -2578,8 +2595,10 @@ macro_argument_curly_lines := /\{/ macro_argument_in_curly_lines* /\}/
 ```ebnf
 @profiles: ["verilog_2005", "sv_2017"]
 macro_argument_in_square_lines := macro_argument_text
+                               | macro_argument_group_lines
                                | macro_argument_square_lines
                                | macro_argument_curly_lines
+                               | macro_argument_string_lines
                                | macro_argument_lexeme
                                | macro_argument_line_comment
                                | macro_argument_line_break
@@ -2595,12 +2614,25 @@ macro_argument_in_square_lines := macro_argument_text
 ```ebnf
 @profiles: ["verilog_2005", "sv_2017"]
 macro_argument_in_curly_lines := macro_argument_text
+                              | macro_argument_group_lines
                               | macro_argument_square_lines
                               | macro_argument_curly_lines
+                              | macro_argument_string_lines
                               | macro_argument_lexeme
                               | macro_argument_line_comment
                               | macro_argument_line_break
                               | macro_argument_curly_char
+```
+
+### `macro_argument_string_lines`
+
+- live under: `verilog_2005`, `sv_2017` only
+- referenced by: [`macro_argument_line_atom`](#macro_argument_line_atom), [`macro_argument_in_square_lines`](#macro_argument_in_square_lines), [`macro_argument_in_curly_lines`](#macro_argument_in_curly_lines)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_string_lines := /"(?:[^"\\\r\n]|\\(?:\r?\n|[^\r\n]))*"/
 ```
 
 ### `macro_argument_line_break`

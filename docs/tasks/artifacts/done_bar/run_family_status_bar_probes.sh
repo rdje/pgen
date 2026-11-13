@@ -174,7 +174,9 @@ run_ledger() {
     ' 2>&1
 }
 out="$(run_ledger vhdl)"; rc=$?
-arm "CTRL-9 real ledger: vhdl 2 rows, 0 open" 0 "rows=2 open=0 ids=-" "$rc" "$out"
+# (The arm read "vhdl 2 rows" from its first writing; the ledger has held six vhdl rows since, and nothing ran this
+# driver to say so. Re-pinned 2026-11-13 with DONE-BAR.5j to the count the library reads, before and after its change.)
+arm "CTRL-9 real ledger: vhdl 6 rows, 0 open" 0 "rows=6 open=0 ids=-" "$rc" "$out"
 
 # a synthetic ledger with one OPEN row for fakefam — the criterion must count and NAME it
 cat >"$WORK/ledger_open.md" <<'EOF'
@@ -194,6 +196,36 @@ cat >"$WORK/ledger_open.md" <<'EOF'
 EOF
 out="$(PGEN_FAMILY_STATUS_LEDGER="$WORK/ledger_open.md" run_ledger fakefam)"; rc=$?
 arm "RED-L1 open ledger row counted and NAMED" 0 "rows=2 open=1 ids=FAKE-0001" "$rc" "$out"
+
+# DONE-BAR.5j (2026-11-13): a family cell that names a component of the family between the name and the slash is still
+# the family's row. RED before the fix: `rows=2 open=1 ids=FAKE-0001`, the open FAKE-0003 unseen, which is how the real
+# ledger's SVPP-0038 was open while the svpp family's criterion read zero. The fourth row is a family whose name starts
+# with this one's: it must not be counted here.
+cat >"$WORK/ledger_qualified.md" <<'EOF'
+# synthetic ledger fixture: a family cell that carries a qualifier before the slash
+## State Meanings
+- `Reported`
+  - received
+- `Root Caused`
+  - understood
+- `Released`
+  - closed out
+- `Rejected`
+  - closed out
+## Rows
+| ID | family | a | b | c | d | State | e | f | notes |
+|---|---|---|---|---|---|---|---|---|---|
+| `FAKE-0001` | `fakefam` / `fake_default` | `1.0` | `1.0` | `X` | `2026-01-01` | `Reported` | `-` | `-` | an open one |
+| `FAKE-0002` | `fakefam` / `fake_default` | `1.0` | `1.0` | `X` | `2026-01-01` | `Released` | `-` | `-` | a closed one |
+| `FAKE-0003` | `fakefam` expansion stage (`reader=old`) / every profile | `1.0` | `1.0` | `X` | `2026-01-01` | `Root Caused` | `-` | `-` | an open one, on a named component |
+| `FAKE-0004` | `fakefam_pre` / `fake_default` | `1.0` | `1.0` | `X` | `2026-01-01` | `Reported` | `-` | `-` | another family, whose name starts with this one's |
+EOF
+out="$(PGEN_FAMILY_STATUS_LEDGER="$WORK/ledger_qualified.md" run_ledger fakefam)"; rc=$?
+arm "RED-L3 a qualified family cell is the family's row" 0 "rows=3 open=2 ids=FAKE-0001,FAKE-0003" "$rc" "$out"
+out="$(PGEN_FAMILY_STATUS_LEDGER="$WORK/ledger_qualified.md" run_ledger fakefam_pre)"; rc=$?
+arm "CTRL-9b a family whose name starts with another's keeps its own rows" 0 "rows=1 open=1 ids=FAKE-0004" "$rc" "$out"
+out="$(run_ledger systemverilog_preprocessor)"; rc=$?
+arm "CTRL-9c real ledger: the svpp rows on its expansion stage are counted" 0 "rows=38 " "$rc" "$out"
 
 # a ledger with no State Meanings section — classification against a guessed vocabulary REFUSES
 printf '# a ledger with no vocabulary\n| `X-1` | `fakefam` | `Reported` |\n' >"$WORK/ledger_no_vocab.md"
@@ -391,7 +423,10 @@ else
            PGEN_REGEX_FAMILY_STATUS_EXISTING_FORMAL_EXHAUSTIVE_CLOSURE_STATE_DIR="$SOTA/regex_parser_family_status_gate/work/regex_formal_exhaustive_closure_gate" \
            bash "$ROOT/rust/scripts/regex_parser_family_status_gate.sh" 2>&1)"; rc=$?
     arm "REPLAY regex: ALIGNED, gate passes" 0 "✅ Regex parser-family status gate passed." "$rc" "$out"
-    arm "REPLAY regex: computed In Progress recorded" 0 "regex_status: In Progress" 0 "$(cat "$rgx_state/summary.txt" 2>/dev/null)"
+    # DONE-BAR.5j (2026-11-13): four replay arms pinned a status by name (`In Progress`, `Mostly Done`, `Provisional`, zero open
+    # entries). Each family's status has moved since by a release, as it is meant to, and nothing ran this driver: two of the
+    # four had been false for weeks. They now hold what a replay is for: the gate's computed status equals the register's claim.
+    arm "REPLAY regex: computed status equals the register's claim" 0 "regex_tracker_alignment_ok: true" 0 "$(cat "$rgx_state/summary.txt" 2>/dev/null)"
     arm "REPLAY regex: leg-3 criterion recorded" 0 "regex_done_bar_leg3_qualifier: (corpus pending)" 0 "$(cat "$rgx_state/summary.txt" 2>/dev/null)"
 
     # vhdl — THE headline row: the gate computes the qualified Provisional and the post-.2b
@@ -426,9 +461,10 @@ else
            PGEN_SV_FAMILY_STATUS_EXISTING_SV_FORMAL_EXHAUSTIVE_CLOSURE_STATE_DIR="$SOTA/sv_parser_family_status_gate/work/sv_formal_exhaustive_closure_gate" \
            bash "$ROOT/rust/scripts/sv_parser_family_status_gate.sh" 2>&1)"; rc=$?
     arm "REPLAY sv: ALIGNED on both families, gate passes" 0 "✅ SV parser-family status gate passed." "$rc" "$out"
-    arm "REPLAY sv: sv family stays Mostly Done, aligned" 0 "systemverilog_status: Mostly Done" 0 "$(cat "$sv_state/summary.txt" 2>/dev/null)"
-    arm "REPLAY sv: svpp computed Provisional recorded" 0 "systemverilog_preprocessor_status: Provisional (corpus pending)" 0 "$(cat "$sv_state/summary.txt" 2>/dev/null)"
-    arm "REPLAY sv: ledger criterion recorded (0 open)" 0 "systemverilog_preprocessor_ledger_open_entries_zero: true" 0 "$(cat "$sv_state/summary.txt" 2>/dev/null)"
+    arm "REPLAY sv: sv computed status equals the register's claim" 0 "systemverilog_tracker_alignment_ok: true" 0 "$(cat "$sv_state/summary.txt" 2>/dev/null)"
+    arm "REPLAY sv: svpp computed status equals the register's claim" 0 "systemverilog_preprocessor_tracker_alignment_ok: true" 0 "$(cat "$sv_state/summary.txt" 2>/dev/null)"
+    svpp_open="$(run_ledger systemverilog_preprocessor | sed -n 's/.* open=\([0-9][0-9]*\) .*/\1/p')"
+    arm "REPLAY sv: the gate records the ledger's open count as the library reads it ($svpp_open)" 0 "systemverilog_preprocessor_ledger_open_entry_count: $svpp_open" 0 "$(cat "$sv_state/summary.txt" 2>/dev/null)"
     arm "REPLAY sv: .5e criterion recorded for sv" 0 "systemverilog_no_reachable_silent_success: true" 0 "$(cat "$sv_state/summary.txt" 2>/dev/null)"
     arm "REPLAY sv: .5e criterion recorded for svpp" 0 "systemverilog_preprocessor_no_reachable_silent_success: true" 0 "$(cat "$sv_state/summary.txt" 2>/dev/null)"
     # The cache itself is proved decisively by CTRL-S4b above (a stub gate counting invocations);

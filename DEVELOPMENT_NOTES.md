@@ -1,5 +1,19 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-13 — svpp release `1.0.19` (`PGEN-SV-CORPUS-GRAD-0512`): the test built for two defects found three more, and one was on the other side
+
+- **I widened the alphabet because the leaf said "not known", and that is where the rest was.** The pairs alphabet proved the candidate. A quote, a slash and a star found 528 defaults; a newline found 59 lists. None of these was a text anyone had written down. An enumeration is only as wide as its alphabet, and the alphabet is read off both readers' sources, not off the defect.
+- **The differential does not say who is right.** On 59 strings the scanner closed and the grammar did not. Half were the grammar's defect (a string continued by a backslash) and half the scanner's (a string across a bare line end). Each needed the standard's sentence and a second tool.
+- **My one-line fix for the scanner was wrong, and a test said so in thirteen seconds.** It broke a 1800-2023 triple-quoted string that crosses a line, which the scanner had been reading right by accident. The right fix needs the edition in the scanner. I measured its corpus footprint while both readings were in one binary (0 of 54,273 lists) and left the scanner as released.
+- **Then I checked what the difference touches, and it was less than I had written.** The default reader refuses such a text before the scanner is asked; only the older reader expands it. I had drafted the entry as a defect of "the service". The ledger row says which reader.
+- **Two gates printed a failing verdict and exited green, and my pre-flight loop read the exit codes.** The formal closure gate printed `proof_surface=false`; I saw it because I print each gate's lines. The dual-run table had printed `fail` for this grammar through nine release chains. A loop over gates reads each gate's own verdict line.
+- **A branch that becomes unreachable under the default profile is named in two contracts, not one.** I re-pinned the first when its gate refused and met the second forty minutes later.
+- **I froze the candidate before reading its comments.** Four comment blocks still described the old reading, and the book publishes them. The parser was byte-identical after the rewrite, so the screens stood; the order should have been comments, then freeze.
+- **The chain stopped once, on the bank, for a check I had run on half the population.** I gave my eleven new cases to the candidate and not the 180 that were there. Two of them had pinned the old reading since release `1.0.11`. The whole bank through the interpreter takes under a minute; a release that reverses a reading runs every pinned population on the candidate before the chain, not the cases it wrote.
+- **A gate told me my honest label was wrong, and the gate was the one that could not see.** It computed the higher label because the open entry's row did not count. The quick fix was on the table: reword my row to the form the reader expects. I ran a census of all 300 rows under both readings first, and fixed the reader. Rewording would have left the next qualified row invisible.
+- **Three probe drivers and self-tests had rotted unseen in one night's reading** (this library's driver, the dual-run ceilings, two bank cases): each was true when written and nothing ran it since. A pinned value that a release is meant to move is pinned to the invariant (computed equals claimed), not to the value.
+- **Lesson promoted**: `docs/knowledge/two-readers-of-one-sentence-are-enumerated-against-each-other.md`.
+
 ## 2026-11-12 — `OPS-MEMSAFE.5` pass and `.11` (`PGEN-OPS-MEMSAFE-0036`): a record written only on deletion goes stale exactly when nothing is wrong
 
 - **The stale date was a format defect, not a missed pass.** Two passes had run and found nothing to remove, and the record is rewritten by a removal. A reader saw a file two days old and could not tell a held cadence from a dropped one. The record now dates the census.

@@ -803,6 +803,41 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
 - **`--declared-deltas`** (release `1.0.11`, `declared_deltas.py`): `census.py --before` compares two binaries' trees byte for byte, so a release that deliberately adds carrier fields reads every accepted file as moved. With the flag, each tree is compared with the shape changes the release DECLARES removed (a named list in `declared_deltas.py`, per release): what remains is what the release did not declare. `shape_attribution.py --a OLD --b NEW --profile P --files LIST --out DIR` classes every file `same` / `both_refuse` / `end_layout` / `default_group`, and refuses any other class. `default_rows.py` (env `SHAPE_TMP`) compares every define's default atoms with the stage's reading of the same define.
 - **`CLOSED-LOOP-STRESS:`** (release `1.0.11`, `closed_loop_stress.py [--count 4000] [--seeds 1,2,3,4] [--profile P]`): does the generator write text its own parser refuses? The closure gates ask at one pinned seed and about 700 samples, so a disagreement once in thousands of samples hides until a grammar edit moves the stream onto it. This runs the same filter (`--generate-stimuli --validate-parseability` at the full entry rule) over many more, and prints `furthest_position=` with the bytes either side of each refused sample. The generator reads the grammar file at run time, so a generation-only edit can be screened before a rebuild. Read a refused sample by its position; the shrunk sample (`` ` ``, `/*`) is a different failure. **What the samples reach** (`.13c.2v.40`, `.13c.2v.43`): the line also carries `branches_succeeded=S of T`, `dead_branches=D` (picked and never completed: the depth budget is too small for that alternative, so `refused=0` says nothing about it) and `untested_fallbacks=N` (a later alternative of an `@branch_policy: ordered` rule, picked only where an earlier one had failed; not a dead branch, no stop). `--max-depth N` sets the budget, `--require-no-dead-branch` makes `D > 0` an exit 1, `--reread --out DIR` re-reads a stored run's records by today's definition with no binary, `--self-test` runs 21 arms (`SV-CEREMONY-INSTRUMENTS` runs it on every commit). **Two companions** (`.13c.2v.44`, same directory): `target_drive.py --profile P` steers generation at every target of the engine's reach report under a profile and prints `SVPP-TARGET-DRIVE: … reachable_not_completed=N unreachable_but_completed=U … parser_rejections=X`; it shows the generator's reach equals the report's and that every steered sample parses, NOT that the parser read each construct (a branch is counted completed in helper probes too, and the steered samples hold no malformed directive). `malformed_directive_census.py --probe … --profile P --list FILES` counts the directive words the parser reads inside malformed-directive items (`SVPP-MALFORMED-DIRECTIVE-CENSUS: … directive_words_held=K of 15`): what no generated sample holds, the bank must. To ask whether a construct reached the PARSER, parse the samples and read the tree; a generator's branch count does not answer it.
 
+### 1.5k The pairs differential — do the preprocessor grammar and the service's scanner close a list at the same byte?
+- **WHAT:** 1800 §22.5.1's sentence on matched pairs is read twice in the SystemVerilog family: by the grammar's list and
+  default rules, and by the preprocessing service's scanner (`scan_macro_invocation_arg_list`). Three things in
+  `rust/src/families/systemverilog/expander/harness.rs` read both in one process, the grammar's rule through the parser's
+  `speculate` on a fresh parser per string:
+  - the standing test `the_grammar_and_the_scanner_close_a_list_at_the_same_byte`: every string of up to four or five
+    characters over the pairs alphabet `( ) [ ] { } , a` and over the wide one (plus a quote, a backslash, a slash, a star,
+    a space), as a one-line list, as a list that may cross lines, and as a formal's default; eleven runs and twelve written
+    cases; it prints one `SVPP-PAIRS-DIFFERENTIAL:` line per run and fails on a string the two close at different bytes;
+  - the instrument `pairs_census` (`--ignored`): the same reading for an alphabet and a length of the caller's
+    (`PGEN_SVPP_PAIRS_FORM=one_line|lines|default`, `_PROFILE`, `_ALPHABET`, `_LEN`, `_BARE`); it prints
+    `SVPP-PAIRS-CENSUS: … differ=N grammar_closes_scanner_does_not=… scanner_closes_grammar_does_not=…`, the differing
+    strings by what they hold (a quote, a `/*`, a `//`, a backslash, pairs only) and the first three of each class;
+  - the instrument `string_line_end_census` (`--ignored`, `PGEN_SVPP_PAIRS_LIST=<file list>`): over corpus files, every
+    argument list the scanner closes beside its end under `SV-CORPUS-GRAD.13c.2v.48`'s candidate
+    (`SVPP-STRING-LINE-END-CENSUS: files=… sites=… moved=…`).
+- **WHEN:** before any edit to a rule that reads a usage's actuals or a formal's default (`macro_argument_*`,
+  `macro_default_*`, `macro_usage_arguments*`), and before any edit to the scanner. RED first on the tree as it is, then the
+  edit. A new delimiter or lexeme in either reader goes into the alphabet before the edit, so that the test can see it.
+- **HOW:** no probe build and no pinned binary moves (the mini tree, about 40 s):
+  ```bash
+  scripts/engine_mini_tree.sh setup systemverilog_preprocessor          # once; or `parser <grammar.ebnf>` for a candidate
+  scripts/engine_mini_tree.sh test the_grammar_and_the_scanner_close_a_list_at_the_same_byte -- --nocapture
+  PGEN_SVPP_PAIRS_FORM=lines PGEN_SVPP_PAIRS_PROFILE=sv_2017 PGEN_SVPP_PAIRS_ALPHABET='()[]{},a"\\/* \n' PGEN_SVPP_PAIRS_LEN=4 \
+    scripts/engine_mini_tree.sh test pairs_census -- --ignored --nocapture
+  ```
+- **OUTPUT (measured 2026-11-12):** on svpp `1.0.18`'s parser the standing test reads `differ=3978` of 37,448 one-line
+  lists and `differ=318` of 4,501 defaults over the pairs alphabet, every one `grammar_closes_scanner_does_not`; on
+  `1.0.19`'s, `differ=0` in every run, 12.7 s for 189,401 strings in a debug build.
+- ⛔ **A quote together with a line end is outside the standing test**: the scanner lets a string cross a bare line end and
+  the grammar does not (59 of 1,118,480 strings of up to five characters; `SV-CORPUS-GRAD.13c.2v.48`, ledger `SVPP-0038`,
+  open). A test must not need a defect in order to pass, so the combination is left out and `pairs_census` reads it.
+- ⚠️ The differential compares two readers with each other, not with the standard. Where they agree and are both wrong it
+  reads 0. The written cases carry the standard's answer for each text; add one for every clause the alphabet cannot spell.
+
 ### 1.6 The differential-equivalence gate — is the interpreter byte-identical to the generated parser?
 - **WHAT:** `make -C rust SHELL=/bin/bash parse_harness_equivalence_gate` (module `rust/src/parse_harness_equivalence.rs`) — the certifying oracle for the interpreter (1.5). For each registered grammar it runs the interpreter AND the shipped generated parser over ONE deterministic stimuli corpus (seeds 0/7/42, bounded generation, large-stack workers) and asserts **byte-identical** verdict + typed AST. Report-first API (`evaluate_grammar_equivalence` collects divergences, never panics) + 3 enforcing gate tests. PARSE-HARNESS.5.
 - **WHEN:** after ANY interpreter change (regression guard); to MEASURE whether the interpreter matches the generated parser on a grammar; to see WHICH input first diverges and WHERE the two ASTs differ (the divergence names the grammar + sample + byte offset). The scouting probes (`cargo test … parse_harness_equivalence::measurement -- --ignored --nocapture`) print the full per-grammar map + a regex-divergence minimizer.

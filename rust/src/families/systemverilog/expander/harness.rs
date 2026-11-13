@@ -33,7 +33,8 @@ use super::super::keyword_versions::version_for_profile;
 use super::super::preprocessing_service::{Engine, PreprocessContext, preprocess};
 use super::super::preprocessor::{
     macro_text_for_edition, normalize_macro_body_for_directives, parse_define_directive,
-    parse_directive_line, strip_line_comments_from_macro_text,
+    arg_list_end_with_strings_staying_on_their_line, parse_directive_line, parse_macro_invocation_arg_ranges,
+    strip_line_comments_from_macro_text,
 };
 use super::conditions::readings;
 use super::fragments::{as_array, as_str, field, render_fragments, render_value};
@@ -409,6 +410,308 @@ fn a_failed_rule_method_and_the_speculative_entry() {
             "bare={bare}: the next rule reads the whole line"
         );
         assert_eq!(speculative.position(), 4, "bare={bare}: a speculative entry that matches keeps what it read");
+    }
+}
+
+/// Which of the grammar's forms of a list a [`pairs_differential`] run drives.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum PairsForm {
+    /// `macro_usage_arguments`: a usage's list on one line (`` `include ``, `` `line ``, and a
+    /// directive's parameter under the 1800-2023 profiles)
+    ListOnOneLine,
+    /// `macro_usage_arguments_lines`: a directive's parameter under `verilog_2005` and `sv_2017`
+    ListAcrossLines,
+    /// `formals_open macro_formal_list formal_rparen` on `(a = <string>`: one formal and its default
+    Default,
+}
+
+/// The counts of one [`pairs_differential`] run.
+#[derive(Debug, Default, PartialEq)]
+struct PairsCount {
+    strings: usize,
+    /// a comma outside every pair starts a second formal, whose name is another question (defaults only)
+    second_formal_skipped: usize,
+    grammar_closes_scanner_does_not: usize,
+    scanner_closes_grammar_does_not: usize,
+    both_close_elsewhere: usize,
+    /// the differing strings by what they hold: a quote, a `/*`, a `//`, a backslash, or none of these
+    classes: BTreeMap<&'static str, usize>,
+    first: Vec<String>,
+}
+
+impl PairsCount {
+    fn differ(&self) -> usize {
+        self.grammar_closes_scanner_does_not + self.scanner_closes_grammar_does_not + self.both_close_elsewhere
+    }
+}
+
+/// §22.5.1's matched pairs have two implementations in this family: the service's scanner
+/// (`scan_macro_invocation_arg_list`, one stack of openers) and the grammar's list and default
+/// rules. This reads every string of up to `max_len` characters of `alphabet` after a list's `(`
+/// with both, and counts where they close the list at different bytes or only one closes it. The
+/// grammar's rule runs through the parser's `speculate`, on a fresh parser per string.
+fn pairs_differential(form: PairsForm, profile: &str, bare: bool, alphabet: &[u8], max_len: usize) -> PairsCount {
+    let mut count = PairsCount::default();
+    let mut word: Vec<u8> = Vec::new();
+    let mut digits = vec![0usize; 1];
+    loop {
+        word.clear();
+        word.extend(digits.iter().map(|&d| alphabet[d]));
+        let text = match form {
+            PairsForm::Default => format!("(a = {}", std::str::from_utf8(&word).unwrap()),
+            _ => format!("({}", std::str::from_utf8(&word).unwrap()),
+        };
+        match pairs_read(form, profile, bare, &text) {
+            None => count.second_formal_skipped += 1,
+            Some((grammar, scanner)) => {
+                count.strings += 1;
+                if grammar != scanner {
+                    match (grammar, scanner) {
+                        (Some(_), None) => count.grammar_closes_scanner_does_not += 1,
+                        (None, Some(_)) => count.scanner_closes_grammar_does_not += 1,
+                        _ => count.both_close_elsewhere += 1,
+                    }
+                    let class = if word.contains(&b'"') {
+                        "holds_a_quote"
+                    } else if word.windows(2).any(|pair| pair == b"/*") {
+                        "holds_a_block_comment_opener"
+                    } else if word.windows(2).any(|pair| pair == b"//") {
+                        "holds_a_line_comment_opener"
+                    } else if word.contains(&b'\\') {
+                        "holds_a_backslash"
+                    } else {
+                        "pairs_only"
+                    };
+                    let seen = count.classes.entry(class).or_default();
+                    *seen += 1;
+                    if *seen <= 3 {
+                        count.first.push(format!("{class} {text:?}: grammar {grammar:?}, scanner {scanner:?}"));
+                    }
+                }
+            }
+        }
+        // the next string: count up in base `alphabet.len()`, then one character longer
+        let mut i = digits.len();
+        loop {
+            if i == 0 {
+                if digits.len() == max_len {
+                    return count;
+                }
+                digits = vec![0; digits.len() + 1];
+                break;
+            }
+            i -= 1;
+            digits[i] += 1;
+            if digits[i] < alphabet.len() {
+                break;
+            }
+            digits[i] = 0;
+        }
+    }
+}
+
+/// One text, from its list's `(`: the byte the grammar's rule closes the list at and the byte the
+/// scanner does, `None` for a list left open. The whole answer is `None` for a default whose text
+/// holds a comma outside every pair: that comma starts a second formal, whose name is another question.
+fn pairs_read(form: PairsForm, profile: &str, bare: bool, text: &str) -> Option<(Option<usize>, Option<usize>)> {
+    let scanned = parse_macro_invocation_arg_ranges(text, 0);
+    if form == PairsForm::Default && matches!(&scanned, Some((ranges, _)) if ranges.len() != 1) {
+        return None;
+    }
+    let arena = NodeArena::new();
+    let mut parser = SystemverilogPreprocessorParser::new(text, &arena, runtime_logger_box("svpp.harness"));
+    parser.set_grammar_profile(Some(profile));
+    if bare {
+        parser.enter_bare_parse();
+    }
+    let read = match form {
+        PairsForm::ListOnOneLine => parser.speculate(|parser| parser.parse_macro_usage_arguments()).is_ok(),
+        PairsForm::ListAcrossLines => parser.speculate(|parser| parser.parse_macro_usage_arguments_lines()).is_ok(),
+        PairsForm::Default => parser
+            .speculate(|parser| {
+                parser.parse_formals_open()?;
+                parser.parse_macro_formal_list()?;
+                parser.parse_formal_rparen()
+            })
+            .is_ok(),
+    };
+    Some((read.then(|| parser.position()), scanned.map(|(_, next)| next)))
+}
+
+/// `SV-CORPUS-GRAD.13c.2v.46` and `.13c.2v.47`: the grammar and the scanner close every short list
+/// and every short default at the same byte. RED on svpp `1.0.18` in three ways. Its grammar read an
+/// opening bracket or brace that nothing closes as a character (3,978 of the 37,448 one-line lists
+/// over the pairs alphabet, 318 of the 4,501 defaults). In a default it read a quote that no string
+/// closes, and a slash that opens a comment, as characters (528 of 40,829 over the wide alphabet). And
+/// where a list may cross lines, its string stopped at a backslash before a line end while the
+/// scanner's string continued (the written cases below). The pairs alphabet is the three pairs, a
+/// comma and a letter; the wide one adds a quote, a backslash, a slash, a star and a space; the form
+/// that may cross lines gets a newline with the pairs alphabet. Outside this test: a newline in the
+/// one-line form or in a default, where the line discipline decides and not the pairs; and a quote
+/// together with a newline, where the scanner's string still crosses a bare line end and the
+/// grammar's does not (`.13c.2v.48`, open; [`pairs_census`] reads it).
+#[test]
+fn the_grammar_and_the_scanner_close_a_list_at_the_same_byte() {
+    const PAIRS: &[u8] = b"()[]{},a";
+    const PAIRS_AND_NEWLINE: &[u8] = b"()[]{},a\n";
+    const WIDE: &[u8] = b"()[]{},a\"\\/* ";
+    let runs: [(PairsForm, &str, bool, &[u8], usize); 11] = [
+        (PairsForm::ListOnOneLine, "sv_2023", false, PAIRS, 5),
+        (PairsForm::ListOnOneLine, "sv_2023", false, WIDE, 4),
+        (PairsForm::ListOnOneLine, "sv_2017", false, PAIRS, 4),
+        (PairsForm::ListOnOneLine, "sv_2023", true, PAIRS, 4),
+        (PairsForm::ListAcrossLines, "sv_2017", false, PAIRS_AND_NEWLINE, 4),
+        (PairsForm::ListAcrossLines, "sv_2017", false, WIDE, 4),
+        (PairsForm::ListAcrossLines, "verilog_2005", false, PAIRS_AND_NEWLINE, 4),
+        (PairsForm::Default, "sv_2017", false, PAIRS, 4),
+        (PairsForm::Default, "sv_2017", false, WIDE, 4),
+        (PairsForm::Default, "sv_2023", false, WIDE, 4),
+        (PairsForm::Default, "sv_2017", true, PAIRS, 3),
+    ];
+    let mut failed = Vec::new();
+    for (form, profile, bare, alphabet, max_len) in runs {
+        let count = pairs_differential(form, profile, bare, alphabet, max_len);
+        println!(
+            "SVPP-PAIRS-DIFFERENTIAL: form={form:?} profile={profile} bare={bare} alphabet={:?} strings_up_to={max_len} strings={} \
+             second_formal_skipped={} differ={} grammar_closes_scanner_does_not={} scanner_closes_grammar_does_not={} both_close_elsewhere={}",
+            std::str::from_utf8(alphabet).unwrap(),
+            count.strings,
+            count.second_formal_skipped,
+            count.differ(),
+            count.grammar_closes_scanner_does_not,
+            count.scanner_closes_grammar_does_not,
+            count.both_close_elsewhere
+        );
+        if count.differ() != 0 {
+            failed.push(format!("{form:?} {profile} bare={bare}: {} differ, {:?}, first {:?}", count.differ(), count.classes, count.first));
+        }
+    }
+    // Written cases, longer than the enumeration reaches: `true` for a list both close at the text's last byte,
+    // `false` for one both leave open.
+    let written: [(PairsForm, &str, &str, bool); 12] = [
+        // a string that continues onto the next line after a backslash (1800-2017 §5.9)
+        (PairsForm::ListAcrossLines, "sv_2017", "(\"a\\\n b\")", true),
+        (PairsForm::ListAcrossLines, "verilog_2005", "(\"a\\\n b\", [\")\\\n\"])", true),
+        // a delimiter inside a string, a comment or an escaped identifier delimits nothing
+        (PairsForm::ListOnOneLine, "sv_2023", "(\")\", [\")\"])", true),
+        (PairsForm::ListOnOneLine, "sv_2017", "(/* ) */ a)", true),
+        (PairsForm::ListOnOneLine, "sv_2023", "(\\x) )", true),
+        (PairsForm::ListAcrossLines, "sv_2017", "(a // )\n)", true),
+        // an opener that nothing closes keeps the list open, whatever kind it is
+        (PairsForm::ListOnOneLine, "sv_2023", "(x[1,(])", false),
+        (PairsForm::Default, "sv_2017", "(a = f(x[1,(]))", false),
+        (PairsForm::Default, "sv_2017", "(a = \"x)", false),
+        (PairsForm::Default, "sv_2023", "(a = 1 /* c)", false),
+        (PairsForm::Default, "sv_2017", "(a = 1 // c)", false),
+        // a slash that opens no comment is a character
+        (PairsForm::Default, "sv_2017", "(a = 1 / 2)", true),
+    ];
+    for (form, profile, text, closes) in written {
+        let close = closes.then_some(text.len());
+        let (grammar, scanner) = pairs_read(form, profile, false, text).expect("one formal");
+        if grammar != close || scanner != close {
+            failed.push(format!("{form:?} {profile} {text:?}: grammar {grammar:?}, scanner {scanner:?}, expected {close:?}"));
+        }
+    }
+    assert!(failed.is_empty(), "the grammar and the scanner part: {failed:#?}");
+}
+
+/// [`pairs_differential`] as an instrument, for an alphabet and a length the standing test does not
+/// hold: `PGEN_SVPP_PAIRS_FORM=one_line|lines|default`, `PGEN_SVPP_PAIRS_PROFILE` (default
+/// `sv_2017`), `PGEN_SVPP_PAIRS_ALPHABET` (the characters; `\n` is written as the two characters
+/// backslash and `n`, a backslash as two backslashes), `PGEN_SVPP_PAIRS_LEN` (default 3),
+/// `PGEN_SVPP_PAIRS_BARE=1`. It prints one `SVPP-PAIRS-CENSUS:` line and the first differences.
+#[test]
+#[ignore = "an instrument: PGEN_SVPP_PAIRS_FORM / _PROFILE / _ALPHABET / _LEN / _BARE, run by hand"]
+fn pairs_census() {
+    let form = match env::var("PGEN_SVPP_PAIRS_FORM").expect("PGEN_SVPP_PAIRS_FORM=one_line|lines|default").as_str() {
+        "one_line" => PairsForm::ListOnOneLine,
+        "lines" => PairsForm::ListAcrossLines,
+        "default" => PairsForm::Default,
+        other => panic!("PGEN_SVPP_PAIRS_FORM={other}: one_line|lines|default"),
+    };
+    let profile = env::var("PGEN_SVPP_PAIRS_PROFILE").unwrap_or_else(|_| "sv_2017".to_string());
+    let written = env::var("PGEN_SVPP_PAIRS_ALPHABET").expect("PGEN_SVPP_PAIRS_ALPHABET=<characters>");
+    let alphabet = written.replace("\\n", "\n").replace("\\\\", "\\").into_bytes();
+    let max_len: usize = env::var("PGEN_SVPP_PAIRS_LEN").ok().and_then(|n| n.parse().ok()).unwrap_or(3);
+    let bare = env::var("PGEN_SVPP_PAIRS_BARE").is_ok();
+    let count = pairs_differential(form, &profile, bare, &alphabet, max_len);
+    println!(
+        "SVPP-PAIRS-CENSUS: form={form:?} profile={profile} bare={bare} alphabet={:?} strings_up_to={max_len} strings={} \
+         second_formal_skipped={} differ={} grammar_closes_scanner_does_not={} scanner_closes_grammar_does_not={} both_close_elsewhere={}",
+        String::from_utf8_lossy(&alphabet),
+        count.strings,
+        count.second_formal_skipped,
+        count.differ(),
+        count.grammar_closes_scanner_does_not,
+        count.scanner_closes_grammar_does_not,
+        count.both_close_elsewhere
+    );
+    println!("   classes of the differing strings: {:?}", count.classes);
+    for line in &count.first {
+        println!("   {line}");
+    }
+}
+
+/// `SV-CORPUS-GRAD.13c.2v.48`: does any corpus text hold a list the scanner closes only because a
+/// string crosses a bare line end? Over a file list (`PGEN_SVPP_PAIRS_LIST`, one path per line): at
+/// every `(` that follows a backtick word, or the name of a `` `define ``, the list's end as the
+/// scanner reads it beside its end under the leaf's candidate, where such a string leaves the list
+/// open. The sites are found in the raw text, so a `(` inside a comment or an inactive branch counts
+/// too: the census can read more sites than the service ever scans, never fewer. It prints one
+/// `SVPP-STRING-LINE-END-CENSUS:` line and the first sites the candidate would move.
+#[test]
+#[ignore = "an instrument: PGEN_SVPP_PAIRS_LIST, run by hand"]
+fn string_line_end_census() {
+    let list = env::var("PGEN_SVPP_PAIRS_LIST").expect("PGEN_SVPP_PAIRS_LIST=<one path per line>");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf();
+    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'$';
+    let (mut files, mut unread, mut sites, mut moved) = (0usize, 0usize, 0usize, 0usize);
+    let mut first = Vec::new();
+    for rel in fs::read_to_string(&list).expect("the list").lines().filter(|line| !line.trim().is_empty()) {
+        let Ok(raw) = fs::read(root.join(rel.trim())) else {
+            unread += 1;
+            continue;
+        };
+        files += 1;
+        let text = String::from_utf8_lossy(&raw);
+        let bytes = text.as_bytes();
+        for at in 0..bytes.len() {
+            if bytes[at] != b'(' {
+                continue;
+            }
+            // the word before the `(`, white space between them allowed for a usage
+            let mut end = at;
+            while end > 0 && (bytes[end - 1] == b' ' || bytes[end - 1] == b'\t') {
+                end -= 1;
+            }
+            let mut start = end;
+            while start > 0 && is_word(bytes[start - 1]) {
+                start -= 1;
+            }
+            if start == end {
+                continue;
+            }
+            let usage = start > 0 && bytes[start - 1] == b'`';
+            let define = end == at && text[..start].trim_end_matches([' ', '\t']).ends_with("`define");
+            if !usage && !define {
+                continue;
+            }
+            sites += 1;
+            let released = parse_macro_invocation_arg_ranges(&text, at).map(|(_, next)| next);
+            let candidate = arg_list_end_with_strings_staying_on_their_line(&text, at);
+            if released != candidate {
+                moved += 1;
+                if first.len() < 12 {
+                    let line = 1 + bytes[..at].iter().filter(|&&b| b == b'\n').count();
+                    first.push(format!("{rel}:{line}: closes at {released:?}, under the candidate {candidate:?}"));
+                }
+            }
+        }
+    }
+    println!("SVPP-STRING-LINE-END-CENSUS: files={files} unread={unread} sites={sites} moved={moved}");
+    for line in &first {
+        println!("   {line}");
     }
 }
 

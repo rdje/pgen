@@ -226,7 +226,19 @@ envelope_divergence_ceiling() {
         # directive bound to the PREVIOUS rule — 44 `@profiles` rows (the release's edition-gated rules) and 2
         # `@quantified_separator` (pp_group_item); 2 the .10.13 class, arm 2's `regex_flags` eating the leading `m` of
         # `macro_argument_in_square` / `_in_curly` after `/\[/` and `/\{/`. No row of any other class.
-        systemverilog_preprocessor) echo 80 ;;
+        # 80 -> 143 by GRAMMAR-WELLFORMED.H.20.4 (svpp release 1.0.19, 2026-11-12), ATTRIBUTED the same way
+        # (`ebnf_dual_run_diff --envelope-differential` under PGEN_ENVELOPE_DUMP_ALL=1, the 1.0.18 grammar and the
+        # release's, one tool build). ⚠️ The row had read `fail` since release 1.0.10 (81, then 90, 137, 134, 135, 138,
+        # 142) and nine release chains passed over it: the target they ran is the report form, which exits 0. The
+        # 1.0.18 grammar reads 142 and the release's 143, every row classed, and no row of any other class:
+        #   105 the .10.14 class, a rule-level directive bound to the PREVIOUS rule: 68 `@profiles` rows (67 in 1.0.18;
+        #       the release adds `macro_usage_arguments_line` and `macro_argument_string_lines` and one row), 28
+        #       `@refusal` (the refusal rules of releases 1.0.12 and 1.0.13), 8 `@sample`, 1 `@quantified_separator`;
+        #    36 `[> …]` lines read as character classes (of the grammar's 38 such lines);
+        #     2 the .10.13 class, arm 2's `regex_flags` eating the leading `m` after `/\[/` and `/\{/`.
+        # The svpp release ceremony now stops on a red row of this table (scripts/svpp_release_ceremony.sh,
+        # phase_mirror), so the next row past this ceiling is read at the release that adds it.
+        systemverilog_preprocessor) echo 143 ;;
         # ⚠️ NOT a defect count — arm 1 RESOLVES `include(…)` and splices in 1398 rules while
         # arm 2 stops at the directive, so the two arms describe different rule sets. This is
         # the one grammar where the token counts cannot be read as parity, and the report's
@@ -244,7 +256,9 @@ envelope_unmapped_ceiling() {
         # (release 1.0.9; 1.0.8 already read 23), exactly the grammar's 33 `[> …]` lines. A bracket class inside one
         # (`[>! /[^ \t]/]`) ends arm 2's character class early and refuses the grammar, as does a `[> …]` line right
         # after a rule that ends in a return annotation — the grammar spells around both, .13c.2v.20.
-        systemverilog_preprocessor) echo 33 ;;
+        # 33 -> 38 by GRAMMAR-WELLFORMED.H.20.4 (svpp release 1.0.19): still exactly the grammar's `[> …]` lines, 38 of
+        # them since release 1.0.18 (`grep -c '^\[>' grammars/systemverilog_preprocessor.ebnf`), and no other construct.
+        systemverilog_preprocessor) echo 38 ;;
         *) echo 0 ;;
     esac
 }

@@ -1,7 +1,16 @@
 # A parameter usage's list: the one-line fallback, and an opener that nothing closes
 
 Leaves `SV-CORPUS-GRAD.13c.2v.45` (ledger `SVPP-0035`) and `.13c.2v.46` (ledger `SVPP-0036`), in
-`docs/tasks/SV-CORPUS-GRAD.md`. Both are open and ride svpp release `1.0.19`.
+`docs/tasks/SV-CORPUS-GRAD.md`. Both closed with svpp release `1.0.19` (`PGEN-SV-CORPUS-GRAD-0512`, 2026-11-13).
+
+**These files are the readings on release `1.0.18`.** `readings.txt` and `enumeration.txt` were printed by the `1.0.18` release
+probe (`9068f31332dc`), and `run.sh` and `enumerate.py released` read whatever probe is on disk. On the `1.0.19` probe
+`run.sh` prints the same twenty `PIPELINE:` lines and other `TREE:` lines (`param_bracket_unclosed` reads `arguments=[]`
+under the four profiles), and `enumerate.py released` no longer reproduces `enumeration.txt`: the differences it counted
+are gone. `candidate_1019.patch` is what the release started from; the release added two things the patch does not hold
+(a quote and a comment opener in a default; a string continued by a backslash, `.13c.2v.47`). What holds the two readers
+together since the release is the family's test `the_grammar_and_the_scanner_close_a_list_at_the_same_byte`, in process,
+with its instrument `pairs_census` (`TOOLBOX.md` §1.5k).
 
 ## The terms
 

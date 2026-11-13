@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a448b007.js";
+            window.path_to_searchindex_js = "searchindex-20ad5648.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -221,16 +221,16 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 </thead>
 <tbody>
 <tr><td>grammar file</td><td><a href="https://github.com/rdje/pgen/blob/main/grammars/systemverilog_preprocessor.ebnf"><code>grammars/systemverilog_preprocessor.ebnf</code></a></td></tr>
-<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>71418d78e372777c89d8c394d0bd9372325b12c8aebcbda5174ee8017afa8c53</code></td></tr>
-<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>660110fcddd13e7822e170825e83543f9b4ea104701136f064856879d373f645</code></td></tr>
-<tr><td>rules</td><td>295</td></tr>
+<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>b9b09a08a4a1c756596a90ddc98b257e142c45df528e26196cc9bef0abd76fce</code></td></tr>
+<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>23778ad9abae57662c191f9c1db65f99d33c233eeee5a9bc7a31f34e94af820f</code></td></tr>
+<tr><td>rules</td><td>297</td></tr>
 <tr><td>first rule</td><td><a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></td></tr>
 <tr><td>rules marked <code>@entry: true</code></td><td><a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></td></tr>
 <tr><td><code>@default_profile</code></td><td><code>sv_2017</code></td></tr>
 <tr><td>profiles a rule is gated to (<code>@profiles</code>)</td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code>, <code>verilog_2005</code></td></tr>
-<tr><td>profile-gated rules</td><td>62</td></tr>
-<tr><td>rules with a return annotation (<code>-&gt;</code>)</td><td>78</td></tr>
-<tr><td><code>-&gt;</code> annotations written in the grammar</td><td>139: 110 <code>return_object</code>, 3 <code>return_array</code>, 26 <code>return_scalar</code> (one per <code>-&gt;</code>; the generator’s per-branch inventory lists one entry per alternative an annotation types, so it can count more)</td></tr>
+<tr><td>profile-gated rules</td><td>64</td></tr>
+<tr><td>rules with a return annotation (<code>-&gt;</code>)</td><td>79</td></tr>
+<tr><td><code>-&gt;</code> annotations written in the grammar</td><td>140: 110 <code>return_object</code>, 3 <code>return_array</code>, 27 <code>return_scalar</code> (one per <code>-&gt;</code>; the generator’s per-branch inventory lists one entry per alternative an annotation types, so it can count more)</td></tr>
 <tr><td>AST <code>type</code> / <code>kind</code> values the annotations emit</td><td>55</td></tr>
 </tbody>
 </table>
@@ -243,10 +243,10 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 <tr><th>profile</th><th style="text-align: right">gated rules that list it</th></tr>
 </thead>
 <tbody>
-<tr><td><code>sv_2017</code> (the default)</td><td style="text-align: right">34</td></tr>
-<tr><td><code>sv_2023</code></td><td style="text-align: right">37</td></tr>
-<tr><td><code>sv_2023_tolerant</code></td><td style="text-align: right">38</td></tr>
-<tr><td><code>verilog_2005</code></td><td style="text-align: right">23</td></tr>
+<tr><td><code>sv_2017</code> (the default)</td><td style="text-align: right">35</td></tr>
+<tr><td><code>sv_2023</code></td><td style="text-align: right">38</td></tr>
+<tr><td><code>sv_2023_tolerant</code></td><td style="text-align: right">39</td></tr>
+<tr><td><code>verilog_2005</code></td><td style="text-align: right">24</td></tr>
 </tbody>
 </table>
 </div>
@@ -287,6 +287,7 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 <tr><td><a href="#kw_undefineall"><code>kw_undefineall</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#directive_keyword_word_sv"><code>directive_keyword_word_sv</code></a></td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#p_layout_multiline"><code>p_layout_multiline</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
+<tr><td><a href="#macro_usage_arguments_line"><code>macro_usage_arguments_line</code></a></td><td><code>sv_2023</code>, <code>sv_2023_tolerant</code></td></tr>
 <tr><td><a href="#macro_usage_arguments_lines"><code>macro_usage_arguments_lines</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
 <tr><td><a href="#macro_argument_line_atom"><code>macro_argument_line_atom</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
 <tr><td><a href="#macro_argument_group_lines"><code>macro_argument_group_lines</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
@@ -294,6 +295,7 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 <tr><td><a href="#macro_argument_curly_lines"><code>macro_argument_curly_lines</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
 <tr><td><a href="#macro_argument_in_square_lines"><code>macro_argument_in_square_lines</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
 <tr><td><a href="#macro_argument_in_curly_lines"><code>macro_argument_in_curly_lines</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
+<tr><td><a href="#macro_argument_string_lines"><code>macro_argument_string_lines</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
 <tr><td><a href="#macro_argument_line_break"><code>macro_argument_line_break</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
 <tr><td><a href="#macro_argument_line_comment"><code>macro_argument_line_comment</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
 <tr><td><a href="#formal_newline"><code>formal_newline</code></a></td><td><code>verilog_2005</code>, <code>sv_2017</code></td></tr>
@@ -741,7 +743,7 @@ version_specifier_2005 := p_layout /"(?:1364-2005|1364-2001-noconfig|1364-2001|1
 <h3 id="macro_usage_arguments"><a class="header" href="#macro_usage_arguments"><code>macro_usage_arguments</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#include_macro_usage"><code>include_macro_usage</code></a>, <a href="#p_macro_usage_arguments"><code>p_macro_usage_arguments</code></a>, <a href="#line_macro_usage"><code>line_macro_usage</code></a></li>
+<li>referenced by: <a href="#include_macro_usage"><code>include_macro_usage</code></a>, <a href="#macro_usage_arguments_line"><code>macro_usage_arguments_line</code></a>, <a href="#line_macro_usage"><code>line_macro_usage</code></a></li>
 <li>emits: a typed shape (return_scalar)</li>
 </ul>
 <pre><code class="language-ebnf">macro_usage_arguments := lparen macro_argument_atom* rparen -&gt; $text
@@ -762,7 +764,7 @@ version_specifier_2005 := p_layout /"(?:1364-2005|1364-2001-noconfig|1364-2001|1
 <h3 id="macro_argument_group"><a class="header" href="#macro_argument_group"><code>macro_argument_group</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_argument_atom"><code>macro_argument_atom</code></a></li>
+<li>referenced by: <a href="#macro_argument_atom"><code>macro_argument_atom</code></a>, <a href="#macro_argument_in_square"><code>macro_argument_in_square</code></a>, <a href="#macro_argument_in_curly"><code>macro_argument_in_curly</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">macro_argument_group := lparen macro_argument_atom* rparen
@@ -790,6 +792,7 @@ version_specifier_2005 := p_layout /"(?:1364-2005|1364-2001-noconfig|1364-2001|1
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">macro_argument_in_square := macro_argument_text
+                         | macro_argument_group
                          | macro_argument_square
                          | macro_argument_curly
                          | macro_argument_lexeme
@@ -802,6 +805,7 @@ version_specifier_2005 := p_layout /"(?:1364-2005|1364-2001-noconfig|1364-2001|1
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">macro_argument_in_curly := macro_argument_text
+                        | macro_argument_group
                         | macro_argument_square
                         | macro_argument_curly
                         | macro_argument_lexeme
@@ -814,7 +818,7 @@ version_specifier_2005 := p_layout /"(?:1364-2005|1364-2001-noconfig|1364-2001|1
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@sample: ")"
-macro_argument_square_char := /[(){}]/
+macro_argument_square_char := /[)}]/
 </code></pre>
 <h3 id="macro_argument_curly_char"><a class="header" href="#macro_argument_curly_char"><code>macro_argument_curly_char</code></a></h3>
 <ul>
@@ -823,7 +827,7 @@ macro_argument_square_char := /[(){}]/
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@sample: ")"
-macro_argument_curly_char := /[()\[\]]/
+macro_argument_curly_char := /[)\]]/
 </code></pre>
 <h3 id="macro_argument_lexeme"><a class="header" href="#macro_argument_lexeme"><code>macro_argument_lexeme</code></a></h3>
 <ul>
@@ -877,7 +881,7 @@ macro_argument_slash := /\// !comment_opener_tail
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@sample: "}"
-macro_argument_stray := /[\[\]{}]/
+macro_argument_stray := /[\]}]/
 </code></pre>
 <h3 id="nettype_value"><a class="header" href="#nettype_value"><code>nettype_value</code></a></h3>
 <ul>
@@ -1005,7 +1009,7 @@ formal_default := formal_assign macro_default_value?
 <h3 id="macro_default_paren_group"><a class="header" href="#macro_default_paren_group"><code>macro_default_paren_group</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_default_atom"><code>macro_default_atom</code></a></li>
+<li>referenced by: <a href="#macro_default_atom"><code>macro_default_atom</code></a>, <a href="#macro_default_in_square"><code>macro_default_in_square</code></a>, <a href="#macro_default_in_curly"><code>macro_default_in_curly</code></a></li>
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">macro_default_paren_group := lparen macro_default_group_atom* rparen -&gt; {kind: "paren_group", open: $1, atoms: $2, close: $3}
@@ -1074,6 +1078,7 @@ formal_default := formal_assign macro_default_value?
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">macro_default_in_square := macro_default_leaf
+                        | macro_default_paren_group
                         | macro_default_square_group
                         | macro_default_curly_group
                         | macro_default_in_square_char -&gt; {kind: "text", body: $1}
@@ -1085,6 +1090,7 @@ formal_default := formal_assign macro_default_value?
 <li>emits: a typed shape (return_object)</li>
 </ul>
 <pre><code class="language-ebnf">macro_default_in_curly := macro_default_leaf
+                       | macro_default_paren_group
                        | macro_default_square_group
                        | macro_default_curly_group
                        | macro_default_in_curly_char -&gt; {kind: "text", body: $1}
@@ -1096,7 +1102,7 @@ formal_default := formal_assign macro_default_value?
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@sample: ")"
-macro_default_in_square_char := space_or_tab_opt /[(){},]/
+macro_default_in_square_char := space_or_tab_opt /[)},]/
 </code></pre>
 <h3 id="macro_default_in_curly_char"><a class="header" href="#macro_default_in_curly_char"><code>macro_default_in_curly_char</code></a></h3>
 <ul>
@@ -1105,7 +1111,7 @@ macro_default_in_square_char := space_or_tab_opt /[(){},]/
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@sample: ")"
-macro_default_in_curly_char := space_or_tab_opt /[()\[\],]/
+macro_default_in_curly_char := space_or_tab_opt /[)\],]/
 </code></pre>
 <h3 id="macro_default_stray"><a class="header" href="#macro_default_stray"><code>macro_default_stray</code></a></h3>
 <ul>
@@ -1114,7 +1120,7 @@ macro_default_in_curly_char := space_or_tab_opt /[()\[\],]/
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@sample: "}"
-macro_default_stray := space_or_tab_opt /[\[\]{}]/
+macro_default_stray := space_or_tab_opt /[\]}]/
 </code></pre>
 <h3 id="macro_default_text"><a class="header" href="#macro_default_text"><code>macro_default_text</code></a></h3>
 <ul>
@@ -1204,7 +1210,7 @@ macro_default_escaped := /\\[^ \t\r\n]*/
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@sample: "."
-macro_default_opener_char := /["\/.]/
+macro_default_opener_char := /[\/.]/ !comment_opener_tail
 </code></pre>
 <h3 id="space_or_tab_opt"><a class="header" href="#space_or_tab_opt"><code>space_or_tab_opt</code></a></h3>
 <ul>
@@ -2160,7 +2166,7 @@ text_slash := /\// !comment_opener_tail
 <h3 id="comment_opener_tail"><a class="header" href="#comment_opener_tail"><code>comment_opener_tail</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_argument_slash"><code>macro_argument_slash</code></a>, <a href="#text_slash"><code>text_slash</code></a>, <a href="#macro_text_slash"><code>macro_text_slash</code></a></li>
+<li>referenced by: <a href="#macro_argument_slash"><code>macro_argument_slash</code></a>, <a href="#macro_default_opener_char"><code>macro_default_opener_char</code></a>, <a href="#text_slash"><code>text_slash</code></a>, <a href="#macro_text_slash"><code>macro_text_slash</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">comment_opener_tail := /[\/*]/
@@ -2278,9 +2284,17 @@ p_slash := p_layout /\//
 <li>referenced by: <a href="#p_macro_usage"><code>p_macro_usage</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">@branch_policy: ordered
-p_macro_usage_arguments := macro_usage_arguments_lines
-                        | macro_usage_arguments
+<pre><code class="language-ebnf">p_macro_usage_arguments := macro_usage_arguments_lines
+                        | macro_usage_arguments_line
+</code></pre>
+<h3 id="macro_usage_arguments_line"><a class="header" href="#macro_usage_arguments_line"><code>macro_usage_arguments_line</code></a></h3>
+<ul>
+<li>live under: <code>sv_2023</code>, <code>sv_2023_tolerant</code> only</li>
+<li>referenced by: <a href="#p_macro_usage_arguments"><code>p_macro_usage_arguments</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["sv_2023", "sv_2023_tolerant"]
+macro_usage_arguments_line := macro_usage_arguments -&gt; $text
 </code></pre>
 <h3 id="macro_usage_arguments_lines"><a class="header" href="#macro_usage_arguments_lines"><code>macro_usage_arguments_lines</code></a></h3>
 <ul>
@@ -2302,6 +2316,7 @@ macro_argument_line_atom := macro_argument_text
                          | macro_argument_group_lines
                          | macro_argument_square_lines
                          | macro_argument_curly_lines
+                         | macro_argument_string_lines
                          | macro_argument_lexeme
                          | macro_argument_line_comment
                          | macro_argument_line_break
@@ -2310,7 +2325,7 @@ macro_argument_line_atom := macro_argument_text
 <h3 id="macro_argument_group_lines"><a class="header" href="#macro_argument_group_lines"><code>macro_argument_group_lines</code></a></h3>
 <ul>
 <li>live under: <code>verilog_2005</code>, <code>sv_2017</code> only</li>
-<li>referenced by: <a href="#macro_argument_line_atom"><code>macro_argument_line_atom</code></a></li>
+<li>referenced by: <a href="#macro_argument_line_atom"><code>macro_argument_line_atom</code></a>, <a href="#macro_argument_in_square_lines"><code>macro_argument_in_square_lines</code></a>, <a href="#macro_argument_in_curly_lines"><code>macro_argument_in_curly_lines</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
@@ -2342,8 +2357,10 @@ macro_argument_curly_lines := /\{/ macro_argument_in_curly_lines* /\}/
 </ul>
 <pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
 macro_argument_in_square_lines := macro_argument_text
+                               | macro_argument_group_lines
                                | macro_argument_square_lines
                                | macro_argument_curly_lines
+                               | macro_argument_string_lines
                                | macro_argument_lexeme
                                | macro_argument_line_comment
                                | macro_argument_line_break
@@ -2357,12 +2374,23 @@ macro_argument_in_square_lines := macro_argument_text
 </ul>
 <pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
 macro_argument_in_curly_lines := macro_argument_text
+                              | macro_argument_group_lines
                               | macro_argument_square_lines
                               | macro_argument_curly_lines
+                              | macro_argument_string_lines
                               | macro_argument_lexeme
                               | macro_argument_line_comment
                               | macro_argument_line_break
                               | macro_argument_curly_char
+</code></pre>
+<h3 id="macro_argument_string_lines"><a class="header" href="#macro_argument_string_lines"><code>macro_argument_string_lines</code></a></h3>
+<ul>
+<li>live under: <code>verilog_2005</code>, <code>sv_2017</code> only</li>
+<li>referenced by: <a href="#macro_argument_line_atom"><code>macro_argument_line_atom</code></a>, <a href="#macro_argument_in_square_lines"><code>macro_argument_in_square_lines</code></a>, <a href="#macro_argument_in_curly_lines"><code>macro_argument_in_curly_lines</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_string_lines := /"(?:[^"\\\r\n]|\\(?:\r?\n|[^\r\n]))*"/
 </code></pre>
 <h3 id="macro_argument_line_break"><a class="header" href="#macro_argument_line_break"><code>macro_argument_line_break</code></a></h3>
 <ul>

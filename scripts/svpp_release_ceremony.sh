@@ -325,8 +325,16 @@ phase_family() {
 }
 
 phase_mirror() {
-  local g
-  for g in $MIRROR_GATES; do gate mirror "mirror_$g" "$g"; done
+  # GRAMMAR-WELLFORMED.H.20.4 (svpp 1.0.19): `ebnf_frontend_dual_run_diff` is the REPORT form of the envelope ratchet. It
+  # prints `fail` on a grammar's row and exits 0 with a ✅ line of its own. From release 1.0.10 to 1.0.18 this grammar's row
+  # read fail (81 to 142 against a ceiling of 80) and nine runs of this step passed on that ✅. The line below is printed
+  # only when every row passes.
+  local g verdict
+  for g in $MIRROR_GATES; do
+    verdict='✅'
+    [ "$g" = ebnf_frontend_dual_run_diff ] && verdict='EBNF dual-run differential passed for all tracked grammars'
+    gate mirror "mirror_$g" "$g" "$verdict"
+  done
   restore mirror restore_after_mirror
 }
 

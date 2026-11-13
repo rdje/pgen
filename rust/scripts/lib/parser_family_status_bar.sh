@@ -301,7 +301,14 @@ for line in text.splitlines():
     state = next((c for c in cells if c in states), None)
     if state is None:
         continue
-    row_family = cells[2].split("/")[0].strip().strip("`")
+    # DONE-BAR.5j (svpp 1.0.19, 2026-11-13): the row's family is the FIRST CODE SPAN of its family cell. Through that
+    # release this read the text before the first `/`, so a cell that names a component of the family between the
+    # name and the slash (`fam` expansion stage / every profile) belonged to no family: of 300 rows two read that way,
+    # and one of them, SVPP-0038, was OPEN while this criterion counted zero for its family. A cell that opens with
+    # no code span keeps the old reading.
+    raw_family = line.split("|")[2].strip()
+    span = re.match(r"`([^`]+)`", raw_family)
+    row_family = span.group(1) if span else cells[2].split("/")[0].strip().strip("`")
     if row_family != family:
         continue
     rows += 1

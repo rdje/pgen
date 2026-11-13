@@ -1366,19 +1366,72 @@ mod tests {
         let formals = items[0].1["formals"].as_array().unwrap();
         assert_eq!(formals.iter().map(name).collect::<Vec<_>>(), ["a", "b"], "{formals:?}");
         // a comma inside a pair is the default's own: through 1.0.10 these refused, the `2]` no formal's name
-        for (text, count) in [("`define R(a = x[1,2], b = {3,4}) a b\n", 2), ("`define S(a = f(x[1,(]), b = 2) a b\n", 2)] {
+        for (text, count) in [("`define R(a = x[1,2], b = {3,4}) a b\n", 2), ("`define X(a = x[f(1)], b = {g(2)}) a b\n", 2)] {
             let items = shaped_items(text, "sv_2017");
             assert_eq!(items[0].1["formals"].as_array().unwrap().len(), count, "{text:?}: {:?}", items[0]);
         }
-        // a bracket no pair closes is a character, as in an actual: the `)` still closes the list
-        for text in ["`define T(a = [) a\n", "`define U(a = x]) a\n", "`define V(a = {) a\n"] {
+        // a closer no pair opened is a character, as in an actual: the `)` still closes the list
+        for text in ["`define U(a = x]) a\n", "`define W(a = x}) a\n"] {
             let items = shaped_items(text, "sv_2017");
             assert_eq!(items[0].1["formals"].as_array().unwrap().len(), 1, "{text:?}: {:?}", items[0]);
         }
+        // `.13c.2v.46` (release 1.0.19): an opener that nothing closes keeps the list open, and the define is refused. Through
+        // 1.0.18 the tree read each of these as a define with its formals (2, 1, 1, 1, 1, 1), where the service refused them.
+        for text in [
+            "`define S(a = f(x[1,(]), b = 2) a b\n",
+            "`define T(a = [) a\n",
+            "`define V(a = {) a\n",
+            "`define Y(a = \") a\n",
+            "`define Z(a = /*) a\n",
+            "`define K(a = //) a\n",
+        ] {
+            let arena = NodeArena::new();
+            assert!(parse_items(text, &arena, "sv_2017").is_err(), "{text:?}: the tree reads a define");
+            for engine in [Engine::Stage, Engine::Tree] {
+                let refused = preprocess_str("t.sv", text, &ctx(engine, "sv_2017"));
+                assert!(refused.is_err(), "{text:?} under {engine:?}: the service expands it");
+            }
+        }
+        // inside brackets or braces a parenthesis opens a nested group, as it does outside every pair
+        let items = shaped_items("`define X(a = x[f(1)]) a\n", "sv_2017");
+        // a formal's `default` is the pair [the `=`, the value]
+        let square = &items[0].1["formals"][0]["default"][1]["atoms"][1];
+        assert_eq!(square["kind"], "square_group", "{:?}", items[0]);
+        assert!(square["atoms"].as_array().unwrap().iter().any(|atom| atom["kind"] == "paren_group"), "{square:?}");
         // the expansion engine's reader agrees on each of them
-        for text in ["`define P(p, a = x[)], b = \\y) ) p a b\n`P(0)\n", "`define R(a = x[1,2], b = {3,4}) a b\n`R()\n"] {
+        for text in [
+            "`define P(p, a = x[)], b = \\y) ) p a b\n`P(0)\n",
+            "`define R(a = x[1,2], b = {3,4}) a b\n`R()\n",
+            "`define X(a = x[f(1)], b = {g(2)}) a b\n`X()\n",
+        ] {
             let (stage, tree) = both(text, "sv_2017");
             assert_eq!(stage, tree, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_parameter_usage_has_the_list_its_edition_closes_and_no_other() {
+        // `.13c.2v.45` (release 1.0.19; ledger SVPP-0035). Under the editions whose directives may cross lines, the bracket
+        // opened on the usage's line is matched by the one on the next, and the `)` inside the pair ends nothing: the usage
+        // has no list. Through 1.0.18 the tree held the list `([)` there, read by the 1800-2023 form after the edition's own
+        // form had failed.
+        let arguments = |text: &str, profile: &str| shaped_items(text, profile)[0].1["macro"]["arguments"].clone();
+        for profile in ["verilog_2005", "sv_2017", "sv_2023", "sv_2023_tolerant"] {
+            assert_eq!(arguments("`timescale `T([)\n]\n", profile), serde_json::json!([]), "{profile}");
+            // closed on its own line, the list is the same text under every edition
+            assert_eq!(arguments("`timescale `T(1, [2])\n", profile), "(1, [2])", "{profile}");
+        }
+        // where a later `)` closes the list, the editions that cross lines read it whole
+        for profile in ["verilog_2005", "sv_2017"] {
+            assert_eq!(arguments("`timescale `T([)\n] x )\n", profile), "([)\n] x )", "{profile}");
+            // `.13c.2v.47` (ledger SVPP-0037): a string continued by a backslash stays one string across the line end
+            assert_eq!(arguments("`timescale `T(\"a\\\n)\", 1)\n", profile), "(\"a\\\n)\", 1)", "{profile}");
+        }
+        // `.13c.2v.46`: an opener that nothing closes leaves the usage without a list, whatever the edition
+        for profile in ["verilog_2005", "sv_2017", "sv_2023", "sv_2023_tolerant"] {
+            for text in ["`timescale `T([)\n", "`timescale `T({)\n", "`timescale `T(x[1,(])\n"] {
+                assert_eq!(arguments(text, profile), serde_json::json!([]), "{text:?} under {profile}");
+            }
         }
     }
 

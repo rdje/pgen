@@ -4451,7 +4451,9 @@ enum ArgListScan {
 
 /// The `.5`(ac) API over [`scan_macro_invocation_arg_list`]: the ranges and the offset past the `)`, or
 /// `None` when the list does not close (the callers' continuation question and expansion fallback).
-fn parse_macro_invocation_arg_ranges(
+/// Visible to the family (`SV-CORPUS-GRAD.13c.2v.46`): the expander's harness holds the grammar's list
+/// and default rules to this scanner on every short string of delimiters.
+pub(super) fn parse_macro_invocation_arg_ranges(
     input: &str,
     open_paren_idx: usize,
 ) -> Option<(Vec<(usize, usize)>, usize)> {
@@ -4475,7 +4477,28 @@ fn parse_macro_invocation_arg_ranges(
 /// NO single-quote state (`.5`(g′): SystemVerilog has no single-quoted string — an apostrophe is a
 /// based literal's or an assignment pattern's, and a quote state once swallowed every comma after
 /// `COND_ = 1'b1`, dropping OpenTitan's third actual since the scanner's first commit).
+///
+/// `SV-CORPUS-GRAD.13c.2v.48` (open; ledger `SVPP-0038`): the quote state runs across line ends, so `` `M("a `` / `` b") ``
+/// closes its list at the second line's `)`. 1800-2017 §5.9 keeps a string literal on its line unless a
+/// backslash precedes the newline, and 1800-2023 §5.9 adds the triple-quoted string, which may cross
+/// lines. Reading both rightly takes the edition, which this scanner does not have. The candidate
+/// reading below is the first half, measured and not live.
 fn scan_macro_invocation_arg_list(input: &str, open_paren_idx: usize) -> ArgListScan {
+    scan_macro_invocation_arg_list_reading(input, open_paren_idx, false)
+}
+
+/// `SV-CORPUS-GRAD.13c.2v.48`'s candidate, for `harness::string_line_end_census` alone: where the list
+/// closes when a string that meets a bare line end is no string and leaves the list open. It does not
+/// know a triple-quoted string, so it is not the fix.
+#[cfg(test)]
+pub(super) fn arg_list_end_with_strings_staying_on_their_line(input: &str, open_paren_idx: usize) -> Option<usize> {
+    match scan_macro_invocation_arg_list_reading(input, open_paren_idx, true) {
+        ArgListScan::Closed { next, .. } => Some(next),
+        ArgListScan::Unclosed(_) => None,
+    }
+}
+
+fn scan_macro_invocation_arg_list_reading(input: &str, open_paren_idx: usize, strings_stay_on_their_line: bool) -> ArgListScan {
     let bytes = input.as_bytes();
     if open_paren_idx >= bytes.len() || bytes[open_paren_idx] != b'(' {
         return ArgListScan::Unclosed(UnclosedArgList::NoList);
@@ -4517,7 +4540,8 @@ fn scan_macro_invocation_arg_list(input: &str, open_paren_idx: usize) -> ArgList
         }
         if escaped {
             escaped = false;
-            i += 1;
+            // a backslash escapes the line end, and a line end may be two bytes
+            i += if strings_stay_on_their_line && b == b'\r' && bytes.get(i + 1) == Some(&b'\n') { 2 } else { 1 };
             continue;
         }
         if b == b'\\' && in_double_quote.is_some() {
@@ -4530,7 +4554,10 @@ fn scan_macro_invocation_arg_list(input: &str, open_paren_idx: usize) -> ArgList
             i += 1;
             continue;
         }
-        if in_double_quote.is_some() {
+        if let Some(at) = in_double_quote {
+            if strings_stay_on_their_line && (b == b'\n' || b == b'\r') {
+                return ArgListScan::Unclosed(UnclosedArgList::OpenString { at });
+            }
             i += 1;
             continue;
         }

@@ -237,8 +237,13 @@ macro_usage_arguments := lparen macro_argument_atom* rparen
 # contain comma or right parenthesis characters outside matched pairs of left and right parentheses (), square
 # brackets [], braces {}, double quotes "", or an escaped identifier" — and a comment is a comment. Through the
 # first 1.0.9 build the actuals were `[^()\r\n]+` runs, so `include `M(")") was refused and a `)` inside a comment
-# closed the list. A string, a block comment and an escaped identifier are atoms; inside [ ] or { } a parenthesis is
-# a character; a bracket or brace no pair closes is a character too.
+# closed the list. A string, a block comment and an escaped identifier are atoms.
+# SV-CORPUS-GRAD.13c.2v.46 (release 1.0.19; ledger SVPP-0036) — an OPENER always opens its pair. Through 1.0.18 a `[` or `{`
+# that nothing closed was a character (`macro_argument_stray`), and inside [ ] or { } so was a parenthesis, opening or
+# closing; the list then closed at the next `)`, where the preprocessing service's scanner keeps it open. Now a `[`, a `{`
+# and a `(` are read by their pair rules alone, at every depth: one that nothing closes fails its list. A CLOSER that no
+# opener of its kind precedes is a character: `]` and `}` anywhere, and inside [ ] or { } also a `)`. The family's test
+# `the_grammar_and_the_scanner_close_a_list_at_the_same_byte` holds these rules to the scanner on every short string.
 macro_argument_atom := macro_argument_text
                      | macro_argument_group
                      | macro_argument_square
@@ -248,19 +253,21 @@ macro_argument_atom := macro_argument_text
 macro_argument_group := lparen macro_argument_atom* rparen
 macro_argument_square := /\[/ macro_argument_in_square* /\]/
 macro_argument_curly := /\{/ macro_argument_in_curly* /\}/
-macro_argument_in_square := macro_argument_text | macro_argument_square | macro_argument_curly
+macro_argument_in_square := macro_argument_text | macro_argument_group | macro_argument_square | macro_argument_curly
                           | macro_argument_lexeme | macro_argument_square_char
-macro_argument_in_curly := macro_argument_text | macro_argument_square | macro_argument_curly
+macro_argument_in_curly := macro_argument_text | macro_argument_group | macro_argument_square | macro_argument_curly
                          | macro_argument_lexeme | macro_argument_curly_char
+# (Since 1.0.19 the three regexes below hold closers only, so the language itself has no opener outside a pair; the note of 1.0.11 that follows
+# explains the `@sample` lines, which stay.)
 # SV-CORPUS-GRAD.13c.2v.22 (release 1.0.11) — the parser reads a bracket or brace as a character only AFTER its pair rule failed, which takes the
 # rest of the line to know. Generation writes left to right and cannot know: it drew a stray `{` here and a stray `}` further on, and the parser
 # rightly read those two as a pair, with whatever parenthesis lay between them inside it — so the list's `)` moved, and the generator's own
 # text was refused (`include `M({ ([{}{}} ) ) ). The language is what the regexes below say; `@sample` declares only what GENERATION writes:
 # a closer or a parenthesis, which is the same character on every reading, so every opener in a generated text is one a pair rule opened.
 @sample: ")"
-macro_argument_square_char := /[(){}]/
+macro_argument_square_char := /[)}]/
 @sample: ")"
-macro_argument_curly_char := /[()\[\]]/
+macro_argument_curly_char := /[)\]]/
 macro_argument_lexeme := macro_argument_string
                        | directive_block_comment
                        | macro_argument_escaped
@@ -279,7 +286,7 @@ macro_argument_escaped := /\\[^ \t\r\n]*/
 [>! "/", "*"]
 macro_argument_slash := /\// !comment_opener_tail
 @sample: "}"
-macro_argument_stray := /[\[\]{}]/
+macro_argument_stray := /[\]}]/
 
 # Syntax 22-7 default_nettype_value (identical in all three editions); through 1.0.8 any identifier passed.
 nettype_value := p_nettype_word -> {kind: "identifier", body: $1}
@@ -377,6 +384,10 @@ macro_default_group_atom := macro_default_atom -> $1
 # and comments only, so `define P(p, a = x[)], b = \y) ) read `a`'s default as `x[` and the rest as macro text. Inside [ ] or { } a
 # parenthesis and a comma are characters; a bracket or brace no pair closes is a character too; an escaped identifier is one atom of the
 # text (macro_default_chunk), to the white space that ends it.
+# SV-CORPUS-GRAD.13c.2v.46 (release 1.0.19; ledger SVPP-0036; AST-dump schema 10) — as in an actual, an opener always opens its
+# pair. Inside [ ] or { } a comma is a character and so is a closer of another kind; a parenthesis there opens a nested
+# `paren_group` (through 1.0.18 the two parentheses were text atoms), and a `[` or `{` that nothing closes fails the default
+# (through 1.0.18 it was a text atom, and `define T(a = [) a had one formal).
 macro_default_square_group := macro_default_square_open macro_default_in_square* macro_default_square_close
                            -> {kind: "square_group", open: $1, atoms: $2, close: $3}
 macro_default_curly_group := macro_default_curly_open macro_default_in_curly* macro_default_curly_close
@@ -386,20 +397,22 @@ macro_default_square_close := space_or_tab_opt /\]/
 macro_default_curly_open := space_or_tab_opt /\{/
 macro_default_curly_close := space_or_tab_opt /\}/
 macro_default_in_square := macro_default_leaf
+                         | macro_default_paren_group
                          | macro_default_square_group
                          | macro_default_curly_group
                          | macro_default_in_square_char -> {kind: "text", body: $1}
 macro_default_in_curly := macro_default_leaf
+                        | macro_default_paren_group
                         | macro_default_square_group
                         | macro_default_curly_group
                         | macro_default_in_curly_char -> {kind: "text", body: $1}
 # Generation writes no opener a pair rule did not open — the reason is at macro_argument_square_char.
 @sample: ")"
-macro_default_in_square_char := space_or_tab_opt /[(){},]/
+macro_default_in_square_char := space_or_tab_opt /[)},]/
 @sample: ")"
-macro_default_in_curly_char := space_or_tab_opt /[()\[\],]/
+macro_default_in_curly_char := space_or_tab_opt /[)\],]/
 @sample: "}"
-macro_default_stray := space_or_tab_opt /[\[\]{}]/
+macro_default_stray := space_or_tab_opt /[\]}]/
 
 # Comment-aware (SV-EXH-PROOF.2.3.1, PGEN-SV-EXH-PROOF-0008): a run of
 # allowed chars, but a `/* ... */` block comment is matched ATOMICALLY
@@ -452,9 +465,14 @@ macro_default_run_multiline := /(?:\/\*([^*]|\*+[^*\/])*\*+\/|"(?:[^"\\\r\n]|\\.
 macro_default_run_line := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|"(?:[^"\\\r\n]|\\.)*"|[^`(),?:\[\]{}\\\r\n"\/])+/
 [>! /\S/]
 macro_default_escaped := /\\[^ \t\r\n]*/
-# The `.` is here for generation only: a run takes every `.` before this rule is tried, so the parser reads `"` and `/` here.
+# The `.` is here for generation only: a run takes every `.` before this rule is tried, so the parser reads `/` here.
+# SV-CORPUS-GRAD.13c.2v.46 (release 1.0.19; ledger SVPP-0036) — through 1.0.18 this rule also read a `"` that no string had
+# taken, and a `/` whatever followed it. So `define T(a = ") a had one formal whose default was the quote, and `define
+# T(a = /*) a and `define T(a = //) a closed their lists inside a comment. §22.5.1 names double quotes among the matched
+# pairs, and a comment is a comment: the service's scanner keeps such a list open, and so does this rule now. A slash is a
+# character when no `/` or `*` follows it, as `macro_argument_slash` reads it in an actual.
 @sample: "."
-macro_default_opener_char := /["\/.]/
+macro_default_opener_char := /[\/.]/ !comment_opener_tail
 space_or_tab_opt := space_or_tab*
 
 macro_body := macro_body_fragment+
@@ -891,9 +909,16 @@ p_macro_usage := !p_directive_word p_bt_identifier p_macro_usage_arguments?
 # 1ps) read as the usage `T followed by two lines of text. Under 1800-2023 the directive is one line (§22.2), so a list that
 # does not close there is no list: the usage ends at its name, the text follows, and the definition decides. `include and `line
 # own their line in every edition (§22.4, §22.12) and keep `macro_usage_arguments`.
-@branch_policy: ordered
+# SV-CORPUS-GRAD.13c.2v.45 (release 1.0.19; ledger SVPP-0035) — each edition has ONE form. Through 1.0.18 the rule was an ordered
+# choice whose second alternative, the one-line form, had no profile: under verilog_2005 and sv_2017 it was tried whenever
+# the form that may cross lines failed, and read `timescale `T([) followed by a line holding ] as the list `([)`, where those
+# editions pair the brackets across the lines and close no list. The one-line form is `macro_usage_arguments_line`, live
+# under the 1800-2023 profiles only.
 p_macro_usage_arguments := macro_usage_arguments_lines
-                         | macro_usage_arguments
+                         | macro_usage_arguments_line
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+macro_usage_arguments_line := macro_usage_arguments
+                           -> $text
 @profiles: ["verilog_2005", "sv_2017"]
 macro_usage_arguments_lines := lparen macro_argument_line_atom* rparen
                             -> $text
@@ -902,6 +927,7 @@ macro_argument_line_atom := macro_argument_text
                           | macro_argument_group_lines
                           | macro_argument_square_lines
                           | macro_argument_curly_lines
+                          | macro_argument_string_lines
                           | macro_argument_lexeme
                           | macro_argument_line_comment
                           | macro_argument_line_break
@@ -913,13 +939,22 @@ macro_argument_square_lines := /\[/ macro_argument_in_square_lines* /\]/
 @profiles: ["verilog_2005", "sv_2017"]
 macro_argument_curly_lines := /\{/ macro_argument_in_curly_lines* /\}/
 @profiles: ["verilog_2005", "sv_2017"]
-macro_argument_in_square_lines := macro_argument_text | macro_argument_square_lines | macro_argument_curly_lines
+macro_argument_in_square_lines := macro_argument_text | macro_argument_group_lines | macro_argument_square_lines | macro_argument_curly_lines
+                                | macro_argument_string_lines
                                 | macro_argument_lexeme | macro_argument_line_comment | macro_argument_line_break
                                 | macro_argument_square_char
 @profiles: ["verilog_2005", "sv_2017"]
-macro_argument_in_curly_lines := macro_argument_text | macro_argument_square_lines | macro_argument_curly_lines
+macro_argument_in_curly_lines := macro_argument_text | macro_argument_group_lines | macro_argument_square_lines | macro_argument_curly_lines
+                               | macro_argument_string_lines
                                | macro_argument_lexeme | macro_argument_line_comment | macro_argument_line_break
                                | macro_argument_curly_char
+# SV-CORPUS-GRAD.13c.2v.47 (release 1.0.19; ledger SVPP-0037) — 1800-2017 §5.9: "A string literal shall be contained in a single
+# line unless the newline character is immediately preceded by a \ (backslash)". Where a list may cross lines, so may a string
+# inside it, after a backslash. `macro_argument_string` stops at every line end, so through 1.0.18 such a list did not close,
+# where the service's scanner closed it. A string that meets a line end with no backslash before it is no string here, and the
+# list stays open; the scanner still closes that one (`.13c.2v.48`, open).
+@profiles: ["verilog_2005", "sv_2017"]
+macro_argument_string_lines := /"(?:[^"\\\r\n]|\\(?:\r?\n|[^\r\n]))*"/
 @profiles: ["verilog_2005", "sv_2017"]
 macro_argument_line_break := /\r?\n/
 [>! /\S/, / /, /\t/]
