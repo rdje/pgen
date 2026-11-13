@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-13 - PGEN-OPS-MEMSAFE-0037 (leaf OPS-MEMSAFE.5 and .11's third item — the sweep scheduled as the release chain's last step: 3,172 MB, and a measurement that corrects the cleanup record; documents only)
+
+- **Why**: the main debug build cache (then 94 GB) had been kept at five cleanup passes in a row, each time because a release build was next. I had scheduled its sweep as the last step of release `1.0.19`'s chain.
+- **Done**: after the release's commit, the one-day sweep freed 3,172 MB. The measured parser binaries are the same bytes afterwards.
+- **What it measured**: the cache is not a backlog. Only 3 GiB of its 103 GB is older than a day, and almost none of its incremental data was older than two days. It is what the last two chains wrote, launched thirteen and a half hours apart.
+- **So the five deferrals had cost nothing, and I had never measured that.** The record now says what the cache is.
+- **Decided**: each pass runs the one-day sweep after the day's chain. Emptying the debug cache (about 100 GB back, one slow build) is for when the disk needs room; it is 40 % used with 2.3 TB free.
+- **Status**: documents only. Statuses unchanged.
+
 ## 2026-11-13 - PGEN-SV-CORPUS-GRAD-0512 (leaves SV-CORPUS-GRAD.13c.2v.45, .13c.2v.46 and .13c.2v.47 DONE — preprocessor parser release 1.0.19, AST-dump schema 10: a macro's argument list closes where the preprocessing service closes it; ledger SVPP-0035, SVPP-0036 and SVPP-0037 released; SVPP-0038 opened as .13c.2v.48, so the family's label stays Mostly Done)
 
 - **What the release fixes**: the standard says where a macro's argument list ends, and PGEN reads that sentence in two places, the preprocessor parser and the preprocessing service. They disagreed on a bracket, brace or quote that nothing closes. The service keeps the list open and refuses the text. The parser closed the list at the next `)`. So `` `define T(a = [) a `` came out of the parser as a valid macro, on a text the service refuses.

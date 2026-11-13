@@ -1,5 +1,12 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-13 — `OPS-MEMSAFE.5` pass (`PGEN-OPS-MEMSAFE-0037`): I scheduled a sweep for a backlog I had not measured
+
+- **Five passes said "kept, a build is next", and the sixth said "scheduled".** None asked how old the cache was. The dry run answered in a minute: 3 GiB of 103 GB older than a day.
+- **A deferral repeated is a claim about the thing deferred.** "It will be swept after the build" assumed there was something to sweep. One reading of its age, at the first deferral, would have ended the item.
+- **My first census of the cache summed file sizes and read 340 GB for a directory `du` puts at 65 GB.** The object files are hard links into the incremental cache. A size summed over directory entries counts a file once per name; `du` is the reading.
+- **A doctrines run after a chain moves one measured binary.** It re-uplifts the debug `ast_pipeline`; `verify` printed a note and `restore` put the measured bytes back. The order after a release is doctrines, commit, restore, verify.
+
 ## 2026-11-13 — svpp release `1.0.19` (`PGEN-SV-CORPUS-GRAD-0512`): the test built for two defects found three more, and one was on the other side
 
 - **I widened the alphabet because the leaf said "not known", and that is where the rest was.** The pairs alphabet proved the candidate. A quote, a slash and a star found 528 defaults; a newline found 59 lists. None of these was a text anyone had written down. An enumeration is only as wide as its alphabet, and the alphabet is read off both readers' sources, not off the defect.
