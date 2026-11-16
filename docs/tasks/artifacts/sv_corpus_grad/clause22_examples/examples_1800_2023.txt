@@ -342,6 +342,14 @@ endmodule
 @@ file_and_line | 902-903 | legal | stated
 $display("Internal error: null handle at %s, line %d.",
 `__FILE__, `__LINE__);
+@@ module_with_no_begin_keywords | 973-976 | expands+passes | adapted
+# The standard writes a line `...` in the module; it is left out here.
+module m1;
+// module definition with no `begin_keywords directive
+endmodule
+@@=
+module m1;
+endmodule
 @@ begin_keywords_1364_2001_logic_is_an_identifier | 982-989 | legal+passes | adapted
 # The standard writes `module m2 (...);` and a line `...`; both ellipses are left out here.
 `begin_keywords "1364-2001"

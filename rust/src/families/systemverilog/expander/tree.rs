@@ -1480,6 +1480,53 @@ mod tests {
     }
 
     #[test]
+    fn a_character_outside_ascii_ends_no_process_under_either_reader() {
+        // `.13c.2v.51` (release 1.0.21; ledger SVPP-0042). Two functions of the service walked their text one byte
+        // at a time and sliced `text[i..]` at each byte: at the second byte of a character of more than one byte
+        // that is no character boundary, and the slice panics. Through 1.0.20, `module m; wire é; endmodule`
+        // ended the process under both readers (`refuse_unresolved_backticks`), and so did a `` `define `` whose
+        // macro text holds such a character (`macro_text_leaves_string_open`). Found by the en dash 1800-2023
+        // prints in its `` `""" `` example. The character is no part of an identifier, and saying so is the
+        // parser's: the preprocessor passes the text on.
+        for profile in ["verilog_2005", "sv_2017", "sv_2023", "sv_2023_tolerant"] {
+            for (text, holds) in [
+                ("module m; wire \u{e9}; endmodule\n", "wire \u{e9};"),
+                ("`define A 1\nmodule m; wire w = `A; wire \u{e9}; endmodule\n", "wire w = 1; wire \u{e9};"),
+                ("`define F(x) x\nmodule m; wire w = `F(\u{e9}); endmodule\n", "wire w = \u{e9};"),
+                ("`define M \u{e9}\nmodule m; wire `M; endmodule\n", "wire \u{e9};"),
+                ("`define M(x) x \u{2013}\nmodule m; wire `M(a); endmodule\n", "wire a \u{2013};"),
+                // three bytes, and four
+                ("module m; wire \u{2013}\u{1f600}; endmodule // \u{2013}\n", "wire \u{2013}\u{1f600};"),
+            ] {
+                let (stage, tree) = both(text, profile);
+                assert_eq!(stage, tree, "{text:?} under {profile}");
+                assert!(tree["text"].as_str().unwrap().contains(holds), "{text:?} under {profile}: {}", tree["text"]);
+            }
+        }
+        // `` `undef `` takes a text_macro_identifier (Syntax 22-4), and a language element may follow it on its
+        // line (§22.2). Through 1.0.20 the stage read an argument that is no identifier as nothing, and dropped
+        // the text after the name.
+        for profile in ["verilog_2005", "sv_2017", "sv_2023"] {
+            for text in ["`define A 1\n`undef \u{e9}\nmodule m; endmodule\n", "`define A 1\n`undef 9\nmodule m; endmodule\n"] {
+                for engine in [Engine::Stage, Engine::Tree] {
+                    let refused = preprocess_str("t.sv", text, &ctx(engine, profile)).expect_err("an `undef whose argument is no identifier");
+                    assert!(refused.message.contains("`undef"), "{text:?} under {profile}, {engine:?}: {}", refused.message);
+                }
+            }
+            let (stage, tree) = both("`define A 1\n`undef A wire w;\nmodule m; endmodule\n", profile);
+            assert_eq!(stage["text"], tree["text"], "{profile}: the text after `undef's name");
+            assert!(tree["text"].as_str().unwrap().contains("wire w;"), "{profile}: {}", tree["text"]);
+        }
+        // a macro string is 1800's (1364-2005 has no `` `" ``)
+        for profile in ["sv_2017", "sv_2023"] {
+            let text = "`define MSG(x) `\"caf\u{e9} x`\"\nmodule m; initial $display(`MSG(1)); endmodule\n";
+            let (stage, tree) = both(text, profile);
+            assert_eq!(stage, tree, "{profile}");
+            assert!(tree["text"].as_str().unwrap().contains("$display(\"caf\u{e9} 1\")"), "{profile}: {}", tree["text"]);
+        }
+    }
+
+    #[test]
     fn plain_lines_and_blank_lines_match_the_stage_in_all_five_outputs() {
         let text = "module m;\n  logic a;\n\n  logic b;\nendmodule\n";
         let (stage, tree) = both(text, "sv_2017");

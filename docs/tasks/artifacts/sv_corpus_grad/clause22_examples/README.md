@@ -1,6 +1,7 @@
 # The examples the standards print under their compiler-directive clause (`SV-CORPUS-GRAD.13c.2v.50`, owed item 5)
 
-Started 2026-11-13, first read 2026-11-16 on svpp release `1.0.20`.
+Started 2026-11-13, first read 2026-11-16 on svpp release `1.0.20`. Whole since `PGEN-SV-CORPUS-GRAD-0515` (2026-11-16):
+every example of the three clauses is a block.
 
 ## Why
 
@@ -13,11 +14,12 @@ quoted in a leaf. This directory makes the examples a population that is run.
 
 | file | what it holds |
 |---|---|
-| `examples_1800_2023.txt` | 44 blocks: every example of IEEE 1800-2023 clause 22 up to §22.14.1, with what the standard says of each. Its header explains the cells. 40 are the standard's text; 4 are marked `adapted` (an ellipsis left out, a usage that names the wrong macro, an all-ASCII twin of one) |
-| `examples_1800_2017.txt` | the 30 of those that IEEE 1800-2017 prints line for line, with that file's line numbers. Derived |
-| `examples_1364_2005.txt` | the 6 that IEEE 1364-2005 clause 19 prints line for line. Derived |
+| `examples_1800_2023.txt` | 45 blocks: every example of IEEE 1800-2023 clause 22 up to §22.14.1, with what the standard says of each. Its header explains the cells. 38 are the standard's text; 7 are marked `adapted` (an ellipsis left out, a usage that names the wrong macro, an all-ASCII twin of one) |
+| `examples_1800_2017.txt` | 40 blocks: the 30 that IEEE 1800-2017 prints line for line with 1800-2023 (derived, with that file's line numbers), and from `macro3_one_actual` on the 10 it prints in a form of its own |
+| `examples_1364_2005.txt` | 14 blocks: the 6 that IEEE 1364-2005 clause 19 prints line for line with 1800-2023 (derived), and from `include_forms` on the 8 it prints in a form of its own |
 | `run.py` | reads an examples file with the preprocessor grammar's own parser and through the pipeline under each reader of the service; one `CLAUSE22:` line per example and reader, and a total |
-| `readings_1_0_20_sv_2023.txt`, `readings_1_0_20_sv_2017.txt`, `readings_1_0_20_verilog_2005.txt` | `run.py`'s output on release `1.0.20`'s probe (`f6ac2abe97db`) |
+| `readings_1_0_20_sv_2023.txt`, `readings_1_0_20_sv_2017.txt`, `readings_1_0_20_verilog_2005.txt` | `run.py`'s output on release `1.0.20`'s probe (`f6ac2abe97db`), over the bank as it was then (44, 30 and 6 blocks) |
+| `readings_service_1_1_2_sv_2023.txt`, `readings_service_1_1_2_sv_2017.txt`, `readings_service_1_1_2_verilog_2005.txt` | the same on preprocessing service `1.1.2`'s probe (`e036275d0fe2`), over the whole bank |
 
 ```bash
 D=docs/tasks/artifacts/sv_corpus_grad/clause22_examples
@@ -48,10 +50,37 @@ The four examples that do not read as 1800-2023 says:
 | `macro_triple_quote_ascii` (the same with a hyphen) | both readers lose the line ends inside the `` `""" `` and keep the trailing `// end of macro` comment inside the expansion | `SV-CORPUS-GRAD.13c.2v.50`, ledger `SVPP-0041` |
 | `ifdef_example_4_expressions` (§22.6 Example 4), under the stage reader | the stage reads `` `ifdef (a && b) `` as one undefined symbol, warns and skips the group; the tree reader evaluates it | `SVPP-EXPANSION.5`(y), open; adjudicated for the tree in `SVPP-EXPANSION.9.3`(b) |
 
-## Not done
+## What preprocessing service `1.1.2` reads, over the whole bank
 
-- 14 of the 44 examples are in 1800-2017 in another form (another macro name, a shorter comment example, no escaped macro
-  name) or are new in 1800-2023. The 2017 forms are not transcribed.
-- 1364-2005 clause 19 has its own examples beyond the 6 shared ones. Not transcribed.
-- §22.14.2 onward (the keyword tables) has no example text. The examples of §22.14.1 are in, three of them adapted.
-- `oracle=implied` marks 7 examples whose result the standard gives as a rule and not as text; the result written is mine.
+| edition | examples | readings | as the standard says | not |
+|---|---|---|---|---|
+| 1800-2023, `sv_2023` | 45 | 90 | 83 | 7, in the same 4 examples |
+| 1800-2017, `sv_2017` | 40 | 80 | 80 | 0 |
+| 1364-2005, `verilog_2005` | 14 | 28 | 28 | 0 |
+
+The example with the en dash no longer ends the process (`SVPP-0042`, closed). It reads as its ASCII twin does, and both
+still differ from the standard (`SVPP-0041`).
+
+## What the bank holds, and what it leaves out
+
+- Of the 14 examples of 1800-2023 that 1800-2017 does not print line for line, 9 stand in 1800-2017 in a form of its own
+  (`MACRO3` where 1800-2023 writes an escaped name, `_master`, a space before a semicolon, its four `` `begin_keywords ``
+  examples) and are transcribed; 5 are new in 1800-2023 (the comment examples, the two triple-quoted ones with the ASCII
+  twin, Example 4 of §22.6).
+- 1364-2005's own 7 are transcribed. That standard prints two things wrong, and the blocks say so: the result of its
+  `max` example closes a parenthesis too early, and its Example 3 writes two string literals with no comma between them.
+- The module with no directive (§22.14.1, whose comment names a directive) is a block in all three files.
+- §22.14.2 onward (the keyword tables) has no example text. The examples of §22.14.1 are in, four of them adapted.
+- `oracle=implied` marks 6 examples of the 1800-2023 file whose result the standard gives as a rule and not as text; the result
+  written is mine.
+- No example line is left out. Every line of the three clause files that begins with a grave accent, and every line that
+  looks like code, was looked up in the bank. What stands in no block: the directive lists, the syntax boxes' templates,
+  prose, the results the standards print, the lines marked `adapted`, and 1364-2005's misprinted result.
+
+## Corrected on 2026-11-16
+
+The first version of this page (`PGEN-SV-CORPUS-GRAD-0514`) said 4 blocks of the 1800-2023 file were `adapted`, 7 were
+`implied` and three examples of §22.14.1 were adapted. The file held 6, 6 and four. The line cells of six derived blocks
+named a wrong first line (`33-379` for an example that stands at `371-379`): the derivation took the first place each
+line stands in the standard's file. The numbers above are counted from the files, and each cell is the smallest window
+that holds the block's lines in order.

@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-99a912c5.js";
+            window.path_to_searchindex_js = "searchindex-97400616.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -182,7 +182,10 @@
                     <main>
                         <h1 id="preprocessing-as-a-service--the-expander-over-the-svpp-ast"><a class="header" href="#preprocessing-as-a-service--the-expander-over-the-svpp-ast">Preprocessing as a Service — the Expander over the svpp AST</a></h1>
 <blockquote>
-<p><strong>Status (2026-11-13): contract <code>1.1</code>, service release <code>1.1.1</code>.</strong> <code>1.1.1</code> (<code>SV-CORPUS-GRAD.13c.2v.48</code>) is a correction
+<p><strong>Status (2026-11-16): contract <code>1.1</code>, service release <code>1.1.2</code>.</strong> <code>1.1.2</code> (<code>SV-CORPUS-GRAD.13c.2v.51</code>) closes a crash: a
+character outside ASCII that stands outside a comment and a string, such as the <code>é</code> of <code>module m; wire é; endmodule</code>,
+ended the process under both readers. The service now returns on every text, and a test holds that. Release <code>1.1.1</code>
+(2026-11-13, <code>SV-CORPUS-GRAD.13c.2v.48</code>) was a correction
 of the older reader: a string that crosses a line end with no backslash before it no longer closes a macro’s argument
 list, and under 1800-2023 three quotation marks open a triple-quoted string. The default reader already refused such a
 text, and no corpus reading moves. <strong>Open, found the same day:</strong> outside an argument list the service still reads a
@@ -212,6 +215,19 @@ which of its statements is <strong>live today</strong> and which is <strong>cont
 without a step.</p>
 <p><strong>Measured so far, newest first</strong> (each line is one commit; its leaf in <code>docs/tasks/SVPP-EXPANSION.md</code> holds every number):</p>
 <ul>
+<li>2026-11-16, <code>PGEN-SV-CORPUS-GRAD-0515</code>, service <code>1.1.2</code>: the service returns on every text. Two of its scanners stepped
+through a text one byte at a time and cut it at every byte; a character of more than one byte made that cut a panic.
+Found by running the standard’s own examples: 1800-2023 prints an en dash in a macro’s text. Before the fix, of 29,524
+short texts with such a character 7,200 ended the stage reader and 6,618 the tree reader (<code>sv_2017</code>). After it, none
+of 190,256 does, as source text, macro text, an actual, a default, a macro string, a condition and each directive’s
+argument. No file of the corpus reached the panic (165 of 16,336 hold such a character, in comments and strings). In
+the same commit the stage reader refuses an <code>`undef</code> whose argument is no identifier and keeps the text after an
+<code>`undef</code>’s name on its line, as the tree reader does (7 of the corpus’s 547 <code>`undef</code> lines hold such text).
+Found while this release’s chain ran, and open (leaf <code>SV-CORPUS-GRAD.13c.2v.52</code>, release <code>1.0.21</code>): a <code>//</code> comment after a
+<a href="glossary.html#macro-string">macro string</a> that spans two lines of a macro’s text stays in the text (<code>SVPP-0043</code>); the
+parser’s tree and the service read <code>//</code> inside a macro string two ways (<code>SVPP-0044</code>). And (leaf <code>.13c.2v.53</code>, <code>SVPP-0045</code>)
+after a usage that runs over several lines, the wrong text is asked whether a block comment is open: the stage reader
+reads the following lines as comment text, and both readers can expand a usage written inside a comment.</li>
 <li>2026-11-13, <code>PGEN-SV-CORPUS-GRAD-0513</code>, service <code>1.1.1</code>: the scanner that finds the end of a macro’s argument list reads a
 quotation mark by the edition. A string that meets a line end with no backslash before it closes no list, and the
 older reader refuses the usage with that cause (<code>the string literal … is not closed on its line</code>, §5.9) where it

@@ -1,6 +1,9 @@
 # Preprocessing as a Service — the Expander over the svpp AST
 
-> **Status (2026-11-13): contract `1.1`, service release `1.1.1`.** `1.1.1` (`SV-CORPUS-GRAD.13c.2v.48`) is a correction
+> **Status (2026-11-16): contract `1.1`, service release `1.1.2`.** `1.1.2` (`SV-CORPUS-GRAD.13c.2v.51`) closes a crash: a
+> character outside ASCII that stands outside a comment and a string, such as the `é` of `module m; wire é; endmodule`,
+> ended the process under both readers. The service now returns on every text, and a test holds that. Release `1.1.1`
+> (2026-11-13, `SV-CORPUS-GRAD.13c.2v.48`) was a correction
 > of the older reader: a string that crosses a line end with no backslash before it no longer closes a macro's argument
 > list, and under 1800-2023 three quotation marks open a triple-quoted string. The default reader already refused such a
 > text, and no corpus reading moves. **Open, found the same day:** outside an argument list the service still reads a
@@ -31,6 +34,19 @@
 > without a step.
 >
 > **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-11-16, `PGEN-SV-CORPUS-GRAD-0515`, service `1.1.2`: the service returns on every text. Two of its scanners stepped
+>   through a text one byte at a time and cut it at every byte; a character of more than one byte made that cut a panic.
+>   Found by running the standard's own examples: 1800-2023 prints an en dash in a macro's text. Before the fix, of 29,524
+>   short texts with such a character 7,200 ended the stage reader and 6,618 the tree reader (`sv_2017`). After it, none
+>   of 190,256 does, as source text, macro text, an actual, a default, a macro string, a condition and each directive's
+>   argument. No file of the corpus reached the panic (165 of 16,336 hold such a character, in comments and strings). In
+>   the same commit the stage reader refuses an `` `undef `` whose argument is no identifier and keeps the text after an
+>   `` `undef ``'s name on its line, as the tree reader does (7 of the corpus's 547 `` `undef `` lines hold such text).
+>   Found while this release's chain ran, and open (leaf `SV-CORPUS-GRAD.13c.2v.52`, release `1.0.21`): a `//` comment after a
+>   [macro string](glossary.md#macro-string) that spans two lines of a macro's text stays in the text (`SVPP-0043`); the
+>   parser's tree and the service read `//` inside a macro string two ways (`SVPP-0044`). And (leaf `.13c.2v.53`, `SVPP-0045`)
+>   after a usage that runs over several lines, the wrong text is asked whether a block comment is open: the stage reader
+>   reads the following lines as comment text, and both readers can expand a usage written inside a comment.
 > - 2026-11-13, `PGEN-SV-CORPUS-GRAD-0513`, service `1.1.1`: the scanner that finds the end of a macro's argument list reads a
 >   quotation mark by the edition. A string that meets a line end with no backslash before it closes no list, and the
 >   older reader refuses the usage with that cause (`the string literal … is not closed on its line`, §5.9) where it

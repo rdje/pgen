@@ -48,7 +48,14 @@ use std::sync::Arc;
 /// line end closes no list (through `1.1.0` its quote state ran on to the next quote, whatever lay
 /// between), and under 1800-2023 three quotation marks open a triple-quoted string. A text whose
 /// list closed only that way is refused where it expanded; the outputs' shape is unchanged.
-pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.1";
+/// `1.1.2` (`SV-CORPUS-GRAD.13c.2v.51`, ledger `SVPP-0042`): the service returns on every text. Through
+/// `1.1.1` two scanners sliced their text at every byte, and a character of more than one byte outside
+/// a comment and a string (`module m; wire é; endmodule`, `` `define M é ``) ended the process with a
+/// panic under both readers. Such a text is now passed on or refused like any other. In the stage
+/// reader, an `` `undef `` whose argument is no identifier is refused (it was read as nothing) and
+/// the text after an `` `undef ``'s name on its line is kept (it was dropped); the tree reader
+/// already read both so. The outputs' shape is unchanged.
+pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.2";
 
 /// The preprocessed-output schema (the contract's second stability axis): the shape of the five
 /// outputs. `1` is the serde form of [`PreprocessedOutput`] / `StageOutput` as it has been since
@@ -494,7 +501,7 @@ mod tests {
 
     #[test]
     fn the_stability_axes_are_the_contracts() {
-        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.1");
+        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.2");
         assert_eq!(PREPROCESSED_OUTPUT_SCHEMA_VERSION, 1);
         assert_eq!(PREPROCESSING.service_version, PREPROCESSING_SERVICE_VERSION);
         // every kind has a code, and no two kinds share one

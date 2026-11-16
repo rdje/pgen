@@ -40,7 +40,7 @@
 //!   clocked run leaves it off.
 
 use super::super::keyword_versions::version_for_profile;
-use super::super::preprocessing_service::{Engine, PreprocessContext, preprocess};
+use super::super::preprocessing_service::{Engine, MemoryFileProvider, PreprocessContext, preprocess, preprocess_str};
 use super::super::standard_citations::Standard;
 use super::super::preprocessor::{
     macro_text_for_edition, normalize_macro_body_for_directives, parse_define_directive,
@@ -1143,6 +1143,160 @@ fn the_single_readings_copies_answer_as_the_grammar_does() {
         }
     }
     assert!(failures.is_empty(), "the copy and the grammar disagree:\n{}", failures.join("\n"));
+}
+
+/// The texts of [`the_service_returns_on_every_short_text`]: `filler` as source text, as an
+/// object-like macro's text, as a function-like macro's text with its usage, and as an actual.
+fn service_texts(filler: &str) -> [(&'static str, String); 4] {
+    [
+        ("source text", format!("x {filler} y\n")),
+        ("object-like macro text", format!("`define M {filler}\nz `M z\n")),
+        ("function-like macro text", format!("`define F(p) p {filler}\nz `F(1) z\n")),
+        ("actual", format!("`define G(p) <p>\nz `G({filler}) z\n")),
+    ]
+}
+
+/// More places a text can stand, read at a shorter length: a formal's default, a macro string, a
+/// conditional's condition, and the argument of each directive that takes one.
+fn directive_texts(filler: &str) -> [(&'static str, String); 11] {
+    [
+        ("default", format!("`define D(p = {filler}) p\nz `D() z\n")),
+        ("macro string", format!("`define S(p) `\"{filler} p`\"\nz `S(1) z\n")),
+        ("token paste", format!("`define P(p) p``{filler}\nz `P(1) z\n")),
+        ("ifdef", format!("`ifdef {filler}\nx\n`else\ny\n`endif\n")),
+        ("include", format!("`include {filler}\n")),
+        ("undef", format!("`undef {filler}\n")),
+        ("timescale", format!("`timescale {filler}\n")),
+        ("line", format!("`line {filler}\n")),
+        ("pragma", format!("`pragma {filler}\n")),
+        ("begin_keywords", format!("`begin_keywords {filler}\n")),
+        ("ignored group", format!("`ifdef NOT_DEFINED\n{filler}\n`endif\n")),
+    ]
+}
+
+/// One text through one reader: `Err` with the panic's message if the call did not return.
+fn service_returns(text: &str, engine: Engine, profile: &str) -> Result<(), String> {
+    let ctx = PreprocessContext { profile: Some(profile.to_string()), engine, ..PreprocessContext::default() }
+        .with_file_provider(std::sync::Arc::new(MemoryFileProvider::new()));
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _ = preprocess_str("t.sv", text, &ctx);
+    }))
+    .map_err(|panic| {
+        panic.downcast_ref::<String>().cloned().or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default()
+    })
+}
+
+/// `SV-CORPUS-GRAD.13c.2v.51` (release 1.0.21; ledger `SVPP-0042`) — the service returns. Every
+/// string of up to four symbols over a character of two bytes, a quotation mark, a backtick, a
+/// slash, a star, a backslash, a line end, a letter and a parenthesis is placed as source text, as
+/// macro text and as an actual, and read by the service under each of its readers and two editions.
+/// The property is that the call comes back, accepted or refused: no text ends the process. Through
+/// release 1.0.20 two scanners sliced their text at every byte, and `x é y` panicked. No
+/// enumeration of the family had given the whole service a character of more than one byte; from
+/// here on one does. A second run places every string of up to three symbols as a formal's default,
+/// inside a macro string, after a paste, as a condition, as the argument of each directive that
+/// takes one, and in an ignored group, under four profiles. It prints one `SVPP-SERVICE-RETURNS:`
+/// line per run, reader and profile.
+#[test]
+fn the_service_returns_on_every_short_text() {
+    const ALPHABET: [&str; 9] = ["\u{e9}", "\"", "`", "/", "*", "\\", "\n", "a", "("];
+    let fillers = strings_over(&ALPHABET, 4);
+    let mut failed = Vec::new();
+    for profile in ["sv_2017", "sv_2023"] {
+        for engine in [Engine::Stage, Engine::Tree] {
+            let (mut texts, mut panics, mut first) = (0usize, 0usize, Vec::new());
+            for filler in &fillers {
+                for (form, text) in service_texts(filler) {
+                    texts += 1;
+                    if let Err(message) = service_returns(&text, engine, profile) {
+                        panics += 1;
+                        if first.len() < 4 {
+                            first.push(format!("{form} {text:?}: {}", message.chars().take(110).collect::<String>()));
+                        }
+                    }
+                }
+            }
+            println!("SVPP-SERVICE-RETURNS: profile={profile} reader={engine:?} strings_up_to=4 texts={texts} panics={panics}");
+            for line in &first {
+                println!("   {line}");
+            }
+            if panics != 0 {
+                failed.push(format!("{profile} {engine:?}: {panics} of {texts} texts panic, first {first:?}"));
+            }
+        }
+    }
+    // the directives' arguments, a default, a macro string, a paste and an ignored group, up to three symbols
+    let fillers = strings_over(&ALPHABET, 3);
+    for profile in ["verilog_2005", "sv_2017", "sv_2023", "sv_2023_tolerant"] {
+        for engine in [Engine::Stage, Engine::Tree] {
+            let (mut texts, mut panics, mut first) = (0usize, 0usize, Vec::new());
+            for filler in &fillers {
+                for (form, text) in directive_texts(filler) {
+                    texts += 1;
+                    if let Err(message) = service_returns(&text, engine, profile) {
+                        panics += 1;
+                        if first.len() < 4 {
+                            first.push(format!("{form} {text:?}: {}", message.chars().take(110).collect::<String>()));
+                        }
+                    }
+                }
+            }
+            println!("SVPP-SERVICE-RETURNS: directives profile={profile} reader={engine:?} strings_up_to=3 texts={texts} panics={panics}");
+            for line in &first {
+                println!("   {line}");
+            }
+            if panics != 0 {
+                failed.push(format!("directives {profile} {engine:?}: {panics} of {texts} texts panic, first {first:?}"));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "the service does not return: {failed:#?}");
+}
+
+/// [`the_service_returns_on_every_short_text`] as an instrument, for an alphabet and a length the
+/// standing test does not hold: `PGEN_SVPP_RETURNS_ALPHABET` (the symbols separated by spaces; `\n`
+/// for a line end, `SP` for a space), `PGEN_SVPP_RETURNS_LEN` (default 3), `PGEN_SVPP_RETURNS_PROFILE`
+/// (default `sv_2023`). Both readers, every form of the standing test's two runs. One
+/// `SVPP-SERVICE-RETURNS:` line per reader, then one `SVPP-SERVICE-PANIC-SITE:` line per source
+/// line a panic was raised at.
+#[test]
+#[ignore = "an instrument: PGEN_SVPP_RETURNS_ALPHABET / _LEN / _PROFILE, run by hand"]
+fn service_returns_census() {
+    let written = env::var("PGEN_SVPP_RETURNS_ALPHABET").expect("PGEN_SVPP_RETURNS_ALPHABET=<symbols separated by spaces>");
+    let symbols: Vec<String> = written.split(' ').filter(|s| !s.is_empty()).map(|s| s.replace("\\n", "\n").replace("SP", " ")).collect();
+    let alphabet: Vec<&str> = symbols.iter().map(String::as_str).collect();
+    let max_len: usize = env::var("PGEN_SVPP_RETURNS_LEN").ok().and_then(|n| n.parse().ok()).unwrap_or(3);
+    let profile = env::var("PGEN_SVPP_RETURNS_PROFILE").unwrap_or_else(|_| "sv_2023".to_string());
+    let fillers = strings_over(&alphabet, max_len);
+    // where each panic was raised: the hook is the process's, so this instrument runs alone (`--test-threads 1`)
+    static SITES: std::sync::Mutex<BTreeMap<String, usize>> = std::sync::Mutex::new(BTreeMap::new());
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|info| {
+        let site = info.location().map(|at| format!("{}:{}", at.file().rsplit("/rust/").next().unwrap_or(at.file()), at.line())).unwrap_or_default();
+        *SITES.lock().unwrap().entry(site).or_default() += 1;
+    }));
+    for engine in [Engine::Stage, Engine::Tree] {
+        let (mut texts, mut panics, mut first) = (0usize, 0usize, Vec::new());
+        for filler in &fillers {
+            for (form, text) in service_texts(filler).into_iter().chain(directive_texts(filler)) {
+                texts += 1;
+                if let Err(message) = service_returns(&text, engine, &profile) {
+                    panics += 1;
+                    if first.len() < 12 {
+                        first.push(format!("{form} {text:?}: {}", message.chars().take(140).collect::<String>()));
+                    }
+                }
+            }
+        }
+        println!("SVPP-SERVICE-RETURNS: profile={profile} reader={engine:?} strings_up_to={max_len} texts={texts} panics={panics}");
+        for line in &first {
+            println!("   {line}");
+        }
+    }
+    std::panic::set_hook(previous);
+    for (site, count) in SITES.lock().unwrap().iter() {
+        println!("SVPP-SERVICE-PANIC-SITE: {site} panics={count}");
+    }
 }
 
 /// The copies' census of [`the_single_readings_copies_answer_as_the_grammar_does`] over a file

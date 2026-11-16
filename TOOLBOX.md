@@ -869,6 +869,14 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
     `same`, `same_refusal`, `differs:refusal` (both refuse, with different words), `differs:<outputs>`,
     `stage_refused`, `tree_refused`. A `stage_refused` or `tree_refused` row is a text one reader accepts and the other
     refuses. `PGEN_SVPP_REPLAY_PIECES=speculated` runs the tree's conditional reader in its other form.
+  - **The service returns.** The standing test `the_service_returns_on_every_short_text` gives the service every string of
+    up to four symbols over a character of two bytes, a quotation mark, a backtick, a slash, a star, a backslash, a line
+    end, a letter and a parenthesis, as source text, as macro text and as an actual; and every string of up to three as a
+    default, inside a macro string, after a paste, as a condition, as each directive's argument and in an ignored group.
+    Both readers. The property is that the call comes back, accepted or refused. It prints `SVPP-SERVICE-RETURNS: …
+    texts=N panics=…` per run and fails on a panic. The instrument `service_returns_census` (`--ignored --test-threads 1`,
+    `PGEN_SVPP_RETURNS_ALPHABET` with the symbols separated by spaces, `_LEN`, `_PROFILE`) reads another alphabet and
+    prints `SVPP-SERVICE-PANIC-SITE: <file>:<line> panics=…` for every source line a panic was raised at.
 - **WHEN:** the census before any edit to `conditions.rs`'s reader or to the grammar's `inline_trivia`, `newline`,
   `conditional_tail` or a conditional keyword's token. The side-by-side reading after any edit to a rule or a scanner
   that decides where a list, a string or a directive ends: write the texts the edit is about, with their macros
@@ -886,7 +894,12 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
   over 33,357 written and enumerated texts (a keyword followed by a character outside ASCII), `forms_differ=1474`, all
   of them `only_the_prediction_gave_up`; 0 on the 1,504 fixture texts and on a 12,308-file corpus sample. On
   `1.0.20`'s: every difference 0, 24 s in a debug build. The clock of the reader's two forms, and why the prediction
-  stays: `docs/tasks/artifacts/svpp_expansion/once_reader_pieces/README.md`.
+  stays: `docs/tasks/artifacts/svpp_expansion/once_reader_pieces/README.md`. The returns test (measured 2026-11-16): on
+  service `1.1.1`'s scanners 7,200 of 29,524 texts panic under the stage reader and `sv_2017`; on `1.1.2`'s, 0 of 190,256
+  in twelve runs, 30 s in a debug build.
+- ⛔ **Every enumeration alphabet holds a character of more than one byte, and one enumeration drives the whole service.**
+  Through 2026-11-16 the pairs differential and the stress were over ASCII and the copies' census drove one function; a
+  panic on `x é y` sat in the released service for six weeks (`SV-CORPUS-GRAD.13c.2v.51`).
 - ⚠️ The census compares the reader with the grammar, not with the standard. The enumerated texts are short; a decision
   the alphabet cannot spell needs a written edge in `COPIES_EDGES`.
 

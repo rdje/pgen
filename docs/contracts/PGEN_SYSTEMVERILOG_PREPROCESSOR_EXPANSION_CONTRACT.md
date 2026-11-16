@@ -30,11 +30,15 @@ today and may PLAN against a CONTRACTED one; it must not assume a contracted sur
 - Contract (this document) version:
   - `1.1` (2026-11-11, `SVPP-EXPANSION.9.3`(d) part 3): the reader nobody names is the expander over the svpp AST. `1.0` (2026-10-20, `SVPP-EXPANSION.9.2`). The output schema stays `1`: the five outputs keep their shape; schema `2`, the expansion chain in the source map, is still `.9.3`'s.
 - Stability axes (the two lines below are the ones the currency gate reads; each is a constant in the code):
-  - Service release version: `1.1.1` — `PREPROCESSING_SERVICE_VERSION` in
+  - Service release version: `1.1.2` — `PREPROCESSING_SERVICE_VERSION` in
     `rust/src/families/systemverilog/preprocessing_service.rs`, declared to the engine as the stage's `service_version`
     (`pgen::preprocessing_stage::PreprocessingStage`) and written into the probe's `--emit-source-map` carrier. The
     runtime module's own line, independent of svpp's parser release and of the SystemVerilog parser's: any
     change a consumer could observe in the five outputs for an unchanged input and context moves it.
+    `1.1.2` (2026-11-16, `SV-CORPUS-GRAD.13c.2v.51`, ledger `SVPP-0042`): the service returns on every text. Through
+    `1.1.1` a character of more than one byte outside a comment and a string ended the process with a panic, under both
+    readers; such a text is now passed on or refused like any other. In the stage reader an `` `undef `` whose argument is
+    no identifier is refused, and the text after an `` `undef ``'s name on its line is kept. No corpus reading moves.
     `1.1.1` (2026-11-13, `SV-CORPUS-GRAD.13c.2v.48`, ledger `SVPP-0038`): the scanner that finds the end of a usage's
     argument list and of a define's formal list reads a quotation mark by the edition. A string that meets a line end
     with no backslash before it closes no list, and under 1800-2023 three quotation marks open a triple-quoted string.
@@ -294,11 +298,33 @@ restate them with a different meaning, and a disagreement between the two is a d
   CLOSED 2026-10-26 (`PGEN-SVPP-EXPANSION-0068`: the scanner returns why, the one shared site says it; verdicts unmoved). Each
   is an EXPECTED MOVER of `.9.3`'s reading — the pipeline re-key on the same corpus must move exactly these rows and
   `AST-IDENTITY-SWEEP ast_moved=0` elsewhere — and none is a documented limit: each is fixed, by `.9.3` or before it.
-- **A character outside ASCII outside a comment and a string panics the service** (found 2026-11-16; `SV-CORPUS-GRAD.13c.2v.51`, ledger
-  `SVPP-0042`, open; first in release `1.0.21`). Under every profile and both readers, `module m; wire é; endmodule` and
-  `` `define M é `` end the process (exit code 101) where this contract promises a typed refusal: two functions slice
-  their text at every byte. Inside a comment or a string the character is read. A consumer that embeds the service
-  should treat source text as untrusted for this until `1.0.21`. Not a documented limit: it is the first item of the lane.
+- **CLOSED by service `1.1.2` (2026-11-16): a character outside ASCII outside a comment and a string panicked the service**
+  (`SV-CORPUS-GRAD.13c.2v.51`, ledger `SVPP-0042`). Through `1.1.1`, `module m; wire é; endmodule` and `` `define M é ``
+  ended the process (exit code 101) under every profile and both readers: two scanners sliced their text at every byte.
+  Held since by a test that gives the service 190,256 short texts with such a character, in every place a text can
+  stand, under both readers, and requires each call to return.
+- **A one-line comment after a macro string that spans two lines of a macro's text stays in the text** (found 2026-11-16;
+  `SV-CORPUS-GRAD.13c.2v.52`, ledger `SVPP-0043`, open; release `1.0.21`). Under every 1800 profile, with both readers:
+  `` `define MSG(x) `"a \ `` and, on the next line, `` x`" // a comment `` gives every usage the comment, which then hides
+  the rest of the usage's line; and a `//` inside such a string, on its second line, has the text refused with a message
+  about a macro-string token. §22.5.1: "the comment shall not become part of the substituted text". The function that
+  cuts the comment reads the text a line at a time and forgets, at each line, that a string is open. A macro string on
+  one line reads right. No file of the corpus opens a macro string on one line of a define and closes it on another.
+  Not a documented limit: it is fixed with the entry below.
+- **The service and the parser's tree read `//` inside a macro string two ways** (found 2026-11-16;
+  `SV-CORPUS-GRAD.13c.2v.52`, ledger `SVPP-0044`, open; release `1.0.21`). `` `define URL(x) `"http://x/y`" ``: this
+  service expands `` `URL(h) `` to `"http://h/y"`, and the `systemverilog_preprocessor` parser's tree holds a one-line
+  comment from the `//` to the line's end. The service's reading dates from 2026-09-09 and cites no sentence for it; the
+  standard prints no example of the shape. Which reading is the standard's is the leaf's first decision; then both read
+  it one way. No line of the corpus writes `//` inside a macro string.
+- **After a usage that runs over several lines, the wrong text is asked what is left open** (found 2026-11-16;
+  `SV-CORPUS-GRAD.13c.2v.53`, ledger `SVPP-0045`, open; release `1.0.21`). Every profile. Under `expander=stage`: when a
+  usage's argument list crosses a line inside a block comment (`` `M(1 /* c `` and, on the next line, `` */ + 2) ``), the
+  usage is expanded rightly and every line after it is then passed on as comment text, up to the next `*/` of the file;
+  a file with a directive or a usage there is refused, with a reason that is not the cause. And a block comment opened
+  after such a usage, on its last line, is not seen: a usage written inside it is expanded. Under the default reader that
+  last effect alone, where a `//` comment stands inside the argument list. The stage asks the usage's first physical
+  line; the tree reader asks the joined line with a function made for one line.
 - **A 1800-2023 triple-quoted string outside an argument list is read one quotation mark at a time** (found 2026-11-13;
   `SV-CORPUS-GRAD.13c.2v.50`, ledger `SVPP-0041`, open; release `1.0.21`). Under `sv_2023` and `sv_2023_tolerant`, with
   both readers: a formal's name is substituted and a macro usage is expanded inside a triple-quoted string that holds a

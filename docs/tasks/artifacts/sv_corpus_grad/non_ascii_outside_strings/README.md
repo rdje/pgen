@@ -1,7 +1,8 @@
 # A character outside ASCII, outside a comment and a string (`SV-CORPUS-GRAD.13c.2v.51`)
 
 Found 2026-11-16 on svpp release `1.0.20`, by the standard's own example: IEEE 1800-2023 prints an en dash in the macro
-text of its `` `""" `` example (§22.5.1), and the pipeline panicked on it. Ledger `SVPP-0042`. Open; release `1.0.21`.
+text of its `` `""" `` example (§22.5.1), and the pipeline panicked on it. Ledger `SVPP-0042`. Closed on 2026-11-16 by preprocessing service `1.1.2`
+(`PGEN-SV-CORPUS-GRAD-0515`).
 
 ## What it is
 
@@ -23,7 +24,13 @@ those texts pass (`ok_*`).
 `readings_1_0_20_sv_2023.txt` are its output on release `1.0.20`'s probe (`f6ac2abe97db`): 12 panics in 24 readings, the
 same under both editions and both readers.
 
-`d_undef_argument.sv` is another finding of the same probe, not a panic: `` `undef é `` is refused by the tree reader
+`readings_service_1_1_2_sv_2017.txt` and `readings_service_1_1_2_sv_2023.txt` are its output on service `1.1.2`'s probe
+(`e036275d0fe2`): `NON-ASCII-TOTAL: profile=sv_2017 texts=12 panics=0`, and the same under `sv_2023`. No text ends the
+process; each is passed on to the parser or refused. A test of the family holds the property on 190,256 short texts
+(`the_service_returns_on_every_short_text`, `TOOLBOX.md` §1.5l).
+
+`d_undef_argument.sv` is another finding of the same probe, not a panic. Since service `1.1.2` both readers refuse it.
+On release `1.0.20`: `` `undef é `` is refused by the tree reader
 (§22.5.2: the argument is a text_macro_identifier) and passed by the stage reader.
 
 ## The corpus

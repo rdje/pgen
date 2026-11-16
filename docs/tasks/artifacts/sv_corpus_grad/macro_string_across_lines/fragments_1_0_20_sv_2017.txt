@@ -1,0 +1,5 @@
+# grammar grammars/systemverilog_preprocessor.ebnf profile sv_2017
+FRAGMENTS: ok_slashes_inside_one_line.sv: define 0: stringize:[' ']'`"' | text:['']'http' | colon:['']':' | text:['']'//x/y`"'
+FRAGMENTS: f2_slashes_inside_second_line.sv: define 0: stringize:[' ']'`"' | text:['']'http' | colon:['']':' | line_continuation:['']'\\\n' | text:['']'//x/y`"'
+FRAGMENTS: f1_two_lines_then_comment.sv: define 0: stringize:[' ']'`"' | text:['']'a ' | line_continuation:['']'\\\n' | text:[' ']'x' | stringize:['']'`"' | text:[' ']'// a comment'
+FRAGMENTS: ok_one_line_then_comment.sv: define 0: stringize:[' ']'`"' | text:['']'a x' | stringize:['']'`"' | text:[' ']'// a comment'

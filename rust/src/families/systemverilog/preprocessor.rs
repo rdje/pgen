@@ -1129,14 +1129,14 @@ impl PreprocessorState {
                 i += 1;
                 continue;
             }
-            if text[i..].starts_with("//") {
+            if holds_at(text, i, "//") {
                 while i < bytes.len() && bytes[i] != b'\n' {
                     i += 1;
                 }
                 continue;
             }
-            if text[i..].starts_with("/*") {
-                match text[i + 2..].find("*/") {
+            if holds_at(text, i, "/*") {
+                match find_after(text, i + 2, "*/") {
                     Some(close) => i += 2 + close + 2,
                     None => i = bytes.len(),
                 }
@@ -1161,7 +1161,7 @@ impl PreprocessorState {
                     .unwrap_or_else(|| (PathBuf::from("<expanded>"), 0));
                 let next = bytes.get(i + 1).copied();
                 let macro_string_token = matches!(next, Some(b'"') | Some(b'`'))
-                    || (next == Some(b'\\') && text[i + 1..].starts_with("\\`\""));
+                    || (next == Some(b'\\') && holds_at(text, i + 1, "\\`\""));
                 if macro_string_token {
                     // 1364-2005 has these tokens nowhere, so "outside macro text" would imply it has them inside.
                     let place = if self.expansion.standard == Standard::V2005 { "" } else { " outside macro text" };
@@ -2006,8 +2006,25 @@ pub(super) fn preprocess_text_internal(
                             None
                         };
                         let rest: &str = argument.as_deref().unwrap_or(rest);
-                        if let Some((name, _)) = parse_macro_name_token(rest.trim_start()) {
-                            state.macros.remove(name);
+                        match parse_macro_name_token(rest.trim_start()) {
+                            Some((name, remainder)) => {
+                                state.macros.remove(name);
+                                // `SV-CORPUS-GRAD.13c.2v.51`: §22.2 lets a language element follow a directive on
+                                // its line. Through 1.0.20 this reader dropped it: `` `undef A wire w; `` lost
+                                // `wire w;`, which the tree reader keeps. The white space between the name and
+                                // the element is the directive's, as the tree reads it.
+                                pending_tail = remainder_as_pending(remainder.trim_start());
+                            }
+                            // The same leaf: Syntax 22-4 is `` `undef text_macro_identifier ``. An argument that
+                            // is no identifier (`` `undef 9 ``, `` `undef é ``, none on the line) names no macro.
+                            // Through 1.0.20 this reader read the directive as nothing; the tree reader refuses it.
+                            None => refuse!(
+                                RefusalKind::Other, Some(file_path), Some(line_no);
+                                "invalid `undef directive at {}:{}: its argument is no text_macro_identifier — {}",
+                                file_path.display(),
+                                line_no,
+                                Rule::MalformedUndef.cite(state.expansion.standard)
+                            ),
                         }
                     }
                 }
@@ -2495,7 +2512,7 @@ fn first_midline_conditional(line: &str) -> Option<usize> {
         }
         if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'*' {
             // skip a block comment on this line; an unterminated one ends the scan
-            match line[i + 2..].find("*/") {
+            match find_after(line, i + 2, "*/") {
                 Some(end) => {
                     i += 2 + end + 2;
                     continue;
@@ -2617,6 +2634,27 @@ fn collect_multiline_macro_invocation(
         current_index += 1;
     }
     (combined, current_index)
+}
+
+/// Does `text` hold `pattern` at byte `at`? Asked of the bytes, so `at` may be ANY byte of the text. A scanner
+/// here steps one byte at a time; `text[at..]` at the second byte of a character of more than one byte is no
+/// character boundary and panics. Through release 1.0.20 two scanners sliced that way, and `module m; wire é;
+/// endmodule` ended the process (`SV-CORPUS-GRAD.13c.2v.51`, ledger `SVPP-0042`). Every pattern asked here is
+/// ASCII, so a match starts and ends at a character boundary.
+fn holds_at(text: &str, at: usize, pattern: &str) -> bool {
+    text.as_bytes().get(at..).is_some_and(|rest| rest.starts_with(pattern.as_bytes()))
+}
+
+/// [`holds_at`] inside `text[..end]`: the pattern must end at or before byte `end`.
+fn holds_before(text: &str, at: usize, end: usize, pattern: &str) -> bool {
+    at + pattern.len() <= end && holds_at(text, at, pattern)
+}
+
+/// Where `pattern` next stands at or after byte `from` of `text`, counted from `from` (as `text[from..].find`
+/// counts), asked of the bytes for the same reason as [`holds_at`].
+fn find_after(text: &str, from: usize, pattern: &str) -> Option<usize> {
+    let pattern = pattern.as_bytes();
+    text.as_bytes().get(from..)?.windows(pattern.len()).position(|window| window == pattern)
 }
 
 /// `SVPP-EXPANSION.6b.5`(b): does this source line leave a block comment OPEN at its end (a `/*`
@@ -3013,12 +3051,12 @@ fn drop_block_comments_from_macro_text(text: &str) -> String {
             i += 1;
             continue;
         }
-        if text[i..].starts_with("`\\`\"") {
+        if holds_at(text, i, "`\\`\"") {
             out.extend_from_slice(&bytes[i..i + 4]);
             i += 4;
             continue;
         }
-        if text[i..].starts_with("`\"") {
+        if holds_at(text, i, "`\"") {
             in_macro_string = !in_macro_string;
             out.extend_from_slice(&bytes[i..i + 2]);
             i += 2;
@@ -3035,15 +3073,15 @@ fn drop_block_comments_from_macro_text(text: &str) -> String {
             i += 1;
             continue;
         }
-        if text[i..].starts_with("//") {
+        if holds_at(text, i, "//") {
             while i < bytes.len() && bytes[i] != b'\n' {
                 out.push(bytes[i]);
                 i += 1;
             }
             continue;
         }
-        if text[i..].starts_with("/*") {
-            match text[i + 2..].find("*/") {
+        if holds_at(text, i, "/*") {
+            match find_after(text, i + 2, "*/") {
                 Some(close) => {
                     out.push(b' ');
                     i += 2 + close + 2;
@@ -3138,11 +3176,11 @@ pub(super) fn macro_text_leaves_string_open(text: &str) -> bool {
             i += 1;
             continue;
         }
-        if text[i..].starts_with("`\\`\"") {
+        if holds_at(text, i, "`\\`\"") {
             i += 4;
             continue;
         }
-        if text[i..].starts_with("`\"") {
+        if holds_at(text, i, "`\"") {
             in_macro_string = !in_macro_string;
             i += 2;
             continue;
@@ -3156,14 +3194,14 @@ pub(super) fn macro_text_leaves_string_open(text: &str) -> bool {
             i += 1;
             continue;
         }
-        if text[i..].starts_with("//") {
+        if holds_at(text, i, "//") {
             while i < bytes.len() && bytes[i] != b'\n' {
                 i += 1;
             }
             continue;
         }
-        if text[i..].starts_with("/*") {
-            match text[i + 2..].find("*/") {
+        if holds_at(text, i, "/*") {
+            match find_after(text, i + 2, "*/") {
                 Some(close) => i += 2 + close + 2,
                 None => i = bytes.len(),
             }
@@ -3278,7 +3316,7 @@ pub(super) fn strip_line_comments_from_macro_text(text: &str) -> String {
                 continue;
             }
             // `\`" — an escaped quote inside a macro string (§22.5.3.2): four bytes, no toggle
-            if b == b'`' && line[i..].starts_with("`\\`\"") {
+            if b == b'`' && holds_at(line, i, "`\\`\"") {
                 i += 4;
                 continue;
             }
@@ -3782,7 +3820,7 @@ pub(super) fn expand_macros_in_text(
         if escaped_run_end.is_none()
             && user_mask.is_some()
             && !macros.contains_key(joined.as_ref())
-            && text[ident_end..].starts_with("``")
+            && holds_at(text, ident_end, "``")
         {
             let (suffix, chain_end, operand_expanded) = join_paste_chain(
                 text,
@@ -4027,7 +4065,7 @@ fn find_macro_string_close(text: &str, from: usize) -> Option<usize> {
     let bytes = text.as_bytes();
     let mut j = from;
     while j + 1 < bytes.len() {
-        if text[j..].starts_with("`\\`\"") {
+        if holds_at(text, j, "`\\`\"") {
             j += 4;
             continue;
         }
@@ -4068,12 +4106,12 @@ fn render_macro_string_region(
     let mut any_expanded = false;
     let mut k = start;
     while k < close {
-        if text[k..close].starts_with("`\\`\"") {
+        if holds_before(text, k, close, "`\\`\"") {
             out.push_str("\\\"");
             k += 4;
             continue;
         }
-        if text[k..close].starts_with("``") {
+        if holds_before(text, k, close, "``") {
             k += 2;
             continue;
         }
@@ -4153,7 +4191,7 @@ fn join_paste_chain(
     let mut j = start;
     let mut suffix = String::new();
     let mut operand_expanded = false;
-    while text[j..].starts_with("``") {
+    while holds_at(text, j, "``") {
         let after = j + 2;
         if after < bytes.len() && bytes[after] == b'`' {
             let n_start = after + 1;
@@ -4940,7 +4978,7 @@ fn substitute_function_macro_body(
                 let mut k = 0usize;
                 while k < content_bytes.len() {
                     // an escaped quote and a paste are the renderer's to read: copied as written
-                    if content[k..].starts_with("`\\`\"") {
+                    if holds_at(content, k, "`\\`\"") {
                         push_body(&mut out, &mut mask, "`\\`\"");
                         k += 4;
                         continue;
@@ -5042,7 +5080,7 @@ fn substitute_function_macro_body(
             _ if !in_plain_string => true,
             PlainStringSubstitutionPolicy::Standard => false,
             PlainStringSubstitutionPolicy::PasteDelimited => {
-                start >= 2 && &body[start - 2..start] == "``" && body[i..].starts_with("``")
+                start >= 2 && &body[start - 2..start] == "``" && holds_at(body, i, "``")
             }
             PlainStringSubstitutionPolicy::All => true,
         };

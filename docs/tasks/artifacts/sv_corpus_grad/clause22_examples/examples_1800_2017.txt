@@ -1,8 +1,8 @@
 # The examples IEEE 1800-2017 prints under clause 22 that it shares, line for line, with IEEE 1800-2023's clause 22
 # (SV-CORPUS-GRAD.13c.2v.50, owed item 5). Derived from examples_1800_2023.txt: a block is here when every source line of it
 # stands in docs/systemverilog/2017/md/section-22-compiler-directives.md; the second cell holds that file's lines.
-# The examples this edition prints in another form (a different macro name, another comment, an ellipsis) are NOT here yet:
-# they are owed by the leaf. The header of examples_1800_2023.txt says what the cells mean.
+# The examples this edition prints in a form of its own (another macro name, another spacing, another word, an ellipsis)
+# stand after the shared ones, from `macro3_one_actual` on. The header of examples_1800_2023.txt says what the cells mean.
 @@ include_forms | 119-121 | syntax | stated
 `include "parts/count.v"
 `include "fileB" // including fileB
@@ -120,7 +120,7 @@ $display("left side: \"right side\"");
 @@ include_followed_by_a_macro | 388-389 | syntax | stated
 `define home(filename) `"/home/mydir/filename`"
 `include `home(myfile)
-@@ ifdef_example_1 | 33-530 | expands+passes | implied
+@@ ifdef_example_1 | 524-532 | expands+passes | implied
 module and_op (a, b, c);
 output a;
 input b, c;
@@ -136,7 +136,7 @@ output a;
 input b, c;
 and a1 (a,b,c);
 endmodule
-@@ ifdef_example_2_nested | 33-557 | expands+passes | implied
+@@ ifdef_example_2_nested | 534-560 | expands+passes | implied
 module test(out);
 output out;
 `define wow
@@ -171,7 +171,7 @@ initial $display("wow is defined");
 initial $display("nest_one is defined");
 initial $display("nest_two is defined");
 endmodule
-@@ ifdef_example_3_chained | 33-584 | expands+passes | implied
+@@ ifdef_example_3_chained | 562-587 | expands+passes | implied
 module test;
 `ifdef first_block
 `ifndef second_nest
@@ -202,7 +202,7 @@ endmodule
 `timescale 1 ns / 1 ps
 @@ timescale_10us_100ns | 640 | legal | stated
 `timescale 10 us / 100 ns
-@@ timescale_before_a_module | 356-651 | expands+passes | implied
+@@ timescale_before_a_module | 645-653 | expands+passes | implied
 `timescale 10 ns / 1 ns
 module test;
 logic set;
@@ -222,9 +222,71 @@ initial begin
 #d set = 1;
 end
 endmodule
-@@ line_directive | 815 | legal | stated
+@@ line_directive | 815-816 | legal | stated
 `line 3 "orig.v" 2
 // This line is line 3 of orig.v after exiting include file
 @@ file_and_line | 832-833 | legal | stated
 $display("Internal error: null handle at %s, line %d.",
 `__FILE__, `__LINE__);
+@@ macro3_one_actual | 266-268 | expands | stated
+`define MACRO3(a=5, b=0, c="C") $display(a,,b,,c);
+`MACRO3 ( 1 )       // b and c omitted, replaced by defaults
+@@=
+$display(1,,0,,"C");
+@@ macro3_no_actual | 266,269-270 | expands | stated
+`define MACRO3(a=5, b=0, c="C") $display(a,,b,,c);
+`MACRO3 ( )         // all arguments replaced by defaults
+@@=
+$display(5,,0,,"C");
+@@ macro3_without_parentheses_is_illegal | 266,271 | illegal | stated
+`define MACRO3(a=5, b=0, c="C") $display(a,,b,,c);
+`MACRO3             // ILLEGAL: parentheses required
+@@ max_expression_substituted_whole | 307-310 | expands | stated
+`define max(a,b)((a) > (b) ? (a) : (b))
+n = `max(p+q, r+s) ;
+@@=
+n = ((p+q) > (r+s) ? (p+q) : (r+s)) ;
+@@ append_token_paste | 382-386 | expands | stated
+`define append(f) f``_master
+`append(clock)
+@@=
+clock_master
+@@ begin_keywords_1364_2001_logic_is_an_identifier | 910-917 | legal+passes | adapted
+# The standard writes `module m2 (...);` and a line `...`; both ellipses are left out here.
+`begin_keywords "1364-2001"
+// use IEEE Std 1364-2001 Verilog keywords
+module m2 ();
+reg [63:0] logic;
+// OK: "logic" is not a keyword in 1364-2001
+endmodule
+`end_keywords
+@@ begin_keywords_1800_2005_logic_is_a_keyword | 921-927 | refused | adapted
+# The same ellipses left out.
+`begin_keywords "1800-2005" // use IEEE Std 1800-2005 SystemVerilog keywords
+module m2 ();
+reg [63:0] logic;
+// ERROR: "logic" is a keyword in 1800-2005
+endmodule
+`end_keywords
+@@ begin_keywords_1800_2005_interface | 930-934 | legal+passes | adapted
+# The same ellipses left out.
+`begin_keywords "1800-2005" // use IEEE Std 1800-2005 SystemVerilog keywords
+interface if1 ();
+endinterface
+`end_keywords
+@@ begin_keywords_1364_2005_interface_is_no_keyword | 938-944 | refused | adapted
+# The same ellipses left out.
+`begin_keywords "1364-2005"
+// use IEEE Std 1364-2005 Verilog keywords
+interface if2 (); // ERROR: "interface" is not a keyword in 1364-2005
+endinterface
+// ERROR: "endinterface" is not a keyword in 1364-2005
+`end_keywords
+@@ module_with_no_begin_keywords | 901-904 | expands+passes | adapted
+# The standard writes a line `...` in the module; it is left out here.
+module m1;
+// module definition with no `begin_keywords directive
+endmodule
+@@=
+module m1;
+endmodule

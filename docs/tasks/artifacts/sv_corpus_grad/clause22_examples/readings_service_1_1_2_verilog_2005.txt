@@ -1,0 +1,30 @@
+# probe sha256 e036275d0fe2 profile verilog_2005 examples examples_1364_2005.txt
+CLAUSE22: name=macro_text_split_across_a_string_is_illegal profile=verilog_2005 reader=tree expect=illegal oracle=stated parser_rc=1 rc=3 verdict=ok
+CLAUSE22: name=macro_text_split_across_a_string_is_illegal profile=verilog_2005 reader=stage expect=illegal oracle=stated parser_rc=1 rc=3 verdict=ok
+CLAUSE22: name=ifdef_example_1 profile=verilog_2005 reader=tree expect=expands+passes oracle=implied parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=ifdef_example_1 profile=verilog_2005 reader=stage expect=expands+passes oracle=implied parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=ifdef_example_2_nested profile=verilog_2005 reader=tree expect=expands+passes oracle=implied parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=ifdef_example_2_nested profile=verilog_2005 reader=stage expect=expands+passes oracle=implied parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=timescale_1ns_1ps profile=verilog_2005 reader=tree expect=legal oracle=stated parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=timescale_1ns_1ps profile=verilog_2005 reader=stage expect=legal oracle=stated parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=timescale_10us_100ns profile=verilog_2005 reader=tree expect=legal oracle=stated parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=timescale_10us_100ns profile=verilog_2005 reader=stage expect=legal oracle=stated parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=line_directive profile=verilog_2005 reader=tree expect=legal oracle=stated parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=line_directive profile=verilog_2005 reader=stage expect=legal oracle=stated parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=include_forms profile=verilog_2005 reader=tree expect=syntax oracle=stated parser_rc=0 rc=3 verdict=ok
+CLAUSE22: name=include_forms profile=verilog_2005 reader=stage expect=syntax oracle=stated parser_rc=0 rc=3 verdict=ok
+CLAUSE22: name=define_wordsize_and_var_nand profile=verilog_2005 reader=tree expect=expands oracle=implied parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=define_wordsize_and_var_nand profile=verilog_2005 reader=stage expect=expands oracle=implied parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=max_expression_substituted_whole profile=verilog_2005 reader=tree expect=expands oracle=implied parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=max_expression_substituted_whole profile=verilog_2005 reader=stage expect=expands oracle=implied parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=ifdef_example_3_chained profile=verilog_2005 reader=tree expect=expands oracle=implied parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=ifdef_example_3_chained profile=verilog_2005 reader=stage expect=expands oracle=implied parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=timescale_before_a_module profile=verilog_2005 reader=tree expect=expands+passes oracle=implied parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=timescale_before_a_module profile=verilog_2005 reader=stage expect=expands+passes oracle=implied parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=begin_keywords_1364_2001_uwire_is_an_identifier profile=verilog_2005 reader=tree expect=legal+passes oracle=adapted parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=begin_keywords_1364_2001_uwire_is_an_identifier profile=verilog_2005 reader=stage expect=legal+passes oracle=adapted parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=begin_keywords_1364_2005_uwire_is_a_keyword profile=verilog_2005 reader=tree expect=refused oracle=adapted parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=begin_keywords_1364_2005_uwire_is_a_keyword profile=verilog_2005 reader=stage expect=refused oracle=adapted parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=module_with_no_begin_keywords profile=verilog_2005 reader=tree expect=expands+passes oracle=adapted parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=module_with_no_begin_keywords profile=verilog_2005 reader=stage expect=expands+passes oracle=adapted parser_rc=0 rc=0 verdict=ok
+CLAUSE22-TOTAL: profile=verilog_2005 examples=14 readings=28 ok=28 differs=0

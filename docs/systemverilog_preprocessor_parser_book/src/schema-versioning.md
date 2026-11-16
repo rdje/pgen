@@ -138,6 +138,7 @@ Each row is a run on this repository's 24 GB shared host, read from its logs (`d
 | `1.0.18-engine-0213` | 4 h 46 min | 25 min | 1 min | 1 h 39 min | 1 h 16 min | 1 h 17 min | 4 min | 3 | release | an engine emission change (ENGINE-UNIVERSAL-SERVICES.121 L5 and .126), no grammar byte and no release; one stop, planned, at the parse-cost step (its baseline names the generated SystemVerilog parser and was re-derived), resumed 4 min later; no wait for room; each pipeline lane step ran in 16 to 20 min |
 | `1.0.19` | 5 h 40 min | 26 min | 2 min | 1 h 26 min | 2 h 13 min | 1 h 15 min | 4 min | 3 | release | two stops, neither in source, each resumed: the bank step 27 min in (two cases of 1.0.11 pinned the reading this release reverses; 2 min) and the family status gate 61 min into its step (the done-bar library did not count the release's open ledger row, DONE-BAR.5j; 12 min); the mirror cell holds that gate twice, and the whole holds both gaps |
 | `1.0.20` | 4 h 24 min | 23 min | 1 min | 1 h 30 min | 1 h 12 min | 1 h 14 min | 4 min | 3 | release | no stop and no wait for room; the pre-flight had read the dual-run table's row before the chain (154 against a ceiling of 143) and both ceilings were re-pinned with every new row classed |
+| `1.0.20-service-1.1.2` | 4 h 50 min | 27 min | 2 min | 1 h 39 min | 1 h 18 min | 1 h 19 min | 4 min | 3 | release | preprocessing service 1.1.2 (SVPP-0042), no grammar byte and no release of the parser; no stop and no wait for room |
 
 <!-- END DERIVED svpp_ceremony_durations.py -->
 
