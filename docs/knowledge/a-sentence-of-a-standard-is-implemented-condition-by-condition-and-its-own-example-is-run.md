@@ -7,6 +7,7 @@ answers:
   - "the corpus is green and the clause is cited — what did nobody run"
   - "a sentence has two exemptions and I needed one — what do I owe for the other"
   - "which texts do I run before a release that cites a clause"
+  - "the service panicked on a non-ASCII character — why did no enumeration find it"
 tags: [standard, clause, example, census, svpp, release, verification]
 date: 2026-11-13
 provenance: SV-CORPUS-GRAD.13c.2v.50 (ledger SVPP-0040, SVPP-0041), found while preparing svpp release 1.0.20; the sentence was first quoted by SVPP-EXPANSION.5(p) on 2026-10-06
@@ -42,5 +43,18 @@ affected shape. Every gate that was green was green about the texts it read.
 - A new citation of an old clause is a reason to re-read the old one: the second sentence was found only because a
   later change needed the first.
 
+**What the examples found next (2026-11-16).** Transcribed as a population, the 44 examples 1800-2023 prints under
+clause 22 read wrongly in four places on the release just shipped. One of them was a crash: the standard prints an en
+dash in a macro's text, and two functions of the service slice their text at every byte. `module m; wire é;
+endmodule` ended the process. No enumeration had given the whole service a character of more than one byte: the one
+that held such characters drove a single reader function.
+
+- The examples are transcribed once, with what the standard says of each, and run at every release
+  (`docs/tasks/artifacts/sv_corpus_grad/clause22_examples/run.py`).
+- Transcribe the standard's characters as printed. The en dash was the finding; a tidied copy would have hidden it.
+- Every enumeration alphabet holds a character of more than one byte, and at least one enumeration drives the
+  whole service with it, not one function.
+
 **How to check.** `docs/tasks/artifacts/sv_corpus_grad/triple_quoted_string_outside_lists/`: the texts, `run.sh`, and
-the released pipeline's readings. `TOOLBOX.md` §1.5l for running the service's two readers on written texts.
+the released pipeline's readings. `docs/tasks/artifacts/sv_corpus_grad/clause22_examples/`: the examples and their
+runner. `TOOLBOX.md` §1.5l for running the service's two readers on written texts.

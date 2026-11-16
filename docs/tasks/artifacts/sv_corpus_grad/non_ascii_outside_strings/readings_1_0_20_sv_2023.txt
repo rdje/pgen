@@ -1,0 +1,38 @@
+# probe sha256 f6ac2abe97db profile sv_2023
+NON-ASCII-PARSER: text=d_undef_argument rc=1
+NON-ASCII-PARSER: text=ok_in_a_comment_and_a_string rc=0
+NON-ASCII-PARSER: text=ok_in_a_comment_in_macro_text rc=0
+NON-ASCII-PARSER: text=ok_in_a_default rc=0
+NON-ASCII-PARSER: text=ok_in_a_string_in_macro_text rc=0
+NON-ASCII-PARSER: text=ok_in_an_ignored_group rc=0
+NON-ASCII-PARSER: text=p1_in_an_actual rc=0
+NON-ASCII-PARSER: text=p1_in_source_text_beside_a_usage rc=0
+NON-ASCII-PARSER: text=p1_in_source_text rc=0
+NON-ASCII-PARSER: text=p2_in_a_macro_string rc=0
+NON-ASCII-PARSER: text=p2_in_function_macro_text rc=0
+NON-ASCII-PARSER: text=p2_in_object_macro_text rc=0
+NON-ASCII: text=d_undef_argument reader=tree rc=3 preprocess_failed for grammar 'systemverilog' on 'd_undef_argument.sv': invalid `undef directive at d_undef_argument.sv:2: IEEE 1800-2017 / 1800-2023 §22.5.2 Syntax 22-4,
+NON-ASCII: text=d_undef_argument reader=stage rc=0 parse_full passed for grammar 'systemverilog' on 'd_undef_argument.sv' [preprocessed]
+NON-ASCII: text=ok_in_a_comment_and_a_string reader=tree rc=0 parse_full passed for grammar 'systemverilog' on 'ok_in_a_comment_and_a_string.sv' [preprocessed]
+NON-ASCII: text=ok_in_a_comment_and_a_string reader=stage rc=0 parse_full passed for grammar 'systemverilog' on 'ok_in_a_comment_and_a_string.sv' [preprocessed]
+NON-ASCII: text=ok_in_a_comment_in_macro_text reader=tree rc=0 parse_full passed for grammar 'systemverilog' on 'ok_in_a_comment_in_macro_text.sv' [preprocessed]
+NON-ASCII: text=ok_in_a_comment_in_macro_text reader=stage rc=0 parse_full passed for grammar 'systemverilog' on 'ok_in_a_comment_in_macro_text.sv' [preprocessed]
+NON-ASCII: text=ok_in_a_default reader=tree rc=0 parse_full passed for grammar 'systemverilog' on 'ok_in_a_default.sv' [preprocessed]
+NON-ASCII: text=ok_in_a_default reader=stage rc=0 parse_full passed for grammar 'systemverilog' on 'ok_in_a_default.sv' [preprocessed]
+NON-ASCII: text=ok_in_a_string_in_macro_text reader=tree rc=0 parse_full passed for grammar 'systemverilog' on 'ok_in_a_string_in_macro_text.sv' [preprocessed]
+NON-ASCII: text=ok_in_a_string_in_macro_text reader=stage rc=0 parse_full passed for grammar 'systemverilog' on 'ok_in_a_string_in_macro_text.sv' [preprocessed]
+NON-ASCII: text=ok_in_an_ignored_group reader=tree rc=0 parse_full passed for grammar 'systemverilog' on 'ok_in_an_ignored_group.sv' [preprocessed]
+NON-ASCII: text=ok_in_an_ignored_group reader=stage rc=0 parse_full passed for grammar 'systemverilog' on 'ok_in_an_ignored_group.sv' [preprocessed]
+NON-ASCII: text=p1_in_an_actual reader=tree rc=101 panicked at rust/src/families/systemverilog/preprocessor.rs:1132:20
+NON-ASCII: text=p1_in_an_actual reader=stage rc=101 panicked at rust/src/families/systemverilog/preprocessor.rs:1132:20
+NON-ASCII: text=p1_in_source_text_beside_a_usage reader=tree rc=101 panicked at rust/src/families/systemverilog/preprocessor.rs:1132:20
+NON-ASCII: text=p1_in_source_text_beside_a_usage reader=stage rc=101 panicked at rust/src/families/systemverilog/preprocessor.rs:1132:20
+NON-ASCII: text=p1_in_source_text reader=tree rc=101 panicked at rust/src/families/systemverilog/preprocessor.rs:1132:20
+NON-ASCII: text=p1_in_source_text reader=stage rc=101 panicked at rust/src/families/systemverilog/preprocessor.rs:1132:20
+NON-ASCII: text=p2_in_a_macro_string reader=tree rc=101 panicked at rust/src/families/systemverilog/preprocessor.rs:3141:16
+NON-ASCII: text=p2_in_a_macro_string reader=stage rc=101 panicked at rust/src/families/systemverilog/preprocessor.rs:3141:16
+NON-ASCII: text=p2_in_function_macro_text reader=tree rc=101 panicked at rust/src/families/systemverilog/preprocessor.rs:3141:16
+NON-ASCII: text=p2_in_function_macro_text reader=stage rc=101 panicked at rust/src/families/systemverilog/preprocessor.rs:3141:16
+NON-ASCII: text=p2_in_object_macro_text reader=tree rc=101 panicked at rust/src/families/systemverilog/preprocessor.rs:3141:16
+NON-ASCII: text=p2_in_object_macro_text reader=stage rc=101 panicked at rust/src/families/systemverilog/preprocessor.rs:3141:16
+NON-ASCII-TOTAL: profile=sv_2023 texts=12 panics=12

@@ -1,0 +1,230 @@
+# The examples IEEE 1800-2017 prints under clause 22 that it shares, line for line, with IEEE 1800-2023's clause 22
+# (SV-CORPUS-GRAD.13c.2v.50, owed item 5). Derived from examples_1800_2023.txt: a block is here when every source line of it
+# stands in docs/systemverilog/2017/md/section-22-compiler-directives.md; the second cell holds that file's lines.
+# The examples this edition prints in another form (a different macro name, another comment, an ellipsis) are NOT here yet:
+# they are owed by the leaf. The header of examples_1800_2023.txt says what the cells mean.
+@@ include_forms | 119-121 | syntax | stated
+`include "parts/count.v"
+`include "fileB" // including fileB
+`include <List.vh>
+@@ define_wordsize_and_var_nand | 289-294 | expands | implied
+`define wordsize 8
+logic [1:`wordsize] data;
+//define a nand with variable delay
+`define var_nand(dly) nand #dly
+`var_nand(2) g121 (q21, n10, n11);
+`var_nand(5) g122 (q22, n10, n11);
+@@=
+logic [1:8] data;
+nand #2 g121 (q21, n10, n11);
+nand #5 g122 (q22, n10, n11);
+@@ d_two_actuals | 228-229 | expands | stated
+`define D(x,y) initial $display("start", x , y, "end");
+`D( "msg1" , "msg2" )
+@@=
+initial $display("start", "msg1" , "msg2", "end");
+@@ d_second_actual_empty | 228-231 | expands | stated
+`define D(x,y) initial $display("start", x , y, "end");
+`D( " msg1", )
+@@=
+initial $display("start", " msg1" , , "end");
+@@ d_first_actual_empty | 228-233 | expands | stated
+`define D(x,y) initial $display("start", x , y, "end");
+`D(, "msg2 ")
+@@=
+initial $display("start",  , "msg2 ", "end");
+@@ d_both_actuals_empty | 228-235 | expands | stated
+`define D(x,y) initial $display("start", x , y, "end");
+`D(,)
+@@=
+initial $display("start",  , , "end");
+@@ d_both_actuals_white_space | 228-237 | expands | stated
+`define D(x,y) initial $display("start", x , y, "end");
+`D(  ,  )
+@@=
+initial $display("start",  , , "end");
+@@ d_one_actual_is_illegal | 228-239 | illegal | stated
+`define D(x,y) initial $display("start", x , y, "end");
+`D("msg1")
+@@ d_one_empty_actual_is_illegal | 228-241 | illegal | stated
+`define D(x,y) initial $display("start", x , y, "end");
+`D()
+@@ d_three_actuals_is_illegal | 228-243 | illegal | stated
+`define D(x,y) initial $display("start", x , y, "end");
+`D(,,)
+@@ macro1_a_omitted | 251-252 | expands | stated
+`define MACRO1(a=5,b="B",c) $display(a,,b,,c);
+`MACRO1 ( , 2, 3 )  // argument a omitted, replaced by default
+@@=
+$display(5,,2,,3);
+@@ macro1_b_omitted | 251-254 | expands | stated
+`define MACRO1(a=5,b="B",c) $display(a,,b,,c);
+`MACRO1 ( 1 , , 3 ) // argument b omitted, replaced by default
+@@=
+$display(1,,"B",,3);
+@@ macro1_c_omitted | 251-256 | expands | stated
+`define MACRO1(a=5,b="B",c) $display(a,,b,,c);
+`MACRO1 ( , 2, )    // argument c omitted, replaced by nothing
+@@=
+$display(5,,2,,);
+@@ macro1_no_default_for_c_is_illegal | 251-258 | illegal | stated
+`define MACRO1(a=5,b="B",c) $display(a,,b,,c);
+`MACRO1 ( 1 )       // ILLEGAL: b and c omitted, no default for c
+@@ macro2_b_omitted | 259-260 | expands | stated
+`define MACRO2(a=5, b, c="C") $display(a,,b,,c);
+`MACRO2 (1, , 3)    // argument b omitted, replaced by nothing
+@@=
+$display(1,,,,3);
+@@ macro2_a_and_c_omitted | 259-262 | expands | stated
+`define MACRO2(a=5, b, c="C") $display(a,,b,,c);
+`MACRO2 (, 2, )     // a and c omitted, replaced by defaults
+@@=
+$display(5,,2,,"C");
+@@ macro2_two_actuals | 259-264 | expands | stated
+`define MACRO2(a=5, b, c="C") $display(a,,b,,c);
+`MACRO2 (, 2)       // a and c omitted, replaced by defaults
+@@=
+$display(5,,2,,"C");
+@@ macro_text_split_across_a_string_is_illegal | 296-297 | illegal | stated
+`define first_half "start of string
+$display(`first_half end of string");
+@@ top_usage_as_actual | 334-335 | expands | stated
+`define TOP(a,b) a + b
+`TOP( `TOP(b,1), `TOP(42,a) )
+@@=
+b + 1 + 42 + a
+@@ no_substitution_in_string_literals | 347-361 | expands+passes | stated
+module main;
+`define HI Hello
+`define LO "`HI, world"
+`define H(x) "Hello, x"
+initial begin
+$display("`HI, world");
+$display(`LO);
+$display(`H(world));
+end
+endmodule
+@@=
+module main;
+initial begin
+$display("`HI, world");
+$display("`HI, world");
+$display("Hello, x");
+end
+endmodule
+@@ msg_macro_string | 375-377 | expands | stated
+`define msg(x,y) `"x: `\`"y`\`"`"
+$display(`msg(left side,right side));
+@@=
+$display("left side: \"right side\"");
+@@ include_followed_by_a_macro | 388-389 | syntax | stated
+`define home(filename) `"/home/mydir/filename`"
+`include `home(myfile)
+@@ ifdef_example_1 | 33-530 | expands+passes | implied
+module and_op (a, b, c);
+output a;
+input b, c;
+`ifdef behavioral
+wire a = b & c;
+`else
+and a1 (a,b,c);
+`endif
+endmodule
+@@=
+module and_op (a, b, c);
+output a;
+input b, c;
+and a1 (a,b,c);
+endmodule
+@@ ifdef_example_2_nested | 33-557 | expands+passes | implied
+module test(out);
+output out;
+`define wow
+`define nest_one
+`define second_nest
+`define nest_two
+`ifdef wow
+initial $display("wow is defined");
+`ifdef nest_one
+initial $display("nest_one is defined");
+`ifdef nest_two
+initial $display("nest_two is defined");
+`else
+initial $display("nest_two is not defined");
+`endif
+`else
+initial $display("nest_one is not defined");
+`endif
+`else
+initial $display("wow is not defined");
+`ifdef second_nest
+initial $display("second_nest is defined");
+`else
+initial $display("second_nest is not defined");
+`endif
+`endif
+endmodule
+@@=
+module test(out);
+output out;
+initial $display("wow is defined");
+initial $display("nest_one is defined");
+initial $display("nest_two is defined");
+endmodule
+@@ ifdef_example_3_chained | 33-584 | expands+passes | implied
+module test;
+`ifdef first_block
+`ifndef second_nest
+initial $display("first_block is defined");
+`else
+initial $display("first_block and second_nest defined");
+`endif
+`elsif second_block
+initial $display("second_block defined, first_block is not");
+`else
+`ifndef last_result
+initial $display("first_block, second_block,",
+" last_result not defined.");
+`elsif real_last
+initial $display("first_block, second_block not defined,",
+" last_result and real_last defined.");
+`else
+initial $display("Only last_result defined!");
+`endif
+`endif
+endmodule
+@@=
+module test;
+initial $display("first_block, second_block,",
+" last_result not defined.");
+endmodule
+@@ timescale_1ns_1ps | 634 | legal | stated
+`timescale 1 ns / 1 ps
+@@ timescale_10us_100ns | 640 | legal | stated
+`timescale 10 us / 100 ns
+@@ timescale_before_a_module | 356-651 | expands+passes | implied
+`timescale 10 ns / 1 ns
+module test;
+logic set;
+parameter d = 1.55;
+initial begin
+#d set = 0;
+#d set = 1;
+end
+endmodule
+@@=
+`timescale 10 ns / 1 ns
+module test;
+logic set;
+parameter d = 1.55;
+initial begin
+#d set = 0;
+#d set = 1;
+end
+endmodule
+@@ line_directive | 815 | legal | stated
+`line 3 "orig.v" 2
+// This line is line 3 of orig.v after exiting include file
+@@ file_and_line | 832-833 | legal | stated
+$display("Internal error: null handle at %s, line %d.",
+`__FILE__, `__LINE__);

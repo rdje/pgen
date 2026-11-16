@@ -1,5 +1,15 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-16 — the standard's examples as a population (`PGEN-SV-CORPUS-GRAD-0514`): the first run found a crash
+
+- **I built the instrument before the fix, and it found something the fix was not about.** Leaf `.13c.2v.50` owes "every example the standard prints under clause 22". I did that item first, to know what else was wrong before designing the triple-quoted change. Its first run printed exit code 101 for one example.
+- **The standard's en dash was the finding.** Its `` `""" `` example writes a hyphen in one line and an en dash in the next. I transcribed it as printed. Had I tidied the dash, the example would have read "differs" for another reason and the panic would still be in the tree.
+- **No enumeration of mine gave the whole service a character of more than one byte.** The pairs differential and the stress are over ASCII. The copies' census holds two such characters, but it drives the item reader alone, never the service's full reading of a file. A two-byte character in an alphabet that goes through both readers would have found this in October.
+- **A crash was hiding behind "crash=0".** The lanes report no crash on 16,336 files, 165 of which hold such characters. All 165 hold them in comments or strings. A count over a corpus says what the corpus contains.
+- **I logged before fixing.** A source change needs a release chain. The ledger, the contract and the status page say today that the released service can panic; the fix is the first item of the next release.
+- **A shell line lied to me for one reading.** `echo "… $(basename $t) rc=$?"` prints the exit code of `basename`. Twenty-four rows read `rc=0`; two were 1. I saw it because a row disagreed with the same command run alone. Capture `$?` on its own line, first.
+- **Lesson promoted**: `docs/knowledge/a-sentence-of-a-standard-is-implemented-condition-by-condition-and-its-own-example-is-run.md` (extended).
+
 ## 2026-11-13 — svpp release `1.0.20` (`PGEN-SV-CORPUS-GRAD-0513`): the release was right on what it tested, and the standard's own example was not among it
 
 - **I ran the standard's example because my own bank case quoted its sentence.** The case says a default value may hold a triple-quoted string across a line, and quotes §22.5.1: "will not terminate the macro definition". The standard prints an example under that sentence, for the macro text. It was refused. Five weeks earlier a leaf had quoted the neighbouring sentence, "not contained in a triple-quoted string literal or in a block comment", and implemented the block comment. A quoted sentence reads as an implemented one.

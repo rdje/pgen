@@ -294,6 +294,11 @@ restate them with a different meaning, and a disagreement between the two is a d
   CLOSED 2026-10-26 (`PGEN-SVPP-EXPANSION-0068`: the scanner returns why, the one shared site says it; verdicts unmoved). Each
   is an EXPECTED MOVER of `.9.3`'s reading — the pipeline re-key on the same corpus must move exactly these rows and
   `AST-IDENTITY-SWEEP ast_moved=0` elsewhere — and none is a documented limit: each is fixed, by `.9.3` or before it.
+- **A character outside ASCII outside a comment and a string panics the service** (found 2026-11-16; `SV-CORPUS-GRAD.13c.2v.51`, ledger
+  `SVPP-0042`, open; first in release `1.0.21`). Under every profile and both readers, `module m; wire é; endmodule` and
+  `` `define M é `` end the process (exit code 101) where this contract promises a typed refusal: two functions slice
+  their text at every byte. Inside a comment or a string the character is read. A consumer that embeds the service
+  should treat source text as untrusted for this until `1.0.21`. Not a documented limit: it is the first item of the lane.
 - **A 1800-2023 triple-quoted string outside an argument list is read one quotation mark at a time** (found 2026-11-13;
   `SV-CORPUS-GRAD.13c.2v.50`, ledger `SVPP-0041`, open; release `1.0.21`). Under `sv_2023` and `sv_2023_tolerant`, with
   both readers: a formal's name is substituted and a macro usage is expanded inside a triple-quoted string that holds a

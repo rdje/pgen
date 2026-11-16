@@ -1,0 +1,33 @@
+# A character outside ASCII, outside a comment and a string (`SV-CORPUS-GRAD.13c.2v.51`)
+
+Found 2026-11-16 on svpp release `1.0.20`, by the standard's own example: IEEE 1800-2023 prints an en dash in the macro
+text of its `` `""" `` example (§22.5.1), and the pipeline panicked on it. Ledger `SVPP-0042`. Open; release `1.0.21`.
+
+## What it is
+
+Two functions of the preprocessing service walk a text one byte at a time and take `text[i..]` at each byte. At the
+second byte of a character that takes more than one, that is not a character boundary and Rust panics.
+
+| function | reads | texts here |
+|---|---|---|
+| `refuse_unresolved_backticks` (`rust/src/families/systemverilog/preprocessor.rs`) | the expanded text of every file, outside comments and strings | `p1_*` |
+| `macro_text_leaves_string_open` | the macro text of every `` `define `` | `p2_*` |
+
+So `module m; wire é; endmodule` ends the process with exit code 101, where the answer is a refusal by the parser: the
+character is no part of a SystemVerilog identifier. Inside a comment or a string the character is stepped over, and
+those texts pass (`ok_*`).
+
+## The texts and the readings
+
+`run.sh [probe] [profile]` prints one `NON-ASCII-PARSER:` line per text for the preprocessor grammar's own parser, which reads eleven of the twelve and refuses the `` `undef `` one, with no panic, and then one line per text and reader for the pipeline. `readings_1_0_20_sv_2017.txt` and
+`readings_1_0_20_sv_2023.txt` are its output on release `1.0.20`'s probe (`f6ac2abe97db`): 12 panics in 24 readings, the
+same under both editions and both readers.
+
+`d_undef_argument.sv` is another finding of the same probe, not a panic: `` `undef é `` is refused by the tree reader
+(§22.5.2: the argument is a text_macro_identifier) and passed by the stage reader.
+
+## The corpus
+
+`NON-ASCII-CENSUS: corpus files=16336 files_with_a_byte_above_0x7f=165`, and the three pipeline lanes of release `1.0.20`
+read `crash=0`: in none of the 165 does such a character stand where one of the two functions reads it byte by byte.
+Both functions date from 2026-10-06 (`PGEN-SVPP-EXPANSION-0043`, `-0044`).

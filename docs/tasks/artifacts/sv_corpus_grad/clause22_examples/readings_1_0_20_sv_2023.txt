@@ -1,0 +1,90 @@
+# probe sha256 f6ac2abe97db profile sv_2023 examples examples_1800_2023.txt
+CLAUSE22: name=include_forms profile=sv_2023 reader=tree expect=syntax oracle=stated parser_rc=0 rc=3 verdict=ok
+CLAUSE22: name=include_forms profile=sv_2023 reader=stage expect=syntax oracle=stated parser_rc=0 rc=3 verdict=ok
+CLAUSE22: name=define_wordsize_and_var_nand profile=sv_2023 reader=tree expect=expands oracle=implied parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=define_wordsize_and_var_nand profile=sv_2023 reader=stage expect=expands oracle=implied parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=comments_in_macro_text profile=sv_2023 reader=tree expect=expands oracle=implied parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=comments_in_macro_text profile=sv_2023 reader=stage expect=expands oracle=implied parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=triple_quoted_macro_text profile=sv_2023 reader=tree expect=expands+passes oracle=stated parser_rc=1 rc=3 verdict=DIFFERS the preprocessor parser refuses the text
+CLAUSE22: name=triple_quoted_macro_text profile=sv_2023 reader=stage expect=expands+passes oracle=stated parser_rc=1 rc=3 verdict=DIFFERS the preprocessor parser refuses the text
+CLAUSE22: name=d_two_actuals profile=sv_2023 reader=tree expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=d_two_actuals profile=sv_2023 reader=stage expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=d_second_actual_empty profile=sv_2023 reader=tree expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=d_second_actual_empty profile=sv_2023 reader=stage expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=d_first_actual_empty profile=sv_2023 reader=tree expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=d_first_actual_empty profile=sv_2023 reader=stage expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=d_both_actuals_empty profile=sv_2023 reader=tree expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=d_both_actuals_empty profile=sv_2023 reader=stage expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=d_both_actuals_white_space profile=sv_2023 reader=tree expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=d_both_actuals_white_space profile=sv_2023 reader=stage expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=d_one_actual_is_illegal profile=sv_2023 reader=tree expect=illegal oracle=stated parser_rc=0 rc=3 verdict=ok
+CLAUSE22: name=d_one_actual_is_illegal profile=sv_2023 reader=stage expect=illegal oracle=stated parser_rc=0 rc=3 verdict=ok
+CLAUSE22: name=d_one_empty_actual_is_illegal profile=sv_2023 reader=tree expect=illegal oracle=stated parser_rc=0 rc=3 verdict=ok
+CLAUSE22: name=d_one_empty_actual_is_illegal profile=sv_2023 reader=stage expect=illegal oracle=stated parser_rc=0 rc=3 verdict=ok
+CLAUSE22: name=d_three_actuals_is_illegal profile=sv_2023 reader=tree expect=illegal oracle=stated parser_rc=0 rc=3 verdict=ok
+CLAUSE22: name=d_three_actuals_is_illegal profile=sv_2023 reader=stage expect=illegal oracle=stated parser_rc=0 rc=3 verdict=ok
+CLAUSE22: name=macro1_a_omitted profile=sv_2023 reader=tree expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=macro1_a_omitted profile=sv_2023 reader=stage expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=macro1_b_omitted profile=sv_2023 reader=tree expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=macro1_b_omitted profile=sv_2023 reader=stage expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=macro1_c_omitted profile=sv_2023 reader=tree expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=macro1_c_omitted profile=sv_2023 reader=stage expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=macro1_no_default_for_c_is_illegal profile=sv_2023 reader=tree expect=illegal oracle=stated parser_rc=0 rc=3 verdict=ok
+CLAUSE22: name=macro1_no_default_for_c_is_illegal profile=sv_2023 reader=stage expect=illegal oracle=stated parser_rc=0 rc=3 verdict=ok
+CLAUSE22: name=macro2_b_omitted profile=sv_2023 reader=tree expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=macro2_b_omitted profile=sv_2023 reader=stage expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=macro2_a_and_c_omitted profile=sv_2023 reader=tree expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=macro2_a_and_c_omitted profile=sv_2023 reader=stage expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=macro2_two_actuals profile=sv_2023 reader=tree expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=macro2_two_actuals profile=sv_2023 reader=stage expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=escaped_macro_name_one_actual profile=sv_2023 reader=tree expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=escaped_macro_name_one_actual profile=sv_2023 reader=stage expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=escaped_macro_name_no_actual profile=sv_2023 reader=tree expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=escaped_macro_name_no_actual profile=sv_2023 reader=stage expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=escaped_macro_name_without_parentheses_is_illegal profile=sv_2023 reader=tree expect=illegal oracle=stated parser_rc=0 rc=3 verdict=ok
+CLAUSE22: name=escaped_macro_name_without_parentheses_is_illegal profile=sv_2023 reader=stage expect=illegal oracle=stated parser_rc=0 rc=3 verdict=ok
+CLAUSE22: name=macro_text_split_across_a_string_is_illegal profile=sv_2023 reader=tree expect=illegal oracle=stated parser_rc=1 rc=3 verdict=ok
+CLAUSE22: name=macro_text_split_across_a_string_is_illegal profile=sv_2023 reader=stage expect=illegal oracle=stated parser_rc=1 rc=3 verdict=ok
+CLAUSE22: name=max_expression_substituted_whole profile=sv_2023 reader=tree expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=max_expression_substituted_whole profile=sv_2023 reader=stage expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=top_usage_as_actual profile=sv_2023 reader=tree expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=top_usage_as_actual profile=sv_2023 reader=stage expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=no_substitution_in_string_literals profile=sv_2023 reader=tree expect=expands+passes oracle=stated parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=no_substitution_in_string_literals profile=sv_2023 reader=stage expect=expands+passes oracle=stated parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=macro_triple_quote profile=sv_2023 reader=tree expect=expands oracle=adapted parser_rc=0 rc=101 verdict=DIFFERS the pipeline ended with exit code 101: note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+CLAUSE22: name=macro_triple_quote profile=sv_2023 reader=stage expect=expands oracle=adapted parser_rc=0 rc=101 verdict=DIFFERS the pipeline ended with exit code 101: note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+CLAUSE22: name=macro_triple_quote_ascii profile=sv_2023 reader=tree expect=expands oracle=adapted parser_rc=0 rc=1 verdict=DIFFERS the expanded text differs: '$display("""line1 line2 - FOO line3 - backslash\\\\ line4""" // end of macro);'
+CLAUSE22: name=macro_triple_quote_ascii profile=sv_2023 reader=stage expect=expands oracle=adapted parser_rc=0 rc=1 verdict=DIFFERS the expanded text differs: '$display("""line1 line2 - FOO line3 - backslash\\\\ line4""" // end of macro);'
+CLAUSE22: name=msg_macro_string profile=sv_2023 reader=tree expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=msg_macro_string profile=sv_2023 reader=stage expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=append_token_paste profile=sv_2023 reader=tree expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=append_token_paste profile=sv_2023 reader=stage expect=expands oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=include_followed_by_a_macro profile=sv_2023 reader=tree expect=syntax oracle=stated parser_rc=0 rc=3 verdict=ok
+CLAUSE22: name=include_followed_by_a_macro profile=sv_2023 reader=stage expect=syntax oracle=stated parser_rc=0 rc=3 verdict=ok
+CLAUSE22: name=ifdef_example_1 profile=sv_2023 reader=tree expect=expands+passes oracle=implied parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=ifdef_example_1 profile=sv_2023 reader=stage expect=expands+passes oracle=implied parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=ifdef_example_2_nested profile=sv_2023 reader=tree expect=expands+passes oracle=implied parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=ifdef_example_2_nested profile=sv_2023 reader=stage expect=expands+passes oracle=implied parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=ifdef_example_3_chained profile=sv_2023 reader=tree expect=expands+passes oracle=implied parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=ifdef_example_3_chained profile=sv_2023 reader=stage expect=expands+passes oracle=implied parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=ifdef_example_4_expressions profile=sv_2023 reader=tree expect=expands+passes oracle=stated parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=ifdef_example_4_expressions profile=sv_2023 reader=stage expect=expands+passes oracle=stated parser_rc=0 rc=0 verdict=DIFFERS the expanded text differs: 'module test; // define two macros // note that the macro text value is irrelevant to the uses in this example initial $display("this will print, preceding evaluations are false"); initial if ( 1 ) $d
+CLAUSE22: name=timescale_1ns_1ps profile=sv_2023 reader=tree expect=legal oracle=stated parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=timescale_1ns_1ps profile=sv_2023 reader=stage expect=legal oracle=stated parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=timescale_10us_100ns profile=sv_2023 reader=tree expect=legal oracle=stated parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=timescale_10us_100ns profile=sv_2023 reader=stage expect=legal oracle=stated parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=timescale_before_a_module profile=sv_2023 reader=tree expect=expands+passes oracle=implied parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=timescale_before_a_module profile=sv_2023 reader=stage expect=expands+passes oracle=implied parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=line_directive profile=sv_2023 reader=tree expect=legal oracle=stated parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=line_directive profile=sv_2023 reader=stage expect=legal oracle=stated parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=file_and_line profile=sv_2023 reader=tree expect=legal oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=file_and_line profile=sv_2023 reader=stage expect=legal oracle=stated parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=begin_keywords_1364_2001_logic_is_an_identifier profile=sv_2023 reader=tree expect=legal+passes oracle=adapted parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=begin_keywords_1364_2001_logic_is_an_identifier profile=sv_2023 reader=stage expect=legal+passes oracle=adapted parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=begin_keywords_1800_2005_logic_is_a_keyword profile=sv_2023 reader=tree expect=refused oracle=adapted parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=begin_keywords_1800_2005_logic_is_a_keyword profile=sv_2023 reader=stage expect=refused oracle=adapted parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=begin_keywords_1800_2005_interface profile=sv_2023 reader=tree expect=legal+passes oracle=adapted parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=begin_keywords_1800_2005_interface profile=sv_2023 reader=stage expect=legal+passes oracle=adapted parser_rc=0 rc=0 verdict=ok
+CLAUSE22: name=begin_keywords_1364_2005_interface_is_no_keyword profile=sv_2023 reader=tree expect=refused oracle=adapted parser_rc=0 rc=1 verdict=ok
+CLAUSE22: name=begin_keywords_1364_2005_interface_is_no_keyword profile=sv_2023 reader=stage expect=refused oracle=adapted parser_rc=0 rc=1 verdict=ok
+CLAUSE22-TOTAL: profile=sv_2023 examples=44 readings=88 ok=81 differs=7

@@ -1,0 +1,66 @@
+# The examples IEEE 1364-2005 prints under clause 19 that it shares, line for line, with IEEE 1800-2023's clause 22
+# (SV-CORPUS-GRAD.13c.2v.50, owed item 5). Derived from examples_1800_2023.txt: a block is here when every source line of it
+# stands in docs/verilog/2005/md/section-19-compiler-directives.md; the second cell holds that file's lines.
+# The examples this edition prints in another form (a different macro name, another comment, an ellipsis) are NOT here yet:
+# they are owed by the leaf. The header of examples_1800_2023.txt says what the cells mean.
+@@ macro_text_split_across_a_string_is_illegal | 214-215 | illegal | stated
+`define first_half "start of string
+$display(`first_half end of string");
+@@ ifdef_example_1 | 33-379 | expands+passes | implied
+module and_op (a, b, c);
+output a;
+input b, c;
+`ifdef behavioral
+wire a = b & c;
+`else
+and a1 (a,b,c);
+`endif
+endmodule
+@@=
+module and_op (a, b, c);
+output a;
+input b, c;
+and a1 (a,b,c);
+endmodule
+@@ ifdef_example_2_nested | 33-410 | expands+passes | implied
+module test(out);
+output out;
+`define wow
+`define nest_one
+`define second_nest
+`define nest_two
+`ifdef wow
+initial $display("wow is defined");
+`ifdef nest_one
+initial $display("nest_one is defined");
+`ifdef nest_two
+initial $display("nest_two is defined");
+`else
+initial $display("nest_two is not defined");
+`endif
+`else
+initial $display("nest_one is not defined");
+`endif
+`else
+initial $display("wow is not defined");
+`ifdef second_nest
+initial $display("second_nest is defined");
+`else
+initial $display("second_nest is not defined");
+`endif
+`endif
+endmodule
+@@=
+module test(out);
+output out;
+initial $display("wow is defined");
+initial $display("nest_one is defined");
+initial $display("nest_two is defined");
+endmodule
+@@ timescale_1ns_1ps | 584 | legal | stated
+`timescale 1 ns / 1 ps
+@@ timescale_10us_100ns | 590 | legal | stated
+`timescale 10 us / 100 ns
+@@ line_directive | 518 | legal | stated
+`line 3 "orig.v" 2
+// This line is line 3 of orig.v after exiting include file

@@ -1,0 +1,375 @@
+# The examples IEEE 1800-2023 prints under clause 22, one block each (SV-CORPUS-GRAD.13c.2v.50, owed item 5).
+# A block opens with `@@ name | lines of docs/systemverilog/2023/md/section-22-compiler-directives.md | expect | oracle`.
+#   expect:  expands   the preprocessor does not refuse, and the expanded text equals the text after `@@=`
+#            legal     the preprocessor does not refuse (nothing is said about the result)
+#            illegal   the standard calls the text illegal: the preprocessor refuses it
+#            syntax    the preprocessor parser accepts the text; the pipeline is not run (the text names files that do not exist)
+#            passes    the whole pipeline passes: the text is a complete description (joined to another with `+`)
+#            refused   the pipeline refuses the text somewhere: the standard calls it an error of the language, not of a directive
+#   oracle:  stated    the standard prints the result (an "expands to", a "will print")
+#            implied   the standard gives the rule and not the result; the result after `@@=` is mine, derived from the rule
+#            adapted   the standard's text is not literal source (an ellipsis, a usage that names another macro); what I changed is said
+# The comparison removes comments and white space outside string literals from both sides. A line starting with `#` here is a note.
+@@ include_forms | 135-137 | syntax | stated
+`include "parts/count.v"
+`include "fileB" // including fileB
+`include <List.vh>
+@@ define_wordsize_and_var_nand | 166-171 | expands | implied
+`define wordsize 8
+logic [1:`wordsize] data;
+//define a nand with variable delay
+`define var_nand(dly) nand #dly
+`var_nand(2) g121 (q21, n10, n11);
+`var_nand(5) g122 (q22, n10, n11);
+@@=
+logic [1:8] data;
+nand #2 g121 (q21, n10, n11);
+nand #5 g122 (q22, n10, n11);
+@@ comments_in_macro_text | 205-211 | expands | implied
+`define var_nand(dly) nand #dly // define a nand with variable delay
+`var_nand(2) g121 (q21, n10, n11);
+`define var_nand(dly) nand      // define a nand with variable delay \
+                                /* this is a block comment
+                                   embedded in a multi-line macro */ \
+                           #dly // this is the end of the macro definition
+`var_nand(2) g121 (q21, n10, n11);
+@@=
+nand #2 g121 (q21, n10, n11);
+nand #2 g121 (q21, n10, n11);
+@@ triple_quoted_macro_text | 214-221 | expands+passes | stated
+module main;
+`define TEST """
+many
+many
+more
+lines""" // end of macro
+initial $display(`TEST);
+endmodule
+@@=
+module main;
+initial $display("""
+many
+many
+more
+lines""");
+endmodule
+@@ d_two_actuals | 259-261 | expands | stated
+`define D(x,y) initial $display("start", x , y, "end");
+`D( "msg1" , "msg2" )
+@@=
+initial $display("start", "msg1" , "msg2", "end");
+@@ d_second_actual_empty | 259,262-263 | expands | stated
+`define D(x,y) initial $display("start", x , y, "end");
+`D( " msg1", )
+@@=
+initial $display("start", " msg1" , , "end");
+@@ d_first_actual_empty | 259,264-265 | expands | stated
+`define D(x,y) initial $display("start", x , y, "end");
+`D(, "msg2 ")
+@@=
+initial $display("start",  , "msg2 ", "end");
+@@ d_both_actuals_empty | 259,266-267 | expands | stated
+`define D(x,y) initial $display("start", x , y, "end");
+`D(,)
+@@=
+initial $display("start",  , , "end");
+@@ d_both_actuals_white_space | 259,268-269 | expands | stated
+`define D(x,y) initial $display("start", x , y, "end");
+`D(  ,  )
+@@=
+initial $display("start",  , , "end");
+@@ d_one_actual_is_illegal | 259,270-271 | illegal | stated
+`define D(x,y) initial $display("start", x , y, "end");
+`D("msg1")
+@@ d_one_empty_actual_is_illegal | 259,277-278 | illegal | stated
+`define D(x,y) initial $display("start", x , y, "end");
+`D()
+@@ d_three_actuals_is_illegal | 259,279-280 | illegal | stated
+`define D(x,y) initial $display("start", x , y, "end");
+`D(,,)
+@@ macro1_a_omitted | 282-284 | expands | stated
+`define MACRO1(a=5,b="B",c) $display(a,,b,,c);
+`MACRO1 ( , 2, 3 )  // argument a omitted, replaced by default
+@@=
+$display(5,,2,,3);
+@@ macro1_b_omitted | 282,285-286 | expands | stated
+`define MACRO1(a=5,b="B",c) $display(a,,b,,c);
+`MACRO1 ( 1 , , 3 ) // argument b omitted, replaced by default
+@@=
+$display(1,,"B",,3);
+@@ macro1_c_omitted | 282,287-288 | expands | stated
+`define MACRO1(a=5,b="B",c) $display(a,,b,,c);
+`MACRO1 ( , 2, )    // argument c omitted, replaced by nothing
+@@=
+$display(5,,2,,);
+@@ macro1_no_default_for_c_is_illegal | 282,289 | illegal | stated
+`define MACRO1(a=5,b="B",c) $display(a,,b,,c);
+`MACRO1 ( 1 )       // ILLEGAL: b and c omitted, no default for c
+@@ macro2_b_omitted | 290-292 | expands | stated
+`define MACRO2(a=5, b, c="C") $display(a,,b,,c);
+`MACRO2 (1, , 3)    // argument b omitted, replaced by nothing
+@@=
+$display(1,,,,3);
+@@ macro2_a_and_c_omitted | 290,293-294 | expands | stated
+`define MACRO2(a=5, b, c="C") $display(a,,b,,c);
+`MACRO2 (, 2, )     // a and c omitted, replaced by defaults
+@@=
+$display(5,,2,,"C");
+@@ macro2_two_actuals | 290,295-296 | expands | stated
+`define MACRO2(a=5, b, c="C") $display(a,,b,,c);
+`MACRO2 (, 2)       // a and c omitted, replaced by defaults
+@@=
+$display(5,,2,,"C");
+@@ escaped_macro_name_one_actual | 297-301 | expands | stated
+// Example of escaped identifier as macro name. Single white space
+// required between macro name and left parenthesis in macro definition.
+`define \M@CRO3 (a=5, b=0, c="C") $display(a,,b,,c);
+`\M@CRO3 ( 1 )       // b and c omitted, replaced by defaults
+@@=
+$display(1,,0,,"C");
+@@ escaped_macro_name_no_actual | 299,302-303 | expands | stated
+`define \M@CRO3 (a=5, b=0, c="C") $display(a,,b,,c);
+`\M@CRO3 ( )         // all arguments replaced by defaults
+@@=
+$display(5,,0,,"C");
+@@ escaped_macro_name_without_parentheses_is_illegal | 299,304 | illegal | stated
+`define \M@CRO3 (a=5, b=0, c="C") $display(a,,b,,c);
+`\M@CRO3             // ILLEGAL: parentheses required
+@@ macro_text_split_across_a_string_is_illegal | 320-322 | illegal | stated
+`define first_half "start of string
+$display(`first_half end of string");
+@@ max_expression_substituted_whole | 332-335 | expands | stated
+`define max(a,b)((a) > (b) ? (a) : (b))
+n = `max(p+q, r+s);
+@@=
+n = ((p+q) > (r+s) ? (p+q) : (r+s));
+@@ top_usage_as_actual | 360-363 | expands | stated
+`define TOP(a,b) a + b
+`TOP( `TOP(b,1), `TOP(42,a) )
+@@=
+b + 1 + 42 + a
+@@ no_substitution_in_string_literals | 373-391 | expands+passes | stated
+module main;
+`define HI Hello
+`define LO "`HI, world"
+`define H(x) "Hello, x"
+initial begin
+$display("`HI, world");
+$display(`LO);
+$display(`H(world));
+end
+endmodule
+@@=
+module main;
+initial begin
+$display("`HI, world");
+$display("`HI, world");
+$display("Hello, x");
+end
+endmodule
+@@ macro_triple_quote | 402-411 | expands | adapted
+# The standard defines MACRO4 and then uses `TEST(FOO); the usage here names MACRO4. Its definition writes a hyphen on line2
+# and an en dash on line3, and its printed output an en dash on both; the text here is the definition's.
+`define MACRO4(VAL) `"""line1\
+line2 - VAL\
+line3 – backslash\\\
+line4`""" // end of macro
+$display(`MACRO4(FOO));
+@@=
+$display("""line1
+line2 - FOO
+line3 – backslash\\
+line4""");
+@@ macro_triple_quote_ascii | 402-411 | expands | adapted
+# The same example with a hyphen where the standard prints an en dash, so that the text is ASCII.
+`define MACRO4(VAL) `"""line1\
+line2 - VAL\
+line3 - backslash\\\
+line4`""" // end of macro
+$display(`MACRO4(FOO));
+@@=
+$display("""line1
+line2 - FOO
+line3 - backslash\\
+line4""");
+@@ msg_macro_string | 420-429 | expands | stated
+`define msg(x,y) `"x: `\`"y`\`"`"
+$display(`msg(left side,right side));
+@@=
+$display("left side: \"right side\"");
+@@ append_token_paste | 432-436 | expands | stated
+`define append(f) f``_primary
+`append(clock)
+@@=
+clock_primary
+@@ include_followed_by_a_macro | 438-439 | syntax | stated
+`define home(filename) `"/home/mydir/filename`"
+`include `home(myfile)
+@@ ifdef_example_1 | 569-577 | expands+passes | implied
+module and_op (a, b, c);
+output a;
+input b, c;
+`ifdef behavioral
+wire a = b & c;
+`else
+and a1 (a,b,c);
+`endif
+endmodule
+@@=
+module and_op (a, b, c);
+output a;
+input b, c;
+and a1 (a,b,c);
+endmodule
+@@ ifdef_example_2_nested | 579-610 | expands+passes | implied
+module test(out);
+output out;
+`define wow
+`define nest_one
+`define second_nest
+`define nest_two
+`ifdef wow
+initial $display("wow is defined");
+`ifdef nest_one
+initial $display("nest_one is defined");
+`ifdef nest_two
+initial $display("nest_two is defined");
+`else
+initial $display("nest_two is not defined");
+`endif
+`else
+initial $display("nest_one is not defined");
+`endif
+`else
+initial $display("wow is not defined");
+`ifdef second_nest
+initial $display("second_nest is defined");
+`else
+initial $display("second_nest is not defined");
+`endif
+`endif
+endmodule
+@@=
+module test(out);
+output out;
+initial $display("wow is defined");
+initial $display("nest_one is defined");
+initial $display("nest_two is defined");
+endmodule
+@@ ifdef_example_3_chained | 612-632 | expands+passes | implied
+module test;
+`ifdef first_block
+`ifndef second_nest
+initial $display("first_block is defined");
+`else
+initial $display("first_block and second_nest defined");
+`endif
+`elsif second_block
+initial $display("second_block defined, first_block is not");
+`else
+`ifndef last_result
+initial $display("first_block, second_block,",
+" last_result not defined.");
+`elsif real_last
+initial $display("first_block, second_block not defined,",
+" last_result and real_last defined.");
+`else
+initial $display("Only last_result defined!");
+`endif
+`endif
+endmodule
+@@=
+module test;
+initial $display("first_block, second_block,",
+" last_result not defined.");
+endmodule
+@@ ifdef_example_4_expressions | 634-659 | expands+passes | stated
+module test;
+   // define two macros
+   // note that the macro text value is irrelevant to the uses in this example
+   `define example_def0 0
+   `define example_def1
+   `ifdef (!example_def0)
+      initial $display("this will not print, example_def0 is defined");
+   `endif
+   `ifdef (example_def0 && example_def1)
+      initial $display("this will print, both && terms are defined");
+   `endif
+   `ifdef (example_def0 && example_def2)
+      initial $display("this will not print, example_def2 is not defined");
+   `elsif (!example_def0 || !example_def1)
+      initial $display("this will not print, both || terms are defined");
+   `else
+      initial $display("this will print, preceding evaluations are false");
+   `endif
+   initial if (`ifdef example_def1 1 `else 0 `endif)
+      $display("this will print, example_def1 is defined");
+endmodule
+@@=
+module test;
+      initial $display("this will print, both && terms are defined");
+      initial $display("this will print, preceding evaluations are false");
+   initial if ( 1 )
+      $display("this will print, example_def1 is defined");
+endmodule
+@@ timescale_1ns_1ps | 707 | legal | stated
+`timescale 1 ns / 1 ps
+@@ timescale_10us_100ns | 713 | legal | stated
+`timescale 10 us / 100 ns
+@@ timescale_before_a_module | 718-726 | expands+passes | implied
+`timescale 10 ns / 1 ns
+module test;
+logic set;
+parameter d = 1.55;
+initial begin
+#d set = 0;
+#d set = 1;
+end
+endmodule
+@@=
+`timescale 10 ns / 1 ns
+module test;
+logic set;
+parameter d = 1.55;
+initial begin
+#d set = 0;
+#d set = 1;
+end
+endmodule
+@@ line_directive | 885-886 | legal | stated
+`line 3 "orig.v" 2
+// This line is line 3 of orig.v after exiting include file
+@@ file_and_line | 902-903 | legal | stated
+$display("Internal error: null handle at %s, line %d.",
+`__FILE__, `__LINE__);
+@@ begin_keywords_1364_2001_logic_is_an_identifier | 982-989 | legal+passes | adapted
+# The standard writes `module m2 (...);` and a line `...`; both ellipses are left out here.
+`begin_keywords "1364-2001"
+// use IEEE Std 1364-2001 Verilog keywords
+module m2 ();
+reg [63:0] logic;
+// OK: "logic" is not a keyword in 1364-2001
+endmodule
+`end_keywords
+@@ begin_keywords_1800_2005_logic_is_a_keyword | 993-999 | refused | adapted
+# The same ellipses left out.
+`begin_keywords "1800-2005" // use IEEE Std 1800-2005 SystemVerilog keywords
+module m2 ();
+reg [63:0] logic;
+// ERROR: "logic" is a keyword in 1800-2005
+endmodule
+`end_keywords
+@@ begin_keywords_1800_2005_interface | 1002-1006 | legal+passes | adapted
+# The same ellipses left out.
+`begin_keywords "1800-2005" // use IEEE Std 1800-2005 SystemVerilog keywords
+interface if1 ();
+endinterface
+`end_keywords
+@@ begin_keywords_1364_2005_interface_is_no_keyword | 1011-1017 | refused | adapted
+# The same ellipses left out.
+`begin_keywords "1364-2005"
+// use IEEE Std 1364-2005 Verilog keywords
+interface if2 (); // ERROR: "interface" is not a keyword in 1364-2005
+endinterface
+// ERROR: "endinterface" is not a keyword in 1364-2005
+`end_keywords
