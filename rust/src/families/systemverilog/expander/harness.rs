@@ -1406,7 +1406,11 @@ fn reference_string_end(body: &str, at: usize, triple: bool) -> usize {
 /// and from no scanner of this family: `` `" ``, `` `""" `` (1800-2023), `` `\`" ``, ``` `` ``` and a backtick
 /// with the name after it. A string literal is one token and nothing inside it is read ("Any characters embedded
 /// inside this string literal, including `, become part of the string"); a comment is no part of the text; an
-/// escaped identifier runs from its backslash to white space (§5.6.1). Between a `` `" `` and the `` `" `` that
+/// escaped name runs from its backslash to white space (§5.6.1: "any of the printable ASCII characters", so a
+/// quotation mark and a comment opener inside it open nothing) or to a backtick, whose token "delimits lexical
+/// tokens" (§22.5.1); a formal named inside it is a use of the formal, since §22.5.1 exempts string literals only
+/// from substitution (`SV-CORPUS-GRAD.13c.2v.54`, ledger `SVPP-0050`; through release 1.0.21 this reference read the
+/// name as closed to substitution, which the corpus's six escaped names built from a formal refute). Between a `` `" `` and the `` `" `` that
 /// closes it the text is the body of the string the macro builds (`SV-CORPUS-GRAD.13c.2v.52`, ledger
 /// `SVPP-0044`): a comment opener there is two characters and a backslash takes the character after it, while a
 /// formal is substituted and a macro expanded ("substitution of actual arguments, and expansions of embedded
@@ -1416,6 +1420,8 @@ fn reference_macro_tokens(body: &str, triple: bool, formal: &str) -> (Vec<String
     let (mut tokens, mut sites, mut i) = (Vec::new(), 0usize, 0usize);
     // the open macro string: where it closes, its closing token, and whether a quotation mark opens a literal in it
     let mut region: Option<(usize, &str, bool)> = None;
+    // inside an escaped name: from a backslash to white space or a backtick
+    let mut name = false;
     let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'$';
     while i < bytes.len() {
         let rest = &body[i..];
@@ -1427,12 +1433,22 @@ fn reference_macro_tokens(body: &str, triple: bool, formal: &str) -> (Vec<String
             region = None;
             continue;
         }
-        let literal_opens = region.is_none_or(|(_, _, one_pair)| one_pair);
+        // the name ends at white space and at a backtick that begins a token; any other backtick is its character
+        let token_backtick =
+            bytes[i] == b'`' && matches!(bytes.get(i + 1), Some(b'`' | b'"' | b'\\' | b'_' | b'a'..=b'z' | b'A'..=b'Z'));
+        if name && (matches!(bytes[i], b' ' | b'\t' | b'\n' | b'\r') || token_backtick) {
+            name = false;
+        }
+        if name && bytes[i] == b'`' {
+            i += 1;
+            continue;
+        }
+        let literal_opens = !name && region.is_none_or(|(_, _, one_pair)| one_pair);
         if literal_opens && bytes[i] == b'"' {
             i = reference_string_end(body, i, triple);
-        } else if region.is_none() && rest.starts_with("/*") {
+        } else if !name && region.is_none() && rest.starts_with("/*") {
             i = rest[2..].find("*/").map_or(bytes.len(), |close| i + 2 + close + 2);
-        } else if region.is_none() && rest.starts_with("//") {
+        } else if !name && region.is_none() && rest.starts_with("//") {
             i = rest.find('\n').map_or(bytes.len(), |end| i + end);
         } else if rest.starts_with("`\\`\"") {
             tokens.push("escaped_quote".to_string());
@@ -1456,17 +1472,27 @@ fn reference_macro_tokens(body: &str, triple: bool, formal: &str) -> (Vec<String
             // a macro whose name is an escaped identifier (§22.5.1 with §5.6.1): to white space
             let end = (i + 2..bytes.len()).find(|&k| matches!(bytes[k], b' ' | b'\t' | b'\n' | b'\r')).unwrap_or(bytes.len());
             tokens.push(body[i..end].to_string());
+            // "an escaped identifier \cpu3 is treated the same as a nonescaped identifier cpu3": the formal's name
+            // written so is the formal
+            if &body[i + 2..end] == formal {
+                sites += 1;
+            }
             i = end;
         } else if bytes[i] == b'`' {
             let end = (i + 1..bytes.len()).find(|&k| !word(bytes[k])).unwrap_or(bytes.len());
             tokens.push(body[i..end].to_string());
+            // a usage whose name is the formal: the formal is replaced there (`` `define F(p) `p ``, the idiom both
+            // reference tools expand), so it is a use of the formal
+            if &body[(i + 1).min(end)..end] == formal {
+                sites += 1;
+            }
             i = end.max(i + 1);
         } else if bytes[i] == b'\\' && region.is_some() {
             i += 2;
         } else if bytes[i] == b'\\' {
-            // an escaped identifier, or a backslash before a line end
-            let end = (i + 1..bytes.len()).find(|&k| matches!(bytes[k], b' ' | b'\t' | b'\n' | b'\r')).unwrap_or(bytes.len());
-            i = end.max(i + 1);
+            // an escaped name begins; before a line end it is empty and ends at once
+            name = true;
+            i += 1;
         } else if word(bytes[i]) {
             let end = (i..bytes.len()).find(|&k| !word(bytes[k])).unwrap_or(bytes.len());
             if &body[i..end] == formal {
@@ -1607,12 +1633,22 @@ fn readers_differential(profile: &str, head: &str, alphabet: &[&str], max_len: u
             count.defines_read += 1;
             let fragments =
                 item.body.as_ref().and_then(|body| field(body, "body")).and_then(|inner| field(inner, "fragments")).and_then(as_array).unwrap_or(&[]);
-            let mut rendered_text = render_fragments(fragments, lrm_2023);
-            if let Some(end) = item.body.as_ref().and_then(|body| field(body, "end")).and_then(as_str) {
-                rendered_text.push_str(end.trim_end_matches(['\r', '\n']));
+            // the fragments as they were written (a continuation is its backslash and its line end), then the define
+            // reader's own joiner: what a line end becomes is the reader's question, not this renderer's. Through
+            // release 1.0.21 the continuation was rendered here and one inside a lexeme was replaced by a line end,
+            // which ate a backslash that stood before a continuation (`a \\\\` at a line's end) and knew nothing of
+            // 1800-2023's rule for a continuation inside a string literal.
+            let mut written = String::new();
+            for fragment in fragments {
+                if let Some(body) = field(fragment, "body") {
+                    render_value(body, &mut written);
+                }
             }
-            // a continuation inside a comment is the comment's lexeme in the tree; the define reader keeps its line end
-            let rendered_text = rendered_text.replace("\\\r\n", "\n").replace("\\\n", "\n");
+            // the define's end with its line end: a continuation before it is one only with a line after it
+            if let Some(end) = item.body.as_ref().and_then(|body| field(body, "end")).and_then(as_str) {
+                written.push_str(end);
+            }
+            let rendered_text = join_physical_lines(&written, lrm_2023);
             // the define reader drops the line ends that close its text (the last of them a continuation's)
             let rendered = normalize_macro_body_for_directives(
                 &strip_line_comments_from_macro_text(
@@ -1792,13 +1828,25 @@ fn readers_read() {
 /// tree read as a comment (`SVPP-0044`).
 ///
 /// What is still open is counted and owned, and its counts are pinned here: a count that moves, up or down,
-/// fails the test until the texts have been read. `the_tree_and_the_kept_text_hold_other_tokens`: the tree reads
-/// the later lines of a string literal continued in macro text as macro text (`SVPP-0049`). Everything
-/// `after_a_backslash`: after a backslash outside a string literal the grammar and the two readers part, and the
-/// reference counts by §5.6.1's sentence, which the corpus's own escaped names do not follow (`SVPP-0050`). Both
-/// are leaf `.13c.2v.54`. `the_stage_accepts_and_the_tree_refuses` and `the_readers_refuse_with_two_codes`:
-/// the older reader passes on text the lexical conventions refuse, and names another code where both refuse; it is
-/// retired with `SVPP-EXPANSION.9.3`, and no text the default reader accepts is among them.
+/// fails the test until the texts have been read. `the_stage_accepts_and_the_tree_refuses` and
+/// `the_readers_refuse_with_two_codes`: the older reader passes on text the lexical conventions refuse, and names
+/// another code where both refuse; it is retired with `SVPP-EXPANSION.9.3`, and no text the default reader accepts
+/// is among them.
+///
+/// Closed by release 1.0.22 (`SV-CORPUS-GRAD.13c.2v.54`), with their classes at 0 since. A string literal continued
+/// over a line in macro text is one literal in the tree (`SVPP-0049`: 112 and 114 texts of the tokens population
+/// through 1.0.21). A backslash immediately before a line end continues the line wherever it stands, and a
+/// backslash before anything else begins an escaped name, to white space or to a backtick that begins a token: a
+/// quotation mark, `//` and `/*` in it open nothing, a formal named in it is replaced (`SVPP-0050`: after a backslash
+/// 222 and 234 substitutions the reference denied, 108 and 134 texts the readers expanded two ways, 44 and 44 where
+/// the tree held other tokens, 3 and 3 the older reader refused alone). The reference read an escaped name as closed
+/// to substitution until then, which the corpus's six escaped names built from a formal refute.
+///
+/// Left after a backslash, three texts per edition and one shape: a usage whose escaped name ends in a backslash
+/// at the line's end (`` `define M \`\\ ``). The grammar's lexeme of such a name runs to white space and takes the
+/// backslash; the older reader continues the define (ledger `SVPP-0055`). Two texts of the tokens population under
+/// 1800-2023 are the joined text's: `` `"" ``, a continuation and a quotation mark are joined to `` `""" ``, one token,
+/// where the tree holds a `` `" `` and a string literal (`SVPP-0052`, the next paragraph's family).
 ///
 /// A third population since the release's second chain (`lines`, 1800-2023): a `` `" ``, then up to five of `//`, three
 /// quotation marks, a LINE END that no backslash precedes, `` `" `` and the two ends of a block comment. No earlier
@@ -1822,33 +1870,26 @@ fn the_two_readers_and_the_tree_read_every_short_text_alike() {
         "the_rendered_text_is_not_the_kept_text",
     ];
     // (alphabet, profile, after a backslash, class, texts)
-    const OPEN: [(&str, &str, bool, &str, usize); 29] = [
+    const OPEN: [(&str, &str, bool, &str, usize); 22] = [
         ("bytes", "sv_2017", false, "the_readers_refuse_with_two_codes", 3302),
         ("bytes", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 2032),
-        ("bytes", "sv_2017", true, "the_actual_is_substituted_elsewhere", 222),
-        ("bytes", "sv_2017", true, "the_readers_expand_to_two_texts", 108),
-        ("bytes", "sv_2017", true, "the_readers_refuse_with_two_codes", 498),
-        ("bytes", "sv_2017", true, "the_rendered_text_is_not_the_kept_text", 14),
-        ("bytes", "sv_2017", true, "the_stage_accepts_and_the_tree_refuses", 820),
-        ("bytes", "sv_2017", true, "the_tree_accepts_and_the_stage_refuses", 3),
-        ("bytes", "sv_2017", true, "the_tree_and_the_kept_text_hold_other_tokens", 44),
+        ("bytes", "sv_2017", true, "the_actual_is_substituted_elsewhere", 1),
+        ("bytes", "sv_2017", true, "the_readers_expand_to_two_texts", 2),
+        ("bytes", "sv_2017", true, "the_readers_refuse_with_two_codes", 464),
+        ("bytes", "sv_2017", true, "the_stage_accepts_and_the_tree_refuses", 654),
         ("bytes", "sv_2023", false, "the_readers_refuse_with_two_codes", 3304),
         ("bytes", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 2333),
-        ("bytes", "sv_2023", true, "the_actual_is_substituted_elsewhere", 234),
-        ("bytes", "sv_2023", true, "the_readers_expand_to_two_texts", 134),
-        ("bytes", "sv_2023", true, "the_readers_refuse_with_two_codes", 498),
-        ("bytes", "sv_2023", true, "the_rendered_text_is_not_the_kept_text", 14),
-        ("bytes", "sv_2023", true, "the_stage_accepts_and_the_tree_refuses", 880),
-        ("bytes", "sv_2023", true, "the_tree_accepts_and_the_stage_refuses", 3),
-        ("bytes", "sv_2023", true, "the_tree_and_the_kept_text_hold_other_tokens", 44),
+        ("bytes", "sv_2023", true, "the_actual_is_substituted_elsewhere", 1),
+        ("bytes", "sv_2023", true, "the_readers_expand_to_two_texts", 2),
+        ("bytes", "sv_2023", true, "the_readers_refuse_with_two_codes", 464),
+        ("bytes", "sv_2023", true, "the_stage_accepts_and_the_tree_refuses", 698),
         ("tokens", "sv_2017", false, "the_readers_refuse_with_two_codes", 2920),
-        ("tokens", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 3279),
-        ("tokens", "sv_2017", false, "the_tree_and_the_kept_text_hold_other_tokens", 112),
+        ("tokens", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 3271),
         ("tokens", "sv_2023", false, "the_readers_refuse_with_two_codes", 2863),
-        ("tokens", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 7988),
-        ("tokens", "sv_2023", false, "the_tree_and_the_kept_text_hold_other_tokens", 114),
+        ("tokens", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 7976),
+        ("tokens", "sv_2023", false, "the_tree_and_the_kept_text_hold_other_tokens", 2),
         ("lines", "sv_2023", false, "the_actual_is_substituted_elsewhere", 3),
-        ("lines", "sv_2023", false, "the_readers_expand_to_two_texts", 12),
+        ("lines", "sv_2023", false, "the_readers_expand_to_two_texts", 8),
         ("lines", "sv_2023", false, "the_readers_refuse_with_two_codes", 1766),
         ("lines", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 5561),
         ("lines", "sv_2023", false, "the_tree_and_the_kept_text_hold_other_tokens", 40),

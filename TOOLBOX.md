@@ -927,8 +927,9 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
     its count with its ledger row; a count that moves, up or down, fails the test until the texts have been read.
     Since the second chain of svpp `1.0.21` it runs a third population under `sv_2023`, `lines`: a `` `" ``, then up to
     five of `//`, three quotation marks, a LINE END that no backslash precedes, `` `" ``, `/*` and `*/`. No earlier
-    alphabet held such a line end beside a token. Its three classes of ledger `SVPP-0052` are pinned (40, 12 and 3
-    of 37,324 texts): a class is open where a row pins it and closed elsewhere.
+    alphabet held such a line end beside a token. Its three classes of ledger `SVPP-0052` are pinned (40, 8 and 3
+    of 37,324 texts since svpp `1.0.22`; the second read 12 through `1.0.21`, four of them the older reader's joiner):
+    a class is open where a row pins it and closed elsewhere.
   - **The property test** `a_defines_lines_do_not_depend_on_the_lines_after_it` puts one more define after every
     short define that parses alone, and requires the first define to keep its lines and the two to parse. It prints
     `SVPP-DEFINE-LINES: profile=… alphabet=… strings_up_to=N defines=… read_on=…` per population and profile. Unit:
@@ -987,6 +988,33 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
   generation avoid the shape hides it: the parser's reading of a text must not depend on the lines after a line
   that is whole (`a_defines_lines_do_not_depend_on_the_lines_after_it`, §1.5m).
 
+### 1.5p The corpus text comparison — does the service write the same text for every corpus file, and which lane rows will move?
+- **WHAT:** `scripts/sv_corpus_text_same.py`. Two release builds of `ast_pipeline --preprocess systemverilog` (the released
+  source's and the working tree's; `scripts/engine_mini_tree.sh build --release --bin ast_pipeline` in each tree) are each
+  given every file of the SystemVerilog corpus with the pipeline lane's own flags. Each file is `same_text`,
+  `same_refusal`, `refusal_message_differs`, `verdict_accepted_to_refused` (or the reverse),
+  `text_differs_inside_block_comments_only` or `text_differs`. Against the lane's dump as it stands before the release
+  it then names the rows the re-key will name: a verdict mover, and a POSITION mover (a row the parser refuses after the
+  first byte that differs), in the table `sv_rekey_movers.py --declared-movers` reads (`<out>/predicted_movers.tsv`).
+- **WHEN:** before `prep` of any release that changes the preprocessing service or the preprocessor grammar. It is the
+  population proof of "no corpus text moves", and where text moves it writes the declared table.
+- **HOW:**
+  ```bash
+  python3 scripts/sv_corpus_text_same.py --old <export of HEAD>/rust/target/engine_mini/tgt/release/ast_pipeline \
+    --new rust/target/engine_mini/tgt/release/ast_pipeline --profile sv_2017 --out <a fresh directory>
+  python3 scripts/sv_corpus_text_same.py --self-test
+  ```
+- **OUTPUT (measured 2026-11-17 on release `1.0.21`'s own two builds, against the lane's copy from before that release):**
+  `CORPUS-TEXT-SAME: profile=sv_2017 files=16336 same_refusal=721 same_text=15400 text_differs_inside_block_comments_only=214 verdict_accepted_to_refused=1`,
+  `MOVERS-PREDICTED: profile=sv_2017 texts_that_differ=214 of_those_refused_by_the_parser=142 position=3 verdict=1`: the four
+  rows that release's chain declared, three of them only after its third run had stopped on them. About eleven minutes a profile.
+  On release `1.0.22`'s two builds: `CORPUS-TEXT-SAME: profile=sv_2017 files=16336 same_refusal=722 same_text=15613 text_differs=1`,
+  `MOVERS-PREDICTED: profile=sv_2017 texts_that_differ=1 of_those_refused_by_the_parser=1 position=0 verdict=0`: one text
+  changed (a backslash the service wrote after cutting a comment), in a file the parser refuses earlier, so no row.
+- **READ IT RIGHT:** a verdict row carries `?` or `pp_fail` for the lane's status after the release: the parser has not
+  run, so read the file and write the two statuses. The prediction reads the text without the lane's library, as the
+  preprocessor does. A row it does not name can still move if the PARSER's reading moves; the chain's sweeps read that.
+
 ### 1.5o The moved row — a re-key names a row; did the service's text move, or the parser's reading of it?
 - **WHAT:** `scripts/sv_rekey_mover_text.py`, beside the comparator (`scripts/sv_rekey_movers.py compare`). The
   comparator names a row of a pipeline reading whose cells differ from the copy taken before the release. Where the
@@ -1020,7 +1048,8 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
   after the change, and of the files whose text differs take the rows the parser refuses after the first byte
   that differs. For `1.0.21` that comparison counted 214 files whose text differs inside block comments, 142 of
   them refused by the parser, three after the first differing byte: the three rows the chain stopped on 4 h 27 min
-  in. The comparison had been run and that last question not asked (`SV-CORPUS-GRAD.13c.2v.54`, owed item 6).
+  in. The comparison had been run and that last question not asked. It is a tracked tool that asks it since release
+  `1.0.22` (§1.5p).
 
 ### 1.6 The differential-equivalence gate — is the interpreter byte-identical to the generated parser?
 - **WHAT:** `make -C rust SHELL=/bin/bash parse_harness_equivalence_gate` (module `rust/src/parse_harness_equivalence.rs`) — the certifying oracle for the interpreter (1.5). For each registered grammar it runs the interpreter AND the shipped generated parser over ONE deterministic stimuli corpus (seeds 0/7/42, bounded generation, large-stack workers) and asserts **byte-identical** verdict + typed AST. Report-first API (`evaluate_grammar_equivalence` collects divergences, never panics) + 3 enforcing gate tests. PARSE-HARNESS.5.

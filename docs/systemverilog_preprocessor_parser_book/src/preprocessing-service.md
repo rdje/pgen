@@ -1,6 +1,9 @@
 # Preprocessing as a Service — the Expander over the svpp AST
 
-> **Status (2026-11-17): contract `1.1`, service release `1.1.3`.** `1.1.3` (`SV-CORPUS-GRAD.13c.2v.50`, `.13c.2v.52`, `.13c.2v.53`; with svpp `1.0.21`) reads a macro's
+> **Status (2026-11-17): contract `1.1`, service release `1.1.4`.** `1.1.4` (`SV-CORPUS-GRAD.13c.2v.54`; with svpp `1.0.22`) reads an escaped identifier as one name
+> wherever it stands: in a macro's text, where a quotation mark, `//` or `/*` inside the name opens nothing and a backslash before a line end continues the
+> line; in a macro's arguments; and in ordinary source. Three things are open (ledger `SVPP-0051`, `SVPP-0052`, `SVPP-0055`; see
+> [Status and distance](status-and-distance.md)). Before it, `1.1.3` (`SV-CORPUS-GRAD.13c.2v.50`, `.13c.2v.52`, `.13c.2v.53`; with svpp `1.0.21`) read a macro's
 > text by its tokens. Under 1800-2023 a triple-quoted string is one literal wherever it stands. A [macro string](glossary.md#macro-string) is the string it
 > builds, from its `` `" `` to the `` `" `` that closes it: `//` inside it is part of the string, and a comment after it is cut. A
 > [paste](glossary.md#paste) is one token. After a usage over several lines both readers ask the joined line what is open. Four things found on the way are
@@ -38,6 +41,11 @@
 > without a step.
 >
 > **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-11-17, `PGEN-SV-CORPUS-GRAD-0518`, service `1.1.4`: an escaped identifier is one name to every scanner. Four ledger entries closed (`SVPP-0049`, `SVPP-0050`, `SVPP-0053`,
+>   `SVPP-0054`). Two were open differences between the readers; two were found by reading the service's scanners and are released defects: a legal source line
+>   with a quotation mark inside an escaped identifier was refused as an internal gap, and an argument that is such a name with `//` in it was cut there. The
+>   [readers' differential](glossary.md#readers-differential) reads 0 in the classes they held (222 and 108 texts under the 2017 edition before). The service's
+>   output was compared for every corpus file, the released code against this one, under three profiles: the same text and the same refusals everywhere.
 > - 2026-11-17, `PGEN-SV-CORPUS-GRAD-0516`, service `1.1.3`: a macro's text is read by its tokens. Eight ledger entries closed (`SVPP-0040`, `SVPP-0041`, `SVPP-0043` to
 >   `SVPP-0048`). A test that reads every short text with both readers and the parser's tree (the
 >   [readers' differential](glossary.md#readers-differential)) failed on the released code in four ways and passes: the older reader refused 27 of 44,444

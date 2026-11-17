@@ -10,9 +10,9 @@ Reading: **sv_2023** (`--profile sv_2023`)
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| systemverilog_preprocessor raw ast | `grammars/systemverilog_preprocessor.ebnf` | `b9272a6a1c2e9dc338f50ee6ce5550dd3a6b11fecd4772292eefce9faf4871a2` |
-| parse binary | `rust/target/release/parseability_probe` | `db66ebc471d4b63d0197a7f554069e2513cffe44b0ec0ebb6f5630f1346cb55b` |
-| parse binary (before) | `rust/target/service_112/bin/release/parseability_probe` | `e036275d0fe26b51e254b82b89c4e978926de8b75b8a54ce396db3ed54571b04` |
+| systemverilog_preprocessor raw ast | `grammars/systemverilog_preprocessor.ebnf` | `1ab8866795a47e29cb09b9146842a78292ff501478172a14f89b6a074f58b0db` |
+| parse binary | `rust/target/release/parseability_probe` | `675d1ee20713224895194a5a527560eb3b6d81aa6bb17f13a6a4d963244a9d76` |
+| parse binary (before) | `rust/target/svpp_1021r/bin/release/parseability_probe` | `db66ebc471d4b63d0197a7f554069e2513cffe44b0ec0ebb6f5630f1346cb55b` |
 | the before binary's reading | `--profile sv_2023`, like for like | — |
 
 Population: every path in `stimuli/sv/characterization/results.tsv` (a gitignored lane dump) — **16,336 files**,

@@ -580,11 +580,21 @@ macro_string_fragment_text := /\\\r?\n/ -> {kind: "line_continuation", text: $1}
 # The text of a macro string: a string literal, a backslash with the character after it (`\"` is the string's escaped
 # quotation mark), and every other character that opens no fragment, a slash and a star among them.
 @profiles: ["sv_2017"]
-macro_string_text_run_2017 := /(?:"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\])+/ -> $text
+macro_string_text_run_2017 := macro_string_piece_2017+ -> $text
+# SV-CORPUS-GRAD.13c.2v.54 (release 1.0.22; ledger SVPP-0049): the run is pieces, as the 1800-2023 run is. A string literal that a
+# backslash-newline continues is a piece of its own (macro_text_string_continued, below); the lexeme of the other text keeps a
+# string literal on its line and takes no quotation mark that opens none; such a mark is the third piece.
+@profiles: ["sv_2017"]
+macro_string_piece_2017 := macro_text_string_continued
+                         | macro_string_chunk_2017
+                         | macro_text_quote_line
+@profiles: ["sv_2017"]
+macro_string_chunk_2017 := /(?:"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\"])+/
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_string_text_run_2023 := macro_string_piece_2023+ -> $text
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_string_piece_2023 := macro_string_triple_string
+                         | macro_text_string_continued_2023
                          | macro_text_string_2023
                          | macro_string_chunk
                          | macro_text_quote_2023
@@ -676,9 +686,62 @@ macro_fragment_text := /\\\r?\n/ -> {kind: "line_continuation", text: $1}
 # read the forced comment as that comment's text, in about half the probes. On this release's first build seed 20 of the
 # certificate's 32 found no witness in its ten probes (docs/tasks/artifacts/sv_corpus_grad/cert_probe_misses/). A slash is
 # one character, and what follows it is this run's.
-macro_text_run_line := (macro_text_slash | macro_text_chunk_line) (macro_text_chunk_line | macro_text_comment_continued | macro_text_slash)* -> $text
+macro_text_run_line := (macro_text_slash | macro_text_string_continued | macro_text_chunk_line | macro_text_backslash | macro_text_quote_line) (macro_text_string_continued | macro_text_chunk_line | macro_text_comment_continued | macro_text_slash | macro_text_backslash | macro_text_quote_line)* -> $text
+# SV-CORPUS-GRAD.13c.2v.54 (release 1.0.22; ledger SVPP-0049, SVPP-0050). Three things changed in this lexeme.
+# The backslash outside a string literal and a comment is no alternative of it any more: it is `macro_text_backslash`, below.
+# A `//` comment no longer takes a backslash that stands before the line end as one of a pair: after `// c \\` the line is
+# continued (§22.5.1 speaks of the newline character and the backslash before it, and names no exception).
+# And it takes no quotation mark that opens no string literal on its line: that mark is `macro_text_quote_line`, or the
+# opening of `macro_text_string_continued`, each a piece of the run that is tried where this lexeme stops.
 @profiles: ["verilog_2005", "sv_2017"]
-macro_text_chunk_line := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/])+/
+macro_text_chunk_line := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|\/\/(?:[^\r\n\\]|\\+[^\r\n\\])*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|[^`(),?:\r\n\\\/"])+/
+# A quotation mark that opens no string literal (the lexeme above read it as a character through 1.0.21). The `.` is here for
+# generation only, as in macro_text_quote_2023: the lexeme above takes every `.` before this rule is tried.
+@profiles: ["verilog_2005", "sv_2017"]
+@sample: "."
+macro_text_quote_line := /[".]/
+# SV-CORPUS-GRAD.13c.2v.54 (release 1.0.22; ledger SVPP-0049) — a string literal that a backslash-newline continues (§5.9: "A
+# quoted string shall be contained in a single line unless the newline character is immediately preceded by a \ (backslash)").
+# One lexeme of its text run; through 1.0.21 the literal ended at the line end and its later lines were read as macro text.
+# It is a rule of its own with ONE sample, as the comments that cross a line are. A generated sample may write a string on
+# the line of a `//` comment, where the parser reads comment text; a string drawn at random that crossed the line there put
+# its later lines into the macro's text (on the release's fourth and fifth candidates, the same 1 of 48,001 samples under
+# verilog_2005: a backtick of such a string, read as a token that edition does not have). The strings drawn at random stay
+# on their line.
+[>! /"/]
+@sample: "\"a \\\nb\""
+macro_text_string_continued := /"(?:[^"\\\r\n]|\\+\r?\n|\\(?:[^\r\n]|\z))*"/
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+macro_text_string_continued_2023 := !triple_quote_ahead macro_text_string_continued
+# SV-CORPUS-GRAD.13c.2v.54 (release 1.0.22; ledger SVPP-0050) — a backslash in macro text, outside a string literal, a comment
+# and a macro string. Directly before a line end it continues the line (the fragment `line_continuation`), whatever stands
+# before it: `a \\` at a line's end is the character `\` and a continuation. Before anything else it begins an escaped name
+# (§5.6.1: from the backslash to white space, "any of the printable ASCII characters"), so a quotation mark, `//` and `/*`
+# inside the name open nothing. In macro text the name also ends at a backtick, whose token "delimits lexical tokens"
+# (§22.5.1), and at the next backslash, which begins a piece of its own or continues the line. The backtick that ends the
+# name is one that begins a token: a paste, a `" or a `""", a `\`", a usage (a letter, an underscore or a backslash after
+# it). Any other backtick is a character of the name: `\`` is the identifier whose one character is a backtick, and
+# Icarus's mangle.v writes \`~!-_=+\|[]{};:'",./<>? in source text.
+# Through 1.0.21 the lexemes above read a backslash with the ONE character after it: `a \\` ended the define at its line,
+# and after `\n` a `/*` or a quotation mark was live.
+macro_text_backslash := macro_text_name_ending_in_a_backtick
+                      | !line_continuation_ahead /\\(?:[^ \t\r\n`\\]|`[^ \t\r\n`"\\a-zA-Z_])+/
+                      | macro_text_lone_backslash
+# An escaped name whose last character is a backtick: white space or the end of the text follows it. It is ONE lexeme, so
+# that a generated sample cannot put a space between the name and its backtick, and it carries the follow restriction of
+# the other lexemes that must be followed by white space (a usage with an escaped name, an escaped macro name).
+# With the backtick as a rule of its own after the name (the release's third candidate), 54 of 48,054 generated samples
+# were refused under verilog_2005: the generator set the backtick apart from its backslash, or followed it by a token's
+# second character. As one lexeme (the fourth and fifth candidates, with two forms of the restriction) the stress refused
+# one sample, the same one both times, and its cause was not this rule: a string literal continued over a line
+# (`macro_text_string_continued`, above). This form is the fifth's, the one the other lexemes of its kind carry.
+[>! /\S/]
+macro_text_name_ending_in_a_backtick := !line_continuation_ahead /\\(?:[^ \t\r\n`\\]|`[^ \t\r\n`"\\a-zA-Z_])*`/ &macro_text_name_end
+macro_text_name_end := /[ \t\r\n]/
+                     | end_of_input
+[>! /\r/, /\n/]
+macro_text_lone_backslash := !line_continuation_ahead /\\/
+line_continuation_ahead := /\\\r?\n/
 # SV-CORPUS-GRAD.13c.2v.50 (release 1.0.21; ledger SVPP-0040) — under 1800-2023 a quotation mark in macro text is a piece of
 # its own, read as in a default value and in text: a triple-quoted string, which may cross lines (§22.5.1: "Newline characters
 # within a triple-quoted sting literal used in a macro will not terminate the macro definition"), or a string of one pair of
@@ -692,8 +755,10 @@ macro_text_chunk_line := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|\/\/(?:[^\r\n\
 macro_text_run_2023 := (macro_text_slash | macro_text_piece_2023) (macro_text_piece_2023 | macro_text_comment_multiline | macro_text_slash)* -> $text
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_text_piece_2023 := text_triple_string
+                       | macro_text_string_continued_2023
                        | macro_text_string_2023
                        | macro_text_chunk_2023
+                       | macro_text_backslash
                        | macro_text_quote_2023
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_text_string_2023 := !triple_quote_ahead macro_text_string
@@ -701,7 +766,7 @@ macro_text_string_2023 := !triple_quote_ahead macro_text_string
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_text_string := /"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"/
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-macro_text_chunk_2023 := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|\/\/(?:[^\r\n\\]|\\(?:[^\r\n]|\z))*|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\\/"])+/
+macro_text_chunk_2023 := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|\/\/(?:[^\r\n\\]|\\+[^\r\n\\])*|[^`(),?:\r\n\\\/"])+/
 # The `.` is here for generation only: a chunk takes every `.` before this rule is tried, so the parser reads `"` here.
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 @sample: "."

@@ -259,7 +259,16 @@ envelope_divergence_ceiling() {
         # compared by rule, token and both arms): 1 row new and none gone, the .10.14 class on the `@profiles` line of
         # the one rule the candidate adds, `macro_string_triple_string` (a triple-quoted string inside a macro string
         # closes on its line), read as that rule's own first token. `@profiles` lines 95 -> 96, rows 92 -> 93.
-        systemverilog_preprocessor) echo 168 ;;
+        # 168 -> 177 by SV-CORPUS-GRAD.13c.2v.54 (svpp release 1.0.22, 2026-11-17), read in that release's pre-flight and
+        # ATTRIBUTED the same way (the 1.0.21 grammar and the release's, one tool build, every row of both full dumps
+        # classed, rows compared by rule, token and both arms: 13 new and 4 gone). 9 rows more, each of a class
+        # already here: 6 the .10.14 class on a `@profiles` line (lines 96 -> 100: macro_string_piece_2017,
+        # macro_string_chunk_2017, macro_text_quote_line and macro_text_string_continued_2023 are gated by edition;
+        # rows 93 -> 99), 1 the same class on a `@sample` line (macro_text_string_continued, the one string that
+        # generation continues over a line; rows 8 -> 9), 2 `[> …]` lines read as character classes (the lines of
+        # macro_text_name_ending_in_a_backtick and macro_text_lone_backslash; rows 36 -> 38). `@refusal` 28,
+        # `@quantified_separator` 1 and `regex_flags` 2 as before. No row of any other class.
+        systemverilog_preprocessor) echo 177 ;;
         # ⚠️ NOT a defect count — arm 1 RESOLVES `include(…)` and splices in 1398 rules while
         # arm 2 stops at the directive, so the two arms describe different rule sets. This is
         # the one grammar where the token counts cannot be read as parity, and the report's
@@ -285,7 +294,12 @@ envelope_unmapped_ceiling() {
         # 39 -> 41 by svpp release 1.0.21: the grammar's 41 `[> …]` lines, the two new ones on macro_text_string and
         # on macro_string_quote_2023 (under 1800-2023 generation writes no quotation mark right after a string of
         # macro text, nor right after a `" token, where the page would read the token `""").
-        systemverilog_preprocessor) echo 41 ;;
+        # 41 -> 44 by svpp release 1.0.22: the grammar's 44 `[> …]` lines, the three new ones on
+        # macro_text_string_continued (generation writes no quotation mark right after a string continued over a
+        # line), on macro_text_name_ending_in_a_backtick (nothing but white space after an escaped name that ends in
+        # a backtick) and on macro_text_lone_backslash (no line end right after it, which would make it a
+        # continuation).
+        systemverilog_preprocessor) echo 44 ;;
         *) echo 0 ;;
     esac
 }

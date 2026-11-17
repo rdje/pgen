@@ -30,11 +30,19 @@ today and may PLAN against a CONTRACTED one; it must not assume a contracted sur
 - Contract (this document) version:
   - `1.1` (2026-11-11, `SVPP-EXPANSION.9.3`(d) part 3): the reader nobody names is the expander over the svpp AST. `1.0` (2026-10-20, `SVPP-EXPANSION.9.2`). The output schema stays `1`: the five outputs keep their shape; schema `2`, the expansion chain in the source map, is still `.9.3`'s.
 - Stability axes (the two lines below are the ones the currency gate reads; each is a constant in the code):
-  - Service release version: `1.1.3` — `PREPROCESSING_SERVICE_VERSION` in
+  - Service release version: `1.1.4` — `PREPROCESSING_SERVICE_VERSION` in
     `rust/src/families/systemverilog/preprocessing_service.rs`, declared to the engine as the stage's `service_version`
     (`pgen::preprocessing_stage::PreprocessingStage`) and written into the probe's `--emit-source-map` carrier. The
     runtime module's own line, independent of svpp's parser release and of the SystemVerilog parser's: any
     change a consumer could observe in the five outputs for an unchanged input and context moves it.
+    `1.1.4` (2026-11-17, `SV-CORPUS-GRAD.13c.2v.54`; ledger `SVPP-0050`, `SVPP-0053`, `SVPP-0054`): an escaped identifier
+    is one token to every scanner. In a macro's text a backslash immediately before a line end continues the line
+    wherever it stands, and a backslash before anything else begins an escaped name, to white space or to a backtick
+    that begins a token: a quotation mark, `//` and `/*` in it open nothing, and a formal named in it is replaced. In a
+    source line and in an actual an escaped identifier runs to white space. Texts with such a name that were refused,
+    or expanded with the name cut, expand as the standard says. One corpus file's text moves, by three bytes: after a
+    `//` comment of a macro that ends in a backslash and white space the service no longer writes that backslash into
+    the expansion (Surelog's `tests/TestMacros/macros.v`; the entry *CLOSED by service `1.1.4`* below). No corpus verdict moves.
     `1.1.3` (2026-11-17, `SV-CORPUS-GRAD.13c.2v.50`, `.13c.2v.52`, `.13c.2v.53`; ledger `SVPP-0041`, `SVPP-0043` to
     `SVPP-0048`): macro text and the text around a usage are read by their tokens. Under 1800-2023 a triple-quoted string
     is one literal wherever it stands, and `` `""" `` is a token. A macro string is the string it builds, from its
@@ -343,11 +351,39 @@ restate them with a different meaning, and a disagreement between the two is a d
   - *After a usage that runs over several lines* both readers ask the joined line what it leaves open, with a function
     that reads a `//` to its line's end.
   Held by the family's tests of both readers and by the readers' differential (`TOOLBOX.md` §1.5m).
-- **After a backslash outside a string literal the two readers part** (found 2026-11-16 by the differential;
-  `SV-CORPUS-GRAD.13c.2v.54`, ledger `SVPP-0050`, open; the release after `1.0.21`). For `` `define M \\ `` at a line's
-  end the stage reader continues the define onto the next line and the default reader ends it; a comment opener right
-  after a backslash is live to the stage reader alone. The default reader's text is the grammar's. No corpus define has
-  either shape (0 of 8,157). Not a documented limit: the leaf decides the reading and holds both readers to it.
+- **CLOSED by service `1.1.4` (2026-11-17), with svpp `1.0.22`: an escaped identifier is one token to every scanner**
+  (`SV-CORPUS-GRAD.13c.2v.54`; ledger `SVPP-0050`, `SVPP-0053`, `SVPP-0054`).
+  - *A backslash immediately before a line end* continues the line wherever it stands in a macro's text: after another
+    backslash, at the end of an escaped name, after a `//` comment's text. 1800-2023 §22.5.1: "the newline character
+    shall be immediately preceded by a backslash ( \ ). A newline character that is not contained in a triple-quoted
+    string literal or in a block comment and is not preceded by a backslash shall end the macro text." Through `1.1.3`
+    the default reader ended the define after `` `define M a \\ `` (the grammar's reading then), and the stage reader,
+    after the same line and an empty one, took the line after them into the define.
+  - *A backslash before anything else* begins an escaped name (§5.6.1: "Escaped identifiers shall start with the
+    backslash character (\) and end with white space", holding "any of the printable ASCII characters"). In a macro's
+    text it runs to white space or to a backtick that begins a token (§22.5.1: the paste "delimits lexical tokens"); a
+    quotation mark, `//` and `/*` in it open nothing; a formal named in it is replaced ("Macro substitution and
+    argument substitution shall not occur within string literals": string literals alone). Through `1.1.3`
+    `` `define A(x) \"x\" x `` was refused as split across a string literal, `` `define B a \// c `` lost `// c` as a
+    comment, and under 1800-2023 `` `define C(n) \n/**/_x `` lost the comment from inside the name.
+  - *In an actual* an escaped identifier runs to white space: `` `M(\p//q ) `` passes `\p//q` (`SVPP-0053`). Through
+    `1.1.3` the name was cut at its two slashes, and nothing reported it.
+  - *In a source line* the same: ``wire \a"b ; wire c = `M ;`` and the same with `//` are expanded (`SVPP-0054`).
+    Through `1.1.3` both readers refused them as "an internal expansion gap", and after `wire \a/* ;` the stage reader
+    read the following lines as comment text.
+  - *A `//` comment that ends in two backslashes*: the first is the comment's and is cut with it, the second continues
+    the line. Through `1.1.3` the first was written back after the cut.
+  - *A `//` comment that ends in a backslash followed by white space*: nothing is continued (the backslash does not
+    stand "immediately" before the newline), the define ends at that line, and the comment is cut whole. Through
+    `1.1.3` the backslash was written back after the cut, by the same branch: `` `define K a // c \ `` expanded to
+    `a \`. One corpus define has the shape (Surelog's `tests/TestMacros/macros.v`, the define `ASSERT_EQUALS`), and
+    that file's expanded text is the one corpus text this service version changes: three bytes fewer. The
+    SystemVerilog parser refuses the file at its line 6, before the usage at line 13, with `1.1.3` and with `1.1.4`.
+  - *The decision* (`SVPP-0050`): the two reference tools part on these texts as the two readers did. Verilator 5.050
+    reads a backslash with the one character after it; Icarus 13.0 reads it as a character. Neither follows both
+    sentences. The corpus builds escaped names from a formal and a paste (six defines), and every reading here expands
+    them as before.
+  Held by five tests of both readers and by the readers' differential (`TOOLBOX.md` §1.5m).
 - **The source map counts the columns of the rest of a cut line from 1** (found 2026-11-16 by comparing the outputs for
   every corpus file before and after `1.1.3`; `SV-CORPUS-GRAD.13c.2v.55`, ledger `SVPP-0051`, open). Where a physical line
   is cut in two (after the `*/` that closes a block comment opened on an earlier line; after a directive that shares its
@@ -357,19 +393,21 @@ restate them with a different meaning, and a disagreement between the two is a d
   documented limit: the leaf gives the rest of a cut line the column it stands at, in both readers.
 - **The define reader finds a macro string across a line end that no backslash precedes** (found 2026-11-17 by the
   differential over a population with line ends, after the second chain of `1.1.3`'s release stopped;
-  `SV-CORPUS-GRAD.13c.2v.56`, ledger `SVPP-0052`, open; the 1800-2023 profiles). It joins a define's lines into one text,
+  `SV-CORPUS-GRAD.13c.2v.56`, ledger `SVPP-0052`, open; the 1800-2023 profiles, and for its first shape 1800-2017 too). It joins a define's lines into one text,
   every line end a `\n`, and then looks for macro strings. For `` `define M `"/* `` and, on the next line, `` `"*/ ``
   it reads one macro string, where the grammar's tree holds one `` `" `` and a block comment over two lines. For
   `` `define M `" a """ x `` and `` y """ b `" `` it expands `` `M `` to `" a """ x y """ b "`, where the tree
   holds two tokens that open no macro string. And where a block comment was dropped from a line, it finds a macro
-  string in what is left (`` `define M `"/*"""*///`" ``). 40, 12 and 3 texts of 37,324 in the differential's three
-  classes, pinned. No corpus define opens a macro string that is open at a line's end (0 of 8,160). Not a documented
+  string in what is left (`` `define M `"/*"""*///`" ``). And a continuation inside a string literal, which 1800-2023
+  omits with its line end, joins `` `"" `` and a quotation mark to `` `""" ``, which is then read as one token. 40, 8 and 3
+  texts of 37,324 in the differential's three classes and 2 of another population, pinned (12 in the second class
+  through `1.1.3`: four were the stage reader's joiner, which set every trailing line end aside). No corpus define opens a macro string that is open at a line's end (0 of 8,160). Not a documented
   limit: the leaf has the joined text keep where a line ended without a backslash, and holds the scanner to the rule.
 - **The stage reader passes on text the lexical conventions refuse** (measured 2026-11-16 by the differential; closes at
   the switch, `SVPP-EXPANSION.9.3`). An unclosed string literal or an unclosed block comment in source text, a paste as an
   actual, a lone backtick in a macro's text that no usage reaches: the default reader refuses each with its clause, and
   the stage reader passes the text on or names another code. Over the differential's two alphabets, strings of up to four
-  symbols: 2,032 to 7,988 texts of 29,524 and 44,444 per run. No text the default reader accepts is among them, and the
+  symbols: 2,032 to 7,976 texts of 29,524 and 44,444 per run. No text the default reader accepts is among them, and the
   counts are pinned in the family's standing test.
 - No expansion chain in the source map (`.9.3`, schema `2`); no by-name / JSON in-process form (not offered, see *Decided 2026-11-11*);
   the intercept mode (`expand(ast, ctx)`) is `.9.3` — today a consumer intercepts through the context (its own

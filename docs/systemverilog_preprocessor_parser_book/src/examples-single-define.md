@@ -244,7 +244,7 @@ let outcome = parse_grammar_profile_ast_dump_named(
 // The AST-dump schema version this code was written for (the contract's
 // Schema Versioning table). It is not a field of AstDumpPayload: the
 // library publishes the one its parser writes, compared below.
-const SVPP_AST_SCHEMA_VERSION: u32 = 11;
+const SVPP_AST_SCHEMA_VERSION: u32 = 12;
 
 match outcome.status {
     ParseStatus::Success => {

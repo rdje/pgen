@@ -1,7 +1,7 @@
 {
   "_comment": "GENERATED-REPRODUCIBILITY baseline. DERIVED — never hand-edit. Rewrite with: bash scripts/check_generated_reproducibility.sh --rebaseline",
   "_what_this_proves": "every artifact below re-derived BYTE-IDENTICALLY from HEAD at the recorded commit. Tier 1 re-hashes these three fields and demands a re-verify the moment any of them moves.",
-  "verified_at_commit": "9d94af3aa33ea4d0e39204c17c69501e7caeec4a",
+  "verified_at_commit": "97c3ccb9ce048399b5e6e822a147f6dcc9a8a2e6",
   "emission_sha": "efcf1117e32a6e697cc9055e1044db413fd3643cb74a90973729b82737a3152a",
   "artifacts": {
     "return_annotation": { "parser_sha": "12fee03d2513e67ee6e8364f364acd9383a1d9dbd8333e25525975add722dca2", "input_sha": "6c360912aa3624c01330b55b111a3580544855a667e60ecd1ed6bf396987de75" },
@@ -9,7 +9,7 @@
     "json": { "parser_sha": "d9bc2f5f3fe4db6de5a85d7939adbd4718c91f617f115df9fdf7fd14adca97d9", "input_sha": "2578ef6980256902c85297d2e023d979efe0da870c1f11d0fc5fe986ceef7186" },
     "regex": { "parser_sha": "f1fd56972e2a24f0cdd9b3098fbd4ea57c1c725710ac89460d7bab773d13d4fd", "input_sha": "9cffc7ba9f9bd27e8015382654c3a23ba14457fe5202776a1da84653fbd3d026" },
     "systemverilog": { "parser_sha": "81d5f2081a8fdde3468697a7d67a89187b824e8065063fe657a65d76065f5e3f", "input_sha": "d765fcd4e07ccef4d6c7c6dfece308e2e322fc2d39054505204b5c2bfb2efd2f" },
-    "systemverilog_preprocessor": { "parser_sha": "bb91bd4eb2998877a7c6db6fe183403c1374b66acfb94304e72e27bb5a29ce49", "input_sha": "737b4e50e3526d27783495b80833bb10b68ebb8a0a4a5f3fb66f846045eb338c" },
+    "systemverilog_preprocessor": { "parser_sha": "44a2f6a6f78a2e241dd9a82d38377722191a209b9df532ae0dfcdf029c37ba63", "input_sha": "07e01f92e3aba5a45ade9fd5b5d4a2f0c40546fa4c419a7bec0aa2574bc94c2d" },
     "vhdl": { "parser_sha": "f99edda038757382be51a91336122fe6d0d0f5a573d18adbde26d3c214f8ee76", "input_sha": "563eaa37db51b6d29eccfad49ed114a7c3ae9ee479fd636b88c13fa070bfd8b1" },
     "rtl_const_expr": { "parser_sha": "381cc9c0ca68cb034b360e93a5273e16a33c27c7c995bf35e806ca9c08e2e49c", "input_sha": "a69e6eef2bf136a3dcd1e7ace7a11da0b44e977a5de7e0fa0781fa6ea5fe023e" },
     "rtl_frontend": { "parser_sha": "6ba5421110837951711dd720fa992e3cefecee4b3744b0876a4dc2c18fb2c732", "input_sha": "5194686e4424ac6b72c1c24b839402b3e586c2ccf9b7438d60a39246f5f6efc3" },

@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""CORPUS-TEXT-SAME: does the preprocessing service write the same text for every corpus file before and after a change,
+and which rows of the pipeline lanes will a release's re-key therefore name?
+
+SV-CORPUS-GRAD.13c.2v.54, owed item 6 (2026-11-17). Written for svpp release 1.0.21 as a scratch tool; tracked after that
+release's third chain stopped 4 h 27 min in on three rows this comparison's own files predicted.
+
+THE QUESTION. A release of the service changes what it writes for some texts. Two builds of `ast_pipeline --preprocess
+systemverilog`, the released source's and the working tree's, are each given every file of the SystemVerilog corpus with
+the pipeline lane's own context flags (`stimuli/sv/pipeline_context_args.sh`: unit predecessors, include directories,
+symbols; no library, the preprocessor reads none). Each file is one of
+  same_text                                   both accept, the same bytes
+  same_refusal                                both refuse, the same message
+  refusal_message_differs                     both refuse, another message
+  verdict_accepted_to_refused / _refused_to_accepted
+  text_differs_inside_block_comments_only     both accept; the texts are equal once block comments are removed
+  text_differs                                both accept; the texts differ outside a block comment
+
+THE SECOND QUESTION, which 1.0.21 did not ask. The re-key (`scripts/sv_rekey_movers.py`) compares every CELL of a lane
+row, and a row the parser refuses holds the byte of the expanded text at which it was refused. Text that changes before
+that byte moves it, with the verdict standing. So, against the lane's dump as it stands before the release (`--lane`):
+  a predicted VERDICT mover   a file the old build accepts and the new refuses (or the reverse)
+  a predicted POSITION mover  a file whose text differs, whose lane row is `fail`, and whose first differing byte stands
+                              before the row's `furthest` byte
+Both are written to `<out>/predicted_movers.tsv` in the form `sv_rekey_movers.py --declared-movers` reads (profile, suite,
+relpath, stage, tree, class, position), the path relative to the suite. The verdict rows carry `?` where this tool cannot
+know the lane's status after the release (the parser has not run): read each and write its two statuses.
+
+WHAT IT DOES NOT SAY. Whether a difference is right. And the prediction reads the text WITHOUT the lane's library, as the
+preprocessor does; a row it does not name can still move if the parser's own reading moves, which the chain's sweep reads.
+
+USAGE (from the repository root; both binaries are release builds of `ast_pipeline`, e.g. of `scripts/engine_mini_tree.sh`)
+  sv_corpus_text_same.py --old BIN --new BIN --profile sv_2017|sv_2023|sv_2023_tolerant --out FRESH_DIR
+                         [--lane stimuli/sv/characterization/pipeline_results<suffix>.tsv] [--jobs 4] [--limit N]
+  sv_corpus_text_same.py --self-test
+
+EXIT 0 the comparison ran (differences are a reading, not a failure); 2 an input is missing, the output directory exists,
+or the context could not be derived.
+"""
+import argparse
+import collections
+import concurrent.futures
+import csv
+import hashlib
+import os
+import re
+import subprocess
+import sys
+
+BLOCK_COMMENT = re.compile(rb"/\*.*?\*/", re.S)
+SUMMARY = re.compile(rb"^preprocess summary:.*$", re.M)          # the tool's own last line names the output's byte count
+LANE_SUFFIX = {"sv_2017": "", "sv_2023": "_sv2023", "sv_2023_tolerant": "_sv2023_tolerant"}
+CORPUS = "stimuli/sv/characterization/results.tsv"
+
+
+def classify(old, new):
+    """The class of one file from two readings, each (exit code, bytes): the text where the code is 0, else the message."""
+    if old == new:
+        return "same_text" if old[0] == 0 else "same_refusal"
+    if (old[0] == 0) != (new[0] == 0):
+        return f"verdict_{'accepted' if old[0] == 0 else 'refused'}_to_{'accepted' if new[0] == 0 else 'refused'}"
+    if old[0] != 0:
+        return "refusal_message_differs"
+    strip = lambda text: SUMMARY.sub(b"", BLOCK_COMMENT.sub(b"", text))
+    return "text_differs_inside_block_comments_only" if strip(old[1]) == strip(new[1]) else "text_differs"
+
+
+def first_difference(old, new):
+    """The first byte at which two texts differ; the shorter one's length where one is a prefix of the other."""
+    for at, (was, now) in enumerate(zip(old, new)):
+        if was != now:
+            return at
+    return min(len(old), len(new))
+
+
+def suite_relative(suite, path, known):
+    """The path inside its suite, as the re-adjudication table keys it: a key of `known` that ends the path, else the
+    part after the suite's directory, else the path."""
+    for key in sorted(known.get(suite, ()), key=len, reverse=True):
+        if path == key or path.endswith("/" + key):
+            return key
+    marker = f"/subs/{suite}/"
+    return path.split(marker, 1)[1] if marker in path else path
+
+
+def predict(profile, cls, path, old_text, new_text, lane_row, known):
+    """A row of the declared-movers table for one differing file, or None. `lane_row` is the lane's cells before the release."""
+    if lane_row is None:
+        return None
+    suite, status, furthest = lane_row[0], lane_row[1], lane_row[5] if len(lane_row) > 5 else ""
+    rel = suite_relative(suite, path, known)
+    if cls.startswith("verdict_"):
+        after = "pp_fail" if cls.endswith("_to_refused") else "?"
+        return [profile, suite, rel, status, after, f"{cls}: read it and write the lane's status after the release", ""]
+    if cls.startswith("text_differs") and status == "fail" and furthest.isdigit() and first_difference(old_text, new_text) < int(furthest):
+        return [profile, suite, rel, "fail", "fail", f"the refusal stands at another byte of the expanded text ({cls})", "moved"]
+    return None
+
+
+def self_test():
+    passed = failed = 0
+
+    def check(name, got, want):
+        nonlocal passed, failed
+        ok = got == want
+        passed += ok
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL'}  {name}" + ("" if ok else f": got {got!r}, wanted {want!r}"))
+
+    old, new = b"a;\nt x; /* type item */\nb c\n", b"a;\nt x; /* type T */\nb c\n"
+    check("equal texts", classify((0, old), (0, old)), "same_text")
+    check("equal refusals", classify((3, b"m"), (3, b"m")), "same_refusal")
+    check("another message", classify((3, b"m"), (3, b"n")), "refusal_message_differs")
+    check("accepted, then refused", classify((0, old), (3, b"m")), "verdict_accepted_to_refused")
+    check("refused, then accepted", classify((3, b"m"), (0, old)), "verdict_refused_to_accepted")
+    check("a comment that differs", classify((0, old), (0, new)), "text_differs_inside_block_comments_only")
+    check("text that differs outside a comment", classify((0, b"x /* c */ y\n"), (0, b"x /* c */ z\n")), "text_differs")
+    check("the summary line is no text", classify((0, b"x\npreprocess summary: bytes=2\n"), (0, b"x\npreprocess summary: bytes=3\n")),
+          "text_differs_inside_block_comments_only")
+    check("the first differing byte", first_difference(old, new), 16)
+    check("a prefix differs at its end", first_difference(b"ab", b"abc"), 2)
+    known = {"s": {"t/a.sv"}}
+    lane = ["s", "fail", "stimuli/sv/subs/s/t/a.sv", "0.1", "1", "40", "inc.svh:3:4"]
+    check("a refusal after the differing byte is a position mover",
+          predict("sv_2017", "text_differs_inside_block_comments_only", lane[2], old, new, lane, known),
+          ["sv_2017", "s", "t/a.sv", "fail", "fail", "the refusal stands at another byte of the expanded text (text_differs_inside_block_comments_only)", "moved"])
+    check("a refusal before the differing byte moves nothing",
+          predict("sv_2017", "text_differs", lane[2], old, new, lane[:5] + ["7", ""], known), None)
+    check("a file the parser accepts holds no byte to move",
+          predict("sv_2017", "text_differs", lane[2], old, new, ["s", "pass", lane[2], "0.1", "0", "", ""], known), None)
+    check("a file the new build refuses is a verdict mover",
+          predict("sv_2017", "verdict_accepted_to_refused", lane[2], old, b"m", lane, known)[3:5], ["fail", "pp_fail"])
+    check("a path with no known key is cut at its suite's directory", suite_relative("q", "stimuli/sv/subs/q/x/y.sv", {}), "x/y.sv")
+    check("a file with no lane row predicts nothing", predict("sv_2017", "text_differs", "p", old, new, None, known), None)
+    print(f"SV-CORPUS-TEXT-SAME-SELF-TEST: pass={passed} fail={failed}")
+    return 1 if failed else 0
+
+
+def context_rows(rows):
+    """{path: [flag, value, ...]} from the lane's own context tables, in one shell."""
+    script = ('source stimuli/sv/pipeline_context_args.sh; while IFS=$\'\\t\' read -r suite rel; do [ -n "$rel" ] || continue; '
+              'context_args "$suite" "$rel" | awk -F\'\\t\' -v r="$rel" \'NF>=2 { printf "%s\\t%s\\t%s\\n", r, $1, $2 }\'; done')
+    env = dict(os.environ)
+    env.pop("PGEN_PIPELINE_LIB_DIR", None)                       # no library: the preprocessor reads none
+    done = subprocess.run(["bash", "-c", script], input="".join(f"{suite}\t{path}\n" for suite, path in rows),
+                          capture_output=True, text=True, env=env)
+    if done.returncode:
+        raise RuntimeError(f"the context could not be derived: {done.stderr[-300:]}")
+    flags = collections.defaultdict(list)
+    for line in done.stdout.split("\n"):
+        cells = line.split("\t")
+        if len(cells) == 3:
+            flags[cells[0]] += [cells[1], cells[2]]
+    return flags
+
+
+def main():
+    if "--self-test" in sys.argv[1:]:
+        return self_test()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--old", required=True, help="the released source's ast_pipeline")
+    ap.add_argument("--new", required=True, help="the working tree's ast_pipeline")
+    ap.add_argument("--profile", required=True, choices=sorted(LANE_SUFFIX))
+    ap.add_argument("--out", required=True, help="a fresh directory")
+    ap.add_argument("--lane", help="the lane's dump before the release (default: the tracked path of the profile's lane)")
+    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--limit", type=int, default=0, help="read the first N corpus files only (a trial)")
+    a = ap.parse_args()
+    lane_path = a.lane or f"stimuli/sv/characterization/pipeline_results{LANE_SUFFIX[a.profile]}.tsv"
+    for path in (a.old, a.new, CORPUS, lane_path, "stimuli/sv/pipeline_context_args.sh"):
+        if not os.path.isfile(path):
+            print(f"sv_corpus_text_same: no such file {path} (run from the repository root)", file=sys.stderr)
+            return 2
+    if os.path.exists(a.out):
+        print(f"sv_corpus_text_same: {a.out} exists: give a fresh directory", file=sys.stderr)
+        return 2
+    csv.field_size_limit(1 << 30)
+    read_rows = lambda path: [row for row in csv.reader(open(path, encoding="utf-8", errors="replace"), delimiter="\t", quoting=csv.QUOTE_NONE)]
+    corpus = [(row[0], row[2]) for row in read_rows(CORPUS) if len(row) >= 3 and row[0] != "suite"]
+    if a.limit:
+        corpus = corpus[:a.limit]
+    lane = {row[2]: row for row in read_rows(lane_path) if len(row) >= 3 and row[0] != "suite"}
+    known = collections.defaultdict(set)
+    table = "stimuli/sv/characterization/pipeline_readjudication.tsv"
+    if os.path.isfile(table):
+        for row in read_rows(table):
+            if len(row) >= 2:
+                known[row[0]].add(row[1])
+    try:
+        flags = context_rows(corpus)
+    except RuntimeError as error:
+        print(f"sv_corpus_text_same: {error}", file=sys.stderr)
+        return 2
+    os.makedirs(a.out)
+
+    def read(binary, path):
+        try:
+            done = subprocess.run([binary, path, "--preprocess", "systemverilog", "--profile", a.profile, *flags.get(path, [])],
+                                  capture_output=True, timeout=900)
+        except subprocess.TimeoutExpired:
+            return ("timeout", b"")
+        return (done.returncode, done.stdout if done.returncode == 0 else done.stderr)
+
+    def one(row):
+        suite, path = row
+        old, new = read(a.old, path), read(a.new, path)
+        cls = classify(old, new)
+        if cls.startswith("same"):
+            return path, cls, None
+        stem = hashlib.sha256(path.encode()).hexdigest()[:16]
+        open(os.path.join(a.out, stem + ".old.txt"), "wb").write(old[1])
+        open(os.path.join(a.out, stem + ".new.txt"), "wb").write(new[1])
+        return path, cls, predict(a.profile, cls, path, old[1], new[1], lane.get(path), known)
+
+    counts, differences, predicted = collections.Counter(), [], []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=a.jobs) as pool:
+        for path, cls, row in pool.map(one, corpus):
+            counts[cls] += 1
+            if not cls.startswith("same"):
+                differences.append((cls, path))
+            if row:
+                predicted.append(row)
+    with open(os.path.join(a.out, "differences.tsv"), "w", encoding="utf-8") as out:
+        for cls, path in sorted(differences):
+            out.write(f"{cls}\t{path}\t{hashlib.sha256(path.encode()).hexdigest()[:16]}\n")
+    with open(os.path.join(a.out, "predicted_movers.tsv"), "w", encoding="utf-8") as out:
+        out.write(f"# Derived by scripts/sv_corpus_text_same.py: profile {a.profile}, the lane before the release {lane_path}\n")
+        out.write("profile\tsuite\trelpath\tstage\ttree\tclass\tposition\n")
+        for row in sorted(predicted):
+            out.write("\t".join(row) + "\n")
+    print(f"CORPUS-TEXT-SAME: profile={a.profile} files={len(corpus)} " + " ".join(f"{k}={v}" for k, v in sorted(counts.items())))
+    refused_rows = sum(1 for cls, path in differences if cls.startswith("text_differs") and lane.get(path, ["", ""])[1] == "fail")
+    print(f"MOVERS-PREDICTED: profile={a.profile} texts_that_differ={sum(1 for cls, _ in differences if cls.startswith('text_differs'))} "
+          f"of_those_refused_by_the_parser={refused_rows} position={sum(1 for row in predicted if row[6] == 'moved')} "
+          f"verdict={sum(1 for row in predicted if row[6] != 'moved')} table={os.path.join(a.out, 'predicted_movers.tsv')}")
+    for cls, path in sorted(differences)[:40]:
+        print(f"  {cls}\t{path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

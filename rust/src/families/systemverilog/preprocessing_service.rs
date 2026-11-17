@@ -64,7 +64,15 @@ use std::sync::Arc;
 /// string `` "`" `` is. After a usage that runs over several lines both readers ask the joined line what
 /// it leaves open. Texts that expanded with a comment in them, or were refused, expand as the standard
 /// says; the outputs' shape is unchanged.
-pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.3";
+/// `1.1.4` (`SV-CORPUS-GRAD.13c.2v.54`; ledger `SVPP-0050`, `SVPP-0053`, `SVPP-0054`): an escaped identifier is one
+/// token to every scanner. In macro text a backslash immediately before a line end continues the line wherever
+/// it stands, and a backslash before anything else begins an escaped name, to white space or to a backtick that
+/// begins a token: a quotation mark, `//` and `/*` in it open nothing, and a formal named in it is replaced. In a
+/// source line and in an actual an escaped identifier runs to white space. Through `1.1.3` `` `define A(x) \"x\" x ``
+/// was refused, `` wire \a"b ; wire c = `M ; `` was refused as an internal expansion gap, and `` `M(\p//q ) ``
+/// expanded with `\p`. The older reader sets one line end aside where it joins a define's lines (it set aside every
+/// trailing one, and after `\\` and an empty line took the next line into the define). The outputs' shape is unchanged.
+pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.4";
 
 /// The preprocessed-output schema (the contract's second stability axis): the shape of the five
 /// outputs. `1` is the serde form of [`PreprocessedOutput`] / `StageOutput` as it has been since
@@ -510,7 +518,7 @@ mod tests {
 
     #[test]
     fn the_stability_axes_are_the_contracts() {
-        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.3");
+        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.4");
         assert_eq!(PREPROCESSED_OUTPUT_SCHEMA_VERSION, 1);
         assert_eq!(PREPROCESSING.service_version, PREPROCESSING_SERVICE_VERSION);
         // every kind has a code, and no two kinds share one

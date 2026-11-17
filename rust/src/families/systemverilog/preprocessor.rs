@@ -1855,11 +1855,8 @@ pub(super) fn preprocess_text_internal(
                     if define_formal_list_unclosed(&raw_line, state.expansion.standard)
                         && continuation_index + 1 < lines.len()
                     {
-                        raw_line = format!(
-                            "{}{}",
-                            raw_line.trim_end_matches(['\r', '\n']).to_string() + "\n",
-                            lines[continuation_index + 1]
-                        );
+                        // one line end is the line's own; an empty line before it is a line of the text
+                        raw_line = format!("{}\n{}", without_last_line_end(&raw_line), lines[continuation_index + 1]);
                         continuation_index += 1;
                         continue;
                     }
@@ -1905,11 +1902,8 @@ pub(super) fn preprocess_text_internal(
                         && define_leaves_block_comment_open(&raw_line, true)
                         && continuation_index + 1 < lines.len()
                     {
-                        raw_line = format!(
-                            "{}{}",
-                            raw_line.trim_end_matches(['\r', '\n']).to_string() + "\n",
-                            lines[continuation_index + 1]
-                        );
+                        // one line end is the line's own; an empty line before it is a line of the text
+                        raw_line = format!("{}\n{}", without_last_line_end(&raw_line), lines[continuation_index + 1]);
                         continuation_index += 1;
                         continue;
                     }
@@ -2593,6 +2587,12 @@ fn first_midline_conditional(line: &str, triple: bool) -> Option<usize> {
             i += 1;
             continue;
         }
+        if b == b'\\' {
+            // `SVPP-0054`: an escaped identifier is text; a quotation mark, `//` and `/*` in it open nothing
+            seen_text = true;
+            i = escaped_identifier_end(bytes, i);
+            continue;
+        }
         if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
             return None; // the rest of the line is a comment
         }
@@ -2843,6 +2843,11 @@ pub(super) fn line_carry(line: &str, triple: bool) -> LineCarry {
                 in_string = false;
             }
             i += 1;
+            continue;
+        }
+        if b == b'\\' {
+            // `SVPP-0054`: an escaped identifier; a quotation mark, `//` and `/*` in it open nothing
+            i = escaped_identifier_end(bytes, i);
             continue;
         }
         if b == b'"' {
@@ -3163,6 +3168,49 @@ pub(super) fn reads_1800_2023(config: &SvPreprocessorConfig) -> bool {
 /// comment stayed in the macro's text; no scanner knew the paste token, so in ``a``"b"`` the second backtick and the
 /// quotation mark were read as a `` `" ``; and the question "does this define end inside a block comment" knew no
 /// macro string at all.
+/// `SV-CORPUS-GRAD.13c.2v.54` (ledger `SVPP-0050`) — the escaped name that the backslash at `at` begins in macro
+/// text: the byte after its last character. IEEE 1800 §5.6.1: "Escaped identifiers shall start with the backslash
+/// character (\\) and end with white space", and hold "any of the printable ASCII characters", so a quotation
+/// mark, `//` and `/*` inside the name open nothing. In macro text the name also ends at a backtick that begins a
+/// token ([`begins_backtick_token`]): such a token "delimits lexical tokens" (§22.5.1, of the paste), and what
+/// follows it is macro text again. A backtick that begins none is a character of the name. A formal
+/// named inside the name is replaced like any other ("Macro substitution and argument substitution shall not occur
+/// within string literals": the sentence exempts string literals only, and the corpus builds escaped names from a
+/// formal and a paste). A backslash directly before a line end begins no name: it continues the line, and the
+/// function returns the byte after the backslash.
+///
+/// Through service `1.1.3` every scanner of macro text read a backslash outside a string literal as a character
+/// and the mark or the comment opener after it as live: `` `define A(x) \"x\" x `` was refused as split across a
+/// string literal, and under 1800-2023 `` `define C(n) \n/**/_x `` lost the comment from inside the name.
+pub(super) fn escaped_name_end(bytes: &[u8], at: usize) -> usize {
+    let mut end = at + 1;
+    while end < bytes.len() && !matches!(bytes[end], b' ' | b'\t' | b'\r' | b'\n') && !begins_backtick_token(bytes, end) {
+        end += 1;
+    }
+    end
+}
+
+/// Does the backtick at `at` begin a token of macro text: a paste, a `` `" `` (or `` `""" ``), a `` `\`" ``, or a
+/// usage, whose name starts with a letter, an underscore or (an escaped name) a backslash? Any other backtick is a
+/// character: of an escaped name where it stands in one (`` \` `` is the identifier whose one character is a backtick).
+pub(super) fn begins_backtick_token(bytes: &[u8], at: usize) -> bool {
+    bytes.get(at) == Some(&b'`') && matches!(bytes.get(at + 1), Some(b'`' | b'"' | b'\\' | b'_' | b'a'..=b'z' | b'A'..=b'Z'))
+}
+
+/// `SV-CORPUS-GRAD.13c.2v.54` (ledger `SVPP-0054`) — the escaped identifier that the backslash at `at` begins in
+/// SOURCE text or in an actual argument: the byte after its last character. §5.6.1: from the backslash to white
+/// space, "any of the printable ASCII characters" between them, a backtick among them. Through service `1.1.3` the
+/// scanners of a source line read a quotation mark, `//` and `/*` inside the identifier as live: `` wire \a"b ;
+/// wire c = `M ; `` was refused as an internal expansion gap, and after `wire \a/* ;` the older reader read the
+/// following lines as comment text.
+pub(super) fn escaped_identifier_end(bytes: &[u8], at: usize) -> usize {
+    let mut end = at + 1;
+    while end < bytes.len() && !matches!(bytes[end], b' ' | b'\t' | b'\r' | b'\n') {
+        end += 1;
+    }
+    end
+}
+
 pub(super) fn macro_string_regions(text: &str, triple: bool) -> Vec<(usize, usize)> {
     let bytes = text.as_bytes();
     let mut regions = Vec::new();
@@ -3188,6 +3236,9 @@ pub(super) fn macro_string_regions(text: &str, triple: bool) -> Vec<(usize, usiz
                 }
                 None => i += 2,
             }
+        } else if bytes[i] == b'\\' {
+            // an escaped name: its quotation marks and comment openers are characters (`SVPP-0050`)
+            i = escaped_name_end(bytes, i);
         } else if opens_triple_quoted_string(text, i, triple) {
             i = triple_quoted_string_end(text, i).0;
         } else if bytes[i] == b'"' {
@@ -3309,6 +3360,11 @@ pub(super) fn define_leaves_block_comment_open(text: &str, triple: bool) -> bool
             i += if triple && holds_at(text, i, "`\"\"\"") { 4 } else { 2 };
             continue;
         }
+        if b == b'\\' {
+            // `SVPP-0050`: a `/*` inside an escaped name opens no comment
+            i = escaped_name_end(bytes, i);
+            continue;
+        }
         if opens_triple_quoted_string(text, i, triple) {
             // `SV-CORPUS-GRAD.13c.2v.50`: a `/*` inside a triple-quoted string opens no comment
             i = triple_quoted_string_end(text, i).0;
@@ -3382,6 +3438,13 @@ fn drop_block_comments_from_macro_text(text: &str) -> String {
             let len = if holds_at(text, i, "`\"\"\"") { 4 } else { 2 };
             out.extend_from_slice(&bytes[i..i + len]);
             i += len;
+            continue;
+        }
+        if b == b'\\' {
+            // `SVPP-0050`: an escaped name is copied whole: a `/*` in it is a character of the name
+            let end = escaped_name_end(bytes, i);
+            out.extend_from_slice(&bytes[i..end]);
+            i = end;
             continue;
         }
         if holds_at(text, i, "\"\"\"") {
@@ -3512,6 +3575,11 @@ pub(super) fn macro_text_open_string(text: &str, triple: bool) -> Option<OpenStr
         // a paste is one token, read before a `" token (`SVPP-0046`); a `" that nothing closes is one token too
         if holds_at(text, i, "``") || holds_at(text, i, "`\"") {
             i += if triple && holds_at(text, i, "`\"\"\"") { 4 } else { 2 };
+            continue;
+        }
+        if b == b'\\' {
+            // `SVPP-0050`: a quotation mark inside an escaped name opens no string literal
+            i = escaped_name_end(bytes, i);
             continue;
         }
         if opens_triple_quoted_string(text, i, triple) {
@@ -3716,6 +3784,11 @@ pub(super) fn strip_line_comments_from_macro_text(text: &str, triple: bool) -> S
                 i += if triple && holds_at(line, i, "`\"\"\"") { 4 } else { 2 };
                 continue;
             }
+            if b == b'\\' {
+                // `SVPP-0050`: a `//` inside an escaped name is two characters of the name
+                i = escaped_name_end(bytes, i);
+                continue;
+            }
             if opens_triple_quoted_string(line, i, triple) {
                 in_triple_string = true;
                 i += 3;
@@ -3739,12 +3812,16 @@ pub(super) fn strip_line_comments_from_macro_text(text: &str, triple: bool) -> S
         }
         match cut {
             Some(at) => {
-                let kept = line[..at].trim_end();
-                out.push_str(kept);
-                if line.trim_end().ends_with('\\') && !kept.ends_with('\\') {
-                    // the comment swallowed the continuation marker: the continuation is the text's
-                    out.push_str(" \\");
-                }
+                // `SV-CORPUS-GRAD.13c.2v.54` (ledger `SVPP-0050`): the comment runs to its line's end, a backslash that
+                // ends the line included. The text here is the joined one: a continuation is a line end in it already,
+                // and the only backslash left before a line end is the first of `\\\\`, which is the comment's.
+                // Through service `1.1.3` such a backslash was written back after the cut, as if it were a
+                // continuation marker (a branch from before the lines were joined): `a // c \\\\` kept `a \\`.
+                // That branch set the line's trailing white space aside first, so it also wrote one back after a
+                // comment that ends in a backslash FOLLOWED by white space, where nothing is continued
+                // ("immediately preceded", §22.5.1): `a // c \\ ` kept `a \\`. One corpus define has that shape
+                // (Surelog `tests/TestMacros/macros.v`), the one corpus text service `1.1.4` changes.
+                out.push_str(line[..at].trim_end());
             }
             None => out.push_str(line),
         }
@@ -3991,15 +4068,22 @@ pub(super) fn split_lines_preserve_terminator(content: &str) -> Vec<String> {
     lines
 }
 
+/// The text without its LAST line end: one `\r\n` or one `\n`. The lines a define's text was joined from end in one
+/// line end each, and an empty line before it is a line of the text.
+pub(super) fn without_last_line_end(text: &str) -> &str {
+    text.strip_suffix("\r\n").or_else(|| text.strip_suffix('\n')).unwrap_or(text)
+}
+
+/// `SV-CORPUS-GRAD.13c.2v.54`: does the last line of `raw_line` end in a backslash, immediately before its line end
+/// (§22.5.1)? Through service `1.1.3` every trailing line end was set aside first: after `` `define M \\\\ `` and an
+/// empty line the older reader, which asks this of the text joined so far, found the first backslash again and took
+/// the line after the empty one into the define.
 pub(super) fn line_has_continuation(raw_line: &str) -> bool {
-    raw_line.trim_end_matches(['\r', '\n']).ends_with('\\')
+    without_last_line_end(raw_line).ends_with('\\')
 }
 
 pub(super) fn strip_line_continuation(raw_line: &str) -> &str {
-    raw_line
-        .trim_end_matches(['\r', '\n'])
-        .strip_suffix('\\')
-        .unwrap_or(raw_line)
+    without_last_line_end(raw_line).strip_suffix('\\').unwrap_or(raw_line)
 }
 
 pub(super) fn contains_line_start_backtick(text: &str) -> bool {
@@ -4091,6 +4175,15 @@ pub(super) fn expand_macros_in_text(
             continue;
         }
 
+        if bytes[i] == b'\\' {
+            // `SV-CORPUS-GRAD.13c.2v.54` (ledger `SVPP-0050`, `SVPP-0054`): an escaped identifier is copied whole.
+            // In a source line it runs to white space (§5.6.1) and a backtick in it is a character. In text a macro
+            // produced it also ends at a backtick, where a paste or a usage is read ([`escaped_name_end`]).
+            let end = if user_mask.is_some() { escaped_name_end(bytes, i) } else { escaped_identifier_end(bytes, i) };
+            out.push_str(&text[i..end]);
+            i = end;
+            continue;
+        }
         if i + 1 < bytes.len() && bytes[i] == b'/' && bytes[i + 1] == b'/' {
             out.push('/');
             out.push('/');
@@ -4737,6 +4830,12 @@ pub(super) fn has_unclosed_function_macro_invocation(
             continue;
         }
 
+        if bytes[i] == b'\\' {
+            // `SVPP-0054`: an escaped identifier; nothing in it opens a comment, a string or a usage
+            i = escaped_identifier_end(bytes, i);
+            continue;
+        }
+
         if i + 1 < bytes.len() && bytes[i] == b'/' && bytes[i + 1] == b'/' {
             in_line_comment = true;
             i += 2;
@@ -4892,6 +4991,17 @@ fn strip_line_comments_from_actual(actual: &str, mask: &[bool], triple: bool) ->
         if in_double_quote {
             keep(&mut out, &mut out_mask, i);
             i += 1;
+            continue;
+        }
+        if bytes[i] == b'\\' {
+            // `SV-CORPUS-GRAD.13c.2v.54` (ledger `SVPP-0053`): an escaped identifier of the actual is kept whole. The
+            // scanner that closed the list read it as one identifier (§5.6.1); through service `1.1.3` this function
+            // then cut a `//` inside it, and `` `M(\p//q ) `` expanded with `\p`.
+            let end = escaped_identifier_end(bytes, i);
+            for k in i..end {
+                keep(&mut out, &mut out_mask, k);
+            }
+            i = end;
             continue;
         }
         if i + 1 < bytes.len() && bytes[i] == b'/' && bytes[i + 1] == b'/' {
@@ -5408,10 +5518,16 @@ fn substitute_function_macro_body(
     // a quotation mark inside it is the string's, and three close it. Through 1.0.20 `"""a "b" c"""` was an empty
     // string, the string `"a "`, and a formal `b` outside any string, which was substituted.
     let mut in_triple_string = false;
+    // `SV-CORPUS-GRAD.13c.2v.54` (ledger `SVPP-0050`): inside an escaped name ([`escaped_name_end`]) a quotation mark
+    // opens no string literal and `/*` no comment; a formal named in it is replaced as anywhere outside a string
+    let mut in_escaped_name = false;
     let binding_mask =
         |token: &str| -> &[bool] { binding_masks.get(token).map(Vec::as_slice).unwrap_or(&[]) };
 
     while i < bytes.len() {
+        if in_escaped_name && (matches!(bytes[i], b' ' | b'\t' | b'\r' | b'\n') || begins_backtick_token(bytes, i)) {
+            in_escaped_name = false;
+        }
         if i + 2 <= bytes.len() && bytes[i] == b'`' && bytes[i + 1] == b'`' {
             // the ``` `` ``` token-paste operator: the two sides join with nothing between — kept
             // for the rescan outside a string literal (`.5`(i)), removed inside one
@@ -5538,7 +5654,7 @@ fn substitute_function_macro_body(
         // 1800-2023 drops it when the macro is defined) is white space (§5.4), and a formal's name in it is no use of the
         // formal. Through 1.0.20 the actual was written into the comment: with an actual that holds `*/` the comment
         // ended there and the rest of it became source text.
-        if !in_plain_string && holds_at(body, i, "/*") {
+        if !in_plain_string && !in_escaped_name && holds_at(body, i, "/*") {
             let end = find_after(body, i + 2, "*/").map_or(bytes.len(), |close| i + 2 + close + 2);
             push_body(&mut out, &mut mask, &body[i..end]);
             i = end;
@@ -5562,7 +5678,9 @@ fn substitute_function_macro_body(
                 } else if ch == '"' {
                     in_plain_string = false;
                 }
-            } else if ch == '"' {
+            } else if ch == '\\' {
+                in_escaped_name = true;
+            } else if ch == '"' && !in_escaped_name {
                 if opens_triple_quoted_string(body, i, triple) {
                     in_plain_string = true;
                     in_triple_string = true;

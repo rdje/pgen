@@ -20,7 +20,7 @@ use super::super::preprocessor::{
     include_directive_remainder, line_carry, macro_text_open_string, open_triple_quoted_string_close,
     line_has_continuation, macro_text_leaves_string_open, parse_define_directive, parse_directive_line, parse_include_directive,
     parse_line_directive, parse_macro_name_token, preprocess_file_internal, protect_pragma_has_keyword,
-    reads_1800_2023, resolve_include_path, split_lines_preserve_terminator, strip_line_continuation,
+    reads_1800_2023, resolve_include_path, split_lines_preserve_terminator, strip_line_continuation, without_last_line_end,
     block_comment_in_macro_text_message, unterminated_protected_envelope_message,
 };
 use super::fragments::{as_str, field};
@@ -819,7 +819,7 @@ fn collect_define(content: &str, at: usize, lrm_2023: bool, standard: Standard) 
     let mut index = 0usize;
     loop {
         if define_formal_list_unclosed(&raw, standard) && index + 1 < lines.len() {
-            raw = format!("{}\n{}", raw.trim_end_matches(['\r', '\n']), lines[index + 1]);
+            raw = format!("{}\n{}", without_last_line_end(&raw), lines[index + 1]);
             index += 1;
             continue;
         }
@@ -831,7 +831,7 @@ fn collect_define(content: &str, at: usize, lrm_2023: bool, standard: Standard) 
             raw = if escaped_line_end {
                 format!("{}{}", strip_line_continuation(&raw), lines[index + 1])
             } else {
-                format!("{}\n{}", raw.trim_end_matches(['\r', '\n']), lines[index + 1])
+                format!("{}\n{}", without_last_line_end(&raw), lines[index + 1])
             };
             index += 1;
             continue;
@@ -844,7 +844,7 @@ fn collect_define(content: &str, at: usize, lrm_2023: bool, standard: Standard) 
             continue;
         }
         if lrm_2023 && define_leaves_block_comment_open(&raw, true) && index + 1 < lines.len() {
-            raw = format!("{}\n{}", raw.trim_end_matches(['\r', '\n']), lines[index + 1]);
+            raw = format!("{}\n{}", without_last_line_end(&raw), lines[index + 1]);
             index += 1;
             continue;
         }
@@ -1740,6 +1740,143 @@ mod tests {
         let (stage, tree) = both("`define M \"\"\"\n\n\"\"\"\nmodule m; string s = `M; endmodule\n", "sv_2023");
         assert_eq!(stage["text"], tree["text"]);
         assert!(tree["text"].as_str().unwrap().contains("string s = \"\"\"\n\n\"\"\";"), "{}", tree["text"]);
+    }
+    #[test]
+    fn a_backslash_before_a_line_end_continues_the_line_wherever_it_stands() {
+        // `.13c.2v.54` (release 1.0.22; ledger `SVPP-0050`). 1800-2023 §22.5.1: "the newline character shall be
+        // immediately preceded by a backslash ( \ ). A newline character that … is not preceded by a backslash shall
+        // end the macro text." The sentence speaks of two characters and names no exception. Through 1.0.21 the
+        // grammar read a backslash with the ONE character after it: after `a \\` the define ended at its line under
+        // the tree reader, and the older reader continued it.
+        for profile in ["sv_2017", "sv_2023"] {
+            for (text, expanded) in [
+                ("`define M a \\\\\nb\nx `M y\n", "x a \\\nb y\n"),
+                // a `//` comment runs to its line's end, the first backslash with it; the second continues the line
+                // (through 1.0.21 the first one was written back after the cut: `a \`)
+                ("`define G a // c \\\\\nb\nx `G y\n", "x a\nb y\n"),
+                // a backslash followed by white space continues nothing ("immediately preceded"): the define ends
+                // at its line and the comment is cut whole. Through 1.0.21 the backslash was written back here
+                // too (`x a \ y`); one corpus define has the shape (Surelog `tests/TestMacros/macros.v`)
+                ("`define K a // c \\ \nb\nx `K y\n", "b\nx a y\n"),
+                ("`define T a // c \\\t   \nb\nx `T y\n", "b\nx a y\n"),
+                // the line after the continuation is empty and ends the text; the next line is source text (the older
+                // reader read the first backslash a second time and took that line into the define)
+                ("`define M a \\\\\n\nz `M z\n", "z a \\ z\n"),
+            ] {
+                let (stage, tree) = both(text, profile);
+                assert_eq!(stage["text"], tree["text"], "{profile} {text:?}");
+                assert_eq!(tree["text"].as_str().unwrap(), expanded, "{profile} {text:?}");
+            }
+        }
+        // inside a string literal too (§5.9: "unless the newline character is immediately preceded by a \"): one
+        // literal, which the tree reader refused through 1.0.21. 1800-2023 omits the backslash and the line end in
+        // the middle of a string literal; 1800-2017 replaces them by a line end.
+        let text = "`define R \"s \\\\\nt\"\nx `R y\n";
+        for (profile, expanded) in [("sv_2017", "x \"s \\\nt\" y\n"), ("sv_2023", "x \"s \\t\" y\n")] {
+            let (stage, tree) = both(text, profile);
+            assert_eq!(stage["text"], tree["text"], "{profile}");
+            assert_eq!(tree["text"].as_str().unwrap(), expanded, "{profile}");
+        }
+    }
+
+    #[test]
+    fn an_escaped_name_in_macro_text_opens_no_string_and_no_comment() {
+        // `.13c.2v.54` (release 1.0.22; ledger `SVPP-0050`). §5.6.1: "Escaped identifiers shall start with the
+        // backslash character (\) and end with white space", holding "any of the printable ASCII characters". In macro
+        // text the name also ends at a backtick that begins a token (§22.5.1: the paste "delimits lexical tokens"),
+        // and a formal named in it is replaced (§22.5.1 exempts string literals only). Through 1.0.21 every scanner
+        // read a quotation mark, `//` and `/*` after a backslash as live.
+        for profile in ["sv_2017", "sv_2023"] {
+            for (text, expanded) in [
+                // refused through 1.0.21: "the macro text is split across a string literal"
+                ("`define A(x) \\\"x\\\" x\nx `A(q) y\n", "x \\\"q\\\" q y\n"),
+                ("`define N a \\/* c */ b\nx `N y\n", "x a \\/* c */ b y\n"),
+                // cut as a comment through 1.0.21: `a \`
+                ("`define B a \\// c\nx `B y\n", "x a \\// c y\n"),
+                // under 1800-2023 the comment was dropped from inside the name through 1.0.21: `\q _x`
+                ("`define C(n) \\n/**/_x n\nx `C(q) y\n", "x \\q/**/_x q y\n"),
+                // the name ends at the paste; the string literal after it is one, and its `n` no use of the formal
+                ("`define H(n) \\a``\"n\" n\nx `H(q) y\n", "x \\a\"n\" q y\n"),
+                // a backtick that begins no token is a character of the name
+                ("`define T \\`~ t\nx `T y\n", "x \\`~ t y\n"),
+            ] {
+                let (stage, tree) = both(text, profile);
+                assert_eq!(stage["text"], tree["text"], "{profile} {text:?}");
+                assert_eq!(tree["text"].as_str().unwrap(), expanded, "{profile} {text:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_escaped_identifier_of_an_actual_keeps_its_two_slashes() {
+        // `.13c.2v.54` (release 1.0.22; ledger `SVPP-0053`, found 2026-11-17 by reading the scanners). The scanner that
+        // closes an actual-argument list reads `\p//q` as one escaped identifier (§5.6.1); the function that cuts the
+        // `//` comments of an actual then cut `//q `. Through service 1.1.3 this usage expanded to `[\p]`, silently.
+        for profile in ["sv_2017", "sv_2023"] {
+            let (stage, tree) = both("`define M(a) [a]\nx `M(\\p//q ) y\n", profile);
+            assert_eq!(stage["text"], tree["text"], "{profile}");
+            assert_eq!(tree["text"].as_str().unwrap(), "x [\\p//q] y\n", "{profile}");
+        }
+    }
+
+    #[test]
+    fn an_escaped_identifier_in_source_text_opens_no_string_and_no_comment() {
+        // `.13c.2v.54` (release 1.0.22; ledger `SVPP-0054`, found 2026-11-17). In a source line an escaped identifier
+        // runs to white space and a backtick in it is a character (§5.6.1). Through service 1.1.3 the scanners of a
+        // source line knew no escaped identifier: the first two texts were refused by both readers as "an internal
+        // expansion gap" (the quotation mark opened a string, the two slashes a comment, and the usage after them was
+        // never read), and after the third the older reader read the `define as comment text.
+        for profile in ["sv_2017", "sv_2023"] {
+            for (text, expanded) in [
+                ("`define M 1\nwire \\a\"b ; wire c = `M ;\nwire d = `M ;\n", "wire \\a\"b ; wire c = 1 ;\nwire d = 1 ;\n"),
+                ("`define M 1\nwire \\a//b ; wire c = `M ;\n", "wire \\a//b ; wire c = 1 ;\n"),
+                ("wire \\a/* ;\n`define M 1\nwire b = `M ;\n", "wire \\a/* ;\nwire b = 1 ;\n"),
+                // a backtick inside the identifier, where the name after it is a macro's: no usage
+                ("`define b 2\nwire \\a`b ; wire c = `b ;\n", "wire \\a`b ; wire c = 2 ;\n"),
+            ] {
+                let (stage, tree) = both(text, profile);
+                assert_eq!(stage["text"], tree["text"], "{profile} {text:?}");
+                assert_eq!(tree["text"].as_str().unwrap(), expanded, "{profile} {text:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_string_literal_continued_over_a_line_is_one_fragment_of_the_tree() {
+        // `.13c.2v.54` (release 1.0.22; ledger `SVPP-0049`). §5.9: "A quoted string shall be contained in a single line
+        // unless the newline character is immediately preceded by a \ (backslash)." Through 1.0.21 the grammar's
+        // string literal of macro text ended at the line end: the tree held the text `"FOO`, a `line_continuation`
+        // and the text `BAR "`, and a parenthesis or a comma on the later line was a fragment of its kind.
+        use super::super::fragments::{as_array, as_str, field};
+        let text = "`define S \"FOO \\\n  BAR (a, b) \"\nx `S y\n";
+        for profile in ["verilog_2005", "sv_2017", "sv_2023"] {
+            let svpp = svpp_profile(Some(profile)).unwrap();
+            let arena = NodeArena::new();
+            let items = parse_items(text, &arena, svpp).ok().expect("the text parses");
+            assert_eq!(items[0].kind, "define", "{profile}");
+            assert_eq!(&text[items[0].range.clone()], "`define S \"FOO \\\n  BAR (a, b) \"\n", "{profile}");
+            let fragments = items[0]
+                .body
+                .as_ref()
+                .and_then(|body| field(body, "body"))
+                .and_then(|inner| field(inner, "fragments"))
+                .and_then(as_array)
+                .expect("the define's fragments");
+            let read: Vec<(&str, &str)> = fragments
+                .iter()
+                .map(|fragment| {
+                    let kind = field(fragment, "kind").and_then(as_str).unwrap_or("");
+                    let spelling = field(fragment, "body").and_then(as_array).and_then(|parts| parts.last()).and_then(as_str).unwrap_or("");
+                    (kind, spelling)
+                })
+                .collect();
+            assert_eq!(read, vec![("text", "\"FOO \\\n  BAR (a, b) \"")], "{profile}");
+        }
+        for (profile, expanded) in [("sv_2017", "x \"FOO \n  BAR (a, b) \" y\n"), ("sv_2023", "x \"FOO   BAR (a, b) \" y\n")] {
+            let (stage, tree) = both(text, profile);
+            assert_eq!(stage["text"], tree["text"], "{profile}");
+            assert_eq!(tree["text"].as_str().unwrap(), expanded, "{profile}");
+        }
     }
 
     #[test]
