@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-c219cbb2.js";
+            window.path_to_searchindex_js = "searchindex-41267aa3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -599,7 +599,7 @@ macro_fragment_text := /\\\r?\n/ -&gt; {kind: "line_continuation", text: $1}
 </tbody>
 </table>
 </div>
-<p>The <code>"token_paste"</code> fragment is the SystemVerilog <code> </code> <code>paste operator; `"stringize"` is the</code> <code>" `` stringize operator; </code>“escaped_quote”<code>is ``</code>`“ <code>(§22.5.1: *"The</code> <code>define `` macro text can also include `` </code>“ <code>, </code> <code>\</code>“ <code>, and ``` </code> ```“*; <code>1.0.8</code>). A <code>"text"</code> fragment’s second element is the run of literal replacement characters, as one string.</p>
+<p>The <code>"token_paste"</code> fragment is the SystemVerilog <code>``</code> paste operator; <code>"stringize"</code> is the <code>`"</code> stringize operator; <code>"escaped_quote"</code> is <code>`\`"</code> (§22.5.1: <em>“The <code>`define</code> macro text can also include <code>`"</code>, <code>`\`"</code>, and <code>``</code>”</em>; <code>1.0.8</code>). A <code>"text"</code> fragment’s second element is the run of literal replacement characters, as one string.</p>
 <p>⭐ <strong>Three changes in <code>1.0.8</code> a consumer of the fragments sees</strong> (schema <code>5</code> → <code>6</code>):</p>
 <ul>
 <li><strong><code>"line_continuation"</code></strong> — a backslash immediately before the newline continues the macro text on the next line (§22.5.1). Through <code>1.0.7</code> the body ENDED at the first newline: <code>`define M(a) a + \</code> + <code>  b</code> gave the text <code>"a + \"</code> and a separate <code>non_directive_line</code> item for <code>  b</code> (ledger <code>SVPP-0006</code>). Now the fragments run <code>text "a + "</code>, <code>line_continuation</code>, <code>text "b"</code>, and no stray item follows. A backslash followed by white space is not a continuation.</li>

@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-17 - PGEN-SV-CORPUS-GRAD-0517 (leaf SV-CORPUS-GRAD.13c.2v.57 DONE — the svpp book prints no backtick that should have closed a code span: 24 on 7 pages to 0, held by a new arm of the book gate; LIVE-DOC-CONTAINMENT.14 OPENED for the four other books, 83 on 13 pages; documents, one script and the book gate, no parser source)
+
+- **What it fixes**: seven pages of the SystemVerilog preprocessor book showed a stray backtick in the middle of a sentence, 24 in all, and from there to the end of the paragraph ordinary text was shown as code and code as text. They are older entries: the changelog and the schema page for releases `1.0.4` to `1.0.6`, the two example pages, and three more.
+- **Why it happened**: in Markdown a piece of code is written between backticks. A piece that itself holds a backtick needs more backticks around it, and these had too few. This book describes a language whose directives start with a backtick, so it happens easily.
+- **How it was found**: the documents of release `1.0.21` are about backticks, and the commit check refused two of their tables for this reason. After fixing those I looked at the finished pages of every book for backticks printed as text.
+- **What keeps it true**: the book's gate now reads the finished pages and fails if one prints such a backtick. A small script does the counting (`scripts/book_stray_backticks.py`), and its own test runs at every commit.
+- **Found and not fixed here**: four other books show the same, 83 backticks on 13 pages (SystemVerilog parser book 60, regex 14, main book 7, VHDL 2). Logged as `LIVE-DOC-CONTAINMENT.14`; each book is fixed with the next commit that touches it. The six other parser books show none.
+- **Status**: documents, one script and the book gate. No parser, no grammar and no reading changed. `systemverilog_preprocessor`: `Mostly Done`, unchanged, four entries open.
+
 ## 2026-11-17 - PGEN-SV-CORPUS-GRAD-0516 (leaves SV-CORPUS-GRAD.13c.2v.50, .13c.2v.52 and .13c.2v.53 DONE — svpp release 1.0.21, AST-dump schema 11, preprocessing service 1.1.3: a macro's text is read by its tokens; ledger SVPP-0040, SVPP-0041 and SVPP-0043 to SVPP-0048 released; SVPP-0049 to SVPP-0052 opened as .13c.2v.54, .13c.2v.55 and .13c.2v.56, so the family's label stays Mostly Done)
 
 - **What it fixes**: eight defects of the SystemVerilog preprocessor. Five were open when the work started; three more were found while doing it.

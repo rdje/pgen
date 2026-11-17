@@ -82,7 +82,7 @@ Input:
 `define FOO 1
 ```
 
-(`printf '`define FOO 1\n'`). This is the real captured output of the live `systemverilog_preprocessor` parser — the `content.Json` of the parsed `AstDumpPayload.dump_json` (there is no `root` field; the string parses to the parser's node `{content: {Json}, rule_name, span}`, see [AST Envelope Structure](ast-envelope.md)):
+(`` printf '`define FOO 1\n' ``). This is the real captured output of the live `systemverilog_preprocessor` parser — the `content.Json` of the parsed `AstDumpPayload.dump_json` (there is no `root` field; the string parses to the parser's node `{content: {Json}, rule_name, span}`, see [AST Envelope Structure](ast-envelope.md)):
 
 ```json
 {

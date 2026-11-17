@@ -1,5 +1,14 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-17 — the svpp book's stray backticks (`PGEN-SV-CORPUS-GRAD-0517`): the page is the oracle
+
+- **The commit hook refused the release's documents for a reason my memory file already held.** `check_table_arity.sh` compares the staged files with the last commit. My post-chain script ran it before anything was staged, and it passed. I had written that down on 2026-09-22 after the third time. A note I have to remember to read is weaker than a script that stages first; the leaf now owes a check that says when it compared nothing.
+- **The class was new to me: a code span that holds a backtick.** `` "`" `` in a span of one backtick is three delimiters. The third pairs with the next single backtick of the paragraph, however far, and everything between changes sides. Nothing fails; the page is just wrong from there on.
+- **I built a model of the markdown rules first, and the rendered page made it unnecessary.** My scanner paired runs per paragraph and argued with itself about list items and blockquotes. A delimiter that found its partner is not on the page; one that did not is printed. Counting backticks outside `<code>` in the HTML took thirty lines of code. Each of the svpp book's 24 was a real span, and after the fixes it reads 0.
+- **The defect had been in the book for months, in the entries about the defect.** The changelog's entry for the release that fixed a backtick inside a block comment prints its own regular expression broken at the backtick. A document about a character that the document's own syntax uses needs a check on the output, not care in the writing.
+- **A draft written as a program string and pasted as markdown doubles its backslashes.** One ledger row showed every backslash twice, and six spans of the release block showed quotation marks with a backslash. The scan for unpaired backticks did not see them: they pair. I found them by listing the spans that hold a backslash.
+- **I fixed one book and logged four.** The svpp book is this lane's and its fourteen paragraphs took twenty minutes. The other four books hold 83 on 13 pages, are owned by another tree, and each is cheapest when its source is next opened.
+
 ## 2026-11-17 — svpp `1.0.21` (`PGEN-SV-CORPUS-GRAD-0516`): the patch compiled at once, and the instrument found more than the patch fixed
 
 - **A patch written without a compiler passed its three tests on the first build.** It had been written as anchored edits against functions I had read whole, with one test per leaf written from the standard and not from a reader's output. That was the cheap part of the release.

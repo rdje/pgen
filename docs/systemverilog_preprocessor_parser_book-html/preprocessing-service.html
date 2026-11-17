@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-c219cbb2.js";
+            window.path_to_searchindex_js = "searchindex-41267aa3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -276,7 +276,7 @@ instructions, which do not depend on the host’s load, the tree reader’s extr
 directions; they stay as written, as estimates. The default reader is still <code>stage</code>: changing it was put to
 the director on these rows, and decided on 2026-11-11 (the line above).</li>
 <li>2026-11-10, <code>PGEN-SV-CORPUS-GRAD-0485</code>: the term the line below ends on, priced. A macro’s text is read as a list of
-<em>fragments</em> (a word, a parenthesis, a <code> </code> `` paste and so on), each holding the white space and comments in front
+<em>fragments</em> (a word, a parenthesis, a <code>``</code> paste and so on), each holding the white space and comments in front
 of it. Today every one of the twelve fragment alternatives reads that white space for itself. In the trial it is
 read once and the fragment is built with the same two parts, so no tree changes: every item of every file read,
 macro texts included, has the same kind and body as today, under all four profiles. A simpler remedy, one pattern
@@ -595,7 +595,8 @@ that profile (the 2023 key inherits them from the 2017 key; one is a <code>`prag
 re-read yet: <code>SVPP-EXPANSION.9.3</code>(d) owns it, as a change of its own.</p>
 <p><code>sv_2023_tolerant</code> admits the formal list over several lines, which is why it moves fewer rows than <code>sv_2023</code>.</p>
 <p><code>verilog_2005</code> has no pipeline lane, so both readers were replayed in-process over the 2,943 rows its census reads (on
-2026-11-07): 2,880 agree, and the tree alone refuses 57. In 56 of those, macro text holds <code>`"</code> or <code> </code> <code>, tokens IEEE 1364-2005 clause 19 does not have, so </code> <code>define S(x) </code>“x`” `` is refused under that profile and read under the 1800
+2026-11-07): 2,880 agree, and the tree alone refuses 57. In 56 of those, macro text holds <code>`"</code> or <code>``</code>, tokens
+IEEE 1364-2005 clause 19 does not have, so <code>`define S(x) `"x`"</code> is refused under that profile and read under the 1800
 profiles.</p>
 <p><strong><code>undefined_macro_policy=keep</code> keeps what it kept.</strong> The option asks that a backtick the preprocessor cannot resolve
 stays as written, for a consumer that resolves the rest itself. The grammar does not read a backtick that begins no

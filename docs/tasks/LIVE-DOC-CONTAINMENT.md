@@ -315,6 +315,13 @@ from scratch next time, per this tree's own §Phase-2.5 discipline.
   Verification: pending
   Commit: pending
 
+- ID: `LIVE-DOC-CONTAINMENT.14`
+  Status: `todo` (opened 2026-11-17 by `SV-CORPUS-GRAD.13c.2v.57`, `PGEN-SV-CORPUS-GRAD-0517`; scheduled: each book with the next commit that touches its source, the two table-check items with the first of them)
+  Goal: `four rendered books print backticks that should have closed a code span, and the table check that guards the class inside tables passes on nothing without saying so. Measured 2026-11-17 with scripts/book_stray_backticks.py (the rendered page is the oracle: a delimiter that found its partner is gone from the page): systemverilog_parser_book 60 on 4 pages (changelog-index 24, schema-versioning 20, preprocess-parse-pipeline 13, json-carrier 3), regex_parser_book 14 on 5, the main book 7 on 3 (grammar-wellformedness 5, lexical-annotations 1, stimuli-and-quality 1), vhdl_parser_book 2 on 1; the svpp book's 24 on 7 were fixed by the opening leaf and its gate fails on one since. Three shapes: a backtick inside a span of one backtick (a regular expression that excludes it, a JSON value holding a directive's word), the paste token inside a span of two, a backslash before a backtick inside a span. Second item: scripts/check_table_arity.sh ratchets the STAGED set against HEAD and exits 0 with no file staged, printing nothing that says so; a post-chain step ran it that way on 2026-09-22 and again on 2026-11-17, and each time the commit hook refused afterwards; the pipe-in-a-span class it guards had already cost two refusals (2026-09-16, 2026-09-17).`
+  Acceptance: `(1) each of the four books reads backticks_outside_code=0, and its book gate carries the rendered_code_spans arm the svpp gate has (the main book: its docs gate); (2) check_table_arity.sh run with nothing staged says that it compared nothing and exits non-zero, or takes a --worktree mode that reads the files as they stand, with a self-test arm for each; (3) the outside-a-table class has a ratchet a commit cannot skip: either the gates of (1) are reachable from the commit hook, or a source-side arm counts what the page oracle counts.`
+  Verification: pending
+  Commit: pending
+
 ## Deferred / transition debt (honest, per the doctrine's own §Phase-2.5)
 
 ⛔ NOT adopted in this pass, recorded rather than silently skipped: the full Phase-2 registry data

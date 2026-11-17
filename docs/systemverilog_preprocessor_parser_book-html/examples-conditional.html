@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-c219cbb2.js";
+            window.path_to_searchindex_js = "searchindex-41267aa3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -191,8 +191,14 @@ is the regression-locked <code>conditional</code> sample in
 Nothing here is idealized.</p>
 <blockquote>
 <p>Schema <code>2</code> note: at <code>1.0.1</code> (schema <code>1</code>) this exact input emitted the
-malformed <code>"if_branch.keyword": {"items": "&lt;invalid_sequence_access&gt;", "keyword": [[], "\</code>ifdef“], “macro”:
-“&lt;invalid_sequence_access&gt;”, “tail”: “&lt;invalid_sequence_access&gt;”}<code> object — a real parser defect (</code>SVPP-0001<code>) fixed in </code>1.0.2<code>by lifting the inline</code>(kw_ifdef | kw_ifndef)<code>alternation into a named</code>pp_if_keyword<code>rule (the proven</code>rtl_const_expr<code>RTL-CE-Slice-2 /</code>systemverilog.ebnf<code>idiom; see [Schema Versioning](schema-versioning.md)). The shape below is the corrected, gate-locked output:</code>if_branch.keyword<code>is now the typed polarity object</code>{“kind”: “ifdef”}`.</p>
+malformed <code>"if_branch.keyword": {"items": "&lt;invalid_sequence_access&gt;", "keyword": [[], "`ifdef"], "macro": "&lt;invalid_sequence_access&gt;", "tail": "&lt;invalid_sequence_access&gt;"}</code>
+object — a real parser defect (<code>SVPP-0001</code>) fixed in <code>1.0.2</code> by
+lifting the inline <code>(kw_ifdef | kw_ifndef)</code> alternation into a named
+<code>pp_if_keyword</code> rule (the proven <code>rtl_const_expr</code> RTL-CE-Slice-2 /
+<code>systemverilog.ebnf</code> idiom; see
+<a href="schema-versioning.html">Schema Versioning</a>). The shape below is the
+corrected, gate-locked output: <code>if_branch.keyword</code> is now the typed
+polarity object <code>{"kind": "ifdef"}</code>.</p>
 </blockquote>
 <h2 id="input"><a class="header" href="#input">Input</a></h2>
 <pre><code class="language-systemverilog">`ifdef X
@@ -580,9 +586,23 @@ body when the macro is defined), <code>"ifndef"</code> means <em>defined-false</
 <blockquote>
 <p>Schema <code>2</code> note: at <code>1.0.1</code> (schema <code>1</code>) this exact field emitted the
 malformed object
-<code>{"items": "&lt;invalid_sequence_access&gt;", "keyword": [[], "\</code>ifdef“],
-“macro”: “&lt;invalid_sequence_access&gt;”, “tail”:
-“&lt;invalid_sequence_access&gt;”}<code> — a real parser defect (</code>SVPP-0001<code>) fixed in </code>1.0.2<code>; the shape above is the corrected, gate-locked output. The defect's root cause: </code>pp_if_branch<code>'s </code>keyword: $1<code>pointed at an **inline alternation group**</code>(kw_ifdef | kw_ifndef)<code>, and PGEN's emit-time machinery did not resolve a bare </code>$N<code>reference to an inline alternation group cleanly — it substituted the literal sentinel string</code>“&lt;invalid_sequence_access&gt;”<code>into the mis-recursed positional slots. This is the same emit-time defect class first fixed for the</code>rtl_const_expr<code> </code>binop_chain<code> </code>rest<code>field in RTL-CE-Slice-2 (see that book's schema-versioning chapter, repo path</code>docs/rtl_const_expr_parser_book/src/schema-versioning.md<code>). The </code>1.0.2<code>fix applies the identical, proven playbook: lift the inline</code>(kw_ifdef | kw_ifndef)<code>alternation into the **named**</code>pp_if_keyword<code>rule (the</code>systemverilog.ebnf<code>op-chain idiom), keeping</code>pp_if_branch<code>'s annotation unchanged — only </code>$1<code>now binds the clean named rule. The history is kept honestly here and in [Schema Versioning](schema-versioning.md) (the schema</code>1.0.0` row);
+<code>{"items": "&lt;invalid_sequence_access&gt;", "keyword": [[], "`ifdef"], "macro": "&lt;invalid_sequence_access&gt;", "tail": "&lt;invalid_sequence_access&gt;"}</code> — a real parser defect (<code>SVPP-0001</code>)
+fixed in <code>1.0.2</code>; the shape above is the corrected, gate-locked
+output. The defect’s root cause: <code>pp_if_branch</code>’s <code>keyword: $1</code>
+pointed at an <strong>inline alternation group</strong> <code>(kw_ifdef | kw_ifndef)</code>,
+and PGEN’s emit-time machinery did not resolve a bare <code>$N</code> reference
+to an inline alternation group cleanly — it substituted the literal
+sentinel string <code>"&lt;invalid_sequence_access&gt;"</code> into the mis-recursed
+positional slots. This is the same emit-time defect class first fixed
+for the <code>rtl_const_expr</code> <code>binop_chain</code> <code>rest</code> field in RTL-CE-Slice-2
+(see that book’s schema-versioning chapter, repo path
+<code>docs/rtl_const_expr_parser_book/src/schema-versioning.md</code>). The
+<code>1.0.2</code> fix applies the identical, proven playbook: lift the inline
+<code>(kw_ifdef | kw_ifndef)</code> alternation into the <strong>named</strong>
+<code>pp_if_keyword</code> rule (the <code>systemverilog.ebnf</code> op-chain idiom),
+keeping <code>pp_if_branch</code>’s annotation unchanged — only <code>$1</code> now binds
+the clean named rule. The history is kept honestly here and in
+<a href="schema-versioning.html">Schema Versioning</a> (the schema <code>1.0.0</code> row);
 it is not whitewashed.</p>
 </blockquote>
 <p>What is safe to rely on for this field, on the <strong>current</strong> release

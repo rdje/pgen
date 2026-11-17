@@ -10,9 +10,9 @@ is the regression-locked `conditional` sample in
 Nothing here is idealized.
 
 > Schema `2` note: at `1.0.1` (schema `1`) this exact input emitted the
-> malformed `"if_branch.keyword": {"items":
-> "<invalid_sequence_access>", "keyword": [[], "\`ifdef"], "macro":
-> "<invalid_sequence_access>", "tail": "<invalid_sequence_access>"}`
+> malformed `` "if_branch.keyword": {"items":
+> "<invalid_sequence_access>", "keyword": [[], "`ifdef"], "macro":
+> "<invalid_sequence_access>", "tail": "<invalid_sequence_access>"} ``
 > object — a real parser defect (`SVPP-0001`) fixed in `1.0.2` by
 > lifting the inline `(kw_ifdef | kw_ifndef)` alternation into a named
 > `pp_if_keyword` rule (the proven `rtl_const_expr` RTL-CE-Slice-2 /
@@ -427,9 +427,9 @@ body when the macro is defined), `"ifndef"` means *defined-false*
 
 > Schema `2` note: at `1.0.1` (schema `1`) this exact field emitted the
 > malformed object
-> `{"items": "<invalid_sequence_access>", "keyword": [[], "\`ifdef"],
+> `` {"items": "<invalid_sequence_access>", "keyword": [[], "`ifdef"],
 > "macro": "<invalid_sequence_access>", "tail":
-> "<invalid_sequence_access>"}` — a real parser defect (`SVPP-0001`)
+> "<invalid_sequence_access>"} `` — a real parser defect (`SVPP-0001`)
 > fixed in `1.0.2`; the shape above is the corrected, gate-locked
 > output. The defect's root cause: `pp_if_branch`'s `keyword: $1`
 > pointed at an **inline alternation group** `(kw_ifdef | kw_ifndef)`,

@@ -96,7 +96,7 @@
 >   directions; they stay as written, as estimates. The default reader is still `stage`: changing it was put to
 >   the director on these rows, and decided on 2026-11-11 (the line above).
 > - 2026-11-10, `PGEN-SV-CORPUS-GRAD-0485`: the term the line below ends on, priced. A macro's text is read as a list of
->   *fragments* (a word, a parenthesis, a `` `` `` paste and so on), each holding the white space and comments in front
+>   *fragments* (a word, a parenthesis, a ``` `` ``` paste and so on), each holding the white space and comments in front
 >   of it. Today every one of the twelve fragment alternatives reads that white space for itself. In the trial it is
 >   read once and the fragment is built with the same two parts, so no tree changes: every item of every file read,
 >   macro texts included, has the same kind and body as today, under all four profiles. A simpler remedy, one pattern
@@ -425,7 +425,7 @@ re-read yet: `SVPP-EXPANSION.9.3`(d) owns it, as a change of its own.
 `sv_2023_tolerant` admits the formal list over several lines, which is why it moves fewer rows than `sv_2023`.
 
 `verilog_2005` has no pipeline lane, so both readers were replayed in-process over the 2,943 rows its census reads (on
-2026-11-07): 2,880 agree, and the tree alone refuses 57. In 56 of those, macro text holds `` `" `` or `` `` ``, tokens
+2026-11-07): 2,880 agree, and the tree alone refuses 57. In 56 of those, macro text holds `` `" `` or ``` `` ```, tokens
 IEEE 1364-2005 clause 19 does not have, so `` `define S(x) `"x`" `` is refused under that profile and read under the 1800
 profiles.
 

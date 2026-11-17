@@ -14,7 +14,7 @@
 # derived durations block equals the tracked table.
 #
 # CONTRACT (DOCTRINE_ENFORCEMENT.md §4): exit 0 = the doctrine holds; 1 = a breach (the instrument's own output on stderr).
-# Deterministic: each self-test works on a throwaway tree under rust/target and removes it. About 7 s (measured with thirteen, 2026-11-17).
+# Deterministic: each self-test works on a throwaway tree under rust/target and removes it. About 7 s (measured with fourteen, 2026-11-17).
 #
 # USAGE:
 #   bash scripts/check_sv_ceremony_instruments.sh              # the doctrine
@@ -84,6 +84,9 @@ run svpp_malformed_directive_census SVPP-MALFORMED-DIRECTIVE-CENSUS-SELF-TEST 11
 # diagnosis made with a tool that broke at the last commit costs the hours the chain had run before it stopped.
 run joined_sample_refusal JOINED-SAMPLE-REFUSAL-SELF-TEST 5 python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/joined_sample_refusal.py --self-test
 run sv_rekey_mover_text REKEY-MOVER-TEXT-SELF-TEST 8 python3 scripts/sv_rekey_mover_text.py --self-test
+# Since SV-CORPUS-GRAD.13c.2v.57: the svpp book gate, a step of the ceremony's final phase, fails on a backtick a page prints
+# outside code. Its judge reads HTML; a judge that stopped seeing <code> would pass every page.
+run book_stray_backticks BOOK-STRAY-BACKTICKS-SELF-TEST 8 python3 scripts/book_stray_backticks.py --self-test
 # Since ENGINE-UNIVERSAL-SERVICES.127: an engine emission change runs this same ceremony, through a launcher, after an
 # instrument has said what the change did to every generated artifact. The first such chain (PGEN-ENGINE-UNIVERSAL-SERVICES-0213)
 # ran from scratch scripts whose checks stopped nothing, with an emission check whose control was a separate act by hand.
@@ -94,4 +97,4 @@ if ! out=$(python3 scripts/svpp_ceremony_durations.py --check-book 2>&1); then
   breach=1
 fi
 [ "$breach" = 0 ] || exit 1
-echo "sv-ceremony-instruments: OK (thirteen self-tests at or over their floors; the book's durations block equals the table)"
+echo "sv-ceremony-instruments: OK (fourteen self-tests at or over their floors; the book's durations block equals the table)"

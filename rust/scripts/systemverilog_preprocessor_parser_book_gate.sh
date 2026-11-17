@@ -73,5 +73,16 @@ for landing in "${HTML_ROOT}/index.html" "${HTML_ROOT}/welcome.html" "${HTML_ROO
 done
 echo "pass: tracked_html_check (HTML output present at ${HTML_ROOT})" | tee -a "${SUMMARY_TXT}"
 
+# SV-CORPUS-GRAD.13c.2v.57: a code span that cannot hold its content (a backtick inside a span of one backtick, the paste
+# token inside a span of two) leaves a delimiter without a partner, and the page prints it. The rendered page is the oracle.
+echo "==> rendered_code_spans" | tee -a "${SUMMARY_TXT}"
+if python3 "${ROOT_DIR}/scripts/book_stray_backticks.py" --book "${HTML_ROOT}" >>"${SUMMARY_TXT}" 2>&1; then
+  echo "pass: rendered_code_spans ($(tail -n 1 "${SUMMARY_TXT}" | cut -c1-200))" | tee -a "${SUMMARY_TXT}"
+else
+  echo "fail: rendered_code_spans — a page prints a backtick outside code: a code span could not hold its content (see ${SUMMARY_TXT})" | tee -a "${SUMMARY_TXT}" >&2
+  tail -n 20 "${SUMMARY_TXT}" >&2 || true
+  exit 1
+fi
+
 echo >>"${SUMMARY_TXT}"
 echo "✅ systemverilog_preprocessor parser book gate passed." | tee -a "${SUMMARY_TXT}"

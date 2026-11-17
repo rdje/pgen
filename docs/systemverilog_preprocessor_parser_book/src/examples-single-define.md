@@ -172,7 +172,7 @@ groups them readably; the JSON *value* is identical.)
 - **`body`** — the `pp_define` named-field object. This input is read by the rule's object-like alternative
   (a name that no `(` follows; [Top-Level Rules](rules-top-level.md#family-core-directives-7-shapes) shows the rule as the
   grammar has it; until `1.0.17` this page quoted a rule the grammar had not had since `1.0.9`):
-  - **`keyword: [ [], "`define" ]`** — the directive's own word as a token, since `1.0.17`.
+  - **`` keyword: [ [], "`define" ] ``** — the directive's own word as a token, since `1.0.17`.
   - **`name: [ [ " " ], "FOO" ]`** — the **un-annotated**
     name rule, so it surfaces as that rule's
     recursive envelope, **not** a bare string. The leading `[ " " ]` is
