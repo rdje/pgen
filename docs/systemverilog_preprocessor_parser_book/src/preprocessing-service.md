@@ -1,13 +1,17 @@
 # Preprocessing as a Service — the Expander over the svpp AST
 
-> **Status (2026-11-16): contract `1.1`, service release `1.1.2`.** `1.1.2` (`SV-CORPUS-GRAD.13c.2v.51`) closes a crash: a
+> **Status (2026-11-17): contract `1.1`, service release `1.1.3`.** `1.1.3` (`SV-CORPUS-GRAD.13c.2v.50`, `.13c.2v.52`, `.13c.2v.53`; with svpp `1.0.21`) reads a macro's
+> text by its tokens. Under 1800-2023 a triple-quoted string is one literal wherever it stands. A [macro string](glossary.md#macro-string) is the string it
+> builds, from its `` `" `` to the `` `" `` that closes it: `//` inside it is part of the string, and a comment after it is cut. A
+> [paste](glossary.md#paste) is one token. After a usage over several lines both readers ask the joined line what is open. Four things found on the way are
+> open (ledger `SVPP-0049`, `SVPP-0050`, `SVPP-0051`, `SVPP-0052`; see [Status and distance](status-and-distance.md)). Before it, `1.1.2` (`SV-CORPUS-GRAD.13c.2v.51`) closed a crash: a
 > character outside ASCII that stands outside a comment and a string, such as the `é` of `module m; wire é; endmodule`,
 > ended the process under both readers. The service now returns on every text, and a test holds that. Release `1.1.1`
 > (2026-11-13, `SV-CORPUS-GRAD.13c.2v.48`) was a correction
 > of the older reader: a string that crosses a line end with no backslash before it no longer closes a macro's argument
 > list, and under 1800-2023 three quotation marks open a triple-quoted string. The default reader already refused such a
 > text, and no corpus reading moves. **Open, found the same day:** outside an argument list the service still reads a
-> triple-quoted string one quotation mark at a time. Under the 2023 profiles an argument can be substituted, and a macro
+> triple-quoted string one quotation mark at a time (closed by `1.1.3`). Under the 2023 profiles an argument could be substituted, and a macro
 > usage expanded, inside such a string when it holds a quotation mark of its own, and the standard's example of a
 > multi-line one in a macro definition is refused (ledger `SVPP-0041`, release `1.0.21`; the texts are in
 > `docs/tasks/artifacts/sv_corpus_grad/triple_quoted_string_outside_lists/`). Release `1.1.0` (2026-11-11,
@@ -34,6 +38,13 @@
 > without a step.
 >
 > **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-11-17, `PGEN-SV-CORPUS-GRAD-0516`, service `1.1.3`: a macro's text is read by its tokens. Eight ledger entries closed (`SVPP-0040`, `SVPP-0041`, `SVPP-0043` to
+>   `SVPP-0048`). A test that reads every short text with both readers and the parser's tree (the
+>   [readers' differential](glossary.md#readers-differential)) failed on the released code in four ways and passes: the older reader refused 27 of 44,444
+>   texts the default reader accepts, the two readers expanded 4 to two texts, and an argument was put in the wrong place in 56 and 28. Before the chain the
+>   service's output was compared for every corpus file, the released code against this one: the same text everywhere but inside block comments (214 files
+>   under the 2017 edition), no refusal message moved, and one verdict, declared: a define that leaves a string open is refused at the define. Three of
+>   those 214 files are refused by the parser after such a comment, so at another byte of the expanded text and at the same source position.
 > - 2026-11-16, `PGEN-SV-CORPUS-GRAD-0515`, service `1.1.2`: the service returns on every text. Two of its scanners stepped
 >   through a text one byte at a time and cut it at every byte; a character of more than one byte made that cut a panic.
 >   Found by running the standard's own examples: 1800-2023 prints an en dash in a macro's text. Before the fix, of 29,524

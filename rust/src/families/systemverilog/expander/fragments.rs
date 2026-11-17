@@ -32,7 +32,7 @@ pub(crate) fn render_fragments(fragments: &[PgenValue<'_>], lrm_2023: bool) -> S
                 if let Some(trivia) = field(fragment, "body").and_then(as_array).and_then(|parts| parts.first()) {
                     render_value(trivia, &mut out);
                 }
-                let joiner = if lrm_2023 && macro_text_leaves_string_open(&out) { "" } else { "\n" };
+                let joiner = if lrm_2023 && macro_text_leaves_string_open(&out, true) { "" } else { "\n" };
                 out.push_str(joiner);
             }
             // every other kind carries `[trivia, spelling]` (schema 8); an unknown kind is rendered too

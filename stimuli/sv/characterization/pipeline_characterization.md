@@ -17,7 +17,7 @@ Suites covered by the pipeline dump: **Cores-VeeR-EL2, Surelog, black-parrot, fr
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| parse binary | `rust/target/release/parseability_probe` | `e036275d0fe26b51e254b82b89c4e978926de8b75b8a54ce396db3ed54571b04` |
+| parse binary | `rust/target/release/parseability_probe` | `db66ebc471d4b63d0197a7f554069e2513cffe44b0ec0ebb6f5630f1346cb55b` |
 | grammar | `grammars/systemverilog.ebnf` | `782a81ac7348d479dcd36ad4719d5c2e8b4a5df38cee78ff09232f0d8b2e1bf6` |
 | grammar raw ast | `grammars/systemverilog.ebnf` | `e880d4d69928f48d2241c644b461285015741317a849009b39c92cd4da9779d6` |
 | generated parser | `generated/systemverilog_parser.rs` | `81d5f2081a8fdde3468697a7d67a89187b824e8065063fe657a65d76065f5e3f` |
@@ -25,11 +25,11 @@ Suites covered by the pipeline dump: **Cores-VeeR-EL2, Surelog, black-parrot, fr
 | context (per-file defines) | `stimuli/sv/pipeline_context_defines.tsv` | `72d1969494e96fbcec75e3a6504a57f2d86ac45fa397a65b10c700b17b6a8384` |
 | context (per-file unit predecessors) | `stimuli/sv/pipeline_context_units.tsv` | `b074739dca938b719b7d8d389b63e694efd01b757386a06fd5d6bbe28d2485cd` |
 | context (per-file include fragments) | `stimuli/sv/pipeline_context_fragments.tsv` | `375ff910bce93b1c2f677d9396718ef2ee0f1f59576df3eef55ebc47848bc727` |
-| library pass dump | `stimuli/sv/characterization/pipeline_library.tsv` | `66b703f546a0041ec746afcfcb9e47fd1163675af74b38419ee107b4caf6b777` |
-| pipeline results (output) | `stimuli/sv/characterization/pipeline_results.tsv` | `e1ff4e5fc4c5298df415662e9e47bb77905831383a791d8091990703298dcb4a` |
+| library pass dump | `stimuli/sv/characterization/pipeline_library.tsv` | `32d94174421a4fa518a58034235c3baa2dd3595c44987d017e075037efa96945` |
+| pipeline results (output) | `stimuli/sv/characterization/pipeline_results.tsv` | `1185c1ab848edce65bd57c918241ece3f00ff572c3eecb7aebba36bdc64f1a84` |
 | raw results (input) | `stimuli/sv/characterization/results.tsv` | `fec95e7aafee542958110601e65367085c1c750c2fabb3f83b50047d5abdc67f` |
 
-Measured at `HEAD` = `2e69fdd0c+dirty`; the parse binary is a **release** build (the label above is the identity-carriers doctrine's, which treats the shared probe's digest as provenance, not staleness).
+Measured at `HEAD` = `9d94af3aa+dirty`; the parse binary is a **release** build (the label above is the identity-carriers doctrine's, which treats the shared probe's digest as provenance, not staleness).
 
 ## Per suite — raw lane vs pipeline lane
 
@@ -45,11 +45,11 @@ Measured at `HEAD` = `2e69fdd0c+dirty`; the parse binary is a **release** build 
 | scr1 | 50 | 8 | 42 | 0 | 49 | 1 | 0 | 0 | 0 | +41 |
 | slang | 92 | 72 | 20 | 0 | 72 | 14 | 6 | 0 | 0 | +0 |
 | sv-tests | 1028 | 856 | 172 | 0 | 1000 | 13 | 15 | 0 | 0 | +144 |
-| sv2v | 953 | 713 | 240 | 0 | 803 | 111 | 39 | 0 | 0 | +90 |
+| sv2v | 953 | 713 | 240 | 0 | 803 | 110 | 40 | 0 | 0 | +90 |
 | uvm-core | 174 | 33 | 141 | 0 | 34 | 140 | 0 | 0 | 0 | +1 |
 | verible | 152 | 121 | 31 | 0 | 130 | 20 | 2 | 0 | 0 | +9 |
 | verilator | 3263 | 2081 | 1182 | 0 | 2950 | 239 | 74 | 0 | 0 | +869 |
-| **total** | 16336 | 10022 | 6314 | 0 | 12706 | 3098 | 532 | 0 | 0 | +2684 |
+| **total** | 16336 | 10022 | 6314 | 0 | 12706 | 3097 | 533 | 0 | 0 | +2684 |
 
 ## Transitions — raw status → pipeline status
 
@@ -106,9 +106,9 @@ Measured at `HEAD` = `2e69fdd0c+dirty`; the parse binary is a **release** build 
 | sv-tests | `pass` → `pp_fail` | 3 |
 | sv2v | `pass` → `pass` | 690 |
 | sv2v | `fail` → `pass` | 113 |
-| sv2v | `fail` → `fail` | 111 |
+| sv2v | `fail` → `fail` | 110 |
 | sv2v | `pass` → `pp_fail` | 23 |
-| sv2v | `fail` → `pp_fail` | 16 |
+| sv2v | `fail` → `pp_fail` | 17 |
 | uvm-core | `fail` → `fail` | 136 |
 | uvm-core | `pass` → `pass` | 29 |
 | uvm-core | `fail` → `pass` | 5 |
@@ -152,7 +152,7 @@ Measured at `HEAD` = `2e69fdd0c+dirty`; the parse binary is a **release** build 
 | `deferred:v2005_profile_lane` | 2943 | 2857 | 71 | 15 | 0 | 0 |
 | `divergence:explained_svpp_macro_use` | 1029 | 1004 | 4 | 21 | 0 | 0 |
 | `deferred:not_source_text` | 350 | 0 | 350 | 0 | 0 | 0 |
-| `deferred:svpp_owned` | 247 | 95 | 79 | 73 | 0 | 0 |
+| `deferred:svpp_owned` | 247 | 95 | 78 | 74 | 0 | 0 |
 | `deferred:no_unit` | 205 | 71 | 131 | 3 | 0 | 0 |
 | `divergence:explained_svpp_conditional` | 196 | 194 | 1 | 1 | 0 | 0 |
 | `divergence:explained_svpp_include` | 133 | 128 | 0 | 5 | 0 | 0 |
@@ -172,7 +172,7 @@ Measured at `HEAD` = `2e69fdd0c+dirty`; the parse binary is a **release** build 
 | construct at the origin line | rows | one example (origin — line) |
 |---|---:|---|
 | class header with a base class (`extends`) | 1929 | `stimuli/sv/subs/Cores-VeeR-EL2/testbench/uvm/mem/hdl/dccm_transaction_sequence_item.sv:4:63` — `class dccm_transaction_sequence_item extends uvm_sequence_item;` |
-| other | 942 | `stimuli/sv/subs/Cores-VeeR-EL2/design/include/el2_dec_csr_equ_m.svh:86:16` — `logic postsync;` |
+| other | 941 | `stimuli/sv/subs/Cores-VeeR-EL2/design/include/el2_dec_csr_equ_m.svh:86:16` — `logic postsync;` |
 | a parameter port list `#(` | 97 | `stimuli/sv/subs/Surelog/tests/ClassExtendParam/dut.sv:3:58` — `virtual class uvm_sequence #(type REQ = uvm_sequence_item,` |
 | a `typedef` | 49 | `stimuli/sv/subs/Surelog/tests/NetType/dut.sv:18:24` — `typedef some_other_type myalias;` |
 | a function / task header | 31 | `stimuli/sv/subs/Surelog/tests/BitSelectHier/dut.sv:37:32` — `extern function uvm_mem_mam_cfg reconfigure(uvm_mem_mam_cfg cfg = null);` |

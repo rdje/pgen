@@ -187,9 +187,10 @@ fn measure_corpus() {
                     if let Some(end) = item.body.as_ref().and_then(|body| field(body, "end")).and_then(as_str) {
                         rendered_text.push_str(end.trim_end_matches(['\r', '\n']));
                     }
-                    let rendered = normalize_macro_body_for_directives(&strip_line_comments_from_macro_text(
-                        &macro_text_for_edition(rendered_text.trim_start(), lrm_2023),
-                    ));
+                    let rendered = normalize_macro_body_for_directives(
+                        &strip_line_comments_from_macro_text(&macro_text_for_edition(rendered_text.trim_start(), lrm_2023), lrm_2023),
+                        lrm_2023,
+                    );
                     if rendered == scanned {
                         f_eq += 1;
                     } else {
@@ -1186,7 +1187,7 @@ fn service_returns(text: &str, engine: Engine, profile: &str) -> Result<(), Stri
     })
 }
 
-/// `SV-CORPUS-GRAD.13c.2v.51` (release 1.0.21; ledger `SVPP-0042`) — the service returns. Every
+/// `SV-CORPUS-GRAD.13c.2v.51` (preprocessing service 1.1.2; ledger `SVPP-0042`) — the service returns. Every
 /// string of up to four symbols over a character of two bytes, a quotation mark, a backtick, a
 /// slash, a star, a backslash, a line end, a letter and a parenthesis is placed as source text, as
 /// macro text and as an actual, and read by the service under each of its readers and two editions.
@@ -1324,4 +1325,569 @@ fn copies_census() {
     for line in &run.first {
         println!("   {line}");
     }
+}
+
+/// One reader's answer to a text: the text it expands to, the code of its refusal, or a panic's message.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Reading {
+    Accepted(String),
+    Refused(String),
+    Panicked(String),
+}
+
+fn service_reading(text: &str, engine: Engine, profile: &str) -> Reading {
+    let ctx = PreprocessContext { profile: Some(profile.to_string()), engine, ..PreprocessContext::default() }
+        .with_file_provider(std::sync::Arc::new(MemoryFileProvider::new()));
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| preprocess_str("t.sv", text, &ctx))) {
+        Ok(Ok(output)) => Reading::Accepted(output.text),
+        Ok(Err(refusal)) => Reading::Refused(refusal.code),
+        Err(panic) => Reading::Panicked(
+            panic.downcast_ref::<String>().cloned().or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default(),
+        ),
+    }
+}
+
+/// The texts of the readers' differential: `filler` as source text, as an object-like macro's text, as a
+/// function-like macro's text whose formal is `p` (a `p` in the filler is a use of the formal), and as an
+/// actual, with a second usage on the line after it.
+fn differential_texts(filler: &str) -> [(&'static str, String); 4] {
+    [
+        ("source text", format!("x {filler} y\n")),
+        ("object-like macro text", format!("`define M {filler}\nz `M z\n")),
+        ("function-like macro text", format!("`define F(p) p {filler}\nz `F(1) z\n")),
+        ("actual", format!("`define G(p) <p>\nz `G({filler}) z\nw `G(2) w\n")),
+    ]
+}
+
+/// Where the macro string opened before `from` closes: the byte of the next token `close` that stands in no
+/// string literal and after no backslash, `None` where the text ends first. `one_pair`: the region is a `` `" ``
+/// one, in which a quotation mark opens a string literal (§22.5.1: "the use of \" or \"\"\" always starts a
+/// string literal"); between two `` `""" `` a quotation mark is a character.
+fn reference_region_close(body: &str, from: usize, close: &str, one_pair: bool, triple: bool) -> Option<usize> {
+    // read as bytes: every token asked for is ASCII, and a step may land inside a character of more than one byte
+    let bytes = body.as_bytes();
+    let mut i = from;
+    while i < bytes.len() {
+        let rest = &bytes[i..];
+        if rest.starts_with(b"`\\`\"") {
+            i += 4;
+        } else if rest.starts_with(close.as_bytes()) && !(close == "`\"" && triple && rest.starts_with(b"`\"\"\"")) {
+            return Some(i);
+        } else if bytes[i] == b'\\' {
+            i += 2;
+        } else if one_pair && bytes[i] == b'"' {
+            i = reference_string_end(body, i, triple);
+        } else {
+            i += 1;
+        }
+    }
+    None
+}
+
+/// The byte after the string literal that opens at `at`, or after its quotation mark where no literal closes.
+fn reference_string_end(body: &str, at: usize, triple: bool) -> usize {
+    let bytes = body.as_bytes();
+    let (open, mut k) = if triple && bytes[at..].starts_with(b"\"\"\"") { (3, at + 3) } else { (1, at + 1) };
+    while k < bytes.len() {
+        if bytes[k] == b'\\' {
+            k += 2;
+        } else if open == 3 && bytes[k..].starts_with(b"\"\"\"") {
+            return k + 3;
+        } else if open == 1 && bytes[k] == b'"' {
+            return k + 1;
+        } else {
+            k += 1;
+        }
+    }
+    at + open
+}
+
+/// The tokens of a macro's text that are not plain text, read from the sentences of IEEE 1800 §22.5.1 and §5
+/// and from no scanner of this family: `` `" ``, `` `""" `` (1800-2023), `` `\`" ``, ``` `` ``` and a backtick
+/// with the name after it. A string literal is one token and nothing inside it is read ("Any characters embedded
+/// inside this string literal, including `, become part of the string"); a comment is no part of the text; an
+/// escaped identifier runs from its backslash to white space (§5.6.1). Between a `` `" `` and the `` `" `` that
+/// closes it the text is the body of the string the macro builds (`SV-CORPUS-GRAD.13c.2v.52`, ledger
+/// `SVPP-0044`): a comment opener there is two characters and a backslash takes the character after it, while a
+/// formal is substituted and a macro expanded ("substitution of actual arguments, and expansions of embedded
+/// macros"). `sites` counts the identifiers equal to `formal` that a usage replaces.
+fn reference_macro_tokens(body: &str, triple: bool, formal: &str) -> (Vec<String>, usize) {
+    let bytes = body.as_bytes();
+    let (mut tokens, mut sites, mut i) = (Vec::new(), 0usize, 0usize);
+    // the open macro string: where it closes, its closing token, and whether a quotation mark opens a literal in it
+    let mut region: Option<(usize, &str, bool)> = None;
+    let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'$';
+    while i < bytes.len() {
+        let rest = &body[i..];
+        if let Some((close, token, _)) = region
+            && i == close
+        {
+            tokens.push(if token.len() == 4 { "triple_stringize" } else { "stringize" }.to_string());
+            i += token.len();
+            region = None;
+            continue;
+        }
+        let literal_opens = region.is_none_or(|(_, _, one_pair)| one_pair);
+        if literal_opens && bytes[i] == b'"' {
+            i = reference_string_end(body, i, triple);
+        } else if region.is_none() && rest.starts_with("/*") {
+            i = rest[2..].find("*/").map_or(bytes.len(), |close| i + 2 + close + 2);
+        } else if region.is_none() && rest.starts_with("//") {
+            i = rest.find('\n').map_or(bytes.len(), |end| i + end);
+        } else if rest.starts_with("`\\`\"") {
+            tokens.push("escaped_quote".to_string());
+            i += 4;
+        } else if triple && rest.starts_with("`\"\"\"") {
+            tokens.push("triple_stringize".to_string());
+            if region.is_none() {
+                region = reference_region_close(body, i + 4, "`\"\"\"", false, triple).map(|close| (close, "`\"\"\"", false));
+            }
+            i += 4;
+        } else if rest.starts_with("`\"") {
+            tokens.push("stringize".to_string());
+            if region.is_none() {
+                region = reference_region_close(body, i + 2, "`\"", true, triple).map(|close| (close, "`\"", true));
+            }
+            i += 2;
+        } else if rest.starts_with("``") {
+            tokens.push("token_paste".to_string());
+            i += 2;
+        } else if rest.starts_with("`\\") {
+            // a macro whose name is an escaped identifier (§22.5.1 with §5.6.1): to white space
+            let end = (i + 2..bytes.len()).find(|&k| matches!(bytes[k], b' ' | b'\t' | b'\n' | b'\r')).unwrap_or(bytes.len());
+            tokens.push(body[i..end].to_string());
+            i = end;
+        } else if bytes[i] == b'`' {
+            let end = (i + 1..bytes.len()).find(|&k| !word(bytes[k])).unwrap_or(bytes.len());
+            tokens.push(body[i..end].to_string());
+            i = end.max(i + 1);
+        } else if bytes[i] == b'\\' && region.is_some() {
+            i += 2;
+        } else if bytes[i] == b'\\' {
+            // an escaped identifier, or a backslash before a line end
+            let end = (i + 1..bytes.len()).find(|&k| matches!(bytes[k], b' ' | b'\t' | b'\n' | b'\r')).unwrap_or(bytes.len());
+            i = end.max(i + 1);
+        } else if word(bytes[i]) {
+            let end = (i..bytes.len()).find(|&k| !word(bytes[k])).unwrap_or(bytes.len());
+            if &body[i..end] == formal {
+                sites += 1;
+            }
+            i = end;
+        } else {
+            i += 1;
+        }
+        while i < bytes.len() && !body.is_char_boundary(i) {
+            i += 1;
+        }
+    }
+    (tokens, sites)
+}
+
+/// The same tokens as the grammar's tree holds them: the kinds of a define's `body.fragments` that are not
+/// plain text, a macro reference and a directive word by their spelling.
+fn fragment_macro_tokens(fragments: &[PgenValue<'_>]) -> Vec<String> {
+    let mut tokens = Vec::new();
+    for fragment in fragments {
+        match field(fragment, "kind").and_then(as_str).unwrap_or("") {
+            kind @ ("stringize" | "triple_stringize" | "escaped_quote" | "token_paste") => tokens.push(kind.to_string()),
+            "macro_reference" | "directive" => {
+                let spelling = field(fragment, "body").and_then(as_array).and_then(|parts| parts.last()).and_then(as_str).unwrap_or("");
+                tokens.push(spelling.to_string());
+            }
+            _ => {}
+        }
+    }
+    tokens
+}
+
+/// The counts of one [`readers_differential`] run: per class of difference, how many texts and the first of them.
+#[derive(Default)]
+struct ReadersCount {
+    texts: usize,
+    both_accept: usize,
+    both_refuse: usize,
+    defines_read: usize,
+    classes: BTreeMap<&'static str, (usize, Vec<String>)>,
+    /// the same classes over the texts that hold a backslash before something other than a line end: an escaped
+    /// identifier or an escape, on which the grammar and the two readers part
+    /// (`SV-CORPUS-GRAD.13c.2v.54`, ledger `SVPP-0050`)
+    after_a_backslash: BTreeMap<&'static str, (usize, Vec<String>)>,
+    /// the filler under read holds such a backslash
+    backslash: bool,
+}
+
+impl ReadersCount {
+    fn differs(&mut self, class: &'static str, row: impl FnOnce() -> String) {
+        let entry = if self.backslash { self.after_a_backslash.entry(class).or_default() } else { self.classes.entry(class).or_default() };
+        entry.0 += 1;
+        let rows = env::var("PGEN_SVPP_READERS_ROWS").ok().and_then(|n| n.parse().ok()).unwrap_or(6usize);
+        if entry.1.len() < rows {
+            entry.1.push(row());
+        }
+    }
+
+    fn line(&self, profile: &str, max_len: usize) -> String {
+        let classes: Vec<String> = self.classes.iter().map(|(class, (count, _))| format!("{class}={count}")).collect();
+        let after: Vec<String> = self.after_a_backslash.iter().map(|(class, (count, _))| format!("{class}={count}")).collect();
+        format!(
+            "SVPP-READERS: profile={profile} strings_up_to={max_len} texts={} both_accept={} both_refuse={} defines_read={} differences={} {} | after_a_backslash={} {}",
+            self.texts,
+            self.both_accept,
+            self.both_refuse,
+            self.defines_read,
+            self.classes.values().map(|(count, _)| count).sum::<usize>(),
+            classes.join(" "),
+            self.after_a_backslash.values().map(|(count, _)| count).sum::<usize>(),
+            after.join(" ")
+        )
+    }
+}
+
+/// `SV-CORPUS-GRAD.13c.2v.50` item 4, `.13c.2v.52` item 3 and `.13c.2v.53` item 3 — three readers of one text.
+/// Every string over `alphabet` up to `max_len` symbols is placed as [`differential_texts`] places it, and:
+///
+/// - **the two readers**: the stage reader and the tree reader accept the same texts, expand them to the same
+///   text and refuse the others with the same code;
+/// - **the rendered text**: a define's macro text rendered from the tree's fragments and cut is the text the
+///   service's define reader keeps;
+/// - **the tokens**: the tree's fragments hold the macro-text tokens the standard's sentences give for the
+///   text the service keeps ([`reference_macro_tokens`]): a token the service cut as a comment and the tree
+///   holds, or the reverse, is a difference;
+/// - **the substitution**: the function-like macro's expansion holds its actual once per use of the formal
+///   outside a string literal and a comment, by the same sentences.
+///
+/// `head` stands before every string: a fixed opening (a `` `" ``, say) lets strings of five symbols reach a text of
+/// six, which the class found by release 1.0.21's second chain needs (a macro string, `//`, a triple-quoted string
+/// over a line end, the closing token).
+fn readers_differential(profile: &str, head: &str, alphabet: &[&str], max_len: usize) -> ReadersCount {
+    let mut count = ReadersCount::default();
+    let svpp = svpp_profile(Some(profile)).expect("a svpp profile");
+    let lrm_2023 = profile.starts_with("sv_2023");
+    let version = version_for_profile(Some(profile));
+    for filler in strings_over(alphabet, max_len) {
+        let filler = format!("{head}{filler}");
+        let bytes = filler.as_bytes();
+        // a backslash before something other than a line end, the one of the token `\`" apart
+        count.backslash = (0..bytes.len())
+            .any(|k| bytes[k] == b'\\' && bytes.get(k + 1) != Some(&b'\n') && !(k > 0 && bytes[k - 1] == b'`' && bytes[k + 1..].starts_with(b"`\"")));
+        for (form, text) in differential_texts(&filler) {
+            count.texts += 1;
+            let stage = service_reading(&text, Engine::Stage, profile);
+            let tree = service_reading(&text, Engine::Tree, profile);
+            match (&stage, &tree) {
+                (Reading::Panicked(message), _) | (_, Reading::Panicked(message)) => {
+                    count.differs("a_reader_panics", || format!("{form} {text:?}: {}", message.chars().take(100).collect::<String>()))
+                }
+                (Reading::Accepted(a), Reading::Accepted(b)) if a == b => count.both_accept += 1,
+                (Reading::Accepted(a), Reading::Accepted(b)) => {
+                    count.differs("the_readers_expand_to_two_texts", || format!("{form} {text:?}: stage {a:?}, tree {b:?}"))
+                }
+                (Reading::Refused(a), Reading::Refused(b)) if a == b => count.both_refuse += 1,
+                (Reading::Refused(a), Reading::Refused(b)) => {
+                    count.differs("the_readers_refuse_with_two_codes", || format!("{form} {text:?}: stage {a}, tree {b}"))
+                }
+                (Reading::Accepted(a), Reading::Refused(b)) => {
+                    count.differs("the_stage_accepts_and_the_tree_refuses", || format!("{form} {text:?}: stage {a:?}, tree {b}"))
+                }
+                (Reading::Refused(a), Reading::Accepted(b)) => {
+                    count.differs("the_tree_accepts_and_the_stage_refuses", || format!("{form} {text:?}: stage {a}, tree {b:?}"))
+                }
+            }
+            if !form.ends_with("macro text") {
+                continue;
+            }
+            // the define as the grammar's tree holds it, and as the service's define reader keeps it
+            let arena = NodeArena::new();
+            let Ok(items) = parse_items(&text, &arena, svpp) else { continue };
+            let Some(item) = items.iter().find(|item| item.kind == "define") else { continue };
+            let raw = &text[item.range.clone()];
+            let joined = join_physical_lines(raw.trim_start_matches([' ', '\t']), lrm_2023);
+            let Some((_, rest)) = parse_directive_line(&joined) else { continue };
+            let Ok((_, definition)) = parse_define_directive(rest, lrm_2023, version) else { continue };
+            count.defines_read += 1;
+            let fragments =
+                item.body.as_ref().and_then(|body| field(body, "body")).and_then(|inner| field(inner, "fragments")).and_then(as_array).unwrap_or(&[]);
+            let mut rendered_text = render_fragments(fragments, lrm_2023);
+            if let Some(end) = item.body.as_ref().and_then(|body| field(body, "end")).and_then(as_str) {
+                rendered_text.push_str(end.trim_end_matches(['\r', '\n']));
+            }
+            // a continuation inside a comment is the comment's lexeme in the tree; the define reader keeps its line end
+            let rendered_text = rendered_text.replace("\\\r\n", "\n").replace("\\\n", "\n");
+            // the define reader drops the line ends that close its text (the last of them a continuation's)
+            let rendered = normalize_macro_body_for_directives(
+                &strip_line_comments_from_macro_text(
+                    &macro_text_for_edition(rendered_text.trim_start().trim_end_matches(['\r', '\n']), lrm_2023),
+                    lrm_2023,
+                ),
+                lrm_2023,
+            );
+            if rendered != definition.body {
+                count.differs("the_rendered_text_is_not_the_kept_text", || format!("{form} {text:?}: kept {:?}, rendered {rendered:?}", definition.body));
+            }
+            let (kept_tokens, sites) = reference_macro_tokens(&definition.body, lrm_2023, "p");
+            let tree_tokens = fragment_macro_tokens(fragments);
+            if kept_tokens != tree_tokens {
+                count.differs("the_tree_and_the_kept_text_hold_other_tokens", || {
+                    format!("{form} {text:?}: kept {:?} reads {kept_tokens:?}, the tree holds {tree_tokens:?}", definition.body)
+                });
+            }
+            // where the define took the next line too, the usage is macro text and nothing is expanded
+            if form == "function-like macro text"
+                && &text[item.range.end..] == "z `F(1) z\n"
+                && let (Reading::Accepted(expanded), Reading::Accepted(_)) = (&stage, &tree)
+            {
+                let ones = expanded.matches('1').count();
+                if ones != sites {
+                    count.differs("the_actual_is_substituted_elsewhere", || {
+                        format!("{form} {text:?}: kept {:?} holds {sites} use(s) of the formal, the expansion {expanded:?} holds the actual {ones} time(s)", definition.body)
+                    });
+                }
+            }
+        }
+    }
+    count
+}
+
+/// What [`a_defines_lines_do_not_depend_on_the_lines_after_it`] counts over one population: the defines read, and
+/// the texts where a line put after a define changed the define's own lines, with the first of them.
+fn defines_that_read_on(profile: &str, head: &str, alphabet: &[&str], max_len: usize) -> (usize, usize, Vec<String>) {
+    // Each line is a define, and each holds what closes something a define above it may have left open under some
+    // reading: three quotation marks and then a `"; a `"; a `"""; the end of a block comment inside a string
+    // literal. A line is used under the profiles where it is a define alone (1364-2005 has no `").
+    const AFTER: [&str; 4] =
+        ["`define K \"\"\" `\" \"\"\" `\"\n", "`define K `\" a `\"\n", "`define K `\"\"\" a `\"\"\"\n", "`define K \"*/\" \"\"\"\"\"\"\n"];
+    let svpp = svpp_profile(Some(profile)).expect("a svpp profile");
+    let first_item = |text: &str| -> Option<(String, std::ops::Range<usize>)> {
+        let arena = NodeArena::new();
+        let items = parse_items(text, &arena, svpp).ok()?;
+        items.first().map(|item| (item.kind.to_string(), item.range.clone()))
+    };
+    let after: Vec<&str> =
+        AFTER.into_iter().filter(|line| matches!(first_item(line), Some((kind, range)) if kind == "define" && range.end == line.len())).collect();
+    assert!(after.len() >= if profile == "verilog_2005" { 1 } else { 4 }, "{} of the lines are defines alone under {profile}", after.len());
+    let (mut defines, mut read_on, mut first) = (0usize, 0usize, Vec::new());
+    for filler in strings_over(alphabet, max_len) {
+        let alone = format!("`define M {head}{filler}\n");
+        let Some((kind, own)) = first_item(&alone) else { continue };
+        if kind != "define" {
+            continue;
+        }
+        defines += 1;
+        for &line in &after {
+            let joined = format!("{alone}{line}");
+            let after = first_item(&joined);
+            if after.as_ref().is_none_or(|(kind, range)| kind != "define" || *range != own) {
+                read_on += 1;
+                if first.len() < 6 {
+                    first.push(format!("{joined:?}: alone the define is {:?}, and here {after:?}", &alone[own.clone()]));
+                }
+            }
+        }
+    }
+    (defines, read_on, first)
+}
+
+/// `SV-CORPUS-GRAD.13c.2v.52` (release 1.0.21) — a define's lines do not depend on the lines after it. A text that
+/// parses alone and opens with a define is followed by one more define; the first define keeps its lines, and the
+/// two parse. The populations are the tokens of macro text ([`the_two_readers_and_the_tree_read_every_short_text_alike`])
+/// and the `lines` one, under the four profiles.
+///
+/// RED on the release's first two builds, measured on the second chain's release probe: `` `define M `" /*"*/
+/// """G""" `` is a define alone, and with `` `define N `""" a `""" `" `` two lines below it the first define took
+/// all three (`macro_string_piece_2023` read a triple-quoted string that crossed lines, so the parser tried a macro
+/// string as far as the next three quotation marks of the file). The chain's round trip met it in one joined file of
+/// generated samples of twelve, 2 h 36 min in. This test meets the shape in every build.
+#[test]
+fn a_defines_lines_do_not_depend_on_the_lines_after_it() {
+    const TOKENS: [&str; 10] = ["`\"", "\"", "//", "/*", "*/", "p", " ", "\\\n", "`\\`\"", "``"];
+    const LINES: [&str; 6] = ["//", "\"\"\"", "\n", "`\"", "/*", "*/"];
+    const QUOTED: [&str; 7] = ["`\"", "\"", "\"\"\"", "`\"\"\"", "/*", "*/", "G"];
+    let mut failed = Vec::new();
+    for profile in ["verilog_2005", "sv_2017", "sv_2023", "sv_2023_tolerant"] {
+        for (name, head, alphabet, max_len) in [("tokens", "", &TOKENS[..], 3), ("lines", "`\"", &LINES[..], 4), ("quoted", "`\" ", &QUOTED[..], 4)] {
+            let (defines, read_on, first) = defines_that_read_on(profile, head, alphabet, max_len);
+            println!("SVPP-DEFINE-LINES: profile={profile} alphabet={name} strings_up_to={max_len} defines={defines} read_on={read_on}");
+            if read_on != 0 {
+                failed.push(format!("{profile} {name}: {read_on} of {defines} defines read on; first {first:?}"));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "a define read on into the lines after it\n{}", failed.join("\n"));
+}
+
+/// [`readers_differential`] as an instrument: `PGEN_SVPP_READERS_ALPHABET` (the symbols separated by spaces; `\n`
+/// for a line end, `SP` for a space), `PGEN_SVPP_READERS_LEN` (default 3), `PGEN_SVPP_READERS_PROFILE` (default
+/// `sv_2023`), `PGEN_SVPP_READERS_HEAD` (a text before every string, written like a symbol; default none) and
+/// `PGEN_SVPP_READERS_ROWS` (the texts printed per class, default 6). It prints one `SVPP-READERS:` line and the
+/// first texts of each class of difference.
+#[test]
+#[ignore = "an instrument: PGEN_SVPP_READERS_ALPHABET / _LEN / _PROFILE, run by hand"]
+fn readers_census() {
+    let written = env::var("PGEN_SVPP_READERS_ALPHABET").expect("PGEN_SVPP_READERS_ALPHABET=<symbols separated by spaces>");
+    let symbols: Vec<String> = written.split(' ').filter(|s| !s.is_empty()).map(|s| s.replace("\\n", "\n").replace("SP", " ")).collect();
+    let alphabet: Vec<&str> = symbols.iter().map(String::as_str).collect();
+    let max_len: usize = env::var("PGEN_SVPP_READERS_LEN").ok().and_then(|n| n.parse().ok()).unwrap_or(3);
+    let profile = env::var("PGEN_SVPP_READERS_PROFILE").unwrap_or_else(|_| "sv_2023".to_string());
+    let head = env::var("PGEN_SVPP_READERS_HEAD").unwrap_or_default().replace("\\n", "\n").replace("SP", " ");
+    let count = readers_differential(&profile, &head, &alphabet, max_len);
+    println!("{} head={head:?}", count.line(&profile, max_len));
+    for (class, (_, first)) in &count.classes {
+        for row in first {
+            println!("   {class}: {row}");
+        }
+    }
+    for (class, (_, first)) in &count.after_a_backslash {
+        for row in first {
+            println!("   after_a_backslash {class}: {row}");
+        }
+    }
+}
+
+/// Both readers on written texts, for a question the enumeration raised: `PGEN_SVPP_READ_TEXTS` names a file
+/// with one text per line, written with `\n` for a line end and `\\` for a backslash; `PGEN_SVPP_READ_PROFILE`
+/// (default `sv_2023`). It prints one `SVPP-READING:` line per text and reader.
+#[test]
+#[ignore = "an instrument: PGEN_SVPP_READ_TEXTS / _PROFILE, run by hand"]
+fn readers_read() {
+    let list = env::var("PGEN_SVPP_READ_TEXTS").expect("PGEN_SVPP_READ_TEXTS=<one escaped text per line>");
+    let profile = env::var("PGEN_SVPP_READ_PROFILE").unwrap_or_else(|_| "sv_2023".to_string());
+    for written in fs::read_to_string(&list).expect("read the texts").lines().filter(|line| !line.trim().is_empty()) {
+        let (mut text, mut chars) = (String::new(), written.chars());
+        while let Some(c) = chars.next() {
+            match (c, c == '\\') {
+                (_, true) => match chars.next() {
+                    Some('n') => text.push('\n'),
+                    Some('\\') => text.push('\\'),
+                    Some(other) => {
+                        text.push('\\');
+                        text.push(other);
+                    }
+                    None => text.push('\\'),
+                },
+                _ => text.push(c),
+            }
+        }
+        for engine in [Engine::Stage, Engine::Tree] {
+            println!("SVPP-READING: profile={profile} reader={engine:?} text={written} reads={:?}", service_reading(&text, engine, &profile));
+        }
+    }
+}
+
+/// `SV-CORPUS-GRAD.13c.2v.50` item 4, `.13c.2v.52` item 3 and `.13c.2v.53` item 3 (release 1.0.21) — the two readers
+/// and the grammar's tree read every short text alike ([`readers_differential`]). Two alphabets, strings of up to
+/// four symbols, 1800-2017 and 1800-2023: the bytes a reader stumbles on (a character of two bytes, a quotation
+/// mark, a backtick, a slash, a star, a backslash, a line end, the formal's name, a parenthesis), and the tokens
+/// of macro text as wholes (`` `" ``, a quotation mark, both comment openers, a comment's close, the formal, a
+/// space, a continuation, `` `\`" `` and a paste), which reach a macro string and what stands in it.
+///
+/// RED on release 1.0.20, measured on its source (2026-11-16). With the tokens alphabet the stage reader refused 27
+/// texts the tree reader accepts, under both editions: after a usage whose list crossed a line inside a block
+/// comment it took the next lines for comment text (`SVPP-0045`). Under `sv_2023` the two readers expanded 4 texts
+/// to two texts: the stage's question "does this define end inside a block comment" knew no macro string
+/// (`SVPP-0044`). The actual was substituted where the standard has no use of the formal, or not where it has one,
+/// in 56 texts under `sv_2017` and 28 under `sv_2023`: a formal named in a block comment (`SVPP-0047`), a formal
+/// after the string `"`"` (`SVPP-0048`), a paste before a quotation mark read as a `` `" `` (`SVPP-0046`). And the
+/// tree held other tokens than the kept text in 174 and 212 texts, of which 112 and 114 are left: a comment after a
+/// macro string that ran over two lines or that nothing closed (`SVPP-0043`), and `//` between two `` `" ``, which the
+/// tree read as a comment (`SVPP-0044`).
+///
+/// What is still open is counted and owned, and its counts are pinned here: a count that moves, up or down,
+/// fails the test until the texts have been read. `the_tree_and_the_kept_text_hold_other_tokens`: the tree reads
+/// the later lines of a string literal continued in macro text as macro text (`SVPP-0049`). Everything
+/// `after_a_backslash`: after a backslash outside a string literal the grammar and the two readers part, and the
+/// reference counts by §5.6.1's sentence, which the corpus's own escaped names do not follow (`SVPP-0050`). Both
+/// are leaf `.13c.2v.54`. `the_stage_accepts_and_the_tree_refuses` and `the_readers_refuse_with_two_codes`:
+/// the older reader passes on text the lexical conventions refuse, and names another code where both refuse; it is
+/// retired with `SVPP-EXPANSION.9.3`, and no text the default reader accepts is among them.
+///
+/// A third population since the release's second chain (`lines`, 1800-2023): a `` `" ``, then up to five of `//`, three
+/// quotation marks, a LINE END that no backslash precedes, `` `" `` and the two ends of a block comment. No earlier
+/// alphabet held such a line end beside a token, and the chain's stop was there: a macro string that ran over line
+/// ends through a triple-quoted string (the grammar's `macro_string_triple_string` closes it on its line now, and
+/// `a_triple_quoted_string_that_crosses_a_line_stands_in_no_macro_string` holds the text). What this population
+/// still reads is one family, counted and pinned: the service's define reader joins a define's lines and then finds
+/// a macro string across a line end that a block comment carried, or in what is left once a block comment is
+/// dropped, where the tree holds one `` `" `` and a comment (ledger `SVPP-0052`, leaf `.13c.2v.56`). It is
+/// `the_tree_and_the_kept_text_hold_other_tokens`, `the_readers_expand_to_two_texts` and
+/// `the_actual_is_substituted_elsewhere` of that population. A class is open where a row pins it, closed elsewhere.
+#[test]
+fn the_two_readers_and_the_tree_read_every_short_text_alike() {
+    const BYTES: [&str; 9] = ["\u{e9}", "\"", "`", "/", "*", "\\", "\n", "p", "("];
+    const TOKENS: [&str; 10] = ["`\"", "\"", "//", "/*", "*/", "p", " ", "\\\n", "`\\`\"", "``"];
+    const LINES: [&str; 6] = ["//", "\"\"\"", "\n", "`\"", "/*", "*/"];
+    const CLOSED: [&str; 4] = [
+        "a_reader_panics",
+        "the_readers_expand_to_two_texts",
+        "the_tree_accepts_and_the_stage_refuses",
+        "the_rendered_text_is_not_the_kept_text",
+    ];
+    // (alphabet, profile, after a backslash, class, texts)
+    const OPEN: [(&str, &str, bool, &str, usize); 29] = [
+        ("bytes", "sv_2017", false, "the_readers_refuse_with_two_codes", 3302),
+        ("bytes", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 2032),
+        ("bytes", "sv_2017", true, "the_actual_is_substituted_elsewhere", 222),
+        ("bytes", "sv_2017", true, "the_readers_expand_to_two_texts", 108),
+        ("bytes", "sv_2017", true, "the_readers_refuse_with_two_codes", 498),
+        ("bytes", "sv_2017", true, "the_rendered_text_is_not_the_kept_text", 14),
+        ("bytes", "sv_2017", true, "the_stage_accepts_and_the_tree_refuses", 820),
+        ("bytes", "sv_2017", true, "the_tree_accepts_and_the_stage_refuses", 3),
+        ("bytes", "sv_2017", true, "the_tree_and_the_kept_text_hold_other_tokens", 44),
+        ("bytes", "sv_2023", false, "the_readers_refuse_with_two_codes", 3304),
+        ("bytes", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 2333),
+        ("bytes", "sv_2023", true, "the_actual_is_substituted_elsewhere", 234),
+        ("bytes", "sv_2023", true, "the_readers_expand_to_two_texts", 134),
+        ("bytes", "sv_2023", true, "the_readers_refuse_with_two_codes", 498),
+        ("bytes", "sv_2023", true, "the_rendered_text_is_not_the_kept_text", 14),
+        ("bytes", "sv_2023", true, "the_stage_accepts_and_the_tree_refuses", 880),
+        ("bytes", "sv_2023", true, "the_tree_accepts_and_the_stage_refuses", 3),
+        ("bytes", "sv_2023", true, "the_tree_and_the_kept_text_hold_other_tokens", 44),
+        ("tokens", "sv_2017", false, "the_readers_refuse_with_two_codes", 2920),
+        ("tokens", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 3279),
+        ("tokens", "sv_2017", false, "the_tree_and_the_kept_text_hold_other_tokens", 112),
+        ("tokens", "sv_2023", false, "the_readers_refuse_with_two_codes", 2863),
+        ("tokens", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 7988),
+        ("tokens", "sv_2023", false, "the_tree_and_the_kept_text_hold_other_tokens", 114),
+        ("lines", "sv_2023", false, "the_actual_is_substituted_elsewhere", 3),
+        ("lines", "sv_2023", false, "the_readers_expand_to_two_texts", 12),
+        ("lines", "sv_2023", false, "the_readers_refuse_with_two_codes", 1766),
+        ("lines", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 5561),
+        ("lines", "sv_2023", false, "the_tree_and_the_kept_text_hold_other_tokens", 40),
+    ];
+    let pinned = |name: &str, profile: &str, after: bool, class: &str| -> Option<usize> {
+        OPEN.iter().find(|row| row.0 == name && row.1 == profile && row.2 == after && row.3 == class).map(|row| row.4)
+    };
+    let mut failed = Vec::new();
+    // (name, the text before every string, alphabet, strings up to, profiles)
+    let populations: [(&str, &str, &[&str], usize, &[&str]); 3] = [
+        ("bytes", "", &BYTES[..], 4, &["sv_2017", "sv_2023"]),
+        ("tokens", "", &TOKENS[..], 4, &["sv_2017", "sv_2023"]),
+        ("lines", "`\"", &LINES[..], 5, &["sv_2023"]),
+    ];
+    for (name, head, alphabet, max_len, profiles) in populations {
+        for &profile in profiles {
+            let count = readers_differential(profile, head, alphabet, max_len);
+            println!("{} alphabet={name}", count.line(profile, max_len));
+            for (after, classes) in [(false, &count.classes), (true, &count.after_a_backslash)] {
+                let mut seen: Vec<&str> = classes.keys().copied().collect();
+                seen.extend(OPEN.iter().filter(|row| row.0 == name && row.1 == profile && row.2 == after).map(|row| row.3));
+                seen.sort_unstable();
+                seen.dedup();
+                for class in seen {
+                    let texts = classes.get(class).map_or(0, |(texts, _)| *texts);
+                    let first = classes.get(class).map(|(_, first)| first.as_slice()).unwrap_or(&[]);
+                    let pin = pinned(name, profile, after, class);
+                    let closed = class == "a_reader_panics" || (pin.is_none() && !after && CLOSED.contains(&class));
+                    let want = if closed { 0 } else { pin.unwrap_or(0) };
+                    if texts != want {
+                        failed.push(format!(
+                            "{name} {profile}{}: {class} reads {texts}, {} {want}; first {first:?}",
+                            if after { " after a backslash" } else { "" },
+                            if closed { "a closed class holds" } else { "pinned at" }
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    assert!(failed.is_empty(), "the readers differ where they did not: read the texts, then fix or re-pin\n{}", failed.join("\n"));
 }

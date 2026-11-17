@@ -5110,7 +5110,7 @@ sv2v	test/core/multipack_ident_scope.sv	divergence:explained_svpp_macro_use	STUC
 sv2v	test/core/multipack_struct_cast.sv	match	match	fail	own file		other	must_reject:match_under_expansion	stimuli/sv/subs/sv2v/test/core/multipack_struct_cast.sv:3:17
 sv2v	test/core/net_base_type.sv	divergence:explained_svpp_macro_use	IN-WINDOW	pass	-		-	corroborated	
 sv2v	test/core/net_or_var.sv	divergence:explained_svpp_include	STUCK-ON-SVPP-TOKEN	pass	-		-	corroborated	
-sv2v	test/core/no_default_param.sv	deferred:svpp_owned	pinned, raw lane demoted	fail	own file		other	must_reject:match_under_expansion	stimuli/sv/subs/sv2v/test/core/no_default_param.sv:9:34
+sv2v	test/core/no_default_param.sv	deferred:svpp_owned	pinned, raw lane demoted	pp_fail	engine		-	must_reject:refused_engine	"invalid `define directive at /Volumes/SSD/Documents/github/pgen/stimuli/sv/subs/sv2v/test/core/no_default_param.sv:1: the macro text is split across a string literal — IEEE 1800-2017 §22.5.1: ""The "
 sv2v	test/core/non_ansi_port_decl.sv	divergence:explained_svpp_macro_use	STUCK-ON-SVPP-TOKEN	pass	-		-	corroborated	
 sv2v	test/core/number_concat.sv	divergence:explained_svpp_macro_use	STUCK-ON-SVPP-TOKEN	pass	-		-	corroborated	
 sv2v	test/core/package_scope.sv	divergence:explained_svpp_macro_use	STUCK-ON-SVPP-TOKEN	pass	-		-	corroborated	

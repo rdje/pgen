@@ -1,0 +1,16 @@
+# probe sha256 db66ebc471d4 profile sv_2023
+MACRO-TEXT-TOKENS: text=f1_comment_after_a_macro_string_that_nothing_closes reader=tree rc=0 expanded=module m; initial $display("a"); endmodule~
+MACRO-TEXT-TOKENS: text=f1_comment_after_a_macro_string_that_nothing_closes reader=stage rc=0 expanded=module m; initial $display("a"); endmodule~
+MACRO-TEXT-TOKENS: text=f2_block_comment_opener_inside_a_macro_string reader=tree rc=0 expanded=module m; initial $display("d/*.sv"); endmodule~
+MACRO-TEXT-TOKENS: text=f2_block_comment_opener_inside_a_macro_string reader=stage rc=0 expanded=module m; initial $display("d/*.sv"); endmodule~
+MACRO-TEXT-TOKENS: text=f3_comment_after_a_paste_then_a_string reader=tree rc=0 expanded=module m; int x; initial begin $display(x , "b"); end endmodule~
+MACRO-TEXT-TOKENS: text=f3_comment_after_a_paste_then_a_string reader=stage rc=0 expanded=module m; int x; initial begin $display(x , "b"); end endmodule~
+MACRO-TEXT-TOKENS: text=f4_string_left_open_after_a_paste reader=tree rc=3 expanded=(none) preprocess_failed for grammar 'systemverilog' on 'docs/tasks/artifacts/sv_corpus_grad/macro_text_tokens/texts/f4_string_left_open_after_a_paste.sv': i
+MACRO-TEXT-TOKENS: text=f4_string_left_open_after_a_paste reader=stage rc=3 expanded=(none) preprocess_failed for grammar 'systemverilog' on 'docs/tasks/artifacts/sv_corpus_grad/macro_text_tokens/texts/f4_string_left_open_after_a_paste.sv': i
+MACRO-TEXT-TOKENS: text=f5_formal_named_in_a_block_comment reader=tree rc=0 expanded=module m; string s = "x*/y"  ; endmodule~
+MACRO-TEXT-TOKENS: text=f5_formal_named_in_a_block_comment reader=stage rc=0 expanded=module m; string s = "x*/y"  ; endmodule~
+MACRO-TEXT-TOKENS: text=f6_formal_after_a_string_that_ends_in_a_backtick reader=tree rc=0 expanded=module m; string s = {"`", "a"}; endmodule~
+MACRO-TEXT-TOKENS: text=f6_formal_after_a_string_that_ends_in_a_backtick reader=stage rc=0 expanded=module m; string s = {"`", "a"}; endmodule~
+MACRO-TEXT-TOKENS: text=ok_macro_string_then_comment reader=tree rc=0 expanded=module m; initial $display("http://h/y"); endmodule~
+MACRO-TEXT-TOKENS: text=ok_macro_string_then_comment reader=stage rc=0 expanded=module m; initial $display("http://h/y"); endmodule~
+MACRO-TEXT-TOKENS-TOTAL: profile=sv_2023 texts=7 readings_that_keep_a_comment=0 readings_with_a_formal_left_as_written=0 readings_the_preprocessor_refuses=2 readings_the_parser_refuses=0

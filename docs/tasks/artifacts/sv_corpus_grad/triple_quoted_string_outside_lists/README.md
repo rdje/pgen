@@ -52,3 +52,7 @@ define_lines_with_three_quotes=2 define_lines_left_open=0` (a scan of the raw by
 Verilator's `t_display_qqq.v`, `t_parse_eof_qqq_bad.v`, `t_preproc_eof_qqq_bad.v` and `t_preproc.v`. No corpus define
 holds a triple-quoted string with a quotation mark inside it or one that crosses a line, so no corpus reading shows
 the defect. It was found by running the standard's own example.
+
+## On release `1.0.21` (probe `db66ebc471d4`, 2026-11-17)
+
+`readings_1_0_21.txt`: every row reads as the standard says; the leaf's release block names them.

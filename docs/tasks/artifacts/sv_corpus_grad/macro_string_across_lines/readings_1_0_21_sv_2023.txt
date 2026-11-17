@@ -1,0 +1,16 @@
+# probe sha256 db66ebc471d4 profile sv_2023
+MACRO-STRING-LINES: text=f1_two_lines_then_comment reader=tree rc=0 expanded=module m; initial $display("a   1"); endmodule~
+MACRO-STRING-LINES: text=f1_two_lines_then_comment reader=stage rc=0 expanded=module m; initial $display("a   1"); endmodule~
+MACRO-STRING-LINES: text=f2_slashes_inside_second_line reader=tree rc=0 expanded=module m; initial $display("http: //h/y"); endmodule~
+MACRO-STRING-LINES: text=f2_slashes_inside_second_line reader=stage rc=0 expanded=module m; initial $display("http: //h/y"); endmodule~
+MACRO-STRING-LINES: text=f3_two_lines_then_block_comment_and_string reader=tree rc=0 expanded=module m; string s = {"a   1"   + "b"}; endmodule~
+MACRO-STRING-LINES: text=f3_two_lines_then_block_comment_and_string reader=stage rc=0 expanded=module m; string s = {"a   1"   + "b"}; endmodule~
+MACRO-STRING-LINES: text=f4_plain_string_two_lines_then_comment reader=tree rc=0 expanded=module m; initial $display("a  b"); endmodule~
+MACRO-STRING-LINES: text=f4_plain_string_two_lines_then_comment reader=stage rc=0 expanded=module m; initial $display("a  b"); endmodule~
+MACRO-STRING-LINES: text=ok_one_line_then_comment reader=tree rc=0 expanded=module m; initial $display("a 1"); endmodule~
+MACRO-STRING-LINES: text=ok_one_line_then_comment reader=stage rc=0 expanded=module m; initial $display("a 1"); endmodule~
+MACRO-STRING-LINES: text=ok_slashes_inside_one_line reader=tree rc=0 expanded=module m; initial $display("http://h/y"); endmodule~
+MACRO-STRING-LINES: text=ok_slashes_inside_one_line reader=stage rc=0 expanded=module m; initial $display("http://h/y"); endmodule~
+MACRO-STRING-LINES: text=ok_two_lines_no_comment reader=tree rc=0 expanded=module m; initial $display("a   1"); endmodule~
+MACRO-STRING-LINES: text=ok_two_lines_no_comment reader=stage rc=0 expanded=module m; initial $display("a   1"); endmodule~
+MACRO-STRING-LINES-TOTAL: profile=sv_2023 texts=7 readings_that_keep_a_comment=0

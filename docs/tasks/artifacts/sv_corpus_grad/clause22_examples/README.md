@@ -84,3 +84,7 @@ The first version of this page (`PGEN-SV-CORPUS-GRAD-0514`) said 4 blocks of the
 named a wrong first line (`33-379` for an example that stands at `371-379`): the derivation took the first place each
 line stands in the standard's file. The numbers above are counted from the files, and each cell is the smallest window
 that holds the block's lines in order.
+
+## On release `1.0.21` (probe `db66ebc471d4`, 2026-11-17)
+
+`readings_1_0_21_*.txt`: `CLAUSE22-TOTAL: profile=sv_2023 examples=45 readings=90 ok=89 differs=1`; `CLAUSE22-TOTAL: profile=sv_2017 examples=40 readings=80 ok=80 differs=0`; `CLAUSE22-TOTAL: profile=verilog_2005 examples=14 readings=28 ok=28 differs=0`. The one example that differs under `sv_2023` is `ifdef_example_4_expressions` (`SVPP-EXPANSION.5`(y)).

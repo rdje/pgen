@@ -14,7 +14,7 @@
 # derived durations block equals the tracked table.
 #
 # CONTRACT (DOCTRINE_ENFORCEMENT.md §4): exit 0 = the doctrine holds; 1 = a breach (the instrument's own output on stderr).
-# Deterministic: each self-test works on a throwaway tree under rust/target and removes it. About 6.5 s (measured with eleven, 2026-11-12).
+# Deterministic: each self-test works on a throwaway tree under rust/target and removes it. About 7 s (measured with thirteen, 2026-11-17).
 #
 # USAGE:
 #   bash scripts/check_sv_ceremony_instruments.sh              # the doctrine
@@ -62,7 +62,7 @@ run() { # name tag floor command…
     breach=1
   fi
 }
-run sv_rekey_movers SV-REKEY-MOVERS-SELF-TEST 30 python3 scripts/sv_rekey_movers.py --self-test
+run sv_rekey_movers SV-REKEY-MOVERS-SELF-TEST 42 python3 scripts/sv_rekey_movers.py --self-test
 run svpp_release_ceremony SVPP-RELEASE-CEREMONY-SELF-TEST 17 bash scripts/svpp_release_ceremony.sh --self-test
 run svpp_ceremony_durations SVPP-CEREMONY-DURATIONS-SELF-TEST 11 python3 scripts/svpp_ceremony_durations.py --self-test
 run sv_ceremony_binaries SV-CEREMONY-BINARIES-SELF-TEST 9 bash scripts/sv_ceremony_binaries.sh --self-test
@@ -79,6 +79,11 @@ run closed_loop_stress CLOSED-LOOP-STRESS-SELF-TEST 21 python3 docs/tasks/artifa
 # their first release.
 run svpp_target_drive SVPP-TARGET-DRIVE-SELF-TEST 11 python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/target_drive.py --self-test
 run svpp_malformed_directive_census SVPP-MALFORMED-DIRECTIVE-CENSUS-SELF-TEST 11 python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/malformed_directive_census.py --self-test
+# Since SV-CORPUS-GRAD.13c.2v.52 (svpp 1.0.21): the two tools a stopped chain is read with. One finds the generated sample that
+# makes a joined file a refused text; the other says whether the text the service writes for a moved lane row moved. A
+# diagnosis made with a tool that broke at the last commit costs the hours the chain had run before it stopped.
+run joined_sample_refusal JOINED-SAMPLE-REFUSAL-SELF-TEST 5 python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/joined_sample_refusal.py --self-test
+run sv_rekey_mover_text REKEY-MOVER-TEXT-SELF-TEST 8 python3 scripts/sv_rekey_mover_text.py --self-test
 # Since ENGINE-UNIVERSAL-SERVICES.127: an engine emission change runs this same ceremony, through a launcher, after an
 # instrument has said what the change did to every generated artifact. The first such chain (PGEN-ENGINE-UNIVERSAL-SERVICES-0213)
 # ran from scratch scripts whose checks stopped nothing, with an emission check whose control was a separate act by hand.
@@ -89,4 +94,4 @@ if ! out=$(python3 scripts/svpp_ceremony_durations.py --check-book 2>&1); then
   breach=1
 fi
 [ "$breach" = 0 ] || exit 1
-echo "sv-ceremony-instruments: OK (eleven self-tests at or over their floors; the book's durations block equals the table)"
+echo "sv-ceremony-instruments: OK (thirteen self-tests at or over their floors; the book's durations block equals the table)"

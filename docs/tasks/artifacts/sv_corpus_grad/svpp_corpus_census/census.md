@@ -10,9 +10,9 @@ Reading: **the default profile (IEEE 1800-2017)**
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| systemverilog_preprocessor raw ast | `grammars/systemverilog_preprocessor.ebnf` | `523c87f6101f92254ee1bb4c5deec5f27d76e506271aa7f75be606b37b1b380c` |
-| parse binary | `rust/target/release/parseability_probe` | `e036275d0fe26b51e254b82b89c4e978926de8b75b8a54ce396db3ed54571b04` |
-| parse binary (before) | `rust/target/svpp_1020/bin/release/parseability_probe` | `f6ac2abe97db162ef17e27b9395b85a78e778e21b0a75ccd3581344039e44808` |
+| systemverilog_preprocessor raw ast | `grammars/systemverilog_preprocessor.ebnf` | `b9272a6a1c2e9dc338f50ee6ce5550dd3a6b11fecd4772292eefce9faf4871a2` |
+| parse binary | `rust/target/release/parseability_probe` | `db66ebc471d4b63d0197a7f554069e2513cffe44b0ec0ebb6f5630f1346cb55b` |
+| parse binary (before) | `rust/target/service_112/bin/release/parseability_probe` | `e036275d0fe26b51e254b82b89c4e978926de8b75b8a54ce396db3ed54571b04` |
 | the before binary's reading | the default profile, like for like | — |
 
 Population: every path in `stimuli/sv/characterization/results.tsv` (a gitignored lane dump) — **16,336 files**,

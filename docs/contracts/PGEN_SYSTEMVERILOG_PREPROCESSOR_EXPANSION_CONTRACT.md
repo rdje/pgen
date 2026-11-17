@@ -30,11 +30,21 @@ today and may PLAN against a CONTRACTED one; it must not assume a contracted sur
 - Contract (this document) version:
   - `1.1` (2026-11-11, `SVPP-EXPANSION.9.3`(d) part 3): the reader nobody names is the expander over the svpp AST. `1.0` (2026-10-20, `SVPP-EXPANSION.9.2`). The output schema stays `1`: the five outputs keep their shape; schema `2`, the expansion chain in the source map, is still `.9.3`'s.
 - Stability axes (the two lines below are the ones the currency gate reads; each is a constant in the code):
-  - Service release version: `1.1.2` — `PREPROCESSING_SERVICE_VERSION` in
+  - Service release version: `1.1.3` — `PREPROCESSING_SERVICE_VERSION` in
     `rust/src/families/systemverilog/preprocessing_service.rs`, declared to the engine as the stage's `service_version`
     (`pgen::preprocessing_stage::PreprocessingStage`) and written into the probe's `--emit-source-map` carrier. The
     runtime module's own line, independent of svpp's parser release and of the SystemVerilog parser's: any
     change a consumer could observe in the five outputs for an unchanged input and context moves it.
+    `1.1.3` (2026-11-17, `SV-CORPUS-GRAD.13c.2v.50`, `.13c.2v.52`, `.13c.2v.53`; ledger `SVPP-0041`, `SVPP-0043` to
+    `SVPP-0048`): macro text and the text around a usage are read by their tokens. Under 1800-2023 a triple-quoted string
+    is one literal wherever it stands, and `` `""" `` is a token. A macro string is the string it builds, from its
+    `` `" `` to the `` `" `` that closes it, across the continued lines of the macro's text: a comment opener inside it
+    is two characters, and a comment after it is cut. A paste is one token. A formal named in a block comment the text keeps is
+    not replaced, and one after the string `` "`" `` is. After a usage that runs over several lines both readers ask the
+    joined line what it leaves open. Texts that expanded with a comment in them, or were refused, expand as the standard
+    says; one corpus file is refused at its define where the parser refused its expansion. Under 1800-2017 the
+    expanded text of 214 corpus files differs, inside block comments only; three of them the parser refuses after
+    such a comment, at the same source line and column and at another byte of the expanded text.
     `1.1.2` (2026-11-16, `SV-CORPUS-GRAD.13c.2v.51`, ledger `SVPP-0042`): the service returns on every text. Through
     `1.1.1` a character of more than one byte outside a comment and a string ended the process with a panic, under both
     readers; such a text is now passed on or refused like any other. In the stage reader an `` `undef `` whose argument is
@@ -303,36 +313,64 @@ restate them with a different meaning, and a disagreement between the two is a d
   ended the process (exit code 101) under every profile and both readers: two scanners sliced their text at every byte.
   Held since by a test that gives the service 190,256 short texts with such a character, in every place a text can
   stand, under both readers, and requires each call to return.
-- **A one-line comment after a macro string that spans two lines of a macro's text stays in the text** (found 2026-11-16;
-  `SV-CORPUS-GRAD.13c.2v.52`, ledger `SVPP-0043`, open; release `1.0.21`). Under every 1800 profile, with both readers:
-  `` `define MSG(x) `"a \ `` and, on the next line, `` x`" // a comment `` gives every usage the comment, which then hides
-  the rest of the usage's line; and a `//` inside such a string, on its second line, has the text refused with a message
-  about a macro-string token. §22.5.1: "the comment shall not become part of the substituted text". The function that
-  cuts the comment reads the text a line at a time and forgets, at each line, that a string is open. A macro string on
-  one line reads right. No file of the corpus opens a macro string on one line of a define and closes it on another.
-  Not a documented limit: it is fixed with the entry below.
-- **The service and the parser's tree read `//` inside a macro string two ways** (found 2026-11-16;
-  `SV-CORPUS-GRAD.13c.2v.52`, ledger `SVPP-0044`, open; release `1.0.21`). `` `define URL(x) `"http://x/y`" ``: this
-  service expands `` `URL(h) `` to `"http://h/y"`, and the `systemverilog_preprocessor` parser's tree holds a one-line
-  comment from the `//` to the line's end. The service's reading dates from 2026-09-09 and cites no sentence for it; the
-  standard prints no example of the shape. Which reading is the standard's is the leaf's first decision; then both read
-  it one way. No line of the corpus writes `//` inside a macro string.
-- **After a usage that runs over several lines, the wrong text is asked what is left open** (found 2026-11-16;
-  `SV-CORPUS-GRAD.13c.2v.53`, ledger `SVPP-0045`, open; release `1.0.21`). Every profile. Under `expander=stage`: when a
-  usage's argument list crosses a line inside a block comment (`` `M(1 /* c `` and, on the next line, `` */ + 2) ``), the
-  usage is expanded rightly and every line after it is then passed on as comment text, up to the next `*/` of the file;
-  a file with a directive or a usage there is refused, with a reason that is not the cause. And a block comment opened
-  after such a usage, on its last line, is not seen: a usage written inside it is expanded. Under the default reader that
-  last effect alone, where a `//` comment stands inside the argument list. The stage asks the usage's first physical
-  line; the tree reader asks the joined line with a function made for one line.
-- **A 1800-2023 triple-quoted string outside an argument list is read one quotation mark at a time** (found 2026-11-13;
-  `SV-CORPUS-GRAD.13c.2v.50`, ledger `SVPP-0041`, open; release `1.0.21`). Under `sv_2023` and `sv_2023_tolerant`, with
-  both readers: a formal's name is substituted and a macro usage is expanded inside a triple-quoted string that holds a
-  quotation mark of its own (§22.5.1: "Macro substitution and argument substitution shall not occur within string
-  literals"); `//` inside one cuts the macro text; a macro text whose triple-quoted string crosses a line is refused,
-  the standard's own example included; under the stage reader a line of such a string that begins with a directive is
-  read as the directive. Three of these pass with a changed string literal. Argument lists are right since service
-  `1.1.1`. Not a documented limit: it is the next item of the lane.
+- **CLOSED by service `1.1.3` (2026-11-17), with svpp `1.0.21`: macro text and the text around a usage are read by their
+  tokens** (`SV-CORPUS-GRAD.13c.2v.50`, `.13c.2v.52`, `.13c.2v.53`; ledger `SVPP-0041`, `SVPP-0043` to `SVPP-0048`).
+  - *A triple-quoted string* (1800-2023) is one literal in macro text, in the text around a usage and across the lines
+    both readers carry: no formal is replaced and no usage expanded inside it, a comment opener in it is the string's, a
+    line of it that begins with a directive is the string's, and a macro whose text holds one over several lines is
+    defined. `` `""" `` is a token, and its text is built as a `` `" `` one's is.
+  - *A macro string* runs from its `` `" `` to the `` `" `` that closes it, across the lines of the macro's text that a
+    backslash continues. A `//` or a `/*` inside it is two characters of the string it builds; a comment after it is
+    cut. A `` `" `` that nothing closes opens no macro string. Every scanner of macro text asks one function for these
+    regions (`macro_string_regions`), and the grammar's `macro_string_region` reads the same on a line and across
+    continued lines.
+  - *A macro string holds no line end that no backslash precedes* (1800-2023 §5.9: "A quoted string shall be contained
+    in a single line unless the newline character is immediately preceded by a \ (backslash)"; the macro string builds
+    a quoted string). The grammar reads it so: under 1800-2023 a triple-quoted string inside a macro string closes on
+    its line (`macro_string_triple_string`), and where one would cross a line the `` `" `` before it is one token and
+    the string is the macro text's. Both readers take a define's lines from the grammar's tree or, the older one,
+    from a line loop that ends the define at the same line. The scanner does not hold this rule yet inside the text of
+    one define (ledger `SVPP-0052`, below).
+  - *The decision* (`SVPP-0044`): §22.5.1 says a `` `" `` "overrides the usual lexical meaning of" a quotation mark and
+    names three effects (the mark is kept, actual arguments are substituted, embedded macros are expanded), so that
+    "string literals [can] be constructed from macro arguments". It names no other, so what stands between the two tokens
+    is the body of a string literal, where `//` opens no comment. The corpus relies on it (svunit's
+    `` `"\"%s\" == \"%s\"`" ``). This service read it so since 2026-09-09; the parser's tree does since `1.0.21`.
+  - *A paste* is one token: in ``` a , ``"b" ``` the quotation mark opens the string `"b"`, and a comment after it is cut.
+  - *A formal* named in a block comment that the text keeps (1364-2005, 1800-2017) is not replaced. A formal after a
+    string literal whose last character is a backtick is replaced (§22.5.1: "the \" starts a string literal whose last
+    character is `` ` `` and is terminated by the \" of `` `" ``").
+  - *After a usage that runs over several lines* both readers ask the joined line what it leaves open, with a function
+    that reads a `//` to its line's end.
+  Held by the family's tests of both readers and by the readers' differential (`TOOLBOX.md` §1.5m).
+- **After a backslash outside a string literal the two readers part** (found 2026-11-16 by the differential;
+  `SV-CORPUS-GRAD.13c.2v.54`, ledger `SVPP-0050`, open; the release after `1.0.21`). For `` `define M \\ `` at a line's
+  end the stage reader continues the define onto the next line and the default reader ends it; a comment opener right
+  after a backslash is live to the stage reader alone. The default reader's text is the grammar's. No corpus define has
+  either shape (0 of 8,157). Not a documented limit: the leaf decides the reading and holds both readers to it.
+- **The source map counts the columns of the rest of a cut line from 1** (found 2026-11-16 by comparing the outputs for
+  every corpus file before and after `1.1.3`; `SV-CORPUS-GRAD.13c.2v.55`, ledger `SVPP-0051`, open). Where a physical line
+  is cut in two (after the `*/` that closes a block comment opened on an earlier line; after a directive that shares its
+  line with text; since `1.1.3` after the three quotation marks that close a triple-quoted string opened on an earlier
+  line), the text after the cut is mapped to its line and to columns counted from 1: for `` `endif wire w; `` the text
+  `` wire w; `` reads columns 1 to 9 and stands at 7 to 15. The first two shapes are in every released service. Not a
+  documented limit: the leaf gives the rest of a cut line the column it stands at, in both readers.
+- **The define reader finds a macro string across a line end that no backslash precedes** (found 2026-11-17 by the
+  differential over a population with line ends, after the second chain of `1.1.3`'s release stopped;
+  `SV-CORPUS-GRAD.13c.2v.56`, ledger `SVPP-0052`, open; the 1800-2023 profiles). It joins a define's lines into one text,
+  every line end a `\n`, and then looks for macro strings. For `` `define M `"/* `` and, on the next line, `` `"*/ ``
+  it reads one macro string, where the grammar's tree holds one `` `" `` and a block comment over two lines. For
+  `` `define M `" a """ x `` and `` y """ b `" `` it expands `` `M `` to `" a """ x y """ b "`, where the tree
+  holds two tokens that open no macro string. And where a block comment was dropped from a line, it finds a macro
+  string in what is left (`` `define M `"/*"""*///`" ``). 40, 12 and 3 texts of 37,324 in the differential's three
+  classes, pinned. No corpus define opens a macro string that is open at a line's end (0 of 8,160). Not a documented
+  limit: the leaf has the joined text keep where a line ended without a backslash, and holds the scanner to the rule.
+- **The stage reader passes on text the lexical conventions refuse** (measured 2026-11-16 by the differential; closes at
+  the switch, `SVPP-EXPANSION.9.3`). An unclosed string literal or an unclosed block comment in source text, a paste as an
+  actual, a lone backtick in a macro's text that no usage reaches: the default reader refuses each with its clause, and
+  the stage reader passes the text on or names another code. Over the differential's two alphabets, strings of up to four
+  symbols: 2,032 to 7,988 texts of 29,524 and 44,444 per run. No text the default reader accepts is among them, and the
+  counts are pinned in the family's standing test.
 - No expansion chain in the source map (`.9.3`, schema `2`); no by-name / JSON in-process form (not offered, see *Decided 2026-11-11*);
   the intercept mode (`expand(ast, ctx)`) is `.9.3` — today a consumer intercepts through the context (its own
   `FileProvider`, its predefines), not through the AST.

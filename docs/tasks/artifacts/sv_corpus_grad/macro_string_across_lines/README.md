@@ -79,3 +79,7 @@ lines_with_slash_slash_inside_an_open_macro_string=0`: no line of the corpus sho
 `MACRO-STRING-ACROSS-LINES-CENSUS: corpus files=16336 defines=8160 multi_line_defines=3318
 with_a_macro_string_open_at_a_line_end=0`. No file of the corpus opens a macro string on one line of a define and closes
 it on another, so no lane could show this.
+
+## On release `1.0.21` (probe `db66ebc471d4`, 2026-11-17)
+
+`readings_1_0_21_sv_2017.txt`, `readings_1_0_21_sv_2023.txt`: `MACRO-STRING-LINES-TOTAL: profile=sv_2017 texts=7 readings_that_keep_a_comment=0`; `MACRO-STRING-LINES-TOTAL: profile=sv_2023 texts=7 readings_that_keep_a_comment=0`.

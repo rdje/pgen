@@ -10,11 +10,11 @@
 | explained_svpp audit | `docs/tasks/artifacts/sv_corpus_grad/explained_svpp_audit/after/audit.tsv` | `e30149eb2dc125d24f0a27c537984fc2e11b6ba13062e0e62f162e7d02dfeded` |
 | dark chained_only audit | `docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/audit.tsv` | `34a6b27c295d8db8c2282ae8625f0205c281a60da7552430c7b2cb7e49a4b130` |
 | dark chained_only adjudication | `docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/adjudication.tsv` | `92b86d2086aee7f08a6cd70c9d85320a1749eebc1e6fd89760744acdaa604814` |
-| pipeline results (input) | `stimuli/sv/characterization/pipeline_results.tsv` | `e1ff4e5fc4c5298df415662e9e47bb77905831383a791d8091990703298dcb4a` |
+| pipeline results (input) | `stimuli/sv/characterization/pipeline_results.tsv` | `1185c1ab848edce65bd57c918241ece3f00ff572c3eecb7aebba36bdc64f1a84` |
 | refuted dispositions (`.6b`) | `stimuli/sv/characterization/refuted_dispositions.tsv` | `e546004d619a54a8df18cce6fdfa085a04d484a8f0d9b53311bcaf19ac4d97dd` |
-| parse binary | `rust/target/release/parseability_probe` | `e036275d0fe26b51e254b82b89c4e978926de8b75b8a54ce396db3ed54571b04` |
+| parse binary | `rust/target/release/parseability_probe` | `db66ebc471d4b63d0197a7f554069e2513cffe44b0ec0ebb6f5630f1346cb55b` |
 
-Measured at `HEAD` = `2e69fdd0c+dirty`; the parse binary is a **release** build (the probe row and this line are provenance, masked by `--check`).
+Measured at `HEAD` = `9d94af3aa+dirty`; the parse binary is a **release** build (the probe row and this line are provenance, masked by `--check`).
 
 ## The headline
 
@@ -23,7 +23,7 @@ Measured at `HEAD` = `2e69fdd0c+dirty`; the parse binary is a **release** build 
 - **chained_only** — multi-file design rows the raw lane could not judge (`deferred:chained_only`; a `deferred:no_unit` row — SV-CORPUS-GRAD.59, a file no unit compiles — is NOT re-read: there is no unit to read it through; `.13c`'s strata, `.13d`'s expansion-owned rows): 4,714 rows → `chained:accepted_under_expansion` 2,314, `chained:accepted_in_unit` 1,492, `chained:refused_context` 363, `chained:unreached_in_unit` 261, `chained:rejects_own_file` 249, `chained:refused_engine` 15, `chained:hollow` 14, `chained:explained_store_gate` 6
 - **svpp_owned** — rows whose conformance the raw lane routed to the preprocessor lane (`deferred:svpp_owned`) and for which this lane derives no expectation yet: 34 rows → `svpp_owned:refused_engine` 23, `svpp_owned:rejects_own_file` 7, `svpp_owned:refused_context` 3, `svpp_owned:accepted_under_expansion` 1
 - **svpp_owned_expected** — svpp_owned rows whose own suite convention this lane reads as must_accept — sv-tests `:type: preprocessing` tests without `:should_fail_because:` (`.6c.3`), verilator preprocessor tests whose driver expects success or whose golden is a lint verdict (`.6c.4`; a `-E` driver's must_accept is "must preprocess") — the answer key's own functions in their pipeline mode; a should-fail header, a preprocessor- or parse-stage golden, or sv2v's `error/` contract joins must_reject: 107 rows → `svpp_owned:corroborated` 94, `svpp_owned:refused_engine` 5, `svpp_owned:preprocess_only_output` 5, `svpp_owned:refused_context` 3
-- **must_reject** — rows the answer key expects REJECTED — the manifest's `expected`, or a pin the raw lane demoted (`.6b.1`); a pipeline pass here is an over-acceptance candidate: 504 rows → `must_reject:match_under_expansion` 437, `must_reject:refused_engine` 54, `must_reject:refused_context` 12, `must_reject:hollow` 1
+- **must_reject** — rows the answer key expects REJECTED — the manifest's `expected`, or a pin the raw lane demoted (`.6b.1`); a pipeline pass here is an over-acceptance candidate: 504 rows → `must_reject:match_under_expansion` 436, `must_reject:refused_engine` 55, `must_reject:refused_context` 12, `must_reject:hollow` 1
 
 ## explained_svpp — the `.12a` position verdict against the parse that actually happened
 
@@ -134,7 +134,7 @@ Every row whose expected verdict is `must_reject` — the manifest's column, or 
 |---|---:|---:|---:|---:|---:|---:|
 | `deferred:chained_only` | 14 | 14 | 0 | 0 | 0 | 0 |
 | `match` | 384 | 357 | 0 | 0 | 0 | 27 |
-| `pinned, raw lane demoted` | 106 | 66 | 0 | 1 | 12 | 27 |
+| `pinned, raw lane demoted` | 106 | 65 | 0 | 1 | 12 | 28 |
 
 ## svpp_owned — the rows routed to the preprocessor lane
 

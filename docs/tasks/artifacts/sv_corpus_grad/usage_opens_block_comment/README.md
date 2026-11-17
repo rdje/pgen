@@ -52,3 +52,7 @@ are the stage reader's `f1_*` and `f3_*`; the three are the stage reader's `f4_*
 Not counted by a census of its own: whether a line end inside a usage's argument list stands in a comment depends on
 the macro table. The release chain's lanes read the corpus under the default reader and compare verdicts and trees of
 the expanded text, which a usage expanded inside a comment does not move.
+
+## On release `1.0.21` (probe `db66ebc471d4`, 2026-11-17)
+
+`readings_1_0_21_sv_2017.txt`, `readings_1_0_21_sv_2023.txt`: `USAGE-COMMENT-TOTAL: profile=sv_2017 texts=6 readings_with_no_expanded_text=0 readings_that_expand_a_usage_inside_a_comment=0`; `USAGE-COMMENT-TOTAL: profile=sv_2023 texts=6 readings_with_no_expanded_text=0 readings_that_expand_a_usage_inside_a_comment=0`.

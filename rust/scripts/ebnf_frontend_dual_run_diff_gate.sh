@@ -247,7 +247,19 @@ envelope_divergence_ceiling() {
         # text_string_2023, text_string_older, and the default's chunk); each line is bound by arm 2 to the tail of
         # the rule before it or read as the gated rule's own first token. `@profiles` rows 68 -> 79; `@refusal` 28,
         # `@sample` 8, `@quantified_separator` 1, `[> …]` lines 36 and `regex_flags` 2 as before. No row of any other class.
-        systemverilog_preprocessor) echo 154 ;;
+        # 154 -> 167 by SV-CORPUS-GRAD.13c.2v.50 and .13c.2v.52 (svpp release 1.0.21, 2026-11-16), read in that
+        # release's pre-flight and ATTRIBUTED the same way (the 1.0.20 grammar and the release's, one tool build, every
+        # row of both full dumps classed): 13 rows more, every one the .10.14 class on a `@profiles` line. The release
+        # adds 21 `@profiles` lines (74 -> 95): the macro string's rules, the 1800-2023 pieces of a macro's text and the
+        # token `""" are gated by edition. Each line is bound by arm 2 to the tail of the rule before it or read as
+        # the gated rule's own first token. `@profiles` rows 79 -> 92; `@refusal` 28, `@sample` 8,
+        # `@quantified_separator` 1, `[> …]` lines 36 and `regex_flags` 2 as before. No row of any other class.
+        # 167 -> 168 by the same release's sixth grammar candidate (2026-11-17, after its second chain stopped), read
+        # in the pre-flight and ATTRIBUTED the same way (the fifth candidate and the sixth, one tool build, rows
+        # compared by rule, token and both arms): 1 row new and none gone, the .10.14 class on the `@profiles` line of
+        # the one rule the candidate adds, `macro_string_triple_string` (a triple-quoted string inside a macro string
+        # closes on its line), read as that rule's own first token. `@profiles` lines 95 -> 96, rows 92 -> 93.
+        systemverilog_preprocessor) echo 168 ;;
         # ⚠️ NOT a defect count — arm 1 RESOLVES `include(…)` and splices in 1398 rules while
         # arm 2 stops at the directive, so the two arms describe different rule sets. This is
         # the one grammar where the token counts cannot be read as parity, and the report's
@@ -270,7 +282,10 @@ envelope_unmapped_ceiling() {
         # 38 -> 39 by svpp release 1.0.20: the grammar's 39 `[> …]` lines, the new one on macro_argument_string_2023
         # (generation writes no quotation mark right after a string, so an empty string and the next string never
         # make three in a row).
-        systemverilog_preprocessor) echo 39 ;;
+        # 39 -> 41 by svpp release 1.0.21: the grammar's 41 `[> …]` lines, the two new ones on macro_text_string and
+        # on macro_string_quote_2023 (under 1800-2023 generation writes no quotation mark right after a string of
+        # macro text, nor right after a `" token, where the page would read the token `""").
+        systemverilog_preprocessor) echo 41 ;;
         *) echo 0 ;;
     esac
 }

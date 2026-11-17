@@ -28,6 +28,14 @@ VERBS
                                      re-adjudication table is counted as declared when the table names it with those two
                                      statuses; any other mover is RED, and so is a row the table names for a pipeline
                                      reading that did not move. The verdict is DECLARED-ONLY.
+                                     A sixth column, `position`, reading `moved` on a row whose two statuses are equal
+                                     (SV-CORPUS-GRAD.13c.2v.52, the third stop of svpp 1.0.21's chain), declares a row whose
+                                     VERDICT STANDS and whose refusal stands at another byte of the expanded text: the release
+                                     moved text before it (three OpenTitan units, where a formal named in a block comment
+                                     is no longer replaced). Such a row of a pipeline reading or of a pipeline library is
+                                     declared when its one differing cell is the byte (`furthest`); its message, which
+                                     names the source line and column of the refusal, must not move. It excuses no move
+                                     of the re-adjudication table, and a row so named that did not move is RED.
   --self-test                        each refusal and each RED shape on a throwaway repository under rust/target
 
 EXIT 0 identical (or only declared message moves); 1 a mover; 2 REFUSED, nothing was compared.
@@ -213,10 +221,15 @@ def message_of(rows, column):
 
 
 PROFILE_OF_SUFFIX = {"": "sv_2017", "_sv2023": "sv_2023", "_sv2023_tolerant": "sv_2023_tolerant"}
+# The column that holds the byte of the EXPANDED text at which the parser's refusal stands (`furthest`), per reading.
+POSITION_COLUMN = {"pipeline_results": 5, "pipeline_library": 6}
 
 
 def read_declared(path):
-    """{profile: {(suite, relpath): (status before, status after)}} from a movers table; REFUSED when it holds no row."""
+    """{profile: {(suite, relpath): (status before, status after, kind)}} from a movers table; REFUSED when it holds no row.
+
+    kind is "verdict", or "position" for a row whose `position` cell reads `moved`: its verdict stands and its refusal
+    stands at another byte of the expanded text (declared_split)."""
     if not path.is_file():
         raise Refused(f"no declared-movers table at {path}")
     header, table = None, {}
@@ -230,7 +243,13 @@ def read_declared(path):
                 raise Refused(f"{path} has no columns profile, suite, relpath, stage, tree")
             continue
         row = dict(zip(header, cells))
-        table.setdefault(row["profile"], {})[(row["suite"], row["relpath"])] = (row["stage"], row["tree"])
+        position = (row.get("position") or "").strip()
+        if position not in ("", "moved"):
+            raise Refused(f"{path}: the position cell of {row['relpath']} reads {position!r}; it is empty or `moved`")
+        if position and row["stage"] != row["tree"]:
+            raise Refused(f"{path}: {row['relpath']} is named with two statuses and a moved position: a row whose verdict "
+                          f"moves is declared by its statuses alone")
+        table.setdefault(row["profile"], {})[(row["suite"], row["relpath"])] = (row["stage"], row["tree"], "position" if position else "verdict")
     if not table:
         raise Refused(f"{path} declares no mover")
     return table
@@ -244,11 +263,16 @@ def declared_split(name, result, declared):
     # A table row whose two statuses are equal names a row both readers refuse: no verdict moves, and the re-adjudication's
     # LANDING of the refusal does (it is read from the message). Such a row is a mover of that table alone, and only by its
     # landing column; in a lane it is no mover, and not one that failed to move.
+    # A table row that declares a moved POSITION names a lane row (or a library unit) whose verdict stands: the one cell
+    # that differs is the byte of the expanded text at which the refusal stands. The message is a cell like any other
+    # here (it names the source line and column, and text moved before a refusal does not move those), so a row whose
+    # message moved as well is no position mover. In the re-adjudication table such a row declares nothing.
     if stem.startswith("pipeline_readjudication"):
-        profile, status_column, by_path, landing_column = "sv_2017", 4, False, 5
+        profile, status_column, by_path, landing_column, position_column = "sv_2017", 4, False, 5, None
     else:
-        suffix = stem[len("pipeline_results"):] if stem.startswith("pipeline_results") else stem[len("pipeline_library"):]
-        profile, status_column, by_path, landing_column = PROFILE_OF_SUFFIX.get(suffix), 1, True, None
+        reading = "pipeline_results" if stem.startswith("pipeline_results") else "pipeline_library"
+        profile, status_column, by_path, landing_column = PROFILE_OF_SUFFIX.get(stem[len(reading):]), 1, True, None
+        position_column = POSITION_COLUMN[reading]
     rows = declared.get(profile, {})
 
     def named(key):
@@ -263,13 +287,22 @@ def declared_split(name, result, declared):
     def status(value):
         return cell(value, status_column)
 
+    def differing_columns(before, after):
+        """The columns in which a key's one row differs; None where the key has several rows, or rows of other cells."""
+        if len(before) != 1 or len(after) != 1 or [j for j, _ in before[0]] != [j for j, _ in after[0]]:
+            return None
+        return {j for (j, was), (_, now) in zip(before[0], after[0]) if was != now}
+
     def as_declared(key, row):
-        statuses = (status(result["before"][key]), status(result["after"][key]))
-        if statuses != rows[row]:
+        before, after = result["before"][key], result["after"][key]
+        statuses = (status(before), status(after))
+        if statuses != rows[row][:2]:
             return False
+        if rows[row][2] == "position":
+            return position_column is not None and differing_columns(before, after) == {position_column}
         if statuses[0] != statuses[1]:
             return True
-        return landing_column is not None and cell(result["before"][key], landing_column) != cell(result["after"][key], landing_column)
+        return landing_column is not None and cell(before, landing_column) != cell(after, landing_column)
 
     seen, ok, undeclared = set(), [], []
     for key in result["moved"]:
@@ -279,7 +312,8 @@ def declared_split(name, result, declared):
             seen.add(row)
         else:
             undeclared.append(key)
-    missing = sorted(r for r in set(rows) - seen if rows[r][0] != rows[r][1]) if stem.startswith("pipeline_results") else []
+    missing = (sorted(r for r in set(rows) - seen if rows[r][0] != rows[r][1] or rows[r][2] == "position")
+               if stem.startswith("pipeline_results") else [])
     return ok, undeclared, missing
 
 
@@ -356,7 +390,8 @@ def self_test(tool_root):
     def write_readings(run_seconds):
         for name in ALL_DUMPS:
             if name.startswith("pipeline_results"):
-                body = f"s\tpass\ta.sv\t{run_seconds}\t0\t\t\ns\tpp_fail\tb.sv\t{run_seconds}\t3\t\tIEEE 1800-2017 reason\n"
+                body = (f"s\tpass\ta.sv\t{run_seconds}\t0\t\t\ns\tpp_fail\tb.sv\t{run_seconds}\t3\t\tIEEE 1800-2017 reason\n"
+                        f"s\tfail\tc.sv\t{run_seconds}\t1\t500\tinc.svh:3:4\n")
             elif name.startswith("store_gate_cache"):
                 body = f"lane\tsuite\trelpath\tfile\tbinary\ninst\ts\ta.sv\tf\tbin{run_seconds}\tverdict\n"
             else:
@@ -487,6 +522,52 @@ def self_test(tool_root):
     check("a row declared with equal statuses that moved elsewhere than its landing is RED",
           run("compare", str(new), "tables", "--declared-movers", str(table)), 1, "undeclared=1")
     path.write_text(kept)
+
+    # a release that moves text BEFORE a refusal: the verdict stands, the byte of the expanded text moves (svpp 1.0.21)
+    wide = "# derived\nprofile\tsuite\trelpath\tstage\ttree\tclass\tposition\n"
+    table.write_text(wide + "sv_2017\ts\tc.sv\tfail\tfail\tc\tmoved\n")
+    path, kept = live("pipeline_results.tsv", "\t500\tinc.svh:3:4", "\t490\tinc.svh:3:4")
+    check("a refusal that stands at another byte, named with a moved position, is DECLARED",
+          run("compare", str(new), "pipeline", "--declared-movers", str(table)), 0, "REKEY-MOVERS: DECLARED-ONLY declared=1")
+    check("the same row without the table is RED", run("compare", str(new), "pipeline"), 1, "MOVED")
+    table.write_text(head + "sv_2017\ts\tc.sv\tfail\tfail\tc\n")
+    check("the same row named with equal statuses and no position is RED", run("compare", str(new), "pipeline", "--declared-movers", str(table)),
+          1, "undeclared=1")
+    table.write_text(wide + "sv_2023\ts\tc.sv\tfail\tfail\tc\tmoved\n")
+    check("a moved position named under another profile is RED",
+          run("compare", str(new), "pipeline", "--declared-movers", str(table)), 1, "undeclared=1 declared_not_moved=0")
+    path.write_text(kept)
+    table.write_text(wide + "sv_2017\ts\tc.sv\tfail\tfail\tc\tmoved\n")
+    check("a row named with a moved position that did not move is RED", run("compare", str(new), "pipeline", "--declared-movers", str(table)),
+          1, "declared_not_moved=1")
+    path, kept = live("pipeline_results.tsv", "\t500\tinc.svh:3:4", "\t490\tinc.svh:9:1")
+    check("a moved position does not excuse a refusal at another source line",
+          run("compare", str(new), "pipeline", "--declared-movers", str(table), "--messages-may-move"), 1, "undeclared=1")
+    path.write_text(kept)
+    path, kept = live("pipeline_results.tsv", "s\tfail\tc.sv", "s\tpass\tc.sv")
+    check("a moved position does not excuse a moved verdict", run("compare", str(new), "pipeline", "--declared-movers", str(table)),
+          1, "undeclared=1")
+    path.write_text(kept)
+    table.write_text(wide + "sv_2017\ts\ta.sv\tpass\tpass\tc\tmoved\n")
+    path, kept = live("pipeline_library.tsv", "c5\tc6", "c5\tc6x")
+    check("a library unit whose refusal stands at another byte is DECLARED, and its lane row that did not move is RED",
+          run("compare", str(new), "pipeline", "--declared-movers", str(table)), 1, "declared=1 undeclared=0 declared_not_moved=0")
+    path.write_text(kept)
+    path, kept = live("pipeline_library.tsv", "c5\tc6", "c5x\tc6x")
+    check("a library unit that moved in another cell as well is RED", run("compare", str(new), "pipeline", "--declared-movers", str(table)),
+          1, "undeclared=1")
+    path.write_text(kept)
+    path, kept = live("pipeline_readjudication.tsv", "c4\tc5", "c4\tc5x")
+    table.write_text(wide + "sv_2017\ts\tpass\tc4\tc4\tc\tmoved\n")
+    check("a moved position excuses no move of the re-adjudication table", run("compare", str(new), "tables", "--declared-movers", str(table)),
+          1, "undeclared=1")
+    path.write_text(kept)
+    table.write_text(wide + "sv_2017\ts\tc.sv\tfail\tfail\tc\tshifted\n")
+    check("a position cell that reads anything else REFUSES", run("compare", str(new), "pipeline", "--declared-movers", str(table)),
+          2, "it is empty or `moved`")
+    table.write_text(wide + "sv_2017\ts\tc.sv\tfail\tpp_fail\tc\tmoved\n")
+    check("a moved position on a row named with two statuses REFUSES", run("compare", str(new), "pipeline", "--declared-movers", str(table)),
+          2, "declared by its statuses alone")
 
     copy = new / BEFORE / "results.tsv"
     kept = copy.read_text()

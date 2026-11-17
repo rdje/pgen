@@ -4,7 +4,7 @@ ROUTED	deferred:v2005_profile_lane	2943	18.02
 ADJUDICATED	pipeline:chained:accepted_under_expansion	1492	9.13
 ADJUDICATED	pipeline:chained:accepted_in_unit	1492	9.13
 ADJUDICATED	pipeline:corroborated	1332	8.15
-ADJUDICATED	pipeline:must_reject:match_under_expansion	437	2.68
+ADJUDICATED	pipeline:must_reject:match_under_expansion	436	2.67
 NO VERDICT	pipeline:chained:refused_context	363	2.22
 NO VERDICT	deferred:not_source_text	350	2.14
 NO VERDICT	pipeline:chained:unreached_in_unit	261	1.60
@@ -12,8 +12,8 @@ NO VERDICT	pipeline:chained:rejects_own_file	249	1.52
 NO VERDICT	deferred:no_unit	205	1.25
 ADJUDICATED	pipeline:svpp_owned:corroborated	94	0.58
 NO VERDICT	deferred:impl_varying	90	0.55
+ADJUDICATED	pipeline:must_reject:refused_engine	55	0.34
 ADJUDICATED	divergence:explained_store_gate	54	0.33
-ADJUDICATED	pipeline:must_reject:refused_engine	54	0.33
 NO VERDICT	pipeline:svpp_owned:refused_engine	28	0.17
 NO VERDICT	deferred:verilog_ams_lane	25	0.15
 NO VERDICT	pipeline:refused_context	22	0.13

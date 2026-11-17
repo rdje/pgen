@@ -903,6 +903,125 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
 - ⚠️ The census compares the reader with the grammar, not with the standard. The enumerated texts are short; a decision
   the alphabet cannot spell needs a written edge in `COPIES_EDGES`.
 
+### 1.5m The readers' differential — do the two readers and the grammar's tree read a short text alike?
+- **WHAT:** three readers of one text in `rust/src/families/systemverilog/expander/harness.rs`, in process on the mini
+  tree. `readers_differential` writes every string of up to N symbols of an alphabet as source text, as an object-like
+  macro's text, as a function-like macro's text whose formal is `p`, and as an actual with a second usage on the next
+  line, and reads each text four ways:
+  - **the two readers:** the stage reader and the tree reader accept the same texts, expand them to the same text and
+    refuse the others with the same code;
+  - **the rendered text:** a define's macro text rendered from the tree's fragments and cut is the text the service's
+    define reader keeps;
+  - **the tokens:** the tree's fragments hold the tokens that a reference written from the standard's sentences
+    (`reference_macro_tokens`: `` `" ``, `` `""" ``, `` `\`" ``, a paste, a backtick with its name) reads in the kept
+    text;
+  - **the substitution:** the function-like macro's expansion holds its actual once per use of the formal that the
+    same reference counts.
+  It prints `SVPP-READERS: profile=… strings_up_to=N texts=… both_accept=… both_refuse=… defines_read=… differences=…
+  <class>=<texts> … | after_a_backslash=… <class>=<texts> …`. Unit: texts. The classes after the bar are the same
+  classes over the texts that hold a backslash before something other than a line end (ledger `SVPP-0050`).
+  - **The standing test** `the_two_readers_and_the_tree_read_every_short_text_alike` runs two alphabets at four
+    symbols under `sv_2017` and `sv_2023`: the bytes a reader stumbles on, and the tokens of macro text as wholes. Four
+    classes are closed and must read 0: `a_reader_panics`, `the_readers_expand_to_two_texts`,
+    `the_tree_accepts_and_the_stage_refuses`, `the_rendered_text_is_not_the_kept_text`. Every other class is pinned at
+    its count with its ledger row; a count that moves, up or down, fails the test until the texts have been read.
+    Since the second chain of svpp `1.0.21` it runs a third population under `sv_2023`, `lines`: a `` `" ``, then up to
+    five of `//`, three quotation marks, a LINE END that no backslash precedes, `` `" ``, `/*` and `*/`. No earlier
+    alphabet held such a line end beside a token. Its three classes of ledger `SVPP-0052` are pinned (40, 12 and 3
+    of 37,324 texts): a class is open where a row pins it and closed elsewhere.
+  - **The property test** `a_defines_lines_do_not_depend_on_the_lines_after_it` puts one more define after every
+    short define that parses alone, and requires the first define to keep its lines and the two to parse. It prints
+    `SVPP-DEFINE-LINES: profile=… alphabet=… strings_up_to=N defines=… read_on=…` per population and profile. Unit:
+    defines whose lines changed. It must read 0. The lines put after hold what closes something a define may have
+    left open under some reading: three quotation marks and a `` `" ``; a `` `" ``; a `` `""" ``; a `*/` inside a
+    string literal.
+  - **The instrument** `readers_census` (`--ignored`; `PGEN_SVPP_READERS_ALPHABET` with the symbols separated by
+    spaces, `\n` for a line end and `SP` for a space; `PGEN_SVPP_READERS_LEN`, default 3; `PGEN_SVPP_READERS_PROFILE`,
+    default `sv_2023`; `PGEN_SVPP_READERS_HEAD`, a text before every string, so that five symbols reach a text of six;
+    `PGEN_SVPP_READERS_ROWS`, the texts printed per class, default 6) reads another alphabet or length and prints the
+    first texts of each class.
+  - **The instrument** `readers_read` (`--ignored`; `PGEN_SVPP_READ_TEXTS` names a file with one text per line, `\n`
+    for a line end and `\\` for a backslash; `PGEN_SVPP_READ_PROFILE`) prints one `SVPP-READING:` line per text and
+    reader: what it expands to, or the code of its refusal.
+- **WHEN:** after any edit to a scanner of `preprocessor.rs` that reads a quotation mark, a backtick, a comment opener
+  or a backslash, to a line loop of either reader, or to a rule of the grammar's macro text. Before writing a leaf
+  about what a text "should" expand to: write the text and read it with `readers_read` first.
+- **HOW:**
+  ```bash
+  scripts/engine_mini_tree.sh test the_two_readers_and_the_tree_read_every_short_text_alike -- --nocapture
+  PGEN_SVPP_READERS_ALPHABET='`" " // /* */ p SP \\n `\`" ``' PGEN_SVPP_READERS_LEN=5 PGEN_SVPP_READERS_PROFILE=sv_2023 \
+    scripts/engine_mini_tree.sh test readers_census -- --ignored --nocapture
+  PGEN_SVPP_READ_TEXTS=$PWD/texts.txt PGEN_SVPP_READ_PROFILE=sv_2017 \
+    scripts/engine_mini_tree.sh test readers_read -- --ignored --nocapture
+  ```
+- **OUTPUT (measured 2026-11-16):** on release `1.0.20`'s source the standing test fails. With the tokens alphabet (44444 texts) it reads `the_tree_accepts_and_the_stage_refuses=27` under both editions (the stage reader took the lines after a usage for comment text, `SVPP-0045`), `the_readers_expand_to_two_texts=4` under `sv_2023` (a block comment's opener inside a macro string, `SVPP-0044`), `the_actual_is_substituted_elsewhere=56` under `sv_2017` and `28` under `sv_2023` (`SVPP-0047`, `SVPP-0048`), and `the_tree_and_the_kept_text_hold_other_tokens=174` and `212`. On release `1.0.21` the first three read 0 and the last reads `112` and `114`: the later lines of a string literal continued in macro text, which the tree reads as macro text (`SVPP-0049`, leaf `.13c.2v.54`). The four runs take 64 s in a debug build.
+- **READ IT RIGHT:** `the_stage_accepts_and_the_tree_refuses` and `the_readers_refuse_with_two_codes` count texts the DEFAULT reader refuses: the older reader passes on text the lexical conventions refuse (an unclosed string literal, an unclosed block comment) and names another code where both refuse. No text the default reader accepts is among them. They are pinned so that a change shows, and they close when the older reader is retired (`SVPP-EXPANSION.9.3`). `the_actual_is_substituted_elsewhere` after a backslash is counted against §5.6.1's sentence (an escaped identifier is one token), which the corpus's own escaped names do not follow: it is the open question of `SVPP-0050`, not a count of wrong expansions. A text of four symbols is short: a shape that needs more (a macro string with a string literal inside and a formal in both) is read with `readers_census` at five or six symbols, or written out and read with `readers_read`.
+
+### 1.5n The joined file — which generated sample makes a seed's file a text the parser refuses?
+- **WHAT:** `docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/joined_sample_refusal.py`. The stress tool
+  (`closed_loop_stress.py`) has the generator write a seed's samples and parse each one alone. The pipeline also
+  writes them into one file, a line end after each (`seedN.json.txt`), and the svpp release chain reads that file as
+  ONE text (`joined_samples_<profile>`, then the round trip). A joined file that is refused, where every sample was
+  accepted alone, holds a sample whose reading changed because of the samples around it. The tool has the pipeline
+  write the seed again with the samples one by one, finds the sample that holds the byte the refusal names, and
+  removes samples before it while the probe still refuses what is left (delta debugging). It prints
+  `JOINED-SAMPLE-REFUSAL: profile=… seed=… samples=… position=… sample=K alone=accepted|refused needs=[…]
+  reduced_bytes=…` and writes `sample_K.txt`, each `needed_I.txt` and `reduced.txt` into a fresh directory.
+- **WHEN:** a `joined_samples_<profile>` step or `round_trip_generated_<profile>` reads `refused` above 0. Before
+  reading the grammar: the tool says which two texts to read.
+- **HOW:**
+  ```bash
+  python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/joined_sample_refusal.py \
+    --bin <scratch>/bin/debug/ast_pipeline --probe <scratch>/bin/release/parseability_probe \
+    --grammar grammars/systemverilog_preprocessor.ebnf --profile sv_2023 --seed 7 \
+    --joined <scratch>/stress_final_sv_2023/seed7.json.txt --out <a fresh directory>
+  python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/joined_sample_refusal.py --self-test
+  ```
+- **OUTPUT (measured 2026-11-17, the second chain of svpp `1.0.21`, its own binaries and grammar):**
+  `JOINED-SAMPLE-REFUSAL: profile=sv_2023 seed=7 samples=4000 position=340679 sample=1213 alone=accepted needs=[1207] reduced_bytes=5804`. One sample of the 4,000 before it was needed.
+- **READ IT RIGHT:** the tool names the samples, not the cause. `reduced.txt` is long (5,804 bytes here) and most
+  of it is beside the point. Cut it at the refusal's position, dump the tree of that part
+  (`parseability_probe --parse-dump-ast-pretty`) and look for the item that took more lines than it does alone;
+  then write the smallest text of the same shape by hand and read it with `readers_read` (§1.5m). In the measured
+  case a `` `define `` of the needed sample ran on over six line ends into the refused one. ⛔ A fix that makes
+  generation avoid the shape hides it: the parser's reading of a text must not depend on the lines after a line
+  that is whole (`a_defines_lines_do_not_depend_on_the_lines_after_it`, §1.5m).
+
+### 1.5o The moved row — a re-key names a row; did the service's text move, or the parser's reading of it?
+- **WHAT:** `scripts/sv_rekey_mover_text.py`, beside the comparator (`scripts/sv_rekey_movers.py compare`). The
+  comparator names a row of a pipeline reading whose cells differ from the copy taken before the release. Where the
+  verdict stands and the byte moved at which the parser refuses the expanded text (`furthest`), either the release
+  wrote other text before that byte, or the parser reads the same text another way. The tool reads the row under
+  the previous release's probe and under this release's, with the lane's own flags
+  (`stimuli/sv/pipeline_context_args.sh`, the profile's library), writes both expanded texts into a fresh directory
+  and prints one `REKEY-MOVER-TEXT:` line with a verdict: `the_text_is_the_same`,
+  `text_moved_inside_block_comments_only` (every line that differs is the same without its block comments, the
+  refusal's source line and column are the same, and the refusal moved by exactly the bytes the text before it
+  lost) or `not_explained`.
+- **WHEN:** a `movers_pipeline` step reads `undeclared` above 0 on a row whose two statuses are equal. Before
+  reading the service's source: the tool says whether there is anything to read there.
+- **HOW:**
+  ```bash
+  python3 scripts/sv_rekey_mover_text.py --old <previous release's scratch>/bin/release/parseability_probe \
+    --new <scratch>/bin/release/parseability_probe --profile sv_2017 --suite opentitan \
+    --file stimuli/sv/subs/opentitan/hw/dv/sv/tl_agent/tl_agent_pkg.sv --out <a fresh directory>
+  python3 scripts/sv_rekey_mover_text.py --self-test
+  python3 scripts/sv_rekey_movers.py compare <scratch> pipeline --declared-movers <table>   # reads; writes nothing
+  ```
+- **OUTPUT (measured 2026-11-17, the third chain of svpp `1.0.21`, against the probe of service `1.1.2`):**
+  `REKEY-MOVER-TEXT: profile=sv_2017 file=stimuli/sv/subs/opentitan/hw/dv/sv/tl_agent/tl_agent_pkg.sv old_rc=1 new_rc=1 old_bytes=437200 new_bytes=437155 lines_that_differ=3 differing_inside_block_comments_only=3 refused_at_old=201933 refused_at_new=201923 moved_by=10 bytes_shorter_before_the_refusal=10 origin_same=yes verdict=text_moved_inside_block_comments_only`.
+  The two other rows read the same verdict (moved by 15 and by 18); the same file under `sv_2023` reads
+  `the_text_is_the_same`, since that edition drops a block comment when the macro is defined.
+- **READ IT RIGHT:** a row the tool explains is a row to DECLARE, not to accept: add it to the release's table
+  with its two equal statuses and `moved` in the column `position`, and the comparator holds it to that (the byte
+  is the one cell that may differ). The table's paths are relative to the suite: the re-adjudication table keys
+  its rows so, and a lane row is matched by its path's end. ⛔ The tool reads ONE row after the fact. Which rows
+  a release will move this way is known before the chain: compare the service's text over the corpus before and
+  after the change, and of the files whose text differs take the rows the parser refuses after the first byte
+  that differs. For `1.0.21` that comparison counted 214 files whose text differs inside block comments, 142 of
+  them refused by the parser, three after the first differing byte: the three rows the chain stopped on 4 h 27 min
+  in. The comparison had been run and that last question not asked (`SV-CORPUS-GRAD.13c.2v.54`, owed item 6).
+
 ### 1.6 The differential-equivalence gate — is the interpreter byte-identical to the generated parser?
 - **WHAT:** `make -C rust SHELL=/bin/bash parse_harness_equivalence_gate` (module `rust/src/parse_harness_equivalence.rs`) — the certifying oracle for the interpreter (1.5). For each registered grammar it runs the interpreter AND the shipped generated parser over ONE deterministic stimuli corpus (seeds 0/7/42, bounded generation, large-stack workers) and asserts **byte-identical** verdict + typed AST. Report-first API (`evaluate_grammar_equivalence` collects divergences, never panics) + 3 enforcing gate tests. PARSE-HARNESS.5.
 - **WHEN:** after ANY interpreter change (regression guard); to MEASURE whether the interpreter matches the generated parser on a grammar; to see WHICH input first diverges and WHERE the two ASTs differ (the divergence names the grammar + sample + byte offset). The scouting probes (`cargo test … parse_harness_equivalence::measurement -- --ignored --nocapture`) print the full per-grammar map + a regex-divergence minimizer.
@@ -3211,12 +3330,17 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
 3. ⭐ **WHAT THE PLAN ASKED FOR** — for any `parsed=true witnessed_target=false`, `PGEN_REACH_PATH_DUMP=1 …` (4.4). ⛔ **Do not skip to a conclusion after step 2.** Step 2 shows where generation *ended up*; only step 3 shows what it was *instructed to do*, and the whole diagnosis is the gap between them. Skipping it is how `ENGINE-UNIVERSAL-SERVICES.10`'s first root cause was written down wrong — in a task leaf and in a tracked gate contract.
 4. **Exact rejection** — for a `parsed=false` rule, feed its forced sample back through `--trace-rules <rule>` at `PGEN_TRACE_VERBOSITY=debug` → the `🚫 rejected by post predicate …` line.
 
-Cause map: `NO reach path` = dead-rule candidate (adjudicate via 5.1) · `parsed=false` + predicate-reject = store-gate (the precondition fact was never generated → store-aware generation) · `parsed=true witnessed=false` splits in **three**, and step 3 is what tells them apart:
+Cause map: `NO reach path` = dead-rule candidate (adjudicate via 5.1) · `parsed=false` + predicate-reject = store-gate (the precondition fact was never generated → store-aware generation) · `parsed=true witnessed=false` splits in **three**, and step 3 is what tells them apart (two more sides stand below them: a stale binary, and a seed's draw):
 - **plan-side** — the hop dump is missing, short, or routes through the wrong carrier ⇒ a reach/routing gap.
 - **render-side** — the hop chain is complete and correct but the sample ignores it ⇒ generation was steered and *failed*, then fell back. Look for a forced site that re-fires (4.4's `Quantifier decision` pairing); `generate_or`'s forced-first-**with-fallback** makes this silent by design.
 - ⛔⛔ **sibling-store-gate side** (`SV-CORPUS-GRAD.13c.2x.9`(c), 2026-08-22) — the hop chain is complete and correct, the sample renders it correctly, **and the parse is re-routed to a different alternative by a store gate on a rule the plan never steered.** The reach plan constrains the hops ON the path to the target; a rule that is a MANDATORY SIBLING of one of those hops is rendered by the ordinary generator, and if its parse-time `has_fact` gate fails the enclosing choice commits some other branch — taking the whole plan with it. ⭐ **The tell is that `parsed` stays TRUE**: the store-gate signature below is `parsed=false`, and that only catches a gate on the TARGET; a gate on an intermediate hop leaves a file that parses perfectly, as something else. MEASURED: SV's last union residual routed through `checker_instantiation`, whose first element `ps_checker_identifier` is not on the path; the generator drew `known_unscoped_checker_identifier`, its `has_fact(checker_name, …)` rejected (the prelude plants `package_name` and `property_name`, never `checker_name`), and `bind_instantiation` committed the textually identical `program_instantiation` instead — target `committed=0`. Rendering the sibling as `pkg::name` instead, which needs only the `package_name` fact the prelude ALREADY plants, flips it to `committed=2`. **Confirm with `--dump-rule-outcome-counts-json` on the probe's own sample and read the committed count of each hop in the chain — the first `0` names the sibling.** Probe: `docs/tasks/artifacts/sv_corpus_grad/kupi_planner_gap/probe.sh`. ⛔ This class cost TWO wrong root-cause labels before it was named.
 - **parser-side** — the sample renders the target construct correctly and still does not witness ⇒ the PARSER never commits to the target, typically a longest-match sibling that spans the same syntax (`.10` mechanism 2: SV's `select_expression` catch-all reaches the full expression grammar, which parses `&&` itself, so a bare-identifier seed absorbs the operand). ⛔⛔ **Confirm with `--dump-rule-outcome-counts-json` (3.5), by rule NAME, and read `rule_committed_counts` — not `rule_entry_counts`, and not the AST.** Entry counts show the rule *entered* and mislead you; the AST answers a strictly NARROWER question than the certificate asks, because the dump's committed semantics are **C3-B — tournament winners AND successful-but-losing branches both survive** — so a rule that ties for the longest match, loses the tie to declaration order and is therefore absent from the tree is nonetheless COMMITTED for coverage purposes. `--parse-dump-ast-pretty` + the discriminator `kind` still tells you which branch WON, which is the right follow-up once the committed count is known. ⛔ **And never score a rule by grepping the AST dump for its NAME**: PGEN's AST is annotation-shaped and carries only what a `->` return annotation writes, so for any rule without one that grep is pinned at 0 and cannot report a commit for ANY input — `SV-CORPUS-GRAD.13c.2x.9` published "7 carriers, 0 commits" and two successive root-cause labels off exactly that stuck needle, and the one-command outcome dump then showed the rule committing on a two-line carrier.
 - **stale-binary side** (`GRAMMAR-WELLFORMED.H.16.6b`, §1.4) — the rule was ADDED (or renamed) since the `ast_pipeline` binary was built: `total` comes from the `.ebnf`, witnesses from the generated parser the binary links, so EVERY probe of the new rule reads `parsed=true witnessed_target=false` on text that cannot parse without it, while its pre-existing parent is witnessed by the same samples (`SV-CORPUS-GRAD.3.43`, 2026-09-06: five new DPI result-type rules UNKNOWN under the previous release's binary, all five witnessed by the same union config once rebuilt). Check `ls -la rust/target/debug/ast_pipeline generated/<g>_parser.rs` FIRST; rebuild, do not respell — a preview of a rule addition on a pre-build binary is parse-only.
+- **seed-draw side** (`SV-CORPUS-GRAD.13c.2v.50`, the first chain of svpp `1.0.21`, 2026-11-16) — the rule is UNKNOWN at ONE seed and witnessed at the others, and every probe at that seed reads `parsed=true witnessed_target=false` on a sample whose text before the forced construct differs from probe to probe.
+  - **What it is.** The construct stands in a min-0 repetition, and before the repetition stands an inline choice, `P := (a | b) ( … T … )*`. A probe writes the choice's first alternative as the generator draws it. If a draw can take `T`'s text with it (a `//` comment drawn before a forced block comment), the probe parses and misses. The seed tier does not steer an inline choice (`ENGINE-UNIVERSAL-SERVICES.128`).
+  - **How to read it.** `bash docs/tasks/artifacts/sv_corpus_grad/cert_probe_misses/run.sh <ast_pipeline> <grammar> <fresh dir> 0 127 <rule>`. `CERT-PROBE-CLASSES:` classes the rule's missed probes, and the table lists every rule that some run probed three times without a witness.
+  - **The fix is the order of the choice.** Put first the alternative that writes one fixed character, where the two alternatives open on no common character: then the order changes no parse. Hold that with a tree comparison of the two grammars over the bank and the corpus.
+  - ⛔ **A sweep that is green at 32 seeds is not a margin.** On the released svpp grammar 117 of 265 probes of this rule missed over 128 seeds, one run found its witness at its tenth and last probe, and all 128 were certified. The first build of the next release lost all ten at seed 20.
 
 ## Protocol B — a parser rejects valid input
 1. `--parse` and read `furthest_position` (3.2) → map to a line.
@@ -3245,6 +3369,13 @@ Cause map: `NO reach path` = dead-rule candidate (adjudicate via 5.1) · `parsed
    only if it does not REDUCE how far the parse reaches: declaring a speculated name that is really a
    PORT shadows the port and drives the parse **backwards**, which reports "unexplained" for files
    that are fully explained.
+
+6. **A text is refused only when other text stands before it** (a seed's joined file of generated samples, a
+   file that parses once its first lines are removed): find the fewest lines that are needed before reading any
+   rule ([1.5n](#15n-the-joined-file--which-generated-sample-makes-a-seeds-file-a-text-the-parser-refuses) for a
+   joined file). The cause is then an item ABOVE the refusal that took more lines than it takes alone: dump the tree
+   of the part before the refusal and read each item's extent. svpp `1.0.21`'s second chain: the refusal named an
+   `` `else ``, and the cause was a `` `define `` 4,400 bytes above it.
 
 ## Protocol C — a parse is slow / hangs
 1. `--dump-rule-call-counts 30 --dump-rule-call-counts-exclude "trivia,…"` (3.1) → the dominating rules.

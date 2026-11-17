@@ -55,7 +55,16 @@ use std::sync::Arc;
 /// reader, an `` `undef `` whose argument is no identifier is refused (it was read as nothing) and
 /// the text after an `` `undef ``'s name on its line is kept (it was dropped); the tree reader
 /// already read both so. The outputs' shape is unchanged.
-pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.2";
+/// `1.1.3` (`SV-CORPUS-GRAD.13c.2v.50`, `.13c.2v.52`, `.13c.2v.53`; ledger `SVPP-0041`, `SVPP-0043` to
+/// `SVPP-0048`): macro text and the text around a usage are read by their tokens. Under 1800-2023 a
+/// triple-quoted string is one literal wherever it stands, and `` `""" `` is a token. A macro string is
+/// the string it builds, from its `` `" `` to the `` `" `` that closes it, across the lines of the
+/// macro's text: a comment opener inside it is two characters, and a comment after it is cut. A paste
+/// is one token. A formal named in a block comment the text keeps is not replaced, and one after the
+/// string `` "`" `` is. After a usage that runs over several lines both readers ask the joined line what
+/// it leaves open. Texts that expanded with a comment in them, or were refused, expand as the standard
+/// says; the outputs' shape is unchanged.
+pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.3";
 
 /// The preprocessed-output schema (the contract's second stability axis): the shape of the five
 /// outputs. `1` is the serde form of [`PreprocessedOutput`] / `StageOutput` as it has been since
@@ -501,7 +510,7 @@ mod tests {
 
     #[test]
     fn the_stability_axes_are_the_contracts() {
-        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.2");
+        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.3");
         assert_eq!(PREPROCESSED_OUTPUT_SCHEMA_VERSION, 1);
         assert_eq!(PREPROCESSING.service_version, PREPROCESSING_SERVICE_VERSION);
         // every kind has a code, and no two kinds share one

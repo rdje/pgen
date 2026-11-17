@@ -10,14 +10,14 @@ Both readings run the SAME rows — every `.sv` / `.svh` / `.v` file under `stim
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| parse binary | `rust/target/release/parseability_probe` | `e036275d0fe26b51e254b82b89c4e978926de8b75b8a54ce396db3ed54571b04` |
+| parse binary | `rust/target/release/parseability_probe` | `db66ebc471d4b63d0197a7f554069e2513cffe44b0ec0ebb6f5630f1346cb55b` |
 | grammar raw ast | `grammars/systemverilog.ebnf` | `e880d4d69928f48d2241c644b461285015741317a849009b39c92cd4da9779d6` |
-| sv_2023 pipeline results | `stimuli/sv/characterization/pipeline_results_sv2023.tsv` | `d9d587fc97f081504a7e10f552c49ef365a62de4870a3029bab432d237677b00` |
-| sv_2023 library pass dump | `stimuli/sv/characterization/pipeline_library_sv2023.tsv` | `ed33a21dcf50a315bf7d663212123b1ba9c4351c6b1a418559239d7dc566003e` |
-| sv_2023_tolerant pipeline results | `stimuli/sv/characterization/pipeline_results_sv2023_tolerant.tsv` | `15ae12435952eaa26ebc9f60905a8ad3cf9a751aa6fdde16e75dedb2c86f2dea` |
-| sv_2023_tolerant library pass dump | `stimuli/sv/characterization/pipeline_library_sv2023_tolerant.tsv` | `788417820d6b0bd089b22e14c6248d0f7a3c400e093276324188a2a2794ac479` |
+| sv_2023 pipeline results | `stimuli/sv/characterization/pipeline_results_sv2023.tsv` | `859845dfa0521a80864efc82ad5fd0838fd7a1f33a53db53f6416eeb1d8dda7c` |
+| sv_2023 library pass dump | `stimuli/sv/characterization/pipeline_library_sv2023.tsv` | `c2c36060e6c05629589c865a57a3373e6ff5cde28f8d143bdc8be49ef98914a8` |
+| sv_2023_tolerant pipeline results | `stimuli/sv/characterization/pipeline_results_sv2023_tolerant.tsv` | `ae7cdefc34a437c265e84edd03084f82b83eff7cc3260ab026d20684e5d59ff2` |
+| sv_2023_tolerant library pass dump | `stimuli/sv/characterization/pipeline_library_sv2023_tolerant.tsv` | `710e64da396165eed3ea08280435efdbf861dfa0a2fed86d590c4d668bc3e456` |
 | unit membership (both readings, byte-identical) | `stimuli/sv/characterization/pipeline_library_members_sv2023_tolerant.tsv` | `acac7a118b3cfe26a207b0d1bf64e5758093b730c825a75122d3c7fb1b6c3c6c` |
-| sv_2017 re-adjudication table | `stimuli/sv/characterization/pipeline_readjudication.tsv` | `92f4f751323e21d10fb149647a1e48e905bae3654f3e3fc6a803bc234bcc5f85` |
+| sv_2017 re-adjudication table | `stimuli/sv/characterization/pipeline_readjudication.tsv` | `0c4e19521f3f1f16ffbe54f77d87aaa33cae8ba49f0731e4d25ad207803ba2be` |
 | sv_2023 answer key | `stimuli/sv/characterization/adjudication_manifest_sv2023.tsv` | `b5c6488e3ea462235f2697cc579a401457814506e747ebfb41a555a4abab7a0d` |
 
 The tolerant run's own parameters (its provenance sidecar): `timeout_s=600` `jobs=3` `files=16336`.
@@ -26,8 +26,8 @@ The tolerant run's own parameters (its provenance sidecar): `timeout_s=600` `job
 
 | reading | `pass` | `fail` | `pp_fail` | `timeout` | `crash` |
 |---|---:|---:|---:|---:|---:|
-| `sv_2023` | 12740 | 3056 | 540 | 0 | 0 |
-| `sv_2023_tolerant` | 12762 | 3042 | 532 | 0 | 0 |
+| `sv_2023` | 12740 | 3055 | 541 | 0 | 0 |
+| `sv_2023_tolerant` | 12762 | 3041 | 533 | 0 | 0 |
 
 Rows joined: **16336**; only in the sv_2023 reading: **0**; only in the sv_2023_tolerant reading: **0** (a non-zero here is a population breach, not a verdict).
 
@@ -43,8 +43,8 @@ Rows joined: **16336**; only in the sv_2023 reading: **0**; only in the sv_2023_
 | sv_2023 | sv_2023_tolerant | rows |
 |---|---|---:|
 | `pass` | `pass` | 12740 |
-| `fail` | `fail` | 3038 |
-| `pp_fail` | `pp_fail` | 532 |
+| `fail` | `fail` | 3037 |
+| `pp_fail` | `pp_fail` | 533 |
 | `fail` | `pass` | 18 |
 | `pp_fail` | `fail` | 4 |
 | `pp_fail` | `pass` | 4 |

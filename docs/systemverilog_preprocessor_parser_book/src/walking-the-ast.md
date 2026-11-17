@@ -173,7 +173,7 @@ Since `1.0.17` (schema `9`) the object has a fourth field, `endif`: the `` `endi
 
 ## Walking the atom / fragment lists
 
-A macro body is `{fragments}`, a flat list in source order; each fragment is `{kind, body: [layout, text]}`, over twelve kinds. A formal's default value is `{atoms}`; an atom is a leaf `{kind, body}` or, since `1.0.11`, a group `{kind, open, atoms, close}`, and groups nest. Neither list is a `{first, rest}` chain, and neither is an expression tree.
+A macro body is `{fragments}`, a flat list in source order; each fragment is `{kind, body: [layout, text]}`, over thirteen kinds (twelve through `1.0.20`; `triple_stringize` under the 1800-2023 profiles since `1.0.21`). A formal's default value is `{atoms}`; an atom is a leaf `{kind, body}` or, since `1.0.11`, a group `{kind, open, atoms, close}`, and groups nest. Neither list is a `{first, rest}` chain, and neither is an expression tree.
 
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-define -->
 ```rust

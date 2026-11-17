@@ -13,11 +13,11 @@
 use super::super::keyword_versions::version_for_profile;
 use super::super::standard_citations::Standard;
 use super::super::preprocessor::{
-    IncludePathPolicy, MacroRedefinitionPolicy, PreprocessorEventKind, PreprocessorState, RefusalKind, RefusalSite,
+    IncludePathPolicy, LineCarry, MacroRedefinitionPolicy, OpenString, PreprocessorEventKind, PreprocessorState, RefusalKind, RefusalSite,
     UndefinedMacroPolicy, preprocess_text_internal,
     contains_line_start_backtick, define_formal_list_unclosed, define_leaves_block_comment_open, expand_builtin_macro,
     expand_directive_argument, expand_macros_in_text, has_unclosed_function_macro_invocation,
-    include_directive_remainder, leaves_block_comment_open,
+    include_directive_remainder, line_carry, macro_text_open_string, open_triple_quoted_string_close,
     line_has_continuation, macro_text_leaves_string_open, parse_define_directive, parse_directive_line, parse_include_directive,
     parse_line_directive, parse_macro_name_token, preprocess_file_internal, protect_pragma_has_keyword,
     reads_1800_2023, resolve_include_path, split_lines_preserve_terminator, strip_line_continuation,
@@ -178,9 +178,29 @@ pub(super) fn join_physical_lines(text: &str, lrm_2023: bool) -> String {
             joined.push_str(line);
             break;
         }
+        // `SV-CORPUS-GRAD.13c.2v.50`: a line end inside a 1800-2023 triple-quoted string is the string's (§22.5.1), or,
+        // where a backslash of the string's precedes it, §5.9's escaped newline, omitted with its backslash
+        if lrm_2023 && (line.contains("\"\"\"") || joined.contains("\"\"\"")) {
+            let before = joined.len();
+            joined.push_str(line);
+            match macro_text_open_string(&joined, true) {
+                Some(OpenString::Triple { escaped_line_end: false }) => {
+                    joined.truncate(before);
+                    joined.push_str(line.trim_end_matches(['\r', '\n']));
+                    joined.push('\n');
+                    continue;
+                }
+                Some(OpenString::Triple { escaped_line_end: true }) => {
+                    joined.truncate(before);
+                    joined.push_str(strip_line_continuation(line));
+                    continue;
+                }
+                _ => joined.truncate(before),
+            }
+        }
         if line_has_continuation(line) {
             joined.push_str(strip_line_continuation(line));
-            if !(lrm_2023 && macro_text_leaves_string_open(&joined)) {
+            if !(lrm_2023 && macro_text_leaves_string_open(&joined, true)) {
                 joined.push('\n');
             }
         } else {
@@ -259,7 +279,7 @@ fn define_item(
     lrm_2023: bool,
 ) -> Result<()> {
     // the stage's 2017 refusal, before the arm: the newline ended the macro text inside a comment
-    if !lrm_2023 && define_leaves_block_comment_open(joined) {
+    if !lrm_2023 && define_leaves_block_comment_open(joined, false) {
         return Err(refusal(
             RefusalKind::DefineMalformed,
             Some(file_path),
@@ -478,9 +498,33 @@ fn plain_text_item(
     };
     let mut pending: VecDeque<(String, usize)> = VecDeque::new();
     queue_item(&mut pending, &items[*index]);
+    let triple = state.expansion.standard == Standard::Sv2023;
     let mut in_block_comment = false;
+    // `SV-CORPUS-GRAD.13c.2v.50`: inside a triple-quoted string every line is the string's, emitted verbatim as its own
+    // chunk with a `PassthroughLine` event detailed "string literal"; the closing line's head is a chunk with no event
+    // and its tail a logical line again, as for a block comment. Through 1.0.20 each line of the string was expanded.
+    let mut in_triple_string = false;
     while let Some((line, physical)) = pending.pop_front() {
         let mut logical = line;
+        if in_triple_string {
+            match open_triple_quoted_string_close(&logical) {
+                None => {
+                    state.append_output_chunk(&logical, file_path, physical, 1, logical.chars().count().max(1));
+                    state.push_event(PreprocessorEventKind::PassthroughLine, file_path, physical, true, "string literal".to_string());
+                    continue;
+                }
+                Some(close) => {
+                    in_triple_string = false;
+                    if logical[close..].trim().is_empty() {
+                        state.append_output_chunk(&logical, file_path, physical, 1, logical.chars().count().max(1));
+                        continue;
+                    }
+                    let head = &logical[..close];
+                    state.append_output_chunk(head, file_path, physical, 1, head.chars().count().max(1));
+                    logical = logical[close..].to_string();
+                }
+            }
+        }
         if in_block_comment {
             match logical.find("*/") {
                 None => {
@@ -514,7 +558,9 @@ fn plain_text_item(
             logical.push_str(&next);
         }
         plain_line(state, walk, &logical, file_path, physical, depth)?;
-        in_block_comment = leaves_block_comment_open(&logical);
+        let carry = line_carry(&logical, triple);
+        in_block_comment = carry == LineCarry::BlockComment;
+        in_triple_string = carry == LineCarry::TripleQuotedString;
     }
     Ok(())
 }
@@ -532,9 +578,31 @@ fn skipped_lines_item(state: &mut PreprocessorState, walk: &Walk<'_, '_>, raw: &
     let skipped = |state: &mut PreprocessorState, physical: usize| {
         state.push_event(PreprocessorEventKind::SkippedLine, file_path, physical, false, "inactive branch".to_string());
     };
+    let triple = state.expansion.standard == Standard::Sv2023;
     let mut in_block_comment = false;
+    let mut in_triple_string = false;
     for (offset, line) in lines.iter().enumerate() {
         let physical = walk.line_base.unwrap_or(line_no + offset);
+        if in_triple_string {
+            match open_triple_quoted_string_close(line) {
+                None => {
+                    state.push_event(PreprocessorEventKind::PassthroughLine, file_path, physical, false, "string literal".to_string());
+                    continue;
+                }
+                Some(close) => {
+                    in_triple_string = false;
+                    let tail = &line[close..];
+                    if tail.trim().is_empty() {
+                        continue;
+                    }
+                    skipped(state, physical);
+                    let carry = line_carry(tail, triple);
+                    in_block_comment = carry == LineCarry::BlockComment;
+                    in_triple_string = carry == LineCarry::TripleQuotedString;
+                    continue;
+                }
+            }
+        }
         if in_block_comment {
             match line.find("*/") {
                 None => {
@@ -548,13 +616,17 @@ fn skipped_lines_item(state: &mut PreprocessorState, walk: &Walk<'_, '_>, raw: &
                         continue;
                     }
                     skipped(state, physical);
-                    in_block_comment = leaves_block_comment_open(tail);
+                    let carry = line_carry(tail, triple);
+                    in_block_comment = carry == LineCarry::BlockComment;
+                    in_triple_string = carry == LineCarry::TripleQuotedString;
                     continue;
                 }
             }
         }
         skipped(state, physical);
-        in_block_comment = leaves_block_comment_open(line);
+        let carry = line_carry(line, triple);
+        in_block_comment = carry == LineCarry::BlockComment;
+        in_triple_string = carry == LineCarry::TripleQuotedString;
     }
     true
 }
@@ -751,14 +823,27 @@ fn collect_define(content: &str, at: usize, lrm_2023: bool, standard: Standard) 
             index += 1;
             continue;
         }
+        if lrm_2023
+            && index + 1 < lines.len()
+            && raw.contains("\"\"\"")
+            && let Some(OpenString::Triple { escaped_line_end }) = macro_text_open_string(&raw, true)
+        {
+            raw = if escaped_line_end {
+                format!("{}{}", strip_line_continuation(&raw), lines[index + 1])
+            } else {
+                format!("{}\n{}", raw.trim_end_matches(['\r', '\n']), lines[index + 1])
+            };
+            index += 1;
+            continue;
+        }
         if line_has_continuation(&raw) && index + 1 < lines.len() {
             let stripped = strip_line_continuation(&raw).to_string();
-            let joiner = if lrm_2023 && macro_text_leaves_string_open(&stripped) { "" } else { "\n" };
+            let joiner = if lrm_2023 && macro_text_leaves_string_open(&stripped, true) { "" } else { "\n" };
             raw = format!("{}{}{}", stripped, joiner, lines[index + 1]);
             index += 1;
             continue;
         }
-        if lrm_2023 && define_leaves_block_comment_open(&raw) && index + 1 < lines.len() {
+        if lrm_2023 && define_leaves_block_comment_open(&raw, true) && index + 1 < lines.len() {
             raw = format!("{}\n{}", raw.trim_end_matches(['\r', '\n']), lines[index + 1]);
             index += 1;
             continue;
@@ -809,7 +894,7 @@ fn clause_bearing_refusal(
     let trimmed = after_inline_trivia(first);
     if let Some(("define", _)) = parse_directive_line(trimmed) {
         let joined = collect_define(content, at, lrm_2023, state.expansion.standard);
-        if !lrm_2023 && define_leaves_block_comment_open(&joined) {
+        if !lrm_2023 && define_leaves_block_comment_open(&joined, false) {
             return Err(refusal(
                 RefusalKind::DefineMalformed,
                 Some(file_path),
@@ -1481,7 +1566,7 @@ mod tests {
 
     #[test]
     fn a_character_outside_ascii_ends_no_process_under_either_reader() {
-        // `.13c.2v.51` (release 1.0.21; ledger SVPP-0042). Two functions of the service walked their text one byte
+        // `.13c.2v.51` (preprocessing service 1.1.2; ledger SVPP-0042). Two functions of the service walked their text one byte
         // at a time and sliced `text[i..]` at each byte: at the second byte of a character of more than one byte
         // that is no character boundary, and the slice panics. Through 1.0.20, `module m; wire é; endmodule`
         // ended the process under both readers (`refuse_unresolved_backticks`), and so did a `` `define `` whose
@@ -1523,6 +1608,250 @@ mod tests {
             let (stage, tree) = both(text, profile);
             assert_eq!(stage, tree, "{profile}");
             assert!(tree["text"].as_str().unwrap().contains("$display(\"caf\u{e9} 1\")"), "{profile}: {}", tree["text"]);
+        }
+    }
+
+    #[test]
+    fn a_triple_quoted_string_is_one_literal_wherever_it_stands_under_either_reader() {
+        // `.13c.2v.50` (release 1.0.21; ledger SVPP-0040, SVPP-0041). 1800-2023 §5.9: a triple-quoted string runs
+        // from three quotation marks to the next three, line ends and quotation marks inside it included. §22.5.1:
+        // "Macro substitution and argument substitution shall not occur within string literals"; "Newline
+        // characters within a triple-quoted sting literal used in a macro will not terminate the macro
+        // definition". Through 1.0.20 every scanner outside an argument list switched a flag at each quotation
+        // mark and read text a line at a time.
+        for profile in ["sv_2023", "sv_2023_tolerant"] {
+            for (text, holds) in [
+                // the standard's own example (§22.5.1): refused by the parser and by both readers through 1.0.20
+                (
+                    "`define TEST \"\"\"\nmany\nmany\nmore\nlines\"\"\" // end of macro\nmodule main;\ninitial $display(`TEST);\nendmodule\n",
+                    "initial $display(\"\"\"\nmany\nmany\nmore\nlines\"\"\");",
+                ),
+                // a formal's name inside the literal is the string's
+                ("`define G(b) \"\"\"a \"b\" c\"\"\"\nmodule m; initial $display(`G(ZZ)); endmodule\n", "$display(\"\"\"a \"b\" c\"\"\");"),
+                // a usage inside the literal is the string's: in text, in macro text, on the literal's second line
+                ("`define M 1\nmodule m; initial $display(\"\"\"a \"`M\" b\"\"\"); endmodule\n", "$display(\"\"\"a \"`M\" b\"\"\");"),
+                ("`define M 1\n`define S \"\"\"a \"`M\" b\"\"\"\nmodule m; initial $display(`S); endmodule\n", "$display(\"\"\"a \"`M\" b\"\"\");"),
+                ("`define M 1\nmodule m; string s; initial s = \"\"\"a\n`M b\"\"\"; endmodule\n", "s = \"\"\"a\n`M b\"\"\";"),
+                // a comment opener inside the literal is the string's
+                ("`define C \"\"\"a \" // b\"\"\"\nmodule m; initial $display(`C); endmodule\n", "$display(\"\"\"a \" // b\"\"\");"),
+                ("`define C \"\"\"a \" /* b */ c\"\"\"\nmodule m; initial $display(`C); endmodule\n", "$display(\"\"\"a \" /* b */ c\"\"\");"),
+                // a line of the literal that begins with a directive is the string's: in text, in macro text
+                (
+                    "module m; string s; initial s = \"\"\"line1\n`define X 1\nline3\"\"\";\n`ifdef X\nwire x_is_defined;\n`else\nwire x_is_not_defined;\n`endif\nendmodule\n",
+                    "s = \"\"\"line1\n`define X 1\nline3\"\"\";\nwire x_is_not_defined;",
+                ),
+                ("`define T \"\"\"a\n`ifdef X\nb\"\"\"\nmodule m; initial $display(`T); endmodule\n", "$display(\"\"\"a\n`ifdef X\nb\"\"\");"),
+                // §5.9: an escaped newline in a triple-quoted string is read as in a quoted string; §22.5.1: in macro
+                // text both the backslash and the newline are omitted
+                ("`define E \"\"\"a \\\nb\"\"\" + 1\nmodule m; string s = {`E}; endmodule\n", "string s = {\"\"\"a b\"\"\" + 1};"),
+                // a usage AFTER the literal, on the line that closes it, is expanded
+                ("`define M 1\nmodule m; string s; int i; initial begin s = \"\"\"a\nb\"\"\"; i = `M; end endmodule\n", "b\"\"\"; i = 1; end"),
+            ] {
+                let (stage, tree) = both(text, profile);
+                assert_eq!(stage["text"], tree["text"], "{text:?} under {profile}");
+                assert!(tree["text"].as_str().unwrap().contains(holds), "{text:?} under {profile}: {}", tree["text"]);
+            }
+            // `` `""" `` (§22.5.1): the expansion holds the triple quotation mark, the actual is substituted, a
+            // backslash-newline inside it leaves its newline, and the comment after it is no part of the text. The
+            // standard's example, with its en dash.
+            let text = "`define MACRO4(VAL) `\"\"\"line1\\\nline2 - VAL\\\nline3 \u{2013} backslash\\\\\\\nline4`\"\"\" // end of macro\nmodule m; initial $display(`MACRO4(FOO)); endmodule\n";
+            let (stage, tree) = both(text, profile);
+            assert_eq!(stage["text"], tree["text"], "the macro triple quote under {profile}");
+            let holds = "$display(\"\"\"line1\nline2 - FOO\nline3 \u{2013} backslash\\\\\nline4\"\"\");";
+            assert!(tree["text"].as_str().unwrap().contains(holds), "the macro triple quote under {profile}: {}", tree["text"]);
+            // three quotation marks that close nowhere open no string of one pair: the define is refused
+            for engine in [Engine::Stage, Engine::Tree] {
+                preprocess_str("t.sv", "`define X \"\"\"3\"\nmodule m; endmodule\n", &ctx(engine, profile)).expect_err("a triple-quoted string that closes nowhere");
+            }
+        }
+        // the older editions have no such literal: three quotation marks are an empty string and an opening one
+        let (stage, tree) = both("`define G(b) \"\" \"b\"\nmodule m; initial $display(`G(Z)); endmodule\n", "sv_2017");
+        assert_eq!(stage["text"], tree["text"]);
+    }
+
+    #[test]
+    fn a_macro_string_that_spans_lines_keeps_no_comment_under_either_reader() {
+        // `.13c.2v.52` (release 1.0.21; ledger SVPP-0043). §22.5.1: "If a one-line comment […] is included in the
+        // text, then the comment shall not become part of the substituted text". Through 1.0.20 the function that
+        // cuts the comment set its string flags anew at each line of the macro's text: after a macro string that
+        // ran over two lines the comment stayed, and a `//` inside such a string, on its second line, was cut.
+        for profile in ["sv_2017", "sv_2023"] {
+            for (text, holds, lacks) in [
+                ("`define MSG(x) `\"a \\\n x`\" // a comment\nmodule m; initial $display(`MSG(1)); endmodule\n", "$display(\"a   1\");", "comment"),
+                ("`define MSG(x) `\"a \\\n x`\" /* c */ + \"b\" // d\nmodule m; string s = {`MSG(1)}; endmodule\n", "+ \"b\"};", "// d"),
+                // the one-line reading of `//` inside a macro string (the string's), on two lines
+                ("`define URL(x) `\"http:\\\n//x/y`\"\nmodule m; initial $display(`URL(h)); endmodule\n", "$display(\"http: //h/y\");", "`\""),
+            ] {
+                let (stage, tree) = both(text, profile);
+                assert_eq!(stage["text"], tree["text"], "{text:?} under {profile}");
+                let expanded = tree["text"].as_str().unwrap();
+                assert!(expanded.contains(holds) && !expanded.contains(lacks), "{text:?} under {profile}: {expanded}");
+            }
+        }
+        // a string literal continued over two lines, 1800-2017's reading (the continuation is a line end there)
+        let (stage, tree) = both("`define S \"a \\\n b\" // c\nmodule m; initial $display(`S); endmodule\n", "sv_2017");
+        assert_eq!(stage["text"], tree["text"]);
+        assert!(!tree["text"].as_str().unwrap().contains("// c"), "{}", tree["text"]);
+    }
+
+    #[test]
+    fn a_triple_quoted_string_that_crosses_a_line_stands_in_no_macro_string() {
+        // `.13c.2v.52` (release 1.0.21; found by the release chain's second run, before any release). A macro string
+        // builds a string literal of one pair of quotation marks, and 1800-2023 §5.9 has: "A quoted string shall be
+        // contained in a single line unless the newline character is immediately preceded by a \\ (backslash)."
+        // On the release's first two builds a triple-quoted string inside a macro string crossed lines in the
+        // grammar: the define below took three lines (in a macro string the quotation mark of the comment opens a
+        // literal, and the three after G open a second one, which closed on the third line), and the `else had no
+        // `ifdef. Read alone, its first line was a whole define. Both readers take a define's lines from the tree.
+        let text = "`define M `\" /*\"*/ \"\"\"G\"\"\"\n`ifdef X\n`define N `\"\"\" a `\"\"\" `\"\n`else\nlogic kept;\n`endif\n";
+        let (stage, tree) = both(text, "sv_2023");
+        assert_eq!(stage["text"], tree["text"]);
+        assert_eq!(tree["text"].as_str().unwrap(), "logic kept;\n");
+        let svpp = svpp_profile(Some("sv_2023")).unwrap();
+        let first_define = |text: &str| -> String {
+            let arena = NodeArena::new();
+            let items = parse_items(text, &arena, svpp).ok().expect("the text parses");
+            assert_eq!(items[0].kind, "define", "{text:?}");
+            text[items[0].range.clone()].to_string()
+        };
+        assert_eq!(first_define(text), "`define M `\" /*\"*/ \"\"\"G\"\"\"\n");
+        // `//` after a `" that closes nowhere on its line is a comment, and the define ends there; the second line
+        // is source text (refused on the first two builds: the macro string closed on the second line, and the
+        // three quotation marks after it opened a string that nothing closed)
+        assert_eq!(first_define("`define M `\" h://a \"\"\" x\ny \"\"\" b `\" \"\"\"\n"), "`define M `\" h://a \"\"\" x\n");
+        // where no comment hides it, the triple-quoted string is the macro text's and crosses the line (§22.5.1:
+        // "Newline characters within a triple-quoted sting literal used in a macro will not terminate the macro
+        // definition"): the define is its two lines, and its two `" are two tokens that open no macro string
+        let two_lines = "`define M `\" a \"\"\" x\ny \"\"\" b `\"\n";
+        assert_eq!(first_define(two_lines), two_lines);
+        // on one line the triple-quoted string stands in the macro string, and so it does where a backslash
+        // continues the line inside it (§5.9): the two slashes are the string's
+        for (define, holds) in [
+            ("`define U(x) `\"x://a \"\"\"b\"\"\" c`\"\n", "string s = \"h://a \"\"\"b\"\"\" c\";"),
+            ("`define U(x) `\"x://a \"\"\"b \\\nc\"\"\" `\"\n", "string s = \"h://a \"\"\"b"),
+        ] {
+            assert_eq!(first_define(define), define);
+            let (stage, tree) = both(&format!("{define}module m; string s = `U(h); endmodule\n"), "sv_2023");
+            assert_eq!(stage["text"], tree["text"], "{define:?}");
+            assert!(tree["text"].as_str().unwrap().contains(holds), "{define:?}: {}", tree["text"]);
+        }
+        // an empty line of a triple-quoted string is a line of the string, under either reader (the stage reader cut
+        // every line end before the line it joined, on the same two builds: one line end where the tree reader kept two)
+        let (stage, tree) = both("`define M \"\"\"\n\n\"\"\"\nmodule m; string s = `M; endmodule\n", "sv_2023");
+        assert_eq!(stage["text"], tree["text"]);
+        assert!(tree["text"].as_str().unwrap().contains("string s = \"\"\"\n\n\"\"\";"), "{}", tree["text"]);
+    }
+
+    #[test]
+    fn a_macro_string_is_the_string_it_builds_and_a_paste_is_one_token_under_either_reader() {
+        // `.13c.2v.52` (release 1.0.21; ledger SVPP-0044, SVPP-0046). §22.5.1: "A `" overrides the usual lexical
+        // meaning of " and indicates that the expansion shall include the quotation mark, substitution of actual
+        // arguments, and expansions of embedded macros. This allows string literals to be constructed from macro
+        // arguments." Between a `" and the `" that closes it stands the body of a string literal: `//` and `/*`
+        // there are its characters. Through 1.0.20 the service read them so and the grammar's tree read a comment
+        // that took the closing token; the stage's own question "does this define end inside a block comment"
+        // knew no macro string at all.
+        use super::super::fragments::as_array;
+        for profile in ["sv_2017", "sv_2023"] {
+            for (text, holds) in [
+                ("`define URL(x) `\"http://x/y`\"\nmodule m; initial $display(`URL(h)); endmodule\n", "$display(\"http://h/y\");"),
+                ("`define G(x) `\"x/*.sv`\"\nmodule m; initial $display(`G(d)); endmodule\n", "$display(\"d/*.sv\");"),
+                ("`define Q(x) `\"`\\`\"x/*`\\`\"`\"\nmodule m; initial $display(`Q(d)); endmodule\n", "$display(\"\\\"d/*\\\"\");"),
+                // a comment after the closing token is a comment
+                ("`define URL(x) `\"http://x/y`\" // c\nmodule m; initial $display(`URL(h)); endmodule\n", "$display(\"http://h/y\");"),
+            ] {
+                let (stage, tree) = both(text, profile);
+                assert_eq!(stage["text"], tree["text"], "{text:?} under {profile}");
+                let expanded = tree["text"].as_str().unwrap();
+                assert!(expanded.contains(holds) && !expanded.contains("// c"), "{text:?} under {profile}: {expanded}");
+            }
+            // the tree holds the region as the service reads it: two tokens, and the slashes in the text between them
+            let text = "`define URL(x) `\"http://x/y`\" // c\n";
+            let arena = NodeArena::new();
+            let items = parse_items(text, &arena, svpp_profile(Some(profile)).unwrap()).ok().expect("the define parses");
+            let fragments = items[0]
+                .body
+                .as_ref()
+                .and_then(|body| field(body, "body"))
+                .and_then(|inner| field(inner, "fragments"))
+                .and_then(as_array)
+                .expect("the define's fragments");
+            let kinds: Vec<&str> = fragments.iter().map(|fragment| field(fragment, "kind").and_then(as_str).unwrap_or("")).collect();
+            // the comment after the closing token is the last text fragment, as a comment in macro text always was
+            assert_eq!(kinds, ["stringize", "text", "colon", "text", "stringize", "text"], "{profile}");
+            let spelling = |index: usize| field(&fragments[index], "body").and_then(as_array).and_then(|parts| parts.last()).and_then(as_str);
+            assert_eq!((spelling(3), spelling(5)), (Some("//x/y"), Some("// c")), "{profile}");
+            // a `" that nothing closes: the two readers give one answer (the comment after it is cut by both)
+            let text = "`define O(x) `\"x // c\nmodule m; initial $display(`O(a)); endmodule\n";
+            let answers: Vec<Result<String, String>> = [Engine::Stage, Engine::Tree]
+                .into_iter()
+                .map(|engine| preprocess_str("t.sv", text, &ctx(engine, profile)).map(|output| output.text).map_err(|refusal| refusal.code))
+                .collect();
+            assert_eq!(answers[0], answers[1], "{profile}: a macro string that nothing closes");
+            assert!(!format!("{:?}", answers[1]).contains("// c"), "{profile}: {:?}", answers[1]);
+            // SVPP-0046: a paste is one token. Through 1.0.20 no scanner of macro text knew it: in a``"b" the second
+            // backtick and the quotation mark were read as a `" token, and the comment after the text stayed in the macro.
+            for (text, holds) in [
+                ("`define P(a) $display(a``\"b\"); // c\nmodule m; initial begin `P(x) end endmodule\n", "$display(x\"b\"); end endmodule"),
+                ("`define DD(x,y) initial $display(\"start\", y``\"end\"); // c\nmodule m; `DD(1,2) endmodule\n", "$display(\"start\", 2\"end\"); endmodule"),
+            ] {
+                let (stage, tree) = both(text, profile);
+                assert_eq!(stage["text"], tree["text"], "{text:?} under {profile}");
+                let expanded = tree["text"].as_str().unwrap();
+                assert!(expanded.contains(holds) && !expanded.contains("// c"), "{text:?} under {profile}: {expanded}");
+            }
+            // and a string literal the macro text leaves open after a paste is refused (§22.5.1: the text is not split
+            // across a string literal); the stage reader accepted it
+            for engine in [Engine::Stage, Engine::Tree] {
+                preprocess_str("t.sv", "`define P(a) a``\"b\nmodule m; initial $display(`P(x) c\"); endmodule\n", &ctx(engine, profile))
+                    .expect_err("a string literal left open after a paste");
+            }
+            // SVPP-0048: inside a string literal a backtick is the string's (§22.5.1: "the \" starts a string literal
+            // whose last character is ` and is terminated by the \" of `\""). Through 1.0.20 the literal "`" never
+            // closed for the substitution, and the formal after it stayed as written.
+            let (stage, tree) = both("`define TICKED(p) {\"`\", p}\nmodule m; string s = `TICKED(\"a\"); endmodule\n", profile);
+            assert_eq!(stage["text"], tree["text"], "{profile}: a formal after a string that ends in a backtick");
+            assert!(tree["text"].as_str().unwrap().contains("string s = {\"`\", \"a\"};"), "{profile}: {}", tree["text"]);
+        }
+        // SVPP-0047: a block comment the macro's text keeps (1364-2005, 1800-2017) is white space, and a formal's name
+        // in it is no use of the formal. Through 1.0.20 the actual was written into the comment; an actual that holds
+        // `*/` ended the comment there, and the parser refused a legal file. 1800-2023 drops the comment at the define.
+        for (profile, holds) in [
+            ("verilog_2005", "reg [8*4:1] s = \"x*/y\" /* the p */;"),
+            ("sv_2017", "reg [8*4:1] s = \"x*/y\" /* the p */;"),
+            ("sv_2023", "reg [8*4:1] s = \"x*/y\"  ;"),
+        ] {
+            let (stage, tree) = both("`define F(p) p /* the p */\nmodule m; reg [8*4:1] s = `F(\"x*/y\"); endmodule\n", profile);
+            assert_eq!(stage["text"], tree["text"], "{profile}: a formal named in a block comment");
+            assert!(tree["text"].as_str().unwrap().contains(holds), "{profile}: {}", tree["text"]);
+        }
+    }
+
+    #[test]
+    fn the_lines_after_a_usage_that_crosses_a_line_inside_a_comment_are_read_under_either_reader() {
+        // `.13c.2v.53` (release 1.0.21; ledger SVPP-0045). Through 1.0.20 the stage asked the FIRST physical line of a
+        // usage whose argument list was open what it left open; where that line ended inside a block comment the next
+        // line closed, every line after the usage was passed on as comment text up to the next `*/` of the file.
+        for profile in ["verilog_2005", "sv_2017", "sv_2023"] {
+            for (text, holds) in [
+                ("`define M(x) x\nmodule m; int a = `M(1 /* c\n */ + 2);\nint c = `M(4);\nendmodule\n", "int c = 4;"),
+                ("`define M(x) x\nmodule m; int a = `M(1 /* c\n */ + 2);\n`define N 5\nint c = `N;\nendmodule\n", "int c = 5;"),
+                // a `//` comment on the usage's first line hides the rest of THAT line: a block comment the joined
+                // line leaves open after the usage is open, and the usage inside it is the comment's
+                (
+                    "`define M(x, y) x + y\nmodule m; int a = `M(1, // c\n 2) /* open\n `M(3, 4) still a comment */ ;\nendmodule\n",
+                    "int a = 1 + 2 /* open\n `M(3, 4) still a comment */ ;",
+                ),
+                // the same with no `//`: the comment the joined line leaves open after the usage is open
+                (
+                    "`define M(x, y) x + y\nmodule m; int a = `M(1,\n 2) /* open\n `M(3, 4) still a comment */ ;\nendmodule\n",
+                    "int a = 1 + 2 /* open\n `M(3, 4) still a comment */ ;",
+                ),
+            ] {
+                let (stage, tree) = both(text, profile);
+                assert_eq!(stage["text"], tree["text"], "{text:?} under {profile}");
+                assert!(tree["text"].as_str().unwrap().contains(holds), "{text:?} under {profile}: {}", tree["text"]);
+            }
         }
     }
 

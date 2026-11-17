@@ -842,6 +842,11 @@ impl PreprocessorState {
                         .find("*/")
                         .map_or(bytes.len(), |at| idx + 2 + at + 2);
                 }
+                // `SV-CORPUS-GRAD.13c.2v.50`: a 1800-2023 triple-quoted string is one literal to its closing three
+                // quotation marks; a keyword named inside it is left alone
+                b'"' if standard == Standard::Sv2023 && holds_at(&text, idx, "\"\"\"") => {
+                    idx = triple_quoted_string_end(&text, idx).0;
+                }
                 b'"' => {
                     idx += 1;
                     while idx < bytes.len() {
@@ -1107,6 +1112,7 @@ impl PreprocessorState {
             return Ok(());
         }
         let version = version_for_profile(self.config.parse_profile.as_deref());
+        let triple = self.expansion.standard == Standard::Sv2023;
         let text = &self.output;
         let bytes = text.as_bytes();
         let mut i = 0usize;
@@ -1122,6 +1128,11 @@ impl PreprocessorState {
                     in_string = false;
                 }
                 i += 1;
+                continue;
+            }
+            if opens_triple_quoted_string(text, i, triple) {
+                // `SV-CORPUS-GRAD.13c.2v.50`: a backtick inside a triple-quoted string is the string's
+                i = triple_quoted_string_end(text, i).0;
                 continue;
             }
             if b == b'"' {
@@ -1653,6 +1664,9 @@ pub(super) fn preprocess_text_internal(
     // `SVPP-EXPANSION.6b.5`(b): a block comment opened on an earlier line is still open — its lines
     // are comment text (IEEE 1800-2017 §5.4), emitted verbatim and never scanned for a directive.
     let mut in_block_comment = false;
+    // `SV-CORPUS-GRAD.13c.2v.50`: a 1800-2023 triple-quoted string opened on an earlier line is still open — its lines
+    // are the string's (§5.9), emitted verbatim and never scanned for a directive or a usage.
+    let mut in_triple_string = false;
     // `SVPP-EXPANSION.6b.5`(d): the nesting depth of §34 protected envelopes being consumed.
     let mut protected_depth = 0usize;
     while line_index < lines.len() || pending_tail.is_some() {
@@ -1705,6 +1719,48 @@ pub(super) fn preprocess_text_internal(
                 line_index += 1;
             }
             continue;
+        }
+        // `SV-CORPUS-GRAD.13c.2v.50` (ledger `SVPP-0041`): the continuation of a triple-quoted string opened on an
+        // earlier line. Through 1.0.20 each line of it was read as source: a line `` `define X 1 `` inside the string
+        // was taken as the directive and the string lost it, and a usage on a later line was expanded (§22.5.1:
+        // "Macro substitution and argument substitution shall not occur within string literals").
+        if in_triple_string {
+            match open_triple_quoted_string_close(&raw_line) {
+                None => {
+                    if active {
+                        state.append_output_chunk(&raw_line, file_path, line_no, 1, raw_line.chars().count().max(1));
+                    }
+                    state.push_event(
+                        PreprocessorEventKind::PassthroughLine,
+                        file_path,
+                        line_no,
+                        active,
+                        "string literal".to_string(),
+                    );
+                    if pending_tail.is_none() {
+                        line_index += 1;
+                    }
+                    continue;
+                }
+                Some(close) => {
+                    in_triple_string = false;
+                    if raw_line[close..].trim().is_empty() {
+                        if active {
+                            state.append_output_chunk(&raw_line, file_path, line_no, 1, raw_line.chars().count().max(1));
+                        }
+                        if pending_tail.is_none() {
+                            line_index += 1;
+                        }
+                        continue;
+                    }
+                    let head = raw_line[..close].to_string();
+                    let tail = raw_line[close..].to_string();
+                    if active {
+                        state.append_output_chunk(&head, file_path, line_no, 1, head.chars().count().max(1));
+                    }
+                    raw_line = tail; // the rest of the line is its own logical line
+                }
+            }
         }
         // `SVPP-EXPANSION.6b.5`(b): the continuation of a block comment opened on an earlier line —
         // Surelog PPComment opens `/*` after `assign c= d;` and the `` `else `` / `` `endif `` inside
@@ -1807,6 +1863,28 @@ pub(super) fn preprocess_text_internal(
                         continuation_index += 1;
                         continue;
                     }
+                    // `SV-CORPUS-GRAD.13c.2v.50` (ledger `SVPP-0041`): IEEE 1800-2023 §22.5.1 — "Newline characters within a
+                    // triple-quoted sting literal used in a macro will not terminate the macro definition", with the
+                    // standard's own example (`` `define TEST """ `` and three more lines), which this reader refused
+                    // through 1.0.20. The line end is the string's. Where a backslash the string does not escape
+                    // precedes it, it is the escaped newline of §5.9, omitted with its backslash (§22.5.1's exception).
+                    if lrm_2023
+                        && continuation_index + 1 < lines.len()
+                        && raw_line.contains("\"\"\"")
+                        && let Some(OpenString::Triple { escaped_line_end }) = macro_text_open_string(&raw_line, true)
+                    {
+                        raw_line = if escaped_line_end {
+                            format!("{}{}", strip_line_continuation(&raw_line), lines[continuation_index + 1])
+                        } else {
+                            // ONE line end is this line's own. An empty line before it is a line of the string: on this
+                            // release's first two builds every trailing line end was cut here, and `"""`, an empty
+                            // line and `"""` expanded to a string of one line end where the tree reader kept two.
+                            let line = raw_line.strip_suffix("\r\n").or_else(|| raw_line.strip_suffix('\n')).unwrap_or(&raw_line);
+                            format!("{line}\n{}", lines[continuation_index + 1])
+                        };
+                        continuation_index += 1;
+                        continue;
+                    }
                     if line_has_continuation(&raw_line) && continuation_index + 1 < lines.len() {
                         // `SVPP-EXPANSION.5`(u): IEEE 1800-2023 §22.5.1 — "if the backslash-newline character
                         // sequence occurs in the middle of a string literal, both the backslash and the newline
@@ -1814,7 +1892,7 @@ pub(super) fn preprocess_text_internal(
                         // section-22-compiler-directives.md:182-184). 1800-2017 has no such sentence: the
                         // continuation is replaced by a newline there, inside a string as anywhere else.
                         let stripped = strip_line_continuation(&raw_line);
-                        let joiner = if lrm_2023 && macro_text_leaves_string_open(&stripped) { "" } else { "\n" };
+                        let joiner = if lrm_2023 && macro_text_leaves_string_open(stripped, true) { "" } else { "\n" };
                         raw_line = format!("{}{}{}", stripped, joiner, lines[continuation_index + 1]);
                         continuation_index += 1;
                         continue;
@@ -1824,7 +1902,7 @@ pub(super) fn preprocess_text_internal(
                     // preceded by a backslash shall end the macro text": under the 2023 reading a block
                     // comment the text opened carries the `` `define `` across its newlines.
                     if lrm_2023
-                        && define_leaves_block_comment_open(&raw_line)
+                        && define_leaves_block_comment_open(&raw_line, true)
                         && continuation_index + 1 < lines.len()
                     {
                         raw_line = format!(
@@ -1841,7 +1919,7 @@ pub(super) fn preprocess_text_internal(
                 // …and under the 2017 reading the same text is refused: the newline ended the macro
                 // text INSIDE a comment, which §22.5.1 forbids ("shall not be split across … Comments").
                 // Before this the comment's tail was emitted as source text with its opener consumed.
-                if active && !lrm_2023 && define_leaves_block_comment_open(&raw_line) {
+                if active && !lrm_2023 && define_leaves_block_comment_open(&raw_line, false) {
                     refuse!(
                         RefusalKind::DefineMalformed, Some(file_path), Some(line_no);
                         "{}",
@@ -1856,7 +1934,7 @@ pub(super) fn preprocess_text_internal(
         // one (same line number). A `` `define `` line is exempt — its conditionals belong to the
         // macro text and are honoured when the macro is expanded.
         let line_is_define = matches!(parse_directive_line(&initial_trimmed), Some(("define", _)));
-        if !line_is_define && let Some(split_at) = first_midline_conditional(&raw_line) {
+        if !line_is_define && let Some(split_at) = first_midline_conditional(&raw_line, lrm_2023) {
             let head = raw_line[..split_at].to_string();
             let tail = raw_line[split_at..].to_string();
             if active {
@@ -2411,7 +2489,11 @@ pub(super) fn preprocess_text_internal(
             continue;
         }
 
-        let opens_block_comment = leaves_block_comment_open(&raw_line);
+        // `SV-CORPUS-GRAD.13c.2v.53` (ledger `SVPP-0045`): what the line leaves open is asked of the line as it is
+        // READ — the lines of a usage whose argument list was open joined to it. Through 1.0.20 it was asked of the
+        // first physical line: `` `M(1 /* c `` / `` */ + 2) `` left "inside a block comment" set after the usage, and
+        // every following line was passed on as comment text up to the next `*/` of the file.
+        let mut carry = line_carry(&raw_line, lrm_2023);
         if active {
             let (logical_line, last_line_index) = collect_multiline_macro_invocation(
                 lines.as_slice(),
@@ -2420,6 +2502,9 @@ pub(super) fn preprocess_text_internal(
                 &state.macros,
                 state.expansion.standard,
             );
+            if last_line_index != line_index {
+                carry = line_carry(&logical_line, lrm_2023);
+            }
             let expanded = expand_macros_in_text(
                 &logical_line,
                 &state.macros,
@@ -2459,7 +2544,8 @@ pub(super) fn preprocess_text_internal(
                 "inactive branch".to_string(),
             );
         }
-        in_block_comment = opens_block_comment;
+        in_block_comment = carry == LineCarry::BlockComment;
+        in_triple_string = carry == LineCarry::TripleQuotedString;
         if pending_tail.is_none() {
             line_index += 1;
         }
@@ -2488,7 +2574,7 @@ const CONDITIONAL_DIRECTIVES: [&str; 5] = ["ifdef", "ifndef", "elsif", "else", "
 /// `SVPP-EXPANSION.5`(b): the byte index of the first conditional directive that sits AFTER
 /// non-blank text on this line (outside strings and comments), or `None`. A directive at the
 /// line's start is not "mid-line" — the line-oriented path handles it.
-fn first_midline_conditional(line: &str) -> Option<usize> {
+fn first_midline_conditional(line: &str, triple: bool) -> Option<usize> {
     let bytes = line.as_bytes();
     let mut i = 0usize;
     let mut seen_text = false;
@@ -2519,6 +2605,16 @@ fn first_midline_conditional(line: &str) -> Option<usize> {
                 }
                 None => return None,
             }
+        }
+        if opens_triple_quoted_string(line, i, triple) {
+            // `SV-CORPUS-GRAD.13c.2v.50`: one literal; open at the line's end, the rest of the line is the string's
+            let (end, closed) = triple_quoted_string_end(line, i);
+            if !closed {
+                return None;
+            }
+            seen_text = true;
+            i = end;
+            continue;
         }
         if b == b'"' {
             in_string = true;
@@ -2657,9 +2753,71 @@ fn find_after(text: &str, from: usize, pattern: &str) -> Option<usize> {
     text.as_bytes().get(from..)?.windows(pattern.len()).position(|window| window == pattern)
 }
 
-/// `SVPP-EXPANSION.6b.5`(b): does this source line leave a block comment OPEN at its end (a `/*`
-/// outside a string literal and outside a `//` comment, with no `*/` after it)?
-pub(super) fn leaves_block_comment_open(line: &str) -> bool {
+/// `SV-CORPUS-GRAD.13c.2v.50` (release 1.0.21; ledger `SVPP-0041`): where the 1800-2023 triple-quoted string that opens
+/// at byte `at` of `text` ends — the byte after its closing three quotation marks, and `true`; or the text's length and
+/// `false` where the text ends inside it. IEEE 1800-2023 §5.9: `triple_quoted_string ::= """ { triple_quoted_string_item |
+/// string_escape_seq } """`, an item being any character but a backslash. So a line end and a quotation mark are the
+/// string's, a backslash takes the byte after it with it, and the first three quotation marks that no backslash escapes
+/// close. Through release 1.0.20 every scanner of this file but the one that closes an argument list switched a flag at
+/// each quotation mark: `"""a "b" c"""` read as an empty string, the string `"a "`, the bare word `b`, and so on, and a
+/// formal was substituted and a usage expanded inside the literal (§22.5.1: "Macro substitution and argument
+/// substitution shall not occur within string literals"). Each of those scanners now asks this ONE reader where three
+/// quotation marks stand under 1800-2023 and steps over the literal whole. A text with no such literal, and every
+/// older edition, reads byte for byte as before.
+pub(super) fn triple_quoted_string_end(text: &str, at: usize) -> (usize, bool) {
+    let bytes = text.as_bytes();
+    let mut i = at + 3;
+    while i < bytes.len() {
+        if bytes[i] == b'\\' {
+            i += 2;
+        } else if holds_at(text, i, "\"\"\"") {
+            return (i + 3, true);
+        } else {
+            i += 1;
+        }
+    }
+    (bytes.len(), false)
+}
+
+/// Does a triple-quoted string open at byte `at`? `triple` is the edition's answer: 1800-2023 alone has the form.
+fn opens_triple_quoted_string(text: &str, at: usize, triple: bool) -> bool {
+    triple && holds_at(text, at, "\"\"\"")
+}
+
+/// Where a triple-quoted string that is OPEN at the start of `text` closes — the byte after its three quotation
+/// marks — or `None` where `text` ends inside it. `text` is a later line of the string.
+pub(super) fn open_triple_quoted_string_close(text: &str) -> Option<usize> {
+    let bytes = text.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if bytes[i] == b'\\' {
+            i += 2;
+        } else if holds_at(text, i, "\"\"\"") {
+            return Some(i + 3);
+        } else {
+            i += 1;
+        }
+    }
+    None
+}
+
+/// What a source line leaves open at its end, for the lines that follow it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum LineCarry {
+    Nothing,
+    /// `SVPP-EXPANSION.6b.5`(b): a block comment
+    BlockComment,
+    /// `SV-CORPUS-GRAD.13c.2v.50`: a 1800-2023 triple-quoted string
+    TripleQuotedString,
+}
+
+/// `SVPP-EXPANSION.6b.5`(b): what does this text leave OPEN at its end — a block comment (a `/*` outside a string
+/// literal and outside a `//` comment, with no `*/` after it) or, under 1800-2023 (`triple`), a triple-quoted string
+/// (`SV-CORPUS-GRAD.13c.2v.50`)? The text is one physical line, or the lines of a usage whose argument list was open,
+/// joined: a `//` comment hides the rest of ITS line and no more (`SV-CORPUS-GRAD.13c.2v.53`; through 1.0.20 the
+/// answer for such a usage was the first physical line's, and a first line that ended inside a comment the second line
+/// closed left every following line read as comment text).
+pub(super) fn line_carry(line: &str, triple: bool) -> LineCarry {
     let bytes = line.as_bytes();
     let mut i = 0usize;
     let mut in_string = false;
@@ -2688,12 +2846,24 @@ pub(super) fn leaves_block_comment_open(line: &str) -> bool {
             continue;
         }
         if b == b'"' {
+            if opens_triple_quoted_string(line, i, triple) {
+                let (end, closed) = triple_quoted_string_end(line, i);
+                if !closed {
+                    return LineCarry::TripleQuotedString;
+                }
+                i = end;
+                continue;
+            }
             in_string = true;
             i += 1;
             continue;
         }
         if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
-            return false;
+            // the comment runs to its line's end; a joined line after it is read
+            while i < bytes.len() && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
         }
         if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'*' {
             open = true;
@@ -2702,7 +2872,7 @@ pub(super) fn leaves_block_comment_open(line: &str) -> bool {
         }
         i += 1;
     }
-    open
+    if open { LineCarry::BlockComment } else { LineCarry::Nothing }
 }
 
 /// `SVPP-EXPANSION.6b.5`(b): the text of an `` `include `` line after its `"filename"` / `<filename>`.
@@ -2980,13 +3150,125 @@ pub(super) fn reads_1800_2023(config: &SvPreprocessorConfig) -> bool {
     version_for_profile(config.parse_profile.as_deref()) == KeywordVersion::Sv2023
 }
 
+/// `SV-CORPUS-GRAD.13c.2v.52` (ledger `SVPP-0044`, `SVPP-0046`): the macro strings of a macro's text, each as the byte
+/// of its opening token and the byte after its closing one. IEEE 1800-2017 §22.5.1: "A `" overrides the usual lexical
+/// meaning of " and indicates that the expansion shall include the quotation mark, substitution of actual arguments,
+/// and expansions of embedded macros. This allows string literals to be constructed from macro arguments." Between a
+/// `` `" `` and the `` `" `` that closes it stands the body of the string the macro builds: a comment opener there is
+/// two characters. 1800-2023 says the same of `` `""" ``. A `` `" `` that nothing closes opens no macro string: it is
+/// one token, and a comment after it is a comment. This is the reading of the preprocessor grammar's
+/// `macro_string_region`, and the four scanners of macro text ask this one function.
+///
+/// Through 1.0.20 each scanner switched a flag at every `` `" ``. So after a `` `" `` that nothing closed a `//`
+/// comment stayed in the macro's text; no scanner knew the paste token, so in ``a``"b"`` the second backtick and the
+/// quotation mark were read as a `` `" ``; and the question "does this define end inside a block comment" knew no
+/// macro string at all.
+pub(super) fn macro_string_regions(text: &str, triple: bool) -> Vec<(usize, usize)> {
+    let bytes = text.as_bytes();
+    let mut regions = Vec::new();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if holds_at(text, i, "`\\`\"") {
+            i += 4;
+        } else if holds_at(text, i, "``") {
+            i += 2;
+        } else if triple && holds_at(text, i, "`\"\"\"") {
+            match macro_string_close(text, i + 4, true, triple) {
+                Some(close) => {
+                    regions.push((i, close + 4));
+                    i = close + 4;
+                }
+                None => i += 4,
+            }
+        } else if holds_at(text, i, "`\"") {
+            match macro_string_close(text, i + 2, false, triple) {
+                Some(close) => {
+                    regions.push((i, close + 2));
+                    i = close + 2;
+                }
+                None => i += 2,
+            }
+        } else if opens_triple_quoted_string(text, i, triple) {
+            i = triple_quoted_string_end(text, i).0;
+        } else if bytes[i] == b'"' {
+            // a string literal: to its closing quotation mark, or to the text's end
+            i += 1;
+            while i < bytes.len() && bytes[i] != b'"' {
+                i += if bytes[i] == b'\\' { 2 } else { 1 };
+            }
+            i += 1;
+        } else if holds_at(text, i, "//") {
+            while i < bytes.len() && bytes[i] != b'\n' {
+                i += 1;
+            }
+        } else if holds_at(text, i, "/*") {
+            i = find_after(text, i + 2, "*/").map_or(bytes.len(), |close| i + 2 + close + 2);
+        } else {
+            i += 1;
+        }
+    }
+    regions
+}
+
+/// The byte of the token that closes the macro string whose text starts at `from`, `None` where the macro's text
+/// ends first. `triple_token`: the macro string was opened by `` `""" `` and is closed by one; between two of them a
+/// quotation mark is a character. Between two `` `" `` a quotation mark opens a string literal (§22.5.1: "the use of
+/// \" or \"\"\" always starts a string literal"), which ends on its line, so in `` `"a "b`" `` nothing closes the
+/// macro string: the standard's own reading of that text.
+fn macro_string_close(text: &str, from: usize, triple_token: bool, triple: bool) -> Option<usize> {
+    let bytes = text.as_bytes();
+    let mut i = from;
+    while i < bytes.len() {
+        if holds_at(text, i, "`\\`\"") {
+            i += 4;
+        } else if holds_at(text, i, "``") {
+            i += 2;
+        } else if triple && holds_at(text, i, "`\"\"\"") {
+            if triple_token {
+                return Some(i);
+            }
+            i += 4;
+        } else if holds_at(text, i, "`\"") {
+            if !triple_token {
+                return Some(i);
+            }
+            i += 2;
+        } else if bytes[i] == b'\\' {
+            // a backslash takes the character after it, a line end included (the macro's text continues)
+            i += if holds_at(text, i + 1, "\r\n") { 3 } else { 2 };
+        } else if !triple_token && opens_triple_quoted_string(text, i, triple) {
+            let (end, closed) = triple_quoted_string_end(text, i);
+            if !closed {
+                return None;
+            }
+            i = end;
+        } else if !triple_token && bytes[i] == b'"' {
+            // a string literal that closes on its line; a quotation mark that none closes is a character
+            let mut k = i + 1;
+            while k < bytes.len() && !matches!(bytes[k], b'"' | b'\n' | b'\r') {
+                k += if bytes[k] == b'\\' && k + 1 < bytes.len() && !matches!(bytes[k + 1], b'\n' | b'\r') { 2 } else { 1 };
+            }
+            i = if k < bytes.len() && bytes[k] == b'"' { k + 1 } else { i + 1 };
+        } else {
+            i += 1;
+        }
+    }
+    None
+}
+
+/// Where the macro string that opens at `at` ends, when one does ([`macro_string_regions`]).
+fn macro_string_end(regions: &[(usize, usize)], at: usize) -> Option<usize> {
+    regions.iter().find(|&&(start, _)| start == at).map(|&(_, end)| end)
+}
+
 /// `SVPP-EXPANSION.5`(p)(i): does this LOGICAL `` `define `` line — physical lines already joined by
-/// `\n` — end inside a block comment? Unlike [`leaves_block_comment_open`], a `//` comment hides only
+/// `\n` — end inside a block comment? As in [`line_carry`], a `//` comment hides only
 /// the rest of ITS physical line.
-pub(super) fn define_leaves_block_comment_open(text: &str) -> bool {
+pub(super) fn define_leaves_block_comment_open(text: &str, triple: bool) -> bool {
     let bytes = text.as_bytes();
     let mut i = 0usize;
     let (mut in_string, mut escaped, mut open) = (false, false, false);
+    let regions = macro_string_regions(text, triple);
     while i < bytes.len() {
         let b = bytes[i];
         if open {
@@ -3007,6 +3289,29 @@ pub(super) fn define_leaves_block_comment_open(text: &str) -> bool {
                 in_string = false;
             }
             i += 1;
+            continue;
+        }
+        // `SV-CORPUS-GRAD.13c.2v.52` (ledger `SVPP-0044`): the macro text's own tokens, as the three scanners of macro
+        // text read them. Through 1.0.20 this function knew none of them: the quotation mark of a `" opened a string
+        // literal here, so `define M `"`\`"/*`" was read as ending inside a block comment, and under 1800-2023 the
+        // stage reader joined the next line to the define.
+        if let Some(end) = macro_string_end(&regions, i) {
+            // a comment opener between two `" is two characters of the string the macro builds
+            i = end;
+            continue;
+        }
+        if holds_at(text, i, "`\\`\"") {
+            i += 4;
+            continue;
+        }
+        if holds_at(text, i, "``") || holds_at(text, i, "`\"") {
+            // a paste, or a `" that nothing closes: one token
+            i += if triple && holds_at(text, i, "`\"\"\"") { 4 } else { 2 };
+            continue;
+        }
+        if opens_triple_quoted_string(text, i, triple) {
+            // `SV-CORPUS-GRAD.13c.2v.50`: a `/*` inside a triple-quoted string opens no comment
+            i = triple_quoted_string_end(text, i).0;
             continue;
         }
         if b == b'"' {
@@ -3036,7 +3341,9 @@ fn drop_block_comments_from_macro_text(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
     let mut i = 0usize;
-    let (mut in_string, mut escaped, mut in_macro_string) = (false, false, false);
+    let (mut in_string, mut escaped) = (false, false);
+    // this function is read under 1800-2023 alone, where `""" is one token (§22.5.1)
+    let regions = macro_string_regions(text, true);
     while i < bytes.len() {
         let b = bytes[i];
         if in_string {
@@ -3051,20 +3358,37 @@ fn drop_block_comments_from_macro_text(text: &str) -> String {
             i += 1;
             continue;
         }
+        if let Some(end) = macro_string_end(&regions, i) {
+            // a macro string is copied whole: a `/*` in it is the string's
+            out.extend_from_slice(&bytes[i..end]);
+            i = end;
+            continue;
+        }
         if holds_at(text, i, "`\\`\"") {
             out.extend_from_slice(&bytes[i..i + 4]);
             i += 4;
             continue;
         }
-        if holds_at(text, i, "`\"") {
-            in_macro_string = !in_macro_string;
+        // `SV-CORPUS-GRAD.13c.2v.52` (ledger `SVPP-0046`): a paste is one token (§22.5.1), read before a `" token.
+        // Through 1.0.20 no scanner of macro text knew it: in a``"b" the second backtick and the quotation mark were
+        // read as a `" token, and a `//` comment after that text stayed in the macro.
+        if holds_at(text, i, "``") {
             out.extend_from_slice(&bytes[i..i + 2]);
             i += 2;
             continue;
         }
-        if in_macro_string {
-            out.push(b);
-            i += 1;
+        // a `""" or a `" that nothing closes: one token, copied
+        if holds_at(text, i, "`\"") {
+            let len = if holds_at(text, i, "`\"\"\"") { 4 } else { 2 };
+            out.extend_from_slice(&bytes[i..i + len]);
+            i += len;
+            continue;
+        }
+        if holds_at(text, i, "\"\"\"") {
+            // a comment opener inside a triple-quoted string is the string's
+            let end = triple_quoted_string_end(text, i).0;
+            out.extend_from_slice(&bytes[i..end]);
+            i = end;
             continue;
         }
         if b == b'"' {
@@ -3159,10 +3483,11 @@ pub(super) fn is_compiler_directive_name(name: &str, version: KeywordVersion) ->
 /// string is not a delimiter, `\"` inside a string is an escape, and a backslash-newline inside a string continues
 /// it (1800-2023 :176-177 names that exception). Macro strings (`` `" ``) have their own rules (`.5`(i)) and are
 /// not judged here.
-pub(super) fn macro_text_leaves_string_open(text: &str) -> bool {
+pub(super) fn macro_text_open_string(text: &str, triple: bool) -> Option<OpenString> {
     let bytes = text.as_bytes();
     let mut i = 0usize;
-    let (mut in_string, mut escaped, mut in_macro_string) = (false, false, false);
+    let (mut in_string, mut escaped) = (false, false);
+    let regions = macro_string_regions(text, triple);
     while i < bytes.len() {
         let b = bytes[i];
         if in_string {
@@ -3176,17 +3501,38 @@ pub(super) fn macro_text_leaves_string_open(text: &str) -> bool {
             i += 1;
             continue;
         }
+        if let Some(end) = macro_string_end(&regions, i) {
+            i = end;
+            continue;
+        }
         if holds_at(text, i, "`\\`\"") {
             i += 4;
             continue;
         }
-        if holds_at(text, i, "`\"") {
-            in_macro_string = !in_macro_string;
-            i += 2;
+        // a paste is one token, read before a `" token (`SVPP-0046`); a `" that nothing closes is one token too
+        if holds_at(text, i, "``") || holds_at(text, i, "`\"") {
+            i += if triple && holds_at(text, i, "`\"\"\"") { 4 } else { 2 };
             continue;
         }
-        if in_macro_string {
-            i += 1;
+        if opens_triple_quoted_string(text, i, triple) {
+            let (end, closed) = triple_quoted_string_end(text, i);
+            if !closed {
+                // open at the text's end. Is the line end that follows escaped? A backslash the string does not
+                // escape, as the last byte before the line's terminator, takes the line end with it (§5.9).
+                let content = text.trim_end_matches(['\r', '\n']).as_bytes();
+                let mut k = i + 3;
+                let mut escaped_line_end = false;
+                while k < content.len() {
+                    if content[k] == b'\\' {
+                        escaped_line_end = k + 1 == content.len();
+                        k += 2;
+                    } else {
+                        k += 1;
+                    }
+                }
+                return Some(OpenString::Triple { escaped_line_end });
+            }
+            i = end;
             continue;
         }
         if b == b'"' {
@@ -3209,7 +3555,22 @@ pub(super) fn macro_text_leaves_string_open(text: &str) -> bool {
         }
         i += 1;
     }
-    in_string
+    in_string.then_some(OpenString::OnePair)
+}
+
+/// A string literal a macro's text leaves open at its end ([`macro_text_open_string`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum OpenString {
+    /// a string of one pair of quotation marks
+    OnePair,
+    /// `SV-CORPUS-GRAD.13c.2v.50`: a 1800-2023 triple-quoted string; `escaped_line_end` where a backslash of the
+    /// string's stands last on the line, so the line end that follows is §5.9's escaped newline
+    Triple { escaped_line_end: bool },
+}
+
+/// Does the macro text leave a string literal open at its end? `triple`: the edition has the triple-quoted form.
+pub(super) fn macro_text_leaves_string_open(text: &str, triple: bool) -> bool {
+    macro_text_open_string(text, triple).is_some()
 }
 
 pub(super) fn macro_text_for_edition(text: &str, lrm_2023: bool) -> String {
@@ -3239,14 +3600,14 @@ pub(super) fn parse_define_directive(
     if rest_after_name.starts_with('(') {
         let (params, after) = parse_macro_parameter_list(rest_after_name, standard)
             .with_context(|| "invalid macro parameter list")?;
-        if macro_text_leaves_string_open(after) {
+        if macro_text_leaves_string_open(after, lrm_2023) {
             refuse!(RefusalKind::DefineMalformed, None, None; 
                 "the macro text is split across a string literal — {}",
                 Rule::MacroTextSplitAcrossString.cite(standard)
             );
         }
         let text = macro_text_for_edition(after.trim_start(), lrm_2023);
-        let body = normalize_macro_body_for_directives(&strip_line_comments_from_macro_text(&text));
+        let body = normalize_macro_body_for_directives(&strip_line_comments_from_macro_text(&text, lrm_2023), lrm_2023);
         Ok((
             name.to_string(),
             MacroDefinition {
@@ -3255,7 +3616,7 @@ pub(super) fn parse_define_directive(
             },
         ))
     } else {
-        if macro_text_leaves_string_open(rest_after_name) {
+        if macro_text_leaves_string_open(rest_after_name, lrm_2023) {
             refuse!(RefusalKind::DefineMalformed, None, None; 
                 "the macro text is split across a string literal — {}",
                 Rule::MacroTextSplitAcrossString.cite(standard)
@@ -3265,9 +3626,10 @@ pub(super) fn parse_define_directive(
             name.to_string(),
             MacroDefinition {
                 params: None,
-                body: normalize_macro_body_for_directives(&strip_line_comments_from_macro_text(
-                    &macro_text_for_edition(rest_after_name.trim_start(), lrm_2023),
-                )),
+                body: normalize_macro_body_for_directives(
+                    &strip_line_comments_from_macro_text(&macro_text_for_edition(rest_after_name.trim_start(), lrm_2023), lrm_2023),
+                    lrm_2023,
+                ),
             },
         ))
     }
@@ -3281,20 +3643,43 @@ pub(super) fn parse_define_directive(
 /// comments stay: the standard excludes one-line comments only, and `/* … */` is white space to the
 /// parser. Before this, sv2v `macro.sv`'s `` `define NUMBER_12 21 */* foo */2//foo `` expanded with
 /// its comment and the `)` of every use was commented out.
-pub(super) fn strip_line_comments_from_macro_text(text: &str) -> String {
+pub(super) fn strip_line_comments_from_macro_text(text: &str, triple: bool) -> String {
     let mut out = String::with_capacity(text.len());
     let mut in_block = false;
+    // `SV-CORPUS-GRAD.13c.2v.52` (ledger `SVPP-0043`): a string literal and a macro string may run over lines of the
+    // text (a backslash-newline inside one), and what is open at a line's end is open on the next line. Through
+    // 1.0.20 these two flags were set anew at each line: on the line that closed a macro string its closing token was
+    // read as an opening one, a `//` comment after it stayed in the macro's text, and a `//` inside it was cut.
+    let mut in_string = false;
+    // `SV-CORPUS-GRAD.13c.2v.50`: a 1800-2023 triple-quoted string, open across the text's lines
+    let mut in_triple_string = false;
+    // the macro strings that close (`SVPP-0044`), and the byte of the text up to which one is being stepped over
+    let regions = macro_string_regions(text, triple);
+    let mut region_end = 0usize;
+    let mut line_start = 0usize;
     for raw in split_lines_preserve_terminator(text) {
         let line = raw.trim_end_matches(['\r', '\n']);
         let terminator = &raw[line.len()..];
         let bytes = line.as_bytes();
-        let mut in_string = false;
-        let mut in_macro_string = false;
         let mut escaped = false;
         let mut cut: Option<usize> = None;
-        let mut i = 0usize;
+        // a macro string that began on an earlier line of the text ends on this one, or after it
+        let mut i = region_end.saturating_sub(line_start).min(bytes.len());
+        let this_line = line_start;
+        line_start += raw.len();
         while i < bytes.len() {
             let b = bytes[i];
+            if in_triple_string {
+                if b == b'\\' {
+                    i += 2;
+                } else if holds_at(line, i, "\"\"\"") {
+                    in_triple_string = false;
+                    i += 3;
+                } else {
+                    i += 1;
+                }
+                continue;
+            }
             if in_block {
                 if b == b'*' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
                     in_block = false;
@@ -3315,18 +3700,25 @@ pub(super) fn strip_line_comments_from_macro_text(text: &str) -> String {
                 i += 1;
                 continue;
             }
-            // `\`" — an escaped quote inside a macro string (§22.5.3.2): four bytes, no toggle
+            if let Some(end) = macro_string_end(&regions, this_line + i) {
+                // a `//` between two `" is two characters of the string the macro builds
+                region_end = end;
+                i = (end - this_line).min(bytes.len());
+                continue;
+            }
+            // `\`" — an escaped quote (§22.5.1): four bytes
             if b == b'`' && holds_at(line, i, "`\\`\"") {
                 i += 4;
                 continue;
             }
-            if b == b'`' && i + 1 < bytes.len() && bytes[i + 1] == b'"' {
-                in_macro_string = !in_macro_string;
-                i += 2;
+            // a paste is one token, read before a `" token (`SVPP-0046`); a `" that nothing closes is one token too
+            if b == b'`' && (holds_at(line, i, "``") || holds_at(line, i, "`\"")) {
+                i += if triple && holds_at(line, i, "`\"\"\"") { 4 } else { 2 };
                 continue;
             }
-            if in_macro_string {
-                i += 1;
+            if opens_triple_quoted_string(line, i, triple) {
+                in_triple_string = true;
+                i += 3;
                 continue;
             }
             if b == b'"' {
@@ -3361,11 +3753,26 @@ pub(super) fn strip_line_comments_from_macro_text(text: &str) -> String {
     out
 }
 
-pub(super) fn normalize_macro_body_for_directives(body: &str) -> String {
+pub(super) fn normalize_macro_body_for_directives(body: &str, triple: bool) -> String {
     let mut normalized = Vec::new();
+    // `SV-CORPUS-GRAD.13c.2v.50`: a line of a triple-quoted string is the string's, whatever it begins with
+    let follow_strings = triple && body.contains("\"\"\"");
+    let mut in_triple_string = false;
 
     for raw_line in split_lines_preserve_terminator(body) {
         let line = raw_line.trim_end_matches(['\r', '\n']);
+        if follow_strings {
+            let rest = if in_triple_string { open_triple_quoted_string_close(line).map(|close| &line[close..]) } else { Some(line) };
+            let started_inside = in_triple_string;
+            in_triple_string = match rest {
+                Some(rest) => matches!(macro_text_open_string(rest, true), Some(OpenString::Triple { .. })),
+                None => true,
+            };
+            if started_inside {
+                normalized.push(line.to_string());
+                continue;
+            }
+        }
         let trimmed = line.trim_start_matches([' ', '\t']);
         let indent = &line[..line.len().saturating_sub(trimmed.len())];
 
@@ -3700,6 +4107,14 @@ pub(super) fn expand_macros_in_text(
             continue;
         }
 
+        if settings.standard == Standard::Sv2023 && holds_at(text, i, "\"\"\"") {
+            // `SV-CORPUS-GRAD.13c.2v.50` (ledger `SVPP-0041`): a triple-quoted string is copied whole — a usage inside
+            // it is the string's (§22.5.1). Through 1.0.20 `"""a "`M" b"""` had its `` `M `` expanded.
+            let end = triple_quoted_string_end(text, i).0;
+            out.push_str(&text[i..end]);
+            i = end;
+            continue;
+        }
         if bytes[i] == b'"' {
             out.push('"');
             i += 1;
@@ -3737,8 +4152,40 @@ pub(super) fn expand_macros_in_text(
             // for the function-macro path (whose substitution now emits the region with its markers
             // and the actuals in place). A region in a SOURCE line stays as written: §22.5.1 defines
             // the form for macro text, and sv2v `string_macro.sv:9` is pinned must-reject on it.
+            // `SV-CORPUS-GRAD.13c.2v.50`: IEEE 1800-2023 §22.5.1 — "Similar to a `", a `""" overrides the usual meaning
+            // of """, indicating that the expansion shall include the triple quotation mark, substitution of actual
+            // arguments, and expansions of embedded macros." One token, read before `` `" `` where it stands.
+            if settings.standard == Standard::Sv2023 && holds_at(text, i, "`\"\"\"") {
+                if user_mask.is_some()
+                    && let Some(close) = find_macro_triple_string_close(text, i + 4)
+                {
+                    let (rendered, any_expanded) = render_macro_string_region(
+                        text,
+                        i + 4,
+                        close,
+                        macros,
+                        depth,
+                        events,
+                        file,
+                        line,
+                        expanding,
+                        user_mask,
+                        settings,
+                        true,
+                    )?;
+                    out.push_str(&rendered);
+                    if any_expanded {
+                        expanded_any = true;
+                    }
+                    i = close + 4;
+                    continue;
+                }
+                out.push_str("`\"\"\"");
+                i += 4;
+                continue;
+            }
             if user_mask.is_some() {
-                if let Some(close) = find_macro_string_close(text, i + 2) {
+                if let Some(close) = find_macro_string_close(text, i + 2, settings.standard == Standard::Sv2023) {
                     let (rendered, any_expanded) = render_macro_string_region(
                         text,
                         i + 2,
@@ -3751,6 +4198,7 @@ pub(super) fn expand_macros_in_text(
                         expanding,
                         user_mask,
                         settings,
+                        false,
                     )?;
                     out.push_str(&rendered);
                     if any_expanded {
@@ -3905,7 +4353,7 @@ pub(super) fn expand_macros_in_text(
             let (args, arg_masks): (Vec<String>, Vec<Vec<bool>>) = args
                 .into_iter()
                 .zip(arg_masks)
-                .map(|(arg, mask)| strip_line_comments_from_actual(&arg, &mask))
+                .map(|(arg, mask)| strip_line_comments_from_actual(&arg, &mask, settings.standard == Standard::Sv2023))
                 .unzip();
             let mut fresh: Vec<String> = Vec::new();
             let stack: &mut Vec<String> = if user_written {
@@ -4060,21 +4508,17 @@ fn expand_usage_at(
 /// `SVPP-EXPANSION.5`(j): the index of the ``` `" ``` that CLOSES a macro-string region whose
 /// content starts at `from`, or `None`. An escaped quote ``` `\`" ``` (four bytes) is stepped over
 /// whole — its last two bytes spell the closer, which is how the previous renderer ended the
-/// standard's own `msg` example at the first escaped quote.
-fn find_macro_string_close(text: &str, from: usize) -> Option<usize> {
-    let bytes = text.as_bytes();
-    let mut j = from;
-    while j + 1 < bytes.len() {
-        if holds_at(text, j, "`\\`\"") {
-            j += 4;
-            continue;
-        }
-        if bytes[j] == b'`' && bytes[j + 1] == b'"' {
-            return Some(j);
-        }
-        j += 1;
-    }
-    None
+/// standard's own `msg` example at the first escaped quote. `SV-CORPUS-GRAD.13c.2v.52`: the closer is
+/// the one the define's scanners and the grammar's `macro_string_region` find ([`macro_string_close`]): a paste
+/// is one token, and a string literal inside the region is stepped over whole.
+fn find_macro_string_close(text: &str, from: usize, triple: bool) -> Option<usize> {
+    macro_string_close(text, from, false, triple)
+}
+
+/// `SV-CORPUS-GRAD.13c.2v.50`: the index of the `` `""" `` that closes a 1800-2023 macro triple-quoted region whose
+/// content starts at `from`, or `None`. An escaped quote ``` `\`" ``` is stepped over whole.
+fn find_macro_triple_string_close(text: &str, from: usize) -> Option<usize> {
+    macro_string_close(text, from, true, true)
 }
 
 /// `SVPP-EXPANSION.5`(j): render the macro-string region `text[start..close]` as ONE string
@@ -4100,9 +4544,14 @@ fn render_macro_string_region(
     expanding: &mut Vec<String>,
     user_mask: Option<&[bool]>,
     settings: ExpansionSettings,
+    triple_quoted: bool,
 ) -> Result<(String, bool)> {
     let bytes = text.as_bytes();
-    let mut out = String::from("\"");
+    // `SV-CORPUS-GRAD.13c.2v.50`: a `` `""" `` region is rendered with the triple quotation mark, and its line ends
+    // stay (1800-2023 §22.5.1: in a `""" expansion "the backslash is omitted in the expanded macro, while the
+    // newline is not"; a triple-quoted string may hold one, §5.9)
+    let quote = if triple_quoted { "\"\"\"" } else { "\"" };
+    let mut out = String::from(quote);
     let mut any_expanded = false;
     let mut k = start;
     while k < close {
@@ -4145,7 +4594,7 @@ fn render_macro_string_region(
         out.push(ch);
         k += ch.len_utf8();
     }
-    out.push('"');
+    out.push_str(quote);
     // A string literal is ONE line (§5.9), and a macro body's backslash-newline "shall be replaced in
     // the expanded macro with a newline character" (§22.5.1) — so an embedded usage whose body spans
     // lines (OpenTitan's `` `DV_LC_TX_DIST `` inside `` `DV_CHECK_STD_RANDOMIZE_WITH_FATAL ``'s
@@ -4153,7 +4602,7 @@ fn render_macro_string_region(
     // Verilator renders the newline as a space (its own `twoline` golden: `"first        second"`);
     // Icarus leaves it raw. The one-line reading is the only one the parser can read, so every
     // newline in the rendered literal becomes a space, the indentation it carried kept.
-    let out = if out.contains('\n') {
+    let out = if !triple_quoted && out.contains('\n') {
         out.replace("\r\n", " ").replace('\n', " ")
     } else {
         out
@@ -4300,6 +4749,11 @@ pub(super) fn has_unclosed_function_macro_invocation(
             continue;
         }
 
+        if standard == Standard::Sv2023 && holds_at(text, i, "\"\"\"") {
+            // `SV-CORPUS-GRAD.13c.2v.50`: a usage inside a triple-quoted string is the string's
+            i = triple_quoted_string_end(text, i).0;
+            continue;
+        }
         if bytes[i] == b'"' {
             in_double_quote = true;
             i += 1;
@@ -4311,6 +4765,10 @@ pub(super) fn has_unclosed_function_macro_invocation(
             continue;
         }
 
+        if standard == Standard::Sv2023 && holds_at(text, i, "`\"\"\"") {
+            i += 4;
+            continue;
+        }
         if i + 1 < bytes.len() && (bytes[i + 1] == b'`' || bytes[i + 1] == b'"') {
             i += 2;
             continue;
@@ -4376,7 +4834,7 @@ pub(super) fn has_unclosed_function_macro_invocation(
 /// agree on what a comment is: a `//` outside a string literal and outside a block comment runs to
 /// the line feed, which stays (it separates what the caller wrote after it). Block comments stay —
 /// they are white space to the parser — and a `//` inside a string literal is the string's.
-fn strip_line_comments_from_actual(actual: &str, mask: &[bool]) -> (String, Vec<bool>) {
+fn strip_line_comments_from_actual(actual: &str, mask: &[bool], triple: bool) -> (String, Vec<bool>) {
     if !actual.contains("//") {
         return (actual.to_string(), mask.to_vec());
     }
@@ -4414,6 +4872,15 @@ fn strip_line_comments_from_actual(actual: &str, mask: &[bool]) -> (String, Vec<
             escaped = true;
             keep(&mut out, &mut out_mask, i);
             i += 1;
+            continue;
+        }
+        if !in_double_quote && opens_triple_quoted_string(actual, i, triple) {
+            // `SV-CORPUS-GRAD.13c.2v.50`: a `//` inside a triple-quoted string is the string's
+            let end = triple_quoted_string_end(actual, i).0;
+            for k in i..end {
+                keep(&mut out, &mut out_mask, k);
+            }
+            i = end;
             continue;
         }
         if bytes[i] == b'"' {
@@ -4844,7 +5311,13 @@ fn expand_function_macro(
         binding_masks.insert(param.name.as_str(), mask);
     }
     let (substituted, mask) =
-        substitute_function_macro_body(&definition.body, &bindings, &binding_masks, settings.plain_strings);
+        substitute_function_macro_body(
+            &definition.body,
+            &bindings,
+            &binding_masks,
+            settings.plain_strings,
+            settings.standard == Standard::Sv2023,
+        );
     expand_macros_in_text(
         &substituted,
         macros,
@@ -4881,6 +5354,7 @@ fn substitute_function_macro_body(
     bindings: &HashMap<&str, &str>,
     binding_masks: &HashMap<&str, Vec<bool>>,
     plain_strings: PlainStringSubstitutionPolicy,
+    triple: bool,
 ) -> (String, Vec<bool>) {
     let bytes = body.as_bytes();
     let mut i = 0usize;
@@ -4930,6 +5404,10 @@ fn substitute_function_macro_body(
     // against — is `SVPP-EXPANSION.5`(k)'s question and is deliberately left as it was
     let mut in_plain_string = false;
     let mut escaped_in_plain_string = false;
+    // `SV-CORPUS-GRAD.13c.2v.50` (ledger `SVPP-0041`): the plain string that is open is a 1800-2023 triple-quoted one:
+    // a quotation mark inside it is the string's, and three close it. Through 1.0.20 `"""a "b" c"""` was an empty
+    // string, the string `"a "`, and a formal `b` outside any string, which was substituted.
+    let mut in_triple_string = false;
     let binding_mask =
         |token: &str| -> &[bool] { binding_masks.get(token).map(Vec::as_slice).unwrap_or(&[]) };
 
@@ -4945,7 +5423,11 @@ fn substitute_function_macro_body(
             i += 2;
             continue;
         }
-        if i + 2 <= bytes.len() && bytes[i] == b'`' && bytes[i + 1] == b'"' {
+        // `SV-CORPUS-GRAD.13c.2v.52` (ledger `SVPP-0048`): inside a string literal a backtick is the string's (§22.5.1:
+        // "if \" is followed by `\", the \" starts a string literal whose last character is ` and is terminated by the
+        // \" of `\""). Through 1.0.20 the two bytes were read as a `" token there: the literal "`" never closed, and
+        // no formal after it was substituted.
+        if !in_plain_string && i + 2 <= bytes.len() && bytes[i] == b'`' && bytes[i + 1] == b'"' {
             // SV-EXH-PROOF.3.3.4.b.6.2.PP.1 — per IEEE 1800 §22.5.3.2:
             // `" opens a "macro string with substitution" region; macro
             // arguments inside the region are substituted, and the whole
@@ -4961,7 +5443,10 @@ fn substitute_function_macro_body(
             // `__local_field_names__.push_back('{"abstractions", "abstractions"[+]`")`
             // where the second arg should have been the string
             // "abstractions[+]" but came out as `"abstractions"[+]`"`.
-            let region_start = i + 2;
+            // `SV-CORPUS-GRAD.13c.2v.50`: 1800-2023's `` `""" `` is one token, and its region is substituted as a
+            // `` `" `` region is; the renderer writes the triple quotation mark
+            let marker: &str = if triple && holds_at(body, i, "`\"\"\"") { "`\"\"\"" } else { "`\"" };
+            let region_start = i + marker.len();
             // `SVPP-EXPANSION.5`(j): the region is no longer RENDERED here — the actuals are
             // substituted into it and it is emitted with its `` `" `` markers on, for the rescan's
             // renderer (`render_macro_string_region`), which is the one place that can also expand
@@ -4970,10 +5455,14 @@ fn substitute_function_macro_body(
             // steps over an escaped quote ``` `\`" ``` whole: the scan that used to live here
             // matched the escaped quote's last two bytes and ended the standard's own `msg`
             // example at its first `\"`.
-            let found = find_macro_string_close(body, region_start);
+            let found = if marker.len() == 4 {
+                find_macro_triple_string_close(body, region_start)
+            } else {
+                find_macro_string_close(body, region_start, triple)
+            };
             if let Some(j) = found {
                 let content = &body[region_start..j];
-                push_body(&mut out, &mut mask, "`\"");
+                push_body(&mut out, &mut mask, marker);
                 let content_bytes = content.as_bytes();
                 let mut k = 0usize;
                 while k < content_bytes.len() {
@@ -5010,8 +5499,14 @@ fn substitute_function_macro_body(
                         k += ch.len_utf8();
                     }
                 }
-                push_body(&mut out, &mut mask, "`\"");
-                i = j + 2;
+                push_body(&mut out, &mut mask, marker);
+                i = j + marker.len();
+                continue;
+            }
+            if marker.len() == 4 {
+                // a `""" with no closing one: kept as written
+                push_body(&mut out, &mut mask, marker);
+                i += 4;
                 continue;
             }
             // No matching closing `" — fall back to the legacy single-ident
@@ -5039,6 +5534,16 @@ fn substitute_function_macro_body(
             continue;
         }
 
+        // `SV-CORPUS-GRAD.13c.2v.52` (ledger `SVPP-0047`): a block comment the macro's text keeps (1364-2005, 1800-2017;
+        // 1800-2023 drops it when the macro is defined) is white space (§5.4), and a formal's name in it is no use of the
+        // formal. Through 1.0.20 the actual was written into the comment: with an actual that holds `*/` the comment
+        // ended there and the rest of it became source text.
+        if !in_plain_string && holds_at(body, i, "/*") {
+            let end = find_after(body, i + 2, "*/").map_or(bytes.len(), |close| i + 2 + close + 2);
+            push_body(&mut out, &mut mask, &body[i..end]);
+            i = end;
+            continue;
+        }
         if !is_ident_start(bytes[i]) {
             let ch = source_char_at(body, i);
             if in_plain_string {
@@ -5046,10 +5551,25 @@ fn substitute_function_macro_body(
                     escaped_in_plain_string = false;
                 } else if ch == '\\' {
                     escaped_in_plain_string = true;
+                } else if in_triple_string {
+                    if holds_at(body, i, "\"\"\"") {
+                        in_plain_string = false;
+                        in_triple_string = false;
+                        push_body(&mut out, &mut mask, "\"\"\"");
+                        i += 3;
+                        continue;
+                    }
                 } else if ch == '"' {
                     in_plain_string = false;
                 }
             } else if ch == '"' {
+                if opens_triple_quoted_string(body, i, triple) {
+                    in_plain_string = true;
+                    in_triple_string = true;
+                    push_body(&mut out, &mut mask, "\"\"\"");
+                    i += 3;
+                    continue;
+                }
                 in_plain_string = true;
             }
             push_body_char(&mut out, &mut mask, ch);
@@ -5494,9 +6014,11 @@ mod tests {
         let input = dir.join("top.sv");
         let warn_body = normalize_macro_body_for_directives(
             "begin \n    string behavior; \n    `ifdef UVM_LEGACY_FIELD_MACRO_SEMANTICS behavior = \"legacy\"; \n    `else behavior = \"modern\"; \n    `endif \n  end",
+            false,
         );
         let field_begin_body = normalize_macro_body_for_directives(
             "`WARN(ARG,FLAG) \n  begin \n    if ( \n       `ifndef UVM_LEGACY_FIELD_MACRO_SEMANTICS (((FLAG)&UVM_SET)) && `endif \n       (!((FLAG)&UVM_NOSET)) \n       ) begin \n      logic enabled; \n    end \n  end",
+            false,
         );
         let mut macros = HashMap::new();
         macros.insert(

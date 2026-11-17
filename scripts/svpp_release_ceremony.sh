@@ -200,6 +200,25 @@ cert_sweep() {
   echo "CERT-SWEEP: certified=$certified of 32"
 }
 
+# Is each seed's file of generated samples ONE text the parser reads? The generator writes a seed's 4,000 samples into one file,
+# a line end after each, and the family phase's round trip reads that file as one input. Each sample was parsed alone when it
+# was written; the file is a text nothing had parsed. Release 1.0.21's second run stopped at that round trip, on one file of
+# twelve under sv_2023: a `define of one sample read on into the samples after it, through a macro string that the grammar
+# let cross lines (SV-CORPUS-GRAD.13c.2v.52). The debug probe parses each file here, before the release build. A refused
+# file is named with the position: `joined_sample_refusal.py` beside the stress tool finds the sample.
+joined_samples() {
+  local prof=$1 file log files=0 refused=0
+  for file in "$S/stress_final_$prof"/seed*.json.txt; do
+    [ -f "$file" ] || continue
+    files=$((files + 1)); log="$S/joined_${prof}_$(basename "$file" .json.txt).log"
+    if ! "$DEBUG_PROBE" --parse systemverilog_preprocessor "$file" --profile "$prof" > "$log" 2>&1; then
+      refused=$((refused + 1))
+      echo "JOINED-SAMPLES-REFUSED: profile=$prof file=$file $(grep -m1 -o 'did not consume full input at position [0-9]*' "$log")"
+    fi
+  done
+  echo "JOINED-SAMPLES: profile=$prof files=$files refused=$refused"
+}
+
 manifest_stable_on_second_pass() {
   cmp -s "$CHAR/adjudication_manifest_sv2023.tsv" "$S/manifest_sv2023.pass1" && echo "PASS2: unchanged" || echo "PASS2: the sv_2023 manifest MOVED on the second pass"
 }
@@ -227,8 +246,46 @@ pipeline_lane() {
 }
 
 phase_build() {
+  local prof
   step build focus 'memory-guard: completed exit=0' 12288 3600 -- make -C rust SHELL=/bin/bash focus_systemverilog_preprocessor
   step build debug_pair 'memory-guard: completed exit=0' 12288 3600 -- bash -c "cd rust && exec cargo build --offline --features '$FEATURES' --bin ast_pipeline --bin parseability_probe"
+  # The certificate over its 32 seeds, read on the debug pipeline as soon as it is built (since 1.0.21). It takes about four
+  # minutes and reads the grammar and that binary, nothing else. Through 1.0.20 it was the family phase's step after the round
+  # trips: the first 1.0.21 build stopped there 1 h 09 min in, on a rule ten probes had missed at one seed.
+  step build cert_sweep 'CERT-SWEEP: certified=32 of 32' 0 0 -- cert_sweep
+  # The generation steps read the debug pair alone, so they stand here, before the release build, since 1.0.21: about half an
+  # hour of the chain's five. Through 1.0.20 they were steps of the family phase, after a build of two hours. That release's
+  # second run stopped 2 h 36 min in on a text the stress had written and nothing had parsed whole (see `joined_samples`).
+  # Twelve seeds since 1.0.15 (SV-CORPUS-GRAD.13c.2v.30 finding 3): the shipped 1.0.14 grammar read 0 refused at seeds 1-4, which
+  # this step ran, and 1 refused of 32,001 at seeds 5-12, which nothing ran. A sample, not a proof: 48,000 samples per profile.
+  # At 1.0.15 itself the twelve seeds read 3 refused of 48,003 under verilog_2005 (SV-CORPUS-GRAD.13c.2v.32, closed by 1.0.16).
+  # sv_2023_tolerant since 1.0.16 (SV-CORPUS-GRAD.13c.2v.33): no step had ever run that profile, and it refused 41 of 8,041 samples
+  # at 1.0.15. The census loop above keeps its three profiles; this loop has its own list.
+  # Depth 48 since 1.0.18 (SV-CORPUS-GRAD.13c.2v.40 and .41). At the generator's default budget (24) a seed under sv_2023 completed
+  # 143 of 220 branches, and 25 were picked and never completed: the 1800-2023 condition's rules, a default value's leaves and
+  # groups. The generator writes a sibling and says nothing, so `refused=0` was a statement about text that held none of them; run
+  # at 40 on 1.0.17 it read 82 refused of 144,082 (ledger SVPP-0033). Scanned on one seed: 16 dead at 28, 4 at 32, 0 at 40 and at
+  # 48. `--require-no-dead-branch` stops the step when a grammar edit makes 48 too shallow.
+  # What "dead" is, since SV-CORPUS-GRAD.13c.2v.43: picked and never completed, EXCEPT a later alternative of a rule the grammar
+  # declares `@branch_policy: ordered` that was picked only where an earlier one had failed. That one is an untested fallback
+  # (`untested_fallbacks=N` on the line, printed, no stop): by the first definition twelve seeds at 40 stopped under two profiles
+  # on ONE pick of `p_macro_usage_arguments::root#1`, at the one place where the rule's first alternative had run out of depth.
+  for prof in sv_2017 sv_2023 verilog_2005 sv_2023_tolerant; do
+    step build "stress_$prof" 'CLOSED-LOOP-STRESS: .* refused=0 .* dead_branches=0 ' 12288 7200 -- python3 "$STRESS" --bin "$DEBUG_PIPELINE" --probe "$DEBUG_PROBE" --count 4000 --seeds 1,2,3,4,5,6,7,8,9,10,11,12 --profile "$prof" --max-depth 48 --require-no-dead-branch --out "$S/stress_final_$prof"
+  done
+  # Steered generation under EACH profile, since SV-CORPUS-GRAD.13c.2v.44: the family quality gate steers under the default
+  # profile only. This drives every target of the engine's reach report under the profile and stops when the generator cannot
+  # complete a branch the report calls reachable, when it completes one the report calls unreachable, or when the parser refuses
+  # a steered sample (572 to 775 of them a profile). About 5 s a profile.
+  # WHAT IT DOES NOT SHOW: that the parser read each construct. The generator completes some branches only in helper probes, and
+  # the parser reads text written from an ordered rule's later alternative through the earlier one. The steered samples hold NO
+  # malformed-directive item under any profile; the bank pins those, and the census below counts it.
+  for prof in sv_2017 sv_2023 verilog_2005 sv_2023_tolerant; do
+    step build "target_drive_$prof" 'SVPP-TARGET-DRIVE: .* reachable_not_completed=0 unreachable_but_completed=0 .* parser_rejections=0 generation_errors=0 ' 12288 7200 -- python3 "$TARGET_DRIVE" --bin "$DEBUG_PIPELINE" --profile "$prof" --out "$S/target_drive_$prof"
+  done
+  for prof in sv_2017 sv_2023 verilog_2005 sv_2023_tolerant; do
+    step build "joined_samples_$prof" 'JOINED-SAMPLES: profile=[a-z0-9_]+ files=12 refused=0$' 0 0 -- joined_samples "$prof"
+  done
   # The pinned release profile (plain --release), never a lowmem override: that binary read 19 % slower on an untouched path.
   ROOM_PCT=50 step build release_probe 'memory-guard: completed exit=0' 16384 5400 -- bash -c "cd rust && exec cargo build --offline --release --features '$FEATURES' --bin parseability_probe"
   step build snapshot_binaries 'SV-CEREMONY-BINARIES: OK snapshot' 0 0 -- bash scripts/sv_ceremony_binaries.sh snapshot "$S"
@@ -253,33 +310,6 @@ phase_family() {
     step family "census_$prof" 'SVPP-CORPUS-CENSUS: profile=.*unadjudicated=0 stale_dispositions=0' 12288 7200 -- \
       python3 "$CENSUS" --probe "$RELEASE_PROBE" --before "$PREVIOUS/bin/release/parseability_probe" ${pa[@]+"${pa[@]}"} --jobs 6
     step family "disp_$prof" 'SVPP-CORPUS-CENSUS: OK' 12288 7200 -- python3 "$CENSUS" --check-dispositions ${pa[@]+"${pa[@]}"}
-  done
-  # Twelve seeds since 1.0.15 (SV-CORPUS-GRAD.13c.2v.30 finding 3): the shipped 1.0.14 grammar read 0 refused at seeds 1-4, which
-  # this step ran, and 1 refused of 32,001 at seeds 5-12, which nothing ran. A sample, not a proof: 48,000 samples per profile.
-  # At 1.0.15 itself the twelve seeds read 3 refused of 48,003 under verilog_2005 (SV-CORPUS-GRAD.13c.2v.32, closed by 1.0.16).
-  # sv_2023_tolerant since 1.0.16 (SV-CORPUS-GRAD.13c.2v.33): no step had ever run that profile, and it refused 41 of 8,041 samples
-  # at 1.0.15. The census loop above keeps its three profiles; this loop has its own list.
-  # Depth 48 since 1.0.18 (SV-CORPUS-GRAD.13c.2v.40 and .41). At the generator's default budget (24) a seed under sv_2023 completed
-  # 143 of 220 branches, and 25 were picked and never completed: the 1800-2023 condition's rules, a default value's leaves and
-  # groups. The generator writes a sibling and says nothing, so `refused=0` was a statement about text that held none of them; run
-  # at 40 on 1.0.17 it read 82 refused of 144,082 (ledger SVPP-0033). Scanned on one seed: 16 dead at 28, 4 at 32, 0 at 40 and at
-  # 48. `--require-no-dead-branch` stops the step when a grammar edit makes 48 too shallow.
-  # What "dead" is, since SV-CORPUS-GRAD.13c.2v.43: picked and never completed, EXCEPT a later alternative of a rule the grammar
-  # declares `@branch_policy: ordered` that was picked only where an earlier one had failed. That one is an untested fallback
-  # (`untested_fallbacks=N` on the line, printed, no stop): by the first definition twelve seeds at 40 stopped under two profiles
-  # on ONE pick of `p_macro_usage_arguments::root#1`, at the one place where the rule's first alternative had run out of depth.
-  for prof in sv_2017 sv_2023 verilog_2005 sv_2023_tolerant; do
-    step family "stress_$prof" 'CLOSED-LOOP-STRESS: .* refused=0 .* dead_branches=0 ' 12288 7200 -- python3 "$STRESS" --bin "$DEBUG_PIPELINE" --probe "$DEBUG_PROBE" --count 4000 --seeds 1,2,3,4,5,6,7,8,9,10,11,12 --profile "$prof" --max-depth 48 --require-no-dead-branch --out "$S/stress_final_$prof"
-  done
-  # Steered generation under EACH profile, since SV-CORPUS-GRAD.13c.2v.44: the family quality gate steers under the default
-  # profile only. This drives every target of the engine's reach report under the profile and stops when the generator cannot
-  # complete a branch the report calls reachable, when it completes one the report calls unreachable, or when the parser refuses
-  # a steered sample (572 to 775 of them a profile). About 5 s a profile.
-  # WHAT IT DOES NOT SHOW: that the parser read each construct. The generator completes some branches only in helper probes, and
-  # the parser reads text written from an ordered rule's later alternative through the earlier one. The steered samples hold NO
-  # malformed-directive item under any profile; the bank pins those, and the census below counts it.
-  for prof in sv_2017 sv_2023 verilog_2005 sv_2023_tolerant; do
-    step family "target_drive_$prof" 'SVPP-TARGET-DRIVE: .* reachable_not_completed=0 unreachable_but_completed=0 .* parser_rejections=0 generation_errors=0 ' 12288 7200 -- python3 "$TARGET_DRIVE" --bin "$DEBUG_PIPELINE" --profile "$prof" --out "$S/target_drive_$prof"
   done
   # What no generated sample holds, the bank holds, counted: a malformed directive inside a conditional group, under each of the
   # directive words the profile has (fifteen; fourteen under verilog_2005, where `undefineall is no keyword). The bank held 3 of
@@ -309,7 +339,6 @@ phase_family() {
   # round trip read differs=0 on 52,079 trees, and three shapes of a 1800-2023 condition (`->`, `<->`, a nested parenthesis) were
   # in none of them: no generated sample, no corpus file and no bank case held one. A shape nothing held stops the release.
   step family round_trip_coverage 'SVPP-ROUND-TRIP-COVERAGE: .* never=0 ' 0 0 -- round_trip_coverage
-  step family cert_sweep 'CERT-SWEEP: certified=32 of 32' 0 0 -- cert_sweep
   local g verdict
   for g in $FAMILY_GATES; do
     verdict='✅'

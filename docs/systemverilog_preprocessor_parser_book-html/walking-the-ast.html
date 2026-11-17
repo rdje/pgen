@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-97400616.js";
+            window.path_to_searchindex_js = "searchindex-c219cbb2.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -340,7 +340,7 @@ fn expression_text(node: &amp;serde_json::Value) -&gt; String {
 <!-- END DERIVED svpp_contract_reference.py -->
 <p>Since <code>1.0.17</code> (schema <code>9</code>) the object has a fourth field, <code>endif</code>: the <code>`endif</code> line as <code>{keyword, tail, end}</code>, with its comment in <code>tail</code>. The three group fields are unchanged, and a walker that reads only them reads the same tree (<a href="rules-top-level.html#family-conditional-compilation-tree-release-109">Top-Level Rules</a>). This parser evaluates no condition: which group is live is the expansion stage’s work (<a href="preprocessing-service.html">Preprocessing as a Service</a>).</p>
 <h2 id="walking-the-atom--fragment-lists"><a class="header" href="#walking-the-atom--fragment-lists">Walking the atom / fragment lists</a></h2>
-<p>A macro body is <code>{fragments}</code>, a flat list in source order; each fragment is <code>{kind, body: [layout, text]}</code>, over twelve kinds. A formal’s default value is <code>{atoms}</code>; an atom is a leaf <code>{kind, body}</code> or, since <code>1.0.11</code>, a group <code>{kind, open, atoms, close}</code>, and groups nest. Neither list is a <code>{first, rest}</code> chain, and neither is an expression tree.</p>
+<p>A macro body is <code>{fragments}</code>, a flat list in source order; each fragment is <code>{kind, body: [layout, text]}</code>, over thirteen kinds (twelve through <code>1.0.20</code>; <code>triple_stringize</code> under the 1800-2023 profiles since <code>1.0.21</code>). A formal’s default value is <code>{atoms}</code>; an atom is a leaf <code>{kind, body}</code> or, since <code>1.0.11</code>, a group <code>{kind, open, atoms, close}</code>, and groups nest. Neither list is a <code>{first, rest}</code> chain, and neither is an expression tree.</p>
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-define -->
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {

@@ -1,0 +1,7 @@
+rule | runs that probed it | probes missed | most misses in one run | runs where no probe witnessed it | runs left UNKNOWN
+group_lexical_line | 256 | 3072 | 16 | 256 | 0
+group_lexeme | 256 | 3072 | 16 | 256 | 0
+pp_malformed_directive | 256 | 1536 | 8 | 256 | 0
+macro_text_comment_continued | 167 | 151 | 10 | 1 | 1
+CERT-PROBE-CLASSES: rule=macro_text_comment_continued probes=317 witnessed=166 missed_after_a_line_comment=135 missed_after_layout_only=16 missed_otherwise=0
+CERT-PROBE-MISSES: logs=128 base_runs=128 base_fully_certified=127 runs_with_a_refused_sample=0 runs_with_probes=256 rules_probed=150 rules_with_three_misses_in_a_run=4 rules_no_probe_witnessed_in_some_run=4 rules_left_unknown=1
