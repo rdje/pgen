@@ -18,6 +18,8 @@
    pre-commit hook runs `scripts/check_doctrines.sh` (the GENERAL doctrine enforcer —
    memory-architecture + the toolbox/task-acceptance gate + more); CI runs the same. These are
    git-level and harness-agnostic — they fire for Codex, Claude Code, Gemini, … identically.
+   After a clone, build the local Knowledge Map: `bash knowledge-map/scripts/gen_knowledge_map.sh` (a generated view of
+   `docs/decisions/` and `docs/knowledge/`, never committed; the hook keeps it current).
 8. ⛔ Generated artifacts stay out of Git (director, 2026-11-18; `docs/decisions/project_generated_artifacts_stay_out_of_git.md`).
    Never stage a file a command writes again: a build product, a book render, a census or characterization page, a
    cache, a readings file, a log, a derived index. Previous tracking exempts nothing. Read the staged set before every

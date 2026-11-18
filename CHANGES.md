@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-11-18 - PGEN-REPO-HYGIENE-0005 (leaf REPO-HYGIENE.3, its first item: a check refuses a commit that holds a generated file, and the Knowledge Map leaves Git; hook, two check scripts and documents; no parser byte)
+
+- **What it is**: the first working piece of the rule that generated files stay out of Git. Until now the rule was kept by hand.
+- **The check**: before every commit, the files about to be committed are read. A commit is refused if it adds or changes a file that a command writes again: a book's HTML render, a census page, a cache, a readings file, a log, a compiled file. Removing such a file from Git is allowed. It is doctrine `GENERATED-ARTIFACTS`, the 55th.
+- **Where it comes from**: the director's own policy repository had built this check earlier the same day, with a fuller text of the rule. It is copied here, with this repository's list of generated places, instead of a second design.
+- **The Knowledge Map**: the index that maps questions to recorded decisions is built from those records. The commit hook used to add it to commits by itself, and did so one commit ago. It no longer does. The file is rebuilt on disk, ignored by Git, and built for a fresh copy of the repository by the check itself.
+- **What the fuller text changes**: a file a check stamps and later reads back is a generated file too; and nothing is pushed until the director decides what happens to the commits not yet pushed, which hold generated files.
+- **Where the repository stands**: 610 generated files are still tracked (523 render files, 59 readings, 18 census pages, and others). That is not compliance; removing them, class by class, is the rest of the leaf.
+- **Status**: no release. Every parser family's label unchanged.
+
 ## 2026-11-18 - PGEN-REPO-HYGIENE-0004 (leaf REPO-HYGIENE.3, a correction to -0003: that commit holds one generated file, the Knowledge Map, which the pre-commit hook stages by itself; documents only)
 
 - **What was wrong**: the last entry's commit said in its message that the Knowledge Map, a derived index, was left out of it. It is in it. The pre-commit hook rebuilds that file and adds it to every commit that changes what it is built from.

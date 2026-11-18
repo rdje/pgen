@@ -103,8 +103,9 @@ Only if you hand-maintain it — which you must not. Separate the two costs:
 - **Generation cost** (a script scanning files) — milliseconds, paid by the **machine** in
   the pre-commit hook, never by the workflow or the agent.
 
-The map is a derived build artifact: the hook regenerates and `git add`s it every commit, so
-it is always in sync and you spend zero time on it.
+The map is a derived build artifact: the hook regenerates it every commit and never stages it
+(generated artifacts stay out of Git), so the local view is always in sync and you spend zero
+time on it.
 
 ---
 

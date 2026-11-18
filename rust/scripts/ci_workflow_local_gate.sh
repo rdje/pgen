@@ -385,7 +385,9 @@ audit_root_markdown_surface() {
     "DEVELOPMENT_NOTES.md"
     "DOCTRINE_ENFORCEMENT.md"
     "GEMINI.md"
-    "KNOWLEDGE_MAP.md"
+    # REPO-HYGIENE.3 (2026-11-18, PGEN-REPO-HYGIENE-0005): KNOWLEDGE_MAP.md left this roster in the commit that
+    # removed its tracking. It is a derived index, a local view the hook and the KNOWLEDGE-MAP check regenerate;
+    # the director's rule of 2026-11-18 keeps generated artifacts out of Git.
     # CI-PARITY-GATE-ROT.46 (2026-08-25): added here 17 days LATE. LIVE_DOCUMENT_SIZE_CONTAINMENT.md
     # is a deliberate root policy doc, adopted 2026-08-08 by LIVE-DOC-CONTAINMENT.1
     # (PGEN-LIVE-DOC-CONTAINMENT-0001) and a sibling of README_POLICY.md, which is already on this

@@ -119,9 +119,9 @@ Steps 4 and 5 are enforced, not suggested. That is the whole point.
 
 <!-- BEGIN DERIVED: scripts/report_doctrines.sh --markdown -->
 
-**50 doctrines are registered and enforced.** By archetype: artifact-consistency + oracle **1**, evidence **7**, evidence + structural **2**, oracle **8**, oracle + structural **1**, structural **26**, structural + oracle **5**.
+**51 doctrines are registered and enforced.** By archetype: artifact-consistency + oracle **1**, evidence **7**, evidence + structural **2**, oracle **8**, oracle + structural **1**, structural **27**, structural + oracle **5**.
 
-**Depth, derived:** median **2192** bytes per description, thinnest **660** (`SVPP-EXPANSION-CONTRACT-CURRENCY`) — every one of the 50 clears the 500-byte one-clause floor. ⚠️ Length is a proxy for depth, not a measure of it; that this floor is clear does not make any single description complete.
+**Depth, derived:** median **2141** bytes per description, thinnest **660** (`SVPP-EXPANSION-CONTRACT-CURRENCY`) — every one of the 51 clears the 500-byte one-clause floor. ⚠️ Length is a proxy for depth, not a measure of it; that this floor is clear does not make any single description complete.
 
 Rows are in **registration order**, oldest first — so the bottom of this table is what the repository learned most recently.
 
@@ -132,51 +132,52 @@ Rows are in **registration order**, oldest first — so the bottom of this table
 | 3 | [`EBNF-SOURCE-OF-TRUTH`](#ebnf-source-of-truth) | structural | `scripts/check_ebnf_source_of_truth.sh` |
 | 4 | [`REGEX-SELF-HOSTING`](#regex-self-hosting) | oracle | `scripts/check_regex_self_hosting.sh` |
 | 5 | [`KNOWLEDGE-MAP`](#knowledge-map) | structural | `knowledge-map/scripts/check_knowledge_map.sh` |
-| 6 | [`TASK-ACCEPTANCE`](#task-acceptance) | evidence | `scripts/check_diagnosis_evidence.sh` |
-| 7 | [`REGEX-ORACLE-ANCHOR-SYNC`](#regex-oracle-anchor-sync) | structural | `scripts/check_regex_oracle_anchor_sync.sh` |
-| 8 | [`LESSON-PROMOTION`](#lesson-promotion) | evidence | `scripts/check_lesson_promotion.sh` |
-| 9 | [`DESIGN-PRIOR-ART`](#design-prior-art) | evidence | `scripts/check_design_prior_art.sh` |
-| 10 | [`WAIVER-ROUTING`](#waiver-routing) | evidence | `scripts/check_waiver_routing.sh` |
-| 11 | [`ROUTING-EVIDENCE`](#routing-evidence) | evidence | `scripts/check_routing_evidence.sh` |
-| 12 | [`DESTRUCTIVE-TARGET-GUARD`](#destructive-target-guard) | structural | `scripts/check_destructive_target_guard.sh` |
-| 13 | [`GATE-REACHABILITY`](#gate-reachability) | structural | `scripts/check_gate_reachability.sh` |
-| 14 | [`FLOW-INTEGRITY`](#flow-integrity) | structural | `scripts/check_flow_integrity.sh` |
-| 15 | [`PARSER-BOOK-CURRENCY`](#parser-book-currency) | structural | `scripts/check_parser_book_currency.sh` |
-| 16 | [`PARSER-BOOK-LOCKSTEP`](#parser-book-lockstep) | structural | `scripts/check_parser_book_lockstep.sh` |
-| 17 | [`PUBLISHED-VERSION-CURRENCY`](#published-version-currency) | structural | `scripts/check_published_version_currency.sh` |
-| 18 | [`LIVE-DOC-CURRENCY`](#live-doc-currency) | structural | `scripts/check_live_document_currency.sh` |
-| 19 | [`SV-CORPUS-DENOMINATOR`](#sv-corpus-denominator) | evidence | `scripts/check_sv_corpus_denominator.sh` |
-| 20 | [`PARSE-COST-RATCHET`](#parse-cost-ratchet) | structural + oracle | `scripts/check_parse_cost_ratchet.sh` |
-| 21 | [`SV-RULE-FIRE-PARTITION`](#sv-rule-fire-partition) | artifact-consistency + oracle | `scripts/check_sv_rule_fire_partition.sh` |
-| 22 | [`ENGINE-NEUTRALITY`](#engine-neutrality) | structural | `scripts/check_engine_neutrality.sh` |
-| 23 | [`SCRATCH-SLOT-HEADER`](#scratch-slot-header) | structural | `scripts/check_scratch_slot_header.sh` |
-| 24 | [`GENERATED-REPRODUCIBILITY`](#generated-reproducibility) | structural + oracle | `scripts/check_generated_reproducibility.sh` |
-| 25 | [`README-STABILITY`](#readme-stability) | structural | `scripts/check_readme_stability.sh` |
-| 26 | [`SV-CONTRACT-CURRENCY`](#sv-contract-currency) | structural + oracle | `scripts/check_sv_contract_currency.sh` |
-| 27 | [`LOOKAHEAD-SLOT-TEMPLATES`](#lookahead-slot-templates) | structural | `scripts/check_lookahead_slot_templates.sh` |
-| 28 | [`GRAMMAR-CERT-CURRENCY`](#grammar-cert-currency) | structural + oracle | `scripts/check_grammar_certification.sh` |
-| 29 | [`BASELINE-IDENTITY`](#baseline-identity) | structural | `scripts/check_baseline_identity.sh` |
-| 30 | [`CORPUS-KEY-INTEGRITY`](#corpus-key-integrity) | structural | `scripts/check_corpus_key_integrity.sh` |
-| 31 | [`SAMPLE-PROFILE-PARITY`](#sample-profile-parity) | oracle | `scripts/check_sample_profile_parity.sh` |
-| 32 | [`LR-ELIMINATION-RATCHET`](#lr-elimination-ratchet) | oracle | `scripts/check_lr_elimination_ratchet.sh` |
-| 33 | [`GAP-CLAIM-CENSUS`](#gap-claim-census) | evidence | `scripts/check_gap_claims.sh` |
-| 34 | [`TABLE-ARITY-RATCHET`](#table-arity-ratchet) | oracle | `scripts/check_table_arity.sh` |
-| 35 | [`FAMILY-STATUS-CURRENCY`](#family-status-currency) | oracle | `scripts/check_family_status.sh` |
-| 36 | [`CORPUS-CENSUS-CURRENCY`](#corpus-census-currency) | evidence + structural | `scripts/check_corpus_census.sh` |
-| 37 | [`LRM-CLAUSE-CITATION`](#lrm-clause-citation) | oracle + structural | `scripts/check_lrm_clause_citation.sh` |
-| 38 | [`IDENTITY-CARRIER-CURRENCY`](#identity-carrier-currency) | structural | `scripts/check_identity_carriers.sh` |
-| 39 | [`SV-STORE-GATE-BANK`](#sv-store-gate-bank) | oracle | `scripts/check_sv_store_gate_bank.sh` |
-| 40 | [`EBNF-ALTERNATIVE-PARITY`](#ebnf-alternative-parity) | structural + oracle | `scripts/check_ebnf_alternative_parity.sh` |
-| 41 | [`SV-RESERVED-WORDS`](#sv-reserved-words) | oracle | `scripts/check_sv_reserved_words.sh` |
-| 42 | [`SV-KEYWORD-VERSIONS`](#sv-keyword-versions) | oracle | `scripts/check_sv_keyword_versions.sh` |
-| 43 | [`DATA-LOCALITY`](#data-locality) | structural | `scripts/check_data_locality.sh` |
-| 44 | [`PIPELINE-LANE-CURRENCY`](#pipeline-lane-currency) | structural | `scripts/check_pipeline_lane_currency.sh` |
-| 45 | [`PER-FRAME-CENSUS-CURRENCY`](#per-frame-census-currency) | evidence + structural | `scripts/check_per_frame_census_currency.sh` |
-| 46 | [`SVPP-EXPANSION-CONTRACT-CURRENCY`](#svpp-expansion-contract-currency) | structural | `scripts/check_svpp_expansion_contract_currency.sh` |
-| 47 | [`SV-CEREMONY-INSTRUMENTS`](#sv-ceremony-instruments) | structural | `scripts/check_sv_ceremony_instruments.sh` |
-| 48 | [`SV-TOLERANT-PROFILE-SUPERSET`](#sv-tolerant-profile-superset) | structural | `scripts/check_sv_tolerant_profile.sh` |
-| 49 | [`CI-MIRROR-DOCS-SURFACES`](#ci-mirror-docs-surfaces) | structural | `scripts/check_ci_mirror_docs_surfaces.sh` |
-| 50 | [`SVPP-CONTRACT-REFERENCE`](#svpp-contract-reference) | structural | `scripts/check_svpp_contract_reference.sh` |
+| 6 | [`GENERATED-ARTIFACTS`](#generated-artifacts) | structural | `scripts/check_generated_artifacts.py` |
+| 7 | [`TASK-ACCEPTANCE`](#task-acceptance) | evidence | `scripts/check_diagnosis_evidence.sh` |
+| 8 | [`REGEX-ORACLE-ANCHOR-SYNC`](#regex-oracle-anchor-sync) | structural | `scripts/check_regex_oracle_anchor_sync.sh` |
+| 9 | [`LESSON-PROMOTION`](#lesson-promotion) | evidence | `scripts/check_lesson_promotion.sh` |
+| 10 | [`DESIGN-PRIOR-ART`](#design-prior-art) | evidence | `scripts/check_design_prior_art.sh` |
+| 11 | [`WAIVER-ROUTING`](#waiver-routing) | evidence | `scripts/check_waiver_routing.sh` |
+| 12 | [`ROUTING-EVIDENCE`](#routing-evidence) | evidence | `scripts/check_routing_evidence.sh` |
+| 13 | [`DESTRUCTIVE-TARGET-GUARD`](#destructive-target-guard) | structural | `scripts/check_destructive_target_guard.sh` |
+| 14 | [`GATE-REACHABILITY`](#gate-reachability) | structural | `scripts/check_gate_reachability.sh` |
+| 15 | [`FLOW-INTEGRITY`](#flow-integrity) | structural | `scripts/check_flow_integrity.sh` |
+| 16 | [`PARSER-BOOK-CURRENCY`](#parser-book-currency) | structural | `scripts/check_parser_book_currency.sh` |
+| 17 | [`PARSER-BOOK-LOCKSTEP`](#parser-book-lockstep) | structural | `scripts/check_parser_book_lockstep.sh` |
+| 18 | [`PUBLISHED-VERSION-CURRENCY`](#published-version-currency) | structural | `scripts/check_published_version_currency.sh` |
+| 19 | [`LIVE-DOC-CURRENCY`](#live-doc-currency) | structural | `scripts/check_live_document_currency.sh` |
+| 20 | [`SV-CORPUS-DENOMINATOR`](#sv-corpus-denominator) | evidence | `scripts/check_sv_corpus_denominator.sh` |
+| 21 | [`PARSE-COST-RATCHET`](#parse-cost-ratchet) | structural + oracle | `scripts/check_parse_cost_ratchet.sh` |
+| 22 | [`SV-RULE-FIRE-PARTITION`](#sv-rule-fire-partition) | artifact-consistency + oracle | `scripts/check_sv_rule_fire_partition.sh` |
+| 23 | [`ENGINE-NEUTRALITY`](#engine-neutrality) | structural | `scripts/check_engine_neutrality.sh` |
+| 24 | [`SCRATCH-SLOT-HEADER`](#scratch-slot-header) | structural | `scripts/check_scratch_slot_header.sh` |
+| 25 | [`GENERATED-REPRODUCIBILITY`](#generated-reproducibility) | structural + oracle | `scripts/check_generated_reproducibility.sh` |
+| 26 | [`README-STABILITY`](#readme-stability) | structural | `scripts/check_readme_stability.sh` |
+| 27 | [`SV-CONTRACT-CURRENCY`](#sv-contract-currency) | structural + oracle | `scripts/check_sv_contract_currency.sh` |
+| 28 | [`LOOKAHEAD-SLOT-TEMPLATES`](#lookahead-slot-templates) | structural | `scripts/check_lookahead_slot_templates.sh` |
+| 29 | [`GRAMMAR-CERT-CURRENCY`](#grammar-cert-currency) | structural + oracle | `scripts/check_grammar_certification.sh` |
+| 30 | [`BASELINE-IDENTITY`](#baseline-identity) | structural | `scripts/check_baseline_identity.sh` |
+| 31 | [`CORPUS-KEY-INTEGRITY`](#corpus-key-integrity) | structural | `scripts/check_corpus_key_integrity.sh` |
+| 32 | [`SAMPLE-PROFILE-PARITY`](#sample-profile-parity) | oracle | `scripts/check_sample_profile_parity.sh` |
+| 33 | [`LR-ELIMINATION-RATCHET`](#lr-elimination-ratchet) | oracle | `scripts/check_lr_elimination_ratchet.sh` |
+| 34 | [`GAP-CLAIM-CENSUS`](#gap-claim-census) | evidence | `scripts/check_gap_claims.sh` |
+| 35 | [`TABLE-ARITY-RATCHET`](#table-arity-ratchet) | oracle | `scripts/check_table_arity.sh` |
+| 36 | [`FAMILY-STATUS-CURRENCY`](#family-status-currency) | oracle | `scripts/check_family_status.sh` |
+| 37 | [`CORPUS-CENSUS-CURRENCY`](#corpus-census-currency) | evidence + structural | `scripts/check_corpus_census.sh` |
+| 38 | [`LRM-CLAUSE-CITATION`](#lrm-clause-citation) | oracle + structural | `scripts/check_lrm_clause_citation.sh` |
+| 39 | [`IDENTITY-CARRIER-CURRENCY`](#identity-carrier-currency) | structural | `scripts/check_identity_carriers.sh` |
+| 40 | [`SV-STORE-GATE-BANK`](#sv-store-gate-bank) | oracle | `scripts/check_sv_store_gate_bank.sh` |
+| 41 | [`EBNF-ALTERNATIVE-PARITY`](#ebnf-alternative-parity) | structural + oracle | `scripts/check_ebnf_alternative_parity.sh` |
+| 42 | [`SV-RESERVED-WORDS`](#sv-reserved-words) | oracle | `scripts/check_sv_reserved_words.sh` |
+| 43 | [`SV-KEYWORD-VERSIONS`](#sv-keyword-versions) | oracle | `scripts/check_sv_keyword_versions.sh` |
+| 44 | [`DATA-LOCALITY`](#data-locality) | structural | `scripts/check_data_locality.sh` |
+| 45 | [`PIPELINE-LANE-CURRENCY`](#pipeline-lane-currency) | structural | `scripts/check_pipeline_lane_currency.sh` |
+| 46 | [`PER-FRAME-CENSUS-CURRENCY`](#per-frame-census-currency) | evidence + structural | `scripts/check_per_frame_census_currency.sh` |
+| 47 | [`SVPP-EXPANSION-CONTRACT-CURRENCY`](#svpp-expansion-contract-currency) | structural | `scripts/check_svpp_expansion_contract_currency.sh` |
+| 48 | [`SV-CEREMONY-INSTRUMENTS`](#sv-ceremony-instruments) | structural | `scripts/check_sv_ceremony_instruments.sh` |
+| 49 | [`SV-TOLERANT-PROFILE-SUPERSET`](#sv-tolerant-profile-superset) | structural | `scripts/check_sv_tolerant_profile.sh` |
+| 50 | [`CI-MIRROR-DOCS-SURFACES`](#ci-mirror-docs-surfaces) | structural | `scripts/check_ci_mirror_docs_surfaces.sh` |
+| 51 | [`SVPP-CONTRACT-REFERENCE`](#svpp-contract-reference) | structural | `scripts/check_svpp_contract_reference.sh` |
 
 ### `MEMORY-ARCH`
 
@@ -206,7 +207,13 @@ the durable 4-layer memory architecture invariants (`MEMORY_ARCHITECTURE.md` §9
 
 *structural* · enforced by `knowledge-map/scripts/check_knowledge_map.sh`
 
-**the retrieval index over this repository's hard-won lessons cannot silently stop describing them.** `KNOWLEDGE_MAP.md` is a DERIVED index — it maps questions a future session might ask onto the `docs/knowledge/` cards that answer them, and a session that cannot retrieve a lesson re-learns it at full price. Three checks, and the third is the one that matters: (1) every fact file carrying an `answers:` block also carries the required fields — `id`, `title`, `date`, and at least one of `evidence` / `reverify`, so a card always says how to re-check what it claims; (2) fact ids are unique, because two cards under one id make retrieval non-deterministic; (3) ⭐ **the committed map equals a fresh regeneration** — a derive-and-diff, so drift is impossible by construction rather than by discipline. That third arm is why this is a `structural` doctrine and not a reminder: the map is not maintained, it is re-derived, and the gate fails if what is committed is not what the sources produce. ⚠️ Honest limit: it holds the map equal to the cards; whether a card's `answers:` keys are the questions a future session will actually ask is a review judgement no gate can make. Architecture: `knowledge-map/KNOWLEDGE_MAP_ARCHITECTURE.md`
+**the retrieval index over this repository's hard-won lessons cannot silently stop describing them.** `KNOWLEDGE_MAP.md` is a DERIVED index — it maps questions a future session might ask onto the `docs/knowledge/` cards that answer them, and a session that cannot retrieve a lesson re-learns it at full price. Three checks, and the third is the one that matters: (1) every fact file carrying an `answers:` block also carries the required fields — `id`, `title`, `date`, and at least one of `evidence` / `reverify`, so a card always says how to re-check what it claims; (2) fact ids are unique, because two cards under one id make retrieval non-deterministic; (3) ⭐ **the local map equals a fresh regeneration** — a derive-and-diff. Since 2026-11-18 the map is a local view, ignored and never committed (generated artifacts stay out of Git): the hook regenerates it without staging it, a checkout that has none gets one written by the check, and the gate fails if the map on disk is not what the sources produce. That third arm is why this is a `structural` doctrine and not a reminder: the map is not maintained, it is re-derived. ⚠️ Honest limit: it holds the map equal to the cards; whether a card's `answers:` keys are the questions a future session will actually ask is a review judgement no gate can make. Architecture: `knowledge-map/KNOWLEDGE_MAP_ARCHITECTURE.md`
+
+### `GENERATED-ARTIFACTS`
+
+*structural* · enforced by `scripts/check_generated_artifacts.py`
+
+**no generated artifact enters a commit.** The director's rule of 2026-11-18 for every project he directs: "Generated artifacts must never be Git tracked, committed, or otherwise stored in version control", and "previous tracking does not exempt an artifact" (`docs/decisions/project_generated_artifacts_stay_out_of_git.md`). The check reads the **index blobs** of the staged additions and changes, not the working tree, so an ignore rule cannot hide a forced addition and a renamed output is still read: (1) a path in a declared output namespace is refused (a build product, a book render under `docs/*-html/`, a census or characterization page, a cache, a readings file, a log, the Knowledge Map); (2) so is a blob that opens with a generated-file header, a compiled or packed signature, or a capture envelope. A **deletion passes**: that is how the tracking of a legacy output is removed. The mechanism is the director's reusable one, copied from his policy repository; the declared namespaces are this repository's. `--self-test` runs 36 cases, among them five additions staged in an alternate index under `rust/target/` that must each be refused, with the real index unchanged. ⚠️ Honest limit, and it is large: a staged-only pass is **not** compliance. `--all-tracked` counted 611 legacy outputs still tracked on the day the check was added (523 render files, 59 readings, 18 census pages, and others), and a directory that mixes hand-made tables with outputs is declared file by file, so an output outside the declared namespaces with no telling header is not seen. Both are owned by `REPO-HYGIENE.3`.
 
 ### `TASK-ACCEPTANCE`
 

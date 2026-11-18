@@ -42,7 +42,8 @@ The only per-project knobs (env, or a repo-root `.knowledge_map.conf`):
 A **fact** is one `.md` with a non-empty `answers:` list in its YAML front-matter (the
 questions an agent would search for) plus `id`/`title`/`date` and `evidence`/`reverify`. The
 generator harvests those into a deterministic `Questions → fact` map. The pre-commit hook
-regenerates + stages it (zero agent cost), CI checks it (no drift). A fact card is a
+regenerates it (zero agent cost) and never stages it: the map is an ignored local view, and a
+checkout that has none gets one from the check. CI runs the same check. A fact card is a
 **signpost** that points at the canonical home (book/code/decision record) — it does not copy
 it. Facts are added **lazily**, one at a time, whenever you establish a durable fact or catch
 yourself re-deriving one. **No migration project.**

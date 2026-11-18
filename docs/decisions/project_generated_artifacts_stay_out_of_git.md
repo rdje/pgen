@@ -74,9 +74,8 @@ Every sentence that tells an agent to commit an output a command can write again
 ## How it is applied until the repair is done (leaf `REPO-HYGIENE.3`)
 
 - I add or change no generated file in a commit. The staged set is read before every commit, and the commit's file list after it.
-- One exception until its class is repaired: `.githooks/pre-commit` regenerates the Knowledge Map and stages it by itself, so a commit
-  that changes a decision record carries the map. It did in `PGEN-REPO-HYGIENE-0003`, whose message says the opposite (corrected in the
-  leaf by `PGEN-REPO-HYGIENE-0004`). The Knowledge Map is the first class `REPO-HYGIENE.3` repairs.
+- Through `PGEN-REPO-HYGIENE-0004` the pre-commit hook staged the Knowledge Map by itself: `PGEN-REPO-HYGIENE-0003` carries the map
+  although its message says the opposite. Since `PGEN-REPO-HYGIENE-0005` the hook stages nothing and the map is untracked and ignored.
 - A file a chain or a script re-derives stays in the working tree. The working tree is therefore not clean between
   commits, and a status report says so with the count.
 - An authored page that holds a derived block (a status page, a book chapter with a table a script splices) is canonical
@@ -84,11 +83,26 @@ Every sentence that tells an agent to commit an output a command can write again
   outcome the rule asks for, and no command can write it again without the run.
 - What I counted as generated: a file a command writes whole from tracked inputs or from a run.
 
+## The canonical text is fuller than the global rule (found 2026-11-18, after this record was first written)
+
+The director's policy repository (`fsmgen`, read-only for this project) holds the canonical policy page
+(`docs/book/src/91-generated-artifact-policy.md` there) and the reusable enforcement. Sentences it adds, each applied here:
+
+- "An output does not become an authored input merely because a later test or replay consumes it." A baseline a gate stamps
+  and then reads is an output.
+- "Producers and hooks must never automatically stage their generated results."
+- "Legacy tracking is noncompliance, not an exception; an adoption in progress must report that boundary explicitly."
+- "Publication remains held until unpublished-history inspection and the required cleanup complete." No push from this
+  repository until the director settles it.
+
+`scripts/check_generated_artifacts.py` is that enforcement, copied, with this repository's output namespaces: the staged check is
+doctrine `GENERATED-ARTIFACTS`; `--all-tracked` counts what is still tracked.
+
 ## Open, and the director's to settle
 
 - **Unpublished history.** The commits not yet pushed hold generated files, as the published history does. The rule says:
   "Inspect unpublished history before publishing: deleting a tracked file does not remove its old blobs." This
   repository's history is append-only by an earlier direction of his (never amend, rebase or force-push). Before the next
   push he decides whether the unpublished commits are published as they are.
-- **Three classes I kept and want confirmed**: a baseline a gate stamps and then reads (a pinned identity, a golden
-  shape); the durations table; an adjudicated answer key that a script writes from hand-made decisions.
+- **Two classes I kept and want confirmed**: the durations table (one line per run); an adjudicated answer key that a
+  script writes from hand-made decisions. A baseline a gate stamps is not kept: the canonical text classes it as an output.

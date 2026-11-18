@@ -148,8 +148,8 @@ Two portable scripts (POSIX shell + awk; work on BSD/macOS and GNU/Linux):
   front-matter, emits the deterministic `KM_OUTPUT` map (a `Questions → fact` lookup plus a
   `Facts (by id)` catalog). `--print-map-path` prints the resolved output path.
 - **`scripts/check_knowledge_map.sh`** — fails nonzero if any fact is missing a required
-  field, if two facts share an `id`, or if the committed map differs from a fresh
-  regeneration (derive-and-diff). This is what the hook and CI run.
+  field, if two facts share an `id`, or if the local map differs from a fresh
+  regeneration (derive-and-diff; a map that is absent is written). This is what the hook and CI run.
 
 Config precedence (`scripts/knowledge_map.conf`, all `:=` assignments): **environment >
 repo-root `.knowledge_map.conf` > bundle default**. Knobs: `KM_SCAN_DIRS`, `KM_OUTPUT`,
@@ -162,14 +162,15 @@ repo-root `.knowledge_map.conf` > bundle default**. Knobs: `KM_SCAN_DIRS`, `KM_O
 Mirror the four-layer defense from `MEMORY_ARCHITECTURE.md` §9 (a rule nothing checks is a
 rule nothing follows):
 
-- **Pre-commit hook** regenerates the map, `git add`s it, then runs the check — so the
-  agent spends **zero** time indexing and the map is always in sync. See
+- **Pre-commit hook** regenerates the map, never stages it, then runs the check — so the
+  agent spends **zero** time indexing and the local map is always in sync. See
   `hooks/pre-commit.snippet`.
 - **CI** runs `check_knowledge_map.sh` (same script) — catches a bypassed hook; a stale map
   or invalid fact **fails the build**. See `ci/knowledge-map-gate.yml`.
 
-Because generation is deterministic, the hook's "regenerate + stage" makes drift
-structurally impossible: the committed map always equals what the facts produce.
+Because generation is deterministic, the hook's regeneration keeps the local map equal to
+what the facts produce. The map is a generated artifact: it is ignored and never committed
+(the director's rule of 2026-11-18); the fact files are the source.
 
 ---
 

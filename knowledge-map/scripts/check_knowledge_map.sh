@@ -6,7 +6,9 @@
 #   1. every KM fact (front-matter has `answers:`) carries the required fields
 #      (id, title, date, and at least one of evidence/reverify);
 #   2. fact ids are unique;
-#   3. the committed map equals a fresh regeneration (derive-and-diff — no drift possible).
+#   3. the LOCAL map equals a fresh regeneration (derive-and-diff). The map is a local view, ignored and never
+#      committed (generated artifacts stay out of Git, 2026-11-18): where there is none (a fresh checkout, CI) the
+#      check writes it and passes; where there is a stale one it fails.
 # Portable: POSIX shell + awk (BSD or GNU).
 set -euo pipefail
 
@@ -87,10 +89,11 @@ fi
 if KM_OUTPUT="$tmpmap" bash "$SCRIPT_DIR/gen_knowledge_map.sh" >/dev/null 2>&1; then
   if [ -f "$KM_OUTPUT" ]; then
     if ! diff -q "$KM_OUTPUT" "$tmpmap" >/dev/null 2>&1; then
-      note "$KM_OUTPUT is OUT OF SYNC with the fact files — run knowledge-map/scripts/gen_knowledge_map.sh and commit the result"
+      note "$KM_OUTPUT is OUT OF SYNC with the fact files — run knowledge-map/scripts/gen_knowledge_map.sh (a local view: regenerate it, never commit it)"
     fi
   else
-    note "$KM_OUTPUT does not exist — run knowledge-map/scripts/gen_knowledge_map.sh and commit it"
+    cp "$tmpmap" "$KM_OUTPUT"
+    printf 'knowledge-map: %s was absent: the local view is written (it is never committed)\n' "$KM_OUTPUT" >&2
   fi
 else
   note "gen_knowledge_map.sh failed to run"
