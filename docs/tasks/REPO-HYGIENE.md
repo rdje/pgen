@@ -112,6 +112,34 @@ own leaf under the code-change doctrine.
   bootstrap). `CHANGES.md` + `DEVELOPMENT_NOTES.md` + `docs/TASK_TREE.md` row
   updated; no code, book, contract, or release surface touched.
 
+### ⛔ `REPO-HYGIENE.3` `todo`, the NEXT work of the repository (opened 2026-11-18, `PGEN-REPO-HYGIENE-0003`) — generated artifacts leave Git: the director's global rule
+
+- **The rule.** The director's instruction of 2026-11-18 for every project: "Generated artifacts must never be Git tracked, committed, or otherwise stored in version control", and "previous tracking does not exempt an artifact". Verbatim in `docs/decisions/project_generated_artifacts_stay_out_of_git.md`.
+- **Where this repository stands** (`git ls-files`, 2026-11-18, 8,160 tracked files).
+
+  | class | tracked files | written by |
+  |---|---|---|
+  | mdBook renders, `docs/*-html/` | 523, in 10 books | `mdbook build` |
+  | the lanes' pages and tables, `stimuli/sv/characterization/` | 21 | a release chain |
+  | `docs/tasks/artifacts/`, readings of the evidence bundles (`readings_*`) | 59 | each bundle's `run.sh` on a probe |
+  | `docs/tasks/artifacts/`, census pages | 18 | a release chain |
+  | `docs/tasks/artifacts/`, other `.tsv` and `.json` | 138 and 130, not yet read one by one | scripts and chains |
+  | `rust/test_data/` | 766, not yet read one by one: inputs, baselines a gate stamps, records | by hand and by gates |
+  | `KNOWLEDGE_MAP.md` | 1 | `knowledge-map/scripts/gen_knowledge_map.sh` |
+
+- **What the first commit under the rule did** (`PGEN-SV-CORPUS-GRAD-0523`, `83eaec0da`). It holds 25 authored files. The 46 generated files its chain and record re-derived are in the working tree: 41 modified or deleted against `HEAD`, 5 new. `HEAD` holds the previous copies of the 41.
+- **Decided 2026-11-18.**
+  - Until this leaf is done, no commit adds or changes a generated file, and I read the staged set before each commit. The working tree stays dirty with the re-derived files.
+  - This leaf comes before the next release (`SV-CORPUS-GRAD.13c.2v.65`): a chain takes its re-key baseline from the tracked tables at a commit.
+- **Owed, in this order.**
+  1. *The check on the staged set*, in the pre-commit hook and in CI, forced additions included: a commit that adds or changes a file of a generated class fails; a deletion passes. First on the classes of the table, then on the inventory's.
+  2. *The inventory*: every tracked file classed as authored, input, or generated, with its producer, by a script that is kept. The two rows "not yet read one by one" are read.
+  3. *Per class*: the tracking removed (`git rm --cached`), the ignore rule, the producer writing to ignored storage inside the repository, every gate and doctrine that reads the tracked copy re-pointed, and the regeneration verified from a clean checkout. The classes `-0523` left in the working tree first, so that the tree is clean again. Known readers of a tracked copy: the book lockstep and render checks, the Knowledge Map's sync check, `IDENTITY-CARRIER-CURRENCY`, `GENERATED-REPRODUCIBILITY`, the chain's re-key baseline (`REKEY-SNAPSHOT: … commit=`), the census gates.
+  4. *The books.* The director reviews the mdBooks. With no render in Git, the README says how to build and open each one.
+  5. *Every instruction that says to commit a regenerated output*: `COMMIT.md`, `DOCTRINE_ENFORCEMENT.md`, `README.md`, `MEMORY_ARCHITECTURE.md`, the release scripts' comments, each corrected.
+  6. *For the director*: whether the unpublished commits, which hold generated files, are published as they are (the history is append-only by his earlier direction); and the three classes I kept (a baseline a gate stamps, the durations table, an answer key a script writes from hand-made decisions).
+- **Tier.** OPS: repository policy, hooks, release scripts. No parser byte.
+
 ## Acceptance Criteria (tree)
 - Each leaf removes only artifacts proven unreferenced by CI, scripts, hooks,
   workspace config, and live docs; the real build + gates are verified

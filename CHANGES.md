@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-11-18 - PGEN-REPO-HYGIENE-0003 (leaf REPO-HYGIENE.3 OPENED — generated artifacts leave Git: the director's global rule of 2026-11-18 adopted in the agent instructions and the commit procedure; documents only; the repair of what is still tracked is the next work, before the next release)
+
+- **What it is**: a new rule of the director for all his projects, adopted here. A file that a command can write again is never committed: a build product, a book's HTML render, a census page, a cache, a log. That a file is already tracked changes nothing.
+- **Why it matters here**: this repository tracks many such files. Counted today: 523 render files of 10 books, 21 pages and tables of the corpus lanes, 59 readings files of evidence bundles, 18 census pages, and more not yet read one by one.
+- **What changed today**: the rule is in the agent instructions (`CLAUDE.md`) and the commit procedure (`COMMIT.md`), and on record with its full text (`docs/decisions/project_generated_artifacts_stay_out_of_git.md`). The last release commit (`-0523`) was the first made under it: 25 authored files, and 46 re-derived files left on disk.
+- **What it means until the repair is done**: the working tree is not clean between commits. `HEAD` holds older copies of the tracked generated files; the current ones are on disk.
+- **Next**: leaf `REPO-HYGIENE.3`. First a check that refuses a commit holding a generated file, then an inventory of every tracked file, then, class by class, the tracking removed and each gate that reads a tracked copy changed to read a regenerated one. It comes before the next parser release.
+- **For the director**: whether the commits not yet pushed, which hold generated files, are published as they are; and three kinds of file I kept (a baseline a gate stamps, the table of chain durations, an answer key a script writes from hand-made decisions).
+- **Status**: no release. Every parser family's label unchanged.
+
 ## 2026-11-18 - PGEN-SV-CORPUS-GRAD-0523 (leaf SV-CORPUS-GRAD.13c.2v.64 DONE — preprocessing service 1.1.7, no grammar byte and no release of the preprocessor parser: a macro argument named in a string literal that stands inside a macro string is not replaced, and a define whose text leaves a macro string open is refused where it is read; ledger SVPP-0060 and SVPP-0061 released; a correction to -0521 and -0522: a macro used in such a literal is not decided by the standard; leaf .13c.2v.66 opened; SVPP-0063 stays open as .13c.2v.65, so the family's label stays Mostly Done)
 
 - **What it fixes**: two defects of the SystemVerilog preprocessing service, both about what a macro string means, both decided by a sentence of the standard.

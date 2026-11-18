@@ -87,6 +87,11 @@ When the activity is NOT a code change (pure live-docs/contracts/books/tracker/w
   - `make -C rust SHELL=/bin/bash mdbook_docs_gate` is the maintained proof lane for this surface.
 - `questions_keep_untracked.txt` (must remain untracked)
   - User backlog/questions for future UG work.
+- ⛔ Generated artifacts, everywhere in the repository (director, 2026-11-18; the decision record *Generated artifacts stay out of Git*)
+  - A file a command writes again is never staged: a build product, a book render under `docs/*-html/`, a census or characterization page, a lane table, a cache, a readings file, a log, a derived index (the Knowledge Map). Previous tracking exempts nothing.
+  - Read the staged set before every commit (`git diff --cached --name-status`).
+  - This supersedes every sentence of this file, and of any other, that says to commit a regenerated output; those sentences are corrected under `REPO-HYGIENE.3`, which also removes the tracking that remains.
+  - An authored page that holds a derived block is committed. So is a record of one line per run.
 - `generated/` artifacts
   - Repository policy: the `generated/` tree is **not tracked in git** (it is `.gitignore`d) — it is regenerated locally from the grammars + codegen with the per-grammar `make` targets (e.g. `make -C rust focus_<grammar>`). This matches `docs/book/src/developer-architecture.md` (Repository Layout), which is where the path inventory lives since `README-POLICY.1`.
   - Because `generated/` is untracked, do **not** stage or commit generated artifacts:
