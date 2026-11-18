@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-18 - PGEN-REPO-HYGIENE-0004 (leaf REPO-HYGIENE.3, a correction to -0003: that commit holds one generated file, the Knowledge Map, which the pre-commit hook stages by itself; documents only)
+
+- **What was wrong**: the last entry's commit said in its message that the Knowledge Map, a derived index, was left out of it. It is in it. The pre-commit hook rebuilds that file and adds it to every commit that changes what it is built from.
+- **Why it was missed**: I read the list of staged files before the commit, and not what the hook adds to that list.
+- **What changed**: the leaf, the decision record and the resume pointer now say what happened. From now on I also read each commit's file list after it is made.
+- **What stays as it is for now**: the hook. Switching its staging off while the file is still tracked would leave a stale copy that fails the check on a fresh checkout. The Knowledge Map is the first kind of file the repair takes out of Git, with the hook and CI rebuilding it.
+- **Status**: no release. Every parser family's label unchanged.
+
 ## 2026-11-18 - PGEN-REPO-HYGIENE-0003 (leaf REPO-HYGIENE.3 OPENED — generated artifacts leave Git: the director's global rule of 2026-11-18 adopted in the agent instructions and the commit procedure; documents only; the repair of what is still tracked is the next work, before the next release)
 
 - **What it is**: a new rule of the director for all his projects, adopted here. A file that a command can write again is never committed: a build product, a book's HTML render, a census page, a cache, a log. That a file is already tracked changes nothing.

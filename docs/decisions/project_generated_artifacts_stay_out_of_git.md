@@ -73,7 +73,10 @@ Every sentence that tells an agent to commit an output a command can write again
 
 ## How it is applied until the repair is done (leaf `REPO-HYGIENE.3`)
 
-- No commit adds or changes a generated file. The staged set is read before every commit.
+- I add or change no generated file in a commit. The staged set is read before every commit, and the commit's file list after it.
+- One exception until its class is repaired: `.githooks/pre-commit` regenerates the Knowledge Map and stages it by itself, so a commit
+  that changes a decision record carries the map. It did in `PGEN-REPO-HYGIENE-0003`, whose message says the opposite (corrected in the
+  leaf by `PGEN-REPO-HYGIENE-0004`). The Knowledge Map is the first class `REPO-HYGIENE.3` repairs.
 - A file a chain or a script re-derives stays in the working tree. The working tree is therefore not clean between
   commits, and a status report says so with the count.
 - An authored page that holds a derived block (a status page, a book chapter with a table a script splices) is canonical
