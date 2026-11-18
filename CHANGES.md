@@ -1,5 +1,16 @@
 # CHANGES.md
 
+## 2026-11-18 - PGEN-SV-CORPUS-GRAD-0522 (leaf SV-CORPUS-GRAD.13c.2v.64, its first owed item: thirteen texts on what a macro string means, read on release 1.0.24; leaf .13c.2v.65 OPENED, ledger SVPP-0063 — the preprocessor parser alone accepts a define whose text opens a string literal and does not close it; documents and one bundle of texts, no parser source; the family's label stays Mostly Done, three entries open)
+
+- **What it is**: the evidence for the next release, written before any fix. Thirteen short texts, each with the reading the standard gives it, read by the service's two readers and, for seven of them, by the preprocessor parser alone.
+- **One term**: a *macro string* is the text between two `` `" `` tokens in a macro. It builds a string, and a macro argument inside it is replaced.
+- **What release `1.0.24` reads**: 14 of 26 readings are the standard's. The twelve others are the two open entries: inside a string literal that stands in a macro string an argument is replaced and a macro is expanded (`SVPP-0060`), and a macro whose text opens a macro string and never closes it is accepted (`SVPP-0061`).
+- **What the texts found beside them** (`SVPP-0063`, new): the preprocessor parser, used without the service, accepts `` `define first_half "start of string ``. That is the standard's own example of illegal syntax, in all three editions. The service refuses it; the parser's tree keeps the quotation mark as a character, and a comment in the grammar says that was intended. The direction of 2026-11-18 is that PGEN parsers are 100 % compliant by default; read as the parser by itself, that makes this a defect, and the parser will refuse it.
+- **The corpus**: three files hold such a define; the service refuses all three. Two of them (tests of the sv2v tool) are accepted by the parser alone.
+- **The reference tools**: read at their latest release, as witnesses. Verilator refuses the standard's example; Icarus accepts it. Neither follows the clause on all thirteen texts.
+- **Next**: svpp release `1.0.25` with preprocessing service `1.1.7`: the two service entries (`.13c.2v.64`) and the parser's (`.13c.2v.65`).
+- **Status**: no release. `systemverilog_preprocessor`: `Mostly Done`, unchanged, three entries open. Other families unchanged.
+
 ## 2026-11-18 - PGEN-SV-CORPUS-GRAD-0521 (leaves SV-CORPUS-GRAD.13c.2v.56, .13c.2v.62 and .13c.2v.63 DONE — svpp release 1.0.24, AST-dump schema 13 kept, preprocessing service 1.1.6: a macro string closes on its logical line, a define whose line ends inside a block comment is refused under the 2005 and 2017 editions, generation writes white space after an escaped name; ledger SVPP-0052, SVPP-0058 and SVPP-0059 released; SVPP-0060 and SVPP-0061 opened as .13c.2v.64, so the family's label stays Mostly Done; SVPP-0062 raised and rejected by the standard's own sentence; the director's direction of 2026-11-18 on record: the standard is the judge, no deviation by default)
 
 - **What it fixes**: three defects of the SystemVerilog preprocessor. One was open since release `1.0.21`. One was found by a control text written for it. One was found by this release's own test of generated texts.

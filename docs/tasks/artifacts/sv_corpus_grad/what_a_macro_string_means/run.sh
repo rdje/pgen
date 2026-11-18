@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# SV-CORPUS-GRAD.13c.2v.64 (ledger SVPP-0060, SVPP-0061; SVPP-0062 rejected) — what a macro string means, as each reader
+# of the preprocessing service reads it, and as the preprocessor parser reads it alone. Thirteen texts; the last line of
+# each is source text, which uses the macro in all but b6 and b7.
+#   a1..a6  what stands INSIDE a macro string: a string literal in it is a string literal (IEEE 1800-2017 22.5.1: "the use
+#           of " always starts a string literal"; "Macro substitution and argument substitution shall not occur within
+#           string literals"). a3, a4 and a5 are controls.
+#   b1..b7  a macro text that OPENS a string literal and does not close it (22.5.1: "The text specified for macro text
+#           shall not be split across the following lexical tokens: ... String literals"). b4 is the standard's own
+#           example of that illegal syntax, a control. In b6 and b7 the macro is never used: the define alone is the text.
+#           Each b text is also read by the PARSER ALONE (--parse systemverilog_preprocessor, no service): the
+#           standard's reading is a refusal there too (ledger SVPP-0063).
+# One line per text, reader and policy: the probe's exit code, whether the reading is the standard's, what was wanted and
+# what was read (a line end written `~`). The standard's reading is either a text the expanded output holds, or a refusal
+# by the preprocessor (exit code 3). For a refusal the line also says whether its message names the sentence.
+# a1 and a6 are read a second and a third time under the service's option for a plain string literal
+# (--sv-plain-string-substitution paste_delimited | all): those readings are the OPTION's, not the standard's, and are
+# counted apart.
+# The texts are no modules: where the preprocessor expands one, the SystemVerilog parser refuses the expanded text
+# (exit code 1), and the reading is judged by the text the service wrote.
+# Usage: run.sh [probe, default rust/target/release/parseability_probe] [profile, default sv_2017] [scratch directory]
+# Exit codes of the probe: 0 passed, 1 the parser refused the expanded text, 3 the preprocessor refused, 101 a panic.
+# The scratch directory (default rust/target/svpp_what_a_macro_string_means/<profile>) is created; nothing in it is removed.
+set -uo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="${PGEN_ROOT:-$(cd "$HERE/../../../../.." && pwd)}"
+cd "$ROOT" || exit 2
+PROBE="${1:-rust/target/release/parseability_probe}"
+PROFILE="${2:-sv_2017}"
+OUT="${3:-rust/target/svpp_what_a_macro_string_means/$PROFILE}"
+mkdir -p "$OUT"
+[ -x "$PROBE" ] || { echo "no probe at $PROBE"; exit 2; }
+echo "# probe sha256 $(shasum -a 256 "$PROBE" | cut -c1-12) profile $PROFILE"
+SENTENCE='split across a string literal'
+# what is wanted of a text under a policy: `text:` and what the expanded text holds, or `refused`
+wanted() {
+  case "$1:$2" in
+    a1_*:standard|a1_*:paste_delimited) printf '%s' 'text:x "a "p" b" y' ;;
+    a1_*:all) printf '%s' 'text:x "a "1" b" y' ;;
+    a2_*:standard) printf '%s' 'text:x "a "`G" b" y' ;;
+    a3_*:standard) printf '%s' 'text:x "a \"1\" b" y' ;;
+    a4_*:standard) printf '%s' 'text:x "a 1 b" y' ;;
+    a5_*:standard) printf '%s' 'text:x "a p b" y' ;;
+    a6_*:standard) printf '%s' 'text:x "a "[``p``]" b" y' ;;
+    a6_*:paste_delimited|a6_*:all) printf '%s' 'text:x "a "[1]" b" y' ;;
+    b*) printf '%s' 'refused' ;;
+  esac
+}
+standard_ok=0; standard_n=0; refusals=0; named=0; option_ok=0; option_n=0; parser_n=0; parser_ok=0
+for text in "$HERE"/texts/*.sv; do
+  name="$(basename "$text" .sv)"
+  rel="${text#"$ROOT"/}"
+  case "$name" in a1_*|a6_*) policies="standard paste_delimited all" ;; *) policies="standard" ;; esac
+  case "$name" in b*)
+    "$PROBE" --parse systemverilog_preprocessor "$rel" --profile "$PROFILE" >"$OUT/$name.parser.$(date +%s).$$.log" 2>&1
+    rc=$?
+    holds=no; [ "$rc" = 1 ] && holds=yes
+    parser_n=$((parser_n + 1)); [ "$holds" = yes ] && parser_ok=$((parser_ok + 1))
+    printf 'MEANS: text=%s reader=parser_alone rc=%s as_the_standard_reads=%s wanted=refused\n' "${name%%_*}" "$rc" "$holds" ;;
+  esac
+  for policy in $policies; do
+    want="$(wanted "$name" "$policy")"
+    for reader in tree stage; do
+      out="$OUT/$name.$reader.$policy.$(date +%s).$$.out"
+      "$PROBE" --parse systemverilog "$rel" --profile "$PROFILE" --preprocess --expander "$reader" \
+        --sv-plain-string-substitution "$policy" --emit-preprocessed "$out" >"$out.log" 2>&1
+      rc=$?
+      if [ -f "$out" ]; then
+        shown="$(tr '\n' '~' < "$out" | cut -c1-80)"
+      else
+        shown="(refused) $(tail -n 1 "$out.log" | sed -e "s#$ROOT/##g" -e 's#^preprocess_failed[^:]*: ##' | cut -c1-130)"
+      fi
+      holds=no; names=-
+      case "$want" in
+        refused)
+          if [ "$rc" = 3 ]; then
+            holds=yes; refusals=$((refusals + 1)); names=no
+            grep -qF -- "$SENTENCE" "$out.log" && { names=yes; named=$((named + 1)); }
+          fi ;;
+        text:*) [ -f "$out" ] && grep -qF -- "${want#text:}" "$out" && holds=yes ;;
+      esac
+      if [ "$policy" = standard ]; then
+        standard_n=$((standard_n + 1)); [ "$holds" = yes ] && standard_ok=$((standard_ok + 1))
+        printf 'MEANS: text=%s reader=%s policy=%s rc=%s as_the_standard_reads=%s names_the_sentence=%s wanted=%s read=%s\n' "${name%%_*}" "$reader" "$policy" "$rc" "$holds" "$names" "$want" "$shown"
+      else
+        option_n=$((option_n + 1)); [ "$holds" = yes ] && option_ok=$((option_ok + 1))
+        printf 'MEANS: text=%s reader=%s policy=%s rc=%s as_the_option_reads=%s wanted=%s read=%s\n' "${name%%_*}" "$reader" "$policy" "$rc" "$holds" "$want" "$shown"
+      fi
+    done
+  done
+done
+echo "MEANS-TOTAL: profile=$PROFILE texts=$(ls "$HERE"/texts/*.sv | wc -l | tr -d ' ') readings=$standard_n readings_as_the_standard_reads=$standard_ok refusals=$refusals refusals_that_name_the_sentence=$named option_readings=$option_n option_readings_as_the_option_reads=$option_ok parser_alone_readings=$parser_n parser_alone_readings_as_the_standard_reads=$parser_ok"
