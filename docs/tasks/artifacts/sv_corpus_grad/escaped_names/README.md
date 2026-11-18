@@ -42,3 +42,14 @@ holds a line end and the SystemVerilog parser refuses it, before and after this 
     name (`\q _x`). All four reach the parser as text it refuses.
   - `e06`: passes, with the identifier cut to `\p`. Nothing reports it.
 - On the probe of svpp `1.0.22` with service `1.1.4` (`675d1ee20713`, 2026-11-17), `readings_1_0_22_sv_2017.txt` and `readings_1_0_22_sv_2023.txt`: `ESCAPED-NAMES-TOTAL: profile=sv_2017 texts=11 readings_that_pass=20 readings_the_preprocessor_refuses=0 readings_the_parser_refuses=2 readings_with_the_actual_cut=0`; `ESCAPED-NAMES-TOTAL: profile=sv_2023 texts=11 readings_that_pass=22 readings_the_preprocessor_refuses=0 readings_the_parser_refuses=0 readings_with_the_actual_cut=0`. The two readings the parser refuses under `sv_2017` are `e10`'s.
+
+## The readings files are not in Git
+
+Since 2026-11-18 (`REPO-HYGIENE.3`: generated artifacts stay out of Git) the `readings_*.txt` files this page names are local
+outputs. The bundle's runner writes a reading again on the probe you give it. A reading on an older release needs that
+release's probe, which is not kept: for those, the totals and rows quoted in this page are the record.
+
+The last line of each reading whose line is quoted nowhere else in this page, as it stood when the file left Git:
+
+- `readings_1_0_21_sv_2017.txt`: `ESCAPED-NAMES-TOTAL: profile=sv_2017 texts=11 readings_that_pass=8 readings_the_preprocessor_refuses=7 readings_the_parser_refuses=7 readings_with_the_actual_cut=2`
+- `readings_1_0_21_sv_2023.txt`: `ESCAPED-NAMES-TOTAL: profile=sv_2023 texts=11 readings_that_pass=8 readings_the_preprocessor_refuses=7 readings_the_parser_refuses=7 readings_with_the_actual_cut=2`

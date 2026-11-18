@@ -47,3 +47,15 @@ UNKNOWN at seed 20.
 - Three rules stand in every table: `group_lexical_line`, `group_lexeme` and `pp_malformed_directive`. No probe of their own
   witnesses them and no run leaves them UNKNOWN: other samples witness them at every seed read here. The release chain's
   steered-generation step says the same of the malformed directive, and the bank pins it (`SV-CORPUS-GRAD.13c.2v.44`).
+
+## The readings files are not in Git
+
+Since 2026-11-18 (`REPO-HYGIENE.3`: generated artifacts stay out of Git) the `readings_*.txt` files this page names are local
+outputs. The bundle's runner writes a reading again on the probe you give it. A reading on an older release needs that
+release's probe, which is not kept: for those, the totals and rows quoted in this page are the record.
+
+The last line of each reading whose line is quoted nowhere else in this page, as it stood when the file left Git:
+
+- `readings_1_0_21.txt`: `CERT-PROBE-MISSES: logs=128 base_runs=128 base_fully_certified=128 runs_with_a_refused_sample=0 runs_with_probes=256 rules_probed=151 rules_with_three_misses_in_a_run=3 rules_no_probe_witnessed_in_some_run=3 rules_left_unknown=0`
+- `readings_first_build_1_0_21.txt`: `CERT-PROBE-MISSES: logs=128 base_runs=128 base_fully_certified=127 runs_with_a_refused_sample=0 runs_with_probes=256 rules_probed=150 rules_with_three_misses_in_a_run=4 rules_no_probe_witnessed_in_some_run=4 rules_left_unknown=1`
+- `readings_released_1_0_20.txt`: `CERT-PROBE-MISSES: logs=128 base_runs=128 base_fully_certified=128 runs_with_a_refused_sample=0 runs_with_probes=256 rules_probed=130 rules_with_three_misses_in_a_run=5 rules_no_probe_witnessed_in_some_run=3 rules_left_unknown=0`

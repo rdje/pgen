@@ -101,3 +101,14 @@ Whether either tool documents its reading, and whether its tracker knows it, is 
 ## After the fix
 
 - On the probe of svpp `1.0.24` with preprocessing service `1.1.7` (`eeebdad524c9`, 2026-11-18), `readings_service_1_1_7_sv_2017.txt` and `readings_service_1_1_7_sv_2023.txt`: `MEANS-TOTAL: profile=sv_2017 texts=15 readings=28 readings_as_the_standard_reads=28 refusals=14 refusals_that_name_the_sentence=14 option_readings=8 option_readings_as_the_option_reads=8 parser_alone_readings=7 parser_alone_readings_as_the_standard_reads=2 decided_readings=2 decided_readings_as_decided=2`; `MEANS-TOTAL: profile=sv_2023 texts=15 readings=28 readings_as_the_standard_reads=28 refusals=14 refusals_that_name_the_sentence=14 option_readings=8 option_readings_as_the_option_reads=8 parser_alone_readings=7 parser_alone_readings_as_the_standard_reads=2 decided_readings=2 decided_readings_as_decided=2`. Every reading of the service is the standard's, every refusal is at the define and names S0, the option's readings are the option's. The parser alone reads 2 of 7: `SVPP-0063`, leaf `.13c.2v.65`.
+
+## The readings files are not in Git
+
+Since 2026-11-18 (`REPO-HYGIENE.3`: generated artifacts stay out of Git) the `readings_*.txt` files this page names are local
+outputs. The bundle's runner writes a reading again on the probe you give it. A reading on an older release needs that
+release's probe, which is not kept: for those, the totals and rows quoted in this page are the record.
+
+The last line of each reading whose line is quoted nowhere else in this page, as it stood when the file left Git:
+
+- `readings_1_0_24_sv_2017.txt`: `MEANS-TOTAL: profile=sv_2017 texts=15 readings=28 readings_as_the_standard_reads=14 refusals=8 refusals_that_name_the_sentence=4 option_readings=8 option_readings_as_the_option_reads=6 parser_alone_readings=7 parser_alone_readings_as_the_standard_reads=2 decided_readings=2 decided_readings_as_decided=2`
+- `readings_1_0_24_sv_2023.txt`: `MEANS-TOTAL: profile=sv_2023 texts=15 readings=28 readings_as_the_standard_reads=14 refusals=8 refusals_that_name_the_sentence=4 option_readings=8 option_readings_as_the_option_reads=6 parser_alone_readings=7 parser_alone_readings_as_the_standard_reads=2 decided_readings=2 decided_readings_as_decided=2`

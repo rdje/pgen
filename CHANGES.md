@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-18 - PGEN-REPO-HYGIENE-0007 (leaf REPO-HYGIENE.3: the readings files of the evidence bundles leave Git, 59 files, their totals kept in each bundle's README; documents and an ignore rule; no parser byte)
+
+- **What it is**: an evidence bundle is a folder of short test texts with a script that reads them on a built parser. What the script printed was kept in the folder as a readings file, one per release and edition. Those files are outputs, and outputs stay out of Git.
+- **What was kept first**: a reading on an old release cannot be produced again, because the old parser binary is not kept. So before the files left Git, each bundle's README was checked to hold the totals of every reading; where it did not, the totals were added.
+- **What changed**: the 59 files are no longer tracked. They are still on disk, ignored. Each of the 13 READMEs says so and says what stands as the record.
+- **Where the repository stands**: 28 generated files are still tracked, down from 87. Each of them is read by a check or a release chain as its reference, so each needs its reader changed first.
+- **Status**: no release. Every parser family's label unchanged.
+
 ## 2026-11-18 - PGEN-REPO-HYGIENE-0006 (leaf REPO-HYGIENE.3: the HTML renders of the ten per-parser books leave Git, 523 files; ignore rule, gate labels and documents; no parser byte)
 
 - **What it is**: each parser has a book, written in Markdown and built into HTML pages. The built pages were kept in Git beside the source so that a book could be read on GitHub without installing the build tool. Built pages are generated files, and generated files stay out of Git.

@@ -282,6 +282,9 @@ docs/book-html/
 # Markdown source under docs/<book>/src/ is what GitHub shows now; `mdbook build docs/<book>` or the book's gate
 # writes the HTML locally.
 docs/*_parser_book-html/
+# The readings an evidence bundle's runner writes (REPO-HYGIENE.3, PGEN-REPO-HYGIENE-0007): local outputs; each bundle's
+# README quotes the totals of the readings that were tracked.
+docs/tasks/artifacts/**/readings_*.txt
 
 # Logs
 *.log

@@ -83,3 +83,13 @@ it on another, so no lane could show this.
 ## On release `1.0.21` (probe `db66ebc471d4`, 2026-11-17)
 
 `readings_1_0_21_sv_2017.txt`, `readings_1_0_21_sv_2023.txt`: `MACRO-STRING-LINES-TOTAL: profile=sv_2017 texts=7 readings_that_keep_a_comment=0`; `MACRO-STRING-LINES-TOTAL: profile=sv_2023 texts=7 readings_that_keep_a_comment=0`.
+
+## The readings files are not in Git
+
+Since 2026-11-18 (`REPO-HYGIENE.3`: generated artifacts stay out of Git) the `readings_*.txt` files this page names are local
+outputs. The bundle's runner writes a reading again on the probe you give it. A reading on an older release needs that
+release's probe, which is not kept: for those, the totals and rows quoted in this page are the record.
+
+Recorded here before the files left Git, and quoted nowhere above: on preprocessing service `1.1.2`'s probe (`e036275d0fe2`),
+`readings_service_1_1_2_sv_2017.txt` read `MACRO-STRING-LINES-TOTAL: profile=sv_2017 texts=7 readings_that_keep_a_comment=6` and
+`readings_service_1_1_2_sv_2023.txt` read `MACRO-STRING-LINES-TOTAL: profile=sv_2023 texts=7 readings_that_keep_a_comment=4`.

@@ -56,3 +56,18 @@ the expanded text, which a usage expanded inside a comment does not move.
 ## On release `1.0.21` (probe `db66ebc471d4`, 2026-11-17)
 
 `readings_1_0_21_sv_2017.txt`, `readings_1_0_21_sv_2023.txt`: `USAGE-COMMENT-TOTAL: profile=sv_2017 texts=6 readings_with_no_expanded_text=0 readings_that_expand_a_usage_inside_a_comment=0`; `USAGE-COMMENT-TOTAL: profile=sv_2023 texts=6 readings_with_no_expanded_text=0 readings_that_expand_a_usage_inside_a_comment=0`.
+
+## The readings files are not in Git
+
+Since 2026-11-18 (`REPO-HYGIENE.3`: generated artifacts stay out of Git) the `readings_*.txt` files this page names are local
+outputs. The bundle's runner writes a reading again on the probe you give it. A reading on an older release needs that
+release's probe, which is not kept: for those, the totals and rows quoted in this page are the record.
+
+Recorded here before the files left Git, and quoted nowhere above: on preprocessing service `1.1.2`'s probe (`e036275d0fe2`),
+`readings_service_1_1_2_sv_2017.txt` read `USAGE-COMMENT-TOTAL: profile=sv_2017 texts=6 readings_with_no_expanded_text=2 readings_that_expand_a_usage_inside_a_comment=3`,
+and `readings_service_1_1_2_sv_2023.txt` the same counts under `sv_2023`.
+
+The last line of each reading whose line is quoted nowhere else in this page, as it stood when the file left Git:
+
+- `readings_1_0_20_sv_2023.txt`: `USAGE-COMMENT-TOTAL: profile=sv_2023 texts=6 readings_with_no_expanded_text=2 readings_that_expand_a_usage_inside_a_comment=3`
+- `readings_service_1_1_2_sv_2023.txt`: `USAGE-COMMENT-TOTAL: profile=sv_2023 texts=6 readings_with_no_expanded_text=2 readings_that_expand_a_usage_inside_a_comment=3`

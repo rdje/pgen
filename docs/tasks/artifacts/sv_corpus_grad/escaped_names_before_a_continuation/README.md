@@ -45,3 +45,14 @@ closes when that reader is retired. `sv_2023_tolerant` admits the list, as `sv_2
     reader refuses the define, which is that edition's reading, and the older reader passes it.
   - `m01`: both readers report the refusal at line 2, column 6. The byte stands at column 11.
 - On the probe of svpp `1.0.23` with service `1.1.5` (`58d098221195`, 2026-11-18), `readings_1_0_23_sv_2017.txt` and `readings_1_0_23_sv_2023.txt`: `BEFORE-A-CONTINUATION-TOTAL: profile=sv_2017 texts=7 readings=14 readings_as_the_standard_reads=14 readings_that_pass=12 readings_the_preprocessor_refuses=0 readings_the_parser_refuses=2`; `BEFORE-A-CONTINUATION-TOTAL: profile=sv_2023 texts=7 readings=14 readings_as_the_standard_reads=13 readings_that_pass=11 readings_the_preprocessor_refuses=1 readings_the_parser_refuses=2`. Every text is read as the standard reads it under `sv_2017`. The two readings the parser refuses are `m01`'s, reported at column 11. Under `sv_2023` the default reader refuses `f01` (§22.2), which is that edition's reading, and the older reader passes it: the one reading of fourteen that is not the standard's.
+
+## The readings files are not in Git
+
+Since 2026-11-18 (`REPO-HYGIENE.3`: generated artifacts stay out of Git) the `readings_*.txt` files this page names are local
+outputs. The bundle's runner writes a reading again on the probe you give it. A reading on an older release needs that
+release's probe, which is not kept: for those, the totals and rows quoted in this page are the record.
+
+The last line of each reading whose line is quoted nowhere else in this page, as it stood when the file left Git:
+
+- `readings_1_0_22_sv_2017.txt`: `BEFORE-A-CONTINUATION-TOTAL: profile=sv_2017 texts=7 readings=14 readings_as_the_standard_reads=4 readings_that_pass=8 readings_the_preprocessor_refuses=4 readings_the_parser_refuses=2`
+- `readings_1_0_22_sv_2023.txt`: `BEFORE-A-CONTINUATION-TOTAL: profile=sv_2023 texts=7 readings=14 readings_as_the_standard_reads=4 readings_that_pass=7 readings_the_preprocessor_refuses=5 readings_the_parser_refuses=2`

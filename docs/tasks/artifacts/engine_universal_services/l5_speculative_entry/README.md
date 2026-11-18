@@ -78,3 +78,12 @@ against it under `rust/target/parser_reuse_probe/`, and calls `parse_full()` twi
 fresh one, for an accepted text and a refused one. `readings_before.txt` holds what it printed with the generator
 as it was before the guard: the second parse of the accepted text reads `Backtrack at position 2`.
 `readings_after.txt` holds what it prints now: the second parse is refused by name.
+
+## The readings files are not in Git
+
+Since 2026-11-18 (`REPO-HYGIENE.3`: generated artifacts stay out of Git) `parser_reuse/readings_before.txt` and
+`parser_reuse/readings_after.txt` are local outputs. `parser_reuse/run.sh` writes the second again. The first cannot be written
+again without an `ast_pipeline` built before the whole-parse guard, which is not kept. Its lines, for the record: on `ab`, the
+second `parse_full()` on one parser returned `Err("Backtrack at position 2")` where a fresh parser returned `Ok((0, 2))`; on
+`a(b` the second returned `Err("Backtrack at position 1")`. After the guard the second parse is refused by name: "a second
+whole parse on one parser is refused, build a new parser to parse again".

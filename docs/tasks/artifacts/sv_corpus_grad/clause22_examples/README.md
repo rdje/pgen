@@ -88,3 +88,16 @@ that holds the block's lines in order.
 ## On release `1.0.21` (probe `db66ebc471d4`, 2026-11-17)
 
 `readings_1_0_21_*.txt`: `CLAUSE22-TOTAL: profile=sv_2023 examples=45 readings=90 ok=89 differs=1`; `CLAUSE22-TOTAL: profile=sv_2017 examples=40 readings=80 ok=80 differs=0`; `CLAUSE22-TOTAL: profile=verilog_2005 examples=14 readings=28 ok=28 differs=0`. The one example that differs under `sv_2023` is `ifdef_example_4_expressions` (`SVPP-EXPANSION.5`(y)).
+
+## The readings files are not in Git
+
+Since 2026-11-18 (`REPO-HYGIENE.3`: generated artifacts stay out of Git) the `readings_*.txt` files this page names are local
+outputs. The bundle's runner writes a reading again on the probe you give it. A reading on an older release needs that
+release's probe, which is not kept: for those, the totals and rows quoted in this page are the record.
+
+The last line of each reading whose line is quoted nowhere else in this page, as it stood when the file left Git:
+
+- `readings_1_0_20_sv_2017.txt`: `CLAUSE22-TOTAL: profile=sv_2017 examples=30 readings=60 ok=60 differs=0`
+- `readings_1_0_20_sv_2023.txt`: `CLAUSE22-TOTAL: profile=sv_2023 examples=44 readings=88 ok=81 differs=7`
+- `readings_1_0_20_verilog_2005.txt`: `CLAUSE22-TOTAL: profile=verilog_2005 examples=6 readings=12 ok=12 differs=0`
+- `readings_service_1_1_2_sv_2023.txt`: `CLAUSE22-TOTAL: profile=sv_2023 examples=45 readings=90 ok=83 differs=7`

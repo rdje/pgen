@@ -56,3 +56,14 @@ the defect. It was found by running the standard's own example.
 ## On release `1.0.21` (probe `db66ebc471d4`, 2026-11-17)
 
 `readings_1_0_21.txt`: every row reads as the standard says; the leaf's release block names them.
+
+## The readings files are not in Git
+
+Since 2026-11-18 (`REPO-HYGIENE.3`: generated artifacts stay out of Git) the `readings_*.txt` files this page names are local
+outputs. The bundle's runner writes a reading again on the probe you give it. A reading on an older release needs that
+release's probe, which is not kept: for those, the totals and rows quoted in this page are the record.
+
+Recorded here before the files left Git. `readings_1_0_20.txt` (release `1.0.20`'s probe `f6ac2abe97db`, `sv_2023`) is quoted
+nowhere above and has no totals line. Counted from it: the parser alone accepts 10 of the 12 texts; of the 24 rows of the
+pipeline, 16 end with exit code 0, 6 with exit code 3 (`preprocess_failed`) and 2 with exit code 1. The same counts from
+`readings_1_0_19.txt`: 10 of 12; 14, 8 and 2. From `readings_1_0_21.txt`: 12 of 12; 22, 0 and 2.

@@ -38,3 +38,18 @@ On release `1.0.20`: `` `undef é `` is refused by the tree reader
 `NON-ASCII-CENSUS: corpus files=16336 files_with_a_byte_above_0x7f=165`, and the three pipeline lanes of release `1.0.20`
 read `crash=0`: in none of the 165 does such a character stand where one of the two functions reads it byte by byte.
 Both functions date from 2026-10-06 (`PGEN-SVPP-EXPANSION-0043`, `-0044`).
+
+## The readings files are not in Git
+
+Since 2026-11-18 (`REPO-HYGIENE.3`: generated artifacts stay out of Git) the `readings_*.txt` files this page names are local
+outputs. The bundle's runner writes a reading again on the probe you give it. A reading on an older release needs that
+release's probe, which is not kept: for those, the totals and rows quoted in this page are the record.
+
+Recorded here before the files left Git, and quoted nowhere above: on release `1.0.21`'s probe (`db66ebc471d4`),
+`readings_1_0_21_sv_2017.txt` read `NON-ASCII-TOTAL: profile=sv_2017 texts=12 panics=0` and `readings_1_0_21_sv_2023.txt` read
+`NON-ASCII-TOTAL: profile=sv_2023 texts=12 panics=0`.
+
+The last line of each reading whose line is quoted nowhere else in this page, as it stood when the file left Git:
+
+- `readings_1_0_20_sv_2017.txt`: `NON-ASCII-TOTAL: profile=sv_2017 texts=12 panics=12`
+- `readings_1_0_20_sv_2023.txt`: `NON-ASCII-TOTAL: profile=sv_2023 texts=12 panics=12`
