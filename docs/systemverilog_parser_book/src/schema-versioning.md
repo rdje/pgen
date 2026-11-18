@@ -414,7 +414,7 @@ each under the memory guard, sequentially.
    `check_sv_corpus_denominator.sh`, `report_family_status.sh --check-all` (re-splice the derived
    blocks), `report_grammar_certification.sh --markdown` (re-splice the per-grammar certification table —
    `GRAMMAR-CERT-CURRENCY` refuses when its inputs lead the table by more than ten commits, which is how
-   1.0.209's commit found two ceremonies had skipped it), `systemverilog_parser_book_gate` (rebuilds the tracked HTML). ⛔ And the RULE-FIRE CENSUS: when the release moved the
+   1.0.209's commit found two ceremonies had skipped it), `systemverilog_parser_book_gate` (rebuilds the HTML, a local build output). ⛔ And the RULE-FIRE CENSUS: when the release moved the
    grammar's rule inventory (`ast_pipeline --dump-rule-profiles`'s `rule_count`, a rule added or deleted), tier 2 of the
    partition doctrine is re-derived on the final bytes — `make -C rust SHELL=/bin/bash sv_rule_fire_partition` (corpus census
    ~3 min + certificate pass ~5 min) — and every rule the certificate pass leaves `unwitnessed` is adjudicated with a measured

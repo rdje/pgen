@@ -46,7 +46,7 @@ make -C rust SHELL=/opt/homebrew/bin/bash systemverilog_preprocessor_parser_book
 cargo test --lib --features generated_parsers systemverilog_preprocessor_ast_shape_contract
 ```
 
-The book gate checks that this book's Grammar Reference is the grammar's, builds the book and checks the tracked HTML.
+The book gate checks that this book's Grammar Reference is the grammar's, builds the book and checks the built HTML.
 The test compares the shapes the running parser builds with the tracked manifest
 (`rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json`). The release gates are listed in the
 integration contract, section *Validation / Release Gates*.

@@ -6,12 +6,13 @@ PGEN applies one quality doctrine across all EBNF-based parser families. The liv
 
 Alongside this platform mastery book, **every PGEN parser has its own live mdBook** — the canonical
 AST-integration reference for that parser (envelope shape, worked examples, build recipe, and — for the
-shipped families — a per-release changelog). Both the `src/*.md` source and the rendered `*-html/` are
-tracked in git, so each book is browsable directly on GitHub without an mdbook install. The `json` book is
+shipped families — a per-release changelog). The `src/*.md` source is tracked in git and is browsable on GitHub from each book's `SUMMARY.md`. The rendered
+`*-html/` is a build output and is not in Git, where generated artifacts never go (2026-11-18): `mdbook build docs/<book>`,
+or the book's gate, writes it locally. The `json` book is
 explicit that json is a *simplified built-in* grammar, not a conforming JSON parser. Start at each book's
 **Welcome** page:
 
-| Parser family | Per-parser book (source) | Rendered HTML | Repo-standard gate |
+| Parser family | Per-parser book (source) | Rendered HTML (local, after a build) | Repo-standard gate |
 | --- | --- | --- | --- |
 | regex | [PGEN Regex Parser — Integration Reference](../../regex_parser_book/src/welcome.md) | [`docs/regex_parser_book-html/`](../../regex_parser_book-html/welcome.html) | `make -C rust SHELL=/bin/bash regex_parser_book_gate` |
 | systemverilog | [PGEN SystemVerilog Parser — Integration Reference](../../systemverilog_parser_book/src/welcome.md) | [`docs/systemverilog_parser_book-html/`](../../systemverilog_parser_book-html/welcome.html) | `make -C rust SHELL=/bin/bash systemverilog_parser_book_gate` |

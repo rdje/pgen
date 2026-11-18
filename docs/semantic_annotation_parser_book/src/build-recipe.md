@@ -55,7 +55,7 @@ make -C rust SHELL=/bin/bash semantic_full_contract_gate
 
 ## Book gate
 
-This book is gated like every other per-parser book — it must build cleanly and ship its tracked HTML:
+This book is gated like every other per-parser book — it must build cleanly and build its HTML:
 
 ```bash
 make -C rust SHELL=/bin/bash semantic_annotation_parser_book_gate
@@ -63,5 +63,4 @@ make -C rust SHELL=/bin/bash semantic_annotation_parser_book_gate
 
 The gate requires `mdbook` on `PATH`, checks the chapter set is present, runs
 `mdbook build docs/semantic_annotation_parser_book`, and verifies the rendered HTML landing pages exist
-under `docs/semantic_annotation_parser_book-html/` (the rendered HTML is tracked in git so the book is
-browsable directly on GitHub).
+under `docs/semantic_annotation_parser_book-html/` (a build output: it is not in Git, where generated artifacts never go; the Markdown source is browsable on GitHub from `src/SUMMARY.md`).

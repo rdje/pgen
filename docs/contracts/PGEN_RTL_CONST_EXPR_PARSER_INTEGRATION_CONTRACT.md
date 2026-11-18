@@ -19,7 +19,7 @@ This is the document downstream projects (primarily RTLSyn, for deterministic pa
 - Current grammar family label:
   - `rtl_const_expr`
 - Per-family mdBook:
-  - `docs/rtl_const_expr_parser_book/` (tracked HTML at `docs/rtl_const_expr_parser_book-html/`)
+  - `docs/rtl_const_expr_parser_book/` (HTML built locally at `docs/rtl_const_expr_parser_book-html/`, a build output that is not in Git)
 - Per-family gate:
   - `make -C rust SHELL=/opt/homebrew/bin/bash rtl_const_expr_parser_book_gate`
 - Per-family ast-shape-contract manifest:
@@ -501,7 +501,7 @@ section.
 | Surface | Path | Authoritative for |
 |---|---|---|
 | **This contract** | `docs/contracts/PGEN_RTL_CONST_EXPR_PARSER_INTEGRATION_CONTRACT.md` | The downstream integration surface: AST-dump envelope, `rtl_const_expr` root, the conditional → ten-level `binop_chain` → unary → primary expression hierarchy, and the `literal` / `identifier` leaf shapes. See [AST Envelope and Expression Hierarchy](#ast-envelope-and-expression-hierarchy) and [Literal and Identifier Leaf Shapes](#literal-and-identifier-leaf-shapes). |
-| **Per-parser mdBook** | `docs/rtl_const_expr_parser_book/` (source `src/*.md`; tracked HTML at `docs/rtl_const_expr_parser_book-html/`) | The per-rule reference and teaching surface: build recipe, public API, AST-envelope walkthrough, every rule shape, per-feature worked examples, schema-versioning timeline, glossary, changelog index. Curated, not machine-checked. Listed in `README.md` § "Per-Parser Integration Reference Books". |
+| **Per-parser mdBook** | `docs/rtl_const_expr_parser_book/` (source `src/*.md`; HTML built locally at `docs/rtl_const_expr_parser_book-html/`, a build output that is not in Git) | The per-rule reference and teaching surface: build recipe, public API, AST-envelope walkthrough, every rule shape, per-feature worked examples, schema-versioning timeline, glossary, changelog index. Curated, not machine-checked. Listed in `README.md` § "Per-Parser Integration Reference Books". |
 | **Shape-contract manifest** | `rust/test_data/ast_shape_contract/rtl_const_expr_v1.json` | The machine-checkable shape lock embedded in the regression test. Content-identical to the live inventory on the `(rule, branch_index, annotation_type, normalized_text)` tuples (the embedded copy omits only the diagnostic `raw_text` field). Drift fails the AST-shape-contract test. |
 | **Declared-annotation inventory** | `generated/rtl_const_expr_return_annotations.json` | The live machine-checkable enumeration of every typed-shape annotation the rtl_const_expr grammar emits (`version: 1`, `grammar: "rtl_const_expr"`, `annotation_count: 26`, **18 distinct rules**; 19 `return_object` + 7 `return_scalar`). The generator-side source of truth for the typed surface. |
 | **Embedding-API contract** | `rust/docs/EMBEDDING_API_CONTRACT.md` | The canonical host-API truth: the `AstDumpPayload` struct (`dump_json` / `truncated` / `full_bytes` / `emitted_bytes`), the entry-point signatures, the truncation diagnostic envelope, and the stable diagnostics. The struct shape this contract documents is transcribed from there. |
@@ -544,7 +544,7 @@ file before `cargo build --release --features generated_parsers` (see
 downstream Cargo build").
 
 **2. Per-family book gate.** Builds the rtl_const_expr parser book and
-verifies the tracked HTML landing pages (Makefile target
+verifies the built HTML landing pages (Makefile target
 `rtl_const_expr_parser_book_gate`, `rust/Makefile` line 745):
 
 ```bash

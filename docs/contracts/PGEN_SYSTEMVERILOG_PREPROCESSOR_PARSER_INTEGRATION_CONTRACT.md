@@ -15,7 +15,7 @@ Define the current downstream integration contract for PGEN's `systemverilog_pre
 - Current grammar family label:
   - `systemverilog_preprocessor`
 - Per-family mdBook:
-  - `docs/systemverilog_preprocessor_parser_book/` (tracked HTML at `docs/systemverilog_preprocessor_parser_book-html/`)
+  - `docs/systemverilog_preprocessor_parser_book/` (HTML built locally at `docs/systemverilog_preprocessor_parser_book-html/`, a build output that is not in Git)
 - Per-family gate:
   - `make -C rust SHELL=/opt/homebrew/bin/bash systemverilog_preprocessor_parser_book_gate`
 - Per-family ast-shape-contract manifest:
@@ -1496,7 +1496,7 @@ order stated at the end of this section.
 | Surface | Path | Authoritative for |
 |---|---|---|
 | **This contract** | `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md` | The downstream integration surface: AST-dump envelope, `systemverilog_preprocessor_file` root, the `pp_item` dispatch, the conditional-compilation tree, and the macro-body / macro-default fragment streams. See [AST Envelope and pp_item Dispatch](#ast-envelope-and-pp_item-dispatch) and [Conditional Compilation and Macro Body Fragments](#conditional-compilation-and-macro-body-fragments). |
-| **Per-parser mdBook** | `docs/systemverilog_preprocessor_parser_book/` (source `src/*.md`; tracked HTML at `docs/systemverilog_preprocessor_parser_book-html/`) | The per-rule reference and teaching surface: build recipe, public API, AST-envelope walkthrough, every rule's shape, worked examples, the schema timeline, glossary, changelog index. The grammar rules, the Rust and the signatures it shows are copied from the grammar, from a test module the family's tests run and from the API's source (`SVPP-CONTRACT-REFERENCE`), and its example trees are replayed on the release probe (`PARSER-BOOK-LOCKSTEP`). Its prose is curated. |
+| **Per-parser mdBook** | `docs/systemverilog_preprocessor_parser_book/` (source `src/*.md`; HTML built locally at `docs/systemverilog_preprocessor_parser_book-html/`, a build output that is not in Git) | The per-rule reference and teaching surface: build recipe, public API, AST-envelope walkthrough, every rule's shape, worked examples, the schema timeline, glossary, changelog index. The grammar rules, the Rust and the signatures it shows are copied from the grammar, from a test module the family's tests run and from the API's source (`SVPP-CONTRACT-REFERENCE`), and its example trees are replayed on the release probe (`PARSER-BOOK-LOCKSTEP`). Its prose is curated. |
 | **Shape-contract manifest** | `rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json` | The machine-checkable shape lock embedded in the regression test. Content-identical to the live inventory on the `(rule, branch_index, annotation_type, normalized_text)` tuples (the embedded copy omits only the diagnostic `raw_text` field). Drift fails the AST-shape-contract test. |
 | **Declared-annotation inventory** | `generated/systemverilog_preprocessor_return_annotations.json` | The enumeration of every typed-shape annotation the grammar emits, written by the pipeline when the parser is generated. `generated/` is not tracked; the tracked copy is the manifest's `declared_annotation_inventory`, and its counts are this document's Contract Identity block and *Verified surface totals*, both held to it. |
 | **Embedding-API contract** | `rust/docs/EMBEDDING_API_CONTRACT.md` | The canonical host-API truth: the `AstDumpPayload` struct (`dump_json` / `truncated` / `full_bytes` / `emitted_bytes`), the entry-point signatures, the truncation diagnostic envelope, and the stable diagnostics. The struct shape this contract documents is transcribed from there. |
@@ -1532,7 +1532,7 @@ make -C rust SHELL=/opt/homebrew/bin/bash systemverilog_preprocessor_parser_book
 ```
 
 It runs `rust/scripts/systemverilog_preprocessor_parser_book_gate.sh`: the book's Grammar Reference is the grammar's, the
-book builds, the tracked HTML is present.
+book builds, the built HTML is present.
 
 **3. The AST-shape-contract lock.**
 

@@ -75,20 +75,20 @@ else
   exit 1
 fi
 
-# The rendered HTML at docs/ebnf_parser_book-html/ is TRACKED in git so the
-# book is browsable directly on GitHub. Verify the canonical landing pages are present after build.
+# The rendered HTML at docs/ebnf_parser_book-html/ is a build output and is not in Git (generated artifacts stay out
+# of Git, REPO-HYGIENE.3). Verify the canonical landing pages are present after the build above.
 HTML_ROOT="${ROOT_DIR}/docs/ebnf_parser_book-html"
-echo "==> tracked_html_check" | tee -a "${SUMMARY_TXT}"
+echo "==> html_output_check" | tee -a "${SUMMARY_TXT}"
 for landing in \
   "${HTML_ROOT}/index.html" \
   "${HTML_ROOT}/welcome.html" \
   "${HTML_ROOT}/return-policy.html"; do
   if [[ ! -f "${landing}" ]]; then
-    echo "fail: tracked_html_check (missing ${landing})" | tee -a "${SUMMARY_TXT}" >&2
+    echo "fail: html_output_check (missing ${landing})" | tee -a "${SUMMARY_TXT}" >&2
     exit 1
   fi
 done
-echo "pass: tracked_html_check (HTML output present at ${HTML_ROOT})" | tee -a "${SUMMARY_TXT}"
+echo "pass: html_output_check (HTML output present at ${HTML_ROOT})" | tee -a "${SUMMARY_TXT}"
 
 echo >>"${SUMMARY_TXT}"
 echo "✅ ebnf parser book gate passed." | tee -a "${SUMMARY_TXT}"

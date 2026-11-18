@@ -19,7 +19,7 @@ This is the document downstream projects (primarily RTLSyn) embedding the PGEN r
 - Current grammar family label:
   - `rtl_frontend`
 - Per-family mdBook:
-  - `docs/rtl_frontend_parser_book/` (tracked HTML at `docs/rtl_frontend_parser_book-html/`)
+  - `docs/rtl_frontend_parser_book/` (HTML built locally at `docs/rtl_frontend_parser_book-html/`, a build output that is not in Git)
 - Per-family gate:
   - `make -C rust SHELL=/opt/homebrew/bin/bash rtl_frontend_parser_book_gate`
 - Per-family ast-shape-contract manifest:
@@ -982,7 +982,7 @@ the precedence order stated at the end of this section.
 | Surface | Path | Authoritative for |
 |---|---|---|
 | **This contract** | `docs/contracts/PGEN_RTL_FRONTEND_PARSER_INTEGRATION_CONTRACT.md` | The downstream integration surface: AST-dump envelope, `rtl_frontend_file` root, the `design_item` / `module_item` / `generate_item` dispatch, and the per-family rule shapes (declarations, parameters, ports, statements, the ten-level `binop_chain` expression hierarchy, data types, literals). See [AST Envelope and Dispatch](#ast-envelope-and-dispatch) and [Declarations, Types, Ports, Statements, and Expressions](#declarations-types-ports-statements-and-expressions). |
-| **Per-parser mdBook** | `docs/rtl_frontend_parser_book/` (source `src/*.md`; tracked HTML at `docs/rtl_frontend_parser_book-html/`) | The per-rule reference and teaching surface: build recipe, public API, AST-envelope walkthrough, every rule shape, per-feature worked examples, schema-versioning timeline, glossary, changelog index. Curated, not machine-checked. Listed in `README.md` § "Per-Parser Integration Reference Books". |
+| **Per-parser mdBook** | `docs/rtl_frontend_parser_book/` (source `src/*.md`; HTML built locally at `docs/rtl_frontend_parser_book-html/`, a build output that is not in Git) | The per-rule reference and teaching surface: build recipe, public API, AST-envelope walkthrough, every rule shape, per-feature worked examples, schema-versioning timeline, glossary, changelog index. Curated, not machine-checked. Listed in `README.md` § "Per-Parser Integration Reference Books". |
 | **Shape-contract manifest** | `rust/test_data/ast_shape_contract/rtl_frontend_v1.json` | The machine-checkable shape lock embedded in the regression test. Content-identical to the live inventory on the `(rule, branch_index, annotation_type, normalized_text)` tuples (the embedded copy omits only the diagnostic `raw_text` field). Drift fails the AST-shape-contract test. |
 | **Declared-annotation inventory** | `generated/rtl_frontend_return_annotations.json` | The live machine-checkable enumeration of every typed-shape annotation the rtl_frontend grammar emits (`version: 1`, `grammar: "rtl_frontend"`, `annotation_count: 156`, **74 distinct rules**). The generator-side source of truth for the typed surface. |
 | **Embedding-API contract** | `rust/docs/EMBEDDING_API_CONTRACT.md` | The canonical host-API truth: the `AstDumpPayload` struct (`dump_json` / `truncated` / `full_bytes` / `emitted_bytes`), the entry-point signatures, the truncation diagnostic envelope, and the stable diagnostics. The struct shape this contract documents is transcribed from there. |
@@ -1024,7 +1024,7 @@ before `cargo build --release --features generated_parsers` (see
 downstream Cargo build").
 
 **2. Per-family book gate.** Builds the rtl_frontend parser book and
-verifies the tracked HTML landing pages (Makefile target
+verifies the built HTML landing pages (Makefile target
 `rtl_frontend_parser_book_gate`, `rust/Makefile` line 738):
 
 ```bash

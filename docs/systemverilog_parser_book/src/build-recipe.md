@@ -46,7 +46,7 @@ make -C rust SHELL=/opt/homebrew/bin/bash systemverilog_parser_book_gate
 ```
 
 The book gate checks that this book's Grammar Reference is the grammar's, builds the book, checks the rule names of the
-Json Carrier page against the grammar, and checks the tracked HTML. The release gates are listed in
+Json Carrier page against the grammar, and checks the built HTML. The release gates are listed in
 `docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md`.
 
 > Until 2026-11-11 this page said the parser was "not in the default build" and was written by `sv_stimuli_quality_gate`

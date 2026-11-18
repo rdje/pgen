@@ -63,7 +63,7 @@ This is the document downstream projects embedding the PGEN VHDL parser should r
 - Current grammar family label:
   - `vhdl`
 - Per-family mdBook:
-  - `docs/vhdl_parser_book/` (tracked HTML at `docs/vhdl_parser_book-html/`)
+  - `docs/vhdl_parser_book/` (HTML built locally at `docs/vhdl_parser_book-html/`, a build output that is not in Git)
 - Per-family gate:
   - `make -C rust SHELL=/opt/homebrew/bin/bash vhdl_parser_book_gate`
 
@@ -990,7 +990,7 @@ the precedence order stated at the end of this section.
 | Surface | Path | Authoritative for |
 |---|---|---|
 | **This contract** | `docs/contracts/PGEN_VHDL_PARSER_INTEGRATION_CONTRACT.md` | The downstream integration surface: AST-dump envelope, `vhdl_file` root, the 10-branch `design_unit` dispatch, and the per-family rule shapes (declarations, types, statements, the 5-level `binop_chain` expression hierarchy, literals). See [AST Envelope and `design_unit` Dispatch](#ast-envelope-and-design_unit-dispatch) and [Declarations, Types, Statements, and Expressions](#declarations-types-statements-and-expressions). |
-| **Per-parser mdBook** | `docs/vhdl_parser_book/` (source `src/*.md`; tracked HTML at `docs/vhdl_parser_book-html/`) | The per-rule reference and teaching surface: build recipe, public API, AST-envelope walkthrough, every rule shape, per-feature worked examples (including the binary-addition worked example with the `VHDL-0001` schema-`1`→`2` fix transition), schema-versioning timeline, glossary, changelog index. Curated, not machine-checked. |
+| **Per-parser mdBook** | `docs/vhdl_parser_book/` (source `src/*.md`; HTML built locally at `docs/vhdl_parser_book-html/`, a build output that is not in Git) | The per-rule reference and teaching surface: build recipe, public API, AST-envelope walkthrough, every rule shape, per-feature worked examples (including the binary-addition worked example with the `VHDL-0001` schema-`1`→`2` fix transition), schema-versioning timeline, glossary, changelog index. Curated, not machine-checked. |
 | **Shape-contract manifest** | `rust/test_data/ast_shape_contract/vhdl_v1.json` | The machine-checkable shape lock embedded in the regression test. Content-identical to the live inventory on the `(rule, branch_index, annotation_type, normalized_text)` tuples (the embedded copy omits only the diagnostic `raw_text` field). Drift fails the AST-shape-contract test. |
 | **Declared-annotation inventory** | `generated/vhdl_return_annotations.json` | The live machine-checkable enumeration of every typed-shape annotation the VHDL grammar emits (inventory-file `version: 1` — the inventory format version, not the AST-dump schema; `grammar: "vhdl"`, `annotation_count: 256`, **112 distinct rules**). The generator-side source of truth for the typed surface. |
 | **Embedding-API contract** | `rust/docs/EMBEDDING_API_CONTRACT.md` | The canonical host-API truth: the `AstDumpPayload` struct (`dump_json` / `truncated` / `full_bytes` / `emitted_bytes`), the entry-point signatures, the truncation diagnostic envelope, and the stable diagnostics. The struct shape this contract documents is transcribed from there. |
@@ -1031,7 +1031,7 @@ To wire the regenerated parser into a cargo build, point
 Cargo build").
 
 **2. Per-family book gate.** Builds the VHDL parser book and verifies the
-tracked HTML landing pages (Makefile target `vhdl_parser_book_gate`,
+built HTML landing pages (Makefile target `vhdl_parser_book_gate`,
 `rust/Makefile` line 733):
 
 ```bash

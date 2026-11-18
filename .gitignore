@@ -277,10 +277,11 @@ Thumbs.db
 
 # mdBook generated output
 docs/book-html/
-# Note: docs/regex_parser_book-html/ is intentionally TRACKED in git so the
-# rendered regex parser integration book is browsable directly on GitHub
-# without requiring consumers (RGX) to install mdbook. Keep it in sync with
-# docs/regex_parser_book/src/ via `make regex_parser_book_gate`.
+# The per-parser books' renders are build outputs too (generated artifacts stay out of Git, director 2026-11-18;
+# REPO-HYGIENE.3, PGEN-REPO-HYGIENE-0006). Until then they were tracked so that a book was browsable on GitHub: the
+# Markdown source under docs/<book>/src/ is what GitHub shows now; `mdbook build docs/<book>` or the book's gate
+# writes the HTML locally.
+docs/*_parser_book-html/
 
 # Logs
 *.log

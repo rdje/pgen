@@ -62,7 +62,8 @@ metadata:
 
 Every sentence that tells an agent to commit an output a command can write again. Known when this record was written:
 
-- the mdBook renders under `docs/*-html/`, committed with each chapter edit (523 tracked files in 10 books);
+- the mdBook renders under `docs/*-html/`, committed with each chapter edit (523 tracked files in 10 books; out of Git since
+  `PGEN-REPO-HYGIENE-0006`: a book is read on GitHub from its Markdown source, or built with `mdbook build docs/<book>`);
 - the pages and tables a release chain re-derives and commits with the release: the lanes' characterization pages and
   tables under `stimuli/sv/characterization/` (21 tracked files), the census pages under `docs/tasks/artifacts/`;
 - the readings files of the evidence bundles (`readings_*.txt`, 59 tracked), caches (`store_gate_cache.tsv`), and records a

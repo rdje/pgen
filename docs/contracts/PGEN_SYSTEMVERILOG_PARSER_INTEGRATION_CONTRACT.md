@@ -8464,7 +8464,7 @@ systemverilog_parseable_file := trivia parseable_source_item* trivia
   - `make -C rust SHELL=/opt/homebrew/bin/bash sv_stimuli_quality_gate`
   - `make -C rust SHELL=/opt/homebrew/bin/bash sv_syntax_closure_gate`
 - Documentation:
-  - `make systemverilog_parser_book_gate` — builds the mdBook + verifies tracked HTML output.
+  - `make systemverilog_parser_book_gate` — builds the mdBook + verifies the built HTML output.
 
 ## Scope / Non-Goals
 - The stable contract is the host-oriented embedding surface in `pgen::embedding_api`, not internal generated parser types.

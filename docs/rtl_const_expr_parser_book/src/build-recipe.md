@@ -20,13 +20,13 @@ This reads `grammars/rtl_const_expr.ebnf` and writes the parser to `generated/rt
 
 ## Verifying the book gate
 
-PGEN ships a book gate for the rtl_const_expr parser book + tracked HTML:
+PGEN ships a book gate for the rtl_const_expr parser book and its HTML build:
 
 ```bash
 make -C rust SHELL=/opt/homebrew/bin/bash rtl_const_expr_parser_book_gate
 ```
 
-This runs `mdbook build` over `docs/rtl_const_expr_parser_book/` and verifies the tracked HTML landing pages are present at `docs/rtl_const_expr_parser_book-html/`.
+This runs `mdbook build` over `docs/rtl_const_expr_parser_book/` and verifies the built HTML landing pages are present at `docs/rtl_const_expr_parser_book-html/`.
 
 ## Wiring into a downstream Cargo build
 

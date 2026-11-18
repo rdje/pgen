@@ -64,14 +64,14 @@ else
 fi
 
 HTML_ROOT="${ROOT_DIR}/docs/systemverilog_preprocessor_parser_book-html"
-echo "==> tracked_html_check" | tee -a "${SUMMARY_TXT}"
+echo "==> html_output_check" | tee -a "${SUMMARY_TXT}"
 for landing in "${HTML_ROOT}/index.html" "${HTML_ROOT}/welcome.html" "${HTML_ROOT}/ast-envelope.html"; do
   if [[ ! -f "${landing}" ]]; then
-    echo "fail: tracked_html_check (missing ${landing})" | tee -a "${SUMMARY_TXT}" >&2
+    echo "fail: html_output_check (missing ${landing})" | tee -a "${SUMMARY_TXT}" >&2
     exit 1
   fi
 done
-echo "pass: tracked_html_check (HTML output present at ${HTML_ROOT})" | tee -a "${SUMMARY_TXT}"
+echo "pass: html_output_check (HTML output present at ${HTML_ROOT})" | tee -a "${SUMMARY_TXT}"
 
 # SV-CORPUS-GRAD.13c.2v.57: a code span that cannot hold its content (a backtick inside a span of one backtick, the paste
 # token inside a span of two) leaves a delimiter without a partner, and the page prints it. The rendered page is the oracle.

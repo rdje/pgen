@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-18 - PGEN-REPO-HYGIENE-0006 (leaf REPO-HYGIENE.3: the HTML renders of the ten per-parser books leave Git, 523 files; ignore rule, gate labels and documents; no parser byte)
+
+- **What it is**: each parser has a book, written in Markdown and built into HTML pages. The built pages were kept in Git beside the source so that a book could be read on GitHub without installing the build tool. Built pages are generated files, and generated files stay out of Git.
+- **What changed**: the 523 built files of the ten books are no longer tracked. They are still on disk, ignored. Nothing else about the books changed: every book's gate already built the book before checking it.
+- **What a reader of the repository sees after a push**: the Markdown source of every page, from each book's table of contents, and no built pages. To read a built book: `mdbook build docs/<book>`. Five integration contracts, eight build-recipe pages, the main book and the roadmap now say this instead of "tracked HTML".
+- **For the director**: whether the built books should be published somewhere readable without the build tool (a site built by CI, or a file attached to a release). I added none.
+- **Where the repository stands**: 87 generated files are still tracked (59 readings, 18 census pages, 5 characterization pages, and others), down from 610.
+- **Status**: no release. Every parser family's label unchanged.
+
 ## 2026-11-18 - PGEN-REPO-HYGIENE-0005 (leaf REPO-HYGIENE.3, its first item: a check refuses a commit that holds a generated file, and the Knowledge Map leaves Git; hook, two check scripts and documents; no parser byte)
 
 - **What it is**: the first working piece of the rule that generated files stay out of Git. Until now the rule was kept by hand.
