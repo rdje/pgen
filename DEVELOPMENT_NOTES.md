@@ -1,5 +1,15 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-18 — preprocessing service `1.1.7` (`PGEN-SV-CORPUS-GRAD-0523`): the first sentence that fits is not the clause
+
+- **I called a text decided on the first sentence that fit it.** For a macro inside a string literal inside a macro string I quoted "Macro substitution ... shall not occur within string literals" and published, in two commits, that the standard keeps the macro unexpanded. The same clause says "Such usages shall be substituted after the outer macro is substituted", and in the replaced text the usage stands outside any string literal. I found it when I began the code and asked what the second pass over replaced text is for. Every sentence of a clause that speaks of a text's tokens is read against the text before the text is called decided.
+- **Two tools on two sides were the signal, and I read it backwards.** Verilator and Icarus each followed "the sentence" on one of two texts. I wrote that down as "neither tool follows the clause". For one of the two texts it was the clause that had two readings.
+- **The design shrank when the reading was right.** The first plan carried a mark through the expansion and a protection through every later pass, for a result no downstream parser could accept. With the second sentence read, the fix is a mark where the define is read and one branch where the formals are replaced.
+- **A test had pinned the defect as a feature.** `expands_function_macro_with_token_paste_and_stringize` wrote its macro as `` `define STR(x) `"x `` and expected `"hello"`. The branch it exercised called itself a legacy form. A test's expectation is a claim about the standard like any other.
+- **The old service wrote a token into its output and did not refuse.** The text-by-text comparison showed defines whose open `` `" `` came out in the expanded text. No class of the differential held them: both readers agreed, and the output was not parsed. An output that still holds a preprocessor token is checkable without a parser.
+- **I split the release when I saw what the grammar change reverses.** The parser's own acceptance of an open string literal (`SVPP-0063`) is written into the grammar's comments and into three tests as intended. Reversing a reading is its own release, with the whole bank read first; the service's two fixes did not have to wait for it.
+- **Owed items had moved twice.** The differential's two widenings went from one leaf's list to the next and were about to go to a third. They have a leaf of their own now. A list that moves with every release is owned by nobody.
+
 ## 2026-11-18 — svpp `1.0.24` (`PGEN-SV-CORPUS-GRAD-0521`): class counts hid a hundred texts, two tools changed sides inside one sentence, and I announced a decision before I had read the clause
 
 - **A class count hides a text that both readers stop accepting.** The differential counts texts on which the two readers differ. A text that both accepted and both now refuse is in no class, before or after. I printed every text's reading on both builds and compared the sets: 601 texts of one population had a reading that moved, 12 of them in a class. Compare the texts, then the counts.

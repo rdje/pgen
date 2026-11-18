@@ -30,11 +30,15 @@ today and may PLAN against a CONTRACTED one; it must not assume a contracted sur
 - Contract (this document) version:
   - `1.1` (2026-11-11, `SVPP-EXPANSION.9.3`(d) part 3): the reader nobody names is the expander over the svpp AST. `1.0` (2026-10-20, `SVPP-EXPANSION.9.2`). The output schema stays `1`: the five outputs keep their shape; schema `2`, the expansion chain in the source map, is still `.9.3`'s.
 - Stability axes (the two lines below are the ones the currency gate reads; each is a constant in the code):
-  - Service release version: `1.1.6` — `PREPROCESSING_SERVICE_VERSION` in
+  - Service release version: `1.1.7` — `PREPROCESSING_SERVICE_VERSION` in
     `rust/src/families/systemverilog/preprocessing_service.rs`, declared to the engine as the stage's `service_version`
     (`pgen::preprocessing_stage::PreprocessingStage`) and written into the probe's `--emit-source-map` carrier. The
     runtime module's own line, independent of svpp's parser release and of the SystemVerilog parser's: any
     change a consumer could observe in the five outputs for an unchanged input and context moves it.
+    `1.1.7` (2026-11-18, `SV-CORPUS-GRAD.13c.2v.64`; ledger `SVPP-0060`, `SVPP-0061`): a string literal inside a macro
+    string is a string literal, so a formal named in it is replaced as `plain_string_substitution` reads a plain string
+    literal, not at all by default; and a define whose text leaves a macro string open is refused where it is read (the
+    entries *CLOSED by service `1.1.7`* below).
     `1.1.6` (2026-11-18, `SV-CORPUS-GRAD.13c.2v.56`, `.13c.2v.62`; ledger `SVPP-0052`, `SVPP-0058`): a macro string
     closes on its logical line, and what each `` `" `` is travels with the text from the define to the expansion;
     under 1364-2005 and 1800-2017 the default reader refuses a define whose line ends inside a block comment, as
@@ -420,8 +424,10 @@ restate them with a different meaning, and a disagreement between the two is a d
 - **A macro string closes on its logical line** (`SV-CORPUS-GRAD.13c.2v.56`, ledger `SVPP-0052`, *CLOSED by service
   `1.1.6`*; found 2026-11-17 by the differential over a population with line ends). The logical line of a macro's text
   is the physical lines a backslash joined. A line end that a block comment or a triple-quoted string carried
-  (1800-2023 §22.5.1) is no part of it, and a `` `" `` that nothing closes on its logical line stands alone: the
-  expansion refuses it (`E_SVPP_UNRESOLVED_BACKTICK`). The grammar reads a macro string so. Through `1.1.5` the service
+  (1800-2023 §22.5.1) is no part of it, and a `` `" `` that nothing closes on its logical line stands alone. Since
+  service `1.1.7` the define that holds it is refused where it is read (`E_SVPP_DEFINE_MALFORMED`; the entry on
+  `SVPP-0061` below); through `1.1.6` the expansion refused it where it reached source text
+  (`E_SVPP_UNRESOLVED_BACKTICK`). The grammar reads a macro string so. Through `1.1.5` the service
   joined a define's lines into one text, every line end a `\n`, and then looked for macro strings: in the joined text,
   again in what was left once a block comment was dropped, and again in every expansion, after the formals were
   replaced. What it found depended on what an earlier step had done to the text.
@@ -464,40 +470,51 @@ restate them with a different meaning, and a disagreement between the two is a d
   `docs/tasks/artifacts/sv_corpus_grad/define_left_inside_a_block_comment/`. One corpus define has the shape, in a
   file both readers refuse at an earlier line. Held by
   `a_define_whose_line_ends_inside_a_block_comment_is_refused_under_the_older_editions`.
-- **Inside a string literal that stands inside a macro string, a formal is replaced and a macro is expanded** (found
-  2026-11-18 by the population release `1.0.24` gave the differential; `SV-CORPUS-GRAD.13c.2v.64`, ledger `SVPP-0060`,
-  open; every 1800 profile, both readers). §22.5.1: "the use of \" always starts a string literal", and "Macro
-  substitution and argument substitution shall not occur within string literals". Two halves of one sentence:
-  - *A formal.* `` `define F(p) `"a "p" b`" ``: the service expands `` `F(1) `` to `"a "1" b"`; by the sentence the
-    inner `p` stays. Verilator 5.054 keeps it, Icarus 13.0 replaces it.
-  - *A macro.* `` `define G 5 `` and `` `define S `"a "`G" b`" ``: the service expands `` `S `` to `"a "5" b"`; by the
-    sentence the inner `` `G `` stays. Icarus 13.0 keeps it, Verilator 5.054 expands it.
-  - The service's own policy for a plain string literal (`plain_string_substitution`, default `standard`) replaces no
-    formal in one, and its rescan enters no string literal; the literal inside a macro string is read by neither.
-  - Counted by text: no corpus define names a formal in such a literal (1,247 defines with a macro-string token,
-    16,336 files). 80 and 79 texts of the differential's `continued` population, one shape, pinned. Not a documented
-    limit: the leaf reads the inner literal as any string literal of a macro's text.
-- **A macro text that leaves a macro string open is accepted, and the service closes the string itself, where a formal
-  follows the opening token** (found 2026-11-18 by reading `substitute_function_macro_body` against the standard;
-  `SV-CORPUS-GRAD.13c.2v.64`, ledger `SVPP-0061`, open; every 1800 profile, both readers). §22.5.1: "The text specified
-  for macro text shall not be split across the following lexical tokens: ... String literals", with the standard's
-  example of a string that a macro's text opens and the source closes: "illegal syntax because it is split across a
-  string". For `` `define F(p) `"p `` the service accepts the define and expands `` `F(q) `` to `"q"`. The macro's text
-  holds one `` `" ``; the second quotation mark is the service's. With one more word after the formal (`` `"p x ``) it
-  writes `"q" x`. The branch's comment calls it the legacy single-identifier form, kept for compatibility. Verilator
-  5.054 refuses the usage ("Unterminated string"); Icarus 13.0 writes the one quotation mark (`"q`). Two corpus defines
-  have the form by text (sv2v `test/core/no_default_param.sv:1`, `test/lex/macro.sv:100`), both refused at the define
-  for another quotation mark they leave open. Not a documented limit: the branch goes, and a define whose text leaves
-  a macro string open is refused at the define with that sentence, as one whose text leaves a `"` open is today.
+- **A formal named in a string literal that stands inside a macro string is not replaced** (`SV-CORPUS-GRAD.13c.2v.64`,
+  ledger `SVPP-0060`, *CLOSED by service `1.1.7`*; found 2026-11-18 by the population release `1.0.24` gave the
+  differential; every 1800 profile, both readers). §22.5.1: "the use of \" always starts a string literal", and "Macro
+  substitution and argument substitution shall not occur within string literals". For `` `define F(p) `"a "p" b`" `` the
+  service expands `` `F(1) `` to `"a "p" b"`; through `1.1.6` it wrote `"a "1" b"`. The inner literal is read by the
+  service's policy for a plain string literal, `plain_string_substitution`: `standard`, the default, replaces no formal
+  in it; `paste_delimited` replaces one that a paste delimits on both sides; `all` replaces every one (Icarus 13.0's
+  reading; Verilator 5.054 reads the default). The same holds between two `` `""" `` and for a triple-quoted literal
+  (1800-2023). Where the macro strings of a define are read, the literals inside each are marked, and the substitution
+  of the formals reads the mark. By text no corpus define names a formal in such a literal (1,247 defines hold a
+  macro-string token). Held by
+  `a_string_literal_inside_a_macro_string_keeps_its_formals_and_a_define_that_leaves_one_open_is_refused`, by the
+  bundle `docs/tasks/artifacts/sv_corpus_grad/what_a_macro_string_means/`, and by the differential's class
+  `the_actual_is_substituted_elsewhere`, which read 80 and 79 texts and is closed.
+  - *A macro in such a literal: not decided by the standard, and unchanged.* With `` `define G 5 `` and
+    `` `define S `"a "`G" b`" `` the service expands `` `S `` to `"a "5" b"`. Read on the macro's text, `` `G `` stands
+    inside a string literal and the sentence above forbids substituting it. But §22.5.1 also says: "Such usages shall be
+    substituted after the outer macro is substituted", and in the replaced text `` "a "`G" b" `` the usage stands outside any
+    string literal. Icarus 13.0 follows the first reading, Verilator 5.054 the second. The service reads replaced text
+    again wherever a macro was replaced, here too. That is this project's decision where the standard leaves two
+    readings. *Corrected 2026-11-18:* this entry said through `PGEN-SV-CORPUS-GRAD-0522` that "by the sentence the
+    inner `` `G `` stays" and counted the expansion as a second half of the defect.
+- **A define whose text leaves a macro string open is refused where it is read** (`SV-CORPUS-GRAD.13c.2v.64`, ledger
+  `SVPP-0061`, *CLOSED by service `1.1.7`*; found 2026-11-18 by reading `substitute_function_macro_body` against the
+  standard; every 1800 profile, both readers). §22.5.1: "The text specified for macro text shall not be split across
+  the following lexical tokens: ... String literals", with the standard's example of a string that a macro's text
+  opens and the source closes: "illegal syntax because it is split across a string". A `` `" `` (or a `` `""" ``) that
+  nothing closes on the define's logical line opens such a string. The define is refused with that sentence
+  (`E_SVPP_DEFINE_MALFORMED`), as a define whose text leaves a `"` open already was. Through `1.1.6`:
+  - `` `define F(p) `"p `` was accepted and `` `F(q) `` expanded to `"q"`, with a closing quotation mark the macro's
+    text does not hold (a branch its comment called the legacy single-identifier form, kept for compatibility);
+  - any other such define was accepted; its usage was refused where the token reached source text, with one message
+    per reader, and for some texts the token was written into the output unrefused (the define `` `define M "\ `` with
+    `` "`" `` on its next line: the usage's line came out with the `` `" `` in it);
+  - a define that was never used was accepted.
+  Verilator 5.054 refuses such a usage ("Unterminated string"); Icarus 13.0 writes the one quotation mark. By text two
+  corpus defines have the first form and three hold another such token; the service's text for every corpus file was
+  compared before the release. 1364-2005 has no such token and is read as before. Held by the same test and bundle.
 - **Rejected the day it was raised: a `` `" `` that nothing closes is refused, and the standard refuses it too**
   (2026-11-18; `SV-CORPUS-GRAD.13c.2v.64`, ledger `SVPP-0062`, `Rejected`). The clause's sentence on the token ("the
   expansion shall include the quotation mark") asks for no second one, and Icarus 13.0 expands `` `Q hello `Q `` to
-  `" hello "` for `` `define Q `" ``. The service refuses the usage (`E_SVPP_UNRESOLVED_BACKTICK`), by the rule stated
-  above for a token that stands alone. The sentence on macro text split across a string literal, quoted in the entry
-  above, makes that the standard's reading: a macro text that holds only the opening of a string literal is split
-  across it. Verilator 5.054 refuses the same texts. Icarus also accepts the standard's own example of that illegal
-  syntax. What is left is in the entry above: the refusal of the `` `" `` form comes at the usage, with one message per
-  reader, and neither names the sentence; it moves to the define.
+  `" hello "` for `` `define Q `" ``. The service refuses such a text. The sentence on macro text split across a string
+  literal, quoted in the entry above, makes that the standard's reading: a macro text that holds only the opening of a
+  string literal is split across it. Verilator 5.054 refuses the same texts. Icarus also accepts the standard's own
+  example of that illegal syntax. Since service `1.1.7` the refusal comes at the define and names the sentence.
 - **The stage reader passes on text the lexical conventions refuse** (measured 2026-11-16 by the differential; closes at
   the switch, `SVPP-EXPANSION.9.3`). An unclosed string literal or an unclosed block comment in source text, a paste as an
   actual, a lone backtick in a macro's text that no usage reaches: the default reader refuses each with its clause, and

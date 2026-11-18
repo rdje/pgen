@@ -22,6 +22,10 @@ mkdir -p "$OUT"
 echo "# probe sha256 $(shasum -a 256 "$PROBE" | cut -c1-12) profile $PROFILE"
 case "$PROFILE" in sv_2023|sv_2023_tolerant) EDITION=2023 ;; *) EDITION=2017 ;; esac
 LONE='a macro-string or paste token'
+# Since preprocessing service 1.1.7 (SV-CORPUS-GRAD.13c.2v.64, ledger SVPP-0061) a define that leaves a macro string open is
+# refused where it is read, with the sentence on macro text split across a string literal; through 1.1.6 its usage was
+# refused, as a token that stands alone. Either is a refusal by the preprocessor, the standard's reading of these texts.
+SPLIT='the macro text is split across a string literal'
 # the standard's reading of a text under this edition: `text:` and what the expanded text holds, or `refused:` and words
 # of the refusal
 wanted() {
@@ -53,7 +57,7 @@ for text in "$HERE"/texts/*.sv; do
     fi
     holds=no
     case "$want" in
-      refused:*) [ "$rc" = 3 ] && grep -qF -- "${want#refused:}" "$out.log" && holds=yes ;;
+      refused:*) [ "$rc" = 3 ] && { grep -qF -- "${want#refused:}" "$out.log" || { [ "${want#refused:}" = "$LONE" ] && grep -qF -- "$SPLIT" "$out.log"; }; } && holds=yes ;;
       text:*) [ -f "$out" ] && grep -qF -- "${want#text:}" "$out" && holds=yes ;;
     esac
     [ "$holds" = yes ] && as_wanted=$((as_wanted + 1)); readings=$((readings + 1))

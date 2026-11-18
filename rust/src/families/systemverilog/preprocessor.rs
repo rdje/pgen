@@ -3322,6 +3322,13 @@ pub(super) const MARK_SEAM: u8 = 0b1_0000;
 /// ([`Joins::hard_nls`]), so it is a character, as the grammar reads it, and what follows it on its line is macro
 /// text (a `/*` there opens a comment, which may be what carried the line).
 pub(super) const MARK_PLAIN_QUOTE: u8 = 0b10_0000;
+/// Set on every byte of a string literal that stands inside a macro string, its quotation marks included
+/// (`SV-CORPUS-GRAD.13c.2v.64`, ledger `SVPP-0060`). IEEE 1800-2017 §22.5.1: "A mixture of `\" and \" is allowed in the
+/// macro text, however the use of \" always starts a string literal", and "Macro substitution and argument
+/// substitution shall not occur within string literals" (1800-2023 says the same of `\"\"\"`). A formal named in such a
+/// literal is replaced as the policy for a plain string literal reads it ([`PlainStringSubstitutionPolicy`]): not at
+/// all by default. Through service `1.1.6` every formal between the two tokens of a macro string was replaced.
+pub(super) const MARK_NESTED: u8 = 0b100_0000;
 
 pub(super) fn mark_role(mark: u8) -> u8 {
     mark & MARK_ROLE
@@ -3389,6 +3396,8 @@ pub(super) fn stringize_marks(text: &str, triple: bool, joins: &Joins) -> Vec<u8
         }
     }
     let token = |at: usize, pattern: &str| holds_at(text, at, pattern) && !joins.splits(at, pattern.len());
+    // the string literals that stand inside the macro string being read (`SVPP-0060`)
+    let mut nested: Vec<(usize, usize)> = Vec::new();
     let mut i = 0usize;
     while i < bytes.len() {
         if token(i, "`\\`\"") {
@@ -3396,10 +3405,18 @@ pub(super) fn stringize_marks(text: &str, triple: bool, joins: &Joins) -> Vec<u8
         } else if token(i, "``") {
             i += 2;
         } else if triple && token(i, "`\"\"\"") {
-            match macro_string_close(text, i + 4, true, triple, joins) {
+            nested.clear();
+            match macro_string_close(text, i + 4, true, triple, joins, &mut nested) {
                 Some(close) => {
                     marks[i] |= MARK_OPENS | MARK_TRIPLE;
                     marks[close] |= MARK_CLOSES | MARK_TRIPLE;
+                    // between two `""" a quotation mark that nothing closes is a character; a pair of them, or two
+                    // triples, is a string literal (1800-2023 §22.5.1: "the use of \" or \"\"\" always starts a string
+                    // literal")
+                    literals_between(text, i + 4, close, triple, joins, &mut nested);
+                    for &(from, to) in &nested {
+                        marks[from..to].iter_mut().for_each(|mark| *mark |= MARK_NESTED);
+                    }
                     i = close + 4;
                 }
                 None => {
@@ -3408,10 +3425,14 @@ pub(super) fn stringize_marks(text: &str, triple: bool, joins: &Joins) -> Vec<u8
                 }
             }
         } else if token(i, "`\"") {
-            match macro_string_close(text, i + 2, false, triple, joins) {
+            nested.clear();
+            match macro_string_close(text, i + 2, false, triple, joins, &mut nested) {
                 Some(close) => {
                     marks[i] |= MARK_OPENS;
                     marks[close] |= MARK_CLOSES;
+                    for &(from, to) in &nested {
+                        marks[from..to].iter_mut().for_each(|mark| *mark |= MARK_NESTED);
+                    }
                     i = close + 2;
                 }
                 None => {
@@ -3461,7 +3482,17 @@ pub(super) fn stringize_marks(text: &str, triple: bool, joins: &Joins) -> Vec<u8
 /// over, so a macro string ran to a `` `" `` on a line that a block comment or a triple-quoted string had carried;
 /// and the string literal inside one stopped at a continuation's `\n`, where the grammar reads one literal continued
 /// over the line (`macro_text_string_continued`).
-fn macro_string_close(text: &str, from: usize, triple_token: bool, triple: bool, joins: &Joins) -> Option<usize> {
+///
+/// `nested` receives the string literals the walk passed between two `` `" ``, each from its opening quotation mark to
+/// the byte after its closing one (`SVPP-0060`); it is the caller's to read only where the macro string closed.
+fn macro_string_close(
+    text: &str,
+    from: usize,
+    triple_token: bool,
+    triple: bool,
+    joins: &Joins,
+    nested: &mut Vec<(usize, usize)>,
+) -> Option<usize> {
     let bytes = text.as_bytes();
     let token = |at: usize, pattern: &str| holds_at(text, at, pattern) && !joins.splits(at, pattern.len());
     let hard_line_end = |at: usize| bytes[at] == b'\n' && joins.is_hard(at);
@@ -3493,6 +3524,7 @@ fn macro_string_close(text: &str, from: usize, triple_token: bool, triple: bool,
             if !closed || (i..end).any(hard_line_end) {
                 return None;
             }
+            nested.push((i, end));
             i = end;
         } else if !triple_token && bytes[i] == b'"' {
             // a string literal that closes on its logical line; a quotation mark that none closes is a character
@@ -3500,12 +3532,58 @@ fn macro_string_close(text: &str, from: usize, triple_token: bool, triple: bool,
             while k < bytes.len() && bytes[k] != b'"' && !hard_line_end(k) {
                 k += if bytes[k] == b'\\' && k + 1 < bytes.len() && !matches!(bytes[k + 1], b'\n' | b'\r') { 2 } else { 1 };
             }
-            i = if k < bytes.len() && bytes[k] == b'"' { k + 1 } else { i + 1 };
+            if k < bytes.len() && bytes[k] == b'"' {
+                nested.push((i, k + 1));
+                i = k + 1;
+            } else {
+                i += 1;
+            }
         } else {
             i += 1;
         }
     }
     None
+}
+
+/// The string literals between the two tokens of a `` `""" `` macro string, whose text is `text[from..to]`: a
+/// triple-quoted string, or a pair of quotation marks, that closes before the macro string does and holds no line end
+/// that no backslash preceded. A quotation mark that nothing closes there stays a character, as [`macro_string_close`]
+/// reads it between two `` `""" ``, so this changes no pairing: it says where a formal is not replaced (`SVPP-0060`).
+fn literals_between(text: &str, from: usize, to: usize, triple: bool, joins: &Joins, nested: &mut Vec<(usize, usize)>) {
+    let bytes = text.as_bytes();
+    let token = |at: usize, pattern: &str| holds_before(text, at, to, pattern) && !joins.splits(at, pattern.len());
+    let hard_line_end = |at: usize| bytes[at] == b'\n' && joins.is_hard(at);
+    let mut i = from;
+    while i < to {
+        if token(i, "`\\`\"") {
+            i += 4;
+        } else if token(i, "``") {
+            i += 2;
+        } else if bytes[i] == b'\\' {
+            i += if holds_at(text, i + 1, "\r\n") { 3 } else { 2 };
+        } else if opens_triple_quoted_string(text, i, triple) && !joins.splits(i, 3) {
+            let (end, closed) = triple_quoted_string_end(text, i);
+            if closed && end <= to && !(i..end).any(hard_line_end) {
+                nested.push((i, end));
+                i = end;
+            } else {
+                i += 3;
+            }
+        } else if bytes[i] == b'"' {
+            let mut k = i + 1;
+            while k < to && bytes[k] != b'"' && !hard_line_end(k) {
+                k += if bytes[k] == b'\\' && k + 1 < to && !matches!(bytes[k + 1], b'\n' | b'\r') { 2 } else { 1 };
+            }
+            if k < to && bytes[k] == b'"' {
+                nested.push((i, k + 1));
+                i = k + 1;
+            } else {
+                i += 1;
+            }
+        } else {
+            i += 1;
+        }
+    }
 }
 
 /// Where the macro string that opens at `at` ends, when one does ([`macro_string_regions_of`]).
@@ -3920,6 +3998,18 @@ pub(super) fn parse_define_directive_joined(
     if macro_text_open_string_marked(text, &marks, lrm_2023).is_some() {
         refuse!(RefusalKind::DefineMalformed, None, None; 
             "the macro text is split across a string literal — {}",
+            Rule::MacroTextSplitAcrossString.cite(standard)
+        );
+    }
+    // `SV-CORPUS-GRAD.13c.2v.64` (ledger `SVPP-0061`): a `" (or a `""") that nothing closes on the define's logical line
+    // opens a string literal the macro's text does not close: "This allows string literals to be constructed from macro
+    // arguments" (§22.5.1), and such a text is split across one, as the standard's own example of illegal syntax is
+    // (`define first_half "start of string`). Through service `1.1.6` the define was accepted: its usage was refused
+    // where the token reached source text, with another message per reader, and where a formal's name followed the
+    // token directly the expansion closed the string itself. 1364-2005 has no such token; its reading is unchanged.
+    if standard != Standard::V2005 && marks.iter().any(|&mark| mark_role(mark) == MARK_ALONE) {
+        refuse!(RefusalKind::DefineMalformed, None, None;
+            "the macro text is split across a string literal (a `\" opens one that nothing closes on the define's logical line) — {}",
             Rule::MacroTextSplitAcrossString.cite(standard)
         );
     }
@@ -5891,6 +5981,45 @@ fn substitute_function_macro_body(
                 let content_bytes = content.as_bytes();
                 let mut k = 0usize;
                 while k < content_bytes.len() {
+                    // `SV-CORPUS-GRAD.13c.2v.64` (ledger `SVPP-0060`): a string literal inside the macro string is a
+                    // string literal (§22.5.1: "the use of \" always starts a string literal"; "Macro substitution and
+                    // argument substitution shall not occur within string literals"). A formal named in it is replaced
+                    // as the policy for a plain string literal reads it: never (the standard), where a paste delimits
+                    // it on both sides, or always. Through service `1.1.6` it was always replaced.
+                    if body_marks.get(region_start + k).is_some_and(|mark| mark & MARK_NESTED != 0) {
+                        if content_bytes[k] == b'\\' && k + 1 < content_bytes.len() && !matches!(content_bytes[k + 1], b'\n' | b'\r') {
+                            // an escape takes one character, which may begin a name (`\n`, `\t`)
+                            push_body(&mut out, &mut mask, "\\");
+                            let ch = source_char_at(content, k + 1);
+                            push_body_char(&mut out, &mut mask, ch);
+                            k += 1 + ch.len_utf8();
+                        } else if is_ident_start(content_bytes[k]) {
+                            let tok_start = k;
+                            k += 1;
+                            while k < content_bytes.len() && is_ident_continue(content_bytes[k]) {
+                                k += 1;
+                            }
+                            let token = &content[tok_start..k];
+                            let system_name = tok_start > 0 && content_bytes[tok_start - 1] == b'$';
+                            let substitutable = match plain_strings {
+                                PlainStringSubstitutionPolicy::Standard => false,
+                                PlainStringSubstitutionPolicy::PasteDelimited => {
+                                    tok_start >= 2 && &content[tok_start - 2..tok_start] == "``" && holds_at(content, k, "``")
+                                }
+                                PlainStringSubstitutionPolicy::All => true,
+                            };
+                            if let Some(arg) = bindings.get(token).filter(|_| !system_name && substitutable) {
+                                push_actual(&mut out, &mut mask, arg, binding_mask(token), false);
+                            } else {
+                                push_body(&mut out, &mut mask, token);
+                            }
+                        } else {
+                            let ch = source_char_at(content, k);
+                            push_body_char(&mut out, &mut mask, ch);
+                            k += ch.len_utf8();
+                        }
+                        continue;
+                    }
                     // an escaped quote and a paste are the renderer's to read: copied as written
                     if holds_at(content, k, "`\\`\"") {
                         push_body(&mut out, &mut mask, "`\\`\"");
@@ -5934,26 +6063,14 @@ fn substitute_function_macro_body(
                 i += 4;
                 continue;
             }
-            // No matching closing `" — fall back to the legacy single-ident
-            // form (`"<ident> with no close, often seen in informal macros
-            // that rely on macro-body-end as an implicit close). This
-            // preserves backwards-compat with the original algorithm.
-            let mut k = region_start;
-            if k < bytes.len() && is_ident_start(bytes[k]) {
-                k += 1;
-                while k < bytes.len() && is_ident_continue(bytes[k]) {
-                    k += 1;
-                }
-                let token = &body[region_start..k];
-                if let Some(arg) = bindings.get(token) {
-                    push_body(&mut out, &mut mask, "\"");
-                    push_actual(&mut out, &mut mask, arg, binding_mask(token), true);
-                    push_body(&mut out, &mut mask, "\"");
-                    i = k;
-                    continue;
-                }
-            }
-            // Truly unmatched — emit literally, marked as what the define's reader read (it stands alone).
+            // A `" that nothing closes: written as it stands, marked as what the define's reader read (it stands alone).
+            // `SV-CORPUS-GRAD.13c.2v.64` (ledger `SVPP-0061`): through service `1.1.6` a formal's name directly after
+            // such a token was replaced and CLOSED with a quotation mark the macro's text does not hold (a "legacy
+            // single-ident form", kept for compatibility: `define F(p) `"p` expanded `F(q)` to "q"). No sentence of
+            // the standard closes a string for its writer, and one forbids the text: "The text specified for macro
+            // text shall not be split across ... String literals" (§22.5.1). A define that leaves a macro string
+            // open is refused where it is read ([`parse_define_directive_joined`]); this text is reached by a macro
+            // that was not read there (a predefined one, a test's).
             push_token(&mut out, &mut mask, "`\"", mark_role(mark));
             i += 2;
             continue;
@@ -6191,7 +6308,7 @@ mod tests {
         let input = dir.join("top.sv");
         fs::write(
             &input,
-            "`define CAT(a,b) a``b\n`define STR(x) `\"x\nwire `CAT(sig,_id);\nstring s = `STR(hello);\n",
+            "`define CAT(a,b) a``b\n`define STR(x) `\"x`\"\nwire `CAT(sig,_id);\nstring s = `STR(hello);\n",
         )
         .expect("write top");
 
@@ -6199,6 +6316,16 @@ mod tests {
             .expect("preprocess function-like macros");
         assert!(output.text.contains("wire sig_id;"));
         assert!(output.text.contains("string s = \"hello\";"));
+        // `SV-CORPUS-GRAD.13c.2v.64` (ledger `SVPP-0061`): through service 1.1.6 this test wrote the macro as
+        // `define STR(x) `"x, with no closing token, and the expansion closed the string itself ("hello"). A macro
+        // text that opens a string literal and does not close it is split across one (§22.5.1, with the standard's
+        // own example of illegal syntax): the define is refused where it is read.
+        let open = dir.join("open.sv");
+        fs::write(&open, "`define STR(x) `\"x\nstring s = `STR(hello);\n").expect("write open");
+        let refused = preprocess_systemverilog_file(&open, &SvPreprocessorConfig::default())
+            .expect_err("a define that leaves a macro string open must be refused");
+        let text = format!("{refused:#}");
+        assert!(text.contains("split across a string literal") && text.contains("open.sv:1"), "{text}");
     }
 
     #[test]

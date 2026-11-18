@@ -92,7 +92,16 @@ use std::sync::Arc;
 /// 1800-2017. And under 1364-2005 and 1800-2017 the default reader refuses a define whose line ends inside a block
 /// comment, as the older reader does (it expanded the macro with the comment in its text where the comment closed
 /// on a later line with nothing after it). The outputs' shape is unchanged.
-pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.6";
+/// `1.1.7` (`SV-CORPUS-GRAD.13c.2v.64`; ledger `SVPP-0060`, `SVPP-0061`). A string literal inside a macro string is a
+/// string literal: a formal named in it is replaced as `plain_string_substitution` reads a plain string literal, not at
+/// all by default (IEEE 1800-2017 §22.5.1: "the use of \" always starts a string literal"; "Macro substitution and
+/// argument substitution shall not occur within string literals"). Through `1.1.6` `` `define F(p) `"a "p" b`" ``
+/// expanded `` `F(1) `` to `"a "1" b"` under every value of the option. And a define whose text opens a macro string
+/// that nothing closes on its logical line is refused where it is read, as one whose text leaves a `"` open is: such
+/// a text is split across a string literal (§22.5.1). Through `1.1.6` the define was accepted, its usage was refused
+/// where the token reached source text, and `` `define F(p) `"p `` expanded `` `F(q) `` to `"q"`, with a closing
+/// quotation mark the macro's text does not hold. The outputs' shape is unchanged.
+pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.7";
 
 /// The preprocessed-output schema (the contract's second stability axis): the shape of the five
 /// outputs. `1` is the serde form of [`PreprocessedOutput`] / `StageOutput` as it has been since
@@ -538,7 +547,7 @@ mod tests {
 
     #[test]
     fn the_stability_axes_are_the_contracts() {
-        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.6");
+        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.7");
         assert_eq!(PREPROCESSED_OUTPUT_SCHEMA_VERSION, 1);
         assert_eq!(PREPROCESSING.service_version, PREPROCESSING_SERVICE_VERSION);
         // every kind has a code, and no two kinds share one

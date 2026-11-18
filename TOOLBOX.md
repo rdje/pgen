@@ -940,7 +940,9 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
     source read 56 texts in a closed class (`SVPP-0058`), and there is a fourth population, `continued`: a quotation
     mark, a continuation, a `` `" `` and a formal, at up to seven symbols (87,380 texts per edition), which reaches a
     string literal continued over a line inside a macro string. Its class `the_actual_is_substituted_elsewhere` is
-    pinned at 80 and 79, one shape (ledger `SVPP-0060`). A class is open where a row pins it and closed elsewhere.
+    closed since preprocessing service `1.1.7`: it read 80 and 79 texts through `1.1.6`, one shape (ledger `SVPP-0060`). That
+    release moved 17 pins, all down: a define that leaves a macro string open is refused where it is read, by both
+    readers with one code. A class is open where a row pins it and closed elsewhere.
   - **The property test** `a_defines_lines_do_not_depend_on_the_lines_after_it` puts one more define after every
     short define that parses alone, and requires the first define to keep its lines and the two to parse. It prints
     `SVPP-DEFINE-LINES: profile=… alphabet=… strings_up_to=N defines=… read_on=…` per population and profile. Unit:

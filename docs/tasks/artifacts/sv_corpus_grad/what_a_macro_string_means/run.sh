@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 # SV-CORPUS-GRAD.13c.2v.64 (ledger SVPP-0060, SVPP-0061; SVPP-0062 rejected) — what a macro string means, as each reader
-# of the preprocessing service reads it, and as the preprocessor parser reads it alone. Thirteen texts; the last line of
+# of the preprocessing service reads it, and as the preprocessor parser reads it alone. Fifteen texts; the last line of
 # each is source text, which uses the macro in all but b6 and b7.
-#   a1..a6  what stands INSIDE a macro string: a string literal in it is a string literal (IEEE 1800-2017 22.5.1: "the use
+#   a1..a8  what stands INSIDE a macro string: a string literal in it is a string literal (IEEE 1800-2017 22.5.1: "the use
 #           of " always starts a string literal"; "Macro substitution and argument substitution shall not occur within
-#           string literals"). a3, a4 and a5 are controls.
+#           string literals"), so a FORMAL named in it is not replaced. a3, a4 and a5 are controls. a7 and a8 are the
+#           forms of 1800-2023 (a literal between two `""", a triple-quoted literal between two `"), which 1800-2017
+#           reads as other literals with the same text.
+#           a2 is a MACRO in such a literal, and the standard does not decide it: read on the macro's text the usage
+#           is inside a string literal; "Such usages shall be substituted after the outer macro is substituted", and
+#           in the replaced text it stands outside one. The service reads replaced text again, here as everywhere.
+#           a2's reading is counted apart, as DECIDED (corrected 2026-11-18: the first runner counted the other
+#           reading as the standard's).
 #   b1..b7  a macro text that OPENS a string literal and does not close it (22.5.1: "The text specified for macro text
 #           shall not be split across the following lexical tokens: ... String literals"). b4 is the standard's own
 #           example of that illegal syntax, a control. In b6 and b7 the macro is never used: the define alone is the text.
@@ -37,16 +44,18 @@ wanted() {
   case "$1:$2" in
     a1_*:standard|a1_*:paste_delimited) printf '%s' 'text:x "a "p" b" y' ;;
     a1_*:all) printf '%s' 'text:x "a "1" b" y' ;;
-    a2_*:standard) printf '%s' 'text:x "a "`G" b" y' ;;
+    a2_*:standard) printf '%s' 'text:x "a "5" b" y' ;;
     a3_*:standard) printf '%s' 'text:x "a \"1\" b" y' ;;
     a4_*:standard) printf '%s' 'text:x "a 1 b" y' ;;
     a5_*:standard) printf '%s' 'text:x "a p b" y' ;;
-    a6_*:standard) printf '%s' 'text:x "a "[``p``]" b" y' ;;
+    a6_*:standard) printf '%s' 'text:x "a "[p]" b" y' ;;
+    a7_*:standard) printf '%s' 'text:x """a "p" b""" y' ;;
+    a8_*:standard) printf '%s' 'text:x "a """p""" b" y' ;;
     a6_*:paste_delimited|a6_*:all) printf '%s' 'text:x "a "[1]" b" y' ;;
     b*) printf '%s' 'refused' ;;
   esac
 }
-standard_ok=0; standard_n=0; refusals=0; named=0; option_ok=0; option_n=0; parser_n=0; parser_ok=0
+standard_ok=0; standard_n=0; refusals=0; named=0; option_ok=0; option_n=0; parser_n=0; parser_ok=0; decided_n=0; decided_ok=0
 for text in "$HERE"/texts/*.sv; do
   name="$(basename "$text" .sv)"
   rel="${text#"$ROOT"/}"
@@ -79,7 +88,10 @@ for text in "$HERE"/texts/*.sv; do
           fi ;;
         text:*) [ -f "$out" ] && grep -qF -- "${want#text:}" "$out" && holds=yes ;;
       esac
-      if [ "$policy" = standard ]; then
+      if [ "${name%%_*}" = a2 ]; then
+        decided_n=$((decided_n + 1)); [ "$holds" = yes ] && decided_ok=$((decided_ok + 1))
+        printf 'MEANS: text=%s reader=%s policy=%s rc=%s as_decided=%s wanted=%s read=%s\n' "${name%%_*}" "$reader" "$policy" "$rc" "$holds" "$want" "$shown"
+      elif [ "$policy" = standard ]; then
         standard_n=$((standard_n + 1)); [ "$holds" = yes ] && standard_ok=$((standard_ok + 1))
         printf 'MEANS: text=%s reader=%s policy=%s rc=%s as_the_standard_reads=%s names_the_sentence=%s wanted=%s read=%s\n' "${name%%_*}" "$reader" "$policy" "$rc" "$holds" "$names" "$want" "$shown"
       else
@@ -89,4 +101,4 @@ for text in "$HERE"/texts/*.sv; do
     done
   done
 done
-echo "MEANS-TOTAL: profile=$PROFILE texts=$(ls "$HERE"/texts/*.sv | wc -l | tr -d ' ') readings=$standard_n readings_as_the_standard_reads=$standard_ok refusals=$refusals refusals_that_name_the_sentence=$named option_readings=$option_n option_readings_as_the_option_reads=$option_ok parser_alone_readings=$parser_n parser_alone_readings_as_the_standard_reads=$parser_ok"
+echo "MEANS-TOTAL: profile=$PROFILE texts=$(ls "$HERE"/texts/*.sv | wc -l | tr -d ' ') readings=$standard_n readings_as_the_standard_reads=$standard_ok refusals=$refusals refusals_that_name_the_sentence=$named option_readings=$option_n option_readings_as_the_option_reads=$option_ok parser_alone_readings=$parser_n parser_alone_readings_as_the_standard_reads=$parser_ok decided_readings=$decided_n decided_readings_as_decided=$decided_ok"

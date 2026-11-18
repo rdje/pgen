@@ -1,9 +1,11 @@
 # Preprocessing as a Service — the Expander over the svpp AST
 
-> **Status (2026-11-18): contract `1.1`, service release `1.1.6`.** `1.1.6` (`SV-CORPUS-GRAD.13c.2v.56`, `.13c.2v.62`; with svpp `1.0.24`) closes a macro string on its logical line:
+> **Status (2026-11-18): contract `1.1`, service release `1.1.7`.** `1.1.7` (`SV-CORPUS-GRAD.13c.2v.64`; no release of the parser) reads a string literal inside a macro string as a string
+> literal: a macro argument named in it stays as written unless the option `plain_string_substitution` asks otherwise. And it refuses a define whose text opens a macro
+> string that nothing closes. Nothing of the service is open in the ledger. Before it, `1.1.6` (`SV-CORPUS-GRAD.13c.2v.56`, `.13c.2v.62`; with svpp `1.0.24`) closed a macro string on its logical line:
 > it reads the macro strings of a define once, with what the joiner of the define's lines knows, and each `` `" `` carries what it is into every expansion. Under the
 > 2005 and 2017 editions its default reader refuses a define whose line ends inside a block comment, as its older reader does.
-> Two things are open (ledger `SVPP-0060`, `SVPP-0061`; see [Status and distance](status-and-distance.md)). Before it, `1.1.5` (`SV-CORPUS-GRAD.13c.2v.55`, `.13c.2v.60`, `.13c.2v.61`; with svpp `1.0.23`) expanded a macro with an
+> Before it, `1.1.5` (`SV-CORPUS-GRAD.13c.2v.55`, `.13c.2v.60`, `.13c.2v.61`; with svpp `1.0.23`) expanded a macro with an
 > escaped name inside a macro string, keeps a backslash that ends a line inside a formal list, and maps the rest of a cut line to the columns it stands at.
 > Before it, `1.1.4` (`SV-CORPUS-GRAD.13c.2v.54`; with svpp `1.0.22`) read an escaped identifier as one name
 > wherever it stands: in a macro's text, where a quotation mark, `//` or `/*` inside the name opens nothing and a backslash before a line end continues the
@@ -45,13 +47,24 @@
 > without a step.
 >
 > **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-11-18, `PGEN-SV-CORPUS-GRAD-0523`, service `1.1.7`: two defects closed (`SVPP-0060`, `SVPP-0061`), both decided by the standard's sentences.
+>   A macro argument named in a string literal that stands inside a macro string was replaced: `` `define F(p) `"a "p" b`" `` gave `"a "1" b"` for `` `F(1) ``.
+>   The standard: "the use of \" always starts a string literal", and no argument is substituted within one. It gives `"a "p" b"` now.
+>   And a define whose text opens a macro string that nothing closes was accepted; for `` `define F(p) `"p `` the service even wrote the closing
+>   quotation mark itself. The standard: a macro's text "shall not be split across" a string literal. The define is refused where it is read.
+>   The service's output was compared for every corpus file under three profiles, release `1.0.24`'s code against this one: the same text or the
+>   same refusal on every file, and the same source map.
+>   *What the standard does not decide, and stays as it was:* a MACRO used in such an inner literal (`` `define S `"a "`G" b`" ``). On the macro's text it
+>   stands inside a string literal; "Such usages shall be substituted after the outer macro is substituted", and in the replaced text it stands outside one.
+>   Icarus reads it the first way, Verilator the second. The service reads replaced text again, everywhere, so `` `S `` is `"a "5" b"`. The entry of
+>   `-0521` below, and two documents of that commit, said the standard decides this; they were corrected with this release.
 > - 2026-11-18, `PGEN-SV-CORPUS-GRAD-0521`, service `1.1.6`: two defects closed (`SVPP-0052`, `SVPP-0058`). The service looked for a macro string in text it had already joined,
 >   cut or substituted, six times between a macro's definition and its use; it paired a `` `" `` with one on a line that no backslash had joined. It reads the
 >   macro strings once now, and each token carries what it is. A refusal's code moves for a text that holds an escaped quote outside a macro string. The service's output was
 >   compared for every corpus file under three profiles, the released code against this one: the same text or the same refusal on every file, and the same
 >   source map.
->   Two entries were opened on the way, both about what a macro string means (`SVPP-0060`, `SVPP-0061`); a third question was raised and
->   rejected by the standard's own sentence the same day (`SVPP-0062`).
+>   Two entries were opened on the way, both about what a macro string means (`SVPP-0060`, `SVPP-0061`, closed by `1.1.7`); a third question was
+>   raised and rejected by the standard's own sentence the same day (`SVPP-0062`).
 > - 2026-11-18, `PGEN-SV-CORPUS-GRAD-0519`, service `1.1.5`: three defects closed (`SVPP-0051`, `SVPP-0056`, `SVPP-0057`), two of them found by writing the texts of a fourth,
 >   which is the parser's (`SVPP-0055`). A macro with an escaped name inside a macro string was written into the string unexpanded, by both readers, and the
 >   parser read a string: nothing failed. The default reader dropped a backslash that ends a line inside a formal list. The source map counted the columns of

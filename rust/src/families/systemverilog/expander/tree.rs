@@ -1785,9 +1785,14 @@ mod tests {
         // literal, and the three after G open a second one, which closed on the third line), and the `else had no
         // `ifdef. Read alone, its first line was a whole define. Both readers take a define's lines from the tree.
         let text = "`define M `\" /*\"*/ \"\"\"G\"\"\"\n`ifdef X\n`define N `\"\"\" a `\"\"\" `\"\n`else\nlogic kept;\n`endif\n";
-        let (stage, tree) = both(text, "sv_2023");
-        assert_eq!(stage["text"], tree["text"]);
-        assert_eq!(tree["text"].as_str().unwrap(), "logic kept;\n");
+        // Since service 1.1.7 (`.13c.2v.64`, ledger `SVPP-0061`) both readers refuse the text at its first define: the
+        // `" of M closes nowhere, so M's text opens a string literal it does not close (§22.5.1: "shall not be split
+        // across ... String literals"). Through service 1.1.6 the define was accepted and the text read `logic kept;`.
+        // What this test pins is unchanged: where the grammar ends each define.
+        for engine in [Engine::Stage, Engine::Tree] {
+            let refused = preprocess_str("t.sv", text, &ctx(engine, "sv_2023")).expect_err("M leaves a macro string open");
+            assert!(refused.message.contains("split across a string literal") && refused.message.contains("t.sv:1"), "{engine:?}: {}", refused.message);
+        }
         let svpp = svpp_profile(Some("sv_2023")).unwrap();
         let first_define = |text: &str| -> String {
             let arena = NodeArena::new();
@@ -1942,29 +1947,30 @@ mod tests {
     fn a_macro_string_closes_on_its_logical_line() {
         // `.13c.2v.56` (release 1.0.24; ledger `SVPP-0052`). A macro string closes on its logical line: the physical
         // lines a backslash joined, and no line end that a block comment or a triple-quoted string carried. A `" that
-        // nothing closes there stands alone, and the expansion refuses it. Through service 1.1.5 the define's reader
+        // nothing closes there stands alone. Since service 1.1.7 (`.13c.2v.64`, ledger `SVPP-0061`) the DEFINE is refused
+        // for it: its text opens a string literal it does not close, and "shall not be split across" one (§22.5.1);
+        // service 1.1.6 refused the usage, where the token reached source text. Through service 1.1.5 the define's reader
         // joined the lines and then looked for the macro strings in the joined text, again in what a dropped comment
         // left, and again in each expansion. The eight texts of
         // `docs/tasks/artifacts/sv_corpus_grad/macro_string_on_its_logical_line/`, each under both readers.
         // (the define and the usage, then per edition: the expanded text, or the words of the refusal)
-        let lone = "a macro-string or paste token";
         let comment = "a block comment opened in the macro text is not closed before the text ends";
         let split = "the macro text is split across a string literal";
         for (text, in_2017, in_2023) in [
-            // a block comment carried the line: the token stands alone, the comment holds the second one
-            ("`define M `\"/*\n`\"*/\nx `M y\n", Err(comment), Err(lone)),
+            // a block comment carried the line: the token stands alone (the define is split across a string), the comment holds the second one
+            ("`define M `\"/*\n`\"*/\nx `M y\n", Err(comment), Err(split)),
             // a triple-quoted string carried the line: two tokens that stand alone
-            ("`define M `\" a \"\"\" x\n y \"\"\" b `\"\nx `M y\n", Err(split), Err(lone)),
+            ("`define M `\" a \"\"\" x\n y \"\"\" b `\"\nx `M y\n", Err(split), Err(split)),
             // a block comment was dropped first: what it left was read as a macro string
-            ("`define M `\"/*\"\"\"*///`\"\nx `M y\n", Err(lone), Err(lone)),
+            ("`define M `\"/*\"\"\"*///`\"\nx `M y\n", Err(split), Err(split)),
             // a continuation inside a string literal: the token before it is two bytes, not four
-            ("`define M `\"\"\\\n\"\nx `M y\n", Err(lone), Err(lone)),
+            ("`define M `\"\"\\\n\"\nx `M y\n", Err(split), Err(split)),
             // a string literal continued over a line inside a macro string is one literal of that string
             ("`define M `\"\"\\\n\" `\"\nx `M y\n", Ok("x \"\" \" \" y\n"), Ok("x \"\"\" \" y\n")),
             ("`define M(p) `\"p\"\\\n\"p`\"\nx `M(q) y\n", Ok("x \"q\" \"q\" y\n"), Ok("x \"q\"\"q\" y\n")),
             ("`define M `\"a\"\\\n\"b`\"\nx `M y\n", Ok("x \"a\" \"b\" y\n"), Ok("x \"a\"\"b\" y\n")),
             // after the continued literal, "`" is a string literal: nothing closes the first token
-            ("`define M `\"\"\\\n\"\"`\"\nx `M y\n", Err(lone), Err(lone)),
+            ("`define M `\"\"\\\n\"\"`\"\nx `M y\n", Err(split), Err(split)),
         ] {
             for (profile, wanted) in [("sv_2017", in_2017), ("sv_2023", in_2023)] {
                 for engine in [Engine::Stage, Engine::Tree] {
@@ -1973,6 +1979,70 @@ mod tests {
                         (Ok(expanded), Ok(output)) => assert_eq!(output.text, expanded, "{profile} {engine:?} {text:?}"),
                         (Err(words), Err(refusal)) => assert!(refusal.message.contains(words), "{profile} {engine:?} {text:?}: {}", refusal.message),
                         (Ok(expanded), Err(refusal)) => panic!("{profile} {engine:?} {text:?}: refused ({}), wanted {expanded:?}", refusal.message),
+                        (Err(words), Ok(output)) => panic!("{profile} {engine:?} {text:?}: expanded to {:?}, wanted a refusal ({words})", output.text),
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_string_literal_inside_a_macro_string_keeps_its_formals_and_a_define_that_leaves_one_open_is_refused() {
+        // `.13c.2v.64` (service 1.1.7; ledger `SVPP-0060`, `SVPP-0061`). The texts of
+        // `docs/tasks/artifacts/sv_corpus_grad/what_a_macro_string_means/`, each under both readers.
+        // IEEE 1800-2017 §22.5.1: "the use of \" always starts a string literal", and "Macro substitution and argument
+        // substitution shall not occur within string literals": a formal named in a string literal that stands
+        // inside a macro string is replaced as the option for a plain string literal reads it, not at all by default.
+        // And: "The text specified for macro text shall not be split across ... String literals": a define whose
+        // text opens a string literal, by `"` or by `` `" ``, and does not close it is refused where it is read.
+        // Through service 1.1.6 the formal was replaced under every value of the option, a define that left a `` `" ``
+        // open was accepted, and `` `define F(p) `"p `` expanded `F(q)` to "q".
+        let split = "the macro text is split across a string literal";
+        let a1 = "`define F(p) `\"a \"p\" b`\"\nx `F(1) y\n";
+        let a6 = "`define F(p) `\"a \"[``p``]\" b`\"\nx `F(1) y\n";
+        for (text, policy, wanted) in [
+            // a formal in the inner literal: by the standard it stays; the option's two other values replace it
+            (a1, "standard", Ok("x \"a \"p\" b\" y\n")),
+            (a1, "paste_delimited", Ok("x \"a \"p\" b\" y\n")),
+            (a1, "all", Ok("x \"a \"1\" b\" y\n")),
+            // a macro in the inner literal. The standard's sentences pull two ways: on the macro's text the usage is
+            // inside a string literal; "Such usages shall be substituted after the outer macro is substituted", and in
+            // the replaced text it stands outside one. The service reads replaced text again, here as everywhere
+            ("`define G 5\n`define S `\"a \"`G\" b`\"\nx `S y\n", "standard", Ok("x \"a \"5\" b\" y\n")),
+            // the standard's own shape, a formal between two escaped quotes; a formal in the macro string; a formal in
+            // a plain string literal: the three controls
+            ("`define F(p) `\"a `\\`\"p`\\`\" b`\"\nx `F(1) y\n", "standard", Ok("x \"a \\\"1\\\" b\" y\n")),
+            ("`define F(p) `\"a p b`\"\nx `F(1) y\n", "standard", Ok("x \"a 1 b\" y\n")),
+            ("`define F(p) \"a p b\"\nx `F(1) y\n", "standard", Ok("x \"a p b\" y\n")),
+            // a formal that pastes delimit, in the inner literal; the pastes are gone once the replaced text is read
+            (a6, "standard", Ok("x \"a \"[p]\" b\" y\n")),
+            (a6, "paste_delimited", Ok("x \"a \"[1]\" b\" y\n")),
+            (a6, "all", Ok("x \"a \"[1]\" b\" y\n")),
+            // 1800-2023's forms, which 1800-2017 reads as other literals with the same text: a pair of quotation marks
+            // between two `""", and a triple-quoted string between two `"
+            ("`define F(p) `\"\"\"a \"p\" b`\"\"\"\nx `F(1) y\n", "standard", Ok("x \"\"\"a \"p\" b\"\"\" y\n")),
+            ("`define F(p) `\"a \"\"\"p\"\"\" b`\"\nx `F(1) y\n", "standard", Ok("x \"a \"\"\"p\"\"\" b\" y\n")),
+            // a define whose text opens a string literal and does not close it
+            ("`define F(p) `\"p\nx `F(q) y\n", "standard", Err(split)),
+            ("`define F(p) `\"p x\nx `F(q) y\n", "standard", Err(split)),
+            ("`define Q `\"\nx `Q hello `Q y\n", "standard", Err(split)),
+            ("`define first_half \"start of string\n$display(`first_half end of string\");\n", "standard", Err(split)),
+            ("`define first_half `\"start of string\n$display(`first_half end of string\");\n", "standard", Err(split)),
+            ("`define U `\"never used\nx y\n", "standard", Err(split)),
+            ("`define first_half \"start of string\nx y\n", "standard", Err(split)),
+        ] {
+            for profile in ["sv_2017", "sv_2023"] {
+                for engine in [Engine::Stage, Engine::Tree] {
+                    let mut context = ctx(engine, profile);
+                    context.options = vec![("plain_string_substitution".to_string(), policy.to_string())];
+                    let read = preprocess_str("t.sv", text, &context);
+                    match (wanted, read) {
+                        (Ok(expanded), Ok(output)) => assert_eq!(output.text, expanded, "{profile} {engine:?} {policy} {text:?}"),
+                        (Err(words), Err(refusal)) => {
+                            assert!(refusal.message.contains(words), "{profile} {engine:?} {text:?}: {}", refusal.message);
+                            assert!(refusal.message.contains("t.sv:1"), "refused at the define: {profile} {engine:?} {text:?}: {}", refusal.message);
+                        }
+                        (Ok(expanded), Err(refusal)) => panic!("{profile} {engine:?} {policy} {text:?}: refused ({}), wanted {expanded:?}", refusal.message),
                         (Err(words), Ok(output)) => panic!("{profile} {engine:?} {text:?}: expanded to {:?}, wanted a refusal ({words})", output.text),
                     }
                 }

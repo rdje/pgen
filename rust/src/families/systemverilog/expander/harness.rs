@@ -2004,7 +2004,8 @@ fn readers_read() {
 /// a `` `" `` and a formal, at up to seven symbols: a string literal continued over a line inside a macro string
 /// (the texts of `docs/tasks/artifacts/sv_corpus_grad/macro_string_on_its_logical_line/`). It found, on the
 /// released source as on this one, a formal that is replaced inside a string literal that stands inside a macro
-/// string (ledger `SVPP-0060`, leaf `.13c.2v.64`): 80 and 79 texts, one shape, pinned.
+/// string (ledger `SVPP-0060`, leaf `.13c.2v.64`): 80 and 79 texts, one shape, pinned through service 1.1.6 and 0
+/// since 1.1.7, which reads such a literal as a string literal.
 ///
 /// The reference of `the_tree_and_the_kept_text_hold_other_tokens` reads the service's kept text with the marks the
 /// service gave it. A second one, `the_tree_and_the_text_as_written_hold_other_tokens`, reads the sentences from
@@ -2032,31 +2033,32 @@ fn the_two_readers_and_the_tree_read_every_short_text_alike() {
         "the_tree_and_the_text_as_written_hold_other_tokens",
     ];
     // (alphabet, profile, after a backslash, class, texts)
-    const OPEN: [(&str, &str, bool, &str, usize); 22] = [
-        ("bytes", "sv_2017", false, "the_readers_refuse_with_two_codes", 3302),
+    // Service 1.1.7 (`.13c.2v.64`) moved 17 of these, each down: a define that leaves a macro string open is refused where it
+    // is read, by both readers with one code, where its usage was refused with two or by one reader alone. Every text of
+    // the four populations was compared on both builds before a pin was touched.
+    const OPEN: [(&str, &str, bool, &str, usize); 20] = [
+        ("bytes", "sv_2017", false, "the_readers_refuse_with_two_codes", 3260),
         ("bytes", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 2032),
         ("bytes", "sv_2017", true, "the_readers_refuse_with_two_codes", 464),
-        ("bytes", "sv_2017", true, "the_stage_accepts_and_the_tree_refuses", 640),
-        ("bytes", "sv_2023", false, "the_readers_refuse_with_two_codes", 3304),
-        ("bytes", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 2333),
+        ("bytes", "sv_2017", true, "the_stage_accepts_and_the_tree_refuses", 636),
+        ("bytes", "sv_2023", false, "the_readers_refuse_with_two_codes", 3262),
+        ("bytes", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 2331),
         ("bytes", "sv_2023", true, "the_readers_refuse_with_two_codes", 464),
-        ("bytes", "sv_2023", true, "the_stage_accepts_and_the_tree_refuses", 684),
-        ("tokens", "sv_2017", false, "the_readers_refuse_with_two_codes", 2908),
+        ("bytes", "sv_2023", true, "the_stage_accepts_and_the_tree_refuses", 680),
+        ("tokens", "sv_2017", false, "the_readers_refuse_with_two_codes", 2904),
         ("tokens", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 3271),
-        ("tokens", "sv_2023", false, "the_readers_refuse_with_two_codes", 2851),
-        ("tokens", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 7976),
-        ("lines", "sv_2017", false, "the_readers_refuse_with_two_codes", 844),
-        ("lines", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 2290),
-        ("lines", "sv_2023", false, "the_readers_refuse_with_two_codes", 1772),
-        ("lines", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 5582),
-        // ledger `SVPP-0060` (leaf `.13c.2v.64`), every row one shape: a formal named in a string literal that stands
-        // inside a macro string is replaced
-        ("continued", "sv_2017", false, "the_actual_is_substituted_elsewhere", 80),
-        ("continued", "sv_2017", false, "the_readers_refuse_with_two_codes", 5112),
+        ("tokens", "sv_2023", false, "the_readers_refuse_with_two_codes", 2850),
+        ("tokens", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 7382),
+        ("lines", "sv_2017", false, "the_readers_refuse_with_two_codes", 4),
+        ("lines", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 1254),
+        ("lines", "sv_2023", false, "the_readers_refuse_with_two_codes", 1586),
+        ("lines", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 1870),
+        // `the_actual_is_substituted_elsewhere` read 80 and 79 here through service 1.1.6, one shape: a formal named in a
+        // string literal that stands inside a macro string was replaced (ledger `SVPP-0060`, closed by service 1.1.7)
+        ("continued", "sv_2017", false, "the_readers_refuse_with_two_codes", 4295),
         ("continued", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 6328),
-        ("continued", "sv_2023", false, "the_actual_is_substituted_elsewhere", 79),
-        ("continued", "sv_2023", false, "the_readers_refuse_with_two_codes", 4661),
-        ("continued", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 6521),
+        ("continued", "sv_2023", false, "the_readers_refuse_with_two_codes", 4355),
+        ("continued", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 6456),
     ];
     let pinned = |name: &str, profile: &str, after: bool, class: &str| -> Option<usize> {
         OPEN.iter().find(|row| row.0 == name && row.1 == profile && row.2 == after && row.3 == class).map(|row| row.4)
