@@ -1,0 +1,18 @@
+# probe sha256 77426d97bbfa profile sv_2017
+ACROSS-LINES: text=s1 reader=tree rc=3 as_the_standard_reads=yes wanted=refused:a block comment opened in the macro text is not closed before the text ends read=(refused) invalid `define directive at docs/tasks/artifacts/sv_corpus_grad/macro_string_on_its_logical_line/texts/s1_a_block_comme
+ACROSS-LINES: text=s1 reader=stage rc=3 as_the_standard_reads=yes wanted=refused:a block comment opened in the macro text is not closed before the text ends read=(refused) invalid `define directive at docs/tasks/artifacts/sv_corpus_grad/macro_string_on_its_logical_line/texts/s1_a_block_comme
+ACROSS-LINES: text=s2 reader=tree rc=3 as_the_standard_reads=yes wanted=refused:the macro text is split across a string literal read=(refused) invalid `define directive at docs/tasks/artifacts/sv_corpus_grad/macro_string_on_its_logical_line/texts/s2_a_triple_quot
+ACROSS-LINES: text=s2 reader=stage rc=3 as_the_standard_reads=yes wanted=refused:the macro text is split across a string literal read=(refused) invalid `define directive at docs/tasks/artifacts/sv_corpus_grad/macro_string_on_its_logical_line/texts/s2_a_triple_quot
+ACROSS-LINES: text=s3 reader=tree rc=3 as_the_standard_reads=yes wanted=refused:a macro-string or paste token read=(refused) a macro-string or paste token (`", `\`", ``) outside macro text at docs/tasks/artifacts/sv_corpus_grad/macro_string_on_i
+ACROSS-LINES: text=s3 reader=stage rc=3 as_the_standard_reads=yes wanted=refused:a macro-string or paste token read=(refused) a macro-string or paste token (`", `\`", ``) outside macro text at docs/tasks/artifacts/sv_corpus_grad/macro_string_on_i
+ACROSS-LINES: text=s4 reader=tree rc=3 as_the_standard_reads=yes wanted=refused:a macro-string or paste token read=(refused) a macro-string or paste token (`", `\`", ``) outside macro text at docs/tasks/artifacts/sv_corpus_grad/macro_string_on_i
+ACROSS-LINES: text=s4 reader=stage rc=3 as_the_standard_reads=yes wanted=refused:a macro-string or paste token read=(refused) a macro-string or paste token (`", `\`", ``) outside macro text at docs/tasks/artifacts/sv_corpus_grad/macro_string_on_i
+ACROSS-LINES: text=v1 reader=tree rc=1 as_the_standard_reads=yes wanted=text:x "" " " y read=x "" " " y~
+ACROSS-LINES: text=v1 reader=stage rc=1 as_the_standard_reads=yes wanted=text:x "" " " y read=x "" " " y~
+ACROSS-LINES: text=v2 reader=tree rc=1 as_the_standard_reads=yes wanted=text:x "q" "q" y read=x "q" "q" y~
+ACROSS-LINES: text=v2 reader=stage rc=1 as_the_standard_reads=yes wanted=text:x "q" "q" y read=x "q" "q" y~
+ACROSS-LINES: text=v3 reader=tree rc=1 as_the_standard_reads=yes wanted=text:x "a" "b" y read=x "a" "b" y~
+ACROSS-LINES: text=v3 reader=stage rc=1 as_the_standard_reads=yes wanted=text:x "a" "b" y read=x "a" "b" y~
+ACROSS-LINES: text=v4 reader=tree rc=3 as_the_standard_reads=yes wanted=refused:a macro-string or paste token read=(refused) a macro-string or paste token (`", `\`", ``) outside macro text at docs/tasks/artifacts/sv_corpus_grad/macro_string_on_i
+ACROSS-LINES: text=v4 reader=stage rc=3 as_the_standard_reads=yes wanted=refused:a macro-string or paste token read=(refused) a macro-string or paste token (`", `\`", ``) outside macro text at docs/tasks/artifacts/sv_corpus_grad/macro_string_on_i
+ACROSS-LINES-TOTAL: profile=sv_2017 texts=8 readings=16 readings_as_the_standard_reads=16

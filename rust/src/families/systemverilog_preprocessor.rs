@@ -11,8 +11,8 @@ use super::{FamilyContract, FamilyHooks};
 /// `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md`. A release moves the
 /// document and these three together; the test below and `SVPP-CONTRACT-REFERENCE` refuse a commit where
 /// they differ.
-pub const INTEGRATION_CONTRACT_VERSION: &str = "1.0.23";
-pub const PARSER_RELEASE_VERSION: &str = "1.0.23";
+pub const INTEGRATION_CONTRACT_VERSION: &str = "1.0.24";
+pub const PARSER_RELEASE_VERSION: &str = "1.0.24";
 pub const AST_DUMP_SCHEMA_VERSION: u32 = 13;
 
 /// What the embedding API publishes for this family (`parser_embedding_api_contract().family_contracts`).

@@ -41,9 +41,9 @@ The doctrine and its history are in the leaf `PARSER-BOOK-LOCKSTEP` (`docs/tasks
 | fact | value |
 |---|---|
 | grammar file | [`grammars/systemverilog_preprocessor.ebnf`](https://github.com/rdje/pgen/blob/main/grammars/systemverilog_preprocessor.ebnf) |
-| grammar bytes (sha256) — tier 1 compares this with the file | `4b5edb6f739596b728767cf7e307f0dc98c57c58e82577e3990cbc8f1ae6d128` |
-| raw AST (sha256 of what the code generator reads; comments never reach it) | `5a05073ad8ba039de546cdd9d5541da29026c879d4e59c7c6caa8d84f8f89d14` |
-| rules | 341 |
+| grammar bytes (sha256) — tier 1 compares this with the file | `4801275133a7f1c41cc72e04480d89634e68ff059f4c3cac65d65cef765eae07` |
+| raw AST (sha256 of what the code generator reads; comments never reach it) | `f802fc93b71b48c11dab04245bf152bf7381461b7b35ca551493459b97948ac7` |
+| rules | 342 |
 | first rule | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
 | rules marked `@entry: true` | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
 | `@default_profile` | `sv_2017` |
@@ -1680,8 +1680,19 @@ macro_text_string_continued_2023 := !triple_quote_ahead macro_text_string_contin
 
 ```ebnf
 macro_text_backslash := macro_text_name_ending_in_a_backtick
-                     | !line_continuation_ahead /\\(?:[^ \t\r\n`\\]|`[^ \t\r\n`"\\a-zA-Z_])+/
+                     | macro_text_escaped_name
                      | macro_text_lone_backslash
+```
+
+### `macro_text_escaped_name`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`macro_text_backslash`](#macro_text_backslash)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+[>! /\S/]
+macro_text_escaped_name := !line_continuation_ahead /\\(?:[^ \t\r\n`\\]|`[^ \t\r\n`"\\a-zA-Z_])+/
 ```
 
 ### `macro_text_name_ending_in_a_backtick`
@@ -1720,7 +1731,7 @@ macro_text_lone_backslash := !line_continuation_ahead /\\/
 ### `line_continuation_ahead`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_text_backslash`](#macro_text_backslash), [`macro_text_name_ending_in_a_backtick`](#macro_text_name_ending_in_a_backtick), [`macro_text_lone_backslash`](#macro_text_lone_backslash), [`escaped_name_piece`](#escaped_name_piece)
+- referenced by: [`macro_text_escaped_name`](#macro_text_escaped_name), [`macro_text_name_ending_in_a_backtick`](#macro_text_name_ending_in_a_backtick), [`macro_text_lone_backslash`](#macro_text_lone_backslash), [`escaped_name_piece`](#escaped_name_piece)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -2272,7 +2283,7 @@ block_comment_line := /\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\//
 ### `newline`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`pp_undef`](#pp_undef), [`pp_timescale`](#pp_timescale), [`pp_default_nettype`](#pp_default_nettype), [`pp_celldefine`](#pp_celldefine), [`pp_endcelldefine`](#pp_endcelldefine), [`pp_resetall`](#pp_resetall), [`pp_undefineall`](#pp_undefineall), [`pp_unconnected_drive`](#pp_unconnected_drive), [`pp_nounconnected_drive`](#pp_nounconnected_drive), [`pp_begin_keywords`](#pp_begin_keywords), [`pp_end_keywords`](#pp_end_keywords), [`pp_if_branch`](#pp_if_branch), [`pp_elsif_branch`](#pp_elsif_branch), [`pp_else_branch`](#pp_else_branch), [`pp_endif`](#pp_endif), [`blank_line_text`](#blank_line_text), [`text_run_end`](#text_run_end), [`define_end`](#define_end), [`refused_define_list_unclosed`](#refused_define_list_unclosed)
+- referenced by: [`pp_undef`](#pp_undef), [`pp_timescale`](#pp_timescale), [`pp_default_nettype`](#pp_default_nettype), [`pp_celldefine`](#pp_celldefine), [`pp_endcelldefine`](#pp_endcelldefine), [`pp_resetall`](#pp_resetall), [`pp_undefineall`](#pp_undefineall), [`pp_unconnected_drive`](#pp_unconnected_drive), [`pp_nounconnected_drive`](#pp_nounconnected_drive), [`pp_begin_keywords`](#pp_begin_keywords), [`pp_end_keywords`](#pp_end_keywords), [`pp_if_branch`](#pp_if_branch), [`pp_elsif_branch`](#pp_elsif_branch), [`pp_else_branch`](#pp_else_branch), [`pp_endif`](#pp_endif), [`blank_line_text`](#blank_line_text), [`text_run_end`](#text_run_end), [`refused_define_list_unclosed`](#refused_define_list_unclosed)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -3657,7 +3668,7 @@ macro_text_slash := /\// !comment_opener_tail
 - emits: a typed shape (return_scalar)
 
 ```ebnf
-define_end := newline -> $text
+define_end := macro_trivia /\r?\n/ -> $text
            | macro_trivia end_of_input -> $text
 ```
 

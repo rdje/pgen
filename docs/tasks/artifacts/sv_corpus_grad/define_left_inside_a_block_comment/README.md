@@ -49,3 +49,4 @@ It creates its scratch directory and removes nothing.
     reader refuses the define with the clause.
   - `t04`: all three refuse under the older editions.
   - Under `sv_2023` every reading is the standard's.
+- On the probe of svpp `1.0.24` with service `1.1.6` (`77426d97bbfa`, 2026-11-18), `readings_1_0_24_verilog_2005.txt`, `readings_1_0_24_sv_2017.txt` and `readings_1_0_24_sv_2023.txt`: `DEFINE-IN-A-COMMENT-TOTAL: profile=verilog_2005 texts=4 readings=12 readings_as_the_standard_reads=12`; `DEFINE-IN-A-COMMENT-TOTAL: profile=sv_2017 texts=4 readings=12 readings_as_the_standard_reads=12`; `DEFINE-IN-A-COMMENT-TOTAL: profile=sv_2023 texts=4 readings=12 readings_as_the_standard_reads=12`. Every reading is the standard's: the parser and both readers refuse the three texts under the two older editions.

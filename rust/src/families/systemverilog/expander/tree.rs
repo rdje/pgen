@@ -13,12 +13,12 @@
 use super::super::keyword_versions::version_for_profile;
 use super::super::standard_citations::Standard;
 use super::super::preprocessor::{
-    IncludePathPolicy, LineCarry, MacroRedefinitionPolicy, OpenString, PreprocessorEventKind, PreprocessorState, RefusalKind, RefusalSite,
-    UndefinedMacroPolicy, preprocess_text_internal,
-    contains_line_start_backtick, define_formal_list_unclosed, define_leaves_block_comment_open, expand_builtin_macro,
+    IncludePathPolicy, Joins, LineCarry, MacroRedefinitionPolicy, OpenString, PreprocessorEventKind, PreprocessorState, RefusalKind,
+    RefusalSite, UndefinedMacroPolicy, preprocess_text_internal,
+    contains_line_start_backtick, define_formal_list_unclosed, define_leaves_block_comment_open_joined, expand_builtin_macro,
     expand_directive_argument, expand_macros_in_text, has_unclosed_function_macro_invocation,
-    include_directive_remainder, line_carry, macro_text_open_string, open_triple_quoted_string_close,
-    line_has_continuation, macro_text_leaves_string_open, parse_define_directive, parse_directive_line, parse_include_directive,
+    include_directive_remainder, line_carry, macro_text_open_string_joined, open_triple_quoted_string_close,
+    line_has_continuation, parse_define_directive_joined, parse_directive_line, parse_include_directive,
     parse_line_directive, parse_macro_name_token, preprocess_file_internal, protect_pragma_has_keyword,
     reads_1800_2023, resolve_include_path, split_lines_preserve_terminator, strip_line_continuation, without_last_line_end,
     block_comment_in_macro_text_message, unterminated_protected_envelope_message,
@@ -169,10 +169,19 @@ impl Lines {
 /// the newline the scanner substitutes (nothing inside a string literal under 1800-2023), and a
 /// newline the directive carries across without a backslash — inside a formal list, or inside a
 /// block comment under 1800-2023 — becomes a plain `\n`. The last line keeps its terminator.
+#[cfg(test)]
 pub(super) fn join_physical_lines(text: &str, lrm_2023: bool, standard: Standard) -> String {
+    join_physical_lines_marked(text, lrm_2023, standard).0
+}
+
+/// [`join_physical_lines`], with what the join knows and the joined text cannot say (`SV-CORPUS-GRAD.13c.2v.56`,
+/// ledger `SVPP-0052`): which `\n` it wrote for a line end that no backslash preceded, and where it left nothing of a
+/// backslash-newline ([`Joins`], offsets into the joined text). The define's reader finds the macro strings with it.
+pub(super) fn join_physical_lines_marked(text: &str, lrm_2023: bool, standard: Standard) -> (String, Joins) {
     let lines = split_lines_preserve_terminator(text);
     let last = lines.len().saturating_sub(1);
     let mut joined = String::with_capacity(text.len());
+    let mut joins = Joins::default();
     // once the formal list is closed, or there is none, no later line opens it again
     let mut formal_list_may_be_open = true;
     for (index, line) in lines.iter().enumerate() {
@@ -193,6 +202,7 @@ pub(super) fn join_physical_lines(text: &str, lrm_2023: bool, standard: Standard
             joined.truncate(before);
             if open {
                 joined.push_str(without_last_line_end(line));
+                joins.hard_nls.push(joined.len());
                 joined.push('\n');
                 continue;
             }
@@ -203,16 +213,18 @@ pub(super) fn join_physical_lines(text: &str, lrm_2023: bool, standard: Standard
         if lrm_2023 && (line.contains("\"\"\"") || joined.contains("\"\"\"")) {
             let before = joined.len();
             joined.push_str(line);
-            match macro_text_open_string(&joined, true) {
+            match macro_text_open_string_joined(&joined, true, &joins) {
                 Some(OpenString::Triple { escaped_line_end: false }) => {
                     joined.truncate(before);
                     joined.push_str(line.trim_end_matches(['\r', '\n']));
+                    joins.hard_nls.push(joined.len());
                     joined.push('\n');
                     continue;
                 }
                 Some(OpenString::Triple { escaped_line_end: true }) => {
                     joined.truncate(before);
                     joined.push_str(strip_line_continuation(line));
+                    joins.seams.push(joined.len());
                     continue;
                 }
                 _ => joined.truncate(before),
@@ -220,15 +232,20 @@ pub(super) fn join_physical_lines(text: &str, lrm_2023: bool, standard: Standard
         }
         if line_has_continuation(line) {
             joined.push_str(strip_line_continuation(line));
-            if !(lrm_2023 && macro_text_leaves_string_open(&joined, true)) {
+            if lrm_2023 && macro_text_open_string_joined(&joined, true, &joins).is_some() {
+                // nothing is left of the continuation: the two bytes it stood between are no token
+                joins.seams.push(joined.len());
+            } else {
                 joined.push('\n');
             }
         } else {
+            // a line end that no backslash preceded: the grammar's item goes on past it (a block comment carried it)
             joined.push_str(line.trim_end_matches(['\r', '\n']));
+            joins.hard_nls.push(joined.len());
             joined.push('\n');
         }
     }
-    joined
+    (joined, joins)
 }
 
 /// `SV-CORPUS-GRAD.13c.2v.55` (ledger `SVPP-0051`): the characters of its physical line that stand before `item`
@@ -302,13 +319,14 @@ fn plain_line(
 fn define_item(
     state: &mut PreprocessorState,
     joined: &str,
+    joins: &Joins,
     rest: &str,
     file_path: &Path,
     line_no: usize,
     lrm_2023: bool,
 ) -> Result<()> {
     // the stage's 2017 refusal, before the arm: the newline ended the macro text inside a comment
-    if !lrm_2023 && define_leaves_block_comment_open(joined, false) {
+    if !lrm_2023 && define_leaves_block_comment_open_joined(joined, false, joins) {
         return Err(refusal(
             RefusalKind::DefineMalformed,
             Some(file_path),
@@ -317,8 +335,10 @@ fn define_item(
         ));
     }
     state.push_event(PreprocessorEventKind::Define, file_path, line_no, true, rest.to_string());
-    let (name, definition) = parse_define_directive(
+    // `rest` is a part of `joined`: what the joiner knows of the joined text (`SVPP-0052`), that many bytes further on
+    let (name, definition) = parse_define_directive_joined(
         rest,
+        &joins.shifted(rest.as_ptr() as usize - joined.as_ptr() as usize),
         lrm_2023,
         version_for_profile(state.config.parse_profile.as_deref()),
     )
@@ -854,12 +874,15 @@ fn grammar_refusal(
 /// The stage's collection of a `` `define ``'s physical lines — its continuation, formal-list and
 /// 1800-2023 block-comment rules — used on the REFUSAL path only: when the grammar rejects a file at
 /// a line that opens a define, the stage's own reader names the clause the line breaks.
-fn collect_define(content: &str, at: usize, lrm_2023: bool, standard: Standard) -> String {
+fn collect_define(content: &str, at: usize, lrm_2023: bool, standard: Standard) -> (String, Joins) {
     let lines = split_lines_preserve_terminator(&content[at..]);
     let mut raw = lines.first().cloned().unwrap_or_default();
+    // what this join knows of the text it makes (`SVPP-0052`), as the stage's loop records it
+    let mut joins = Joins::default();
     let mut index = 0usize;
     loop {
         if define_formal_list_unclosed(&raw, standard) && index + 1 < lines.len() {
+            joins.hard_nls.push(without_last_line_end(&raw).len());
             raw = format!("{}\n{}", without_last_line_end(&raw), lines[index + 1]);
             index += 1;
             continue;
@@ -867,11 +890,13 @@ fn collect_define(content: &str, at: usize, lrm_2023: bool, standard: Standard) 
         if lrm_2023
             && index + 1 < lines.len()
             && raw.contains("\"\"\"")
-            && let Some(OpenString::Triple { escaped_line_end }) = macro_text_open_string(&raw, true)
+            && let Some(OpenString::Triple { escaped_line_end }) = macro_text_open_string_joined(&raw, true, &joins)
         {
             raw = if escaped_line_end {
+                joins.seams.push(strip_line_continuation(&raw).len());
                 format!("{}{}", strip_line_continuation(&raw), lines[index + 1])
             } else {
+                joins.hard_nls.push(without_last_line_end(&raw).len());
                 format!("{}\n{}", without_last_line_end(&raw), lines[index + 1])
             };
             index += 1;
@@ -879,19 +904,25 @@ fn collect_define(content: &str, at: usize, lrm_2023: bool, standard: Standard) 
         }
         if line_has_continuation(&raw) && index + 1 < lines.len() {
             let stripped = strip_line_continuation(&raw).to_string();
-            let joiner = if lrm_2023 && macro_text_leaves_string_open(&stripped, true) { "" } else { "\n" };
+            let joiner = if lrm_2023 && macro_text_open_string_joined(&stripped, true, &joins).is_some() {
+                joins.seams.push(stripped.len());
+                ""
+            } else {
+                "\n"
+            };
             raw = format!("{}{}{}", stripped, joiner, lines[index + 1]);
             index += 1;
             continue;
         }
-        if lrm_2023 && define_leaves_block_comment_open(&raw, true) && index + 1 < lines.len() {
+        if lrm_2023 && define_leaves_block_comment_open_joined(&raw, true, &joins) && index + 1 < lines.len() {
+            joins.hard_nls.push(without_last_line_end(&raw).len());
             raw = format!("{}\n{}", without_last_line_end(&raw), lines[index + 1]);
             index += 1;
             continue;
         }
         break;
     }
-    raw
+    (raw, joins)
 }
 
 /// The line past its inline trivia — spaces, tabs and block comments closed on the line — as the
@@ -934,8 +965,8 @@ fn clause_bearing_refusal(
     let first = &content[at..line_end];
     let trimmed = after_inline_trivia(first);
     if let Some(("define", _)) = parse_directive_line(trimmed) {
-        let joined = collect_define(content, at, lrm_2023, state.expansion.standard);
-        if !lrm_2023 && define_leaves_block_comment_open(&joined, false) {
+        let (joined, joins) = collect_define(content, at, lrm_2023, state.expansion.standard);
+        if !lrm_2023 && define_leaves_block_comment_open_joined(&joined, false, &joins) {
             return Err(refusal(
                 RefusalKind::DefineMalformed,
                 Some(file_path),
@@ -944,7 +975,12 @@ fn clause_bearing_refusal(
             ));
         }
         if let Some((_, rest)) = parse_directive_line(after_inline_trivia(&joined)) {
-            parse_define_directive(rest, lrm_2023, version_for_profile(state.config.parse_profile.as_deref()))
+            parse_define_directive_joined(
+                rest,
+                &joins.shifted(rest.as_ptr() as usize - joined.as_ptr() as usize),
+                lrm_2023,
+                version_for_profile(state.config.parse_profile.as_deref()),
+            )
                 .map(|_| ())
                 .with_context(|| {
                     RefusalSite::new(
@@ -1209,9 +1245,9 @@ pub(super) fn walk_items(
                 }
             }
             "define" => {
-                let joined = join_physical_lines(trimmed, lrm_2023, state.expansion.standard);
+                let (joined, joins) = join_physical_lines_marked(trimmed, lrm_2023, state.expansion.standard);
                 match parse_directive_line(&joined) {
-                    Some((_, rest)) if active => define_item(state, &joined, rest, file_path, line_no, lrm_2023)?,
+                    Some((_, rest)) if active => define_item(state, &joined, &joins, rest, file_path, line_no, lrm_2023)?,
                     Some((_, rest)) => state.push_event(PreprocessorEventKind::Define, file_path, line_no, false, rest.to_string()),
                     // the grammar lets trivia precede the keyword; the stage reads such a line as text
                     None if active => plain_line(state, walk, raw, file_path, line_no, depth)?,
@@ -1898,6 +1934,80 @@ mod tests {
                 let (stage, tree) = both(text, profile);
                 assert_eq!(stage["text"], tree["text"], "{profile} {text:?}");
                 assert_eq!(tree["text"].as_str().unwrap(), expanded, "{profile} {text:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_macro_string_closes_on_its_logical_line() {
+        // `.13c.2v.56` (release 1.0.24; ledger `SVPP-0052`). A macro string closes on its logical line: the physical
+        // lines a backslash joined, and no line end that a block comment or a triple-quoted string carried. A `" that
+        // nothing closes there stands alone, and the expansion refuses it. Through service 1.1.5 the define's reader
+        // joined the lines and then looked for the macro strings in the joined text, again in what a dropped comment
+        // left, and again in each expansion. The eight texts of
+        // `docs/tasks/artifacts/sv_corpus_grad/macro_string_on_its_logical_line/`, each under both readers.
+        // (the define and the usage, then per edition: the expanded text, or the words of the refusal)
+        let lone = "a macro-string or paste token";
+        let comment = "a block comment opened in the macro text is not closed before the text ends";
+        let split = "the macro text is split across a string literal";
+        for (text, in_2017, in_2023) in [
+            // a block comment carried the line: the token stands alone, the comment holds the second one
+            ("`define M `\"/*\n`\"*/\nx `M y\n", Err(comment), Err(lone)),
+            // a triple-quoted string carried the line: two tokens that stand alone
+            ("`define M `\" a \"\"\" x\n y \"\"\" b `\"\nx `M y\n", Err(split), Err(lone)),
+            // a block comment was dropped first: what it left was read as a macro string
+            ("`define M `\"/*\"\"\"*///`\"\nx `M y\n", Err(lone), Err(lone)),
+            // a continuation inside a string literal: the token before it is two bytes, not four
+            ("`define M `\"\"\\\n\"\nx `M y\n", Err(lone), Err(lone)),
+            // a string literal continued over a line inside a macro string is one literal of that string
+            ("`define M `\"\"\\\n\" `\"\nx `M y\n", Ok("x \"\" \" \" y\n"), Ok("x \"\"\" \" y\n")),
+            ("`define M(p) `\"p\"\\\n\"p`\"\nx `M(q) y\n", Ok("x \"q\" \"q\" y\n"), Ok("x \"q\"\"q\" y\n")),
+            ("`define M `\"a\"\\\n\"b`\"\nx `M y\n", Ok("x \"a\" \"b\" y\n"), Ok("x \"a\"\"b\" y\n")),
+            // after the continued literal, "`" is a string literal: nothing closes the first token
+            ("`define M `\"\"\\\n\"\"`\"\nx `M y\n", Err(lone), Err(lone)),
+        ] {
+            for (profile, wanted) in [("sv_2017", in_2017), ("sv_2023", in_2023)] {
+                for engine in [Engine::Stage, Engine::Tree] {
+                    let read = preprocess_str("t.sv", text, &ctx(engine, profile));
+                    match (wanted, read) {
+                        (Ok(expanded), Ok(output)) => assert_eq!(output.text, expanded, "{profile} {engine:?} {text:?}"),
+                        (Err(words), Err(refusal)) => assert!(refusal.message.contains(words), "{profile} {engine:?} {text:?}: {}", refusal.message),
+                        (Ok(expanded), Err(refusal)) => panic!("{profile} {engine:?} {text:?}: refused ({}), wanted {expanded:?}", refusal.message),
+                        (Err(words), Ok(output)) => panic!("{profile} {engine:?} {text:?}: expanded to {:?}, wanted a refusal ({words})", output.text),
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_define_whose_line_ends_inside_a_block_comment_is_refused_under_the_older_editions() {
+        // `.13c.2v.62` (release 1.0.24; ledger `SVPP-0058`). 1364-2005 §19.3.1 and 1800-2017 §22.5.1 end the macro
+        // text at "the first newline character not preceded by a backslash", and the text "shall not be split across"
+        // a comment; 1800-2023 §22.5.1 lets a block comment carry the line. Through release 1.0.23 the grammar read a
+        // comment that closes on a later line, with nothing after its close, as the define's end under every edition,
+        // and the default reader asked whether the define leaves a comment open of the whole item, in which the comment
+        // is closed: it expanded the macro with the comment in its text, where the older reader refused the define.
+        // The four texts of `docs/tasks/artifacts/sv_corpus_grad/define_left_inside_a_block_comment/`.
+        let comment = "a block comment opened in the macro text is not closed before the text ends";
+        for (text, in_2023) in [
+            ("`define M 1 /* a comment\n   that goes on */\nw = `M;\n", "w = 1  ;\n"),
+            ("`define M /* a comment\n   that goes on */\n`M wire w;\n", "  wire w;\n"),
+            ("`define M 1 /* a comment\n   that goes on\n   and on */\nw = `M;\n", "w = 1  ;\n"),
+            // text after the comment's close: refused under the older editions before this release too
+            ("`define M 1 /* a comment\n   that goes on */ + 2\nw = `M;\n", "w = 1   + 2;\n"),
+        ] {
+            for engine in [Engine::Stage, Engine::Tree] {
+                for profile in ["verilog_2005", "sv_2017"] {
+                    let refusal = match preprocess_str("t.sv", text, &ctx(engine, profile)) {
+                        Err(refusal) => refusal,
+                        Ok(output) => panic!("{profile} {engine:?} {text:?}: expanded to {:?}", output.text),
+                    };
+                    assert!(refusal.message.contains(comment), "{profile} {engine:?} {text:?}: {}", refusal.message);
+                    assert_eq!(refusal.line, Some(1), "{profile} {engine:?} {text:?}");
+                }
+                let output = preprocess_str("t.sv", text, &ctx(engine, "sv_2023")).unwrap_or_else(|refusal| panic!("sv_2023 {engine:?} {text:?}: {}", refusal.message));
+                assert_eq!(output.text, in_2023, "sv_2023 {engine:?} {text:?}");
             }
         }
     }

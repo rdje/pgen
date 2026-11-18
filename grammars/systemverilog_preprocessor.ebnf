@@ -725,8 +725,18 @@ macro_text_string_continued_2023 := !triple_quote_ahead macro_text_string_contin
 # Through 1.0.21 the lexemes above read a backslash with the ONE character after it: `a \\` ended the define at its line,
 # and after `\n` a `/*` or a quotation mark was live.
 macro_text_backslash := macro_text_name_ending_in_a_backtick
-                      | !line_continuation_ahead /\\(?:[^ \t\r\n`\\]|`[^ \t\r\n`"\\a-zA-Z_])+/
+                      | macro_text_escaped_name
                       | macro_text_lone_backslash
+# SV-CORPUS-GRAD.13c.2v.63 (release 1.0.24; ledger SVPP-0059) — the escaped name as a rule of its own, so that it can say
+# what follows it: white space (§5.6.1: an escaped identifier "shall ... end with white space"). The restriction is read by
+# GENERATION, which then writes that white space. Through 1.0.23 this lexeme was an alternative with no name and no
+# restriction, and a generated sample could write a string literal directly after it: in \`+17"`"// the parser reads the
+# quotation mark as a character of the name, and the backtick of the string's text then stands before a quotation mark
+# (2 of 48,002 samples under verilog_2005, once release 1.0.24's first candidate had moved the stream onto them; both
+# refused by the released grammar too). The parser's language is what it was: a backslash or a backtick that begins a
+# token still ends the name where one is written.
+[>! /\S/]
+macro_text_escaped_name := !line_continuation_ahead /\\(?:[^ \t\r\n`\\]|`[^ \t\r\n`"\\a-zA-Z_])+/
 # An escaped name whose last character is a backtick: white space or the end of the text follows it. It is ONE lexeme, so
 # that a generated sample cannot put a space between the name and its backtick, and it carries the follow restriction of
 # the other lexemes that must be followed by white space (a usage with an escaped name, an escaped macro name).
@@ -1349,7 +1359,15 @@ macro_text_slash := /\// !comment_opener_tail
 # never mid-line, where an unlexable remainder (an unclosed comment) would otherwise re-read as a following item.
 # SV-CORPUS-GRAD.13c.2v.22 finding 4 — carried as a string, as a text run's end is: the layout after the last fragment (a comment after a
 # continuation, a space after a macro usage) and the newline. SV-CORPUS-GRAD.13c.2v.16: white space or a comment may end the file.
-define_end := newline -> $text
+# SV-CORPUS-GRAD.13c.2v.62 (release 1.0.24; ledger SVPP-0058) — the layout before the line end is the macro text's own
+# (`macro_trivia`), not `newline`'s. `newline` reads its layout with `inline_trivia`, whose block comment may cross a line
+# under every profile: the other directives need that after their last token. After a macro's text it let a comment run to
+# its close on a later line under verilog_2005 and sv_2017: `define M 1 /* a comment + line end + that goes on */ was
+# accepted with the comment as the define's end, where 1364-2005 19.3.1 and 1800-2017 22.5.1 end the macro text at "the
+# first newline character not preceded by a backslash" and forbid a text "split across" a comment. With text after the
+# comment's close the define was refused all along (the bank's rej_macro_comment_multiline_2017). `macro_trivia` holds a
+# one-line comment under those two profiles and any block comment under the 1800-2023 ones, whose language is unchanged.
+define_end := macro_trivia /\r?\n/ -> $text
            | macro_trivia end_of_input -> $text
 # Macro TEXT's own layout: a block comment there may span lines only under IEEE 1800-2023 (S23:175-179: "If the
 # macro text contains a multi-line block comment, the newline characters in the block comment are not required to be

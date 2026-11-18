@@ -415,7 +415,9 @@ def check(contract_text, grammar_text, manifest_text, ledger_text, pages, bank_t
     for line in ledger_text.split("\n"):
         if line.startswith("| `SVPP-"):
             cells = [c.strip() for c in line.split("|")]
-            if len(cells) > 7 and not cells[7].startswith("`Released`"):
+            # `Released` and `Rejected` are the ledger's two closed states, as the family status bar reads them
+            # (rust/scripts/lib/parser_family_status_bar.sh); through svpp 1.0.23 this check closed a row at `Released` alone
+            if len(cells) > 7 and not cells[7].startswith(("`Released`", "`Rejected`")):
                 open_rows.append(cells[1].strip("`"))
     gaps = re.search(r"^## Known Gaps\n\n(.*?)^## ", contract_text, re.S | re.M)
     gaps_text = gaps.group(1) if gaps else ""
@@ -553,6 +555,7 @@ def self_test():
     opened = ledger + "| `SVPP-0002` | g | 1 | 1 | r | d | `Root Caused` | n |\n"
     expect("an open ledger row under Known Gaps: None", "G", l=opened)
     expect("an open ledger row that Known Gaps names", None, l=opened, contract=good.replace("None.\n", "One: SVPP-0002.\n"))
+    expect("a rejected ledger row is closed: Known Gaps may say None", None, l=ledger + "| `SVPP-0003` | g | 1 | 1 | r | d | `Rejected` | n |\n")
     try:
         check(good.replace(" rules: file item -->", " rules: file nosuch -->"), grammar, manifest, ledger, pages)
     except SystemExit:

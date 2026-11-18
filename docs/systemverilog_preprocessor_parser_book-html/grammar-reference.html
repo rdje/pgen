@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-1d84860e.js";
+            window.path_to_searchindex_js = "searchindex-e6590a3a.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -221,9 +221,9 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 </thead>
 <tbody>
 <tr><td>grammar file</td><td><a href="https://github.com/rdje/pgen/blob/main/grammars/systemverilog_preprocessor.ebnf"><code>grammars/systemverilog_preprocessor.ebnf</code></a></td></tr>
-<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>4b5edb6f739596b728767cf7e307f0dc98c57c58e82577e3990cbc8f1ae6d128</code></td></tr>
-<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>5a05073ad8ba039de546cdd9d5541da29026c879d4e59c7c6caa8d84f8f89d14</code></td></tr>
-<tr><td>rules</td><td>341</td></tr>
+<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>4801275133a7f1c41cc72e04480d89634e68ff059f4c3cac65d65cef765eae07</code></td></tr>
+<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>f802fc93b71b48c11dab04245bf152bf7381461b7b35ca551493459b97948ac7</code></td></tr>
+<tr><td>rules</td><td>342</td></tr>
 <tr><td>first rule</td><td><a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></td></tr>
 <tr><td>rules marked <code>@entry: true</code></td><td><a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></td></tr>
 <tr><td><code>@default_profile</code></td><td><code>sv_2017</code></td></tr>
@@ -1624,8 +1624,17 @@ macro_text_string_continued_2023 := !triple_quote_ahead macro_text_string_contin
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">macro_text_backslash := macro_text_name_ending_in_a_backtick
-                     | !line_continuation_ahead /\\(?:[^ \t\r\n`\\]|`[^ \t\r\n`"\\a-zA-Z_])+/
+                     | macro_text_escaped_name
                      | macro_text_lone_backslash
+</code></pre>
+<h3 id="macro_text_escaped_name"><a class="header" href="#macro_text_escaped_name"><code>macro_text_escaped_name</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#macro_text_backslash"><code>macro_text_backslash</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">[&gt;! /\S/]
+macro_text_escaped_name := !line_continuation_ahead /\\(?:[^ \t\r\n`\\]|`[^ \t\r\n`"\\a-zA-Z_])+/
 </code></pre>
 <h3 id="macro_text_name_ending_in_a_backtick"><a class="header" href="#macro_text_name_ending_in_a_backtick"><code>macro_text_name_ending_in_a_backtick</code></a></h3>
 <ul>
@@ -1657,7 +1666,7 @@ macro_text_lone_backslash := !line_continuation_ahead /\\/
 <h3 id="line_continuation_ahead"><a class="header" href="#line_continuation_ahead"><code>line_continuation_ahead</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_text_backslash"><code>macro_text_backslash</code></a>, <a href="#macro_text_name_ending_in_a_backtick"><code>macro_text_name_ending_in_a_backtick</code></a>, <a href="#macro_text_lone_backslash"><code>macro_text_lone_backslash</code></a>, <a href="#escaped_name_piece"><code>escaped_name_piece</code></a></li>
+<li>referenced by: <a href="#macro_text_escaped_name"><code>macro_text_escaped_name</code></a>, <a href="#macro_text_name_ending_in_a_backtick"><code>macro_text_name_ending_in_a_backtick</code></a>, <a href="#macro_text_lone_backslash"><code>macro_text_lone_backslash</code></a>, <a href="#escaped_name_piece"><code>escaped_name_piece</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">line_continuation_ahead := /\\\r?\n/
@@ -2107,7 +2116,7 @@ block_comment_multiline := /\/\*([^*]|\*+[^*\/])*\*+\//
 <h3 id="newline"><a class="header" href="#newline"><code>newline</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#pp_undef"><code>pp_undef</code></a>, <a href="#pp_timescale"><code>pp_timescale</code></a>, <a href="#pp_default_nettype"><code>pp_default_nettype</code></a>, <a href="#pp_celldefine"><code>pp_celldefine</code></a>, <a href="#pp_endcelldefine"><code>pp_endcelldefine</code></a>, <a href="#pp_resetall"><code>pp_resetall</code></a>, <a href="#pp_undefineall"><code>pp_undefineall</code></a>, <a href="#pp_unconnected_drive"><code>pp_unconnected_drive</code></a>, <a href="#pp_nounconnected_drive"><code>pp_nounconnected_drive</code></a>, <a href="#pp_begin_keywords"><code>pp_begin_keywords</code></a>, <a href="#pp_end_keywords"><code>pp_end_keywords</code></a>, <a href="#pp_if_branch"><code>pp_if_branch</code></a>, <a href="#pp_elsif_branch"><code>pp_elsif_branch</code></a>, <a href="#pp_else_branch"><code>pp_else_branch</code></a>, <a href="#pp_endif"><code>pp_endif</code></a>, <a href="#blank_line_text"><code>blank_line_text</code></a>, <a href="#text_run_end"><code>text_run_end</code></a>, <a href="#define_end"><code>define_end</code></a>, <a href="#refused_define_list_unclosed"><code>refused_define_list_unclosed</code></a></li>
+<li>referenced by: <a href="#pp_undef"><code>pp_undef</code></a>, <a href="#pp_timescale"><code>pp_timescale</code></a>, <a href="#pp_default_nettype"><code>pp_default_nettype</code></a>, <a href="#pp_celldefine"><code>pp_celldefine</code></a>, <a href="#pp_endcelldefine"><code>pp_endcelldefine</code></a>, <a href="#pp_resetall"><code>pp_resetall</code></a>, <a href="#pp_undefineall"><code>pp_undefineall</code></a>, <a href="#pp_unconnected_drive"><code>pp_unconnected_drive</code></a>, <a href="#pp_nounconnected_drive"><code>pp_nounconnected_drive</code></a>, <a href="#pp_begin_keywords"><code>pp_begin_keywords</code></a>, <a href="#pp_end_keywords"><code>pp_end_keywords</code></a>, <a href="#pp_if_branch"><code>pp_if_branch</code></a>, <a href="#pp_elsif_branch"><code>pp_elsif_branch</code></a>, <a href="#pp_else_branch"><code>pp_else_branch</code></a>, <a href="#pp_endif"><code>pp_endif</code></a>, <a href="#blank_line_text"><code>blank_line_text</code></a>, <a href="#text_run_end"><code>text_run_end</code></a>, <a href="#refused_define_list_unclosed"><code>refused_define_list_unclosed</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">newline := inline_trivia /\r?\n/
@@ -3245,7 +3254,7 @@ macro_text_slash := /\// !comment_opener_tail
 <li>referenced by: <a href="#pp_define"><code>pp_define</code></a>, <a href="#pp_define_escaped_formals"><code>pp_define_escaped_formals</code></a></li>
 <li>emits: a typed shape (return_scalar)</li>
 </ul>
-<pre><code class="language-ebnf">define_end := newline -&gt; $text
+<pre><code class="language-ebnf">define_end := macro_trivia /\r?\n/ -&gt; $text
            | macro_trivia end_of_input -&gt; $text
 </code></pre>
 <h3 id="macro_trivia"><a class="header" href="#macro_trivia"><code>macro_trivia</code></a></h3>

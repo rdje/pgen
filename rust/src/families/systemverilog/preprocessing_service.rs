@@ -80,7 +80,19 @@ use std::sync::Arc;
 /// cuts in two (after a `*/` that closes a comment opened earlier, after a directive that shares its line with text,
 /// after the `"""` that closes a triple-quoted string opened earlier) is mapped to the columns it stands at; through
 /// `1.1.4` its source-map entry counted them from 1. The outputs' shape is unchanged.
-pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.5";
+/// `1.1.6` (`SV-CORPUS-GRAD.13c.2v.56`, `.13c.2v.62`; ledger `SVPP-0052`, `SVPP-0058`). A macro string closes on its
+/// logical line: the physical lines a backslash joined, and no line end that a block comment or a triple-quoted
+/// string carried. The macro strings of a define are read once, from the text as its joiner left it and with what
+/// that joiner knows of it, and each `` `" `` travels with what it is (it opens a macro string, closes one, or stands
+/// alone) through every cut of the text and through an expansion; nothing looks for a macro string in a text that
+/// was joined, cut or substituted. Through `1.1.5` `` `define M `"/* `` and `` `"*/ `` on the next line expanded as
+/// one macro string, `` `define M `"/*"""*///`" `` as the macro string `` `" //`" `` once its comment was dropped, and
+/// `` `"" ``, a backslash-newline and a quotation mark were read as the token `` `""" `` under 1800-2023; a string
+/// literal continued over a line inside a macro string was refused or written with a quotation mark too many under
+/// 1800-2017. And under 1364-2005 and 1800-2017 the default reader refuses a define whose line ends inside a block
+/// comment, as the older reader does (it expanded the macro with the comment in its text where the comment closed
+/// on a later line with nothing after it). The outputs' shape is unchanged.
+pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.6";
 
 /// The preprocessed-output schema (the contract's second stability axis): the shape of the five
 /// outputs. `1` is the serde form of [`PreprocessedOutput`] / `StageOutput` as it has been since
@@ -526,7 +538,7 @@ mod tests {
 
     #[test]
     fn the_stability_axes_are_the_contracts() {
-        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.5");
+        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.6");
         assert_eq!(PREPROCESSED_OUTPUT_SCHEMA_VERSION, 1);
         assert_eq!(PREPROCESSING.service_version, PREPROCESSING_SERVICE_VERSION);
         // every kind has a code, and no two kinds share one

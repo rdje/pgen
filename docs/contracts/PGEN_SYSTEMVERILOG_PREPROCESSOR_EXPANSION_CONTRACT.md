@@ -30,11 +30,15 @@ today and may PLAN against a CONTRACTED one; it must not assume a contracted sur
 - Contract (this document) version:
   - `1.1` (2026-11-11, `SVPP-EXPANSION.9.3`(d) part 3): the reader nobody names is the expander over the svpp AST. `1.0` (2026-10-20, `SVPP-EXPANSION.9.2`). The output schema stays `1`: the five outputs keep their shape; schema `2`, the expansion chain in the source map, is still `.9.3`'s.
 - Stability axes (the two lines below are the ones the currency gate reads; each is a constant in the code):
-  - Service release version: `1.1.5` — `PREPROCESSING_SERVICE_VERSION` in
+  - Service release version: `1.1.6` — `PREPROCESSING_SERVICE_VERSION` in
     `rust/src/families/systemverilog/preprocessing_service.rs`, declared to the engine as the stage's `service_version`
     (`pgen::preprocessing_stage::PreprocessingStage`) and written into the probe's `--emit-source-map` carrier. The
     runtime module's own line, independent of svpp's parser release and of the SystemVerilog parser's: any
     change a consumer could observe in the five outputs for an unchanged input and context moves it.
+    `1.1.6` (2026-11-18, `SV-CORPUS-GRAD.13c.2v.56`, `.13c.2v.62`; ledger `SVPP-0052`, `SVPP-0058`): a macro string
+    closes on its logical line, and what each `` `" `` is travels with the text from the define to the expansion;
+    under 1364-2005 and 1800-2017 the default reader refuses a define whose line ends inside a block comment, as
+    the stage reader does (the entries *CLOSED by service `1.1.6`* below).
     `1.1.5` (2026-11-17, `SV-CORPUS-GRAD.13c.2v.55`, `.13c.2v.60`, `.13c.2v.61`; ledger `SVPP-0051`, `SVPP-0056`,
     `SVPP-0057`): a usage with an escaped name inside a macro string is expanded; the default reader keeps a
     backslash that ends a line inside an open formal list; the rest of a line that the service cuts in two is mapped
@@ -413,29 +417,87 @@ restate them with a different meaning, and a disagreement between the two is a d
   default that named a macro named another one. It keeps the backslash. Icarus 13.0 reads the default as the grammar
   does; Verilator 5.050 keeps the backslash and the line end. No corpus define ends a line of an open formal list in
   a backslash (0 of 16,336 files). Held by `a_backslash_before_a_line_end_inside_a_formal_list_is_a_character`.
-- **The define reader finds a macro string across a line end that no backslash precedes** (found 2026-11-17 by the
-  differential over a population with line ends, after the second chain of `1.1.3`'s release stopped;
-  `SV-CORPUS-GRAD.13c.2v.56`, ledger `SVPP-0052`, open; the 1800-2023 profiles, and for its first shape 1800-2017 too). It joins a define's lines into one text,
-  every line end a `\n`, and then looks for macro strings. For `` `define M `"/* `` and, on the next line, `` `"*/ ``
-  it reads one macro string, where the grammar's tree holds one `` `" `` and a block comment over two lines. For
-  `` `define M `" a """ x `` and `` y """ b `" `` it expands `` `M `` to `" a """ x y """ b "`, where the tree
-  holds two tokens that open no macro string. And where a block comment was dropped from a line, it finds a macro
-  string in what is left (`` `define M `"/*"""*///`" ``). And a continuation inside a string literal, which 1800-2023
-  omits with its line end, joins `` `"" `` and a quotation mark to `` `""" ``, which is then read as one token. 40, 8 and 3
-  texts of 37,324 in the differential's three classes and 2 of another population, pinned (12 in the second class
-  through `1.1.3`: four were the stage reader's joiner, which set every trailing line end aside). No corpus define opens a macro string that is open at a line's end (0 of 8,160). Not a documented
-  limit: the leaf has the joined text keep where a line ended without a backslash, and holds the scanner to the rule.
-- **Under the 2005 and 2017 editions the default reader expands a define whose line ends inside a block comment** (found
-  2026-11-18 by control texts written for `SV-CORPUS-GRAD.13c.2v.56`; `SV-CORPUS-GRAD.13c.2v.62`, ledger `SVPP-0058`,
-  open; `verilog_2005` and `sv_2017`). The service refuses such a define under these editions, naming §22.5.1 (the
-  decision of 2026-10-05: the first line end that no backslash precedes ends the macro text, and the text "shall not be
-  split across" a comment). The stage reader does. The default reader does where text follows the comment's close, and
-  does not where the comment closes on a later line with nothing after it: the grammar's tree holds that comment as
-  the define's end, and the reader asks its question of the whole item, in which the comment is closed. It expands
-  `` `define M 1 /* a comment `` and `that goes on */` to `1 /* a comment`, a line end and `that goes on */`. Four texts,
-  three readings each: `docs/tasks/artifacts/sv_corpus_grad/define_left_inside_a_block_comment/`. One corpus define
-  has the shape, in a file both readers refuse at an earlier line. Not a documented limit: the leaf has the grammar
-  refuse the text under these editions, and the default reader name the clause.
+- **A macro string closes on its logical line** (`SV-CORPUS-GRAD.13c.2v.56`, ledger `SVPP-0052`, *CLOSED by service
+  `1.1.6`*; found 2026-11-17 by the differential over a population with line ends). The logical line of a macro's text
+  is the physical lines a backslash joined. A line end that a block comment or a triple-quoted string carried
+  (1800-2023 §22.5.1) is no part of it, and a `` `" `` that nothing closes on its logical line stands alone: the
+  expansion refuses it (`E_SVPP_UNRESOLVED_BACKTICK`). The grammar reads a macro string so. Through `1.1.5` the service
+  joined a define's lines into one text, every line end a `\n`, and then looked for macro strings: in the joined text,
+  again in what was left once a block comment was dropped, and again in every expansion, after the formals were
+  replaced. What it found depended on what an earlier step had done to the text.
+  - *What it does.* The joiner of a define's lines hands over, with the joined text, which `\n` it wrote for a line
+    end that no backslash preceded, and where it left nothing of a backslash-newline (1800-2023, inside a string
+    literal). The macro strings are read once with that (`stringize_marks`), before anything is cut from the text.
+    Each `` `" `` and `` `""" `` then carries a mark: it opens a macro string, closes one, or stands alone, and how
+    long the token is. The marks follow the text through every cut, into the macro's definition, through the
+    substitution of the formals and into an actual. Nothing looks for a macro string in a text that was joined,
+    cut or substituted, and the second pass over an expansion's own output pairs nothing.
+  - *The readings that move* (eight texts, `docs/tasks/artifacts/sv_corpus_grad/macro_string_on_its_logical_line/`).
+    `` `define M `"/* `` and `` `"*/ `` on the next line, and `` `define M `" a """ x `` with `` y """ b `" `` on the
+    next line, were expanded as one macro string under the 1800-2023 profiles; `` `define M `"/*"""*///`" `` as the
+    macro string `` `" //`" ``, once its comment was dropped. Each holds a `` `" `` that stands alone, and is refused.
+    A string literal continued over a line inside a macro string (``` `define M(p) `"p"\ ``` and ``` "p`" ```) is one
+    literal of that string: under 1800-2017 `` `M(q) `` expands to `"q" "q"`, where it wrote a quotation mark too
+    many and left a `` `" `` in its output; `` `define M `"a"\ `` with `` "b`" `` was refused there.
+  - *Two rules that came with it.* Three quotation marks that a continuation stood between, as the text was written,
+    open no triple-quoted string: `"`, a backslash-newline and `""` are a string literal continued over the line and a
+    quotation mark. And a quotation mark whose literal would cross a line end that no backslash preceded opens no
+    literal: it is a character, as the grammar reads it.
+  - *A refusal whose code moves.* An escaped quote `` `\`" `` outside a macro string, with a `` `" `` after it, was read
+    as a macro string that opened at the escaped quote's last two bytes, and the text was then refused as a usage of
+    an undefined macro (`E_SVPP_UNDEFINED_MACRO`). Both tokens stand outside a macro string, and the refusal says so
+    (`E_SVPP_UNRESOLVED_BACKTICK`). About 590 texts of 44,444 per edition in the differential's tokens population.
+  - *An actual on a source line, a default value.* Their text is read for macro strings as it stands, a line end in
+    it a line end: a `` `" `` on one line of an actual and one on the next are two tokens that stand alone.
+  Held by `a_macro_string_closes_on_its_logical_line`, by the differential's three classes of this entry (0 where they
+  read 40, 8 and 3, and 2 in another population), and by a second reference that reads the text as written.
+- **A define whose line ends inside a block comment is refused under the older editions, by both readers**
+  (`SV-CORPUS-GRAD.13c.2v.62`, ledger `SVPP-0058`, *CLOSED by service `1.1.6`* with parser release `1.0.24`; found
+  2026-11-18 by control texts written for `SVPP-0052`; `verilog_2005` and `sv_2017`). The service's decision of
+  2026-10-05 stands: the first line end that no backslash precedes ends the macro text, and the text "shall not be
+  split across" a comment. The stage reader refused such a define. The default reader did where text follows the
+  comment's close, and did not where the comment closes on a later line with nothing after it: the grammar's tree
+  held that comment as the define's end, and the reader asked its question of the whole item, in which the comment
+  is closed. It expanded `` `define M 1 /* a comment `` and `that goes on */` to `1 /* a comment`, a line end and
+  `that goes on */`. The grammar refuses the text under these editions since `1.0.24`, and the default reader names
+  the clause on its refusal path. Four texts, three readings each, before and after:
+  `docs/tasks/artifacts/sv_corpus_grad/define_left_inside_a_block_comment/`. One corpus define has the shape, in a
+  file both readers refuse at an earlier line. Held by
+  `a_define_whose_line_ends_inside_a_block_comment_is_refused_under_the_older_editions`.
+- **Inside a string literal that stands inside a macro string, a formal is replaced and a macro is expanded** (found
+  2026-11-18 by the population release `1.0.24` gave the differential; `SV-CORPUS-GRAD.13c.2v.64`, ledger `SVPP-0060`,
+  open; every 1800 profile, both readers). §22.5.1: "the use of \" always starts a string literal", and "Macro
+  substitution and argument substitution shall not occur within string literals". Two halves of one sentence:
+  - *A formal.* `` `define F(p) `"a "p" b`" ``: the service expands `` `F(1) `` to `"a "1" b"`; by the sentence the
+    inner `p` stays. Verilator 5.054 keeps it, Icarus 13.0 replaces it.
+  - *A macro.* `` `define G 5 `` and `` `define S `"a "`G" b`" ``: the service expands `` `S `` to `"a "5" b"`; by the
+    sentence the inner `` `G `` stays. Icarus 13.0 keeps it, Verilator 5.054 expands it.
+  - The service's own policy for a plain string literal (`plain_string_substitution`, default `standard`) replaces no
+    formal in one, and its rescan enters no string literal; the literal inside a macro string is read by neither.
+  - Counted by text: no corpus define names a formal in such a literal (1,247 defines with a macro-string token,
+    16,336 files). 80 and 79 texts of the differential's `continued` population, one shape, pinned. Not a documented
+    limit: the leaf reads the inner literal as any string literal of a macro's text.
+- **A macro text that leaves a macro string open is accepted, and the service closes the string itself, where a formal
+  follows the opening token** (found 2026-11-18 by reading `substitute_function_macro_body` against the standard;
+  `SV-CORPUS-GRAD.13c.2v.64`, ledger `SVPP-0061`, open; every 1800 profile, both readers). §22.5.1: "The text specified
+  for macro text shall not be split across the following lexical tokens: ... String literals", with the standard's
+  example of a string that a macro's text opens and the source closes: "illegal syntax because it is split across a
+  string". For `` `define F(p) `"p `` the service accepts the define and expands `` `F(q) `` to `"q"`. The macro's text
+  holds one `` `" ``; the second quotation mark is the service's. With one more word after the formal (`` `"p x ``) it
+  writes `"q" x`. The branch's comment calls it the legacy single-identifier form, kept for compatibility. Verilator
+  5.054 refuses the usage ("Unterminated string"); Icarus 13.0 writes the one quotation mark (`"q`). Two corpus defines
+  have the form by text (sv2v `test/core/no_default_param.sv:1`, `test/lex/macro.sv:100`), both refused at the define
+  for another quotation mark they leave open. Not a documented limit: the branch goes, and a define whose text leaves
+  a macro string open is refused at the define with that sentence, as one whose text leaves a `"` open is today.
+- **Rejected the day it was raised: a `` `" `` that nothing closes is refused, and the standard refuses it too**
+  (2026-11-18; `SV-CORPUS-GRAD.13c.2v.64`, ledger `SVPP-0062`, `Rejected`). The clause's sentence on the token ("the
+  expansion shall include the quotation mark") asks for no second one, and Icarus 13.0 expands `` `Q hello `Q `` to
+  `" hello "` for `` `define Q `" ``. The service refuses the usage (`E_SVPP_UNRESOLVED_BACKTICK`), by the rule stated
+  above for a token that stands alone. The sentence on macro text split across a string literal, quoted in the entry
+  above, makes that the standard's reading: a macro text that holds only the opening of a string literal is split
+  across it. Verilator 5.054 refuses the same texts. Icarus also accepts the standard's own example of that illegal
+  syntax. What is left is in the entry above: the refusal of the `` `" `` form comes at the usage, with one message per
+  reader, and neither names the sentence; it moves to the define.
 - **The stage reader passes on text the lexical conventions refuse** (measured 2026-11-16 by the differential; closes at
   the switch, `SVPP-EXPANSION.9.3`). An unclosed string literal or an unclosed block comment in source text, a paste as an
   actual, a lone backtick in a macro's text that no usage reaches: the default reader refuses each with its clause, and

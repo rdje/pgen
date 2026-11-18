@@ -38,8 +38,12 @@ layer-A pointer does not have to carry them (`MEMORY-ARCH.6`: the block was **2 
 - **Accuracy is the immovable floor; speed is maximized on top** and monitored for every generated
   parser → [[feedback_correctness_before_speed]]; regex closure bar →
   [[project_rgx_0078_sub_1us_closure_target]].
+- **Strict compliance is what PGEN is for** (director 2026-11-18): *"to become the tool to use to generate
+  parsers when people are looking for strict-compliancy to LRMs and specifications"*. Every PGEN parser is
+  100 % compliant by default, no deviation allowed by default; the standard is the judge, a tool is a
+  witness → [[project_strict_compliance_is_a_north_star_the_standard_is_the_judge]].
 - **SV is 100 % LRM-compliant by default** — over-acceptance is a defect, tolerance is additive and
-  future → [[feedback_sv_strict_lrm_compliance_default]].
+  opt-in → [[feedback_sv_strict_lrm_compliance_default]].
 - **The EBNF is the sole source of truth** and steers the engine at the author's granularity →
   [[project_ebnf_is_single_source_of_truth]], [[project_ebnf_steers_the_engine_at_full_granularity]].
 - **PGEN is a SERVICE PROVIDER, and its parsers share CONTRACTED services like lego blocks** that downstream

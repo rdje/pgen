@@ -6,6 +6,8 @@ metadata:
   type: feedback
 ---
 
+> ➕ **2026-11-18 — the director widened this policy to every PGEN parser and made it a north star** (*"PGEN parsers shall be 100% compliant w.r.t to LRMs and specifications, no deviation allowed by default."*), and named the standard the judge of any dispute between tools or readings: see [[project_strict_compliance_is_a_north_star_the_standard_is_the_judge]]. Nothing below is relaxed; the bounding ruling stands.
+
 > ➕ **2026-10-02 — the opt-in layer this policy foresaw (*"Dialect tolerance may be ADDED later as an opt-in layer if a real need appears"*) is ORDERED by the director:** see [[project_sv_opt_in_tolerance_profile]]. The DEFAULT stays strict; nothing below is relaxed.
 
 ## ⛔⛔ BOUNDING RULING (director 2026-08-10, session #232) — READ THIS BEFORE APPLYING ANYTHING BELOW

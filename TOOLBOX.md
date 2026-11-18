@@ -921,18 +921,26 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
   <class>=<texts> … | after_a_backslash=… <class>=<texts> …`. Unit: texts. The classes after the bar are the same
   classes over the texts that hold a backslash before something other than a line end (ledger `SVPP-0050`).
   - **The standing test** `the_two_readers_and_the_tree_read_every_short_text_alike` runs two alphabets at four
-    symbols under `sv_2017` and `sv_2023`: the bytes a reader stumbles on, and the tokens of macro text as wholes. Five
+    symbols under `sv_2017` and `sv_2023`: the bytes a reader stumbles on, and the tokens of macro text as wholes. Eight
     classes are closed and must read 0: `a_reader_panics`, `the_readers_expand_to_two_texts`,
-    `the_tree_accepts_and_the_stage_refuses`, `the_rendered_text_is_not_the_kept_text`, and since svpp `1.0.23`
+    `the_tree_accepts_and_the_stage_refuses`, `the_rendered_text_is_not_the_kept_text`, since svpp `1.0.23`
     `the_tree_calls_undefined_a_macro_the_stage_expands` (the default reader refuses a usage as one of an undefined
-    macro where the older reader expands the text: the two read another name, or another extent, for a define).
+    macro where the older reader expands the text: the two read another name, or another extent, for a define),
+    and since svpp `1.0.24` `the_tree_and_the_kept_text_hold_other_tokens`, `the_actual_is_substituted_elsewhere`
+    (pinned open in one population, below) and `the_tree_and_the_text_as_written_hold_other_tokens`. The last is a
+    second reference: the sentences of §22.5.1 and §5.9 read from the define AS WRITTEN, by no scanner and no joiner
+    of this family, against the grammar's tree. The first reads the service's kept text with the marks the service
+    gave it, so it no longer shares the service's blind spot for a line end.
     Every other class is pinned at
     its count with its ledger row; a count that moves, up or down, fails the test until the texts have been read.
     Since the second chain of svpp `1.0.21` it runs a third population under `sv_2023`, `lines`: a `` `" ``, then up to
     five of `//`, three quotation marks, a LINE END that no backslash precedes, `` `" ``, `/*` and `*/`. No earlier
-    alphabet held such a line end beside a token. Its three classes of ledger `SVPP-0052` are pinned (40, 8 and 3
-    of 37,324 texts since svpp `1.0.22`; the second read 12 through `1.0.21`, four of them the older reader's joiner):
-    a class is open where a row pins it and closed elsewhere.
+    alphabet held such a line end beside a token. Its three classes of ledger `SVPP-0052` read 0 since svpp `1.0.24`
+    (40, 8 and 3 of 37,324 texts through `1.0.23`). Since `1.0.24` it runs under `sv_2017` too, where the released
+    source read 56 texts in a closed class (`SVPP-0058`), and there is a fourth population, `continued`: a quotation
+    mark, a continuation, a `` `" `` and a formal, at up to seven symbols (87,380 texts per edition), which reaches a
+    string literal continued over a line inside a macro string. Its class `the_actual_is_substituted_elsewhere` is
+    pinned at 80 and 79, one shape (ledger `SVPP-0060`). A class is open where a row pins it and closed elsewhere.
   - **The property test** `a_defines_lines_do_not_depend_on_the_lines_after_it` puts one more define after every
     short define that parses alone, and requires the first define to keep its lines and the two to parse. It prints
     `SVPP-DEFINE-LINES: profile=… alphabet=… strings_up_to=N defines=… read_on=…` per population and profile. Unit:
@@ -944,6 +952,11 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
     default `sv_2023`; `PGEN_SVPP_READERS_HEAD`, a text before every string, so that five symbols reach a text of six;
     `PGEN_SVPP_READERS_ROWS`, the texts printed per class, default 6) reads another alphabet or length and prints the
     first texts of each class.
+  - **The instrument** `readers_dump` (`--ignored`; the environment of `readers_census`; since svpp `1.0.24`) prints
+    one `READING` line per text of a population: its form, the text, and what each reader makes of it. Run it on
+    two builds and compare the lines. `readers_census` prints the texts on which the two readers differ; a text
+    that both accepted and both now refuse is in none of its classes, before or after (svpp `1.0.24`: 601 texts of
+    one population had a reading that moved, 12 of them in a class).
   - **The instrument** `readers_read` (`--ignored`; `PGEN_SVPP_READ_TEXTS` names a file with one text per line, `\n`
     for a line end and `\\` for a backslash; `PGEN_SVPP_READ_PROFILE`) prints one `SVPP-READING:` line per text and
     reader: what it expands to, or the code of its refusal.

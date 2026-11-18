@@ -268,7 +268,13 @@ envelope_divergence_ceiling() {
         # generation continues over a line; rows 8 -> 9), 2 `[> …]` lines read as character classes (the lines of
         # macro_text_name_ending_in_a_backtick and macro_text_lone_backslash; rows 36 -> 38). `@refusal` 28,
         # `@quantified_separator` 1 and `regex_flags` 2 as before. No row of any other class.
-        systemverilog_preprocessor) echo 177 ;;
+        # 177 -> 178 by SV-CORPUS-GRAD.13c.2v.63 (svpp release 1.0.24, 2026-11-18), measured BEFORE the gates ran and
+        # ATTRIBUTED the same way (the 1.0.23 grammar and the release's, one tool build, every row of both full dumps
+        # classed, rows compared by both arms: 1 new and none gone). The one row is the `[>! /\S/]` line of the
+        # release's one new rule, macro_text_escaped_name (generation writes white space after an escaped name in a
+        # macro's text), read as a character class (rows 38 -> 39). `@profiles` 99, `@sample` 9, `@refusal` 28,
+        # `@quantified_separator` 1 and `regex_flags` 2 as before. No row of any other class.
+        systemverilog_preprocessor) echo 178 ;;
         # ⚠️ NOT a defect count — arm 1 RESOLVES `include(…)` and splices in 1398 rules while
         # arm 2 stops at the directive, so the two arms describe different rule sets. This is
         # the one grammar where the token counts cannot be read as parity, and the report's
@@ -299,7 +305,10 @@ envelope_unmapped_ceiling() {
         # line), on macro_text_name_ending_in_a_backtick (nothing but white space after an escaped name that ends in
         # a backtick) and on macro_text_lone_backslash (no line end right after it, which would make it a
         # continuation).
-        systemverilog_preprocessor) echo 44 ;;
+        # 44 -> 45 by svpp release 1.0.24: the grammar's 45 `[> …]` lines, the new one on macro_text_escaped_name
+        # (white space after an escaped name in a macro's text: the lexeme was an alternative with no name, and a
+        # generated sample could write a string literal directly after it, ledger SVPP-0059).
+        systemverilog_preprocessor) echo 45 ;;
         *) echo 0 ;;
     esac
 }
