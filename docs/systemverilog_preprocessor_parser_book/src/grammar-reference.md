@@ -41,16 +41,16 @@ The doctrine and its history are in the leaf `PARSER-BOOK-LOCKSTEP` (`docs/tasks
 | fact | value |
 |---|---|
 | grammar file | [`grammars/systemverilog_preprocessor.ebnf`](https://github.com/rdje/pgen/blob/main/grammars/systemverilog_preprocessor.ebnf) |
-| grammar bytes (sha256) — tier 1 compares this with the file | `dd3c011b5ddce6798a450df304ccd44544aa3cf72a5d826876484aa96c865d9a` |
-| raw AST (sha256 of what the code generator reads; comments never reach it) | `1ab8866795a47e29cb09b9146842a78292ff501478172a14f89b6a074f58b0db` |
-| rules | 339 |
+| grammar bytes (sha256) — tier 1 compares this with the file | `4b5edb6f739596b728767cf7e307f0dc98c57c58e82577e3990cbc8f1ae6d128` |
+| raw AST (sha256 of what the code generator reads; comments never reach it) | `5a05073ad8ba039de546cdd9d5541da29026c879d4e59c7c6caa8d84f8f89d14` |
+| rules | 341 |
 | first rule | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
 | rules marked `@entry: true` | [`systemverilog_preprocessor_file`](#systemverilog_preprocessor_file) |
 | `@default_profile` | `sv_2017` |
 | profiles a rule is gated to (`@profiles`) | `sv_2017`, `sv_2023`, `sv_2023_tolerant`, `verilog_2005` |
 | profile-gated rules | 100 |
-| rules with a return annotation (`->`) | 92 |
-| `->` annotations written in the grammar | 181: 140 `return_object`, 5 `return_array`, 36 `return_scalar` (one per `->`; the generator's per-branch inventory lists one entry per alternative an annotation types, so it can count more) |
+| rules with a return annotation (`->`) | 93 |
+| `->` annotations written in the grammar | 184: 140 `return_object`, 5 `return_array`, 39 `return_scalar` (one per `->`; the generator's per-branch inventory lists one entry per alternative an annotation types, so it can count more) |
 | AST `type` / `kind` values the annotations emit | 56 |
 
 ## Profiles
@@ -1720,7 +1720,7 @@ macro_text_lone_backslash := !line_continuation_ahead /\\/
 ### `line_continuation_ahead`
 
 - live under: every profile (no `@profiles` gate)
-- referenced by: [`macro_text_backslash`](#macro_text_backslash), [`macro_text_name_ending_in_a_backtick`](#macro_text_name_ending_in_a_backtick), [`macro_text_lone_backslash`](#macro_text_lone_backslash)
+- referenced by: [`macro_text_backslash`](#macro_text_backslash), [`macro_text_name_ending_in_a_backtick`](#macro_text_name_ending_in_a_backtick), [`macro_text_lone_backslash`](#macro_text_lone_backslash), [`escaped_name_piece`](#escaped_name_piece)
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
@@ -1864,7 +1864,18 @@ macro_reference_escaped := macro_trivia /`(?:\\[^ \t\r\n`][^ \t\r\n]*|\\`(?:[^ \
 
 ```ebnf
 [>! /\S/]
-macro_reference_escaped_text := /`(?:\\[^ \t\r\n`][^ \t\r\n]*|\\`(?:[^ \t\r\n"][^ \t\r\n]*)?)/ -> $text
+macro_reference_escaped_text := /`\\(?:[^ \t\r\n`\\][^ \t\r\n\\]*|`(?:[^ \t\r\n"\\][^ \t\r\n\\]*)?)/ escaped_name_piece* -> $text
+                             | /`\\/ escaped_name_piece+ -> $text
+```
+
+### `escaped_name_piece`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`macro_reference_escaped_text`](#macro_reference_escaped_text), [`macro_escaped_name_text`](#macro_escaped_name_text)
+- emits: the default envelope (no `->` annotation)
+
+```ebnf
+escaped_name_piece := !line_continuation_ahead /\\[^ \t\r\n\\]*/
 ```
 
 ### `macro_token_paste`
@@ -2033,7 +2044,18 @@ macro_simple_name := directive_trivia !directive_name_word /[a-zA-Z_][a-zA-Z0-9_
 - emits: the default envelope (no `->` annotation)
 
 ```ebnf
-macro_escaped_name := directive_trivia /\\[^ \t\r\n]+/
+macro_escaped_name := directive_trivia macro_escaped_name_text
+```
+
+### `macro_escaped_name_text`
+
+- live under: every profile (no `@profiles` gate)
+- referenced by: [`macro_escaped_name`](#macro_escaped_name)
+- emits: a typed shape (return_scalar)
+
+```ebnf
+macro_escaped_name_text := /\\[^ \t\r\n\\]+/ escaped_name_piece* -> $text
+                        | /\\/ escaped_name_piece+ -> $text
 ```
 
 ### `macro_escaped_formals_name`

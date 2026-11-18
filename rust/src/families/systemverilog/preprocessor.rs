@@ -587,6 +587,13 @@ pub(super) struct PreprocessorState {
     pub(super) macros: HashMap<String, MacroDefinition>,
     pub(super) output: String,
     pub(super) source_map: Vec<SourceMapEntry>,
+    /// `SV-CORPUS-GRAD.13c.2v.55` (ledger `SVPP-0051`): how many characters of its physical line stand before the
+    /// logical line being read. 0 for a line read from its first column. Where a line is cut in two (the `*/` that
+    /// closes a block comment opened on an earlier line, the three quotation marks that close a triple-quoted
+    /// string opened earlier, a directive that shares its line with text) the rest is read as a logical line of its
+    /// own, and its chunks are mapped to the columns it stands at: [`Self::append_output_chunk`] adds this to both
+    /// columns. Through service 1.1.4 such a rest was mapped from column 1.
+    pub(super) column_base: usize,
     pub(super) events: Vec<PreprocessorEvent>,
     pub(super) diagnostics: Vec<PreprocessorDiagnostic>,
     pub(super) include_stack: Vec<PathBuf>,
@@ -664,6 +671,7 @@ impl PreprocessorState {
             macros,
             output: String::new(),
             source_map: Vec::new(),
+            column_base: 0,
             events: Vec::new(),
             diagnostics: Vec::new(),
             include_stack: Vec::new(),
@@ -727,8 +735,8 @@ impl PreprocessorState {
             source: SourceLocation {
                 file: file.display().to_string(),
                 line,
-                column_start,
-                column_end,
+                column_start: column_start + self.column_base,
+                column_end: column_end + self.column_base,
             },
         });
     }
@@ -1691,6 +1699,12 @@ pub(super) fn preprocess_text_internal(
             Some(tail) => tail,
             None => lines[line_index].clone(),
         };
+        // `SV-CORPUS-GRAD.13c.2v.55` (ledger `SVPP-0051`): a pending tail is the rest of its physical line and
+        // stands at its own column. A re-entered expansion (`line_base`) has no line of the file: it keeps the
+        // column of the line that was expanded.
+        if line_base.is_none() {
+            state.column_base = column_base_of(lines.get(line_index), &raw_line);
+        }
         // `SVPP-EXPANSION.6b.5`(d): inside a §34 protected envelope every line is the envelope's,
         // consumed until the `` `pragma protect `` … `end_protected` that closes it (§34.3: "the end of
         // the decryption envelope occurs at the point where an end_protected pragma expression is
@@ -1759,6 +1773,9 @@ pub(super) fn preprocess_text_internal(
                         state.append_output_chunk(&head, file_path, line_no, 1, head.chars().count().max(1));
                     }
                     raw_line = tail; // the rest of the line is its own logical line
+                    if line_base.is_none() {
+                        state.column_base = column_base_of(lines.get(line_index), &raw_line);
+                    }
                 }
             }
         }
@@ -1821,6 +1838,9 @@ pub(super) fn preprocess_text_internal(
                         );
                     }
                     raw_line = tail; // the rest of the line is its own logical line
+                    if line_base.is_none() {
+                        state.column_base = column_base_of(lines.get(line_index), &raw_line);
+                    }
                 }
             }
         }
@@ -2673,6 +2693,17 @@ pub(super) fn split_conditional_expression(rest: &str) -> (&str, &str) {
         }
     }
     split_conditional_argument(rest)
+}
+
+/// `SV-CORPUS-GRAD.13c.2v.55` (ledger `SVPP-0051`): the characters of the physical line that stand before the
+/// logical line `logical`, where that logical line is the rest of the physical one (every tail the line loop cuts
+/// is: the text after a `*/`, after a closing `"""`, after a directive). 0 where it is the whole line, or is not a
+/// rest of it (a logical line joined from several physical ones).
+fn column_base_of(physical: Option<&String>, logical: &str) -> usize {
+    match physical {
+        Some(line) if line.len() > logical.len() && line.ends_with(logical) => line[..line.len() - logical.len()].chars().count(),
+        _ => 0,
+    }
 }
 
 /// What follows a conditional directive on its line: nothing (consumed), a comment (consumed — the
@@ -4551,18 +4582,33 @@ fn expand_usage_at(
 ) -> Result<Option<(String, usize)>> {
     let bytes = text.as_bytes();
     let n_start = at + 1;
-    if at >= bytes.len()
-        || bytes[at] != b'`'
-        || n_start >= bytes.len()
-        || !is_ident_start(bytes[n_start])
-    {
+    if at >= bytes.len() || bytes[at] != b'`' || n_start >= bytes.len() {
         return Ok(None);
     }
-    let mut n_end = n_start + 1;
-    while n_end < bytes.len() && is_ident_continue(bytes[n_end]) {
-        n_end += 1;
-    }
-    let name = &text[n_start..n_end];
+    // `SV-CORPUS-GRAD.13c.2v.60` (ledger `SVPP-0056`): a usage spelled with an ESCAPED name, read as the line
+    // scanner of [`expand_macros_in_text`] reads it: a backslash and the characters up to white space, where that
+    // run is a defined macro's name (the token `` `\`" `` keeps its meaning wherever it is not). Through service
+    // 1.1.4 this function knew a simple name only, so inside a macro string `` `"`\a p`" `` kept its `` `\a `` as
+    // written where `` `"`A p`" `` expanded `A`: §22.5.1, a `` `" `` "indicates that the expansion shall include the
+    // quotation mark, substitution of actual arguments, and expansions of embedded macros".
+    let (name, n_end) = if bytes[n_start] == b'\\' {
+        let mut e = n_start + 1;
+        while e < bytes.len() && !bytes[e].is_ascii_whitespace() {
+            e += 1;
+        }
+        if e == n_start + 1 || !macros.contains_key(&text[n_start + 1..e]) {
+            return Ok(None);
+        }
+        (&text[n_start + 1..e], e)
+    } else if is_ident_start(bytes[n_start]) {
+        let mut e = n_start + 1;
+        while e < bytes.len() && is_ident_continue(bytes[e]) {
+            e += 1;
+        }
+        (&text[n_start..e], e)
+    } else {
+        return Ok(None);
+    };
     let end = match macros.get(name) {
         Some(def) if def.params.is_some() => {
             // a function-like usage takes its argument list along
@@ -4657,7 +4703,7 @@ fn render_macro_string_region(
             k += 2;
             continue;
         }
-        if bytes[k] == b'`' && k + 1 < close && is_ident_start(bytes[k + 1]) {
+        if bytes[k] == b'`' && k + 1 < close && (is_ident_start(bytes[k + 1]) || bytes[k + 1] == b'\\') {
             match expand_usage_at(
                 text,
                 k,

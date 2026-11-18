@@ -10,12 +10,12 @@ Both readings run the SAME rows — every `.sv` / `.svh` / `.v` file under `stim
 
 | input | repo-root-relative path | sha256 |
 |---|---|---|
-| parse binary | `rust/target/release/parseability_probe` | `675d1ee20713224895194a5a527560eb3b6d81aa6bb17f13a6a4d963244a9d76` |
+| parse binary | `rust/target/release/parseability_probe` | `58d098221195201120ffad26ce550483110009191338e024173ab551cda23664` |
 | grammar raw ast | `grammars/systemverilog.ebnf` | `e880d4d69928f48d2241c644b461285015741317a849009b39c92cd4da9779d6` |
-| sv_2023 pipeline results | `stimuli/sv/characterization/pipeline_results_sv2023.tsv` | `5789089b93395fe7ac5781769df0b2fca1e2b7b0fb7f720e4c54f2bfab148181` |
-| sv_2023 library pass dump | `stimuli/sv/characterization/pipeline_library_sv2023.tsv` | `82cf10d0fca104dde7f16fbbb33aeb9f65ad318b2fd3c70db56db4de84a22560` |
-| sv_2023_tolerant pipeline results | `stimuli/sv/characterization/pipeline_results_sv2023_tolerant.tsv` | `8916629494a74a43ec8b591d0283581e6fb33b62e5a9f2fe09f1e544986efe15` |
-| sv_2023_tolerant library pass dump | `stimuli/sv/characterization/pipeline_library_sv2023_tolerant.tsv` | `057272b05cdf46d3b9efe1e48471fe1ad414862f205835e1f6f4dc44601b1315` |
+| sv_2023 pipeline results | `stimuli/sv/characterization/pipeline_results_sv2023.tsv` | `dc1714073a8ff53675151eb72a0deaa9d35320f1099bbdfcc0837df411c4b464` |
+| sv_2023 library pass dump | `stimuli/sv/characterization/pipeline_library_sv2023.tsv` | `f5a31af278864dcc4a80dbcf3592af52d268421ede32f928f54c4f3ceac3b1c4` |
+| sv_2023_tolerant pipeline results | `stimuli/sv/characterization/pipeline_results_sv2023_tolerant.tsv` | `50a485995c2c756bf99fe58f4a5f895f27a1f2d1adef30faa7a773a447ebdb5f` |
+| sv_2023_tolerant library pass dump | `stimuli/sv/characterization/pipeline_library_sv2023_tolerant.tsv` | `2b62e6856ad163dc1a48fd1ff359903d47ed46b81e8d1bac3b2cf59d85425d6b` |
 | unit membership (both readings, byte-identical) | `stimuli/sv/characterization/pipeline_library_members_sv2023_tolerant.tsv` | `acac7a118b3cfe26a207b0d1bf64e5758093b730c825a75122d3c7fb1b6c3c6c` |
 | sv_2017 re-adjudication table | `stimuli/sv/characterization/pipeline_readjudication.tsv` | `0c4e19521f3f1f16ffbe54f77d87aaa33cae8ba49f0731e4d25ad207803ba2be` |
 | sv_2023 answer key | `stimuli/sv/characterization/adjudication_manifest_sv2023.tsv` | `b5c6488e3ea462235f2697cc579a401457814506e747ebfb41a555a4abab7a0d` |

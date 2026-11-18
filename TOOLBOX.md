@@ -921,9 +921,12 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
   <class>=<texts> … | after_a_backslash=… <class>=<texts> …`. Unit: texts. The classes after the bar are the same
   classes over the texts that hold a backslash before something other than a line end (ledger `SVPP-0050`).
   - **The standing test** `the_two_readers_and_the_tree_read_every_short_text_alike` runs two alphabets at four
-    symbols under `sv_2017` and `sv_2023`: the bytes a reader stumbles on, and the tokens of macro text as wholes. Four
+    symbols under `sv_2017` and `sv_2023`: the bytes a reader stumbles on, and the tokens of macro text as wholes. Five
     classes are closed and must read 0: `a_reader_panics`, `the_readers_expand_to_two_texts`,
-    `the_tree_accepts_and_the_stage_refuses`, `the_rendered_text_is_not_the_kept_text`. Every other class is pinned at
+    `the_tree_accepts_and_the_stage_refuses`, `the_rendered_text_is_not_the_kept_text`, and since svpp `1.0.23`
+    `the_tree_calls_undefined_a_macro_the_stage_expands` (the default reader refuses a usage as one of an undefined
+    macro where the older reader expands the text: the two read another name, or another extent, for a define).
+    Every other class is pinned at
     its count with its ledger row; a count that moves, up or down, fails the test until the texts have been read.
     Since the second chain of svpp `1.0.21` it runs a third population under `sv_2023`, `lines`: a `` `" ``, then up to
     five of `//`, three quotation marks, a LINE END that no backslash precedes, `` `" ``, `/*` and `*/`. No earlier
@@ -956,7 +959,7 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
     scripts/engine_mini_tree.sh test readers_read -- --ignored --nocapture
   ```
 - **OUTPUT (measured 2026-11-16):** on release `1.0.20`'s source the standing test fails. With the tokens alphabet (44444 texts) it reads `the_tree_accepts_and_the_stage_refuses=27` under both editions (the stage reader took the lines after a usage for comment text, `SVPP-0045`), `the_readers_expand_to_two_texts=4` under `sv_2023` (a block comment's opener inside a macro string, `SVPP-0044`), `the_actual_is_substituted_elsewhere=56` under `sv_2017` and `28` under `sv_2023` (`SVPP-0047`, `SVPP-0048`), and `the_tree_and_the_kept_text_hold_other_tokens=174` and `212`. On release `1.0.21` the first three read 0 and the last reads `112` and `114`: the later lines of a string literal continued in macro text, which the tree reads as macro text (`SVPP-0049`, leaf `.13c.2v.54`). The four runs take 64 s in a debug build.
-- **READ IT RIGHT:** `the_stage_accepts_and_the_tree_refuses` and `the_readers_refuse_with_two_codes` count texts the DEFAULT reader refuses: the older reader passes on text the lexical conventions refuse (an unclosed string literal, an unclosed block comment) and names another code where both refuse. No text the default reader accepts is among them. They are pinned so that a change shows, and they close when the older reader is retired (`SVPP-EXPANSION.9.3`). `the_actual_is_substituted_elsewhere` after a backslash is counted against §5.6.1's sentence (an escaped identifier is one token), which the corpus's own escaped names do not follow: it is the open question of `SVPP-0050`, not a count of wrong expansions. A text of four symbols is short: a shape that needs more (a macro string with a string literal inside and a formal in both) is read with `readers_census` at five or six symbols, or written out and read with `readers_read`.
+- **READ IT RIGHT:** `the_stage_accepts_and_the_tree_refuses` and `the_readers_refuse_with_two_codes` count texts the DEFAULT reader refuses: the older reader passes on text the lexical conventions refuse (an unclosed string literal, an unclosed block comment) and names another code where both refuse. No text the default reader accepts is among them. They are pinned so that a change shows, and they close when the older reader is retired (`SVPP-EXPANSION.9.3`). ⛔ "The older reader's own" was never a reading of the rows. Through svpp `1.0.22`, 16 texts per edition of the bytes population stood in the first class that were LEGAL and that the default reader refused (`SVPP-0055`: an escaped name before a continuation). The code of the tree's refusal told them apart, `E_SVPP_UNDEFINED_MACRO`, and nobody had tallied the class by it. Before calling a pinned class one reader's own, print every row (`PGEN_SVPP_READERS_ROWS=1000000`) and tally by the refusal's code; before predicting how a pin moves, diff the rows of the two builds. `the_actual_is_substituted_elsewhere` after a backslash is counted against §5.6.1's sentence (an escaped identifier is one token), which the corpus's own escaped names do not follow: it is the open question of `SVPP-0050`, not a count of wrong expansions. A text of four symbols is short: a shape that needs more (a macro string with a string literal inside and a formal in both) is read with `readers_census` at five or six symbols, or written out and read with `readers_read`.
 
 ### 1.5n The joined file — which generated sample makes a seed's file a text the parser refuses?
 - **WHAT:** `docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/joined_sample_refusal.py`. The stress tool
@@ -998,6 +1001,12 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
   first byte that differs), in the table `sv_rekey_movers.py --declared-movers` reads (`<out>/predicted_movers.tsv`).
 - **WHEN:** before `prep` of any release that changes the preprocessing service or the preprocessor grammar. It is the
   population proof of "no corpus text moves", and where text moves it writes the declared table.
+- **THE SOURCE MAP TOO** (`--source-maps`, since svpp `1.0.23`): each build also writes its source map, and for every
+  file with the same text and another map the tool reads, as the probe does, where the byte of the lane's refusal came
+  from (`file:line:column`). A row whose origin differs is a predicted ORIGIN mover (`<out>/predicted_origin_movers.tsv`).
+  The re-key counts it as a moved message (`--messages-may-move`), which names no row in advance: read the moved rows
+  against that table after the chain. `origin_before_is_the_lanes=N of M` must read every row, or the tool reads a map
+  otherwise than the probe.
 - **HOW:**
   ```bash
   python3 scripts/sv_corpus_text_same.py --old <export of HEAD>/rust/target/engine_mini/tgt/release/ast_pipeline \

@@ -30,11 +30,16 @@ today and may PLAN against a CONTRACTED one; it must not assume a contracted sur
 - Contract (this document) version:
   - `1.1` (2026-11-11, `SVPP-EXPANSION.9.3`(d) part 3): the reader nobody names is the expander over the svpp AST. `1.0` (2026-10-20, `SVPP-EXPANSION.9.2`). The output schema stays `1`: the five outputs keep their shape; schema `2`, the expansion chain in the source map, is still `.9.3`'s.
 - Stability axes (the two lines below are the ones the currency gate reads; each is a constant in the code):
-  - Service release version: `1.1.4` — `PREPROCESSING_SERVICE_VERSION` in
+  - Service release version: `1.1.5` — `PREPROCESSING_SERVICE_VERSION` in
     `rust/src/families/systemverilog/preprocessing_service.rs`, declared to the engine as the stage's `service_version`
     (`pgen::preprocessing_stage::PreprocessingStage`) and written into the probe's `--emit-source-map` carrier. The
     runtime module's own line, independent of svpp's parser release and of the SystemVerilog parser's: any
     change a consumer could observe in the five outputs for an unchanged input and context moves it.
+    `1.1.5` (2026-11-17, `SV-CORPUS-GRAD.13c.2v.55`, `.13c.2v.60`, `.13c.2v.61`; ledger `SVPP-0051`, `SVPP-0056`,
+    `SVPP-0057`): a usage with an escaped name inside a macro string is expanded; the default reader keeps a
+    backslash that ends a line inside an open formal list; the rest of a line that the service cuts in two is mapped
+    to the columns it stands at. No corpus file's expanded text moves; the source map moves for the corpus files
+    that hold text after such a cut (the entries *CLOSED by service `1.1.5`* below).
     `1.1.4` (2026-11-17, `SV-CORPUS-GRAD.13c.2v.54`; ledger `SVPP-0050`, `SVPP-0053`, `SVPP-0054`): an escaped identifier
     is one token to every scanner. In a macro's text a backslash immediately before a line end continues the line
     wherever it stands, and a backslash before anything else begins an escaped name, to white space or to a backtick
@@ -384,13 +389,30 @@ restate them with a different meaning, and a disagreement between the two is a d
     sentences. The corpus builds escaped names from a formal and a paste (six defines), and every reading here expands
     them as before.
   Held by five tests of both readers and by the readers' differential (`TOOLBOX.md` §1.5m).
-- **The source map counts the columns of the rest of a cut line from 1** (found 2026-11-16 by comparing the outputs for
-  every corpus file before and after `1.1.3`; `SV-CORPUS-GRAD.13c.2v.55`, ledger `SVPP-0051`, open). Where a physical line
-  is cut in two (after the `*/` that closes a block comment opened on an earlier line; after a directive that shares its
-  line with text; since `1.1.3` after the three quotation marks that close a triple-quoted string opened on an earlier
-  line), the text after the cut is mapped to its line and to columns counted from 1: for `` `endif wire w; `` the text
-  `` wire w; `` reads columns 1 to 9 and stands at 7 to 15. The first two shapes are in every released service. Not a
-  documented limit: the leaf gives the rest of a cut line the column it stands at, in both readers.
+- **The rest of a cut line is mapped to the columns it stands at** (`SV-CORPUS-GRAD.13c.2v.55`, ledger `SVPP-0051`,
+  *CLOSED by service `1.1.5`*; found 2026-11-16 by comparing the outputs for every corpus file before and after
+  `1.1.3`). Where a physical line is cut in two (after the `*/` that closes a block comment opened on an earlier line;
+  after a directive that shares its line with text; after the three quotation marks that close a triple-quoted string
+  opened on an earlier line), the text after the cut is a logical line of its own. Through `1.1.4` its source-map
+  entry counted columns from 1: for `module m; /* a` and ` b */ wire w;` on the next line, the text ` wire w;` read
+  columns 1 to 9 and stands at 6 to 14. It is mapped to where it stands, under both readers. The line number was
+  right before, and no expanded text moves. Held by `the_rest_of_a_cut_line_is_mapped_to_the_columns_it_stands_at`.
+- **A usage with an escaped name inside a macro string is expanded** (`SV-CORPUS-GRAD.13c.2v.60`, ledger `SVPP-0056`,
+  *CLOSED by service `1.1.5`*; found 2026-11-17 by writing the texts of `SVPP-0055`). §22.5.1: a `` `" `` "indicates
+  that the expansion shall include the quotation mark, substitution of actual arguments, and expansions of embedded
+  macros". Through `1.1.4` the renderer of a macro string knew a usage with a simple name only. For `` `define \a 1 ``
+  and `` `define M(p) `"`\a p`" ``, the usage `` `M(q) `` expanded to `` "`\a q" `` under both readers, where
+  `` `"`A p`" `` expanded `A` and the same usage outside a macro string was expanded. It expands to `"1 q"`. An
+  escaped name that no macro has is kept as written, as a simple one is. No corpus define has the shape. Held by
+  `a_usage_with_an_escaped_name_inside_a_macro_string_is_expanded`.
+- **A backslash that ends a line inside a formal list is a character** (`SV-CORPUS-GRAD.13c.2v.61`, ledger
+  `SVPP-0057`, *CLOSED by service `1.1.5`*; found 2026-11-17 by the same texts). A formal list is read to its closing
+  parenthesis and a line end in it is white space; the backslash-newline rule is the macro text's. The grammar's
+  tree and the stage reader read `` `define M(p = \a\ `` and `) p` on the next line with the default `\a\`. The
+  default reader's joiner asked for a continuation first and dropped the backslash: its default was `\a`, and a
+  default that named a macro named another one. It keeps the backslash. Icarus 13.0 reads the default as the grammar
+  does; Verilator 5.050 keeps the backslash and the line end. No corpus define ends a line of an open formal list in
+  a backslash (0 of 16,336 files). Held by `a_backslash_before_a_line_end_inside_a_formal_list_is_a_character`.
 - **The define reader finds a macro string across a line end that no backslash precedes** (found 2026-11-17 by the
   differential over a population with line ends, after the second chain of `1.1.3`'s release stopped;
   `SV-CORPUS-GRAD.13c.2v.56`, ledger `SVPP-0052`, open; the 1800-2023 profiles, and for its first shape 1800-2017 too). It joins a define's lines into one text,

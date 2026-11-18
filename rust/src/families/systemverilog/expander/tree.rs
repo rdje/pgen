@@ -169,14 +169,34 @@ impl Lines {
 /// the newline the scanner substitutes (nothing inside a string literal under 1800-2023), and a
 /// newline the directive carries across without a backslash — inside a formal list, or inside a
 /// block comment under 1800-2023 — becomes a plain `\n`. The last line keeps its terminator.
-pub(super) fn join_physical_lines(text: &str, lrm_2023: bool) -> String {
+pub(super) fn join_physical_lines(text: &str, lrm_2023: bool, standard: Standard) -> String {
     let lines = split_lines_preserve_terminator(text);
     let last = lines.len().saturating_sub(1);
     let mut joined = String::with_capacity(text.len());
+    // once the formal list is closed, or there is none, no later line opens it again
+    let mut formal_list_may_be_open = true;
     for (index, line) in lines.iter().enumerate() {
         if index == last {
             joined.push_str(line);
             break;
+        }
+        // `SV-CORPUS-GRAD.13c.2v.61` (ledger `SVPP-0057`): while the formal list is open a line end is the list's
+        // white space and a backslash before it is a character (`SVPP-EXPANSION.5`(a): the list closes at its `)`,
+        // "only then does the macro TEXT's own backslash-newline rule apply"). The older reader and the grammar's
+        // tree read it so. Through service 1.1.4 this joiner asked for a continuation first and dropped that
+        // backslash: for `` `define M(p = \a\ `` and `) p` on the next line the default was `\a` here and `\a\`
+        // there, and a usage of the default named two macros.
+        if formal_list_may_be_open {
+            let before = joined.len();
+            joined.push_str(line);
+            let open = define_formal_list_unclosed(&joined, standard);
+            joined.truncate(before);
+            if open {
+                joined.push_str(without_last_line_end(line));
+                joined.push('\n');
+                continue;
+            }
+            formal_list_may_be_open = false;
         }
         // `SV-CORPUS-GRAD.13c.2v.50`: a line end inside a 1800-2023 triple-quoted string is the string's (§22.5.1), or,
         // where a backslash of the string's precedes it, §5.9's escaped newline, omitted with its backslash
@@ -209,6 +229,15 @@ pub(super) fn join_physical_lines(text: &str, lrm_2023: bool) -> String {
         }
     }
     joined
+}
+
+/// `SV-CORPUS-GRAD.13c.2v.55` (ledger `SVPP-0051`): the characters of its physical line that stand before `item`
+/// (0 for an item that begins its line, and for the items of a re-entered expansion, which has no line of the file).
+fn item_column_base(walk: &Walk<'_, '_>, item: &Item<'_>) -> usize {
+    if walk.line_base.is_some() {
+        return 0;
+    }
+    walk.content.get(walk.lines.line_start(item.range.start)..item.range.start).map_or(0, |before| before.chars().count())
 }
 
 /// The stage's passthrough of a directive line: expanded, one event with `detail`, one chunk.
@@ -489,14 +518,17 @@ fn plain_text_item(
     let file_path = walk.file_path;
     // the physical lines still to read, each with its line number (a re-entered expansion names the
     // line of the use for every one of them)
-    let queue_item = |pending: &mut VecDeque<(String, usize)>, item: &Item<'_>| {
+    // … and with the characters of its physical line that stand before it (`.13c.2v.55`, ledger `SVPP-0051`): an
+    // item that follows a directive on its line begins after it, and its chunk is mapped to the columns it stands at
+    let queue_item = |pending: &mut VecDeque<(String, usize, usize)>, item: &Item<'_>| {
         let first = walk.line_base.unwrap_or_else(|| walk.lines.line_of(item.range.start));
+        let first_base = item_column_base(walk, item);
         for (offset, line) in split_lines_preserve_terminator(&content[item.range.clone()]).into_iter().enumerate() {
             let physical = if walk.line_base.is_some() { first } else { first + offset };
-            pending.push_back((line, physical));
+            pending.push_back((line, physical, if offset == 0 { first_base } else { 0 }));
         }
     };
-    let mut pending: VecDeque<(String, usize)> = VecDeque::new();
+    let mut pending: VecDeque<(String, usize, usize)> = VecDeque::new();
     queue_item(&mut pending, &items[*index]);
     let triple = state.expansion.standard == Standard::Sv2023;
     let mut in_block_comment = false;
@@ -504,7 +536,10 @@ fn plain_text_item(
     // chunk with a `PassthroughLine` event detailed "string literal"; the closing line's head is a chunk with no event
     // and its tail a logical line again, as for a block comment. Through 1.0.20 each line of the string was expanded.
     let mut in_triple_string = false;
-    while let Some((line, physical)) = pending.pop_front() {
+    while let Some((line, physical, base)) = pending.pop_front() {
+        if walk.line_base.is_none() {
+            state.column_base = base;
+        }
         let mut logical = line;
         if in_triple_string {
             match open_triple_quoted_string_close(&logical) {
@@ -521,6 +556,9 @@ fn plain_text_item(
                     }
                     let head = &logical[..close];
                     state.append_output_chunk(head, file_path, physical, 1, head.chars().count().max(1));
+                    if walk.line_base.is_none() {
+                        state.column_base += head.chars().count();
+                    }
                     logical = logical[close..].to_string();
                 }
             }
@@ -540,6 +578,9 @@ fn plain_text_item(
                     }
                     let head = &logical[..close + 2];
                     state.append_output_chunk(head, file_path, physical, 1, head.chars().count().max(1));
+                    if walk.line_base.is_none() {
+                        state.column_base += head.chars().count();
+                    }
                     logical = logical[close + 2..].to_string();
                 }
             }
@@ -554,7 +595,7 @@ fn plain_text_item(
                 *index += 1;
                 queue_item(&mut pending, &items[*index]);
             }
-            let (next, _) = pending.pop_front().expect("a queued line");
+            let (next, _, _) = pending.pop_front().expect("a queued line");
             logical.push_str(&next);
         }
         plain_line(state, walk, &logical, file_path, physical, depth)?;
@@ -1120,6 +1161,10 @@ pub(super) fn walk_items(
         let line_no = walk.line_base.unwrap_or_else(|| walk.lines.line_of(item.range.start));
         let raw = &content[item.range.clone()];
         let trimmed = raw.trim_start_matches([' ', '\t']);
+        // `.13c.2v.55` (ledger `SVPP-0051`): an item's chunks are mapped to the columns the item stands at
+        if walk.line_base.is_none() {
+            state.column_base = item_column_base(walk, item);
+        }
         // `SVPP-EXPANSION.6b.5`(d): inside a §34 protected envelope every item is the envelope's,
         // consumed until the `pragma protect … end_protected` that closes it; the payload is not
         // source text until decrypted, and this stage does not decrypt
@@ -1164,7 +1209,7 @@ pub(super) fn walk_items(
                 }
             }
             "define" => {
-                let joined = join_physical_lines(trimmed, lrm_2023);
+                let joined = join_physical_lines(trimmed, lrm_2023, state.expansion.standard);
                 match parse_directive_line(&joined) {
                     Some((_, rest)) if active => define_item(state, &joined, rest, file_path, line_no, lrm_2023)?,
                     Some((_, rest)) => state.push_event(PreprocessorEventKind::Define, file_path, line_no, false, rest.to_string()),
@@ -1780,6 +1825,126 @@ mod tests {
     }
 
     #[test]
+    fn an_escaped_name_ends_before_a_backslash_that_continues_the_line() {
+        // `.13c.2v.58` (release 1.0.23; ledger `SVPP-0055`). §22.5.1's backslash immediately before a line end
+        // continues the line (release 1.0.22's decision), so it is no character of an escaped name. Through 1.0.22
+        // the grammar's lexemes of a usage's escaped name and of a macro's own escaped name ran to white space and
+        // took it: the define ended at its line under the default reader, which then refused each of these texts
+        // (the name it had read is defined nowhere), and the older reader continued the define.
+        for profile in ["sv_2017", "sv_2023"] {
+            for (text, expanded) in [
+                // the macro's own name
+                ("`define \\a\\\n1\nx `\\a  y\n", "x 1  y\n"),
+                // a usage in macro text: the name is `\a`, and the line is continued
+                ("`define \\a 1\n`define M `\\a\\\n + 2\nz `M z\n", "z 1\n + 2 z\n"),
+                // two backslashes: the first is a character of the name, the second continues the line
+                ("`define \\a\\ 1\n`define M `\\a\\\\\n + 2\nz `M z\n", "z 1\n + 2 z\n"),
+                // a backslash inside the name, and one that a space follows, are characters of the name as they were
+                // (the white space that ends the second name is kept, as it is after any escaped name)
+                ("`define \\a\\b 1\n`define \\c\\ 2\n`define M `\\a\\b `\\c\\ \nz `M z\n", "z 1 2  z\n"),
+            ] {
+                let (stage, tree) = both(text, profile);
+                assert_eq!(stage["text"], tree["text"], "{profile} {text:?}");
+                assert_eq!(tree["text"].as_str().unwrap(), expanded, "{profile} {text:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_usage_with_an_escaped_name_inside_a_macro_string_is_expanded() {
+        // `.13c.2v.60` (release 1.0.23; ledger `SVPP-0056`). §22.5.1: a `` `" `` "indicates that the expansion shall
+        // include the quotation mark, substitution of actual arguments, and expansions of embedded macros". Through
+        // service 1.1.4 the renderer of a macro string knew a usage with a simple name only: both readers wrote
+        // `` "`\a q" `` for the first text, silently, where the same usage outside a macro string was expanded.
+        for profile in ["sv_2017", "sv_2023"] {
+            for (text, expanded) in [
+                ("`define \\a 1\n`define M(p) `\"`\\a p`\"\nz `M(q) z\n", "z \"1 q\" z\n"),
+                // the readings it joins: the same name outside a macro string, a simple name inside one
+                ("`define \\a 1\n`define M(p) `\\a p\nz `M(q) z\n", "z 1 q z\n"),
+                ("`define A 1\n`define M(p) `\"`A p`\"\nz `M(q) z\n", "z \"1 q\" z\n"),
+                // an escaped name no macro has is kept as written, as a simple one is
+                ("`define M(p) `\"`\\b p`\"\nz `M(q) z\n", "z \"`\\b q\" z\n"),
+            ] {
+                let (stage, tree) = both(text, profile);
+                assert_eq!(stage["text"], tree["text"], "{profile} {text:?}");
+                assert_eq!(tree["text"].as_str().unwrap(), expanded, "{profile} {text:?}");
+            }
+        }
+        // a function-like macro with an escaped name (1800-2023: the name, one white space, the list) takes its list
+        // inside a macro string as it does outside one
+        for (text, expanded) in [
+            ("`define \\f (x) <x>\n`define M(p) `\"`\\f (p)`\"\nz `M(q) z\n", "z \"<q>\" z\n"),
+            ("`define \\f (x) <x>\n`define M(p) `\\f (p)\nz `M(q) z\n", "z <q> z\n"),
+        ] {
+            let (stage, tree) = both(text, "sv_2023");
+            assert_eq!(stage["text"], tree["text"], "{text:?}");
+            assert_eq!(tree["text"].as_str().unwrap(), expanded, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_backslash_before_a_line_end_inside_a_formal_list_is_a_character() {
+        // `.13c.2v.61` (release 1.0.23; ledger `SVPP-0057`). A formal list is read to its closing parenthesis and a
+        // line end in it is white space (`SVPP-EXPANSION.5`(a)); the backslash-newline rule is the macro TEXT's. So a
+        // backslash before a line end of the list is a character: of an escaped name, or alone. The grammar's tree
+        // and the older reader read it so. Through service 1.1.4 the default reader's joiner dropped it, and the two
+        // readers wrote two texts for each of these (`z 1 z`, `z 1 z`, `z \a z` under the default reader).
+        for profile in ["sv_2017", "sv_2023_tolerant"] {
+            for (text, expanded) in [
+                ("`define \\a 1\n`define \\a\\ 2\n`define M(p = `\\a\\\n) p\nz `M() z\n", "z 2 z\n"),
+                ("`define M(p = 1 \\\n) p\nz `M() z\n", "z 1 \\ z\n"),
+                ("`define M(p = \\a\\\n) p\nz `M() z\n", "z \\a\\ z\n"),
+            ] {
+                let (stage, tree) = both(text, profile);
+                assert_eq!(stage["text"], tree["text"], "{profile} {text:?}");
+                assert_eq!(tree["text"].as_str().unwrap(), expanded, "{profile} {text:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_rest_of_a_cut_line_is_mapped_to_the_columns_it_stands_at() {
+        // `.13c.2v.55` (release 1.0.23; ledger `SVPP-0051`). Where the service cuts a physical line in two, the rest
+        // is read as a logical line of its own. Through service 1.1.4 its source-map entry counted columns from 1:
+        // ` wire w;` after a `*/` that closes a comment opened on the line before stands at columns 6 to 14 and was
+        // mapped to 1 to 9. Three cuts: that `*/`, a directive that shares its line with text, and the three
+        // quotation marks that close a 1800-2023 triple-quoted string opened on an earlier line.
+        // (profile, text, then per reader: the chunk's text, its line, its first and last column)
+        let same = |chunk: &'static str, line: u64, first: u64, last: u64| [(chunk, line, first, last); 2];
+        for (profile, text, [stage_wants, tree_wants]) in [
+            ("sv_2017", "module m; /* a\n b */ wire w;\nendmodule\n", same(" wire w;\n", 2, 6, 14)),
+            // the older reader drops the white space after the directive (a difference of the readers that
+            // `a_mid_line_conditional_and_a_commented_endif_keep_every_byte_the_stage_trimmed_one` holds): each
+            // reader maps the text it writes to where that text stands
+            ("sv_2017", "`ifdef X\n`endif wire w;\n", [("wire w;\n", 2, 8, 15), (" wire w;\n", 2, 7, 15)]),
+            ("sv_2023", "module m; string s = \"\"\" a\n b \"\"\"; wire w;\nendmodule\n", same("; wire w;\n", 2, 7, 16)),
+            // two cuts on one line: the text between them
+            ("sv_2017", "module m; /* a\n b */ wire w; `ifdef X\n`endif\n", same(" wire w; ", 2, 6, 14)),
+            // a line read from its first column is mapped as it was
+            ("sv_2017", "wire a;\nwire bb;\n", same("wire bb;\n", 2, 1, 9)),
+        ] {
+            let (stage, tree) = both(text, profile);
+            for (reader, output, (chunk, line, first, last)) in [("stage", &stage, stage_wants), ("tree", &tree, tree_wants)] {
+                let expanded = output["text"].as_str().unwrap();
+                let entry = output["source_map"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|entry| {
+                        let (start, end) = (entry["output_start"].as_u64().unwrap() as usize, entry["output_end"].as_u64().unwrap() as usize);
+                        expanded.get(start..end) == Some(chunk)
+                    })
+                    .unwrap_or_else(|| panic!("{profile} {reader} {text:?}: no chunk {chunk:?} in {}", output["source_map"]));
+                assert_eq!(
+                    (entry["source"]["line"].as_u64(), entry["source"]["column_start"].as_u64(), entry["source"]["column_end"].as_u64()),
+                    (Some(line), Some(first), Some(last)),
+                    "{profile} {reader} {text:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn an_escaped_name_in_macro_text_opens_no_string_and_no_comment() {
         // `.13c.2v.54` (release 1.0.22; ledger `SVPP-0050`). §5.6.1: "Escaped identifiers shall start with the
         // backslash character (\) and end with white space", holding "any of the printable ASCII characters". In macro
@@ -2218,11 +2383,14 @@ mod tests {
 
     #[test]
     fn join_physical_lines_reads_a_continuation_and_a_formal_list_newline_as_the_stage() {
-        assert_eq!(join_physical_lines("`define A x \\\r\n y\n", false), "`define A x \n y\n");
-        assert_eq!(join_physical_lines("`define F(a,\r\n b) a\n", false), "`define F(a,\n b) a\n");
-        assert_eq!(join_physical_lines("`define S \"a\\\nb\"\n", true), "`define S \"ab\"\n");
-        assert_eq!(join_physical_lines("`define S \"a\\\nb\"\n", false), "`define S \"a\nb\"\n");
-        assert_eq!(join_physical_lines("`define L 1", false), "`define L 1");
+        assert_eq!(join_physical_lines("`define A x \\\r\n y\n", false, Standard::Sv2017), "`define A x \n y\n");
+        assert_eq!(join_physical_lines("`define F(a,\r\n b) a\n", false, Standard::Sv2017), "`define F(a,\n b) a\n");
+        assert_eq!(join_physical_lines("`define S \"a\\\nb\"\n", true, Standard::Sv2023), "`define S \"ab\"\n");
+        assert_eq!(join_physical_lines("`define S \"a\\\nb\"\n", false, Standard::Sv2017), "`define S \"a\nb\"\n");
+        assert_eq!(join_physical_lines("`define L 1", false, Standard::Sv2017), "`define L 1");
+        // `SV-CORPUS-GRAD.13c.2v.61` (ledger `SVPP-0057`): inside an open formal list a backslash before the line end stays
+        assert_eq!(join_physical_lines("`define M(p = \\a\\\n) p\n", false, Standard::Sv2017), "`define M(p = \\a\\\n) p\n");
+        assert_eq!(join_physical_lines("`define M(p = 1 \\\r\n) p \\\n q\n", false, Standard::Sv2017), "`define M(p = 1 \\\n) p \n q\n");
     }
 
     // ── (b): conditionals — the groups, the shapes, liveness, the readings ────────────────────

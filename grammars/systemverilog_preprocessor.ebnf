@@ -794,8 +794,20 @@ macro_reference_simple := macro_trivia /`[a-zA-Z_][a-zA-Z0-9_$]*/
 [>! /\S/]
 macro_reference_escaped := macro_trivia /`(?:\\[^ \t\r\n`][^ \t\r\n]*|\\`(?:[^ \t\r\n"][^ \t\r\n]*)?)/
 # The same token without its layout, as a macro body's fragment reads it; the restriction above holds for it too.
+# SV-CORPUS-GRAD.13c.2v.58 (release 1.0.23; ledger SVPP-0055) — in a macro's text a backslash that stands immediately
+# before a line end continues the line (§22.5.1, release 1.0.22's decision), so it is no character of this name. Through
+# 1.0.22 the lexeme ran to white space and took it: `define M `\a\ ended at its line, its usage named the macro `\a\`, and
+# the line after it was source text. The name is the same characters as before, read in pieces: the first run up to a
+# backslash, then each backslash that no line end follows with the run after it. A backslash inside the name, and one that
+# a space, a tab or the end of the text follows, is a character of the name as it was (§5.6.1: any printable character).
+# One token to generation (`$text`); the pieces carry no restriction of their own, the white space after the name is this
+# rule's. The engine's regular expressions have no lookahead, so the lexeme alone cannot stop before such a backslash.
 [>! /\S/]
-macro_reference_escaped_text := /`(?:\\[^ \t\r\n`][^ \t\r\n]*|\\`(?:[^ \t\r\n"][^ \t\r\n]*)?)/ -> $text
+macro_reference_escaped_text := /`\\(?:[^ \t\r\n`\\][^ \t\r\n\\]*|`(?:[^ \t\r\n"\\][^ \t\r\n\\]*)?)/ escaped_name_piece* -> $text
+                              | /`\\/ escaped_name_piece+ -> $text
+# A backslash of an escaped name in a define, where no line end follows it, and the characters after it up to the next
+# backslash or white space.
+escaped_name_piece := !line_continuation_ahead /\\[^ \t\r\n\\]*/
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 macro_token_paste := macro_trivia /``/
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
@@ -866,7 +878,12 @@ macro_simple_name := directive_trivia !directive_name_word /[a-zA-Z_][a-zA-Z0-9_
 # `macro_simple_name`, the 1800-2023 escaped-formals form `macro_escaped_formals_name`) — so no `[>! … ]` line of its
 # own sits here, directly after a rule that ends in a return annotation: the self-hosted EBNF reader (the
 # dual-run's arm 2) cannot read one there (SV-CORPUS-GRAD.13c.2v.20).
-macro_escaped_name := directive_trivia /\\[^ \t\r\n]+/
+# SV-CORPUS-GRAD.13c.2v.58 (release 1.0.23; ledger SVPP-0055) — and a backslash immediately before the line end is no
+# character of the name: `define \a\ and `1` on the next line define `\a` as `1` (through 1.0.22 the name was `\a\`, the
+# define ended at its line, and the default reader refused a usage of `\a`). The name's text is one token (`$text`).
+macro_escaped_name := directive_trivia macro_escaped_name_text
+macro_escaped_name_text := /\\[^ \t\r\n\\]+/ escaped_name_piece* -> $text
+                         | /\\/ escaped_name_piece+ -> $text
 # The same name where 1800-2023's single terminating white space is the grammar's own next element
 # (`escaped_name_end`), so no separator is declared.
 # SV-CORPUS-GRAD.13c.2v.33 — and none may be derived either. The name's pattern ends in an open class, so generation appended

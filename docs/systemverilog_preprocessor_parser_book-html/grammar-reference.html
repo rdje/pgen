@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-4b39d015.js";
+            window.path_to_searchindex_js = "searchindex-a060aef3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-d3bdd3f2.js"></script>
@@ -221,16 +221,16 @@ annotation at its end. Because comments never reach the raw AST, the rationale t
 </thead>
 <tbody>
 <tr><td>grammar file</td><td><a href="https://github.com/rdje/pgen/blob/main/grammars/systemverilog_preprocessor.ebnf"><code>grammars/systemverilog_preprocessor.ebnf</code></a></td></tr>
-<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>dd3c011b5ddce6798a450df304ccd44544aa3cf72a5d826876484aa96c865d9a</code></td></tr>
-<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>1ab8866795a47e29cb09b9146842a78292ff501478172a14f89b6a074f58b0db</code></td></tr>
-<tr><td>rules</td><td>339</td></tr>
+<tr><td>grammar bytes (sha256) — tier 1 compares this with the file</td><td><code>4b5edb6f739596b728767cf7e307f0dc98c57c58e82577e3990cbc8f1ae6d128</code></td></tr>
+<tr><td>raw AST (sha256 of what the code generator reads; comments never reach it)</td><td><code>5a05073ad8ba039de546cdd9d5541da29026c879d4e59c7c6caa8d84f8f89d14</code></td></tr>
+<tr><td>rules</td><td>341</td></tr>
 <tr><td>first rule</td><td><a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></td></tr>
 <tr><td>rules marked <code>@entry: true</code></td><td><a href="#systemverilog_preprocessor_file"><code>systemverilog_preprocessor_file</code></a></td></tr>
 <tr><td><code>@default_profile</code></td><td><code>sv_2017</code></td></tr>
 <tr><td>profiles a rule is gated to (<code>@profiles</code>)</td><td><code>sv_2017</code>, <code>sv_2023</code>, <code>sv_2023_tolerant</code>, <code>verilog_2005</code></td></tr>
 <tr><td>profile-gated rules</td><td>100</td></tr>
-<tr><td>rules with a return annotation (<code>-&gt;</code>)</td><td>92</td></tr>
-<tr><td><code>-&gt;</code> annotations written in the grammar</td><td>181: 140 <code>return_object</code>, 5 <code>return_array</code>, 36 <code>return_scalar</code> (one per <code>-&gt;</code>; the generator’s per-branch inventory lists one entry per alternative an annotation types, so it can count more)</td></tr>
+<tr><td>rules with a return annotation (<code>-&gt;</code>)</td><td>93</td></tr>
+<tr><td><code>-&gt;</code> annotations written in the grammar</td><td>184: 140 <code>return_object</code>, 5 <code>return_array</code>, 39 <code>return_scalar</code> (one per <code>-&gt;</code>; the generator’s per-branch inventory lists one entry per alternative an annotation types, so it can count more)</td></tr>
 <tr><td>AST <code>type</code> / <code>kind</code> values the annotations emit</td><td>56</td></tr>
 </tbody>
 </table>
@@ -1657,7 +1657,7 @@ macro_text_lone_backslash := !line_continuation_ahead /\\/
 <h3 id="line_continuation_ahead"><a class="header" href="#line_continuation_ahead"><code>line_continuation_ahead</code></a></h3>
 <ul>
 <li>live under: every profile (no <code>@profiles</code> gate)</li>
-<li>referenced by: <a href="#macro_text_backslash"><code>macro_text_backslash</code></a>, <a href="#macro_text_name_ending_in_a_backtick"><code>macro_text_name_ending_in_a_backtick</code></a>, <a href="#macro_text_lone_backslash"><code>macro_text_lone_backslash</code></a></li>
+<li>referenced by: <a href="#macro_text_backslash"><code>macro_text_backslash</code></a>, <a href="#macro_text_name_ending_in_a_backtick"><code>macro_text_name_ending_in_a_backtick</code></a>, <a href="#macro_text_lone_backslash"><code>macro_text_lone_backslash</code></a>, <a href="#escaped_name_piece"><code>escaped_name_piece</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
 <pre><code class="language-ebnf">line_continuation_ahead := /\\\r?\n/
@@ -1776,7 +1776,16 @@ macro_reference_escaped := macro_trivia /`(?:\\[^ \t\r\n`][^ \t\r\n]*|\\`(?:[^ \
 <li>emits: a typed shape (return_scalar)</li>
 </ul>
 <pre><code class="language-ebnf">[&gt;! /\S/]
-macro_reference_escaped_text := /`(?:\\[^ \t\r\n`][^ \t\r\n]*|\\`(?:[^ \t\r\n"][^ \t\r\n]*)?)/ -&gt; $text
+macro_reference_escaped_text := /`\\(?:[^ \t\r\n`\\][^ \t\r\n\\]*|`(?:[^ \t\r\n"\\][^ \t\r\n\\]*)?)/ escaped_name_piece* -&gt; $text
+                             | /`\\/ escaped_name_piece+ -&gt; $text
+</code></pre>
+<h3 id="escaped_name_piece"><a class="header" href="#escaped_name_piece"><code>escaped_name_piece</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#macro_reference_escaped_text"><code>macro_reference_escaped_text</code></a>, <a href="#macro_escaped_name_text"><code>macro_escaped_name_text</code></a></li>
+<li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
+</ul>
+<pre><code class="language-ebnf">escaped_name_piece := !line_continuation_ahead /\\[^ \t\r\n\\]*/
 </code></pre>
 <h3 id="macro_token_paste"><a class="header" href="#macro_token_paste"><code>macro_token_paste</code></a></h3>
 <ul>
@@ -1913,7 +1922,16 @@ macro_object_name := macro_name
 <li>referenced by: <a href="#macro_name"><code>macro_name</code></a></li>
 <li>emits: the default envelope (no <code>-&gt;</code> annotation)</li>
 </ul>
-<pre><code class="language-ebnf">macro_escaped_name := directive_trivia /\\[^ \t\r\n]+/
+<pre><code class="language-ebnf">macro_escaped_name := directive_trivia macro_escaped_name_text
+</code></pre>
+<h3 id="macro_escaped_name_text"><a class="header" href="#macro_escaped_name_text"><code>macro_escaped_name_text</code></a></h3>
+<ul>
+<li>live under: every profile (no <code>@profiles</code> gate)</li>
+<li>referenced by: <a href="#macro_escaped_name"><code>macro_escaped_name</code></a></li>
+<li>emits: a typed shape (return_scalar)</li>
+</ul>
+<pre><code class="language-ebnf">macro_escaped_name_text := /\\[^ \t\r\n\\]+/ escaped_name_piece* -&gt; $text
+                        | /\\/ escaped_name_piece+ -&gt; $text
 </code></pre>
 <h3 id="macro_escaped_formals_name"><a class="header" href="#macro_escaped_formals_name"><code>macro_escaped_formals_name</code></a></h3>
 <ul>

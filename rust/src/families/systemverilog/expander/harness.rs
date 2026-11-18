@@ -162,7 +162,7 @@ fn measure_corpus() {
                 // question 2 — the renderer against the scanner, over every define
                 "define" => {
                     f_defs += 1;
-                    let joined = join_physical_lines(raw.trim_start_matches([' ', '\t']), lrm_2023);
+                    let joined = join_physical_lines(raw.trim_start_matches([' ', '\t']), lrm_2023, Standard::of_profile(Some(&profile)));
                     let line_no = lines.line_of(item.range.start);
                     let Some((_, rest)) = parse_directive_line(&joined) else {
                         f_refused += 1;
@@ -1612,6 +1612,13 @@ fn readers_differential(profile: &str, head: &str, alphabet: &[&str], max_len: u
                 (Reading::Refused(a), Reading::Refused(b)) => {
                     count.differs("the_readers_refuse_with_two_codes", || format!("{form} {text:?}: stage {a}, tree {b}"))
                 }
+                // `.13c.2v.58` (release 1.0.23): the tree reader refuses a usage as one of an undefined macro where the
+                // older reader expands the text. That is no leniency of the older reader: the two read another name or
+                // another extent for a define. Through 1.0.22 such texts were counted in the class below, pinned as the
+                // older reader's own, and 16 per edition of the bytes population were `SVPP-0055`'s.
+                (Reading::Accepted(a), Reading::Refused(b)) if b == "E_SVPP_UNDEFINED_MACRO" => {
+                    count.differs("the_tree_calls_undefined_a_macro_the_stage_expands", || format!("{form} {text:?}: stage {a:?}, tree {b}"))
+                }
                 (Reading::Accepted(a), Reading::Refused(b)) => {
                     count.differs("the_stage_accepts_and_the_tree_refuses", || format!("{form} {text:?}: stage {a:?}, tree {b}"))
                 }
@@ -1627,7 +1634,7 @@ fn readers_differential(profile: &str, head: &str, alphabet: &[&str], max_len: u
             let Ok(items) = parse_items(&text, &arena, svpp) else { continue };
             let Some(item) = items.iter().find(|item| item.kind == "define") else { continue };
             let raw = &text[item.range.clone()];
-            let joined = join_physical_lines(raw.trim_start_matches([' ', '\t']), lrm_2023);
+            let joined = join_physical_lines(raw.trim_start_matches([' ', '\t']), lrm_2023, Standard::of_profile(Some(profile)));
             let Some((_, rest)) = parse_directive_line(&joined) else { continue };
             let Ok((_, definition)) = parse_define_directive(rest, lrm_2023, version) else { continue };
             count.defines_read += 1;
@@ -1648,7 +1655,7 @@ fn readers_differential(profile: &str, head: &str, alphabet: &[&str], max_len: u
             if let Some(end) = item.body.as_ref().and_then(|body| field(body, "end")).and_then(as_str) {
                 written.push_str(end);
             }
-            let rendered_text = join_physical_lines(&written, lrm_2023);
+            let rendered_text = join_physical_lines(&written, lrm_2023, Standard::of_profile(Some(profile)));
             // the define reader drops the line ends that close its text (the last of them a continuation's)
             let rendered = normalize_macro_body_for_directives(
                 &strip_line_comments_from_macro_text(
@@ -1842,11 +1849,19 @@ fn readers_read() {
 /// the tree held other tokens, 3 and 3 the older reader refused alone). The reference read an escaped name as closed
 /// to substitution until then, which the corpus's six escaped names built from a formal refute.
 ///
-/// Left after a backslash, three texts per edition and one shape: a usage whose escaped name ends in a backslash
-/// at the line's end (`` `define M \`\\ ``). The grammar's lexeme of such a name runs to white space and takes the
-/// backslash; the older reader continues the define (ledger `SVPP-0055`). Two texts of the tokens population under
-/// 1800-2023 are the joined text's: `` `"" ``, a continuation and a quotation mark are joined to `` `""" ``, one token,
-/// where the tree holds a `` `" `` and a string literal (`SVPP-0052`, the next paragraph's family).
+/// Closed by release 1.0.23 (`SV-CORPUS-GRAD.13c.2v.58`, ledger `SVPP-0055`): a usage whose escaped name is followed
+/// by a backslash at the line's end. The grammar's lexeme of such a name ran to white space and took the backslash,
+/// so the default reader ended the define at its line; the older reader continued it. Through 1.0.22 this test pinned
+/// three texts per edition after a backslash, the one string `` \`\\ `` whose name is empty once its last backslash
+/// continues the line. Sixteen more per edition stood unseen in `the_stage_accepts_and_the_tree_refuses`:
+/// `` `define M `\X\ `` at a line's end and a usage of `M` on the next line, for each of the alphabet's eight
+/// symbols X that are no line end, as object-like and as function-like text. The default reader named the macro
+/// `\X\`, ended the define, and refused the next line's usage of an undefined macro: a legal text refused, counted
+/// in a class this comment called the older reader's alone. Both readers continue the define now (those 16 are
+/// `both_accept`), and the string with the empty name is refused by the grammar as `` `\ `` before white space is
+/// (the older reader passes it: 2 texts of that class). Two texts of the tokens population under 1800-2023 are the
+/// joined text's: `` `"" ``, a continuation and a quotation mark are joined to `` `""" ``, one token, where the tree
+/// holds a `` `" `` and a string literal (`SVPP-0052`, the next paragraph's family).
 ///
 /// A third population since the release's second chain (`lines`, 1800-2023): a `` `" ``, then up to five of `//`, three
 /// quotation marks, a LINE END that no backslash precedes, `` `" `` and the two ends of a block comment. No earlier
@@ -1863,26 +1878,23 @@ fn the_two_readers_and_the_tree_read_every_short_text_alike() {
     const BYTES: [&str; 9] = ["\u{e9}", "\"", "`", "/", "*", "\\", "\n", "p", "("];
     const TOKENS: [&str; 10] = ["`\"", "\"", "//", "/*", "*/", "p", " ", "\\\n", "`\\`\"", "``"];
     const LINES: [&str; 6] = ["//", "\"\"\"", "\n", "`\"", "/*", "*/"];
-    const CLOSED: [&str; 4] = [
+    const CLOSED: [&str; 5] = [
         "a_reader_panics",
         "the_readers_expand_to_two_texts",
         "the_tree_accepts_and_the_stage_refuses",
         "the_rendered_text_is_not_the_kept_text",
+        "the_tree_calls_undefined_a_macro_the_stage_expands",
     ];
     // (alphabet, profile, after a backslash, class, texts)
-    const OPEN: [(&str, &str, bool, &str, usize); 22] = [
+    const OPEN: [(&str, &str, bool, &str, usize); 18] = [
         ("bytes", "sv_2017", false, "the_readers_refuse_with_two_codes", 3302),
         ("bytes", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 2032),
-        ("bytes", "sv_2017", true, "the_actual_is_substituted_elsewhere", 1),
-        ("bytes", "sv_2017", true, "the_readers_expand_to_two_texts", 2),
         ("bytes", "sv_2017", true, "the_readers_refuse_with_two_codes", 464),
-        ("bytes", "sv_2017", true, "the_stage_accepts_and_the_tree_refuses", 654),
+        ("bytes", "sv_2017", true, "the_stage_accepts_and_the_tree_refuses", 640),
         ("bytes", "sv_2023", false, "the_readers_refuse_with_two_codes", 3304),
         ("bytes", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 2333),
-        ("bytes", "sv_2023", true, "the_actual_is_substituted_elsewhere", 1),
-        ("bytes", "sv_2023", true, "the_readers_expand_to_two_texts", 2),
         ("bytes", "sv_2023", true, "the_readers_refuse_with_two_codes", 464),
-        ("bytes", "sv_2023", true, "the_stage_accepts_and_the_tree_refuses", 698),
+        ("bytes", "sv_2023", true, "the_stage_accepts_and_the_tree_refuses", 684),
         ("tokens", "sv_2017", false, "the_readers_refuse_with_two_codes", 2920),
         ("tokens", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 3271),
         ("tokens", "sv_2023", false, "the_readers_refuse_with_two_codes", 2863),

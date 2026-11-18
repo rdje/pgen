@@ -72,7 +72,15 @@ use std::sync::Arc;
 /// was refused, `` wire \a"b ; wire c = `M ; `` was refused as an internal expansion gap, and `` `M(\p//q ) ``
 /// expanded with `\p`. The older reader sets one line end aside where it joins a define's lines (it set aside every
 /// trailing one, and after `\\` and an empty line took the next line into the define). The outputs' shape is unchanged.
-pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.4";
+/// `1.1.5` (`SV-CORPUS-GRAD.13c.2v.55`, `.13c.2v.60`, `.13c.2v.61`; ledger `SVPP-0051`, `SVPP-0056`, `SVPP-0057`).
+/// A usage with an escaped name inside a macro string is expanded as one with a simple name is (through `1.1.4`
+/// `` `"`\a p`" `` kept its `` `\a `` as written, under both readers). The default reader keeps a backslash that
+/// ends a line inside an open formal list, as the older reader and the grammar's tree do (it dropped it, so
+/// `` `define M(p = \a\ `` and `) p` on the next line had the default `\a`). And the rest of a line that the service
+/// cuts in two (after a `*/` that closes a comment opened earlier, after a directive that shares its line with text,
+/// after the `"""` that closes a triple-quoted string opened earlier) is mapped to the columns it stands at; through
+/// `1.1.4` its source-map entry counted them from 1. The outputs' shape is unchanged.
+pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.5";
 
 /// The preprocessed-output schema (the contract's second stability axis): the shape of the five
 /// outputs. `1` is the serde form of [`PreprocessedOutput`] / `StageOutput` as it has been since
@@ -518,7 +526,7 @@ mod tests {
 
     #[test]
     fn the_stability_axes_are_the_contracts() {
-        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.4");
+        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.5");
         assert_eq!(PREPROCESSED_OUTPUT_SCHEMA_VERSION, 1);
         assert_eq!(PREPROCESSING.service_version, PREPROCESSING_SERVICE_VERSION);
         // every kind has a code, and no two kinds share one

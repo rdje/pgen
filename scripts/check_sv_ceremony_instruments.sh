@@ -89,7 +89,7 @@ run sv_rekey_mover_text REKEY-MOVER-TEXT-SELF-TEST 8 python3 scripts/sv_rekey_mo
 run book_stray_backticks BOOK-STRAY-BACKTICKS-SELF-TEST 8 python3 scripts/book_stray_backticks.py --self-test
 # Since SV-CORPUS-GRAD.13c.2v.54: the comparison of the service's text over the corpus writes the table of declared movers a
 # chain is run with. Its classifier and its prediction are tested here; release 1.0.21's third run stopped for want of the second.
-run sv_corpus_text_same SV-CORPUS-TEXT-SAME-SELF-TEST 16 python3 scripts/sv_corpus_text_same.py --self-test
+run sv_corpus_text_same SV-CORPUS-TEXT-SAME-SELF-TEST 23 python3 scripts/sv_corpus_text_same.py --self-test
 # Since ENGINE-UNIVERSAL-SERVICES.127: an engine emission change runs this same ceremony, through a launcher, after an
 # instrument has said what the change did to every generated artifact. The first such chain (PGEN-ENGINE-UNIVERSAL-SERVICES-0213)
 # ran from scratch scripts whose checks stopped nothing, with an emission check whose control was a separate act by hand.

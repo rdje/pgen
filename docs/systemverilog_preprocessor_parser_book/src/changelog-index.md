@@ -21,6 +21,23 @@ The main SystemVerilog parser's changelog index is long because its return-annot
 
 This book is **live** and tracks current main HEAD. The schema entries below mirror the "Schema Versioning" table in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state. The newest release is the first entry below. A release that does not change the AST-dump schema shares its schema row with the release before it.
 
+### Release 1.0.23 — an escaped name before a continuation (schema `13`)
+
+Landed 2026-11-18 (leaves `SV-CORPUS-GRAD.13c.2v.58`, `.13c.2v.55`, `.13c.2v.60` and `.13c.2v.61`; ledger `SVPP-0055`, `SVPP-0051`, `SVPP-0056`, `SVPP-0057`).
+
+- **Release:** parser release `1.0.23`, contract `1.0.23`, AST-dump schema `13`. [Preprocessing service](preprocessing-service.md) `1.1.5`. Four defects closed, two of them found on the way; one from before is open.
+- **One term.** A [*line continuation*](glossary.md#line-continuation) is a backslash immediately before a line end in a macro's definition: the macro goes on on the next line. Release `1.0.22` decided that such a backslash continues the line wherever it stands.
+- **What was wrong, in four groups.**
+  - *An escaped name before a continuation* (`SVPP-0055`). An escaped identifier is a backslash, any characters, then white space. The parser read the characters up to white space, so in `` `define M `\a\ `` at a line's end the name was `\a\` and the macro ended at that line. The same for the macro's own name (`` `define \a\ ``). The service's default reader then refused a legal text.
+  - *An escaped usage inside a macro string* (`SVPP-0056`). A macro string is the text between two `` `" `` tokens; a macro used inside it is expanded. With an escaped name it was not: `` `"`\a p`" `` kept `` `\a `` as written, inside the string, and nothing said so.
+  - *A backslash at a line's end inside a formal list* (`SVPP-0057`). A formal list may run over lines, and a backslash there is a character. The service's default reader dropped it: a default value written `\a\` became `\a`.
+  - *The column after a cut line* (`SVPP-0051`). Where the service cuts a line in two (after a `*/` that closes a comment opened on an earlier line, after a directive that shares its line with text, after the `"""` that closes a string opened earlier), it mapped the rest to columns counted from 1.
+- **What changed in the tree.** An escaped name that a backslash and a line end follow directly is without that backslash, and the define continues. That is why the schema number moved. No corpus file's tree changes: no corpus define writes such a name.
+- **What a consumer does.** Pin `1.0.23` and schema `13`. If you only use the pipeline, no corpus verdict and no corpus text changes. If you read the source map, a position after a cut line now names the column it stands at.
+- **What keeps it true.** The [standing test](glossary.md#readers-differential) that reads every short text three ways, with one more class that must read 0. Four new tests of both readers, and five new bank cases.
+- **A count that was wrong.** The open entry said three texts per edition. Reading every row of the class beside it found sixteen more: legal texts that the default reader refused, which that class had counted as the older reader's leniency.
+- **What is still open.** One entry from release `1.0.21` (`SVPP-0052`): a macro string that the service finds across a line end. It is the next release's, and the label of the family stays `Mostly Done` until it is closed.
+
 ### Release 1.0.22 — a backslash in a macro's text, and an escaped identifier wherever it stands (schema `12`)
 
 Landed 2026-11-17 (leaf `SV-CORPUS-GRAD.13c.2v.54`; ledger `SVPP-0049`, `SVPP-0050`, `SVPP-0053`, `SVPP-0054`).
