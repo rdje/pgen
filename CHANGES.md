@@ -1,5 +1,17 @@
 # CHANGES.md
 
+## 2026-11-18 - PGEN-SV-CORPUS-GRAD-0520 (leaf SV-CORPUS-GRAD.13c.2v.62 OPENED, ledger SVPP-0058 — under the 2005 and 2017 editions the preprocessor parser accepts a define whose line ends inside a block comment, where the comment closes on a later line with nothing after it, and the service's default reader expands it; found by control texts written for .13c.2v.56; documents and one bundle of texts, no parser source; the family's label stays Mostly Done, two entries open)
+
+- **What it is**: a defect found in the released SystemVerilog preprocessor (`1.0.23`), logged with its evidence. Nothing is fixed by this commit.
+- **Two terms**: *macro text* is what a `` `define `` gives its macro. A *block comment* is `/* … */`.
+- **The defect**: the 2005 and 2017 editions of the standard end a macro's text at the end of the line (unless a backslash stands there), and forbid a comment that is cut by it. So `` `define M 1 /* a comment `` followed by `that goes on */` on the next line is not legal there. The parser accepts it when nothing follows the comment's close, and the preprocessing service's default reader then expands the macro with the comment inside its text. The service's older reader refuses the define, which is what the service decided for these editions on 2026-10-05. The 2023 edition allows the form, and nothing is wrong there.
+- **How it was found**: the next open entry (`SVPP-0052`) has a text where the two readers disagree under the 2017 edition, and I had withdrawn my explanation of it. I wrote the same text without its macro-string tokens. The disagreement stayed, so the cause was elsewhere: in the grammar's rule for the end of a define.
+- **What a user sees**: under the 2005 and 2017 editions, an acceptance where the parser's contract says "refused". The comment in the expanded text is read as a comment, so no file's verdict is wrong. One define in the 16,336 corpus files has the shape, in a file that is refused earlier for another reason.
+- **The evidence**: four texts read three ways each (the parser alone, and the two readers), under three editions: `docs/tasks/artifacts/sv_corpus_grad/define_left_inside_a_block_comment/`. Six of twelve readings are the standard's under each older edition, twelve of twelve under 2023.
+- **A published line corrected**: the parser contract's table of what differs by edition said this form is refused under 2005 and 2017. The row now says what release `1.0.23` does.
+- **Decided**: the fix goes in the grammar, so that the tree a consumer gets agrees with the contract, and the default reader names the clause. It is in release `1.0.24`, with `SVPP-0052`.
+- **Status**: `systemverilog_preprocessor`: `Mostly Done`, unchanged; two entries open (`SVPP-0052`, `SVPP-0058`). Other families unchanged.
+
 ## 2026-11-18 - PGEN-SV-CORPUS-GRAD-0519 (leaves SV-CORPUS-GRAD.13c.2v.58, .13c.2v.55, .13c.2v.60 and .13c.2v.61 DONE — svpp release 1.0.23, AST-dump schema 13, preprocessing service 1.1.5: an escaped name in a define ends before a backslash that continues the line, and three defects of the service found or closed beside it; ledger SVPP-0055, SVPP-0051, SVPP-0056, SVPP-0057 released; SVPP-0052 stays open as .13c.2v.56, so the family's label stays Mostly Done)
 
 - **What it fixes**: four defects of the SystemVerilog preprocessor. Two were open since the last releases; two were found while writing the test texts for the first.

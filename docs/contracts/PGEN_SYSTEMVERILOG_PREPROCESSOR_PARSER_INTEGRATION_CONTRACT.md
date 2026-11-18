@@ -209,7 +209,7 @@ The systemverilog_preprocessor parser carries two version axes:
 
 ## Release 1.0.23 / Contract 1.0.23 Highlights — an escaped name before a continuation (`SV-CORPUS-GRAD.13c.2v.58`)
 
-AST-dump schema `13`. Preprocessing service `1.1.5`. Four ledger entries are closed: `SVPP-0055` in this parser, and three in the preprocessing service (`SVPP-0051`, and `SVPP-0056` and `SVPP-0057`, found while this release was prepared). One is open (`SVPP-0052`, *Known Gaps*).
+AST-dump schema `13`. Preprocessing service `1.1.5`. Four ledger entries are closed: `SVPP-0055` in this parser, and three in the preprocessing service (`SVPP-0051`, and `SVPP-0056` and `SVPP-0057`, found while this release was prepared). Two are open (`SVPP-0052`, and `SVPP-0058`, found on 2026-11-18 in this parser; *Known Gaps*).
 
 - **Why.** Release `1.0.22` decided that a backslash immediately before a line end continues a macro's text wherever it stands. One place of this parser did not read it so: an escaped name. Its lexemes ran to white space and took that backslash.
 - **What was wrong.** For `` `define M `\a\ `` and a line after it, the tree named the usage `\a\` and ended the define at its line. The service's default reader then read the next line as source text, and refused a use of the macro (its text named a macro nobody defined). The macro's own name read the same way: `` `define \a\ `` and `1` on the next line defined `\a\` as nothing.
@@ -408,7 +408,7 @@ read under each profile it splits), every rule cited to the in-repo clause in `d
 | a triple-quoted string `"""…"""` | refused | refused | derived |
 | `version_specifier` | the four `1364-*` | adds `1800-2005` … `1800-2017` | adds `1800-2023` |
 | a directive's tokens over several lines (a formal list included; a block comment crossing a line inside the directive counts) | derived | derived | refused (§22.2 *"all on one line"*; since `1.0.10` `sv_2023_tolerant` admits ONE case — a `` `define ``'s formal list continued by newlines alone) |
-| a block comment in macro text crossing a line without a backslash | refused | refused | derived |
+| a block comment in macro text crossing a line without a backslash | refused (through `1.0.23` accepted where the comment closes on a later line with nothing after it: ledger `SVPP-0058`, open) | refused (through `1.0.23` the same exception) | derived |
 | an escaped macro name's formals after its terminating white space | macro text | macro text | formals |
 | `` `include <file> ``, formal defaults, `` `" `` / `` `\`" `` / ``` `` ``` | refused | derived | derived |
 | `` `undefineall `` | a macro usage | the directive | the directive |
@@ -1380,11 +1380,13 @@ those of [Contract Identity](#contract-identity). Where this prose and the inven
 
 ## Known Gaps
 
-**One is open.** It was found while release `1.0.21` was prepared, by the readers' differential over a population with line ends (`TOOLBOX.md` §1.5m; leaf `SV-CORPUS-GRAD.13c.2v.56`). It is the next release's.
+**Two are open.** The first was found while release `1.0.21` was prepared, by the readers' differential over a population with line ends (`TOOLBOX.md` §1.5m; leaf `SV-CORPUS-GRAD.13c.2v.56`). The second was found on 2026-11-18 by control texts written for the first (leaf `SV-CORPUS-GRAD.13c.2v.62`). Both are the next release's.
 
 - **The preprocessing service finds a macro string across a line end that no backslash precedes** (ledger `SVPP-0052`; the 1800-2023 profiles, and for the first shape below 1800-2017 too). This parser closes a macro string on its line, a backslash-newline continuing the line (1800-2023 §5.9: "A quoted string shall be contained in a single line unless the newline character is immediately preceded by a \ (backslash)"; a macro string builds a quoted string). The service joins a define's lines first and looks for macro strings in the joined text. For `` `define M `"/* `` and, on the next line, `` `"*/ `` it reads one macro string where this parser's tree holds one `` `" `` and a block comment over two lines; it reads `` `define M `" a """ x `` and `` y """ b `" `` the same way, where the tree holds two tokens that open no macro string. A fourth shape of the same cause: `` `define M `"" ``, a backslash-newline and a quotation mark. The tree holds a `` `" `` and one string literal continued over the line; the service omits the backslash and the line end inside the literal and reads the joined bytes `` `""" `` as one token. The tree and the verdict are the standard's reading. No corpus define opens a macro string that is open at a line's end (0 of 8,160). Three more texts of the same cause were read on 2026-11-17, a string literal continued over a line inside a macro string, which the service reads otherwise than the tree under 1800-2017: the leaf has them.
 
 No corpus define has such a shape.
+
+- **Under the 2005 and 2017 editions this parser accepts a define whose line ends inside a block comment** (ledger `SVPP-0058`; `verilog_2005`, `sv_2017`), where the comment closes on a later line and nothing follows its close. 1364-2005 §19.3.1 and 1800-2017 §22.5.1 end a macro's text at the first line end that no backslash precedes, and the text "shall not be split across" a comment; the edition matrix above lists the form as refused, and it is refused where text follows the comment's close. For `` `define M 1 /* a comment `` and, on the next line, `that goes on */`, the tree holds the comment over two lines as the define's `end`. The layout before the line end that ends a define is read with a comment that may cross lines, which the other directives need. The preprocessing service's default reader takes the define from this tree and expands the macro with the comment in its text; its older reader refuses the define, which is the service's decision for these editions. Four texts, three readings each: `docs/tasks/artifacts/sv_corpus_grad/define_left_inside_a_block_comment/` (6 of 12 as the standard reads under each older edition, 12 of 12 under `sv_2023`). One corpus define has the shape (Verilator `t_preproc.v:358`), in a file this parser refuses at an earlier line under every profile.
 
 Closed by `1.0.23` (AST-dump schema `13`, preprocessing service `1.1.5`), four entries. One was open since `1.0.22` and one since `1.0.21`; two were found on 2026-11-17 by writing the first one's texts, and are released defects of the service alone. The texts and the readings before and after are in `docs/tasks/artifacts/sv_corpus_grad/escaped_names_before_a_continuation/`.
 

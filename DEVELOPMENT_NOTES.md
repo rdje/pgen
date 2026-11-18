@@ -1,5 +1,15 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-18 — `PGEN-SV-CORPUS-GRAD-0520`: a control text found what the withdrawn sentence could not explain
+
+- **I had withdrawn a cause and scheduled the reading of it.** `.13c.2v.56`'s first shape is read as one macro string by the default reader under `sv_2017`, where the older reader refuses. My first sentence blamed the scanner that finds macro strings. I had not read that in the code, said so, and left it for the next release.
+- **The control was the shape minus the feature.** `` `define M a /* `` and `b */`, no `` `" `` anywhere. The default reader accepts that too. One text, a minute, and the scanner was out of the question.
+- **The tree said why.** The define's `end` held the comment over two lines under `sv_2017`. The grammar's own comment on that rule says a define never ends where an unclosed comment remains. The rule reads its layout with a comment that may cross lines, which other directives need.
+- **The reader's check was there, and asked of the wrong text.** `define_item` has the 2017 refusal with a comment that names it. It asks the whole item. The older reader asks the line.
+- **The contract's row was held by one text.** "A block comment in macro text crossing a line: refused" has a bank case with tokens after the comment's close. The form with nothing after the close was never written. A row of a table that says "refused" owes the smallest text of the form, not one text of it.
+- **The differential could not see it.** Its population with line ends runs under `sv_2023` only. That gap was already owed (`.13c.2v.56`, item 6); this is what it hid.
+- **Logged before fixed.** The fix belongs to release `1.0.24`, which costs a chain. The finding is in the ledger, the leaf, both contracts and the book today.
+
 ## 2026-11-18 — svpp `1.0.23` (`PGEN-SV-CORPUS-GRAD-0519`): one text written for one defect found two more, and a failed prediction found sixteen hidden rows
 
 - **Writing the defect as texts found more than the defect.** The open entry named one string of four symbols. I wrote what a user would write: the name with a character in it, the macro's own name, the usage inside a macro string, the usage as a default value. Three of the four showed something the entry did not have: the default reader refusing legal files, an escaped usage that a macro string never expands, a backslash the default reader drops in a formal list.

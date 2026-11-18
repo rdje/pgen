@@ -1,0 +1,14 @@
+# probe sha256 58d098221195 profile sv_2023
+DEFINE-IN-A-COMMENT: text=t01_a_comment_after_the_text_runs_to_the_next_line reading=parser rc=0 as_the_standard_reads=yes
+DEFINE-IN-A-COMMENT: text=t01_a_comment_after_the_text_runs_to_the_next_line reading=tree rc=0 as_the_standard_reads=yes expanded=module m; wire [3:0] w = 1  ; endmodule~
+DEFINE-IN-A-COMMENT: text=t01_a_comment_after_the_text_runs_to_the_next_line reading=stage rc=0 as_the_standard_reads=yes expanded=module m; wire [3:0] w = 1  ; endmodule~
+DEFINE-IN-A-COMMENT: text=t02_a_comment_alone_runs_to_the_next_line reading=parser rc=0 as_the_standard_reads=yes
+DEFINE-IN-A-COMMENT: text=t02_a_comment_alone_runs_to_the_next_line reading=tree rc=0 as_the_standard_reads=yes expanded=module m;   wire w; endmodule~
+DEFINE-IN-A-COMMENT: text=t02_a_comment_alone_runs_to_the_next_line reading=stage rc=0 as_the_standard_reads=yes expanded=module m;   wire w; endmodule~
+DEFINE-IN-A-COMMENT: text=t03_a_comment_runs_over_three_lines reading=parser rc=0 as_the_standard_reads=yes
+DEFINE-IN-A-COMMENT: text=t03_a_comment_runs_over_three_lines reading=tree rc=0 as_the_standard_reads=yes expanded=module m; wire [3:0] w = 1  ; endmodule~
+DEFINE-IN-A-COMMENT: text=t03_a_comment_runs_over_three_lines reading=stage rc=0 as_the_standard_reads=yes expanded=module m; wire [3:0] w = 1  ; endmodule~
+DEFINE-IN-A-COMMENT: text=t04_text_after_the_comments_close reading=parser rc=0 as_the_standard_reads=yes
+DEFINE-IN-A-COMMENT: text=t04_text_after_the_comments_close reading=tree rc=0 as_the_standard_reads=yes expanded=module m; wire [3:0] w = 1   + 2; endmodule~
+DEFINE-IN-A-COMMENT: text=t04_text_after_the_comments_close reading=stage rc=0 as_the_standard_reads=yes expanded=module m; wire [3:0] w = 1   + 2; endmodule~
+DEFINE-IN-A-COMMENT-TOTAL: profile=sv_2023 texts=4 readings=12 readings_as_the_standard_reads=12

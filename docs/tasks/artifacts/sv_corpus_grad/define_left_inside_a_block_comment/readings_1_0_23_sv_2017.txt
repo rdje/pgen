@@ -1,0 +1,14 @@
+# probe sha256 58d098221195 profile sv_2017
+DEFINE-IN-A-COMMENT: text=t01_a_comment_after_the_text_runs_to_the_next_line reading=parser rc=0 as_the_standard_reads=no
+DEFINE-IN-A-COMMENT: text=t01_a_comment_after_the_text_runs_to_the_next_line reading=tree rc=0 as_the_standard_reads=no expanded=module m; wire [3:0] w = 1 /* a comment~   that goes on */; endmodule~
+DEFINE-IN-A-COMMENT: text=t01_a_comment_after_the_text_runs_to_the_next_line reading=stage rc=3 as_the_standard_reads=yes expanded=(none) a block comment opened in the macro text is not closed before the text ends (IEEE 1800-2017 §22.5.1: the first
+DEFINE-IN-A-COMMENT: text=t02_a_comment_alone_runs_to_the_next_line reading=parser rc=0 as_the_standard_reads=no
+DEFINE-IN-A-COMMENT: text=t02_a_comment_alone_runs_to_the_next_line reading=tree rc=0 as_the_standard_reads=no expanded=module m; /* a comment~   that goes on */ wire w; endmodule~
+DEFINE-IN-A-COMMENT: text=t02_a_comment_alone_runs_to_the_next_line reading=stage rc=3 as_the_standard_reads=yes expanded=(none) a block comment opened in the macro text is not closed before the text ends (IEEE 1800-2017 §22.5.1: the first
+DEFINE-IN-A-COMMENT: text=t03_a_comment_runs_over_three_lines reading=parser rc=0 as_the_standard_reads=no
+DEFINE-IN-A-COMMENT: text=t03_a_comment_runs_over_three_lines reading=tree rc=0 as_the_standard_reads=no expanded=module m; wire [3:0] w = 1 /* a comment~   that goes on~   and on */; endmodule~
+DEFINE-IN-A-COMMENT: text=t03_a_comment_runs_over_three_lines reading=stage rc=3 as_the_standard_reads=yes expanded=(none) a block comment opened in the macro text is not closed before the text ends (IEEE 1800-2017 §22.5.1: the first
+DEFINE-IN-A-COMMENT: text=t04_text_after_the_comments_close reading=parser rc=1 as_the_standard_reads=yes
+DEFINE-IN-A-COMMENT: text=t04_text_after_the_comments_close reading=tree rc=3 as_the_standard_reads=yes expanded=(none) a block comment opened in the macro text is not closed before the text ends (IEEE 1800-2017 §22.5.1: the first
+DEFINE-IN-A-COMMENT: text=t04_text_after_the_comments_close reading=stage rc=3 as_the_standard_reads=yes expanded=(none) a block comment opened in the macro text is not closed before the text ends (IEEE 1800-2017 §22.5.1: the first
+DEFINE-IN-A-COMMENT-TOTAL: profile=sv_2017 texts=4 readings=12 readings_as_the_standard_reads=6

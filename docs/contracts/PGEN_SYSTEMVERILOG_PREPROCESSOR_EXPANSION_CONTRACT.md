@@ -425,6 +425,17 @@ restate them with a different meaning, and a disagreement between the two is a d
   texts of 37,324 in the differential's three classes and 2 of another population, pinned (12 in the second class
   through `1.1.3`: four were the stage reader's joiner, which set every trailing line end aside). No corpus define opens a macro string that is open at a line's end (0 of 8,160). Not a documented
   limit: the leaf has the joined text keep where a line ended without a backslash, and holds the scanner to the rule.
+- **Under the 2005 and 2017 editions the default reader expands a define whose line ends inside a block comment** (found
+  2026-11-18 by control texts written for `SV-CORPUS-GRAD.13c.2v.56`; `SV-CORPUS-GRAD.13c.2v.62`, ledger `SVPP-0058`,
+  open; `verilog_2005` and `sv_2017`). The service refuses such a define under these editions, naming §22.5.1 (the
+  decision of 2026-10-05: the first line end that no backslash precedes ends the macro text, and the text "shall not be
+  split across" a comment). The stage reader does. The default reader does where text follows the comment's close, and
+  does not where the comment closes on a later line with nothing after it: the grammar's tree holds that comment as
+  the define's end, and the reader asks its question of the whole item, in which the comment is closed. It expands
+  `` `define M 1 /* a comment `` and `that goes on */` to `1 /* a comment`, a line end and `that goes on */`. Four texts,
+  three readings each: `docs/tasks/artifacts/sv_corpus_grad/define_left_inside_a_block_comment/`. One corpus define
+  has the shape, in a file both readers refuse at an earlier line. Not a documented limit: the leaf has the grammar
+  refuse the text under these editions, and the default reader name the clause.
 - **The stage reader passes on text the lexical conventions refuse** (measured 2026-11-16 by the differential; closes at
   the switch, `SVPP-EXPANSION.9.3`). An unclosed string literal or an unclosed block comment in source text, a paste as an
   actual, a lone backtick in a macro's text that no usage reaches: the default reader refuses each with its clause, and
