@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0039 (leaf REPO-HYGIENE.3: where the work on the evidence folders stands, and the next steps in order; documents only; no parser byte)
+
+- **Done so far**: 1,178 result files of past experiments are out of Git (112 MB), all listed in one ignore file. Fourteen files that a person wrote were found among them and kept.
+- **Left**: 280 data files that each need a full reading, 200 pages, and the test texts in the folders.
+- **Decided for the next step**: the files a person keeps in the evidence folders (lists, notes, inputs) will be named in one table of their own, read by the inventory and by the commit check, in place of a list inside a script.
+- **Status**: no release. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0038 (leaf REPO-HYGIENE.3: from now on, a new data file in an evidence folder must be identified when it is committed; no parser byte)
 
 - **Why**: 1,178 result files had been committed over months because nothing asked, when a file was added, whether a person or a tool had written it. Sorting them afterwards took a reading of each.

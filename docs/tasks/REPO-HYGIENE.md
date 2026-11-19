@@ -1594,6 +1594,37 @@ moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED: 225 files, digests equa
 
 Measured 2026-11-19 on this slice's staged change: `DOCTRINES rc=0 PASS=55 FAIL=0`.
 
+###### `.3`, where the bundles stand after `-0038`, and the next steps in order (`PGEN-REPO-HYGIENE-0039`, documents)
+
+- **State, by command.** `python3 scripts/tracked_inventory.py`: `files=6319 … generated=7 mixed=44 unread=484` (280 bundle
+  data files, 200 bundle pages, 4 others). `python3 -B scripts/check_generated_artifacts.py --all-tracked`: 7 generated
+  files still tracked, each with an owner (`durations_matrix.tsv.gz`: step (3); four files of the August audit:
+  `SV-CORPUS-GRAD.61`; two per-frame captures: item 9). Out of Git from the bundles: 1,178 saved outputs, 112 MB, under
+  one declaration (`docs/tasks/artifacts/.gitignore`), plus the 19 files of step (1) (4, 5, 3 and 7 in `-0030` to `-0033`).
+- **Next, in this order.**
+  1. **A second declaration, for what a person keeps.** `-0036` and `-0037` name 14 kept files (7 notes, 7 inputs) and
+     `-0029`/`-0031` six registers by path inside `scripts/tracked_inventory.py`. The 280 files left hold dozens more
+     notes; a rule that lists a hundred paths in a script is not a declaration anyone reads. Decided: one file,
+     `docs/tasks/artifacts/HAND_KEPT.tsv` (path, kind: register, note, input, patch; what it is, in a few words), kept
+     by hand; the inventory's `bundle-register`, `bundle-note` and `bundle-input` rules read it; the hook's rule of
+     `-0038` reads it from the index in place of the inventory's text. The 20 paths move there unchanged.
+  2. **The 280 data files, each read whole** (`rust/target/hygiene3/bundles/rest.tsv` and `bulk3_kept.txt` are local;
+     `rest_buckets.py` writes the first again): 169 with prose no tracked code prints (expected: a person's notes, kept;
+     or a report of a tool whose source is gone, a saved output); 29 a bundle script names as an input; 36 held by
+     `-0036` and `-0037`; 16 with three commits or more (register candidates); 18 patches (a person's code in the form
+     of a diff: kept); 9 named by code outside the bundles; 3 empty files. The seven tables of
+     `sv_corpus_grad/svpp_corpus_census/` and the twelve files of `parse_cost_ratchet/reached_subsets/` are read with
+     the release tooling and with the ratchet's branch that reads them, readers first.
+  3. **The 200 pages**: which a script writes (13 open with a generator's statement, measured in `-0028`); those leave,
+     the others are a person's pages and are classed.
+  4. Steps (4) and (5) of `-0028` as planned: the 655 test texts in bundles, the 4 read-needed files, the legacy test
+     directories.
+  5. Slice (j), before any push: `rust/scripts/sv_external_corpus_conformance_gate.sh` on a checkout without the local
+     answer key and memo, with the next full mirror.
+  6. Items 4 to 9 of this leaf, and `REPO-HYGIENE.4`.
+- **A lesson the method owes to `-0037`.** A file leaves Git with a writer in evidence, or after its lines were read.
+  A rule on shapes took 850 files correctly and would have taken 14 files a person wrote; the reading caught them.
+
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and
