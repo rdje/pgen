@@ -16,7 +16,18 @@ answers:
 tags: [semantic-store, scopes, predicates, engine, grammar-authoring, sv-corpus, over-acceptance, claim-verification]
 date: 2026-09-03
 status: current
-evidence: "SV-CORPUS-GRAD.3.29 (PGEN-SV-CORPUS-GRAD-0347): the pre-registered fix (@open_scope + two @emit_fact on the cross open-marker, @close_scope on the close-marker) flipped the two fixed pins AND the invalid pin `CrossQueueType q;` after the endgroup — trace: 🔓 open ScopeId(1), 📥 both facts scope_id=ScopeId(1), 🔒 close OK, then has_fact(type_name, CrossQueueType) → true from ScopeId(0). Source: has_fact = fact_index.any_with_name, 'across the whole store … in any scope_depth'. Reproduced on a six-rule synthetic with no SystemVerilog in it (`{x}T` accepts, control `T` rejects). Routed: ENGINE-UNIVERSAL-SERVICES.89. Shipped: in_scope_kind(cross) as a post predicate on a terminal recognizer (a terminal, not a lookahead: the certificate planner renders a terminal from its regex and witnesses it from a cross_body union entry; post, not pre: a pre gate that reads the store on the refusal path epoch-taints the callers' cached failures — measured by the parse-cost ratchet) — the invalid pin stays REJECT, the fixed pins ACCEPT, the AST is byte-identical."
+evidence: >-
+  "SV-CORPUS-GRAD.3.29 (PGEN-SV-CORPUS-GRAD-0347): the pre-registered fix (@open_scope + two @emit_fact on the
+  cross open-marker, @close_scope on the close-marker) flipped the two fixed pins AND the invalid pin
+  `CrossQueueType q;` after the endgroup — trace: 🔓 open ScopeId(1), 📥 both facts scope_id=ScopeId(1), 🔒 close
+  OK, then has_fact(type_name, CrossQueueType) → true from ScopeId(0). Source: has_fact =
+  fact_index.any_with_name, 'across the whole store … in any scope_depth'. Reproduced on a six-rule synthetic
+  with no SystemVerilog in it (`{x}T` accepts, control `T` rejects). Routed: ENGINE-UNIVERSAL-SERVICES.89.
+  Shipped: in_scope_kind(cross) as a post predicate on a terminal recognizer (a terminal, not a lookahead: the
+  certificate planner renders a terminal from its regex and witnesses it from a cross_body union entry; post,
+  not pre: a pre gate that reads the store on the refusal path epoch-taints the callers' cached failures —
+  measured by the parse-cost ratchet) — the invalid pin stays REJECT, the fixed pins ACCEPT, the AST is
+  byte-identical."
 reverify: "bash docs/tasks/artifacts/engine_universal_services/eus89_store_wide_has_fact/probe.sh   # 2/2: the closed-scope fact is found (A1) and the gate can refuse (A2 RED control)"
 ---
 

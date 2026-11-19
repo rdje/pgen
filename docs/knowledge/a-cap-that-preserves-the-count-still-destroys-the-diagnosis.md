@@ -12,7 +12,16 @@ answers:
 tags: [instruments, diagnostics, truncation, ratchets, debugging, escape-hatch]
 date: 2026-08-18
 status: current
-evidence: SV-CORPUS-GRAD.13c.2i. `ebnf_frontend_dual_run_gate` was RED on `systemverilog` at `151 > ceiling 150`. The report's `divergences` list is capped at 40 with `divergence_total` alongside, and the source comment reads *"the uncapped count travels alongside it, so truncation is always visible"*. A set-diff of the divergence lists from the ceiling's founding commit and from today came back EMPTY ON BOTH SIDES — the same first 40 rows, and the extra divergence past the cap. Nine grammar revisions were probed before the cap was recognised as the blocker; adding `PGEN_ENVELOPE_DUMP_ALL=1` (one edit) named the row on the first run - `use_clause_param_override_sv_only`, `arm1=semantic_annotation_inline` vs `arm2=semantic_annotation`. The repository had already paid this exact price once: `--lint-grammar`'s per-class cap of 40 hid 20 of SystemVerilog's 30 left-recursion findings until `PGEN_LINT_DUMP_ALL` existed.
+evidence: >-
+  SV-CORPUS-GRAD.13c.2i. `ebnf_frontend_dual_run_gate` was RED on `systemverilog` at `151 > ceiling 150`. The
+  report's `divergences` list is capped at 40 with `divergence_total` alongside, and the source comment reads
+  *"the uncapped count travels alongside it, so truncation is always visible"*. A set-diff of the divergence
+  lists from the ceiling's founding commit and from today came back EMPTY ON BOTH SIDES — the same first 40
+  rows, and the extra divergence past the cap. Nine grammar revisions were probed before the cap was recognised
+  as the blocker; adding `PGEN_ENVELOPE_DUMP_ALL=1` (one edit) named the row on the first run -
+  `use_clause_param_override_sv_only`, `arm1=semantic_annotation_inline` vs `arm2=semantic_annotation`. The
+  repository had already paid this exact price once: `--lint-grammar`'s per-class cap of 40 hid 20 of
+  SystemVerilog's 30 left-recursion findings until `PGEN_LINT_DUMP_ALL` existed.
 reverify: "bash docs/tasks/artifacts/sv_corpus_grad/es13c2i_envelope_cap/probe.sh 2>&1 | tail -3   # A1 lists 40, A2 lists all, A3 x4 prove the counts do not move"
 ---
 

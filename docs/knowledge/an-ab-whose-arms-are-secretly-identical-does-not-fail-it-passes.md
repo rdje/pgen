@@ -12,7 +12,19 @@ answers:
 tags: [instruments, evidence, measurement, controls, observability, gates]
 date: 2026-08-16
 status: current
-evidence: ENGINE-UNIVERSAL-SERVICES.22 acceptance (b), 2026-08-16. PGEN needed to know whether a parse observed by its coverage recorder produces the SAME derivation as an unobserved one. Two natural ways to build that A/B were tried and BOTH would have reported a clean agreement — for two DIFFERENT reasons, which is the sharper lesson.  (1) Passing `--dump-rule-outcome-counts-json` beside `--parse-dump-ast` — the global IS applied before dispatch, but `enable_coverage()` lives in a macro that path does not use, so no counts file is written. (2) `PGEN_REPORT_MEMO_STATS=1` as the coverage tell — this one DOES produce a genuinely second arm (measured: 0 B of stderr bare vs 4 031 B with a MEMO STATS block, so the parse really moved off the fused graph), and that is exactly why it is dangerous: the arm is real, the TELL is not. Falsified by `sort`-ing both files, which shows the aggregate header BYTE-IDENTICAL (`5710 success entries … 29378 total, 6170 subtree-nodes, 369 distinct rules`); the whole diff is which members of a tie group a top-30 cutoff prints. The shipped tell is the recorder's own read-back, `exercised_rules=134`, which is zero by construction when coverage is off.
+evidence: >-
+  ENGINE-UNIVERSAL-SERVICES.22 acceptance (b), 2026-08-16. PGEN needed to know whether a parse observed by its
+  coverage recorder produces the SAME derivation as an unobserved one. Two natural ways to build that A/B were
+  tried and BOTH would have reported a clean agreement — for two DIFFERENT reasons, which is the sharper
+  lesson.  (1) Passing `--dump-rule-outcome-counts-json` beside `--parse-dump-ast` — the global IS applied
+  before dispatch, but `enable_coverage()` lives in a macro that path does not use, so no counts file is
+  written. (2) `PGEN_REPORT_MEMO_STATS=1` as the coverage tell — this one DOES produce a genuinely second arm
+  (measured: 0 B of stderr bare vs 4 031 B with a MEMO STATS block, so the parse really moved off the fused
+  graph), and that is exactly why it is dangerous: the arm is real, the TELL is not. Falsified by `sort`-ing
+  both files, which shows the aggregate header BYTE-IDENTICAL (`5710 success entries … 29378 total, 6170
+  subtree-nodes, 369 distinct rules`); the whole diff is which members of a tie group a top-30 cutoff prints.
+  The shipped tell is the recorder's own read-back, `exercised_rules=134`, which is zero by construction when
+  coverage is off.
 reverify: "bash docs/tasks/artifacts/engine_universal_services/derivation_twin/probe.sh 10   # exit 0; the run REFUSES rather than comparing if any row cannot prove its three arms were three configurations"
 ---
 

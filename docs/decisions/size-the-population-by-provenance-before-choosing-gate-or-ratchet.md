@@ -1,6 +1,18 @@
 ---
 name: size-the-population-by-provenance-before-choosing-gate-or-ratchet
-description: "DISCIPLINE (2026-08-27, LIVE-DOC-CONTAINMENT.8 step 4 / PGEN-LIVE-DOC-CONTAINMENT-0015) — before making a new check BLOCKING, size its existing population and break it down by WHO AUTHORED IT. The total tells you the defect matters; only the provenance breakdown tells you what a blocking rule would do to the people it fires on. MEASURED: a markdown table-arity defect covers 51 of 1 167 tracked files (136 OVER + 49 UNDER). As a total that argues for a blanket gate. By class it argues the opposite and the two classes have OPPOSITE shapes: 22 machine-converted LRM files hold 92 % of the UNDER population (45 of 49) and nobody in the repository authored them, while 29 project-authored files hold 72 % of the OVER (98 of 136). A blanket gate would have fired mostly on documents no author could be asked to fix — the 91 %-false-positive shape this repository had already refused twice. The shape chosen instead was a RATCHET against git: staged content vs HEAD content of the same file, so a file already carrying defects may be EDITED but not WORSENED, and a NEW file is compared against zero because its author has just written every row. ⇒ a severity argument decides WHETHER to check; a provenance-sized population decides whether the check can BLOCK, and what its baseline is."
+description: >-
+  "DISCIPLINE (2026-08-27, LIVE-DOC-CONTAINMENT.8 step 4 / PGEN-LIVE-DOC-CONTAINMENT-0015) — before making a new
+  check BLOCKING, size its existing population and break it down by WHO AUTHORED IT. The total tells you the
+  defect matters; only the provenance breakdown tells you what a blocking rule would do to the people it fires
+  on. MEASURED: a markdown table-arity defect covers 51 of 1 167 tracked files (136 OVER + 49 UNDER). As a total
+  that argues for a blanket gate. By class it argues the opposite and the two classes have OPPOSITE shapes: 22
+  machine-converted LRM files hold 92 % of the UNDER population (45 of 49) and nobody in the repository authored
+  them, while 29 project-authored files hold 72 % of the OVER (98 of 136). A blanket gate would have fired
+  mostly on documents no author could be asked to fix — the 91 %-false-positive shape this repository had
+  already refused twice. The shape chosen instead was a RATCHET against git: staged content vs HEAD content of
+  the same file, so a file already carrying defects may be EDITED but not WORSENED, and a NEW file is compared
+  against zero because its author has just written every row. ⇒ a severity argument decides WHETHER to check; a
+  provenance-sized population decides whether the check can BLOCK, and what its baseline is."
 id: size-the-population-by-provenance-before-choosing-gate-or-ratchet
 topic: gates-and-ci
 title: "Size the population by provenance before choosing between a gate and a ratchet"

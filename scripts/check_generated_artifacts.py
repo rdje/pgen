@@ -36,7 +36,7 @@ HEADER_BYTES = 8192
 # declared file by file: its other files are classed by the leaf's inventory, not by a blanket pattern.
 OUTPUT_PATTERNS = (
     'generated/*', 'target/*', 'rust/target/*', '*/__pycache__/*', '*/node_modules/*',
-    'KNOWLEDGE_MAP.md',
+    'KNOWLEDGE_MAP.md', 'knowledge-map/generated/*',
     'docs/*-html/*',
     'docs/tasks/artifacts/*/readings_*.txt',
     # The census pages a script writes, bundle by bundle (PGEN-REPO-HYGIENE-0027). ⛔ Never `*/census*.md`: that pattern, in
@@ -680,6 +680,7 @@ def self_test():
             ('a generated header under an authored name', 'notes/renamed_source.rs', b'// AUTO-GENERATED -- DO NOT EDIT\n', 'generated-file header'),
             ('a book render', 'docs/systemverilog_preprocessor_parser_book-html/forced.html', b'<html></html>\n', 'generated destination/type: docs/*-html/*'),
             ('the Knowledge Map', 'KNOWLEDGE_MAP.md', b'# Knowledge Map\n', 'generated destination/type: KNOWLEDGE_MAP.md'),
+            ('a Knowledge Map topic shard', 'knowledge-map/generated/engine.md', b'# Knowledge Map: `engine`\n', 'generated destination/type: knowledge-map/generated/*'),
             ('a readings file', 'docs/tasks/artifacts/sv_corpus_grad/x/readings_forced.txt', b'TOTAL\n', 'generated destination/type'),
             ("a bundle's declared saved output", 'docs/tasks/artifacts/k3_constants/bench_base_r1.txt', b'# Regex parse perf probe\n', 'a saved output its bundle declares'),
             ('a new table in a bundle that the declaration does not name', new_table, b'rule\tentries\n', 'a data file in an evidence bundle that ' + HAND_KEPT + ' does not name'),

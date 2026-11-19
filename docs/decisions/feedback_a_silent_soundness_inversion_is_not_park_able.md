@@ -1,6 +1,19 @@
 ---
 name: feedback_a_silent_soundness_inversion_is_not_park_able
-description: "DIRECTOR ORDER (2026-08-25, PGEN-SV-CORPUS-GRAD-0304): *\"Regarding (2) do not just log or route, but also fix because the issue raised there is critical to me.\"* I had routed `ENGINE-UNIVERSAL-SERVICES.46` — a `@profiles` gate makes every `!X` on the gated rule succeed VACUOUSLY, so the STRICT profile becomes MORE PERMISSIVE — as parked-behind-the-SV-lane, on three defensible-sounding grounds: the live population is 3, measured over-acceptances today are 0, and the remedy involves a semantics choice I labelled a language-design call. ⛔ ALL THREE ARE ARGUMENTS ABOUT COST AND CERTAINTY, AND NONE IS AN ARGUMENT ABOUT THE FAILURE MODE. The failure mode is that a STRICTNESS mechanism can WIDEN the language, silently (--lint-grammar clean), in the ACCEPTING direction, with nothing in the repository able to see it — and PGEN's north star makes over-acceptance a defect. ⇒ a finding whose shape is *the safety mechanism itself is unsound* is not park-able on a low population count: the population is a measure of TODAY'S exposure, not of the defect's severity, and it is one grammar edit away from changing — the very next unit, SV-CORPUS-GRAD.13e.10(c4), is the edit that trips it. ⭐ ROUTING DECIDES WHEN, NEVER WHETHER (feedback_every_finding_must_be_fixed_not_logged), and the WHEN for a silent soundness inversion is NOW."
+description: >-
+  "DIRECTOR ORDER (2026-08-25, PGEN-SV-CORPUS-GRAD-0304): *\"Regarding (2) do not just log or route, but also
+  fix because the issue raised there is critical to me.\"* I had routed `ENGINE-UNIVERSAL-SERVICES.46` — a
+  `@profiles` gate makes every `!X` on the gated rule succeed VACUOUSLY, so the STRICT profile becomes MORE
+  PERMISSIVE — as parked-behind-the-SV-lane, on three defensible-sounding grounds: the live population is 3,
+  measured over-acceptances today are 0, and the remedy involves a semantics choice I labelled a language-design
+  call. ⛔ ALL THREE ARE ARGUMENTS ABOUT COST AND CERTAINTY, AND NONE IS AN ARGUMENT ABOUT THE FAILURE MODE. The
+  failure mode is that a STRICTNESS mechanism can WIDEN the language, silently (--lint-grammar clean), in the
+  ACCEPTING direction, with nothing in the repository able to see it — and PGEN's north star makes
+  over-acceptance a defect. ⇒ a finding whose shape is *the safety mechanism itself is unsound* is not park-able
+  on a low population count: the population is a measure of TODAY'S exposure, not of the defect's severity, and
+  it is one grammar edit away from changing — the very next unit, SV-CORPUS-GRAD.13e.10(c4), is the edit that
+  trips it. ⭐ ROUTING DECIDES WHEN, NEVER WHETHER (feedback_every_finding_must_be_fixed_not_logged), and the
+  WHEN for a silent soundness inversion is NOW."
 id: feedback-a-silent-soundness-inversion-is-not-park-able
 topic: doctrine-and-process
 title: A silent soundness inversion is not park-able — ask the failure-mode question before the cost question

@@ -12,7 +12,16 @@ answers:
 tags: [gates, currency, documentation, evidence, portability, ci, instruments]
 date: 2026-08-30
 status: current
-evidence: "DONE-BAR-VISIBILITY.1 (PGEN-DONE-BAR-VISIBILITY-0003). scripts/audit_done_bar.sh derives Done-bar leg 1 and the green-NOW half of leg 2 from `*_parser_family_status_gate/summary.txt` artifacts under rust/target/, which .gitignore excludes. On the machine that had run the gate the audit reported leg 1 UNPROVEN with reason `artifact … STALE — older than its own inputs`; driven through its own PGEN_DONE_BAR_TARGET_DIR seam at an empty directory — the state of any fresh clone — the same commit reported `has produced no non-empty summary.txt on this machine`. Same verdict, different sentence: a block publishing either one would fail --check for the other reader. Measured on the same run: with the seam applied the audit's whole report carries no mtimes and no build-output paths, so the tracked-only derivation is byte-stable across clones, and all 13 of the audit's ground-truth controls still reproduce."
+evidence: >-
+  "DONE-BAR-VISIBILITY.1 (PGEN-DONE-BAR-VISIBILITY-0003). scripts/audit_done_bar.sh derives Done-bar leg 1 and
+  the green-NOW half of leg 2 from `*_parser_family_status_gate/summary.txt` artifacts under rust/target/, which
+  .gitignore excludes. On the machine that had run the gate the audit reported leg 1 UNPROVEN with reason
+  `artifact … STALE — older than its own inputs`; driven through its own PGEN_DONE_BAR_TARGET_DIR seam at an
+  empty directory — the state of any fresh clone — the same commit reported `has produced no non-empty
+  summary.txt on this machine`. Same verdict, different sentence: a block publishing either one would fail
+  --check for the other reader. Measured on the same run: with the seam applied the audit's whole report carries
+  no mtimes and no build-output paths, so the tracked-only derivation is byte-stable across clones, and all 13
+  of the audit's ground-truth controls still reproduce."
 reverify: "mkdir -p rust/target/empty && PGEN_DONE_BAR_TARGET_DIR=$PWD/rust/target/empty bash scripts/audit_done_bar.sh | grep -A2 'leg 1' | head -4   # then diff against `bash scripts/audit_done_bar.sh` — the verdicts agree, the REASONS do not"
 ---
 

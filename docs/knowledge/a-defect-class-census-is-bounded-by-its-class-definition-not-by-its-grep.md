@@ -19,7 +19,26 @@ answers:
 tags: [systemverilog, grammar, ast-shape, census, instrument, schema-bump, interpreter, engine-defect, release-ceremony]
 date: 2026-09-06
 status: current
-evidence: "SV-CORPUS-GRAD.3.42 (release 1.0.215, ledger SV-0088, schema 27 -> 28). ENGINE-UNIVERSAL-SERVICES.96's textual census (2026-09-04) defined the class as 'an inline alternation inside an annotated MULTI-alternative rule' and found 3 sites. Two synthetics widened it: optional_alt_single.ebnf (one template) types branch 0 -> A.m gives scope: {kind: call, name: '.', scope: 'A'}; unannot_alt.ebnf (an alternative WITHOUT a template inside a rule WITH one) types branch 0 and the corrupted element sits in the raw Sequence envelope. docs/tasks/artifacts/sv_corpus_grad/inline_alt_census/inline_alt_census.py then read 16 exposed sites in 12 SV rules on release 1.0.214 (constraint_primary_sv_2017/_2023, hierarchical_btf_identifier, method_call_receiver_sv_2017/_2023 x2 each, nonrange_variable_lvalue, ps_or_hierarchical_array_identifier, ps_type_identifier_sv_2017/_2023, split_hierarchical_callable_receiver, function_body_declaration x2, task_body_declaration x2), and real SV text through them: foreach (this.arr[i]) -> scope {name: {kind: dot}, scope: {kind: this}}; solve this.x before this.y / disable soft this.x / this.arr = new[4] -> select: <invalid_sequence_access> (4 on sv_2017, 7 on sv_2023); function void I.h(); task I.t(); -> 6 <invalid_sequence_access>; covergroup cg @@(begin C::m) with class C declared -> scope {kind: block, ...}. The release probe (codegen) reproduced the btf node byte for byte with the interpreter. Fifteen lifted into eight unannotated SV-gated helper rules, the sixteenth (hierarchical_btf_identifier alt 3) respelled as its only live form class_scope method_identifier because a helper there left the union certificate seed-dependent; interpreter HEAD vs candidate: every corruption probe MOVED with invalid_sequence_access -> 0, every control (p::q.m(), top.m, the class_qualifier pin, verible nested_member_access.sv, function void C::g()) byte-IDENTICAL."
+evidence: >-
+  "SV-CORPUS-GRAD.3.42 (release 1.0.215, ledger SV-0088, schema 27 -> 28). ENGINE-UNIVERSAL-SERVICES.96's
+  textual census (2026-09-04) defined the class as 'an inline alternation inside an annotated MULTI-alternative
+  rule' and found 3 sites. Two synthetics widened it: optional_alt_single.ebnf (one template) types branch 0 ->
+  A.m gives scope: {kind: call, name: '.', scope: 'A'}; unannot_alt.ebnf (an alternative WITHOUT a template
+  inside a rule WITH one) types branch 0 and the corrupted element sits in the raw Sequence envelope.
+  docs/tasks/artifacts/sv_corpus_grad/inline_alt_census/inline_alt_census.py then read 16 exposed sites in 12 SV
+  rules on release 1.0.214 (constraint_primary_sv_2017/_2023, hierarchical_btf_identifier,
+  method_call_receiver_sv_2017/_2023 x2 each, nonrange_variable_lvalue, ps_or_hierarchical_array_identifier,
+  ps_type_identifier_sv_2017/_2023, split_hierarchical_callable_receiver, function_body_declaration x2,
+  task_body_declaration x2), and real SV text through them: foreach (this.arr[i]) -> scope {name: {kind: dot},
+  scope: {kind: this}}; solve this.x before this.y / disable soft this.x / this.arr = new[4] -> select:
+  <invalid_sequence_access> (4 on sv_2017, 7 on sv_2023); function void I.h(); task I.t(); -> 6
+  <invalid_sequence_access>; covergroup cg @@(begin C::m) with class C declared -> scope {kind: block, ...}. The
+  release probe (codegen) reproduced the btf node byte for byte with the interpreter. Fifteen lifted into eight
+  unannotated SV-gated helper rules, the sixteenth (hierarchical_btf_identifier alt 3) respelled as its only
+  live form class_scope method_identifier because a helper there left the union certificate seed-dependent;
+  interpreter HEAD vs candidate: every corruption probe MOVED with invalid_sequence_access -> 0, every control
+  (p::q.m(), top.m, the class_qualifier pin, verible nested_member_access.sv, function void C::g())
+  byte-IDENTICAL."
 reverify: "python3 docs/tasks/artifacts/sv_corpus_grad/inline_alt_census/inline_alt_census.py --self-test && python3 docs/tasks/artifacts/sv_corpus_grad/inline_alt_census/inline_alt_census.py grammars/systemverilog.ebnf | head -1   # self-test ok (7 controls); exposed(...)=0 on the shipped grammar; ./rust/target/debug/ast_pipeline docs/tasks/artifacts/engine_universal_services/es96_inline_alt_template/optional_alt_single.ebnf --interpret-parse docs/tasks/artifacts/engine_universal_services/es96_inline_alt_template/in_a.txt --interpret-parse-ast-json /tmp/a.json && grep -c '\"kind\": \"call\", \"name\": \".\"' /tmp/a.json   # 1 until ENGINE-UNIVERSAL-SERVICES.96 lands"
 ---
 

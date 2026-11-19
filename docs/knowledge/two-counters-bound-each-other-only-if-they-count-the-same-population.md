@@ -13,7 +13,21 @@ answers:
 tags: [instruments, counters, memoization, coverage, toolbox, sv-corpus-grad, engine-universal]
 date: 2026-08-25
 status: current
-evidence: "PGEN-SV-CORPUS-GRAD-0300 (leaf SV-CORPUS-GRAD.13e.12). --dump-rule-outcome-counts-json reported dot_star rule_committed_counts=3 against rule_entry_counts=1 in one parse of one file, with the maps holding 35 and 298 keys. Routed as a possible instrument defect on the premise that entries 'ought to bound' commits. THE PREMISE WAS THE ERROR. rule_entry_counts counts INVOCATIONS of a rule method (ast_based_generator.rs:4285/:7122, never rolled back, and a memo HIT still invokes the method); rule_committed_counts counts OCCURRENCES in the fully expanded derivation tree of the accepted parse — a post-parse FOLD (:1973) that expands each REPLAY|d marker (:9586/:9776) with a multiplicity. A memo hit on an ANCESTOR of R therefore adds an occurrence of R without invoking R at all. Measured: the enclosing list_of_port_connections was invoked 3x = 1 memo miss + 2 memo hits (confirmed independently by --trace-rules -> 'Memo hit for rule 571' x2), and its body delta holds dot_star once. Control: two `.*` sites -> committed 6, memo hits 4. The 35-vs-298 half dissolved on inspection — the maps are NESTED, committed-not-entered = 0 exactly. AND THE ANSWER WAS ALREADY IN THE CONSUMER: --fusibility-outcome-counts carries a named committed_overshoot field, accumulates it with saturating_sub so a per-rule discard can never go silently negative (fusibility_census.rs:2493), and prints a loud WARNING (:5528). The hazard was known and handled downstream; only TOOLBOX had never stated it."
+evidence: >-
+  "PGEN-SV-CORPUS-GRAD-0300 (leaf SV-CORPUS-GRAD.13e.12). --dump-rule-outcome-counts-json reported dot_star
+  rule_committed_counts=3 against rule_entry_counts=1 in one parse of one file, with the maps holding 35 and 298
+  keys. Routed as a possible instrument defect on the premise that entries 'ought to bound' commits. THE PREMISE
+  WAS THE ERROR. rule_entry_counts counts INVOCATIONS of a rule method (ast_based_generator.rs:4285/:7122, never
+  rolled back, and a memo HIT still invokes the method); rule_committed_counts counts OCCURRENCES in the fully
+  expanded derivation tree of the accepted parse — a post-parse FOLD (:1973) that expands each REPLAY|d marker
+  (:9586/:9776) with a multiplicity. A memo hit on an ANCESTOR of R therefore adds an occurrence of R without
+  invoking R at all. Measured: the enclosing list_of_port_connections was invoked 3x = 1 memo miss + 2 memo hits
+  (confirmed independently by --trace-rules -> 'Memo hit for rule 571' x2), and its body delta holds dot_star
+  once. Control: two `.*` sites -> committed 6, memo hits 4. The 35-vs-298 half dissolved on inspection — the
+  maps are NESTED, committed-not-entered = 0 exactly. AND THE ANSWER WAS ALREADY IN THE CONSUMER:
+  --fusibility-outcome-counts carries a named committed_overshoot field, accumulates it with saturating_sub so a
+  per-rule discard can never go silently negative (fusibility_census.rs:2493), and prints a loud WARNING
+  (:5528). The hazard was known and handled downstream; only TOOLBOX had never stated it."
 reverify: "bash docs/tasks/artifacts/sv_corpus_grad/committed_vs_entered/probe.sh   # 16 arms, pass=16 fail=0, ~1s; arm [1] reproduces dot_star entered 1 / committed 3, arm [2] is the multiplicity law (2 sites -> 6), arm [3] proves committed keys are a SUBSET of entry keys, arm [6] is a deliberately wrong expectation observed FAILING. Refuses rc=2 if the release probe is absent rather than reporting a flattering zero."
 ---
 

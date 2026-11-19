@@ -13,7 +13,15 @@ answers:
 tags: [evidence, instruments, baselines, staleness, attribution, controls, oracles]
 date: 2026-08-23
 status: current
-evidence: "SV-CORPUS-GRAD.13e.1 (PGEN-SV-CORPUS-GRAD-0282). A corpus lane's tracked results oracle carried an identity block pinning generated parser bfaca030… while the tree held e53cb4a2…, and the block's own wording is `if any hash differs, this report no longer describes your tree`. That was read as: a re-run would confound three days of parser drift with the change under test, so the unit must be deferred as an atomic cascade. Measured instead: the lane re-parses in 10 s (2 459 files, peak 94 MB) and results_v2005.tsv came back BYTE-IDENTICAL — the identity was stale, the outcomes were not. Separately, re-deriving the manifest from the UNCHANGED transform before editing it produced a byte-identical file, which made every later difference attributable by construction: one transition, 147 rows, 0 rows whose observed value moved."
+evidence: >-
+  "SV-CORPUS-GRAD.13e.1 (PGEN-SV-CORPUS-GRAD-0282). A corpus lane's tracked results oracle carried an identity
+  block pinning generated parser bfaca030… while the tree held e53cb4a2…, and the block's own wording is `if any
+  hash differs, this report no longer describes your tree`. That was read as: a re-run would confound three days
+  of parser drift with the change under test, so the unit must be deferred as an atomic cascade. Measured
+  instead: the lane re-parses in 10 s (2 459 files, peak 94 MB) and results_v2005.tsv came back BYTE-IDENTICAL —
+  the identity was stale, the outcomes were not. Separately, re-deriving the manifest from the UNCHANGED
+  transform before editing it produced a byte-identical file, which made every later difference attributable by
+  construction: one transition, 147 rows, 0 rows whose observed value moved."
 reverify: "python3 stimuli/sv/adjudicate_external_corpus.py --out-manifest rust/target/attr_control.tsv --out-summary rust/target/attr_control.md >/dev/null && cmp stimuli/sv/characterization/adjudication_manifest.tsv rust/target/attr_control.tsv && echo BYTE-IDENTICAL-BEFORE-CONTROL   # the pattern: re-derive from the UNCHANGED transform first"
 ---
 

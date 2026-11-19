@@ -13,7 +13,15 @@ answers:
 tags: [census, classifier, self-reference, set-e, gates, banks, doctrine, sv-corpus-grad]
 date: 2026-09-03
 status: current
-evidence: "SV-CORPUS-GRAD.13l / PGEN-SV-CORPUS-GRAD-0342. `check_diagnosis_evidence.sh` learned to admit every stimuli script a registered oracle references. First cut: hop 1 = grep over `scripts/check_*.sh` — which includes the classifier itself, whose new comment named `audit_explained_svpp.py` and `adjudicate_dark_worklist.py` as *negative* examples; derived set 7 instead of 6, the non-producer control arm RED. Second cut: per-oracle grep inside `$( … )` under `set -euo pipefail`; an oracle with no stimuli reference returned 1, the subshell died, the set printed EMPTY, the gate ABORTED rc 1 on any staged stimuli path — two RED arms passed for the wrong reason and four pre-existing diag-evidence banks went RED (1/1/1/3 failed). Final: oracles = the registry's script column + report_*.sh minus the classifier; every grep guarded; bank 6/6; regression banks 0 failed."
+evidence: >-
+  "SV-CORPUS-GRAD.13l / PGEN-SV-CORPUS-GRAD-0342. `check_diagnosis_evidence.sh` learned to admit every stimuli
+  script a registered oracle references. First cut: hop 1 = grep over `scripts/check_*.sh` — which includes the
+  classifier itself, whose new comment named `audit_explained_svpp.py` and `adjudicate_dark_worklist.py` as
+  *negative* examples; derived set 7 instead of 6, the non-producer control arm RED. Second cut: per-oracle grep
+  inside `$( … )` under `set -euo pipefail`; an oracle with no stimuli reference returned 1, the subshell died,
+  the set printed EMPTY, the gate ABORTED rc 1 on any staged stimuli path — two RED arms passed for the wrong
+  reason and four pre-existing diag-evidence banks went RED (1/1/1/3 failed). Final: oracles = the registry's
+  script column + report_*.sh minus the classifier; every grep guarded; bank 6/6; regression banks 0 failed."
 reverify: "bash scripts/check_diagnosis_evidence.sh --producers | grep -c '^  stimuli/'   # 6 today, none typed; bash docs/tasks/artifacts/sv_corpus_grad/producer_admission/probe.sh  # PRODUCER-ADMISSION: 6/6"
 ---
 

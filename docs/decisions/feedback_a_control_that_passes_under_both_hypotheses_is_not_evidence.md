@@ -1,6 +1,16 @@
 ---
 name: feedback_a_control_that_passes_under_both_hypotheses_is_not_evidence
-description: "DISCIPLINE (2026-08-13, ENGINE-UNIVERSAL-SERVICES.17 slice 4) — an instrument's ground truth constrains its VERDICT, never the MECHANISM you read out of it. Before citing a probe as evidence for an explanation, state the competing explanation and ask whether this case would have come out DIFFERENTLY if yours were false. If not, it discriminates nothing and may not be cited for a mechanism — however green, however falsifiable the bank. Measured cost: `.17` slice 1's Q2 (`( \"a\" | \"ab\" ) \"c\"` on `abc` ⇒ ACCEPT) was read as *the choice gives back*, but under the longest_match default the longest alternative is ALSO the one that works, so the verdict is identical either way. It became a decision record and framed three slices; the separating shape (a two-byte follower, so only the SHORTER alternative can finish) REJECTS. ⛔ Every existing probe-bank discipline — declared expectations, both directions, a RED-proof, self-check — was satisfied and NONE could catch it, because the assertion being checked was TRUE."
+description: >-
+  "DISCIPLINE (2026-08-13, ENGINE-UNIVERSAL-SERVICES.17 slice 4) — an instrument's ground truth constrains its
+  VERDICT, never the MECHANISM you read out of it. Before citing a probe as evidence for an explanation, state
+  the competing explanation and ask whether this case would have come out DIFFERENTLY if yours were false. If
+  not, it discriminates nothing and may not be cited for a mechanism — however green, however falsifiable the
+  bank. Measured cost: `.17` slice 1's Q2 (`( \"a\" | \"ab\" ) \"c\"` on `abc` ⇒ ACCEPT) was read as *the choice
+  gives back*, but under the longest_match default the longest alternative is ALSO the one that works, so the
+  verdict is identical either way. It became a decision record and framed three slices; the separating shape (a
+  two-byte follower, so only the SHORTER alternative can finish) REJECTS. ⛔ Every existing probe-bank discipline
+  — declared expectations, both directions, a RED-proof, self-check — was satisfied and NONE could catch it,
+  because the assertion being checked was TRUE."
 id: feedback-a-control-that-passes-under-both-hypotheses-is-not-evidence
 topic: instruments
 title: "A control that passes under both hypotheses is not weak evidence — it is none"

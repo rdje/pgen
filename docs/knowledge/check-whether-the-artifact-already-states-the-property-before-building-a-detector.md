@@ -12,7 +12,17 @@ answers:
 tags: [instruments, evidence, lrm, extraction, census, systemverilog, methodology]
 date: 2026-08-20
 status: current
-evidence: "SV-CORPUS-GRAD.13c.2v slice 1 (PGEN-SV-CORPUS-GRAD-0244). The leaf owed a detector for \"where is the clause text broader than Annex A?\" Two arms were built first: (1) a textual diff of Annex A against the clause syntax boxes — 172 reported divergences on IEEE 1800-2017, overwhelmingly PDF-conversion artifacts; (2) a proposed structural heuristic over the shipped grammar (a production naming a nonterminal AND separately naming something that nonterminal should cover). Both were superseded by one grep: IEEE captions every clause syntax box with its provenance. Measured in the 2017 edition: 304 boxes read `(excerpt from Annex A)`, 60 read `(not in Annex A)`. The resulting census (stimuli/sv/lrm_annex_a_gap_census.py) reduced 294 clause-only productions across both editions to a 7-row-per-edition source-syntax worklist, of which exactly one — scope_randomize, IEEE 1800 Syntax 18-11 — was a real rejects-valid defect in the shipped parser (ledger SV-0065)."
+evidence: >-
+  "SV-CORPUS-GRAD.13c.2v slice 1 (PGEN-SV-CORPUS-GRAD-0244). The leaf owed a detector for \"where is the clause
+  text broader than Annex A?\" Two arms were built first: (1) a textual diff of Annex A against the clause
+  syntax boxes — 172 reported divergences on IEEE 1800-2017, overwhelmingly PDF-conversion artifacts; (2) a
+  proposed structural heuristic over the shipped grammar (a production naming a nonterminal AND separately
+  naming something that nonterminal should cover). Both were superseded by one grep: IEEE captions every clause
+  syntax box with its provenance. Measured in the 2017 edition: 304 boxes read `(excerpt from Annex A)`, 60 read
+  `(not in Annex A)`. The resulting census (stimuli/sv/lrm_annex_a_gap_census.py) reduced 294 clause-only
+  productions across both editions to a 7-row-per-edition source-syntax worklist, of which exactly one —
+  scope_randomize, IEEE 1800 Syntax 18-11 — was a real rejects-valid defect in the shipped parser (ledger
+  SV-0065)."
 reverify: "grep -ho 'Syntax [0-9]*-[0-9]*[^)]*(not in Annex A)' docs/systemverilog/2017/md/section-*.md | sed 's/.*\\(Syntax [0-9]*-[0-9]*\\).*/\\1/' | sort -u | wc -l   # 60; the same grep for '(excerpt from Annex A)' gives 304"
 ---
 

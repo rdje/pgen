@@ -1,6 +1,14 @@
 ---
 name: project-sv-opt-in-tolerance-profile
-description: "DIRECTOR DECISION (2026-10-02) — the SystemVerilog release carries an OPT-IN tolerance profile for the four simulator-tolerated spellings (foreach over a selected array, solve-before inside a foreach constraint, a dotted name as a cross item, a lifetime in a method prototype). The default profiles sv_2017 / sv_2023 stay strict-LRM and keep rejecting them. ADDENDUM 2026-10-05: a FIFTH member, a hierarchical name of three or more parts inside binsof(...), admitted by a call the director delegated (release 1.0.250, SV-CORPUS-GRAD.45). ADDENDUM 2026-10-26: a SIXTH member by a second delegated call — a `define's formal argument list continued over physical lines, in the PREPROCESSOR grammar's tolerant profile (ships with svpp release 1.0.10, SV-CORPUS-GRAD.13c.2v.22; the backslash-continued list and the split directives NOT admitted)."
+description: >-
+  "DIRECTOR DECISION (2026-10-02) — the SystemVerilog release carries an OPT-IN tolerance profile for the four
+  simulator-tolerated spellings (foreach over a selected array, solve-before inside a foreach constraint, a
+  dotted name as a cross item, a lifetime in a method prototype). The default profiles sv_2017 / sv_2023 stay
+  strict-LRM and keep rejecting them. ADDENDUM 2026-10-05: a FIFTH member, a hierarchical name of three or more
+  parts inside binsof(...), admitted by a call the director delegated (release 1.0.250, SV-CORPUS-GRAD.45).
+  ADDENDUM 2026-10-26: a SIXTH member by a second delegated call — a `define's formal argument list continued
+  over physical lines, in the PREPROCESSOR grammar's tolerant profile (ships with svpp release 1.0.10,
+  SV-CORPUS-GRAD.13c.2v.22; the backslash-continued list and the split directives NOT admitted)."
 id: project-sv-opt-in-tolerance-profile
 topic: sv-language
 title: "The SV release carries an opt-in tolerance profile; the default profiles stay strict"

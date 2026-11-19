@@ -12,7 +12,17 @@ answers:
 tags: [measurement, evidence, instruments, reporting, audit]
 date: 2026-08-16
 status: current
-evidence: ENGINE-UNIVERSAL-SERVICES.27, 2026-08-16 session #241. A grammar linter published `left_recursion_eliminated=N`, taken from the elimination pass's own outcome. A second pass (indirect elimination) had been added earlier along with its own outcome fields, and the lint's call site was never extended to read them - so the headline counted only the direct pass. Across eleven grammars the omission was invisible on ten of them - SystemVerilog published 2 where the true figure is 5, and "the pass did something" reads as correct. On the eleventh, `ebnf`, the direct count was ZERO while the generated parser demonstrably carried six `_lr_*` rule names emitted by the eliminator, so the published value read as "nothing was eliminated" and two instruments openly contradicted each other. That contradiction is what opened the investigation. The names the count had been hiding were `casting_type` and `property_expr` - the two rules the entire surrounding campaign was about.
+evidence: >-
+  ENGINE-UNIVERSAL-SERVICES.27, 2026-08-16 session #241. A grammar linter published
+  `left_recursion_eliminated=N`, taken from the elimination pass's own outcome. A second pass (indirect
+  elimination) had been added earlier along with its own outcome fields, and the lint's call site was never
+  extended to read them - so the headline counted only the direct pass. Across eleven grammars the omission was
+  invisible on ten of them - SystemVerilog published 2 where the true figure is 5, and "the pass did something"
+  reads as correct. On the eleventh, `ebnf`, the direct count was ZERO while the generated parser demonstrably
+  carried six `_lr_*` rule names emitted by the eliminator, so the published value read as "nothing was
+  eliminated" and two instruments openly contradicted each other. That contradiction is what opened the
+  investigation. The names the count had been hiding were `casting_type` and `property_expr` - the two rules the
+  entire surrounding campaign was about.
 reverify: "ast_pipeline grammars/ebnf.ebnf --lint-grammar | head -1   # left_recursion_eliminated=1 (info — 0 direct + 1 indirect); before the fix this read 0 while generated/ebnf.rs declared 6 _lr_* names"
 ---
 

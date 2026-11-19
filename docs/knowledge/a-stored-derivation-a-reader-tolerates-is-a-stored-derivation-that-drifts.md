@@ -12,7 +12,17 @@ answers:
 tags: [parse-cost-ratchet, derived-state, R1-R3, baseline, rule-graph, staleness, containment, instruments]
 date: 2026-09-06
 status: current
-evidence: "SV-CORPUS-GRAD.3.38 (PGEN-SV-CORPUS-GRAD-0369). docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/rule_graph.json was committed by PGEN-SV-CORPUS-GRAD-0261 for grammar raw_ast 4ebcc61b… (1 485 rules) and never promoted again — the ratchet's own comment says a derivation is looked up, never stored — while the baseline advanced to 1e2ad24a… (1 545 rules). contained_in_introduced_subgraph, declared_alternatives_net_of_retired_work and introduced_wrapper_frames read it as `base_edges` and used it only as a superset of known names, so all three stayed green across twenty releases. The first predicate to diff the two graphs (scope_gated_arm, deriving the re-spelled hosts) reported 117 hosts; with the baseline graph derived from `git show HEAD:grammars/systemverilog.ebnf` (raw_ast 1e2ad24a…) it reported exactly the two rules the change re-spelled."
+evidence: >-
+  "SV-CORPUS-GRAD.3.38 (PGEN-SV-CORPUS-GRAD-0369).
+  docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/rule_graph.json was committed by
+  PGEN-SV-CORPUS-GRAD-0261 for grammar raw_ast 4ebcc61b… (1 485 rules) and never promoted again — the ratchet's
+  own comment says a derivation is looked up, never stored — while the baseline advanced to 1e2ad24a… (1 545
+  rules). contained_in_introduced_subgraph, declared_alternatives_net_of_retired_work and
+  introduced_wrapper_frames read it as `base_edges` and used it only as a superset of known names, so all three
+  stayed green across twenty releases. The first predicate to diff the two graphs (scope_gated_arm, deriving the
+  re-spelled hosts) reported 117 hosts; with the baseline graph derived from `git show
+  HEAD:grammars/systemverilog.ebnf` (raw_ast 1e2ad24a…) it reported exactly the two rules the change
+  re-spelled."
 reverify: "python3 -c \"import json,sys; print(json.load(open('rust/target/parse_cost_ratchet/scratch/baseline_rule_graph.json'))['grammar'])\" after `make -C rust SHELL=/bin/bash sv_parse_cost_rebaseline` on a tree whose accepted_rises.tsv names a scoped invariant — the graph names the committed revision it was derived from; `git ls-files docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/rule_graph.json` prints nothing"
 ---
 

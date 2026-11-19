@@ -40,7 +40,16 @@ evidence: |
   The leaf's second clause was wrong too, and independently: it counted TWO admissible arrow routes
   where there are THREE (`function_type` is distinguishable — `(Foo<Bar>) => Baz` parses,
   `(Foo<Bar>) => 1` does not).
-reverify: "rm -rf rust/target/kmr && mkdir -p rust/target/kmr; for s in 0 7 42 123 999 1 2 3 5 11 13 17 23 31 37 41; do ./rust/target/debug/ast_pipeline grammars/semantic_annotation.ebnf --generate-stimuli --count 200 --seed $s -o rust/target/kmr/s_$s.txt >/dev/null 2>&1; done; cat rust/target/kmr/s_*.txt | grep -v '^[[:space:]]*$' | awk '!s[$0]++' > rust/target/kmr_own.txt; echo \"rows=$(wc -l < rust/target/kmr_own.txt) with_arrow=$(grep -c '=>' rust/target/kmr_own.txt) chained=$(grep -cE '=>[^,]*=>' rust/target/kmr_own.txt)\"; python3 docs/tasks/artifacts/grammar_wellformed/arrow_value_reach/score_corpus.py grammars/semantic_annotation.ebnf rust/target/kmr_own.txt REVERIFY | head -1   # \u26d4 the output must NOT match its own input glob: a self-referential `cat glob > file` reads back its own partial output and injects a mangled row, which self-rejects and reads as a live defect"
+reverify: >-
+  "rm -rf rust/target/kmr && mkdir -p rust/target/kmr; for s in 0 7 42 123 999 1 2 3 5 11 13 17 23 31 37 41; do
+  ./rust/target/debug/ast_pipeline grammars/semantic_annotation.ebnf --generate-stimuli --count 200 --seed $s -o
+  rust/target/kmr/s_$s.txt >/dev/null 2>&1; done; cat rust/target/kmr/s_*.txt | grep -v '^[[:space:]]*$' | awk
+  '!s[$0]++' > rust/target/kmr_own.txt; echo \"rows=$(wc -l < rust/target/kmr_own.txt) with_arrow=$(grep -c '=>'
+  rust/target/kmr_own.txt) chained=$(grep -cE '=>[^,]*=>' rust/target/kmr_own.txt)\"; python3
+  docs/tasks/artifacts/grammar_wellformed/arrow_value_reach/score_corpus.py grammars/semantic_annotation.ebnf
+  rust/target/kmr_own.txt REVERIFY | head -1   # \u26d4 the output must NOT match its own input glob: a
+  self-referential `cat glob > file` reads back its own partial output and injects a mangled row, which
+  self-rejects and reads as a live defect"
 ---
 
 A finding routed from one task to another travels as a **sentence**. The measurement that justified

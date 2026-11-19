@@ -14,7 +14,20 @@ answers:
 tags: [done-bar, leg-3, conformance-gate, sv-corpus, permanent-deferral, pipeline-lane, reachability, instruments]
 date: 2026-10-08
 status: current
-evidence: "DONE-BAR.3f (`PGEN-DONE-BAR-0032`). `corpus_conformance_compare.py` defined `full_pass = unexplained == 0 and no_verdict == 0` over the raw sv_2017 manifest; the register's leg-3 `pass_query` read that bit. Decomposing the raw lane's 6 245 no-verdict rows with the coverage instrument's own class map: 716 in the five PERMANENT classes of `SV-CORPUS-GRAD.13f` (each exactly at its recorded ceiling), 4 933 `deferred:chained_only` rows the raw lane defers to the preprocess→parse pipeline by design (`SVPP-EXPANSION.6c.1`), 596 `deferred:no_sv_key` — 5 649 of 6 245 rows the bit demanded a verdict for that no parser work could supply; the verilog_2005 lane held 29 more (impl_varying / NI) with no bound at all. The comparator now reads every row through `corpus_verdict_coverage.pipeline_reading` (one definition — the same function the denominator doctrine's tuple under the pipeline comes from), names and bounds the permanent classes of both lanes (over a ceiling: REFUSED), counts a stale re-adjudication row and a pipeline bar row against the pass, and keeps the old bit as `full_pass_raw_lane`. On the tracked manifests: declared_adjudicated 13 794 + permanent 500 + burnable 2 042 = 16 336 rows, unexplained 0, declared bar 0 — `full_pass` false and reachable; the sv_2017 reading reproduces the denominator gate's 11259/2606/2471/bar 0 exactly. 13 new self-test arms, every refusal driven RED."
+evidence: >-
+  "DONE-BAR.3f (`PGEN-DONE-BAR-0032`). `corpus_conformance_compare.py` defined `full_pass = unexplained == 0 and
+  no_verdict == 0` over the raw sv_2017 manifest; the register's leg-3 `pass_query` read that bit. Decomposing
+  the raw lane's 6 245 no-verdict rows with the coverage instrument's own class map: 716 in the five PERMANENT
+  classes of `SV-CORPUS-GRAD.13f` (each exactly at its recorded ceiling), 4 933 `deferred:chained_only` rows the
+  raw lane defers to the preprocess→parse pipeline by design (`SVPP-EXPANSION.6c.1`), 596 `deferred:no_sv_key` —
+  5 649 of 6 245 rows the bit demanded a verdict for that no parser work could supply; the verilog_2005 lane
+  held 29 more (impl_varying / NI) with no bound at all. The comparator now reads every row through
+  `corpus_verdict_coverage.pipeline_reading` (one definition — the same function the denominator doctrine's
+  tuple under the pipeline comes from), names and bounds the permanent classes of both lanes (over a ceiling:
+  REFUSED), counts a stale re-adjudication row and a pipeline bar row against the pass, and keeps the old bit as
+  `full_pass_raw_lane`. On the tracked manifests: declared_adjudicated 13 794 + permanent 500 + burnable 2 042 =
+  16 336 rows, unexplained 0, declared bar 0 — `full_pass` false and reachable; the sv_2017 reading reproduces
+  the denominator gate's 11259/2606/2471/bar 0 exactly. 13 new self-test arms, every refusal driven RED."
 reverify: "python3 stimuli/sv/corpus_conformance_compare.py --self-test (expect OK, the 3f arms among them); python3 stimuli/sv/corpus_conformance_compare.py --assert-canonical stimuli/sv/characterization/adjudication_manifest.tsv --assert-canonical-v2005 stimuli/sv/characterization/adjudication_manifest_v2005.tsv | jq '[.rows, .declared_adjudicated + .permanent_no_verdict + .burnable_no_verdict, .full_pass_raw_lane]' (expect the first two equal and the third false); bash scripts/check_sv_corpus_denominator.sh | grep -o 'under the pipeline [0-9/]*' and compare with the assertion's sv_2017 declared_adjudicated/declared_routed/declared_no_verdict"
 ---
 

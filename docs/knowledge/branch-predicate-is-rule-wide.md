@@ -14,7 +14,21 @@ answers:
 date: 2026-06-09
 status: current
 tags: [semantic-store, predicate, branch, phase, ebnf, parser-agnostic, sv-parse-strict, gotcha]
-evidence: "CompiledSemanticRuntimeAnnotations::branch_predicates_for_rule(rule) (rust/src/ast_pipeline/semantic_runtime.rs:735) chains directives_for_rule(rule) with branch_directives_for_rule(rule).flat_map(...) (ALL branches flattened) and filters is_branch_predicate. The codegen branch-attempt loop (ast_based_generator.rs ~2979) iterates branch_predicates_for_rule(rule).chain(branch_predicates_for_rule_branch(rule, current_branch_index)) for EVERY branch — so a phase: branch predicate declared on ANY branch is evaluated against EVERY branch. A CONTENT-FREE predicate (no $ref, e.g. fact_count_at_least(K, N)) always resolves+evaluates, so it gates all branches uniformly. Tools-proven (SV-PARSE-STRICT.2): an inline `@predicate fact_count_at_least(wildcard_import_open,1) phase: branch` on net_declaration_sv_2017's wildcard-escape branch made `module m; wire a; endmodule` REJECT — trace: `✅ Leaving branch 1/4 ... (success)` then `🚫 Branch 1/4 ... rejected by branch predicate 'fact_count_at_least[wildcard_import_open, 1]'`. Fix: move the gate to `@predicate ... phase: post` on a dedicated helper rule (wildcard_escape_nettype_identifier := declaration_identifier -> {body:$1.body}) referenced by ONLY that branch — a post-predicate is evaluated on its OWN rule, so it stays branch-local."
+evidence: >-
+  "CompiledSemanticRuntimeAnnotations::branch_predicates_for_rule(rule)
+  (rust/src/ast_pipeline/semantic_runtime.rs:735) chains directives_for_rule(rule) with
+  branch_directives_for_rule(rule).flat_map(...) (ALL branches flattened) and filters is_branch_predicate. The
+  codegen branch-attempt loop (ast_based_generator.rs ~2979) iterates
+  branch_predicates_for_rule(rule).chain(branch_predicates_for_rule_branch(rule, current_branch_index)) for
+  EVERY branch — so a phase: branch predicate declared on ANY branch is evaluated against EVERY branch. A
+  CONTENT-FREE predicate (no $ref, e.g. fact_count_at_least(K, N)) always resolves+evaluates, so it gates all
+  branches uniformly. Tools-proven (SV-PARSE-STRICT.2): an inline `@predicate
+  fact_count_at_least(wildcard_import_open,1) phase: branch` on net_declaration_sv_2017's wildcard-escape branch
+  made `module m; wire a; endmodule` REJECT — trace: `✅ Leaving branch 1/4 ... (success)` then `🚫 Branch 1/4 ...
+  rejected by branch predicate 'fact_count_at_least[wildcard_import_open, 1]'`. Fix: move the gate to
+  `@predicate ... phase: post` on a dedicated helper rule (wildcard_escape_nettype_identifier :=
+  declaration_identifier -> {body:$1.body}) referenced by ONLY that branch — a post-predicate is evaluated on
+  its OWN rule, so it stays branch-local."
 reverify: "grep -n 'fn branch_predicates_for_rule\\b' rust/src/ast_pipeline/semantic_runtime.rs; sed -n '735,757p' rust/src/ast_pipeline/semantic_runtime.rs; grep -n 'branch_predicates_for_rule(' rust/src/ast_pipeline/ast_based_generator.rs"
 ---
 

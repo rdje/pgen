@@ -1,6 +1,15 @@
 ---
 name: project_pgen_gives_back_at_neither_combinator
-description: "CORRECTED ENGINE LAW (2026-08-13, ENGINE-UNIVERSAL-SERVICES.17 slice 4) — supersedes project_pgen_gives_back_at_the_choice_but_not_at_the_quantifier. PGEN gives back at NEITHER combinator. The choice keeps ONE winner (longest by default) in a single `best_content` slot and discards every losing alternative, so there is nothing to retry when a later element fails; the quantifier keeps the maximum count. The earlier record's one-difference pair was NON-DISCRIMINATING: `( \"a\" | \"ab\" ) \"c\"` on `abc` accepts because the longest alternative is also the one that works. The discriminating shape `ch := \"a\" | \"ab\"` with `scratch := ch \"bc\"` REJECTS `abc`. ⇒ a starved follower is NOT an asymmetry between PGEN's combinators — both commit — and the repair is a CALL-SITE follow restriction in TWO positions (per-iteration and trailing) which close DISJOINT starvations."
+description: >-
+  "CORRECTED ENGINE LAW (2026-08-13, ENGINE-UNIVERSAL-SERVICES.17 slice 4) — supersedes
+  project_pgen_gives_back_at_the_choice_but_not_at_the_quantifier. PGEN gives back at NEITHER combinator. The
+  choice keeps ONE winner (longest by default) in a single `best_content` slot and discards every losing
+  alternative, so there is nothing to retry when a later element fails; the quantifier keeps the maximum count.
+  The earlier record's one-difference pair was NON-DISCRIMINATING: `( \"a\" | \"ab\" ) \"c\"` on `abc` accepts
+  because the longest alternative is also the one that works. The discriminating shape `ch := \"a\" | \"ab\"`
+  with `scratch := ch \"bc\"` REJECTS `abc`. ⇒ a starved follower is NOT an asymmetry between PGEN's combinators
+  — both commit — and the repair is a CALL-SITE follow restriction in TWO positions (per-iteration and trailing)
+  which close DISJOINT starvations."
 id: project-pgen-gives-back-at-neither-combinator
 topic: engine
 title: "PGEN commits at every combinator and gives back at none — and the repair is a two-position call-site follow guard"

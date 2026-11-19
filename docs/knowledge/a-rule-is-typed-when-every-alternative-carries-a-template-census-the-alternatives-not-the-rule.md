@@ -16,7 +16,28 @@ answers:
 tags: [systemverilog, grammar, ast-shape, annotation-campaign, census, instrument, sv-corpus-grad]
 date: 2026-09-07
 status: current
-evidence: "SV-CORPUS-GRAD.3.44 (release 1.0.218, ledger SV-0091, schema 29 -> 30). (1) The AST-field census with the new --select-keys lifetime,body selector over the 4 811 SV-lane files carrying the function / task token, on the 1.0.217 release probe: AST-FIELD-CENSUS: keys=body,lifetime field=body profile=sv_2017 files=4811 accepted=1958 rejected=2853 timeout=0 nodump=0 nodes=3411 distinct=2968 fallback_rows=0; TF-BODY-CLASSIFY: ... typed=1200 RAW=2211 unclassified=0 (function:alt2:RAW 1646, task:alt2:RAW 513, function:alt4:RAW 28, task:alt4:RAW 22, function:alt3:RAW 2) in 1 060 of 1 958 accepting files; sv_2023 3521/1300/2221 in 1 064 files; the verilog_2005 lane 470/379/91 in 40 files. (2) The class: PARTIAL-TYPING-CENSUS over the frontend's raw_ast of 1.0.217 — rules=1610 multi_alternative=558 fully_typed=490 untyped=28 PARTIAL=40 partial_untyped_alternatives=70 passthrough=45 RAW_ENVELOPE=25; after the six templates PARTIAL=38 ... RAW_ENVELOPE=19, the set difference exactly function_body_declaration and task_body_declaration. (3) Two-sided pre-registration: PRESCREEN-PINS: jobs=761 verdict_moved=0 ast_moved=66 and, classifying every accepting arm's HEAD AST, 66 arms carry a raw body and all 66 moved, 16 arms carry only typed bodies and none moved; over the corpus `ast_moved=1060 verdict_moved=0` on `sv_2017` (8696 of 9756 accepted trees byte-identical), `ast_moved=1064 verdict_moved=0` on `sv_2023`, `ast_moved=40 verdict_moved=0` on the `verilog_2005` lane — exactly the census's predicted files (`sv_2017`: predicted 1060, moved 1060, predicted-but-identical 0, moved-but-not-predicted 0; `sv_2023`: predicted 1064, moved 1064, predicted-but-identical 0, moved-but-not-predicted 0; `verilog_2005`: predicted 40, moved 40, predicted-but-identical 0, moved-but-not-predicted 0) against the census's 1 060 / 1 064 / 40 named files. (4) Alternative 1 byte-identical: the two in-block pins on all three profiles under the interpreter (HEAD vs candidate) and every all-typed corpus file in the sweep. Record: docs/tasks/SV-CORPUS-GRAD.md .3.44; docs/tasks/artifacts/sv_corpus_grad/tf_body_census/census.md."
+evidence: >-
+  "SV-CORPUS-GRAD.3.44 (release 1.0.218, ledger SV-0091, schema 29 -> 30). (1) The AST-field census with the new
+  --select-keys lifetime,body selector over the 4 811 SV-lane files carrying the function / task token, on the
+  1.0.217 release probe: AST-FIELD-CENSUS: keys=body,lifetime field=body profile=sv_2017 files=4811
+  accepted=1958 rejected=2853 timeout=0 nodump=0 nodes=3411 distinct=2968 fallback_rows=0; TF-BODY-CLASSIFY: ...
+  typed=1200 RAW=2211 unclassified=0 (function:alt2:RAW 1646, task:alt2:RAW 513, function:alt4:RAW 28,
+  task:alt4:RAW 22, function:alt3:RAW 2) in 1 060 of 1 958 accepting files; sv_2023 3521/1300/2221 in 1 064
+  files; the verilog_2005 lane 470/379/91 in 40 files. (2) The class: PARTIAL-TYPING-CENSUS over the frontend's
+  raw_ast of 1.0.217 — rules=1610 multi_alternative=558 fully_typed=490 untyped=28 PARTIAL=40
+  partial_untyped_alternatives=70 passthrough=45 RAW_ENVELOPE=25; after the six templates PARTIAL=38 ...
+  RAW_ENVELOPE=19, the set difference exactly function_body_declaration and task_body_declaration. (3) Two-sided
+  pre-registration: PRESCREEN-PINS: jobs=761 verdict_moved=0 ast_moved=66 and, classifying every accepting arm's
+  HEAD AST, 66 arms carry a raw body and all 66 moved, 16 arms carry only typed bodies and none moved; over the
+  corpus `ast_moved=1060 verdict_moved=0` on `sv_2017` (8696 of 9756 accepted trees byte-identical),
+  `ast_moved=1064 verdict_moved=0` on `sv_2023`, `ast_moved=40 verdict_moved=0` on the `verilog_2005` lane —
+  exactly the census's predicted files (`sv_2017`: predicted 1060, moved 1060, predicted-but-identical 0,
+  moved-but-not-predicted 0; `sv_2023`: predicted 1064, moved 1064, predicted-but-identical 0,
+  moved-but-not-predicted 0; `verilog_2005`: predicted 40, moved 40, predicted-but-identical 0,
+  moved-but-not-predicted 0) against the census's 1 060 / 1 064 / 40 named files. (4) Alternative 1
+  byte-identical: the two in-block pins on all three profiles under the interpreter (HEAD vs candidate) and
+  every all-typed corpus file in the sweep. Record: docs/tasks/SV-CORPUS-GRAD.md .3.44;
+  docs/tasks/artifacts/sv_corpus_grad/tf_body_census/census.md."
 reverify: "./rust/target/debug/ast_pipeline grammars/systemverilog.ebnf --emit-raw-ast-json rust/target/km_raw.json > /dev/null 2>&1 && python3 docs/tasks/artifacts/sv_corpus_grad/tf_body_census/partial_typing_census.py rust/target/km_raw.json | grep -o 'PARTIAL=[0-9]* [^ ]* passthrough=[0-9]* RAW_ENVELOPE=[0-9]*'   # PARTIAL=38 ... RAW_ENVELOPE=19 until .3.45 lands, then fewer; python3 docs/tasks/artifacts/sv_corpus_grad/tf_body_census/classify.py --self-test | head -c 40   # TF-BODY-CLASSIFY SELF-TEST: OK; grep -c 'ports: \\$' grammars/systemverilog.ebnf   # >= 4 (the four ported templates)"
 ---
 

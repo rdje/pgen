@@ -19,7 +19,27 @@ answers:
 tags: [systemverilog, grammar, directives, answer-key, adjudicator, census, corpus, lrm, release-ceremony]
 date: 2026-09-06
 status: current
-evidence: "SV-CORPUS-GRAD.3.39 (release 1.0.217, ledger SV-0090, schema 28 -> 29). IEEE 1800-2017 clause 22 gives thirteen directives a syntax box, every one captioned 'not in Annex A' (docs/systemverilog/2017/md/section-22-compiler-directives.md 22.3 :72-86, 22.5.2 :395-407, 22.5.3 :408-412, 22.7 :615-633, 22.8 :681-686, 22.9 :693-716, 22.10 :717-726, 22.11 :734-763, 22.12 :804-822, 22.14 :851-870); through 1.0.216 compiler_directive := trivia /`[^\\r\\n]*/ carried each as one string. The census (AST-FIELD-CENSUS kind=compiler_directive field=body over the 699 lane files carrying a typed-name line; classify.py DIRECTIVE-CLASSIFY) read 1 615 typed lines on sv_2017: legal=1552 ILLEGAL=51 TRAILING=10 opaque=146 macro_body=2 no_node=1, the 51 illegal in 26 accepting files — every one a box refusal — and 0 on verilog_2005. Keys corrected on the FORM/STAGE distinction: sv2v line_char1/line_char2/line_eof/line_level (pinned .8b.2 'directive-argument validity, preprocessing stage') and default_nettype_invalid (SV2V_PREPROC), sv-tests 22.12--line-illegal-1..5 and 22.11--pragma-invalid (':type: preprocessing'), 22.9--unconnected_drive-invalid-1..3 and 22.7--timescale-basic-3 (':type: simulation elaboration'), verilator t_pp_defnettype_bad / t_pp_line_bad / t_pp_pragma_bad (the t_pp_* rule) -> must_reject with the clause; iverilog begin_keywords_1800_2023.v -> must_reject on the 2017 lane as an EDITION CONTRAST (must_accept on the 2023 lane); six Verilog-AMS files -> out_of_scope_with_cause:verilog_ams_lane by a suite-neutral rule (every `begin_keywords in the file names a VAMS version; the mixed keyword-region test t_preproc_kwd.v is not taken). Two adjudicator refinements, each with RED/GREEN arms: a stop on a `define CONTINUATION line is svpp-explained (sv2v test/core/default_nettype.sv), and a stop ON a pass-through directive is explained exactly when an ARGUMENT is a text-macro use (verilator t_time_vpi.v `timescale `time_scale_units / `time_scale_prec). The no_node row: Surelog tests/BeginKeywords/top.v, whose two directives sit inside a block comment."
+evidence: >-
+  "SV-CORPUS-GRAD.3.39 (release 1.0.217, ledger SV-0090, schema 28 -> 29). IEEE 1800-2017 clause 22 gives
+  thirteen directives a syntax box, every one captioned 'not in Annex A'
+  (docs/systemverilog/2017/md/section-22-compiler-directives.md 22.3 :72-86, 22.5.2 :395-407, 22.5.3 :408-412,
+  22.7 :615-633, 22.8 :681-686, 22.9 :693-716, 22.10 :717-726, 22.11 :734-763, 22.12 :804-822, 22.14 :851-870);
+  through 1.0.216 compiler_directive := trivia /`[^\\r\\n]*/ carried each as one string. The census
+  (AST-FIELD-CENSUS kind=compiler_directive field=body over the 699 lane files carrying a typed-name line;
+  classify.py DIRECTIVE-CLASSIFY) read 1 615 typed lines on sv_2017: legal=1552 ILLEGAL=51 TRAILING=10
+  opaque=146 macro_body=2 no_node=1, the 51 illegal in 26 accepting files — every one a box refusal — and 0 on
+  verilog_2005. Keys corrected on the FORM/STAGE distinction: sv2v line_char1/line_char2/line_eof/line_level
+  (pinned .8b.2 'directive-argument validity, preprocessing stage') and default_nettype_invalid (SV2V_PREPROC),
+  sv-tests 22.12--line-illegal-1..5 and 22.11--pragma-invalid (':type: preprocessing'),
+  22.9--unconnected_drive-invalid-1..3 and 22.7--timescale-basic-3 (':type: simulation elaboration'), verilator
+  t_pp_defnettype_bad / t_pp_line_bad / t_pp_pragma_bad (the t_pp_* rule) -> must_reject with the clause;
+  iverilog begin_keywords_1800_2023.v -> must_reject on the 2017 lane as an EDITION CONTRAST (must_accept on the
+  2023 lane); six Verilog-AMS files -> out_of_scope_with_cause:verilog_ams_lane by a suite-neutral rule (every
+  `begin_keywords in the file names a VAMS version; the mixed keyword-region test t_preproc_kwd.v is not taken).
+  Two adjudicator refinements, each with RED/GREEN arms: a stop on a `define CONTINUATION line is svpp-explained
+  (sv2v test/core/default_nettype.sv), and a stop ON a pass-through directive is explained exactly when an
+  ARGUMENT is a text-macro use (verilator t_time_vpi.v `timescale `time_scale_units / `time_scale_prec). The
+  no_node row: Surelog tests/BeginKeywords/top.v, whose two directives sit inside a block comment."
 reverify: "python3 docs/tasks/artifacts/sv_corpus_grad/directive_census/classify.py --self-test | tail -1   # misses=0; ./rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/invalid_directive_timescale_bad_unit.sv --profile sv_2017; echo rc=$?   # rc 1 since 1.0.217; ./rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/control_directive_begin_keywords_2023.sv --profile sv_2023; echo rc=$?   # rc 0 (and rc 1 under sv_2017); python3 -c \"import importlib.util as u; s=u.spec_from_file_location('a','stimuli/sv/adjudicate_external_corpus.py'); m=u.module_from_spec(s); s.loader.exec_module(m); m._self_check_arm_split(); print('arms ok')\""
 ---
 

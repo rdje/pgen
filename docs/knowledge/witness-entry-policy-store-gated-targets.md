@@ -28,7 +28,17 @@ answers:
 tags: [stimuli, coverage, semantic-store, witness, systemverilog, root-cause]
 date: 2026-08-08
 status: current
-evidence: rust/src/ast_pipeline/stimuli_generator.rs (`witness_target_is_store_entry_blocked`, `target_forces_positive_store_gate`, `emittable_kinds_within_closure`, `StoreGateScope::GenerationPruned`, `gen_count_predicate_satisfiable`, the attempt-ordered arms inside `generate_target_witnesses` — `attempt_target_witness` / `witness_target_is_resolved`, and the branch half `set_reach_plan_forcing_quantifiers_with_prelude` / `count_gate_via_targeted_alternative` / `name_gate_via_targeted_alternative`); docs/tasks/SV-EXH-PROOF.md leaves .7.4.6.12 (WHY+WHERE_CLASS_C_2026-08-01, SIZING_CORRECTION_2026-08-01, FIX_LANDED_2026-08-02), .7.4.6.14 (the branch half) and .7.4.6.15 (the attempt order — MEASURED_PREMISE_2026-08-08, EPSILON_VECTOR_2026-08-08) and .7.4.6.17 (CENSUS_2026-08-08 / WHY_2026-08-08 / FIX_2026-08-08 — the verdict narrowed to the pruning gates); docs/book/src/grammar-wellformedness.md "The closed-loop witness pass's raised entry for store-gated targets"
+evidence: >-
+  rust/src/ast_pipeline/stimuli_generator.rs (`witness_target_is_store_entry_blocked`,
+  `target_forces_positive_store_gate`, `emittable_kinds_within_closure`, `StoreGateScope::GenerationPruned`,
+  `gen_count_predicate_satisfiable`, the attempt-ordered arms inside `generate_target_witnesses` —
+  `attempt_target_witness` / `witness_target_is_resolved`, and the branch half
+  `set_reach_plan_forcing_quantifiers_with_prelude` / `count_gate_via_targeted_alternative` /
+  `name_gate_via_targeted_alternative`); docs/tasks/SV-EXH-PROOF.md leaves .7.4.6.12
+  (WHY+WHERE_CLASS_C_2026-08-01, SIZING_CORRECTION_2026-08-01, FIX_LANDED_2026-08-02), .7.4.6.14 (the branch
+  half) and .7.4.6.15 (the attempt order — MEASURED_PREMISE_2026-08-08, EPSILON_VECTOR_2026-08-08) and .7.4.6.17
+  (CENSUS_2026-08-08 / WHY_2026-08-08 / FIX_2026-08-08 — the verdict narrowed to the pruning gates);
+  docs/book/src/grammar-wellformedness.md "The closed-loop witness pass's raised entry for store-gated targets"
 reverify: "python3 docs/tasks/artifacts/sv_exh_proof/class_c_store_entry_closure.py; cargo test --features 'generated_parsers ebnf_dual_run' --lib store_entry; cargo test --features 'generated_parsers ebnf_dual_run' --lib name_gated_target_witnesses; cargo test --features 'generated_parsers ebnf_dual_run' --lib raised_branch_plan"
 ---
 

@@ -13,7 +13,21 @@ answers:
 tags: [done-bar, family-status, derived-blocks, tracked-only, leg-3, conformance-gate, audit, book-currency]
 date: 2026-10-08
 status: current
-evidence: "DONE-BAR.3c (`PGEN-DONE-BAR-0028`). The SystemVerilog book's status block read *\"the only gate reading the external corpus is a TRIAGE gate\"* from 2026-09-03 — the day `sv_external_corpus_conformance_gate` landed (DONE-BAR.3b) — to 2026-10-08. The block is derived TRACKED-ONLY (the audit with its artifact root pointed at an empty directory), so the conformance gate's line read *no artifact — UNPROVEN*, and `report_family_status.sh`'s reason table, scanned in its own order, recognised the triage sibling's ⛔ line first. FAMILY-STATUS-CURRENCY held the page equal to that derivation on every commit: the sentence was current and wrong. The assertion the book should have published — `full_pass`: every row adjudicated, zero unexplained divergences — is a function of the tracked adjudication manifest alone (`corpus_conformance_compare.py --assert-tracked` → `rows=16336 adjudicated=7485 no_verdict=6245 unexplained=0 full_pass=false`). The register now declares that derivation (`tracked_assertion_command`), the audit evaluates the same `pass_query` over it when no artifact exists (controls C8), a triage gate beside a conformance gate prints an informational line rather than a ⛔ (C9), and the audit also reads an invoked gate's artifact under its invokers' work directories (C10) — leg 1 had been reading a July copy under the SOTA aggregate while the formal umbrella held a seven-hour-old one."
+evidence: >-
+  "DONE-BAR.3c (`PGEN-DONE-BAR-0028`). The SystemVerilog book's status block read *\"the only gate reading the
+  external corpus is a TRIAGE gate\"* from 2026-09-03 — the day `sv_external_corpus_conformance_gate` landed
+  (DONE-BAR.3b) — to 2026-10-08. The block is derived TRACKED-ONLY (the audit with its artifact root pointed at
+  an empty directory), so the conformance gate's line read *no artifact — UNPROVEN*, and
+  `report_family_status.sh`'s reason table, scanned in its own order, recognised the triage sibling's ⛔ line
+  first. FAMILY-STATUS-CURRENCY held the page equal to that derivation on every commit: the sentence was current
+  and wrong. The assertion the book should have published — `full_pass`: every row adjudicated, zero unexplained
+  divergences — is a function of the tracked adjudication manifest alone (`corpus_conformance_compare.py
+  --assert-tracked` → `rows=16336 adjudicated=7485 no_verdict=6245 unexplained=0 full_pass=false`). The register
+  now declares that derivation (`tracked_assertion_command`), the audit evaluates the same `pass_query` over it
+  when no artifact exists (controls C8), a triage gate beside a conformance gate prints an informational line
+  rather than a ⛔ (C9), and the audit also reads an invoked gate's artifact under its invokers' work directories
+  (C10) — leg 1 had been reading a July copy under the SOTA aggregate while the formal umbrella held a
+  seven-hour-old one."
 reverify: "bash scripts/report_family_status.sh systemverilog --markdown | grep '3 — external' (expect the CONFORMANCE gate's own assertion, not the TRIAGE sentence); bash scripts/report_family_status.sh vhdl --markdown | grep '3 — external' (expect the TRIAGE sentence — VHDL has no conformance gate); python3 stimuli/sv/corpus_conformance_compare.py --assert-canonical stimuli/sv/characterization/adjudication_manifest.tsv | jq .full_pass (on a checkout without the manifest: `not_evaluated`, exit 3); bash scripts/audit_done_bar.sh | grep 'controls reproduced' (expect ≥ 24)"
 ---
 

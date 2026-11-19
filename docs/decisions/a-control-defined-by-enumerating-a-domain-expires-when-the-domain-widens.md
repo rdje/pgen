@@ -1,6 +1,16 @@
 ---
 name: a-control-defined-by-enumerating-a-domain-expires-when-the-domain-widens
-description: "DISCIPLINE (2026-08-25, ENGINE-UNIVERSAL-SERVICES.46 slice 4) — a control that expresses its premise by ENUMERATING a domain (every declared profile, every known kind, every registered family) stops being a control the moment the domain gains a member, and NOBODY EDITS IT for that to happen. Measured: `the_same_shape_with_the_gate_removed_is_silent` spelled *gate removed* as `@profiles: [wide, narrow]` — a gate admitting every DECLARED profile — and `.46`(c) added an UNDECLARED-profile sentinel to the universe one commit later. A rule gated to every declared profile is still ABSENT under an undeclared spelling, so the control fired, correctly, on a premise that had silently become false. ⛔ The cheapest remedy — relax the assertion to the new count — would have RETIRED the only arm proving the detector keys on the gate rather than on the presence of a lookahead. Spell the premise INTENSIONALLY (no annotation at all) and pin the vacated enumeration case as its own arm."
+description: >-
+  "DISCIPLINE (2026-08-25, ENGINE-UNIVERSAL-SERVICES.46 slice 4) — a control that expresses its premise by
+  ENUMERATING a domain (every declared profile, every known kind, every registered family) stops being a control
+  the moment the domain gains a member, and NOBODY EDITS IT for that to happen. Measured:
+  `the_same_shape_with_the_gate_removed_is_silent` spelled *gate removed* as `@profiles: [wide, narrow]` — a
+  gate admitting every DECLARED profile — and `.46`(c) added an UNDECLARED-profile sentinel to the universe one
+  commit later. A rule gated to every declared profile is still ABSENT under an undeclared spelling, so the
+  control fired, correctly, on a premise that had silently become false. ⛔ The cheapest remedy — relax the
+  assertion to the new count — would have RETIRED the only arm proving the detector keys on the gate rather than
+  on the presence of a lookahead. Spell the premise INTENSIONALLY (no annotation at all) and pin the vacated
+  enumeration case as its own arm."
 id: a-control-defined-by-enumerating-a-domain-expires-when-the-domain-widens
 topic: instruments
 title: "A control defined by enumerating a domain expires when the domain widens — and nobody edits it for that to happen"

@@ -10,7 +10,16 @@ answers:
 tags: [build, cargo, features, doctrines, gates, ast_pipeline, ebnf_dual_run, shared-binary]
 date: 2026-09-30
 status: current
-evidence: "2026-09-30, the ENGINE-UNIVERSAL-SERVICES.118 verification chain: annotation_contract_gate (via annotation_stimuli_quality_gate.sh:556, `cargo build --features generated_parsers --bin ast_pipeline`) replaced rust/target/debug/ast_pipeline with a build lacking ebnf_dual_run; the next `bash scripts/check_doctrines.sh` failed SV-RULE-FIRE-PARTITION (`ast_pipeline --dump-rule-profiles failed`), SV-CONTRACT-CURRENCY, EBNF-ALTERNATIVE-PARITY and PIPELINE-LANE-CURRENCY at once, and the interpreter answered `EBNF input … requires building with --features ebnf_dual_run`; one `cargo build --features \"generated_parsers ebnf_dual_run\" --bin ast_pipeline` later, ALL 45 PASS — nothing in the tree had moved. The same class was named by DONE-BAR.5c's follow-up (3f943cc25, 2026-07-29: a gate broken by another gate's side effect on a shared binary)"
+evidence: >-
+  "2026-09-30, the ENGINE-UNIVERSAL-SERVICES.118 verification chain: annotation_contract_gate (via
+  annotation_stimuli_quality_gate.sh:556, `cargo build --features generated_parsers --bin ast_pipeline`)
+  replaced rust/target/debug/ast_pipeline with a build lacking ebnf_dual_run; the next `bash
+  scripts/check_doctrines.sh` failed SV-RULE-FIRE-PARTITION (`ast_pipeline --dump-rule-profiles failed`),
+  SV-CONTRACT-CURRENCY, EBNF-ALTERNATIVE-PARITY and PIPELINE-LANE-CURRENCY at once, and the interpreter answered
+  `EBNF input … requires building with --features ebnf_dual_run`; one `cargo build --features
+  \"generated_parsers ebnf_dual_run\" --bin ast_pipeline` later, ALL 45 PASS — nothing in the tree had moved.
+  The same class was named by DONE-BAR.5c's follow-up (3f943cc25, 2026-07-29: a gate broken by another gate's
+  side effect on a shared binary)"
 reverify: "cd rust && cargo build --features \"generated_parsers ebnf_dual_run\" --bin ast_pipeline >/dev/null 2>&1 && printf '@x: a' > target/probe.in && ./target/debug/ast_pipeline ../grammars/semantic_annotation.ebnf --interpret-parse target/probe.in --interpret-parse-ast-json target/probe.json | tail -1   # expect INTERPRET-PARSE: typed AST written"
 ---
 

@@ -25,8 +25,10 @@ generated/
 
 # Generated artifacts stay out of Git (director, 2026-11-18; REPO-HYGIENE.3). One entry per class as its tracking is
 # removed; scripts/check_generated_artifacts.py declares the namespaces and refuses a forced addition.
-# The Knowledge Map: a local view of docs/decisions/ and docs/knowledge/ (knowledge-map/scripts/gen_knowledge_map.sh).
+# The Knowledge Map: local views of docs/decisions/ and docs/knowledge/ (knowledge-map/scripts/gen_knowledge_map.sh):
+# a bounded root and one shard per topic.
 /KNOWLEDGE_MAP.md
+/knowledge-map/generated/
 
 # =============================================================================
 # RUST

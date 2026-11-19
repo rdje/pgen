@@ -13,7 +13,22 @@ answers:
 tags: [profiles, annotations, sample, branch-satisfiability, census, instrument-soundness, false-positives, engine-universal, sv-corpus-grad]
 date: 2026-08-26
 status: current
-evidence: "SV-CORPUS-GRAD.13e.11(a), PGEN-SV-CORPUS-GRAD-0307. `@profiles` is a rule-level annotation, but 43 of SystemVerilog's 52 `@sample` annotations are branch-level. Measured over the whole grammar with docs/tasks/artifacts/sv_corpus_grad/sample_profile_parity/sample_profile_parity.py: the RULE-level join (`satisfiable_under`) reports 8 defects over 115 checks and ALL EIGHT ARE FALSE POSITIVES; the BRANCH-level join (`branch_satisfiable_under`, added by this leaf) reports 0 over 101. The 8 are exactly the 7 SV-CORPUS-GRAD.13e.9 had adjudicated BY HAND as 'branch DEAD under v2005 — sample honest' (block_data_type 3/4, data_type 3/4, case_statement 1, module_declaration_sv_2017 3/4) plus the 1 that PGEN-SV-CORPUS-GRAD-0305 created (module_declaration_sv_2017 branch 2, whose mandatory dot_star was gated out of verilog_2005) — a derived predicate agreeing with an independent hand adjudication on 7 of 7 and supplying the 8th. `-0305` had mis-filed that 8th as a DEFECT precisely by joining on the owning RULE, and published the wrong attribution to a task leaf AND to the tracked contract rust/test_data/grammar_quality/verilog_2005_conformance_contract_v0.json, both corrected here. derive_branch_profiles (rust/src/ast_pipeline/grammar_wellformedness.rs) reuses compute_sat_by_profile/node_satisfiable — the profile-orphan lint's own fixpoint — so there is no second model of the grammar; the union of a rule's per-branch sets equals its satisfiable_under on 1537 of 1537 SV rules."
+evidence: >-
+  "SV-CORPUS-GRAD.13e.11(a), PGEN-SV-CORPUS-GRAD-0307. `@profiles` is a rule-level annotation, but 43 of
+  SystemVerilog's 52 `@sample` annotations are branch-level. Measured over the whole grammar with
+  docs/tasks/artifacts/sv_corpus_grad/sample_profile_parity/sample_profile_parity.py: the RULE-level join
+  (`satisfiable_under`) reports 8 defects over 115 checks and ALL EIGHT ARE FALSE POSITIVES; the BRANCH-level
+  join (`branch_satisfiable_under`, added by this leaf) reports 0 over 101. The 8 are exactly the 7
+  SV-CORPUS-GRAD.13e.9 had adjudicated BY HAND as 'branch DEAD under v2005 — sample honest' (block_data_type
+  3/4, data_type 3/4, case_statement 1, module_declaration_sv_2017 3/4) plus the 1 that PGEN-SV-CORPUS-GRAD-0305
+  created (module_declaration_sv_2017 branch 2, whose mandatory dot_star was gated out of verilog_2005) — a
+  derived predicate agreeing with an independent hand adjudication on 7 of 7 and supplying the 8th. `-0305` had
+  mis-filed that 8th as a DEFECT precisely by joining on the owning RULE, and published the wrong attribution to
+  a task leaf AND to the tracked contract
+  rust/test_data/grammar_quality/verilog_2005_conformance_contract_v0.json, both corrected here.
+  derive_branch_profiles (rust/src/ast_pipeline/grammar_wellformedness.rs) reuses
+  compute_sat_by_profile/node_satisfiable — the profile-orphan lint's own fixpoint — so there is no second model
+  of the grammar; the union of a rule's per-branch sets equals its satisfiable_under on 1537 of 1537 SV rules."
 reverify: "./rust/target/debug/ast_pipeline grammars/systemverilog.ebnf --dump-rule-profiles rp.json >/dev/null && python3 -c \"import json;d=json.load(open('rp.json'))['rules']['module_declaration_sv_2017'];print('rule:',d['satisfiable_under']);print('branches:',d['branch_satisfiable_under'])\"   # the rule reads [sv_2017, verilog_2005]; branches 2/3/4 read [sv_2017] alone. Then: python3 docs/tasks/artifacts/sv_corpus_grad/sample_profile_parity/sample_profile_parity.py --grammar grammars/systemverilog.ebnf   (0 defects / 101 checks) versus --join rule   (8 defects / 115 checks, all false)."
 ---
 

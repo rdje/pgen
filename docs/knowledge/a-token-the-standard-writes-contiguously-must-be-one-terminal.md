@@ -12,7 +12,17 @@ answers:
 tags: [grammar, lexical, terminals, over-acceptance, systemverilog, lrm-fidelity, whitespace]
 date: 2026-08-17
 status: current
-evidence: SV-CORPUS-GRAD.13c.2f slice 4. IEEE 1800 A.7.5 writes `PATHPULSE$specify_input_terminal_descriptor$specify_output_terminal_descriptor`; the LRM→EBNF extraction transliterated the `$` into the word `_dollar` and flattened both nonterminal references into the token text, so `pulse_control_specparam` was unreachable through BOTH alternatives and IEEE 1800-2023 §30.7.1's own example REJECTED at `furthest_position=166`. The planned repair was the composed form (`PATHPULSE$` descriptor `$` descriptor) plus a `[> … ]` follow restriction to stop it spanning whitespace; the composed form was never built, because `trivia` skips layout before every element and A.9.3 makes `PATHPULSE$clk$q` ONE simple identifier — so `PATHPULSE$ clk $ q` is three tokens and is not legal. One contiguous regex refuses it BY CONSTRUCTION. Measured after the fix - `PATHPULSE$ clk $ q = (2, 9);` REJECT, `PATHPULSE$clk$q = (2, 9);` ACCEPT, corpus 16 336 files with 3 rows improving and 0 regressing, accepts-invalid unchanged at 21.
+evidence: >-
+  SV-CORPUS-GRAD.13c.2f slice 4. IEEE 1800 A.7.5 writes
+  `PATHPULSE$specify_input_terminal_descriptor$specify_output_terminal_descriptor`; the LRM→EBNF extraction
+  transliterated the `$` into the word `_dollar` and flattened both nonterminal references into the token text,
+  so `pulse_control_specparam` was unreachable through BOTH alternatives and IEEE 1800-2023 §30.7.1's own
+  example REJECTED at `furthest_position=166`. The planned repair was the composed form (`PATHPULSE$` descriptor
+  `$` descriptor) plus a `[> … ]` follow restriction to stop it spanning whitespace; the composed form was never
+  built, because `trivia` skips layout before every element and A.9.3 makes `PATHPULSE$clk$q` ONE simple
+  identifier — so `PATHPULSE$ clk $ q` is three tokens and is not legal. One contiguous regex refuses it BY
+  CONSTRUCTION. Measured after the fix - `PATHPULSE$ clk $ q = (2, 9);` REJECT, `PATHPULSE$clk$q = (2, 9);`
+  ACCEPT, corpus 16 336 files with 3 rows improving and 0 regressing, accepts-invalid unchanged at 21.
 reverify: "python3 stimuli/sv/run_adjudication_repros.py 2>&1 | tail -1   # invalid_pathpulse_spaced_descriptors.sv must stay REJECT; failures=0"
 ---
 

@@ -17,7 +17,20 @@ answers:
 tags: [grammar-fidelity, lrm, keywords, census, oracles, diagnosis, systemverilog, extractor]
 date: 2026-09-01
 status: current
-evidence: "LRM-GRAMMAR-FIDELITY.1e (PGEN-LRM-GRAMMAR-FIDELITY-0001), discharging SV-CORPUS-GRAD.13n(e). net_type shipped 10 of the LRM's 12 alternatives for the whole life of the flattened grammar (ledger SV-0075) with --lint-grammar green, the certificate pass green and 9 corpus rows failing that no guard attributed. The census stimuli/sv/lrm_keyword_enumeration_census.py joins the vendored Annex A markdown (read with the extractor's own scraping primitives, pinned equal to extract_rules on 734/747/381 rules) to the shipped grammar's raw_ast envelope under each edition's profile: 109 enumerations, 97 name-matched, 289 keyword members, 0 MISSING at HEAD; a RED control that removes the two net_type branches from a copy of the shipped grammar reads MISSING 6 of 6 with exactly six rows moving. Reusing the extractor's canonicalize_rule_name reported strength0 missing strong and weak, members the LRM never wrote: that canonicaliser strips trailing digits unconditionally and merges strength0/strength1 and delay2/delay3 in all three editions (grammars/systemverilog_lrm_profiled_generated.ebnf:1860 carries strength := kw_supply | kw_strong | kw_pull | kw_weak). The extra column's first customer was edge in 1364-2005 edge_identifier ::= posedge | negedge, confirmed a verilog_2005 over-acceptance by three probe legs (SV-CORPUS-GRAD.13o)."
+evidence: >-
+  "LRM-GRAMMAR-FIDELITY.1e (PGEN-LRM-GRAMMAR-FIDELITY-0001), discharging SV-CORPUS-GRAD.13n(e). net_type shipped
+  10 of the LRM's 12 alternatives for the whole life of the flattened grammar (ledger SV-0075) with
+  --lint-grammar green, the certificate pass green and 9 corpus rows failing that no guard attributed. The
+  census stimuli/sv/lrm_keyword_enumeration_census.py joins the vendored Annex A markdown (read with the
+  extractor's own scraping primitives, pinned equal to extract_rules on 734/747/381 rules) to the shipped
+  grammar's raw_ast envelope under each edition's profile: 109 enumerations, 97 name-matched, 289 keyword
+  members, 0 MISSING at HEAD; a RED control that removes the two net_type branches from a copy of the shipped
+  grammar reads MISSING 6 of 6 with exactly six rows moving. Reusing the extractor's canonicalize_rule_name
+  reported strength0 missing strong and weak, members the LRM never wrote: that canonicaliser strips trailing
+  digits unconditionally and merges strength0/strength1 and delay2/delay3 in all three editions
+  (grammars/systemverilog_lrm_profiled_generated.ebnf:1860 carries strength := kw_supply | kw_strong | kw_pull |
+  kw_weak). The extra column's first customer was edge in 1364-2005 edge_identifier ::= posedge | negedge,
+  confirmed a verilog_2005 over-acceptance by three probe legs (SV-CORPUS-GRAD.13o)."
 reverify: "python3 stimuli/sv/lrm_keyword_enumeration_census.py --grammar grammars/systemverilog.ebnf | head -1"
 ---
 

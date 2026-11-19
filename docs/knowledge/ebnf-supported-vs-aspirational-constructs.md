@@ -16,7 +16,22 @@ answers:
 date: 2026-07-01
 status: current
 tags: [ebnf, meta-grammar, codegen, grammar-authoring, no-drift, ebnf-frontend, supported-surface]
-evidence: "Self-hosting meta-grammar grammars/ebnf.ebnf (v2.0) self-DESCRIBES many extension constructs the codegen does NOT consume. SUPPORTED (verified): rule operators := ::= = :- all parse-interchangeable (ebnf_frontend.rs; ::= used 8x in systemverilog.ebnf, = is regex.ebnf's operator); string/char/raw/regex literals + escapes/unicode; native matchers any_char/builtin_any_char + ascii_char/builtin_ascii_char (ast_based_generator.rs; regex.ebnf idiom `( \"XX\" | !\"X\" builtin_any_char )* -> $text`); quantifiers ? * + {n} {n,m} {n,} {,m} (Layer-0 parse_quantifier_bounds in ast_pipeline/mod.rs); lookaheads & / ! (regex.ebnf 12 pos/39 neg); grouping (...); optional [ ... ] which ebnf_frontend.rs LOWERS to ( ... )? ('[' -> group_open, ']' -> group_close + '?'); return annotations $N/$text/$0/.field/[i]/arrays/objects/* /** /::n* ; include(...)/include_file(...)/include_dir(...); pragmas @stop_at_rule_boundary + the [>...]/[>!...] lexical follow-restriction. NOT-IMPLEMENTED (parsed-but-ignored / inert in ebnf.ebnf): except, case control ~/~i, named captures name:pattern, parametric_rule rule[..], template_instantiation rule<..>, lexer_mode, grammar inheritance extends, import statements, error productions error/sync/skip/panic, semantic predicates {? ?}, action blocks { }, epsilon as a construct. PARTIAL: probability quantifier @N% (parsed, not codegen'd); @inline/@memoize (limited). Documented for grammar authors in docs/ebnf_parser_book/ (rules-and-expressions.md NOT-implemented table; terminals.md the [..] footgun)."
+evidence: >-
+  "Self-hosting meta-grammar grammars/ebnf.ebnf (v2.0) self-DESCRIBES many extension constructs the codegen does
+  NOT consume. SUPPORTED (verified): rule operators := ::= = :- all parse-interchangeable (ebnf_frontend.rs; ::=
+  used 8x in systemverilog.ebnf, = is regex.ebnf's operator); string/char/raw/regex literals + escapes/unicode;
+  native matchers any_char/builtin_any_char + ascii_char/builtin_ascii_char (ast_based_generator.rs; regex.ebnf
+  idiom `( \"XX\" | !\"X\" builtin_any_char )* -> $text`); quantifiers ? * + {n} {n,m} {n,} {,m} (Layer-0
+  parse_quantifier_bounds in ast_pipeline/mod.rs); lookaheads & / ! (regex.ebnf 12 pos/39 neg); grouping (...);
+  optional [ ... ] which ebnf_frontend.rs LOWERS to ( ... )? ('[' -> group_open, ']' -> group_close + '?');
+  return annotations $N/$text/$0/.field/[i]/arrays/objects/* /** /::n* ;
+  include(...)/include_file(...)/include_dir(...); pragmas @stop_at_rule_boundary + the [>...]/[>!...] lexical
+  follow-restriction. NOT-IMPLEMENTED (parsed-but-ignored / inert in ebnf.ebnf): except, case control ~/~i,
+  named captures name:pattern, parametric_rule rule[..], template_instantiation rule<..>, lexer_mode, grammar
+  inheritance extends, import statements, error productions error/sync/skip/panic, semantic predicates {? ?},
+  action blocks { }, epsilon as a construct. PARTIAL: probability quantifier @N% (parsed, not codegen'd);
+  @inline/@memoize (limited). Documented for grammar authors in docs/ebnf_parser_book/ (rules-and-expressions.md
+  NOT-implemented table; terminals.md the [..] footgun)."
 reverify: "grep -nE \"'\\\\['\" rust/src/ebnf_frontend.rs   # the optional [..] -> (..)? lowering; and: rg -n 'builtin_any_char|any_char' grammars/regex.ebnf | head"
 ---
 

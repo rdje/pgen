@@ -13,7 +13,15 @@ answers:
 tags: [tracking, task-trees, process, evidence, staleness, governance]
 date: 2026-08-23
 status: current
-evidence: "SV-CORPUS-GRAD.13c.2b (PGEN-SV-CORPUS-GRAD-0279) and .13c.2d (PGEN-SV-CORPUS-GRAD-0280), found in one session. .13c.2b read `blocked on ENGINE-UNIVERSAL-SERVICES.13` for 9 days after ENGINE-UNIVERSAL-SERVICES.17 slice 9 fixed it in another tree. .13c.2d read `todo` for 6 days after its own tree's slice 3 fixed it in commit 6d1a18b3, whose subject reads verbatim `leaf SV-CORPUS-GRAD.13c.2d fix SHIPPED`. Both statuses live as free prose inside a Markdown heading; no instrument compares that prose against the leaf's own recorded slices or against the tracked reproducer manifest, whose `class` column already reads `fixed` for both. A first-cut census was attempted and its result deliberately withheld: it matched several headings per leaf and returned 6 suspects of 11, the heading-grammar trap that DOCTRINE-GAP-OWNERSHIP.8 owns."
+evidence: >-
+  "SV-CORPUS-GRAD.13c.2b (PGEN-SV-CORPUS-GRAD-0279) and .13c.2d (PGEN-SV-CORPUS-GRAD-0280), found in one
+  session. .13c.2b read `blocked on ENGINE-UNIVERSAL-SERVICES.13` for 9 days after ENGINE-UNIVERSAL-SERVICES.17
+  slice 9 fixed it in another tree. .13c.2d read `todo` for 6 days after its own tree's slice 3 fixed it in
+  commit 6d1a18b3, whose subject reads verbatim `leaf SV-CORPUS-GRAD.13c.2d fix SHIPPED`. Both statuses live as
+  free prose inside a Markdown heading; no instrument compares that prose against the leaf's own recorded slices
+  or against the tracked reproducer manifest, whose `class` column already reads `fixed` for both. A first-cut
+  census was attempted and its result deliberately withheld: it matched several headings per leaf and returned 6
+  suspects of 11, the heading-grammar trap that DOCTRINE-GAP-OWNERSHIP.8 owns."
 reverify: "grep -c 'fixed' stimuli/sv/adjudication_repros/MANIFEST.tsv; git log -1 --format=%s 6d1a18b3   # the manifest already knows which defects are fixed, and the fixing commit already named its leaf — two oracles the status prose was never compared against"
 ---
 

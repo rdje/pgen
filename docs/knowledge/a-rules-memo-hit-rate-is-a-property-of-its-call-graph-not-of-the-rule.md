@@ -12,7 +12,21 @@ answers:
 tags: [performance, parsers, peg, packrat, memoization, codegen, cost-models, measurement]
 date: 2026-08-19
 status: current
-evidence: "SV-CORPUS-GRAD.13c.2k (PGEN-SV-CORPUS-GRAD-0236/-0237, corrected under director challenge in -0238). FOUR parser arms of ONE correctness fix, measured over a pinned 192-file sample, all verdict-identical on every one of the 192 files. The generator's own census gives the decision: a rule is INLINED (and takes no memo lookup at all) while refs x body_nodes stays under a named duplication budget. Baseline: `identifier` refs=47 over-budget/memoized, wrapper refs=7 INLINED. Moving 45 references flips both - `identifier` to refs=1 INLINED, wrapper to refs=52 over-budget/memo-served at 94.5 % hits. designB (guard inside `identifier`, wrapper a bare alias) changed NEITHER decision and cost +1.78 % on entries purely through redirected speculation - refused. designA (wrapper delegates) -0.89 % entries but +0.72 % committed - refused on the other counter. designC (wrapper matches the token) -1.07 % entries, -5.11 % committed, -2.41 % memo hits - shipped. The difference, read out of the generated parser rather than inferred: the wrapper rule `non_keyword_identifier` is reached through 341 generated `inlined_frame_call` sites in designB, which bypass its own memoization (14,320,942 entries / 0 memo hits); giving it 45 more grammar references makes it memo-served (18,758,343 entries / 17,724,671 hits = 94.5 %) and the inner rule then runs 1,516,324 bodies instead of 19,353,115 entries."
+evidence: >-
+  "SV-CORPUS-GRAD.13c.2k (PGEN-SV-CORPUS-GRAD-0236/-0237, corrected under director challenge in -0238). FOUR
+  parser arms of ONE correctness fix, measured over a pinned 192-file sample, all verdict-identical on every one
+  of the 192 files. The generator's own census gives the decision: a rule is INLINED (and takes no memo lookup
+  at all) while refs x body_nodes stays under a named duplication budget. Baseline: `identifier` refs=47
+  over-budget/memoized, wrapper refs=7 INLINED. Moving 45 references flips both - `identifier` to refs=1
+  INLINED, wrapper to refs=52 over-budget/memo-served at 94.5 % hits. designB (guard inside `identifier`,
+  wrapper a bare alias) changed NEITHER decision and cost +1.78 % on entries purely through redirected
+  speculation - refused. designA (wrapper delegates) -0.89 % entries but +0.72 % committed - refused on the
+  other counter. designC (wrapper matches the token) -1.07 % entries, -5.11 % committed, -2.41 % memo hits -
+  shipped. The difference, read out of the generated parser rather than inferred: the wrapper rule
+  `non_keyword_identifier` is reached through 341 generated `inlined_frame_call` sites in designB, which bypass
+  its own memoization (14,320,942 entries / 0 memo hits); giving it 45 more grammar references makes it
+  memo-served (18,758,343 entries / 17,724,671 hits = 94.5 %) and the inner rule then runs 1,516,324 bodies
+  instead of 19,353,115 entries."
 reverify: "python3 docs/tasks/artifacts/sv_corpus_grad/strictness_cost_arms/inline_decision.py   # prints the GENERATOR's own inline verdict (class, refs, body_nodes, INLINED|over-budget) for each arm of the fix, beside the duplication budget it is judged against. Do NOT substitute counts of `inlined_frame_call` in the generated parser: those are emitted sites after transitive expansion, and reading them as the decision is the error this card was corrected for"
 ---
 

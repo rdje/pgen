@@ -12,7 +12,22 @@ answers:
 tags: [profiles, stimuli-generation, reach-planner, engine-universal, instrument-soundness, regression, include-system]
 date: 2026-08-26
 status: current
-evidence: "ENGINE-UNIVERSAL-SERVICES.51 slice 1, PGEN-ENGINE-UNIVERSAL-SERVICES-0089. The reach BFS was taught to skip a hop site whose enclosing alternative the profile filter had killed, keyed on `!grammar_tree.contains_key(name)`. That predicate is TRUE for two unrelated situations: a rule the profile filter removed, and a rule never defined in this grammar at all (PGEN's include(...) system; `node_satisfiable` in grammar_wellformedness.rs deliberately treats the latter as TOP with the comment 'no false positives'). There is no residue to discriminate on: `apply_grammar_profile_filter` (rust/src/main.rs:2657) builds a `retained_rule_order`, so the filter prunes `rule_order` as well as `grammar_tree`, and `StimuliGenerator` holds no profile field at all. Measured consequence: the first cut took the pre-existing test `spurious_store_entry_block_keeps_its_own_rule_witness` RED, because its fixture reaches `soft_target` through an UNDEFINED `epsilon` -- so the whole alternative was pruned and `set_reach_plan_for_rule` would not install. Attribution measured, not assumed: `git checkout HEAD -- stimuli_generator.rs` -> test passes; re-apply -> test fails. Fix: `reach_hops_pass` PREFERS the pruned walk and FALLS BACK to the unpruned one, so pruning can only ever improve a route and never deletes the last one; pinned by `an_undefined_reference_must_not_prune_a_route_the_way_a_profile_gate_does`. Final: 224/224 in the module, verilog_2005 cert UNKNOWN 18 -> 14 with the fallback in place (identical to without it)."
+evidence: >-
+  "ENGINE-UNIVERSAL-SERVICES.51 slice 1, PGEN-ENGINE-UNIVERSAL-SERVICES-0089. The reach BFS was taught to skip a
+  hop site whose enclosing alternative the profile filter had killed, keyed on
+  `!grammar_tree.contains_key(name)`. That predicate is TRUE for two unrelated situations: a rule the profile
+  filter removed, and a rule never defined in this grammar at all (PGEN's include(...) system;
+  `node_satisfiable` in grammar_wellformedness.rs deliberately treats the latter as TOP with the comment 'no
+  false positives'). There is no residue to discriminate on: `apply_grammar_profile_filter`
+  (rust/src/main.rs:2657) builds a `retained_rule_order`, so the filter prunes `rule_order` as well as
+  `grammar_tree`, and `StimuliGenerator` holds no profile field at all. Measured consequence: the first cut took
+  the pre-existing test `spurious_store_entry_block_keeps_its_own_rule_witness` RED, because its fixture reaches
+  `soft_target` through an UNDEFINED `epsilon` -- so the whole alternative was pruned and
+  `set_reach_plan_for_rule` would not install. Attribution measured, not assumed: `git checkout HEAD --
+  stimuli_generator.rs` -> test passes; re-apply -> test fails. Fix: `reach_hops_pass` PREFERS the pruned walk
+  and FALLS BACK to the unpruned one, so pruning can only ever improve a route and never deletes the last one;
+  pinned by `an_undefined_reference_must_not_prune_a_route_the_way_a_profile_gate_does`. Final: 224/224 in the
+  module, verilog_2005 cert UNKNOWN 18 -> 14 with the fallback in place (identical to without it)."
 reverify: "cd rust && cargo test --lib stimuli_generator::tests::an_undefined_reference_must_not_prune_a_route_the_way_a_profile_gate_does && cargo test --lib stimuli_generator::tests::spurious_store_entry_block_keeps_its_own_rule_witness"
 ---
 

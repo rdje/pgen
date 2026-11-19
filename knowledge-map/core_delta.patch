@@ -1,0 +1,64 @@
+--- a/knowledge-map/scripts/knowledge_map.pl
++++ b/knowledge-map/scripts/knowledge_map.pl
+@@ -21,6 +21,11 @@
+ my $shard_dir = env_path('KM_SHARD_DIR', 'knowledge-map/generated');
+ my $cache_dir = env_path('KM_QUERY_CACHE_DIR', '.artifacts/knowledge-map/query');
+ my $title = $ENV{KM_TITLE} // 'Knowledge Map';
++# Optional: the front-matter key in which a card declares its topic. Unset or empty, a card's topic is
++# derived from its id (the first two segments), as before. A card that lacks the key keeps that rule.
++my $topic_field = $ENV{KM_TOPIC_FIELD} // '';
++die "knowledge-map: KM_TOPIC_FIELD must be a front-matter key\n"
++    if $topic_field ne '' && $topic_field !~ /\A[A-Za-z_][A-Za-z0-9_]*\z/;
+ my %limits = (
+     card_lines       => env_positive('KM_CARD_MAX_LINES', 512),
+     card_bytes       => env_positive('KM_CARD_MAX_BYTES', 32_768),
+@@ -212,6 +217,9 @@
+             if ($fact->{id} // '') !~ /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/;
+         push @problems, "$relative: date must use YYYY-MM-DD"
+             if ($fact->{date} // '') !~ /\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/;
++        push @problems, "$relative: $topic_field must be kebab-case"
++            if $topic_field ne '' && defined($fact->{$topic_field}) && $fact->{$topic_field} ne ''
++                && $fact->{$topic_field} !~ /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/;
+         if (defined($fact->{id}) && $fact->{id} ne '') {
+             push @problems, "duplicate fact id '$fact->{id}': $ids{$fact->{id}} and $relative"
+                 if exists $ids{$fact->{id}};
+@@ -316,8 +324,10 @@
+ }
+ 
+ sub topic_for {
+-    my ($id) = @_;
+-    my @parts = split /-/, lc $id;
++    my ($fact) = @_;
++    return $fact->{$topic_field}
++        if $topic_field ne '' && defined($fact->{$topic_field}) && $fact->{$topic_field} ne '';
++    my @parts = split /-/, lc $fact->{id};
+     return @parts > 1 ? "$parts[0]-$parts[1]" : $parts[0];
+ }
+ 
+@@ -350,12 +360,12 @@
+ sub render_projection {
+     my ($facts) = @_;
+     my %facts_by_topic;
+-    push @{$facts_by_topic{topic_for($_->{id})}}, $_ for @{$facts};
++    push @{$facts_by_topic{topic_for($_)}}, $_ for @{$facts};
+     my $questions = question_index($facts);
+     my %questions_by_topic;
+     for my $question (sort keys %{$questions}) {
+         my $owner = $questions->{$question}[0];
+-        push @{$questions_by_topic{topic_for($owner->{id})}}, $question;
++        push @{$questions_by_topic{topic_for($owner)}}, $question;
+     }
+     my %topics = map { $_ => 1 } (keys %facts_by_topic, keys %questions_by_topic);
+     my @topics = sort keys %topics;
+@@ -396,8 +406,10 @@
+     $root_text .= "> **AUTO-GENERATED — DO NOT EDIT.** Regenerate with "
+         . "`knowledge-map/scripts/gen_knowledge_map.sh`.\n";
+     my $scan_display = join(' ', @{$scan_dirs});
++    my $cache_display = $cache_dir =~ m{\A\.artifacts/}
++        ? '`.artifacts/` query caches' : "query caches under `$cache_dir`";
+     $root_text .= "> Canonical facts remain in `$scan_display`; shards are bounded "
+-        . "derived views, and `.artifacts/` query caches are disposable.\n";
++        . "derived views, and $cache_display are disposable.\n";
+     $root_text .= "> **" . scalar(@{$facts}) . "** facts · **"
+         . scalar(keys %{$questions}) . "** unique questions · **$answer_total** answer "
+         . "occurrences · **" . scalar(@topics) . "** topic shards.\n\n";

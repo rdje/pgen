@@ -13,7 +13,15 @@ answers:
 tags: [raw-ast, ebnf, rendering, books, derived-docs, instruments, parser-book-lockstep]
 date: 2026-11-04
 status: current
-evidence: PARSER-BOOK-LOCKSTEP.2 (`PGEN-PARSER-BOOK-LOCKSTEP-0001`). The first derivation of the nine other books by `scripts/report_grammar_reference.sh` found three defects at once. (1) grammars/json.ebnf writes `value` as 7 statements and grammars/rtl_const_expr.ebnf writes `unary_expr` as 5, so the raw AST holds 19 entries for json's 9 rules and 56 for rtl_const_expr's 48, and the page repeated headings. (2) grammars/regex.ebnf's `whitespace` literals `'\r'`, `'\f'`, `'\v'` arrive as raw control characters; written raw, the carriage return read back as a newline, and tier 2 reported "0 diff lines". (3) The page counted 223 `->` in regex where `generated/regex_return_annotations.json` lists 240: one annotation over a group of alternatives is one entry per branch there (`short_prop_letter` 1 → 14, `ascii_restrict_modifier` 1 → 5).
+evidence: >-
+  PARSER-BOOK-LOCKSTEP.2 (`PGEN-PARSER-BOOK-LOCKSTEP-0001`). The first derivation of the nine other books by
+  `scripts/report_grammar_reference.sh` found three defects at once. (1) grammars/json.ebnf writes `value` as 7
+  statements and grammars/rtl_const_expr.ebnf writes `unary_expr` as 5, so the raw AST holds 19 entries for
+  json's 9 rules and 56 for rtl_const_expr's 48, and the page repeated headings. (2) grammars/regex.ebnf's
+  `whitespace` literals `'\r'`, `'\f'`, `'\v'` arrive as raw control characters; written raw, the carriage
+  return read back as a newline, and tier 2 reported "0 diff lines". (3) The page counted 223 `->` in regex
+  where `generated/regex_return_annotations.json` lists 240: one annotation over a group of alternatives is one
+  entry per branch there (`short_prop_letter` 1 → 14, `ascii_restrict_modifier` 1 → 5).
 reverify: "bash scripts/report_grammar_reference.sh --self-test   # the arms 'a rule written as two statements is ONE entry…' and 'a control character is escaped as the grammars write it…' pass; bash scripts/check_parser_book_lockstep.sh  # all 10 books OK"
 ---
 

@@ -12,7 +12,18 @@ answers:
 tags: [gates, static-analysis, evidence, controls, tooling, false-positive]
 date: 2026-08-16
 status: current
-evidence: ENGINE-UNIVERSAL-SERVICES.29 (b) / CI-PARITY-GATE-ROT.34, 2026-08-16 session #241. A new doctrine shipped an on-demand make target that no aggregate, workflow or hook invokes. The repository's gate-reachability inventory nonetheless classified it `git-hook` - its STRONGEST, "automatic" class. Cause - the inventory's root scan reads every `scripts/check_*.sh`, strips `#` comments correctly, and then extracts make targets from command text; the enforcer's refusal message contains the string "make -C rust SHELL=/bin/bash generated_reproducibility_gate" so the reader saw a command and recorded an edge. Proven by RED probe - replacing that one string with a placeholder, changing nothing else, reclassified the target to "UNTRIAGED" on the next run and the doctrine correctly failed. Exposure measured at 2 of 118 gate-named targets, exactly 1 genuinely mis-certified. The sharper half - the exemption register is a two-sided ratchet that refuses a disposition naming a target it believes is reachable, so the false badge actively BLOCKED recording the true state.
+evidence: >-
+  ENGINE-UNIVERSAL-SERVICES.29 (b) / CI-PARITY-GATE-ROT.34, 2026-08-16 session #241. A new doctrine shipped an
+  on-demand make target that no aggregate, workflow or hook invokes. The repository's gate-reachability
+  inventory nonetheless classified it `git-hook` - its STRONGEST, "automatic" class. Cause - the inventory's
+  root scan reads every `scripts/check_*.sh`, strips `#` comments correctly, and then extracts make targets from
+  command text; the enforcer's refusal message contains the string "make -C rust SHELL=/bin/bash
+  generated_reproducibility_gate" so the reader saw a command and recorded an edge. Proven by RED probe -
+  replacing that one string with a placeholder, changing nothing else, reclassified the target to "UNTRIAGED" on
+  the next run and the doctrine correctly failed. Exposure measured at 2 of 118 gate-named targets, exactly 1
+  genuinely mis-certified. The sharper half - the exemption register is a two-sided ratchet that refuses a
+  disposition naming a target it believes is reachable, so the false badge actively BLOCKED recording the true
+  state.
 reverify: "bash scripts/check_gate_reachability.sh --report | grep generated_reproducibility_gate   # reports it reachable; remove the target's name from the error STRING in scripts/check_generated_reproducibility.sh and it becomes UNTRIAGED"
 ---
 

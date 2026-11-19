@@ -14,7 +14,21 @@ answers:
 date: 2026-06-10
 status: current
 tags: [packrat, memoization, coverage, cert-coverage, witness, engine, parser-agnostic, gotcha, grammar-wellformed]
-evidence: "GRAMMAR-WELLFORMED.H.10.2.2 (tools-first): regex cert-coverage probe `\\Q\\A\\E*` reported parsed=true witnessed_target=false for letter_no_upper_e, yet its AST dump shows atom [\"\\\\\",\"A\"] — the accepted parse DOES route through quoted_literal_escaped_char → letter_no_upper_e. Mechanism: piece_quoted_run_quantified's quoted_run_inner_piece* speculation enters quoted_literal_char(pos 2)→…→letter_no_upper_e (coverage pushed AND memoized as successes), the !\"\\E\" lookahead fails → try_parse truncates the coverage stack; the trailing quoted_literal_char slot re-calls at the SAME (rule,position) key → memo HIT returns the cached node WITHOUT re-entering the body → the per-rule-entry coverage push (ast_based_generator.rs ~:2701) never fires. Same composition-gap class as SV-EXH-PROOF .b.6.2.36.3/.36.4 (semantic delta), now on the coverage stack. FIX: MemoEntry gains coverage_delta: Option<Vec<u32>> (mod.rs ~:790); memoized_call snapshots coverage_stack.len() before f(self), stores the pushed slice on success (None when coverage disabled — zero cost), and on every hit extends the live stack with the cached delta (inside the current speculation → later rollback still truncates → transactionality preserved). Live-fire lock: parser_registry::tests::regex_parse_and_cover_replays_coverage_on_memo_hits. Codegen lock: transactional_parse_coverage_wiring_is_emitted_at_codegen."
+evidence: >-
+  "GRAMMAR-WELLFORMED.H.10.2.2 (tools-first): regex cert-coverage probe `\\Q\\A\\E*` reported parsed=true
+  witnessed_target=false for letter_no_upper_e, yet its AST dump shows atom [\"\\\\\",\"A\"] — the accepted
+  parse DOES route through quoted_literal_escaped_char → letter_no_upper_e. Mechanism:
+  piece_quoted_run_quantified's quoted_run_inner_piece* speculation enters quoted_literal_char(pos
+  2)→…→letter_no_upper_e (coverage pushed AND memoized as successes), the !\"\\E\" lookahead fails → try_parse
+  truncates the coverage stack; the trailing quoted_literal_char slot re-calls at the SAME (rule,position) key →
+  memo HIT returns the cached node WITHOUT re-entering the body → the per-rule-entry coverage push
+  (ast_based_generator.rs ~:2701) never fires. Same composition-gap class as SV-EXH-PROOF .b.6.2.36.3/.36.4
+  (semantic delta), now on the coverage stack. FIX: MemoEntry gains coverage_delta: Option<Vec<u32>> (mod.rs
+  ~:790); memoized_call snapshots coverage_stack.len() before f(self), stores the pushed slice on success (None
+  when coverage disabled — zero cost), and on every hit extends the live stack with the cached delta (inside the
+  current speculation → later rollback still truncates → transactionality preserved). Live-fire lock:
+  parser_registry::tests::regex_parse_and_cover_replays_coverage_on_memo_hits. Codegen lock:
+  transactional_parse_coverage_wiring_is_emitted_at_codegen."
 reverify: "grep -n 'coverage_delta' rust/src/ast_pipeline/mod.rs rust/src/ast_pipeline/ast_based_generator.rs; cd rust && cargo test --lib --features generated_parsers regex_parse_and_cover_replays_coverage_on_memo_hits"
 ---
 

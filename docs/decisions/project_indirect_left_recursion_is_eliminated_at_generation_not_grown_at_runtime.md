@@ -1,6 +1,14 @@
 ---
 name: project_indirect_left_recursion_is_eliminated_at_generation_not_grown_at_runtime
-description: "DESIGN DECISION (2026-08-12, ENGINE-UNIVERSAL-SERVICES.13 acceptance (b), prior-art-grounded): PGEN closes INDIRECT left recursion by a gen-AST -> gen-AST ELIMINATION pass at generation time, NOT by Warth/Medeiros-style seed growing at runtime. The literature offers both and both are in production (CPython's PEG parser grows seeds; ANTLR4 rewrites and REFUSES indirect LR). PGEN's second non-negotiable decides it: a runtime protocol taxes every parse forever, and the affected rules are measurably hot — the cast/call knot is 15 of 1481 SV rules but 2.85-3.29% of all rule entries across three diverse corpus files, ~3x its fair share. Elimination is free at parse time by construction. ANTLR4's stated objection (exponential blow-up) is priced here against a MEASURED surface of 3 knots, not an arbitrary grammar."
+description: >-
+  "DESIGN DECISION (2026-08-12, ENGINE-UNIVERSAL-SERVICES.13 acceptance (b), prior-art-grounded): PGEN closes
+  INDIRECT left recursion by a gen-AST -> gen-AST ELIMINATION pass at generation time, NOT by
+  Warth/Medeiros-style seed growing at runtime. The literature offers both and both are in production (CPython's
+  PEG parser grows seeds; ANTLR4 rewrites and REFUSES indirect LR). PGEN's second non-negotiable decides it: a
+  runtime protocol taxes every parse forever, and the affected rules are measurably hot — the cast/call knot is
+  15 of 1481 SV rules but 2.85-3.29% of all rule entries across three diverse corpus files, ~3x its fair share.
+  Elimination is free at parse time by construction. ANTLR4's stated objection (exponential blow-up) is priced
+  here against a MEASURED surface of 3 knots, not an arbitrary grammar."
 id: project-indirect-left-recursion-is-eliminated-at-generation-not-grown-at-runtime
 topic: engine
 title: "Indirect left recursion is ELIMINATED at generation, never grown at runtime — the prior art ships both and disagrees, so PGEN's peak-speed non-negotiable is the tie-breaker"

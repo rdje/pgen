@@ -13,7 +13,15 @@ answers:
 tags: [instruments, gates, corpus, denominator, controls, evidence, doctrine, sv-corpus-grad]
 date: 2026-09-02
 status: current
-evidence: "SV-CORPUS-GRAD.13m / PGEN-SV-CORPUS-GRAD-0332. `CORPUS-CENSUS-CURRENCY` arm (4) re-counted every declared sub-corpus by WALKING the tree, because the two lanes it had ever been pointed at were collected with `find`. SystemVerilog's third lane is not: `stimuli/run_external_corpus.sh:403-405` reads `stimuli/sv/characterization/v2005_lane_files.tsv`, an adjudicator-derived list. Under the lane's OWN `-name '*.v'` extension set the walk reads 360 / 3 799 / 341 against a published 356 / 1 909 / 341 — 2 of 3 suites breach; under `.sv`/`.svh`/`.v` it reads 1 266 / 3 799 / 953 and all 3 breach. The suite that AGREES, `sv2v`, agrees set-identically (341 = 341, `diff` of the sorted lane paths against the sorted `find -type f` output = 0 lines) — a fact about what that suite happens to contain, not about the rule."
+evidence: >-
+  "SV-CORPUS-GRAD.13m / PGEN-SV-CORPUS-GRAD-0332. `CORPUS-CENSUS-CURRENCY` arm (4) re-counted every declared
+  sub-corpus by WALKING the tree, because the two lanes it had ever been pointed at were collected with `find`.
+  SystemVerilog's third lane is not: `stimuli/run_external_corpus.sh:403-405` reads
+  `stimuli/sv/characterization/v2005_lane_files.tsv`, an adjudicator-derived list. Under the lane's OWN `-name
+  '*.v'` extension set the walk reads 360 / 3 799 / 341 against a published 356 / 1 909 / 341 — 2 of 3 suites
+  breach; under `.sv`/`.svh`/`.v` it reads 1 266 / 3 799 / 953 and all 3 breach. The suite that AGREES, `sv2v`,
+  agrees set-identically (341 = 341, `diff` of the sorted lane paths against the sorted `find -type f` output =
+  0 lines) — a fact about what that suite happens to contain, not about the rule."
 reverify: "bash docs/tasks/artifacts/sv_corpus_grad/v2005_lane_denominator/probe.sh   # V2005-LANE-DENOMINATOR: 9/9 as declared; arm 0 drives the same report under the filesystem source and must go RED"
 ---
 

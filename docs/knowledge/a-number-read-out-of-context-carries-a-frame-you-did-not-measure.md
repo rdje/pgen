@@ -16,7 +16,20 @@ answers:
 tags: [evidence, claims, retraction, falsification, provenance, measurement, claim-verification, engine-universal-services]
 date: 2026-08-31
 status: current
-evidence: "ENGINE-UNIVERSAL-SERVICES.87(d) / PGEN-ENGINE-UNIVERSAL-SERVICES-0160. THREE published claims in one session, all withdrawn under director challenge, all the same shape. (1) A 12-point spawn-size grid returned OK at 64 TiB and FAILED at 128 TiB; published as 'the first refusal is at 128 TiB, the reservation an 8 PiB host would derive'. Bisected: the boundary is 2^46 = 64.000 TiB exactly, so the smallest host that could derive a refused reservation is 4 PiB, not 8. A grid cannot locate a boundary. (2) A clippy warning cited generated/systemverilog_parser.rs:1582679; published as a '1.58 M-line generated SV parser'. wc -l says 1 709 231 — a line NUMBER is not a file LENGTH. (3) ps showed a live second `claude` session running `python3` with `p='DEVELOPMENT_NOTES.md'`; published as 'a second Claude Code session is live in THIS repository and is writing a tracked live doc', with a commit-safety mitigation attached. The path was RELATIVE and was resolved against the wrong root: `lsof -a -p <pid> -d cwd` says /Volumes/SSD/Documents/github/anvil, and CLAIM-SHAPE-SHADOW-RUN is an anvil task tree that git grep finds nowhere in pgen. PGEN's DEVELOPMENT_NOTES.md was untouched throughout. The refuting evidence had ALREADY been printed in the same message — `lsof -p 62750 | grep -c pgen` returned 0 — and was explained away as 'the write has not landed yet'."
+evidence: >-
+  "ENGINE-UNIVERSAL-SERVICES.87(d) / PGEN-ENGINE-UNIVERSAL-SERVICES-0160. THREE published claims in one session,
+  all withdrawn under director challenge, all the same shape. (1) A 12-point spawn-size grid returned OK at 64
+  TiB and FAILED at 128 TiB; published as 'the first refusal is at 128 TiB, the reservation an 8 PiB host would
+  derive'. Bisected: the boundary is 2^46 = 64.000 TiB exactly, so the smallest host that could derive a refused
+  reservation is 4 PiB, not 8. A grid cannot locate a boundary. (2) A clippy warning cited
+  generated/systemverilog_parser.rs:1582679; published as a '1.58 M-line generated SV parser'. wc -l says 1 709
+  231 — a line NUMBER is not a file LENGTH. (3) ps showed a live second `claude` session running `python3` with
+  `p='DEVELOPMENT_NOTES.md'`; published as 'a second Claude Code session is live in THIS repository and is
+  writing a tracked live doc', with a commit-safety mitigation attached. The path was RELATIVE and was resolved
+  against the wrong root: `lsof -a -p <pid> -d cwd` says /Volumes/SSD/Documents/github/anvil, and
+  CLAIM-SHAPE-SHADOW-RUN is an anvil task tree that git grep finds nowhere in pgen. PGEN's DEVELOPMENT_NOTES.md
+  was untouched throughout. The refuting evidence had ALREADY been printed in the same message — `lsof -p 62750
+  | grep -c pgen` returned 0 — and was explained away as 'the write has not landed yet'."
 reverify: "lsof -a -p $(pgrep -n claude) -d cwd    # a process's cwd is what a RELATIVE path in its argv hangs from; ps alone never tells you the root. Then the general form on any grid-derived boundary: re-run the probe as a BISECTION between the last OK and the first FAIL and compare the two answers."
 ---
 

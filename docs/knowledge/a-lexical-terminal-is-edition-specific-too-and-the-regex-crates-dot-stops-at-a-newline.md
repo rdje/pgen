@@ -17,7 +17,18 @@ answers:
 tags: [systemverilog, lexical, grammar, profiles, regex, answer-key, parse-cost, sv-corpus-grad, census]
 date: 2026-09-08
 status: current
-evidence: "SV-CORPUS-GRAD.3.47 (PGEN-SV-CORPUS-GRAD-0377, release 1.0.221, ledger SV-0094). Release probe 28948d5cd63c747d… (1.0.220): `$display(\"broken \\` + newline + `line\");` furthest_position=29 on every profile; `$display(\"raw` + newline + `newline\");` parse_full passed on every profile. Interpreter A/B HEAD vs candidate (rust/target/s347/ab_347.tsv): the continuation false -> true on sv_2017 / sv_2023 and unchanged false on verilog_2005, the raw newline true -> false on all three, the triple-quoted forms false -> true on sv_2023 alone, every control ast=SAME. Final bytes: AST-IDENTITY-SWEEP ast_moved=0 on every lane, verdict_moved 5 / 6 / 0 exactly the pre-registered rows; bar 92 -> 86; certificates 1493/10/1468/15 + 1483/0 and 1186/370/802/14. IEEE 1800-2017 §5.9 docs/systemverilog/2017/md/section-32-h-12ab-f001.md:101-102; 1800-2023 §5.9 docs/systemverilog/2023/md/section-5-lexical-conventions.md:436-464; 1364-2005 §3.6 docs/verilog/2005/md/section-3-lexical-conventions.md:299, A.8.8 docs/verilog/2005/md/section-Annex_A-normative-formal-syntax-definition.md:1218."
+evidence: >-
+  "SV-CORPUS-GRAD.3.47 (PGEN-SV-CORPUS-GRAD-0377, release 1.0.221, ledger SV-0094). Release probe
+  28948d5cd63c747d… (1.0.220): `$display(\"broken \\` + newline + `line\");` furthest_position=29 on every
+  profile; `$display(\"raw` + newline + `newline\");` parse_full passed on every profile. Interpreter A/B HEAD
+  vs candidate (rust/target/s347/ab_347.tsv): the continuation false -> true on sv_2017 / sv_2023 and unchanged
+  false on verilog_2005, the raw newline true -> false on all three, the triple-quoted forms false -> true on
+  sv_2023 alone, every control ast=SAME. Final bytes: AST-IDENTITY-SWEEP ast_moved=0 on every lane,
+  verdict_moved 5 / 6 / 0 exactly the pre-registered rows; bar 92 -> 86; certificates 1493/10/1468/15 + 1483/0
+  and 1186/370/802/14. IEEE 1800-2017 §5.9 docs/systemverilog/2017/md/section-32-h-12ab-f001.md:101-102;
+  1800-2023 §5.9 docs/systemverilog/2023/md/section-5-lexical-conventions.md:436-464; 1364-2005 §3.6
+  docs/verilog/2005/md/section-3-lexical-conventions.md:299, A.8.8
+  docs/verilog/2005/md/section-Annex_A-normative-formal-syntax-definition.md:1218."
 reverify: "./rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/control_string_line_continuation.sv --profile sv_2017 2>&1 | grep -q 'parse_full passed' && ./rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/invalid_string_line_continuation_v2005.sv --profile verilog_2005 >/dev/null 2>&1; test $? -ne 0 && ./rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/invalid_string_raw_newline.sv --profile sv_2017 >/dev/null 2>&1; test $? -ne 0 && ./rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/control_string_triple_quoted_sv2023.sv --profile sv_2023 2>&1 | grep -q 'parse_full passed'"
 ---
 

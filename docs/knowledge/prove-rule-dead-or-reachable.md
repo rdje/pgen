@@ -14,7 +14,21 @@ answers:
 date: 2026-06-09
 status: current
 tags: [grammar-wellformedness, cert-coverage, reachability, attribution-rule, linter, stimuli-generator, gap-report, parser-agnostic]
-evidence: "GRAMMAR-WELLFORMED.H.5.2 (PGEN-GRAMMAR-WELLFORMED-0052): svpp cert-coverage left 3 UNKNOWN rules (directive_tail, trivia, line_comment). The attribution rule needs each classified dead-vs-reachable. PROOF that svpp `trivia` is dead, two independent ways: (A) static reference-graph closure — `grep -nE '(^|[^a-z_])trivia([^a-z_]|$)' grammars/systemverilog_preprocessor.ebnf` returns ONLY the definition line (zero referencers; every rule uses inline_trivia), no @include, entry != trivia ⇒ trivia is in no transitive closure from systemverilog_preprocessor_file (decidable Hopcroft-Ullman reduced-grammar reachability; PEG references are static literal names). (B) independent computational oracle — `ast_pipeline GRAMMAR.ebnf --generate-stimuli --count 1 --gap-report-json OUT.json --entry-rule ENTRY` then `jq '.unreachable_rule_debt[]? | select(.reachable==false)'` reported trivia reachable=false reason=unreachable_from_entry as the COMPLETE statically-unreachable set [trivia], while directive_tail/line_comment came back reachable=true reason=never_hit (reachable optionals = generator-reach, NOT dead). KEY GOTCHA: `--lint-grammar` reported unreachable_rules=0 — it is MULTI-ENTRY-LENIENT (treats an unreferenced rule as a candidate entry), so it does NOT flag a single-entry-dead rule; cert-coverage's single-entry witness (UNKNOWN) + the gap-report oracle are what catch it."
+evidence: >-
+  "GRAMMAR-WELLFORMED.H.5.2 (PGEN-GRAMMAR-WELLFORMED-0052): svpp cert-coverage left 3 UNKNOWN rules
+  (directive_tail, trivia, line_comment). The attribution rule needs each classified dead-vs-reachable. PROOF
+  that svpp `trivia` is dead, two independent ways: (A) static reference-graph closure — `grep -nE
+  '(^|[^a-z_])trivia([^a-z_]|$)' grammars/systemverilog_preprocessor.ebnf` returns ONLY the definition line
+  (zero referencers; every rule uses inline_trivia), no @include, entry != trivia ⇒ trivia is in no transitive
+  closure from systemverilog_preprocessor_file (decidable Hopcroft-Ullman reduced-grammar reachability; PEG
+  references are static literal names). (B) independent computational oracle — `ast_pipeline GRAMMAR.ebnf
+  --generate-stimuli --count 1 --gap-report-json OUT.json --entry-rule ENTRY` then `jq
+  '.unreachable_rule_debt[]? | select(.reachable==false)'` reported trivia reachable=false
+  reason=unreachable_from_entry as the COMPLETE statically-unreachable set [trivia], while
+  directive_tail/line_comment came back reachable=true reason=never_hit (reachable optionals = generator-reach,
+  NOT dead). KEY GOTCHA: `--lint-grammar` reported unreachable_rules=0 — it is MULTI-ENTRY-LENIENT (treats an
+  unreferenced rule as a candidate entry), so it does NOT flag a single-entry-dead rule; cert-coverage's
+  single-entry witness (UNKNOWN) + the gap-report oracle are what catch it."
 reverify: "ast_pipeline grammars/systemverilog_preprocessor.ebnf --generate-stimuli --count 1 --gap-report-json /tmp/g.json --entry-rule systemverilog_preprocessor_file; jq -r '[.unreachable_rule_debt[]?|select(.reachable==false)|.rule_name]|sort' /tmp/g.json"
 ---
 

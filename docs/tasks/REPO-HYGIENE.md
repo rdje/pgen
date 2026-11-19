@@ -146,7 +146,7 @@ own leaf under the code-change doctrine.
   4. ✅ *Done 2026-11-19 (`PGEN-REPO-HYGIENE-0055`).* *The books.* The director reviews the mdBooks. With no render in Git, the README says how to build and open each one. The README's *Documentation* section: built books are not in Git; one command builds and checks all eleven (`make -C rust SHELL=/bin/bash mdbook_docs_gate`; measured, the `index.html` of 11 of 11 books written by that one command, 3 s); where one book's build lands; the list of the eleven is the table of *Parser Families* in the platform book, which the README links (the README policy keeps inventories out of the README). The prerequisites line says a book is read by building it and where CI pins `mdbook`. `README.md`: 185 lines, 9,030 bytes (`wc -l -c`); the README doctrine passed on the staged file. Until item 8 (the site CI publishes) a reader without `mdbook` reads the Markdown source.
   5. ✅ *Done 2026-11-19 but for 29 lines that ride the next release chain.* *First part done 2026-11-19 (`PGEN-REPO-HYGIENE-0057`, checklist near the end of this leaf): the one instruction that said to stage a render, and 29 stale phrases in 15 files (documents, decision records, nine scripts); the second part is measured there (257 script lines in 61 files to read, and the names); its first step, the doctrine registry and table, is `-0060`, which also classifies the rest and decides the word (*canonical*). Its second step, the names (the comparator's four options, the register's field, the gate summary's keys, the published blocks, the adjudicator's memo message), is `-0061`, with each earlier spelling read for one release. Its third step, `-0062`: the 196 remaining lines read, 73 corrected in 23 files, 135 kept as true, 29 left for the release chain in four files whose bytes key a reading (`SV-CORPUS-GRAD.13c.2v.65` item 9).* *Every instruction that says to commit a regenerated output*: `COMMIT.md`, `DOCTRINE_ENFORCEMENT.md`, `README.md`, `MEMORY_ARCHITECTURE.md`, the release scripts' comments, each corrected. *And the names that still say "tracked" for a file that no longer is* (added by `-0023`): the register's `tracked_assertion_command`, the comparator's `--assert-tracked`, the SystemVerilog status block's "the register's tracked assertion", and the scripts' comments that call a lane table tracked. They name the canonical copy on disk; renaming them moves a published block and several scripts at once, so it is one slice of its own.
   6. ✅ **DECIDED 2026-11-19 by the director's delegation (`PGEN-REPO-HYGIENE-0040`, checklist at the end of this leaf): the unpublished commits are published as they are; no commit is rewritten; every push is read first.** Was: *For the director*: whether the unpublished commits, which hold generated files, are published as they are (the history is append-only by his earlier direction). No push until he settles it.
-  7. ⏳ *Measured and planned 2026-11-19 (`PGEN-REPO-HYGIENE-0064`, section near the end of this leaf): the newer bundle bounds a card at 819 bytes per line and 121 of the 362 cards here exceed it; three slices decided (the cards fit, the core is copied in, the old generator is retired). ⛔ WAITS FOR THE DIRECTOR since `-0066`: the core also refuses 13 ids and would write 315 topic shards against its limit of 256, because it takes a card's topic from the first two words of its id; the recommendation is in that section. ✅ DECIDED 2026-11-19 by the director's delegation (`-0067`): the canonical core with one declared change (a card states its topic), a closed register of 17 topics, no bound raised; cards step A done there, step B (the core, the 116 folds, the wiring) next.* *The Knowledge Map bundle of the policy repository*, ported (its query script and generated shards).
+  7. ✅ *Done 2026-11-19 (`PGEN-REPO-HYGIENE-0068`).* *Measured and planned 2026-11-19 (`PGEN-REPO-HYGIENE-0064`, section near the end of this leaf): the newer bundle bounds a card at 819 bytes per line and 121 of the 362 cards here exceed it; three slices decided (the cards fit, the core is copied in, the old generator is retired). ⛔ WAITS FOR THE DIRECTOR since `-0066`: the core also refuses 13 ids and would write 315 topic shards against its limit of 256, because it takes a card's topic from the first two words of its id; the recommendation is in that section. ✅ DECIDED 2026-11-19 by the director's delegation (`-0067`): the canonical core with one declared change (a card states its topic), a closed register of 17 topics, no bound raised; cards step A done there; ✅ step B done, `-0068`: ITEM 7 IS DONE.* *The Knowledge Map bundle of the policy repository*, ported (its query script and generated shards).
   8. ✅ *Done 2026-11-19 as far as a commit can (`PGEN-REPO-HYGIENE-0063`, checklist near the end of this leaf): the builder, the workflow, the doctrine arm and the mirror's replay exist; the Pages setting, the first hosted run and the pages that name the site's address are owed at the first push.* *The built books, published by CI* (decided 2026-11-19, below): a workflow that builds the eleven books from source with the pinned `mdbook` and deploys them as a GitHub Pages site through the artifact-based deployment, so that no built file enters any branch; registered wherever the CI mirror and `FLOW-INTEGRITY` list workflows; the repository's Pages setting (source: GitHub Actions) switched on with the first push that carries it; then the contracts and build-recipe pages name the site.
   9. *The files a hand wrote that hold a block a command writes* (re-scoped 2026-11-19 by the second pass, `-0015`). The answer keys are NOT such files: I had read them wrongly (the correction is in the second pass's section); they are written whole and leave Git under item 3. What is such a file: 39 pages with a `<!-- BEGIN DERIVED` block and 4 contracts with a stamped `identity` block (class `mixed` in the inventory). Decided: the block is generated content and leaves the tracked file; the design (for a book page, the block injected when the book is built; for a contract, a local record beside it) is this item's own slice, after item 3.
 - **Decided 2026-11-19, by the director's delegation** ("Decide for yourself", with the bar: it benefits PGEN and is sota, signoff and production-grade).
@@ -3134,6 +3134,88 @@ rules written in capitals are the reason the text is kept as it was.
 - **Step B, the next commit.** The patched core, the wrappers and this repository's configuration; the 116 folds
   with their proof; the commit hook, the `KNOWLEDGE-MAP` doctrine and the three agent bootstraps on the new
   commands; the old generator retired; `TOOLBOX.md` and the book say how a question is asked.
+
+###### Acceptance Checklist (enforced) — `.3` item 7 DONE, step B: the canonical Knowledge Map core with one recorded patch; the 116 cards folded; a query command; the old generator retired (`PGEN-REPO-HYGIENE-0068`)
+
+- **What a reader has now.** `bash knowledge-map/scripts/query_knowledge_map.sh 'words of the question'` prints each
+  matching question with the cards that answer it. The index is a root of 35 lines (`KNOWLEDGE_MAP.md`, 2,335 bytes)
+  and 17 topic shards (`knowledge-map/generated/`, 771,643 bytes, the largest 160,588; no line over 563 bytes),
+  where it was one page of 2,037,862 bytes. Both are local views, ignored, never staged.
+- **The core and its one change.** `knowledge-map/scripts/knowledge_map.pl` is the policy repository's file (commit
+  `5604da958`, sha256 `f87ff6434cb4…`, in `knowledge-map/canonical_core.tsv`) plus `knowledge-map/core_delta.patch`:
+  64 lines of patch, 22 lines of the core changed or added. `KM_TOPIC_FIELD` names the front-matter key in which a
+  card declares its topic (a card without it keeps the canonical rule); a declared topic is held to the form of an
+  id, since it names a file; the root names the query cache where it is configured (the canonical text names
+  `.artifacts/` whatever is configured). The patch is ready for the canonical bundle as it is.
+- **The folds: every character kept.** `rust/target/km_port/fold_front.py` moved the 117 over-long values (84
+  `evidence`, 29 `description`, 4 `reverify`, in 116 cards) under `key: >-`, wrapped at single spaces to 110
+  columns. No character of a value is changed, quotation marks and backslashes included: the fold adds line breaks
+  and nothing else.
+  - ⛔ *Why a standard YAML parser's reading is not the proof, though I first built it that way.* Ruby's Psych
+    reads 108 of the 117 lines, and I meant to fold each to the string it read. One card showed what that does:
+    its evidence quotes the SystemVerilog escaped identifier `\foo` inside a double-quoted line, and a standard
+    parser reads `\f` as a form feed. The cards were written for the bundle's own reader, which takes the text of
+    a line as it stands; a standard reading would have rewritten what the author wrote. So the invariant is the
+    bundle's reading, and it is exact.
+- [x] **REPRODUCE / ISSUE** — at `19ffbb902`, a scratch copy of the canonical core over this repository's cards:
+  `generate` exits 1 with 129 lines, 116 of them `card line width N exceeds 819` and 13 `id must be kebab-case`
+  (`-0066`; the 13 were settled by `-0067`). `git ls-files knowledge-map/scripts` listed three
+  files (an awk generator, its check, a configuration) and no query command; `wc -c KNOWLEDGE_MAP.md` printed
+  2037862.
+- [x] **ROOT CAUSE (WHY + WHERE)** — two, both measured in `-0064` to `-0066`. The bundle here was the first version of
+  the policy repository's: `git -C <policy repository> log -1 --format=%h -- knowledge-map/scripts/knowledge_map.pl`
+  prints `5604da958`, a file this repository did not have (`git ls-files knowledge-map/scripts/knowledge_map.pl` empty).
+  And the newer core could not be copied as it stood: its topic rule (`topic_for`, the first two segments of an id)
+  gives 315 shards for 362 cards against `KM_SHARD_MAX_FILES` 256, and its card bound refuses 116 cards.
+- [x] **FIX** — the bundle: the core with its patch and provenance record; three wrappers on one environment file
+  (`knowledge_map_env.sh`: the root is found from the script's own path, not asked of Git, so a copy of the tree with
+  no `.git` of its own is read as itself); this repository's configuration (the topic key and register, the cache
+  under `rust/target/knowledge-map/query`); the bundle's pages from the canonical ones, with what is particular here
+  (README, *This repository's copy*). `check_knowledge_map.sh`: three arms (provenance; the views, written where
+  there are none and held by the core's own check; the topics against the register, both ways) and a self-test of
+  eleven arms on a scratch repository. The 116 cards. The wiring: the ignore rule and the commit hook's pattern for
+  `knowledge-map/generated/`, the inventory, the hook's comment, the `KNOWLEDGE-MAP` doctrine's description, the
+  self-test among the instruments run on every commit, the three agent bootstraps, `TOOLBOX.md`, the book.
+- [x] **ADDRESSED (verified)** — `knowledge-map: OK (362 facts, 2525 unique questions, 2533 answer occurrences, 17
+  bounded topic shards; query parity verified)` and `knowledge-map: OK (the core is the canonical file of 5604da958
+  plus the recorded patch; 17 topics, each registered and used)`, in 0.5 s. Cards with a line over 819 bytes: 0
+  (116 before). A question asked: `query_knowledge_map.sh 'canonical_assertion_command'` prints the card of `-0061`.
+  In a copy that holds only what Git holds, placed inside this repository (`git checkout-index --prefix`): the views
+  were absent and are written, the same two `OK` lines, and the copy's root and shards equal this tree's (`cmp`,
+  `diff -r`); its query cache landed in the copy, not in the repository around it.
+- [x] **NO REGRESSION** — four proofs that nothing a card says has changed.
+  1. The core's own parser (its `parse_fact`, run by a harness that executes nothing else of it) over all 515
+     Markdown files of the two directories, before and after the fold: the 362 readings, every key of every card,
+     are byte-identical (`cmp` of the two dumps).
+  2. The projection written from the cards before the fold (the line bound lifted for that one scratch run) and
+     after it: byte-identical, root and 17 shards (`diff -r`).
+  3. The canonical core and the patched core with `KM_TOPIC_FIELD` unset and the default cache path, over the same
+     cards: byte-identical projections (309 shards, 861,567 bytes). The patch changes nothing until it is used.
+  4. The fold tool's own account: `FOLD-FRONT: cards=116 values=117 … differing=0` (each value, re-joined from its
+     wrapped lines, is the original string; the bundle's reading of the block is its reading of the line).
+  The check can fail: `KNOWLEDGE-MAP-SELF-TEST: pass=11 fail=0` (a view written where there is none, a stale view, an
+  unregistered topic, a card with no topic, an unused row, a core changed outside its patch in two ways, a card
+  over its bound), and ten mutants of the check, its environment file and the core's change each fail it
+  (`KNOWLEDGE-MAP-MUTANTS: killed=10 of 10`; the first run read 9: no arm made the patch fail to come back out, and
+  one was added). `GENERATED-ARTIFACTS-SELF-TEST: pass=135 fail=0` (a staged shard is refused);
+  `TRACKED-INVENTORY-SELF-TEST: pass=99 fail=0`; `sv-ceremony-instruments: OK (twenty-four self-tests …)`, 29 s. No
+  file under `rust/src`, `grammars/` or the generator is in the commit: every generated parser is byte-identical. Every
+  doctrine on the staged change: `DOCTRINES rc=0 PASS=55 FAIL=0`; the eleven books build (`mdbook_docs_gate`).
+- **Stated limits.** The query is a search of the question keys by fixed text, case-insensitive: it does not read
+  titles or bodies (the canonical behaviour). One card's evidence ends in a quotation mark that belongs to the text
+  (`witness-entry-policy-store-gated-targets`); the bundle's reader strips one quotation mark on each side of any
+  value, so it reads that value one character short, before the fold and after it alike. A topic is a judgement:
+  the check holds that each is registered, not that each is the best one.
+- **For the canonical bundle.** `knowledge-map/core_delta.patch` applies to the policy repository's core as it is
+  (this project does not write there). With it, a repository whose ids are sentences can adopt the bundle
+  without renaming a card.
+- [x] **LOCKSTEP** — the bundle's README, FAQ, architecture page, template, installer and snippets; `CLAUDE.md`,
+  `AGENTS.md`, `GEMINI.md` (how to ask); `TOOLBOX.md` (the quick chooser's first row); the book (glossary: *fact
+  card*, *Knowledge Map*, *topic*; the derived doctrine chapter); `DOCTRINE_ENFORCEMENT.md`; this leaf, `TASK_TREE`,
+  `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: the knowledge tooling, 116 fact cards' line breaks, hooks and checks. No engine byte,
+  no grammar byte, no parser byte.
+- **Next.** Item 9; `.4`, `.5`.
 
 ### ⏳ `REPO-HYGIENE.4` `in progress` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; `-0058`: the five lock files are tracked; `-0059`: the hook refuses a manifest without its lock; `--locked` owed) — the Cargo lock file was ignored, so no commit pinned the dependency versions
 

@@ -14,7 +14,16 @@ answers:
 tags: [evidence, controls, two-arm, instruments, generated-artifacts, regression-attribution, claim-verification]
 date: 2026-08-22
 status: current
-evidence: "GRAMMAR-WELLFORMED.H.17.1 (PGEN-GRAMMAR-WELLFORMED-0161). `ebnf_frontend_dual_run_gate` went RED on `systemverilog` (envelope `155 > ceiling 151`) in the same session as a `grammars/ebnf.ebnf` repair. `git stash`-ing the grammar and re-running `ebnf_dual_run_diff` returned byte-identical 155-row divergence sets — an apparent exoneration. It was a no-op: `rust/src/bin/ebnf_dual_run_diff.rs:13` `include!`s `env!(\"PGEN_EBNF_PARSER_PATH_RESOLVED_BIN\")`, which `rust/build.rs:101` resolves to `generated/ebnf.rs`, so arm 2 never reads `grammars/ebnf.ebnf`. Proven by removing the file: rustc reports the env var undefined at `:13` plus `error[E0432]`. The valid control rebuilt `generated/ebnf.rs` from the pre-fix grammar (sha `3028814854e0…`) and the differ with it; it also returned 155, so the conclusion survived — but the first argument for it was void."
+evidence: >-
+  "GRAMMAR-WELLFORMED.H.17.1 (PGEN-GRAMMAR-WELLFORMED-0161). `ebnf_frontend_dual_run_gate` went RED on
+  `systemverilog` (envelope `155 > ceiling 151`) in the same session as a `grammars/ebnf.ebnf` repair. `git
+  stash`-ing the grammar and re-running `ebnf_dual_run_diff` returned byte-identical 155-row divergence sets —
+  an apparent exoneration. It was a no-op: `rust/src/bin/ebnf_dual_run_diff.rs:13` `include!`s
+  `env!(\"PGEN_EBNF_PARSER_PATH_RESOLVED_BIN\")`, which `rust/build.rs:101` resolves to `generated/ebnf.rs`, so
+  arm 2 never reads `grammars/ebnf.ebnf`. Proven by removing the file: rustc reports the env var undefined at
+  `:13` plus `error[E0432]`. The valid control rebuilt `generated/ebnf.rs` from the pre-fix grammar (sha
+  `3028814854e0…`) and the differ with it; it also returned 155, so the conclusion survived — but the first
+  argument for it was void."
 reverify: "mv generated/ebnf.rs /tmp/ && (cd rust && cargo build --features ebnf_dual_run --bin ebnf_dual_run_diff); mv /tmp/ebnf.rs generated/   # rustc names the dependency: `environment variable PGEN_EBNF_PARSER_PATH_RESOLVED_BIN not defined` at ebnf_dual_run_diff.rs:13 + error[E0432]. Then, for the no-op itself: git stash push grammars/ebnf.ebnf && shasum -a 256 generated/ebnf.rs && git stash pop   # sha UNCHANGED by the stash => the arm never moved. NB grepping the .rs for `include!` shows only env!(...) — the path lives in rust/build.rs:101, which is exactly why the trap is hard to see."
 ---
 

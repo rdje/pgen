@@ -16,7 +16,23 @@ answers:
 tags: [systemverilog, grammar, parse-cost, ratchet, invariants, lookahead, branch-policy, directives, instruments]
 date: 2026-09-07
 status: current
-evidence: "SV-CORPUS-GRAD.3.39 (release 1.0.217, ledger SV-0090). PARSE-COST-RATCHET against 1.0.216 on the pinned sample: the first typed spelling read entries 403,247,088 -> 404,701,890 (+1,454,802, +0.36 %), memo_hits 175,051,163 -> 175,488,328 (+437,165), committed +264; rule_costs.tsv HEAD vs fresh: trivia +437,260 entries (+437,245 memo hits), kw_dir_pragma +143,944, each of the seven in-scope directive productions and their kw_dir_* tokens +71,972, lrm_compiler_directive and its file-level siblings +601 — and in_scope_compiler_directive commits 0 times on the sample (rust/target/s339/step_cost_ratchet.log, rule_costs.tsv). Guard-only (each host's directive alternative behind &opaque_directive_line, body: $1 -> $2): entries 403,113,991 (-133,097 vs 1.0.216), memo_hits 174,982,736 (-68,427), committed +685 = opaque_directive_line 361 (174 residue commits + 187 lookahead matches) + lrm 13 + 48 typed frames + trivia 202 + line_comment 47 + time_unit 6 + kw_ns/kw_ps 3+3 + the two separators 3+3 - compiler_directive 2 - source_text_item 2 (rust/target/s339/step_cost_guard_only.log, rule_costs_guard_only.tsv); interpreter A/B over the 41 directive pins x 3 profiles: 29 accepting arms byte-identical, 94 rejecting arms at identical positions, for the guard and again for the residue-first order. typed_replacement_of_opaque_terminal in scripts/parse_cost_containment.py (14 self-test arms) HOLDS on the guard-only table with the real HEAD and candidate graphs (84-rule typed sub-graph, 7 in-scope committed risers, 0 outside, entry rises +108 covered by 212,437 retired) and its coverage clause refuses the unguarded table (+437k trivia rise against 72k retired)."
+evidence: >-
+  "SV-CORPUS-GRAD.3.39 (release 1.0.217, ledger SV-0090). PARSE-COST-RATCHET against 1.0.216 on the pinned
+  sample: the first typed spelling read entries 403,247,088 -> 404,701,890 (+1,454,802, +0.36 %), memo_hits
+  175,051,163 -> 175,488,328 (+437,165), committed +264; rule_costs.tsv HEAD vs fresh: trivia +437,260 entries
+  (+437,245 memo hits), kw_dir_pragma +143,944, each of the seven in-scope directive productions and their
+  kw_dir_* tokens +71,972, lrm_compiler_directive and its file-level siblings +601 — and
+  in_scope_compiler_directive commits 0 times on the sample (rust/target/s339/step_cost_ratchet.log,
+  rule_costs.tsv). Guard-only (each host's directive alternative behind &opaque_directive_line, body: $1 -> $2):
+  entries 403,113,991 (-133,097 vs 1.0.216), memo_hits 174,982,736 (-68,427), committed +685 =
+  opaque_directive_line 361 (174 residue commits + 187 lookahead matches) + lrm 13 + 48 typed frames + trivia
+  202 + line_comment 47 + time_unit 6 + kw_ns/kw_ps 3+3 + the two separators 3+3 - compiler_directive 2 -
+  source_text_item 2 (rust/target/s339/step_cost_guard_only.log, rule_costs_guard_only.tsv); interpreter A/B
+  over the 41 directive pins x 3 profiles: 29 accepting arms byte-identical, 94 rejecting arms at identical
+  positions, for the guard and again for the residue-first order. typed_replacement_of_opaque_terminal in
+  scripts/parse_cost_containment.py (14 self-test arms) HOLDS on the guard-only table with the real HEAD and
+  candidate graphs (84-rule typed sub-graph, 7 in-scope committed risers, 0 outside, entry rises +108 covered by
+  212,437 retired) and its coverage clause refuses the unguarded table (+437k trivia rise against 72k retired)."
 reverify: "PGEN_PARSE_COST_REMEASURE=1 bash scripts/check_parse_cost_ratchet.sh 2>&1 | grep 'BINDING metric'   # entries and memo_hits FELL or hold vs the promoted 1.0.217 baseline; python3 scripts/parse_cost_containment.py --self-test 2>&1 | grep TYPED   # arms=14 failed=0; grep -n '&opaque_directive_line' grammars/systemverilog.ebnf   # three hosts"
 ---
 

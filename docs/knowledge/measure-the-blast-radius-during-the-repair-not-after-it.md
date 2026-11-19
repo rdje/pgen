@@ -12,7 +12,16 @@ answers:
 tags: [evidence, measurement, derived-artifacts, controls, process, verification]
 date: 2026-08-16
 status: current
-evidence: ENGINE-UNIVERSAL-SERVICES.29 slice 1, 2026-08-16 session #241. Two derived artifacts (the annotation parsers the code generator's own backend links, i.e. the pair that participates in generating every other parser) carried a line the tracked generator could not emit. The leaf argued their divergence could not reach any other artifact, because the line sits inside `enable_coverage()` and nothing on the parse path reads the field it touches - and recorded, explicitly, that this was an argument and not a byte comparison. One script turned it into one - snapshot all 8 downstream artifacts, repair through the canonical target, relink the generator against the repaired pair with its feature surface asserted, regenerate all 8 at the build system's own `-o` spelling, demand byte-identity. Result - 8 of 8 byte-identical in 2 m 12 s, and the probe that reported the defect was seen RED before and GREEN after on the same inputs.
+evidence: >-
+  ENGINE-UNIVERSAL-SERVICES.29 slice 1, 2026-08-16 session #241. Two derived artifacts (the annotation parsers
+  the code generator's own backend links, i.e. the pair that participates in generating every other parser)
+  carried a line the tracked generator could not emit. The leaf argued their divergence could not reach any
+  other artifact, because the line sits inside `enable_coverage()` and nothing on the parse path reads the field
+  it touches - and recorded, explicitly, that this was an argument and not a byte comparison. One script turned
+  it into one - snapshot all 8 downstream artifacts, repair through the canonical target, relink the generator
+  against the repaired pair with its feature surface asserted, regenerate all 8 at the build system's own `-o`
+  spelling, demand byte-identity. Result - 8 of 8 byte-identical in 2 m 12 s, and the probe that reported the
+  defect was seen RED before and GREEN after on the same inputs.
 reverify: "bash docs/tasks/artifacts/engine_universal_services/es29_generated_reproducibility/blast_radius.sh   # bare run prints the plan and touches nothing; --repair executes and demands byte-identity across all 8"
 ---
 

@@ -14,7 +14,15 @@ answers:
 tags: [ratchets, registers, censuses, instruments, evidence, doctrine, baselines]
 date: 2026-08-20
 status: current
-evidence: SV-CORPUS-GRAD.13c.2x(d) sized the derived-expectation baseline population at **15 of 15** with a key-name classifier (`expected_*` / `min_*` / `max_*` / `*_count`) and declared itself a mechanical FLOOR owing per-row adjudication. `.13c.2x.2` slice 1 adjudicated all 53 entries of `rust/test_data/grammar_quality/` and the classifier was wrong in BOTH directions — it overcounted five `*_v0_contract` files whose "derived" fields are all run configuration and performance budgets (`sample_count`, `seed_base`, `max_depth`, ms/byte ceilings), and it undercounted because it read `*.json` only, missing `regex_pcre2_compile_oracle_lightweight_v0.env` and its SEVEN derived expectations (2189/1609/580/1845/344/299/48). The register `baseline_identity_register_v0.json` therefore closes over `os.listdir` of the directory.
+evidence: >-
+  SV-CORPUS-GRAD.13c.2x(d) sized the derived-expectation baseline population at **15 of 15** with a key-name
+  classifier (`expected_*` / `min_*` / `max_*` / `*_count`) and declared itself a mechanical FLOOR owing per-row
+  adjudication. `.13c.2x.2` slice 1 adjudicated all 53 entries of `rust/test_data/grammar_quality/` and the
+  classifier was wrong in BOTH directions — it overcounted five `*_v0_contract` files whose "derived" fields are
+  all run configuration and performance budgets (`sample_count`, `seed_base`, `max_depth`, ms/byte ceilings),
+  and it undercounted because it read `*.json` only, missing `regex_pcre2_compile_oracle_lightweight_v0.env` and
+  its SEVEN derived expectations (2189/1609/580/1845/344/299/48). The register
+  `baseline_identity_register_v0.json` therefore closes over `os.listdir` of the directory.
 reverify: "bash scripts/check_baseline_identity.sh --report   # 53 entries, one verdict each; an entry with no row FAILS and a row naming no entry FAILS"
 ---
 

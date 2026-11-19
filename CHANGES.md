@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0068 (leaf REPO-HYGIENE.3, item 7 done: the fact index is built by the shared tool, with one recorded change; it can be asked a question; no parser byte)
+
+- **What changed for a reader**: the project's recorded facts can now be asked a question (`bash knowledge-map/scripts/query_knowledge_map.sh 'words of the question'`), and the index is a short front page with seventeen topic pages instead of one two-megabyte page. All of it is built locally and none of it is kept in Git.
+- **How it was adopted**: this project's copy of the shared tool is the shared file plus one small recorded change, which lets a fact record state its topic. A check proves on every commit that the copy is exactly that. With the change switched off, the copy produces the same output as the shared tool, byte for byte.
+- **The 116 over-long records**: their long lines were wrapped. No character of any value was changed. Proven four ways, among them the tool's own reader, which reads all 362 records identically before and after.
+- **A decision reversed on evidence**: I first planned to prove the wrapping with a standard parser. A real record showed that such a parser would have misread what the author wrote (a hardware identifier that begins with a backslash), so the tool's own reading is the proof instead.
+- **Checked**: eleven checks of the new mechanism on a scratch copy, and ten deliberate faults, each caught. It also works in a copy of the repository that holds only what Git holds.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0067 (leaf REPO-HYGIENE.3, item 7 decided; first step: every fact record states its topic; no tool changed yet)
 
 - **Decided** (the director left it to me, with the bar "sota, signoff and production-grade"): the shared tool is adopted with one small, declared change, so that a record can state its topic instead of having it guessed from its name. With the change switched off the tool behaves exactly as the shared one, and a check will prove on every commit that this project's copy is the shared tool plus that one recorded change. This project's topics are a fixed list of seventeen; no limit of the tool is raised.

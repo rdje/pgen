@@ -15,7 +15,20 @@ answers:
 tags: [systemverilog, verilog-2005, profiles, keywords, census, directives, instruments, adjudication]
 date: 2026-09-07
 status: current
-evidence: "SV-CORPUS-GRAD.3.39 (release 1.0.217, ledger SV-0090). Typing the compiler directives made time_unit reachable under verilog_2005 through timescale_directive alone (time_literal stays SV-only), and stimuli/sv/v2005_keyword_faithfulness_census.py refused: 5 reachable IEEE-1800-only keyword(s) have no witness: ['fs', 'ms', 'ns', 'ps', 'us'] (rust/target/s339/step_kw_v2005.log). Release probe, verilog_2005: `timescale 1 ns / 1 ps + module m; endmodule ACCEPTS; with ns swapped for zzq_census_ident REJECTS (leg 3: consumed as a keyword); module m; wire ns; wire ps, fs, ms, us; assign ns = ps; endmodule ACCEPTS, and still accepts after the swap (the parser has not reserved the word). IEEE 1364-2005 docs/verilog/2005/md/section-19-compiler-directives.md:557-575 (`timescale time_unit / time_precision; the unit symbols) and Annex B (no directive argument listed). Leg 4 coded in the census (VERDICT_DIRECTIVE_ARGUMENT, the manifest's optional fourth column, refusals for a word used off a backtick-led line, a missing or load-bearing identifier witness); five witness pairs under docs/tasks/artifacts/sv_corpus_grad/v2005_keyword_faithfulness/witnesses/; probe.sh section [9] fires each refusal and shows the verdict column MOVING to over_acceptance when the identifier witness rejects."
+evidence: >-
+  "SV-CORPUS-GRAD.3.39 (release 1.0.217, ledger SV-0090). Typing the compiler directives made time_unit
+  reachable under verilog_2005 through timescale_directive alone (time_literal stays SV-only), and
+  stimuli/sv/v2005_keyword_faithfulness_census.py refused: 5 reachable IEEE-1800-only keyword(s) have no
+  witness: ['fs', 'ms', 'ns', 'ps', 'us'] (rust/target/s339/step_kw_v2005.log). Release probe, verilog_2005:
+  `timescale 1 ns / 1 ps + module m; endmodule ACCEPTS; with ns swapped for zzq_census_ident REJECTS (leg 3:
+  consumed as a keyword); module m; wire ns; wire ps, fs, ms, us; assign ns = ps; endmodule ACCEPTS, and still
+  accepts after the swap (the parser has not reserved the word). IEEE 1364-2005
+  docs/verilog/2005/md/section-19-compiler-directives.md:557-575 (`timescale time_unit / time_precision; the
+  unit symbols) and Annex B (no directive argument listed). Leg 4 coded in the census
+  (VERDICT_DIRECTIVE_ARGUMENT, the manifest's optional fourth column, refusals for a word used off a
+  backtick-led line, a missing or load-bearing identifier witness); five witness pairs under
+  docs/tasks/artifacts/sv_corpus_grad/v2005_keyword_faithfulness/witnesses/; probe.sh section [9] fires each
+  refusal and shows the verdict column MOVING to over_acceptance when the identifier witness rejects."
 reverify: "python3 stimuli/sv/v2005_keyword_faithfulness_census.py | grep -o 'over_acceptances=[0-9]* .*directive_argument=[0-9]*'   # over_acceptances=0 … directive_argument=5; bash docs/tasks/artifacts/sv_corpus_grad/v2005_keyword_faithfulness/probe.sh | tail -1   # pass=18 fail=0"
 ---
 

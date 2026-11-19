@@ -11,7 +11,17 @@ answers:
 tags: [sv-corpus, grammar-design, over-acceptance, wildcard-escape, toolbox-first, claim-verification]
 date: 2026-09-23
 status: current
-evidence: "SV-CORPUS-GRAD.30 (PGEN-SV-CORPUS-GRAD-0411): fifteen ten-line probes under the released 1.0.241 probe, before any grammar edit, read (1) `import q::*; typedef int T; class c; T #(int) x; endclass` ACCEPTED through the .28 escape (`🏁 Rule 'class_type' selected branch 2/2`) while the same text without the import is refused at byte 34 — an over-acceptance fixed at the shared head in the same slice; (2) `typedef int T; module m; initial begin T #(int) x; end endmodule` ACCEPTED with no import by `provisional_unscoped_block_class_type` (`block_data_type` branch 13/17) — routed .32; (3) `uvm_config_db#(int)::set(...)` under an open import REFUSED at the `(` after `::set` (`rejected by post predicate 'fact_attribute_equals [type_name, uvm_config_db, declaration_family, class]'`) — routed .31, the dominant UVM idiom. The block site's reach was read off the grammar: block_data_type has one caller chain to block_item_declaration, whose references admit no module_instantiation."
+evidence: >-
+  "SV-CORPUS-GRAD.30 (PGEN-SV-CORPUS-GRAD-0411): fifteen ten-line probes under the released 1.0.241 probe,
+  before any grammar edit, read (1) `import q::*; typedef int T; class c; T #(int) x; endclass` ACCEPTED through
+  the .28 escape (`🏁 Rule 'class_type' selected branch 2/2`) while the same text without the import is refused
+  at byte 34 — an over-acceptance fixed at the shared head in the same slice; (2) `typedef int T; module m;
+  initial begin T #(int) x; end endmodule` ACCEPTED with no import by `provisional_unscoped_block_class_type`
+  (`block_data_type` branch 13/17) — routed .32; (3) `uvm_config_db#(int)::set(...)` under an open import
+  REFUSED at the `(` after `::set` (`rejected by post predicate 'fact_attribute_equals [type_name,
+  uvm_config_db, declaration_family, class]'`) — routed .31, the dominant UVM idiom. The block site's reach was
+  read off the grammar: block_data_type has one caller chain to block_item_declaration, whose references admit
+  no module_instantiation."
 reverify: "python3 stimuli/sv/run_adjudication_repros.py --verbose 2>&1 | grep -E 'invalid_wildcard_escape_parameterized_declared_typedef|accepts_invalid_block_typedef_parameterized|defect_wildcard_escape_class_scope_static_call_tf'   # the three findings, pinned two-sided"
 ---
 

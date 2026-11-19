@@ -1,6 +1,17 @@
 ---
 name: read-the-line-the-instrument-printed-before-explaining-the-one-you-computed
-description: "DISCIPLINE (2026-08-27, ENGINE-UNIVERSAL-SERVICES.44(b) step 2 / PGEN-ENGINE-UNIVERSAL-SERVICES-0102 retracted by -0103) — when a rich instrument prints several families of output and you use one of them, read the OTHERS against your conclusion before explaining anything from source. MEASURED: a fusibility-census run printed `INLINE-EXPOSURE-DECIDED: decided_entries=4425993 (23.4% of total) ... memo_hits_on_decided=0`; a separate arm of the same run computed a class of rules with zero memo hits; I explained that class from a source-code hypothesis (a failure-store suppression gate), published it, and a later measurement showed the gate NEVER FIRES on the input — while the census's own line had already given both the mechanism (inlining elides the memo) and the exact population, 4 425 993, digit-for-digit. The instrument was not missing and the run was not repeated: the line was in the committed log. ⇒ any printed number matching your finding to more than two significant figures is ABOUT your finding, and a line whose name contains the mechanism is not noise to scroll past."
+description: >-
+  "DISCIPLINE (2026-08-27, ENGINE-UNIVERSAL-SERVICES.44(b) step 2 / PGEN-ENGINE-UNIVERSAL-SERVICES-0102
+  retracted by -0103) — when a rich instrument prints several families of output and you use one of them, read
+  the OTHERS against your conclusion before explaining anything from source. MEASURED: a fusibility-census run
+  printed `INLINE-EXPOSURE-DECIDED: decided_entries=4425993 (23.4% of total) ... memo_hits_on_decided=0`; a
+  separate arm of the same run computed a class of rules with zero memo hits; I explained that class from a
+  source-code hypothesis (a failure-store suppression gate), published it, and a later measurement showed the
+  gate NEVER FIRES on the input — while the census's own line had already given both the mechanism (inlining
+  elides the memo) and the exact population, 4 425 993, digit-for-digit. The instrument was not missing and the
+  run was not repeated: the line was in the committed log. ⇒ any printed number matching your finding to more
+  than two significant figures is ABOUT your finding, and a line whose name contains the mechanism is not noise
+  to scroll past."
 id: read-the-line-the-instrument-printed-before-explaining-the-one-you-computed
 topic: evidence-and-claims
 title: "Read the line the instrument printed before explaining the one you computed"

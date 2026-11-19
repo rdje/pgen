@@ -16,7 +16,20 @@ tags: [lrm, annex-a, erratum, edition, sv-corpus, grammar-authoring, systemveril
 date: 2026-09-04
 updated: 2026-09-06
 status: current
-evidence: "REVERSE case SV-CORPUS-GRAD.3.43 (PGEN-SV-CORPUS-GRAD-0371, release 1.0.216, ledger SV-0089): IEEE 1800-2017 §35.5.4 example docs/systemverilog/2017/md/section-35-direct-programming-interface.md:476 `bit [15:0] getStimulus()` vs the normative IEEE 1800-2017 §35.5.5 docs/systemverilog/2017/md/section-35-direct-programming-interface.md:485-493 + Annex A footnote 21 docs/systemverilog/2017/md/section-41-data-read-api.md:3524; IEEE 1800-2023 keeps both — §35.5.4 example docs/systemverilog/2023/md/section-35-direct-programming-interface.md:489 unchanged, §35.5.5 docs/systemverilog/2023/md/section-35-direct-programming-interface.md:493-501, footnote 26 docs/systemverilog/2023/md/section-Annex_A-normative-formal-syntax.md:3490 — the example is the erratum. FIRST case SV-CORPUS-GRAD.3.34 (PGEN-SV-CORPUS-GRAD-0362, release 1.0.209, ledger SV-0082): IEEE 1800-2017 §12.6.1 section-12-procedural-programming-statements.md:826/:828/:840 vs Annex A section-41-data-read-api.md:2279-2286 (no `( pattern )`) vs 1800-2023 section-Annex_A-normative-formal-syntax.md:2273-2281 (`( pattern )` first); five ispras ieee-1800-2012/12/12.06.* bar rows fail -> pass on sv_2017; the .3.30 UDP-table rule's second instance"
+evidence: >-
+  "REVERSE case SV-CORPUS-GRAD.3.43 (PGEN-SV-CORPUS-GRAD-0371, release 1.0.216, ledger SV-0089): IEEE 1800-2017
+  §35.5.4 example docs/systemverilog/2017/md/section-35-direct-programming-interface.md:476 `bit [15:0]
+  getStimulus()` vs the normative IEEE 1800-2017 §35.5.5
+  docs/systemverilog/2017/md/section-35-direct-programming-interface.md:485-493 + Annex A footnote 21
+  docs/systemverilog/2017/md/section-41-data-read-api.md:3524; IEEE 1800-2023 keeps both — §35.5.4 example
+  docs/systemverilog/2023/md/section-35-direct-programming-interface.md:489 unchanged, §35.5.5
+  docs/systemverilog/2023/md/section-35-direct-programming-interface.md:493-501, footnote 26
+  docs/systemverilog/2023/md/section-Annex_A-normative-formal-syntax.md:3490 — the example is the erratum. FIRST
+  case SV-CORPUS-GRAD.3.34 (PGEN-SV-CORPUS-GRAD-0362, release 1.0.209, ledger SV-0082): IEEE 1800-2017 §12.6.1
+  section-12-procedural-programming-statements.md:826/:828/:840 vs Annex A section-41-data-read-api.md:2279-2286
+  (no `( pattern )`) vs 1800-2023 section-Annex_A-normative-formal-syntax.md:2273-2281 (`( pattern )` first);
+  five ispras ieee-1800-2012/12/12.06.* bar rows fail -> pass on sv_2017; the .3.30 UDP-table rule's second
+  instance"
 reverify: "python3 stimuli/sv/run_adjudication_repros.py | tail -1   # fixed_nested_tagged_pattern_paren.sv ACCEPT on sv_2017 + sv_2023, failures=0"
 ---
 

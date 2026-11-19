@@ -14,7 +14,22 @@ answers:
 tags: [census, instruments, parsing, regex, false-negatives, controls, refusal, claim-verification, sv-corpus-grad]
 date: 2026-08-25
 status: current
-evidence: "SV-CORPUS-GRAD.13e.10 (a)+(b), PGEN-SV-CORPUS-GRAD-0298, building stimuli/sv/v2005_punctuation_faithfulness_census.py. THREE independent instances inside one instrument, each caught only by checking a result that looked fine. (1) DELIMITER-IN-CONTENT: a PGEN terminal is `name := trivia <literal> -> {...}`, so the extractor split each body on the return-annotation arrow `->`. Terminals whose LITERAL CONTAINS that arrow were truncated — `iff_arrow := trivia \"<->\"` read as `\"<` and `implies := trivia \"->\"` read as `\"`. Both are operators, the entire subject of the census, so it was silent exactly where it mattered; the population read 66 instead of 68. (2) SUBSTRING-COUNT ORACLE: asking `annex_a.count('--')` reported the decrement operator PRESENT twice in IEEE 1364-2005, which has no decrement operator. Both hits are the YAML front-matter delimiter `---` on lines 1 and 9 of the tracked file. Substring counting can only err toward FALSE NEGATIVES, so its zeros are sound and its non-zeros are worthless; a set-vs-set comparison over a tokenized BNF recovered `--` and `'`, moving the candidate set from 17 to 19. (3) REFUSAL PATH: the missing-oracle red control died with a ValueError traceback and exit 1 instead of the published refusal code 2, because the refusal MESSAGE formatted its path with Path.relative_to, which raises on a path outside the repo root. The only call site was inside a refusal — the least-exercised branch in the file."
+evidence: >-
+  "SV-CORPUS-GRAD.13e.10 (a)+(b), PGEN-SV-CORPUS-GRAD-0298, building
+  stimuli/sv/v2005_punctuation_faithfulness_census.py. THREE independent instances inside one instrument, each
+  caught only by checking a result that looked fine. (1) DELIMITER-IN-CONTENT: a PGEN terminal is `name :=
+  trivia <literal> -> {...}`, so the extractor split each body on the return-annotation arrow `->`. Terminals
+  whose LITERAL CONTAINS that arrow were truncated — `iff_arrow := trivia \"<->\"` read as `\"<` and `implies :=
+  trivia \"->\"` read as `\"`. Both are operators, the entire subject of the census, so it was silent exactly
+  where it mattered; the population read 66 instead of 68. (2) SUBSTRING-COUNT ORACLE: asking
+  `annex_a.count('--')` reported the decrement operator PRESENT twice in IEEE 1364-2005, which has no decrement
+  operator. Both hits are the YAML front-matter delimiter `---` on lines 1 and 9 of the tracked file. Substring
+  counting can only err toward FALSE NEGATIVES, so its zeros are sound and its non-zeros are worthless; a
+  set-vs-set comparison over a tokenized BNF recovered `--` and `'`, moving the candidate set from 17 to 19. (3)
+  REFUSAL PATH: the missing-oracle red control died with a ValueError traceback and exit 1 instead of the
+  published refusal code 2, because the refusal MESSAGE formatted its path with Path.relative_to, which raises
+  on a path outside the repo root. The only call site was inside a refusal — the least-exercised branch in the
+  file."
 reverify: "python3 stimuli/sv/v2005_punctuation_faithfulness_census.py   # must print 68 reachable non-keyword string-literal terminals and 19 candidates including '--', '<->' and \"'\" — the three members every earlier cut of the instrument dropped. Then drive its four refusal arms and require rc=2, never a traceback."
 ---
 

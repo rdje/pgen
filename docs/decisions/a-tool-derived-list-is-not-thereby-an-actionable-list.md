@@ -1,6 +1,17 @@
 ---
 name: a-tool-derived-list-is-not-thereby-an-actionable-list
-description: "DISCIPLINE (2026-08-25, SV-CORPUS-GRAD.13e.10(c4) / PGEN-SV-CORPUS-GRAD-0305) — a tool that names N repairs has told you the POPULATION, not the WORK. MEASURED: `--lint-grammar` named eleven `profile_orphans` and derived a minimal `@profiles` tag for each; the sizing slice (-0303) priced them as `11 companion tags, every one tool-derived` and published an edit budget of 28. FOUR of the eleven — `casting_type_lr_suffix`, `casting_type_lr_suffix_r4`, `casting_type_lr_guard0_suffix`, `casting_type_lr_guard1_suffix` — DO NOT EXIST IN THE SOURCE GRAMMAR at all: they are synthesized by PGEN's own left-recursion elimination pass, cannot be edited, and resolve on their own once their hosts are tagged (measured: 17 + 7 source tags => profile_orphans=0). The real budget was 24. ⛔ The sizing read the list off the tool and counted it without asking, of each row, `is this a thing I can WRITE TO` — the one question the tool never answers, because a lint reports on the grammar it ANALYSES (post-pass), not the file you MAINTAIN (pre-pass). ⇒ before pricing a tool-derived list, resolve every row back to a writable location and price the residue separately."
+description: >-
+  "DISCIPLINE (2026-08-25, SV-CORPUS-GRAD.13e.10(c4) / PGEN-SV-CORPUS-GRAD-0305) — a tool that names N repairs
+  has told you the POPULATION, not the WORK. MEASURED: `--lint-grammar` named eleven `profile_orphans` and
+  derived a minimal `@profiles` tag for each; the sizing slice (-0303) priced them as `11 companion tags, every
+  one tool-derived` and published an edit budget of 28. FOUR of the eleven — `casting_type_lr_suffix`,
+  `casting_type_lr_suffix_r4`, `casting_type_lr_guard0_suffix`, `casting_type_lr_guard1_suffix` — DO NOT EXIST
+  IN THE SOURCE GRAMMAR at all: they are synthesized by PGEN's own left-recursion elimination pass, cannot be
+  edited, and resolve on their own once their hosts are tagged (measured: 17 + 7 source tags =>
+  profile_orphans=0). The real budget was 24. ⛔ The sizing read the list off the tool and counted it without
+  asking, of each row, `is this a thing I can WRITE TO` — the one question the tool never answers, because a
+  lint reports on the grammar it ANALYSES (post-pass), not the file you MAINTAIN (pre-pass). ⇒ before pricing a
+  tool-derived list, resolve every row back to a writable location and price the residue separately."
 id: a-tool-derived-list-is-not-thereby-an-actionable-list
 topic: evidence-and-claims
 title: "A tool-derived list is not thereby an actionable list — resolve every row to a writable location first"

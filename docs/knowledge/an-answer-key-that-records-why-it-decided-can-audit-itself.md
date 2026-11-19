@@ -15,7 +15,17 @@ answers:
 tags: [oracles, answer-key, corpus, adjudication, instruments, circularity, false-positives, power-bound, corpus-key-audit]
 date: 2026-08-24
 status: current
-evidence: "CORPUS-KEY-AUDIT.1(a)-(d) (PGEN-CORPUS-KEY-AUDIT-0002). The census attributed every message in an iverilog golden to the row's single expected verdict and reported 2 contradictory classes; both were artifacts, a 100% false-positive rate. The leaf's own plan — narrow to the message the parser's furthest_position lands on — fails twice: br_gh1087b is pinned at line 3 while the only message in its golden is at line 6 (positional narrowing finds nothing), and it asks the system under test to interpret its own answer key. The manifests' `basis` column already records the deciding evidence: 9 rows cite an IEEE clause, 11 quote the message verbatim as PARSE-stage refusal ('...'), 479 are must_accept claims about the whole golden. Reading it takes contradictions 2 -> 0. Separately, the census's message regex required a literal `error:`/`sorry:` tag while iverilog emits `./ivltests/br_gh79.v:6: syntax error` untagged, so the most parse-relevant class was absent from the measured vocabulary (168 -> 176 classes, +8, 0 dropped)."
+evidence: >-
+  "CORPUS-KEY-AUDIT.1(a)-(d) (PGEN-CORPUS-KEY-AUDIT-0002). The census attributed every message in an iverilog
+  golden to the row's single expected verdict and reported 2 contradictory classes; both were artifacts, a 100%
+  false-positive rate. The leaf's own plan — narrow to the message the parser's furthest_position lands on —
+  fails twice: br_gh1087b is pinned at line 3 while the only message in its golden is at line 6 (positional
+  narrowing finds nothing), and it asks the system under test to interpret its own answer key. The manifests'
+  `basis` column already records the deciding evidence: 9 rows cite an IEEE clause, 11 quote the message
+  verbatim as PARSE-stage refusal ('...'), 479 are must_accept claims about the whole golden. Reading it takes
+  contradictions 2 -> 0. Separately, the census's message regex required a literal `error:`/`sorry:` tag while
+  iverilog emits `./ivltests/br_gh79.v:6: syntax error` untagged, so the most parse-relevant class was absent
+  from the measured vocabulary (168 -> 176 classes, +8, 0 dropped)."
 reverify: "python3 docs/tasks/artifacts/corpus_key_audit/key_contradiction_census.py   # rows=499 messages=176 contradictory_classes=0 (naive=2) key_integrity_findings=0 -- the naive number is the before. Then the controls: python3 docs/tasks/artifacts/corpus_key_audit/key_contradiction_census.py --self-test   # arms=5 failed=0, arm 2 proves the CLAUSE exclusion is what turns it green. Then the two facts by hand: grep -h 'br_gh1087b\\.v\\|pr1704726a\\.v' stimuli/sv/characterization/adjudication_manifest_v2005.tsv   # both bases cite IEEE 1364-2005; cat stimuli/sv/subs/iverilog/ivtest/gold/br_gh79.gold   # untagged `syntax error`"
 ---
 

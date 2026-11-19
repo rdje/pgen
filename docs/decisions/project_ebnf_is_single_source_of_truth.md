@@ -1,6 +1,14 @@
 ---
 name: project-ebnf-is-single-source-of-truth
-description: "THE EBNF (+ its @predicate/@generate/@semantic annotations) is the SINGLE SOURCE OF TRUTH for what a PGEN parser accepts. Any acceptance constraint in a hand-written out-of-band post-parse validator is INVISIBLE to the stimuli generator, so the generator WILL emit structurally-valid strings the parser rejects — breaking the generator⟷parser duality. Such out-of-band gates are DEFECTS. Trigger: regex `\\u`/`(*verb)` cert-coverage failures root-caused to regex_compile_validation.rs (2026-06-07). ⭐ GENERALIZED (director 2026-07-26 session #208): EVERY user-controllable feature — dialect tolerance or any other — is declared IN the EBNF, never as a runtime flag, engine table, or hard-coded rule-NAME `matches!` arm; a hard-coded rule name governing behaviour is this doctrine's breach in its commonest disguise."
+description: >-
+  "THE EBNF (+ its @predicate/@generate/@semantic annotations) is the SINGLE SOURCE OF TRUTH for what a PGEN
+  parser accepts. Any acceptance constraint in a hand-written out-of-band post-parse validator is INVISIBLE to
+  the stimuli generator, so the generator WILL emit structurally-valid strings the parser rejects — breaking the
+  generator⟷parser duality. Such out-of-band gates are DEFECTS. Trigger: regex `\\u`/`(*verb)` cert-coverage
+  failures root-caused to regex_compile_validation.rs (2026-06-07). ⭐ GENERALIZED (director 2026-07-26 session
+  #208): EVERY user-controllable feature — dialect tolerance or any other — is declared IN the EBNF, never as a
+  runtime flag, engine table, or hard-coded rule-NAME `matches!` arm; a hard-coded rule name governing behaviour
+  is this doctrine's breach in its commonest disguise."
 metadata:
   node_type: memory
   type: project

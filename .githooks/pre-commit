@@ -14,8 +14,8 @@
 #     WHY+WHERE diagnosis + measured verification. See docs/decisions/DOCTRINE_ENFORCEMENT.md.
 set -e
 ROOT="$(git rev-parse --show-toplevel)"
-# KNOWLEDGE-MAP is DERIVED — regenerate the local view BEFORE the driver's check_knowledge_map verifies it.
-# It is not staged: the map is ignored and untracked.
+# KNOWLEDGE-MAP is DERIVED — regenerate the local views (the root and the topic shards) BEFORE the driver's
+# check_knowledge_map verifies them. They are not staged: both are ignored and untracked.
 "$ROOT/knowledge-map/scripts/gen_knowledge_map.sh" >/dev/null
 # The single general doctrine enforcer (registry + driver) — runs ALL check_*.sh and reports.
 "$ROOT/scripts/check_doctrines.sh"

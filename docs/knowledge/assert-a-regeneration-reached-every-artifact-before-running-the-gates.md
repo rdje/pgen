@@ -12,7 +12,16 @@ answers:
 tags: [codegen, regeneration, make, reproducibility, census, gates, ci-parity-gate-rot, sv-corpus-grad]
 date: 2026-09-02
 status: current
-evidence: "SV-CORPUS-GRAD.13e.12(d) / PGEN-SV-CORPUS-GRAD-0336, re-measuring CI-PARITY-GATE-ROT.49. A comment-only edit to one `quote!`-emitted doc comment in `ast_based_generator.rs`, then `make regenerate_generated_parsers` (exit 0). `grep -l 'is NOT the failed-speculation' generated/*.rs | wc -l` read 9 and `grep -l 'FAILED-speculation entry count' generated/*.rs` named 2: `generated/ebnf.rs` (the seed — `regex_parser_bootstrap` guards it with `if [ ! -f generated/ebnf.rs ]`) and `generated/scratch_parser.rs` (`scratch` is in `check_generated_reproducibility.sh`'s FAMILIES but not in the Makefile's GENERATED_PARSER_FAMILIES). `GENERATED-REPRODUCIBILITY` tier 2 then refused to record, printing the fresh derivation's `+` lines the live artifact lacked — the same shape ENGINE-UNIVERSAL-SERVICES.66 measured one month earlier."
+evidence: >-
+  "SV-CORPUS-GRAD.13e.12(d) / PGEN-SV-CORPUS-GRAD-0336, re-measuring CI-PARITY-GATE-ROT.49. A comment-only edit
+  to one `quote!`-emitted doc comment in `ast_based_generator.rs`, then `make regenerate_generated_parsers`
+  (exit 0). `grep -l 'is NOT the failed-speculation' generated/*.rs | wc -l` read 9 and `grep -l
+  'FAILED-speculation entry count' generated/*.rs` named 2: `generated/ebnf.rs` (the seed —
+  `regex_parser_bootstrap` guards it with `if [ ! -f generated/ebnf.rs ]`) and `generated/scratch_parser.rs`
+  (`scratch` is in `check_generated_reproducibility.sh`'s FAMILIES but not in the Makefile's
+  GENERATED_PARSER_FAMILIES). `GENERATED-REPRODUCIBILITY` tier 2 then refused to record, printing the fresh
+  derivation's `+` lines the live artifact lacked — the same shape ENGINE-UNIVERSAL-SERVICES.66 measured one
+  month earlier."
 reverify: "grep -l 'is NOT the failed-speculation' generated/*.rs | wc -l; grep -l 'FAILED-speculation entry count' generated/*.rs | wc -l   # 11 and 0 after a complete regeneration; 9 and 2 after `regenerate_generated_parsers` alone"
 ---
 

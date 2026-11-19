@@ -39,7 +39,16 @@ evidence: |
   ⚠️ HONEST BOUND: that arm (C4) strips the comments from the GRAMMAR, whereas the real fix strips
   them from the PAYLOAD, so 152 is itself a prediction, recorded for GRAMMAR-WELLFORMED.H.20.1 to
   falsify in turn.
-reverify: "make -C rust SHELL=/bin/bash ebnf_frontend_dual_run_gate   # GREEN, 14/14 at their ceilings, exit 0. MEASURED two-arm control for this card's own claim: (A) set `systemverilog) echo 151` in rust/scripts/ebnf_frontend_dual_run_diff_gate.sh, re-run -> exit 2, '1 failing grammar flow(s)'. (B) ALSO set `json) echo 1`, re-run -> exit 2, '2 failing grammar flow(s)'. So the EXIT CODE is identical in both (2) while the printed count does move — the saturation is at the pass/fail level a human and a CI step branch on, NOT in the report body. `git checkout rust/scripts/ebnf_frontend_dual_run_diff_gate.sh` to restore. Attribution method: `git show <old-commit>:grammars/systemverilog.ebnf > tmp/x.ebnf && (cd rust && PGEN_ENVELOPE_DUMP_ALL=1 ./target/debug/ebnf_dual_run_diff --input ../tmp/x.ebnf --output ../tmp/r.json --envelope-differential ../tmp/e.json)` — one run per vintage, binary pinned."
+reverify: >-
+  "make -C rust SHELL=/bin/bash ebnf_frontend_dual_run_gate   # GREEN, 14/14 at their ceilings, exit 0. MEASURED
+  two-arm control for this card's own claim: (A) set `systemverilog) echo 151` in
+  rust/scripts/ebnf_frontend_dual_run_diff_gate.sh, re-run -> exit 2, '1 failing grammar flow(s)'. (B) ALSO set
+  `json) echo 1`, re-run -> exit 2, '2 failing grammar flow(s)'. So the EXIT CODE is identical in both (2) while
+  the printed count does move — the saturation is at the pass/fail level a human and a CI step branch on, NOT in
+  the report body. `git checkout rust/scripts/ebnf_frontend_dual_run_diff_gate.sh` to restore. Attribution
+  method: `git show <old-commit>:grammars/systemverilog.ebnf > tmp/x.ebnf && (cd rust &&
+  PGEN_ENVELOPE_DUMP_ALL=1 ./target/debug/ebnf_dual_run_diff --input ../tmp/x.ebnf --output ../tmp/r.json
+  --envelope-differential ../tmp/e.json)` — one run per vintage, binary pinned."
 ---
 
 A ratchet exists to tell you about the regression you did **not** predict. The moment one of its rows

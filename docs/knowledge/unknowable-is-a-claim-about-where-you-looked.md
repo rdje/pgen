@@ -13,7 +13,15 @@ answers:
 tags: [evidence, instruments, classification, corpus, defaults, audit, tooling]
 date: 2026-08-23
 status: current
-evidence: "SV-CORPUS-GRAD.13e (PGEN-SV-CORPUS-GRAD-0281). 147 vendored corpus rows were classified `no_sv_key` — contributing nothing to a signoff claim — with the basis `vvp_tests descriptor(s) without an explicit generation flag - dialect unresolved (the upstream default generation is not encoded in the descriptor)`. True of the descriptor; the default generation is a property of the compiler, and that compiler is vendored in the same corpus: stimuli/sv/subs/iverilog/compiler.h declares GN_DEFAULT = 4 in an enum whose GN_VER2005 = 4, and main.cc:108 initialises generation_flag = GN_DEFAULT. The positive control that made it publishable rather than plausible: the primary key regress-sv.list encodes a generation EXPLICITLY in 907 of its 922 entries, so explicit labelling is the norm precisely because the default is something else."
+evidence: >-
+  "SV-CORPUS-GRAD.13e (PGEN-SV-CORPUS-GRAD-0281). 147 vendored corpus rows were classified `no_sv_key` —
+  contributing nothing to a signoff claim — with the basis `vvp_tests descriptor(s) without an explicit
+  generation flag - dialect unresolved (the upstream default generation is not encoded in the descriptor)`. True
+  of the descriptor; the default generation is a property of the compiler, and that compiler is vendored in the
+  same corpus: stimuli/sv/subs/iverilog/compiler.h declares GN_DEFAULT = 4 in an enum whose GN_VER2005 = 4, and
+  main.cc:108 initialises generation_flag = GN_DEFAULT. The positive control that made it publishable rather
+  than plausible: the primary key regress-sv.list encodes a generation EXPLICITLY in 907 of its 922 entries, so
+  explicit labelling is the norm precisely because the default is something else."
 reverify: "grep -A12 'enum generation_t' stimuli/sv/subs/iverilog/compiler.h | grep -E 'GN_VER2005|GN_DEFAULT'; grep -c 'g2005-sv\\|g2009\\|g2012\\|g2017\\|g2023' stimuli/sv/subs/iverilog/ivtest/regress-sv.list   # GN_DEFAULT aliases GN_VER2005; 907 of 922 primary-key entries label the dialect explicitly"
 ---
 

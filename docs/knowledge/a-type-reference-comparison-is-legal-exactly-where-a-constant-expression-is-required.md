@@ -16,7 +16,19 @@ answers:
 tags: [systemverilog, lrm, annex-a, answer-key, adjudication, constant-expression, type-operator, sv-corpus-grad, census]
 date: 2026-09-07
 status: current
-evidence: "SV-CORPUS-GRAD.3.32 (PGEN-SV-CORPUS-GRAD-0375, answer-key + pin tier, parser 1.0.219 unchanged). Release probe 011dbe9f8f1a2dd5… on both SV profiles: procedural `if (type(a) == type(b))` furthest_position=58, `initial case (type(a)) type(int): …` 42, `initial assert (type(a) == type(b))` 52 — each the byte after the first `type(…)`; `generate if` / `generate case` / `localparam bit EQ = (type(a) == type(b));` / `x = type(a)'(y);` / `if (type(a)'(y) == 3)` all PASS. Corpus grep on the construct's own token: 5 files, 3 of them bar rows (verilator t_type_compare.v:32 at 830, t_type_expression_compare.v:14 at 338, sv-tests 6.23--type_op_compare.sv:18 at 412), re-keyed must_reject; bar 95 -> 92, zero verdicts moved. IEEE 1800-2017 docs/systemverilog/2017/md/section-41-data-read-api.md:3109 (constant_primary), :3122-3140 (primary, no arm), :3560-3562 (fn 40), :841 (casting_type), :3186 (cast); 1800-2023 docs/systemverilog/2023/md/section-Annex_A-normative-formal-syntax.md:3066 / :3079-3094 / :3525-3527; 6.23 docs/systemverilog/2017/md/section-65536-216-bits.md:1610-1631; 11.2.1 docs/systemverilog/2017/md/section-11-operators-and-expressions.md:87-90."
+evidence: >-
+  "SV-CORPUS-GRAD.3.32 (PGEN-SV-CORPUS-GRAD-0375, answer-key + pin tier, parser 1.0.219 unchanged). Release
+  probe 011dbe9f8f1a2dd5… on both SV profiles: procedural `if (type(a) == type(b))` furthest_position=58,
+  `initial case (type(a)) type(int): …` 42, `initial assert (type(a) == type(b))` 52 — each the byte after the
+  first `type(…)`; `generate if` / `generate case` / `localparam bit EQ = (type(a) == type(b));` / `x =
+  type(a)'(y);` / `if (type(a)'(y) == 3)` all PASS. Corpus grep on the construct's own token: 5 files, 3 of them
+  bar rows (verilator t_type_compare.v:32 at 830, t_type_expression_compare.v:14 at 338, sv-tests
+  6.23--type_op_compare.sv:18 at 412), re-keyed must_reject; bar 95 -> 92, zero verdicts moved. IEEE 1800-2017
+  docs/systemverilog/2017/md/section-41-data-read-api.md:3109 (constant_primary), :3122-3140 (primary, no arm),
+  :3560-3562 (fn 40), :841 (casting_type), :3186 (cast); 1800-2023
+  docs/systemverilog/2023/md/section-Annex_A-normative-formal-syntax.md:3066 / :3079-3094 / :3525-3527; 6.23
+  docs/systemverilog/2017/md/section-65536-216-bits.md:1610-1631; 11.2.1
+  docs/systemverilog/2017/md/section-11-operators-and-expressions.md:87-90."
 reverify: "./rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/invalid_procedural_type_reference_comparison.sv --profile sv_2017 >/dev/null 2>&1; test $? -ne 0 && ./rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/control_constant_context_type_reference_comparison.sv --profile sv_2017 2>&1 | grep -q 'parse_full passed' && grep -c 'type_reference' docs/systemverilog/2017/md/section-41-data-read-api.md | grep -qx 4"
 ---
 

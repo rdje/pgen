@@ -14,7 +14,7 @@
 # derived durations block equals the tracked table.
 #
 # CONTRACT (DOCTRINE_ENFORCEMENT.md §4): exit 0 = the doctrine holds; 1 = a breach (the instrument's own output on stderr).
-# Deterministic: each self-test works on a throwaway tree under rust/target and removes it. About 31 s (measured with twenty-three, 2026-11-19: the keyword-enumeration census's self-test is 8 s of it; 17 s with twenty-two, 13 s with nineteen, 7 s with fifteen).
+# Deterministic: each self-test works on a throwaway tree under rust/target and removes it. About 30 s (29 s measured with twenty-four, 2026-11-19: the keyword-enumeration census's self-test is 8 s of it and the Knowledge Map's 1 s; 17 s with twenty-two, 13 s with nineteen, 7 s with fifteen).
 #
 # USAGE:
 #   bash scripts/check_sv_ceremony_instruments.sh              # the doctrine
@@ -109,7 +109,7 @@ run parse_cost_baseline_record PARSE-COST-BASELINE-RECORD-SELF-TEST 27 python3 s
 # at every push by scripts/inspect_unpublished_history.py (.githooks/pre-push). That tool decides whether a push goes out;
 # the commit hook whose classifier it uses decides what a commit may add. Neither self-test had a gate: the hook's 85
 # cases had been run by hand since 2026-11-18.
-run generated_artifacts GENERATED-ARTIFACTS-SELF-TEST 134 python3 -B scripts/check_generated_artifacts.py --self-test
+run generated_artifacts GENERATED-ARTIFACTS-SELF-TEST 135 python3 -B scripts/check_generated_artifacts.py --self-test
 # Since PGEN-REPO-HYGIENE-0041: what a person keeps among the evidence bundles' data files is declared in one file
 # (docs/tasks/artifacts/HAND_KEPT.tsv), which the commit hook above and the inventory of tracked files both read. The
 # inventory's self-test had no gate either: nothing ran it between the day it was written (2026-11-19) and this line.
@@ -138,6 +138,11 @@ run inspect_unpublished_history INSPECT-UNPUBLISHED-HISTORY-SELF-TEST 29 python3
 # rule gained the same two, and twelve rows moved where the arm allowed six. The floor is 16: the seventeenth arm
 # compares the canonical census with a fresh derivation, and a checkout without that local output does not run it.
 run lrm_keyword_enumeration LRM-KEYWORD-ENUMERATION-SELF-TEST 16 python3 stimuli/sv/lrm_keyword_enumeration_census.py --self-test
+# Since REPO-HYGIENE.3 item 7 (PGEN-REPO-HYGIENE-0068): the Knowledge Map's check holds the core's provenance (the
+# canonical file plus one recorded patch), the local views and the closed register of topics. Its arms are driven on a
+# scratch repository: a view written where there is none, a stale view, an unregistered topic, a card with no topic,
+# an unused register row, a core with an unrecorded change (two ways), a card over its line bound.
+run knowledge_map KNOWLEDGE-MAP-SELF-TEST 11 bash knowledge-map/scripts/check_knowledge_map.sh --self-test
 # ...and the hook that runs the inspection is there, executable, and still calls it. A hook that is gone refuses nothing.
 if [ ! -x .githooks/pre-push ] || ! grep -q 'python3 scripts/inspect_unpublished_history.py --base' .githooks/pre-push; then
   echo "sv-ceremony-instruments: BREACH — .githooks/pre-push is missing, not executable, or no longer runs scripts/inspect_unpublished_history.py" >&2
@@ -148,4 +153,4 @@ if ! out=$(python3 scripts/svpp_ceremony_durations.py --check-book 2>&1); then
   breach=1
 fi
 [ "$breach" = 0 ] || exit 1
-echo "sv-ceremony-instruments: OK (twenty-three self-tests at or over their floors; the pre-push inspection is wired; the book's durations block equals the table)"
+echo "sv-ceremony-instruments: OK (twenty-four self-tests at or over their floors; the pre-push inspection is wired; the book's durations block equals the table)"

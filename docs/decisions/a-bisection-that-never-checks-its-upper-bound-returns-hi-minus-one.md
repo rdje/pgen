@@ -1,6 +1,15 @@
 ---
 name: a-bisection-that-never-checks-its-upper-bound-returns-hi-minus-one
-description: "DISCIPLINE (2026-08-28, ENGINE-UNIVERSAL-SERVICES.44(d) third ruling / PGEN-ENGINE-UNIVERSAL-SERVICES-0108) — a search for a boundary reports whatever its own window and rungs allow, and it will do so confidently. MEASURED, twice in one session on the same quantity: a hand-written LADDER put VHDL's parse-accept cliff at depth 400 and SystemVerilog's at 318/320, because those were the deepest rungs each ladder happened to contain; the true cliffs are 681 and 322. Then the BISECTION written to correct that reported VHDL at 499 — because its window was (200, 500) and depth 500 ACCEPTS, so a bisection whose upper bound was never verified to reject converges to hi-1 and prints it as the answer. Caught only because a second bisection with a wider window disagreed. ⇒ a boundary search must ASSERT its bracket (lo accepts, hi rejects) before it searches, and a ladder result must be labelled a lower bound, never the boundary."
+description: >-
+  "DISCIPLINE (2026-08-28, ENGINE-UNIVERSAL-SERVICES.44(d) third ruling / PGEN-ENGINE-UNIVERSAL-SERVICES-0108) —
+  a search for a boundary reports whatever its own window and rungs allow, and it will do so confidently.
+  MEASURED, twice in one session on the same quantity: a hand-written LADDER put VHDL's parse-accept cliff at
+  depth 400 and SystemVerilog's at 318/320, because those were the deepest rungs each ladder happened to
+  contain; the true cliffs are 681 and 322. Then the BISECTION written to correct that reported VHDL at 499 —
+  because its window was (200, 500) and depth 500 ACCEPTS, so a bisection whose upper bound was never verified
+  to reject converges to hi-1 and prints it as the answer. Caught only because a second bisection with a wider
+  window disagreed. ⇒ a boundary search must ASSERT its bracket (lo accepts, hi rejects) before it searches, and
+  a ladder result must be labelled a lower bound, never the boundary."
 id: a-bisection-that-never-checks-its-upper-bound-returns-hi-minus-one
 topic: instruments
 title: "A bisection that never checks its upper bound returns hi−1 — assert the bracket before searching"

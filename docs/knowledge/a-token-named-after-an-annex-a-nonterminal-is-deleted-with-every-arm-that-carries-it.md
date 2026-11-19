@@ -14,7 +14,19 @@ answers:
 tags: [sv-corpus, grammar-extraction, lrm-fidelity, over-acceptance, keywords, schema-versioning]
 date: 2026-09-23
 status: current
-evidence: "SV-CORPUS-GRAD.13c.2m (PGEN-SV-CORPUS-GRAD-0413, release 1.0.244, schema 33 -> 34): the markdown the extractor read prints `class_qualifier := [ local ::43 ] …` with ONE colon (docs/systemverilog/2023/md/section-Annex_A-normative-formal-syntax.md:3097; one such head per edition against 717 / 734 correct `::=` heads), so the head was appended to `primary`'s `null` alternative, the footnote superscript became a token and `class_qualifier` a literal keyword carried by three scope-prefix copies; nine pinned arms accepted the LRM's own production text through 1.0.243 (`accepts_invalid_*` pins, flipped to `invalid`). The census over the 318 `kw_<name>_<hash>` tokens against the three keyword annexes read line-wise from their *Reserved keywords* heading (1800-2017 = 1800-2023 = 248 names, 1364-2005 126): 248 keywords + 68 LRM literals + two residual names, `class_qualifier` (deleted) and `randomize` (A.8.4 randomize_call's own literal, not reserved; `int randomize;` parses — pinned `control_randomize_as_identifier.sv`). docs/tasks/SV-CORPUS-GRAD.md `.13c.2m`, grammars/systemverilog.ebnf `primary_hier_scope_prefix` / `ps_type_identifier_scope_sv_2017`."
+evidence: >-
+  "SV-CORPUS-GRAD.13c.2m (PGEN-SV-CORPUS-GRAD-0413, release 1.0.244, schema 33 -> 34): the markdown the
+  extractor read prints `class_qualifier := [ local ::43 ] …` with ONE colon
+  (docs/systemverilog/2023/md/section-Annex_A-normative-formal-syntax.md:3097; one such head per edition against
+  717 / 734 correct `::=` heads), so the head was appended to `primary`'s `null` alternative, the footnote
+  superscript became a token and `class_qualifier` a literal keyword carried by three scope-prefix copies; nine
+  pinned arms accepted the LRM's own production text through 1.0.243 (`accepts_invalid_*` pins, flipped to
+  `invalid`). The census over the 318 `kw_<name>_<hash>` tokens against the three keyword annexes read line-wise
+  from their *Reserved keywords* heading (1800-2017 = 1800-2023 = 248 names, 1364-2005 126): 248 keywords + 68
+  LRM literals + two residual names, `class_qualifier` (deleted) and `randomize` (A.8.4 randomize_call's own
+  literal, not reserved; `int randomize;` parses — pinned `control_randomize_as_identifier.sv`).
+  docs/tasks/SV-CORPUS-GRAD.md `.13c.2m`, grammars/systemverilog.ebnf `primary_hier_scope_prefix` /
+  `ps_type_identifier_scope_sv_2017`."
 reverify: "grep -c 'kw_class_qualifier\\|kw_n_43\\|kw_n_48' grammars/systemverilog.ebnf | sed 's/^/non-comment refs must be 0 among: /'; grep -nE '^kw_(class_qualifier|n_43|n_48)_' grammars/systemverilog.ebnf   # prints nothing: the three tokens are gone; then python3 stimuli/sv/run_adjudication_repros.py --verbose 2>&1 | grep -E 'accepts_invalid_class_qualifier_as_prefix|control_randomize_as_identifier'"
 ---
 

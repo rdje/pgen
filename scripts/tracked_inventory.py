@@ -117,6 +117,7 @@ PRODUCERS = (
     ("docs/tasks/artifacts/*/readings_*.txt", "the bundle's runner on a probe"),
     ("docs/*-html/*", "mdbook build"),
     ("KNOWLEDGE_MAP.md", "knowledge-map/scripts/gen_knowledge_map.sh"),
+    ("knowledge-map/generated/*", "knowledge-map/scripts/gen_knowledge_map.sh"),
     ("generated/*", "make -C rust regenerate_generated_parsers"),
     ("rust/test_data/grammar_quality/generated_reproducibility_v0.json", "scripts/check_generated_reproducibility.sh --rebaseline"),
 )

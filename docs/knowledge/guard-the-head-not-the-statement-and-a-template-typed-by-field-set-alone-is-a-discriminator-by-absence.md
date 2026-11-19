@@ -14,7 +14,19 @@ answers:
 tags: [systemverilog, grammar, lookahead, branch-policy, ast-shape, annotation-campaign, census, sv-corpus-grad]
 date: 2026-09-07
 status: current
-evidence: "SV-CORPUS-GRAD.3.46 (PGEN-SV-CORPUS-GRAD-0376, release 1.0.220, ledger SV-0093, schema 31 -> 32). Interpreter A/B HEAD vs candidate (rust/target/s346/ab_346.tsv): nt_with_alias.sv accepted=true@142 -> false@114 on sv_2017 and sv_2023, the scoped twin 178 -> 157, every nettype control ast=SAME; bdt1.sv / bdt1_v2005.v / control_block_data_type_vector.sv ast=DIFF with verdicts unchanged, the integer-atom control ast=SAME. HEAD census on the 1.0.219 probe: block_data_type:1:typed 712 rows in 259 files on sv_2017 and sv_2023, 130 in 73 on verilog_2005, file sets identical to the .3.45 census; `AST-IDENTITY-SWEEP: profile=sv_2017 files=16336 both_accepted=9756 identical=9497 ast_moved=259 verdict_moved=0 both_nonaccepting=6580`; `AST-IDENTITY-SWEEP: profile=sv_2023 files=16336 both_accepted=9780 identical=9521 ast_moved=259 verdict_moved=0 both_nonaccepting=6556`; `AST-IDENTITY-SWEEP: profile=verilog_2005 files=2606 both_accepted=2310 identical=2237 ast_moved=73 verdict_moved=0 both_nonaccepting=296`. IEEE 1800-2017 A.2.1.3 docs/systemverilog/2017/md/section-41-data-read-api.md:828-833; 6.6.7 docs/systemverilog/2017/md/section-6-data-types.md:617-619 and :692."
+evidence: >-
+  "SV-CORPUS-GRAD.3.46 (PGEN-SV-CORPUS-GRAD-0376, release 1.0.220, ledger SV-0093, schema 31 -> 32). Interpreter
+  A/B HEAD vs candidate (rust/target/s346/ab_346.tsv): nt_with_alias.sv accepted=true@142 -> false@114 on
+  sv_2017 and sv_2023, the scoped twin 178 -> 157, every nettype control ast=SAME; bdt1.sv / bdt1_v2005.v /
+  control_block_data_type_vector.sv ast=DIFF with verdicts unchanged, the integer-atom control ast=SAME. HEAD
+  census on the 1.0.219 probe: block_data_type:1:typed 712 rows in 259 files on sv_2017 and sv_2023, 130 in 73
+  on verilog_2005, file sets identical to the .3.45 census; `AST-IDENTITY-SWEEP: profile=sv_2017 files=16336
+  both_accepted=9756 identical=9497 ast_moved=259 verdict_moved=0 both_nonaccepting=6580`; `AST-IDENTITY-SWEEP:
+  profile=sv_2023 files=16336 both_accepted=9780 identical=9521 ast_moved=259 verdict_moved=0
+  both_nonaccepting=6556`; `AST-IDENTITY-SWEEP: profile=verilog_2005 files=2606 both_accepted=2310
+  identical=2237 ast_moved=73 verdict_moved=0 both_nonaccepting=296`. IEEE 1800-2017 A.2.1.3
+  docs/systemverilog/2017/md/section-41-data-read-api.md:828-833; 6.6.7
+  docs/systemverilog/2017/md/section-6-data-types.md:617-619 and :692."
 reverify: "./rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/invalid_nettype_alias_with_resolution_function.sv --profile sv_2017 >/dev/null 2>&1; test $? -ne 0 && ./rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/control_nettype_data_type_scoped_with.sv --profile sv_2017 2>&1 | grep -q 'parse_full passed' && ./rust/target/release/parseability_probe --parse-dump-ast systemverilog stimuli/sv/adjudication_repros/control_block_data_type_vector.sv rust/target/km_bdt.json --profile sv_2017 >/dev/null 2>&1 && grep -q '\"integer_vector\"' rust/target/km_bdt.json"
 ---
 

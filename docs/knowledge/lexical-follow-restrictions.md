@@ -16,7 +16,20 @@ answers:
 date: 2026-06-08
 status: current
 tags: [lexical-annotations, follow-restriction, ebnf, stimuli-generator, word-boundary, parser-agnostic, generation, grammar-wellformed, cert-coverage]
-evidence: "Notation parsed by rust/src/ebnf_frontend.rs::parse_lexical_annotation_line (polarity: `[>` REQUIRE / `[>!` FORBID; LIST = one-or-more /regex/ + \"string\" items, ws/comma-separated, union). Collected column-0 by scan_top_level_rules (ebnf_frontend.rs, `trimmed.starts_with(\"[>\")`), bound to the FOLLOWING rule, stored in Annotations.lexical_follow_restrictions: HashMap<String, FollowRestriction{forbid:bool, items:Vec<FollowItem::{Regex,Literal}>}> (ast_pipeline/mod.rs:~1137). Generator: stimuli_generator.rs::apply_lexical_follow_restriction (:7184) — FORBID self-terminates the rule's output with forbid_follow_separator (space→newline whose lead char is not itself forbidden); REQUIRE is a documented generation no-op (parse-direction only). Tests: parses_lexical_follow_restriction_directives, before_rule_lexical_annotation_binds_following_rule, transform_from_raw_ast_carries_lexical_follow_restriction, lexical_forbid_follow_restriction_prevents_distinct_longer_token_fusion, obligation_c_forbid_follow_restriction_golden_and_relex. Introduced LEXICAL-ANNOTATIONS.3c (PGEN-LEXICAL-ANNOTATIONS-0013, 2026-06-06) while cert-covering SV — parser-AGNOSTIC."
+evidence: >-
+  "Notation parsed by rust/src/ebnf_frontend.rs::parse_lexical_annotation_line (polarity: `[>` REQUIRE / `[>!`
+  FORBID; LIST = one-or-more /regex/ + \"string\" items, ws/comma-separated, union). Collected column-0 by
+  scan_top_level_rules (ebnf_frontend.rs, `trimmed.starts_with(\"[>\")`), bound to the FOLLOWING rule, stored in
+  Annotations.lexical_follow_restrictions: HashMap<String, FollowRestriction{forbid:bool,
+  items:Vec<FollowItem::{Regex,Literal}>}> (ast_pipeline/mod.rs:~1137). Generator:
+  stimuli_generator.rs::apply_lexical_follow_restriction (:7184) — FORBID self-terminates the rule's output with
+  forbid_follow_separator (space→newline whose lead char is not itself forbidden); REQUIRE is a documented
+  generation no-op (parse-direction only). Tests: parses_lexical_follow_restriction_directives,
+  before_rule_lexical_annotation_binds_following_rule,
+  transform_from_raw_ast_carries_lexical_follow_restriction,
+  lexical_forbid_follow_restriction_prevents_distinct_longer_token_fusion,
+  obligation_c_forbid_follow_restriction_golden_and_relex. Introduced LEXICAL-ANNOTATIONS.3c
+  (PGEN-LEXICAL-ANNOTATIONS-0013, 2026-06-06) while cert-covering SV — parser-AGNOSTIC."
 reverify: "grep -n 'parse_lexical_annotation_line\\|lexical_follow_restrictions' rust/src/ebnf_frontend.rs rust/src/ast_pipeline/mod.rs; grep -n 'fn apply_lexical_follow_restriction' rust/src/ast_pipeline/stimuli_generator.rs"
 ---
 

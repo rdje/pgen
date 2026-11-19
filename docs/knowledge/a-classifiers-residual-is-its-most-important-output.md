@@ -15,7 +15,16 @@ answers:
 tags: [classification, census, instruments, controls, false-positives, residual, corpus, corpus-key-audit]
 date: 2026-08-24
 status: current
-evidence: "CORPUS-KEY-AUDIT.2 (PGEN-CORPUS-KEY-AUDIT-0004), classifying the provenance of all 10 090 keyed rows in the SV adjudication manifests. Cut 1 ('any basis naming IEEE 1800-2017 is clause-cited') classified all 623 Surelog rows — basis 'parses under Surelog's IEEE 1800-2017 grammar' — as spec citations; they are the purest tool testimony in the corpus. Cut 2 ('a clause cite needs an A.n.n production') then missed 72 rows citing a numbered clause directly. Both settled by enumerating the token after every edition mention: 623 'grammar' / 72 a dotted number / 63 'clauses|Annex|production', exhaustive over all 758. Separately, the first complete run left 4 961 rows (49 %) unclassified while printing a clean-looking table and a headline; enumerating those shapes took the residual to 4, all printed verbatim. Final: clause_cited=627 tool_testimony=2287 suite_convention=7172 unclassified=4."
+evidence: >-
+  "CORPUS-KEY-AUDIT.2 (PGEN-CORPUS-KEY-AUDIT-0004), classifying the provenance of all 10 090 keyed rows in the
+  SV adjudication manifests. Cut 1 ('any basis naming IEEE 1800-2017 is clause-cited') classified all 623
+  Surelog rows — basis 'parses under Surelog's IEEE 1800-2017 grammar' — as spec citations; they are the purest
+  tool testimony in the corpus. Cut 2 ('a clause cite needs an A.n.n production') then missed 72 rows citing a
+  numbered clause directly. Both settled by enumerating the token after every edition mention: 623 'grammar' /
+  72 a dotted number / 63 'clauses|Annex|production', exhaustive over all 758. Separately, the first complete
+  run left 4 961 rows (49 %) unclassified while printing a clean-looking table and a headline; enumerating those
+  shapes took the residual to 4, all printed verbatim. Final: clause_cited=627 tool_testimony=2287
+  suite_convention=7172 unclassified=4."
 reverify: "python3 docs/tasks/artifacts/corpus_key_audit/key_provenance_census.py   # rows=10090 ... unclassified=4; the artifact prints all four verbatim. python3 docs/tasks/artifacts/corpus_key_audit/key_provenance_census.py --self-test   # arms=16 failed=0, including both historical mistakes pinned in OPPOSITE directions and the negative arm proving a task-leaf id (.8b.3) is not read as a clause number. bash scripts/check_corpus_key_integrity.sh   # tier A4 caps the residual"
 ---
 

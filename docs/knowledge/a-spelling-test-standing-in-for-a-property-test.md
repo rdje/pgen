@@ -13,7 +13,16 @@ answers:
 tags: [instruments, census, classifiers, evidence, blind-spots, data-locality, doctrines]
 date: 2026-09-15
 status: current
-evidence: DATA-LOCALITY.1 (2026-09-15, PGEN-DATA-LOCALITY-0001). Three successive classifiers for one question — does this call create scratch off the repository volume — were each wrong in a different way. Cut 1 matched the CALL (`\bmktemp\b(?![^\n]*-p)`) and counted every repo-rooted TEMPLATE as a breach: 52 reported, 4 real. Cut 2 required a terminator after the flags and matched the template's opening QUOTE, so `mktemp "$ROOT/…"` still read as bare. Cut 3 decided by the NAME of the variable a template used and reported three CORRECT derived-path sites. The fourth resolves a variable against its own assignments in the same file and asks where the path lands. Fourth recorded occurrence of the class in this repository: the look-around check (does the pattern COMPILE), the separator check (can it carry non-whitespace text), the comment-introducer guard (is this terminal AN introducer vs does it BEGIN with one), and this one.
+evidence: >-
+  DATA-LOCALITY.1 (2026-09-15, PGEN-DATA-LOCALITY-0001). Three successive classifiers for one question — does
+  this call create scratch off the repository volume — were each wrong in a different way. Cut 1 matched the
+  CALL (`\bmktemp\b(?![^\n]*-p)`) and counted every repo-rooted TEMPLATE as a breach: 52 reported, 4 real. Cut 2
+  required a terminator after the flags and matched the template's opening QUOTE, so `mktemp "$ROOT/…"` still
+  read as bare. Cut 3 decided by the NAME of the variable a template used and reported three CORRECT
+  derived-path sites. The fourth resolves a variable against its own assignments in the same file and asks where
+  the path lands. Fourth recorded occurrence of the class in this repository: the look-around check (does the
+  pattern COMPILE), the separator check (can it carry non-whitespace text), the comment-introducer guard (is
+  this terminal AN introducer vs does it BEGIN with one), and this one.
 reverify: "python3 scripts/data_locality_census.py --self-test   # PASS — 10 classifier arms incl. the three wrong cuts, + a REACH arm that fails if the frozen population reads zero"
 ---
 

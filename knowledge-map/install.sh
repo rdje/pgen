@@ -9,14 +9,17 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || pwd)"
+ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"   # from this file's own place, as the wrappers do (scripts/knowledge_map_env.sh)
 cd "$ROOT"
 
 [ -f "$ROOT/.knowledge_map.conf" ] && . "$ROOT/.knowledge_map.conf"
 [ -f "$SCRIPT_DIR/scripts/knowledge_map.conf" ] && . "$SCRIPT_DIR/scripts/knowledge_map.conf"
 : "${KM_SCAN_DIRS:=docs/knowledge docs/decisions}"
 
-chmod +x "$SCRIPT_DIR/scripts/gen_knowledge_map.sh" "$SCRIPT_DIR/scripts/check_knowledge_map.sh" 2>/dev/null || true
+chmod +x "$SCRIPT_DIR/scripts/gen_knowledge_map.sh" \
+  "$SCRIPT_DIR/scripts/check_knowledge_map.sh" \
+  "$SCRIPT_DIR/scripts/query_knowledge_map.sh" \
+  "$SCRIPT_DIR/scripts/knowledge_map.pl" 2>/dev/null || true
 
 # 1) ensure at least the first scan dir exists, with a pointer to the template
 first_dir="${KM_SCAN_DIRS%% *}"

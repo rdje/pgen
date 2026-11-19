@@ -19,7 +19,23 @@ answers:
 tags: [systemverilog, grammar, engine, layout, branch-policy, interpreter, codegen, directives]
 date: 2026-09-06
 status: current
-evidence: "SV-CORPUS-GRAD.3.39 (release 1.0.217, ledger SV-0090, schema 28 -> 29). (1) pragma_directive := kw_dir_pragma pragma_name pragma_line_end -> {...expressions: []} | kw_dir_pragma pragma_name pragma_expression_list -> {...} on 'module m; `pragma once / foo u1(); endmodule' REJECTED at u1 through the interpreter (accepted=false furthest_position=34, rust/target/s339/micro/g.sv) although alternative 1 matched: the grammar's default policy is longest_match (TOOLBOX 5.1 names it; the annotation vocabulary is @branch_policy: ordered | priority_first | longest_match) and alternative 2 consumed one token more (foo as a pragma_keyword). @branch_policy: ordered -> accepted=true furthest_position=46; the tracked pin control_directive_pragma_line_bound.sv holds it with arm compiler_directive>pragma,module_instantiation. (2) consume_layout_for_regex(can_match_empty, pattern) in the generated parser and the interpreter both skip only HORIZONTAL white space when the anchored regex matches the empty string (codegen regex_pattern_layout_facts, interpreter regex_can_match_empty: the same \\A(?:pattern) probe on ''), so line_end := /[ \\t]*(?:\\r?\\n|$)/ sees the newline every other terminal skips; a three-rule scratch grammar through the interpreter read 'a once\\nb' accepted with e=\"\\n\" and 'a once b' rejected at 6 before the SV rules were trusted. The same pattern spelled non-empty-matching (/[ \\t]*\\r?\\n/) is skipped past its own newline and can never match. (3) Every other directive lets its arguments cross a newline — IEEE 1800-2017 5.3 makes a newline white space and only 22.12 states a line rule — so control_directive_args_across_newline.sv flips fail -> pass on 1.0.217."
+evidence: >-
+  "SV-CORPUS-GRAD.3.39 (release 1.0.217, ledger SV-0090, schema 28 -> 29). (1) pragma_directive := kw_dir_pragma
+  pragma_name pragma_line_end -> {...expressions: []} | kw_dir_pragma pragma_name pragma_expression_list ->
+  {...} on 'module m; `pragma once / foo u1(); endmodule' REJECTED at u1 through the interpreter (accepted=false
+  furthest_position=34, rust/target/s339/micro/g.sv) although alternative 1 matched: the grammar's default
+  policy is longest_match (TOOLBOX 5.1 names it; the annotation vocabulary is @branch_policy: ordered |
+  priority_first | longest_match) and alternative 2 consumed one token more (foo as a pragma_keyword).
+  @branch_policy: ordered -> accepted=true furthest_position=46; the tracked pin
+  control_directive_pragma_line_bound.sv holds it with arm compiler_directive>pragma,module_instantiation. (2)
+  consume_layout_for_regex(can_match_empty, pattern) in the generated parser and the interpreter both skip only
+  HORIZONTAL white space when the anchored regex matches the empty string (codegen regex_pattern_layout_facts,
+  interpreter regex_can_match_empty: the same \\A(?:pattern) probe on ''), so line_end := /[ \\t]*(?:\\r?\\n|$)/
+  sees the newline every other terminal skips; a three-rule scratch grammar through the interpreter read 'a
+  once\\nb' accepted with e=\"\\n\" and 'a once b' rejected at 6 before the SV rules were trusted. The same
+  pattern spelled non-empty-matching (/[ \\t]*\\r?\\n/) is skipped past its own newline and can never match. (3)
+  Every other directive lets its arguments cross a newline — IEEE 1800-2017 5.3 makes a newline white space and
+  only 22.12 states a line rule — so control_directive_args_across_newline.sv flips fail -> pass on 1.0.217."
 reverify: "./rust/target/debug/ast_pipeline grammars/systemverilog.ebnf --interpret-parse stimuli/sv/adjudication_repros/control_directive_pragma_line_bound.sv --grammar-profile sv_2017 2>&1 | grep -o 'accepted=[a-z]*'   # true; ./rust/target/debug/ast_pipeline grammars/systemverilog.ebnf --interpret-parse stimuli/sv/adjudication_repros/invalid_directive_line_comment_on_line.sv --grammar-profile sv_2017 2>&1 | grep -o 'accepted=[a-z]* furthest_position=[0-9]*'   # false@13 — line_end refused the comment; grep -n -B1 '^pragma_directive :=' grammars/systemverilog.ebnf | grep -c 'branch_policy: ordered'   # 1"
 ---
 

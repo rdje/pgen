@@ -16,7 +16,17 @@ answers:
 tags: [systemverilog, grammar, semantic-store, store-gate, checker, forward-reference, bisection, parse-cost, sv-corpus-grad, census]
 date: 2026-09-08
 status: current
-evidence: "SV-CORPUS-GRAD.3.49 (PGEN-SV-CORPUS-GRAD-0380, release 1.0.223, ledger SV-0096). On the 1.0.221 / 1.0.222 probes Surelog tests/CheckerInst/dut.sv rejects at furthest_position=303 (the second actual's `@`); sixteen bisection variants in rust/target/s349/ all reject with the stop sliding, and the three that move the checker declaration flip the verdict with its position (13_checker_before_module.sv passes, 15_checker_inside_module_last.sv rejects); 20_declared_plain.sv dumps {\"kind\":\"module_instantiation\"} for a declared checker with plain actuals. Interpreter A/B HEAD vs candidate, 29 files × 3 profiles: 34 verdict arms false → true on the SV profiles, 0 AST moves on any unchanged-verdict arm. CHECKER-CENSUS: lane_files=16336 with_endchecker=37 forward_instantiated=5; INSTANTIATION-HEAD-CENSUS: sv_2017 residual_rows=79 with_instantiation_head=8; FORWARD-REFERENCE-CENSUS: residual_rows=79 forward_declared_after_call_use=0."
+evidence: >-
+  "SV-CORPUS-GRAD.3.49 (PGEN-SV-CORPUS-GRAD-0380, release 1.0.223, ledger SV-0096). On the 1.0.221 / 1.0.222
+  probes Surelog tests/CheckerInst/dut.sv rejects at furthest_position=303 (the second actual's `@`); sixteen
+  bisection variants in rust/target/s349/ all reject with the stop sliding, and the three that move the checker
+  declaration flip the verdict with its position (13_checker_before_module.sv passes,
+  15_checker_inside_module_last.sv rejects); 20_declared_plain.sv dumps {\"kind\":\"module_instantiation\"} for
+  a declared checker with plain actuals. Interpreter A/B HEAD vs candidate, 29 files × 3 profiles: 34 verdict
+  arms false → true on the SV profiles, 0 AST moves on any unchanged-verdict arm. CHECKER-CENSUS:
+  lane_files=16336 with_endchecker=37 forward_instantiated=5; INSTANTIATION-HEAD-CENSUS: sv_2017
+  residual_rows=79 with_instantiation_head=8; FORWARD-REFERENCE-CENSUS: residual_rows=79
+  forward_declared_after_call_use=0."
 reverify: "./rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/control_checker_forward_instantiation.sv --profile sv_2017 2>&1 | grep -q 'parse_full passed' && ./rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/control_checker_instantiation_in_program.sv --profile sv_2017 2>&1 | grep -q 'parse_full passed' && ./rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/invalid_checker_instantiation_v2005.sv --profile verilog_2005 2>&1 | grep -q 'furthest_position=' && ! grep -q 'has_fact, args: \\[checker_name, \\$body\\], phase: post }' <(grep -A1 -B1 '^known_unscoped_checker_identifier' grammars/systemverilog.ebnf) && echo OK"
 ---
 

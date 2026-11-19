@@ -34,7 +34,17 @@ evidence: |
   `=` (so `=` stays legal inside a URL and query strings still parse), and admit a backslash escape:
   `url_reference := /(https?|ftp|file):\/\/([^\s,\]\}\)>\\]|\\.)*([^\s,\]\}\)>=\\]|\\.)/`.
   Result: the grammar's self-rejection of its own generated stimuli went 15 → 0 over 3 200 samples.
-reverify: "python3 -c \"import pathlib; s=pathlib.Path('grammars/semantic_annotation.ebnf').read_text(); a=r'url_reference := /(https?|ftp|file):\\\\/\\\\/([^\\\\s,\\\\]\\\\}\\\\)>\\\\\\\\]|\\\\\\\\.)*([^\\\\s,\\\\]\\\\}\\\\)>=\\\\\\\\]|\\\\\\\\.)/'; assert s.count(a)==1, 'anchor moved — re-derive the arm by hand'; pathlib.Path('rust/target/kmv_guard.ebnf').write_text(s.replace(a, r'url_reference := /(https?|ftp|file):\\\\/\\\\/[^\\\\s,\\\\]\\\\}\\\\)]+/ !(/\\\\s*/ \\\"=>\\\")'))\" && for i in 'http://PYJ=>http://aFC' '{ http://PYJ => http://aFC }'; do printf '%s' \"$i\" > rust/target/kmv_g.txt; ./rust/target/debug/ast_pipeline rust/target/kmv_guard.ebnf --interpret-parse rust/target/kmv_g.txt --interpret-entry-rule annotation_value >/dev/null 2>&1 && echo \"ACCEPT $i\" || echo \"reject $i\"; done   # the guarded arm accepts the one it must reject and rejects the one it must accept"
+reverify: >-
+  "python3 -c \"import pathlib; s=pathlib.Path('grammars/semantic_annotation.ebnf').read_text();
+  a=r'url_reference :=
+  /(https?|ftp|file):\\\\/\\\\/([^\\\\s,\\\\]\\\\}\\\\)>\\\\\\\\]|\\\\\\\\.)*([^\\\\s,\\\\]\\\\}\\\\)>=\\\\\\\\]|\\\\\\\\.)/';
+  assert s.count(a)==1, 'anchor moved — re-derive the arm by hand';
+  pathlib.Path('rust/target/kmv_guard.ebnf').write_text(s.replace(a, r'url_reference :=
+  /(https?|ftp|file):\\\\/\\\\/[^\\\\s,\\\\]\\\\}\\\\)]+/ !(/\\\\s*/ \\\"=>\\\")'))\" && for i in
+  'http://PYJ=>http://aFC' '{ http://PYJ => http://aFC }'; do printf '%s' \"$i\" > rust/target/kmv_g.txt;
+  ./rust/target/debug/ast_pipeline rust/target/kmv_guard.ebnf --interpret-parse rust/target/kmv_g.txt
+  --interpret-entry-rule annotation_value >/dev/null 2>&1 && echo \"ACCEPT $i\" || echo \"reject $i\"; done   #
+  the guarded arm accepts the one it must reject and rejects the one it must accept"
 ---
 
 A negative lookahead written *after* a terminal feels like it should tighten the terminal. It does

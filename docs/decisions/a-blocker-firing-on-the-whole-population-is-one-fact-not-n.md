@@ -1,6 +1,17 @@
 ---
 name: a-blocker-firing-on-the-whole-population-is-one-fact-not-n
-description: "DISCIPLINE (2026-08-27, ENGINE-UNIVERSAL-SERVICES.44(b) step 2 / PGEN-ENGINE-UNIVERSAL-SERVICES-0102) — when a capability census reports ZERO across several independent gates, read each blocker count against its own population size BEFORE reading the verdict. A count that EQUALS the population is not N per-item verdicts; it is ONE global property reported N times, and the verdict says more about the gate's model than about the thing measured. MEASURED on the shipped SystemVerilog grammar: four dispatch gates read 0 of 535 top-level sites, 0 of 535, 0 of 1 934 branches and 0 of 1 157 min-0 sites — four models, four zeros, reading like 'this grammar is structurally undispatchable'. Every top blocker count equalled its own population exactly and every one was the SAME blocker, `terminals skip leading layout (R2 raw-byte peek unsound)`: all four gates model an emission that peeks the RAW byte at the current position, and SV terminals skip layout, so the census was not measuring SV's dispatchability — it was declining to look. The gate that made it unmissable was the one with the FEWEST blockers (FIRSTK: exactly one histogram entry, covering all 1 934 branches), not the one under study."
+description: >-
+  "DISCIPLINE (2026-08-27, ENGINE-UNIVERSAL-SERVICES.44(b) step 2 / PGEN-ENGINE-UNIVERSAL-SERVICES-0102) — when
+  a capability census reports ZERO across several independent gates, read each blocker count against its own
+  population size BEFORE reading the verdict. A count that EQUALS the population is not N per-item verdicts; it
+  is ONE global property reported N times, and the verdict says more about the gate's model than about the thing
+  measured. MEASURED on the shipped SystemVerilog grammar: four dispatch gates read 0 of 535 top-level sites, 0
+  of 535, 0 of 1 934 branches and 0 of 1 157 min-0 sites — four models, four zeros, reading like 'this grammar
+  is structurally undispatchable'. Every top blocker count equalled its own population exactly and every one was
+  the SAME blocker, `terminals skip leading layout (R2 raw-byte peek unsound)`: all four gates model an emission
+  that peeks the RAW byte at the current position, and SV terminals skip layout, so the census was not measuring
+  SV's dispatchability — it was declining to look. The gate that made it unmissable was the one with the FEWEST
+  blockers (FIRSTK: exactly one histogram entry, covering all 1 934 branches), not the one under study."
 id: a-blocker-firing-on-the-whole-population-is-one-fact-not-n
 topic: evidence-and-claims
 title: "A blocker firing on 100 % of a population is ONE fact, not N — read the histogram against the population before reading the verdict"

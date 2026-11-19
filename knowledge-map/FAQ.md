@@ -103,15 +103,25 @@ Only if you hand-maintain it — which you must not. Separate the two costs:
 - **Generation cost** (a script scanning files) — milliseconds, paid by the **machine** in
   the pre-commit hook, never by the workflow or the agent.
 
-The map is a derived build artifact: the hook regenerates it every commit and never stages it
-(generated artifacts stay out of Git), so the local view is always in sync and you spend zero
-time on it.
+The map is a derived build artifact: the hook regenerates and `git add`s it every commit, so
+it is always in sync and you spend zero time on it.
 
 ---
 
 ## "Won't the map get huge and slow to read?"
 
-It is a flat, sorted, greppable list — an agent jumps to the matching question line, it does
-not read top-to-bottom. And because facts are atomic and front-mattered, an agent can skip
-the map entirely and grep the fact files directly. The map is a convenience cache, not a
-load-bearing dependency.
+The root map stays small: it reports counts, shows the query command, and links
+bounded deterministic topic shards. Normal retrieval is a case-insensitive
+fixed-substring query:
+
+```bash
+knowledge-map/scripts/query_knowledge_map.sh 'question words'
+```
+
+Each unique question is emitted once and may link multiple canonical cards.
+The query cache is disposable and repository-local (under `.artifacts/` by default; under
+`rust/target/knowledge-map/query` in this repository); `--no-cache` proves the same result
+directly from the local shards. Independent
+card, root, per-shard, shard-count, and aggregate caps prevent moving the old
+monolith into an unbounded neighbor. Facts remain atomic/front-mattered and can
+still be searched directly, so neither projection nor cache is load-bearing.

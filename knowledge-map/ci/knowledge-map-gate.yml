@@ -11,6 +11,8 @@ jobs:
   knowledge-map:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Validate facts + assert the Knowledge Map is in sync
+      - uses: actions/checkout@v5
+      - name: Regenerate ignored local views
+        run: bash knowledge-map/scripts/gen_knowledge_map.sh
+      - name: Validate bounded facts, root/shards, freshness, and query parity
         run: bash knowledge-map/scripts/check_knowledge_map.sh

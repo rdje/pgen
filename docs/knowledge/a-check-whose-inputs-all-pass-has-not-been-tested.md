@@ -22,7 +22,18 @@ answers:
 tags: [instrument-honesty, ground-truth, verification, corpus, adjudication, controls, staleness, mutation-testing, fixtures]
 date: 2026-08-16
 status: current
-evidence: docs/tasks/SV-CORPUS-GRAD.md leaf .3.23 (the 9 base-less `enum [N:M]` pins); docs/tasks/artifacts/sv_corpus_grad/enum_base_range/verify_pins.py (POSITIVE + planted-failure NEGATIVE-A + typed-base NEGATIVE-B) and verify_pins.txt; docs/tasks/artifacts/sv_corpus_grad/enum_base_range/sweep.py (the unconditional-conclusion fix) with sweep.txt -> sweep_after.txt; docs/tasks/artifacts/sv_corpus_grad/enum_base_range/advertised_invalidity_recount.py (predicate pinned in code, baseline SEARCHED not defaulted); rust/src/ebnf_envelope_differential.rs (the same planted-mutation control, LANG-CAPABILITY-AUDIT.10.6). ⭐ The FIXTURE half added 2026-08-16 by docs/tasks/CI-PARITY-GATE-ROT.md leaf .34: 3 of 6 new ground-truth arms asserted exact set equality and still could not fail, because their invented fixtures balanced their own quotes or placed the candidate off command position — caught only by docs/tasks/artifacts/ci_parity_gate_rot/run_gate_reachability_string_reader_probes.sh, which mutates the LIVE reader per arm (8 arms, transcript in gate_reachability_string_reader_probes.txt).
+evidence: >-
+  docs/tasks/SV-CORPUS-GRAD.md leaf .3.23 (the 9 base-less `enum [N:M]` pins);
+  docs/tasks/artifacts/sv_corpus_grad/enum_base_range/verify_pins.py (POSITIVE + planted-failure NEGATIVE-A +
+  typed-base NEGATIVE-B) and verify_pins.txt; docs/tasks/artifacts/sv_corpus_grad/enum_base_range/sweep.py (the
+  unconditional-conclusion fix) with sweep.txt -> sweep_after.txt;
+  docs/tasks/artifacts/sv_corpus_grad/enum_base_range/advertised_invalidity_recount.py (predicate pinned in
+  code, baseline SEARCHED not defaulted); rust/src/ebnf_envelope_differential.rs (the same planted-mutation
+  control, LANG-CAPABILITY-AUDIT.10.6). ⭐ The FIXTURE half added 2026-08-16 by docs/tasks/CI-PARITY-GATE-ROT.md
+  leaf .34: 3 of 6 new ground-truth arms asserted exact set equality and still could not fail, because their
+  invented fixtures balanced their own quotes or placed the candidate off command position — caught only by
+  docs/tasks/artifacts/ci_parity_gate_rot/run_gate_reachability_string_reader_probes.sh, which mutates the LIVE
+  reader per arm (8 arms, transcript in gate_reachability_string_reader_probes.txt).
 reverify: "python3 docs/tasks/artifacts/sv_corpus_grad/enum_base_range/verify_pins.py | grep -q 'NEGATIVE-A e1 + planted early error -> EARLIER' && echo PLANTED-CONTROL-LIVE"
 ---
 

@@ -1,6 +1,18 @@
 ---
 name: name-the-success-case-or-it-is-counted-as-the-symptom
-description: "DISCIPLINE (2026-08-27, LIVE-DOC-CONTAINMENT.9 / PGEN-LIVE-DOC-CONTAINMENT-0014) — a detector built from *the symptom is visible in the output* must ALSO enumerate what CORRECT output looks like, or the success case is counted as the symptom. MEASURED on a contract this project ships: the rule *a backtick that survives into the rendered text was not consumed as a delimiter, so the source is imbalanced* is renderer-authoritative and sounds airtight — and it over-counted by 31 %, reporting 21 defective cells across 12 rows against a true 16 across 11. A backtick rendered INSIDE a `<code>` element is the author's correctly-escaped content: it is the double-backtick idiom WORKING. One row (`SV-0046`) was entirely healthy and was routed for repair; another (`SV-0048`) scored 5 cells against a real 1. ⛔ The over-count is invisible from the detector's own side, because every reported cell really does contain a backtick — the reading is not wrong, the INTERPRETATION is, and no amount of re-running changes it. ⇒ before a detector's headline becomes a defect count, write down the shape of a CORRECT artifact that the detector would also flag, and exclude it explicitly; a symptom-based rule inherits the ambiguity of its symptom."
+description: >-
+  "DISCIPLINE (2026-08-27, LIVE-DOC-CONTAINMENT.9 / PGEN-LIVE-DOC-CONTAINMENT-0014) — a detector built from *the
+  symptom is visible in the output* must ALSO enumerate what CORRECT output looks like, or the success case is
+  counted as the symptom. MEASURED on a contract this project ships: the rule *a backtick that survives into the
+  rendered text was not consumed as a delimiter, so the source is imbalanced* is renderer-authoritative and
+  sounds airtight — and it over-counted by 31 %, reporting 21 defective cells across 12 rows against a true 16
+  across 11. A backtick rendered INSIDE a `<code>` element is the author's correctly-escaped content: it is the
+  double-backtick idiom WORKING. One row (`SV-0046`) was entirely healthy and was routed for repair; another
+  (`SV-0048`) scored 5 cells against a real 1. ⛔ The over-count is invisible from the detector's own side,
+  because every reported cell really does contain a backtick — the reading is not wrong, the INTERPRETATION is,
+  and no amount of re-running changes it. ⇒ before a detector's headline becomes a defect count, write down the
+  shape of a CORRECT artifact that the detector would also flag, and exclude it explicitly; a symptom-based rule
+  inherits the ambiguity of its symptom."
 id: name-the-success-case-or-it-is-counted-as-the-symptom
 topic: instruments
 title: "Name the success case, or the detector counts it as the symptom"

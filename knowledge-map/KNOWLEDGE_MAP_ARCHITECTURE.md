@@ -9,8 +9,8 @@ Drop the `knowledge-map/` bundle into any repository that already uses **task-tr
 `MEMORY_ARCHITECTURE.md` and it applies as-is.
 
 > One-line thesis: **durable facts become findable when each is a small, self-describing,
-> front-mattered file, and a machine derives a question-keyed index from them — so
-> retrieval is one lookup, not an excavation.**
+> front-mattered file, and a machine derives a bounded question-keyed index plus
+> topic shards from them — so retrieval is one query, not an excavation.**
 
 ---
 
@@ -46,7 +46,7 @@ splits the two costs and keeps only the cheap one:
 - **Curation cost** — a human/agent deciding what to index and phrasing the keys. This is
   the expensive, rot-prone part. The KM **eliminates** it: the keys live *inside* each
   fact file, authored once, when you write the fact you were recording anyway.
-- **Generation cost** — a script scanning files and emitting the map. Milliseconds. The
+- **Generation cost** — a script scanning files and emitting the map. The
   **machine** pays it (in the pre-commit hook), never the workflow, never the agent.
 
 The map is a **build artifact**, never hand-edited, **deterministic** (sorted, no
@@ -71,14 +71,18 @@ fields:
 | `date` | ✅ | when the fact was established (absolute, `YYYY-MM-DD`) |
 | `evidence` *or* `reverify` | ✅ (≥1) | what proves it / the cheap command to re-confirm it |
 | `reverify` | ⬚ | a single cheap command that re-establishes the fact (so an agent trusts it, or runs ONE command — never full archaeology) |
-| `tags` | ⬚ | topical tags |
+| `tags` | ⬚ | topical tags (free text) |
+| `topic` | ✅ here | the shard the card is filed in: one row of `knowledge-map/topics.tsv` (this repository sets `KM_TOPIC_FIELD=topic`; where the variable is unset the key is not read) |
 | `status` | ⬚ | `current` (default) · `superseded` · `deprecated` |
 | `supersedes` | ⬚ | id of the fact this replaces |
 
-Front-matter format is a **constrained YAML subset** (so it parses in portable awk):
-scalars `key: value`; inline lists `key: [a, b]`; block lists (`key:` then `  - item`).
-Use **plain or double-quoted** scalars; **no tabs** in values; questions containing a comma
-must use the block-list form. Copy `templates/FACT_TEMPLATE.md` to start.
+Front-matter format is a **constrained YAML subset** parsed without third-party
+modules: scalars `key: value`; inline lists `key: [a, b]`; block lists (`key:`
+then `  - item`); and folded `>-` scalars for long `evidence`, `reverify`, or
+`answer` values. Folded continuation lines use at least two spaces and are
+joined with one space. Use **plain or double-quoted** scalars, never tabs;
+questions containing a comma use the block-list form. Copy
+`templates/FACT_TEMPLATE.md` to start.
 
 ---
 
@@ -140,20 +144,37 @@ permanently retires one future archaeology.
 
 ---
 
-## 5. The scripts
+## 5. The scripts and bounded projection
 
-Two portable scripts (POSIX shell + awk; work on BSD/macOS and GNU/Linux):
+The shell entrypoints use one dependency-free Perl core (Perl 5 core modules
+only, on BSD/macOS and GNU/Linux):
 
-- **`scripts/gen_knowledge_map.sh`** — scans `KM_SCAN_DIRS`, parses each fact's
-  front-matter, emits the deterministic `KM_OUTPUT` map (a `Questions → fact` lookup plus a
-  `Facts (by id)` catalog). `--print-map-path` prints the resolved output path.
-- **`scripts/check_knowledge_map.sh`** — fails nonzero if any fact is missing a required
-  field, if two facts share an `id`, or if the local map differs from a fresh
-  regeneration (derive-and-diff; a map that is absent is written). This is what the hook and CI run.
+- **`scripts/gen_knowledge_map.sh`** scans `KM_SCAN_DIRS` and writes a small
+  `KM_OUTPUT` landing page plus deterministic topic shards under
+  `KM_SHARD_DIR`. A topic is the first two kebab-case fact-ID components, unless
+  `KM_TOPIC_FIELD` names a front-matter key and the card declares its topic there
+  (this repository does: see the README's *This repository's copy*). Each
+  fact appears in one topic catalog; each unique question appears in one shard
+  and may point to multiple facts when the source cards deliberately share it.
+- **`scripts/query_knowledge_map.sh`** performs a case-insensitive fixed-
+  substring search over question rows. When the local root or all shards are
+  absent, first use regenerates views from authored cards before querying.
+  Existing views still require the sync check; queries do not repair drift.
+  Its default cache lives beneath
+  `KM_QUERY_CACHE_DIR`; `--no-cache` reads the local generated shards directly and
+  `--all` returns every question row. Cache data is disposable and never owns a
+  fact.
+- **`scripts/check_knowledge_map.sh`** rejects missing fields, duplicate IDs,
+  oversized cards/root/shards/aggregate, missing/extra/stale shards, missing or
+  duplicated projected facts/questions, and cached/direct result drift.
 
-Config precedence (`scripts/knowledge_map.conf`, all `:=` assignments): **environment >
-repo-root `.knowledge_map.conf` > bundle default**. Knobs: `KM_SCAN_DIRS`, `KM_OUTPUT`,
-`KM_TITLE`.
+`gen_knowledge_map.sh --print-map-path`, `--print-shard-dir`, and
+`--print-generated-paths` expose hook-safe paths. Config precedence
+(`scripts/knowledge_map.conf`, all `:=` assignments) is **environment >
+repo-root `.knowledge_map.conf` > bundle default**. Main knobs are
+`KM_SCAN_DIRS`, `KM_OUTPUT`, `KM_SHARD_DIR`, `KM_QUERY_CACHE_DIR`, and
+`KM_TITLE`; finite card/projection caps also have `KM_*_MAX_*` overrides for
+fixture testing and deliberate adoption calibration.
 
 ---
 
@@ -162,26 +183,25 @@ repo-root `.knowledge_map.conf` > bundle default**. Knobs: `KM_SCAN_DIRS`, `KM_O
 Mirror the four-layer defense from `MEMORY_ARCHITECTURE.md` §9 (a rule nothing checks is a
 rule nothing follows):
 
-- **Pre-commit hook** regenerates the map, never stages it, then runs the check — so the
-  agent spends **zero** time indexing and the local map is always in sync. See
-  `hooks/pre-commit.snippet`.
-- **CI** runs `check_knowledge_map.sh` (same script) — catches a bypassed hook; a stale map
-  or invalid fact **fails the build**. See `ci/knowledge-map-gate.yml`.
+- **Pre-commit hook** regenerates ignored root/shards without staging them, then
+  checks freshness and query parity. See `hooks/pre-commit.snippet`.
+- **CI** regenerates local views from authored cards before running the same
+  check. Invalid facts and stale/altered local projections fail the build.
+  See `ci/knowledge-map-gate.yml`.
 
-Because generation is deterministic, the hook's regeneration keeps the local map equal to
-what the facts produce. The map is a generated artifact: it is ignored and never committed
-(the director's rule of 2026-11-18); the fact files are the source.
+Only authored cards, configuration and generators belong in Git. Declare local
+output destinations in ignore rules; outputs never become canonical inputs.
 
 ---
 
 ## 7. Read path — how a future agent uses it (no archaeology)
 
-1. From the bootstrap entrypoint → open `KNOWLEDGE_MAP.md` (your window + the agent's
-   index).
-2. Scan `Questions → fact` for the question at hand → follow the one pointer to the
-   canonical home.
+1. From the bootstrap entrypoint, run
+   `knowledge-map/scripts/query_knowledge_map.sh 'question words'`.
+2. Follow the returned repository-relative canonical card path. Use
+   `KNOWLEDGE_MAP.md` to browse topic counts or a whole shard when needed.
 3. Trust the fact (it is dated + evidenced), or run its one `reverify` command.
-4. Only if the fact is genuinely **not** in the map is new investigation warranted — and
+4. Only if the fact is genuinely absent is new investigation warranted — and
    its conclusion becomes a new card before the turn ends.
 
 ---
@@ -205,11 +225,14 @@ what the facts produce. The map is a generated artifact: it is ignored and never
 
 - ❌ Hand-editing the generated map.
 - ❌ A big-bang "convert all docs to the KM" project.
+- ❌ Letting a root map, topic shard, individual card, or aggregate grow without
+  an independent finite bound.
 - ❌ Cards that duplicate book/prose instead of pointing to it.
 - ❌ Carding volatile metrics instead of durable conclusions.
 - ❌ Cards with no `evidence`/`reverify` (agent re-derives anyway).
 - ❌ Nondeterministic map output (breaks the sync gate).
-- ❌ Treating the map as load-bearing — facts must stay greppable without it.
+- ❌ Treating the projection or disposable query cache as load-bearing — facts
+  must stay greppable without either.
 - ❌ An index with no enforcement — it rots.
 
 ---

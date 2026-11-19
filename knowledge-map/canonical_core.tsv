@@ -1,0 +1,4 @@
+# The canonical file this bundle's core is a copy of, and where it was read. knowledge-map/scripts/check_knowledge_map.sh
+# takes knowledge-map/core_delta.patch back out of the local core and compares the result with this checksum.
+# file<TAB>canonical commit (policy repository, read-only)<TAB>sha256 of the canonical file
+knowledge-map/scripts/knowledge_map.pl	5604da958	f87ff6434cb4ab62a5ee42695f572248a8e440b8453ec1dacc2e1d6393c9fc2f

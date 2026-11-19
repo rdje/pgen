@@ -13,7 +13,17 @@ answers:
 tags: [preprocessor, include-path, context-derivation, corpus-lane, guards, scope, silent-wrong-answers]
 date: 2026-10-06
 status: current
-evidence: "SVPP-EXPANSION.4d (`PGEN-SVPP-EXPANSION-0038`). The context derivation learned to resolve a tie between byte-identical copies of a header; its first cut emitted the chosen directory suite-wide. The shadow guard written in the same slice refused the real tree on the first run: OpenTitan's top_darjeeling/ip_autogen/pwrmgr/dv/env/seq_lib, chosen for pwrmgr_vseq_list.sv (4 copies, one text), also holds pwrmgr_base_vseq.sv and pwrmgr_smoke_vseq.sv (3 copies, 2 texts) — every OpenTitan includer of those two would have been handed darjeeling's copy with no number moving in the wrong direction (a refusal becoming a pass reads as progress). Redesigned: the identical tie resolves PER FILE; a per-file directory that holds an ambiguous name its includer also includes is withheld for that includer (one real case, the ip_templates pwrmgr vseq list); a suite directory in that position refuses the derivation. Before the slice the tracked table had 0 such pairs: the hazard was latent, not live, and nothing had read for it"
+evidence: >-
+  "SVPP-EXPANSION.4d (`PGEN-SVPP-EXPANSION-0038`). The context derivation learned to resolve a tie between
+  byte-identical copies of a header; its first cut emitted the chosen directory suite-wide. The shadow guard
+  written in the same slice refused the real tree on the first run: OpenTitan's
+  top_darjeeling/ip_autogen/pwrmgr/dv/env/seq_lib, chosen for pwrmgr_vseq_list.sv (4 copies, one text), also
+  holds pwrmgr_base_vseq.sv and pwrmgr_smoke_vseq.sv (3 copies, 2 texts) — every OpenTitan includer of those two
+  would have been handed darjeeling's copy with no number moving in the wrong direction (a refusal becoming a
+  pass reads as progress). Redesigned: the identical tie resolves PER FILE; a per-file directory that holds an
+  ambiguous name its includer also includes is withheld for that includer (one real case, the ip_templates
+  pwrmgr vseq list); a suite directory in that position refuses the derivation. Before the slice the tracked
+  table had 0 such pairs: the hazard was latent, not live, and nothing had read for it"
 reverify: "python3 stimuli/sv/pipeline_context.py --self-test 2>&1 | grep -E 'SHADOW|REFUSES|WITHHELD' | grep -c PASS  # expect 3: the shadow is reported, the suite form refuses (exit 4), the per-file form is withheld"
 ---
 

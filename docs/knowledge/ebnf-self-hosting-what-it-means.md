@@ -14,7 +14,19 @@ answers:
 tags: [ebnf, self-hosting, meta-grammar, doctrine, gate, spec-drift, architecture]
 date: 2026-07-30
 status: current
-evidence: "docs/decisions/feedback_ebnf_meta_grammar_lockstep.md (director doctrine 2026-06-10, verbatim: 'production compilation flows through the hand-written frontend, so nothing user-facing breaks when the meta-grammar lags — only the dual-run differential can see it, and only if it is run'); the gap it was written for: SIX EBNF features shipped in frontend+codegen+docs and were never ported to grammars/ebnf.ebnf. CONSUMER CENSUS (LANG-CAPABILITY-AUDIT.10.5, session #228) — every consumer of the generated EbnfParser takes a VERDICT, never a payload: parser_registry.rs:627 parse_with_ebnf -> .is_ok(); :633 parse_with_ebnf_detail -> Result<(),String>; ebnf_frontend.rs:70 -> soft warn-only cross-check (hard only under PGEN_EBNF_FRONTEND_REQUIRE_GENERATED_VERIFY); bin/ebnf_dual_run_diff.rs:157 -> diagnostic report; parser_registry.rs:648 parse_with_ebnf_ast_json is the ONLY AST consumer and its only caller is parse_harness_equivalence.rs, the interpreter-vs-generated self-consistency oracle. `ebnf` also has NO docs/contracts/ integration contract and NO rust/test_data/ast_shape_contract/ manifest — the only tracked generated parser with neither."
+evidence: >-
+  "docs/decisions/feedback_ebnf_meta_grammar_lockstep.md (director doctrine 2026-06-10, verbatim: 'production
+  compilation flows through the hand-written frontend, so nothing user-facing breaks when the meta-grammar lags
+  — only the dual-run differential can see it, and only if it is run'); the gap it was written for: SIX EBNF
+  features shipped in frontend+codegen+docs and were never ported to grammars/ebnf.ebnf. CONSUMER CENSUS
+  (LANG-CAPABILITY-AUDIT.10.5, session #228) — every consumer of the generated EbnfParser takes a VERDICT, never
+  a payload: parser_registry.rs:627 parse_with_ebnf -> .is_ok(); :633 parse_with_ebnf_detail ->
+  Result<(),String>; ebnf_frontend.rs:70 -> soft warn-only cross-check (hard only under
+  PGEN_EBNF_FRONTEND_REQUIRE_GENERATED_VERIFY); bin/ebnf_dual_run_diff.rs:157 -> diagnostic report;
+  parser_registry.rs:648 parse_with_ebnf_ast_json is the ONLY AST consumer and its only caller is
+  parse_harness_equivalence.rs, the interpreter-vs-generated self-consistency oracle. `ebnf` also has NO
+  docs/contracts/ integration contract and NO rust/test_data/ast_shape_contract/ manifest — the only tracked
+  generated parser with neither."
 reverify: "grep -rn 'EbnfParser\\|parse_full_grammar_file' rust/src --include=*.rs | grep -v '^rust/src/../../generated'; ls rust/test_data/ast_shape_contract/ | grep -c ebnf; grep -c 'ebnf' docs/contracts/PGEN_PARSER_INTEGRATION_CONTRACTS.md"
 ---
 

@@ -11,7 +11,19 @@ answers:
 tags: [profiles, dialects, grammar, naming, census, sv-corpus-grad, engine-universal]
 date: 2026-08-25
 status: current
-evidence: "Measured in PGEN's SystemVerilog grammar. SV-CORPUS-GRAD.13e.7 (PGEN-SV-CORPUS-GRAD-0290..0293) found `data_declaration_sv_2017` — named for IEEE 1800 — carrying @profiles that ADMIT verilog_2005, and it was the door for 9 measured over-acceptances; the repair was 13 named _sv_only gates over 19 SITES INSIDE it, NOT removing the admission. SV-CORPUS-GRAD.13e.10(c4) sizing (PGEN-SV-CORPUS-GRAD-0303) then found `.*` reaching verilog_2005 through three more dialect-named-but-admitted hosts (module_declaration_sv_2017, named_port_connection_sv_2017, udp_declaration_sv_2017), while the other four dot_star hosts are correctly [\"sv_2017\"] only. THE CLASS CENSUS, run in that leaf: 27 rules whose name carries a dialect suffix are @profiles-admitted to verilog_2005. ⛔ THAT COUNT IS NOT A DEFECT COUNT AND MUST NOT BE QUOTED AS ONE — admission usually means the rule genuinely SERVES both profiles despite its name (module_declaration and specify-path descriptions exist in IEEE 1364-2005 too). What the mismatch marks is a SITE WHERE AN SV-ONLY ELEMENT CAN LEAK, which is exactly what .13e.7 and .13e.10 each found. 2 of the 27 have been audited; 25 have not."
+evidence: >-
+  "Measured in PGEN's SystemVerilog grammar. SV-CORPUS-GRAD.13e.7 (PGEN-SV-CORPUS-GRAD-0290..0293) found
+  `data_declaration_sv_2017` — named for IEEE 1800 — carrying @profiles that ADMIT verilog_2005, and it was the
+  door for 9 measured over-acceptances; the repair was 13 named _sv_only gates over 19 SITES INSIDE it, NOT
+  removing the admission. SV-CORPUS-GRAD.13e.10(c4) sizing (PGEN-SV-CORPUS-GRAD-0303) then found `.*` reaching
+  verilog_2005 through three more dialect-named-but-admitted hosts (module_declaration_sv_2017,
+  named_port_connection_sv_2017, udp_declaration_sv_2017), while the other four dot_star hosts are correctly
+  [\"sv_2017\"] only. THE CLASS CENSUS, run in that leaf: 27 rules whose name carries a dialect suffix are
+  @profiles-admitted to verilog_2005. ⛔ THAT COUNT IS NOT A DEFECT COUNT AND MUST NOT BE QUOTED AS ONE —
+  admission usually means the rule genuinely SERVES both profiles despite its name (module_declaration and
+  specify-path descriptions exist in IEEE 1364-2005 too). What the mismatch marks is a SITE WHERE AN SV-ONLY
+  ELEMENT CAN LEAK, which is exactly what .13e.7 and .13e.10 each found. 2 of the 27 have been audited; 25 have
+  not."
 reverify: "python3 - <<'PY'\nimport re,pathlib\nlines=pathlib.Path('grammars/systemverilog.ebnf').read_text().splitlines()\nfor i,l in enumerate(lines):\n    m=re.match(r'^([a-zA-Z_][a-zA-Z0-9_]*(?:_sv_2017|_sv_2023|_sv_only))\\s*:=',l)\n    if not m: continue\n    j,prof=i-1,None\n    while j>=0 and (not lines[j].strip() or lines[j].lstrip().startswith(('#','@'))):\n        p=re.match(r'^@profiles:\\s*(\\[.*\\])',lines[j].strip())\n        if p: prof=p.group(1); break\n        j-=1\n    if prof and 'verilog_2005' in prof: print(f'MISMATCH L{i+1} {m.group(1)} -> {prof}')\nPY"
 ---
 

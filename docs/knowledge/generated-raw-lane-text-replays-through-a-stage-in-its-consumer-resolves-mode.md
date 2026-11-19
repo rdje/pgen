@@ -12,7 +12,19 @@ answers:
 tags: [systemverilog, preprocessor, closed-loop, stimuli-generator, raw-lane, stage-policy, contract, svpp-expansion]
 date: 2026-10-08
 status: current
-evidence: "SVPP-EXPANSION.6g (`PGEN-SVPP-EXPANSION-0047`). `.6f` taught the SV preprocessor to refuse a backtick that survives expansion (an undefined name, a bare function-like usage, a stray `` `\" `` / `` `\\`\" `` / ```` `` ```` token) under its default `undefined_macro_policy=error`. The SV stimuli quality gate and the SV formal umbrella then went RED at `profile_2017_closed_loop_replay_preprocess`: the replayed text is GENERATED from the grammar's raw lane, whose `compiler_directive` residue derives an opaque backtick line on purpose, and the sample read `` `\\ `` + newline. Measured on the isolated sample (`rust/target/sv47/opaque_probe.sv`): the default policy `preprocess_failed … a macro-string or paste token … outside macro text`, rc 1; `--stage-opt undefined_macro_policy=keep` rc 0 with the text passed through unchanged and the raw parse `parse_full passed` — the parked note that `keep` does not cover the token class was wrong, the policy skips the whole scan. The gate's three generated-text stages (closed-loop initial, closed-loop replay, per-sample: 2 of 16 samples refused under the default) now read `preprocess.generated_text_undefined_macro_policy` from the contract; the hand-written realistic cases and every corpus lane keep the default."
+evidence: >-
+  "SVPP-EXPANSION.6g (`PGEN-SVPP-EXPANSION-0047`). `.6f` taught the SV preprocessor to refuse a backtick that
+  survives expansion (an undefined name, a bare function-like usage, a stray `` `\" `` / `` `\\`\" `` / ```` ``
+  ```` token) under its default `undefined_macro_policy=error`. The SV stimuli quality gate and the SV formal
+  umbrella then went RED at `profile_2017_closed_loop_replay_preprocess`: the replayed text is GENERATED from
+  the grammar's raw lane, whose `compiler_directive` residue derives an opaque backtick line on purpose, and the
+  sample read `` `\\ `` + newline. Measured on the isolated sample (`rust/target/sv47/opaque_probe.sv`): the
+  default policy `preprocess_failed … a macro-string or paste token … outside macro text`, rc 1; `--stage-opt
+  undefined_macro_policy=keep` rc 0 with the text passed through unchanged and the raw parse `parse_full passed`
+  — the parked note that `keep` does not cover the token class was wrong, the policy skips the whole scan. The
+  gate's three generated-text stages (closed-loop initial, closed-loop replay, per-sample: 2 of 16 samples
+  refused under the default) now read `preprocess.generated_text_undefined_macro_policy` from the contract; the
+  hand-written realistic cases and every corpus lane keep the default."
 reverify: "cd rust && ./target/debug/ast_pipeline ../rust/target/sv47/opaque_probe.sv --preprocess systemverilog --output /dev/null; echo rc=$? (expect 1); ./target/debug/ast_pipeline ../rust/target/sv47/opaque_probe.sv --preprocess systemverilog --stage-opt undefined_macro_policy=keep --output /dev/null; echo rc=$? (expect 0); jq -r .preprocess.generated_text_undefined_macro_policy test_data/grammar_quality/systemverilog_core_v0_contract.json (expect keep); grep -c 'undefined_macro_policy=\\$generated_text_undefined_macro_policy' scripts/sv_stimuli_quality_gate.sh (expect 3)"
 ---
 

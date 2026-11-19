@@ -12,7 +12,18 @@ answers:
 tags: [pipeline, preprocessor, post-condition, composition, silent-acceptance, corpus-lane, systemverilog]
 date: 2026-10-06
 status: current
-evidence: "SVPP-EXPANSION.6f (`PGEN-SVPP-EXPANSION-0044`). The SystemVerilog preprocessor kept an undefined macro usage as written (a design the macro-string renderer and the paste walker rely on), and the SV grammar's compiler_directive rule carries the RAW lane's residue — an opaque backtick line at the top level is accepted so an unexpanded file parses around its macro uses. Composed in the pipeline, a top-level `not_defined reached the parser and the row read pass: verilator t_preproc_nodef_bad.v, sv2v error/undefined_macro.sv, and 25 riscv-dv instruction files whose macros live in a package the lane refuses — 38 passing rows over unresolved text, found by re-expanding every passing row and scanning the output for a backtick outside comments and strings; 318 failing rows carried one too. The fix is the stage's own post-condition: after expansion no backtick survives outside a comment or string unless it is a directive the parser reads — an undefined name, a function-like macro without its argument list, a stray macro-string token and an unmatched `end_keywords are refused with their clause (undefined_macro_policy=error, the default; keep restores the passthrough)"
+evidence: >-
+  "SVPP-EXPANSION.6f (`PGEN-SVPP-EXPANSION-0044`). The SystemVerilog preprocessor kept an undefined macro usage
+  as written (a design the macro-string renderer and the paste walker rely on), and the SV grammar's
+  compiler_directive rule carries the RAW lane's residue — an opaque backtick line at the top level is accepted
+  so an unexpanded file parses around its macro uses. Composed in the pipeline, a top-level `not_defined reached
+  the parser and the row read pass: verilator t_preproc_nodef_bad.v, sv2v error/undefined_macro.sv, and 25
+  riscv-dv instruction files whose macros live in a package the lane refuses — 38 passing rows over unresolved
+  text, found by re-expanding every passing row and scanning the output for a backtick outside comments and
+  strings; 318 failing rows carried one too. The fix is the stage's own post-condition: after expansion no
+  backtick survives outside a comment or string unless it is a directive the parser reads — an undefined name, a
+  function-like macro without its argument list, a stray macro-string token and an unmatched `end_keywords are
+  refused with their clause (undefined_macro_policy=error, the default; keep restores the passthrough)"
 reverify: "rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/invalid_undefined_macro_usage.sv --profile sv_2017 --preprocess 2>&1 | tail -1 | grep -c 'neither a defined macro nor a compiler directive'  # expect 1: the stage refuses before the parser can accept the opaque line"
 ---
 

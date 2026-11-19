@@ -25,8 +25,25 @@ answers:
 tags: [systemverilog, answer-key, annex-a, edition-contrast, triage, sv-corpus-grad, pins]
 date: 2026-09-08
 status: current
-evidence: "SV-CORPUS-GRAD.3.51 (PGEN-SV-CORPUS-GRAD-0381). cluster_rejects_valid.py on the 1.0.223 probe: 77 rows / 68 signatures, the largest with three rows. Twenty reproducer / control pairs under rust/target/s351/rep/ each REJECT at the production's own token and ACCEPT on the control on both SV profiles (m1 #PAR u1(); @28 vs m1 #(PAR) u1(); PASS; foreach (y[i]) ; @42 vs foreach (y[i]) y[i] = 0; PASS; default disable iff 1 dist { …, default :/ 4 }; @62 on sv_2017 and PASS on sv_2023; logic vectored [15:0] a = 0; @15 vs wire vectored [15:0] a; PASS …). Adjudicator: sv_2017 match 5990 → 6016, unexplained 79 → 53; sv_2023 match 5982 → 6007, unexplained 79 → 54 (edition_contrasts 20 → 21); verilog_2005 unchanged; observed verdicts moved on 0 rows. ADJUDICATION-REPROS: checked=973 armed=219 listed=497 multi_profile_rows=356 failures=0."
-reverify: "./rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/invalid_foreach_null_statement.sv --profile sv_2017 2>&1 | grep -q 'furthest_position=' && ./rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/control_foreach_loop_variables.sv --profile sv_2017 2>&1 | grep -q 'parse_full passed' && ./rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/invalid_dist_default_under_2017.sv --profile sv_2017 2>&1 | grep -q 'furthest_position=' && ./rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/control_dist_default_sv2023.sv --profile sv_2023 2>&1 | grep -q 'parse_full passed' && grep -q 'pinned .3.51' stimuli/sv/adjudicate_external_corpus.py && echo OK"
+evidence: >-
+  "SV-CORPUS-GRAD.3.51 (PGEN-SV-CORPUS-GRAD-0381). cluster_rejects_valid.py on the 1.0.223 probe: 77 rows / 68
+  signatures, the largest with three rows. Twenty reproducer / control pairs under rust/target/s351/rep/ each
+  REJECT at the production's own token and ACCEPT on the control on both SV profiles (m1 #PAR u1(); @28 vs m1
+  #(PAR) u1(); PASS; foreach (y[i]) ; @42 vs foreach (y[i]) y[i] = 0; PASS; default disable iff 1 dist { …,
+  default :/ 4 }; @62 on sv_2017 and PASS on sv_2023; logic vectored [15:0] a = 0; @15 vs wire vectored [15:0]
+  a; PASS …). Adjudicator: sv_2017 match 5990 → 6016, unexplained 79 → 53; sv_2023 match 5982 → 6007,
+  unexplained 79 → 54 (edition_contrasts 20 → 21); verilog_2005 unchanged; observed verdicts moved on 0 rows.
+  ADJUDICATION-REPROS: checked=973 armed=219 listed=497 multi_profile_rows=356 failures=0."
+reverify: >-
+  "./rust/target/release/parseability_probe --parse systemverilog
+  stimuli/sv/adjudication_repros/invalid_foreach_null_statement.sv --profile sv_2017 2>&1 | grep -q
+  'furthest_position=' && ./rust/target/release/parseability_probe --parse systemverilog
+  stimuli/sv/adjudication_repros/control_foreach_loop_variables.sv --profile sv_2017 2>&1 | grep -q 'parse_full
+  passed' && ./rust/target/release/parseability_probe --parse systemverilog
+  stimuli/sv/adjudication_repros/invalid_dist_default_under_2017.sv --profile sv_2017 2>&1 | grep -q
+  'furthest_position=' && ./rust/target/release/parseability_probe --parse systemverilog
+  stimuli/sv/adjudication_repros/control_dist_default_sv2023.sv --profile sv_2023 2>&1 | grep -q 'parse_full
+  passed' && grep -q 'pinned .3.51' stimuli/sv/adjudicate_external_corpus.py && echo OK"
 ---
 
 **The fact.** Once every construct family with a grammar defect behind it has been taken, a corpus's residual

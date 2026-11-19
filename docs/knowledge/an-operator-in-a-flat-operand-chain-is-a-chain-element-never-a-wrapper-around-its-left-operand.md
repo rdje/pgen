@@ -13,7 +13,16 @@ answers:
 tags: [systemverilog, grammar, precedence, ast-shape, schema-bump, interpreter, release-ceremony, engine-defect]
 date: 2026-09-04
 status: current
-evidence: "SV-CORPUS-GRAD.3.41 (PGEN-SV-CORPUS-GRAD-0368, release 1.0.213, ledger SV-0086, schema 26 -> 27). Until 1.0.212 `inside_expression := expression_base inside { open_range_list }` was a sibling of `expression_base` at the top of `expression`, so (i) `a inside {..} & ~b` REJECTED (furthest_position=630, the `&` after the `}`: the chain cannot continue past a wrapper) and (ii) `b & a inside {..}` derived as inside(expr: b & a) — `(b & a) inside {..}` on accepted text, measured with the interpreter's --interpret-parse-ast-json, against Table 11-2 (inside above &). One spelling fixes both: `expression_chain_step := binary_operator attribute_instance* expression_operand | inside_operator`, the set as a chain element `{kind: sv_2017|sv_2023, body: {kind: inside, ranges}}`. dist stays where A.2.10 puts it: IEEE 1800-2017 18.5 'dist expressions cannot appear in other expressions' (section-18-constrained-random-value-generation.md:444)."
+evidence: >-
+  "SV-CORPUS-GRAD.3.41 (PGEN-SV-CORPUS-GRAD-0368, release 1.0.213, ledger SV-0086, schema 26 -> 27). Until
+  1.0.212 `inside_expression := expression_base inside { open_range_list }` was a sibling of `expression_base`
+  at the top of `expression`, so (i) `a inside {..} & ~b` REJECTED (furthest_position=630, the `&` after the
+  `}`: the chain cannot continue past a wrapper) and (ii) `b & a inside {..}` derived as inside(expr: b & a) —
+  `(b & a) inside {..}` on accepted text, measured with the interpreter's --interpret-parse-ast-json, against
+  Table 11-2 (inside above &). One spelling fixes both: `expression_chain_step := binary_operator
+  attribute_instance* expression_operand | inside_operator`, the set as a chain element `{kind: sv_2017|sv_2023,
+  body: {kind: inside, ranges}}`. dist stays where A.2.10 puts it: IEEE 1800-2017 18.5 'dist expressions cannot
+  appear in other expressions' (section-18-constrained-random-value-generation.md:444)."
 reverify: "python3 stimuli/sv/run_adjudication_repros.py | tail -1   # failures=0; rejects_valid_inside_before_binary_operator.sv and fixed_inside_chain_two_sets.sv ACCEPT on both SV profiles with arm operand_chain>inside, control_inside_after_binary_operator.sv ACCEPT with the same arm, invalid_inside_without_set.sv REJECT, control_v2005_inside_identifier.sv ACCEPT under verilog_2005 with arm !inside; ./rust/target/debug/ast_pipeline docs/tasks/artifacts/engine_universal_services/es96_inline_alt_template/inline_alt.ebnf --interpret-parse docs/tasks/artifacts/engine_universal_services/es96_inline_alt_template/in.txt --interpret-parse-ast-json /tmp/x.json && grep -c invalid_sequence_access /tmp/x.json   # 1 until ENGINE-UNIVERSAL-SERVICES.96 lands"
 ---
 

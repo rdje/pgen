@@ -1,6 +1,17 @@
 ---
 name: derive-the-bar-from-the-subject-when-no-authority-owns-the-number
-description: "DISCIPLINE (2026-08-27, ENGINE-UNIVERSAL-SERVICES.44(d) / PGEN-ENGINE-UNIVERSAL-SERVICES-0104) — when a quality bar seems to need a number nobody in the room owns, do not invent one and do not ship without one: check whether the SUBJECT already contains a defensible unit, and derive the bar from that. MEASURED: .44(d)'s first ruling declined to set a latency budget for a pathological-input rejection because 'a latency budget is a consumer-contract question and inventing one here would be a number with no authority behind it' — correct about invented numbers, and one step short. The parser's own DEEPEST ACCEPTED parse is a measured quantity on the same host, so the bar became 'a rejection may cost no more than 2x the deepest accepted parse', which needs no external authority, cannot rot across hardware the way an absolute second count does, and carries a one-sentence correctness argument: a parser must not spend more effort FAILING than SUCCEEDING. Both released families then measured RED by two orders of magnitude (SystemVerilog 82x, VHDL 267x), turning an open judgement call into a falsifiable exit condition."
+description: >-
+  "DISCIPLINE (2026-08-27, ENGINE-UNIVERSAL-SERVICES.44(d) / PGEN-ENGINE-UNIVERSAL-SERVICES-0104) — when a
+  quality bar seems to need a number nobody in the room owns, do not invent one and do not ship without one:
+  check whether the SUBJECT already contains a defensible unit, and derive the bar from that. MEASURED: .44(d)'s
+  first ruling declined to set a latency budget for a pathological-input rejection because 'a latency budget is
+  a consumer-contract question and inventing one here would be a number with no authority behind it' — correct
+  about invented numbers, and one step short. The parser's own DEEPEST ACCEPTED parse is a measured quantity on
+  the same host, so the bar became 'a rejection may cost no more than 2x the deepest accepted parse', which
+  needs no external authority, cannot rot across hardware the way an absolute second count does, and carries a
+  one-sentence correctness argument: a parser must not spend more effort FAILING than SUCCEEDING. Both released
+  families then measured RED by two orders of magnitude (SystemVerilog 82x, VHDL 267x), turning an open
+  judgement call into a falsifiable exit condition."
 id: derive-the-bar-from-the-subject-when-no-authority-owns-the-number
 topic: instruments
 title: "When no authority owns the number, derive the bar from the subject — a refusal to invent is not a licence to ship without"

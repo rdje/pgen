@@ -15,7 +15,17 @@ answers:
 tags: [systemverilog, grammar, semantic-store, packages, name-spaces, annex-a, answer-key, sv-corpus-grad]
 date: 2026-09-08
 status: current
-evidence: "SV-CORPUS-GRAD.3.54 (PGEN-SV-CORPUS-GRAD-0384, release 1.0.225, ledger SV-0098). On the 1.0.224 probe: `package T; parameter int VALUE = 23; endpackage module test; initial if (T::VALUE !== 23) $stop; endmodule` parse_full passed; the same after `package p; typedef int T; endpackage import p::*;` furthest_position=132 (the VALUE after T::); after a unit-level `typedef int T;` furthest_position=95; `typedef int T;` with no package furthest_position=45 (correct). Predicate trace (--trace-rules ps_parameter_identifier,scoped_package_parameter_identifier,non_typedef_package_scope,class_scope): non_typedef_package_scope rejected by post predicate lacks_fact_attribute_equals [type_name, T, declaration_family, typedef], then every class-scope arm refused. Corpus census by token: 1 failing SV-lane file with a package and a typedef of one name (iverilog sv_type_identifier_package_name.v), 0 accepted files; 15 accepted files use a typedef name as a X:: prefix."
+evidence: >-
+  "SV-CORPUS-GRAD.3.54 (PGEN-SV-CORPUS-GRAD-0384, release 1.0.225, ledger SV-0098). On the 1.0.224 probe:
+  `package T; parameter int VALUE = 23; endpackage module test; initial if (T::VALUE !== 23) $stop; endmodule`
+  parse_full passed; the same after `package p; typedef int T; endpackage import p::*;` furthest_position=132
+  (the VALUE after T::); after a unit-level `typedef int T;` furthest_position=95; `typedef int T;` with no
+  package furthest_position=45 (correct). Predicate trace (--trace-rules
+  ps_parameter_identifier,scoped_package_parameter_identifier,non_typedef_package_scope,class_scope):
+  non_typedef_package_scope rejected by post predicate lacks_fact_attribute_equals [type_name, T,
+  declaration_family, typedef], then every class-scope arm refused. Corpus census by token: 1 failing SV-lane
+  file with a package and a typedef of one name (iverilog sv_type_identifier_package_name.v), 0 accepted files;
+  15 accepted files use a typedef name as a X:: prefix."
 reverify: "./rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/control_package_scope_beside_imported_typedef.sv --profile sv_2017 2>&1 | grep -q 'parse_full passed' && ./rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/invalid_typedef_name_as_package_scope.sv --profile sv_2017 2>&1 | grep -q 'furthest_position=45'"
 ---
 

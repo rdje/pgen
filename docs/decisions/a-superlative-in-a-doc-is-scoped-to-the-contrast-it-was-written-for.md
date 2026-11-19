@@ -1,6 +1,18 @@
 ---
 name: a-superlative-in-a-doc-is-scoped-to-the-contrast-it-was-written-for
-description: "DISCIPLINE (2026-08-30, ENGINE-UNIVERSAL-SERVICES.78 / PGEN-ENGINE-UNIVERSAL-SERVICES-0140) — a doc's superlative (`the ONLY X`, `the one that matters`, `always`) is scoped to the CONTRAST it was written against, and reusing it as a PREDICATE in different code silently narrows that predicate. MEASURED: `StackProbeRefusal::BudgetExhausted` is documented as *the ONLY refusal that is a fact about the STACK rather than about this process's knowledge* — true, and written to separate it from three causes that report missing KNOWLEDGE. A new ceiling ladder needed the predicate *did the stack run out*, and the doc reads like the answer. It is not: `NoFrameAffordable` is also a fact about the stack (headroom left, but under one frame's worth), and on `verilog_2005` it is the cause that ACTUALLY FIRES — depth 8 668, `used` 251 643 616 B, 14 624 B UNDER a 251 658 240 B budget. A stop condition taking only `BudgetExhausted` would have read that ladder's own crossing as a non-event and climbed until a 2 048 s hang detector fired. ⇒ when a doc sentence is about to become a predicate, re-derive the predicate from the DEFINITIONS of every member, and check the superlative's contrast class — `the ONLY A that is B` excludes non-B, never other A."
+description: >-
+  "DISCIPLINE (2026-08-30, ENGINE-UNIVERSAL-SERVICES.78 / PGEN-ENGINE-UNIVERSAL-SERVICES-0140) — a doc's
+  superlative (`the ONLY X`, `the one that matters`, `always`) is scoped to the CONTRAST it was written against,
+  and reusing it as a PREDICATE in different code silently narrows that predicate. MEASURED:
+  `StackProbeRefusal::BudgetExhausted` is documented as *the ONLY refusal that is a fact about the STACK rather
+  than about this process's knowledge* — true, and written to separate it from three causes that report missing
+  KNOWLEDGE. A new ceiling ladder needed the predicate *did the stack run out*, and the doc reads like the
+  answer. It is not: `NoFrameAffordable` is also a fact about the stack (headroom left, but under one frame's
+  worth), and on `verilog_2005` it is the cause that ACTUALLY FIRES — depth 8 668, `used` 251 643 616 B, 14 624
+  B UNDER a 251 658 240 B budget. A stop condition taking only `BudgetExhausted` would have read that ladder's
+  own crossing as a non-event and climbed until a 2 048 s hang detector fired. ⇒ when a doc sentence is about to
+  become a predicate, re-derive the predicate from the DEFINITIONS of every member, and check the superlative's
+  contrast class — `the ONLY A that is B` excludes non-B, never other A."
 id: a-superlative-in-a-doc-is-scoped-to-the-contrast-it-was-written-for
 topic: evidence-and-claims
 title: "A superlative in a doc is scoped to the contrast it was written for — never lift one into a predicate"

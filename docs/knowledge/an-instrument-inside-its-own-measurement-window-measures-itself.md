@@ -14,7 +14,16 @@ answers:
 tags: [instruments, measurement, controls, evidence, allocators, determinism, argv]
 date: 2026-08-29
 status: current
-evidence: "ENGINE-UNIVERSAL-SERVICES.76 (PGEN-ENGINE-UNIVERSAL-SERVICES-0134). rust/src/bin/parse_alloc_census_probe.rs reports peak_live — the headline quantity behind .67's parse-memory ingestion bound — as a peak of live heap bytes that INCLUDES the process's own argv Strings. On a fixed input, peak_live = 2344413 + len(argv value of --tape-min-bytes), exactly 1 byte per character, and the input PATH enters at 2 bytes per character (tmp/eus67/floor.sv 18 ch -> 2344418; tmp/kc/peak_argv.sv 19 ch -> 2344420; ./tmp/eus67/floor.sv 20 ch -> 2344422; the absolute path 53 ch -> 2344488). The effect is 0.004 % of the peak and does NOT disturb .67's bound, which stands; what it refutes is that peak_live is a function of (input, grammar, profile) alone. Found by chasing a uniform -1 that an orphaned background job's re-run left on 11 of 11 rows while peak_at_event_seq and peak_at_alloc_calls were identical on 11 of 11."
+evidence: >-
+  "ENGINE-UNIVERSAL-SERVICES.76 (PGEN-ENGINE-UNIVERSAL-SERVICES-0134). rust/src/bin/parse_alloc_census_probe.rs
+  reports peak_live — the headline quantity behind .67's parse-memory ingestion bound — as a peak of live heap
+  bytes that INCLUDES the process's own argv Strings. On a fixed input, peak_live = 2344413 + len(argv value of
+  --tape-min-bytes), exactly 1 byte per character, and the input PATH enters at 2 bytes per character
+  (tmp/eus67/floor.sv 18 ch -> 2344418; tmp/kc/peak_argv.sv 19 ch -> 2344420; ./tmp/eus67/floor.sv 20 ch ->
+  2344422; the absolute path 53 ch -> 2344488). The effect is 0.004 % of the peak and does NOT disturb .67's
+  bound, which stands; what it refutes is that peak_live is a function of (input, grammar, profile) alone. Found
+  by chasing a uniform -1 that an orphaned background job's re-run left on 11 of 11 rows while peak_at_event_seq
+  and peak_at_alloc_calls were identical on 11 of 11."
 reverify: "mkdir -p tmp/kc && printf 'module m; endmodule\\n' > tmp/kc/peak_argv.sv && for v in 8192 08192 16384; do printf '%-6s ' \"$v\"; PGEN_REPORT_PARSE_FOOTPRINT=1 rust/target/release/parse_alloc_census_probe systemverilog tmp/kc/peak_argv.sv --profile sv_2017 --tape-min-bytes $v 2>/dev/null | grep -o 'peak_live=[0-9]*'; done   # 8192 -> ...419, 08192 -> ...420, 16384 -> ...420. 08192 and 16384 are DIFFERENT thresholds with an IDENTICAL peak; 08192 and 8192 are the SAME threshold with different peaks. The varying quantity is the STRING, not the number."
 ---
 

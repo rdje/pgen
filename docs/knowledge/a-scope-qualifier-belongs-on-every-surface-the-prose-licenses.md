@@ -13,7 +13,24 @@ answers:
 tags: [systemverilog, grammar, lrm-fidelity, corpus, pins, interpreter, annex-gap, release-ceremony]
 date: 2026-09-04
 status: current
-evidence: "SV-CORPUS-GRAD.3.40 + .3.36 (PGEN-SV-CORPUS-GRAD-0367, release 1.0.212, ledger SV-0085). Release 1.0.211 reserved Annex B's 248 words and gave `local ::` its A.8.4 class_qualifier production in `primary_hier_scope_prefix` — the OPERAND surface. verilator t_randomize_method_with_scoping.v:70 `doit &= f.randomize() with { get_x() == local::get_x(); };` then REJECTED (furthest_position=1337, on the `(`): the scoped trace shows `primary_hier_scope_prefix` consuming ` local::`, `primary_sv_2017` winning as a hierarchical name, and no `call_primary` alternative admitting the prefix — `tf_call`'s scoped name rule `scoped_or_hierarchical_tf_identifier` had class_scope and package_scope arms only. It had parsed on 1.0.210 only because `local` was an admissible identifier standing in for a package name. IEEE 1800-2017 18.7.1 (section-18-constrained-random-value-generation.md:1708-1726): the qualifier applies to *an identifier within an in-line constraint* and *may be used to qualify class scopes and type names*; A.8.4 reaches primary and ps_type_identifier and no tf_call production — an ANNEX GAP by the grammar's standing rule, not a prohibition. Fix: one arm `local :: [ implicit_class_handle . | class_scope ] tf_identifier` on the scoped tf-name rule; the reproducer, the corpus row, `local::get_c().c1_f`, `local::K::m()` and `local::this.f()` all parse on sv_2017 and sv_2023; the two existing controls' interpreter ASTs are BYTE-IDENTICAL; the corpus moved exactly that one row fail -> pass on both SV lanes and nothing the other way. In the same release the dead `block_data_type_or_implicit` (orphaned by .3.35's footnote-6 split) was deleted: 1576 -> 1575 rules, sv_syntax_closure_gate unreachable_rules 2 -> 1, allow-list back to [casting_type]."
+evidence: >-
+  "SV-CORPUS-GRAD.3.40 + .3.36 (PGEN-SV-CORPUS-GRAD-0367, release 1.0.212, ledger SV-0085). Release 1.0.211
+  reserved Annex B's 248 words and gave `local ::` its A.8.4 class_qualifier production in
+  `primary_hier_scope_prefix` — the OPERAND surface. verilator t_randomize_method_with_scoping.v:70 `doit &=
+  f.randomize() with { get_x() == local::get_x(); };` then REJECTED (furthest_position=1337, on the `(`): the
+  scoped trace shows `primary_hier_scope_prefix` consuming ` local::`, `primary_sv_2017` winning as a
+  hierarchical name, and no `call_primary` alternative admitting the prefix — `tf_call`'s scoped name rule
+  `scoped_or_hierarchical_tf_identifier` had class_scope and package_scope arms only. It had parsed on 1.0.210
+  only because `local` was an admissible identifier standing in for a package name. IEEE 1800-2017 18.7.1
+  (section-18-constrained-random-value-generation.md:1708-1726): the qualifier applies to *an identifier within
+  an in-line constraint* and *may be used to qualify class scopes and type names*; A.8.4 reaches primary and
+  ps_type_identifier and no tf_call production — an ANNEX GAP by the grammar's standing rule, not a prohibition.
+  Fix: one arm `local :: [ implicit_class_handle . | class_scope ] tf_identifier` on the scoped tf-name rule;
+  the reproducer, the corpus row, `local::get_c().c1_f`, `local::K::m()` and `local::this.f()` all parse on
+  sv_2017 and sv_2023; the two existing controls' interpreter ASTs are BYTE-IDENTICAL; the corpus moved exactly
+  that one row fail -> pass on both SV lanes and nothing the other way. In the same release the dead
+  `block_data_type_or_implicit` (orphaned by .3.35's footnote-6 split) was deleted: 1576 -> 1575 rules,
+  sv_syntax_closure_gate unreachable_rules 2 -> 1, allow-list back to [casting_type]."
 reverify: "python3 stimuli/sv/run_adjudication_repros.py | tail -1   # failures=0; fixed_local_scope_subroutine_call.sv ACCEPT on both SV profiles and control_local_scope_qualifier.sv unmoved; ./rust/target/release/parseability_probe --parse systemverilog --profile sv_2017 stimuli/sv/subs/verilator/test_regress/t/t_randomize_method_with_scoping.v"
 ---
 

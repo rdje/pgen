@@ -12,7 +12,19 @@ answers:
 tags: [done-bar, gate-reachability, dispositions, sv-preprocessor, toolbox-first, published-claims, umbrella]
 date: 2026-10-08
 status: current
-evidence: "DONE-BAR.3e (`PGEN-DONE-BAR-0031`). The done-bar audit read `systemverilog_preprocessor … 9 covering gate targets; 7 run, 2 run by nothing` — the curated and template differential gates, both `accepted-operator-invoked` with the reason *run per SV campaign rather than on every commit*. `.3d` opened `.3e` saying they were differential against `verilator -E` / `iverilog -E` and so campaign instruments; `grep -n -e verilator -e iverilog -e require_tool` over both scripts finds `require_tool jq` and nothing else — the curated gate compares `ast_pipeline --preprocess systemverilog` with CHECKED-IN expected artifacts (9 cases), the template gate with a deterministic template predictor (32 generated cases). Under the guard: `passed` in 10 s and 5 s. Wired as stages of `sv_preprocessor_formal_exhaustive_closure_gate.sh` (pinned `state_dir`, counts lifted into `metrics`, paths under `proof_surfaces`, a refusal when `diff_mode_effective` is not `enabled` or zero cases were checked); the umbrella then passed end to end in 307 s with the two stages costing 5 s and the closure verdict unchanged. Reachability `99 reachable, 29 orphan` → `101 / 27`; the audit `7 run, 2 run by nothing` → `9 / 0`."
+evidence: >-
+  "DONE-BAR.3e (`PGEN-DONE-BAR-0031`). The done-bar audit read `systemverilog_preprocessor … 9 covering gate
+  targets; 7 run, 2 run by nothing` — the curated and template differential gates, both
+  `accepted-operator-invoked` with the reason *run per SV campaign rather than on every commit*. `.3d` opened
+  `.3e` saying they were differential against `verilator -E` / `iverilog -E` and so campaign instruments; `grep
+  -n -e verilator -e iverilog -e require_tool` over both scripts finds `require_tool jq` and nothing else — the
+  curated gate compares `ast_pipeline --preprocess systemverilog` with CHECKED-IN expected artifacts (9 cases),
+  the template gate with a deterministic template predictor (32 generated cases). Under the guard: `passed` in
+  10 s and 5 s. Wired as stages of `sv_preprocessor_formal_exhaustive_closure_gate.sh` (pinned `state_dir`,
+  counts lifted into `metrics`, paths under `proof_surfaces`, a refusal when `diff_mode_effective` is not
+  `enabled` or zero cases were checked); the umbrella then passed end to end in 307 s with the two stages
+  costing 5 s and the closure verdict unchanged. Reachability `99 reachable, 29 orphan` → `101 / 27`; the audit
+  `7 run, 2 run by nothing` → `9 / 0`."
 reverify: "grep -n -e verilator -e iverilog -e require_tool rust/scripts/sv_preprocessor_curated_differential_gate.sh rust/scripts/sv_preprocessor_template_differential_gate.sh (expect require_tool jq only); grep -n 'differential' rust/scripts/sv_preprocessor_formal_exhaustive_closure_gate.sh | head (expect the two stages and the refusal); bash scripts/audit_done_bar.sh | grep -A1 '^systemverilog_preprocessor' | tail -1 (then read its leg-2 line: expect 9 run, 0 run by nothing); bash scripts/check_gate_reachability.sh (expect 27 orphan + 1 policy-only)"
 ---
 

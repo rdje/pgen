@@ -12,7 +12,16 @@ answers:
 tags: [systemverilog, lrm, editions, tolerance-profile, citations, release-ceremony, pre-registration]
 date: 2026-10-07
 status: current
-evidence: "SV-CORPUS-GRAD.47 (`PGEN-SV-CORPUS-GRAD-0432`, release 1.0.251). The v1 design admitted `01'b0` to the tolerant profile's closed list on an ecosystem reading (Verilator 5.050 and Icarus 13.0 accept it; `.46`) and a citation copied from 1800-2017 (`IEEE 1800-2023 5.7.1 the same`). Checking the pins' citations against the 2023 text: docs/systemverilog/2023/md/section-5-lexical-conventions.md:213 and section-Annex_A-normative-formal-syntax.md:3200 read `size ::= unsigned_number`, and `grep -rn non_zero_unsigned_number docs/systemverilog/2023/md/` finds nothing — the edition dropped the production; its 5.7.1 prose (:258) keeps the size nonzero. The tolerance chain was stopped at its AST sweeps and the release re-run as an edition twin of integral_number gated to sv_2023; ledger SV-0120 (release 1.0.235) had claimed the three editions agree and is corrected forward."
+evidence: >-
+  "SV-CORPUS-GRAD.47 (`PGEN-SV-CORPUS-GRAD-0432`, release 1.0.251). The v1 design admitted `01'b0` to the
+  tolerant profile's closed list on an ecosystem reading (Verilator 5.050 and Icarus 13.0 accept it; `.46`) and
+  a citation copied from 1800-2017 (`IEEE 1800-2023 5.7.1 the same`). Checking the pins' citations against the
+  2023 text: docs/systemverilog/2023/md/section-5-lexical-conventions.md:213 and
+  section-Annex_A-normative-formal-syntax.md:3200 read `size ::= unsigned_number`, and `grep -rn
+  non_zero_unsigned_number docs/systemverilog/2023/md/` finds nothing — the edition dropped the production; its
+  5.7.1 prose (:258) keeps the size nonzero. The tolerance chain was stopped at its AST sweeps and the release
+  re-run as an edition twin of integral_number gated to sv_2023; ledger SV-0120 (release 1.0.235) had claimed
+  the three editions agree and is corrected forward."
 reverify: "grep -n 'size ::=' docs/systemverilog/2023/md/section-5-lexical-conventions.md docs/systemverilog/2017/md/section-1024-characters-if-an-identifier-exceeds-the-implementation-specific-length-limit-an-error-shall-be-reported.md docs/verilog/2005/md/section-3-lexical-conventions.md   # 2023: unsigned_number; 2017 and 2005: non_zero_unsigned_number. Then: rust/target/release/parseability_probe --parse systemverilog stimuli/sv/adjudication_repros/control_lit_size_leading_zero_sv2023.sv --profile sv_2023   # parse_full passed; --profile sv_2017 rejects"
 ---
 

@@ -16,7 +16,18 @@ answers:
 tags: [evidence, census, claims, retraction, falsification, controls, claim-verification, sv-corpus-grad]
 date: 2026-08-25
 status: current
-evidence: "SV-CORPUS-GRAD.13e.8, RETRACTED by PGEN-SV-CORPUS-GRAD-0294 under director challenge. The leaf claimed 'BOTH instruments that could notice are bottom-up ... nothing crosses them' about profile-filtered reachability. FALSE: gather_verified_profile_proof_covered_rules (rust/src/ast_pipeline/grammar_wellformedness.rs:3017, wired at rust/src/main.rs:3409, shipped as VERILOG-2005-PROFILE.6.7) crosses exactly those directions over the WHOLE active rule set and issues each profile-entry-unreachable rule a RE-VERIFIED ProfileEntryUnreachable certificate. Measured: all 323 rules the model called unreachable are in the cert pass proof category — 323 of 323, an exact set match. This was the SECOND instance in three days by the same author on the same subject: PGEN-SV-CORPUS-GRAD-0288 published 'verilog_2005 faithfulness is checked by NOTHING' (false — 85 curated conformance cases) and was retracted by -0289, whose recorded lesson was this exact sentence. The refuting evidence was already in the author's own output and explained away: the cert pass reported 1144 certified rules while the model said 827 were reachable."
+evidence: >-
+  "SV-CORPUS-GRAD.13e.8, RETRACTED by PGEN-SV-CORPUS-GRAD-0294 under director challenge. The leaf claimed 'BOTH
+  instruments that could notice are bottom-up ... nothing crosses them' about profile-filtered reachability.
+  FALSE: gather_verified_profile_proof_covered_rules (rust/src/ast_pipeline/grammar_wellformedness.rs:3017,
+  wired at rust/src/main.rs:3409, shipped as VERILOG-2005-PROFILE.6.7) crosses exactly those directions over the
+  WHOLE active rule set and issues each profile-entry-unreachable rule a RE-VERIFIED ProfileEntryUnreachable
+  certificate. Measured: all 323 rules the model called unreachable are in the cert pass proof category — 323 of
+  323, an exact set match. This was the SECOND instance in three days by the same author on the same subject:
+  PGEN-SV-CORPUS-GRAD-0288 published 'verilog_2005 faithfulness is checked by NOTHING' (false — 85 curated
+  conformance cases) and was retracted by -0289, whose recorded lesson was this exact sentence. The refuting
+  evidence was already in the author's own output and explained away: the cert pass reported 1144 certified
+  rules while the model said 827 were reachable."
 reverify: "grep -rn 'fn .*profile.*proof\\|fn .*proof.*profile' rust/src/ --include=*.rs   # one line names gather_verified_profile_proof_covered_rules, the function whose existence refuted the claim. Then the set test that settles it: intersect the cert pass PROOF-COVERED list with the model unreachable set -> 323 of 323."
 ---
 

@@ -13,7 +13,18 @@ answers:
 tags: [claims, controls, verification, retraction, derived-state, claim-verification, evidence, sv-corpus-grad]
 date: 2026-08-25
 status: current
-evidence: "PGEN-SV-CORPUS-GRAD-0299, a re-verification of four findings published with -0296/-0298 after the director asked whether I still stood by them. Re-deriving (not re-reading) found: ONE FALSE — I published 'both wrong labels PASS their gates' about the SV revision register, one paragraph away from five red controls I HAD driven and reported honestly; measured, a NEUTRAL row whose digest moved is REFUSED rc=1 by tier C, and only RELEASE passes, so exactly one label is silent, not two. ONE UNDER-CLAIMED — the four L4 punctuation rows were published as 'candidates awaiting leg 3' while leg 3 was four probe invocations away; run, --dump-rule-outcome-counts-json shows each operator's own terminal rule COMMITTED (plus_assign 1, shift_left_assign 1, wildcard_equal 1, dot_star 3), confirming all four as verilog_2005 over-acceptances. TWO NUMERIC ERRORS — '53 days' for 2026-07-02..2026-08-25 (it is 54), and '1912 commits' which was correct when measured against HEAD 29001add, became 1913 at the commit that published it and 1915 later: a distance to HEAD stored in something that changes HEAD. None of the four would have moved on a careful re-read."
+evidence: >-
+  "PGEN-SV-CORPUS-GRAD-0299, a re-verification of four findings published with -0296/-0298 after the director
+  asked whether I still stood by them. Re-deriving (not re-reading) found: ONE FALSE — I published 'both wrong
+  labels PASS their gates' about the SV revision register, one paragraph away from five red controls I HAD
+  driven and reported honestly; measured, a NEUTRAL row whose digest moved is REFUSED rc=1 by tier C, and only
+  RELEASE passes, so exactly one label is silent, not two. ONE UNDER-CLAIMED — the four L4 punctuation rows were
+  published as 'candidates awaiting leg 3' while leg 3 was four probe invocations away; run,
+  --dump-rule-outcome-counts-json shows each operator's own terminal rule COMMITTED (plus_assign 1,
+  shift_left_assign 1, wildcard_equal 1, dot_star 3), confirming all four as verilog_2005 over-acceptances. TWO
+  NUMERIC ERRORS — '53 days' for 2026-07-02..2026-08-25 (it is 54), and '1912 commits' which was correct when
+  measured against HEAD 29001add, became 1913 at the commit that published it and 1915 later: a distance to HEAD
+  stored in something that changes HEAD. None of the four would have moved on a careful re-read."
 reverify: "Take any finding you published alongside driven controls and re-run ONLY the sentences you did not drive. On this one: label the register row NEUTRAL with a moved digest and run scripts/check_sv_contract_currency.sh -> rc=1 REFUSED; label it RELEASE with a version and no ledger row -> rc=0 PASSES."
 ---
 

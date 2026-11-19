@@ -15,7 +15,15 @@ answers:
 tags: [gates, doctrines, instruments, consumers, controls, exit-codes, data-locality, corpus-key-audit]
 date: 2026-08-24
 status: current
-evidence: "CORPUS-KEY-AUDIT.1(e) (PGEN-CORPUS-KEY-AUDIT-0003). The census had shipped one commit earlier, measured, self-tested and doctrine-green. Wiring a gate to it broke it twice in ten minutes. (1) `--md` is a documented option, but every prior call pointed it at the default path INSIDE the repo; a gate must point it at scratch, and `args.md.relative_to(ROOT)` raises ValueError on any path outside — after the summary had printed and the file had been written, so the work succeeded and only the exit code said failure. (2) The enforcer's first cut wrote scratch to ${TMPDIR:-/tmp}; on this host TMPDIR happens to sit on the repository volume, so it would have passed every check run locally while violating the same-volume data policy by construction elsewhere. Both fixed; doctrine CORPUS-KEY-INTEGRITY landed as the repository's 27th, 13/13 refusal arms."
+evidence: >-
+  "CORPUS-KEY-AUDIT.1(e) (PGEN-CORPUS-KEY-AUDIT-0003). The census had shipped one commit earlier, measured,
+  self-tested and doctrine-green. Wiring a gate to it broke it twice in ten minutes. (1) `--md` is a documented
+  option, but every prior call pointed it at the default path INSIDE the repo; a gate must point it at scratch,
+  and `args.md.relative_to(ROOT)` raises ValueError on any path outside — after the summary had printed and the
+  file had been written, so the work succeeded and only the exit code said failure. (2) The enforcer's first cut
+  wrote scratch to ${TMPDIR:-/tmp}; on this host TMPDIR happens to sit on the repository volume, so it would
+  have passed every check run locally while violating the same-volume data policy by construction elsewhere.
+  Both fixed; doctrine CORPUS-KEY-INTEGRITY landed as the repository's 27th, 13/13 refusal arms."
 reverify: "bash scripts/check_corpus_key_integrity.sh --self-test   # 13 passed, 0 failed. Then the claim this record is about, at the DRIVER not the enforcer: printf '\\nDRIFT\\n' >> docs/tasks/artifacts/corpus_key_audit/census.md && bash scripts/check_doctrines.sh   # -> FAIL CORPUS-KEY-INTEGRITY, commit/merge blocked; then git checkout docs/tasks/artifacts/corpus_key_audit/census.md && bash scripts/check_doctrines.sh   # -> ALL 27 enforced doctrines PASS"
 ---
 

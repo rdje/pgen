@@ -11,7 +11,15 @@ answers:
 tags: [grammar-authoring, terminals, systemverilog, udp, codegen, lint, sv-corpus]
 date: 2026-09-03
 status: current
-evidence: "SV-CORPUS-GRAD.3.30 (PGEN-SV-CORPUS-GRAD-0349): level_symbol / output_symbol / edge_symbol referenced the general keyword terminals `trivia /0\\b/` … so `(01)`, `??`, `01`, `0x`, `(bx)` rejected on every profile while their spaced twins parsed — 16 sv_2017-lane and 6 verilog_2005-lane endtable rows, the largest family in the axis-2 bar; `--trace-rules level_symbol` at the `(01)` of Surelog/tests/Udp/dut.sv: `Terminal '?' failed at position 620 - found '0'`, `No match for regex pattern 'X\\b'` … Fourteen boundary-free `udp_sym_*` terminals fixed it with byte-identical ASTs for every spaced table; the first cut named `udp_sym_x` and `udp_sym_X` and the debug build failed with six E0592 (the generator uppercases rule names into RULE_ constants) although --lint-grammar had passed — routed ENGINE-UNIVERSAL-SERVICES.91."
+evidence: >-
+  "SV-CORPUS-GRAD.3.30 (PGEN-SV-CORPUS-GRAD-0349): level_symbol / output_symbol / edge_symbol referenced the
+  general keyword terminals `trivia /0\\b/` … so `(01)`, `??`, `01`, `0x`, `(bx)` rejected on every profile
+  while their spaced twins parsed — 16 sv_2017-lane and 6 verilog_2005-lane endtable rows, the largest family in
+  the axis-2 bar; `--trace-rules level_symbol` at the `(01)` of Surelog/tests/Udp/dut.sv: `Terminal '?' failed
+  at position 620 - found '0'`, `No match for regex pattern 'X\\b'` … Fourteen boundary-free `udp_sym_*`
+  terminals fixed it with byte-identical ASTs for every spaced table; the first cut named `udp_sym_x` and
+  `udp_sym_X` and the debug build failed with six E0592 (the generator uppercases rule names into RULE_
+  constants) although --lint-grammar had passed — routed ENGINE-UNIVERSAL-SERVICES.91."
 reverify: "python3 stimuli/sv/run_adjudication_repros.py --verbose | grep -E 'udp_|ADJUDICATION-REPROS'   # the four .3.30 pins: two fixed, one control, one invalid, on all three profiles"
 ---
 

@@ -1,6 +1,19 @@
 ---
 name: the-optional-half-of-a-delimiter-is-where-a-counter-goes-blind
-description: "DISCIPLINE (2026-08-27, LIVE-DOC-CONTAINMENT.8 / PGEN-LIVE-DOC-CONTAINMENT-0011) — a count derived from a field splitter inherits that splitter's assumption about the EDGES of the record, and the edge is exactly where a format says OPTIONAL. MEASURED: a tracked census counted a GFM table row's cells as awk's `NF-2` under `-F'|'` — subtract the empty field before the leading pipe and after the trailing one — which is correct only for rows carrying BOTH, and GFM makes both optional. Every row omitting its trailing pipe counted one cell LOW, read at exactly the declared arity, and vanished from a census whose entire job is to find rows that do not: `REGEX-0098` in a contract shipped to a downstream consumer lost its `Notes` cell in two independent renderers while the census called it healthy, so the owning leaf published `25 of 197` for a population that is `26`. The same bug read a 5-cell row as a 4-cell UNDER row and a 22-cell row as 21. ⛔ The failure is in the PASSING direction and leaves no trace — no build breaks, no gate reddens, and the rendered page looks fine because a dropped cell leaves no gap. ⇒ before counting anything by splitting it, enumerate what the format marks OPTIONAL and write a case for each; the optional element is not an edge case of the format, it is the blind spot of every counter built on the mandatory one."
+description: >-
+  "DISCIPLINE (2026-08-27, LIVE-DOC-CONTAINMENT.8 / PGEN-LIVE-DOC-CONTAINMENT-0011) — a count derived from a
+  field splitter inherits that splitter's assumption about the EDGES of the record, and the edge is exactly
+  where a format says OPTIONAL. MEASURED: a tracked census counted a GFM table row's cells as awk's `NF-2` under
+  `-F'|'` — subtract the empty field before the leading pipe and after the trailing one — which is correct only
+  for rows carrying BOTH, and GFM makes both optional. Every row omitting its trailing pipe counted one cell
+  LOW, read at exactly the declared arity, and vanished from a census whose entire job is to find rows that do
+  not: `REGEX-0098` in a contract shipped to a downstream consumer lost its `Notes` cell in two independent
+  renderers while the census called it healthy, so the owning leaf published `25 of 197` for a population that
+  is `26`. The same bug read a 5-cell row as a 4-cell UNDER row and a 22-cell row as 21. ⛔ The failure is in the
+  PASSING direction and leaves no trace — no build breaks, no gate reddens, and the rendered page looks fine
+  because a dropped cell leaves no gap. ⇒ before counting anything by splitting it, enumerate what the format
+  marks OPTIONAL and write a case for each; the optional element is not an edge case of the format, it is the
+  blind spot of every counter built on the mandatory one."
 id: the-optional-half-of-a-delimiter-is-where-a-counter-goes-blind
 topic: instruments
 title: "The optional half of a delimiter is where a counter goes blind — enumerate what the format calls OPTIONAL before you split on it"

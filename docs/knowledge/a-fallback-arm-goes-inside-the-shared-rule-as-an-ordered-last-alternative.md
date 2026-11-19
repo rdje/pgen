@@ -13,7 +13,18 @@ answers:
 tags: [sv-corpus, grammar-design, parse-cost, branch-policy, wildcard-escape, costs-are-rejected-not-traded]
 date: 2026-09-23
 status: current
-evidence: "SV-CORPUS-GRAD.31 (PGEN-SV-CORPUS-GRAD-0412, release 1.0.243): three spellings of ONE accept set measured by the parse-cost ratchet on the pinned 192-file sample — the passthrough twin `class_scope_escapable := class_scope -> $1 | wildcard_escape_class_scope -> $1` at nineteen sites under longest_match, entries +1.43 % (the dispatcher entered 3.6 M times, the escape's asks paid at every class_scope evaluation); the escape as class_scope's own LAST alternative under `@branch_policy: ordered`, entries +1.27 % (tried only where the known arm fails); the ordered escape opened with the zero-width `wildcard_import_open_gate`, entries +1.82 % (the gate and its `&( trivia )` lookahead entered 1.3 M / 0.9 M times, and a store-first arm re-asked the call prefix's known heads — the .27 memo-taint class). Every correctness lane (pins, three corpus lanes, AST identity sweeps, two-sided reading) read the three spellings identically; only the ratchet told them apart. docs/tasks/SV-CORPUS-GRAD.md `.31`, rust/target/s375/prereg.md ADDENDA 5/8/10 (session scratch), grammars/systemverilog.ebnf `class_scope` / `class_scope_plain` / `class_scoped_call_prefix`."
+evidence: >-
+  "SV-CORPUS-GRAD.31 (PGEN-SV-CORPUS-GRAD-0412, release 1.0.243): three spellings of ONE accept set measured by
+  the parse-cost ratchet on the pinned 192-file sample — the passthrough twin `class_scope_escapable :=
+  class_scope -> $1 | wildcard_escape_class_scope -> $1` at nineteen sites under longest_match, entries +1.43 %
+  (the dispatcher entered 3.6 M times, the escape's asks paid at every class_scope evaluation); the escape as
+  class_scope's own LAST alternative under `@branch_policy: ordered`, entries +1.27 % (tried only where the
+  known arm fails); the ordered escape opened with the zero-width `wildcard_import_open_gate`, entries +1.82 %
+  (the gate and its `&( trivia )` lookahead entered 1.3 M / 0.9 M times, and a store-first arm re-asked the call
+  prefix's known heads — the .27 memo-taint class). Every correctness lane (pins, three corpus lanes, AST
+  identity sweeps, two-sided reading) read the three spellings identically; only the ratchet told them apart.
+  docs/tasks/SV-CORPUS-GRAD.md `.31`, rust/target/s375/prereg.md ADDENDA 5/8/10 (session scratch),
+  grammars/systemverilog.ebnf `class_scope` / `class_scope_plain` / `class_scoped_call_prefix`."
 reverify: "grep -n -B2 -A6 '^class_scope := ' grammars/systemverilog.ebnf | grep -E 'branch_policy: ordered|wildcard_escape_class_scope_type scope_resolution'   # two lines: the ordered policy and the escape as the LAST alternative; then grep -c 'class_scope_plain' grammars/systemverilog.ebnf   # 6 lines: the definition, the four type-position references, one comment"
 ---
 

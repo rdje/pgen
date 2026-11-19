@@ -12,7 +12,16 @@ answers:
 tags: [task-trees, evidence, measurement, process, continuity, routing]
 date: 2026-08-16
 status: current
-evidence: ENGINE-UNIVERSAL-SERVICES.19 slice 1, 2026-08-16 session #241. `.19` was opened in session #232 because a re-derived SystemVerilog parser came out 99 747 bytes from the tracked artifact; it named two hypotheses (the flip's diff perturbed codegen / the git-ignored input JSON moved) and priced the measurements that would separate them. Both were wrong. The real mechanism — a generated parser embeds its own `-o` path once per rule-entry site, so 33 249 sites × 3 characters of path difference = 99 747 bytes, exactly — was discovered by the SAME TREE six sessions later, in session #238 (`.20` slice 3), where it inverted that slice's first reading before a normalisation step was added. Nothing connected the two. The leaf sat at the head of the queue for three further sessions carrying hypotheses the project already had the evidence to refute, and the refutation cost 1 m 44 s once it was attempted.
+evidence: >-
+  ENGINE-UNIVERSAL-SERVICES.19 slice 1, 2026-08-16 session #241. `.19` was opened in session #232 because a
+  re-derived SystemVerilog parser came out 99 747 bytes from the tracked artifact; it named two hypotheses (the
+  flip's diff perturbed codegen / the git-ignored input JSON moved) and priced the measurements that would
+  separate them. Both were wrong. The real mechanism — a generated parser embeds its own `-o` path once per
+  rule-entry site, so 33 249 sites × 3 characters of path difference = 99 747 bytes, exactly — was discovered by
+  the SAME TREE six sessions later, in session #238 (`.20` slice 3), where it inverted that slice's first
+  reading before a normalisation step was added. Nothing connected the two. The leaf sat at the head of the
+  queue for three further sessions carrying hypotheses the project already had the evidence to refute, and the
+  refutation cost 1 m 44 s once it was attempted.
 reverify: "bash docs/tasks/artifacts/engine_universal_services/es19_path_embedding/probe.sh   # exit 0; ARM 2 re-derives the 99 747 and ARM 3 proves the path is the ONLY difference"
 ---
 
