@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0029 (leaf REPO-HYGIENE.3: which evidence files the checks actually need, measured file by file; no parser byte)
+
+- **The measurement**: each of the eight checks that reads the evidence folders was run with all their data files removed, and the files it asked for were put back one by one until it passed. Result: 20 files in 8 folders.
+- **Three are kept**: a list of limits, a list of test cases and two frozen counts, all maintained by hand. The inventory now says so.
+- **The other 17 are tables that a release writes**; each will get the same treatment as the corpus tables (make the check work without it, then remove it from Git), in five steps.
+- **A defect found**: one instrument, when an input file is missing, does not stop; it produces a different result page, and the check then reports the published page as out of date. It will refuse instead.
+- **Status**: no release. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-MEMORY-ARCH-0009 (leaf MEMORY-ARCH.8: the resume note is back to "where the work is now"; its release history moved, unchanged, to a record; documents only; no parser byte)
 
 - **What the resume note is**: the short file a new session reads first. It has a size limit that is never raised, so that it stays a pointer and not a log.

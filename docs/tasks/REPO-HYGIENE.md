@@ -1121,6 +1121,37 @@ own leaf under the code-change doctrine.
   (4) The 207 pages (13 open with a generator's statement) and the 655 texts of the bundles, for a writer. (5) The 4
   read-needed files and the legacy test directories.
 
+###### `.3`, the bundles, step (1): what each of the eight doctrines needs, measured (`PGEN-REPO-HYGIENE-0029`)
+
+- **How.** `rust/target/hygiene3/bundles/needs.py`: with all 1,498 data files moved aside, one doctrine is run; the absent
+  files its output names are put back; it is run again, until it passes or names nothing new. What was put back is a
+  sufficient set for that doctrine. 28 runs, 88 s; `RESTORED: 1498 of 1498 digests equal`, status empty.
+- **Result: 20 files in 8 bundles**, and two doctrines that stop on something that is not a missing file.
+
+  | doctrine | the bundle data files it needs | who writes them |
+  |---|---|---|
+  | `SV-CORPUS-DENOMINATOR`, and `FAMILY-STATUS-CURRENCY` through it | `verdict_coverage/`: `coverage.tsv`, `strata.tsv`, `pipeline_coverage.tsv`, and `permanent_deferral_ceilings.json` | the three tables: `corpus_verdict_coverage.py`, a chain step; the ceilings: a register kept by hand |
+  | `PARSE-COST-RATCHET` | `parse_cost_ratchet/`: `entries.tsv`, `advisory.json`, `family_share.json` | `corpus_parse_cost.py`; a chain re-derives the baseline |
+  | `CORPUS-KEY-INTEGRITY` | `sv2023_lane/`: `census.tsv`, `parity.tsv` | that bundle's `census.py` and `production_parity.py` |
+  | `SV-STORE-GATE-BANK` | `store_gate/before_census.json` | nobody: two counts frozen by hand on 2026-09-03, with the command that gave them |
+  | `PIPELINE-LANE-CURRENCY` | `explained_svpp_audit/after/audit.tsv`, `dark_chained_only/audit.tsv` and `adjudication.tsv`, `pipeline_sv2023_lane/census.tsv`, `pipeline_sv2023_tolerant_lane/census.tsv` | three audit tools and the lane's census tool, each a chain step |
+  | `SVPP-CONTRACT-REFERENCE` | `svpp_corpus_census/bank/MANIFEST.tsv` | nobody: the bank's list of cases, kept by hand |
+  | `PER-FRAME-CENSUS-CURRENCY` | none named: it refuses (exit 2) with no file in its message | to be read |
+
+- **Three of the 20 are kept, and are classed now** (`bundle-register`, authored): the ceilings register, the bank's
+  manifest and the frozen store-gate counts. Each was read for a writer: no script opens one for writing; the first has
+  14 commits of hand edits, the second moves with each svpp release by hand, the third says in its own text how it was
+  taken.
+- **A silent degradation, found by the measurement.** With its tables back and other inputs still absent,
+  `SV-CORPUS-DENOMINATOR` stops on "coverage.md is NOT what the instrument produces today — it is STALE": the instrument
+  (`corpus_verdict_coverage.py`) did not refuse, it derived another page. It reads `explained_svpp_audit/after/audit.tsv`
+  by default and takes its absence without a word. That is the shape `-0019` removed from the contradiction census (an
+  absent input skipped, a verdict printed over the rest); it is repaired in the slice of this doctrine's tables.
+- **Owed, each its own slice, readers first as for the lanes:** (1a) the verdict-coverage tables and page, with that
+  repair; (1b) the parse-cost baseline; (1c) the two tables of `sv2023_lane` and its parity page, which also frees the
+  edit `-0019` left (`production_parity.py`'s traceback); (1d) the three audit tables and their pages, and the two lane
+  census tables; (1e) the per-frame census, after reading why it refuses.
+
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and
