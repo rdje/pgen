@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0065 (leaf REPO-HYGIENE.3, item 7, first slice, first part: five fact records re-wrapped to the new line limit; a statement of the previous entry corrected; text only)
+
+- **Corrected**: the previous entry said the 121 over-long records would first be made to fit, with a proof that the present tool reads the same values before and after. For 116 of them that proof cannot be given: their long lines are in the record's header, and the present tool cannot read a header value once it is spread over several lines. Those 116 are therefore changed in the same step that brings in the new tool, and both tools are compared on every record.
+- **Done**: the other 5 records have their long lines in the text below the header. Those 14 lines were re-wrapped. No word changed, the rendered page is the same, and the index the present tool produces is identical byte for byte.
+- **Status**: no behaviour changed. No release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0064 (leaf REPO-HYGIENE.3, item 7, first step: the newer Knowledge Map tooling measured before it is adopted; the plan decided; text only)
 
 - **What**: the shared policy repository has a newer version of the tool that indexes this project's recorded facts. It answers a question directly instead of producing one two-megabyte page, and it limits the size of each fact record. Before copying it, its limits were measured against the 362 records here: 121 hold a line longer than it allows, and its own reformatting command covers only some of them.

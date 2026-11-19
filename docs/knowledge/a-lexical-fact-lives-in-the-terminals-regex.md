@@ -46,4 +46,13 @@ literal that admits two white-space characters, is a claim about the language's 
 clauses 5 and 22 are the source. And census by token with comments BLANKED, or the count is English — the first
 count of "a comment inside a number" was fourteen `typedef'd` and `ACK'd` in comments.
 
-**A widening exposes a latent over-acceptance.** Admitting white space inside a based literal let the recognized-union certificate's witness generator compose a based-literal *time* literal — `timeprecision'D 9F? fs` — whose interior layout the glued time unit (`@glued`, SV-CORPUS-GRAD.3.55) must refuse, so those samples failed to parse (non-deterministically, since the generator only sometimes composes one). The tell was correct: IEEE 1800-2017 A.8.7 gives a time literal's magnitude as `unsigned_number` or a fixed-point `real_number`, never a based literal, and `.3.55`'s `time_literal := number time_unit_glued` had reached the wider `number` all along. `1.0.227` restricts it — `real_number time_unit_glued | unsigned_number time_unit_glued` — dropping the based-literal magnitude (0 corpus rows, the value node byte-identical for every real time literal). A grammar too loose for the language is invisible until a tool that reads the grammar — here a witness generator — walks the slack.
+**A widening exposes a latent over-acceptance.** Admitting white space inside a based literal let the
+recognized-union certificate's witness generator compose a based-literal *time* literal —
+`timeprecision'D 9F? fs` — whose interior layout the glued time unit (`@glued`, SV-CORPUS-GRAD.3.55) must
+refuse, so those samples failed to parse (non-deterministically, since the generator only sometimes composes
+one). The tell was correct: IEEE 1800-2017 A.8.7 gives a time literal's magnitude as `unsigned_number` or a
+fixed-point `real_number`, never a based literal, and `.3.55`'s `time_literal := number time_unit_glued` had
+reached the wider `number` all along. `1.0.227` restricts it —
+`real_number time_unit_glued | unsigned_number time_unit_glued` — dropping the based-literal magnitude (0
+corpus rows, the value node byte-identical for every real time literal). A grammar too loose for the language
+is invisible until a tool that reads the grammar — here a witness generator — walks the slack.

@@ -2952,6 +2952,36 @@ FAIL=0`; `RESTORED, digests equal: 55 of 55`.
 - **Scratch.** `rust/target/km_port/knowledge_map.pl` is a copy of the core for measurements. The policy repository
   stays read-only.
 
+###### `.3` item 7, slice 1a: the five cards over the bound in their BODY are re-wrapped; a statement of `-0064` corrected (`PGEN-REPO-HYGIENE-0065`, text only)
+
+- **Corrected: the proof `-0064` promised for slice 1 cannot be given for 116 of the 121 cards.** I wrote that after
+  the reflow "every field the PRESENT generator reads from a card is equal before and after". I had not read the
+  present generator before writing it. It is a line reader (`extract_one` in `knowledge-map/scripts/gen_knowledge_map.sh`:
+  one awk pass, `key: value` on one line), so it does not read a folded scalar: a folded `evidence:` would be read
+  as the two characters `>-`. Then measured where the long lines are: **116 cards have them in the front matter
+  alone** (117 lines: `evidence` 84, `description` 29, `reverify` 4) and **5 in the body alone** (14 lines: 7 list
+  items, 7 paragraphs). No card has both.
+- **The slices as they stand.**
+  - *1a, done here*: the 5 body cards.
+  - *1b and 2, one commit*: the 116 front-matter folds land with the core that can read them. The proof takes both
+    readers: what the present reader reads from each unfolded card equals what the new core reads from the folded
+    one, field by field, over all 362 cards. `description` is a key neither reader reads; it is folded like the
+    others, and its text is compared as text.
+  - *3*, as written in `-0064`.
+- **Done.** `rust/target/km_port/reflow_body.py`: a body line over 819 bytes is wrapped at single spaces to 110
+  columns; a list item's continuation is indented under its text; a break is not placed inside an inline code span
+  (a span is found as the standard defines it: a run of n backticks closed by the next run of exactly n) unless
+  the span is longer than 400 characters; no continuation line begins with a token that starts a block. Front
+  matter is not touched. Five cards, 14 lines: `docs/decisions/feedback_standing_evidence_reading_disciplines.md` (7),
+  `docs/decisions/project_sv_release_history_demoted_from_layer_a_2026_11.md` (1, of 7,005 bytes),
+  `docs/knowledge/a-check-no-gate-runs-is-decoration.md` (3), `…/a-delay-on-a-member-select-needs-parentheses.md` (2),
+  `…/a-lexical-fact-lives-in-the-terminals-regex.md` (1).
+- **Proved, per card, before the file was written.** The text with every run of white space made one space is
+  equal before and after (no word changed, none moved). `pandoc -f gfm -t html` of the body is equal before and
+  after, white space normalized (no element changed: the same lists, paragraphs and code spans). After the five
+  were written: the present generator's map is byte-identical (`cmp`; 362 facts, 2,533 question keys), and the
+  cards with a line over 819 bytes are 116 (121 before).
+
 ### ⏳ `REPO-HYGIENE.4` `in progress` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; `-0058`: the five lock files are tracked; `-0059`: the hook refuses a manifest without its lock; `--locked` owed) — the Cargo lock file was ignored, so no commit pinned the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and
