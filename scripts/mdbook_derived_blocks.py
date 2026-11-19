@@ -92,6 +92,14 @@ WRITERS = (
         needs="tree",
         pages=("docs/book/src/the-enforced-doctrines.md",),
     ),
+    Writer(
+        key="svpp_ceremony_durations",
+        marker="<!-- BEGIN DERIVED svpp_ceremony_durations.py markdown -->",
+        end="<!-- END DERIVED svpp_ceremony_durations.py -->",
+        argv=("python3", "-I", "scripts/svpp_ceremony_durations.py", "markdown"),
+        needs="tree",
+        pages=("docs/systemverilog_preprocessor_parser_book/src/schema-versioning.md",),
+    ),
 )
 
 

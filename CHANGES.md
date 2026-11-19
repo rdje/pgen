@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0070 (leaf REPO-HYGIENE.3, item 9, second slice: the svpp book's table of release durations is rendered when the book is built; no parser byte)
+
+- **What changed for a reader**: nothing visible; the svpp book's table of how long each release took reads exactly as before. A newly recorded release now reaches the book on its next build, without a manual step.
+- **Why**: the same rule as the previous entry: a table a script writes is not kept in Git.
+- **Checked**: the svpp book built before and after is identical (55 of 55 files); the table's check now catches a table pasted back into the page, a page that lost it, and a book that does not run the build step (each shown failing on purpose).
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0069 (leaf REPO-HYGIENE.3, item 9, first slice: a section a script writes is rendered when the book is built, not kept in Git; the doctrine roster moves first; no parser byte)
 
 - **What changed for a reader**: nothing visible. The book's chapter *The Enforced Doctrines* reads exactly as before, byte for byte; its roster is now written each time the book is built instead of being stored in the page.

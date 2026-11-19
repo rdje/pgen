@@ -223,7 +223,7 @@ chain() {
     if [ "$rc" = 0 ]; then
       grep -q '^CEREMONY-DURATION:' "$S/leg.log" || stop "the driver exited 0 without its \`CEREMONY-DURATION:\` line (log: $S/master.log)"
       echo "EMISSION-CHAIN: DONE $(grep '^CEREMONY-DURATION:' "$S/leg.log" | tail -1)"
-      echo "   next: python3 scripts/svpp_ceremony_durations.py record $S --release <last release>-engine-NNNN --note …; the book's durations block; the render"
+      echo "   next: python3 scripts/svpp_ceremony_durations.py record $S --release <last release>-engine-NNNN --note … (the book renders the durations block from the table when it is built)"
       return 0
     fi
     stopped=$(grep '^CEREMONY-STOPPED:' "$S/leg.log" | tail -1)

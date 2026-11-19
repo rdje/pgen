@@ -70,7 +70,7 @@ run() { # name tag floor command…
 }
 run sv_rekey_movers SV-REKEY-MOVERS-SELF-TEST 51 python3 scripts/sv_rekey_movers.py --self-test
 run svpp_release_ceremony SVPP-RELEASE-CEREMONY-SELF-TEST 29 bash scripts/svpp_release_ceremony.sh --self-test
-run svpp_ceremony_durations SVPP-CEREMONY-DURATIONS-SELF-TEST 12 python3 scripts/svpp_ceremony_durations.py --self-test
+run svpp_ceremony_durations SVPP-CEREMONY-DURATIONS-SELF-TEST 14 python3 scripts/svpp_ceremony_durations.py --self-test
 run sv_ceremony_binaries SV-CEREMONY-BINARIES-SELF-TEST 9 bash scripts/sv_ceremony_binaries.sh --self-test
 run svpp_tree_switch_movers TREE-SWITCH-MOVERS-SELF-TEST 15 python3 scripts/svpp_tree_switch_movers.py --self-test
 # Since SV-CORPUS-GRAD.13c.2v.40: the round trip decides, at every release since 1.0.17, whether the tree holds its file. It ran
@@ -153,4 +153,4 @@ if ! out=$(python3 scripts/svpp_ceremony_durations.py --check-book 2>&1); then
   breach=1
 fi
 [ "$breach" = 0 ] || exit 1
-echo "sv-ceremony-instruments: OK (twenty-four self-tests at or over their floors; the pre-push inspection is wired; the book's durations block equals the table)"
+echo "sv-ceremony-instruments: OK (twenty-four self-tests at or over their floors; the pre-push inspection is wired; the book's durations block is empty in its page and renders)"

@@ -43,8 +43,8 @@ its own leaf; committed apart it would have cost a second chain.
    the last chain's scratch directory, which a disk census therefore keeps.
 5. *While it runs:* no edit under `grammars/` or `rust/src`, no tracked-document edit, no commit. Use the wait to check
    every sentence of the drafted leaf text against a log on disk.
-6. *After it:* `scripts/svpp_ceremony_durations.py record <scratch> --release <last release>-engine-NNNN`, the svpp
-   book's durations block, its render.
+6. *After it:* `scripts/svpp_ceremony_durations.py record <scratch> --release <last release>-engine-NNNN`. The svpp
+   book renders its durations block from the table when it is built (since `PGEN-REPO-HYGIENE-0070`).
 
 **Why the chain is not shortened for a change that claims identity.** The three AST sweeps took 165 s of the 4 h 46
 min, after a 25 min build. The rest re-reads the lanes, the family's gates and the tables on the new probes. Those

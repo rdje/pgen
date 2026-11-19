@@ -148,7 +148,7 @@ own leaf under the code-change doctrine.
   6. ✅ **DECIDED 2026-11-19 by the director's delegation (`PGEN-REPO-HYGIENE-0040`, checklist at the end of this leaf): the unpublished commits are published as they are; no commit is rewritten; every push is read first.** Was: *For the director*: whether the unpublished commits, which hold generated files, are published as they are (the history is append-only by his earlier direction). No push until he settles it.
   7. ✅ *Done 2026-11-19 (`PGEN-REPO-HYGIENE-0068`).* *Measured and planned 2026-11-19 (`PGEN-REPO-HYGIENE-0064`, section near the end of this leaf): the newer bundle bounds a card at 819 bytes per line and 121 of the 362 cards here exceed it; three slices decided (the cards fit, the core is copied in, the old generator is retired). ⛔ WAITS FOR THE DIRECTOR since `-0066`: the core also refuses 13 ids and would write 315 topic shards against its limit of 256, because it takes a card's topic from the first two words of its id; the recommendation is in that section. ✅ DECIDED 2026-11-19 by the director's delegation (`-0067`): the canonical core with one declared change (a card states its topic), a closed register of 17 topics, no bound raised; cards step A done there; ✅ step B done, `-0068`: ITEM 7 IS DONE.* *The Knowledge Map bundle of the policy repository*, ported (its query script and generated shards).
   8. ✅ *Done 2026-11-19 as far as a commit can (`PGEN-REPO-HYGIENE-0063`, checklist near the end of this leaf): the builder, the workflow, the doctrine arm and the mirror's replay exist; the Pages setting, the first hosted run and the pages that name the site's address are owed at the first push.* *The built books, published by CI* (decided 2026-11-19, below): a workflow that builds the eleven books from source with the pinned `mdbook` and deploys them as a GitHub Pages site through the artifact-based deployment, so that no built file enters any branch; registered wherever the CI mirror and `FLOW-INTEGRITY` list workflows; the repository's Pages setting (source: GitHub Actions) switched on with the first push that carries it; then the contracts and build-recipe pages name the site.
-  9. ⏳ *Design decided and the first writer moved 2026-11-19 (`PGEN-REPO-HYGIENE-0069`, checklist at the end of this leaf): one mdBook preprocessor that every book registers renders a derived block at build time from a closed registry of writers; the doctrine roster is moved (one block, one page), the built book byte-identical before and after. Next, one writer per slice: the durations table, the ten grammar references, the svpp contract reference's 67 blocks, the eleven status blocks, the certification table; then the five stamped records.* *The files a hand wrote that hold a block a command writes* (re-scoped 2026-11-19 by the second pass, `-0015`). The answer keys are NOT such files: I had read them wrongly (the correction is in the second pass's section); they are written whole and leave Git under item 3. What is such a file: 39 pages with a `<!-- BEGIN DERIVED` block and 4 contracts with a stamped `identity` block (class `mixed` in the inventory). Decided: the block is generated content and leaves the tracked file; the design (for a book page, the block injected when the book is built; for a contract, a local record beside it) is this item's own slice, after item 3.
+  9. ⏳ *Design decided and the first writer moved 2026-11-19 (`PGEN-REPO-HYGIENE-0069`, checklist at the end of this leaf): one mdBook preprocessor that every book registers renders a derived block at build time from a closed registry of writers; the doctrine roster is moved (one block, one page), the built book byte-identical before and after. Second slice done (`-0070`): the durations table. Next, one writer per slice: the ten grammar references, the svpp contract reference's 67 blocks, the eleven status blocks, the certification table; then the five stamped records.* *The files a hand wrote that hold a block a command writes* (re-scoped 2026-11-19 by the second pass, `-0015`). The answer keys are NOT such files: I had read them wrongly (the correction is in the second pass's section); they are written whole and leave Git under item 3. What is such a file: 39 pages with a `<!-- BEGIN DERIVED` block and 4 contracts with a stamped `identity` block (class `mixed` in the inventory). Decided: the block is generated content and leaves the tracked file; the design (for a book page, the block injected when the book is built; for a contract, a local record beside it) is this item's own slice, after item 3.
 - **Decided 2026-11-19, by the director's delegation** ("Decide for yourself", with the bar: it benefits PGEN and is sota, signoff and production-grade).
   - *Built books: published, by CI, from source.* The repository is public (`gh repo view`: `PUBLIC`), so a site shows nothing the Markdown source does not already show. The books are the teaching surface of the integration contracts: the renders were tracked so that a consumer could read a book without `mdbook`, and taking them out of Git must not take that away. A site built by CI on each push is how a book is published without tracking its output. The deployment is the artifact-based one: a `gh-pages` branch would put generated files back into Git. Until the workflow lands and a push is allowed, a consumer reads the Markdown source or builds the book. Owed as item 8.
   - *The table of chain durations: kept.* `docs/tasks/artifacts/sv_corpus_grad/svpp_ceremony_durations.tsv` is 22 lines: one row per release ceremony, seven durations and a note. No command can write a past row again, and the canonical policy asks for exactly this ("Record concise outcomes and regeneration commands rather than bulk proof outputs"). It stays one line per run: a chain's per-step timings stay in its scratch directory.
@@ -3295,6 +3295,48 @@ rules written in capitals are the reason the text is kept as it was.
 
 Measured 2026-11-19 on `-0069`'s staged change: `doctrines: ALL 51 enforced doctrines PASS.`, the four meta-checks
 included (`DOCTRINES rc=0`, 55 `✓ PASS` lines); `TABLE-ARITY-RATCHET: OK`.
+
+###### Acceptance Checklist (enforced) — `.3` item 9, second slice: the svpp book's table of release-chain durations is rendered when the book is built (`PGEN-REPO-HYGIENE-0070`)
+
+- **The writer.** `scripts/svpp_ceremony_durations.py markdown` renders `svpp_ceremony_durations.tsv` (the one-line-per-run
+  record a person adopts after each chain, kept: `-0015`'s decision) into the svpp book's *Schema Versioning* page. It
+  reads that tracked table only: class `tree`. Its END line names the writer (`<!-- END DERIVED
+  svpp_ceremony_durations.py -->`), the form `-0069`'s reader accepts. Its bytes key no reading (`git grep` over the
+  tracked records and identity rows: only the table's own header and `HAND_KEPT.tsv` name it).
+- [x] **REPRODUCE / ISSUE** — at `2c8fa0da0`, `docs/systemverilog_preprocessor_parser_book/src/schema-versioning.md:138-162`
+  held the rendering (19 rows), and `--check-book` held it equal to a fresh render: a generated table kept in Git, one of
+  the 38 pages `tracked_inventory.py --list derived-block-page` printed.
+- [x] **ROOT CAUSE (WHY + WHERE)** — the same as `-0069`'s, for this writer: `cmd_check_book` compared the page's copy
+  with `render(read_table())`, and the emission chain's closing hint told the operator to splice the block by hand
+  (`scripts/emission_chain.sh:226`, "the book's durations block; the render"), as did step 6 of the knowledge card *an
+  emission change owes the re-derivation chain*.
+- [x] **FIX** — the writer registered (`svpp_ceremony_durations`, `tree`, the one page). `cmd_check_book` now holds,
+  with the books' own reader: exactly one block of this writer, closed by its own END line; its body empty; the page's
+  book registering the preprocessor; the table rendering. The self-test's two book arms replaced by four (current; a
+  rendering pasted back, RED; a page that lost its block, RED; a book that does not run the preprocessor, RED), so
+  `check_sv_ceremony_instruments.sh` holds it at a floor of 14 (12 before). The page stripped. The chain's hint, the
+  knowledge card's step 6, the doctrine's two descriptions (registry and §10) say the book renders the table.
+- [x] **ADDRESSED (verified)** — `expand` of the stripped page and the page at `2c8fa0da0`: byte-identical (`cmp`). The
+  svpp book built at `2c8fa0da0` and after: all 55 files identical (`diff -rq`). `python3 scripts/svpp_ceremony_durations.py
+  --check-book`: `svpp-ceremony-durations: OK (the book's block is empty in its page and the book renders it: 19 rows,
+  7325 bytes)`. The docs gate: `pass: derived_blocks (DERIVED-BLOCKS: pages=2 registered_blocks=2 rendered=2
+  host_not_rendered=0 unregistered_blocks=0 books=11 failures=0)`, rc 0, and the built page holds the table.
+  `TRACKED-INVENTORY: … mixed=42` (43 before; `derived-block-page` 38 to 37).
+- [x] **NO REGRESSION** — `SVPP-CEREMONY-DURATIONS-SELF-TEST: pass=14 fail=0`; two mutants of the new check (the body
+  test removed; the registration test removed) each fail it on one arm (`pass=13 fail=1`). `sv-ceremony-instruments: OK
+  (twenty-four self-tests at or over their floors; …)`. `DERIVED-BLOCKS-SELF-TEST: pass=32 fail=0` (its arms over the
+  real registry hold the new entry). No file under `rust/src`, `grammars/` or the generator: every generated parser is
+  byte-identical. Every doctrine on the staged change: the line below this checklist.
+- [x] **LOCKSTEP** — the book (*Documentation Model*: what has moved; *Developer Architecture*: 42 mixed);
+  `DOCTRINE_ENFORCEMENT.md` and the registry (`SV-CEREMONY-INSTRUMENTS`); the knowledge card; this leaf, `TASK_TREE`,
+  `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: a record's rendering, its check, a chain's hint. No engine byte, no grammar byte, no
+  parser byte.
+- **Next.** Item 9, third slice: the ten grammar references (`report_grammar_reference.sh`), which need the debug
+  `ast_pipeline` and so open the question this item recorded: what the Pages workflow builds.
+
+Measured 2026-11-19 on `-0070`'s staged change: `doctrines: ALL 51 enforced doctrines PASS.` (`DOCTRINES rc=0`);
+`TABLE-ARITY-RATCHET: OK`.
 
 ### ⏳ `REPO-HYGIENE.4` `in progress` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; `-0058`: the five lock files are tracked; `-0059`: the hook refuses a manifest without its lock; `--locked` owed) — the Cargo lock file was ignored, so no commit pinned the dependency versions
 

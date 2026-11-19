@@ -264,7 +264,8 @@ the built page is a fresh derivation of the tree it was built from, on a laptop,
   that every block renders.
 
 **Where the move stands.** The writers are moved one at a time, each with proof that the built book is byte-identical
-before and after (`REPO-HYGIENE.3` item 9). The first is the doctrine roster's (2026-11-19). The pages whose blocks
+before and after (`REPO-HYGIENE.3` item 9). Moved so far (2026-11-19): the doctrine roster, and the svpp book's table
+of release-chain durations. The pages whose blocks
 still carry their body are counted by `python3 scripts/tracked_inventory.py --list derived-block-page`.
 
 ## Coverage Closure Rule

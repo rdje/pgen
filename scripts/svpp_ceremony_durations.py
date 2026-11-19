@@ -12,9 +12,15 @@ VERBS
   read <scratch>                     the per-phase and whole wall clock of a run from <scratch>/steps.tsv
   record <scratch> --release X       append that run as a row of the tracked table (fails if the release has a row)
   estimate                           what the table says to expect
-  markdown                           the table as the book's derived block
-  --check-book                       the book's block equals the table's render
+  markdown                           the table as the book's derived block, as the book's preprocessor renders it
+  --check-book                       the book's block is empty in its tracked page, the book runs the preprocessor, and
+                                     the table renders
   --self-test                        each verb on throwaway files
+
+THE BOOK'S BLOCK IS RENDERED WHEN THE BOOK IS BUILT (REPO-HYGIENE.3 item 9, PGEN-REPO-HYGIENE-0070). The table is the
+record; its rendering is generated content, so the page keeps the block's two marker lines only and the book's
+preprocessor (scripts/mdbook_derived_blocks.py) runs `markdown` between them. A recorded row therefore reaches the book
+on its next build, with no splice.
 
 EXIT 0 ok; 1 a check failed; 2 refused (no such run, or a table that cannot be read).
 """
@@ -24,6 +30,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import mdbook_derived_blocks  # noqa: E402  (the books' own block reader)
 TABLE = "docs/tasks/artifacts/sv_corpus_grad/svpp_ceremony_durations.tsv"
 BOOK = "docs/systemverilog_preprocessor_parser_book/src/schema-versioning.md"
 BEGIN = "<!-- BEGIN DERIVED svpp_ceremony_durations.py markdown -->"
@@ -148,15 +156,32 @@ def cmd_markdown(root):
 
 
 def cmd_check_book(root):
+    """The page holds exactly one block of this writer, EMPTY (its body is rendered when the book is built), the page's
+    book registers the preprocessor that renders it, and the table renders."""
     text = (Path(root) / BOOK).read_text()
-    if BEGIN not in text or END not in text:
-        print(f"svpp-ceremony-durations: {BOOK} holds no derived block", file=sys.stderr)
+    try:
+        mine = [b for b in mdbook_derived_blocks.find_blocks(text, BOOK) if b.marker == BEGIN]
+    except mdbook_derived_blocks.Refusal as error:
+        print(f"svpp-ceremony-durations: {error}", file=sys.stderr)
         return 1
-    published = text[text.index(BEGIN):text.index(END) + len(END)]
-    if published != render(read_table(root)):
-        print(f"svpp-ceremony-durations: {BOOK} does not equal the table; re-splice `markdown`", file=sys.stderr)
+    if len(mine) != 1 or mine[0].end_line != END:
+        print(f"svpp-ceremony-durations: {BOOK} holds {len(mine)} block(s) opened by {BEGIN!r}, want exactly 1 closed by "
+              f"{END!r}", file=sys.stderr)
         return 1
-    print("svpp-ceremony-durations: OK (the book's block equals the table)")
+    if mine[0].body:
+        print(f"svpp-ceremony-durations: {BOOK}:{mine[0].begin + 1}: the block has a {len(mine[0].body)}-line body in the "
+              f"tracked page; the book renders it when it is built. Empty it: python3 scripts/mdbook_derived_blocks.py "
+              f"strip {BOOK}", file=sys.stderr)
+        return 1
+    book = mdbook_derived_blocks.book_of(BOOK)
+    if not mdbook_derived_blocks.book_registers(book, Path(root)):
+        print(f"svpp-ceremony-durations: {book}/book.toml does not register the preprocessor that renders the block",
+              file=sys.stderr)
+        return 1
+    rows = read_table(root)
+    rendered = render(rows)
+    print(f"svpp-ceremony-durations: OK (the book's block is empty in its page and the book renders it: {len(rows)} rows, "
+          f"{len(rendered)} bytes)")
     return 0
 
 
@@ -165,6 +190,8 @@ def self_test(root):
     shutil.rmtree(base, ignore_errors=True)
     (base / Path(TABLE).parent).mkdir(parents=True)
     (base / Path(BOOK).parent).mkdir(parents=True)
+    toml = base / mdbook_derived_blocks.book_of(BOOK) / "book.toml"
+    toml.write_text(f'[book]\n\n{mdbook_derived_blocks.PREPROCESSOR_TABLE}\n{mdbook_derived_blocks.PREPROCESSOR_COMMAND}\n')
     scratch = base / "s"
     scratch.mkdir()
     passed = failed = 0
@@ -199,10 +226,15 @@ def self_test(root):
     cmd_record(base, scratch, "1.0.2", "note", readings=False)
     check("record appends a row", read_table(base)[-1]["whole_s"] == "3760")
     check("a release is recorded once", refused(lambda: cmd_record(base, scratch, "1.0.2", "note", readings=False)))
+    (base / BOOK).write_text(f"before\n{BEGIN}\n{END}\nafter\n")
+    check("the book's block, empty in its page, in a book that renders it, reads current", cmd_check_book(base) == 0)
     (base / BOOK).write_text("before\n" + render(read_table(base)) + "\nafter\n")
-    check("the book's block reads current", cmd_check_book(base) == 0)
-    (base / BOOK).write_text((base / BOOK).read_text().replace("1.0.2", "1.0.3"))
-    check("a book that moved alone is RED", cmd_check_book(base) == 1)
+    check("a rendering pasted into the tracked page is RED", cmd_check_book(base) == 1)
+    (base / BOOK).write_text("before\nno block\n")
+    check("a page that lost its block is RED", cmd_check_book(base) == 1)
+    (base / BOOK).write_text(f"before\n{BEGIN}\n{END}\nafter\n")
+    toml.write_text("[book]\n")
+    check("a book that does not run the preprocessor is RED", cmd_check_book(base) == 1)
     shutil.rmtree(base, ignore_errors=True)
     print(f"SVPP-CEREMONY-DURATIONS-SELF-TEST: pass={passed} fail={failed}")
     return 1 if failed else 0
