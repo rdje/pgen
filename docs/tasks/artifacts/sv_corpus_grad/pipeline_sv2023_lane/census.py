@@ -50,6 +50,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[5]
 HERE = Path(__file__).resolve().parent
 CH = ROOT / "stimuli/sv/characterization"
+sys.path.insert(0, str(ROOT / "scripts"))
+from local_output import is_tracked  # noqa: E402  (REPO-HYGIENE.3: a tracked output vs a local one)
 sys.path.insert(0, str(ROOT / "stimuli" / "sv"))
 import pipeline_vs_raw as pv  # noqa: E402  (the lane's own readers: the join convention, the origin text, the code span)
 
@@ -319,7 +321,11 @@ def read_key(path: Path) -> dict:
 
 
 def absent_inputs() -> list:
-    return [rel(p) for spec in READINGS.values() for p in spec.values() if not p.exists()]
+    """Every input `derive` reads unconditionally. The lane report is one (its identity rows say which binary measured
+    the dumps): REPO-HYGIENE.3 found `derive` crashing on its absence once it became a local output, where the list
+    named the dumps alone. The re-adjudication table and the sv_2023 key are tracked, and named so an absence says so."""
+    return [rel(p) for spec in READINGS.values() for p in spec.values() if not p.exists()] + \
+           [rel(p) for p in (REPORT_2017, READJ_2017, KEY_2023) if not p.exists()]
 
 
 def derive() -> dict:
@@ -677,6 +683,14 @@ def main() -> int:
     d = derive()
     md, tsv = render_md(d), render_tsv(d)
     if a.check:
+        # REPO-HYGIENE.3 (2026-11-19): census.md is a LOCAL OUTPUT since PGEN-REPO-HYGIENE-0008. Absent while every input
+        # is here, it is written from this derivation (rule 1) and the tracked .tsv is still compared; absent while the
+        # INDEX holds it, it is a broken checkout and reads as STALE.
+        if not OUT_MD.is_file() and not is_tracked(ROOT, OUT_MD):
+            OUT_MD.parent.mkdir(parents=True, exist_ok=True)
+            OUT_MD.write_text(md, encoding="utf-8")
+            print(f"{TAG.lower()}: {rel(OUT_MD)} was absent (a local output since PGEN-REPO-HYGIENE-0008): written from "
+                  f"this derivation; the .tsv is compared below")
         cur_md = OUT_MD.read_text(encoding="utf-8") if OUT_MD.is_file() else ""
         cur_tsv = OUT_TSV.read_text(encoding="utf-8") if OUT_TSV.is_file() else ""
         if cur_md != md or cur_tsv != tsv:

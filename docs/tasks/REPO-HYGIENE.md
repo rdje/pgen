@@ -241,8 +241,8 @@ own leaf under the code-change doctrine.
   FAIL, present and right → OK, written where rule 1 applies):
   (a) ✅ done (`-0010`, checklist below) the record's three readers: `BASELINE-IDENTITY`'s register row, `GENERATED-REPRODUCIBILITY`, `audit_done_bar.sh`;
   (b) ✅ done (`-0011`, checklist below) `CORPUS-CENSUS-CURRENCY` on the three SV lane pages (re-measured after (a): `FAMILY-STATUS-CURRENCY` passes, its only blocker was C8, and it reads the verdict-coverage tables, not these pages);
-  (c) `CORPUS-KEY-INTEGRITY` A6 and `PIPELINE-LANE-CURRENCY` arms 2 to 6, renders of the lane dumps (rule 1 where the dumps
-      exist, rule 2 where they do not);
+  (c) ✅ done (`-0012`, checklist below) `CORPUS-KEY-INTEGRITY` A6 and `PIPELINE-LANE-CURRENCY` arms 2 to 6, renders of the
+      lane dumps (rule 1 where the dumps exist, rule 2 where they do not);
   (d) `SV-STORE-GATE-BANK` on its memo (rule 3);
   then the measurement again, expecting 51 of 51 with the 15 absent. The release tools that read these pages
   (`sv_ceremony_binaries.sh`, `sv_rekey_movers.py`, `emission_delta.py`, the conformance and json book gates) run on the
@@ -305,6 +305,43 @@ own leaf under the code-change doctrine.
   no file under `rust/src`, `grammars/` or the generator; `scripts/check_doctrines.sh` in the pre-commit hook on the staged set.
 - [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (its row), the book's derived doctrine block, this leaf, `TASK_TREE`, `CHANGES`, `MEMORY`.
 - [x] **NEUTRALITY TIER** — OPS: one check. No engine byte, no grammar byte, no parser byte.
+
+###### Acceptance Checklist (enforced) — `.3`, slice (c): the lane's pages and A6 on a tree without them (`PGEN-REPO-HYGIENE-0012`)
+
+- **What changed.** One answer to "tracked or a local output?", read from the index: `scripts/local_output.py` `is_tracked`
+  (a git that cannot answer counts as tracked). Arm 2 (`stimuli/sv/pipeline_vs_raw.py`) and arm 3
+  (`stimuli/sv/pipeline_readjudication.py`): an absent local page is written from the render they just made, said first in
+  the line, nothing compared. Arms 5 and 6 (`pipeline_sv2023_lane/census.py`) and A6 (`sv2023_lane/census.py`): an absent
+  local `census.md` is written from the derivation and the tracked `.tsv` is still compared. Arm 4
+  (`rejects_own_file_census/census.py`): the dump checked first, then an absent local page `NOT EVALUATED` by name (rule
+  2: writing it re-expands every mover). Both census tools name every absent input instead of crashing on the lane reports
+  they read (the measurement's A6 failure was that traceback: `FileNotFoundError: … characterization.md`), and A6 lists
+  the two reports among its inputs.
+- [x] **REPRODUCE / ISSUE** — with the 15 moved aside (`-0009`, again after `-0011`): `PIPELINE-LANE-CURRENCY` ✗ arms 2 to 6
+  (`does not exist`, `no tracked census.md`, two empty STALE lines), `CORPUS-KEY-INTEGRITY` ✗ A6 (`printed no parsable
+  summary … <none>`); run alone with the lane reports aside, `sv2023_lane/census.py --check` ended in that traceback.
+- [x] **ROOT CAUSE (WHY + WHERE)** — each tool's `--check` treated an absent page as drift whatever the index said
+  (`pipeline_vs_raw.py` "the tracked … does not exist", `pipeline_readjudication.py` the drift loop,
+  `rejects_own_file_census/census.py` `check()` before its dump test, the two censuses comparing against `""`), and both
+  censuses' absent-input lists named the dumps but not the lane reports `derive()` opens.
+- [x] **FIX** — the edits above; the lane doctrine's arms 5 and 6 print `census.md WRITTEN` when the tool wrote one.
+- [x] **ADDRESSED (verified)** — the 15 moved aside and restored (`MEASURE_ALLOW_DIRTY=1 measure_missing15.sh`): 50 of 51 pass,
+  only `SV-STORE-GATE-BANK` left (slice (d)); four pages written while aside, the two census pages byte-identical to the
+  originals and the two lane reports equal but for the `Measured at HEAD` line both checks mask; restored digests equal
+  to the manifest. Run with the pages aside, each arm says what it did: (2) `was absent … written from the dumps`, (4)
+  `NOT EVALUATED — … is a local output`, (5)/(6) `census.md WRITTEN`, A6 `NOT EVALUATED (A6) — … lane reports are local
+  outputs`. The lane self-test `arms=11 failed=0` (8 before): I (report and census page absent → written, equal), J
+  (rejects census absent → NOT EVALUATED, nothing written), K (re-adjudication report absent → written, equal); with the
+  `HEAD` tools in place I, J and K FAIL (`failed=3`), so they are not vacuous.
+- [x] **NO REGRESSION** — with the pages present every tool reads as before (rc 0: `PIPELINE-VS-RAW: OK … equals a fresh render`,
+  the two censuses `(current)`, `REJECTS-OWN-FILE-CENSUS: OK — identity holds`, `PIPELINE-READJUDICATION: OK`); the
+  self-tests: lane 11 of 11, key integrity 29 passed, `SV2023-LANE-CENSUS-SELFTEST: arms=12 failed=0`,
+  `PIPELINE-SV2023-CENSUS-SELFTEST: arms=37 failed=0`. No file under `rust/src`, `grammars/` or the generator.
+  `scripts/check_doctrines.sh` in the pre-commit hook on the staged set.
+- [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (two rows), the book's derived doctrine block, this leaf, `TASK_TREE`, `CHANGES`,
+  `MEMORY`.
+- [x] **NEUTRALITY TIER** — OPS: five SystemVerilog lane tools, two doctrines, one helper. No engine byte, no grammar byte, no
+  parser byte.
 
 ## Acceptance Criteria (tree)
 - Each leaf removes only artifacts proven unreferenced by CI, scripts, hooks,

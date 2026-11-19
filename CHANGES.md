@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0012 (leaf REPO-HYGIENE.3, slice (c): the checks of the SystemVerilog preprocess-then-parse lane rebuild a missing page from the lane's own results, or say they cannot; no parser byte)
+
+- **What these checks guard**: the pages that summarise the corpus run through the preprocessor and the parser. The pages left Git yesterday; the raw results they are built from were already local.
+- **What changed**: when a page is missing but the results are on this machine, the check now rebuilds the page (a few seconds) and says so first. One page needs a much longer rebuild, so the check says plainly it could not evaluate. A page Git still tracks and the copy lacks is still a failure. One helper now answers "is this file tracked or local" for all of these tools.
+- **A crash fixed**: one census read the corpus pages as inputs and crashed with a Python error when they were missing; it now names them and stops.
+- **How it was tested**: with the 15 files removed, 50 of the 51 checks pass and the rebuilt pages equal the originals; three new self-test cases fail when the previous tools are put back.
+- **Status**: no release. Every parser family's label unchanged. 13 generated files are still tracked.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0011 (leaf REPO-HYGIENE.3, slice (b): the corpus census check says "not evaluated" for a SystemVerilog census page this copy of the repository does not have; no parser byte)
 
 - **What it checks**: that the pass rates published for each parser's test corpus agree with the census pages a corpus run writes. The three SystemVerilog census pages left Git yesterday; a fresh copy of the repository has none.

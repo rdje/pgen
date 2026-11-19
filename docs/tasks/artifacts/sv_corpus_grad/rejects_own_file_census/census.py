@@ -64,6 +64,8 @@ from collections import Counter, defaultdict
 ROOT = pathlib.Path(__file__).resolve().parents[5]
 HERE = pathlib.Path(__file__).resolve().parent
 CH = ROOT / "stimuli/sv/characterization"
+sys.path.insert(0, str(ROOT / "scripts"))
+from local_output import is_tracked  # noqa: E402  (REPO-HYGIENE.3: a tracked output vs a local one)
 READJ = CH / "pipeline_readjudication.tsv"
 DUMP_2017 = CH / "pipeline_results.tsv"
 DUMP_2023 = CH / "pipeline_results_sv2023.tsv"
@@ -424,11 +426,20 @@ def self_test() -> int:
 
 
 def check(full: bool) -> int:
-    if not OUT_MD.exists():
-        print("REJECTS-OWN-FILE-CENSUS: no tracked census.md — run the census", file=sys.stderr)
-        return 1
+    # The dump first: without it nothing here can be evaluated, whatever else is present.
     if not DUMP_2017.exists():
         print("REJECTS-OWN-FILE-CENSUS: NOT EVALUATED — the sv_2017 dump is absent on this tree (run the lane)")
+        return 0
+    if not OUT_MD.exists():
+        # REPO-HYGIENE.3 (2026-11-19): census.md is a LOCAL OUTPUT since PGEN-REPO-HYGIENE-0008. Writing it re-expands
+        # every mover (about 20 s of ast_pipeline), which is not a hook's to spend, so an absent page is NOT EVALUATED by
+        # name (rule 2). Absent while the INDEX still holds it is a broken checkout, and fails.
+        if is_tracked(ROOT, OUT_MD):
+            print("REJECTS-OWN-FILE-CENSUS: no tracked census.md — run the census", file=sys.stderr)
+            return 1
+        print(f"REJECTS-OWN-FILE-CENSUS: NOT EVALUATED — {OUT_MD.relative_to(ROOT)} is a local output this checkout does "
+              f"not have (untracked since PGEN-REPO-HYGIENE-0008); `python3 {pathlib.Path(__file__).relative_to(ROOT)}` "
+              f"writes it")
         return 0
     text = OUT_MD.read_text(encoding="utf-8")
     rows = re.findall(r"^\| (.+?) \| `(.+?)` \| `([0-9a-f]{64}|absent)` \|$", text, re.M)

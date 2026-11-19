@@ -91,10 +91,10 @@ run_arms() {
   # re-adjudication table and the sv_2023 answer key it joins (the producer's own derive-and-diff)
   out="$(python3 "$PROFILE_CENSUS_TOOL" --check 2>&1)"; local r5=$?
   if [ $r5 -ne 0 ]; then echo "$TAG: ✗ (5) TWO-EDITION CENSUS — $(printf '%s' "$out" | grep -E 'STALE|REFUSED' | tail -1 | cut -c1-200)" >&2; rc=1
-  else echo "$TAG: (5) TWO-EDITION CENSUS — $(printf '%s' "$out" | grep -E '^PIPELINE-SV2023-CENSUS: ' | tail -1 | cut -c1-160)"; fi
+  else echo "$TAG: (5) TWO-EDITION CENSUS — $(printf '%s' "$out" | grep -q 'was absent' && printf 'census.md WRITTEN (it was absent, a local output); ')$(printf '%s' "$out" | grep -E '^PIPELINE-SV2023-CENSUS: ' | tail -1 | cut -c1-160)"; fi
   out="$(python3 "$PROFILE_CENSUS_TOOL" --other sv_2023_tolerant --check 2>&1)"; local r6=$?
   if [ $r6 -ne 0 ]; then echo "$TAG: ✗ (6) TOLERANT CENSUS — $(printf '%s' "$out" | grep -E 'STALE|REFUSED' | tail -1 | cut -c1-200)" >&2; rc=1
-  else echo "$TAG: (6) TOLERANT CENSUS — $(printf '%s' "$out" | grep -E '^PIPELINE-TOLERANT-CENSUS: ' | tail -1 | cut -c1-160)"; fi
+  else echo "$TAG: (6) TOLERANT CENSUS — $(printf '%s' "$out" | grep -q 'was absent' && printf 'census.md WRITTEN (it was absent, a local output); ')$(printf '%s' "$out" | grep -E '^PIPELINE-TOLERANT-CENSUS: ' | tail -1 | cut -c1-160)"; fi
   return $rc
 }
 
@@ -103,8 +103,10 @@ if [ "${1:-}" = "--self-test" ]; then
   CTX=stimuli/sv/pipeline_context.tsv; REP=stimuli/sv/characterization/pipeline_characterization.md; DUMP=stimuli/sv/characterization/pipeline_results.tsv
   READJ=stimuli/sv/characterization/pipeline_readjudication.tsv
   C23=docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_lane/census.md; CTOL=docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_tolerant_lane/census.md
+  ROF=docs/tasks/artifacts/sv_corpus_grad/rejects_own_file_census/census.md; READJ_MD=stimuli/sv/characterization/pipeline_readjudication.md
+  cp "$ROF" "$ROF.selftest.bak"; cp "$READJ_MD" "$READJ_MD.selftest.bak"
   cp "$CTX" "$CTX.selftest.bak"; cp "$REP" "$REP.selftest.bak"; cp "$READJ" "$READJ.selftest.bak"; cp "$C23" "$C23.selftest.bak"; cp "$CTOL" "$CTOL.selftest.bak"; [ -f "$DUMP" ] && cp "$DUMP" "$DUMP.selftest.bak"
-  restore() { mv -f "$CTX.selftest.bak" "$CTX"; mv -f "$REP.selftest.bak" "$REP"; mv -f "$READJ.selftest.bak" "$READJ"; mv -f "$C23.selftest.bak" "$C23"; mv -f "$CTOL.selftest.bak" "$CTOL"; [ -f "$DUMP.selftest.bak" ] && mv -f "$DUMP.selftest.bak" "$DUMP"; return 0; }
+  restore() { mv -f "$ROF.selftest.bak" "$ROF"; mv -f "$READJ_MD.selftest.bak" "$READJ_MD"; mv -f "$CTX.selftest.bak" "$CTX"; mv -f "$REP.selftest.bak" "$REP"; mv -f "$READJ.selftest.bak" "$READJ"; mv -f "$C23.selftest.bak" "$C23"; mv -f "$CTOL.selftest.bak" "$CTOL"; [ -f "$DUMP.selftest.bak" ] && mv -f "$DUMP.selftest.bak" "$DUMP"; return 0; }
   # one verdict cell of a profile census set back to the pre-.57 reading — the staleness .4c.3 found, reconstructed
   stale_cell() { python3 -c 'import sys,pathlib; p=pathlib.Path(sys.argv[1]); s=p.read_text(); assert "chained_must_accept" in s, "no must-accept cell to edit"; p.write_text(s.replace("chained_must_accept","chained_only",1))' "$1"; }
   trap restore EXIT
@@ -151,10 +153,34 @@ PY
     h_out="$(run_arms 2>&1)"
     if printf '%s' "$h_out" | grep -q '(6) TOLERANT CENSUS — .*STALE' && ! printf '%s' "$h_out" | grep -q '(5) TWO-EDITION CENSUS — .*STALE'; then echo "  PASS H an edited tolerant census cell is refused by arm (6) alone"; else echo "  FAIL H the tolerant census arm did not refuse an edited cell (or arm 5 did)"; fails=$((fails+1)); fi
     cp "$CTOL.selftest.bak" "$CTOL"
+    # arms I, J, K — REPO-HYGIENE.3 (2026-11-19): the pages are LOCAL OUTPUTS, absent from a fresh checkout. With the
+    # dumps here, an absent page that renders in seconds is WRITTEN (rule 1) and equals the original but for the two
+    # provenance lines every check masks; one that needs a re-expansion is NOT EVALUATED by name (rule 2).
+    unprov() { grep -v -e '^Measured at `HEAD` = ' -e '^| parse binary |' "$1"; }
+    rm -f "$REP" "$C23"
+    i_out="$(run_arms 2>&1)"; i_rc=$?
+    if [ "$i_rc" = 0 ] && printf '%s' "$i_out" | grep -q '(2) REPORT — .*was absent' && printf '%s' "$i_out" | grep -q '(5) TWO-EDITION CENSUS — census.md WRITTEN' \
+       && [ "$(unprov "$REP")" = "$(unprov "$REP.selftest.bak")" ] && cmp -s "$C23" "$C23.selftest.bak"; then
+      echo "  PASS I an absent report and census page are written from the dumps, equal to the originals"
+    else echo "  FAIL I an absent local page was not written, or not as the original (rc=$i_rc)"; fails=$((fails+1)); fi
+    cp "$REP.selftest.bak" "$REP"; cp "$C23.selftest.bak" "$C23"
+    rm -f "$ROF"
+    j_out="$(run_arms 2>&1)"; j_rc=$?
+    if [ "$j_rc" = 0 ] && printf '%s' "$j_out" | grep -q '(4) REJECTS-OWN-FILE CENSUS — REJECTS-OWN-FILE-CENSUS: NOT EVALUATED — .*local output' && [ ! -e "$ROF" ]; then
+      echo "  PASS J an absent rejects-own-file census is NOT EVALUATED by name, and nothing is written"
+    else echo "  FAIL J an absent rejects-own-file census was not named NOT EVALUATED (rc=$j_rc)"; fails=$((fails+1)); fi
+    cp "$ROF.selftest.bak" "$ROF"
+    rm -f "$READJ_MD"
+    k_out="$(run_arms 2>&1)"; k_rc=$?
+    if [ "$k_rc" = 0 ] && printf '%s' "$k_out" | grep -q '(3) READJUDICATION — PIPELINE-READJUDICATION: OK — .*was absent' \
+       && [ "$(unprov "$READJ_MD")" = "$(unprov "$READJ_MD.selftest.bak")" ]; then
+      echo "  PASS K an absent re-adjudication report is written from the dumps, equal to the original"
+    else echo "  FAIL K an absent re-adjudication report was not written as the original (rc=$k_rc)"; fails=$((fails+1)); fi
+    cp "$READJ_MD.selftest.bak" "$READJ_MD"
   else
-    echo "  SKIP C/D/E/F/G/H (no dump on this tree — the arms need one to mutate)"
+    echo "  SKIP C/D/E/F/G/H/I/J/K (no dump on this tree — the arms need one to mutate)"
   fi
-  echo "$TAG-SELF-TEST: arms=$([ -f "$DUMP" ] && echo 8 || echo 2) failed=$fails"
+  echo "$TAG-SELF-TEST: arms=$([ -f "$DUMP" ] && echo 11 || echo 2) failed=$fails"
   [ $fails -eq 0 ] || exit 7
   exit 0
 fi

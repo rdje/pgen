@@ -36,6 +36,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[5]
 HERE = Path(__file__).resolve().parent
 CH = ROOT / "stimuli/sv/characterization"
+sys.path.insert(0, str(ROOT / "scripts"))
+from local_output import is_tracked  # noqa: E402  (REPO-HYGIENE.3: a tracked output vs a local one)
 LANES = {
     "sv_2017": {"results": CH / "results.tsv", "positions": CH / "positions.tsv", "report": CH / "characterization.md"},
     "sv_2023": {"results": CH / "results_sv2023.tsv", "positions": CH / "positions_sv2023.tsv", "report": CH / "characterization_sv2023.md"},
@@ -299,9 +301,26 @@ def main() -> int:
     a = ap.parse_args()
     if a.self_test:
         return self_test()
+    # REPO-HYGIENE.3 (2026-11-19): every input `derive` reads, named when absent instead of a traceback. The lane reports
+    # (characterization*.md) are local outputs of the corpus run since PGEN-REPO-HYGIENE-0008, like the dumps beside them.
+    gone = [str(p.relative_to(ROOT)) for spec in LANES.values() for p in spec.values() if not p.exists()] + \
+           ([str(MANIFEST.relative_to(ROOT))] if not MANIFEST.exists() else [])
+    if gone:
+        if a.check:
+            print(f"sv2023-lane-census: NOT EVALUATED — {', '.join(gone)} absent here (local outputs of the corpus run; "
+                  f"run stimuli/run_external_corpus.sh sv under both profiles)")
+            return 0
+        print(f"sv2023-lane-census: REFUSED — {', '.join(gone)} absent; run the corpus lanes first", file=sys.stderr)
+        return 2
     d = derive()
     md, tsv = render_md(d), render_tsv(d)
     if a.check:
+        # census.md is a LOCAL OUTPUT: absent while every input is here, it is written from this derivation (rule 1) and
+        # the tracked .tsv is still compared; absent while the INDEX holds it, it is a broken checkout and reads STALE.
+        if not OUT_MD.is_file() and not is_tracked(ROOT, OUT_MD):
+            OUT_MD.write_text(md, encoding="utf-8")
+            print(f"sv2023-lane-census: {OUT_MD.relative_to(ROOT)} was absent (a local output since "
+                  f"PGEN-REPO-HYGIENE-0008): written from this derivation; the .tsv is compared below")
         cur_md = OUT_MD.read_text(encoding="utf-8") if OUT_MD.is_file() else ""
         cur_tsv = OUT_TSV.read_text(encoding="utf-8") if OUT_TSV.is_file() else ""
         if cur_md != md or cur_tsv != tsv:

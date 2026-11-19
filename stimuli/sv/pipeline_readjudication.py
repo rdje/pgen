@@ -102,6 +102,8 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.path.insert(0, str(ROOT / "scripts"))
+from local_output import is_tracked  # noqa: E402  (REPO-HYGIENE.3: a tracked output vs a local one)
 import pipeline_vs_raw as pv  # noqa: E402  (the lane report: the join, the buckets, the identity)
 import adjudicate_external_corpus as adj  # noqa: E402  (the answer key's pin tables — read, never written)
 from store_gate_explanations import soundness_reason  # noqa: E402  (SV-CORPUS-GRAD.13w's conditions 2..4, .57b)
@@ -740,17 +742,27 @@ def main() -> int:
 
         def masked(text: str) -> str:
             return "\n".join(next((pfx for pfx in provenance if line.startswith(pfx)), line) for line in text.splitlines())
-        drift = []
+        drift, written = [], []
         for tracked, fresh in ((tracked_md, out_md), (tracked_tsv, out_tsv)):
             if not tracked.exists():
-                drift.append(f"{rel(tracked)} does not exist")
+                # REPO-HYGIENE.3: an absent LOCAL output is written from this render (rule 1); an absent TRACKED one
+                # is a broken checkout.
+                if is_tracked(ROOT, tracked):
+                    drift.append(f"{rel(tracked)} does not exist")
+                else:
+                    tracked.write_text(fresh.read_text())
+                    written.append(rel(tracked))
             elif masked(tracked.read_text()) != masked(fresh.read_text()):
                 drift.append(f"{rel(tracked)} differs from a fresh render (scratch: {rel(fresh)})")
         if drift:
             print("PIPELINE-READJUDICATION: DRIFT — " + "; ".join(drift) + "; run the lane and re-render", file=sys.stderr)
             return 1
-        print("PIPELINE-READJUDICATION: OK — the tracked report and table equal a fresh render of the dumps "
-              "(the probe digest row and the HEAD line masked as provenance)")
+        if written:  # what was WRITTEN leads the line: a reader that shows its first 160 characters must see it
+            print(f"PIPELINE-READJUDICATION: OK — {', '.join(written)} was absent (a local output since "
+                  f"PGEN-REPO-HYGIENE-0008): written from the dumps, not compared; the rest equals a fresh render")
+        else:
+            print("PIPELINE-READJUDICATION: OK — the report and table equal a fresh render of the dumps "
+                  "(the probe digest row and the HEAD line masked as provenance)")
     return 0
 
 

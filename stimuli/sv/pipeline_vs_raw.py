@@ -41,6 +41,8 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+from local_output import is_tracked  # noqa: E402  (REPO-HYGIENE.3: a tracked output vs a local one)
 if not (ROOT / "grammars" / "systemverilog.ebnf").exists():
     sys.exit(f"pipeline_vs_raw: derived repo root {ROOT} holds no grammars/systemverilog.ebnf — refusing")
 
@@ -451,8 +453,17 @@ def main() -> int:
     if args.check:
         tracked = CHAR / "pipeline_characterization.md"
         if not tracked.exists():
-            print(f"PIPELINE-VS-RAW: DRIFT — the tracked {rel(tracked)} does not exist; run without --check to publish it", file=sys.stderr)
-            return 1
+            # REPO-HYGIENE.3 (2026-11-19): the report is a LOCAL OUTPUT since PGEN-REPO-HYGIENE-0008. Absent while the
+            # dumps are here, it is written from this very render (rule 1: a render of inputs at hand, in seconds), and
+            # nothing is compared, so nothing is claimed about currency. Absent while the INDEX still holds it is a broken
+            # checkout and stays DRIFT.
+            if is_tracked(ROOT, tracked):
+                print(f"PIPELINE-VS-RAW: DRIFT — the tracked {rel(tracked)} does not exist; run without --check to publish it", file=sys.stderr)
+                return 1
+            tracked.write_text(out.read_text())
+            print(f"PIPELINE-VS-RAW: OK — {rel(tracked)} was absent (a local output since PGEN-REPO-HYGIENE-0008): "
+                  f"written from the dumps, nothing compared")
+            return 0
         # the identity block names the PROBE by digest; a rebuilt probe changes that row without any
         # number moving, and that row is provenance (IDENTITY-CARRIERS treats `parse binary` as a note),
         # so the comparison masks it and holds every other line equal. The `Measured at HEAD` line is

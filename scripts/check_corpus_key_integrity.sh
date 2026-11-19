@@ -84,7 +84,10 @@ PROV_ARTIFACT="docs/tasks/artifacts/corpus_key_audit/provenance.md"
 PARITY="docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/production_parity.py"   # A5 (SV-CORPUS-GRAD.54)
 PARITY_LAG_COMMIT="b9084e85c"   # the pair that lagged one pass (PGEN-SV-CORPUS-GRAD-0439): A5's end-to-end red control
 LANE_CENSUS="docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/census.py"   # A6 (SV-CORPUS-GRAD.58d): the raw two-edition census
-LANE_CENSUS_INPUTS="stimuli/sv/characterization/results.tsv stimuli/sv/characterization/results_sv2023.tsv stimuli/sv/characterization/positions.tsv stimuli/sv/characterization/positions_sv2023.tsv"
+# REPO-HYGIENE.3 (2026-11-19): the two lane reports are inputs too (the census reads their identity rows), and local
+# outputs of the corpus run since PGEN-REPO-HYGIENE-0008; absent, A6 is NOT EVALUATED like an absent dump, where the census
+# used to crash on them (measured with the 15 re-derived files moved aside).
+LANE_CENSUS_INPUTS="stimuli/sv/characterization/results.tsv stimuli/sv/characterization/results_sv2023.tsv stimuli/sv/characterization/positions.tsv stimuli/sv/characterization/positions_sv2023.tsv stimuli/sv/characterization/characterization.md stimuli/sv/characterization/characterization_sv2023.md"
 MIN_ARMS=5        # the contradiction arm set at adoption
 MIN_PROV_ARMS=16  # the provenance arm set at adoption
 # ⛔ A CEILING, NOT A TARGET. The provenance classifier leaves 4 rows unmatched and prints all four
@@ -232,12 +235,14 @@ run_doctrine() {
   local lane_missing=0 lane_f
   for lane_f in $LANE_CENSUS_INPUTS; do [ -f "$lane_f" ] || lane_missing=1; done
   if [ "$lane_missing" -eq 1 ]; then
-    say "⚠️ NOT EVALUATED (A6) — the raw lane dumps are .gitignored and absent here (run stimuli/run_external_corpus.sh sv under"
+    say "⚠️ NOT EVALUATED (A6) — the raw lane dumps or lane reports are local outputs, absent here (run stimuli/run_external_corpus.sh sv under"
     say "   both profiles). This is a fresh clone, NOT a pass."
   else
     out="$(python3 "$LANE_CENSUS" --check 2>&1)"; local lane_rc=$?
     line="$(printf '%s\n' "$out" | grep -E '^SV2023-LANE-CENSUS: ' | tail -1)"
     if [ "$lane_rc" -eq 2 ]; then say "✗ (A6) the raw two-edition census REFUSED:"; printf '%s\n' "$out" >&2; rc=1
+    elif [ "$lane_rc" -eq 0 ] && [ -z "$line" ] && printf '%s\n' "$out" | grep -q '^sv2023-lane-census: NOT EVALUATED'; then
+      say "⚠️ NOT EVALUATED (A6) — $(printf '%s\n' "$out" | grep '^sv2023-lane-census: NOT EVALUATED' | tail -1 | cut -c1-200)"
     else verdict_from_lane_census "$line" || rc=1; fi
   fi
 
