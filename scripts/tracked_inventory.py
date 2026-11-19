@@ -88,6 +88,7 @@ PRODUCERS = (
     ("docs/tasks/artifacts/sv_corpus_grad/lrm_keyword_enumeration/census.md", "stimuli/sv/lrm_keyword_enumeration_census.py --write"),
     ("docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_lane/census.md", "docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_lane/census.py"),
     ("docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_lane/census.tsv", "docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_lane/census.py (its --check writes an absent one)"),
+    ("docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_*_96MiB.txt", "docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/per_frame_census.sh, measured 2026-08-30 and 2026-08-31; a re-measure is a deliberate act the doctrine prices in a note (REPO-HYGIENE.3 item 9 owns the removal, with the stamped record that names them)"),
     ("docs/tasks/artifacts/sv_corpus_grad/explained_svpp_audit/*", "stimuli/sv/audit_explained_svpp.py, run once on 2026-08-10; no chain step runs it yet (SV-CORPUS-GRAD.61 owns that, and the removal after it)"),
     ("docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/adjudication.*", "stimuli/sv/adjudicate_dark_worklist.py (the chain step dark_worklist)"),
     ("docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/*", "stimuli/sv/audit_dark_chained_only.py (the chain step dark_chained)"),
@@ -113,10 +114,12 @@ MIXED_MARKERS = (
      "an authored page holding a block a script writes between `<!-- BEGIN DERIVED` and `<!-- END DERIVED` "
      "(scripts/report_doctrines.sh, report_family_status.sh, report_grammar_certification.sh, report_grammar_reference.sh, "
      "svpp_contract_reference.py, svpp_ceremony_durations.py); a doctrine holds the block equal to its derivation"),
-    ("stamped-contract", ("rust/test_data/*.json",), re.compile(rb"re-stamp with --stamp, never hand-edit"),
+    ("stamped-contract", ("rust/test_data/*.json", "docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_identity.json"),
+     re.compile(rb"re-stamp with --stamp, never hand-edit"),
      "a contract whose expectations a hand wrote and whose `identity` block scripts/check_baseline_identity.sh --stamp writes; "
      "three gates call it by themselves on a green run (sv_cert_recognized_union_gate.sh, sv_syntax_closure_gate.sh, "
-     "verilog_2005_conformance_gate.sh)"),
+     "verilog_2005_conformance_gate.sh). The per-frame census's record is one too: read 2026-11-19, the only file of the "
+     "bundles that carries the marker"),
 )
 
 # Ordered after the generated rule. (name, class, patterns, evidence). `*` crosses `/` (fnmatch).
@@ -313,6 +316,10 @@ def self_test():
         ("docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/worklist.tsv", b"suite\trelpath\n", "generated", "generated-artifacts"),
         ("docs/tasks/artifacts/sv_corpus_grad/explained_svpp_audit/after/audit.tsv", b"class\tsuite\n", "generated", "generated-artifacts"),
         ("docs/tasks/artifacts/sv_corpus_grad/explained_svpp_audit/README.md", b"# audit\n", "unread", "bundle-page-unread"),
+        ("docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_debug_96MiB.txt", b"FAMILY PROFILE\n", "generated", "generated-artifacts"),
+        ("docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/per_frame_census.sh", b"#!/bin/bash\n", "authored", "code"),
+        ("docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_identity.json", b'{"identity": {"_verifier": "DERIVED - re-stamp with --stamp, never hand-edit."}}', "mixed", "stamped-contract"),
+        ("docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/other_record.json", b'{"identity": {"_verifier": "DERIVED - re-stamp with --stamp, never hand-edit."}}', "unread", "bundle-data-unread"),
         ("docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_lane/census.py", b"#!/usr/bin/env python3\n", "authored", "code"),
         ("docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/production_parity.py", b"#!/usr/bin/env python3\n", "authored", "code"),
         ("docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census_sv_2023.md", b"", "generated", "generated-artifacts"),

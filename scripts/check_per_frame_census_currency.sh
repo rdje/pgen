@@ -316,15 +316,28 @@ def drift_notes(rec):
              f"THAT tree; re-measure with {DIR}/per_frame_census.sh (no drift budget has been measured, so this is a note)")
 
 # ── main ─────────────────────────────────────────────────────────────────────────────────────────
+def refused():
+    """A run that cannot go on says why. Until REPO-HYGIENE.3 (PGEN-REPO-HYGIENE-0034) the three exits below returned
+    their code and printed nothing: with the record absent this gate ended `rc=2` on an empty screen, and the failure
+    it had just collected ("the census identity record is missing: …") was never shown."""
+    print(f"{TAG}: REFUSING — " + ("; ".join(failures) if failures else "the census could not be derived"), file=sys.stderr)
+    return 2
+
+def breached():
+    print(f"{TAG}: {len(failures)} breach(es):", file=sys.stderr)
+    for f in failures: print(f"  ✗ {f}", file=sys.stderr)
+    return 1
+
 def run():
     rec = load_record()
-    if rec is None: return 2
+    if rec is None: return refused()
     for name in ("census_debug_96MiB.txt", "census_release_96MiB.txt"):
         check_census_shape(name)
     d = derive("census_debug_96MiB.txt"); r = derive("census_release_96MiB.txt")
-    if failures or d is None or r is None: return 2 if (d is None or r is None) else 1
+    if d is None or r is None: return refused()
+    if failures: return breached()   # a census file of the wrong shape: it returned 1 here without a word, too
     tup = tuple_of(rec, d, r)
-    if tup is None: return 2
+    if tup is None: return refused()
     if len(sys.argv) > 1 and sys.argv[1] == "--tuple":
         print(tup); return 0
     check_identity()
@@ -333,9 +346,7 @@ def run():
     drift_notes(rec)
     for n in notes: print(f"{TAG}: NOTE — {n}")
     if failures:
-        print(f"{TAG}: {len(failures)} breach(es):", file=sys.stderr)
-        for f in failures: print(f"  ✗ {f}", file=sys.stderr)
-        return 1
+        return breached()
     print(f"{TAG}: OK (anchor `{tup}`; the four surfaces and the book's {len(d['rows'])}+{len(r['rows'])} table rows "
           f"equal a fresh derivation; identity fresh)")
     return 0
@@ -386,8 +397,13 @@ def self_test():
     r3 = rerun({"PFC_RECORD": rec_copy})
     if r3.returncode == 0 or "STALE" not in r3.stderr:
         print(f"{TAG} self-test: ✗ RED 3 did not fire on a stale identity stamp:\n{r3.stderr}", file=sys.stderr); return 1
-    print(f"{TAG} self-test: 4/4 as declared (GREEN on the tree; RED 1 a moved anchor refused naming its surface; "
-          "RED 2 a wrong book table row refused; RED 3 a stale identity stamp refused)")
+    # RED 4 — the record is not there: the refusal names it (it ended rc 2 with nothing printed until -0034).
+    r4 = rerun({"PFC_RECORD": "rust/target/per_frame_census_self_test/no_such_record.json"})
+    if r4.returncode != 2 or "REFUSING" not in r4.stderr or "no_such_record.json" not in r4.stderr:
+        print(f"{TAG} self-test: ✗ RED 4 an absent record was not refused by name (rc={r4.returncode}):\n{r4.stderr}", file=sys.stderr); return 1
+    print(f"{TAG} self-test: 5/5 as declared (GREEN on the tree; RED 1 a moved anchor refused naming its surface; "
+          "RED 2 a wrong book table row refused; RED 3 a stale identity stamp refused; RED 4 an absent record "
+          "refused by name)")
     return 0
 
 if len(sys.argv) > 1 and sys.argv[1] == "--self-test":

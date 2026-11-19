@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0034 (leaf REPO-HYGIENE.3, the bundles (1e): a check that stopped without a word now says why; the first of five steps on the evidence folders is complete; no parser byte)
+
+- **A defect fixed**: one check, when the record it reads was missing, ended with an error code and an empty screen. It now prints what is missing. The same silence in two more of its exits is fixed too.
+- **Three files classed, not moved**: two small result files of a measurement made at the end of August, and the record that names them. They will leave Git together with the part of that record a tool writes, which is a later item of the same task.
+- **Where the task stands**: of the 20 files in the evidence folders that checks actually read, 3 are hand-kept lists and stay, 14 are out of Git, and 3 stay for now, each with a named owner. 1,676 files in those folders are not yet examined.
+- **Status**: no release. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0033 (leaf REPO-HYGIENE.3, the bundles (1d): seven more script-written files out of Git; a release can no longer pass a check that read nothing; one stale figure on a live page found and given an owner; no parser byte)
 
 - **What left**: two comparison tables and the five files of one audit. Scripts write all seven; the last release rewrote them identically.

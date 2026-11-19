@@ -1150,7 +1150,7 @@ own leaf under the code-change doctrine.
 - **Owed, each its own slice, readers first as for the lanes:** (1a) ✅ done (`-0030`, checklist below) the verdict-coverage
   tables and page, with that repair; (1b) ✅ done (`-0031`, checklist below) the parse-cost baseline; (1c) ✅ done (`-0032`, checklist below) the two tables of `sv2023_lane` and its parity page, which also frees the
   edit `-0019` left (`production_parity.py`'s traceback); (1d) ✅ done (`-0033`, checklist below) but for the August table, which `SV-CORPUS-GRAD.61` owns: the three audit tables and their pages, and the two lane
-  census tables; (1e) the per-frame census, after reading why it refuses.
+  census tables; (1e) ✅ done (`-0034`, checklist below) the per-frame census, after reading why it refuses.
 
 ###### Acceptance Checklist (enforced) — `.3`, the bundles (1a): the verdict-coverage tables and page leave Git (`PGEN-REPO-HYGIENE-0030`)
 
@@ -1375,6 +1375,47 @@ absent: `DOCTRINES rc=0 PASS=55 FAIL=0`; `written while absent and equal to the 
 Measured 2026-11-19 on (1d)'s staged change. The seven present, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The seven
 absent: `DOCTRINES rc=0 PASS=55 FAIL=0`; `census tables written while absent and equal to the originals: 2 of 2` (the dark
 audit's five are a chain's to write). A first run of both read `PASS=54 FAIL=1`: `SV-STORE-GATE-BANK`, the edit taken back above.
+
+###### Acceptance Checklist (enforced) — `.3`, the bundles (1e): the per-frame census refuses in a sentence; its files are classed (`PGEN-REPO-HYGIENE-0034`)
+
+- **What they are.** `docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/`: `census_debug_96MiB.txt` and
+  `census_release_96MiB.txt`, twelve rows each, what `per_frame_census.sh` measured on 2026-08-30 and 2026-08-31; and
+  `census_identity.json`, a record a hand wrote whose `identity` block `check_baseline_identity.sh --stamp` writes
+  ("re-stamp with --stamp, never hand-edit") and which names both captures, with their sha256, as inputs.
+- **Classed, not moved.** The two captures are generated and still tracked (the hook declares them, so no commit can
+  add to them; the inventory counts 7 such files). The record is a mixed file, the fifth stamped contract and the
+  only file of the bundles that carries either marker (searched: 1 of 1,677 unread files): 44 mixed files, where item
+  9 said 43. They leave together, with item 9: the stamped block that names the captures is the thing item 9 removes
+  from every contract, and `BASELINE-IDENTITY` re-hashes the inputs it lists, so a capture untracked before that
+  block is gone would be a declared input the generic verifier cannot find. No new leaf: item 9 is this leaf's.
+- [x] **REPRODUCE / ISSUE** — `-0029` recorded that `PER-FRAME-CENSUS-CURRENCY` "refuses (exit 2) with no file in its
+  message". Read today: `PFC_RECORD=rust/target/no_such_record.json bash scripts/check_per_frame_census_currency.sh` ended
+  `rc=2` and printed nothing at all.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `scripts/check_per_frame_census_currency.sh` `run`: `if rec is None: return 2`, after
+  `load_record` had put "the census identity record is missing: …" in `failures`; the list is printed only at the end
+  of a run that got there. Two more exits of the same shape: a census that cannot be derived, and a census file of
+  the wrong shape, which returned 1 in silence.
+- [x] **FIX** — `refused()` prints `REFUSING —` and the failures it holds, exit 2; `breached()` prints the breach list, exit
+  1; the three early exits and the final one use them. Self-test: a fifth arm, the record absent.
+- [x] **ADDRESSED (verified)** — the command above: `PER-FRAME-CENSUS: REFUSING — the census identity record is missing:
+  rust/target/no_such_record.json`, `rc=2`. `PER-FRAME-CENSUS self-test: 5/5 as declared (… RED 4 an absent record refused
+  by name)`.
+- [x] **NO REGRESSION** — on the tree the gate prints its OK line and its note as before (`anchor debug 2.12x @
+  systemverilog/verilog_2005 · …`); arms RED 1 to RED 3 unchanged; `check_generated_artifacts.py --self-test` `69 cases`;
+  `tracked_inventory.py --self-test` `73 cases`; the hook's count and the inventory's are one number (7). Every
+  doctrine on the staged change: the line below this checklist. No file under `rust/src`, `grammars/` or the generator.
+- [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (its row) and the book's derived doctrine block, the book's adoption
+  paragraph (7 generated files still tracked, 44 mixed), this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: one doctrine, two hygiene scripts. No engine byte, no grammar byte, no parser byte.
+
+Measured 2026-11-19 on (1e)'s staged change: `DOCTRINES rc=0 PASS=55 FAIL=0`.
+
+**Step (1) of the bundles is done** (`-0029` to `-0034`). Of the 20 files the eight doctrines asked for: 3 are registers
+and stay; 14 left Git with their readers repaired first; 3 stay tracked, declared, each with an owner
+(`explained_svpp_audit/after/audit.tsv`: `SV-CORPUS-GRAD.61`; the two per-frame captures: item 9). Found on the way and
+closed or owned: an instrument that derived another page from an absent input; a release tool that asked Git about a
+file Git does not hold; a re-measure that printed "holds" without measuring; a release driver that passed a gate
+which had read nothing; a live page that splits today's rows with a table of August; a gate that refused in silence.
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 

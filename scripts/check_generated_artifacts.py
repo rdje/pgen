@@ -61,6 +61,11 @@ OUTPUT_PATTERNS = (
     'docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/coverage.tsv',
     'docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/strata.tsv',
     'docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/pipeline_coverage.tsv',
+    # The per-frame stack-cost census, as per_frame_census.sh measured it on 2026-08-30 (debug) and 2026-08-31 (release).
+    # STILL TRACKED: PER-FRAME-CENSUS-CURRENCY derives the published margins from the two captures, and the stamped
+    # record beside them names both as inputs; they leave with that record's stamped block (REPO-HYGIENE.3 item 9).
+    'docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_debug_96MiB.txt',
+    'docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_release_96MiB.txt',
     # The audit of the explained rows, as stimuli/sv/audit_explained_svpp.py wrote it on 2026-08-10. STILL TRACKED: two
     # instruments read after/audit.tsv and no chain step writes it again; SV-CORPUS-GRAD.61 makes the audit a chain
     # step, and then the four leave. Declared here so that no commit can add to them.

@@ -254,10 +254,11 @@ the hook's own list: the two cannot disagree about a generated file, and their t
 other rules states its evidence, and a class it has not read file by file is called `unread`, by name, never guessed.
 
 **Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory reads 7,495 tracked files and leaves none
-unclassified. Five generated files are still tracked: a compressed measurement that is read with its evidence bundle,
-and the four files of an audit made on 2026-08-10 that two instruments still read and no release step writes again
-(its owner is the task `SV-CORPUS-GRAD.61`). 43
-files are mixed (39 pages, 4 contracts). 1,679 are unread: the data files and
+unclassified. Seven generated files are still tracked: a compressed measurement that is read with its evidence bundle;
+the four files of an audit made on 2026-08-10 that two instruments still read and no release step writes again (its
+owner is the task `SV-CORPUS-GRAD.61`); and the two result files of a stack-cost measurement of 2026-08-30 and
+2026-08-31, from which a check derives figures this book publishes (they leave with the record that names them). 44
+files are mixed (39 pages, 5 contracts). 1,676 are unread: the data files and
 pages of the evidence bundles under `docs/tasks/artifacts/`. Out of Git already: the ten built books, the Knowledge
 Map, the bundles' readings, the 15 pages and records a release chain writes again, the output directory of an old
 test (15 files), the grammar extracts and one report that tools derive from the standards' text (10 files; the text
