@@ -1067,6 +1067,60 @@ own leaf under the code-change doctrine.
 - [x] **NEUTRALITY TIER** — OPS: two doctrines, two hygiene scripts, ignore rules, documents. No engine byte, no grammar byte,
   no parser byte.
 
+###### `.3`, the evidence bundles: measured before any of them moves, and a sweep owed by two regressions (`PGEN-REPO-HYGIENE-0028`, documents only)
+
+- **The sweep the two regressions owed.** `-0022` and `-0027` each repaired a tool whose subjects were "what the index holds":
+  when pages left Git it lost them and went on printing OK. Every other use of `git ls-files` in the doctrines, the gate
+  scripts and the lane tools was read for the same shape (`git grep -n ls-files`, 14 sites outside comments):
+  `check_baseline_identity.sh` `grammar_byte_keying_offences` (tracked `.json` and `cost.md` that key a grammar by its
+  bytes: none of the JSON files that left Git is such a carrier), `check_live_document_currency.sh` (the live documents;
+  a page that left Git is not one), `check_gap_claims.sh` (the task trees), `data_locality_census.py` (every tracked
+  path), `lrm_clause_citation_census.py` (clause citations in tracked files: the manifests' `basis` text is a copy of
+  the adjudicator's source, which is still read), `check_corpus_census.sh` and `local_output.py` (the tracked-or-local
+  question itself), `check_generated_artifacts.py` (the classifier). No third loss found. Limit: a population taken
+  another way (a `find`, a glob of the working tree) was not looked for; those see local files and cannot lose them.
+- **The bundles, counted.** 1,704 unread files under `docs/tasks/artifacts/`, in 240 bundles of about 100 task trees, 118 MB:
+  1,060 `.txt`, 207 `.md`, 137 `.tsv`, 130 `.json`, 121 `.jsonl`, 31 `.sha256`, 12 `.patch`, 6 `.diff`. A static scan of
+  each bundle's own scripts for the file's name (`rust/target/hygiene3/bundles/scan.py`): 99 files are written by a script
+  of their bundle, 133 are named by one with no write seen, 1,297 sit in a bundle whose scripts name none of them, and
+  175 in a bundle with no script. The largest trees are benchmark arms saved run by run (`k3_constants`: 40 files named
+  `kNx_bench_{base,cand}_rN.txt`), which a script writes under a name it builds, so the scan cannot see the writer.
+- **Their readers, measured the reliable way.** The 1,498 data files (not the pages, scripts or texts) moved aside with
+  their deletions staged, every doctrine run, everything restored (`RESTORED: 1498 of 1498 digests equal`; status empty):
+  **8 of 51 doctrines fail.** A text search for each file's path in code outside its bundle had found 54 files; it
+  cannot see a path a script builds, and it missed most of what these eight read.
+
+  | doctrine | the first file it lacks | what that file is |
+  |---|---|---|
+  | `SV-CORPUS-DENOMINATOR` | `sv_corpus_grad/verdict_coverage/coverage.tsv` | written by `corpus_verdict_coverage.py`, a chain step |
+  | `PARSE-COST-RATCHET` | `engine_universal_services/parse_cost_ratchet/entries.tsv` | the ratchet's baseline, re-derived by a chain |
+  | `CORPUS-KEY-INTEGRITY` | `sv_corpus_grad/sv2023_lane/parity.tsv`, `census.tsv` | written by the two tools of that bundle |
+  | `FAMILY-STATUS-CURRENCY` | `sv_corpus_grad/verdict_coverage/permanent_deferral_ceilings.json` | a register of ceilings, kept by hand |
+  | `SV-STORE-GATE-BANK` | `sv_corpus_grad/store_gate/before_census.json` | a census frozen at a past release, read as a fixture |
+  | `PIPELINE-LANE-CURRENCY` | `sv_corpus_grad/pipeline_sv2023_lane/census.tsv` and the tolerant lane's | written by the lane's census tool |
+  | `PER-FRAME-CENSUS-CURRENCY` | the per-frame census's record | to be read |
+  | `SVPP-CONTRACT-REFERENCE` | `sv_corpus_grad/svpp_corpus_census/bank/MANIFEST.tsv` | a bank's list of cases, kept by hand |
+
+  So the class is not one thing. It holds registers and case lists a person keeps (authored, they stay), baselines and
+  tables a chain writes (generated), a capture frozen as a fixture, and, by far the largest part, the saved outputs of
+  closed experiments, which no doctrine reads.
+- **Decided, for the saved outputs of an experiment.** They are what the rule calls benchmark outputs and diagnostic
+  captures, and the canonical policy says what replaces them: "replace committed-capture requirements with runnable
+  recipes and explicit historical replay gaps", "Disclose unavailable historical replay instead of manufacturing durable
+  evidence". Nothing is destroyed by removing their tracking: each stays in the history (the history is append-only)
+  and on this host. What must hold before one leaves: no script or doctrine reads it on a fresh checkout (measured, as
+  above, never searched for); the page that reports the experiment stays; and one page under `docs/tasks/artifacts/`
+  says that a bundle's captures are in the history up to a named commit and how to read one from there.
+- **Not decided yet, and why.** Where the local copies live. Ignoring `*.txt` and its like under `docs/tasks/artifacts/`
+  would hide a new hand-written input from `git status`, the trap `-0027` just removed for `census.md`; moving the
+  captures to an ignored directory outside the tracked tree avoids it and breaks every "beside this file" in the pages.
+  It is decided with the first bundle moved, on what that bundle's pages and scripts actually say.
+- **Owed, in this order.** (1) The files the eight doctrines read: each classed by its writer (a register or a case list
+  stays; a table a script writes follows the four rules, reader first). (2) The 133 files a bundle script names without
+  writing: inputs or outputs, read one by one. (3) The saved outputs, tree by tree, largest first, with the page above.
+  (4) The 207 pages (13 open with a generator's statement) and the 655 texts of the bundles, for a writer. (5) The 4
+  read-needed files and the legacy test directories.
+
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and

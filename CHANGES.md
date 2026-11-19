@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0028 (leaf REPO-HYGIENE.3: the evidence folders measured before anything in them is moved; documents only; no parser byte)
+
+- **What they are**: 240 folders under the task records that hold the scripts, inputs and saved outputs of past experiments and investigations: 1,704 files not yet read one by one, most of them benchmark and test outputs saved run by run.
+- **What was measured**: with the 1,498 data files removed, 8 of the 51 checks fail. What those eight read turned out to be several different things: lists and limits that people maintain (they stay), tables that a release writes (generated), and one old result kept as a test fixture. The bulk, the saved outputs of finished experiments, is read by no check.
+- **What was decided**: saved outputs of finished experiments leave Git, as the rule says for benchmark and diagnostic outputs. They remain in the history and on this machine, the page that reports each experiment stays, and one page will say how to read an old output from the history. Where the local copies should live is decided with the first folder actually moved.
+- **A sweep**: after two tools were found today to have quietly lost their subjects when files left Git, every other tool that takes its subjects from Git's index was read. No third case.
+- **Status**: no release. Every parser family's label unchanged. One generated file is still tracked, 43 hold a generated block, and 1,708 are not yet read.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0027 (leaf REPO-HYGIENE.3, item 3: six census pages are out of Git, four that looked the same are kept, and a check that had quietly lost half its subjects reads them again; no parser byte)
 
 - **What left**: six census pages that scripts write.
