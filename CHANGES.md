@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0069 (leaf REPO-HYGIENE.3, item 9, first slice: a section a script writes is rendered when the book is built, not kept in Git; the doctrine roster moves first; no parser byte)
+
+- **What changed for a reader**: nothing visible. The book's chapter *The Enforced Doctrines* reads exactly as before, byte for byte; its roster is now written each time the book is built instead of being stored in the page.
+- **Why**: a section a script writes is a generated file, and generated files are not kept in Git, however small (the director's rule of 2026-11-18). 39 pages hold such a section; this is the first to move.
+- **How**: every book now runs one small build step that fills each such section from the script that writes it. It runs only scripts on a fixed list. If a script that needs only the repository's own files fails, the book does not build; if a script needs something only a release machine has, the page says so in a visible note.
+- **Checked**: the whole book built before and after the change is identical (67 of 67 files), and the ten parser books are unchanged. The new step has 32 checks of its own, and twelve deliberate faults planted in it were each caught. The commit hook now refuses a page that has such a section pasted back in.
+- **Documented**: the book's *Documentation Model* explains these sections, how to read one before building, and what is checked.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0068 (leaf REPO-HYGIENE.3, item 7 done: the fact index is built by the shared tool, with one recorded change; it can be asked a question; no parser byte)
 
 - **What changed for a reader**: the project's recorded facts can now be asked a question (`bash knowledge-map/scripts/query_knowledge_map.sh 'words of the question'`), and the index is a short front page with seventeen topic pages instead of one two-megabyte page. All of it is built locally and none of it is kept in Git.

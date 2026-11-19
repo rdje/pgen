@@ -232,6 +232,41 @@ The book should not become:
 
 The book should stay readable and structured. But readability is not an excuse to hide important project behavior in internal notes.
 
+## Derived blocks: rendered when the book is built
+
+Some sections of this book are not written by hand. The doctrine roster, each parser book's grammar reference and status
+table, the certification table: a script writes them from the tree, so that what the book says cannot drift from what
+the code and the grammars are. Such a section sits between two marker lines in the page's Markdown source:
+
+```text
+<!-- BEGIN DERIVED: scripts/report_doctrines.sh --markdown -->
+<!-- END DERIVED -->
+```
+
+**The page in Git holds those two lines and nothing between them.** What a script writes is a generated artifact, and
+generated artifacts are never kept in Git, whatever their size (the director's rule of 2026-11-18). The section's
+content is rendered **each time the book is built**: every book's `book.toml` registers one mdBook preprocessor,
+`scripts/mdbook_derived_blocks.py`, which runs the script a marker names and puts its output between the two lines. So
+the built page is a fresh derivation of the tree it was built from, on a laptop, in a gate, or on the published site.
+
+- **Only registered scripts run.** The preprocessor holds a closed registry of writers (`python3
+  scripts/mdbook_derived_blocks.py list` prints it). A marker line is matched against it in full: a page cannot make a
+  build run a command the registry does not name. A block whose writer is not registered yet is left as it is.
+- **Two kinds of writer.** A `tree` writer reads tracked files only; if it fails, the book does not build, because a
+  book with a hole where a tracked derivation should be is worse than no build. A `host` writer needs something a fresh
+  checkout does not have (a built binary, the local output of a corpus run); where it cannot run, the built page shows a
+  visible notice naming the command, and the build goes on.
+- **Reading a section before a build.** `python3 scripts/mdbook_derived_blocks.py expand PAGE` prints the page as the
+  book builds it. Every check that reads a derived section's content reads it this way, never from the tracked page.
+- **What is checked.** On every commit, the commit hook refuses a staged page whose registered block has a body (a
+  rendering pasted back into Git). The docs gate (`make -C rust SHELL=/bin/bash mdbook_docs_gate`) checks, before it
+  builds anything, that every registered block is empty in its page, that every book registers the preprocessor, and
+  that every block renders.
+
+**Where the move stands.** The writers are moved one at a time, each with proof that the built book is byte-identical
+before and after (`REPO-HYGIENE.3` item 9). The first is the doctrine roster's (2026-11-19). The pages whose blocks
+still carry their body are counted by `python3 scripts/tracked_inventory.py --list derived-block-page`.
+
 ## Coverage Closure Rule
 
 The target state is not “a nice overview plus many scattered docs.”

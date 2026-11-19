@@ -100,8 +100,16 @@ Every sentence that tells an agent to commit an output a command can write again
 - **A block a command writes inside a file a hand wrote is generated content** (corrected 2026-11-19; this record said
   such a page "is canonical documentation and is committed", with no reservation). The rule exempts no artifact for its
   small size, and the canonical repository removed its embedded generated tables. 39 pages hold a `<!-- BEGIN DERIVED`
-  block and 4 contracts hold an `identity` block a gate stamps. Until `REPO-HYGIENE.3` item 9 moves the blocks out, such
+  block and 5 records hold an `identity` block a gate stamps (four contracts, and the per-frame census's record found by
+  `-0034`; this line said 4 until `-0069`). Until `REPO-HYGIENE.3` item 9 moves the blocks out, such
   a file is committed with its block current, and every status report counts it as not yet compliant.
+- **How a block leaves (decided 2026-11-19, `PGEN-REPO-HYGIENE-0069`).** The page keeps the block's two marker lines, with
+  nothing between them; the book renders the body when it is built, through one mdBook preprocessor that every book
+  registers (`scripts/mdbook_derived_blocks.py`, with a closed registry of the writers it may run). This is the canonical
+  repository's practice too: its books run native preprocessors that derive their generated views at build time. A
+  writer that reads only tracked files fails the build when it fails; a writer that needs a host's local outputs shows
+  a notice where it cannot run. The commit hook refuses a registered block's body. The writers move one per slice, each
+  with proof that the built book is unchanged; the first is the doctrine roster (`-0069`).
 
 ## The canonical text is fuller than the global rule (found 2026-11-18, after this record was first written)
 

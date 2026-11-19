@@ -29,6 +29,11 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADER_BYTES = 8192
+sys.path.insert(0, str(ROOT / 'scripts'))
+import mdbook_derived_blocks  # noqa: E402  (the block reader the books' preprocessor runs: one reading, never two)
+DERIVED_DOCTRINES = '<!-- BEGIN DERIVED: scripts/report_doctrines.sh --markdown -->'  # a registered writer's marker
+DERIVED_BODY = ('the body of a derived block, which the book renders when it is built (REPO-HYGIENE.3 item 9); empty it: '
+                'python3 scripts/mdbook_derived_blocks.py strip ')
 
 # Authored policy declarations, not an inventory generated from today's tree.
 # Existing files in these output namespaces are migration debt, not exceptions.
@@ -400,6 +405,18 @@ def classify(path, header=b''):
     return None
 
 
+def classify_page(path, text):
+    """A staged Markdown page, read whole: the body of a registered derived block is generated content. A block the
+    books' preprocessor cannot read is refused too, since the build would refuse it the same way."""
+    try:
+        bodies = mdbook_derived_blocks.registered_bodies(text, path)
+    except mdbook_derived_blocks.Refusal as error:
+        return 'a derived block the book build cannot read: ' + str(error)
+    if bodies:
+        return DERIVED_BODY + path + ' (writer: ' + ', '.join(bodies) + ')'
+    return None
+
+
 def git(*args):
     return subprocess.check_output(['git', *args], cwd=ROOT)
 
@@ -437,15 +454,20 @@ def check_entries(entries):
                     raise ValueError('unreadable staged blob: ' + path)
                 size = int(metadata[2])
                 header = reader.stdout.read(min(size, HEADER_BYTES))
+                whole = [header] if path.endswith('.md') else None  # a page is read whole: a block may sit anywhere
                 remaining = size - len(header)
                 while remaining:
                     chunk = reader.stdout.read(min(remaining, 65536))
                     if not chunk:
                         raise ValueError('truncated staged blob: ' + path)
+                    if whole is not None:
+                        whole.append(chunk)
                     remaining -= len(chunk)
                 if reader.stdout.read(1) != b'\n':
                     raise ValueError('invalid staged blob framing: ' + path)
                 reason = classify(path, header)
+                if reason is None and whole is not None:
+                    reason = classify_page(path, b''.join(whole).decode('utf-8', errors='replace'))
             if reason:
                 rejected.append((path, reason))
     finally:
@@ -689,6 +711,12 @@ def self_test():
             ('a new file whose path the inventory quotes as an unread example',
              'docs/tasks/artifacts/engine_universal_services/l5_speculative_entry/declarations_0214.json', b'{"change": "x"}\n',
              'a data file in an evidence bundle that ' + HAND_KEPT + ' does not name'),
+            # REPO-HYGIENE.3 item 9: a rendering pasted back into a page, past the header's 8 KB, is refused by its writer
+            ('the body of a registered derived block, far into a page', 'docs/book/src/the-enforced-doctrines.md',
+             (b'# The enforced doctrines\n\n' + b'prose\n' * 3000 + DERIVED_DOCTRINES.encode() + b'\n| a row |\n<!-- END DERIVED -->\n'),
+             'the body of a derived block'),
+            ('a derived block the book build cannot read', 'docs/book/src/an-open-block.md',
+             b'# P\n\n' + DERIVED_DOCTRINES.encode() + b'\nnever closed\n', 'a derived block the book build cannot read'),
         )
         from_head()
         clean = staged()
@@ -708,6 +736,13 @@ def self_test():
             result = staged()
             if result.returncode != 1 or path not in result.stderr or want not in result.stderr:
                 print(f'self-test: FAIL: {label}: rc={result.returncode} {result.stderr[:200]}', file=sys.stderr); failed += 1
+        # the same page with its block emptied, and an unregistered block that keeps its body, are accepted
+        from_head()
+        stage('docs/book/src/the-enforced-doctrines.md', (b'# P\n\n' + DERIVED_DOCTRINES.encode() + b'\n<!-- END DERIVED -->\n'
+                                                         b'\n<!-- BEGIN DERIVED: a writer item 9 has not moved -->\nbody\n<!-- END DERIVED -->\n'))
+        result = staged()
+        if result.returncode != 0:
+            print(f'self-test: FAIL: an emptied block is refused: rc={result.returncode} {result.stderr[:300]}', file=sys.stderr); failed += 1
         # the declaration, staged: the same new table with its row is accepted; a row that cannot be true is refused; a
         # declaration the reader cannot read stops the commit with exit 2; an index without the declaration is refused
         kept_cases = (
@@ -765,7 +800,7 @@ def self_test():
                 print('self-test: FAIL: removing the tracking of an output is refused: ' + result.stderr[:200], file=sys.stderr); failed += 1
     if hashlib.sha256(index_path.read_bytes()).hexdigest() != before:
         print('self-test: FAIL: the real index changed', file=sys.stderr); failed += 1
-    cases_run = (len(authored) + len(outputs) + declaration_cases + 1 + len(cases) + len(kept_cases) + (1 if tracked else 0) + 1
+    cases_run = (len(authored) + len(outputs) + declaration_cases + 1 + len(cases) + 1 + len(kept_cases) + (1 if tracked else 0) + 1
                  + len(lock_cases) + lock_cases_on_index)
     print(f'generated-artifacts: self-test {"OK" if not failed else "FAILED"}: {cases_run} cases, {failed} failed')
     # the line a gate reads (scripts/check_sv_ceremony_instruments.sh holds this self-test to a floor since -0040)

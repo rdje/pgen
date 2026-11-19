@@ -148,7 +148,7 @@ own leaf under the code-change doctrine.
   6. ✅ **DECIDED 2026-11-19 by the director's delegation (`PGEN-REPO-HYGIENE-0040`, checklist at the end of this leaf): the unpublished commits are published as they are; no commit is rewritten; every push is read first.** Was: *For the director*: whether the unpublished commits, which hold generated files, are published as they are (the history is append-only by his earlier direction). No push until he settles it.
   7. ✅ *Done 2026-11-19 (`PGEN-REPO-HYGIENE-0068`).* *Measured and planned 2026-11-19 (`PGEN-REPO-HYGIENE-0064`, section near the end of this leaf): the newer bundle bounds a card at 819 bytes per line and 121 of the 362 cards here exceed it; three slices decided (the cards fit, the core is copied in, the old generator is retired). ⛔ WAITS FOR THE DIRECTOR since `-0066`: the core also refuses 13 ids and would write 315 topic shards against its limit of 256, because it takes a card's topic from the first two words of its id; the recommendation is in that section. ✅ DECIDED 2026-11-19 by the director's delegation (`-0067`): the canonical core with one declared change (a card states its topic), a closed register of 17 topics, no bound raised; cards step A done there; ✅ step B done, `-0068`: ITEM 7 IS DONE.* *The Knowledge Map bundle of the policy repository*, ported (its query script and generated shards).
   8. ✅ *Done 2026-11-19 as far as a commit can (`PGEN-REPO-HYGIENE-0063`, checklist near the end of this leaf): the builder, the workflow, the doctrine arm and the mirror's replay exist; the Pages setting, the first hosted run and the pages that name the site's address are owed at the first push.* *The built books, published by CI* (decided 2026-11-19, below): a workflow that builds the eleven books from source with the pinned `mdbook` and deploys them as a GitHub Pages site through the artifact-based deployment, so that no built file enters any branch; registered wherever the CI mirror and `FLOW-INTEGRITY` list workflows; the repository's Pages setting (source: GitHub Actions) switched on with the first push that carries it; then the contracts and build-recipe pages name the site.
-  9. *The files a hand wrote that hold a block a command writes* (re-scoped 2026-11-19 by the second pass, `-0015`). The answer keys are NOT such files: I had read them wrongly (the correction is in the second pass's section); they are written whole and leave Git under item 3. What is such a file: 39 pages with a `<!-- BEGIN DERIVED` block and 4 contracts with a stamped `identity` block (class `mixed` in the inventory). Decided: the block is generated content and leaves the tracked file; the design (for a book page, the block injected when the book is built; for a contract, a local record beside it) is this item's own slice, after item 3.
+  9. ⏳ *Design decided and the first writer moved 2026-11-19 (`PGEN-REPO-HYGIENE-0069`, checklist at the end of this leaf): one mdBook preprocessor that every book registers renders a derived block at build time from a closed registry of writers; the doctrine roster is moved (one block, one page), the built book byte-identical before and after. Next, one writer per slice: the durations table, the ten grammar references, the svpp contract reference's 67 blocks, the eleven status blocks, the certification table; then the five stamped records.* *The files a hand wrote that hold a block a command writes* (re-scoped 2026-11-19 by the second pass, `-0015`). The answer keys are NOT such files: I had read them wrongly (the correction is in the second pass's section); they are written whole and leave Git under item 3. What is such a file: 39 pages with a `<!-- BEGIN DERIVED` block and 4 contracts with a stamped `identity` block (class `mixed` in the inventory). Decided: the block is generated content and leaves the tracked file; the design (for a book page, the block injected when the book is built; for a contract, a local record beside it) is this item's own slice, after item 3.
 - **Decided 2026-11-19, by the director's delegation** ("Decide for yourself", with the bar: it benefits PGEN and is sota, signoff and production-grade).
   - *Built books: published, by CI, from source.* The repository is public (`gh repo view`: `PUBLIC`), so a site shows nothing the Markdown source does not already show. The books are the teaching surface of the integration contracts: the renders were tracked so that a consumer could read a book without `mdbook`, and taking them out of Git must not take that away. A site built by CI on each push is how a book is published without tracking its output. The deployment is the artifact-based one: a `gh-pages` branch would put generated files back into Git. Until the workflow lands and a push is allowed, a consumer reads the Markdown source or builds the book. Owed as item 8.
   - *The table of chain durations: kept.* `docs/tasks/artifacts/sv_corpus_grad/svpp_ceremony_durations.tsv` is 22 lines: one row per release ceremony, seven durations and a note. No command can write a past row again, and the canonical policy asks for exactly this ("Record concise outcomes and regeneration commands rather than bulk proof outputs"). It stays one line per run: a chain's per-step timings stay in its scratch directory.
@@ -3216,6 +3216,85 @@ rules written in capitals are the reason the text is kept as it was.
 - [x] **NEUTRALITY TIER** — OPS: the knowledge tooling, 116 fact cards' line breaks, hooks and checks. No engine byte,
   no grammar byte, no parser byte.
 - **Next.** Item 9; `.4`, `.5`.
+
+###### Acceptance Checklist (enforced) — `.3` item 9, first slice: a derived block is rendered when its book is built; the doctrine roster moves first (`PGEN-REPO-HYGIENE-0069`)
+
+- **The design, decided.** A derived block's body is generated content (`-0015`), so the tracked page keeps the block's
+  two marker lines and nothing between them, and the book renders the body when it is built. One preprocessor does it
+  for every book: `scripts/mdbook_derived_blocks.py`, registered in all eleven `book.toml` files
+  (`[preprocessor.derived-blocks]`, `command = "python3 -I ../../scripts/mdbook_derived_blocks.py"`). This is the
+  canonical repository's practice: its books run native preprocessors that derive their generated views at build time
+  (`fsmgen` `docs/book/book.toml`, two `[preprocessor.*]` tables; its policy page: "the native mdBook preprocessor also
+  prepares it when local outputs are absent").
+  - *A closed registry.* The preprocessor runs only the writers its `WRITERS` table names; a marker line is matched in
+    full, so a page cannot make a build run a command the registry does not name. A block whose writer is not
+    registered is left exactly as it is: those are the writers this item has not moved yet.
+  - *Two classes, measured before choosing.* On this host (warm, debug `ast_pipeline` present): the doctrine roster
+    0.04 s, the durations table 0.03 s, a grammar reference 0.13 to 0.16 s, a family status block 2.5 to 3.4 s, the
+    certification table about 65 s (`report_grammar_certification.sh`'s own comment). The grammar reference needs the
+    debug binary, two family status blocks read a corpus run's local outputs. So a writer is `tree` (tracked inputs
+    only: a failure fails the build, a book is never published with a hole) or `host` (a notice naming the command
+    where it cannot run, and the build goes on). The slow and host-bound writers are the later slices' design question,
+    recorded here so it is not re-derived: whether the Pages workflow builds `ast_pipeline`, and what stands in for a
+    corpus run's outputs on the site.
+  - *One reading of a block.* `find_blocks` is the only reader: the preprocessor, `expand`, `check`, the commit hook
+    (`check_generated_artifacts.py`) and the inventory (`tracked_inventory.py`) all import it. A marker counts at a line
+    start outside a fenced code block; an END line may name its writer (the svpp form); a block left open or nested is
+    refused, never guessed.
+- [x] **REPRODUCE / ISSUE** — `python3 scripts/tracked_inventory.py --list derived-block-page` printed 39 pages at
+  `150809b33`, 91 blocks (re-counted by the new reader over all 1,373 tracked Markdown files: 91 blocks in 39 pages,
+  0 refused, the same as a bare line-start count, so no marker hides in a fence). `docs/book/src/the-enforced-doctrines.md`
+  was 201,665 bytes, 193,398 of them the roster's block, a rendering kept in Git.
+- [x] **ROOT CAUSE (WHY + WHERE)** — no book had a way to render a section at build time: `git grep -n '\[preprocessor\.'
+  HEAD -- 'docs/*/book.toml'` printed nothing. So each derived section was rendered once by its writer (`report_doctrines.sh
+  --markdown`, pasted between the markers at `the-enforced-doctrines.md:120`) and a doctrine held the copy equal to a
+  fresh rendering (`check_doctrines.sh` `<meta:book-content>` arm C, a diff). Keeping the copy in Git was the only way
+  the book could show it.
+- [x] **FIX** — the module (`find_blocks`, the registry with one writer, `report_doctrines`, class `tree`; the mdBook
+  protocol, `items` since 0.5 and `sections` before; the verbs `expand`, `strip`, `check [--render]`, `list`; a
+  self-test). The page stripped (`strip`): 201,665 to 7,232 bytes with the prose edits below. `report_doctrines.sh
+  --check` now holds what can still go wrong: exactly one marker line, the body empty, the book registers the
+  preprocessor, the roster renders (it delegates to `check --render`); arm A (a missing page refused, exit 2) is
+  unchanged. `<meta:book-content>` arm B reads the page as built (`expand`); arm C calls that `--check`. The commit
+  hook reads a staged page WHOLE (it read an 8 KB header) and refuses a registered block's body or a block the build
+  cannot read. The inventory's `mixed` rule asks for a block WITH a body, by the same reader. The docs gate gains an arm
+  `derived_blocks` (the self-test, then `check --render` over the whole population, every `book.toml` registering the
+  preprocessor) before it builds.
+- [x] **ADDRESSED (verified)** — `expand` of the stripped page and the page at `HEAD` are byte-identical (`cmp`). The main
+  book built at `HEAD` and built with the preprocessor from the stripped page: all 67 files identical (`diff -rq`). The
+  ten parser books, which hold no registered block, built with `HEAD`'s `book.toml` and with the new one: 10 of 10
+  identical. `make -C rust SHELL=/bin/bash mdbook_docs_gate`: `pass: derived_blocks (DERIVED-BLOCKS: pages=1
+  registered_blocks=1 rendered=1 host_not_rendered=0 unregistered_blocks=0 books=11 failures=0)`, the build and
+  `rendered_code_spans` pass, 5.2 s; the built page holds the roster. `python3 scripts/build_books_site.py`: `BOOKS-SITE:
+  books=11 pages=239`, the roster on the site's page. In a copy holding only the staged index (`git checkout-index -a
+  --prefix`, inside `rust/target`): the same three gate lines, the roster rendered from the copy's own files.
+  `bash scripts/report_doctrines.sh --check docs/book/src/the-enforced-doctrines.md`: `report_doctrines: OK (the
+  chapter's block is empty in the tracked page and the book renders it: 193398 bytes)`, rc 0, by a relative and by an
+  absolute path; the page at `HEAD` (its body, outside a book): rc 1 naming both faults; a missing page: rc 2.
+  `TRACKED-INVENTORY: … mixed=43` (44 before; `derived-block-page` 39 to 38).
+- [x] **NO REGRESSION** — every self-test can fail, shown by mutants. `DERIVED-BLOCKS-SELF-TEST: pass=32 fail=0` and
+  `DERIVED-BLOCKS-MUTANTS: killed=12 of 12` (fences ignored, a fence never opened, a body accepted, the writer's output
+  not validated, a `tree` failure built, the registration not read, `strip` keeping the body, a loose END pattern, no
+  nested walk, a `host` block with no notice, a declared page not held, another writer's END line accepted).
+  `generated-artifacts: self-test OK: 138 cases, 0 failed` (135 before: a body 18 KB into a page, a block left open, an
+  emptied block accepted); two mutants (the refusal removed; the page read only to its header) each fail it on the
+  first arm. `TRACKED-INVENTORY-SELF-TEST: pass=102 fail=0` (99 before: a moved page is authored, a marker in a fence is
+  not a block, an open block is mixed); its mutant (any block counts) fails one arm. The whole-tree reader census above
+  refused no page. No file under `rust/src`, `grammars/` or the generator is in the commit: every generated parser is
+  byte-identical. Every doctrine on the staged change: the line below this checklist.
+- **Stated limits.** The preprocessor does not watch a writer's inputs, so `mdbook serve` shows a moved section as of
+  the last rebuild that a page edit triggered. A Markdown reader of the source on GitHub sees the empty block: the
+  site is where a book is read without `mdbook` (item 8), and the prose around each block says what it holds.
+- [x] **LOCKSTEP** — the book: *Documentation Model* gains *Derived blocks: rendered when the book is built*; *The
+  Enforced Doctrines* (how the roster is made, the content arm, step 5 of adding a doctrine); *Developer Architecture*
+  (the adoption's counts: 6,108 tracked files, 43 mixed). `COMMIT.md` (a registered block is committed empty);
+  `TOOLBOX.md` (a quick-chooser row); the decision record (how a block leaves; its count of stamped records, 4, corrected
+  to 5); this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: the books' build, hooks and checks. No engine byte, no grammar byte, no parser byte.
+- **Next.** Item 9, second slice: the durations table (`svpp_ceremony_durations.py`, one block, `tree`).
+
+Measured 2026-11-19 on `-0069`'s staged change: `doctrines: ALL 51 enforced doctrines PASS.`, the four meta-checks
+included (`DOCTRINES rc=0`, 55 `✓ PASS` lines); `TABLE-ARITY-RATCHET: OK`.
 
 ### ⏳ `REPO-HYGIENE.4` `in progress` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; `-0058`: the five lock files are tracked; `-0059`: the hook refuses a manifest without its lock; `--locked` owed) — the Cargo lock file was ignored, so no commit pinned the dependency versions
 

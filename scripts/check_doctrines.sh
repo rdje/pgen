@@ -322,9 +322,12 @@ fi
 #   B  the POPULATION, held TWO-SIDED over the WHOLE PAGE -- every registered doctrine has a
 #      section, every doctrine-shaped section names a registered doctrine. ⭐ It scans the whole
 #      page rather than the derived block DELIBERATELY: a hand-written section pasted OUTSIDE the
-#      block is invisible to the diff in arm C, and a stale hand-written doctrine section is
-#      precisely the rot this chapter is derived to avoid.
-#   C  the ORACLE. Re-derive the roster and DIFF it against what is published.
+#      block is invisible to arm C, and a stale hand-written doctrine section is precisely the rot
+#      this chapter is derived to avoid. ⭐ It reads the page AS THE BOOK BUILDS IT
+#      (`mdbook_derived_blocks.py expand`): since REPO-HYGIENE.3 item 9 the tracked page holds the
+#      block's marker lines only, and the roster's sections exist in the built page alone.
+#   C  the BLOCK. The tracked page holds it EMPTY (a rendering pasted back would be a generated
+#      file in Git), the book registers the preprocessor that renders it, and it renders.
 # ⚠️ Honest limit, stated not discovered: this holds the published chapter equal to what the two
 # tracked sources say TODAY. Whether a given description is DEEP ENOUGH is a review judgement and is
 # not gated -- the chapter derives and publishes its own depth census instead, naming every
@@ -353,12 +356,22 @@ else
     fail=1
   else
     # --- arm B: the population, two-sided, over the WHOLE page ------------------------------------
-    bc_page_ids="$(grep -o '^### `[A-Z][A-Z0-9+-]*`' "$ROOT/$BOOK_CHAPTER" | tr -d '#` ' | LC_ALL=C sort -u)"
+    bc_built="$ROOT/rust/target/doctrine_chapter_as_built.md"
+    mkdir -p "$(dirname "$bc_built")"
+    python3 -I "$ROOT/scripts/mdbook_derived_blocks.py" expand "$ROOT/$BOOK_CHAPTER" > "$bc_built" 2>&1
+    bc_expand_rc=$?
+    bc_page_ids=""
+    [ "$bc_expand_rc" -eq 0 ] && bc_page_ids="$(grep -o '^### `[A-Z][A-Z0-9+-]*`' "$bc_built" | tr -d '#` ' | LC_ALL=C sort -u)"
     bc_reg_ids="$(printf '%s\n' "${DOCTRINES[@]}" | cut -d'|' -f1 | LC_ALL=C sort -u)"
-    if [ -z "$bc_page_ids" ]; then
-      report+=("✗ FAIL  <meta:book-content> — ${BOOK_CHAPTER} carries ZERO doctrine sections. A check that"
-               "        cannot inspect its subject must SAY SO, not pass: re-derive the chapter with"
-               "        'bash ${DOCTRINE_REPORTER} --markdown'.")
+    if [ "$bc_expand_rc" -ne 0 ]; then
+      sed -n '1,20p' "$bc_built" >&2
+      report+=("✗ FAIL  <meta:book-content> — ${BOOK_CHAPTER} could not be read as the book builds it"
+               "        (mdbook_derived_blocks.py expand exited ${bc_expand_rc}, see above)")
+      fail=1
+    elif [ -z "$bc_page_ids" ]; then
+      report+=("✗ FAIL  <meta:book-content> — ${BOOK_CHAPTER}, as the book builds it, carries ZERO doctrine"
+               "        sections. A check that cannot inspect its subject must SAY SO, not pass: the page"
+               "        must hold the block '<!-- BEGIN DERIVED: ${DOCTRINE_REPORTER} --markdown -->'.")
       fail=1
     else
       bc_only_reg="$(LC_ALL=C comm -23 <(printf '%s\n' "$bc_reg_ids") <(printf '%s\n' "$bc_page_ids"))"
@@ -372,10 +385,10 @@ else
         fail=1
       # --- arm C: re-derive and DIFF ---------------------------------------------------------------
       elif bc_out="$(bash "$ROOT/$DOCTRINE_REPORTER" --check "$ROOT/$BOOK_CHAPTER" 2>&1)"; then
-        report+=("✓ PASS  <meta:book-content> — ${BOOK_CHAPTER} describes exactly the ${#DOCTRINES[@]} registered doctrines, and equals a fresh derivation")
+        report+=("✓ PASS  <meta:book-content> — ${BOOK_CHAPTER} describes exactly the ${#DOCTRINES[@]} registered doctrines as the book builds it; its block is empty in the tracked page and renders")
       else
         printf '%s\n' "$bc_out" >&2
-        report+=("✗ FAIL  <meta:book-content> — ${BOOK_CHAPTER} is OUT OF SYNC with the registry (see above)")
+        report+=("✗ FAIL  <meta:book-content> — ${BOOK_CHAPTER}'s block is not as the book builds it (see above)")
         fail=1
       fi
     fi

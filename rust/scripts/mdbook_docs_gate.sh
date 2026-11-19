@@ -36,6 +36,20 @@ for repo_file in \
   [[ -f "${repo_file}" ]] || fail "required docs surface missing: ${repo_file}"
 done
 
+# REPO-HYGIENE.3 item 9: a `<!-- BEGIN DERIVED` block is rendered when its book is built (the preprocessor every book.toml
+# registers); the tracked page holds its two marker lines only. Before any book is built: the preprocessor's own
+# self-test, then every registered block is empty in its tracked page, every book registers the preprocessor, and every
+# block renders here (a block whose writer needs this host's local outputs is reported where it cannot, never hidden).
+echo "==> derived_blocks" | tee -a "${SUMMARY_TXT}"
+if python3 -I "${ROOT_DIR}/scripts/mdbook_derived_blocks.py" --self-test >>"${SUMMARY_TXT}" 2>&1 \
+   && python3 -I "${ROOT_DIR}/scripts/mdbook_derived_blocks.py" check --render >>"${SUMMARY_TXT}" 2>&1; then
+  echo "pass: derived_blocks ($(tail -n 1 "${SUMMARY_TXT}" | cut -c1-200))" | tee -a "${SUMMARY_TXT}"
+else
+  echo "fail: derived_blocks — a derived block is not as the books build it (see ${SUMMARY_TXT})" | tee -a "${SUMMARY_TXT}" >&2
+  tail -n 20 "${SUMMARY_TXT}" >&2 || true
+  exit 1
+fi
+
 echo "==> mdbook_build" | tee -a "${SUMMARY_TXT}"
 if (
   cd "${ROOT_DIR}"

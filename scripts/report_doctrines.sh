@@ -62,14 +62,21 @@
 #
 # CONTRACT (DOCTRINE_ENFORCEMENT.md §4): exit code is the verdict; explains on stderr;
 # deterministic; does not mutate tracked state; path-agnostic; no cargo, no network.
-#   0 = rendered, or (with --check) the published block equals a fresh derivation
-#   1 = evaluated and BREACHED (the published block is out of sync)
+#   0 = rendered, or (with --check) the page's block is empty and renders
+#   1 = evaluated and BREACHED (the tracked page carries the block's body, or the book does not render it)
 #   2 = could not evaluate (a refusal, never a pass)
+#
+# ⭐ THE BLOCK IS RENDERED WHEN THE BOOK IS BUILT, NOT KEPT IN GIT (REPO-HYGIENE.3 item 9, 2026-11-19). The roster is
+# generated content: the tracked page holds the block's two marker lines and nothing between them, and the book's
+# preprocessor (`scripts/mdbook_derived_blocks.py`, registered in every book.toml) runs `--markdown` at build time.
+# A published roster can therefore no longer drift from the registry: the built book IS a fresh derivation. What
+# `--check` holds instead is what can still go wrong: the marker gone from the page, a rendering pasted back into
+# the tracked page (a generated file in Git), a book that does not run the preprocessor, a derivation that fails.
 #
 # usage:
 #   bash scripts/report_doctrines.sh                  # human-readable roster on stdout
-#   bash scripts/report_doctrines.sh --markdown       # the book block, for pasting/redirect
-#   bash scripts/report_doctrines.sh --check FILE     # re-derive and DIFF the published block
+#   bash scripts/report_doctrines.sh --markdown       # the book block, as the book's preprocessor renders it
+#   bash scripts/report_doctrines.sh --check FILE     # the page holds the block, empty, and the book renders it
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT" || exit 2
 
@@ -89,11 +96,13 @@ done
 # ⛔ VALIDATE --check's SUBJECT BEFORE SPENDING THE DERIVATION, and answer both questions
 # separately: a missing page and a page with no DERIVED block are different operator errors and a
 # single message sends half the readers to the wrong fix.
+RD_MARKER='<!-- BEGIN DERIVED: scripts/report_doctrines.sh --markdown -->'
 if [ -n "$CHECK" ]; then
   [ -f "$CHECK" ] || { echo "report_doctrines: REFUSED (2) - no published page at $CHECK" >&2; exit 2; }
-  if ! grep -q '<!-- BEGIN DERIVED' "$CHECK" || ! grep -q '<!-- END DERIVED -->' "$CHECK"; then
-    echo "report_doctrines: REFUSED (2) - $CHECK carries no <!-- BEGIN DERIVED --> ... <!-- END DERIVED -->" >&2
-    echo "                  Publish one with: bash scripts/report_doctrines.sh --markdown" >&2
+  rd_markers="$(grep -cxF -- "$RD_MARKER" "$CHECK")"
+  if [ "$rd_markers" != 1 ] || ! grep -q '^<!-- END DERIVED -->$' "$CHECK"; then
+    echo "report_doctrines: REFUSED (2) - $CHECK carries ${rd_markers} '${RD_MARKER}' line(s), want exactly 1," >&2
+    echo "                  closed by <!-- END DERIVED -->. The book renders the roster between those two lines." >&2
     exit 2
   fi
 fi
@@ -286,45 +295,25 @@ if [ -z "$RENDERED" ]; then
   exit 2
 fi
 
-# --- --check: derive, then DIFF ------------------------------------------------------------------
+# --- --check: the block is empty in the tracked page, and the book renders it ----------------------------------
 # ⛔⛔ THE FLAG AND ITS IMPLEMENTATION LIVE OR DIE TOGETHER. `GRAMMAR-CERT-STATUS.1b` measured a
 # sibling producer that kept its `--check` FLAG after a rewrite deleted the diff: four different
 # inputs, including a path that does not exist, all exited 0 for a whole commit while three surfaces
 # advertised the capability. The RED controls for this block are driven by the meta-check in
 # `check_doctrines.sh` BEFORE its verdict is believed, which is what makes this paragraph a claim.
+# ⭐ The diff this block ran until REPO-HYGIENE.3 item 9 compared a rendering kept in Git with a fresh one; the
+# rendering is no longer kept, so the comparison has no subject. The generic check of the book's preprocessor asks
+# the questions that replace it: the block's body is empty, the page's book registers the preprocessor, and the
+# block renders through the very code path the build runs.
 if [ -n "$CHECK" ]; then
-  # CI-PARITY-GATE-ROT.121 — the fresh derivation reaches python through a FILE on the repo volume, never as an
-  # argv/envp string: the page is 160 KB today and Linux refuses any single argv/envp string over MAX_ARG_STRLEN
-  # (131 072 B) — `python3: Argument list too long` — which the first hosted run in 56 days turned into a false
-  # "OUT OF SYNC with the registry". macOS has no per-string limit, so every local run had passed.
-  rd_fresh_file="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/rust/target/report_doctrines/fresh_derivation.md"
-  mkdir -p "$(dirname "$rd_fresh_file")"
-  printf '%s\n' "$RENDERED" > "$rd_fresh_file"
-  python3 - "$CHECK" "$rd_fresh_file" <<'PYCHECK'
-import difflib, os, pathlib, re, sys
-page = sys.argv[1]
-fresh = pathlib.Path(sys.argv[2]).read_text(encoding="utf-8").strip()
-if not fresh:
-    print("report_doctrines: REFUSED (2) - the fresh derivation is EMPTY, so there is nothing to "
-          "compare against; comparing would pass by construction.", file=sys.stderr)
-    sys.exit(2)
-m = re.search(r"<!-- BEGIN DERIVED.*?<!-- END DERIVED -->",
-              pathlib.Path(page).read_text(encoding="utf-8"), re.S)
-if not m:
-    print(f"report_doctrines: REFUSED (2) - {page} carries no DERIVED block", file=sys.stderr)
-    sys.exit(2)
-published = m.group(0).strip()
-if published != fresh:
-    print("report_doctrines: FAILED (1) - the published doctrine chapter is OUT OF SYNC with the "
-          "registry.\n  Re-derive and republish it:\n"
-          "    bash scripts/report_doctrines.sh --markdown", file=sys.stderr)
-    print("\n".join(difflib.unified_diff(published.split("\n"), fresh.split("\n"),
-                                         f"published:{page}", "fresh derivation", lineterm="")),
-          file=sys.stderr)
-    sys.exit(1)
-print(f"report_doctrines: OK (published chapter equals a fresh derivation, {len(fresh)} bytes)")
-PYCHECK
-  exit $?
+  python3 -I "$ROOT/scripts/mdbook_derived_blocks.py" check --render "$CHECK" >&2
+  rd_rc=$?
+  if [ "$rd_rc" -ne 0 ]; then
+    echo "report_doctrines: FAILED ($rd_rc) - the doctrine chapter's block is not as the book builds it (see above)" >&2
+    exit "$rd_rc"
+  fi
+  echo "report_doctrines: OK (the chapter's block is empty in the tracked page and the book renders it: ${#RENDERED} bytes)"
+  exit 0
 fi
 
 printf '%s\n' "$RENDERED"
