@@ -2671,7 +2671,7 @@ FAIL=0`; `RESTORED, digests equal: 55 of 55`.
   chapter, three decision records, this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
 - [x] **NEUTRALITY TIER** — OPS: comments, messages and documents. No engine byte, no grammar byte, no parser byte.
 
-### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
+### ⏳ `REPO-HYGIENE.4` `in progress` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; first slice `-0058`: the five lock files are tracked; the rule and `--locked` owed) — the Cargo lock file was ignored, so no commit pinned the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and
   `git check-ignore -v rust/Cargo.lock` answers `.gitignore:36:Cargo.lock`. The file exists on this host (1,206 lines).
@@ -2691,6 +2691,58 @@ FAIL=0`; `RESTORED, digests equal: 55 of 55`.
   where the flow allows. The same line ignores the lock files of four smaller crates (`rtl_const_expr/`,
   `rtl_frontend/`, `tools/generators/`, `test_parsers/json_test/`): each is read there.
 - **Tier.** OPS: an ignore rule, a build input, build flags. No parser byte expected; the measurement says.
+
+#### Acceptance Checklist (enforced) — `.4`, first slice: measured, and the five lock files are tracked (`PGEN-REPO-HYGIENE-0058`)
+
+- **Measured first, as the leaf said** (2026-11-19, cargo 1.95.0, no change to the working build).
+  - The local lock agrees with its manifest: `cargo tree --locked --offline --target aarch64-apple-darwin` in `rust/`,
+    rc 0 (137 locked packages; `syn 2.0.106`, `quote 1.0.40`, `proc-macro2 1.0.101`, `prettyplease 0.2.37`).
+  - A fresh resolution does not: `cargo update --dry-run` prints `Locking 81 packages to latest Rust 1.95 compatible
+    versions` (71 `Updating`, 11 `Adding`, 29 `Removing` lines), among them `proc-macro2 1.0.101 -> 1.0.107`,
+    `quote 1.0.40 -> 1.0.47`, `syn 2.0.106` removed for `2.0.119`, `regex 1.11.2 -> 1.13.2`, `serde`, `serde_json`,
+    `clap 4.5.47 -> 4.6.8`; `prettyplease 0.2.37` unchanged. Three of the four libraries that write the generated
+    parsers' text would move. The lock's digest was the same before and after the dry run. A
+    clone that builds today compiles 81 other dependency versions than this host, from the same commit.
+  - The four small crates' locks agree with their manifests too (`cargo tree --locked`; `rtl_frontend` needed the
+    network: its lock pins a `memchr` this host's cache did not hold).
+  - Not measured: whether a newer `quote` or `proc-macro2` moves one byte of a generated parser. With the lock
+    tracked the question no longer decides anything: every build uses the pinned versions.
+- **Done.** The blanket `.gitignore` line `Cargo.lock` is gone; `rust/Cargo.lock`, `rtl_const_expr/Cargo.lock`,
+  `rtl_frontend/Cargo.lock`, `tools/generators/Cargo.lock` and `test_parsers/json_test/Cargo.lock` are tracked; the
+  inventory's rule `dependency-lock` names the five and says why a lock is an input although Cargo writes it.
+- **Two orphans, not removed.** `Cargo.lock` at the repository root (2025-08-30, 7 packages: the lock of the root
+  `test` package `REPO-HYGIENE.1` removed) and `minimal_ast_pipeline/Cargo.lock` (2025-10-03, the only file of that
+  directory) have no manifest. The blanket rule had hidden them. Deleting them was refused by this session's
+  permission check, rightly: no script deletes a file it did not write. They are ignored by path, with the reason
+  in `.gitignore`, until a person removes them.
+- [x] **REPRODUCE / ISSUE** — `git ls-files | grep -i cargo.lock` printed nothing; `git check-ignore -v rust/Cargo.lock`
+  answered `.gitignore:36:Cargo.lock`; the dry run above.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `.gitignore` line 36, in the block copied from a Rust template ("Compiled files:
+  target/, Cargo.lock, *.pdb"): right for a library that publishes no binary, wrong for a repository whose build
+  writes the parsers it ships. `git log -S'Cargo.lock' --format='%h %ad %s' --date=short -- .gitignore` prints one
+  commit, `b579dc8a9 2025-08-30 initial commit`: the line is as old as the repository, and `git ls-files '*Cargo.toml'`
+  lists the five manifests whose locks it hid.
+- [x] **FIX** — `.gitignore` (the rule removed, the two orphans by path); the five files added; `tracked_inventory.py`
+  (`dependency-lock`: five paths, the evidence; one self-test case).
+- [x] **ADDRESSED (verified)** — `TRACKED-INVENTORY: files=6099 authored=2379 input=3669 generated=7 mixed=44 unread=0
+  unclassified=0`, `dependency-lock 5`; `git status --short` empty with the five staged; the release ceremony's source
+  stamp (`git diff HEAD -- grammars rust/src rust/Cargo.toml rust/Cargo.lock`) now reads a file Git holds.
+- [x] **NO REGRESSION** — no build input moved: the five files are byte-identical to what every build on this host has
+  read (`git add` of the files as they stand). The generated-artifacts hook accepts them (`--all-tracked`: 7, as
+  before); `rust/Makefile` and the generator are untouched, so the emission digest is the recorded one.
+  `TRACKED-INVENTORY-SELF-TEST: pass=99 fail=0`. Every doctrine: `DOCTRINES rc=0 PASS=55 FAIL=0`.
+- **Owed in this leaf, in order.**
+  1. The rule that holds it: a tracked `Cargo.toml` with no tracked `Cargo.lock` beside it refuses the commit. It
+     cannot be in this commit: the hook's self-test runs on HEAD's tree, which holds five such manifests until this
+     commit exists. Next slice.
+  2. `--locked` where a build is run for a verdict (the hosted workflows, the release ceremony), so that a manifest
+     edit without its lock fails instead of resolving in silence. `rust/Makefile` is inside the emission digest of
+     `GENERATED-REPRODUCIBILITY`: a flag added there rides an emission chain, not a slice.
+  3. How the lock moves on purpose: `cargo update` as a named step with the reproducibility gate after it.
+- [x] **LOCKSTEP** — the book (what Git holds: the lock files, with the measurement), this leaf, `TASK_TREE`, `CHANGES`,
+  `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: an ignore rule, five build inputs, the inventory. No engine byte, no grammar byte, no
+  parser byte.
 
 ### `REPO-HYGIENE.5` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0052`; after `.3`) — two pages under `rust/docs/` describe a sync step and its stamp file that the Makefile no longer has
 

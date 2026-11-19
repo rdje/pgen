@@ -393,6 +393,15 @@ inventory had recorded as having no script; the folder's own README names the sc
 parser's book now gives the command that writes it. The last was an empty marker file left by a build step that no
 longer exists; it was deleted.
 
+**The dependency lock files are in Git, since 2026-11-19.** The build depends on about 140 libraries. The project
+declares, for each, a *range* of acceptable versions; the exact version actually used is written by the build tool
+into a *lock file*. That file had been excluded from Git by a rule copied from a common template, so no commit said
+which versions it was built with. Measured that day: a fresh copy of the repository would have chosen a newer
+version for 81 of those libraries, three of which take part in writing the generated parsers' text. The five lock
+files are now tracked. A lock file is written by a tool and is still not a generated artifact in the rule's sense:
+no command writes the same file again, because tomorrow's choice of versions is a different one. It is a pinned
+input, like a vendored test suite.
+
 **What "read" means, and a correction.** For a moment this page said that every file was in a class "by a rule that
 says what was read". That went too far. Two of the inventory's rules class a file by its name alone: a text with a
 grammar's or a test input's extension is an *input*, and a file with a programming language's extension is *code*.

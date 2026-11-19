@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0058 (leaf REPO-HYGIENE.4, first slice: the dependency lock files are tracked; no parser byte)
+
+- **The problem**: the file that records which exact version of each third-party library the build uses was excluded from Git. Two machines building the same commit could use different versions.
+- **Measured**: a fresh copy of the repository would have picked a newer version for 81 of the main program's 137 libraries, including three that take part in writing the generated parsers.
+- **Done**: the five lock files are in Git; the rule that excluded them is removed. Nothing about today's build changed: the files are the ones this machine has been building with.
+- **Left alone**: two stray lock files of long-removed components sit on the maintainer's machine. A script should not delete a file it did not create; they are ignored by name and can be removed by hand (`Cargo.lock` at the top of the repository, and the folder `minimal_ast_pipeline/`).
+- **Still owed**: a check that refuses a commit where a component has no lock file, and build commands that fail instead of quietly choosing new versions.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0057 (leaf REPO-HYGIENE.3, item 5, first part: sentences that still said a command-written file is kept in Git are corrected; text only)
 
 - **What**: one instruction still told a contributor to add a built book page to a commit, and about twenty sentences (in the doctrine table, the toolbox, one book chapter, three decision records and the comments of nine scripts) still called "tracked" a file that left Git this week. Each was checked against what Git holds and corrected.

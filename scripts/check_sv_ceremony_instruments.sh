@@ -113,7 +113,7 @@ run generated_artifacts GENERATED-ARTIFACTS-SELF-TEST 127 python3 -B scripts/che
 # Since PGEN-REPO-HYGIENE-0041: what a person keeps among the evidence bundles' data files is declared in one file
 # (docs/tasks/artifacts/HAND_KEPT.tsv), which the commit hook above and the inventory of tracked files both read. The
 # inventory's self-test had no gate either: nothing ran it between the day it was written (2026-11-19) and this line.
-run tracked_inventory TRACKED-INVENTORY-SELF-TEST 98 python3 -B scripts/tracked_inventory.py --self-test
+run tracked_inventory TRACKED-INVENTORY-SELF-TEST 99 python3 -B scripts/tracked_inventory.py --self-test
 # Since PGEN-REPO-HYGIENE-0045: the ceremony's last step appends one line to the record of re-derivations of the
 # certification table (check_grammar_certification.sh --restamp), and GRAMMAR-CERT-CURRENCY holds every commit to that
 # record's last line. Its self-test had no gate, and one of its thirteen arms had gone red unseen: it asserted a
