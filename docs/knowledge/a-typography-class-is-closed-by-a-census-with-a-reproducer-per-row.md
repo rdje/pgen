@@ -1,5 +1,6 @@
 ---
 id: a-typography-class-is-closed-by-a-census-with-a-reproducer-per-row
+topic: sv-corpus
 title: A typography class is closed by a census with clause evidence and a reproducer per row — the extraction cannot tell bold from plain, so the population is measured, not remembered
 answers:
   - "why does the LRM text under docs/ show literal tokens and EBNF optionality with the same brackets"

@@ -1,5 +1,6 @@
 ---
 id: a-keyword-the-identifier-rule-does-not-refuse-is-an-identifier
+topic: grammar-authoring
 title: A keyword the identifier rule does not refuse IS an identifier — derive the reserved set from Annex B, and know that no certificate, corpus lane or lint can see a word that rule admits
 answers:
   - "PGEN parses `reg global;` / `var final;` / `i.super.i = 1;` — a SystemVerilog keyword is accepted as a variable or hierarchical name"

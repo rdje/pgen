@@ -1,5 +1,6 @@
 ---
 id: a-gate-that-re-derives-a-population-must-read-which-producer-made-it
+topic: instruments
 title: A gate that re-derives its producer's population must read WHICH producer made it — and the member where the wrong method happens to agree is the one that makes it look correct
 answers:
   - "my freshness gate re-counts a corpus and disagrees with the report — which side is wrong"

@@ -1,5 +1,6 @@
 ---
 id: a-raw-backtick-at-the-furthest-position-is-a-context-defect
+topic: sv-preprocessor
 title: A raw backtick at the furthest position is a context defect — the macro was defined by something the flow compiled earlier, and the lane must say what that was
 answers:
   - "why does the parser reject at a `uvm_object_utils or `DV_CHECK macro call"

@@ -1,5 +1,6 @@
 ---
 id: an-identity-rows-path-cell-is-a-reference-the-label-is-the-subject
+topic: evidence-and-claims
 title: In an instrument-identity table the PATH cell says where to look and the LABEL says what was hashed — read the label; and a new gate must not re-judge a row under a definition it does not own — defer to the owning oracle
 answers:
   - "an identity table row re-hashes as MOVED but the owning gate says it is fresh — who is right"

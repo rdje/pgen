@@ -1,5 +1,6 @@
 ---
 id: a-typed-alternation-is-paid-at-every-position-the-opaque-terminal-failed-so-guard-it-with-the-terminals-own-lookahead
+topic: sv-preprocessor
 title: Replacing one opaque terminal with an alternation of typed productions is paid at every position the terminal was TRIED and failed, not where it matched — the per-rule parse-cost table names the positions, one positive lookahead on the shape the terminal already certified makes the typed spelling cheaper than the opaque one, and the parse-cost ratchet accepts the typed frames only under an invariant that refuses the unguarded spelling by construction
 answers:
   - "typing the compiler directives made the SV parse-cost ratchet refuse with entries +0.36 % and memo_hits +0.25 % — where did the cost go"

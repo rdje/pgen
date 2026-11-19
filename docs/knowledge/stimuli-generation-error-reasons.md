@@ -1,5 +1,6 @@
 ---
 id: stimuli-generation-error-reasons
+topic: stimuli-and-certificates
 title: Stimuli generation error-reason taxonomy (and severity is never gated by verbosity)
 answers:
   - "what do the stimuli generation error reasons mean"

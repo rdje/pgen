@@ -1,5 +1,6 @@
 ---
 id: your-build-tools-timestamp-resolution-is-part-of-your-correctness-argument
+topic: codegen-and-build
 title: GNU Make 3.81 compares mtimes at WHOLE-SECOND granularity, so a scripted edit-build loop silently reuses a stale artifact — a green run against the wrong input
 answers:
   - "my build says up to date but I just changed the input"

@@ -1,5 +1,6 @@
 ---
 id: two-tables-answering-one-question-drift-and-the-one-that-prints-knows-less
+topic: gates-and-ci
 title: When two tables answer one question, delete the one with fewer readers — filling it in is correct today and wrong at the next entry
 answers:
   - "two dispatches answer the same question and disagree — which one do I fix"

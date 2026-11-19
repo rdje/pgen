@@ -1,5 +1,6 @@
 ---
 id: a-rejection-the-design-demands-is-explained-only-by-a-parse-that-proves-it
+topic: sv-corpus
 title: A rejection the design demands is explained only by a parse that proves it — declare what the parser demanded, re-parse, and publish the minimal prelude; argue nothing
 answers:
   - "the parser rejects a valid-looking suite file that uses an undeclared type — is that a defect"

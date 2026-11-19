@@ -1,5 +1,6 @@
 ---
 id: a-metrics-root-set-is-part-of-its-meaning
+topic: grammar-authoring
 title: A reachability metric's ROOT SET is part of its meaning — `unreachable_rules=0` does not mean no rule is unreachable from your entry
 answers:
   - "the linter says unreachable_rules=0 but the certificate pass says N rules have no reach path from the entry — which one is wrong"

@@ -1,5 +1,6 @@
 ---
 id: a-store-gate-that-decides-no-parse-is-a-resolution-check-annex-a-never-asked-for
+topic: sv-language
 title: A store gate that decides no parse is a resolution check Annex A never asked for — the checker-name fact gate rejected legal forward instantiations of a checker while the tie order already sent every plain instantiation to module_instantiation
 answers:
   - "why did PGEN reject a checker instantiation whose checker is declared after the module — Surelog CheckerInst/dut.sv, ispras 14.14_05.sv"

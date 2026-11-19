@@ -1,5 +1,6 @@
 ---
 id: stimuli-residual-coverage-model
+topic: stimuli-and-certificates
 title: What the stimuli residual / replay_target_count actually is (coverage model)
 answers:
   - "what is replay_target_count / the stimuli residual"

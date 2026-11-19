@@ -1,5 +1,6 @@
 ---
 id: a-tolerated-construct-owes-its-syntax-box-and-a-key-can-be-right-about-the-form-and-wrong-about-the-stage
+topic: sv-preprocessor
 title: A construct the parser TOLERATES owes the clause its syntax box (tolerance without the box's syntax is over-acceptance, and "not in Annex A" is where such boxes hide), an answer key can be right about the FORM of a defect and wrong about its STAGE, and a corpus census's file list is a text selection whose misses the parser must name
 answers:
   - "the parser tolerates `timescale / `pragma / `line lines as opaque text — is `timescale frump an over-acceptance"

@@ -5,6 +5,7 @@ metadata:
   node_type: memory
   type: feedback
 id: feedback-enumerating-instrument-must-refuse
+topic: instruments
 title: An instrument that ENUMERATES the shapes it looks for is silent in the passing direction — require total classification and REFUSE
 date: 2026-07-31
 answers:

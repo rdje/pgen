@@ -1,5 +1,6 @@
 ---
 id: a-reconstruction-of-why-someone-got-a-number-is-a-provenance-claim
+topic: evidence-and-claims
 title: "Why did the earlier author get that number" is a CLAIM — and a charitable reconstruction is the most dangerous kind, because being generous feels like rigour
 answers:
   - "an earlier commit published a count I cannot reproduce — how do I explain the difference"

@@ -1,5 +1,6 @@
 ---
 id: a-restored-fixture-is-not-a-restored-slot-when-its-artifact-is-gitignored
+topic: release-and-ops
 title: A probe that borrows the scratch slot must RE-GENERATE on restore, not just `git checkout` — the derived parser is git-ignored, so a clean `git status` is not evidence the slot is back
 answers:
   - "my probe script restores the scratch grammar on exit — is the slot actually clean afterwards"

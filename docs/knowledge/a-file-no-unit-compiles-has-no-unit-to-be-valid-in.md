@@ -1,5 +1,6 @@
 ---
 id: a-file-no-unit-compiles-has-no-unit-to-be-valid-in
+topic: sv-corpus
 title: A file no unit compiles has no unit to be valid in — the design convention's premise derived per row from the suite's own compile declarations (`SV-CORPUS-GRAD.59`)
 answers:
   - "why are OpenTitan's hw/ip_templates files deferred:no_unit instead of chained_must_accept"

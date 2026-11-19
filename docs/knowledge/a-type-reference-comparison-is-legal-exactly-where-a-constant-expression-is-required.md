@@ -1,5 +1,6 @@
 ---
 id: a-type-reference-comparison-is-legal-exactly-where-a-constant-expression-is-required
+topic: sv-language
 title: A SystemVerilog type-reference comparison `type(a) == type(b)` is legal exactly where a constant_expression is required — Annex A of both editions puts type_reference in constant_primary and in no primary — and a leaf opened on "not a corpus row" owes a grep on the construct's own token before it is worked
 answers:
   - "why does PGEN reject if (type(a) == type(b)) inside an initial block while generate if (type(a) == type(b)) parses"

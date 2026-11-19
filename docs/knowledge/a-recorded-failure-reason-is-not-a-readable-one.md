@@ -1,5 +1,6 @@
 ---
 id: a-recorded-failure-reason-is-not-a-readable-one
+topic: instruments
 title: A failure reason that is RECORDED is not a failure reason you can READ — the per-branch `failure_reasons` map holds the answer, and the one path where residual `UNKNOWN`s are produced discards it at process exit
 answers:
   - "why can't I get failure_reasons from a --report-certificate-coverage run"

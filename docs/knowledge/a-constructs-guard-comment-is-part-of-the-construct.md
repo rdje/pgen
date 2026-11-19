@@ -1,5 +1,6 @@
 ---
 id: a-constructs-guard-comment-is-part-of-the-construct
+topic: grammar-authoring
 title: A construct's guard comment is part of the construct — relocate one without the other and you silently revert the ruling that saved it
 answers:
   - "I am moving a grammar rule or alternative — what besides reachability do I have to check"

@@ -1,5 +1,6 @@
 ---
 id: a-git-pathspec-glob-crosses-directory-boundaries
+topic: release-and-ops
 title: "`git ls-files 'docs/tasks/*.md'` is not the shell's `docs/tasks/*.md` — a git pathspec `*` matches `/` too, so a census silently sweeps in every subdirectory"
 answers:
   - "why does git ls-files with a glob return more files than the shell glob"

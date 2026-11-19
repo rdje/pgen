@@ -1,5 +1,6 @@
 ---
 id: a-counter-that-cannot-tell-a-cache-hit-from-work-prices-them-alike
+topic: instruments
 title: A counter that cannot tell a CACHE HIT from real work prices them alike — so a "regression" it reports may be pure cache traffic, and the gate that reads it needs a typed way to say so
 answers:
   - "my deterministic perf counter rose but I don't think anything got slower — how do I tell"

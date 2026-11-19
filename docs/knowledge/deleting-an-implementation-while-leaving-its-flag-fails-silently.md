@@ -1,5 +1,6 @@
 ---
 id: deleting-an-implementation-while-leaving-its-flag-fails-silently
+topic: gates-and-ci
 title: Deleting an implementation while leaving its FLAG behind is worse than deleting the flag too — the surviving flag turns a removed capability into a silent no-op that exits 0
 answers:
   - "why did my check stop catching anything"

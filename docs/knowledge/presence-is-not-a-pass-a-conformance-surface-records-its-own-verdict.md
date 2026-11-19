@@ -1,5 +1,6 @@
 ---
 id: presence-is-not-a-pass-a-conformance-surface-records-its-own-verdict
+topic: gates-and-ci
 title: Presence is not a pass — a conformance surface records its own verdict as a bit the artifact carries, every reader evaluates that same declared assertion, and the exit code is a different bit (regression)
 answers:
   - "why did the done-bar audit say leg 3 MET when the family-status gate said UNMET"

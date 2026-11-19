@@ -1,5 +1,6 @@
 ---
 id: a-conservative-encoding-in-a-channel-that-cannot-express-the-fact-is-not-free
+topic: engine
 title: When one field carries two kinds of fact, the one that does not fit gets encoded with the most conservative available value — and that encoding is a cost nobody prices
 answers:
   - "one field carries verdicts from several sources and one of them has no natural value to write — what do I write"

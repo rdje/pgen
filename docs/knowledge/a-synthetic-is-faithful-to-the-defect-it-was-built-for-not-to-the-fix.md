@@ -1,5 +1,6 @@
 ---
 id: a-synthetic-is-faithful-to-the-defect-it-was-built-for-not-to-the-fix
+topic: diagnosis
 title: A minimised synthetic is faithful to the QUESTION it was built for — re-validate it against the real artifact before the next question, because a "harmless" compression can decide the fix
 answers:
   - "my minimal repro reproduces the bug exactly — can I design the fix on it"

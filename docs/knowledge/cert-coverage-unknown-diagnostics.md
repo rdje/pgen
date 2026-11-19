@@ -1,5 +1,6 @@
 ---
 id: cert-coverage-unknown-diagnostics
+topic: stimuli-and-certificates
 title: Diagnosing a certificate-coverage UNKNOWN — the systematic 3-step debug protocol
 answers:
   - "why is a cert-coverage rule UNKNOWN"

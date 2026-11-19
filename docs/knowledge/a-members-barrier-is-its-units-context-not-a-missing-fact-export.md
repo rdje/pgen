@@ -1,5 +1,6 @@
 ---
 id: a-members-barrier-is-its-units-context-not-a-missing-fact-export
+topic: sv-language
 title: A member's barrier is its unit's context, not a missing fact export — 224 "unit-fact" rows measured into four populations, none a missing export (`SVPP-EXPANSION.6d.9`)
 answers:
   - "why do OpenTitan DV class files reject on a base class the suite's own package declares"

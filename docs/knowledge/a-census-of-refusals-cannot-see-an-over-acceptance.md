@@ -1,5 +1,6 @@
 ---
 id: a-census-of-refusals-cannot-see-an-over-acceptance
+topic: instruments
 title: A census that adjudicates only what a parser REFUSES cannot see what it wrongly ACCEPTS — join it to an answer key before claiming a release moved no correct verdict (`SV-CORPUS-GRAD.13c.2v.12`)
 answers:
   - "does the svpp corpus census measure over-acceptance"

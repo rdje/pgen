@@ -1,5 +1,6 @@
 ---
 id: interleaving-cancels-drift-for-two-arms-and-hides-it-for-three
+topic: instruments
 title: Interleaving cancels host drift for TWO arms and quietly biases THREE — with a fixed order each arm is pinned to a slot, so the bias accumulates every round instead of cancelling
 answers:
   - "how do I order the arms of an A/B/C benchmark so machine drift cancels"

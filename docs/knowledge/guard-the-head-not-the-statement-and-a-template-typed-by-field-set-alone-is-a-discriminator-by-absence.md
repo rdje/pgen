@@ -1,5 +1,6 @@
 ---
 id: guard-the-head-not-the-statement-and-a-template-typed-by-field-set-alone-is-a-discriminator-by-absence
+topic: sv-language
 title: Guard the HEAD, not the statement — a negative lookahead that names the terminator of the form it refuses admits the same head with any other continuation; and a template typed by field set alone is a discriminator by ABSENCE, which stops discriminating the moment its siblings gain a `kind`
 answers:
   - "why did nettype wT x with f parse after release 1.0.219 refused the alias head with a negative lookahead"

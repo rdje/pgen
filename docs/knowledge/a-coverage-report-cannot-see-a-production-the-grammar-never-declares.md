@@ -1,5 +1,6 @@
 ---
 id: a-coverage-report-cannot-see-a-production-the-grammar-never-declares
+topic: instruments
 title: Coverage measures reach over the DECLARED rule set, so a construct the grammar never spells is invisible to it — a missing rule cannot be UNKNOWN, only absent
 answers:
   - "my certificate/coverage report is clean — does that mean the grammar is right"

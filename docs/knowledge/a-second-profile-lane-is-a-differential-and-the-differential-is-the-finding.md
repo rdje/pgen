@@ -1,5 +1,6 @@
 ---
 id: a-second-profile-lane-is-a-differential-and-the-differential-is-the-finding
+topic: sv-corpus
 title: A second profile lane is a differential, and the differential is the finding — join the two editions' verdicts per file, hold 2017_only_pass at zero, and read each 2023-only pass by its adjudication class
 answers:
   - "how do I judge the corpus under the sv_2023 profile (the sv2023 corpus lane)"

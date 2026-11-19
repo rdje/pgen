@@ -1,5 +1,6 @@
 ---
 id: a-sentence-of-a-standard-is-implemented-condition-by-condition-and-its-own-example-is-run
+topic: sv-preprocessor
 title: A sentence of a standard quoted as the basis of a change is implemented condition by condition, and the example the standard prints under it is run through the product before the change is called done — one condition implemented and the sentence quoted reads as the whole sentence implemented
 answers:
   - "I quoted the clause in the leaf and implemented it — how do I know I implemented all of it"

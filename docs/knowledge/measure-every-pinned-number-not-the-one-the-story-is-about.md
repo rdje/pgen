@@ -1,5 +1,6 @@
 ---
 id: measure-every-pinned-number-not-the-one-the-story-is-about
+topic: instruments
 title: A determinism probe aimed at the number under suspicion should print every number beside it — the one that moves is rarely the one you were investigating
 answers:
   - "how do I check whether a baseline number is deterministic"

@@ -1,5 +1,6 @@
 ---
 id: pgen-parsing-model
+topic: engine
 title: What PGEN is w.r.t. PEG / Packrat / data-dependent grammars (precise placement)
 answers:
   - "what is PGEN with respect to PEG and Packrat"

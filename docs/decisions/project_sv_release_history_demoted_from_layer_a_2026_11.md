@@ -1,7 +1,8 @@
 ---
 name: project_sv_release_history_demoted_from_layer_a_2026_11
 description: "HISTORY (svpp 1.0.17 to 1.0.24, preprocessing service 1.1.0 to 1.1.7; PGEN-SV-CORPUS-GRAD-0503 to -0523, 2026-11-10 to 2026-11-18), demoted VERBATIM from MEMORY.md by MEMORY-ARCH.8 on 2026-11-19: one sentence per release commit, what it shipped and which ledger items it released, and the standing rules that were written into that chain as each was paid for (an emission change owes the whole re-derivation chain; a generator's branch count is not text the parser read; before a release that reverses a reading; the measured binaries and the next release's --previous)."
-id: project_sv_release_history_demoted_from_layer_a_2026_11
+id: project-sv-release-history-demoted-from-layer-a-2026-11
+topic: release-and-ops
 title: "The SystemVerilog preprocessor release history that sat in the resume pointer, kept verbatim"
 date: 2026-11-19
 evidence: "MEMORY.md at 036d5e956, the bullet in_flight_uncommitted, from 'The last commit is PGEN-SV-CORPUS-GRAD-0523' to the sentence before the mirror's line: 7005 bytes, copied here unchanged. Each release it names has its own block in docs/tasks/SV-CORPUS-GRAD.md and its entry in CHANGES.md; this record is the compressed chain, not the system of record of any release."

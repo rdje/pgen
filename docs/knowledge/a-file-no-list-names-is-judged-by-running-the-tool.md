@@ -1,5 +1,6 @@
 ---
 id: a-file-no-list-names-is-judged-by-running-the-tool
+topic: sv-corpus
 title: A file no list names is judged by running the tool — the vendored compiler's exit status and message, recorded verbatim, are the key; the clause overrides the tool where the tool is lenient; a companion reached by a channel nobody reads is deferred by name, not left dark
 answers:
   - "48 ivtest rows had no answer key — how were they adjudicated"

@@ -1,5 +1,6 @@
 ---
 id: left-recursion-is-an-engine-service-not-a-grammar-authoring-burden
+topic: grammar-authoring
 title: Left recursion is an ENGINE service, not a grammar-authoring burden — PGEN eliminates both shapes, so a standard's Annex A production is transcribed verbatim
 answers:
   - "I transcribed a left-recursive production from the standard and the operator never parses"

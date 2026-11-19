@@ -1,5 +1,6 @@
 ---
 id: a-guard-kills-only-what-it-owns-and-a-script-parses-itself-before-it-runs
+topic: release-and-ops
 title: A guard kills only what it owns, "free %" is not pressure, the budget is derived from measured peaks, and a script that must survive its own run parses itself whole before it launches anything
 answers:
   - "why does the memory guard not kill the job when the host is swapping"

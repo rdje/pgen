@@ -1,5 +1,6 @@
 ---
 id: generated-raw-lane-text-replays-through-a-stage-in-its-consumer-resolves-mode
+topic: sv-preprocessor
 title: Generated raw-lane text replays through a stage in its consumer-resolves mode — a stage policy that is right for a corpus file is a category error for text the generator derived from the residue the stage leaves behind
 answers:
   - "why did the SV closed-loop replay_preprocess stage go red after the preprocessor started refusing unresolved backticks"

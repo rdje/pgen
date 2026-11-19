@@ -1,5 +1,6 @@
 ---
 id: a-memo-key-must-name-every-context-the-outcome-depends-on
+topic: engine
 title: A packrat entry keyed `(rule, position)` may only hold outcomes that are a function of `(rule, position)` — two context axes have now violated that, and on both of them the obvious "just don't cache it" cure was measured unshippable
 answers:
   - "my parser rejects an input that the same rule parses fine in isolation — where do I look"

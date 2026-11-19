@@ -1,7 +1,8 @@
 ---
 name: project_unpublished_history_is_published_as_it_is
 description: "DECIDED 2026-11-19 by the director's delegation (REPO-HYGIENE.3 item 6): no commit of this repository is ever rewritten to take a generated file out of it, published or not; the commits not yet pushed are published AS THEY ARE; before every push a tool reads what the push would publish and stops it on a secret or on a generated file added after the adoption (.githooks/pre-push); a reader who does not want the old files makes a blobless clone (37 MB of Git data against 288 MiB, measured)."
-id: project_unpublished_history_is_published_as_it_is
+id: project-unpublished-history-is-published-as-it-is
+topic: release-and-ops
 title: "Unpublished history is published as it is; no history is rewritten; every push is read first"
 date: 2026-11-19
 evidence: "Measured at cc10b81b3 with scripts/inspect_unpublished_history.py: the 154 unpublished commits add 4,923 blobs, 60.4 MB stored, of which 2,627 generated, 23.1 MB; no secret-shaped string in any of them; the published history (3,523 commits) already holds 16,931 generated blobs, 140.7 MB, 76 % of its stored bytes; tracked files cite 639 commits 2,533 times, 51 of them unpublished (122 citations, 9 from scripts and contracts). docs/decisions/feedback_git_history_is_append_only.md holds the director's directive of 2026-07-29, verbatim. docs/tasks/REPO-HYGIENE.md, leaf .3, item 6, holds the acceptance checklist."

@@ -1,5 +1,6 @@
 ---
 id: a-published-block-derived-from-untracked-state-fails-on-a-clean-clone
+topic: gates-and-ci
 title: A co-publication gate holds a document equal to a DERIVATION, so the derivation must read only TRACKED inputs — mix in build-output state and the gate fails on a fresh clone while passing on the machine that ran the build
 answers:
   - "my derive-and-diff currency gate passes locally and fails in CI — what differs"

@@ -1,5 +1,6 @@
 ---
 id: a-precedent-tells-you-what-to-try-not-that-it-works
+topic: grammar-authoring
 title: A sibling grammar shipping the exact shape is a LEAD, not a verdict — close the facet matrix before adopting it
 answers:
   - "another grammar solved this with one directive — can I just copy it"

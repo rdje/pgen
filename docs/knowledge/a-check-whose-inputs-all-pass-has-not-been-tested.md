@@ -1,5 +1,6 @@
 ---
 id: a-check-whose-inputs-all-pass-has-not-been-tested
+topic: instruments
 title: When every input you have gives the same verdict, the control must be MANUFACTURED — plant a failure, or your verification is a formality
 answers:
   - "how do I know my verification pass would actually fail if the thing were wrong"

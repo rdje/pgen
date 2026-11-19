@@ -1,5 +1,6 @@
 ---
 id: porting-a-predicate-to-a-new-population-is-a-re-derivation
+topic: engine
 title: A predicate that was correct on the population it was written for is a hypothesis on any other one — ask what the new population contains that the old never exercised
 answers:
   - "I am reusing a working predicate on a different data set — what should I check first"

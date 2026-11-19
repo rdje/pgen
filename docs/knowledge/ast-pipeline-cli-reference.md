@@ -1,5 +1,6 @@
 ---
 id: ast-pipeline-cli-reference
+topic: ast-and-contracts
 title: ast_pipeline CLI — modes, key flags, env vars, and the gotchas
 answers:
   - "how do I run the ast_pipeline binary and what are its modes"

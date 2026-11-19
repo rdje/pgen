@@ -1,5 +1,6 @@
 ---
 id: a-poller-that-matches-its-own-command-line-never-terminates
+topic: release-and-ops
 title: A wait-loop built on `pgrep -f "<pattern>"` matches its OWN command line, so the condition can never go false — the job finishes and the watcher reports it running forever
 answers:
   - "my until-pgrep wait loop never exits even though the job finished"

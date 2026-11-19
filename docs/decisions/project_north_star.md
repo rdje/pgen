@@ -2,6 +2,7 @@
 name: project-north-star
 description: PROJECT (2026-08-09, MEMORY-ARCH.6) — the curated short list of the standing constraints every PGEN decision is measured against, demoted here out of the layer-A resume pointer. It is a CURATION, not a summary: each bullet is a pointer to the authoritative layer-C record, and its job is to say which of ~150 records bind on ordinary work. Goal, the two non-negotiable constraints, the Done bar, accuracy-before-speed, SV strictness, EBNF as sole source of truth, prior-art-before-design, every-finding-is-fixed, instruments need ground truth, data locality.
 id: project-north-star
+topic: direction
 title: The curated short list of standing constraints every PGEN decision is measured against — a curation of ~150 records, not a summary
 date: 2026-08-09
 reverify: "grep -c '\[\[' docs/decisions/project_north_star.md"

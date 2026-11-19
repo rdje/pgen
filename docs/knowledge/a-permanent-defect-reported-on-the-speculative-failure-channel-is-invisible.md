@@ -1,5 +1,6 @@
 ---
 id: a-permanent-defect-reported-on-the-speculative-failure-channel-is-invisible
+topic: diagnosis
 title: A permanent authoring error reported through the speculative-failure channel is indistinguishable from routine backtracking — and survives being fixed elsewhere
 answers:
   - "a grammar rule matches nothing and no error is printed — where do I look"

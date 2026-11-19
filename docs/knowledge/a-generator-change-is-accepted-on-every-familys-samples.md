@@ -1,5 +1,6 @@
 ---
 id: a-generator-change-is-accepted-on-every-familys-samples
+topic: stimuli-and-certificates
 title: A stimuli-generator change is accepted on every family's samples — and its control must be a generator that predates the mechanism, not one that shares it
 answers:
   - "which families must I check after changing the stimuli generator"

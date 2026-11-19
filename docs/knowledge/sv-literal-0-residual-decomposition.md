@@ -1,5 +1,6 @@
 ---
 id: sv-literal-0-residual-decomposition
+topic: stimuli-and-certificates
 title: The SV literal-0 residual — what it is, why it is not yet 0, and the two named causes
 answers:
   - "why is the SystemVerilog main parser still Mostly Done not Done"

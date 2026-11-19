@@ -1,5 +1,6 @@
 ---
 id: a-debug-affordance-on-the-shipping-path-costs-nothing-the-artifact-keeps
+topic: codegen-and-build
 title: A debug affordance left on the shipping path is invisible precisely because it changes nothing the artifact keeps — so nobody ever has a reason to remove it
 answers:
   - "our build recipe passes --debug/--trace to the code generator — does that matter if the output is identical"

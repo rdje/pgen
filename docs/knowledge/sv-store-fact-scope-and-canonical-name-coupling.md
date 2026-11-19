@@ -1,5 +1,6 @@
 ---
 id: sv-store-fact-scope-and-canonical-name-coupling
+topic: sv-language
 title: Two witness-construction facts — top-level binding facts are visible to later post-predicates, and construct-mode identifiers render canonically (free name-coupling)
 answers:
   - "is a top-level / $unit variable_binding fact visible to has_fact later in the same source"

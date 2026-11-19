@@ -1,5 +1,6 @@
 ---
 id: a-generated-sample-the-parser-refuses-is-a-boundary-or-a-defect
+topic: stimuli-and-certificates
 title: A generated sample the parser refuses is either a lexical boundary the grammar never declared or a parser defect — read every one three ways before discounting any (`SV-CORPUS-GRAD.13c.2v.16`)
 answers:
   - "what do certificate sample_parse_failures mean"

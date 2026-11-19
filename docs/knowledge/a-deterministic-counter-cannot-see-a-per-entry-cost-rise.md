@@ -1,5 +1,6 @@
 ---
 id: a-deterministic-counter-cannot-see-a-per-entry-cost-rise
+topic: instruments
 title: A counter counts EVENTS, so a cost that moved PER event is invisible to it — but that blind spot is a PROPERTY of the metric, and the moment you put a NUMBER on it you have made a claim that needs measuring like any other
 answers:
   - "should my performance ratchet key on wall clock or on a deterministic counter"

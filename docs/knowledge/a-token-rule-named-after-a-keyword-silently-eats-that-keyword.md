@@ -1,5 +1,6 @@
 ---
 id: a-token-rule-named-after-a-keyword-silently-eats-that-keyword
+topic: sv-language
 title: A token rule named after a keyword will silently swallow that keyword when a grammar is imported — and no coverage instrument can report it, because the keyword never becomes a rule
 answers:
   - "my grammar rejects a keyword the standard defines — where do I look first"

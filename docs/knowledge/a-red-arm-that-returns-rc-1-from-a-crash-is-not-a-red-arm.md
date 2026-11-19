@@ -1,5 +1,6 @@
 ---
 id: a-red-arm-that-returns-rc-1-from-a-crash-is-not-a-red-arm
+topic: instruments
 title: A RED arm that returns the expected non-zero exit from a CRASH is not a RED arm — assert the refusal's TEXT, never the exit code alone; and pair every RED arm with a GREEN sibling on the same wiring
 answers:
   - "my negative control exits 1 as expected — is that enough to trust the gate"

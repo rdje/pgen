@@ -1,5 +1,6 @@
 ---
 id: doctrine-enforcement
+topic: gates-and-ci
 title: The general doctrine enforcer — make a rule provable + gated, not prose
 answers:
   - "how do I enforce a project doctrine mechanically"

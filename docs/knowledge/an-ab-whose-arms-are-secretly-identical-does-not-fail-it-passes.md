@@ -1,5 +1,6 @@
 ---
 id: an-ab-whose-arms-are-secretly-identical-does-not-fail-it-passes
+topic: instruments
 title: The hard part of an A/B is not the comparison, it is proving the two arms were two things — because when they are secretly one thing, the test PASSES
 answers:
   - "my A/B says the two configurations agree — how do I know it really ran both"

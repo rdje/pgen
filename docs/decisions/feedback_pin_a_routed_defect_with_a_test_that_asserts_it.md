@@ -5,6 +5,7 @@ metadata:
   node_type: memory
   type: feedback
 id: feedback-pin-a-routed-defect-with-a-test-that-asserts-it
+topic: doctrine-and-process
 title: A routed defect needs a test that ASSERTS it — routing protects against forgetting, not against silent change
 date: 2026-08-11
 answers:

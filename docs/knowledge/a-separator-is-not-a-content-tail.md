@@ -1,5 +1,6 @@
 ---
 id: a-separator-is-not-a-content-tail
+topic: codegen-and-build
 title: A whitespace separator is not a comment content tail — "has an unbounded repetition" is the wrong question, and it makes a live rule inert
 answers:
   - "a rule with a '#{' or '//='-style terminal never matches and the grammar looks correct"

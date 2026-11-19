@@ -1,5 +1,6 @@
 ---
 id: two-outputs-of-one-run-can-vouch-for-each-other
+topic: evidence-and-claims
 title: An identity block on a derivation cannot vouch for its own input — but two outputs of ONE run can vouch for each other, and the vouching must be a digest, not a reconciliation
 answers:
   - "my analysis reads an untracked intermediate — how do I know it is the right one"

@@ -1,5 +1,6 @@
 ---
 id: deriving-a-control-from-the-producer-is-not-the-same-as-observing-it
+topic: instruments
 title: Deriving a control from the PRODUCER'S SOURCE is not the same as observing the producer's OUTPUT — a control read off a `format!` is still a string you typed
 answers:
   - "I derived my test cases from the emitting code instead of from the docs — is that enough"

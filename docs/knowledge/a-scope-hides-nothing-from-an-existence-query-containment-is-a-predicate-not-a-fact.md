@@ -1,5 +1,6 @@
 ---
 id: a-scope-hides-nothing-from-an-existence-query-containment-is-a-predicate-not-a-fact
+topic: engine
 title: A scope hides nothing from an existence query — to make a name legal only inside a region, gate the region with in_scope_kind; do not emit a fact and expect the scope to hide it
 answers:
   - "I emitted a fact inside a scope and closed the scope — why does has_fact still find it"

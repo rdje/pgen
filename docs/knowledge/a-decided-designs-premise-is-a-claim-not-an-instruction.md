@@ -1,5 +1,6 @@
 ---
 id: a-decided-designs-premise-is-a-claim-not-an-instruction
+topic: doctrine-and-process
 title: A decided design's PREMISE is a claim, not an instruction — measure it before you execute on it
 answers:
   - "the previous session decided the design so the next one can execute — what still needs checking"

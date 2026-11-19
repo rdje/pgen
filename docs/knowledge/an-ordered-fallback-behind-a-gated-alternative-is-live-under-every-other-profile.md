@@ -1,5 +1,6 @@
 ---
 id: an-ordered-fallback-behind-a-gated-alternative-is-live-under-every-other-profile
+topic: grammar-authoring
 title: A rule that holds one form per edition as an ordered choice keeps the later form live under the earlier editions — it is reached exactly when their own form fails, and it then reads with another edition's rules
 answers:
   - "is the second alternative of an ordered rule ever reached under this profile"

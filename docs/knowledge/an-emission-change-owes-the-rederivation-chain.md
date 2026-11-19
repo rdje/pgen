@@ -1,5 +1,6 @@
 ---
 id: an-emission-change-owes-the-rederivation-chain
+topic: release-and-ops
 title: A generator change that moves the generated SystemVerilog parser's text owes the whole re-derivation chain before its commit — price it, batch it, and launch it with the tracked launcher
 answers:
   - "why can I not commit a small generator change"

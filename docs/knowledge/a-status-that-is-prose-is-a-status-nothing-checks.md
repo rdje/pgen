@@ -1,5 +1,6 @@
 ---
 id: a-status-that-is-prose-is-a-status-nothing-checks
+topic: doctrine-and-process
 title: A work item whose status lives in free prose can be FIXED and still read `todo` — because nothing derives the status from what the item itself recorded
 answers:
   - "my tracker says a task is open but the fix already shipped — how does that happen"

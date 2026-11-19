@@ -1,5 +1,6 @@
 ---
 id: a-gate-must-be-able-to-fail-and-able-to-run
+topic: gates-and-ci
 title: A freshness gate that regenerates the artifact it compares can never fail, and a gate in the wrong lane never runs — settle both properties before writing the assertion
 answers:
   - "how do I gate a generated artifact against going stale"

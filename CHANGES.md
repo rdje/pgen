@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0067 (leaf REPO-HYGIENE.3, item 7 decided; first step: every fact record states its topic; no tool changed yet)
+
+- **Decided** (the director left it to me, with the bar "sota, signoff and production-grade"): the shared tool is adopted with one small, declared change, so that a record can state its topic instead of having it guessed from its name. With the change switched off the tool behaves exactly as the shared one, and a check will prove on every commit that this project's copy is the shared tool plus that one recorded change. This project's topics are a fixed list of seventeen; no limit of the tool is raised.
+- **Why not the alternatives**: renaming 362 records would break every reference to them; raising the limit would leave 315 groups of one record; changing the tool without a record of the change would be a copy nobody can tell from the original.
+- **Done in this step**: each of the 362 records has one new line naming its topic, and 13 records' identifiers use hyphens instead of underscores. The index the present tool builds is unchanged apart from those 13 identifiers.
+- **Next step**: bring in the tool, make the 116 over-long records fit (each proven unchanged by a standard parser), switch the checks to it, and document how to ask a question.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0066 (leaf REPO-HYGIENE.3, item 7: adopting the newer Knowledge Map tooling waits for a decision; the measurements and a recommendation recorded; text only)
 
 - **Found**: the newer tool was run on a scratch copy against this project's 362 fact records, writing nothing outside a scratch folder. It refuses them for three reasons. Two can be fixed here: 116 records have an over-long header line, and 13 have a name in a form it does not accept. The third is how the tool is built: it groups records by the first two words of their name. The policy repository's names begin with a subject; the names here are sentences ("a control that …"), so the grouping gives 315 groups for 362 records, and the tool allows 256.

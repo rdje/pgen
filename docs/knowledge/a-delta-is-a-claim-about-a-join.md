@@ -1,5 +1,6 @@
 ---
 id: a-delta-is-a-claim-about-a-join
+topic: instruments
 title: A before/after delta is a claim about a JOIN — join on the outcome and you measure only the rows that crossed it, systematically under-reporting the fix
 answers:
   - "I re-ran a corpus before and after a fix and diffed the results — is that delta trustworthy"

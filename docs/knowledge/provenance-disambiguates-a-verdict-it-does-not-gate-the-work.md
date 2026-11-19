@@ -1,5 +1,6 @@
 ---
 id: provenance-disambiguates-a-verdict-it-does-not-gate-the-work
+topic: evidence-and-claims
 title: A freshness check belongs AFTER the measurement, not before it — refusing on "stale" blocks exactly the run that would have resolved it
 answers:
   - "where in a gate should the provenance or freshness check run"

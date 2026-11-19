@@ -1,5 +1,6 @@
 ---
 id: parse-fidelity-oracles
+topic: engine
 title: Don't reinvent the no-mis-parse oracle — invertible syntax, metamorphic/EMI, round-trip
 answers:
   - "how do we detect mis-parse (accepted but wrong AST)"

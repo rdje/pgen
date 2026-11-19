@@ -1,5 +1,6 @@
 ---
 id: a-differential-that-stops-at-the-first-divergence-cannot-count-what-follows
+topic: grammar-authoring
 title: A token-positional differential files everything after a rule's first divergence as UNVERIFIED — pair it with a per-rule COUNT, built from the two readers you already have
 answers:
   - "why did the frontend/meta-parser differential not catch the phantom alternatives"

@@ -1,5 +1,6 @@
 ---
 id: a-scratch-directory-name-is-not-a-fresh-directory
+topic: release-and-ops
 title: A scratch directory name is not a fresh directory — a ceremony waiter satisfied by an earlier session's marker (`SV-CORPUS-GRAD.13c.2v.2`)
 answers:
   - "why did a release chain start before its build finished"

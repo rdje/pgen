@@ -1,5 +1,6 @@
 ---
 id: a-bank-pinned-to-the-shipped-behaviour-is-pinned-to-a-moving-target
+topic: instruments
 title: A bank that measures "what the shipped path leaves undone" goes RED the day the shipped path does it — and every one of those reds reads as good news
 answers:
   - "my probe bank went red after a behaviour change and the new numbers look better — is that a regression"

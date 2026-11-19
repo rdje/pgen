@@ -1,5 +1,6 @@
 ---
 id: rigour-does-not-spread-by-proximity
+topic: evidence-and-claims
 title: A claim written next to a measured one is still unmeasured — and it is reliably the sentence that turns out to be false
 answers:
   - "I drove red controls on part of a change — is the rest of the write-up trustworthy"

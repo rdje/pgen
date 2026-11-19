@@ -1,5 +1,6 @@
 ---
 id: a-parenthesised-operator-assignment-is-an-expression-and-so-an-operand
+topic: sv-language
 title: A parenthesised operator assignment is an expression and so an operand — a grammar that flattens the binary chain into operand-step must admit every A.8.3 expression form as an operand, and the form is IEEE 1800's, not 1364's
 answers:
   - "why did PGEN reject j = i++ + (i = i - 1) — IEEE 1800-2017 11.4.2's own example — before release 1.0.224"

@@ -1,5 +1,6 @@
 ---
 id: a-measurement-that-cannot-name-its-instrument-cannot-be-checked-for-staleness
+topic: instruments
 title: A published measurement must carry the identity of what produced it — otherwise "is this number still true?" costs an archaeology and only ever yields a suspicion
 answers:
   - "how do I know whether a tracked corpus report still describes my tree"

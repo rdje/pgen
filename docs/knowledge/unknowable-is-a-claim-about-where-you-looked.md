@@ -1,5 +1,6 @@
 ---
 id: unknowable-is-a-claim-about-where-you-looked
+topic: evidence-and-claims
 title: A recorded "cannot be determined" is a fact about the artifact you inspected, not about the world — and a well-written one is the hardest kind to overturn
 answers:
   - "a tool says the information is not available — should I believe it"

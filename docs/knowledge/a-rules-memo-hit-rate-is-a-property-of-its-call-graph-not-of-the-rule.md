@@ -1,5 +1,6 @@
 ---
 id: a-rules-memo-hit-rate-is-a-property-of-its-call-graph-not-of-the-rule
+topic: performance
 title: A rule's memo-hit rate is a property of how many places call it, not of the rule — so pricing a fix from that rate prices a graph the fix itself moves
 answers:
   - "why did my packrat rule report zero memo hits when it is called millions of times"

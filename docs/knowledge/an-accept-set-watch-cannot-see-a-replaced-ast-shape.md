@@ -1,5 +1,6 @@
 ---
 id: an-accept-set-watch-cannot-see-a-replaced-ast-shape
+topic: ast-and-contracts
 title: A parser change that REPLACES an AST shape moves no verdict, so an accept-set watch is blind to the break that hurts a consumer most — watch the tree, not just the answer
 answers:
   - "my grammar change accepts and rejects exactly the same inputs — is it safe to ship without a contract entry"

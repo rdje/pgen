@@ -1,5 +1,6 @@
 ---
 id: a-cap-that-preserves-the-count-still-destroys-the-diagnosis
+topic: instruments
 title: A truncated report with an honest total is still UN-DIAGNOSABLE — publishing the uncapped count makes truncation visible, not the finding recoverable
 answers:
   - "my report caps its findings list but publishes the true total — is that honest enough"

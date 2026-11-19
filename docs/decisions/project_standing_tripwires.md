@@ -2,6 +2,7 @@
 name: project-standing-tripwires
 description: PROJECT (2026-08-09, MEMORY-ARCH.6; row 9 added 2026-08-17) — the live traps that have each already cost a session, demoted here out of the layer-A resume pointer. Each is a mechanism that FAILS SILENTLY OR IN THE PASSING DIRECTION, so nothing warns you: a column-0 comment deletes grammar alternatives with every census still green, a corpus timeout is a fact about the instrument, an acceptance gate is vacuous for one tree shape, three gates are RED or blind on HEAD, a rule-census move silently invalidates the cert contracts, and the clippy flow prints ✅ while skipping. Read the owning leaf before acting in any of these areas.
 id: project-standing-tripwires
+topic: doctrine-and-process
 title: The live traps — every one of which fails silently or in the passing direction, so the signal you would trust is green (the COUNT is derived by this record's own `reverify`, never stored)
 date: 2026-08-09
 reverify: "grep -c '^| [0-9]' docs/decisions/project_standing_tripwires.md"

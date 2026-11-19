@@ -2,6 +2,7 @@
 name: project-strict-compliance-is-a-north-star-the-standard-is-the-judge
 description: "DIRECTOR DIRECTION (2026-11-18, six messages in one morning, verbatim inside): PGEN's north star is to be the tool people use to generate parsers when they look for strict compliance with LRMs and specifications. Every PGEN parser is 100 % compliant by default, no deviation allowed by default. The standard is the judge of accepted syntax, semantics and meaning; a reference tool is a witness. A tool's deviation is reported upstream only when a recorded search shows the tool does not know it; the engineer drafts, the director sends. A witness is read at its latest version."
 id: project-strict-compliance-is-a-north-star-the-standard-is-the-judge
+topic: direction
 title: "Strict compliance is a north star: the standard is the judge, tools are witnesses, no deviation by default"
 date: 2026-11-18
 evidence: "docs/tasks/SV-CORPUS-GRAD.md, release block of svpp 1.0.24 (PGEN-SV-CORPUS-GRAD-0521): ledger SVPP-0060 (Verilator 5.050 and Icarus 13.0 read one text two ways; 1800-2017 §22.5.1 decides) and SVPP-0061 (a branch kept for compatibility with no sentence behind it)"

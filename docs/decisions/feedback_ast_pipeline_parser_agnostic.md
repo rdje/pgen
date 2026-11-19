@@ -6,6 +6,7 @@ metadata:
   type: feedback
   originSessionId: 8c2d85c8-f843-4500-981d-c2bbf763bdc7
 id: feedback-ast-pipeline-parser-agnostic
+topic: direction
 title: Every AST-pipeline / semantic-runtime change must be PARSER-AGNOSTIC — parser-specific concepts live in the .ebnf
 date: 2026-05-20
 answers:

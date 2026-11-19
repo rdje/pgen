@@ -1,5 +1,6 @@
 ---
 id: a-report-must-be-computed-from-the-artifact-it-describes
+topic: instruments
 title: A report built from the DECISION instead of the ARTIFACT cannot see a defect in the artifact — and every bank pinned to it goes green anyway
 answers:
   - "my probe bank scrapes the report correctly and still did not catch a real defect — what is wrong"

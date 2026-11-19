@@ -1,5 +1,6 @@
 ---
 id: a-row-finds-the-defect-the-clause-bounds-the-fix
+topic: sv-language
 title: A row finds the defect; the clause bounds the fix — before a conformance twin is built, every form the clause excludes is probed on the interpreter, both bounds are pinned, and a sibling rule's over-acceptance is routed, not folded in
 answers:
   - "three corpus rows exposed an over-acceptance under verilog_2005 — do I fix those three shapes"

@@ -1,5 +1,6 @@
 ---
 id: a-shared-predicate-may-answer-two-questions
+topic: doctrine-and-process
 title: "Before making a shared predicate smarter, count its CALLERS — one function can answer two different questions, and sharpening it for one caller silently corrupts the other"
 answers:
   - "can I just make this helper consult more context to fix the caller that is wrong"

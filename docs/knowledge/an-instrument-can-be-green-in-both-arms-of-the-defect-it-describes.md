@@ -1,5 +1,6 @@
 ---
 id: an-instrument-can-be-green-in-both-arms-of-the-defect-it-describes
+topic: instruments
 title: If your contract's assertion vocabulary cannot express the property, its verdict is invariant under the defect — run the fix and check the gate MOVED, not that it passed
 answers:
   - "my shape contract is green but the AST is wrong — how is that possible"

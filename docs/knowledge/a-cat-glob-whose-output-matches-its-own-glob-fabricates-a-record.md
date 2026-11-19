@@ -1,5 +1,6 @@
 ---
 id: a-cat-glob-whose-output-matches-its-own-glob-fabricates-a-record
+topic: instruments
 title: An aggregate whose path matches its own input glob reads back its own output on every re-run — and piping it defeats the one guard that would have caught it, so the corpus silently gains a mangled record that then fails whatever you score it with
 answers:
   - "my corpus gained one row that no generator produced"

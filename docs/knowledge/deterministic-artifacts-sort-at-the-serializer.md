@@ -1,5 +1,6 @@
 ---
 id: deterministic-artifacts-sort-at-the-serializer
+topic: engine
 title: A byte-unreproducible JSON artifact is a WRITER defect — canonicalize at the serializer, never by changing a hot-path field type
 answers:
   - "why do two runs of the same binary on the same inputs write different bytes but equal content"

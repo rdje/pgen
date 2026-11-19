@@ -1,5 +1,6 @@
 ---
 id: a-standards-own-example-text-outranks-its-annex-a-and-the-next-editions-annex-a-usually-says-so
+topic: sv-language
 title: A standard's own example text outranks its Annex A, and the next edition's Annex A usually says so — when the LRM's example is not derivable by its formal syntax, the example is the spec and the omission is an erratum
 answers:
   - "the parser rejects an example straight out of the IEEE 1800-2017 text (tagged Jmp (tagged JmpU .a), pattern matching §12.6) — is the grammar wrong or the LRM"

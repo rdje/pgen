@@ -1,5 +1,6 @@
 ---
 id: audit-a-reports-key-against-its-own-illustration
+topic: instruments
 title: A report that publishes both a KEY and an ILLUSTRATION must be checked that the two name the same thing — the counts can be right while the human-readable half lies
 answers:
   - "how do I audit a clustering or triage report before I plan work from it"

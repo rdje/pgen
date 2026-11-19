@@ -1,5 +1,6 @@
 ---
 id: an-over-acceptance-can-be-load-bearing
+topic: engine
 title: An over-acceptance can be LOAD-BEARING — closing one is an excavation, not a local edit, and the constructs it was propping up are invisible to every check that only asks "did it parse"
 answers:
   - "why did fixing an over-acceptance suddenly break things that always worked"

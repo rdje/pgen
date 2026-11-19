@@ -1,5 +1,6 @@
 ---
 id: a-refusal-message-that-names-a-cause-instead-of-its-condition-oversizes-the-gap
+topic: diagnosis
 title: A guard whose refusal message narrates a guessed CAUSE instead of the CONDITION it tested makes a one-field gap read as a missing subsystem
 answers:
   - "a check says a component is missing but the component is right there — why"

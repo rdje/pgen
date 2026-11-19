@@ -1,5 +1,6 @@
 ---
 id: prove-a-generator-change-by-rebuilding-the-old-file
+topic: instruments
 title: Prove what a generator change did by rebuilding the old file from the new one — a diff's added lines are not canonical
 answers:
   - "how do I show a generator change left every rule body alone"

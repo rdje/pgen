@@ -1,5 +1,6 @@
 ---
 id: two-readers-of-one-sentence-are-enumerated-against-each-other
+topic: instruments
 title: Two implementations of one sentence of a standard are held together by enumerating every short input into both, in one process, over an alphabet that names every delimiter either reads — a handful of agreeing texts and a second tool's agreement say nothing about where they part
 answers:
   - "the grammar and a hand-written scanner implement the same clause — how do I know they agree"

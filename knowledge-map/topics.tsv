@@ -1,0 +1,20 @@
+# The closed register of Knowledge Map topics: topic<TAB>what its cards are about.
+# A fact card declares exactly one of these in its front matter (`topic:`). knowledge-map/scripts/check_knowledge_map.sh
+# refuses a card whose topic is not a row here, and a row no card uses. To add a topic, add its row with the first card.
+sv-language	What the SystemVerilog and Verilog standards say and how the grammar reads them: clauses, Annex A, editions and profiles, over-acceptance.
+sv-preprocessor	The preprocessor family and its expansion service: macros, directives, the preprocess-then-parse pipeline.
+sv-corpus	The external SystemVerilog corpus: lanes, the answer key, adjudication, censuses of the corpus, the denominator.
+other-families	Families other than SystemVerilog: regex, VHDL, JSON, the RTL front ends.
+grammar-authoring	Writing a grammar: EBNF and its front end, directives and annotations, wellformedness, lexical rules.
+engine	How the engine parses: ordered choice, memoization, left recursion, predicates, the semantic store, the parse harness.
+codegen-and-build	Code generation, the generated parsers, the build and its flow, reproducibility.
+performance	Parse cost, speed, memory, and the ratchets that hold them.
+stimuli-and-certificates	Stimuli generation, certificates and their coverage, witnesses.
+ast-and-contracts	The AST a parser returns: its shape, the pipeline that dumps it, the contracts and the embedding surface.
+instruments	What makes a measuring tool trustworthy: ground truth, controls, censuses, oracles, banks, bars.
+evidence-and-claims	Reading evidence and publishing a claim: verification, provenance, attribution.
+gates-and-ci	Gates, the CI mirror, workflows, ratchets used as gates, the done bar.
+diagnosis	Finding a root cause: the toolbox, diagnostics, the debugging protocol.
+doctrine-and-process	How the work is done: doctrines, task trees, memory, planning, conventions, the books.
+release-and-ops	Releases and the host: the ceremony, Git, resources, cleanup.
+direction	What PGEN is and is for: the north star, engine neutrality, the product's boundaries.

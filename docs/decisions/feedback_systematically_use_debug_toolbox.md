@@ -7,6 +7,7 @@ metadata:
   director_directive: true
   created: 2026-06-22
 id: feedback-systematically-use-debug-toolbox
+topic: diagnosis
 title: Reach for the FULL debug toolbox systematically and FIRST — it is mechanically enforced, not advisory
 date: 2026-06-22
 answers:

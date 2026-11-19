@@ -1,5 +1,6 @@
 ---
 id: a-fused-counter-is-not-evidence-about-any-of-its-parts
+topic: engine
 title: A counter that sums several mechanisms answers questions about none of them — split it before concluding, because the aggregate reads as the reassuring component
 answers:
   - "my rule shows lots of memo hits but the parse is still exponential — is the memo working"

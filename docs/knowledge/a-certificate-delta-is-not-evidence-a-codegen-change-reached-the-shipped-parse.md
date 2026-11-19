@@ -1,5 +1,6 @@
 ---
 id: a-certificate-delta-is-not-evidence-a-codegen-change-reached-the-shipped-parse
+topic: stimuli-and-certificates
 title: The certificate observes the PROTOCOL graph — a cert delta does not prove a codegen change reached the parse a consumer runs
 answers:
   - "my codegen change moved the certificate — does that prove the shipped parser changed"

@@ -7,6 +7,7 @@ metadata:
   director_directive: true
   created: 2026-06-07
 id: feedback-be-alert-root-cause-fishy-immediately
+topic: diagnosis
 title: A fishy or foundational result is root-caused IMMEDIATELY — never classify-and-route it as 'structural, follow-up'
 date: 2026-06-07
 answers:

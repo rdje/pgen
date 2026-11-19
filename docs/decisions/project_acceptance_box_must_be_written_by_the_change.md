@@ -5,6 +5,7 @@ metadata:
   node_type: memory
   type: project
 id: project-acceptance-box-must-be-written-by-the-change
+topic: doctrine-and-process
 title: An acceptance box only counts if THIS change wrote it — box-scoping without leaf-scoping is vacuous
 date: 2026-08-01
 answers:

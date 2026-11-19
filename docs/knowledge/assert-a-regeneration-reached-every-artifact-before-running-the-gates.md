@@ -1,5 +1,6 @@
 ---
 id: assert-a-regeneration-reached-every-artifact-before-running-the-gates
+topic: codegen-and-build
 title: A "regenerate everything" recipe's coverage is a census claim — assert the new emission is in EVERY artifact (and the old one in none) before running any gate that assumes it, and hold the gate's family list equal to the recipe's
 answers:
   - "I changed the code generator and ran regenerate — how do I know every artifact was actually re-emitted"

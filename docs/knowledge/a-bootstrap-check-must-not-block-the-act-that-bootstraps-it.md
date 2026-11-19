@@ -1,5 +1,6 @@
 ---
 id: a-bootstrap-check-must-not-block-the-act-that-bootstraps-it
+topic: gates-and-ci
 title: Adding a new input to a baseline's identity block deadlocks the gate — the check fails because the row is missing, and the only operation that writes the row refuses to run while the check fails
 answers:
   - "I added a field to my baseline and now nothing can regenerate the baseline"

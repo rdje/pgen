@@ -1,5 +1,6 @@
 ---
 id: a-defect-class-census-is-bounded-by-its-class-definition-not-by-its-grep
+topic: sv-language
 title: A census of a defect class finds exactly the sites its CLASS DEFINITION admits — the .96 "inline alternation typed by the enclosing rule's templates" census read 3 sites while the class had 16, because it was defined as "multi-alternative hosts" and a one-template host shadows branch 0 too
 answers:
   - "the .96 textual census said three SV rules carry the inline-alternation shape — why did the lift slice find sixteen sites in twelve rules"

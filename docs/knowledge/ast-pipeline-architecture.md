@@ -1,5 +1,6 @@
 ---
 id: ast-pipeline-architecture
+topic: ast-and-contracts
 title: The AST pipeline end-to-end — stages, IR data structures, the two consumers, and the annotation consumption matrix
 answers:
   - "how does the AST pipeline work end-to-end"

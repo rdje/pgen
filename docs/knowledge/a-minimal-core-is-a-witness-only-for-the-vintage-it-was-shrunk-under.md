@@ -1,5 +1,6 @@
 ---
 id: a-minimal-core-is-a-witness-only-for-the-vintage-it-was-shrunk-under
+topic: instruments
 title: A minimal reproducer is minimised AGAINST ONE ARTIFACT — carried to another vintage it can flip while the row it came from does not, so a core is a witness for the vintage it was shrunk under and for no other
 answers:
   - "my minimal repro behaves differently on an older commit than the full input does"

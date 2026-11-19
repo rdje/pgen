@@ -1,5 +1,6 @@
 ---
 id: a-gate-left-red-for-a-known-reason-cannot-report-an-unknown-one
+topic: gates-and-ci
 title: A ratchet parked RED for a known reason has stopped ratcheting — adjudicate the known rows and get it GREEN, because until you do every other regression it watches is free
 answers:
   - "a gate is red for a reason we already understand — is it ok to leave it until we fix the cause"

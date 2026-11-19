@@ -1,5 +1,6 @@
 ---
 id: a-catch-all-alternative-makes-an-accept-meaningless
+topic: grammar-authoring
 title: In a rule whose last alternative is a catch-all expression, an ACCEPT is not evidence the intended alternative fired — force the alternative with a token the catch-all cannot swallow
 answers:
   - "this construct parses, so the grammar supports it — is that a safe conclusion"

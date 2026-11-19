@@ -1,5 +1,6 @@
 ---
 id: a-roster-compared-as-text-is-compared-in-the-authors-collation
+topic: gates-and-ci
 title: A roster compared as text is compared in the author's collation — an exact-set comparison sorts both sides under LC_ALL=C, because a set has no order and `sort`'s order belongs to the host
 answers:
   - "why did the hosted memory-architecture-gate say root markdown allowlist drift when the files were all there"

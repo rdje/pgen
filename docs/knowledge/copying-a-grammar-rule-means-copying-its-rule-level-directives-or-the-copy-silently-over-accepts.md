@@ -1,5 +1,6 @@
 ---
 id: copying-a-grammar-rule-means-copying-its-rule-level-directives-or-the-copy-silently-over-accepts
+topic: engine
 title: A transform that CLONES a grammar rule must copy what is attached to it by KIND — a dropped rule-level `@profiles:` turns a structural rewrite into a silent over-acceptance
 answers:
   - "my codegen pass clones a rule and the clone is reachable under profiles the original was gated out of"

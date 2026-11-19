@@ -1,5 +1,6 @@
 ---
 id: measure-the-blast-radius-during-the-repair-not-after-it
+topic: evidence-and-claims
 title: A blast radius that only exists in the transition must be measured DURING the repair — repair first and the baseline is gone, measure first and there is nothing to compare
 answers:
   - "how do I prove a fix changed only what it was supposed to change"

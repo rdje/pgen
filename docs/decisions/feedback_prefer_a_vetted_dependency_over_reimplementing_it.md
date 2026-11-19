@@ -2,6 +2,7 @@
 name: feedback_prefer_a_vetted_dependency_over_reimplementing_it
 description: "STANDING DIRECTIVE (director 2026-08-17, session #242, ruling on the sha2 build-dependency added by ENGINE-UNIVERSAL-SERVICES.24 slice 2): when a well-known, vetted implementation of a SOLVED problem exists, take the dependency — do not hand-roll it to keep a dependency count low. 'Recreating the wheel is rarely a good solution.' Dependency-count minimalism is not a quality argument, and a hand-rolled standard algorithm is a durable review cost every future reader must re-audit. This does NOT license casual dependency growth: the rule applies to SOLVED, SPECIFIED problems with a canonical implementation, and the cost is still stated and measured before it lands."
 id: feedback-prefer-a-vetted-dependency-over-reimplementing-it
+topic: doctrine-and-process
 title: A solved, specified problem with a canonical implementation is not worth re-implementing to save a dependency — price the dependency, do not refuse it on count alone
 date: 2026-08-17
 evidence: "Director ruling 2026-08-17 session #242 on ENGINE-UNIVERSAL-SERVICES.24 slice 2 (PGEN-ENGINE-UNIVERSAL-SERVICES-0066): sha2 0.10.9 landed as the crate's first [build-dependencies] entry, 8 new crates in the build graph, against an offered ~90-line self-contained SHA-256 with NIST vectors. rust/Cargo.toml carries both the dependency rationale and the [profile.*.build-override] measurement (5.5 s -> 0.39 s, 14.1x) that the decision had not anticipated."

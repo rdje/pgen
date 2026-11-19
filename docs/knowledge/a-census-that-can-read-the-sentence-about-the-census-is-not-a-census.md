@@ -1,5 +1,6 @@
 ---
 id: a-census-that-can-read-the-sentence-about-the-census-is-not-a-census
+topic: instruments
 title: A census that can read the sentence about the census is not a census — derive a population from the registry's DATA column, exclude the classifier from its own population, and under set -e guard every grep that may legitimately find nothing
 answers:
   - "my derived set has one member too many and it is the file I named as a counter-example"

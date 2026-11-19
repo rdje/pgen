@@ -1,5 +1,6 @@
 ---
 id: normalize-a-shared-convention-once-at-ingestion-and-enumerate-its-consumers
+topic: doctrine-and-process
 title: Changing a shared data convention is a claim about a SET of consumers — enumerate them, and normalize the convention once at ingestion rather than at each use site
 answers:
   - "I changed a path/format convention in a shared artifact — how do I know what I broke"

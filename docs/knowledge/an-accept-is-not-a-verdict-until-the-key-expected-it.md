@@ -1,5 +1,6 @@
 ---
 id: an-accept-is-not-a-verdict-until-the-key-expected-it
+topic: sv-corpus
 title: An accept is not a verdict until something independent of the parser expected it — the must-accept behind a chained accept lives in the KEY (`chained_must_accept`), derived per file from the suite's own testimony, never from a suite list
 answers:
   - "the pipeline accepts a row under its derived context and the coverage still says NO VERDICT — why"

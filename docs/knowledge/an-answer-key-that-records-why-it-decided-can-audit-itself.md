@@ -1,5 +1,6 @@
 ---
 id: an-answer-key-that-records-why-it-decided-can-audit-itself
+topic: instruments
 title: An oracle's own record of WHY it decided beats any inference about it — above all one drawn from the system it judges
 answers:
   - "how do I audit a corpus answer key without trusting it"

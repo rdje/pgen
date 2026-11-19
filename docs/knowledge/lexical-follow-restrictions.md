@@ -1,5 +1,6 @@
 ---
 id: lexical-follow-restrictions
+topic: grammar-authoring
 title: "[> …] / [>! …] lexical follow-restriction annotations — the declarative, parser-agnostic way to control token adjacency in BOTH parse and generation"
 answers:
   - "how do I stop the stimuli generator from fusing a keyword with the following token"

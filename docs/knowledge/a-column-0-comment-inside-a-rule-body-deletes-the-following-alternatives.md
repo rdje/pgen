@@ -1,5 +1,6 @@
 ---
 id: a-column-0-comment-inside-a-rule-body-deletes-the-following-alternatives
+topic: grammar-authoring
 title: A `#` comment at COLUMN 0 inside an EBNF rule body ENDS the rule and silently discards every alternative after it — indent it, because no lint, no rule count and no profile census can see the loss
 answers:
   - "I added an alternative to a grammar rule and the parser behaves as if it is not there"

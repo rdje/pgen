@@ -1,7 +1,8 @@
 ---
 name: feedback_an_instrument_that_can_only_return_one_reading_is_not_a_measurement
 description: "DISCIPLINE (2026-08-22, SV-CORPUS-GRAD.13c.2x.9 / PGEN-SV-CORPUS-GRAD-0274) — before a probe's reading is cited, prove the probe can return the OTHER reading. `SV-CORPUS-GRAD.13c.2x.9` published `SEVEN CARRIERS, ALL PARSE, NONE COMMITS` and built two successive root-cause labels on it; the scoring column was `grep -c <rule-name> <ast.json>`, PGEN's AST is ANNOTATION-shaped and carries only what a `->` return annotation writes, and the rule scored has NO return annotation — so the column was pinned at 0 for every possible input and could never have reported a commit. Re-measured with `--dump-rule-outcome-counts-json` (TOOLBOX 3.5, committed counts by rule NAME), the plainest two-line carrier reports `committed=1`, and NINE of thirteen carriers commit the rule. ⛔ Every surrounding discipline held: the carriers were tracked, re-runnable, deterministic, pinned beside the script and honest about not proving unreachability. None of them asks whether the needle can move. The cheap guard is one RED control — an input the instrument MUST score differently — and it costs one file."
-id: feedback_an_instrument_that_can_only_return_one_reading_is_not_a_measurement
+id: feedback-an-instrument-that-can-only-return-one-reading-is-not-a-measurement
+topic: instruments
 title: "An instrument that can only return one reading is not a measurement — ship a RED control with it"
 date: 2026-08-22
 evidence: docs/tasks/artifacts/sv_corpus_grad/kupi_shadowing/probe.sh + kupi_arms.py + probe.txt (four arms, thirteen carriers, r1/r2 are the RED controls); docs/tasks/SV-CORPUS-GRAD.md leaf .13c.2x.9 WHAT LANDED (PGEN-SV-CORPUS-GRAD-0274); the retracted readings are PGEN-SV-CORPUS-GRAD-0272 (label "ordered-choice shadowing", refuted by -0273) and -0273 (label "an earlier alternative claims the bytes / unreachable for a bare name", refuted by -0274)

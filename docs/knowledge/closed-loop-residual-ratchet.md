@@ -1,5 +1,6 @@
 ---
 id: closed-loop-residual-ratchet
+topic: stimuli-and-certificates
 title: The SV closed-loop residual is TWO-SIDED ratcheted — improving coverage FAILS the gate until you lower the pin
 answers:
   - "the SV stimuli gate failed saying the residual IMPROVED — is that a bug?"

@@ -1,5 +1,6 @@
 ---
 id: an-operator-in-a-flat-operand-chain-is-a-chain-element-never-a-wrapper-around-its-left-operand
+topic: sv-language
 title: In a grammar that flattens binary expressions into ONE operand chain and leaves precedence to the consumer, a new operator is a CHAIN ELEMENT — spelling it as a wrapper around its left operand both rejects it as a left operand and mis-groups it on accepted text
 answers:
   - "a inside {..} & ~b REJECTS while (a inside {..}) & ~b and b & a inside {..} ACCEPT — why, and what fixed it"

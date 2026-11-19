@@ -2,6 +2,7 @@
 name: a-capability-a-grammar-cannot-express-climbs-the-neutrality-ladder-before-it-becomes-a-family-component
 description: "DISCIPLINE (director, 2026-09-29, ENGINE-UNIVERSAL-SERVICES.113 / PGEN-ENGINE-UNIVERSAL-SERVICES-0170) — when a capability cannot be expressed in the EBNF, it is first tried as a grammar DIRECTIVE the engine serves for everyone, then as a NEUTRAL engine service, and only when both fail — with the second language that diverges named and measured — as a family component shaped to be lifted later. The ladder lives in the task template; the neutrality guard cannot judge tiers."
 id: a-capability-a-grammar-cannot-express-climbs-the-neutrality-ladder-before-it-becomes-a-family-component
+topic: direction
 title: "A capability a grammar cannot express climbs the neutrality ladder — directive, engine service, family component — and stepping down needs a measured reason"
 date: 2026-09-29
 evidence: "docs/tasks/ENGINE-UNIVERSAL-SERVICES.md leaf .113 (d): four preprocessor semantics classed by the ladder — include resolution owed to the engine (.114, two witnesses: SystemVerilog and the C family), macro expansion / conditional compilation / keyword tables per family with the diverging second language named; -0170: `--define` renamed `--symbol` because the CONCEPT was universal and the WORD one family's, a flavour the guard could not see."

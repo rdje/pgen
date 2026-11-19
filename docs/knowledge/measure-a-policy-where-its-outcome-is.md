@@ -1,5 +1,6 @@
 ---
 id: measure-a-policy-where-its-outcome-is
+topic: instruments
 title: A count is not a specification — and a policy's over-approximation is measurable only where its OUTCOME is, not where its decision is
 answers:
   - "I measured that a heuristic is wrong most of the time — why can't I fix it from that number"

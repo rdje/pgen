@@ -1,5 +1,6 @@
 ---
 id: a-spelling-test-standing-in-for-a-property-test
+topic: instruments
 title: A text census that matches how a call is SPELLED, not where its argument RESOLVES, is wrong in both directions — and it is wrong quietly
 answers:
   - "my grep-based census reports far more breaches than are real — what did the classifier get wrong"

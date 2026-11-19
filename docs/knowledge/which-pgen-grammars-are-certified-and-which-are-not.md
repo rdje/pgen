@@ -1,5 +1,6 @@
 ---
 id: which-pgen-grammars-are-certified-and-which-are-not
+topic: stimuli-and-certificates
 title: Which PGEN grammars are certified, which are not, and why — 6 of 9 shipped families are fully certified; return_annotation and semantic_annotation are not, and SystemVerilog's proof is stale
 answers:
   - "which grammars are certified"

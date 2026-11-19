@@ -1,5 +1,6 @@
 ---
 id: a-number-read-out-of-context-carries-a-frame-you-did-not-measure
+topic: evidence-and-claims
 title: A value lifted out of a grid, a log line or a process listing arrives with a FRAME attached — the boundary, the file, the root — and the frame is the part you did not measure
 answers:
   - "I sampled a grid and the first failure was at point N — can I publish N as the boundary"

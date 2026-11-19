@@ -1,5 +1,6 @@
 ---
 id: a-denominator-row-is-classified-from-its-bytes-not-its-extension
+topic: sv-corpus
 title: A denominator row is classified from its BYTES, never from its extension or its suite — and an answer key outranks a shape only in the direction that is a verdict
 answers:
   - "why are files that can never parse sitting in the DARK worklist"

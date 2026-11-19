@@ -1,5 +1,6 @@
 ---
 id: a-delay-on-a-member-select-needs-parentheses
+topic: sv-language
 title: A delay on a member select needs parentheses — `#setting.offset;` is the tools' extension, not the standard's; and a driver's language flag is part of the key (`SV-CORPUS-GRAD.58a`)
 answers:
   - "why does PGEN reject UVM's #setting.offset; when every simulator compiles uvm_pkg"

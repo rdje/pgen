@@ -1,5 +1,6 @@
 ---
 id: one-report-two-vintages-a-tool-with-two-inputs-can-be-half-stale
+topic: instruments
 title: A tool with two inputs can be half-stale — and the half that IS fresh is what convinces you the report is current
 answers:
   - "I regenerated a parser and my certificate coverage says the new rules are all UNKNOWN"

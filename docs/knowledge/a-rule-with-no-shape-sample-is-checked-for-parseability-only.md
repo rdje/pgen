@@ -1,5 +1,6 @@
 ---
 id: a-rule-with-no-shape-sample-is-checked-for-parseability-only
+topic: ast-and-contracts
 title: A construct can be broken in a direction no pass-rate can see — a rule with no ast_shape_contract sample is checked for PARSEABILITY only, never for correctness
 answers:
   - "the file parses and the corpus is green — is the AST actually right"

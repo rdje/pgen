@@ -1,5 +1,6 @@
 ---
 id: a-specialised-rule-masked-by-a-general-fallback-is-untestable-from-source
+topic: grammar-authoring
 title: When a GENERAL production accepts the same text as the specialised one, a defect in the specialised rule is invisible from source — enter the rule directly, then find the input the fallback cannot rescue
 answers:
   - "a grammar rule looks broken but every source-level probe parses — how do I test it"

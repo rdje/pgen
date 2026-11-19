@@ -1,5 +1,6 @@
 ---
 id: an-option-file-is-the-command-line-read-it-as-the-tool-does
+topic: sv-language
 title: An option file is the command line — read it as the tool does, and withhold what its rules do not settle (`SVPP-EXPANSION.4c.5`)
 answers:
   - "why did the derived context report a verilator -f list as not read, and what does it read now"

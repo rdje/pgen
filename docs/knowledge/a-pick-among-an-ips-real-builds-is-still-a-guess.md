@@ -1,5 +1,6 @@
 ---
 id: a-pick-among-an-ips-real-builds-is-still-a-guess
+topic: sv-language
 title: A pick among an IP's real builds is still a guess — a derived build list applies only what every build agrees on and reports the rest per build (`SVPP-EXPANSION.4c.3`, the rule that parked `.6d.5`)
 answers:
   - "OpenTitan builds an IP several ways — which build's +define+ does the pipeline lane apply to its files"

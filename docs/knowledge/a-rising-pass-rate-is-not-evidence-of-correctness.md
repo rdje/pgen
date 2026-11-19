@@ -1,5 +1,6 @@
 ---
 id: a-rising-pass-rate-is-not-evidence-of-correctness
+topic: grammar-authoring
 title: A grammar change that makes MORE input parse can still be wrong — rank your checks by what they cannot see, and verify the negative axis in the same leaf
 answers:
   - "my grammar change made the corpus pass-rate go up — is that enough to land it"

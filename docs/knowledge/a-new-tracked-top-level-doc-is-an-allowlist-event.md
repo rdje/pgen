@@ -1,5 +1,6 @@
 ---
 id: a-new-tracked-top-level-doc-is-an-allowlist-event
+topic: gates-and-ci
 title: A new tracked top-level doc is an allowlist event, and a moved public spelling is a needle event — update the CI mirror's hand-kept rosters in the commit that moves the tree
 answers:
   - "why did ci_workflow_local_gate fail with top-level docs allowlist drift detected"

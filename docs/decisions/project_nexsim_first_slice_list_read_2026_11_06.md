@@ -2,6 +2,7 @@
 name: project-nexsim-first-slice-list-read-2026-11-06
 description: "Nexsim's own list of what it needs from PGEN (PGD-01..13, last updated 2026-03-22) says the first SV slice does not need corpus sign-off and lists a bundle export and a named subset as blocking; no PGEN tree owned them on 2026-11-06. The director: Nexsim is on hold, the list may be stale, carry on. Re-read at the SV release."
 id: project-nexsim-first-slice-list-read-2026-11-06
+topic: direction
 title: "Nexsim's first-slice list, read 2026-11-06: not owned in PGEN, possibly stale, re-read at the SV release"
 date: 2026-11-06
 evidence: "read-only: ../nexsim/docs/interfaces/PGEN_NEXSIM_FRONTEND_DELIVERABLES.md (last updated 2026-03-22); owner leaf SV-CORPUS-GRAD.13c.2v.24 (PGEN-SV-CORPUS-GRAD-0479)"

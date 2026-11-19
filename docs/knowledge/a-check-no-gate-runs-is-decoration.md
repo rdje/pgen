@@ -1,5 +1,6 @@
 ---
 id: a-check-no-gate-runs-is-decoration
+topic: sv-language
 title: A `--check` no gate runs is decoration, and a deferral by basename is a pass nobody issued (`SV-CORPUS-GRAD.58b` / `.58c`)
 answers:
   - "the census.py --check would have said STALE — why did every gate pass for a week"

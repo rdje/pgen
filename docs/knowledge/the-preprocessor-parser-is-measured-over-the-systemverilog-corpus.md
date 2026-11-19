@@ -1,5 +1,6 @@
 ---
 id: the-preprocessor-parser-is-measured-over-the-systemverilog-corpus
+topic: sv-preprocessor
 title: The preprocessor parser is measured over the SystemVerilog corpus — every SV corpus file is a preprocessor input (`SV-CORPUS-GRAD.13c.2v.2`)
 answers:
   - "how well does the systemverilog_preprocessor parser read real code"

@@ -1,5 +1,6 @@
 ---
 id: an-edition-contrast-in-a-design-unit-is-keyed-on-both-lanes
+topic: sv-corpus
 title: An edition contrast in a design unit is keyed on both lanes — `must_reject` on sv_2017 by the 2017 production, `must_accept` on sv_2023 by the 2023 one, the pipeline cashing the refusal; a MEMBER's contrast cannot be pinned standalone (`SV-CORPUS-GRAD.60`)
 answers:
   - "parameter string X[] = { … } rejects under sv_2017 and passes under sv_2023 — which is right"

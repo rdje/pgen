@@ -1,5 +1,6 @@
 ---
 id: a-token-named-after-an-annex-a-nonterminal-is-deleted-with-every-arm-that-carries-it
+topic: sv-corpus
 title: A token named after an Annex A nonterminal is deleted with every arm that carries it — never gated or guarded — and the census over the whole kw_ inventory is what says it was the only one
 answers:
   - "how do I find whether the grammar reserves a word that IEEE 1800 Annex B does not"

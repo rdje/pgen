@@ -1,5 +1,6 @@
 ---
 id: prove-each-refusal-path-with-an-input-only-it-can-trigger
+topic: instruments
 title: A refusal that fires for the WRONG reason is not evidence — prove each guard with an input only that guard can trigger, and read the exit code where the process exits
 answers:
   - "how do I prove a new REFUSE path in a script actually works"

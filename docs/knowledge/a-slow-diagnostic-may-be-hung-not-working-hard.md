@@ -1,5 +1,6 @@
 ---
 id: a-slow-diagnostic-may-be-hung-not-working-hard
+topic: diagnosis
 title: A slow diagnostic and a hard problem look identical from the outside — check WHERE the time goes before believing what the slowness implies about the subject
 answers:
   - "my corpus sweep has been running for minutes — is the corpus slow or is my script broken"

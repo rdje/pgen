@@ -1,5 +1,6 @@
 ---
 id: recorded-provenance-is-a-precondition-not-a-record
+topic: evidence-and-claims
 title: Recorded provenance is a PRECONDITION, not a record — an artifact that states how it was measured must bind the run that replaces it, or the block is a comment
 answers:
   - "why did re-running the corpus change the numbers when the parser did not change"

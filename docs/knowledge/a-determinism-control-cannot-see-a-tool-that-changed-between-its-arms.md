@@ -1,5 +1,6 @@
 ---
 id: a-determinism-control-cannot-see-a-tool-that-changed-between-its-arms
+topic: instruments
 title: A "run it twice, demand identity" control certifies the tool did not vary WITHIN the repeats — not that it was the same tool for the rest of the measurement
 answers:
   - "my A/B says something other than the variable I changed also moved — what should I check first"

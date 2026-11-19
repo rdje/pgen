@@ -1,5 +1,6 @@
 ---
 id: a-search-path-entry-grants-every-name-in-it-not-the-one-it-was-derived-for
+topic: sv-preprocessor
 title: A search-path entry grants every name in the directory, not the one it was derived for — scope a derived resolution as narrowly as its justification, and guard the names it resolves by the side door
 answers:
   - "I derived an include directory for one header — what else does the preprocessor now find there"

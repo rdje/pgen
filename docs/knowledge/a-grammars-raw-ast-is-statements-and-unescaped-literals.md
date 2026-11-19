@@ -1,5 +1,6 @@
 ---
 id: a-grammars-raw-ast-is-statements-and-unescaped-literals
+topic: codegen-and-build
 title: A grammar's raw AST is a list of STATEMENTS with UNESCAPED literals — a renderer that keys on the rule name or writes a literal raw is wrong on some grammar
 answers:
   - "why does my grammar reference page show the same rule twice"

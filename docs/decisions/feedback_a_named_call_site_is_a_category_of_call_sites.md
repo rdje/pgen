@@ -5,6 +5,7 @@ metadata:
   node_type: memory
   type: feedback
 id: feedback-a-named-call-site-is-a-category-of-call-sites
+topic: diagnosis
 title: A defect named at one call site is a defect of a CATEGORY of call sites — enumerate and classify before you fix the named one
 date: 2026-08-11
 answers:

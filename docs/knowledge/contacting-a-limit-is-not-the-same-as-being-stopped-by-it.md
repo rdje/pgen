@@ -1,5 +1,6 @@
 ---
 id: contacting-a-limit-is-not-the-same-as-being-stopped-by-it
+topic: instruments
 title: A run that SUCCEEDS can already have hit the limit and backed off — a pass/fail oracle is blind to the near-miss, and the near-miss cost 16.9x
 answers:
   - "my parse passed, so was the input comfortably within capacity"

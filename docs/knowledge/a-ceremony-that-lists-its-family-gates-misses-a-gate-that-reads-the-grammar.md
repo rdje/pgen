@@ -1,5 +1,6 @@
 ---
 id: a-ceremony-that-lists-its-family-gates-misses-a-gate-that-reads-the-grammar
+topic: release-and-ops
 title: A release ceremony that lists its family's gates misses a gate that reads the grammar for another reason — the EBNF dual-run caught two svpp releases only at the push (`SV-CORPUS-GRAD.13c.2v.20`)
 answers:
   - "why did the CI mirror fail a grammar the family's gates all passed"

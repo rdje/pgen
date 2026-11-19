@@ -1,5 +1,6 @@
 ---
 id: an-ecosystem-reading-is-not-an-edition-reading
+topic: sv-language
 title: An ecosystem reading is not an edition reading — before a spelling is called a tolerance, every in-repo edition's own syntax box is read, because the newer edition may derive what the older one forbade
 answers:
   - "a spelling every simulator accepts and the LRM does not derive — is it a tolerance"

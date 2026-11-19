@@ -5,6 +5,7 @@ metadata:
   node_type: memory
   type: feedback
 id: feedback-document-concepts-proactively
+topic: doctrine-and-process
 title: Document the vocabulary you use — proactively, in the book, without being asked
 date: 2026-08-31
 answers:

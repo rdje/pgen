@@ -1,5 +1,6 @@
 ---
 id: branch-predicate-is-rule-wide
+topic: engine
 title: "An inline `@predicate … phase: branch` is applied RULE-WIDE (flattened across every branch), not just its own branch — for a branch-LOCAL gate use `phase: post` on a dedicated helper rule"
 answers:
   - "why does my phase: branch predicate reject a sibling branch / the wrong branch"

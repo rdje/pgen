@@ -1,5 +1,6 @@
 ---
 id: parse-completeness-differential-oracle
+topic: engine
 title: Don't reinvent the no-reject oracle — differential testing + ready-made SV corpus
 answers:
   - "how do we prove the parser never rejects valid input"

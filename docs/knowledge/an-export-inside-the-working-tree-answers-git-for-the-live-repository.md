@@ -1,5 +1,6 @@
 ---
 id: an-export-inside-the-working-tree-answers-git-for-the-live-repository
+topic: gates-and-ci
 title: A copy of the tracked files made under the repository's own working tree is not a checkout — git run inside it finds the enclosing repository, so HEAD is the live one and a relative listing is empty
 answers:
   - "can I commit while the CI mirror is running"

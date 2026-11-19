@@ -1,5 +1,6 @@
 ---
 id: an-instrument-inside-its-own-measurement-window-measures-itself
+topic: instruments
 title: An instrument inside its own measurement window measures itself — vary the SPELLING, hold the VALUE, to find out
 answers:
   - "my measurement moved and no source changed — where do I even start"

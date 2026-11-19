@@ -1,5 +1,6 @@
 ---
 id: a-lexical-fact-lives-in-the-terminals-regex
+topic: sv-preprocessor
 title: A lexical fact lives in the terminal's regex — a directive line that ends at the first newline, or a literal that admits only spaces and tabs between its tokens, is a claim about the language's lexis, and clauses 5 and 22 are its source
 answers:
   - "why did PGEN reject a multi-line `` `define `` with backslash continuation lines before release 1.0.227"

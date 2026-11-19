@@ -1,5 +1,6 @@
 ---
 id: half-apply-a-mirrored-change-and-let-the-differential-find-the-inputs
+topic: instruments
 title: To find the inputs a change actually moves, apply it to ONE side of a differential and let the gate enumerate them
 answers:
   - "how do I find which inputs my behaviour change actually affects"

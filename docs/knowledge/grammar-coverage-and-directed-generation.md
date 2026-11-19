@@ -1,5 +1,6 @@
 ---
 id: grammar-coverage-and-directed-generation
+topic: stimuli-and-certificates
 title: Don't reinvent stimuli coverage / targeted generation — k-path, Tribble, FDLOOP, Boltzmann
 answers:
   - "what is the literature for grammar-based test/stimuli generation coverage"

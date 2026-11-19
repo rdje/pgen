@@ -1,5 +1,6 @@
 ---
 id: a-provenance-block-must-say-whether-the-numbers-were-ever-right
+topic: evidence-and-claims
 title: "Which tree was this derived from?" and "were the numbers ever right about that tree?" are two questions — a provenance block that answers only the first turns a vague RED into a confident wrong answer
 answers:
   - "what fields does an identity or provenance block actually need"

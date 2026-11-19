@@ -1,5 +1,6 @@
 ---
 id: a-gates-dependencies-are-read-from-its-script-not-from-its-name
+topic: gates-and-ci
 title: A gate's dependencies are read from its script, not from its name — a "differential" gate was dispositioned as an operator campaign and described as needing reference tools, and both claims were false by grep
 answers:
   - "why were sv_preprocessor_curated_differential_gate and sv_preprocessor_template_differential_gate run by nothing"

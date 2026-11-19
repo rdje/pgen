@@ -1,5 +1,6 @@
 ---
 id: cert-coverage-measures-structural-not-validator
+topic: stimuli-and-certificates
 title: Certificate-coverage sample_parse_failures measures the generator↔GRAMMAR structural duality (validator-free), not consumer-path acceptance
 answers:
   - "what does cert-coverage sample_parse_failures measure"

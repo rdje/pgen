@@ -1,5 +1,6 @@
 ---
 id: a-non-zero-value-hides-a-missing-addend
+topic: instruments
 title: A non-zero value hides a missing addend — the row where the count goes to ZERO is the only one where an incomplete sum becomes a visible contradiction
 answers:
   - "my counter looks plausible everywhere; how would I know a term is missing"

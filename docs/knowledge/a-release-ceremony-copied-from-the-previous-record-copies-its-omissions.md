@@ -1,5 +1,6 @@
 ---
 id: a-release-ceremony-copied-from-the-previous-record-copies-its-omissions
+topic: release-and-ops
 title: A release ceremony copied from the previous record copies its omissions — keep the gate list in the book, name every producer in a memo key, and let a doctrine be the bank's invoker
 answers:
   - "which gates must a SystemVerilog grammar release run on its final bytes (the release ceremony)"

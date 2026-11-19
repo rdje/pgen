@@ -6,6 +6,7 @@ metadata:
   type: feedback
   originSessionId: 5737d722-67a3-4fc9-8c42-f79e2ff1db07
 id: feedback-always-signoff-decisions
+topic: doctrine-and-process
 title: Always take SIGNOFF-level decisions — when a result cannot be verified, STOP and checkpoint rather than proceed
 date: 2026-05-31
 answers:

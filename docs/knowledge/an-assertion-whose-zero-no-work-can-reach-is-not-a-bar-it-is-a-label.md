@@ -1,5 +1,6 @@
 ---
 id: an-assertion-whose-zero-no-work-can-reach-is-not-a-bar-it-is-a-label
+topic: gates-and-ci
 title: An assertion whose zero no work can reach is not a bar, it is a label — leg 3 demanded a verdict for rows the project had already ruled unadjudicable, so no parser could ever meet it; read each row under its declared reading and bound what you exclude
 answers:
   - "why could the SystemVerilog Done bar's leg 3 never be met by any parser work"

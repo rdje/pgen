@@ -1,5 +1,6 @@
 ---
 id: a-furthest-position-names-a-region-not-a-token
+topic: diagnosis
 title: "`furthest_position` is the deepest byte CONSUMED, not the offending token's offset — compare it to a source offset without skipping layout and you manufacture false positives at scale"
 answers:
   - "why does my instrument say the parse failed before the construct that obviously caused it"

@@ -1,7 +1,8 @@
 ---
 name: feedback_check_the_summary_line_on_the_failing_run
 description: "DISCIPLINE (2026-08-25, ENGINE-UNIVERSAL-SERVICES.46 slice 1) — an instrument's SUMMARY LINE is a claim, and it is the one claim a green run structurally cannot check. Measured: a probe's closing line counted EVALUATIONS and printed them as AGREEMENTS (`interpreter rung agreed on 8/8`) on the very run that had just detected two rung splits and failed. On every passing run the two counters are equal, so no amount of re-reading a green run could expose it — the flattering reading exists ONLY in the failing case. ⇒ when you drive a probe RED to prove it can fail, read its WHOLE output, not just the assertion message: the failure path is the only place a summary can be caught lying, and it lies in the passing direction."
-id: feedback_check_the_summary_line_on_the_failing_run
+id: feedback-check-the-summary-line-on-the-failing-run
+topic: evidence-and-claims
 title: "A summary line is a claim — and only the FAILING run can check it"
 date: 2026-08-25
 evidence: "rust/tests/profile_gate_negative_lookahead_generated_parser.rs (the `rungs_agreed` counter and the comment naming why it is not `interpreter_evaluated`); docs/tasks/ENGINE-UNIVERSAL-SERVICES.md leaf .46 slice 1, section 'A DEFECT IN MY OWN INSTRUMENT, FOUND BY DRIVING IT RED'"

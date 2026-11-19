@@ -1,5 +1,6 @@
 ---
 id: ebnf-self-hosting-what-it-means
+topic: grammar-authoring
 title: "What EBNF 'self-hosting' actually means in PGEN — a SPEC-DRIFT ALARM, not a bootstrap property; the 12/12 number is a RECOGNITION claim and nothing consumes the meta-parser's AST"
 answers:
   - "what does EBNF self-hosting mean in PGEN"

@@ -1,5 +1,6 @@
 ---
 id: parser-signoff-four-pillars
+topic: engine
 title: The four parser sign-off pillars (reject / hang / mis-parse + coverage)
 answers:
   - "what are the remaining problem types for the SV parser"

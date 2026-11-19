@@ -1,5 +1,6 @@
 ---
 id: a-lexical-terminal-is-edition-specific-too-and-the-regex-crates-dot-stops-at-a-newline
+topic: sv-language
 title: A lexical terminal is edition-specific too — IEEE 1800 §5.9, 1800-2023 §5.9 and IEEE 1364-2005 §3.6 spell the string literal three ways, the one regex that served all three was wrong for each in a different direction, and the regex crate's `.` stops at a newline so `\\.` is not "backslash plus any character"
 answers:
   - "why did PGEN reject a SystemVerilog string literal continued with a backslash at the end of the line"

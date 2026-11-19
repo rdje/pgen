@@ -5,6 +5,7 @@ metadata:
   node_type: memory
   type: feedback
 id: feedback-answer-your-own-technical-questions
+topic: doctrine-and-process
 title: The director steers OBJECTIVES — technical questions AND execution sequencing are the engineer's to answer
 date: 2026-08-01
 answers:

@@ -1,5 +1,6 @@
 ---
 id: a-suites-intended-invalid-path-is-a-census-key-and-the-goldens-line-is-not-where-the-syntax-error-is
+topic: sv-corpus
 title: A suite's intended-invalid path is a census key, and the golden's line is not where the syntax error is — re-adjudicate an answer-key class one production at a time, by parsing a twin
 answers:
   - "why is a verilator _bad test keyed must_accept while PGEN rejects it — is the parser wrong or the key"

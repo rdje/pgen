@@ -1,5 +1,6 @@
 ---
 id: witness-entry-policy-store-gated-targets
+topic: stimuli-and-certificates
 title: A store-gated target cannot be witnessed from its own rule — the witness-ENTRY policy, not the budget
 answers:
   - "why does a coverage target report never_hit at every depth and every seed"

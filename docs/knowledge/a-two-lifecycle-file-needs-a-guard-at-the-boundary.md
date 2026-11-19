@@ -1,5 +1,6 @@
 ---
 id: a-two-lifecycle-file-needs-a-guard-at-the-boundary
+topic: gates-and-ci
 title: One path holding two lifecycles — a part meant to be overwritten and a part that must never be — loses the second part, and if the workflow RESTORES the path the loss is invisible to every commit-time gate
 answers:
   - "how do I stop a template's header being destroyed when someone fills in the body"

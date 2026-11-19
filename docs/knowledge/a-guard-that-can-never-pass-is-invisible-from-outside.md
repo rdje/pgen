@@ -1,5 +1,6 @@
 ---
 id: a-guard-that-can-never-pass-is-invisible-from-outside
+topic: grammar-authoring
 title: A guard that can never pass and a loop that is never needed look identical from outside — probe the guard's SUBJECT, don't read the guard
 answers:
   - "my rule has a lookahead guard — how do I know it ever fires"

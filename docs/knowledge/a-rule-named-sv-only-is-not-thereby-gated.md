@@ -1,5 +1,6 @@
 ---
 id: a-rule-named-sv-only-is-not-thereby-gated
+topic: sv-language
 title: A rule named for a dialect is not thereby gated to it — the name and the @profiles annotation are independent, and only one of them is enforced
 answers:
   - "a rule is named _sv_2017 / _sv_only — is it actually restricted to that dialect"

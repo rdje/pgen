@@ -1,5 +1,6 @@
 ---
 id: a-derived-block-publishes-the-first-reason-it-recognises-so-the-assertion-must-be-derivable-from-the-tracked-tree
+topic: gates-and-ci
 title: A derived block publishes the first reason it recognises — when a leg's real verdict rests on an untracked artifact, declare the assertion's derivation from the tracked tree, or the book publishes the weaker line beside it for as long as nobody looks
 answers:
   - "why did the SystemVerilog book say leg 3 rests on a triage gate when a conformance gate existed"

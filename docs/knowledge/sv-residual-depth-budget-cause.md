@@ -1,5 +1,6 @@
 ---
 id: sv-residual-depth-budget-cause
+topic: stimuli-and-certificates
 title: Why the SV stimuli residual doesn't reach literal zero — depth-budget exhaustion
 answers:
   - "why doesn't the SystemVerilog stimuli residual reach zero"

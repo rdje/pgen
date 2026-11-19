@@ -1,5 +1,6 @@
 ---
 id: audit-the-input-space-a-heuristic-discriminates-over
+topic: instruments
 title: A census of recorded reasoning inherits every blind spot of that reasoning — to find a heuristic's hole, enumerate the input space it discriminates over, not the verdicts it produced
 answers:
   - "how do I audit a classification heuristic for holes rather than for self-consistency"

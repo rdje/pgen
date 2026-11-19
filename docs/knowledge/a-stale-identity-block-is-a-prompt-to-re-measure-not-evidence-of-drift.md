@@ -1,5 +1,6 @@
 ---
 id: a-stale-identity-block-is-a-prompt-to-re-measure-not-evidence-of-drift
+topic: evidence-and-claims
 title: An instrument-identity block says whether your INPUTS moved, never whether your ANSWER moved — treating a stale one as proof of drift replaces a cheap check with an expensive assumption
 answers:
   - "my baseline's input hashes no longer match — do I have to re-adjudicate everything"

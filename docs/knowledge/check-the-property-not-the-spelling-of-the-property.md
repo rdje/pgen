@@ -1,5 +1,6 @@
 ---
 id: check-the-property-not-the-spelling-of-the-property
+topic: grammar-authoring
 title: A defect found through one instance tempts you to check the instance's spelling — check the property, and check it the way the runtime does
 answers:
   - "how should I write a lint for a construct that broke something"

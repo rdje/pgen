@@ -2,6 +2,7 @@
 name: project-generated-artifacts-stay-out-of-git
 description: "DIRECTOR INSTRUCTION (2026-11-18, his global rule for every project, verbatim inside): generated artifacts are never Git tracked or committed; previous tracking exempts nothing; it supersedes every earlier instruction here to commit a regenerated output (book renders, census and characterization pages, caches, readings, derived indexes). Adopted by PGEN-REPO-HYGIENE-0003; the repair of what is tracked is leaf REPO-HYGIENE.3."
 id: project-generated-artifacts-stay-out-of-git
+topic: doctrine-and-process
 title: "Generated artifacts stay out of Git: the director's global rule, adopted here"
 date: 2026-11-18
 evidence: "docs/tasks/REPO-HYGIENE.md leaf .3; commit PGEN-SV-CORPUS-GRAD-0523 (83eaec0da), the first made under the rule: 25 authored files committed, 46 generated files left in the working tree; docs/tasks/SV-CORPUS-GRAD.md, release block of preprocessing service 1.1.7, bullet 'Left out of the commit'"

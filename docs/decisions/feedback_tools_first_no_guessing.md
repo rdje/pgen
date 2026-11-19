@@ -5,6 +5,7 @@ metadata:
   type: feedback
   originSessionId: 8c2d85c8-f843-4500-981d-c2bbf763bdc7
 id: feedback-tools-first-no-guessing
+topic: diagnosis
 title: TOOLS FIRST, never guess — every fix proposal is backed by a tool that SHOWED the root cause
 date: 2026-05-24
 answers:

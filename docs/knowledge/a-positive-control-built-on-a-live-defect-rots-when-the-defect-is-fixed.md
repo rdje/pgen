@@ -1,5 +1,6 @@
 ---
 id: a-positive-control-built-on-a-live-defect-rots-when-the-defect-is-fixed
+topic: gates-and-ci
 title: A positive control built on a live defect rots when the defect is fixed — calibrate a detector on a synthetic input it cannot lose
 answers:
   - "why does silent_success_sentinel_gate print MISCALIBRATED"

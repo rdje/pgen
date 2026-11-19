@@ -1,5 +1,6 @@
 ---
 id: an-observer-that-replays-a-memoized-result-turns-the-dag-back-into-a-tree
+topic: instruments
 title: A cache makes work linear by SHARING a result; an observer that records the shared result once per USE materialises the DAG back into a tree — exponentially, and only where the cache was helping most
 answers:
   - "my instrumented run hangs or OOMs on an input the uninstrumented run handles instantly"

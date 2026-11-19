@@ -1,5 +1,6 @@
 ---
 id: an-x-is-checked-by-nothing-claim-is-a-census-claim
+topic: evidence-and-claims
 title: An "X is checked by nothing" claim quantifies over every implementation in the tree, so publishing it without a grep is asserting a census you never ran
 answers:
   - "I am about to write 'nothing in this repo checks X' — what do I owe first"

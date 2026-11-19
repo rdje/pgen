@@ -2,6 +2,7 @@
 name: project-preprocess-parse-pipeline-is-the-sv-deliverable
 description: DIRECTOR STEER (2026-09-09) — the SystemVerilog deliverable is the PREPROCESS→PARSE PIPELINE (preprocessor → expanded text → SV parser, under a real compilation context), developed TOGETHER with the parser; the raw-parse corpus benchmark is grammar-development scaffolding, not the deliverable. Activates tree SVPP-EXPANSION now, superseding its 2026-06-08 build-later sequencing. The expansion ENGINE already exists (hand-written, `rust/src/sv_preprocessor.rs`, since 2026-02-27) and composes 14/14 on the curated real-design cases; the driver being built is engine-agnostic, and the 2026-06-09 "transformation over the svpp AST" ruling is decided by the pipeline's measured defect counts, not re-litigated up front.
 id: project-preprocess-parse-pipeline-is-the-sv-deliverable
+topic: sv-preprocessor
 title: "The SV deliverable is the preprocess→parse pipeline; a tree's frame is re-measured before its plan is executed"
 date: 2026-09-09
 evidence: "docs/tasks/SVPP-EXPANSION.md leaf .1 (the preprocess-only census rust/target/svpp_e1/pp_census.sh: files=4157 rc0=4079 rc_nonzero=78; the triage gate summary.txt of 2026-08-24: 14/14; git log --follow -- rust/src/sv_preprocessor.rs | tail -1 = 636f35c0, 2026-02-27)"

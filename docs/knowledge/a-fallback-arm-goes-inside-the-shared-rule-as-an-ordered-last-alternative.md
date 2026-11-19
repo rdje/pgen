@@ -1,5 +1,6 @@
 ---
 id: a-fallback-arm-goes-inside-the-shared-rule-as-an-ordered-last-alternative
+topic: sv-corpus
 title: A fallback arm goes INSIDE the shared rule as an ordered last alternative — a passthrough twin under longest_match pays the fallback at every site, including where the known arm already won
 answers:
   - "where do I put an escape / fallback alternative for a rule that is referenced from many sites"

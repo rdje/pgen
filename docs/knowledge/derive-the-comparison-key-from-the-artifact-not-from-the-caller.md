@@ -1,5 +1,6 @@
 ---
 id: derive-the-comparison-key-from-the-artifact-not-from-the-caller
+topic: instruments
 title: A helper that takes the key from its caller cannot fix a caller-supplied-key defect — it just relocates it, and if one spelling is a SUBSTRING of the other it fails silently in the passing direction
 answers:
   - "two generated artifacts differ by N bytes and I normalised the path away — why do they still differ"

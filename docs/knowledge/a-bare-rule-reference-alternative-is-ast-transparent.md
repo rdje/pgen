@@ -1,5 +1,6 @@
 ---
 id: a-bare-rule-reference-alternative-is-ast-transparent
+topic: grammar-authoring
 title: Splitting alternatives into a `@profiles`-gated sibling does NOT reshape the AST — a bare rule-reference alternative carrying no return annotation adds no wrapper node
 answers:
   - "does moving alternatives into a sibling rule bump the AST schema"

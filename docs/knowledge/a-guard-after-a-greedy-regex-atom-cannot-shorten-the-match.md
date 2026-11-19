@@ -1,5 +1,6 @@
 ---
 id: a-guard-after-a-greedy-regex-atom-cannot-shorten-the-match
+topic: grammar-authoring
 title: A guard placed after a greedy regex terminal filters where the match ENDED — it is not a lever on where it ends, so a terminal that matches too much must be constrained INSIDE the terminal
 answers:
   - "my terminal is eating the delimiter that should follow it, how do I stop it"

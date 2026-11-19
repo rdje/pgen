@@ -1,5 +1,6 @@
 ---
 id: a-by-verification-oracle-is-not-evidence-outside-the-shape-that-verified-it
+topic: engine
 title: A "byte-identical" oracle is a claim with a DOMAIN — on an un-eliminated left-recursive cycle the interpreter and the generated parser return OPPOSITE verdicts, in both directions
 answers:
   - "can I trust ast_pipeline --interpret-parse / the interpreter for this grammar"

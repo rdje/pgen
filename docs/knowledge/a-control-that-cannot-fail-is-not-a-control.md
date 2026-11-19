@@ -1,5 +1,6 @@
 ---
 id: a-control-that-cannot-fail-is-not-a-control
+topic: evidence-and-claims
 title: A two-arm control is worthless unless the arm you changed is an input the instrument actually reads — stash the source, and an instrument that reads a generated artifact gives you the same run twice
 answers:
   - "I stashed my change and the two arms came back identical — does that prove my change is innocent"

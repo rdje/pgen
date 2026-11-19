@@ -1,5 +1,6 @@
 ---
 id: a-missing-alternative-is-invisible-to-every-instrument-that-reads-only-what-exists
+topic: sv-language
 title: A dropped member of a keyword enumeration is invisible to every instrument that reads only what the grammar DECLARES — the lint resolves every name, the certificate witnesses every rule that exists, the corpus sees it only where a file spells the word; only a census against the standard's own enumeration can see it
 answers:
   - "lint, certificates and the corpus are all green, so can a keyword alternation still be missing a member"

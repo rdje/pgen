@@ -1,5 +1,6 @@
 ---
 id: a-store-epoch-names-content-not-time-so-a-rollback-restores-it
+topic: engine
 title: A store epoch names CONTENT, not time — a rollback restores the checkpoint's epoch, and a memoized success stamped before the branch is answered again
 answers:
   - "why was a memoized parameter list re-parsed after a speculative branch rolled back"

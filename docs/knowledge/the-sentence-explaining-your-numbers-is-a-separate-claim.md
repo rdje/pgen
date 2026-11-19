@@ -1,5 +1,6 @@
 ---
 id: the-sentence-explaining-your-numbers-is-a-separate-claim
+topic: evidence-and-claims
 title: The sentence EXPLAINING your numbers is a separate claim — and re-running the instrument can never check it
 answers:
   - "every number in my finding re-derives, is the finding verified"

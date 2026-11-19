@@ -1,5 +1,6 @@
 ---
 id: memo-hit-transactional-replay
+topic: engine
 title: "A packrat memo HIT bypasses the rule body — EVERY transactional per-rule record must be delta-captured in the MemoEntry and REPLAYED on the hit (semantic store AND coverage record), or it silently goes incomplete"
 answers:
   - "why is a rule UNKNOWN in cert-coverage when the accepted parse clearly contains its construct"

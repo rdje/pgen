@@ -1,5 +1,6 @@
 ---
 id: a-walk-needs-its-own-terminator-not-just-a-failing-step
+topic: release-and-ops
 title: "`cd ..` at `/` SUCCEEDS, so the classic shell repo-root walk has no terminator — run outside a checkout it spins forever instead of refusing"
 answers:
   - "my script hangs with no output and I cannot tell which command is stuck"

@@ -1,5 +1,6 @@
 ---
 id: a-test-lists-meaning-is-read-from-the-runner-that-consumes-it-never-from-its-name
+topic: sv-corpus
 title: A test list's meaning is read from the runner that consumes it, never from its name — three of ivtest's "other-target" lists are read by the same regression runner as the two the answer key trusted, and 548 corpus rows sat in no-verdict because nobody had opened the runner
 answers:
   - "why did 596 iverilog corpus rows carry no SV answer key"

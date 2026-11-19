@@ -1,5 +1,6 @@
 ---
 id: a-line-bound-alternative-must-be-ordered-and-an-empty-matching-regex-is-how-a-grammar-sees-the-newline
+topic: sv-preprocessor
 title: Two engine facts a line-oriented construct rests on — the SystemVerilog grammar's DEFAULT branch policy is a longest-match tournament (a line-bound alternative loses to a run-on one unless the rule is @branch_policy ordered), and a regex terminal that CAN match the empty string is offered only horizontal white space by the layout skip, which is the only way a rule can assert end-of-line
 answers:
   - "why did `pragma once followed by foo u1(); parse foo as a pragma keyword — the bare-name alternative was first"

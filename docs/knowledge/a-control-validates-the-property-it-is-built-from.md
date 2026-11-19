@@ -1,5 +1,6 @@
 ---
 id: a-control-validates-the-property-it-is-built-from
+topic: instruments
 title: A control validates the property it is built from — a NEW property needs a new argument, never the old control run again
 answers:
   - "my instrument has a control and it passes — is the new conclusion covered by it"

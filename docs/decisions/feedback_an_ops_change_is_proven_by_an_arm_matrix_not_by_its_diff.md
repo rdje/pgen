@@ -5,6 +5,7 @@ metadata:
   node_type: memory
   type: feedback
 id: feedback-an-ops-change-is-proven-by-an-arm-matrix-not-by-its-diff
+topic: release-and-ops
 title: An ops/script change is proven by an arm matrix, not by its diff — plus two traps that make shell guards inert
 date: 2026-08-11
 answers:

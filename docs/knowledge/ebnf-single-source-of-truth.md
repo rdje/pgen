@@ -1,5 +1,6 @@
 ---
 id: ebnf-single-source-of-truth
+topic: grammar-authoring
 title: The EBNF is the single source of truth for the accepted language — out-of-band post-parse validators break the generator⟷parser duality
 answers:
   - "how can the stimuli generator produce strings the parser rejects"

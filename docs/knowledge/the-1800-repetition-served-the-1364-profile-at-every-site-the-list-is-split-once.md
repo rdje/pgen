@@ -1,5 +1,6 @@
 ---
 id: the-1800-repetition-served-the-1364-profile-at-every-site-the-list-is-split-once
+topic: sv-language
 title: The IEEE 1800 repetition served the IEEE 1364 profile at every site — a packed-dimension list helper split by edition closes all of them at once, the shape question is settled on a synthetic carrier first, and the clause overrides the tool's leniency on the corpus rows it re-keys
 answers:
   - "reg [7:0][3:0] r; parses under verilog_2005 — why, and where is the fix"

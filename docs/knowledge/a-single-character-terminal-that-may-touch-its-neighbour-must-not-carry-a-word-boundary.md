@@ -1,5 +1,6 @@
 ---
 id: a-single-character-terminal-that-may-touch-its-neighbour-must-not-carry-a-word-boundary
+topic: grammar-authoring
 title: A single-character terminal that may touch its neighbour must not carry a word boundary — a closed symbol sub-language gets its own boundary-free terminals, and its rule names must not differ only by case
 answers:
   - "UDP state table with adjacent symbols like (01) or ?? or 0x is rejected — why, and how was it fixed"

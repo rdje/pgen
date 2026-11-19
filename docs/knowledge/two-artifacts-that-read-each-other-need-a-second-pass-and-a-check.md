@@ -1,5 +1,6 @@
 ---
 id: two-artifacts-that-read-each-other-need-a-second-pass-and-a-check
+topic: sv-corpus
 title: Two artifacts that read each other need a second pass to reach their fixed point, and a check that the pair agrees — the sv_2023 carry-over reads the parity artifact that reads the manifest the adjudicator just wrote
 answers:
   - "an sv_2023 manifest row says re-read is owed while parity.tsv says IDENTICAL — why"

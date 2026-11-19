@@ -1,5 +1,6 @@
 ---
 id: a-heading-census-is-only-as-good-as-the-heading-grammar
+topic: evidence-and-claims
 title: A grep-shaped census over hand-formatted documents measures your pattern, not the corpus — and the hand-check that confirms it usually reuses the same pattern
 answers:
   - "are there task-tree leaves named in the index with no leaf section"

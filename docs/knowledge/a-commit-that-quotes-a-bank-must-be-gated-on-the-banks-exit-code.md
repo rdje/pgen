@@ -1,5 +1,6 @@
 ---
 id: a-commit-that-quotes-a-bank-must-be-gated-on-the-banks-exit-code
+topic: instruments
 title: A commit that quotes a bank or gate count must be made in the same command as the run and chained on its exit code AND its summary line — never from the number you intended
 answers:
   - "how do I avoid committing a bank count that the bank did not actually print"

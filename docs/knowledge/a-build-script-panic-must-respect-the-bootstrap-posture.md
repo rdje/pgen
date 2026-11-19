@@ -1,5 +1,6 @@
 ---
 id: a-build-script-panic-must-respect-the-bootstrap-posture
+topic: codegen-and-build
 title: A build-script panic must respect the bootstrap posture — a refactor of what the build requires is verified from a bare tree, not a warm one
 answers:
   - "why does cargo build fail with generated/return_annotation_parser.rs is missing on a fresh clone"

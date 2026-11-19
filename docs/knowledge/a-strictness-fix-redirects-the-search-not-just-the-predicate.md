@@ -1,5 +1,6 @@
 ---
 id: a-strictness-fix-redirects-the-search-not-just-the-predicate
+topic: performance
 title: Pricing a strictness fix by asking "where does the guard execute" gets the guard exactly right and misses the larger term — rejection is not free, it buys more speculation
 answers:
   - "how do I predict what a grammar tightening will cost before writing it"

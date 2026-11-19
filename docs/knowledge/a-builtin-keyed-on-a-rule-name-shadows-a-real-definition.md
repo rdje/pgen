@@ -1,5 +1,6 @@
 ---
 id: a-builtin-keyed-on-a-rule-name-shadows-a-real-definition
+topic: stimuli-and-certificates
 title: A builtin that dispatches on a rule's NAME is a reserved word nobody declared — it silently shadows a grammar's own definition
 answers:
   - "my rule is defined in the grammar but the stimuli generator emits nothing for it"

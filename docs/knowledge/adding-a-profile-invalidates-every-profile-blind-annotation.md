@@ -1,5 +1,6 @@
 ---
 id: adding-a-profile-invalidates-every-profile-blind-annotation
+topic: sv-language
 title: A profile NARROWS the accepted language, so the moment you add one, every literal already written into an annotation becomes a candidate defect — and nothing re-checks them
 answers:
   - "I am adding a new @profiles dialect to an existing grammar — what silently breaks"

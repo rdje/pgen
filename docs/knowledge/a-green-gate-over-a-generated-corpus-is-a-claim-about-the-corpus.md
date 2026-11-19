@@ -1,5 +1,6 @@
 ---
 id: a-green-gate-over-a-generated-corpus-is-a-claim-about-the-corpus
+topic: gates-and-ci
 title: A green gate over a GENERATED corpus is a claim about the corpus — add the discriminating row first and require it to go RED
 answers:
   - "my differential gate is green but I suspect a divergence — how do I tell"

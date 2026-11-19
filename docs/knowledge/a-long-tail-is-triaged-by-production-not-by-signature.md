@@ -1,5 +1,6 @@
 ---
 id: a-long-tail-is-triaged-by-production-not-by-signature
+topic: sv-corpus
 title: A long tail is triaged by production, not by signature — when no stuck signature carries a slice, read every row against Annex A and the bar splits into text no edition derives (an answer-key defect, one production per ruling) and what owes a grammar leaf
 answers:
   - "how was the SystemVerilog residual bar reduced from 79 to 53 rows without a grammar change"

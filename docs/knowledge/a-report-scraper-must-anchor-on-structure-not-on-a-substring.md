@@ -1,5 +1,6 @@
 ---
 id: a-report-scraper-must-anchor-on-structure-not-on-a-substring
+topic: instruments
 title: A bank that scrapes a report by substring is coupled to every line that report will ever grow — and the drift is silent in the passing direction
 answers:
   - "my probe bank greps a tool's stdout — what is the safe way to extract a count"

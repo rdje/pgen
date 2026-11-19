@@ -1,5 +1,6 @@
 ---
 id: a-live-count-in-doctrine-prose-is-derived-state-wearing-a-sentence
+topic: doctrine-and-process
 title: A live count in doctrine prose is derived state wearing a sentence — cite history freely, never a present-tense number the tree can move; and a "cited number must appear in the enforcer" gate is ~95 % false positives, so the rule is R1/R3, not a gate
 answers:
   - "how many of the doctrine descriptions disagree with their own enforcer"

@@ -1,5 +1,6 @@
 ---
 id: coverage-gap-reason-codes-are-generator-verdicts
+topic: stimuli-and-certificates
 title: Coverage-gap reason codes are STIMULI-GENERATOR verdicts, not parser verdicts
 answers:
   - "what does selected_but_failed mean on a coverage target"

@@ -1,5 +1,6 @@
 ---
 id: a-counter-computed-after-a-skip-cannot-count-what-it-skipped
+topic: instruments
 title: A counter incremented after a `continue` cannot count what the `continue` skipped — the gap report's reachable-branch count left out every covered branch (`SV-CORPUS-GRAD.13c.2v.15`)
 answers:
   - "why did the syntax-closure gate's unreachable_branches_from_entry move with sampling luck"

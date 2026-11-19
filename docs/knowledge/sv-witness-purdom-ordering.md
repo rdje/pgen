@@ -1,5 +1,6 @@
 ---
 id: sv-witness-purdom-ordering
+topic: stimuli-and-certificates
 title: The SV residual tail is slow witness generation — Purdom ordering (witness-mode) fixes it
 answers:
   - "why do SV witnesses time out instead of erroring"

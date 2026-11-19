@@ -8,6 +8,7 @@ metadata:
   created: 2026-06-07
   owning_tree: EBNF-SOURCE-OF-TRUTH
 id: project-ebnf-is-single-source-of-truth
+topic: direction
 title: The EBNF is the SINGLE SOURCE OF TRUTH — an out-of-band validator or a hard-coded rule name is a defect
 date: 2026-06-07
 answers:

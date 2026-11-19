@@ -1,5 +1,6 @@
 ---
 id: declared-nowhere-means-nowhere-in-the-row-s-unit
+topic: sv-corpus
 title: "Declared nowhere" means nowhere in the row's UNIT — the suite is not the unit, and a name another Surelog test declares is the store gate's refusal, not a cross-file dependency (`SV-CORPUS-GRAD.57c`)
 answers:
   - "a Surelog row rejects on a class another test's dut.sv declares — is that a chaining barrier or the store gate"

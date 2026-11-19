@@ -1,5 +1,6 @@
 ---
 id: a-fragment-is-read-as-its-includer-compiles-it
+topic: sv-preprocessor
 title: A fragment is read as its includer compiles it — the chain of prefixes, closed at the cut, materialized by the lane (`SVPP-EXPANSION.4c.6`)
 answers:
   - "why did an included .svh / .sv file fail to preprocess on its own row when its includer defines the macro"

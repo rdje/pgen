@@ -6,6 +6,7 @@ metadata:
   type: feedback
   originSessionId: 8c2d85c8-f843-4500-981d-c2bbf763bdc7
 id: feedback-corpus-expected-from-spec-not-fix
+topic: sv-corpus
 title: Derive every expected value from the SPEC, never from what your fix is meant to do — else the corpus rubber-stamps the bug
 date: 2026-06-05
 answers:

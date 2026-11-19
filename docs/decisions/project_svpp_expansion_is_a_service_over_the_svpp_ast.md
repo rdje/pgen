@@ -2,6 +2,7 @@
 name: project-svpp-expansion-is-a-service-over-the-svpp-ast
 description: DIRECTOR DIRECTION (2026-10-19) — svpp's EXPANSION is a service over the svpp directive AST, offered to downstream projects in-process (in-memory file provider) and as a tool, with three consumption modes (AST only / PGEN expands / intercept), and the SystemVerilog parser's own front end runs on the same engine; concretizes the 2026-06-09 ruling and supersedes the 2026-09-09 steer that built the driver on the hand-written scanner.
 id: project-svpp-expansion-is-a-service-over-the-svpp-ast
+topic: sv-preprocessor
 title: "svpp's expansion is a service over the svpp AST — offered downstream in-process and as a tool, and the SV front end runs on the same engine"
 date: 2026-10-19
 evidence: "measured 2026-10-19 before the direction: systemverilog_preprocessor 1.0.9 yields the directive AST only (its contract's Scope); the expansion stage rust/src/families/systemverilog/preprocessor.rs is a hand-written scanner reachable only through parseability_probe --preprocess, which parses the expanded text and never emits it; the embedding API's SV embed module publishes parse / AST-dump entry points only (grep: no preprocess_* function); the two readers of the directive layer diverge at SVPP-EXPANSION.5(w)–(ac)"

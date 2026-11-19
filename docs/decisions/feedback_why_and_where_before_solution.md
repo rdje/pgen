@@ -6,6 +6,7 @@ metadata:
   type: feedback
   originSessionId: 8c2d85c8-f843-4500-981d-c2bbf763bdc7
 id: feedback-why-and-where-before-solution
+topic: diagnosis
 title: Know the WHY and the WHERE before designing any fix — if the tooling cannot show both, BUILD the tool
 date: 2026-05-25
 answers:

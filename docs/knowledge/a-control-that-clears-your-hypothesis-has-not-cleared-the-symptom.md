@@ -1,5 +1,6 @@
 ---
 id: a-control-that-clears-your-hypothesis-has-not-cleared-the-symptom
+topic: instruments
 title: A sound control answers only the question you asked it — "not caused by X" is not "not a defect", and writing the negative result down as a non-finding is what buries it
 answers:
   - "my control ruled out the cause I suspected, can I stop investigating"

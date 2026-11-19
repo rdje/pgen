@@ -1,5 +1,6 @@
 ---
 id: an-unchecked-search-step-can-move-away-from-the-answer
+topic: instruments
 title: A diagnostic that iterates toward an explanation must measure each step — an unchecked step can move AWAY from the answer, and it then reports "unexplained" for inputs that are fully explained
 answers:
   - "my adjudicator declares the missing names and re-parses until it converges — what can go wrong"

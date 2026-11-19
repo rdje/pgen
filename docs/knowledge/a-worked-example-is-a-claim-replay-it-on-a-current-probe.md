@@ -1,5 +1,6 @@
 ---
 id: a-worked-example-is-a-claim-replay-it-on-a-current-probe
+topic: doctrine-and-process
 title: A book's worked example is a claim about the parser's output — replay it, and only against a probe that embeds the parser on disk
 answers:
   - "how do I check that the JSON in a parser book's worked example is still what the parser emits"

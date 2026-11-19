@@ -1,5 +1,6 @@
 ---
 id: ebnf-supported-vs-aspirational-constructs
+topic: grammar-authoring
 title: "Which EBNF constructs PGEN's codegen actually implements vs which the self-hosting meta-grammar only self-describes (aspirational)"
 answers:
   - "which EBNF constructs does PGEN actually support"

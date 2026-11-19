@@ -1,5 +1,6 @@
 ---
 id: stimuli-generator-capability-gaps
+topic: stimuli-and-certificates
 title: Stimuli generator — what it has vs the literature signoff bar (6 gaps)
 answers:
   - "does the stimuli generator have all the necessary features"

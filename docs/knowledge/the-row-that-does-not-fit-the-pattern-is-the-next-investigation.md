@@ -1,5 +1,6 @@
 ---
 id: the-row-that-does-not-fit-the-pattern-is-the-next-investigation
+topic: instruments
 title: When a table has one row that does not fit the pattern, that row is the next investigation — not a rounding error
 answers:
   - "eight of my ten rows agree and two are slightly off — can I ignore the two"

@@ -1,7 +1,8 @@
 ---
 name: feedback_standing_evidence_reading_disciplines
 description: "DISCIPLINES (2026-08-09 → 2026-09-02, demoted from layer A by MEMORY-ARCH.7 on 2026-09-03) — ten standing lessons about HOW I READ EVIDENCE, MEASURE, and PUBLISH, each one paid for by a published claim that had to be withdrawn: the FRAME a number arrives with; a mutation must not outlive its tool call; falsify the EXPLANATION of a green control; the pre-registration failure series (quantity, sentence, set, lifetime, estimator, bound, count, identity, control scope, provenance); an oracle's blind spot is inherited; never measure RSS on a busy machine; a heading census is only as good as its heading grammar; a background job outlives its session; a findings callout is a claim; an escalation is a claim."
-id: feedback_standing_evidence_reading_disciplines
+id: feedback-standing-evidence-reading-disciplines
+topic: evidence-and-claims
 title: "The standing evidence-reading disciplines — ten lessons that each cost a published claim, kept verbatim"
 date: 2026-09-03
 evidence: "Each bullet names the slice that paid for it (-0110, -0126..-0132, -0157/-0158, -0160, -0163, -0135, -0148, -0039) and the tree leaf that owns the residue. They lived in MEMORY.md lines 29-48 from 2026-08-09 to 2026-09-03 and are moved here unchanged by MEMORY-ARCH.7 (PGEN-MEMORY-ARCH-0008) because layer A had 75 bytes of headroom under its 32 768-byte cap and a cap is never raised to land content."

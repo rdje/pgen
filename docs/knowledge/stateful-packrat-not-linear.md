@@ -1,5 +1,6 @@
 ---
 id: stateful-packrat-not-linear
+topic: engine
 title: WARNING — PGEN's stateful packrat is NOT guaranteed linear (semantic store = state)
 answers:
   - "is PGEN's parser guaranteed linear time / hang-free"

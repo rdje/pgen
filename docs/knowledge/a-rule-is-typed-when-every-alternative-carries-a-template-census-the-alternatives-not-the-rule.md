@@ -1,5 +1,6 @@
 ---
 id: a-rule-is-typed-when-every-alternative-carries-a-template-census-the-alternatives-not-the-rule
+topic: sv-language
 title: A grammar rule is typed only when EVERY alternative carries a return template — every register that counts annotations (the book row, the inventory, the shape contract) counts a RULE, while the consumer meets an ALTERNATIVE; census the alternatives, select a discriminator-less slot by its key set, and pre-register the files that must move AND the files that must not
 answers:
   - "why did function_body_declaration read as typed in the book while the ported function body was a positional array"

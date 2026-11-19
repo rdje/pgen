@@ -1,5 +1,6 @@
 ---
 id: a-zero-in-a-census-can-mean-shadowed-not-absent-and-an-overlap-is-broken-by-a-guard-not-by-reordering
+topic: sv-language
 title: A zero in a corpus census can mean SHADOWED rather than absent — when two alternatives both succeed on the same text the longest-match tie goes to declaration order, and the overlap is broken by a GUARD on the wider alternative, not by reordering: order is a generation contract too (the generator renders an unplanned node with the first of equally cheap alternatives, so reordering moved the certificate's own prelude onto a gated branch); verify the gate you cite exists on the rule you touch, and read every node in its parent's context before counting it
 answers:
   - "why did the nettype alias form nettype wTsum nettypeid2 parse as a data-type declaration"

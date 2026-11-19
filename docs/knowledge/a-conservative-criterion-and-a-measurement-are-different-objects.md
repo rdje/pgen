@@ -1,5 +1,6 @@
 ---
 id: a-conservative-criterion-and-a-measurement-are-different-objects
+topic: instruments
 title: A criterion built to never MISS a hazard cannot tell you a hazard exists — reading its refusal as a measurement sends whole slices designing around something that was never there
 answers:
   - "my analysis says every candidate is unsafe — does that mean the construct is unfixable"

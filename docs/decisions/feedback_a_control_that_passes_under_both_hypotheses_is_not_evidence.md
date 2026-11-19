@@ -1,7 +1,8 @@
 ---
 name: feedback_a_control_that_passes_under_both_hypotheses_is_not_evidence
 description: "DISCIPLINE (2026-08-13, ENGINE-UNIVERSAL-SERVICES.17 slice 4) — an instrument's ground truth constrains its VERDICT, never the MECHANISM you read out of it. Before citing a probe as evidence for an explanation, state the competing explanation and ask whether this case would have come out DIFFERENTLY if yours were false. If not, it discriminates nothing and may not be cited for a mechanism — however green, however falsifiable the bank. Measured cost: `.17` slice 1's Q2 (`( \"a\" | \"ab\" ) \"c\"` on `abc` ⇒ ACCEPT) was read as *the choice gives back*, but under the longest_match default the longest alternative is ALSO the one that works, so the verdict is identical either way. It became a decision record and framed three slices; the separating shape (a two-byte follower, so only the SHORTER alternative can finish) REJECTS. ⛔ Every existing probe-bank discipline — declared expectations, both directions, a RED-proof, self-check — was satisfied and NONE could catch it, because the assertion being checked was TRUE."
-id: feedback_a_control_that_passes_under_both_hypotheses_is_not_evidence
+id: feedback-a-control-that-passes-under-both-hypotheses-is-not-evidence
+topic: instruments
 title: "A control that passes under both hypotheses is not weak evidence — it is none"
 date: 2026-08-13
 evidence: docs/tasks/artifacts/engine_universal_services/guard_effectiveness/ (cases C1/C2/C3, both oracles); docs/tasks/artifacts/engine_universal_services/quantifier_policy/README.md (the corrected Q2 row); docs/tasks/ENGINE-UNIVERSAL-SERVICES.md leaf .17 slice 4 RESULT 4; and TWO recurrences after this card was written — .17 slice 6's g7 rows e1-e6 and .17 slice 8's s1 rows e1-e6, the second found by a plant that left the whole bank GREEN (leaf .17 slice 8 RESULT 2, docs/tasks/artifacts/engine_universal_services/guard_parses/)

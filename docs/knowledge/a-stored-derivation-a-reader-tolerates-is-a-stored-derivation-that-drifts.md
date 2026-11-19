@@ -1,5 +1,6 @@
 ---
 id: a-stored-derivation-a-reader-tolerates-is-a-stored-derivation-that-drifts
+topic: performance
 title: A stored derivation that a reader tolerates as a SUPERSET drifts for as long as nobody needs its exact content — the parse-cost ratchet's baseline graph was sixty rules and twenty releases stale under three green predicates
 answers:
   - "the ratchet's scoped invariant reports 117 re-spelled hosts on a change that touched two rules — why"

@@ -1,5 +1,6 @@
 ---
 id: a-negative-control-can-disable-the-assertion-it-is-testing
+topic: gates-and-ci
 title: A negative control that stays GREEN has not proven the gate is dead — it may have switched off the very assertion it was meant to trip; break the field the gate actually reads
 answers:
   - "I broke my new shape sample on purpose and the gate still passed — is the gate vacuous"

@@ -1,5 +1,6 @@
 ---
 id: a-comment-syntax-the-frontend-does-not-know-is-a-silent-language
+topic: grammar-authoring
 title: A comment syntax the frontend does not know is a silent language — implement the meta-grammar's comment rule, not one spelling of it, and diff the WHOLE envelope after a frontend change
 answers:
   - "why did commented-out alternatives end up live in the generated parser"

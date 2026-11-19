@@ -1,5 +1,6 @@
 ---
 id: a-control-that-shares-the-symptom-does-not-share-the-verdict
+topic: instruments
 title: A control that reproduces the symptom exonerates nothing unless its input is legal in the same way — shape-matching is not control-matching
 answers:
   - "a second input reproduces the same failure, so my suspect is innocent — is that sound"

@@ -6,6 +6,7 @@ metadata:
   type: feedback
   originSessionId: 5737d722-67a3-4fc9-8c42-f79e2ff1db07
 id: feedback-no-codebase-change-without-tool-backed-facts
+topic: diagnosis
 title: Never change the codebase on a hypothesis — every code change is backed by a tool-gathered fact FIRST
 date: 2026-05-24
 answers:

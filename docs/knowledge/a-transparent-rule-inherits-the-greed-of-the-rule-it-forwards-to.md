@@ -1,5 +1,6 @@
 ---
 id: a-transparent-rule-inherits-the-greed-of-the-rule-it-forwards-to
+topic: engine
 title: A rule whose alternative is a BARE reference inherits that rule's greed — so a starvation check on direct holders alone misses the holder one hop out
 answers:
   - "left-recursion elimination made an unrelated construct stop parsing — why"

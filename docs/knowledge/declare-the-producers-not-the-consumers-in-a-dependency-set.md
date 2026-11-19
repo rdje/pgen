@@ -1,5 +1,6 @@
 ---
 id: declare-the-producers-not-the-consumers-in-a-dependency-set
+topic: evidence-and-claims
 title: A freshness block must name what PRODUCES its numbers, never what CHECKS them — declaring the checker manufactures false staleness, and a gate that cries wolf gets bypassed
 answers:
   - "which files belong in an identity or provenance block"

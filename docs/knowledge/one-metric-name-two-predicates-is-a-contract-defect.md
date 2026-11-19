@@ -1,5 +1,6 @@
 ---
 id: one-metric-name-two-predicates-is-a-contract-defect
+topic: instruments
 title: Two instruments reporting different values for the same metric name are usually both right — the defect is the contract that never said which predicate it meant
 answers:
   - "two tools disagree about the same metric on the same input — which one is wrong"

@@ -1,5 +1,6 @@
 ---
 id: a-classifiers-residual-is-its-most-important-output
+topic: instruments
 title: A classifier's residual is its most important output — print it verbatim, cap it rather than zero it, and extend the rule by enumeration
 answers:
   - "how do I classify a corpus field without over-fitting the rule"

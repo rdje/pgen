@@ -1,5 +1,6 @@
 ---
 id: sv-cert-coverage-predicate-gated-false-witness
+topic: sv-language
 title: The cert-coverage UNKNOWN count can be fooled by a predicate-gated rule — a prelude that satisfies the predicate on a structurally-degenerate render produces a FALSE witness; the genuineness oracle is the AST node, not the count
 answers:
   - "is the cert-coverage UNKNOWN count sufficient proof that a rule is genuinely witnessed"

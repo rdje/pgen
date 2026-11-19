@@ -1,5 +1,6 @@
 ---
 id: a-hypothesis-list-is-a-snapshot-of-what-you-knew-that-day
+topic: doctrine-and-process
 title: An open leaf's hypothesis list is dated evidence — when the project later learns a new mechanism, nothing goes back and re-reads it
 answers:
   - "I opened a leaf with two hypotheses and the answer turned out to be neither — where did the process fail"

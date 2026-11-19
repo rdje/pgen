@@ -1,5 +1,6 @@
 ---
 id: probe-a-metagrammar-change
+topic: grammar-authoring
 title: "How to test a change to grammars/ebnf.ebnf END-TO-END without touching the repo — PGEN_EBNF_PARSER_PATH, and the two traps that make it fail"
 answers:
   - "how do I test a change to the ebnf meta-grammar before committing it"

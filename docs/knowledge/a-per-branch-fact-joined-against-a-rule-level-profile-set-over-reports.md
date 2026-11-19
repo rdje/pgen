@@ -1,5 +1,6 @@
 ---
 id: a-per-branch-fact-joined-against-a-rule-level-profile-set-over-reports
+topic: sv-language
 title: "`@profiles` is RULE-level, so joining a per-BRANCH fact against `satisfiable_under` over-reports by construction — on SystemVerilog every single row that join produced was a false positive"
 answers:
   - "my @sample does not parse under a profile — is that a defect"

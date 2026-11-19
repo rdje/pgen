@@ -1,5 +1,6 @@
 ---
 id: a-keyword-consumed-as-a-keyword-is-not-an-over-acceptance-when-the-standard-gives-it-that-role-outside-its-keyword-list
+topic: sv-preprocessor
 title: A keyword the falsifier proves CONSUMED AS A KEYWORD is still not a dialect over-acceptance when the profile's own standard gives the word that role outside its reserved-word list — IEEE 1364-2005 clause 19.8 spells `timescale's time_unit as s / ms / us / ns / ps / fs and Annex B lists no directive's arguments — and the census earns such a row with a fourth mechanical leg, never with a note
 answers:
   - "the verilog_2005 keyword-faithfulness census refuses with fs / ms / ns / ps / us reachable and no witness — are the time units an over-acceptance"

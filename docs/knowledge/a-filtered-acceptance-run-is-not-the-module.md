@@ -1,5 +1,6 @@
 ---
 id: a-filtered-acceptance-run-is-not-the-module
+topic: instruments
 title: A filtered acceptance run is not the module — the module's other tests are the regression suite for the arm you touched
 answers:
   - "why did the CI mirror fail a test my filtered cargo test run passed"

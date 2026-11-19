@@ -1,5 +1,6 @@
 ---
 id: a-ranking-is-robust-to-an-undercount-that-a-share-is-not
+topic: instruments
 title: A classifier wrong about 75.1 % of a rule family moved the SHARE it published by 4x, moved 12.5 % of the sample rows it ranked, and moved the quantity that sample exists to cover by 0.45 % — three different blast radii from one defect
 answers:
   - "my classifier was wrong — which of the things built on it actually have to be redone"

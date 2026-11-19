@@ -1,5 +1,6 @@
 ---
 id: a-control-that-names-its-subject-by-revision-expires
+topic: instruments
 title: A RED control that identifies its subject by REVISION expires the moment the fix lands — identify it by the PROPERTY that makes it the subject, and it keeps working forever
 answers:
   - "how do I write a RED control that proves my guard changed something"

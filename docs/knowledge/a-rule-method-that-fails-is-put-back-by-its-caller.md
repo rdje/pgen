@@ -1,5 +1,6 @@
 ---
 id: a-rule-method-that-fails-is-put-back-by-its-caller
+topic: engine
 title: A rule method that fails is put back by its caller — a consumer outside the grammar has none and calls speculate; and one parser runs one whole parse
 answers:
   - "why is the parser's cursor wrong after a rule method failed"

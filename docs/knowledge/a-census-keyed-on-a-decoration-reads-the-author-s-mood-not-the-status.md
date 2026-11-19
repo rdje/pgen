@@ -1,5 +1,6 @@
 ---
 id: a-census-keyed-on-a-decoration-reads-the-author-s-mood-not-the-status
+topic: instruments
 title: A census keyed on a decoration reads the author's mood, not the status — count the status WORD, exclude the ✅-headed line, declare the heading level, and keep the retired expression as a self-test arm so the old number stays explicable
 answers:
   - "the release distance did not move when I opened a leaf — why"

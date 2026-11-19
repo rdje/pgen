@@ -1,5 +1,6 @@
 ---
 id: the-engine-is-neutral-and-the-forbidden-vocabulary-is-derived-from-the-grammars
+topic: engine
 title: The engine is neutral, and the words it may not know are DERIVED from the grammars on every run — a typed list would be one more thing to keep in lockstep
 answers:
   - "how does PGEN guarantee the engine is EBNF / grammar / parser neutral and agnostic"

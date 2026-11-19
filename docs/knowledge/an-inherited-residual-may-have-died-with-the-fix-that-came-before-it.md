@@ -1,5 +1,6 @@
 ---
 id: an-inherited-residual-may-have-died-with-the-fix-that-came-before-it
+topic: evidence-and-claims
 title: A residual routed forward from an earlier leaf is a claim about the artifact AS IT WAS — re-derive its premise at HEAD before working it, because the fix that landed in between may already have removed the thing that produced it
 answers:
   - "should I re-measure a finding that was handed to me by an earlier task"

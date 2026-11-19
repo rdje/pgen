@@ -1,5 +1,6 @@
 ---
 id: a-one-sided-gate-rewards-the-instrument-that-under-reports
+topic: gates-and-ci
 title: A ratchet only breaches one way — so a broken instrument that reads LOW is not merely unnoticed, it is reported as an improvement and invited into the baseline
 answers:
   - "my gate only fails on a rise — what happens when the measurement itself is wrong"

@@ -1,5 +1,6 @@
 ---
 id: a-containment-test-over-the-input-text-is-a-test-about-the-text
+topic: evidence-and-claims
 title: Searching the failing input for the suspect's spelling is a test about the TEXT — only an arm that removes the mechanism is a test about the MECHANISM
 answers:
   - "how do I attribute a set of failing inputs to a cause"

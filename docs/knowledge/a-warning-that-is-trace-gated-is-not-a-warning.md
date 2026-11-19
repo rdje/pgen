@@ -1,5 +1,6 @@
 ---
 id: a-warning-that-is-trace-gated-is-not-a-warning
+topic: diagnosis
 title: A module can SHADOW `eprintln!` into a trace call — so a warning you wrote may print nothing until someone asks for debug output
 answers:
   - "I added a loud warning and the tool ran completely silently — where did it go"

@@ -1,5 +1,6 @@
 ---
 id: a-lookahead-is-a-child-and-the-template-must-count-it
+topic: grammar-authoring
 title: A lookahead is a CHILD of the sequence it guards — a positional template must count it, and no gate that compares a release with its predecessor can see a binding that was ALWAYS wrong
 answers:
   - "I put a !x guard in front of a rule and now $1 is empty — which slot is the identifier"

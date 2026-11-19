@@ -1,5 +1,6 @@
 ---
 id: grammar-linter-trustworthiness
+topic: grammar-authoring
 title: Trusting the grammar linter — sound-not-complete, certifying (witness/proof), attribution rule
 answers:
   - "can we trust the grammar linter 100%"

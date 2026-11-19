@@ -1,5 +1,6 @@
 ---
 id: a-conservation-control-cannot-catch-a-misassignment
+topic: instruments
 title: A control that checks a TOTAL cannot catch a defect that MOVES value between buckets — the sum is identical either way, so only an INDEPENDENT oracle sees it
 answers:
   - "my instrument has a ground-truth control and it passes — is that enough"

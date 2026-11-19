@@ -1,5 +1,6 @@
 ---
 id: a-probe-sample-says-where-generation-ended-up-never-what-the-plan-asked-for
+topic: instruments
 title: A witness probe's SAMPLE says where generation ended up; it never says what the plan ASKED for — diagnosing a `parsed=true witnessed_target=false` from the sample alone produced a confident, wrong root cause that reached a task leaf AND a tracked gate contract
 answers:
   - "why did my witness probe render a sibling alternative instead of the target"

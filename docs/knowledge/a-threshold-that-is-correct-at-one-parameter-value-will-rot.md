@@ -1,5 +1,6 @@
 ---
 id: a-threshold-that-is-correct-at-one-parameter-value-will-rot
+topic: performance
 title: A safety threshold pinned as a constant encodes a measurement — make the SAFETY MARGIN invariant in the parameter instead of correct at one value of it
 answers:
   - "how do I stop a safety threshold or floor from going stale"

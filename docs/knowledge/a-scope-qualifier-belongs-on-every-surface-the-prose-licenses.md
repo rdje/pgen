@@ -1,5 +1,6 @@
 ---
 id: a-scope-qualifier-belongs-on-every-surface-the-prose-licenses
+topic: sv-language
 title: A scope qualifier admitted on ONE surface (the operand) must be admitted on EVERY surface the standard's prose licenses (the call, the class scope, the handle) — and a reserved word had been hiding the missing ones
 answers:
   - "local::get_x() inside randomize() with { } REJECTS on 1.0.211 while x < local::x parses — why, and what fixed it"

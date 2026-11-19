@@ -1,5 +1,6 @@
 ---
 id: a-lookahead-is-a-dollar-n-element-and-an-actual-argument-must-not-own-the-lists-comma
+topic: grammar-authoring
 title: A lookahead is a $n element and an actual argument must not own the list's comma — compare a legal control's kind multiset before generating, give actual-argument positions a comma-free twin, and read Annex A's footnotes as grammar
 answers:
   - "my grammar edit kept every verdict right but the AST lost nodes (initialisers vanished) — do lookaheads count in $n numbering"

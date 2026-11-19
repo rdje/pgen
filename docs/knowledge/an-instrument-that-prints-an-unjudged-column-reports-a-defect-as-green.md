@@ -1,5 +1,6 @@
 ---
 id: an-instrument-that-prints-an-unjudged-column-reports-a-defect-as-green
+topic: instruments
 title: An instrument that PRINTS a column it does not JUDGE will file a defect as green — judge every axis you display, or refuse to display it
 answers:
   - "my repro matrix says 0 cases differ but the verdicts look wrong — how"

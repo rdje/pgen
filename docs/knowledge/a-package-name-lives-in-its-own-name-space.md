@@ -1,5 +1,6 @@
 ---
 id: a-package-name-lives-in-its-own-name-space
+topic: sv-language
 title: A package name lives in its own name space — a scope gate that consults the type name space to refuse a package name refuses legal text; gate the scope on the fact of the thing it names, and keep the exclusion for when that fact is absent
 answers:
   - "why did PGEN reject T::VALUE when a typedef named T was visible beside package T before release 1.0.225"

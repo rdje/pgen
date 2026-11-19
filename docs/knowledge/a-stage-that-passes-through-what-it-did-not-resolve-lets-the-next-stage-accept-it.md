@@ -1,5 +1,6 @@
 ---
 id: a-stage-that-passes-through-what-it-did-not-resolve-lets-the-next-stage-accept-it
+topic: sv-preprocessor
 title: A stage that passes through what it did not resolve lets the next stage accept it — a pipeline's pass is only as strong as the weakest stage's post-condition, so each stage refuses its own leftovers
 answers:
   - "why does the preprocess-then-parse pipeline report pass for a file with an undefined macro"

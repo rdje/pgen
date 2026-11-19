@@ -1,5 +1,6 @@
 ---
 id: a-profile-gate-inverts-every-negative-lookahead-on-the-gated-rule
+topic: sv-language
 title: A dialect gate silently inverts every negative lookahead on the gated rule — the strict profile gets MORE permissive
 answers:
   - "I am about to @profiles-gate a rule — what breaks that no lint will tell me"

@@ -1,5 +1,6 @@
 ---
 id: ast-two-surface-construction
+topic: ast-and-contracts
 title: PGEN builds typed AST objects on TWO surfaces that must change in lockstep
 answers:
   - "where are typed AST objects constructed in PGEN"

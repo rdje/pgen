@@ -1,5 +1,6 @@
 ---
 id: when-your-delimiter-is-also-legal-content-anchor-the-parse
+topic: instruments
 title: A census that splits on a delimiter goes blind on exactly the rows whose content contains that delimiter — and those are usually the rows the census was built for
 answers:
   - "I am writing a regex to extract rule bodies from an EBNF file — what will it miss"

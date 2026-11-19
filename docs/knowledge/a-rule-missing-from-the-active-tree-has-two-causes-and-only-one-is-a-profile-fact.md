@@ -1,5 +1,6 @@
 ---
 id: a-rule-missing-from-the-active-tree-has-two-causes-and-only-one-is-a-profile-fact
+topic: sv-language
 title: "A rule absent from the active `grammar_tree` is EITHER profile-removed OR never defined, the generator cannot tell which, and treating both as dead broke a passing test"
 answers:
   - "can I treat a missing rule reference as gated-out by the profile"

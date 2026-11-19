@@ -1,5 +1,6 @@
 ---
 id: a-routed-finding-describes-its-witness-not-its-construct
+topic: sv-corpus
 title: A finding routed from the single row that surfaced it will UNDERSTATE the construct — re-sweep the whole population when the leaf is worked, and share the sweep so old families re-measure themselves for free
 answers:
   - "a routed leaf says one row — do I fix just that row"

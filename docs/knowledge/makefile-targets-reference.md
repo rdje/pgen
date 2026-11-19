@@ -1,5 +1,6 @@
 ---
 id: makefile-targets-reference
+topic: codegen-and-build
 title: rust/Makefile — the targets you actually reach for (regen, gates, clippy, book)
 answers:
   - "what Makefile targets exist and which do I use"

@@ -1,5 +1,6 @@
 ---
 id: an-instrument-firing-is-not-the-defect-reproducing
+topic: instruments
 title: An instrument FIRING is not the defect REPRODUCING — a synthetic emitted exactly the expected trace, from a different pass, while reporting the opposite headline
 answers:
   - "how do I know my minimal reproducer actually reproduces the bug"

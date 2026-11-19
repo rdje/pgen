@@ -1,5 +1,6 @@
 ---
 id: a-shared-debug-binary-carries-the-feature-set-of-whoever-built-it-last
+topic: codegen-and-build
 title: A shared debug binary carries the feature set of whoever built it last — rebuild the generator with the full set before any reader that needs it
 answers:
   - "why does ast_pipeline say EBNF input requires building with --features ebnf_dual_run"

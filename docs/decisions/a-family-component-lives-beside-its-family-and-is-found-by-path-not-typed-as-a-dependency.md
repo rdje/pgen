@@ -2,6 +2,7 @@
 name: a-family-component-lives-beside-its-family-and-is-found-by-path-not-typed-as-a-dependency
 description: "DECISION (2026-09-29, ENGINE-UNIVERSAL-SERVICES.113 / PGEN-ENGINE-UNIVERSAL-SERVICES-0169) — a language-specific component (the SystemVerilog preprocessor, its §22.14 keyword tables) lives under rust/src/families/<name>/, is DISCOVERED by build.rs and classed per-family BY ITS PATH, and reaches the engine only through a neutral interface it declares (the preprocessing stage) — never as a workspace crate the engine's manifest would have to TYPE, and never as a module lib.rs names."
 id: a-family-component-lives-beside-its-family-and-is-found-by-path-not-typed-as-a-dependency
+topic: direction
 title: "A family component lives beside its family and is found by path — a typed crate dependency is one more list to keep in lockstep"
 date: 2026-09-29
 evidence: "docs/tasks/ENGINE-UNIVERSAL-SERVICES.md leaf .113 (the measured start: main.rs 1, parseability_probe.rs 13, parse_harness_equivalence.rs 20 language tokens; the end: every ENGINE-NEUTRALITY ceiling 0, 5 family-component files classed by path); rust/build.rs (`families/<name>.rs` OR `families/<name>/mod.rs` ⇒ the module and the `components()` table); scripts/check_engine_neutrality.sh (the path classifier + two self-test arms)."

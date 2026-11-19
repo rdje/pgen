@@ -1,5 +1,6 @@
 ---
 id: a-grammar-rewrite-must-verify-its-own-postcondition-because-a-static-criterion-only-answers-what-you-encoded
+topic: engine
 title: A grammar-rewriting pass must APPLY to a copy and re-run the checker before committing — a static "can I rewrite this?" criterion answers the question you encoded, not the question you asked
 answers:
   - "my elimination pass picked a base rule that the analysis said was safe and the grammar is still broken — why"

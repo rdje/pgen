@@ -1,5 +1,6 @@
 ---
 id: absence-in-the-corpus-is-not-a-property-of-the-rule
+topic: evidence-and-claims
 title: "\"Nothing exploits this today\" prices a corpus, not a rule — measure the REACH before routing a soundness hole"
 answers:
   - "a check has a hole but no leaf currently exploits it — is that a reason to route it instead of fixing it"

@@ -2,7 +2,8 @@
 name: project_pgen_gives_back_at_the_choice_but_not_at_the_quantifier
 superseded_by: project_pgen_gives_back_at_neither_combinator
 description: "⛔⛔ SUPERSEDED 2026-08-13 by [[project_pgen_gives_back_at_neither_combinator]] (ENGINE-UNIVERSAL-SERVICES.17 slice 4) — RETAINED FOR THE AUDIT TRAIL, DO NOT CITE. Its central claim is REFUTED: the choice does not give back either. Its one-difference pair was non-discriminating — `( \"a\" | \"ab\" ) \"c\"` on `abc` accepts because `longest_match` picks `\"ab\"`, which is also the alternative that works, so the case is predicted identically with and without a give-back. Read the superseding record. Original text follows: MEASURED ENGINE LAW (2026-08-13, ENGINE-UNIVERSAL-SERVICES.17 slice 1): PGEN gives back at a CHOICE and refuses to at a QUANTIFIER. The default @branch_policy is longest_match — every alternative is evaluated and the longest wins, and a successful-but-losing alternative is retried when a later element fails — while the quantifier is possessive (Perl `a*+`) and never revisits its iteration count. ⇒ a starved trailing element is an asymmetry between PGEN's OWN combinators, NOT a property of PEG, and 'a multi-attempt protocol costs too much' is refuted by the tournament the engine already runs everywhere. The second non-negotiable is satisfied here by STATIC ELISION at codegen, not by refusing to ever attempt twice."
-id: project_pgen_gives_back_at_the_choice_but_not_at_the_quantifier
+id: project-pgen-gives-back-at-the-choice-but-not-at-the-quantifier
+topic: engine
 title: "PGEN gives back at the choice and not at the quantifier — the asymmetry is the engine's, not PEG's"
 date: 2026-08-13
 evidence: docs/tasks/artifacts/engine_universal_services/quantifier_policy/ (probe.sh, 7 self-checking controls); docs/tasks/ENGINE-UNIVERSAL-SERVICES.md leaf .17 slice 1; rust/src/ast_pipeline/ast_based_generator.rs:4273/:4387/:4556/:6041-6091; rust/src/ast_pipeline/semantic_directive_registry.rs:59-71

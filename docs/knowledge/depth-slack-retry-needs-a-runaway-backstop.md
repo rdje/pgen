@@ -1,5 +1,6 @@
 ---
 id: depth-slack-retry-needs-a-runaway-backstop
+topic: stimuli-and-certificates
 title: A generation retry with no runaway backstop — why `--max-depth 20` runs at depth 448, and how to price the bound
 answers:
   - "why does a failure reason say max_depth=448 when I passed --max-depth 20"

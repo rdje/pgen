@@ -1,5 +1,6 @@
 ---
 id: bootstrap-builtin-annotation-parsers
+topic: codegen-and-build
 title: "The two BUILTIN annotation parsers — hand-written chicken-and-egg breakers; `builtin_*.ebnf` are their INFERRED specs, NOT the full annotation grammars, and `parse_bootstrap` NEVER fails"
 answers:
   - "what are the builtin parsers in PGEN and why do they exist"

@@ -1,5 +1,6 @@
 ---
 id: unreachable-is-not-dead-deadness-is-a-claim-about-intent
+topic: grammar-authoring
 title: "Unreachable" is not "dead" — reachability is a fact about the grammar, deadness is a claim about INTENT, and intent is answered by provenance, never by a reach analysis
 answers:
   - "is this unreachable rule dead code"

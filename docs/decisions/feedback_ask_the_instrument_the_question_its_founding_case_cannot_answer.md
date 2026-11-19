@@ -1,7 +1,8 @@
 ---
 name: feedback_ask_the_instrument_the_question_its_founding_case_cannot_answer
 description: "DISCIPLINE (2026-08-25, ENGINE-UNIVERSAL-SERVICES.46 slice 2) — a new instrument is FITTED to the case that motivated it, so that case is the one case that cannot validate it. MEASURED: a lookahead detector built from the SystemVerilog finding reproduced the hand count there EXACTLY (3/3) and reported 0 for grammars/regex.ebnf — a grammar with 95 `!` occurrences — because TWO defects in the shared profile plumbing (context read from the FILTERED grammar, whose load-time filter had already deleted the gated rules AND their annotations; and a profile universe built only from `@profiles` lists, which name where a rule is PRESENT and never where it is ABSENT) are both INVISIBLE on SystemVerilog, which declares no `@default_profile`. ⇒ before trusting a new detector, run it on the population member with the MOST DIFFERENT SHAPE, not the one it was built from — and encode that case as a control the census refuses to run without."
-id: feedback_ask_the_instrument_the_question_its_founding_case_cannot_answer
+id: feedback-ask-the-instrument-the-question-its-founding-case-cannot-answer
+topic: instruments
 title: "The founding case is the one case that cannot validate your instrument"
 date: 2026-08-25
 evidence: "docs/tasks/artifacts/engine_universal_services/profile_gate_neg_lookahead/census.sh (the SELF-CHECK arm and its refusal) + default_profile_universe_control.ebnf (the five-rule reduction of grammars/regex.ebnf's shape); docs/tasks/ENGINE-UNIVERSAL-SERVICES.md leaf .46 slice 2, section 'SIZING FOUND TWO DEFECTS IN THE INSTRUMENT'; the routed consequence is leaf .47"

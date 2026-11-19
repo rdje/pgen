@@ -1,5 +1,6 @@
 ---
 id: a-routed-grammar-candidate-is-a-hypothesis-reproduce-it-in-isolation-first
+topic: sv-corpus
 title: A routed grammar candidate is a hypothesis — reproduce it in isolation before opening a grammar leaf; most of a long tail's candidates are tool spellings the standard never wrote or contextual stops that owe a bisection
 answers:
   - "is foreach (A[i][j]) legal SystemVerilog or must it be foreach (A[i, j]) — A.6.8 loop_variables and 12.7.3"

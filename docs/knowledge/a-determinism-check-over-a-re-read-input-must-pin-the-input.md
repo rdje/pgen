@@ -1,5 +1,6 @@
 ---
 id: a-determinism-check-over-a-re-read-input-must-pin-the-input
+topic: gates-and-ci
 title: A determinism check that re-reads a mutable input once per iteration must record WHICH input it read — otherwise its failure message cannot tell "the tool is nondeterministic" from "the file changed under me", and the two send you to opposite places
 answers:
   - "my gate says 'signature drift vs seed 0' — is the tool nondeterministic?"

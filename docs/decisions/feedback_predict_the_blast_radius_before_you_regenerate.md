@@ -1,7 +1,8 @@
 ---
 name: feedback_predict_the_blast_radius_before_you_regenerate
 description: "DISCIPLINE (2026-08-25, ENGINE-UNIVERSAL-SERVICES.46 slice 3) — WHICH FILES CHANGED is a correctness instrument, and it is the one that fires when no test does. MEASURED: a codegen repair predicted to move 1 of 11 generated artifacts moved ALL ELEVEN; gating the emission still moved a second family the same session's own census had reported CLEAN; chasing that second discrepancy is what surfaced a SEMANTIC design error — the repair would have made SystemVerilog's dialect-selecting keyword guard union both dialects' reserved words, so `reg class;` (legal IEEE 1364-2005) would have stopped parsing under verilog_2005. A rejection introduced by a fix for an over-acceptance, and no test failed at any point. ⇒ write the predicted blast radius DOWN before regenerating, so the gap has somewhere to show up; when a change moves more than predicted, the gap is a FINDING, not a chore."
-id: feedback_predict_the_blast_radius_before_you_regenerate
+id: feedback-predict-the-blast-radius-before-you-regenerate
+topic: codegen-and-build
 title: "Which files changed is a correctness instrument — predict the blast radius before you regenerate"
 date: 2026-08-25
 evidence: "docs/tasks/ENGINE-UNIVERSAL-SERVICES.md leaf .46 slice 3, the three-row blast-radius table (blanket 11/11 -> reachability 2 -> satisfiability 1); docs/tasks/artifacts/engine_universal_services/profile_gate_neg_lookahead/selection_vs_narrowing_probe.sh (the two-sided pin on the corrected design, run against grammars/systemverilog.ebnf)"

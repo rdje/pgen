@@ -1,5 +1,6 @@
 ---
 id: ebnf-frontend-architecture
+topic: grammar-authoring
 title: How PGEN parses .ebnf — the hand-written Rust frontend (authoritative) vs the generated cross-check
 answers:
   - "how does PGEN parse a .ebnf grammar file"

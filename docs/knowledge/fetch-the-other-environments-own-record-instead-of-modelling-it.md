@@ -1,5 +1,6 @@
 ---
 id: fetch-the-other-environments-own-record-instead-of-modelling-it
+topic: gates-and-ci
 title: When the question is about ANOTHER environment, fetch that environment's own record — modelling it is how four task leaves reasoned for weeks past a gate that had been red the whole time
 answers:
   - "my CI passes locally but I do not know what it does on the runner"

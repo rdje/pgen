@@ -1,5 +1,6 @@
 ---
 id: a-trade-off-may-be-a-consistency-question-already-answered-in-the-same-artifact
+topic: doctrine-and-process
 title: Before scoring design alternatives, ask what the neighbouring constructs in the same artifact already do — a trade-off is often a consistency question that was settled long ago, five lines up
 answers:
   - "how do I choose between several fixes that all work"

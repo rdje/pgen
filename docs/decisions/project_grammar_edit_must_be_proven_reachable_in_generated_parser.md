@@ -5,6 +5,7 @@ metadata:
   node_type: memory
   type: project
 id: project-grammar-edit-must-be-proven-reachable-in-generated-parser
+topic: grammar-authoring
 title: A grammar arm is landed only when it has a CALLER in the generated parser — a column-0 comment inside an alternation silently drops it
 date: 2026-08-09
 answers:

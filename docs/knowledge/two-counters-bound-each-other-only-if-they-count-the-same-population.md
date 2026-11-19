@@ -1,5 +1,6 @@
 ---
 id: two-counters-bound-each-other-only-if-they-count-the-same-population
+topic: instruments
 title: Two counters bound each other only if they count the same population — and the consumer usually already knows they don't
 answers:
   - "one of my instrument's counters exceeds another that ought to bound it — is the instrument broken"

@@ -1,5 +1,6 @@
 ---
 id: an-oracle-that-only-verifies-what-it-recognizes-cannot-see-a-wrapper
+topic: instruments
 title: An oracle that only verifies what it RECOGNIZES cannot see an engine that WRAPS the thing it recognizes — skipping the unrecognized is a silent pass, and finding the declared value nested inside the wrapper also marks it COVERED
 answers:
   - "my shape gate is green but the AST is wrong"

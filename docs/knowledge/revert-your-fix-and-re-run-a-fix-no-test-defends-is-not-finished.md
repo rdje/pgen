@@ -1,5 +1,6 @@
 ---
 id: revert-your-fix-and-re-run-a-fix-no-test-defends-is-not-finished
+topic: instruments
 title: After fixing a defect, REVERT the fix and re-run — if nothing goes red, the fix is undefended and the work is not finished
 answers:
   - "how do I know my regression test actually guards the fix I just made"

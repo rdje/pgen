@@ -1,5 +1,6 @@
 ---
 id: a-mutation-control-tests-the-layer-you-mutated-not-the-property
+topic: instruments
 title: A mutation-based RED control tests the layer you mutated, not the property you care about — once a fix has two layers it exits 0 and reports "the defect is unreachable" about a defect reached every time
 answers:
   - "my RED control passes the mutant instead of failing it — is my fixture wrong"

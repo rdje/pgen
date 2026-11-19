@@ -1,5 +1,6 @@
 ---
 id: a-widening-arm-probes-its-sibling-sites-before-the-corpus-does
+topic: sv-corpus
 title: A widening arm probes its sibling sites before the corpus does — ten-line files under the released probe find the over-acceptance and the next gap for the price of a trace
 answers:
   - "I am adding an escape / an accepting arm at one site — what do I probe before editing the grammar"

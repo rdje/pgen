@@ -1,5 +1,6 @@
 ---
 id: prove-rule-dead-or-reachable
+topic: grammar-authoring
 title: "How to OBJECTIVELY prove a grammar rule is dead (unreachable) vs reachable-but-unwitnessed — two independent oracles; `--lint-grammar` is multi-entry-LENIENT and does NOT prove single-entry reachability"
 answers:
   - "how do I prove a grammar rule is dead / unreachable from the entry"

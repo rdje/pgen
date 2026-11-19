@@ -1,5 +1,6 @@
 ---
 id: a-witnessed-rule-can-still-reject-licensed-input
+topic: stimuli-and-certificates
 title: A WITNESSED rule can still reject inputs its grammar licenses — `UNKNOWN=0` answers "can this rule fire?", not "is the parser right about the language?"
 answers:
   - "does UNKNOWN=0 mean the parser accepts everything the grammar licenses"

@@ -1,5 +1,6 @@
 ---
 id: check-whether-the-artifact-already-states-the-property-before-building-a-detector
+topic: instruments
 title: Before building a detector for a property, check whether the artifact already STATES it — IEEE 1800 captions every syntax box "(excerpt from Annex A)" or "(not in Annex A)", and two heuristic detectors were built before anyone read the caption
 answers:
   - "how do I find the constructs a spec defines that my grammar's source surface omits"

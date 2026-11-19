@@ -1,5 +1,6 @@
 ---
 id: a-refutation-names-what-is-not-the-cause
+topic: sv-corpus
 title: Refuting a failure's label from the input's own bytes narrows the cause — it never names it, and it refutes only the labels whose claim those bytes actually bear on
 answers:
   - "this corpus row is deferred as needing the preprocessor — can I disprove that from the file itself"

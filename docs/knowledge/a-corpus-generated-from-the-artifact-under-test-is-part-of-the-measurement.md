@@ -1,5 +1,6 @@
 ---
 id: a-corpus-generated-from-the-artifact-under-test-is-part-of-the-measurement
+topic: instruments
 title: When the corpus is generated from the thing you are testing, the corpus vintage is part of the measurement's identity — and a net pass/fail count over it cannot say which direction a fix moved
 answers:
   - "I re-ran the recorded stimuli recipe and got a different number — did something regress"

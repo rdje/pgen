@@ -1,5 +1,6 @@
 ---
 id: sv-corpus-gate-uvm-memory
+topic: sv-corpus
 title: The SV corpus gate's uvm parse can consume ~26 GB RAM and appear to hang — cap it
 answers:
   - "why does the SV external corpus gate eat huge RAM or seem stuck"

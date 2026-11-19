@@ -1,5 +1,6 @@
 ---
 id: annex-a-footnotes-license-derivations-the-productions-cannot-derive
+topic: sv-language
 title: Before ruling "no derivation in Annex A", read the annex's FOOTNOTES — a footnote that presupposes a construct is evidence the PRODUCTION is the transcription error, and the parser's rejection is a defect, not fidelity
 answers:
   - "the corpus rejects a construct the LRM's own examples use — is that a parser bug or a correct rejection"

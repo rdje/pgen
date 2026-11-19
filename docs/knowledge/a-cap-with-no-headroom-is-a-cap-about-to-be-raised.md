@@ -1,5 +1,6 @@
 ---
 id: a-cap-with-no-headroom-is-a-cap-about-to-be-raised
+topic: doctrine-and-process
 title: A size cap reports compliance, not health — watch HEADROOM, and remember a two-axis cap binds only on its tighter axis
 answers:
   - "my file is passing its size cap — is that enough to leave it alone"

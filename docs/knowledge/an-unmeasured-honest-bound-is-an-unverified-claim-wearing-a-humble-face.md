@@ -1,5 +1,6 @@
 ---
 id: an-unmeasured-honest-bound-is-an-unverified-claim-wearing-a-humble-face
+topic: evidence-and-claims
 title: An "honest bound" you reasoned rather than measured is an unverified claim — and because it errs modestly, re-reading it will never catch it
 answers:
   - "do the limitations I write next to a fix need the same verification as the numbers"

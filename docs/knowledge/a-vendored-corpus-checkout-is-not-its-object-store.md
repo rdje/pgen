@@ -1,5 +1,6 @@
 ---
 id: a-vendored-corpus-checkout-is-not-its-object-store
+topic: sv-corpus
 title: A vendored corpus checkout is not its object store — whether a reference tool can be built from its submodule is measured, never read off the directory (`SV-SPEED`)
 answers:
   - "can I build slang from the vendored submodule"

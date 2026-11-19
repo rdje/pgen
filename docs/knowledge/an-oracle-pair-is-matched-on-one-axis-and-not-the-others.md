@@ -1,5 +1,6 @@
 ---
 id: an-oracle-pair-is-matched-on-one-axis-and-not-the-others
+topic: instruments
 title: Two views of the same language make a matched pair on the axis they were built to hold constant, and only that one — quoting a refusal from the wrong view is a sourced, checkable, wrong answer
 answers:
   - "can I use the raw transcription of a standard as an oracle for the shipped grammar"

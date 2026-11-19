@@ -1,5 +1,6 @@
 ---
 id: a-mis-cited-production-reproduces-as-a-success
+topic: grammar-authoring
 title: A mis-cited production is more dangerous than a missing one — it reproduces as a SUCCESS, so the test that should catch it passes
 answers:
   - "why did a grammar fix pass its test and still be wrong"

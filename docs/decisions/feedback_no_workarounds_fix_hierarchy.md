@@ -6,6 +6,7 @@ metadata:
   type: feedback
   originSessionId: 8c2d85c8-f843-4500-981d-c2bbf763bdc7
 id: feedback-no-workarounds-fix-hierarchy
+topic: doctrine-and-process
 title: No workarounds — follow the fix hierarchy: semantic annotations > grammar > parser-agnostic engine extension
 date: 2026-05-21
 answers:

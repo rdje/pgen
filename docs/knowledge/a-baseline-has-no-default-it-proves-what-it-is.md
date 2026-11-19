@@ -1,5 +1,6 @@
 ---
 id: a-baseline-has-no-default-it-proves-what-it-is
+topic: release-and-ops
 title: A baseline has no default, it proves what it is — and a duration comes from a record, not a recollection
 answers:
   - "REKEY-MOVERS said IDENTICAL, how do I know which release it compared against"

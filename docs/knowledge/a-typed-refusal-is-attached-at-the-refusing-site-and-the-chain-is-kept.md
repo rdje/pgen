@@ -1,5 +1,6 @@
 ---
 id: a-typed-refusal-is-attached-at-the-refusing-site-and-the-chain-is-kept
+topic: sv-preprocessor
 title: A typed refusal is attached at the refusing site and the error chain is kept — classify by downcast, never by parsing the message, and never flatten a chain whose Debug rendering a tool prints
 answers:
   - "how does PreprocessRefusal know its kind, code, file and line"

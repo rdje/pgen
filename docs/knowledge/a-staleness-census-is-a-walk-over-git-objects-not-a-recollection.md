@@ -1,5 +1,6 @@
 ---
 id: a-staleness-census-is-a-walk-over-git-objects-not-a-recollection
+topic: evidence-and-claims
 title: "How often did this artifact go stale?" is a walk over git objects, not a recollection — and a byte-stale count must be CLASSIFIED into stale-by-meaning and stale-by-spelling before it is published
 answers:
   - "how often has this tracked report been stale against the thing it describes"

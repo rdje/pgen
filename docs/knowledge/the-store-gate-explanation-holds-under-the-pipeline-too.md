@@ -1,5 +1,6 @@
 ---
 id: the-store-gate-explanation-holds-under-the-pipeline-too
+topic: sv-corpus
 title: The store-gate explanation holds under the pipeline too — `chained:explained_store_gate` reads the dark worklist's proof instead of re-running it (`SV-CORPUS-GRAD.57b`)
 answers:
   - "a chained_must_accept row rejects in its own file on an undeclared type — is that a defect, a barrier or the store gate"

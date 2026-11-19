@@ -1,5 +1,6 @@
 ---
 id: a-ratchet-ceiling-goes-stale-from-below-when-the-instrument-improves
+topic: grammar-authoring
 title: A ratchet ceiling goes stale from BELOW when the instrument improves — attribute a ratchet's delta with the binary pinned, or the instrument's change is booked to the grammar
 answers:
   - "why does the envelope ratchet fail with a count BELOW its ceiling"

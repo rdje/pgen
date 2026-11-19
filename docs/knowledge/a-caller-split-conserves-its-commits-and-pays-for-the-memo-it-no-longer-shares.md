@@ -1,5 +1,6 @@
 ---
 id: a-caller-split-conserves-its-commits-and-pays-for-the-memo-it-no-longer-shares
+topic: performance
 title: A caller split conserves its commits and pays for the memo it no longer shares — widen one caller with a twin rule, read the twins' memo_hits before blaming the operand, and give the rise class its own conservation law
 answers:
   - "one caller of a grammar rule needs a wider operand but the other callers must stay narrow — how do I widen it without over-accepting elsewhere"

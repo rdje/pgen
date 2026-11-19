@@ -1,5 +1,6 @@
 ---
 id: a-conditional-compilation-gate-is-a-claim-about-which-trees-exist
+topic: codegen-and-build
 title: A `#[cfg]` gate keyed on ARTIFACT PRESENCE is a claim about which trees can exist — put it on the data, never on the accessor a feature-gated caller reaches
 answers:
   - "my crate builds for me but a fresh clone dies with E0425 cannot find function"

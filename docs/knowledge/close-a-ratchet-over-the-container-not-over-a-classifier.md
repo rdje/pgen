@@ -1,5 +1,6 @@
 ---
 id: close-a-ratchet-over-the-container-not-over-a-classifier
+topic: gates-and-ci
 title: The closed side of a two-sided ratchet must be a filesystem fact, not a classifier verdict — a key-name census misses silently and in the passing direction
 answers:
   - "how do I define the population a two-sided register has to cover"

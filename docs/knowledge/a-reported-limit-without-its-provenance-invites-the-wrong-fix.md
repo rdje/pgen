@@ -1,5 +1,6 @@
 ---
 id: a-reported-limit-without-its-provenance-invites-the-wrong-fix
+topic: diagnosis
 title: A limit reported WITHOUT its provenance invites the wrong fix — "the budget is too small" and "the budget is measured against the wrong thing" print the identical `depth exceeded max_depth=N`, and only the value of N tells them apart
 answers:
   - "is a generator depth-exceeded a too-small budget or a wrongly-scoped one"

@@ -2,6 +2,7 @@
 name: project-pgen-is-a-service-provider-shared-contracted-services
 description: DIRECTOR DIRECTION (2026-10-19, verbatim) — PGEN is to become a very high quality parsing, compilation and/or elaboration SERVICE PROVIDER for downstream consumers; its parsers share services like lego blocks, and those shared services are well-defined, well-contracted, and usable by downstream projects too. The structure is a SERVICE REGISTER (contract, stability axes, neutrality tier, consumers, currency gate per service); the first block is the svpp expander (SVPP-EXPANSION.9).
 id: project-pgen-is-a-service-provider-shared-contracted-services
+topic: direction
 title: "PGEN is a service provider: its parsers share contracted services, and downstream projects may use those services too"
 date: 2026-10-19
 evidence: "measured 2026-10-19: the engine holds neutral services (preprocessing_stage, the semantic store, the parse harness and dedicated parse stack, the stimuli generator, the certificate, the AST/JSON carrier, the registry-derived embedding API) — every one internal; only the parsers are contracted (docs/contracts/PGEN_*_PARSER_INTEGRATION_CONTRACT.md); the one service contract set (PGEN_SEMANTIC_STORE_*) has no published downstream surface; a downstream project cannot reach the preprocessing stage, a source map or the stimuli generator through a versioned API (SVPP-EXPANSION.9's measurement)"

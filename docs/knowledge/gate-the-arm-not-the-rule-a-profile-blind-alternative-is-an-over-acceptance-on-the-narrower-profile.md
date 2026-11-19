@@ -1,5 +1,6 @@
 ---
 id: gate-the-arm-not-the-rule-a-profile-blind-alternative-is-an-over-acceptance-on-the-narrower-profile
+topic: sv-language
 title: Gate the arm, not the rule — an alternative that only one edition derives is an over-acceptance on every profile whose standard lacks it, and the `_sv_only` helper with a pass-through dispatcher keeps the wider profiles' AST byte-identical
 answers:
   - "why did PGEN accept reg x [2]; under the verilog_2005 profile before release 1.0.222"

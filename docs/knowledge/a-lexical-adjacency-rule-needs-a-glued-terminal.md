@@ -1,5 +1,6 @@
 ---
 id: a-lexical-adjacency-rule-needs-a-glued-terminal
+topic: sv-language
 title: A lexical adjacency rule needs a glued terminal — a whitespace-insensitive grammar cannot say "no layout between these two tokens" without the rule-level @glued directive, and the two workarounds each cost something a consumer sees
 answers:
   - "why did PGEN reject #1 s = 0 and trans ##1 s before release 1.0.226 — a time unit after white space read as a time literal"

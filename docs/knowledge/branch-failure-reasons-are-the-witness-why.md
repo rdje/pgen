@@ -1,5 +1,6 @@
 ---
 id: branch-failure-reasons-are-the-witness-why
+topic: stimuli-and-certificates
 title: Per-branch `failure_reasons` is the WHY behind `selected_but_failed` — the pass-level counters structurally cannot see it
 answers:
   - "a residual coverage target says selected_but_failed — where do I find WHY it failed"

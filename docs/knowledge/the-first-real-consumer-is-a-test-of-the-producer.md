@@ -1,5 +1,6 @@
 ---
 id: the-first-real-consumer-is-a-test-of-the-producer
+topic: gates-and-ci
 title: An option nobody has exercised is not a feature yet — wiring the first real consumer is a test of the producer, and it is not substitutable
 answers:
   - "my tool passed its own self-test but broke when a gate called it — why"

@@ -1,5 +1,6 @@
 ---
 id: a-cheap-tier-that-prescribes-a-remedy-inherits-the-remedys-blind-spot
+topic: gates-and-ci
 title: A cheap gate tier that prescribes a remedy inherits the remedy's blind spot — and the recording step makes the wrong answer permanent
 answers:
   - "my cheap tier fires on any change to the inputs — doesn't that protect the expensive oracle"

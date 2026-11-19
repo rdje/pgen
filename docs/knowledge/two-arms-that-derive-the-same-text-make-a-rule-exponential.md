@@ -1,5 +1,6 @@
 ---
 id: two-arms-that-derive-the-same-text-make-a-rule-exponential
+topic: grammar-authoring
 title: When two alternatives of one rule can derive the SAME text, a tournament policy makes that rule exponential in nesting depth — and the declarative cure is `ordered`, which is NOT the policy your grammar probably already uses
 answers:
   - "my parser is exponential on nested if/else chains — where do I look"

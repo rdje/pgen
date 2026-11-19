@@ -1,5 +1,6 @@
 ---
 id: a-ceremonys-measured-binary-is-kept-not-re-derived
+topic: sv-language
 title: A ceremony's measured binary is kept, not re-derived — copy it aside at build time, restore the published path before every measuring step and last, verify at the end; and a memo written by a scratch run lives beside the scratch manifest, never in the tracked file
 answers:
   - "the release ceremony's binaries do not survive the ceremony — which steps rebuild them"

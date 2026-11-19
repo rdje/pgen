@@ -1,5 +1,6 @@
 ---
 id: an-actionable-error-message-can-certify-the-thing-it-names
+topic: gates-and-ci
 title: An actionable error message can certify the thing it names — a static analyser that reads command text cannot tell an EXECUTED command from a QUOTED one
 answers:
   - "my reachability inventory says a target is covered but nothing calls it"

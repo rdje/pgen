@@ -1,5 +1,6 @@
 ---
 id: a-token-the-standard-writes-contiguously-must-be-one-terminal
+topic: grammar-authoring
 title: A token the STANDARD writes contiguously must be ONE terminal — composing it out of grammar elements silently accepts the spaced spelling, because layout is skipped between elements
 answers:
   - "the LRM writes this token with no spaces — do I model it as a sequence or as one regex"

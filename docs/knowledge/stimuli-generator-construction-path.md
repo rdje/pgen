@@ -1,5 +1,6 @@
 ---
 id: stimuli-generator-construction-path
+topic: stimuli-and-certificates
 title: How main.rs builds the StimuliGenerator from a grammar + runs the witness pass (production path)
 answers:
   - "how does main.rs construct the stimuli generator from the ebnf"

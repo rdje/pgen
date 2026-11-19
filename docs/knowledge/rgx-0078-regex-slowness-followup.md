@@ -1,5 +1,6 @@
 ---
 id: rgx-0078-regex-slowness-followup
+topic: other-families
 title: QUEUED — after SV reaches Done, attempt RGX-0078 (regex parser slowness vs PCRE2)
 answers:
   - "what to do after the SV main parser reaches Done"

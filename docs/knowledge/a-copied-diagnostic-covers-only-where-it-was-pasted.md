@@ -1,5 +1,6 @@
 ---
 id: a-copied-diagnostic-covers-only-where-it-was-pasted
+topic: diagnosis
 title: A diagnostic written as an inline block covers only the call sites someone pasted it into — verify coverage by COUNTING sites, never by reading the catalog entry
 answers:
   - "the toolbox says a diagnostic is always on — how do I check that it actually is"
