@@ -146,7 +146,7 @@ own leaf under the code-change doctrine.
   4. ✅ *Done 2026-11-19 (`PGEN-REPO-HYGIENE-0055`).* *The books.* The director reviews the mdBooks. With no render in Git, the README says how to build and open each one. The README's *Documentation* section: built books are not in Git; one command builds and checks all eleven (`make -C rust SHELL=/bin/bash mdbook_docs_gate`; measured, the `index.html` of 11 of 11 books written by that one command, 3 s); where one book's build lands; the list of the eleven is the table of *Parser Families* in the platform book, which the README links (the README policy keeps inventories out of the README). The prerequisites line says a book is read by building it and where CI pins `mdbook`. `README.md`: 185 lines, 9,030 bytes (`wc -l -c`); the README doctrine passed on the staged file. Until item 8 (the site CI publishes) a reader without `mdbook` reads the Markdown source.
   5. ✅ *Done 2026-11-19 but for 29 lines that ride the next release chain.* *First part done 2026-11-19 (`PGEN-REPO-HYGIENE-0057`, checklist near the end of this leaf): the one instruction that said to stage a render, and 29 stale phrases in 15 files (documents, decision records, nine scripts); the second part is measured there (257 script lines in 61 files to read, and the names); its first step, the doctrine registry and table, is `-0060`, which also classifies the rest and decides the word (*canonical*). Its second step, the names (the comparator's four options, the register's field, the gate summary's keys, the published blocks, the adjudicator's memo message), is `-0061`, with each earlier spelling read for one release. Its third step, `-0062`: the 196 remaining lines read, 73 corrected in 23 files, 135 kept as true, 29 left for the release chain in four files whose bytes key a reading (`SV-CORPUS-GRAD.13c.2v.65` item 9).* *Every instruction that says to commit a regenerated output*: `COMMIT.md`, `DOCTRINE_ENFORCEMENT.md`, `README.md`, `MEMORY_ARCHITECTURE.md`, the release scripts' comments, each corrected. *And the names that still say "tracked" for a file that no longer is* (added by `-0023`): the register's `tracked_assertion_command`, the comparator's `--assert-tracked`, the SystemVerilog status block's "the register's tracked assertion", and the scripts' comments that call a lane table tracked. They name the canonical copy on disk; renaming them moves a published block and several scripts at once, so it is one slice of its own.
   6. ✅ **DECIDED 2026-11-19 by the director's delegation (`PGEN-REPO-HYGIENE-0040`, checklist at the end of this leaf): the unpublished commits are published as they are; no commit is rewritten; every push is read first.** Was: *For the director*: whether the unpublished commits, which hold generated files, are published as they are (the history is append-only by his earlier direction). No push until he settles it.
-  7. ⏳ *Measured and planned 2026-11-19 (`PGEN-REPO-HYGIENE-0064`, section near the end of this leaf): the newer bundle bounds a card at 819 bytes per line and 121 of the 362 cards here exceed it; three slices decided (the cards fit, the core is copied in, the old generator is retired).* *The Knowledge Map bundle of the policy repository*, ported (its query script and generated shards).
+  7. ⏳ *Measured and planned 2026-11-19 (`PGEN-REPO-HYGIENE-0064`, section near the end of this leaf): the newer bundle bounds a card at 819 bytes per line and 121 of the 362 cards here exceed it; three slices decided (the cards fit, the core is copied in, the old generator is retired). ⛔ WAITS FOR THE DIRECTOR since `-0066`: the core also refuses 13 ids and would write 315 topic shards against its limit of 256, because it takes a card's topic from the first two words of its id; the recommendation is in that section.* *The Knowledge Map bundle of the policy repository*, ported (its query script and generated shards).
   8. ✅ *Done 2026-11-19 as far as a commit can (`PGEN-REPO-HYGIENE-0063`, checklist near the end of this leaf): the builder, the workflow, the doctrine arm and the mirror's replay exist; the Pages setting, the first hosted run and the pages that name the site's address are owed at the first push.* *The built books, published by CI* (decided 2026-11-19, below): a workflow that builds the eleven books from source with the pinned `mdbook` and deploys them as a GitHub Pages site through the artifact-based deployment, so that no built file enters any branch; registered wherever the CI mirror and `FLOW-INTEGRITY` list workflows; the repository's Pages setting (source: GitHub Actions) switched on with the first push that carries it; then the contracts and build-recipe pages name the site.
   9. *The files a hand wrote that hold a block a command writes* (re-scoped 2026-11-19 by the second pass, `-0015`). The answer keys are NOT such files: I had read them wrongly (the correction is in the second pass's section); they are written whole and leave Git under item 3. What is such a file: 39 pages with a `<!-- BEGIN DERIVED` block and 4 contracts with a stamped `identity` block (class `mixed` in the inventory). Decided: the block is generated content and leaves the tracked file; the design (for a book page, the block injected when the book is built; for a contract, a local record beside it) is this item's own slice, after item 3.
 - **Decided 2026-11-19, by the director's delegation** ("Decide for yourself", with the bar: it benefits PGEN and is sota, signoff and production-grade).
@@ -2981,6 +2981,110 @@ FAIL=0`; `RESTORED, digests equal: 55 of 55`.
   after, white space normalized (no element changed: the same lists, paragraphs and code spans). After the five
   were written: the present generator's map is byte-identical (`cmp`; 362 facts, 2,533 question keys), and the
   cards with a line over 819 bytes are 116 (121 before).
+
+###### ⛔ `.3` item 7 WAITS FOR THE DIRECTOR: the canonical Knowledge Map core refuses this repository's cards on three counts, and one of them is its design (`PGEN-REPO-HYGIENE-0066`, text only)
+
+- **Measured** by running a scratch copy of the core (`rust/target/km_port/knowledge_map.pl`, the file of `5604da958`) with
+  `generate` over this repository's two fact directories, every output redirected under `rust/target/km_port/out/`
+  (nothing written elsewhere; `git status` empty after). It refuses, with 129 lines:
+  1. **116 cards hold a line over 819 bytes**, all in front matter (`-0065`). Fixable here: fold them, with the core.
+  2. **13 decision records have an `id` that is not kebab-case** (`feedback_…`, `project_…`: the names their
+     `[[…]]` links use). Fixable here: the `id:` value alone, or the record's name and every link to it.
+  3. **The shards.** Not printed yet, because the run stops on 1 and 2; computed from the core's own rule
+     (`topic_for`: a card's topic is the first two segments of its id): **315 topics for 362 cards**, against the
+     core's limit of 256 shard files. This repository's ids are sentences (`a-control-that-…`, `a-rule-is-…`,
+     `an-instrument-…`), so two segments say nothing: the largest "topic" is `a-control`, with 6 cards. The
+     policy repository's ids begin with a subject (`axi-…`, `ahb-…`), which is what the rule was written for.
+- **Why the third is not mine to settle alone.** Each way out changes something the director owns.
+  - Renaming 362 ids so that each begins with a subject: the cards' names are cited by `[[…]]` links across the
+    task trees, the decision index and the resume pointer; and a subject taxonomy for this repository is a
+    design of its own.
+  - Raising the core's shard limit by environment (it reads `KM_SHARD_MAX_FILES`): the root then lists 315
+    shards of one card each, and its own bound (512 lines) is reached at about 500 cards. It defers the question
+    and makes the shards useless as groups.
+  - Changing `topic_for` in this repository's copy (for instance to a card's first tag): the copy is then a fork of
+    the canonical bundle, to be re-applied at each of its updates, and the first tags as they are give 109 shards.
+- **My recommendation, for the canonical bundle** (drafted here; the policy repository is read-only for this
+  project): a card may declare its topic (`topic:` in the front matter), and the core falls back to the id's first
+  two segments when it does not. A repository whose ids begin with a subject changes nothing. This one declares a
+  topic per card, which is a curation and not a script: measured, 307 of the 362 cards carry `tags:`, their first
+  tags are 109 different words (69 of them used once; the largest are `systemverilog` 42, `instruments` 23, `gates`
+  13, `stimuli` 13), and 55 cards carry none. With a declared topic, counts 1 and 2 above are mechanical work here
+  and the port is a copy, as item 7 meant it.
+- **What I decided within my authority.** Nothing is copied while the core refuses the cards: a doctrine that turns
+  red on its first commit helps nobody. The present generator and its check stay (green: 362 facts, 2,533 question
+  keys, a local map). The 5 body cards re-wrapped by `-0065` stay as they are (a bound any version will keep).
+  The 116 folds and the 13 ids wait for the direction, so that no card is rewritten twice.
+- **What goes on without it.** Items 9, `.4`, `.5` of this tree, then the release (`SV-CORPUS-GRAD.13c.2v.65`). Item 7
+  does not block a push: the Knowledge Map is a local view and no generated file of it is in Git.
+
+###### `.3`: step log demoted from the resume pointer (word for word, 2026-11-19, `PGEN-REPO-HYGIENE-0066`)
+
+The text below stood in `MEMORY.md`'s *in flight* entry until `-0066`. That entry is bounded by a byte cap and was at
+32,623 of 32,768 bytes; a cap is not raised to land content. Each step named here has its own section above. The
+rules written in capitals are the reason the text is kept as it was.
+
+> ⛔ NEXT, before any release: `REPO-HYGIENE.3` (done `-0005` to `-0013`: the doctrine, the Knowledge Map, renders,
+> readings, the chain's 15 and their readers; inventory `-0014`, `-0015`: `scripts/tracked_inventory.py`, the test
+> is DOES A TRACKED COMMAND WRITE ITS BYTES; the lanes' 20 tables and pages, a test's directory, the standards'
+> extracts, the regex corpus and six census pages OUT, readers first, `-0016` to `-0027`; what is left:
+> `check_generated_artifacts.py --all-tracked` and `tracked_inventory.py` print it; the re-key's anchor is
+> `svpp_release_readings.tsv`: AFTER A CHAIN `svpp_ceremony_durations.py record` writes its line; NEXT the
+> bundles, order (1) to (5) of the leaf's `-0028` section (readers are MEASURED by moving files aside, never
+> searched for); step (1) is `-0029`'s table: (1a) verdict coverage `-0030` and (1b) the parse-cost baseline
+> `-0031` done (its files are LOCAL; an adoption is one new line of `parse_cost_ratchet/adopted_baselines.tsv`,
+> written by the rebaseline: COMMIT THAT LINE after an emission chain), (1c) `sv2023_lane` `-0032`, (1d) the dark
+> audit and two lane censuses `-0033` (the release driver now STOPS on a step whose gate said NOT EVALUATED or
+> wrote what it was to compare: put the file back, `--resume`; the August `explained_svpp_audit` stays until
+> `SV-CORPUS-GRAD.61`); (1e) `-0034`: STEP (1) DONE; steps (2)+(3) `-0035`: the bundles' saved outputs have ONE
+> declaration, `docs/tasks/artifacts/.gitignore` (the hook reads it too; a new line per file READ, never by
+> extension), 1,178 out (`-0035` to `-0037`); step 1 of the leaf's `-0039` section DONE `-0041`:
+> `docs/tasks/artifacts/HAND_KEPT.tsv` declares what a person keeps (path, kind, what; the hook reads it FROM THE
+> INDEX and refuses a new bundle data file, a patch included, with no row; the inventory classes by it); step 2:
+> `-0042` the 18 patches and 3 empty files, `-0043` and `-0044` the first 142 data files in path order (1,249 out;
+> 12 HELD), `-0045` (1f) the certification attestation is an append-only RECORD,
+> `grammar_cert_status/derivations.tsv` (`--restamp` appends a line only when something moved: AFTER A RELEASE
+> CHAIN COMMIT THAT LINE; tier 1 reads the last line FROM THE INDEX; a fifth kind `record` in `HAND_KEPT.tsv`, 104
+> rows; ⛔ A READER OF THE INDEX IS INVISIBLE TO A MEASUREMENT THAT MOVES FILES ASIDE: run the doctrines with the
+> files OUT OF THE INDEX); `-0046` the last 116 (1,299 out; 156 rows; ALL 258 READ); `-0047` (1g) the svpp corpus
+> census's nine written tables and `tree_switch_movers.tsv` out, four dispositions registers kept (1,309 out; 160
+> rows; the census's `--check-dispositions` says NOT EVALUATED for an absent written table); `-0048` (1h) the nine
+> tables of `reached_subsets/` out, three provenance notes kept: STEP 2 DONE, no bundle data file is unread (1,318
+> out; 163 rows); `-0049`/`-0050` the hook holds EVERY tracked bundle data file to the two declarations (a row, or
+> an output by its path; 164 rows): TO UNTRACK A KEPT FILE, REMOVE ITS ROW IN THE SAME COMMIT; A SELF-TEST WHOSE
+> ALTERNATE INDEX IS HEAD'S TREE NEEDS HEAD TO SATISFY A NEW RULE BEFORE THE COMMIT THAT ADDS IT (hence `-0049`
+> alone); `-0051` step 3: the 200 pages read (21 a script writes are out: 1,340 out, 163 rows, inventory
+> `unread=4`); ⛔ MY ROW FOR `adjudication.tsv` IN `-0046` WAS WRONG (a writer OUTSIDE the bundle, hidden by a
+> reader that showed 3 naming lines): BEFORE A ROW, SEARCH ALL TRACKED CODE FOR THE FILE'S DIRECTORY + NAME NEAR A
+> WRITE (`rust/target/hygiene3/hand_kept/recheck_kept.py`); the hook reads BOTH declarations from the index and
+> refuses a page that states its generator; `-0052`/`-0053` steps 4 and (5) DONE: the 655 + 1,719 test texts read
+> for a writer, the 4 read-needed files, and 48 parsers of the retired Perl generators (classed code by suffix) +
+> 7 texts out of Git: `files=6094 … generated=7 mixed=44 unread=0 unclassified=0` (the `code` class is read ONLY
+> for a generator's words in its first lines); `-0054` slice (j) DONE: the SV conformance gate runs on a checkout
+> without the key (NOT EVALUATED, exit 0), measured in a tracked-files-only copy (`git checkout-index --prefix`,
+> corpus and probe copied in: 2 min, the way to measure any gate before a mirror); `-0056`: the runner takes
+> `PGEN_CORPUS_LANE_LIST` and the gate writes NOTHING canonical (my `-0054` claim that the runner's bytes key the
+> lane reports was wrong: only `INSTRUMENT_FILES` and three `INSTRUMENT=` scripts are keyed; CHECK, never recall);
+> ⛔ a mutant ran a canonical sv2005 lane at 19:34 and overwrote 4 local outputs (3 restored byte-exact,
+> `durations_v2005.tsv` from a scratch run): an arm on a real refusal must FAIL SAFE and a mutant run counts
+> canonical files touched; items 4 and 5a done (`-0055`, `-0057`); 5b: `-0060` the registry, `-0061` THE NAMES SAY
+> `canonical` (`--assert-canonical`, `canonical_assertion_command`; earlier spellings read ONE release, removal
+> `.13c.2v.66` item 7); `-0062` the 196 lines read (29 ride the chain: `.13c.2v.65` item 9): ITEM 5 DONE; `-0063`
+> ITEM 8: `books-site.yml` + `scripts/build_books_site.py` (AT THE FIRST PUSH: Pages source = GitHub Actions, read
+> the hosted run, then name the address); `-0064`/`-0065` item 7: 5 body cards re-wrapped, 116 cards over 819
+> bytes in FRONT MATTER left (the present awk reader cannot read a folded scalar); NEXT item 7: copy the core
+> (`rust/target/km_port/`) + fold the 116 in ONE commit, both readers compared on all 362; then 9; `.4`: `-0058`
+> five Cargo locks tracked, `-0059` the hook refuses a manifest without its lock; owed `--locked` in verdict
+> builds (never in `rust/Makefile` outside an emission chain) and `.5` (stale pages under `rust/docs/`, the Perl
+> prototype's tree); before a push only the full mirror is owed; owed elsewhere: `DOCTRINE-GAP-OWNERSHIP.26`
+> (`v2005_punctuation_adjudication.py` no longer runs); the data reading was done with
+> `rust/target/hygiene3/hand_kept/digest.py` (who names the file, every line's shape, every sentence and the
+> script that prints it), decisions in a table `path<TAB>OUT|kind<TAB>text`, applied by `apply_decisions.py SLICE
+> 'header' TABLE…` (rows, ignore lines with the writer above each, `git rm --cached`), then every doctrine with
+> the outputs on disk and moved aside; THE FOUR TESTS are the leaf's `-0043` section; ⛔ BEFORE A ROW IS WRITTEN,
+> `git grep -F` A PHRASE OF THE FILE IN THE TRACKED CODE AND READ THE BUNDLE'S README: `-0037` kept a script's
+> output as a note; a kept file gets its row at the reading; then the 200 pages, then the hook's rule for a NEW
+> bundle file, then (4), (5); then (j) the conformance gate BEFORE ANY PUSH, then `.4`).
 
 ### ⏳ `REPO-HYGIENE.4` `in progress` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; `-0058`: the five lock files are tracked; `-0059`: the hook refuses a manifest without its lock; `--locked` owed) — the Cargo lock file was ignored, so no commit pinned the dependency versions
 

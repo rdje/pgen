@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0066 (leaf REPO-HYGIENE.3, item 7: adopting the newer Knowledge Map tooling waits for a decision; the measurements and a recommendation recorded; text only)
+
+- **Found**: the newer tool was run on a scratch copy against this project's 362 fact records, writing nothing outside a scratch folder. It refuses them for three reasons. Two can be fixed here: 116 records have an over-long header line, and 13 have a name in a form it does not accept. The third is how the tool is built: it groups records by the first two words of their name. The policy repository's names begin with a subject; the names here are sentences ("a control that …"), so the grouping gives 315 groups for 362 records, and the tool allows 256.
+- **Why it waits**: every way out changes something the director owns: renaming 362 records, raising the tool's limit, or changing the tool in this project's copy. The recommendation written down for the shared tool: let a record state its topic, and keep the present rule as the fallback.
+- **Meanwhile**: nothing is copied, the present tool and its check stay as they are, and the other work goes on. This does not hold up a push.
+- **Also**: the long step-by-step history of this leaf was moved word for word from the session resume note to the leaf itself, because the note was at its size limit.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0065 (leaf REPO-HYGIENE.3, item 7, first slice, first part: five fact records re-wrapped to the new line limit; a statement of the previous entry corrected; text only)
 
 - **Corrected**: the previous entry said the 121 over-long records would first be made to fit, with a proof that the present tool reads the same values before and after. For 116 of them that proof cannot be given: their long lines are in the record's header, and the present tool cannot read a header value once it is spread over several lines. Those 116 are therefore changed in the same step that brings in the new tool, and both tools are compared on every record.
