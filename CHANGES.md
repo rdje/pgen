@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0010 (leaf REPO-HYGIENE.3, slice (a): the three checks that read the parser-reproducibility record now behave correctly when it is absent; a rotted test of one check repaired; two findings owned; no parser byte)
+
+- **The record**: a file that lists the fingerprints of every generated parser, written when a full check proves them current. It left Git yesterday. Three checks read it.
+- **What each does now**: the reproducibility check says plainly that it could not evaluate, and how to produce the record, instead of failing. The check of the reference files no longer counts a local file nobody tracks as one of them. The done-bar audit reads the list of parser families from the source it was always derived from, instead of from the record.
+- **How it was tested**: each check was run in its old and new form with the record removed, and again with it present; one control was broken on purpose and still refused.
+- **Found while doing it**: the test bank of the reference-file check had been failing for three months on assumptions that stopped holding, because nothing runs it. It is repaired (28 of 28), and finding every such unattended test is now a task.
+- **And a latent defect in the grammar reader**: a `/* */` comment, or stray text, placed after a rule's AST template silently changes that template's kind. No grammar in the repository has one today; the fix is a task, scheduled.
+- **Status**: no release. Every parser family's label unchanged. 13 generated files are still tracked.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0009 (leaf REPO-HYGIENE.3: what the checks do on a copy of the repository without the 15 files a release re-derives; measured, a rule decided, four repairs ordered; documents only)
 
 - **The question**: the 15 files a release chain writes left Git yesterday. A fresh copy of the repository, which is what the hosted CI checks, does not have them. What do the checks do then?

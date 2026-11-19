@@ -673,10 +673,16 @@ esac
 
 # ── TIER 1 — the doctrine ─────────────────────────────────────────────────────────────────────────
 tier1() {
-  [ -f "$BASELINE" ] || die "$BASELINE is missing — record it with \`bash scripts/check_generated_reproducibility.sh --rebaseline\`"
-
   if ! generated_present; then
     note "NOT EVALUATED — $GENERATED/ holds no generated parser (it is untracked, so a fresh clone has none). Regenerate with \`make -C rust SHELL=/bin/bash regenerate_generated_parsers\`."
+    return 0
+  fi
+  # REPO-HYGIENE.3: the record is a LOCAL OUTPUT since PGEN-REPO-HYGIENE-0008 (untracked and ignored: tier 2 writes it).
+  # A checkout that has generated parsers and no record has nothing tier 1 can compare against, and says so by name; it
+  # never passes and never blocks. Until 2026-11-19 this line died with exit 2 before generated/ was even looked at, so a
+  # fresh clone failed here (measured: REPO-HYGIENE.3, the readers of the 15).
+  if [ ! -f "$BASELINE" ]; then
+    note "NOT EVALUATED — $BASELINE is a local output this checkout does not have (untracked since PGEN-REPO-HYGIENE-0008). \`bash scripts/check_generated_reproducibility.sh --verify\` re-derives every artifact and records it once the tree is proven."
     return 0
   fi
 
@@ -733,6 +739,7 @@ tier1() {
 if [ "${1:-}" = "--self-test" ]; then
   arms=0; bad=0
   T="rust/target/generated_reproducibility_selftest"; rm -rf "$T"; mkdir -p "$T"
+  [ -f "$BASELINE" ] || die "--self-test perturbs the local record $BASELINE, which this checkout does not have; write it first with \`bash scripts/check_generated_reproducibility.sh --verify\`"
   cp "$BASELINE" "$T/baseline.orig"
   arm() { # arm <name> <expected-rc> <command…>
     local name="$1" want="$2"; shift 2
@@ -777,6 +784,17 @@ PY
   cp "$T/baseline.orig" "$BASELINE"
   arm "REFUSE(2): unknown argument"                    2 bash "$0" --nonsense
   arm "GREEN control again: baseline restored"         0 bash "$0"
+
+  # REPO-HYGIENE.3: the record absent while generated/ is present -> NOT EVALUATED by name, rc 0, and no OK line.
+  mv "$BASELINE" "$T/baseline.aside"
+  arm "NOT EVALUATED: the record absent, generated/ present" 0 bash "$0"
+  arms=$((arms + 1))
+  if grep -q "NOT EVALUATED — $BASELINE is a local output" "$T/out" && ! grep -q "generated-reproducibility: OK" "$T/out"; then
+    printf '  ✓ %-46s named, no OK line\n' "the absent record is named, never passed"
+  else
+    printf '  ✗ %-46s no NOT EVALUATED line, or an OK line\n' "the absent record is named, never passed" >&2; bad=$((bad + 1))
+  fi
+  mv "$T/baseline.aside" "$BASELINE"
 
   # ── `ENGINE-UNIVERSAL-SERVICES.40` — ONE ARM PER DECLARED BASELINE FIELD, through the RECORDING
   # path. `.39` proved the self-record on `parser_sha` alone, the one field `baseline_current()`

@@ -1870,6 +1870,23 @@ disclaimer. ⭐ The nine were written from the enforcers' own headers precisely 
 - [x] **LOCKSTEP** — `docs/book/src/roadmap-and-live-status.md`; the doctrine's row in `DOCTRINE_ENFORCEMENT.md` and the main book's derived chapter; this leaf; `docs/TASK_TREE.md`; `CHANGES.md`; `MEMORY.md`.
 - [x] **NEUTRALITY TIER** — a governance check and its driver; the register and the book. No engine or family byte.
 
+### ⛔ `.26` — **A PROBE NOTHING RUNS ROTS: the baseline-identity probe read RED for three months** (`todo`, opened 2026-11-19 by `REPO-HYGIENE.3`'s slice (a), `PGEN-REPO-HYGIENE-0010`; scheduled after `REPO-HYGIENE.3`)
+
+- **Found.** `docs/tasks/artifacts/sv_corpus_grad/baseline_identity/probe.sh`, the proof `BASELINE-IDENTITY`'s description
+  cites, failed six arms when it was run for slice (a): 12b, 13, 13b and 14 assumed the union contract was UNCONFIRMED,
+  which stopped being true on 2026-08-21 (`PGEN-SV-CORPUS-GRAD-0269`), so 13 and 13b made the consuming gate measure for
+  minutes and a green measurement would have re-stamped the tracked contract; 16 and 18 appended `(* … *)`, which is not a
+  comment in this dialect, and 18 asserted every doctrine green, which `PARSER-BOOK-LOCKSTEP` (byte-keyed since
+  2026-11-04) contradicts on purpose. `git grep` finds no script, Makefile target, workflow or hook that runs the probe,
+  and its last edit is 2026-08-20.
+- **Repaired in `-0010`** (`REPO-HYGIENE.3`, slice (a)): the four arms build their own unconfirmed block, 13b retired, 16 and
+  18 use a real comment and 18 is scoped to this doctrine: `28 arm(s) behaved as specified, 0 did not`, in 8.7 s (it ran
+  for over 13 minutes before).
+- **Owed.** The class, not the one probe: every probe or bank under `docs/tasks/artifacts/` that a doctrine's description
+  or a leaf cites as proof, inventoried, and each given a runner (a `make` target the CI mirror replays, so
+  `GATE-REACHABILITY` sees it) or retired with its reason. A probe that mutates tracked files (this one edits the grammar
+  and the register under a backup) is not run from the commit hook.
+
 ### ⛔ `.23` — **THE BOOK LABELS `bash scripts/check_doctrines.sh` AS `~1.0 s` WHILE THE DRIVER'S REAL SERIAL COST IS 20.52 s — THE NUMBER IS RIGHT AND THE COMMAND IT LABELS IS NOT** (`todo`, routed 2026-08-30 by `-0300`, low severity, PARKED behind `.22` and the SV lane)
 
 - **WHY + WHERE.** `docs/book/src/gate-flow.md:343` reads

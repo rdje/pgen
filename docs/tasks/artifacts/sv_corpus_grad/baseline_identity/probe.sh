@@ -41,14 +41,16 @@ PASS=0; FAIL=0
 cleanup() {
   cp -f "$WORK/backup_register.json" "$REGISTER" 2>/dev/null
   cp -f "$WORK/backup_deferred.json" "$DEFERRED" 2>/dev/null
+  cp -f "$WORK/backup_adopted.json" "$ADOPTED" 2>/dev/null
   rm -f "$QUAL/zz_probe_unregistered_v0.json"
-  echo "probe: restored the tracked register + deferred baseline"
+  echo "probe: restored the tracked register, the deferred baseline and the adopted contract"
   # ⛔ SCOPED TO WHAT THIS PROBE ACTUALLY TOUCHES, not to the whole directory. A residue check
   # that also reports the slice's own legitimate in-flight edits fires on every run, and a warning
   # that always fires is a warning nobody reads.
   local residue=""
   cmp -s "$WORK/backup_register.json" "$REGISTER" || residue="$residue $REGISTER"
   cmp -s "$WORK/backup_deferred.json" "$DEFERRED" || residue="$residue $DEFERRED"
+  cmp -s "$WORK/backup_adopted.json" "$ADOPTED" || residue="$residue $ADOPTED"
   [ -e "$QUAL/zz_probe_unregistered_v0.json" ] && residue="$residue (the unregistered probe file)"
   if [ -n "$residue" ]; then
     echo "probe: ⛔ RESIDUE LEFT BEHIND —$residue" >&2
@@ -59,6 +61,16 @@ cleanup() {
 trap cleanup EXIT
 cp -f "$REGISTER" "$WORK/backup_register.json" || exit 2
 cp -f "$DEFERRED" "$WORK/backup_deferred.json" || exit 2
+cp -f "$ADOPTED" "$WORK/backup_adopted.json" || exit 2
+# ⛔ REPO-HYGIENE.3 (2026-11-19): arms 12b, 13, 13b and 14 were written while the union contract's expectations were
+# UNCONFIRMED and read that state from the real file. PGEN-SV-CORPUS-GRAD-0269 (2026-08-21) confirmed it, and from then
+# on the four arms tested nothing: 12b's flip was a no-op, 13 and 13b made the consuming gate MEASURE for minutes (and a
+# green measurement re-stamps the tracked contract), 14 read a confirmed block. Nothing runs this probe, so it stayed red
+# for three months. Each arm now builds its own unconfirmed block (unconfirm_adopted_block.py) on a copy, or on the
+# real file under the backup above; none depends on another baseline's history.
+UNCONFIRMED="$WORK/unconfirmed_contract.json"
+cp -f "$ADOPTED" "$UNCONFIRMED" || exit 2
+python3 "$(dirname "${BASH_SOURCE[0]}")/unconfirm_adopted_block.py" "$UNCONFIRMED" || exit 2
 
 #   $1 arm name   $2 expected rc   $3 a string the output must contain   $4.. the command
 #
@@ -181,9 +193,18 @@ arm "arm 8d: --unconfirmed with no --owner-leaf -> REFUSE" 2 "unowned debt is bu
         --unconfirmed "a reason long enough to satisfy the schema check on its own"
 
 # ── arms 9-12: the CLOSED POPULATION, both sides ────────────────────────────────────────────────
+# ⭐ The population is the INDEX since REPO-HYGIENE.3 (2026-11-19): a new baseline is a STAGED file, so arm 9 stages
+# its planted file in an ALTERNATE index (the real one is never touched); arm 9b proves the other half, that an
+# untracked file in the directory (what a run's local output is now) is not a baseline and fails nothing.
 printf '{ "contract": "probe" }\n' > "$QUAL/zz_probe_unregistered_v0.json"
-arm "arm 9: a NEW baseline with no verdict -> RED" 1 "with NO register row" bash "$VERIFY"
-rm -f "$QUAL/zz_probe_unregistered_v0.json"
+ALT_INDEX="$WORK/alt.index"
+rm -f "$ALT_INDEX"
+GIT_INDEX_FILE="$ALT_INDEX" git read-tree HEAD
+GIT_INDEX_FILE="$ALT_INDEX" git update-index --add "$QUAL/zz_probe_unregistered_v0.json"
+arm "arm 9: a NEW baseline (staged) with no verdict -> RED" 1 "with NO register row" \
+    env GIT_INDEX_FILE="$ALT_INDEX" bash "$VERIFY"
+arm "arm 9b: an UNTRACKED file in the directory is no baseline -> GREEN" 0 "" bash "$VERIFY"
+rm -f "$QUAL/zz_probe_unregistered_v0.json" "$ALT_INDEX"
 
 python3 - "$REGISTER" <<'PY'
 import json, sys
@@ -221,10 +242,10 @@ cp -f "$WORK/backup_register.json" "$REGISTER"
 
 # ⛔⛔ THE DEBT CLASS MUST NOT BE A HIDING PLACE. Calling an unconfirmed baseline plain `adopted`
 # would restore slice 1's false claim, so the register and the artifact are held to agree.
-python3 "$(dirname "${BASH_SOURCE[0]}")/promote_row.py" "$REGISTER"
+python3 "$(dirname "${BASH_SOURCE[0]}")/unconfirm_adopted_block.py" "$ADOPTED"
 arm "arm 12b: an UNCONFIRMED baseline registered plain adopted -> RED" 1 \
     "ARE UNCONFIRMED" bash "$VERIFY"
-cp -f "$WORK/backup_register.json" "$REGISTER"
+cp -f "$WORK/backup_adopted.json" "$ADOPTED"
 
 # ── arm 13: THE READER. Does the CONSUMING GATE actually refuse? ────────────────────────────────
 #
@@ -236,25 +257,15 @@ cp -f "$WORK/backup_register.json" "$REGISTER"
 # the corrected matrix that combination makes the gate MEASURE — correctly, because running is what
 # resolves staleness — so the arm would silently have become a two-minute run inside a probe that
 # is meant to take seconds. It did exactly that once while this file was being edited.
-python3 - "$ADOPTED" "$WORK/stale_contract.json" <<'PY'
-import json, sys
-d = json.load(open(sys.argv[1]))
-d["identity"]["inputs"]["grammars/systemverilog.ebnf"] = {
-    "kind": "ebnf_raw_ast", "digest": "0" * 64}
-json.dump(d, open(sys.argv[2], "w"), indent=2, ensure_ascii=False)
-PY
 start=$(date +%s)
 # ⛔ EXPORTED, not prefixed: `VAR=x some_shell_function` leaves VAR set in the calling shell in
 # bash's default mode, which would silently redirect every later arm at the perturbed contract.
-export PGEN_SV_CERT_RECOGNIZED_UNION_CONTRACT_FILE="$ROOT/$WORK/stale_contract.json"
+export PGEN_SV_CERT_RECOGNIZED_UNION_CONTRACT_FILE="$ROOT/$UNCONFIRMED"
 arm "arm 13: the CONSUMING GATE refuses on an UNCONFIRMED baseline, before measuring" 2 \
     "REFUSING TO MEASURE" bash rust/scripts/sv_cert_recognized_union_gate.sh
 unset PGEN_SV_CERT_RECOGNIZED_UNION_CONTRACT_FILE
-# ⭐ …and on the REAL contract, whose expectations are unconfirmed. THIS is the arm that makes the
-# gate's RED diagnosable: it names the reason and the owning leaf in under a second, instead of
-# measuring for minutes and reporting a drift nobody can attribute.
-arm "arm 13b: the CONSUMING GATE refuses on the REAL unconfirmed contract" 2 \
-    "REFUSING TO MEASURE" bash rust/scripts/sv_cert_recognized_union_gate.sh
+# Arm 13b ("refuses on the REAL unconfirmed contract") is RETIRED: the real contract is confirmed since -0269, so the gate
+# measures it, and a green measurement re-stamps the tracked file. Arm 13 holds the refusal on a constructed block.
 elapsed=$(( $(date +%s) - start ))
 if [ "$elapsed" -le 60 ]; then
   echo "  ✓ arm 13 cost ${elapsed}s — the refusal is ahead of the measurement, as designed"
@@ -277,7 +288,7 @@ d["identity"]["inputs"]["rust/src/ast_pipeline/stimuli_generator.rs"] = "0" * 64
 json.dump(d, open(sys.argv[2], "w"), indent=2, ensure_ascii=False)
 PYARM
 arm "arm 14: an UNCONFIRMED baseline reports 3, not 1 - running would resolve nothing" 3 \
-    "ARE UNCONFIRMED" bash "$VERIFY" --verify "$ADOPTED"
+    "ARE UNCONFIRMED" bash "$VERIFY" --verify "$UNCONFIRMED"
 arm "arm 15: a STALE baseline reports 1, not 3 - running IS what resolves it" 1 \
     "STALE IS NOT A VERDICT ON THE TREE" bash "$VERIFY" --verify "$WORK/stale_closure.json"
 
@@ -286,8 +297,13 @@ arm "arm 15: a STALE baseline reports 1, not 3 - running IS what resolves it" 1 
 # consumes — byte-identical, so a baseline keyed on it must NOT move. Measured before this landed:
 # one comment line made check_doctrines.sh exit 1 and BLOCKED EVERY COMMIT, for a change that
 # leaves the generated parser byte-identical.
+# ⛔ A REAL COMMENT (REPO-HYGIENE.3, 2026-11-19). This dialect's comments are `#`, `//`, `/* */`, `/** */` and `///`
+# (grammars/ebnf.ebnf, `comment`); `(* … *)` is not one. The arm appended `(* … *)`, the frontend absorbed it into the
+# last rule's return template (`return_object` became `return_scalar`), and the arm read RED for a reason it never meant
+# to test. That absorption is a frontend defect of its own (stray text, and a `/* */` comment, after a template change
+# its kind silently), owned by EBNF-FRONTEND-SILENT-TRUNCATION, not by this arm.
 cp -f grammars/systemverilog.ebnf "$WORK/g.ebnf"
-printf '\n(* a comment the frontend strips *)\n' >> "$WORK/g.ebnf"
+printf '\n# a comment the frontend strips\n' >> "$WORK/g.ebnf"
 if python3 - "$WORK/g.ebnf" "$WORK" <<'PYARM'
 import hashlib, json, os, subprocess, sys
 edited, work = sys.argv[1], sys.argv[2]
@@ -362,19 +378,23 @@ fi
 # defect coming back through a surface nobody thought to guard.
 # ⚠️ It mutates the tracked grammar and restores it byte-identically; the restore is verified.
 cp -f grammars/systemverilog.ebnf "$WORK/grammar_backup.ebnf"
-printf '\n(* transient probe comment - restored immediately *)\n' >> grammars/systemverilog.ebnf
+# ⛔ SCOPED TO THIS DOCTRINE (REPO-HYGIENE.3, 2026-11-19). The arm ran every doctrine and asserted all GREEN. Since
+# 2026-11-04 PARSER-BOOK-LOCKSTEP keys on the grammar's BYTES on purpose (a grammar edit cannot land without its book),
+# so "every doctrine" is no longer this probe's claim to make; the claim here is BASELINE-IDENTITY's own: a comment-only
+# edit stales no baseline. And the comment is a real one (see arm 16).
+printf '\n# transient probe comment - restored immediately\n' >> grammars/systemverilog.ebnf
 comment_rc=0
-bash scripts/check_doctrines.sh >"$WORK/comment_edit.log" 2>&1 || comment_rc=$?
+bash "$VERIFY" >"$WORK/comment_edit.log" 2>&1 || comment_rc=$?
 cp -f "$WORK/grammar_backup.ebnf" grammars/systemverilog.ebnf
 if ! git diff --quiet -- grammars/systemverilog.ebnf; then
   echo "  ⛔ THE GRAMMAR WAS NOT RESTORED — fix before committing" >&2
   FAIL=$((FAIL + 1))
 elif [ "$comment_rc" = "0" ]; then
-  echo "  ✓ arm 18: a COMMENT-ONLY grammar edit leaves every registered doctrine GREEN - nobody is"
-  echo "    blocked from committing by an edit the frontend strips"
+  echo "  ✓ arm 18: a COMMENT-ONLY grammar edit leaves BASELINE-IDENTITY GREEN - no baseline goes"
+  echo "    falsely stale on an edit the frontend strips"
   PASS=$((PASS + 1))
 else
-  echo "  ✗ arm 18: a comment-only grammar edit still FAILS a doctrine (rc=$comment_rc):" >&2
+  echo "  ✗ arm 18: a comment-only grammar edit still FAILS BASELINE-IDENTITY (rc=$comment_rc):" >&2
   grep -E "✗ FAIL|BASELINE IS STALE|no longer describes" "$WORK/comment_edit.log" | head -4 >&2
   FAIL=$((FAIL + 1))
 fi

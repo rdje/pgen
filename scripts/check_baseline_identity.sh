@@ -858,8 +858,20 @@ def grammar_byte_keying_offences():
 
 def population():
     """RE-DERIVED every run. Never hand-listed — a hand-listed population is a census, and a
-    census is what this doctrine exists to replace."""
-    return sorted(os.listdir(os.path.join(ROOT, BASE_DIR)))
+    census is what this doctrine exists to replace.
+
+    ⭐ The TRACKED entries of the directory, read from the INDEX (REPO-HYGIENE.3, 2026-11-19), so a staged new
+    baseline is in it and an ignored local output is not. Since PGEN-REPO-HYGIENE-0008 a run writes
+    generated_reproducibility_v0.json here as an untracked, ignored file: it is no baseline, and the directory
+    listing this read until then counted it as one (a fresh checkout, which has no such file, failed on its row).
+    A listing that cannot be read is refused, never read as an empty population."""
+    listed = git("ls-files", "-z", "--", BASE_DIR)
+    if listed is None:
+        refuse("%s: REFUSING — `git ls-files %s` could not be read, so the population is unknown"
+               % (TAG, BASE_DIR))
+        return []
+    prefix = BASE_DIR.rstrip("/") + "/"
+    return sorted({p[len(prefix):].split("/")[0] for p in listed.split("\0") if p.startswith(prefix)})
 
 
 def register_mode(report=False):

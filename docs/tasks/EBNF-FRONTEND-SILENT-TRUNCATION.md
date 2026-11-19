@@ -652,6 +652,35 @@ code. Twice in one leaf: a number written from intent, not from the instrument's
 and the commit that carries this sentence was made in the same shell command as the bank run, conditional on the bank
 printing `NON-UTF8-GRAMMAR: 7/7 as declared` and exiting 0. Rule recorded in MEMORY.md and as a knowledge card.
 
+### ⛔ `.7` — **a `/* */` comment, or stray text, after a return template silently turns the template into a scalar** (`todo`, opened 2026-11-19 by `REPO-HYGIENE.3`'s slice (a), `PGEN-REPO-HYGIENE-0010`; scheduled after `REPO-HYGIENE.3`'s reader repairs, before the next svpp release)
+
+- **Found** while repairing the baseline-identity probe: its arm 16 appended `(* a comment the frontend strips *)` to the
+  SystemVerilog grammar and expected the frontend's `raw_ast` to stay byte-identical. `(* … *)` is not a comment in this
+  dialect (`grammars/ebnf.ebnf`, `comment`: `#`, `//`, `/* */`, `/** */`, `///`), and the frontend did not refuse it either.
+- **Measured** (`rust/target/debug/ast_pipeline <grammar> --emit-raw-ast-json`, the sha256 of `raw_ast`, and a structural
+  diff naming the first differing node), on `grammars/systemverilog.ebnf` at `e4e8cdd16`:
+
+  | edit | `raw_ast` | first differing node |
+  |---|---|---|
+  | none | `e880d4d69928f48d` | — |
+  | `# …` appended at the end | identical | — |
+  | `# …` between the last two rules | identical | — |
+  | `/* a block comment */` appended at the end | `497d98e367f56385` | `[1720][10][0]`: `return_object` → `return_scalar` |
+  | `stray words here` between the last two rules | `9d639f3103cf0cbf`, exit 0 | `[1719][9][0]`: `return_object` → `return_scalar` |
+
+- **Where.** The hand-written frontend reads a return template (`-> …`) up to the next rule boundary and strips `#` / `//`
+  line comments from it, but neither a `/* */` block comment nor text that is no grammar at all: both become part of the
+  template text, the template is no longer a pure object, and it is classified `return_scalar`. Rule 1720 is
+  `class_scoped_tf_call` (its last alternative's template ends the file), rule 1719 `class_scoped_tf_call_with_args`.
+- **Impact.** Latent today: an `ast_pipeline --emit-raw-ast-json` scan of every grammar under `grammars/` finds no template
+  that holds `/*` or blank-line-separated text. It is a trap for the next author: `/* */` is a documented comment form,
+  and putting one after a rule would change that rule's AST shape with every check green, the meta-parser reading it
+  as a comment while the frontend reads it as template text (the `ebnf_dual_run` pair would then disagree).
+- **The fix, decided**: the frontend strips every comment form `grammars/ebnf.ebnf` defines from a template's tail, and
+  text after a template that is neither a comment nor a rule boundary is REFUSED, naming the rule and the line, as `.4`
+  refuses an inline `->` inside a group. Verified by the table above turning to: identical, identical, identical,
+  refused; and no generated parser moving (the scan above says none can).
+
 ## Acceptance Criteria (tree)
 
 1. A tracked, deterministic gate fails when a grammar's source alternatives and its IR

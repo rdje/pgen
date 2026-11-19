@@ -239,7 +239,7 @@ own leaf under the code-change doctrine.
     narrower CI tier than before, and the status reports say so until a CI job can produce the outputs itself.
 - **Owed, in this order** (each its own slice, each with a RED control: absent → NOT EVALUATED by name, present and wrong →
   FAIL, present and right → OK, written where rule 1 applies):
-  (a) the record's three readers: `BASELINE-IDENTITY`'s register row, `GENERATED-REPRODUCIBILITY`, `audit_done_bar.sh`;
+  (a) ✅ done (`-0010`, checklist below) the record's three readers: `BASELINE-IDENTITY`'s register row, `GENERATED-REPRODUCIBILITY`, `audit_done_bar.sh`;
   (b) `CORPUS-CENSUS-CURRENCY` on the three SV lane pages;
   (c) `CORPUS-KEY-INTEGRITY` A6 and `PIPELINE-LANE-CURRENCY` arms 2 to 6, renders of the lane dumps (rule 1 where the dumps
       exist, rule 2 where they do not);
@@ -247,6 +247,40 @@ own leaf under the code-change doctrine.
   then the measurement again, expecting 51 of 51 with the 15 absent. The release tools that read these pages
   (`sv_ceremony_binaries.sh`, `sv_rekey_movers.py`, `emission_delta.py`, the conformance and json book gates) run on the
   host where a chain has just written them; each is read in the slice of the doctrine that reaches it.
+
+###### Acceptance Checklist (enforced) — `.3`, slice (a): the reproducibility record's three readers (`PGEN-REPO-HYGIENE-0010`)
+
+- **What changed.** `GENERATED-REPRODUCIBILITY` reads the record as a local output (rule 2: absent → NOT EVALUATED by name,
+  pointing at `--verify`); `BASELINE-IDENTITY` takes its population from the index and the record's register row is
+  removed (rule 4); `audit_done_bar.sh`'s control C8 reads the reproducibility gate's tracked roster (`PAIR`, `FAMILIES`,
+  `SEED`, which that gate holds equal to the Makefile), the source the record's keys were always written from.
+- **Found doing it, each owned.** The baseline-identity probe had six rotted arms and nothing runs it: repaired here
+  (`28 arm(s) behaved as specified, 0 did not`), the class owned by `DOCTRINE-GAP-OWNERSHIP.26`. Its arm 16 exposed a
+  latent frontend defect: a `/* */` comment or stray text after a return template turns it into a scalar, exit 0
+  (`EBNF-FRONTEND-SILENT-TRUNCATION.7`, measured on five edits).
+- [x] **REPRODUCE / ISSUE** — with the 15 files moved aside (`-0009`): `generated-reproducibility: … is missing` (exit 2),
+  `baseline-identity: register row … names nothing`, `audit_done_bar.sh exited 3 (MISCALIBRATED)`.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `scripts/check_generated_reproducibility.sh` `tier1()`: `[ -f "$BASELINE" ] || die` ahead
+  of the `generated/` test; `scripts/check_baseline_identity.sh` `population()`: `os.listdir` of the directory, so the
+  ignored record counted on the development host and its row named nothing on a fresh checkout;
+  `scripts/audit_done_bar.sh` C8: `REPRO_BASELINE`'s `artifacts` keys as the ground truth for which grammars ship a
+  parser. Each read in the file and reproduced by the run above.
+- [x] **FIX** — the three edits described above, the register row removed, the probe's arms 9, 9b, 12b, 13, 13b, 14, 16, 18.
+- [x] **ADDRESSED (verified)** — before → after on the symptom, the `HEAD` script against the edited one with the record moved
+  aside and restored (`rust/target/hygiene3/before_after_a.sh`): GENERATED-REPRODUCIBILITY rc 2 → rc 0 with
+  `NOT EVALUATED — … is a local output`; `audit_done_bar.sh` rc 3 MISCALIBRATED → rc 0, and its RED control (the roster
+  unread) rc 3; BASELINE-IDENTITY with the record on disk, untracked, row removed: rc 1 (`is in the baseline directory
+  with NO register row`) → rc 0, and rc 0 with the record absent. `check_generated_reproducibility.sh --self-test`
+  `29/29 arms behaved as designed` (the new arm: the record absent, generated/ present → rc 0, named, no OK line), under
+  the memory guard, 7 min 32 s. The baseline-identity probe: 28 of 28, no residue.
+- [x] **NO REGRESSION** — with the record present every reader reads as before: tier 1 `OK (11 artifacts unmoved, emission
+  sources unmoved since 9f8a55f …)`, `audit_done_bar.sh` rc 0, BASELINE-IDENTITY's probe arms 1 to 15 unchanged and
+  passing. The record and the register restored byte-identical after every perturbation. No file under `rust/src`,
+  `grammars/` or the generator in the commit. `scripts/check_doctrines.sh` in the pre-commit hook on the staged set.
+- [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (two rows), the book's derived doctrine block (`report_doctrines.sh --check`
+  rc 0), `EBNF-FRONTEND-SILENT-TRUNCATION.md` (`.7`), `DOCTRINE-GAP-OWNERSHIP.md` (`.26`), this leaf, `TASK_TREE`,
+  `CHANGES`, `MEMORY`.
+- [x] **NEUTRALITY TIER** — OPS: three checks, one register row, a probe. No engine byte, no grammar byte, no parser byte.
 
 ## Acceptance Criteria (tree)
 - Each leaf removes only artifacts proven unreferenced by CI, scripts, hooks,

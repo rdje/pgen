@@ -583,14 +583,21 @@ control("C7 regex_corpus_bundle_contract_gate runs",
 #      bootstrap rows are still literal in the registry source and are read from there. Measured on
 #      the first derived tree: the grep found NOTHING and this control refused (MISCALIBRATED, rc 3),
 #      which is the correct behaviour of a control whose ground truth moved from under it.
+#      ⛔ AND MOVED AGAIN (REPO-HYGIENE.3, 2026-11-19): that baseline is a LOCAL OUTPUT since PGEN-REPO-HYGIENE-0008,
+#      untracked and absent from a fresh checkout, where this control then read MISCALIBRATED (rc 3) and took
+#      FAMILY-STATUS-CURRENCY down with it (measured with the 15 re-derived files moved aside). Its `artifacts` keys
+#      were always written from the reproducibility gate's own declared roster, PAIR + FAMILIES + SEED in
+#      scripts/check_generated_reproducibility.sh, which is TRACKED source and which that gate holds equal to
+#      rust/Makefile's GENERATED_PARSER_FAMILIES; so the roster is read there, at its source. A roster that cannot be
+#      read leaves `registered` short and C8 refuses, as before.
 REGISTRY_SRC = os.path.join(ROOT, "rust", "src", "parser_registry.rs")
-REPRO_BASELINE = os.path.join(ROOT, "rust", "test_data", "grammar_quality", "generated_reproducibility_v0.json")
+REPRO_GATE = os.path.join(ROOT, "scripts", "check_generated_reproducibility.sh")
 registered = set()
-if os.path.isfile(REPRO_BASELINE):
-    try:
-        registered |= set(json.load(open(REPRO_BASELINE, encoding="utf-8")).get("artifacts", {}).keys()) & GRAMMARS
-    except (ValueError, OSError):
-        pass
+if os.path.isfile(REPRO_GATE):
+    for _array in ("PAIR", "FAMILIES", "SEED"):
+        _m = re.search(r"^%s=\(([^)]*)\)" % _array, read(REPRO_GATE), re.M)
+        if _m:
+            registered |= set(_m.group(1).split()) & GRAMMARS
 if os.path.isfile(REGISTRY_SRC):
     registered |= set(re.findall(r'grammar_name:\s*"([a-z0-9_]+)"', read(REGISTRY_SRC))) & GRAMMARS
 control("C8 registry is readable at all", bool(registered), True)
