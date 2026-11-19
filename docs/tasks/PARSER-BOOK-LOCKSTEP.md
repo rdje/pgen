@@ -256,3 +256,8 @@ None open. A follow-up worth its own leaf: the 49 elided example blocks are not 
 - `2026-11-04`: tree created on the director's order; `.1` done in the svpp `1.0.10` release commit; `.2` – `.4` opened.
 - `2026-11-04`: `.2` and `.3` done (`PGEN-PARSER-BOOK-LOCKSTEP-0001`); `.4` the frontier.
 - `2026-11-04`: `.4` done (`PGEN-PARSER-BOOK-LOCKSTEP-0002`); the tree's leaves are all done.
+- `2026-11-19`: the mechanism changed, under `REPO-HYGIENE.3` item 9 (`PGEN-REPO-HYGIENE-0071`, which owns it): the
+  Grammar Reference block is no longer kept in each page and held in two tiers; the book renders it from the raw AST
+  each time it is built (`scripts/mdbook_derived_blocks.py`, class `build`), and `--check` holds the block empty in the
+  page, the book running the preprocessor, and the render where the debug `ast_pipeline` exists. `--write` is retired.
+  This tree's leaves stand as written for what they built; the leaf of `REPO-HYGIENE.3` holds the change and its proof.

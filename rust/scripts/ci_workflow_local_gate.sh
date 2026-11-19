@@ -3765,8 +3765,9 @@ main() {
     "make -C rust SHELL=/bin/bash mdbook_docs_gate" \
     "make -C rust SHELL=/bin/bash mdbook_docs_gate"
   # REPO-HYGIENE.3 item 8: the BUILD half of the Pages workflow (the eleven books into one site, from a tree that
-  # holds only what Git holds). Its deploy half is a hosted action and has no local replay. Like the docs gate it
-  # compiles nothing: mdbook only.
+  # holds only what Git holds). Its deploy half is a hosted action and has no local replay. Since item 9 the builder
+  # requires every book's Grammar Reference to render through the debug ast_pipeline, which the hosted job builds with
+  # its regeneration step and this replay finds in the export the preparation above regenerated.
   run_workflow \
     "books-site" \
     ".github/workflows/books-site.yml" \

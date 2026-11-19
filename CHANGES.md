@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0071 (leaf REPO-HYGIENE.3, item 9, third slice: each parser book's grammar reference is rendered when the book is built; the published site requires it; no parser byte)
+
+- **What changed for a reader**: each parser book's *Grammar Reference* reads as before, except its short paragraph on how the page is kept true and one table label, both rewritten because they described the old mechanism. The chapter is now built from the grammar each time the book is built, so it can never describe an older grammar.
+- **Size**: the ten pages in Git went from 37,565 lines to 346.
+- **One thing to know**: the chapter is read from the grammar by a program the repository builds. A checkout that has not built it shows a visible note in place of the rules. The published site builds the program first and refuses to publish a book with a note in it.
+- **Fixed on the way**: two scripts found the repository's root by asking Git, so in a copy of the repository without its own Git data they would have read the surrounding repository's grammar. They now locate themselves.
+- **Checked**: all ten books, built before and after, are identical apart from those two deliberate edits. The build behaves as intended with the program absent (note shown by default; refused when required).
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0070 (leaf REPO-HYGIENE.3, item 9, second slice: the svpp book's table of release durations is rendered when the book is built; no parser byte)
 
 - **What changed for a reader**: nothing visible; the svpp book's table of how long each release took reads exactly as before. A newly recorded release now reaches the book on its next build, without a manual step.

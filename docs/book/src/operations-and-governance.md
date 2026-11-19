@@ -420,10 +420,13 @@ Three workflows are *measured* not to need it and deliberately do not pay the
 four minutes: `branch-protection-contract-gate` (shell and `jq`),
 `fixed-point-gate` (builds the bootstrap binary without
 `--features generated_parsers`) and `mdbook-docs-gate` (mdBook only). A fourth,
-`memory-architecture-gate`, runs no `make -C rust` command at all. Nor does a fifth,
-`books-site` (since 2026-11-19): it builds the eleven books with
+`memory-architecture-gate`, runs no `make -C rust` command at all. A fifth,
+`books-site` (since 2026-11-19), runs no gate target either: it builds the eleven books with
 `scripts/build_books_site.py` and deploys them as the repository's GitHub Pages site
-(see [Parser Families](parser-families.md#per-parser-integration-reference-books)).
+(see [Parser Families](parser-families.md#per-parser-integration-reference-books)). It does
+pay the regeneration step, since `REPO-HYGIENE.3` item 9: each parser book's *Grammar
+Reference* is rendered through the debug `ast_pipeline` when the book is built, and the
+builder refuses to publish a book with a section missing.
 
 **What a hosted doctrine run can evaluate (measured 2026-10-20).**
 `memory-architecture-gate` runs every enforced doctrine on a stock

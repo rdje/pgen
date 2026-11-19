@@ -1129,8 +1129,9 @@ workflows, the git hooks and `COMMIT.md` — and sorts targets into three tiers.
 > `lib-unit-test-gate.yml` is therefore the first regeneration-carrying lane on the
 > automatic tier, and the partition no longer coincides — 5 auto-triggered, one of
 > which regenerates. (A sixth joined on 2026-11-19: `books-site`, which builds the
-> eleven books and publishes them as the repository's Pages site. It runs no gate
-> target, so it moves none of the counts below.) **Trigger choice is now an engineering question, not a billing
+> eleven books and publishes them as the repository's Pages site; it regenerates the
+> parsers first, for the debug `ast_pipeline` that renders each parser book's Grammar
+> Reference. It runs no gate target, so it moves none of the counts below.) **Trigger choice is now an engineering question, not a billing
 > one:** does this lane run correctly on a bare checkout, and will its red be read?
 > The second half is not rhetorical — the tier's only doctrine lane had been red on
 > `main` for 11 days when that promotion was proposed

@@ -11,6 +11,11 @@ WHAT IT DOES.
   * The roster is DERIVED: every directory `docs/<name>/` that holds a `book.toml`. The platform book (`docs/book`)
     comes first, the others in name order. No list of books is typed here, so a book added tomorrow is on the site.
   * Each book is built by `mdbook build <book> --dest-dir <out>/<name>` and must leave `<out>/<name>/index.html`.
+  * A published book has no hole (REPO-HYGIENE.3 item 9): every book renders its derived sections when it is built
+    (scripts/mdbook_derived_blocks.py), and this builder runs mdbook with PGEN_DERIVED_BLOCKS_REQUIRE_BUILD=1, so a
+    section that needs a product of the repository's build (the Grammar Reference needs the debug `ast_pipeline`)
+    fails the site where that product is missing, instead of publishing a notice. The Pages workflow builds it first
+    (the regeneration step); a local run needs `make -C rust SHELL=/bin/bash regenerate_generated_parsers` once.
   * `<out>/index.html` lists the books by the title each `book.toml` declares.
   * It writes `<out>` and nothing else. An existing `<out>` is replaced only when a previous run of this script
     wrote it (it holds the marker `.books_site`): a directory this script did not write is refused, never removed.
@@ -28,6 +33,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MARKER = ".books_site"
 PLATFORM_BOOK = "book"   # docs/book: the platform book, listed first
+# What the site requires of every book's derived sections (scripts/mdbook_derived_blocks.py, REQUIRE_BUILD).
+SITE_ENV = {"PGEN_DERIVED_BLOCKS_REQUIRE_BUILD": "1"}
 
 
 class Refused(Exception):
@@ -85,10 +92,11 @@ def index_html(books: list[tuple[str, str]], revision: str) -> str:
 """
 
 
-def mdbook_build(book_dir: Path, dest: Path) -> tuple[int, str]:
-    """(exit code, what mdbook said) of `mdbook build <book_dir> --dest-dir <dest>`."""
+def mdbook_build(book_dir: Path, dest: Path, run_command=subprocess.run) -> tuple[int, str]:
+    """(exit code, what mdbook said) of `mdbook build <book_dir> --dest-dir <dest>`, with SITE_ENV set."""
     try:
-        run = subprocess.run(["mdbook", "build", str(book_dir), "--dest-dir", str(dest)], capture_output=True, text=True)
+        run = run_command(["mdbook", "build", str(book_dir), "--dest-dir", str(dest)], capture_output=True, text=True,
+                          env={**os.environ, **SITE_ENV})
     except FileNotFoundError:
         raise Refused("mdbook is not on PATH: install the version .github/workflows/mdbook-docs-gate.yml pins")
     return run.returncode, (run.stdout + run.stderr).strip()
@@ -209,6 +217,16 @@ def self_test() -> int:
         silent = lambda book_dir, dest: (0, "")
         rc = build_site(three, scratch / "site_silent", builder=silent, revision="r", say=said.append)
         arm("RED: a build that exits 0 and writes no index.html is a failure, not a book", rc == 1 and "wrote no book/index.html" in said[-1])
+        seen = {}
+
+        def recording(argv, **kwargs):
+            seen.update(argv=argv, env=kwargs.get("env") or {})
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        mdbook_build(three / "docs" / "book", scratch / "env_probe", run_command=recording)
+        arm("each book is built with every derived section's build class required: no published book has a hole",
+            seen.get("argv", [None])[0] == "mdbook" and seen.get("env", {}).get("PGEN_DERIVED_BLOCKS_REQUIRE_BUILD") == "1"
+            and "PATH" in seen.get("env", {}))
         real = find_books(ROOT)
         arm(f"on this tree the roster is the platform book and the parser books ({len(real)} books, each with a title)",
             real[0][0] == PLATFORM_BOOK and len(real) >= 2 and all(n.endswith("_parser_book") for n, _ in real[1:]))

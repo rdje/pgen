@@ -67,6 +67,8 @@ SV_PAGES = ("examples-minimal-module.md", "walking-the-ast.md", "quickstart.md",
             "rules-top-level.md", "parse-content-variants.md")
 SV_RUST_PAGES = SV_PAGES
 SV_REFERENCE = "docs/systemverilog_parser_book/src/grammar-reference.md"  # derived from the frontend's raw AST (PARSER-BOOK-LOCKSTEP)
+# Since REPO-HYGIENE.3 item 9 the tracked page holds the reference's two marker lines only and the book renders it at
+# build time, through the debug ast_pipeline (class `build`): A reads it as the book builds it (reference_as_built).
 SV_SCHEMA_CONST = re.compile(r"const SV_AST_SCHEMA_VERSION: u32 = (\d+);")
 # J: (family, its contract document, the component that publishes its identity through the embedding API)
 COMPONENTS = (
@@ -431,6 +433,21 @@ def check(contract_text, grammar_text, manifest_text, ledger_text, pages, bank_t
                    "release": values["release"], "schema": values["schema"], "count": inv["count"], "open": len(open_rows)}
 
 
+def reference_as_built():
+    """(text, note, failure): the SystemVerilog book's Grammar Reference as its book builds it. Where its writer cannot
+    render here (no debug ast_pipeline), text is None and the note says A is NOT EVALUATED for this grammar, never a
+    pass of it; a page the books' build cannot read is a failure."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import mdbook_derived_blocks
+    try:
+        text, failed = mdbook_derived_blocks.expand_text(read(SV_REFERENCE), SV_REFERENCE, environ={})
+    except mdbook_derived_blocks.Refusal as error:
+        return None, None, f"A  the SystemVerilog book's Grammar Reference cannot be built: {error}"
+    if failed:
+        return None, f"A for the SystemVerilog grammar NOT EVALUATED: its Grammar Reference does not render here ({failed[0][1]})", None
+    return text, None, None
+
+
 def check_sv_book(pages, snippets_text, contract_text, grammar_text="", reference_text=None):
     """Checks A, B, C, E and I for the SystemVerilog parser book. Returns (failure lines, derived blocks, rule blocks)."""
     fails, total, rule_total = [], 0, 0
@@ -696,9 +713,12 @@ def main(argv):
         with open(live, encoding="utf-8") as handle:
             if sorted(map(key, json.load(handle)["annotations"])) != sorted(map(key, inventory(manifest)["rows"])):
                 fails.append("D  the tracked inventory copy differs from generated/systemverilog_preprocessor_return_annotations.json")
+    sv_reference, sv_reference_note, sv_reference_failure = reference_as_built()
     sv_fails, sv_blocks, sv_rule_blocks = check_sv_book({page: read(os.path.join(SV_BOOK, page)) for page in SV_PAGES}, read(SV_SNIPPETS),
-                                                        read(SV_CONTRACT), read(SV_GRAMMAR), read(SV_REFERENCE))
-    fails.extend(sv_fails)
+                                                        read(SV_CONTRACT), read(SV_GRAMMAR), sv_reference)
+    fails.extend(sv_fails + ([sv_reference_failure] if sv_reference_failure else []))
+    if sv_reference_note:
+        print(f"svpp-contract-reference: note: {sv_reference_note}")
     facts["blocks"] += sv_blocks
     facts["rule_blocks"] += sv_rule_blocks
     for family, document, component in COMPONENTS:

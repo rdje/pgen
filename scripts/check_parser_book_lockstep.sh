@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# PARSER-BOOK-LOCKSTEP — every per-parser book carries a Grammar Reference that describes its grammar AS IT IS: the
-# grammar bytes the chapter names equal the file's (tier 1, no binary), and a fresh derivation from the raw AST equals
-# what is published (tier 2, when rust/target/debug/ast_pipeline exists). The producer is
+# PARSER-BOOK-LOCKSTEP — every per-parser book carries a Grammar Reference that describes its grammar AS IT IS. Since
+# REPO-HYGIENE.3 item 9 (PGEN-REPO-HYGIENE-0071) the chapter's block is rendered from the grammar's raw AST each time
+# the book is built, so a built book cannot describe another grammar; what each book's `--check` holds is the block,
+# empty in the page's source, the book running the preprocessor that renders it, and the render itself wherever
+# rust/target/debug/ast_pipeline exists (NOT EVALUATED, said, where it does not). The producer is
 # scripts/report_grammar_reference.sh; this enforcer runs it over the CLOSED population (`--list`, every
 # docs/*_parser_book, which the producer's self-test holds equal to the tree).
 #
@@ -15,9 +17,11 @@
 # ⛔ A family without its page FAILS — there is no pending class. ⛔ The producer must still be able to refuse: an
 # unknown family must come back 2 before any verdict here is trusted (a check that cannot fail is not a check).
 #
-# Exit: 0 = every book current; 1 = a book stale / different / missing its page; 2 = the instrument cannot evaluate.
+# Exit: 0 = every book holds its block as the build renders it; 1 = a body in a page, a book that does not run the
+# preprocessor, a failed render, a missing page; 2 = the instrument cannot evaluate.
 set -uo pipefail
-cd "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)" || exit 2
+# the root is this script's own repository (its path), so a copy of the tree with no .git of its own is read as itself
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 TAG="parser-book-lockstep"
 R=scripts/report_grammar_reference.sh
 [ -f "$R" ] || { echo "$TAG: REFUSED (2) — $R is missing, so no book was checked" >&2; exit 2; }
@@ -55,11 +59,11 @@ else
 fi
 # the verdict: each failing tier names its own cause (the examples tier printed its own line above)
 if [ "$worst" -eq 0 ] && [ "$ex_breach" -eq 0 ]; then
-  echo "$TAG: OK — all $n per-parser books carry a Grammar Reference describing their grammar's current bytes; $ex_line"
+  echo "$TAG: OK — all $n per-parser books carry their Grammar Reference block, empty in the page and rendered by the book from the grammar; $ex_line"
   exit 0
 fi
 if [ "$worst" -eq 1 ]; then
-  echo "$TAG: BREACHED (1) — a book does not describe its grammar (above); re-derive with: bash $R FAMILY --write" >&2
+  echo "$TAG: BREACHED (1) — a book's Grammar Reference block is not as the book builds it (above)" >&2
 elif [ "$worst" -ge 2 ]; then
   echo "$TAG: FAILED (2 → 1) — a book has no Grammar Reference page or block (above)" >&2
 fi

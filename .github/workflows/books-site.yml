@@ -10,9 +10,14 @@ name: books-site
 # PREREQUISITE, once: the repository's Pages source is "GitHub Actions" (Settings > Pages). Without it the deploy
 # job fails; the build job still proves that the eleven books build from a bare checkout.
 #
+# A PUBLISHED BOOK HAS NO HOLE (REPO-HYGIENE.3 item 9). Each book renders its derived sections when it is built, and
+# each parser book's Grammar Reference is read from the grammar through the debug `ast_pipeline`, which a checkout
+# does not hold: the regeneration step builds it (with every generated parser), and the builder requires every such
+# section to render, so the site is never published with a notice where a section belongs.
+#
 # `scripts/check_flow_integrity.sh` arm (13) holds this file: the mdBook pin equal to the docs gate's, the site
-# built by `scripts/build_books_site.py`, the artifact-based deployment, and `pages` / `id-token` write permission
-# on the deploy job alone.
+# built by `scripts/build_books_site.py` after the regeneration step and within the regeneration timeout floor, the
+# artifact-based deployment, and `pages` / `id-token` write permission on the deploy job alone.
 
 on:
   workflow_dispatch:
@@ -35,7 +40,7 @@ jobs:
   build:
     name: build the books
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
 
     steps:
       - name: Checkout
@@ -46,6 +51,10 @@ jobs:
 
       - name: Install mdBook
         run: cargo install mdbook --version 0.5.2 --locked
+
+      # The Grammar Reference of every parser book is rendered through the debug ast_pipeline (REPO-HYGIENE.3 item 9).
+      - name: Regenerate the generated parsers
+        uses: ./.github/actions/regenerate-parsers
 
       - name: Build the books into one site
         run: python3 scripts/build_books_site.py --out rust/target/books_site

@@ -451,12 +451,16 @@ else:
 #       which the rule of 2026-11-18 forbids;
 #   (d) write permission (`pages`, `id-token`) belongs to the deploy job alone: the job that runs the
 #       repository's scripts holds a read-only token;
-#   (e) the builder's own self-test passes (it needs no mdbook: the build is a stub there).
+#   (e) the builder's own self-test passes (it needs no mdbook: the build is a stub there);
+#   (f) the site job regenerates the parsers BEFORE it builds, within the regeneration timeout floor (REPO-HYGIENE.3
+#       item 9): each parser book's Grammar Reference is rendered through the debug ast_pipeline, and the builder
+#       requires it to render, so a site job without the step fails on every book, and one with it but a short budget
+#       times out.
 SITE_WF = ".github/workflows/books-site.yml"
 DOCS_GATE_WF = ".github/workflows/mdbook-docs-gate.yml"
 SITE_BUILDER = "scripts/build_books_site.py"
 SITE_OUT = "rust/target/books_site"
-SITE_SELF_TEST_FLOOR = 13
+SITE_SELF_TEST_FLOOR = 14
 MDBOOK_PIN_RE = re.compile(r"cargo install mdbook --version (\S+)")
 pins = {wf: MDBOOK_PIN_RE.findall(uncommented(read(wf))) for wf in workflows}
 pins = {wf: found for wf, found in pins.items() if found}
@@ -497,6 +501,14 @@ else:
             bad(f"(13d) {SITE_WF}'s deploy job lacks {missing}: actions/deploy-pages cannot publish without them.")
         if not re.search(r"^permissions:\s*\n  contents: read\s*$", head, re.M):
             bad(f"(13d) {SITE_WF} does not set the workflow's default permissions to `contents: read`.")
+    regen_at, build_at = site.find(ACTION), site.find(build_cmd)
+    if regen_at < 0 or build_at < 0 or regen_at > build_at:
+        bad(f"(13f) {SITE_WF} must use {ACTION} BEFORE `{build_cmd}`: the builder requires every book's Grammar\n"
+            f"    Reference to render, and it is read through the debug ast_pipeline that the regeneration builds.")
+    m_site = re.search(r"^\s*timeout-minutes:\s*(\d+)", head if found_deploy else site, re.M)
+    if not m_site or int(m_site.group(1)) < floor:
+        bad(f"(13f) {SITE_WF}'s build job budgets timeout-minutes: {m_site.group(1) if m_site else 'none'}, below the "
+            f"{floor}-minute floor\n    for a job that regenerates generated/ first.")
     site_test = subprocess.run([sys.executable, SITE_BUILDER, "--self-test"], cwd=ROOT, capture_output=True, text=True)
     summary = re.search(r"^BOOKS-SITE-SELF-TEST: pass=(\d+) fail=(\d+)$", site_test.stdout, re.M)
     if site_test.returncode != 0 or not summary or summary.group(2) != "0" or int(summary.group(1)) < SITE_SELF_TEST_FLOOR:

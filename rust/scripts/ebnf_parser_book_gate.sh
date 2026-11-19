@@ -52,13 +52,14 @@ for repo_file in \
 done
 
 # PARSER-BOOK-LOCKSTEP.2 (2026-11-04, the director: every parser book in lockstep with its EBNF): the Grammar
-# Reference chapter is a DERIVATION of grammars/ebnf.ebnf — tier 1 (the grammar bytes it names equal the
-# file's), tier 2 (re-derive and diff, when the debug ast_pipeline exists).
+# Reference chapter is a DERIVATION of grammars/ebnf.ebnf, rendered when the book is built (REPO-HYGIENE.3 item 9):
+# the check holds the block empty in the page, the book running the preprocessor, and the render where the debug
+# ast_pipeline exists.
 echo "==> grammar_reference_lockstep" | tee -a "${SUMMARY_TXT}"
 if bash "${ROOT_DIR}/scripts/report_grammar_reference.sh" ebnf --check 2>>"${SUMMARY_TXT}"; then
   echo "pass: grammar_reference_lockstep ($(tail -n 1 "${SUMMARY_TXT}" | cut -c1-160))" | tee -a "${SUMMARY_TXT}"
 else
-  echo "fail: grammar_reference_lockstep — the Grammar Reference does not describe grammars/ebnf.ebnf (see ${SUMMARY_TXT})" | tee -a "${SUMMARY_TXT}" >&2
+  echo "fail: grammar_reference_lockstep — the Grammar Reference block of grammars/ebnf.ebnf is not as the book builds it (see ${SUMMARY_TXT})" | tee -a "${SUMMARY_TXT}" >&2
   tail -n 20 "${SUMMARY_TXT}" >&2 || true
   exit 1
 fi

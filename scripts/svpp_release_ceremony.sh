@@ -314,8 +314,9 @@ phase_tests() {
 
 phase_family() {
   local prof pa
-  # Before the gates: the family's book gate holds the book's grammar reference to the grammar (1.0.14's first run stopped here).
-  step family grammar_reference 'grammar-reference:' 0 0 -- bash scripts/report_grammar_reference.sh systemverilog_preprocessor --write
+  # Before the gates: the book's grammar reference renders from the release's grammar (1.0.14's first run stopped here).
+  # Since REPO-HYGIENE.3 item 9 the book renders it at build time and the page keeps the empty block: nothing to write.
+  step family grammar_reference 'grammar-reference: OK' 0 0 -- bash scripts/report_grammar_reference.sh systemverilog_preprocessor --check
   step family bank 'SVPP-CORPUS-CENSUS-BANK: .*failures=0' 12288 7200 -- python3 "$CENSUS" --bank --probe "$RELEASE_PROBE"
   for prof in default sv_2023 verilog_2005; do
     pa=(); [ "$prof" != default ] && pa=(--profile "$prof")

@@ -252,10 +252,13 @@ the built page is a fresh derivation of the tree it was built from, on a laptop,
 - **Only registered scripts run.** The preprocessor holds a closed registry of writers (`python3
   scripts/mdbook_derived_blocks.py list` prints it). A marker line is matched against it in full: a page cannot make a
   build run a command the registry does not name. A block whose writer is not registered yet is left as it is.
-- **Two kinds of writer.** A `tree` writer reads tracked files only; if it fails, the book does not build, because a
-  book with a hole where a tracked derivation should be is worse than no build. A `host` writer needs something a fresh
-  checkout does not have (a built binary, the local output of a corpus run); where it cannot run, the built page shows a
-  visible notice naming the command, and the build goes on.
+- **Three kinds of writer.** A `tree` writer reads tracked files only; if it fails, the book does not build, because a
+  book with a hole where a tracked derivation should be is worse than no build. A `build` writer also needs a product of
+  the repository's own build: each parser book's *Grammar Reference* reads the grammar through the debug `ast_pipeline`,
+  the way the code generator does. Where that binary is absent the built page shows a visible notice naming the command
+  and the build goes on; the books site requires it (`PGEN_DERIVED_BLOCKS_REQUIRE_BUILD=1`, set by
+  `scripts/build_books_site.py`, whose workflow builds the binary first), so a published book has no hole either. A
+  `host` writer needs a local output only a release host has (a corpus run's tables): a notice wherever it is absent.
 - **Reading a section before a build.** `python3 scripts/mdbook_derived_blocks.py expand PAGE` prints the page as the
   book builds it. Every check that reads a derived section's content reads it this way, never from the tracked page.
 - **What is checked.** On every commit, the commit hook refuses a staged page whose registered block has a body (a
@@ -264,8 +267,8 @@ the built page is a fresh derivation of the tree it was built from, on a laptop,
   that every block renders.
 
 **Where the move stands.** The writers are moved one at a time, each with proof that the built book is byte-identical
-before and after (`REPO-HYGIENE.3` item 9). Moved so far (2026-11-19): the doctrine roster, and the svpp book's table
-of release-chain durations. The pages whose blocks
+before and after (`REPO-HYGIENE.3` item 9). Moved so far (2026-11-19): the doctrine roster, the svpp book's table of
+release-chain durations, and the ten parser books' *Grammar Reference* chapters (37,565 tracked lines became 346). The pages whose blocks
 still carry their body are counted by `python3 scripts/tracked_inventory.py --list derived-block-page`.
 
 ## Coverage Closure Rule

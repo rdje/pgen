@@ -17,10 +17,15 @@ writer matches is left exactly as it is: those are the writers item 9 has not mo
 their bodies (the inventory counts them as `mixed`).
 
 Each writer says what its rendering needs:
-  tree  every input is a tracked file: it renders wherever the tree is. A failure FAILS THE BUILD (exit 1), so a book
-        is never published with a hole where a tracked derivation should be.
-  host  an input a fresh checkout lacks (a built binary, a corpus run's local output): where it cannot render, the
-        built page shows a visible notice naming the command, and the build goes on.
+  tree   every input is a tracked file: it renders wherever the tree is. A failure FAILS THE BUILD (exit 1), so a book
+         is never published with a hole where a tracked derivation should be.
+  build  a product of this repository's own build as well (the debug `ast_pipeline`, which reads a grammar the way the
+         code generator does): where that product is absent, the built page shows a visible notice naming the command,
+         and the build goes on. With PGEN_DERIVED_BLOCKS_REQUIRE_BUILD=1 a `build` failure FAILS THE BUILD like a `tree`
+         one: the site builder (scripts/build_books_site.py) sets it, and the Pages workflow builds the product first,
+         so a published book has no hole either.
+  host   a local output only a release host has (a corpus run's tables): a visible notice where it cannot render,
+         always; no build can be required to have it.
 
 VERBS
   (none)                 the mdBook protocol: [context, book] as JSON on stdin, the book with every registered block
@@ -33,12 +38,13 @@ VERBS
                          every registered block in each PAGE (default: every page a writer declares) has an EMPTY body,
                          every declared page holds a block of its writer, and every book holding a registered block
                          (with no PAGE: every book, docs/*/book.toml) registers this preprocessor; with --render, each
-                         block also renders here (a `host` block that cannot is reported, not failed).
+                         block also renders here (a `build` or `host` block that cannot is reported, not failed, unless
+                         its class is required).
   list                   the registry: each writer, its class, its command and its declared pages.
   --self-test            every verb on throwaway pages and writers under rust/target (the real tree is only read).
 
-EXIT 0 ok; 1 a check failed or a `tree` block failed to render; 2 refused (an input that cannot be read, a malformed
-block, an unknown verb).
+EXIT 0 ok; 1 a check failed, or a block whose class is required failed to render; 2 refused (an input that cannot be
+read, a malformed block, an unknown verb).
 """
 import json
 import os
@@ -57,6 +63,8 @@ FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 PREPROCESSOR_TABLE = "[preprocessor.derived-blocks]"
 PREPROCESSOR_COMMAND = 'command = "python3 -I ../../scripts/mdbook_derived_blocks.py"'
 RENDER_TIMEOUT_S = 600
+CLASSES = ("tree", "build", "host")
+REQUIRE_BUILD = "PGEN_DERIVED_BLOCKS_REQUIRE_BUILD"
 WHY = "REPO-HYGIENE.3 item 9: a derived block's body is generated content and is rendered when the book is built"
 
 
@@ -68,13 +76,13 @@ class Writer:
     """One registered block writer.
 
     `marker` is the exact BEGIN line a page carries (and the first line the writer prints); `end` the END line that
-    closes its block; `argv` the command, run from the repository root; `needs` is `tree` or `host` (module docstring);
-    `pages` the pages that must hold its block.
+    closes its block; `argv` the command, run from the repository root; `needs` is `tree`, `build` or `host` (module
+    docstring); `pages` the pages that must hold its block.
     """
 
     def __init__(self, key, marker, argv, needs, pages, end=END_LINE):
-        if needs not in ("tree", "host"):
-            raise ValueError(f"writer {key}: needs must be tree or host, not {needs!r}")
+        if needs not in CLASSES:
+            raise ValueError(f"writer {key}: needs must be one of {CLASSES}, not {needs!r}")
         if not END_RE.match(end):
             raise ValueError(f"writer {key}: {end!r} is not an END DERIVED line")
         self.key, self.marker, self.end = key, marker, end
@@ -82,6 +90,18 @@ class Writer:
 
     def command(self):
         return " ".join(self.argv)
+
+    def required(self, environ=None):
+        """True when a failure to render this writer's block fails the build: always for `tree`, for `build` only when
+        PGEN_DERIVED_BLOCKS_REQUIRE_BUILD=1, never for `host`."""
+        env = os.environ if environ is None else environ
+        return self.needs == "tree" or (self.needs == "build" and env.get(REQUIRE_BUILD) == "1")
+
+
+# The parser books' Grammar Reference: one writer per family, the closed population scripts/report_grammar_reference.sh
+# lists (the self-test holds the two equal). Class `build`: the writer reads the grammar through the debug ast_pipeline.
+GRAMMAR_REFERENCE_FAMILIES = ("ebnf", "json", "regex", "return_annotation", "rtl_const_expr", "rtl_frontend",
+                              "semantic_annotation", "systemverilog", "systemverilog_preprocessor", "vhdl")
 
 
 WRITERS = (
@@ -100,6 +120,15 @@ WRITERS = (
         needs="tree",
         pages=("docs/systemverilog_preprocessor_parser_book/src/schema-versioning.md",),
     ),
+) + tuple(
+    Writer(
+        key=f"grammar_reference:{family}",
+        marker=f"<!-- BEGIN DERIVED: scripts/report_grammar_reference.sh {family} --markdown -->",
+        argv=("bash", "scripts/report_grammar_reference.sh", family, "--markdown"),
+        needs="build",
+        pages=(f"docs/{family}_parser_book/src/grammar-reference.md",),
+    )
+    for family in GRAMMAR_REFERENCE_FAMILIES
 )
 
 
@@ -182,9 +211,9 @@ def notice(writer, reason):
     ))
 
 
-def expand_text(text, where="page", writers=None, root=None):
-    """(text, failures): TEXT with every registered block rendered. A failure is (writer, reason); a `host` block that
-    failed is replaced by its notice, a `tree` block that failed is left empty and reported."""
+def expand_text(text, where="page", writers=None, root=None, environ=None):
+    """(text, failures): TEXT with every registered block rendered. A failure is (writer, reason); a block whose class is
+    not required is replaced by its notice, a required one that failed is left empty and reported."""
     blocks = find_blocks(text, where)
     lines = text.split("\n")
     failures = []
@@ -202,7 +231,7 @@ def expand_text(text, where="page", writers=None, root=None):
         ok, rendered = render(writer, root)
         if not ok:
             failures.append((writer, rendered))
-            if writer.needs == "tree":
+            if writer.required(environ):
                 continue
             rendered = notice(writer, rendered)
         lines[block.begin:block.end + 1] = rendered.split("\n")
@@ -254,7 +283,7 @@ def book_registers(book_dir, root=None):
 
 # --- the mdBook protocol ------------------------------------------------------------------------------------------------
 
-def preprocess(stream_in, stream_out, writers=None, root=None):
+def preprocess(stream_in, stream_out, writers=None, root=None, environ=None):
     context, book = json.load(stream_in)
     del context  # the repository root comes from this script's own path, so a copy of the tree is read as itself
     failures = []
@@ -265,18 +294,18 @@ def preprocess(stream_in, stream_out, writers=None, root=None):
             if not chapter:
                 continue
             where = chapter.get("source_path") or chapter.get("path") or chapter.get("name", "chapter")
-            content, failed = expand_text(chapter.get("content") or "", where, writers, root)
+            content, failed = expand_text(chapter.get("content") or "", where, writers, root, environ)
             chapter["content"] = content
             failures.extend((where, writer, reason) for writer, reason in failed)
             walk(chapter.get("sub_items") or [])
 
     walk(book.get("items", book.get("sections", [])))  # `items` since mdBook 0.5, `sections` before it
     for where, writer, reason in failures:
-        level = "ERROR" if writer.needs == "tree" else "WARNING"
+        level = "ERROR" if writer.required(environ) else "WARNING"
         print(f"derived-blocks: {level}: {where}: {reason}", file=sys.stderr)
-    if any(writer.needs == "tree" for _w, writer, _r in failures):
-        print("derived-blocks: a block whose every input is tracked did not render; the book is not built with a hole "
-              "in it", file=sys.stderr)
+    if any(writer.required(environ) for _w, writer, _r in failures):
+        print("derived-blocks: a block whose class is required here did not render; the book is not built with a hole "
+              f"in it (a `tree` block always; a `build` block when {REQUIRE_BUILD}=1)", file=sys.stderr)
         return 1
     json.dump(book, stream_out)
     return 0
@@ -307,12 +336,12 @@ def read_page(page, root=None):
         raise Refusal(f"cannot read {page}: {error}")
 
 
-def check(pages, do_render, writers=None, root=None, out=sys.stdout):
+def check(pages, do_render, writers=None, root=None, out=sys.stdout, environ=None):
     """(exit code, summary line). Every failure is printed on its own line before the verdict."""
     writers = WRITERS if writers is None else writers
     declared = [(w, p) for w in writers for p in w.pages]
     targets = [relative_to_root(p, root) for p in pages] if pages else sorted({p for _w, p in declared})
-    failures, blocks_seen, rendered, unrendered_host, unregistered = [], 0, 0, 0, 0
+    failures, blocks_seen, rendered, not_rendered, unregistered = [], 0, 0, 0, 0
     books = set()
     for page in targets:
         blocks = find_blocks(read_page(page, root), page)
@@ -337,9 +366,9 @@ def check(pages, do_render, writers=None, root=None, out=sys.stdout):
                 ok, said = render(writer, root)
                 if ok:
                     rendered += 1
-                elif writer.needs == "host":
-                    unrendered_host += 1
-                    print(f"derived-blocks: NOT RENDERED HERE (host): {page}: {said}", file=out)
+                elif not writer.required(environ):
+                    not_rendered += 1
+                    print(f"derived-blocks: NOT RENDERED HERE ({writer.needs}): {page}: {said}", file=out)
                 else:
                     failures.append(f"{page}: the block of {writer.key} does not render: {said}")
     if not pages:
@@ -352,7 +381,7 @@ def check(pages, do_render, writers=None, root=None, out=sys.stdout):
     for line in failures:
         print(f"derived-blocks: FAIL: {line}", file=out)
     summary = (f"DERIVED-BLOCKS: pages={len(targets)} registered_blocks={blocks_seen} "
-               f"rendered={rendered if do_render else 'not-asked'} host_not_rendered={unrendered_host} "
+               f"rendered={rendered if do_render else 'not-asked'} not_rendered={not_rendered} "
                f"unregistered_blocks={unregistered} books={len(books)} failures={len(failures)}")
     return (1 if failures else 0), summary
 
@@ -381,7 +410,8 @@ def self_test():
     w_host = Writer("host", "<!-- BEGIN DERIVED: t host -->", ("bash", "scripts/fails.sh"), "host", ())
     w_tree_fail = Writer("treefail", "<!-- BEGIN DERIVED: t treefail -->", ("bash", "scripts/fails.sh"), "tree", ())
     w_bare = Writer("bare", "<!-- BEGIN DERIVED: t bare -->", ("bash", "scripts/bare.sh"), "tree", ())
-    writers = (w_good, w_host, w_tree_fail, w_bare)
+    w_build = Writer("build", "<!-- BEGIN DERIVED: t build -->", ("bash", "scripts/fails.sh"), "build", ())
+    writers = (w_good, w_host, w_tree_fail, w_bare, w_build)
     unregistered = "<!-- BEGIN DERIVED: t not-moved-yet -->"
     page = f"# P\n\nprose\n\n{good}\n{END_LINE}\n\n{unregistered}\nkept body\n{END_LINE}\n"
     expected = f"# P\n\nprose\n\n{good}\n\n| a |\n\n{END_LINE}\n\n{unregistered}\nkept body\n{END_LINE}\n"
@@ -427,10 +457,17 @@ def self_test():
         and len(host_failed) == 1)
     _t, tree_failed = expand_text(f"{w_tree_fail.marker}\n{END_LINE}\n", "p", writers, scratch)
     arm("a tree block that cannot render is reported", len(tree_failed) == 1 and tree_failed[0][0] is w_tree_fail)
+    build_text, build_failed = expand_text(f"{w_build.marker}\n{END_LINE}\n", "p", writers, scratch, environ={})
+    arm("a build block that cannot render shows a notice by default",
+        "Not rendered in this build" in build_text and len(build_failed) == 1)
+    build_text, build_failed = expand_text(f"{w_build.marker}\n{END_LINE}\n", "p", writers, scratch,
+                                           environ={REQUIRE_BUILD: "1"})
+    arm("a build block that cannot render, its class required, is left empty and reported",
+        "Not rendered" not in build_text and len(build_failed) == 1)
     _t, bare_failed = expand_text(f"{w_bare.marker}\n{END_LINE}\n", "p", writers, scratch)
     arm("a writer that prints no block for its marker is a failure, not a splice", len(bare_failed) == 1)
 
-    def run_protocol(content):
+    def run_protocol(content, environ=None):
         import io
         book = {"items": [{"Chapter": {"name": "P", "content": content, "path": "p.md", "source_path": "p.md",
                                        "sub_items": [{"Chapter": {"name": "Q", "content": content, "path": "q.md",
@@ -439,7 +476,8 @@ def self_test():
         sink, err = io.StringIO(), io.StringIO()
         real_err, sys.stderr = sys.stderr, err
         try:
-            code = preprocess(io.StringIO(json.dumps([{"root": "."}, book])), sink, writers, scratch)
+            code = preprocess(io.StringIO(json.dumps([{"root": "."}, book])), sink, writers, scratch,
+                              {} if environ is None else environ)
         finally:
             sys.stderr = real_err
         return code, sink.getvalue(), err.getvalue()
@@ -454,6 +492,10 @@ def self_test():
         code == 1 and out == "" and "ERROR" in err and "no binary here" in err)
     code, out, err = run_protocol(f"{w_host.marker}\n{END_LINE}\n")
     arm("the protocol builds on with a notice for a host block, and warns", code == 0 and "WARNING" in err)
+    code, out, err = run_protocol(f"{w_build.marker}\n{END_LINE}\n")
+    arm("the protocol builds on with a notice for a build block by default", code == 0 and "WARNING" in err)
+    code, out, err = run_protocol(f"{w_build.marker}\n{END_LINE}\n", {REQUIRE_BUILD: "1"})
+    arm("the protocol fails the build on a build block when the build class is required", code == 1 and "ERROR" in err)
 
     (scratch / "docs" / "b" / "src" / "p.md").write_text(page, encoding="utf-8")
     import io
@@ -489,7 +531,17 @@ def self_test():
     (scratch / "docs" / "b" / "src" / "h.md").write_text(f"{w_host.marker}\n{END_LINE}\n", encoding="utf-8")
     code, summary = check(["docs/b/src/h.md"], True, writers, scratch, sink)
     arm("check --render reports a host block it cannot render and does not fail on it",
-        code == 0 and "host_not_rendered=1" in summary and "NOT RENDERED HERE" in sink.getvalue())
+        code == 0 and "not_rendered=1" in summary and "NOT RENDERED HERE (host)" in sink.getvalue())
+    (scratch / "docs" / "b" / "src" / "u.md").write_text(f"{w_build.marker}\n{END_LINE}\n", encoding="utf-8")
+    sink = io.StringIO()
+    code, summary = check(["docs/b/src/u.md"], True, writers, scratch, sink, environ={})
+    arm("check --render reports a build block it cannot render, by default",
+        code == 0 and "not_rendered=1" in summary and "NOT RENDERED HERE (build)" in sink.getvalue())
+    code, summary = check(["docs/b/src/u.md"], True, writers, scratch, io.StringIO(), environ={REQUIRE_BUILD: "1"})
+    arm("check --render fails a build block it cannot render when the build class is required",
+        code == 1 and "failures=1" in summary)
+    host_required = check(["docs/b/src/h.md"], True, writers, scratch, io.StringIO(), environ={REQUIRE_BUILD: "1"})
+    arm("requiring the build class never requires a host block", host_required[0] == 0)
     arm("book_of reads only docs/<book>/src/...",
         book_of("docs/book/src/a.md") == Path("docs/book") and book_of("docs/contracts/X.md") is None
         and book_of("docs/book/a.md") is None)
@@ -498,6 +550,11 @@ def self_test():
             for w in WRITERS))
     arm("the real registry has no duplicate marker or key",
         len({w.marker for w in WRITERS}) == len(WRITERS) == len({w.key for w in WRITERS}))
+    listed = subprocess.run(["bash", "scripts/report_grammar_reference.sh", "--list"], cwd=ROOT, capture_output=True,
+                            text=True)
+    arm("the registry's Grammar Reference writers are exactly the families report_grammar_reference.sh lists",
+        listed.returncode == 0 and sorted(line.split("\t")[0] for line in listed.stdout.splitlines() if line)
+        == sorted(GRAMMAR_REFERENCE_FAMILIES))
 
     shutil.rmtree(scratch, ignore_errors=True)
     failed = [name for name, ok in results if not ok]
@@ -522,10 +579,10 @@ def main(argv):
         if verb == "expand" and len(rest) == 1:
             text, failed = expand_text(read_page(rest[0]), rest[0])
             for writer, reason in failed:
-                print(f"derived-blocks: {'ERROR' if writer.needs == 'tree' else 'WARNING'}: {rest[0]}: {reason}",
+                print(f"derived-blocks: {'ERROR' if writer.required() else 'WARNING'}: {rest[0]}: {reason}",
                       file=sys.stderr)
             sys.stdout.write(text)
-            return 1 if any(w.needs == "tree" for w, _r in failed) else 0
+            return 1 if any(w.required() for w, _r in failed) else 0
         if verb == "strip" and rest:
             for page in rest:
                 text, emptied = strip_text(read_page(page), page)

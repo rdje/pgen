@@ -21,32 +21,39 @@
 # and every AST `type` / `kind` value with the rules that emit it. Comments never reach the raw AST, so the rationale
 # the grammar file carries in comments stays there; the page links the file.
 #
-# ⭐ TWO TIERS, because the cheap one must run where no binary exists (the docs CI job builds none):
-#   TIER 1 (no binary): the published block names the sha256 of the grammar BYTES it describes; a grammar file whose
-#          bytes moved since is STALE. This is what makes a grammar edit carry its book in the same commit — the
-#          director's lockstep — and it costs a hash.
-#   TIER 2 (the debug ast_pipeline present): re-derive the block and DIFF it against what is published.
-#   A missing binary is reported as tier 2 NOT EVALUATED, loudly — never as a pass of tier 2.
+# ⭐ THE BLOCK IS RENDERED WHEN THE BOOK IS BUILT, NEVER KEPT IN GIT (REPO-HYGIENE.3 item 9, PGEN-REPO-HYGIENE-0071).
+# The page's source holds the block's two marker lines only; the book's preprocessor (scripts/mdbook_derived_blocks.py,
+# class `build`) runs `--markdown` between them, so a built page describes the grammar it was built from, by
+# construction: a grammar edit is in its book on the next build, with nothing to re-derive or commit. Until then the
+# block was kept in the page and held to the grammar in two tiers (a sha256 of the grammar bytes it named; a re-derive
+# and diff when the binary was present); with no kept copy there is nothing to be stale. `--check` holds what can still
+# go wrong: the page lost its block, a rendering was pasted back (a generated file in Git), the book does not run the
+# preprocessor, or the render fails where the debug ast_pipeline exists. Where it does not (the docs CI job builds
+# none), the render is NOT EVALUATED, loudly, never a pass of it; the built page shows a notice there, and the Pages
+# workflow builds the binary first and requires the render.
 #
-# CONTRACT (DOCTRINE_ENFORCEMENT.md §4): the exit code is the verdict; explains on stderr; deterministic; mutates
-# tracked state only under --write; path-agnostic; no cargo, no network.
-#   0 = rendered / written, or (--check) the published block is current
-#   1 = evaluated and BREACHED (stale or different)
+# CONTRACT (DOCTRINE_ENFORCEMENT.md §4): the exit code is the verdict; explains on stderr; deterministic; never mutates
+# tracked state; path-agnostic (the root is this script's own repository, found from its path, so a copy of the tree
+# with no .git of its own is read as itself); no cargo, no network.
+#   0 = rendered, or (--check) the block is empty in its page, the book renders it, and it renders (or the binary is absent)
+#   1 = evaluated and BREACHED (a body in the tracked page, a book that does not run the preprocessor, a failed render)
 #   2 = could not evaluate (unknown family, no page, no block / two blocks, no binary for a render) — never a pass
 #
 # usage:
-#   bash scripts/report_grammar_reference.sh FAMILY [--markdown]  # the derived block on stdout
-#   bash scripts/report_grammar_reference.sh FAMILY --write       # splice a fresh block into the family's page
-#   bash scripts/report_grammar_reference.sh FAMILY --check       # tier 1, then tier 2 when the binary is present
+#   bash scripts/report_grammar_reference.sh FAMILY [--markdown]  # the derived block on stdout, as the book renders it
+#   bash scripts/report_grammar_reference.sh FAMILY --check       # the block empty in its page and renderable
 #   bash scripts/report_grammar_reference.sh --list               # the closed population: family -> grammar -> page
 #   bash scripts/report_grammar_reference.sh --self-test
 set -uo pipefail
-ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)" || exit 2; cd "$ROOT" || exit 2
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" || exit 2; cd "$ROOT" || exit 2
 exec python3 -I - "$@" <<'PY'
-import difflib, hashlib, json, os, re, subprocess, sys, tempfile
+import hashlib, json, os, re, subprocess, sys, tempfile
+from pathlib import Path
 
 TAG = "grammar-reference"
 ROOT = os.getcwd()
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import mdbook_derived_blocks  # noqa: E402  (the books' own block reader and their preprocessor's registration)
 AST_PIPELINE = os.environ.get("PGEN_GRAMMAR_REFERENCE_AST_PIPELINE", "rust/target/debug/ast_pipeline")
 # ⛔ THE POPULATION IS CLOSED: every docs/*_parser_book must appear here (the self-test refuses an unlisted book), and a
 # family whose book does not yet carry its page is listed in PENDING by name — never silently skipped.
@@ -64,7 +71,7 @@ FAMILIES = {
 }
 END = "<!-- END DERIVED -->"
 REF_CAP = 25          # "referenced by" lists at most this many rules, then says how many more (deterministic)
-SHA_ROW = "| grammar bytes (sha256) — tier 1 compares this with the file |"
+SHA_ROW = "| grammar bytes (sha256) — the grammar this page was built from |"
 
 
 def page_of(family):
@@ -340,69 +347,43 @@ def render(family, raw, grammar_sha):
     return "\n".join(L) + "\n"
 
 
-# ── the published block ──────────────────────────────────────────────────────────────────────────────────────────
-def published_block(family):
-    """(block, None) or (None, reason)."""
-    page = os.path.join(ROOT, page_of(family))
+# ── the page's block: empty in Git, rendered by the book ─────────────────────────────────────────────────────────
+def check(family, root=None):
+    """The page holds exactly one block of this family, EMPTY; its book registers the preprocessor that renders it; and
+    the block renders here, or the binary that renders it is absent (NOT EVALUATED, said)."""
+    root = root or ROOT
+    rel = page_of(family)
+    page = os.path.join(root, rel)
     if not os.path.isfile(page):
-        return None, f"no published page at {page_of(family)}"
+        say(f"REFUSED (2) — {family}: no published page at {rel}")
+        return 2
     text = open(page, encoding="utf-8").read()
-    b = begin_of(family)
-    if text.count(b) != 1 or text.count("\n" + END + "\n") < 1:
-        return None, f"{page_of(family)} must carry exactly one `{b}` … `{END}` block (found {text.count(b)} begin markers)"
-    i = text.index(b)
-    j = text.index("\n" + END + "\n", i) + len(END) + 2
-    return text[i:j], None
-
-
-def check(family):
-    grammar = FAMILIES[family]
-    block, why = published_block(family)
-    if block is None:
-        say(f"REFUSED (2) — {family}: {why}")
+    try:
+        mine = [b for b in mdbook_derived_blocks.find_blocks(text, rel) if b.marker == begin_of(family)]
+    except mdbook_derived_blocks.Refusal as error:
+        say(f"REFUSED (2) — {family}: {error}")
         return 2
-    m = re.search(re.escape(SHA_ROW) + r" `([0-9a-f]{64})` \|", block)
-    if not m:
-        say(f"REFUSED (2) — {family}: the block carries no grammar-bytes row; re-derive it with --write")
+    if len(mine) != 1 or mine[0].end_line != END:
+        say(f"REFUSED (2) — {family}: {rel} must carry exactly one `{begin_of(family)}` … `{END}` block (found {len(mine)})")
         return 2
-    now = sha256_bytes(os.path.join(ROOT, grammar))
-    if m.group(1) != now:
-        say(f"STALE (1) — {family}: {grammar} is {now[:12]}…, the page describes {m.group(1)[:12]}…; the grammar moved "
-            f"and its book did not. Re-derive: bash scripts/report_grammar_reference.sh {family} --write")
+    if mine[0].body:
+        say(f"BREACHED (1) — {family}: {rel}:{mine[0].begin + 1} carries the block's {len(mine[0].body)}-line body; the book "
+            f"renders it when it is built. Empty it: python3 scripts/mdbook_derived_blocks.py strip {rel}")
         return 1
-    raw, why = raw_ast_of(grammar)
+    book = mdbook_derived_blocks.book_of(rel)
+    if not mdbook_derived_blocks.book_registers(book, Path(root)):
+        say(f"BREACHED (1) — {family}: {book}/book.toml does not register the preprocessor that renders the block")
+        return 1
+    raw, why = raw_ast_of(FAMILIES[family])
     if raw is None:
-        say(f"OK tier 1 — {family}: the page describes the grammar's current bytes; tier 2 NOT EVALUATED ({why})")
+        say(f"OK — {family}: the block is empty in its page and its book renders it; the render NOT EVALUATED here ({why})")
         return 0
-    fresh = render(family, raw, now)
-    if fresh != block:
-        diff = list(difflib.unified_diff(block.splitlines(), fresh.splitlines(), "published", "fresh", lineterm="", n=1))
-        say(f"BREACHED (1) — {family}: the published block differs from a fresh derivation ({len(diff)} diff lines); "
-            f"re-derive: bash scripts/report_grammar_reference.sh {family} --write")
-        for line in diff[:40]:
-            print("  " + line, file=sys.stderr)
+    rendered = render(family, raw, sha256_bytes(os.path.join(ROOT, FAMILIES[family])))
+    if not rendered.startswith(begin_of(family) + "\n") or not rendered.endswith(END + "\n"):
+        say(f"BREACHED (1) — {family}: the render is not a block for the page's marker")
         return 1
-    say(f"OK tiers 1+2 — {family}: {page_of(family)} equals a fresh derivation of {grammar} ({len(group_rules(raw)):,} rules)")
-    return 0
-
-
-def write(family):
-    grammar = FAMILIES[family]
-    raw, why = raw_ast_of(grammar)
-    if raw is None:
-        say(f"REFUSED (2) — {family}: {why}")
-        return 2
-    block, why = published_block(family)
-    if block is None:
-        say(f"REFUSED (2) — {family}: {why} (write the page's hand-written introduction and an empty block first)")
-        return 2
-    page = os.path.join(ROOT, page_of(family))
-    text = open(page, encoding="utf-8").read()
-    fresh = render(family, raw, sha256_bytes(os.path.join(ROOT, grammar)))
-    new = text.replace(block, fresh, 1)
-    if new != text:
-        open(page, "w", encoding="utf-8").write(new)
-    say(f"{'wrote' if new != text else 'unchanged'} {page_of(family)} ({len(group_rules(raw)):,} rules)")
+    say(f"OK — {family}: the block is empty in its page and the book renders it from {FAMILIES[family]} "
+        f"({len(group_rules(raw)):,} rules)")
     return 0
 
 
@@ -444,6 +425,37 @@ def self_test():
     finally:
         sys.stderr = held
     arm("--check REFUSES (2) a family whose page does not exist, and says why", refused == 2 and "no published page" in said)
+    # the page's block, in a throwaway root: empty and rendered by its book (0); a body pasted back (1); a book that does
+    # not run the preprocessor (1); no block (2)
+    import shutil
+    scratch = os.path.join(ROOT, "rust", "target", f"grammar_reference_selftest_{os.getpid()}")
+    shutil.rmtree(scratch, ignore_errors=True)
+    book = os.path.join(scratch, "docs", "selftest_parser_book")
+    os.makedirs(os.path.join(book, "src"))
+    registered = f"[book]\n\n{mdbook_derived_blocks.PREPROCESSOR_TABLE}\n{mdbook_derived_blocks.PREPROCESSOR_COMMAND}\n"
+
+    def checked(page_text, toml_text=registered):
+        with open(os.path.join(book, "book.toml"), "w") as fh:
+            fh.write(toml_text)
+        with open(os.path.join(book, "src", "grammar-reference.md"), "w") as fh:
+            fh.write(page_text)
+        held, sys.stderr = sys.stderr, io.StringIO()
+        try:
+            return check("selftest", scratch), sys.stderr.getvalue()
+        finally:
+            sys.stderr = held
+
+    empty = f"# GR\n\n{begin_of('selftest')}\n{END}\n"
+    rc, said = checked(empty)
+    arm("--check passes (0) an empty block in a book that renders it, and says whether it rendered here",
+        rc == 0 and ("renders it from" in said or "NOT EVALUATED" in said))
+    rc, said = checked(f"# GR\n\n{begin_of('selftest')}\n| a pasted row |\n{END}\n")
+    arm("--check fails (1) a rendering pasted back into the page", rc == 1 and "body" in said)
+    rc, said = checked(empty, "[book]\n")
+    arm("--check fails (1) a book that does not run the preprocessor", rc == 1 and "does not register" in said)
+    rc, said = checked("# GR\n\nno block\n")
+    arm("--check REFUSES (2) a page with no block", rc == 2)
+    shutil.rmtree(scratch, ignore_errors=True)
     del FAMILIES["selftest"]
     books = sorted(os.path.basename(p)[: -len("_parser_book")] for p in
                    [os.path.join("docs", d) for d in os.listdir(os.path.join(ROOT, "docs"))] if p.endswith("_parser_book")
@@ -468,7 +480,9 @@ def main(argv):
     if mode == "--check":
         return check(family)
     if mode == "--write":
-        return write(family)
+        say(f"REFUSED (2) — {family}: there is nothing to write. Since REPO-HYGIENE.3 item 9 the book renders the Grammar "
+            f"Reference when it is built and the page keeps the block's two marker lines only; `--check` holds that.")
+        return 2
     if mode == "--markdown":
         raw, why = raw_ast_of(FAMILIES[family])
         if raw is None:
@@ -476,7 +490,7 @@ def main(argv):
             return 2
         sys.stdout.write(render(family, raw, sha256_bytes(os.path.join(ROOT, FAMILIES[family]))))
         return 0
-    say(f"REFUSED (2) — unknown mode {mode!r} (--markdown, --write, --check)")
+    say(f"REFUSED (2) — unknown mode {mode!r} (--markdown, --check)")
     return 2
 
 
