@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0064 (leaf REPO-HYGIENE.3, item 7, first step: the newer Knowledge Map tooling measured before it is adopted; the plan decided; text only)
+
+- **What**: the shared policy repository has a newer version of the tool that indexes this project's recorded facts. It answers a question directly instead of producing one two-megabyte page, and it limits the size of each fact record. Before copying it, its limits were measured against the 362 records here: 121 hold a line longer than it allows, and its own reformatting command covers only some of them.
+- **Decided**: the limits are adopted as they are. The work is three steps: make the 121 records fit, with a proof that no recorded value changed; then copy the tool in and switch the checks to it; then retire the old tool and document how to ask a question.
+- **Status**: nothing copied yet, no behaviour changed. No release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0063 (leaf REPO-HYGIENE.3, item 8: the books are built and published by CI as one website; no built page enters Git; no parser byte)
 
 - **What**: built book pages are no longer kept in Git, so until now a book could only be read as Markdown or by building it locally. A new script builds all eleven books into one website (a front page that lists them, one folder per book), and a new hosted workflow runs it on every push to `main` and publishes the result as the repository's GitHub Pages site. The pages are uploaded and deployed as an artifact: nothing built is committed to any branch.

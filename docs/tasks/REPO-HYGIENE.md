@@ -146,7 +146,7 @@ own leaf under the code-change doctrine.
   4. ✅ *Done 2026-11-19 (`PGEN-REPO-HYGIENE-0055`).* *The books.* The director reviews the mdBooks. With no render in Git, the README says how to build and open each one. The README's *Documentation* section: built books are not in Git; one command builds and checks all eleven (`make -C rust SHELL=/bin/bash mdbook_docs_gate`; measured, the `index.html` of 11 of 11 books written by that one command, 3 s); where one book's build lands; the list of the eleven is the table of *Parser Families* in the platform book, which the README links (the README policy keeps inventories out of the README). The prerequisites line says a book is read by building it and where CI pins `mdbook`. `README.md`: 185 lines, 9,030 bytes (`wc -l -c`); the README doctrine passed on the staged file. Until item 8 (the site CI publishes) a reader without `mdbook` reads the Markdown source.
   5. ✅ *Done 2026-11-19 but for 29 lines that ride the next release chain.* *First part done 2026-11-19 (`PGEN-REPO-HYGIENE-0057`, checklist near the end of this leaf): the one instruction that said to stage a render, and 29 stale phrases in 15 files (documents, decision records, nine scripts); the second part is measured there (257 script lines in 61 files to read, and the names); its first step, the doctrine registry and table, is `-0060`, which also classifies the rest and decides the word (*canonical*). Its second step, the names (the comparator's four options, the register's field, the gate summary's keys, the published blocks, the adjudicator's memo message), is `-0061`, with each earlier spelling read for one release. Its third step, `-0062`: the 196 remaining lines read, 73 corrected in 23 files, 135 kept as true, 29 left for the release chain in four files whose bytes key a reading (`SV-CORPUS-GRAD.13c.2v.65` item 9).* *Every instruction that says to commit a regenerated output*: `COMMIT.md`, `DOCTRINE_ENFORCEMENT.md`, `README.md`, `MEMORY_ARCHITECTURE.md`, the release scripts' comments, each corrected. *And the names that still say "tracked" for a file that no longer is* (added by `-0023`): the register's `tracked_assertion_command`, the comparator's `--assert-tracked`, the SystemVerilog status block's "the register's tracked assertion", and the scripts' comments that call a lane table tracked. They name the canonical copy on disk; renaming them moves a published block and several scripts at once, so it is one slice of its own.
   6. ✅ **DECIDED 2026-11-19 by the director's delegation (`PGEN-REPO-HYGIENE-0040`, checklist at the end of this leaf): the unpublished commits are published as they are; no commit is rewritten; every push is read first.** Was: *For the director*: whether the unpublished commits, which hold generated files, are published as they are (the history is append-only by his earlier direction). No push until he settles it.
-  7. *The Knowledge Map bundle of the policy repository*, ported (its query script and generated shards).
+  7. ⏳ *Measured and planned 2026-11-19 (`PGEN-REPO-HYGIENE-0064`, section near the end of this leaf): the newer bundle bounds a card at 819 bytes per line and 121 of the 362 cards here exceed it; three slices decided (the cards fit, the core is copied in, the old generator is retired).* *The Knowledge Map bundle of the policy repository*, ported (its query script and generated shards).
   8. ✅ *Done 2026-11-19 as far as a commit can (`PGEN-REPO-HYGIENE-0063`, checklist near the end of this leaf): the builder, the workflow, the doctrine arm and the mirror's replay exist; the Pages setting, the first hosted run and the pages that name the site's address are owed at the first push.* *The built books, published by CI* (decided 2026-11-19, below): a workflow that builds the eleven books from source with the pinned `mdbook` and deploys them as a GitHub Pages site through the artifact-based deployment, so that no built file enters any branch; registered wherever the CI mirror and `FLOW-INTEGRITY` list workflows; the repository's Pages setting (source: GitHub Actions) switched on with the first push that carries it; then the contracts and build-recipe pages name the site.
   9. *The files a hand wrote that hold a block a command writes* (re-scoped 2026-11-19 by the second pass, `-0015`). The answer keys are NOT such files: I had read them wrongly (the correction is in the second pass's section); they are written whole and leave Git under item 3. What is such a file: 39 pages with a `<!-- BEGIN DERIVED` block and 4 contracts with a stamped `identity` block (class `mixed` in the inventory). Decided: the block is generated content and leaves the tracked file; the design (for a book page, the block injected when the book is built; for a contract, a local record beside it) is this item's own slice, after item 3.
 - **Decided 2026-11-19, by the director's delegation** ("Decide for yourself", with the bar: it benefits PGEN and is sota, signoff and production-grade).
@@ -2912,6 +2912,45 @@ FAIL=0`; `RESTORED, digests equal: 55 of 55`.
 - [x] **NEUTRALITY TIER** — OPS: a hosted workflow, its builder, one doctrine arm, the CI mirror's roster. No engine
   byte, no grammar byte, no parser byte.
 - **Next.** Items 7 and 9; `.4` (`--locked`), `.5`.
+
+###### `.3` item 7, first step: the policy repository's Knowledge Map bundle measured against this repository's cards; the port's slices decided (`PGEN-REPO-HYGIENE-0064`, text only)
+
+- **What the bundle is there now** (read on 2026-11-19, read-only; its last commit `5604da958`, its core
+  `knowledge-map/scripts/knowledge_map.pl`, 809 lines, sha256 `f87ff6434cb4…`). One Perl core with four commands behind
+  three shell wrappers: `generate` writes a bounded root and topic shards instead of one map; `check` validates the
+  cards, the root, the shards, their freshness and the parity of a query with and without its cache; `query` answers
+  a question from the shards; `format` folds long metadata lines of a card. Its bounds, each an environment default:
+  a card at most 512 lines, 32,768 bytes and 819 bytes per line; the root at most 512 lines and 131,072 bytes; at
+  most 256 shards.
+- **What is here.** `knowledge-map/scripts/gen_knowledge_map.sh` writes one local map: 2,037,862 bytes, 5,749 lines,
+  for 362 facts and 2,533 question keys (`wc`, and the generator's own line on 2026-11-19). There is no query
+  command: an agent greps a two-megabyte file.
+- **The cost of the port, measured on this repository's 362 cards** (a script over `docs/knowledge/*.md` and
+  `docs/decisions/*.md`, front matter with an `answers:` list): 0 over 512 lines, 0 over 32,768 bytes, **121 with a
+  line over 819 bytes** (90 in `docs/knowledge`, 31 in `docs/decisions`; the longest line is 7,005 bytes, in the
+  release history that was demoted word for word from the resume pointer). The bundle's `check` refuses each of them.
+- **What its formatter covers.** `format` folds three front-matter keys (`evidence`, `reverify`, `answer`) of the cards
+  under `docs/knowledge/` into folded scalars, and proves with its own parser that the three values did not change.
+  It does not read `docs/decisions/`, a `title:` line, an item of `answers:`, or a body line. So the 121 are not
+  one command away.
+- **Decided** (mine to decide; the bar: it benefits PGEN and is signoff grade).
+  - The bounds are adopted as they are. A cap is not raised to land content, and the bound is what makes a card
+    readable in a query's answer.
+  - The port is three slices, in this order, each with its own check.
+    1. *The cards fit.* A reflow of the 121: a body paragraph is re-wrapped (in Markdown that changes no
+       rendered word); a front-matter scalar is folded. The proof is not the formatter's alone: every field the
+       PRESENT generator reads from a card is equal before and after, card by card, and the present map still
+       counts 362 facts and 2,533 keys. A line with no fold point (a command, a path) is listed and wrapped by hand.
+    2. *The core is copied in* (the four scripts, the bundle's pages, this repository's configuration): the root and
+       the shards are local outputs under ignored paths, like the map today; the commit hook, the `KNOWLEDGE-MAP`
+       doctrine, the hosted doctrine run and the three agent bootstraps call the new commands; the query cache lives
+       under `rust/target/` (this repository keeps disposable data there, not under `.artifacts/`).
+    3. *The old generator is retired*, and `TOOLBOX.md`, the bootstraps and the book say how a question is asked
+       (`knowledge-map/scripts/query_knowledge_map.sh 'question words'`).
+  - Nothing is copied before slice 1 is done: a core whose `check` refuses a third of the cards would turn the
+    doctrine red on its first commit.
+- **Scratch.** `rust/target/km_port/knowledge_map.pl` is a copy of the core for measurements. The policy repository
+  stays read-only.
 
 ### ⏳ `REPO-HYGIENE.4` `in progress` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; `-0058`: the five lock files are tracked; `-0059`: the hook refuses a manifest without its lock; `--locked` owed) — the Cargo lock file was ignored, so no commit pinned the dependency versions
 
