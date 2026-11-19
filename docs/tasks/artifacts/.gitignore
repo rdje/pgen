@@ -1066,3 +1066,284 @@
 /worst_cell_rootcause/outcome_nest_40.json
 /worst_cell_rootcause/outcome_nest_80.json
 /worst_cell_rootcause/sample_nest80.txt
+
+# ── read on 2026-11-19 (PGEN-REPO-HYGIENE-0037): each file's first, middle and last line read; a tool's run (a sweep, a
+#    census, a probe's verdicts, a layout probe, a before/after capture); no prose that tracked code does not print; no
+#    script reads it as an input; at most two commits; no code outside the bundles names it.
+# adaptive_fat_memo: 1
+/adaptive_fat_memo/adjudication_raw.txt
+# annotation_placement: 2
+/annotation_placement/lexical_annotation_reach.txt
+/annotation_placement/placement_measurement.txt
+# batch1_design: 1
+/batch1_design/carrier_layout_probe.txt
+# batch1_residual_reprice: 1
+/batch1_residual_reprice/reprice.txt
+# carrier_core: 1
+/carrier_core/site_census.txt
+# carrying_flatten_2b: 2
+/carrying_flatten_2b/corpus_ab_analysis.txt
+/carrying_flatten_2b/land_gate_analysis.txt
+# cascade_error_boundary: 1
+/cascade_error_boundary/site_census.txt
+# checkpoint_compaction: 1
+/checkpoint_compaction/checkpoint_layout_probe.txt
+# ci_parity_gate_rot: 8
+/ci_parity_gate_rot/artifact_provenance_probes.txt
+/ci_parity_gate_rot/doctrine_lane_census.txt
+/ci_parity_gate_rot/earned_zero_probes.txt
+/ci_parity_gate_rot/log_scrape_census.txt
+/ci_parity_gate_rot/routing_evidence_probes.txt
+/ci_parity_gate_rot/stage_telemetry_probes.txt
+/ci_parity_gate_rot/target_accounting_probes.txt
+/ci_parity_gate_rot/workflow_phase_probes.txt
+# closure_confirmation: 3
+/closure_confirmation/confirmation_analysis.txt
+/closure_confirmation/custody.txt
+/closure_confirmation/load_snapshots.txt
+# corpus_max_baseline: 1
+/corpus_max_baseline/distribution_report.txt
+# d3_bench: 3
+/d3_bench/boundary_scanner_plan.txt
+/d3_bench/geomean_analysis.txt
+/d3_bench/tripwire_16of16.txt
+# deriv_boundary_index: 1
+/deriv_boundary_index/layout_probe.txt
+# deriv_event_width: 1
+/deriv_event_width/layout_probe.txt
+# done_bar: 5
+/done_bar/acceptance_boundary_census.txt
+/done_bar/anvil_first_contact.txt
+/done_bar/ledger_open_census.txt
+/done_bar/replay_trace_cost_ab.txt
+/done_bar/rtl_frontend_real_world_probe.txt
+# dv_bench: 1
+/dv_bench/land_gate_analysis.txt
+# engine_universal_services: 40
+/engine_universal_services/accepted_rise_gate/probe_run.txt
+/engine_universal_services/deep_nesting_cliff/cliff_after_sv.txt
+/engine_universal_services/deep_nesting_cliff/cliff_after_vhdl.txt
+/engine_universal_services/deep_nesting_cliff/cliff_before.txt
+/engine_universal_services/deep_nesting_cliff/logs/sample_reject_sv_800_selftime.txt
+/engine_universal_services/emission_chain/commands_0213.txt
+/engine_universal_services/es23_lr_alt_guard/probe.txt
+/engine_universal_services/es29_generated_reproducibility/blast_radius.txt
+/engine_universal_services/es61_ceiling_label/contact_census_sv_2017.tsv
+/engine_universal_services/es61_ceiling_label/contact_census_vhdl.tsv
+/engine_universal_services/es61_ceiling_label/corpus_label_census_sv_2017.tsv
+/engine_universal_services/es61_ceiling_label/corpus_label_census_unnamed_profile.tsv
+/engine_universal_services/es61_ceiling_label/es62_profile_flipped_files.txt
+/engine_universal_services/es61_ceiling_label/nesting_depth_sv_top400.tsv
+/engine_universal_services/es61_ceiling_label/nesting_depth_vhdl_top400.tsv
+/engine_universal_services/eus69a_host_derived_reservation/derivation_check_debug.txt
+/engine_universal_services/eus69a_overshoot_census/census_debug_96MiB_shapes.txt
+/engine_universal_services/eus79_first_sample_derivation/ladder_after.txt
+/engine_universal_services/eus79_first_sample_derivation/ladder_before.txt
+/engine_universal_services/guard_ab_cross_era/cross_era_result.txt
+/engine_universal_services/indirect_lr/survey/census.txt
+/engine_universal_services/indirect_lr/survey/ebnf.dumpall.txt
+/engine_universal_services/l5_consumer_entry/context_clock.txt
+/engine_universal_services/l5_consumer_entry/entry_clock_plain.tsv
+/engine_universal_services/l5_consumer_entry/entry_clock_uvm_macros.tsv
+/engine_universal_services/l5_consumer_entry/entry_clock_uvm_src.tsv
+/engine_universal_services/l5_consumer_entry/four_clock_plain.tsv
+/engine_universal_services/l5_consumer_entry/four_clock_uvm_macros.tsv
+/engine_universal_services/l5_consumer_entry/four_clock_uvm_src.tsv
+/engine_universal_services/l5_consumer_entry/fragment_context_clock.txt
+/engine_universal_services/l5_consumer_entry/guard_clock_plain.tsv
+/engine_universal_services/l5_consumer_entry/guard_clock_uvm_macros.tsv
+/engine_universal_services/l5_consumer_entry/guard_clock_uvm_src.tsv
+/engine_universal_services/l5_consumer_entry/guard_context_clock.txt
+/engine_universal_services/l5_consumer_entry/release_parser_context_clock.txt
+/engine_universal_services/l5_consumer_entry/three_clock_no_backtick.tsv
+/engine_universal_services/l5_consumer_entry/three_clock_plain.tsv
+/engine_universal_services/l5_consumer_entry/three_clock_uvm_macros.tsv
+/engine_universal_services/l5_consumer_entry/three_clock_uvm_src.tsv
+/engine_universal_services/l5_speculative_entry/driven_entry_readings.txt
+# eus67: 13
+/eus67/alloc_attribution.txt
+/eus67/arena_chunk_oracle.txt
+/eus67/attribution.tsv
+/eus67/noregress_chunks.tsv
+/eus67/noregress_chunks_long.tsv
+/eus67/noregress_long.tsv
+/eus67/rss_body.tsv
+/eus67/rss_floor.tsv
+/eus67/rss_ge20k.tsv
+/eus67/rss_noregress.tsv
+/eus67/rss_repro.tsv
+/eus67/rss_syn.tsv
+/eus67/thin_scratch_census.tsv
+# eus67c: 7
+/eus67c/memo_table_count_methods.txt
+/eus67c/rehash_prediction_scorecard.txt
+/eus67c/rehash_spike_report.txt
+/eus67c/tape_histogram_8k.tsv
+/eus67c/thin_occupancy.tsv
+/eus67c/thin_occupancy_report.txt
+/eus67c/thin_residency_report.txt
+# fused_spine_ip_audit: 1
+/fused_spine_ip_audit/audit_sample_ips.txt
+# g1_atom_cost: 3
+/g1_atom_cost/disasm_scan_letter.txt
+/g1_atom_cost/disasm_scan_letter_fastpath_tail.txt
+/g1_atom_cost/static_emission_census.txt
+# g1a_emission: 1
+/g1a_emission/pre_regen_baseline.txt
+# g1c_attribution: 2
+/g1c_attribution/caller_attribution.txt
+/g1c_attribution/reprice_output.txt
+# g3_setup_teardown_pricing: 1
+/g3_setup_teardown_pricing/price_g3.txt
+# g_lever_pricing: 1
+/g_lever_pricing/pricing_output.txt
+# geomean_reprofile: 1
+/geomean_reprofile/selfcum_tables.txt
+# grammar_wellformed: 13
+/grammar_wellformed/arrow_disambiguation/ast_identity_aplus.txt
+/grammar_wellformed/arrow_disambiguation/census_per_arm.txt
+/grammar_wellformed/arrow_disambiguation/census_pristine.txt
+/grammar_wellformed/arrow_disambiguation/positional_ref_scan_semantic_annotation.txt
+/grammar_wellformed/arrow_disambiguation/score_summary.txt
+/grammar_wellformed/arrow_value_reach/arrow_position_census_head.txt
+/grammar_wellformed/arrow_value_reach/arrow_position_census_pre_a_plus.txt
+/grammar_wellformed/arrow_value_reach/own_corpus_selfreject_head.txt
+/grammar_wellformed/delimiter_containment/arm_ledger_pristine.txt
+/grammar_wellformed/residual_self_reject/arm_ledger_pristine.txt
+/grammar_wellformed/residual_self_reject/arrow_value_reach_probes.txt
+/grammar_wellformed/residual_self_reject/attribution_run.txt
+/grammar_wellformed/self_rejection_watch/duality_break_sweep.txt
+# held_carrier_batch: 1
+/held_carrier_batch/held_carrier_batch.txt
+# inplace_reset: 1
+/inplace_reset/artifact_delta_review.txt
+# k1c_factor: 1
+/k1c_factor/nest3_branch_sequence_pre_k1c.txt
+# k4b_delta: 2
+/k4b_delta/trace_2880_delta_events.txt
+/k4b_delta/trace_6526_delta_events.txt
+# lang_capability_audit: 4
+/lang_capability_audit/capability_probes.txt
+/lang_capability_audit/metagrammar_reachability.txt
+/lang_capability_audit/option_b_probe.txt
+/lang_capability_audit/static_surface_measurements.txt
+# lex_adjacency: 2
+/lex_adjacency/closure_measurement.txt
+/lex_adjacency/design_measurements.txt
+# parser_direct_field: 1
+/parser_direct_field/current_parser_layout_dwarf.txt
+# quant_plus_iter: 2
+/quant_plus_iter/byte_identity_capture.txt
+/quant_plus_iter/entry_directive_probes_capture.txt
+# readme_policy: 4
+/readme_policy/capture_census_before_after.txt
+/readme_policy/capture_layer_a_probes.txt
+/readme_policy/capture_layer_c_probes.txt
+/readme_policy/capture_probes.txt
+# rep2: 1
+/rep2/geomean_analysis.txt
+# repr_step0: 3
+/repr_step0/census_regex_dvp_correction_diff.txt
+/repr_step0/census_regex_dvp_rules.txt
+/repr_step0/static_census.txt
+# reprofile12: 1
+/reprofile12/decomposition.txt
+# result_carrier_slimming: 1
+/result_carrier_slimming/layout_probe_output.txt
+# rgx0089_backspace: 1
+/rgx0089_backspace/adjudication.txt
+# spine_bench: 2
+/spine_bench/land_gate_analysis.txt
+/spine_bench/round_mins_15.txt
+# spine_dispatch_pricing: 1
+/spine_dispatch_pricing/spine_instr_mix.txt
+# stacked_program: 1
+/stacked_program/stacked_program.txt
+# structured_witness_synth: 1
+/structured_witness_synth/pass3f_seed0_probe_extract.txt
+# sv_corpus_grad: 61
+/sv_corpus_grad/8c3_oracle_run.txt
+/sv_corpus_grad/accepts_invalid_class/probe_run.txt
+/sv_corpus_grad/cert_count_determinism/attribution_probe.txt
+/sv_corpus_grad/cert_count_determinism/gate_input_pin_census.txt
+/sv_corpus_grad/cert_count_determinism/probe_run_control_head.txt
+/sv_corpus_grad/ch22_directive_fix/before_8rows.txt
+/sv_corpus_grad/ch22_directive_fix/delta.txt
+/sv_corpus_grad/ch22_directive_fix/matrix_result.txt
+/sv_corpus_grad/config_use_param_override/adjudication_setdiff.txt
+/sv_corpus_grad/config_use_param_override/adjudication_setdiff_3_20.txt
+/sv_corpus_grad/config_use_param_override/frontend_truncation.txt
+/sv_corpus_grad/config_use_param_override/keyed_rows_after.txt
+/sv_corpus_grad/config_use_param_override/keyed_rows_before.txt
+/sv_corpus_grad/config_use_param_override/transitions_sv2017.txt
+/sv_corpus_grad/config_use_param_override/use_clause_census.txt
+/sv_corpus_grad/config_use_param_override/v2005_blast_radius.txt
+/sv_corpus_grad/containment_invariant/probe.txt
+/sv_corpus_grad/cycle_delay_range_diag/after.txt
+/sv_corpus_grad/cycle_delay_range_diag/before.txt
+/sv_corpus_grad/cycle_delay_range_diag/trace_r1_before.txt
+/sv_corpus_grad/dead_negative_lookahead/sweep_after.txt
+/sv_corpus_grad/dead_negative_lookahead/sweep_before.txt
+/sv_corpus_grad/dist_list_braces/keyed_rows_before.txt
+/sv_corpus_grad/drive_strength_diag/before.txt
+/sv_corpus_grad/enum_base_range/advertised_invalidity_recount.txt
+/sv_corpus_grad/enum_base_range/sweep_after.txt
+/sv_corpus_grad/enum_base_range/verify_pins.txt
+/sv_corpus_grad/es13c2f4_pathpulse/corpus_transitions.tsv
+/sv_corpus_grad/es13c2h_three_profiles/probe.txt
+/sv_corpus_grad/fused_bracket_literal_diag/before.txt
+/sv_corpus_grad/gen_block_family/sweep_result.txt
+/sv_corpus_grad/gen_block_family/sweep_result_inside.txt
+/sv_corpus_grad/gen_block_family/sweep_result_inside_v2005.txt
+/sv_corpus_grad/gen_block_family/sweep_result_v2005.txt
+/sv_corpus_grad/intersect_braces/keyed_rows_before.txt
+/sv_corpus_grad/intersect_braces/sweep_after.txt
+/sv_corpus_grad/intersect_braces/sweep_before.txt
+/sv_corpus_grad/kupi_planner_gap/probe.txt
+/sv_corpus_grad/kupi_shadowing/lint_sv_2017.txt
+/sv_corpus_grad/kupi_shadowing/probe.txt
+/sv_corpus_grad/macro_string_across_lines/fragments_1_0_20_sv_2017.txt
+/sv_corpus_grad/macro_string_across_lines/fragments_1_0_20_sv_2023.txt
+/sv_corpus_grad/modport_diag/before.txt
+/sv_corpus_grad/param_usage_one_line_fallback/enumeration.txt
+/sv_corpus_grad/rule_count_determinism/probe_run.txt
+/sv_corpus_grad/scope_prefix_rendering_drift/corpus_manifest_join.txt
+/sv_corpus_grad/scope_prefix_rendering_drift/sweep_2026-10-03.txt
+/sv_corpus_grad/scope_prefix_rendering_drift/sweep_2026-10-03_red_control.txt
+/sv_corpus_grad/scope_prefix_rendering_drift/sweep_after.txt
+/sv_corpus_grad/spaced_literal_diag/after_family_rows.txt
+/sv_corpus_grad/spaced_literal_diag/before.txt
+/sv_corpus_grad/time_literal_ws_diag/adjudication_manifest_candidate.tsv
+/sv_corpus_grad/time_literal_ws_diag/generator_shape_probe.txt
+/sv_corpus_grad/time_literal_ws_diag/results_candidate.tsv
+/sv_corpus_grad/time_literal_ws_diag/transitions.txt
+/sv_corpus_grad/unique0_diag/after_repro.txt
+/sv_corpus_grad/unique0_diag/before.txt
+/sv_corpus_grad/v2005_cert_adjudication/profile_universe_delta.txt
+/sv_corpus_grad/wildcard_escape_yield/ab_1.0.239.txt
+/sv_corpus_grad/wildcard_escape_yield/ab_1.0.239_final.txt
+/sv_corpus_grad/wildcard_escape_yield/ab_1.0.240.txt
+# sv_replay_debt: 6
+/sv_replay_debt/canonical_run_20260722_summary_extract.txt
+/sv_replay_debt/determinism_verdict_run1_vs_run2.txt
+/sv_replay_debt/profile_2017_replay_gap_breakdown_run1.txt
+/sv_replay_debt/profile_2017_replay_gap_target_ids_run1.txt
+/sv_replay_debt/profile_2023_replay_gap_breakdown_run1.txt
+/sv_replay_debt/profile_2023_replay_gap_target_ids_run1.txt
+# svpp_expansion: 8
+/svpp_expansion/once_reader_pieces/census_before_the_fix.txt
+/svpp_expansion/once_reader_pieces/census_lists.txt
+/svpp_expansion/once_reader_pieces/keyword_then_non_ascii.txt
+/svpp_expansion/paste_order/probe_run.txt
+/svpp_expansion/plain_string/census_run.txt
+/svpp_expansion/string_region/probe_run.txt
+/svpp_expansion/whole_unit_cost/nesting_after_slice_b.tsv
+/svpp_expansion/whole_unit_cost/nesting_release_1015.tsv
+# termlit_bench: 1
+/termlit_bench/geomean_analysis.txt
+# termlit_step0: 1
+/termlit_step0/census_static.txt
+# unified_deriv_tape: 1
+/unified_deriv_tape/layout_probe.txt
+# v1_build_value: 1
+/v1_build_value/static_site_inventory.txt

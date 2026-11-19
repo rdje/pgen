@@ -1519,6 +1519,47 @@ moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED: 737 files, digests equa
 Measured 2026-11-19 on this slice's staged change. The 216 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 216
 moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED: 216 files, digests equal`.
 
+###### Acceptance Checklist (enforced) — `.3`, the bundles step (3), third slice: 225 saved outputs read line by line; six inputs and five notes found among them and kept (`PGEN-REPO-HYGIENE-0037`)
+
+- **What was read, and how.** The 262 files `-0036` listed as "no prose that code does not print, no writer seen". No
+  rule could take them, so each was READ: its first, its middle and its last line, in three listings (0 to 89, 90 to
+  179, 180 to 261; `rust/target/hygiene3/bundles/cand262.txt` is the list). 225 are a tool's run: sweeps, censuses, a
+  probe's verdicts, layout probes, before/after captures, clock tables.
+- **The rule of `-0036` was not enough, and this reading shows where.** "No prose that code does not print" lets a terse
+  note through: a person's summary without a five-word run of lowercase words. Found by reading:
+  - **five notes, kept** (`bundle-note`): `carrier_core/battery_summary.txt` (a battery's results in a person's words;
+    the three files of the same name untracked in `-0035` are the battery's own log, checked again today), three
+    one-line `probe_provenance.txt` (which probes were compared), `svpp_expansion/once_reader_pieces/reading.txt`;
+  - **six inputs, kept** (`bundle-input`): `es96_inline_alt_template/in.txt`, `in_a.txt`, `in_opt.txt` (one line each, the
+    texts an experiment parses) and three corpora of annotation lines written to probe a grammar
+    (`arrow_disambiguation/corpus_probes.txt`, `arrow_value_reach/arrow_probe_corpus.txt`,
+    `delimiter_containment/legitimate_values_corpus.txt`);
+  - **26 held, still unread by class**: tables that may be kept by hand or read by a release (`svpp_corpus_census/*.tsv`,
+    7; four `rejects_valid_*` tables; three `census.tsv` beside hand-written pages; two adjudication tables), the six
+    tables of `parse_cost_ratchet/reached_subsets/`, and four short files whose writer the reading did not settle.
+- [x] **REPRODUCE / ISSUE** — `python3 scripts/tracked_inventory.py` at `d77c3e6ed`: `unread=720`, 516 of them bundle data.
+- [x] **ROOT CAUSE (WHY + WHERE)** — as `-0035`. And for the method: a rule on shapes cannot tell a terse note from a
+  tool's summary; `carrier_core/battery_summary.txt` and `bare_diag_observability/battery_summary.txt` carry one name
+  and are a person's six lines and a script's log.
+- [x] **FIX** — 225 lines appended to `docs/tasks/artifacts/.gitignore` under 52 bundle headings; `git rm --cached` on the
+  225; the inventory's `bundle-note` (7 files) and `bundle-input` (7 files) name the eleven kept here by path.
+- [x] **ADDRESSED (verified)** — `ignored: 225 of 225`; `TRACKED-INVENTORY: files=6319 … unread=484` (280 data, 200 pages, 4
+  others; 720 before); the eleven kept files tracked and not ignored.
+- [x] **NO REGRESSION** — every doctrine on the staged change with the 225 on disk and with them moved aside: the line
+  below this checklist. `tracked_inventory.py --self-test` `81 cases`; `check_generated_artifacts.py --self-test` `82
+  cases`; the hook's count and the inventory's are one number (7). No file under `rust/src`, `grammars/` or the
+  generator.
+- **What is left of the data, 280 files:** 169 with prose no tracked code prints (a person's notes, or a tool's
+  report whose source is gone); 29 a bundle script names as an input; 26 held above and 10 held in `-0036`; 16 with
+  three commits or more; 18 patches; 9 named by code outside the bundles; 3 empty files. Each needs a reading of the
+  file, not of its first line. Then the 200 pages.
+- [x] **LOCKSTEP** — the book's section on what Git holds (1,178 out, 112 MB; fourteen kept), this leaf, `TASK_TREE`,
+  `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: the inventory, one ignore file. No engine byte, no grammar byte, no parser byte.
+
+Measured 2026-11-19 on this slice's staged change. The 225 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 225
+moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED: 225 files, digests equal`.
+
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and

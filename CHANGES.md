@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0037 (leaf REPO-HYGIENE.3: 225 more saved outputs out of Git, this time read one by one; eleven files that looked like outputs are a person's work and stay; no parser byte)
+
+- **What left**: 225 result files of past experiments (10 MB). 1,178 are out in all (112 MB).
+- **How they were read**: no rule fitted these, so the first, middle and last line of each of 262 files was read.
+- **What the reading caught**: a short summary written by a person can look exactly like a tool's summary. Five such notes and six hand-written inputs were found and stay in Git, named in the inventory. Another 26 files are held until their origin is settled.
+- **Left to read**: 280 data files, each needing more than its first line, and 200 pages.
+- **Status**: no release. Every parser family's label unchanged. Tracked files: 6,544 before, 6,319 after.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0036 (leaf REPO-HYGIENE.3: 216 more saved outputs out of Git, each shown to be written by a script; three files that looked like outputs turned out to be a person's work and stay; no parser byte)
 
 - **What left**: 216 result files of past experiments (29 MB). 953 are out in all (101 MB).

@@ -1,5 +1,0 @@
-controls OK (family begin, profile verilog_2005): +B_labelled_begin_in_generate.sv@30, -G_inside_v2005_pure.sv
-sweeping 54 unexplained_rejects_valid rows from stimuli/sv/characterization/adjudication_manifest_v2005.tsv
-`begin` family: 0 / 54 rows
-
-non-integer probe results: 0
