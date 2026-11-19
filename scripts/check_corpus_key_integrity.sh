@@ -82,6 +82,8 @@ ARTIFACT="docs/tasks/artifacts/corpus_key_audit/census.md"
 PROV="docs/tasks/artifacts/corpus_key_audit/key_provenance_census.py"
 PROV_ARTIFACT="docs/tasks/artifacts/corpus_key_audit/provenance.md"
 PARITY="docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/production_parity.py"   # A5 (SV-CORPUS-GRAD.54)
+PARITY_TSV="docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/parity.tsv"          # local outputs since PGEN-REPO-HYGIENE-0032:
+LANE_TSV="docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/census.tsv"            # each tool writes its own when it is absent
 PARITY_LAG_COMMIT="b9084e85c"   # the pair that lagged one pass (PGEN-SV-CORPUS-GRAD-0439): A5's end-to-end red control
 LANE_CENSUS="docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/census.py"   # A6 (SV-CORPUS-GRAD.58d): the raw two-edition census
 # REPO-HYGIENE.3 (2026-11-19): the two lane reports are inputs too (the census reads their identity rows), and local
@@ -276,13 +278,16 @@ run_doctrine() {
     if [ "$parity_rc" -eq 2 ]; then
       say "✗ (A5) the parity derivation REFUSED:"; printf '%s\n' "$out" >&2; rc=1
     else
-      local a5=0
+      local a5=0 a5w
+      a5w="$(printf '%s\n' "$out" | grep -E '^production-parity: WRITTEN - ' | tail -1)"
       if ! printf '%s\n' "$out" | grep -q '^production-parity: current'; then
         say "✗ (A5) parity.tsv / parity.md are NOT a fresh derivation — re-run: python3 $PARITY --write"; rc=1; a5=1
       fi
       line="$(printf '%s\n' "$out" | grep -E '^PARITY-MANIFEST-AGREEMENT: ' | tail -1)"
       verdict_from_parity "$line" || { printf '%s\n' "$out" | grep -E '^  STALE' | head -10 >&2; rc=1; a5=1; }
       [ "$a5" -eq 0 ] && HELD="$HELD A5"
+      # the tool wrote an absent local table or page from its own derivation: the agreement was judged, that file was not compared
+      if [ -n "$a5w" ]; then say "  (A5) ${a5w#production-parity: }"; WRITTEN="$WRITTEN A5"; fi
     fi
   fi
 
@@ -302,7 +307,11 @@ run_doctrine() {
     elif [ "$lane_rc" -eq 0 ] && [ -z "$line" ] && printf '%s\n' "$out" | grep -q '^sv2023-lane-census: NOT EVALUATED'; then
       say "⚠️ NOT EVALUATED (A6) — $(printf '%s\n' "$out" | grep '^sv2023-lane-census: NOT EVALUATED' | tail -1 | cut -c1-200)"
       SKIPPED="$SKIPPED A6"
-    elif verdict_from_lane_census "$line"; then HELD="$HELD A6"; else rc=1; fi
+    elif verdict_from_lane_census "$line"; then
+      HELD="$HELD A6"
+      local a6w; a6w="$(printf '%s\n' "$out" | grep -E '^sv2023-lane-census: WRITTEN — ' | tail -1)"
+      if [ -n "$a6w" ]; then say "  (A6) ${a6w#sv2023-lane-census: }"; WRITTEN="$WRITTEN A6"; fi
+    else rc=1; fi
   fi
 
   # ---- A2/A3 (corpus-dependent) and A4 read the sv_2017 and verilog_2005 manifests.
@@ -595,6 +604,45 @@ self_test() {
   else
     printf '  ❌ REFUSAL: a corpus-less census exited %d, wanted 2 — the fresh-clone branch would\n' "$rc"
     printf '     read as a PASS instead of NOT EVALUATED\n'; fail=$((fail+1))
+  fi
+
+  # REPO-HYGIENE.3 (-0032): the sv2023 lane's two tables are local outputs their tools write. One arm each on the real
+  # doctrine path, reading the index's answer, so it holds before and after their tracking is removed: tracked and
+  # absent is a breach and nothing is written; local and absent is written equal to the original, and said.
+  local larm lt lkeep lout lrc lf linputs
+  for larm in "A5:$PARITY_TSV" "A6:$LANE_TSV"; do
+    lt="${larm#*:}"; larm="${larm%%:*}"; linputs=1
+    [ -f "$lt" ] && [ -f "$M17" ] && [ -f "$M23" ] || linputs=0
+    if [ "$larm" = A6 ]; then for lf in $LANE_CENSUS_INPUTS; do [ -f "$lf" ] || linputs=0; done; fi
+    if [ "$linputs" -eq 1 ]; then
+      lkeep="$(mktemp "$ROOT/rust/target/lane_table_absent.XXXXXX")"; cp "$lt" "$lkeep"; rm -f "$lt"
+      lout="$(bash "$ROOT/scripts/check_corpus_key_integrity.sh" 2>&1)"; lrc=$?
+      if python3 scripts/local_output.py is-tracked "$lt"; then
+        if [ "$lrc" -eq 1 ] && printf '%s' "$lout" | grep -q "($larm) .*NOT a fresh derivation" && [ ! -e "$lt" ]; then
+          printf '  ✅ %s RED: its table tracked and absent is a breach, and nothing is written (rc 1)\n' "$larm"; pass=$((pass+1))
+        else printf '  ❌ %s: a tracked, absent table scored rc %d\n' "$larm" "$lrc"; fail=$((fail+1)); fi
+      else
+        if [ "$lrc" -eq 0 ] && cmp -s "$lt" "$lkeep" && printf '%s' "$lout" | grep -q "($larm) WRITTEN" \
+           && printf '%s' "$lout" | grep -Eq "WRITTEN, were absent and are not compared:[ A-Z0-9]* $larm[ ;]"; then
+          printf '  ✅ %s: its absent local table is written by its tool, equal to the original, and the closing line says so (rc 0)\n' "$larm"; pass=$((pass+1))
+        else printf '  ❌ %s: an absent local table scored rc %d; closing line: %s\n' "$larm" "$lrc" "$(printf '%s' "$lout" | tail -1 | cut -c1-150)"; fail=$((fail+1)); fi
+      fi
+      cp "$lkeep" "$lt"; rm -f "$lkeep"
+    else
+      printf '  ⚠️ %s absent-table arm SKIPPED — the table or its inputs are absent here. Not a pass.\n' "$larm"
+    fi
+  done
+  # ...and never under an overridden manifest: the A5 end-to-end arm above replays manifests from history through the
+  # same `--check`, and a table written from those would be read by the adjudicator as today's.
+  if [ -f "$PARITY_TSV" ] && [ -f "$M17" ] && [ -f "$M23" ]; then
+    lkeep="$(mktemp "$ROOT/rust/target/lane_table_absent.XXXXXX")"; cp "$PARITY_TSV" "$lkeep"; rm -f "$PARITY_TSV"
+    PGEN_PARITY_MANIFEST="$M17" python3 "$PARITY" --check >/dev/null 2>&1; lrc=$?
+    if [ "$lrc" -eq 1 ] && [ ! -e "$PARITY_TSV" ]; then
+      printf '  ✅ A5: under an overridden manifest an absent table is NOT written, and the check reads STALE (rc 1)\n'; pass=$((pass+1))
+    else printf '  ❌ A5: under an overridden manifest an absent table scored rc %d and %s\n' "$lrc" "$([ -e "$PARITY_TSV" ] && echo 'WAS WRITTEN' || echo 'was not written')"; fail=$((fail+1)); fi
+    cp "$lkeep" "$PARITY_TSV"; rm -f "$lkeep"
+  else
+    printf '  ⚠️ A5 overridden-manifest arm SKIPPED — the table or the manifests are absent here. Not a pass.\n'
   fi
 
   printf 'corpus-key-integrity: self-test %d passed, %d failed\n' "$pass" "$fail"

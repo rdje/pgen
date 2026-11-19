@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0032 (leaf REPO-HYGIENE.3, the bundles (1c): three more script-written files are out of Git; the tools that write them now recreate a missing one; no parser byte)
+
+- **What left**: two tables and one page that compare how the corpus reads under the 2017 and the 2023 edition of the SystemVerilog standard. Two scripts write them.
+- **What changed in the scripts**: when one of these files is missing and Git does not track it, the script's check writes it and says it wrote it instead of comparing it. One script used to crash when its input was missing; it now stops with a sentence.
+- **A safeguard**: one of the scripts can be pointed at old inputs for a test. In that mode it never writes, so a test cannot leave an outdated table behind for the next run to read.
+- **One item passed on**: the tool that builds the answer key reads a missing table as "empty" without saying so. Changing it today would discard a large cache, so the fix is scheduled with the next preprocessor release, which changes that tool anyway.
+- **Status**: no release. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0031 (leaf REPO-HYGIENE.3, the bundles (1b): the parse-cost reference measurement is out of Git; Git keeps one line per accepted reference instead; three silent gaps closed; no parser byte)
 
 - **Background**: one check measures how much work the SystemVerilog parser does on 192 sample files and refuses a change that makes it do more. It compares with a reference measurement that was accepted earlier.

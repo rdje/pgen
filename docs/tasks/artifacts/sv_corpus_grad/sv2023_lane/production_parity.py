@@ -20,6 +20,8 @@ from __future__ import annotations
 import csv, os, re, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[5]
+sys.path.insert(0, str(ROOT / "scripts"))
+from local_output import is_tracked  # noqa: E402  (REPO-HYGIENE.3: a tracked output vs a local one)
 A17 = ROOT / "docs/systemverilog/2017/md/section-41-data-read-api.md"
 A23 = ROOT / "docs/systemverilog/2023/md/section-Annex_A-normative-formal-syntax.md"
 MANIFEST = Path(os.environ.get("PGEN_PARITY_MANIFEST") or ROOT / "stimuli/sv/characterization/adjudication_manifest.tsv")
@@ -140,6 +142,10 @@ def main() -> int:
                      and ok2 and line2 == "PARITY-MANIFEST-AGREEMENT: identical=4 carried_over=4 owed_but_identical=0 not_carried=0 missing_in_sv2023=0 OK" and not det2)
         if not ok: print(p, heads)
         print(f"PRODUCTION-PARITY-SELFTEST: {'PASS' if ok else 'FAIL'}"); return 0 if ok else 1
+    if not MANIFEST.is_file():   # the answer key is a local output of the raw lane's run: absent, a sentence, never a traceback
+        print(f"production-parity: REFUSED - no sv_2017 manifest at {MANIFEST}; the raw lane's adjudicator writes it "
+              f"(stimuli/run_external_corpus.sh sv)", file=sys.stderr)
+        return 2
     (p17, heads17), (p23, _h23) = productions(A17.read_text(encoding="utf-8")), productions(A23.read_text(encoding="utf-8"))
     rows = [r for r in csv.DictReader(MANIFEST.open(encoding="utf-8"), delimiter="\t")
             if r["expected"] == "must_reject" and "section-41-data-read-api.md" in r["basis"] and "EDITION CONTRAST" not in r["basis"]]
@@ -187,6 +193,21 @@ def main() -> int:
         out_tsv, out_md = Path(__file__).resolve().parent / "parity.tsv", Path(__file__).resolve().parent / "parity.md"
         new_tsv, new_md = "\n".join(tsv) + "\n", "\n".join(md)
         if "--check" in sys.argv:
+            # REPO-HYGIENE.3 (-0032): parity.tsv / parity.md are LOCAL OUTPUTS. Absent and not in the index, each is
+            # written from this derivation (rule 1: its inputs are here and it costs a second) and said not compared;
+            # absent while the index holds it, it reads STALE below. ⛔ Never under an overridden manifest: the gate's
+            # self-test replays a pair of manifests from history through this path, and a table written from those
+            # would be read by the adjudicator as today's.
+            overridden = bool(os.environ.get("PGEN_PARITY_MANIFEST") or os.environ.get("PGEN_PARITY_SV2023_MANIFEST"))
+            written = []
+            if not overridden:
+                for out_path, text in ((out_tsv, new_tsv), (out_md, new_md)):
+                    if not out_path.is_file() and not is_tracked(ROOT, out_path):
+                        out_path.write_text(text)
+                        written.append(out_path.name)
+            if written:
+                print(f"production-parity: WRITTEN - {', '.join(written)} was absent (a local output): written from this "
+                      f"derivation, not compared")
             cur = (out_tsv.read_text() if out_tsv.is_file() else "", out_md.read_text() if out_md.is_file() else "")
             stale = cur != (new_tsv, new_md)
             if stale:

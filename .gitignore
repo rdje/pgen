@@ -565,3 +565,7 @@ docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/entries.tsv
 docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/rule_costs.tsv
 docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/advisory.json
 docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/family_share.json
+# sv2023_lane: the raw two-edition census's table (census.py) and the production-parity table and page (production_parity.py):
+docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/census.tsv
+docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/parity.tsv
+docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/parity.md

@@ -90,6 +90,8 @@ PRODUCERS = (
     ("docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_tolerant_lane/census.md", "docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_lane/census.py --other sv_2023_tolerant"),
     ("docs/tasks/artifacts/sv_corpus_grad/rejects_own_file_census/census.md", "docs/tasks/artifacts/sv_corpus_grad/rejects_own_file_census/census.py"),
     ("docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/census.md", "docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/census.py"),
+    ("docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/census.tsv", "docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/census.py (its --check writes an absent one)"),
+    ("docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/parity.*", "docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/production_parity.py --write (its --check writes an absent one; the adjudicator reads parity.tsv)"),
     ("docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census*.md", "docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census.py"),
     ("docs/tasks/artifacts/sv_corpus_grad/v2005_keyword_faithfulness/census.md", "stimuli/sv/v2005_keyword_faithfulness_census.py --write"),
     ("docs/tasks/artifacts/sv_corpus_grad/v2005_rejects_valid/census.md", "stimuli/sv/v2005_rejects_valid_census.py"),
@@ -301,6 +303,8 @@ def self_test():
         ("generated/json_parser.rs", b"", "generated", "generated-artifacts"),
         ("docs/tasks/artifacts/x/readings_1.txt", b"", "generated", "generated-artifacts"),
         ("docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/census.md", b"", "generated", "generated-artifacts"),
+        ("docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/parity.tsv", b"suite\trelpath\n", "generated", "generated-artifacts"),
+        ("docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/production_parity.py", b"#!/usr/bin/env python3\n", "authored", "code"),
         ("docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census_sv_2023.md", b"", "generated", "generated-artifacts"),
         # a census page is generated when a script writes it, never because of its name
         ("docs/tasks/artifacts/sv_corpus_grad/tf_body_census/census.md", b"# Function and task bodies\n", "authored", "analysis-page"),

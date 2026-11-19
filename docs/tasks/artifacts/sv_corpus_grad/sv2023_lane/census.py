@@ -315,12 +315,17 @@ def main() -> int:
     d = derive()
     md, tsv = render_md(d), render_tsv(d)
     if a.check:
-        # census.md is a LOCAL OUTPUT: absent while every input is here, it is written from this derivation (rule 1) and
-        # the tracked .tsv is still compared; absent while the INDEX holds it, it is a broken checkout and reads STALE.
-        if not OUT_MD.is_file() and not is_tracked(ROOT, OUT_MD):
-            OUT_MD.write_text(md, encoding="utf-8")
-            print(f"sv2023-lane-census: {OUT_MD.relative_to(ROOT)} was absent (a local output since "
-                  f"PGEN-REPO-HYGIENE-0008): written from this derivation; the .tsv is compared below")
+        # census.md and census.tsv are LOCAL OUTPUTS (the page since PGEN-REPO-HYGIENE-0027, the table since -0032):
+        # absent while every input is here, each is written from this derivation (rule 1) and the line says it was not
+        # compared; absent while the INDEX holds it, it is a broken checkout and reads STALE below.
+        written = []
+        for out_path, text in ((OUT_MD, md), (OUT_TSV, tsv)):
+            if not out_path.is_file() and not is_tracked(ROOT, out_path):
+                out_path.write_text(text, encoding="utf-8")
+                written.append(str(out_path.relative_to(ROOT)))
+        if written:
+            print(f"sv2023-lane-census: WRITTEN — {', '.join(written)} was absent (a local output): written from this "
+                  f"derivation, not compared")
         cur_md = OUT_MD.read_text(encoding="utf-8") if OUT_MD.is_file() else ""
         cur_tsv = OUT_TSV.read_text(encoding="utf-8") if OUT_TSV.is_file() else ""
         if cur_md != md or cur_tsv != tsv:

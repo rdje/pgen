@@ -61,6 +61,10 @@ OUTPUT_PATTERNS = (
     'docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/coverage.tsv',
     'docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/strata.tsv',
     'docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/pipeline_coverage.tsv',
+    # The raw two-edition census's table and the production-parity table and page (their tools write an absent one).
+    'docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/census.tsv',
+    'docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/parity.tsv',
+    'docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/parity.md',
     # The parse-cost baseline: what the instrument measures and the rebaseline adopts, and the family share its census
     # derives. What Git holds of a baseline is one line of adopted_baselines.tsv; the registers beside it
     # (accepted_rises.tsv, reach_markers.tsv, corpus_nodump.tsv) are kept by hand. None of those four is here.
@@ -262,6 +266,7 @@ def self_test():
         'stability_test_results/arithmetic.ebnf': b'expr := term\n',
         'docs/verilog/grammar_clean.ebnf': b'',
         'docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/coverage.tsv': b'',
+        'docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/parity.tsv': b'',
         'docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/entries.tsv': b'',
         'docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/family_share.json': b'',
         'docs/verilog/md/section-2-normative-references.md': b'',

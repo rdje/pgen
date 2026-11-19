@@ -1148,7 +1148,7 @@ own leaf under the code-change doctrine.
   by default and takes its absence without a word. That is the shape `-0019` removed from the contradiction census (an
   absent input skipped, a verdict printed over the rest); it is repaired in the slice of this doctrine's tables.
 - **Owed, each its own slice, readers first as for the lanes:** (1a) ✅ done (`-0030`, checklist below) the verdict-coverage
-  tables and page, with that repair; (1b) ✅ done (`-0031`, checklist below) the parse-cost baseline; (1c) the two tables of `sv2023_lane` and its parity page, which also frees the
+  tables and page, with that repair; (1b) ✅ done (`-0031`, checklist below) the parse-cost baseline; (1c) ✅ done (`-0032`, checklist below) the two tables of `sv2023_lane` and its parity page, which also frees the
   edit `-0019` left (`production_parity.py`'s traceback); (1d) the three audit tables and their pages, and the two lane
   census tables; (1e) the per-frame census, after reading why it refuses.
 
@@ -1266,6 +1266,54 @@ without it and `-0031` adds it, from that run's output.)
 Measured 2026-11-19 on (1b)'s staged change. The five present, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The five
 absent: `DOCTRINES rc=0 PASS=55 FAIL=0`, with `parse-cost-ratchet: NOT EVALUATED` twice (the baseline's files; the family
 share) and its OK line reading `0 of 3 file(s) held … absent here`; `RESTORED: equal`.
+
+###### Acceptance Checklist (enforced) — `.3`, the bundles (1c): the two tables and the page of `sv2023_lane` leave Git (`PGEN-REPO-HYGIENE-0032`)
+
+- **What they are.** `docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/`: `census.tsv` (written with `census.md`, which left
+  in `-0027`, by `census.py` from the two raw lanes' dumps and reports) and `parity.tsv`, `parity.md` (written by
+  `production_parity.py` from the sv_2017 manifest and the two Annex A texts). `parity.tsv` is also READ by the
+  adjudicator, which carries a 2017 ruling over where the cited production reads the same in 1800-2023: a file a later
+  step consumes is still an output (the policy's sentence).
+- [x] **REPRODUCE / ISSUE** — measured in `-0029`: with the bundles' data files moved aside `CORPUS-KEY-INTEGRITY` needed
+  `sv2023_lane/census.tsv` and `parity.tsv` back. Today, the two absent while tracked: `✗ (A5) parity.tsv / parity.md are NOT
+  a fresh derivation`, `✗ (A6) sv2023_lane/census.md / .tsv are NOT a fresh derivation`, rc 1. And `production_parity.py`
+  with no sv_2017 manifest raised `FileNotFoundError` (the edit `-0019` took back, because the page records the tool's
+  digest and was tracked).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `census.py --check` wrote an absent `census.md` (since `-0027`) and read an absent
+  `census.tsv` as the empty string; `production_parity.py --check` read both of its files that way; neither asked the
+  index. `production_parity.py` `main` opened the manifest with no test that it is there.
+- [x] **FIX** — both tools: in `--check`, each absent output the index does not hold is written from the derivation the
+  check has just made, and a `WRITTEN` line says it was not compared; absent while tracked, it still reads STALE. The
+  parity tool does not write under `PGEN_PARITY_MANIFEST` / `PGEN_PARITY_SV2023_MANIFEST` (the gate's self-test replays
+  a pair of manifests from history through that path; a table written from those would be read by the adjudicator as
+  today's), and refuses an absent manifest in a sentence (exit 2). The gate: A5 and A6 carry the tool's `WRITTEN` line
+  and add the arm to the closing line's list. Both pages were re-written once, because they record their tool's
+  digest: `census.tsv` and `parity.tsv` unchanged byte for byte, one row of `parity.md` moved (the instrument's sha256).
+  `git rm --cached` on the three; three ignore rules by name; the hook declares them.
+- [x] **ADDRESSED (verified)** — the gate's self-test before the untracking: `A5 RED` and `A6 RED: its table tracked and
+  absent is a breach, and nothing is written (rc 1)`; after it: `A5` and `A6: its absent local table is written by its
+  tool, equal to the original, and the closing line says so (rc 0)`; in both: `A5: under an overridden manifest an absent
+  table is NOT written, and the check reads STALE (rc 1)`; `self-test 38 passed, 0 failed` (35 before). The whole gate
+  with the two tables and the page absent: `(A5) WRITTEN - parity.tsv, parity.md`, `(A6) WRITTEN — …/census.tsv`, `OK for
+  what was evaluated — held: A1 A5 A6 A2 A3 A4; WRITTEN, were absent and are not compared: A5 A6; NOT EVALUATED: none`,
+  and each of the four files equal to its kept copy. The parity tool alone with no manifest: `production-parity:
+  REFUSED - no sv_2017 manifest at …`, rc 2.
+- [x] **NO REGRESSION** — with every file present the gate prints its unqualified OK line as before; `PRODUCTION-PARITY-
+  SELFTEST: PASS`; `parity.tsv`, the adjudicator's input, is byte-equal before and after, so no reading of the release
+  record can have moved; `check_generated_artifacts.py --self-test` `67 cases`, `tracked_inventory.py --self-test` `64
+  cases`; every doctrine on the staged change, files present and the three absent: the line below this checklist. No
+  file under `rust/src`, `grammars/` or the generator.
+- **Routed, not done here.** The adjudicator reads an absent `parity.tsv` as no verdict at all, in silence
+  (`parity_verdicts`, "empty when absent"). Its bytes key every row of the store-gate memo, so an edit outside a
+  chain throws the memo away; the next release edits it anyway. Item 6 of `SV-CORPUS-GRAD.13c.2v.65`'s owed list, added
+  in this commit. Until then the gate's A5 names a lagging manifest (`owed_but_identical`), as it did at `-0439`.
+- [x] **LOCKSTEP** — `.gitignore`, `DOCTRINE_ENFORCEMENT.md` (its row) and the book's derived doctrine block, the book's
+  adoption paragraph, `SV-CORPUS-GRAD.13c.2v.65` (the routed item), this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: one doctrine, two lane tools, two hygiene scripts, ignore rules. No engine byte, no grammar
+  byte, no parser byte.
+
+Measured 2026-11-19 on (1c)'s staged change. The three present, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The three
+absent: `DOCTRINES rc=0 PASS=55 FAIL=0`; `written while absent and equal to the original: 3 of 3`.
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
