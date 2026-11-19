@@ -142,7 +142,7 @@ own leaf under the code-change doctrine.
 - **Owed, in this order.**
   1. ✅ *Done 2026-11-18 (`PGEN-REPO-HYGIENE-0005`, checklist below).* The check on the staged set, as doctrine `GENERATED-ARTIFACTS` in the pre-commit hook, forced additions included; and the Knowledge Map out of Git. Still owed under this item: the same check in CI on a pushed range (the hosted run has no staged set, so there it passes on nothing), and `--all-tracked` as a gate once the legacy tracking is gone.
   2. *The inventory*: every tracked file classed as authored, input, or generated, with its producer, by a script that is kept. The two rows "not yet read one by one" are read. ⏳ *First pass done 2026-11-19 (`PGEN-REPO-HYGIENE-0014`): `scripts/tracked_inventory.py`, 0 unclassified. Second pass done 2026-11-19 (`PGEN-REPO-HYGIENE-0015`, the section at the end of this leaf): the 132 baselines read, 0 left; two errors of the first pass corrected; left unread, by rule: 1,498 data files and 207 pages of the evidence bundles, and 4 files.*
-  3. *Per class* (✅ the Knowledge Map, `-0005`; ✅ the ten book renders, 523 files, `-0006`; ✅ the bundles' readings, 59 files, `-0007`; ✅ the 15 pages and records a release chain re-derives, `-0008`, on the director's instruction and BEFORE their readers were re-pointed; 13 files left by `--all-tracked`: 10 census pages that other scripts write, 2 compressed payloads, 1 file with a generated header; 42 once `-0015` had declared 29 more; ✅ the lanes' 20 tables and pages, `-0023`, readers first; ✅ the output directory of a legacy test, 15 files, `-0024`; ⏳ 20 left: 10 census pages, the regex corpus's 7 derived files, and the 3 not yet read): the tracking removed (`git rm --cached`), the ignore rule, the producer writing to ignored storage inside the repository, every gate and doctrine that reads the tracked copy re-pointed, and the regeneration verified from a clean checkout. The classes `-0523` left in the working tree first, so that the tree is clean again. Known readers of a tracked copy: the book lockstep and render checks, the Knowledge Map's sync check, `IDENTITY-CARRIER-CURRENCY`, `GENERATED-REPRODUCIBILITY`, the chain's re-key baseline (`REKEY-SNAPSHOT: … commit=`), the census gates.
+  3. *Per class* (✅ the Knowledge Map, `-0005`; ✅ the ten book renders, 523 files, `-0006`; ✅ the bundles' readings, 59 files, `-0007`; ✅ the 15 pages and records a release chain re-derives, `-0008`, on the director's instruction and BEFORE their readers were re-pointed; 13 files left by `--all-tracked`: 10 census pages that other scripts write, 2 compressed payloads, 1 file with a generated header; 42 once `-0015` had declared 29 more; ✅ the lanes' 20 tables and pages, `-0023`, readers first; ✅ the output directory of a legacy test, 15 files, `-0024`; ✅ the standards' grammar extracts and one report, 10 files, and the vendored `.gz` read as the input it is, `-0025`; ⏳ 18 left: 10 census pages, the regex corpus's 7 derived files, one compressed measurement of a bundle): the tracking removed (`git rm --cached`), the ignore rule, the producer writing to ignored storage inside the repository, every gate and doctrine that reads the tracked copy re-pointed, and the regeneration verified from a clean checkout. The classes `-0523` left in the working tree first, so that the tree is clean again. Known readers of a tracked copy: the book lockstep and render checks, the Knowledge Map's sync check, `IDENTITY-CARRIER-CURRENCY`, `GENERATED-REPRODUCIBILITY`, the chain's re-key baseline (`REKEY-SNAPSHOT: … commit=`), the census gates.
   4. *The books.* The director reviews the mdBooks. With no render in Git, the README says how to build and open each one.
   5. *Every instruction that says to commit a regenerated output*: `COMMIT.md`, `DOCTRINE_ENFORCEMENT.md`, `README.md`, `MEMORY_ARCHITECTURE.md`, the release scripts' comments, each corrected. *And the names that still say "tracked" for a file that no longer is* (added by `-0023`): the register's `tracked_assertion_command`, the comparator's `--assert-tracked`, the SystemVerilog status block's "the register's tracked assertion", and the scripts' comments that call a lane table tracked. They name the canonical copy on disk; renaming them moves a published block and several scripts at once, so it is one slice of its own.
   6. *For the director*: whether the unpublished commits, which hold generated files, are published as they are (the history is append-only by his earlier direction). No push until he settles it.
@@ -929,6 +929,64 @@ own leaf under the code-change doctrine.
 - [x] **LOCKSTEP** — `.gitignore`, `DOCTRINE_ENFORCEMENT.md` (the row's counts) and the book's derived doctrine block,
   `docs/book/src/developer-architecture.md` (where the adoption stands), this leaf, `TASK_TREE`, `CHANGES`.
 - [x] **NEUTRALITY TIER** — OPS: two hygiene scripts, an ignore rule, documents. No engine byte, no grammar byte, no parser byte.
+
+###### Acceptance Checklist (enforced) — `.3` item 3: the three files the hook flagged and nobody had read, and the standards' directories (`PGEN-REPO-HYGIENE-0025`)
+
+- **The three, read.**
+  1. `regex_corpus_bundle/third_party/…/pcre2-10.47/testdata/grepinputC.gz`: a vendored upstream test input. The hook's
+     signature rule counted any gzip stream as an output. A vendored tree is now a declared list (`VENDORED_INPUTS`): an
+     upstream file there is an input whatever its first line or bytes say; an output namespace still wins.
+  2. `docs/verilog/grammar_normalized.ebnf` (a generated-file header): one of four extracts that tracked tools derive from
+     the tracked section text. Below.
+  3. `docs/tasks/artifacts/engine_universal_services/guard_ab_cross_era/durations_matrix.tsv.gz`: a compressed capture of
+     15 past runs that its bundle's analysis reads. No command can write it again. It is read with the bundles, where
+     the rule for a capture of a run that cannot be repeated is decided once.
+- **The standards' directories, read whole** (the first pass classed all 399 files there as the standard's text).
+  - *The section text* (`<edition>/md`, `<edition>/txt`, the manifests): converted by `tools/ieee_lrm_converter.py` from the
+    IEEE documents. Those are on disk beside it and are not in Git, so no checkout can write the text again: an INPUT, kept.
+  - *The four Verilog extracts* at `docs/verilog/grammar_*`: `tools/extract_grammar.py`, `extract_grammar_v2.py` and
+    `create_clean_grammar.py` derive them from `docs/verilog/2005/md`. **Regeneration verified before the tracking was
+    removed**: the normalized grammar, the clean grammar and the report are byte-equal to the tracked copies (`cmp`), and
+    the catalog is equal apart from trailing spaces on three lines. One line had been added to the two grammars by hand
+    (`@entry: true`, mandatory since `QUANT-PLUS-ITER.2`); both tools now write it, which is what makes the regenerated
+    files equal and keeps the README's sentence true that the extracts pass the frontend.
+  - *Five leftovers of the first conversion run* under top-level `docs/verilog/md` and `txt`: two sections and a manifest.
+    That run had not split the document: its "section 2" is 1.2 MB against 4 KB in the versioned text, its manifest
+    lists 2 sections against 37. Superseded by `docs/verilog/2005/`. Their tracking is removed **and they are deleted
+    from disk**: a second, wrong copy of the standard under a path the LRM rule's searches reach is a hazard, not a
+    cache. (All nine were already matched by `docs/verilog/.gitignore`, which says they were never meant to be tracked.)
+  - *`docs/systemverilog/profiled_generation_report.json`*: `tools/extract_systemverilog_lrm_profiles.py --output-report`.
+    The tracked copy was an older run's (170 lines differ from a fresh one). No script reads it.
+- **Read and kept, with what was measured.** The three extracted grammars under `grammars/` are not what the tools write
+  today: `verilog_2005_lrm_extracted.ebnf` differs from a fresh clean extract in 6 lines (a file-level entry rule added
+  by hand), `systemverilog_2017_lrm_extracted.ebnf` in 1,391 and `systemverilog_2023_lrm_extracted.ebnf` in 1,226. They
+  are snapshots maintained by hand, and stay. `systemverilog_lrm_profiled_generated.ebnf` says so in its own header
+  ("SEEDED by … then HAND-MAINTAINED"), and its tool refuses to overwrite it.
+- **Routed, not worked here.** The READMEs of the three directories and `tools/LRM_CONVERSION_WORKFLOW.md` name the IEEE
+  documents by an absolute path in a home directory; the documents are on disk under each `<edition>/` directory,
+  ignored. Absolute paths in tracked files are owned by the tree `DOCPATH`.
+- [x] **REPRODUCE / ISSUE** — `check_generated_artifacts.py --all-tracked` at `0bb36fc81`: 20, three of them `compressed payload
+  requiring source-provenance classification` (2) and `generated-file header` (1), unread since `-0008`.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `check_generated_artifacts.py` `classify`: the `BINARY_OUTPUTS` signatures applied to every
+  path, a vendored tree included. `tracked_inventory.py` `RULES`, `standard-text`: `docs/systemverilog/*`, `docs/verilog/*`,
+  `docs/vhdl/*`, the whole directories, so a tool's derivation of the text was classed with the text.
+- [x] **FIX** — `VENDORED_INPUTS`; four output patterns for the standards' directories; the two tools' `@entry: true`; `git rm
+  --cached` on 10 files; the SystemVerilog directory's ignore rule for the report; the five leftovers deleted; the two
+  READMEs say what is in Git and how the extracts are written.
+- [x] **ADDRESSED (verified)** — with the change staged: 10 `D`; `--all-tracked`: 18 (10 census pages, 7 regex corpus files, the
+  compressed measurement); the vendored `.gz` is no longer counted; the inventory `files=7524 … input=3664 generated=18 …`,
+  `standard-text 390` (9 fewer), `vendored-third-party 811` (one more). The regeneration, into
+  `rust/target/hygiene3/verilog_extract/v2005_new/`: `BYTE-EQUAL to the tracked copy` three times, the catalog `0` lines
+  differing once trailing white space is ignored.
+- [x] **NO REGRESSION** — `check_generated_artifacts.py --self-test` `58 cases, 0 failed` (a vendored gzip and a vendored file
+  with a generated header are inputs; a gzip in a bundle is still counted; the section text and its manifest are not);
+  `tracked_inventory.py --self-test` `52 cases, 0 failed`; the nine mutants RED. The section text is untouched (390
+  files). No file under `rust/src`, `grammars/` or the generator.
+- [x] **LOCKSTEP** — `docs/verilog/README.md`, `docs/systemverilog/README.md`, `docs/systemverilog/.gitignore`,
+  `DOCTRINE_ENFORCEMENT.md` (the row) and the book's derived doctrine block, `docs/book/src/developer-architecture.md`,
+  this leaf, `TASK_TREE`, `CHANGES`, `MEMORY`.
+- [x] **NEUTRALITY TIER** — OPS: two hygiene scripts, two extraction tools (one line each), documents. No engine byte, no
+  grammar byte, no parser byte.
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 

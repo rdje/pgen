@@ -16,7 +16,7 @@ Source PDFs:
 - `*/grammar_clean.ebnf`: cleaned full extracted EBNF
 - `*/grammar_report.json`: extraction report (counts, diagnostics)
 - `../../grammars/systemverilog.ebnf`: active flattened single-file dual-profile grammar used by the HDL flow
-- `profiled_generation_report.json`: staged single-grammar dual-profile synthesis report (`sv_2017`, `sv_2023`)
+- `profiled_generation_report.json`: staged single-grammar dual-profile synthesis report (`sv_2017`, `sv_2023`). A local output since 2026-11-19, not in Git: `tools/extract_systemverilog_lrm_profiles.py --output-report` writes it. The copy Git held was an older run's and differed from a fresh one in 170 lines.
 - `../../grammars/systemverilog_lrm_profiled_generated.ebnf`: generated dual-profile grammar fragment retained for regeneration/reporting
 - `../../grammars/systemverilog_lrm_profiled_wrapper.ebnf`: wrapper scaffold retained for reference/debugging
 

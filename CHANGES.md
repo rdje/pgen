@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0025 (leaf REPO-HYGIENE.3, item 3: files derived from the standards' text are out of Git, after checking they can be rebuilt identically; no parser byte)
+
+- **The standards' text stays**: the Verilog, SystemVerilog and VHDL standards, converted to text section by section, are the reference every compliance question is settled against. They cannot be rebuilt without the IEEE documents, which are not in Git.
+- **What left**: four grammar extracts that tools build from that text, an old report of the same kind, and five leftover files from a first, faulty conversion of the Verilog standard (its "section 2" contained almost the whole document). The five leftovers were also deleted from disk: a second, wrong copy of the standard should not be findable.
+- **Checked before removing**: rebuilding the extracts with the tools gives the same files, byte for byte (one only differs by trailing spaces). The tools now write one line that had been added by hand.
+- **A false alarm removed**: the commit check counted a compressed test input of a vendored third-party library as a generated file. Vendored trees are now declared as inputs.
+- **Status**: no release. Every parser family's label unchanged. 18 generated files are still tracked, and 43 hold a generated block.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0024 (leaf REPO-HYGIENE.3, item 3: the output folder of an old test is out of Git; one more classification error corrected; no parser byte)
 
 - **What left**: a folder of 15 files that an old Perl test script creates every time it runs (12 small grammars, 3 input and report files). The script that holds their text stays.

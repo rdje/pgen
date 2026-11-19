@@ -3,6 +3,8 @@ txt/*.json
 txt/*.log
 md/*.md
 grammar_*.*
+# written by tools/extract_systemverilog_lrm_profiles.py (--output-report): a local output
+profiled_generation_report.json
 
 !txt/.gitkeep
 !md/.gitkeep

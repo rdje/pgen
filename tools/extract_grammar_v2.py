@@ -128,6 +128,9 @@ def main() -> int:
     lines = []
     lines.append("# Auto-generated normalized grammar (extract_grammar_v2.py)")
     lines.append("")
+    # every PGEN grammar opens with its entry directive (mandatory since QUANT-PLUS-ITER.2, 2026-07-26): emitted here, so
+    # that a regenerated extract is a grammar the frontend reads; the line was added by hand to the two tracked copies
+    lines.append("@entry: true")
     for rule in sorted(merged.keys()):
         lines.append(f"{rule} ::=")
         lines.append(f"    {merged[rule]} ;")
