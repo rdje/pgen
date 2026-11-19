@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-DOCTRINE-GAP-OWNERSHIP-0303 (leaf DOCTRINE-GAP-OWNERSHIP.26, a fifth instance: a census tool's self-test had failed for 73 days unseen; repaired, and now run on every commit; no parser byte)
+
+- **What was wrong**: the tool that checks the SystemVerilog grammar against the standard's keyword lists has a self-test. One of its seventeen checks removes two branches from the grammar and expects exactly six table rows to change. Since 2026-09-07 the grammar holds those two branches in a second rule as well, so twelve rows changed and the check failed. Nothing ran the self-test, so nobody saw it. The tool itself was right the whole time.
+- **Fixed**: the check removes the branches from the one rule it is about, and names the six rows that may change. The self-test is now one of the 23 that run on every commit.
+- **Checked**: the self-test passes (17 of 17); put back as it was, the check fails again, as it must.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0062 (leaf REPO-HYGIENE.3, item 5, second part, third step: the remaining comments and messages that called a command-written file "tracked" are corrected; text only; no parser byte)
 
 - **What**: 196 lines of scripts used the word "tracked" without naming a file. Each was read, and the file it speaks of was looked up in Git. 73 were wrong (the file is written by a command and is no longer in Git) and now say "canonical"; they are comments, help texts and messages, in 23 files. 135 are right and stay. 29 are in four files whose exact text is part of what a release records, and are corrected with the next release (`SV-CORPUS-GRAD.13c.2v.65`, item 9).

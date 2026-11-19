@@ -14,7 +14,7 @@
 # derived durations block equals the tracked table.
 #
 # CONTRACT (DOCTRINE_ENFORCEMENT.md §4): exit 0 = the doctrine holds; 1 = a breach (the instrument's own output on stderr).
-# Deterministic: each self-test works on a throwaway tree under rust/target and removes it. About 17 s (measured with twenty-two, 2026-11-19; 13 s with nineteen, 7 s with fifteen).
+# Deterministic: each self-test works on a throwaway tree under rust/target and removes it. About 31 s (measured with twenty-three, 2026-11-19: the keyword-enumeration census's self-test is 8 s of it; 17 s with twenty-two, 13 s with nineteen, 7 s with fifteen).
 #
 # USAGE:
 #   bash scripts/check_sv_ceremony_instruments.sh              # the doctrine
@@ -132,6 +132,12 @@ run svpp_corpus_census SVPP-CORPUS-CENSUS-SELF-TEST 20 python3 -B docs/tasks/art
 # runner for a refusal, built so that a broken refusal cannot write a canonical file (one did, 2026-11-19).
 run sv_external_corpus_conformance_gate SV-EXTERNAL-CORPUS-CONFORMANCE-GATE-SELF-TEST 23 bash rust/scripts/sv_external_corpus_conformance_gate.sh --self-test
 run inspect_unpublished_history INSPECT-UNPUBLISHED-HISTORY-SELF-TEST 29 python3 scripts/inspect_unpublished_history.py --self-test
+# Since DOCTRINE-GAP-OWNERSHIP.26 (PGEN-DOCTRINE-GAP-OWNERSHIP-0303): the census of the keyword enumerations, a step of the
+# ceremony's re-key (`kw_enum`, run with --write). Its self-test had no gate, and one of its seventeen arms read RED from
+# 2026-09-07 to 2026-11-19: it removed two grammar branches by a pattern written when one rule held them, a second
+# rule gained the same two, and twelve rows moved where the arm allowed six. The floor is 16: the seventeenth arm
+# compares the canonical census with a fresh derivation, and a checkout without that local output does not run it.
+run lrm_keyword_enumeration LRM-KEYWORD-ENUMERATION-SELF-TEST 16 python3 stimuli/sv/lrm_keyword_enumeration_census.py --self-test
 # ...and the hook that runs the inspection is there, executable, and still calls it. A hook that is gone refuses nothing.
 if [ ! -x .githooks/pre-push ] || ! grep -q 'python3 scripts/inspect_unpublished_history.py --base' .githooks/pre-push; then
   echo "sv-ceremony-instruments: BREACH — .githooks/pre-push is missing, not executable, or no longer runs scripts/inspect_unpublished_history.py" >&2
@@ -142,4 +148,4 @@ if ! out=$(python3 scripts/svpp_ceremony_durations.py --check-book 2>&1); then
   breach=1
 fi
 [ "$breach" = 0 ] || exit 1
-echo "sv-ceremony-instruments: OK (twenty-two self-tests at or over their floors; the pre-push inspection is wired; the book's durations block equals the table)"
+echo "sv-ceremony-instruments: OK (twenty-three self-tests at or over their floors; the pre-push inspection is wired; the book's durations block equals the table)"

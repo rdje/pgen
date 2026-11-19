@@ -1902,6 +1902,57 @@ disclaimer. ⭐ The nine were written from the enforcers' own headers precisely 
   allowed. So the repair retires the mode (or makes it refuse a file the bank already holds): the bank's files are
   written by a person.
 
+- ➕ **2026-11-19, a fifth instance, repaired and given a runner (`PGEN-DOCTRINE-GAP-OWNERSHIP-0303`).** Met by
+  `REPO-HYGIENE.3` (`PGEN-REPO-HYGIENE-0062`) while it verified a text edit: `python3
+  stimuli/sv/lrm_keyword_enumeration_census.py --self-test` printed `LRM-KEYWORD-ENUMERATION: self-test arms=17 failed=1`,
+  and HEAD's copy of the file printed the same. The release ceremony's re-key runs this census with `--write` (step
+  `kw_enum` of `scripts/svpp_release_ceremony.sh`); nothing ran its self-test.
+
+###### Acceptance Checklist (enforced) — `.26`, fifth instance: the keyword-enumeration census's self-test, one arm RED for 73 days (`PGEN-DOCTRINE-GAP-OWNERSHIP-0303`)
+
+- [x] **REPRODUCE / ISSUE** — at `8525ceaa6`: `python3 stimuli/sv/lrm_keyword_enumeration_census.py --self-test` exits 1,
+  `✗ red: nothing else moved — exactly six rows changed verdict`, `LRM-KEYWORD-ENUMERATION: self-test arms=17 failed=1`.
+  `git grep -n lrm_keyword_enumeration_census -- scripts rust/scripts rust/Makefile .github .githooks` names two lines:
+  the ceremony's `--write` step and the inventory's rule. No line runs `--self-test`.
+- [x] **ROOT CAUSE (WHY + WHERE)** — measured by applying the arm's own mutation outside the self-test and listing the
+  rows whose verdict moved (a twelve-line script on the module's `run()`): `branches matched: 4`, `moved rows: 12`,
+  six in `net_type` and six in `default_nettype_value`, each `present` to `MISSING`. The arm removes the grammar's
+  `kw_tri0` and `kw_tri1` branches by a pattern anchored on the branch's text and on no rule; it matches
+  `grammars/systemverilog.ebnf` lines 404, 405 (rule `default_nettype_value`) and 5726, 5727 (rule `net_type`). The arm
+  was written on 2026-09-01 (`ef1a5e6d5`), when `net_type` alone held the two branches. `git log -S'default_nettype_value'
+  --reverse -- grammars/systemverilog.ebnf` names `5a792c0b6`, 2026-09-07 (`PGEN-SV-CORPUS-GRAD-0372`, the typed compiler
+  directives): that commit gave the second rule the same two branches. The instrument read rightly on that day and
+  since: twelve rows do move. The control was out of date, and it asserted a count (the non-present rows rise by
+  six), which could not say which rows.
+- [x] **FIX** — `stimuli/sv/lrm_keyword_enumeration_census.py`, the self-test only (no statement of the census changed):
+  the removal is scoped to the rule `net_type` (its head line and the indented or empty lines after it; the
+  self-test refuses unless exactly one such rule holds exactly the two branches); "nothing else moved" compares
+  the set of moved rows with the six `(edition, net_type, tri0 | tri1)` rows, by name; the second red arm, which
+  removes the terminals, removes every branch that names them, in whichever rule, as before; the self-test ends
+  with the line `LRM-KEYWORD-ENUMERATION-SELF-TEST: pass=N fail=N`. `scripts/check_sv_ceremony_instruments.sh` runs it on
+  every commit (floor 16: the seventeenth arm compares the canonical census with a fresh derivation, and a checkout
+  without that local output does not run it).
+- [x] **ADDRESSED (verified)** — `LRM-KEYWORD-ENUMERATION-SELF-TEST: pass=17 fail=0`; the arm prints `6 row(s) changed
+  verdict` and the six rows. With the canonical census moved aside and put back (digest equal): `pass=16 fail=0`.
+  `sv-ceremony-instruments: OK (twenty-three self-tests at or over their floors; …)`, 31 s (32.3 and 30.8 measured; the
+  new self-test alone 8.4 s).
+- [x] **NO REGRESSION** — two mutants, each applied in place and restored by digest: the removal unscoped again (the
+  defect itself) fails the arm with `12 row(s) changed verdict` and `pass=16 fail=1`; a rule span that stops at its
+  head line makes the self-test refuse (exit 1). The census's own output is untouched: no statement outside
+  `self_test()` changed but the summary line, and the arm "gate: canonical artifact equals a fresh derivation" passes
+  (`✓ gate: canonical artifact equals a fresh derivation — byte-identical`: the canonical `census.tsv` of the last
+  release chain is byte-identical to what the census derives from this tree). The file's digest
+  is named by no canonical output (searched before the edit: 0 files). Every doctrine on the staged change:
+  `DOCTRINES rc=0 PASS=55 FAIL=0` (the first run read 54 and 1: this box had said "byte for byte" where the
+  acceptance check reads the word the arm prints).
+- [x] **LOCKSTEP** — `scripts/check_doctrines.sh` (the doctrine's description: twenty-three instruments, about 31 s),
+  `DOCTRINE_ENFORCEMENT.md`, the book's derived doctrine chapter, this leaf, `TASK_TREE`, `CHANGES`.
+- [x] **NEUTRALITY TIER** — OPS: a corpus tool's self-test and the list of self-tests a doctrine runs. No engine byte,
+  no grammar byte, no parser byte.
+- **Still owed in this leaf.** The class: every cited probe or bank inventoried and given a runner; the done-bar
+  audit's probe driver (`docs/tasks/artifacts/done_bar/run_done_bar_probes.sh`, 18 of 18 by hand on 2026-11-19, two
+  arms added by `PGEN-REPO-HYGIENE-0061`); `v2005_punctuation_adjudication.py`, rotted and not repaired (above).
+
 ### ⛔ `.23` — **THE BOOK LABELS `bash scripts/check_doctrines.sh` AS `~1.0 s` WHILE THE DRIVER'S REAL SERIAL COST IS 20.52 s — THE NUMBER IS RIGHT AND THE COMMAND IT LABELS IS NOT** (`todo`, routed 2026-08-30 by `-0300`, low severity, PARKED behind `.22` and the SV lane)
 
 - **WHY + WHERE.** `docs/book/src/gate-flow.md:343` reads

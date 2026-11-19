@@ -825,13 +825,22 @@ def self_test() -> int:
             if r["production"] == "net_type" and r["member"] in ("tri0", "tri1")),
         "6 of 6 rows present")
 
-    # RED arm 1 — replay `.13n` as it was before the fix: the two branches removed, the
-    # terminals kept.  Must report `MISSING` for tri0/tri1 on all three editions.
+    # RED arm 1 — replay `.13n` as it was before the fix: the two branches removed FROM `net_type`,
+    # the terminals kept.  Must report `MISSING` for tri0/tri1 on all three editions, and move no
+    # other row.
+    # ⛔ THE REMOVAL IS SCOPED TO THE RULE.  Unscoped, the branch pattern also matched the same two
+    # branches of `default_nettype_value`, a rule the grammar gained on 2026-09-07, six days after
+    # this arm was written: twelve rows moved, "nothing else moved" read RED, and no gate ran this
+    # self-test, so it stayed RED until 2026-11-19 (DOCTRINE-GAP-OWNERSHIP.26).  A rule is its head
+    # line and the indented or empty lines after it.
     src = (REPO_ROOT / SHIPPED_GRAMMAR_REL).read_text()
+    rule_re = re.compile(r"^net_type[ \t]*:=[^\n]*\n(?:[ \t][^\n]*\n|\n)*", re.MULTILINE)
     branch_re = re.compile(r"^\s*\| kw_tri[01]\s+-> \{kind: \"tri[01]\"\}\n", re.MULTILINE)
-    mutated = branch_re.sub("", src)
-    if mutated == src:
-        raise Refused("self-test could not find the `kw_tri0`/`kw_tri1` net_type branches to remove")
+    net_type_rules = rule_re.findall(src)
+    if len(net_type_rules) != 1 or len(branch_re.findall(net_type_rules[0])) != 2:
+        raise Refused("self-test could not find exactly one `net_type` rule holding the `kw_tri0` and "
+                      "`kw_tri1` branches to remove")
+    mutated = rule_re.sub(lambda rule: branch_re.sub("", rule.group(0)), src)
     red1 = scratch / "net_type_without_tri01.ebnf"
     red1.write_text(mutated)
     _, _, _, rows_r1, prods_r1 = run(str(red1.relative_to(REPO_ROOT)))
@@ -840,14 +849,21 @@ def self_test() -> int:
     arm("red: branches removed -> MISSING on all three editions",
         len(got) == 6 and all(v == V_MISSING for _, _, v in got),
         f"{got}")
+    row_key = lambda r: (r["edition"], r["production"], r["member"])
+    base_verdict = {row_key(r): r["verdict"] for r in rows}
+    moved = sorted(row_key(r) for r in rows_r1 if base_verdict.get(row_key(r)) != r["verdict"])
     arm("red: nothing else moved",
-        sum(r["verdict"] != V_PRESENT for r in rows_r1) == sum(r["verdict"] != V_PRESENT for r in rows) + 6,
-        "exactly six rows changed verdict")
+        len(rows_r1) == len(rows)
+        and moved == sorted((edition, "net_type", word) for edition in EDITIONS for word in ("tri0", "tri1")),
+        f"{len(moved)} row(s) changed verdict: {moved}")
 
-    # RED arm 2 — remove the terminals too: the strongest signal.
+    # RED arm 2 — remove the terminals too: the strongest signal.  Every branch that names them goes
+    # with them, in whichever rule (a terminal removed under a branch that still names it is another
+    # defect than the one replayed here).
     terminal_re = re.compile(r"^kw_tri[01]\s*:=\s*trivia\s*/tri[01]\\b/\s*\n", re.MULTILINE)
-    mutated2 = terminal_re.sub("", mutated)
-    if mutated2 == mutated:
+    without_branches = branch_re.sub("", src)
+    mutated2 = terminal_re.sub("", without_branches)
+    if mutated2 == without_branches:
         raise Refused("self-test could not find the `kw_tri0`/`kw_tri1` terminal definitions")
     red2 = scratch / "net_type_without_tri01_terminals.ebnf"
     red2.write_text(mutated2)
@@ -926,6 +942,8 @@ def self_test() -> int:
     shutil.rmtree(scratch)
     failed = [c for c in checks if not c[1]]
     print(f"{HEADLINE} self-test arms={len(checks)} failed={len(failed)}")
+    # the line `scripts/check_sv_ceremony_instruments.sh` reads (every instrument's self-test ends with one)
+    print(f"LRM-KEYWORD-ENUMERATION-SELF-TEST: pass={len(checks) - len(failed)} fail={len(failed)}")
     return 1 if failed else 0
 
 
