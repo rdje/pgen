@@ -1,0 +1,73 @@
+name: books-site
+
+# The eleven mdBooks, built from source and published as the repository's GitHub Pages site.
+#
+# WHY (REPO-HYGIENE.3 item 8, decided 2026-11-19). A built book is a generated file and is not kept in Git. The
+# renders used to be tracked so that a book could be read without `mdbook`; this workflow is how a book is read
+# without `mdbook` now. The deployment is the ARTIFACT-based one (`upload-pages-artifact` + `deploy-pages`): a
+# `gh-pages` branch would put the built files back into Git, so no step here pushes anything.
+#
+# PREREQUISITE, once: the repository's Pages source is "GitHub Actions" (Settings > Pages). Without it the deploy
+# job fails; the build job still proves that the eleven books build from a bare checkout.
+#
+# `scripts/check_flow_integrity.sh` arm (13) holds this file: the mdBook pin equal to the docs gate's, the site
+# built by `scripts/build_books_site.py`, the artifact-based deployment, and `pages` / `id-token` write permission
+# on the deploy job alone.
+
+on:
+  workflow_dispatch:
+  # Automatic, like the docs gate: a book page that reaches `main` is on the site without anyone remembering to
+  # publish it. `pull_request:` is omitted for the docs gate's reason (this repository has no merge commits), and a
+  # Pages deployment from a pull request would publish unreviewed pages.
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+# One deployment at a time; a newer push waits for the running one instead of cancelling a half-published site.
+concurrency:
+  group: books-site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build the books
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install mdBook
+        run: cargo install mdbook --version 0.5.2 --locked
+
+      - name: Build the books into one site
+        run: python3 scripts/build_books_site.py --out rust/target/books_site
+
+      - name: Upload the site as the Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: rust/target/books_site
+
+  deploy:
+    name: deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy the Pages artifact
+        id: deployment
+        uses: actions/deploy-pages@v5

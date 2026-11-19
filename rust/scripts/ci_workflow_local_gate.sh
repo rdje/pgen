@@ -708,6 +708,7 @@ audit_workflow_surface() {
   for workflow_file in \
     .github/workflows/annotation-contract-gate.yml \
     .github/workflows/annotation-nonbootstrap-e2e-gate.yml \
+    .github/workflows/books-site.yml \
     .github/workflows/branch-protection-contract-gate.yml \
     .github/workflows/differential-regression-gate.yml \
     .github/workflows/ebnf-frontend-dual-run-diff.yml \
@@ -3763,6 +3764,14 @@ main() {
     ".github/workflows/mdbook-docs-gate.yml" \
     "make -C rust SHELL=/bin/bash mdbook_docs_gate" \
     "make -C rust SHELL=/bin/bash mdbook_docs_gate"
+  # REPO-HYGIENE.3 item 8: the BUILD half of the Pages workflow (the eleven books into one site, from a tree that
+  # holds only what Git holds). Its deploy half is a hosted action and has no local replay. Like the docs gate it
+  # compiles nothing: mdbook only.
+  run_workflow \
+    "books-site" \
+    ".github/workflows/books-site.yml" \
+    "python3 scripts/build_books_site.py --out rust/target/books_site" \
+    "python3 scripts/build_books_site.py --out rust/target/books_site"
   run_workflow \
     "fixed-point-gate" \
     ".github/workflows/fixed-point-gate.yml" \

@@ -147,7 +147,7 @@ own leaf under the code-change doctrine.
   5. ✅ *Done 2026-11-19 but for 29 lines that ride the next release chain.* *First part done 2026-11-19 (`PGEN-REPO-HYGIENE-0057`, checklist near the end of this leaf): the one instruction that said to stage a render, and 29 stale phrases in 15 files (documents, decision records, nine scripts); the second part is measured there (257 script lines in 61 files to read, and the names); its first step, the doctrine registry and table, is `-0060`, which also classifies the rest and decides the word (*canonical*). Its second step, the names (the comparator's four options, the register's field, the gate summary's keys, the published blocks, the adjudicator's memo message), is `-0061`, with each earlier spelling read for one release. Its third step, `-0062`: the 196 remaining lines read, 73 corrected in 23 files, 135 kept as true, 29 left for the release chain in four files whose bytes key a reading (`SV-CORPUS-GRAD.13c.2v.65` item 9).* *Every instruction that says to commit a regenerated output*: `COMMIT.md`, `DOCTRINE_ENFORCEMENT.md`, `README.md`, `MEMORY_ARCHITECTURE.md`, the release scripts' comments, each corrected. *And the names that still say "tracked" for a file that no longer is* (added by `-0023`): the register's `tracked_assertion_command`, the comparator's `--assert-tracked`, the SystemVerilog status block's "the register's tracked assertion", and the scripts' comments that call a lane table tracked. They name the canonical copy on disk; renaming them moves a published block and several scripts at once, so it is one slice of its own.
   6. ✅ **DECIDED 2026-11-19 by the director's delegation (`PGEN-REPO-HYGIENE-0040`, checklist at the end of this leaf): the unpublished commits are published as they are; no commit is rewritten; every push is read first.** Was: *For the director*: whether the unpublished commits, which hold generated files, are published as they are (the history is append-only by his earlier direction). No push until he settles it.
   7. *The Knowledge Map bundle of the policy repository*, ported (its query script and generated shards).
-  8. *The built books, published by CI* (decided 2026-11-19, below): a workflow that builds the eleven books from source with the pinned `mdbook` and deploys them as a GitHub Pages site through the artifact-based deployment, so that no built file enters any branch; registered wherever the CI mirror and `FLOW-INTEGRITY` list workflows; the repository's Pages setting (source: GitHub Actions) switched on with the first push that carries it; then the contracts and build-recipe pages name the site.
+  8. ✅ *Done 2026-11-19 as far as a commit can (`PGEN-REPO-HYGIENE-0063`, checklist near the end of this leaf): the builder, the workflow, the doctrine arm and the mirror's replay exist; the Pages setting, the first hosted run and the pages that name the site's address are owed at the first push.* *The built books, published by CI* (decided 2026-11-19, below): a workflow that builds the eleven books from source with the pinned `mdbook` and deploys them as a GitHub Pages site through the artifact-based deployment, so that no built file enters any branch; registered wherever the CI mirror and `FLOW-INTEGRITY` list workflows; the repository's Pages setting (source: GitHub Actions) switched on with the first push that carries it; then the contracts and build-recipe pages name the site.
   9. *The files a hand wrote that hold a block a command writes* (re-scoped 2026-11-19 by the second pass, `-0015`). The answer keys are NOT such files: I had read them wrongly (the correction is in the second pass's section); they are written whole and leave Git under item 3. What is such a file: 39 pages with a `<!-- BEGIN DERIVED` block and 4 contracts with a stamped `identity` block (class `mixed` in the inventory). Decided: the block is generated content and leaves the tracked file; the design (for a book page, the block injected when the book is built; for a contract, a local record beside it) is this item's own slice, after item 3.
 - **Decided 2026-11-19, by the director's delegation** ("Decide for yourself", with the bar: it benefits PGEN and is sota, signoff and production-grade).
   - *Built books: published, by CI, from source.* The repository is public (`gh repo view`: `PUBLIC`), so a site shows nothing the Markdown source does not already show. The books are the teaching surface of the integration contracts: the renders were tracked so that a consumer could read a book without `mdbook`, and taking them out of Git must not take that away. A site built by CI on each push is how a book is published without tracking its output. The deployment is the artifact-based one: a `gh-pages` branch would put generated files back into Git. Until the workflow lands and a push is allowed, a consumer reads the Markdown source or builds the book. Owed as item 8.
@@ -2859,6 +2859,59 @@ FAIL=0`; `RESTORED, digests equal: 55 of 55`.
 - [x] **NEUTRALITY TIER** — OPS: comments, help texts and messages of checks and corpus tools. No engine byte, no
   grammar byte, no parser byte.
 - **Item 5 is done but for the 29 lines routed to the chain.** Next: items 7, 8, 9.
+
+###### Acceptance Checklist (enforced) — `.3` item 8: the built books are published by CI, as a Pages site, from source (`PGEN-REPO-HYGIENE-0063`)
+
+- **What exists now.**
+  - `scripts/build_books_site.py`: every `docs/<name>/book.toml` is a book (a derived roster, the platform book first);
+    each is built by `mdbook build <book> --dest-dir <out>/<name>` and must leave an `index.html`; `<out>/index.html`
+    lists the books by the title each declares. It writes `<out>` and nothing else, and replaces an existing `<out>`
+    only when its own marker is there: a directory it did not write is refused, never removed.
+  - `.github/workflows/books-site.yml`: on every push to `main` (and by hand), a `build` job installs the pinned
+    `mdbook`, runs the builder and uploads `rust/target/books_site` as the Pages artifact; a `deploy` job publishes
+    that artifact (`actions/upload-pages-artifact@v5`, `actions/deploy-pages@v5`: the releases pages of both were
+    read on 2026-11-19). No step pushes anything: a `gh-pages` branch would put built files back into Git.
+  - `scripts/check_flow_integrity.sh`, arm (13), on every commit: one `mdbook` version across the docs gate and the
+    site; the site built by the builder into the directory the artifact uploads; the artifact-based deployment and
+    no push; `pages` and `id-token` write permission on the deploy job alone; the builder's self-test.
+  - `rust/scripts/ci_workflow_local_gate.sh`: the workflow is in the audited surface, and its build is a replay.
+- **Owed at the first push that carries the workflow** (decided 2026-11-19, in this leaf's decisions): the
+  repository's Pages source set to *GitHub Actions* (`gh api -X POST repos/{owner}/{repo}/pages -f build_type=workflow`,
+  or Settings, Pages). Without it the deploy job fails on that push; the build job still passes. Then: the first
+  hosted run is read, and the README, the contracts and the build-recipe pages name the site's address. No address
+  is written anywhere before a deployment exists.
+- [x] **REPRODUCE / ISSUE** — `git ls-files 'docs/*-html/*' | wc -l` prints 0 since `-0006`: no built book is in Git, and
+  `ls .github/workflows` at `ee20a653f` shows no workflow that publishes one. A reader without `mdbook` had the
+  Markdown source alone (this leaf's item 8, and the note under item 4).
+- [x] **ROOT CAUSE (WHY + WHERE)** — by decision, not by defect: `-0006` removed the tracking of the ten render
+  directories (`git rm -r --cached`, 523 files) and deferred their publication to this item. `git ls-files
+  .github/workflows | wc -l` printed 16 before this slice, none naming `pages`.
+- [x] **FIX** — the four files above, new or changed; the doctrine's description and table row; the book.
+- [x] **ADDRESSED (verified)** — on this tree: `BOOKS-SITE: books=11 pages=239 out=rust/target/books_site`; the landing
+  page lists 11 books and names the revision. In a tree that holds only what Git holds, through the CI mirror
+  (`PGEN_CI_WORKFLOW_LOCAL_FILTER=books-site PGEN_CI_WORKFLOW_LOCAL_PREPARE=0 make -C rust SHELL=/bin/bash
+  ci_workflow_local_gate_guarded`): `MIRROR-RC=0`, `all selected local workflow commands passed (1 replayed)`, and
+  the replay's own last line is the same `BOOKS-SITE: books=11 pages=239 …` (66 s, the audits included).
+  `flow-integrity: OK (… the books site built by scripts/build_books_site.py and deployed as a Pages artifact with
+  mdBook 0.5.2 in 2 workflows)`. Not verified, and not verifiable before a push: the hosted run and the deployment.
+- [x] **NO REGRESSION** — `BOOKS-SITE-SELF-TEST: pass=13 fail=0` (the build is a stub there: no `mdbook` needed; six
+  of its arms are refusals or failures). Thirteen mutants, each applied in place and restored by digest
+  (`rust/target/hygiene3/hand_kept/mutants_site.py`): `SITE-MUTANTS: killed=13 of 13`, each by the arm meant for it
+  (another pin in either workflow, no pin, another builder, another uploaded directory, a branch push, write
+  permission on contents, write permission outside the deploy job, a deploy job without its permission, and four
+  faults in the builder). The builder writes into its `--dest-dir` and leaves each book's own render directory as
+  it was; no file under `rust/src`, `grammars/` or the generator is in the commit, so every generated parser is
+  byte-identical, and the eleven books build as before (`make -C rust SHELL=/bin/bash mdbook_docs_gate`). Every
+  doctrine on the staged change: `DOCTRINES rc=0 PASS=55 FAIL=0`.
+- **Not done here, and why.** No `make` target for the site: `rust/Makefile` is an input of the emission recipe the
+  reproducibility check derives, so an edit there rides an emission chain (`SV-CORPUS-GRAD.13c.2v.65`). The
+  workflow and the mirror call the script directly, as the doctrine workflow does.
+- [x] **LOCKSTEP** — the main book (*Parser Families*: one site for all eleven, with its status; *Operations and
+  Governance* and *The Gate Flow*: the sixth automatic lane; the glossary: *books site*, *artifact-based Pages
+  deployment*; the derived doctrine chapter), `DOCTRINE_ENFORCEMENT.md`, this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: a hosted workflow, its builder, one doctrine arm, the CI mirror's roster. No engine
+  byte, no grammar byte, no parser byte.
+- **Next.** Items 7 and 9; `.4` (`--locked`), `.5`.
 
 ### ⏳ `REPO-HYGIENE.4` `in progress` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; `-0058`: the five lock files are tracked; `-0059`: the hook refuses a manifest without its lock; `--locked` owed) — the Cargo lock file was ignored, so no commit pinned the dependency versions
 

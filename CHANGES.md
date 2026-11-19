@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0063 (leaf REPO-HYGIENE.3, item 8: the books are built and published by CI as one website; no built page enters Git; no parser byte)
+
+- **What**: built book pages are no longer kept in Git, so until now a book could only be read as Markdown or by building it locally. A new script builds all eleven books into one website (a front page that lists them, one folder per book), and a new hosted workflow runs it on every push to `main` and publishes the result as the repository's GitHub Pages site. The pages are uploaded and deployed as an artifact: nothing built is committed to any branch.
+- **What it needs once**: the repository's Pages setting must say "GitHub Actions". That is done with the first push that carries the workflow. Until then nothing is published, and no address is written anywhere.
+- **What holds it**: a check on every commit keeps the site and the docs check on one `mdbook` version, keeps the site built by the script, keeps the deployment artifact-based, and gives write permission to the deploy step alone. 13 deliberate faults were each caught. The local replay of CI builds the site from a copy of the repository that holds only what Git holds: 11 books, 239 pages.
+- **Not verified**: the hosted run and the deployment themselves, which cannot run before a push.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-DOCTRINE-GAP-OWNERSHIP-0303 (leaf DOCTRINE-GAP-OWNERSHIP.26, a fifth instance: a census tool's self-test had failed for 73 days unseen; repaired, and now run on every commit; no parser byte)
 
 - **What was wrong**: the tool that checks the SystemVerilog grammar against the standard's keyword lists has a self-test. One of its seventeen checks removes two branches from the grammar and expects exactly six table rows to change. Since 2026-09-07 the grammar holds those two branches in a second rule as well, so twelve rows changed and the check failed. Nothing ran the self-test, so nobody saw it. The tool itself was right the whole time.

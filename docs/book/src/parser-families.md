@@ -27,6 +27,17 @@ explicit that json is a *simplified built-in* grammar, not a conforming JSON par
 | semantic_annotation | [PGEN Semantic-Annotation Parser — Integration Reference](../../semantic_annotation_parser_book/src/welcome.md) | [`docs/semantic_annotation_parser_book-html/`](../../semantic_annotation_parser_book-html/welcome.html) | `make -C rust SHELL=/bin/bash semantic_annotation_parser_book_gate` |
 | ebnf (meta-grammar) | [PGEN EBNF — Grammar-Author's Reference](../../ebnf_parser_book/src/welcome.md) | [`docs/ebnf_parser_book-html/`](../../ebnf_parser_book-html/welcome.html) | `make -C rust SHELL=/bin/bash ebnf_parser_book_gate` |
 
+**One site for all eleven books.** `python3 scripts/build_books_site.py --out rust/target/books_site` builds every book
+into one directory: a landing page that lists the books by title, and one folder per book. The roster is derived (every
+`docs/<name>/book.toml`), so a new book is on the site without being added to a list. The hosted workflow `books-site`
+(`.github/workflows/books-site.yml`) runs that command on every push to `main` and publishes the result as the repository's
+**GitHub Pages site**, through the artifact-based deployment: the built pages are uploaded as an artifact and deployed
+from it, and no built file enters any branch. This is how a book is read without `mdbook` now that renders are not in Git.
+*Status (2026-11-19):* the workflow and the builder are in the repository, and the build is replayed by the local CI
+mirror (11 books, 239 pages from a tree that holds only what Git holds). The site itself exists once a push has carried
+the workflow to GitHub and the repository's Pages source is set to *GitHub Actions* (a one-time setting); until then a
+book is read from its Markdown source or built locally as above.
+
 The every-parser-book directive is now **complete**: every PGEN grammar — the nine parser/annotation
 families above plus the `ebnf` meta-grammar — has its own live, gated mdBook. The `ebnf` book is the
 grammar-author's reference (the EBNF *input* language), where the others document each parser's AST

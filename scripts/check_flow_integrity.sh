@@ -441,6 +441,69 @@ else:
             f"    fix:  build into its own target dir, as $(RUST_EBNF_FRONTEND_BIN)'s rule does:\n"
             f"            cargo build --target-dir target/ebnf_frontend_build --features ebnf_dual_run --bin ast_pipeline")
 
+# --------------------------------------------------------------- (13) the books site
+# ⭐ REPO-HYGIENE.3 item 8 (2026-11-19): the built books left Git, and `.github/workflows/books-site.yml` publishes
+# them as the repository's Pages site. Five things can rot there without failing anything, so each is held:
+#   (a) ONE mdBook version. The docs gate and the site each install it by `cargo install mdbook --version X`; two
+#       pins are two versions the day one is bumped, and the site would be built by a tool the gate never checked;
+#   (b) the site is built by the tracked builder, into the very directory the Pages artifact uploads;
+#   (c) the deployment is the ARTIFACT one. A `gh-pages` branch, or any push, puts built files back into Git,
+#       which the rule of 2026-11-18 forbids;
+#   (d) write permission (`pages`, `id-token`) belongs to the deploy job alone: the job that runs the
+#       repository's scripts holds a read-only token;
+#   (e) the builder's own self-test passes (it needs no mdbook: the build is a stub there).
+SITE_WF = ".github/workflows/books-site.yml"
+DOCS_GATE_WF = ".github/workflows/mdbook-docs-gate.yml"
+SITE_BUILDER = "scripts/build_books_site.py"
+SITE_OUT = "rust/target/books_site"
+SITE_SELF_TEST_FLOOR = 13
+MDBOOK_PIN_RE = re.compile(r"cargo install mdbook --version (\S+)")
+pins = {wf: MDBOOK_PIN_RE.findall(uncommented(read(wf))) for wf in workflows}
+pins = {wf: found for wf, found in pins.items() if found}
+pin_values = sorted({value for found in pins.values() for value in found})
+site = uncommented(read(SITE_WF))
+if SITE_WF not in workflows:
+    bad(f"(13) {SITE_WF} is not a tracked workflow: the built books are not in Git and nothing publishes them.")
+else:
+    if SITE_WF not in pins or DOCS_GATE_WF not in pins:
+        bad(f"(13a) {DOCS_GATE_WF} and {SITE_WF} must each install mdBook by `cargo install mdbook --version X`;\n"
+            f"    a pin was found in: {', '.join(sorted(pins)) or 'no workflow'}.")
+    elif len(pin_values) != 1:
+        bad(f"(13a) the workflows pin {len(pin_values)} mdBook versions: "
+            + "; ".join(f"{wf} {'/'.join(found)}" for wf, found in sorted(pins.items())) + ".\n"
+            f"    The site would be built by a version the docs gate never checked. Pin one.")
+    build_cmd = f"python3 {SITE_BUILDER} --out {SITE_OUT}"
+    if build_cmd not in site:
+        bad(f"(13b) {SITE_WF} no longer runs `{build_cmd}`.")
+    if not re.search(r"uses:\s*actions/upload-pages-artifact@v\d+\s*\n\s*with:\s*\n\s*path:\s*" + re.escape(SITE_OUT) + r"\s*(\n|$)", site):
+        bad(f"(13b) {SITE_WF} does not upload `{SITE_OUT}` with actions/upload-pages-artifact: what the builder\n"
+            f"    writes and what is published must be one directory.")
+    if not re.search(r"uses:\s*actions/deploy-pages@v\d+", site):
+        bad(f"(13c) {SITE_WF} does not deploy with actions/deploy-pages (the artifact-based deployment).")
+    pushes = [word for word in ("git push", "gh-pages", "peaceiris/", "contents: write") if word in site]
+    if pushes:
+        bad(f"(13c) {SITE_WF} holds {pushes}: a built book must not enter any branch (a generated file is\n"
+            f"    never kept in Git).")
+    head, found_deploy, deploy = site.partition("\n  deploy:\n")
+    if not found_deploy:
+        bad(f"(13d) {SITE_WF} has no `deploy:` job.")
+    else:
+        leaked = [word for word in ("pages: write", "id-token: write") if word in head]
+        missing = [word for word in ("pages: write", "id-token: write") if word not in deploy]
+        if leaked:
+            bad(f"(13d) {SITE_WF} grants {leaked} outside the deploy job: the job that runs the repository's\n"
+                f"    scripts must hold a read-only token.")
+        if missing:
+            bad(f"(13d) {SITE_WF}'s deploy job lacks {missing}: actions/deploy-pages cannot publish without them.")
+        if not re.search(r"^permissions:\s*\n  contents: read\s*$", head, re.M):
+            bad(f"(13d) {SITE_WF} does not set the workflow's default permissions to `contents: read`.")
+    site_test = subprocess.run([sys.executable, SITE_BUILDER, "--self-test"], cwd=ROOT, capture_output=True, text=True)
+    summary = re.search(r"^BOOKS-SITE-SELF-TEST: pass=(\d+) fail=(\d+)$", site_test.stdout, re.M)
+    if site_test.returncode != 0 or not summary or summary.group(2) != "0" or int(summary.group(1)) < SITE_SELF_TEST_FLOOR:
+        bad(f"(13e) `python3 {SITE_BUILDER} --self-test` exited {site_test.returncode} with "
+            f"{summary.group(0) if summary else 'no summary line'} (wanted pass>={SITE_SELF_TEST_FLOOR} fail=0):\n"
+            + "\n".join("    " + line for line in (site_test.stdout + site_test.stderr).strip().splitlines()[-8:]))
+
 # --------------------------------------------------------------- report / verdict
 if REPORT:
     print("=" * 78)
@@ -488,5 +551,7 @@ print(f"flow-integrity: OK ({len(need)} workflow(s) regenerate, {len(exempt_seen
       f"0 guards testing an artifact they do not read, "
       f"shipping generation recipe quiet across {len(makefiles)} Makefile(s), "
       f"{len(json_rules)}/{len(json_rules)} EBNF→json rules guarded against make-3.81 whole seconds, "
-      f"the owned ast_pipeline path written only at its full feature set by {ap_writers} other build line(s))")
+      f"the owned ast_pipeline path written only at its full feature set by {ap_writers} other build line(s), "
+      f"the books site built by {SITE_BUILDER} and deployed as a Pages artifact with mdBook {'/'.join(pin_values)} "
+      f"in {len(pins)} workflows)")
 PYEOF
