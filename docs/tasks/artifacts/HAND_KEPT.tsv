@@ -19,16 +19,51 @@
 #
 # A row goes when its file goes. A file a tracked script writes is never given a row: it is a saved output.
 path	kind	what
+adaptive_fat_memo/adjudication.txt	note	the ratchet adjudication of PGEN-RGX-0078-0214 in a person's words: protocol, custody, the verdict REFUSE and why the mechanism priced at zero
 adaptive_fat_memo/refused_change.diff	patch	the refused change of PGEN-RGX-0078-0214: the emitter's memo map sized by the input's length (one hunk)
 carrier_core/battery_summary.txt	note	a test battery's results summed up in six lines by the person who ran it (the battery's own logs are saved outputs)
 carrying_flatten_2b/probe_provenance.txt	note	one line: which base and candidate probes the bench compared, by fingerprint
 carrying_flatten_2b/step2b_emitter.diff	patch	the emitter change of RGX-0078.5.j.2 STEP-2b (the in-place carrying flatten) as it was built
+ci_parity_gate_rot/audit_phase_blocker_chain.txt	note	the analysis of CI-PARITY-GATE-ROT.46: seven layered blockers of the parity gate's audit phase, measured 2026-08-25
+ci_parity_gate_rot/cold_clone_bootstrap_break.txt	note	the finding that the cold-clone bootstrap was broken by a one-line fix, with its first version corrected (2026-08-21)
+ci_parity_gate_rot/cold_clone_bootstrap_fix.txt	note	the fix and the instrument of CI-PARITY-GATE-ROT.40 written up (2026-08-25); the companion of cold_clone_bootstrap_break.txt
+ci_parity_gate_rot/generator_trace_volume.txt	note	the log volume of the shipping generation recipe before and after CI-PARITY-GATE-ROT.31, with the director's ruling quoted; rust/Makefile cites it
+ci_parity_gate_rot/sota_exit_gate_after.txt	note	the acceptance reading of CI-PARITY-GATE-ROT.5: what the aggregate run proved and the different defect it then hit
+ci_parity_gate_rot/sota_exit_gate_after2.txt	note	the acceptance reading of CI-PARITY-GATE-ROT.7, run 2: what the fix proved, and the failing assertion with its data
+ci_parity_gate_rot/stage_telemetry_reuse_ab.txt	note	the A/B of the aggregate in reuse mode for CI-PARITY-GATE-ROT.11, with a person's remarks under the pasted lines
+ci_parity_gate_rot/sv_failure_context_after.txt	note	the before and after of the SV failure-context gate for CI-PARITY-GATE-ROT.5, with the conclusion drawn
+ci_parity_gate_rot/unmeasured_workflow_census.txt	note	the two workflows CI-PARITY-GATE-ROT.3 could not measure: the method, the verdict and the timeout budgets checked
+ci_parity_gate_rot/workflow_census_layer1.txt	note	the workflow-phase census on an unprepared export directory: the driver's verdict table with a person's reading of the nested errors
+ci_parity_gate_rot/workflow_census_prepared.txt	note	the workflow-phase census after the cold-clone bootstrap: the driver's table with a person's reading of the one failure
+closure_confirmation/perf_gate_run.txt	note	the release-day run of the vendored RGX perf gate (PGEN-RGX-0078-0219): the gate's output trimmed by hand, with a C-baseline cross-check added
+corpus_max_baseline/stability_check.txt	note	the corpus-sweep stability check of RGX-0078.5.j.3 summed up: two runs compared, the floor validated, the binary's custody
+corpus_max_baseline/unit_reconciliation.txt	note	the timed unit defined and the oracle tuple reconciled for RGX-0078.5.j.3, with the decision recorded
+doctrine_gap_ownership/design_prior_art_declared_names_census.txt	note	what the third known-names source of DESIGN-PRIOR-ART harvests and what it does not (DOCTRINE-GAP-OWNERSHIP.11), each dropped name traced
+doctrine_gap_ownership/gap_triage_register.tsv	register	the triaged gap register: one row per recorded gap with its terminal disposition; gap_ownership_sweep.py --check reads it
+done_bar/demotion_impact_probe.txt	note	the demotion impact probe of DONE-BAR.2: the status vocabulary of the three family-status gates and what each would answer to a demoted tracker, with the conclusion; no tracked script prints it
 dv_bench/probe_provenance.txt	note	one line: which base and candidate probes the bench compared, by fingerprint
+ebnf_frontend_silent_truncation/comment_payload/before_census.json	register	the frozen census of the 14 return-annotation tokens the frontend read before the fix (2026-09-03); the bundle's probe.sh reads it for its historical arm
+ebnf_frontend_silent_truncation/grouped_annotation/before_envelope.json	register	the frozen reading of a grouped annotation by the frontend before the fix (2026-09-03); the bundle's probe.sh reads it
 engine_universal_services/A2.5_direct_lr_normalization.patch	patch	the normalization of direct left recursion of GRAMMAR-WELLFORMED.A2.5, as a patch (its leaf calls it history)
+engine_universal_services/deep_nesting_cliff/ceiling_contact_census.txt	note	the structural no-regression argument of ENGINE-UNIVERSAL-SERVICES.43: whether an ordinary parse reaches the changed path, with the loop that measures it
+engine_universal_services/deep_nesting_cliff/logs/cce_disassembly_attribution.txt	note	an annotated disassembly of create_contextual_error with the attribution a person drew from it (ENGINE-UNIVERSAL-SERVICES.44)
+engine_universal_services/deep_nesting_cliff/logs/reject_composition_both_families.txt	note	the composition of an over-ceiling reject in both families at depth 800, corrected 2026-08-27 with the reason for the correction
+engine_universal_services/deep_nesting_cliff/measurements.txt	note	the recursion-ceiling cliff measured in release (ENGINE-UNIVERSAL-SERVICES.43): inputs, timings and what they show
+engine_universal_services/deep_nesting_cliff/verification_results.txt	note	the verdicts of the verification suite of ENGINE-UNIVERSAL-SERVICES.43, written down from build logs that are not tracked
+engine_universal_services/es19_residual_attribution/attribution.txt	note	where the +2,578 bytes of every generated parser came from (the .22(e) codegen change), in a person's words
 engine_universal_services/es31_label_hoist/unhoist.patch	patch	the reverse of the label hoist; the bundle's probe.sh applies it to build its un-hoisted arm
+engine_universal_services/es53_absence_verdict_census/absence_sites_v1.tsv	register	the pinned manifest of absence sites in the stimuli generator, one row per site with its class; census_absence_sites.sh holds the source to it
+engine_universal_services/es54_lr_elimination_bisect/grammar_axis.tsv	note	the bisect of left-recursion elimination along the grammar axis: one row per grammar revision, under a header that gives the method and the loop that re-derives it
 engine_universal_services/es96_inline_alt_template/in.txt	input	a one-line text the experiment parses
 engine_universal_services/es96_inline_alt_template/in_a.txt	input	a one-line text the experiment parses
 engine_universal_services/es96_inline_alt_template/in_opt.txt	input	a one-line text the experiment parses
+engine_universal_services/eus69a_host_derived_reservation/generated_digests_after_regeneration.txt	note	the eleven generated parsers' digests after a full regeneration, under a header that says why the proof was made that way
+engine_universal_services/eus69a_host_derived_reservation/red_controls.txt	note	the record of a mutation battery run by hand: one mutation per lock under a heading in a person's words, with the verdict lines
+engine_universal_services/eus69a_overshoot_census/census_debug_96MiB_shapes_AFTER.txt	note	the census after the fix of ENGINE-UNIVERSAL-SERVICES.85, before against after per shape, with a person's reading
+engine_universal_services/eus69a_overshoot_census/depth_sweep_pattern.txt	note	the recorded depth sweeps that located the abort of ENGINE-UNIVERSAL-SERVICES.69(a), with a person's section notes
+engine_universal_services/eus69a_overshoot_census/depth_sweep_pattern_AFTER.txt	note	the depth sweeps after the fix of ENGINE-UNIVERSAL-SERVICES.85, with a person's reading of each
+engine_universal_services/eus78_ceiling_locks/red_controls.txt	note	the two red controls of ENGINE-UNIVERSAL-SERVICES.78 written up: each mutation, what failed, the revert
+engine_universal_services/eus84_deep_nesting_memory/ladder_release_default_reservation.txt	note	a ladder run recorded on 2026-08-31 (release probe, default reservation) with the growth per doubling read from it
 engine_universal_services/guard_ab_structural.txt	note	the captured output of a three-arm measurement, and under it the analysis a person wrote on 2026-08-16
 engine_universal_services/guard_dry_run/plan_derived_summary.patch	patch	a defect put back on purpose (the guard summary read from the plan), under a header that says how to run it: the red arm of a calibration pair
 engine_universal_services/guard_emission_suppressed.patch	patch	a measurement-only arm (guard emission suppressed) that run_guard_ab_structural.sh applies and takes back

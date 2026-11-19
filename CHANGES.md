@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0043 (leaf REPO-HYGIENE.3, the evidence folders: 70 more data files read; 35 script outputs leave Git, 35 files a person keeps get their row; no parser byte)
+
+- **What was read**: the first 70 of the 258 data files still unread in the evidence folders, folder by folder, with a small tool that shows for each file who names it, what every line is, and whether a script prints each sentence.
+- **Result**: 35 are a script's output (a probe's transcript, a tool's report, a log) and left Git; each is declared under a line naming the script that writes it. 31 are a person's notes (analyses, acceptance readings, records with a person's remarks) and 4 are hand-kept tables that a script reads; each has a row in the hand-kept list saying what it is.
+- **Counts**: 1,218 script outputs out of Git so far; the hand-kept list has 72 rows; 188 data files and 200 pages are still to be read.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0042 (leaf REPO-HYGIENE.3, the evidence folders: the 18 patch files read; 17 kept, one script output and three empty files leave Git; no parser byte)
 
 - **What was read**: the 18 patch files in the evidence folders (a patch is a code change written as lines removed and lines added), and 3 empty files.

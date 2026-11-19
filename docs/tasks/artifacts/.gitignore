@@ -1359,3 +1359,75 @@
 /sv_corpus_grad/spaced_literal_diag/main_pass_to_fail.txt
 /sv_corpus_grad/spaced_literal_diag/rv_new.txt
 /sv_corpus_grad/spaced_literal_diag/v2005_pass_to_fail.txt
+
+# PGEN-REPO-HYGIENE-0043 (2026-11-19): 70 data files read whole, bundle by bundle (adaptive_fat_memo to engine_universal_services/family_share_gate); 35 are a script's output, each with its writer on the line above it
+# batch1_design/site_census.sh (its header: OUT: site_census.txt)
+/batch1_design/site_census.txt
+# batch1_preflight/preflight_store_counters.sh (its header: OUT: preflight_store_counters.txt)
+/batch1_preflight/preflight_store_counters.txt
+# run_audit_census.sh prints its header and its count line
+/ci_parity_gate_rot/audit_census_after.txt
+# run_audit_census.sh: the last lines of a run
+/ci_parity_gate_rot/audit_census_before.txt
+# run_failure_path_probes.sh prints its header and arms
+/ci_parity_gate_rot/failure_path_probes.txt
+# run_flow_integrity_probes.sh prints its header; arms and count line
+/ci_parity_gate_rot/flow_integrity_probes.txt
+# scripts/check_gate_reachability.sh prints the inventory (all figures derived this run)
+/ci_parity_gate_rot/gate_reachability_inventory.txt
+# run_gate_reachability_probes.sh prints its header; arms and count line
+/ci_parity_gate_rot/gate_reachability_probes.txt
+# run_gate_reachability_string_reader_probes.sh: its transcript
+/ci_parity_gate_rot/gate_reachability_string_reader_probes.txt
+# run_make_freshness_probes.sh prints every line
+/ci_parity_gate_rot/make_freshness_probes.txt
+# run_regeneration_surface_probes.sh: arms and count line
+/ci_parity_gate_rot/regeneration_surface_probes.txt
+# the memory guard's log of a sota_exit_gate run, 366 lines
+/ci_parity_gate_rot/sota_exit_gate_after3.txt
+# lines taken from rust/target/ci_parity_gate_rot/sota_exit_gate_run4.log (its second line says so)
+/ci_parity_gate_rot/sota_exit_gate_run4_green.txt
+# stimuli/sv/cluster_rejects_valid.py --out (its usage names this path)
+/corpus_grad_all/vhdl_fail_clusters.tsv
+# design_prior_art_declared_names_arms.sh prints every line
+/doctrine_gap_ownership/design_prior_art_declared_names_arms.txt
+# gap_claim_census_replay.sh 150 --dump (its header says to regenerate it so)
+/doctrine_gap_ownership/gap_claim_census_replay_blocked.txt
+# done_bar/audit_done_bar.sh prints the audit (all figures derived this run)
+/done_bar/audit_report.txt
+# done_bar/run_audit_stale_failure_probes.sh: arms and count line
+/done_bar/audit_stale_failure_probes.txt
+# done_bar/run_corpus_scale_census.sh prints the census (derived this run)
+/done_bar/corpus_scale_census.txt
+# done_bar/run_family_status_bar_probes.sh: arms and verdict line
+/done_bar/family_status_bar_probes.txt
+# done_bar/run_done_bar_probes.sh prints its header and count line
+/done_bar/probe_arms.txt
+# done_bar/run_published_version_currency_probes.sh prints its count line
+/done_bar/published_version_currency_probes.txt
+# done_bar/run_replay_trace_default_probes.sh prints its count line
+/done_bar/replay_trace_default_probes.txt
+# scripts/report_family_status.sh (its first line: every figure derived)
+/done_bar_visibility/cross_family_brief.txt
+# done_bar_visibility/run_family_status_gate_probes.sh prints its count line
+/done_bar_visibility/family_status_gate_probes.txt
+# done_bar_visibility/run_family_status_probes.sh prints its count line
+/done_bar_visibility/family_status_probes.txt
+# scripts/report_family_status.sh (its first line: every figure derived)
+/done_bar_visibility/systemverilog_brief.txt
+# coverage_stack_blowup/nodump_probe.py (its header: Output: nodump_probe.txt)
+/engine_universal_services/coverage_stack_blowup/nodump_probe.txt
+# coverage_stack_blowup/probe.sh, a run kept from before the fix; no script reads it
+/engine_universal_services/coverage_stack_blowup/probe_before_fix.txt
+# coverage_stack_blowup/verify_fix.sh (its header: Output: verify_fix.txt)
+/engine_universal_services/coverage_stack_blowup/verify_fix.txt
+# deep_nesting_cliff/census_retention_ceiling.sh prints its sentences
+/engine_universal_services/deep_nesting_cliff/logs/retention_ceiling_census.txt
+# a transcript of scripts/emission_delta.py (its first line is the command; the bundle's README says so)
+/engine_universal_services/emission_chain/reread_0213.txt
+# es19_path_embedding/probe.sh prints its header and arms
+/engine_universal_services/es19_path_embedding/probe.txt
+# es31_label_hoist/probe.sh (its header names probe.txt as the run's record)
+/engine_universal_services/es31_label_hoist/probe.txt
+# family_share_gate/probe.sh (its header: Output: family_share_gate/probe.txt)
+/engine_universal_services/family_share_gate/probe.txt

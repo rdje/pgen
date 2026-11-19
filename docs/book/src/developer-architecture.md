@@ -253,12 +253,12 @@ The hook reads the staged blobs, so a file added by force past an ignore rule is
 the hook's own list: the two cannot disagree about a generated file, and their two counts are one number. Each of its
 other rules states its evidence, and a class it has not read file by file is called `unread`, by name, never guessed.
 
-**Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory reads 6,318 tracked files and leaves none
+**Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory reads 6,283 tracked files and leaves none
 unclassified. Seven generated files are still tracked: a compressed measurement that is read with its evidence bundle;
 the four files of an audit made on 2026-08-10 that two instruments still read and no release step writes again (its
 owner is the task `SV-CORPUS-GRAD.61`); and the two result files of a stack-cost measurement of 2026-08-30 and
 2026-08-31, from which a check derives figures this book publishes (they leave with the record that names them). 44
-files are mixed (39 pages, 5 contracts). 462 are unread: the data files and
+files are mixed (39 pages, 5 contracts). 392 are unread: the data files and
 pages of the evidence bundles under `docs/tasks/artifacts/`. Out of Git already: the ten built books, the Knowledge
 Map, the bundles' readings, the 15 pages and records a release chain writes again, the output directory of an old
 test (15 files), the grammar extracts and one report that tools derive from the standards' text (10 files; the text
@@ -294,8 +294,8 @@ is that one line.
 `docs/tasks/artifacts/`. Git holds its scripts, its hand-written pages, its inputs and its hand-kept lists. What a run
 of those scripts wrote (a benchmark's output, a sweep over the test corpus, a profiler's capture, a log) stays on the
 machine that ran it. These saved outputs are declared, one line per file, in a single ignore file in that folder,
-which Git, the commit check and the inventory all read; no file is declared by its extension. 1,183 are out so far
-(112 MB): each was read, the largest folder file by file and the rest by rules that need a writer in evidence (the
+which Git, the commit check and the inventory all read; no file is declared by its extension. 1,218 are out so far
+(113 MB): each was read, the largest folder file by file and the rest by rules that need a writer in evidence (the
 first line is one only a tool writes and the file holds no sentence, or every sentence in it is printed by a tracked
 script, or a script of its own folder writes it), and the last 225 line by line. Thirteen files that looked like
 outputs were found to be a person's work and stay: six notes, some with pasted output, and seven inputs. And
@@ -321,8 +321,8 @@ There are four kinds. A *register* is a table or a count a person keeps, one row
 text or a list a tool reads. A *patch* is a person's code change kept in the form of a diff. Two tools read the rows.
 The commit check refuses a new data file that has no row, a row whose file is no longer in Git, and a row for a file
 it calls an output itself; a row it cannot read (a missing cell, an unknown kind, rows out of order) stops the commit.
-The inventory gives each file the class of its kind and quotes the row as its evidence. The list has 37 rows today:
-17 patches, 7 notes, 7 inputs and 6 registers.
+The inventory gives each file the class of its kind and quotes the row as its evidence. The list has 72 rows today:
+38 notes, 17 patches, 10 registers and 7 inputs.
 
 Until 2026-11-19 these files were twenty paths written inside the inventory's source code, with one sentence for
 all of them. Giving each file its own few words found a mistake: a file that had been kept as a note is printed, line
@@ -336,6 +336,15 @@ applied, an arm that a script applies for one measurement and takes back. They a
 was a comparison of two generated parsers, written by the `diff` program: a tool's output under a patch's name. It
 left Git, with three empty files that a comparison writes when it finds nothing. So the commit check now asks a new
 `.patch` or `.diff` file for its row, as it asks any other data file.
+
+**How the remaining data files are read.** 258 data files were left after the patches. They are read folder by folder
+with one small tool that prints, for each file: which scripts and pages name it, what kind of line every line is (a
+table row, a sentence, numbers), and every sentence in it, marked with the script that prints that sentence or with
+"no script prints it". Four tests decide. A script prints the file's lines or names it as its output: a saved output.
+Every line is a tool's and no person's sentence is in it (a log, lines cut from a log): a saved output. A person's
+sentences that no script prints: a note, kept, whatever output is pasted under them. A value a person froze and a
+script reads: a register, kept. Of the first 70 files, 35 were saved outputs and left Git (each is declared under a
+line naming the script that writes it), 31 are notes and 4 are registers. 188 data files remain, then the 200 pages.
 
 **History is never rewritten, and every push is read first** (decided 2026-11-19 by the director's delegation;
 `docs/decisions/project_unpublished_history_is_published_as_it_is.md`). The files that left Git are still in its

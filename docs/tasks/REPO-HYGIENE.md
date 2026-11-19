@@ -1820,6 +1820,72 @@ Measured 2026-11-19 on this slice's staged change: `DOCTRINES rc=0 PASS=55 FAIL=
 Measured 2026-11-19 on this slice's staged change. The 4 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 4
 moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED, digests equal: 4`.
 
+###### Acceptance Checklist (enforced) — `.3`, the bundles, step 2 of `-0039`, second slice: 70 data files read, bundle by bundle; 35 kept by row, 35 saved outputs leave Git (`PGEN-REPO-HYGIENE-0043`)
+
+- **What was read, and how.** The first 70 of the 258 unread data files in path order (`adaptive_fat_memo` to
+  `engine_universal_services/family_share_gate`; 34 and 36), through one reader
+  (`rust/target/hygiene3/hand_kept/digest.py`, local). Per file it prints: every tracked script and every page of the
+  bundle that names the file, with the line; the shape of EVERY line (tab-separated row, JSON, rule, comment,
+  sentence, numbers, short text); every sentence, each marked with the tracked script that prints it or with "no
+  tracked code prints it"; the first three and the last two lines. I read each file's reading; for 23 files it did not
+  settle the question, and I read more of the file or searched the bundle's scripts for the file's header or for the
+  line that opens it. The two decision tables are local
+  (`decisions_b1.tsv`, `decisions_b2.tsv`); what Git holds of them is the 35 rows and the 35 declared lines, each
+  declared line under a comment that names its writer.
+- **The four tests the reading applied.**
+  1. *A tracked script prints its lines, or names the file as its output*: a saved output. 33 files: the transcript
+     of a probe or census script of its own bundle (`run_*_probes.sh`, `probe.sh`, `verify_fix.sh`, `nodump_probe.py`,
+     `site_census.sh`, …); the report of a tracked tool (`scripts/report_family_status.sh` twice,
+     `scripts/check_gate_reachability.sh`, `done_bar/audit_done_bar.sh`); a table a tool writes by `--out` or `--dump`
+     (`corpus_grad_all/vhdl_fail_clusters.tsv`, 1.26 MB, the largest file of the 258: the usage text of
+     `stimuli/sv/cluster_rejects_valid.py` names it); a transcript of `scripts/emission_delta.py` whose first line is
+     the command; and a probe's run kept from before a fix (`coverage_stack_blowup/probe_before_fix.txt`: its script
+     prints every sentence of it and no script reads it. The rule names diagnostic captures, and asks to disclose an
+     unavailable replay, not to keep the capture).
+  2. *No writer in evidence, and every line is a tool's*: a saved output. 2 files: a memory guard's log of 366 lines,
+     and lines taken from a log (the file's second line says from which).
+  3. *A person's sentences that no tracked code prints*: a note, kept, whatever is pasted under them. 31 files: the
+     analyses of the parity-gate work written as text files (`cold_clone_bootstrap_break.txt`,
+     `audit_phase_blocker_chain.txt`, …), acceptance readings, before-and-after records, annotated disassemblies,
+     recorded sweeps with a person's section notes. Two had no writer in evidence and a report's look
+     (`done_bar/demotion_impact_probe.txt`, `eus69a_host_derived_reservation/red_controls.txt`): kept, since nothing
+     can print them again and their headings are a person's words.
+  4. *A value frozen by a person that a script reads*: a register, kept. 4 files:
+     `doctrine_gap_ownership/gap_triage_register.tsv` (`gap_ownership_sweep.py --check` reads it),
+     `es53_absence_verdict_census/absence_sites_v1.tsv` (`census_absence_sites.sh` holds the source to it), and the two
+     frozen pre-fix readings of `ebnf_frontend_silent_truncation` (each bundle's `probe.sh` opens its file).
+- [x] **REPRODUCE / ISSUE** — `python3 scripts/tracked_inventory.py` at `a0074e588`: `unread=462`, 258 of them bundle
+  data files that no class had read.
+- [x] **ROOT CAUSE (WHY + WHERE)** — as `-0035`: a run's outputs were committed beside the scripts and the hand-written
+  files of their bundle, and nothing asked which a file was.
+- [x] **FIX** — `docs/tasks/artifacts/HAND_KEPT.tsv`: 35 rows (31 `note`, 4 `register`), each with what the file is;
+  `docs/tasks/artifacts/.gitignore`: 35 lines, each under the comment that names its writer; `git rm --cached` on the
+  35 (1,375,972 bytes).
+- [x] **ADDRESSED (verified)** — `TRACKED-INVENTORY: files=6283 authored=2169 input=3671 generated=7 mixed=44 unread=392
+  unclassified=0` (`bundle-note` 38, `bundle-patch` 17, `bundle-register` 10, `bundle-input` 7; 188 data files and
+  200 pages unread); `git check-ignore`: 35 of 35, all on disk; the 70 decided paths are the 70 read (`diff` of the
+  two sorted lists: empty); the hook on the staged change: `OK`.
+- [x] **NO REGRESSION** — every doctrine with the 35 on disk and with them moved aside: the lines below this
+  checklist. Two of the 35 are named by tracked code outside the bundles: a comment of
+  `scripts/check_gate_reachability.sh` and the usage text of `stimuli/sv/cluster_rejects_valid.py`; neither opens the
+  file. The run with the files moved aside is the measurement that no doctrine opens one. `--all-tracked`: 7, the inventory's number. No file under `rust/src`, `grammars/`, the
+  generator or `scripts/`.
+- **Stated, not hidden.** The reading shows up to seven sentences of a file, its first three and its last two lines,
+  and the shape of every line; I did not read every line of every file. What that can miss is a tool's
+  table inside a file whose sentences are a person's: such a file is kept as a note, which is the safe side. What a
+  kept note SAYS was not checked against today's tree: a note is a record of its day. Gates that are not doctrines
+  (the `make` targets) were not run with the files moved aside; no tracked script outside the bundles opens one of
+  the 35 (the reader lists every tracked line that names a file).
+- [x] **LOCKSTEP** — the book's section on what Git holds (1,218 out; 72 rows; 392 unread of 6,283; how the reading is
+  done), `DOCTRINE_ENFORCEMENT.md` (a count that would drift taken out of the hook's row) and the book's derived
+  doctrine block, this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: two declarations. No engine byte, no grammar byte, no parser byte, no script.
+- **Left of the data, 188 files**, from `engine_universal_services/g1…` on in path order
+  (`python3 scripts/tracked_inventory.py --list bundle-data-unread`), read the same way.
+
+Measured 2026-11-19 on this slice's staged change. The 35 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 35
+moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED, digests equal: 35 of 35`.
+
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and
