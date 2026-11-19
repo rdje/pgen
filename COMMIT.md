@@ -88,10 +88,11 @@ When the activity is NOT a code change (pure live-docs/contracts/books/tracker/w
 - `questions_keep_untracked.txt` (must remain untracked)
   - User backlog/questions for future UG work.
 - ⛔ Generated artifacts, everywhere in the repository (director, 2026-11-18; the decision record *Generated artifacts stay out of Git*)
-  - A file a command writes again is never staged: a build product, a book render under `docs/*-html/`, a census or characterization page, a lane table, a cache, a readings file, a log, a derived index (the Knowledge Map). Previous tracking exempts nothing.
+  - A file a command writes again is never staged: a build product, a book render under `docs/*-html/`, a census or characterization page, a lane table (an adjudication manifest, a coverage table, a pipeline context table), a cache, a readings file, a log, a derived index (the Knowledge Map). Previous tracking exempts nothing. The test, per file: does a tracked command write its bytes? `python3 scripts/tracked_inventory.py` answers it for every tracked file and names the command.
   - Read the staged set before every commit (`git diff --cached --name-status`).
   - This supersedes every sentence of this file, and of any other, that says to commit a regenerated output; those sentences are corrected under `REPO-HYGIENE.3`, which also removes the tracking that remains.
-  - An authored page that holds a derived block is committed. So is a record of one line per run.
+  - A page or a contract a hand wrote that holds a block a command writes (a `<!-- BEGIN DERIVED` block, a stamped `identity` block) is still committed, with its block current: the doctrines that hold the block equal to its derivation require it. The block is generated content all the same; the inventory counts such a file as `mixed`, not yet compliant, and `REPO-HYGIENE.3` item 9 takes the block out of the file. (Corrected 2026-11-19: this line said such a page "is committed" with no reservation; the rule has no such exception.)
+  - A record of one line per run, and a value a person adopts by a deliberate command (a ceiling, an allow-list, a pinned sample), is committed: it is where a decision is first written.
 - `generated/` artifacts
   - Repository policy: the `generated/` tree is **not tracked in git** (it is `.gitignore`d) — it is regenerated locally from the grammars + codegen with the per-grammar `make` targets (e.g. `make -C rust focus_<grammar>`). This matches `docs/book/src/developer-architecture.md` (Repository Layout), which is where the path inventory lives since `README-POLICY.1`.
   - Because `generated/` is untracked, do **not** stage or commit generated artifacts:

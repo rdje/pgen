@@ -9,11 +9,20 @@ answers that from rules, never from a hand list, and it says what it has NOT rea
   tracked_inventory.py --list CLASS    the files of one class (or rule name), one per line
   tracked_inventory.py --self-test     every rule on literal paths, including the order between them
 
+The one question, per file: DOES A TRACKED COMMAND WRITE ITS BYTES? The evidence is the write site, read in the script.
+Bytes a hand typed or pasted are authored, whichever tool printed them first: the hand owns the claim and no command writes
+it again. A command a person runs for the sole purpose of adopting a value into a policy file (a ceiling lowered by
+`--rebaseline`, an allow-list refreshed by `make differential_refresh_baseline`, the pinned sample drawn once by `--select`)
+acts as that person's hand: the adoption is the decision. A command a gate or a chain runs is not a hand.
+
 The classes:
-  generated   a command writes it again (the first rule is scripts/check_generated_artifacts.py's classifier, the one the
-              commit hook enforces, so the two can never disagree about a file it names)
+  generated   a command writes the WHOLE file. Every such file is declared in scripts/check_generated_artifacts.py
+              (OUTPUT_PATTERNS, or a header / signature it reads), which is this inventory's first rule: the commit hook and
+              the inventory can never disagree about one, and `--all-tracked` there counts the same files
+  mixed       a hand wrote the file and a command writes a BLOCK inside it: a `<!-- BEGIN DERIVED` block in a page, an
+              `identity` block a gate stamps into a contract. Not yet compliant: REPO-HYGIENE.3 item 9 takes the block out
   input       a test or reference input, a vendored third-party file, a standard's text: kept, never regenerated here
-  authored    code, grammars, scripts, documents and configuration written by hand
+  authored    code, grammars, scripts, documents, contracts and tables written by hand
   unread      a class this inventory has not read file by file yet; each such rule names the leaf item that reads it
   unclassified  no rule matches: the remainder the inventory must take to zero
 
@@ -23,6 +32,7 @@ import argparse
 import collections
 import fnmatch
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -32,16 +42,55 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from check_generated_artifacts import HEADER_BYTES, classify as classify_generated  # noqa: E402
 
 OUT_DIR = ROOT / "rust" / "target" / "tracked_inventory"
+CLASSES = ("authored", "input", "generated", "mixed", "unread", "unclassified")
+
+# The command that writes a generated destination: the evidence this inventory adds to the hook's reason. First match wins.
+PRODUCERS = (
+    ("stimuli/sv/characterization/adjudication_manifest*.tsv",
+     "stimuli/sv/adjudicate_external_corpus.py, whole (--out-manifest, --out-manifest-sv2023, --out-manifest-v2005), from the "
+     "lane's dumps, the suites' own keys and the rulings pinned in its source; it reads no manifest back"),
+    ("stimuli/sv/characterization/adjudication_summary*.md", "stimuli/sv/adjudicate_external_corpus.py (--out-summary*)"),
+    ("stimuli/sv/characterization/v2005_lane_files.tsv", "stimuli/sv/adjudicate_external_corpus.py (--out-lane-list)"),
+    ("stimuli/sv/characterization/pipeline_readjudication.*", "stimuli/sv/pipeline_readjudication.py (--out, --out-tsv)"),
+    ("stimuli/sv/characterization/clause_coverage.*", "stimuli/sv/corpus_clause_coverage.py (--out-prefix)"),
+    ("stimuli/sv/characterization/rule_coverage_*", "stimuli/sv/corpus_rule_coverage.py (--out-prefix)"),
+    ("stimuli/sv/characterization/rule_fire_partition_*", "stimuli/sv/rule_fire_partition.py (--out)"),
+    ("stimuli/sv/characterization/pipeline_characterization.md", "stimuli/sv/pipeline_vs_raw.py"),
+    ("stimuli/sv/characterization/store_gate_cache.tsv", "stimuli/sv/adjudicate_external_corpus.py (its memo)"),
+    ("stimuli/sv/characterization/characterization*.md", "stimuli/run_external_corpus.sh sv | sv2005 | sv2023"),
+    ("stimuli/vhdl/characterization/characterization*.md", "stimuli/run_external_corpus.sh vhdl"),
+    ("stimuli/sv/pipeline_context*.tsv",
+     "stimuli/sv/pipeline_context.py --write, from the corpus trees; its hand-curated rows are constants of the script"),
+    ("regex_corpus_bundle/corpus/*",
+     "regex_corpus_bundle/scripts/fetch_regex_corpora.py (the inventories) and normalize_pcre2_compile_oracle.py (the "
+     "compile-oracle cases, skips and summary), from the vendored upstream testdata"),
+    ("stability_test_results/*", "tests/experimental/run_stability_tests.pl (a report, and a sample `# Generated with seed`)"),
+    ("docs/tasks/artifacts/*/census*.md", "the bundle's census script"),
+    ("docs/tasks/artifacts/*/readings_*.txt", "the bundle's runner on a probe"),
+    ("docs/*-html/*", "mdbook build"),
+    ("KNOWLEDGE_MAP.md", "knowledge-map/scripts/gen_knowledge_map.sh"),
+    ("generated/*", "make -C rust regenerate_generated_parsers"),
+    ("rust/test_data/grammar_quality/generated_reproducibility_v0.json", "scripts/check_generated_reproducibility.sh --rebaseline"),
+)
+
+# A block a command writes inside a file a hand wrote. (rule, path patterns, the block's own marker, evidence.)
+MIXED_MARKERS = (
+    ("derived-block-page", ("*.md",), re.compile(rb"^<!-- BEGIN DERIVED", re.M),
+     "an authored page holding a block a script writes between `<!-- BEGIN DERIVED` and `<!-- END DERIVED` "
+     "(scripts/report_doctrines.sh, report_family_status.sh, report_grammar_certification.sh, report_grammar_reference.sh, "
+     "svpp_contract_reference.py, svpp_ceremony_durations.py); a doctrine holds the block equal to its derivation"),
+    ("stamped-contract", ("rust/test_data/*.json",), re.compile(rb"re-stamp with --stamp, never hand-edit"),
+     "a contract whose expectations a hand wrote and whose `identity` block scripts/check_baseline_identity.sh --stamp writes; "
+     "three gates call it by themselves on a green run (sv_cert_recognized_union_gate.sh, sv_syntax_closure_gate.sh, "
+     "verilog_2005_conformance_gate.sh)"),
+)
 
 # Ordered after the generated rule. (name, class, patterns, evidence). `*` crosses `/` (fnmatch).
 RULES = (
-    ("derived-corpus", "generated",
-     ("regex_corpus_bundle/corpus/*.json", "regex_corpus_bundle/corpus/*.jsonl"),
-     "written by regex_corpus_bundle/scripts/fetch_regex_corpora.py (the inventories) and normalize_pcre2_compile_oracle.py "
-     "(the compile-oracle cases, skips and summary) from the vendored upstream testdata"),
-    ("legacy-test-output", "generated",
-     ("stability_test_results/stability_test_report.txt", "stability_test_results/pipeline_input.txt"),
-     "written by tests/experimental/run_stability_tests.pl (a report, and a sample `# Generated with seed`)"),
+    ("bundle-page-unread", "unread",
+     ("docs/tasks/artifacts/*.md",),
+     "a page of an evidence bundle: a README or note a hand wrote, or a summary its script wrote; the first pass called "
+     "every one of them authored, and some open with a generator's own statement. Read with its bundle, REPO-HYGIENE.3 item 2"),
     ("bundle-manifest", "input",
      ("regex_corpus_bundle/manifests/upstreams.lock.json",),
      "the upstream lock fetch_regex_corpora.py reads"),
@@ -64,6 +113,15 @@ RULES = (
     ("record", "authored",
      ("docs/contracts/*.tsv", "*.NOTE"),
      "a record kept by hand, one row per event (the grammar revision register), or a note"),
+    ("hand-table", "authored",
+     ("stimuli/sv/adjudication_repros/MANIFEST.tsv", "stimuli/sv/adjudication_repros/RESIDUAL_ROWS.tsv",
+      "stimuli/sv/characterization/refuted_dispositions.tsv"),
+     "a table kept by hand, one row per decision with its basis; run_adjudication_repros.py, adjudicate_dark_worklist.py and "
+     "pipeline_readjudication.py read them and no tracked script opens one for writing"),
+    ("pinned-selection", "authored",
+     ("stimuli/sv/parse_cost_sample.tsv",),
+     "the pinned parse-cost sample: drawn once by corpus_parse_cost.py --select and adopted; its header forbids "
+     "re-derivation per run, no gate or chain writes it, and a census of today's parser would not draw the same rows"),
     ("documents", "authored",
      ("*.md", "LICENSE", "NOTICE", ".gitignore", ".gitattributes", ".gitmodules", "*.toml", "*.css", "*.js", "*.hbs"),
      "a document or a configuration file written by hand (a page may hold a derived block; the page itself is authored)"),
@@ -82,10 +140,26 @@ RULES = (
      "read one by one, recorded in the leaf: the SV std facts bundles are a build input (`include_str!`) whose producer is "
      "to be read; the JSON corpus results table has no producer in any tracked script; the sync timestamp is an empty "
      "marker nothing writes"),
-    ("baseline-unread", "unread",
-     ("rust/test_data/*.json", "rust/test_data/*.tsv", "rust/test_data/*.txt", "rust/test_data/*.env",
-      "stimuli/sv/*.tsv", "stimuli/sv/*.json"),
-     "a baseline, contract or answer key a gate reads: hand-made expectations, measured values, or both (item 9 splits them)"),
+    ("test-cases", "input",
+     ("rust/test_data/return_annotation/*.json", "rust/test_data/return_annotations/*.json",
+      "rust/test_data/semantic_annotation/*.json", "rust/test_data/regex/*.json",
+      "rust/test_data/parse_harness/curated/*.json",
+      "rust/test_data/grammar_quality/*_contract_cases.json",
+      "rust/test_data/grammar_quality/*_realistic_corpus_v0.json",
+      "rust/test_data/grammar_quality/*_external_corpus_triage_v0.json",
+      "rust/test_data/grammar_quality/systemverilog_preprocessor_curated_differential_corpus.json",
+      "rust/test_data/grammar_quality/systemverilog_preprocessor_curated/*.expected.diag.json"),
+     "a list of cases a gate feeds to a parser, each with the expectation a hand wrote for it; the gates read them "
+     "(test_runner, the family quality and triage gates, sv_preprocessor_curated_differential_gate.sh) and none has a mode "
+     "that writes one"),
+    ("contract", "authored",
+     ("rust/test_data/ast_shape_contract/*.json", "rust/test_data/differential_baseline/*.json",
+      "rust/test_data/grammar_quality/*.json", "rust/test_data/grammar_quality/*.env",
+      "rust/test_data/parse_harness/*.json"),
+     "a contract, register or policy file a gate reads, edited by hand: budgets, ceilings, dispositions, expected totals "
+     "with the note of each change. Three have an adoption command, which writes a decision and runs in no gate: "
+     "check_engine_neutrality.sh --rebaseline (ceilings that fell), make differential_refresh_baseline (the allow-list), "
+     "and the AST-shape manifests' inventory, pasted from dump_declared_annotation_inventory"),
 )
 
 
@@ -108,13 +182,31 @@ def header_of(path):
         return b""
 
 
-def classify(path, header, mode="100644"):
-    """(class, rule, evidence) for one tracked path."""
+def body_of(path):
+    """The whole working-tree file, for the paths a MIXED_MARKERS rule may match; b"" for every other path."""
+    if not any(fnmatch.fnmatchcase(path, pattern) for _, patterns, _, _ in MIXED_MARKERS for pattern in patterns):
+        return b""
+    try:
+        return (ROOT / path).read_bytes()
+    except (OSError, IsADirectoryError):
+        return b""
+
+
+def producer_of(path):
+    return next((who for pattern, who in PRODUCERS if fnmatch.fnmatchcase(path, pattern)), None)
+
+
+def classify(path, header, mode="100644", body=None):
+    """(class, rule, evidence) for one tracked path. `body` is the whole file where a block marker is looked for."""
     if mode == "160000":
         return "input", "submodule", "a submodule pointer (gitlink): a vendored corpus, fetched by `git submodule update`"
     reason = classify_generated(path, header)
     if reason:
-        return "generated", "generated-artifacts", reason
+        who = producer_of(path)
+        return "generated", "generated-artifacts", reason + ("; written by " + who if who else "")
+    for name, patterns, marker, evidence in MIXED_MARKERS:
+        if any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns) and marker.search(header if body is None else body):
+            return "mixed", name, evidence
     for name, cls, patterns, evidence in RULES:
         if any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns):
             return cls, name, evidence
@@ -122,16 +214,19 @@ def classify(path, header, mode="100644"):
 
 
 def inventory():
-    return [(path,) + classify(path, header_of(path), mode) for mode, path in tracked_files()]
+    return [(path,) + classify(path, header_of(path), mode, body_of(path)) for mode, path in tracked_files()]
 
 
 def report(rows):
     by_class = collections.Counter(r[1] for r in rows)
     by_rule = collections.Counter((r[1], r[2]) for r in rows)
-    print(f"TRACKED-INVENTORY: files={len(rows)} " + " ".join(f"{c}={by_class[c]}" for c in
-          ("authored", "input", "generated", "unread", "unclassified")))
+    print(f"TRACKED-INVENTORY: files={len(rows)} " + " ".join(f"{c}={by_class[c]}" for c in CLASSES))
     for (cls, rule), n in sorted(by_rule.items(), key=lambda kv: (kv[0][0], -kv[1])):
         print(f"  {cls:12} {rule:22} {n:6}")
+    # A rule that matches no tracked file describes nothing: say so, so that no sentence is written about a file Git lacks.
+    idle = [name for name, _, _, _ in RULES if (name not in {rule for _, rule in by_rule})]
+    if idle:
+        print("  rules matching no tracked file: " + ", ".join(idle))
     unc = [r[0] for r in rows if r[1] == "unclassified"]
     if unc:
         ext = collections.Counter(os.path.splitext(p)[1] or "(none)" for p in unc)
@@ -148,40 +243,72 @@ def report(rows):
 
 
 def self_test():
+    """Every rule on literal paths, and the order between the rules. (path, header or whole text, wanted class, wanted rule.)"""
+    derived = b"# Status\n\nprose\n\n<!-- BEGIN DERIVED: scripts/report_family_status.sh x --markdown -->\n| a |\n<!-- END DERIVED -->\n"
+    stamped = b'{"identity": {"_verifier": "... DERIVED \xe2\x80\x94 re-stamp with --stamp, never hand-edit."}, "version": 3}'
     cases = (
-        ("generated/json_parser.rs", b"", "generated"),
-        ("docs/tasks/artifacts/x/readings_1.txt", b"", "generated"),
-        ("docs/tasks/artifacts/x/census.md", b"", "generated"),
-        ("docs/tasks/artifacts/x/notes.md", b"# notes\n", "authored"),
-        ("docs/tasks/artifacts/x/run.sh", b"#!/bin/bash\n", "authored"),
-        ("docs/tasks/artifacts/x/t01.sv", b"module m; endmodule\n", "input"),
-        ("docs/tasks/artifacts/x/results.txt", b"rows=3\n", "unread"),
-        ("json_corpus_bundle/third_party/a/b.json", b"{}", "input"),
-        ("stimuli/sv/uvm/uvm-core/src/x.svh", b"// x\n", "input"),
-        ("docs/systemverilog/2017/md/section-1.md", b"# 1\n", "input"),
-        ("rust/src/lib.rs", b"//! x\n", "authored"),
-        ("grammars/json.ebnf", b"# json\n", "authored"),
-        ("rust/test_data/grammar_quality/x_v0.json", b"{}", "unread"),
-        ("rust/Cargo.lock", b"# lock\n", "input"),
-        ("some/unknown.bin", b"\x00\x01", "unclassified"),
-        ("regex_corpus_bundle/corpus/pcre2/canonical/cases.jsonl", b"{}", "generated"),
-        ("regex_corpus_bundle/manifests/upstreams.lock.json", b"{}", "input"),
-        ("tests/experimental/x.pl", b"#!/usr/bin/perl\n", "authored"),
-        ("docs/tasks/artifacts/x/probe.sha256", b"ab", "unread"),
-        # the order: a generated header wins over every path rule, and the generated rule wins over `*.md`
-        ("docs/tasks/artifacts/x/table.md", b"<!-- generated by tool.py -->\n", "generated"),
-        ("scripts/emitted.py", b"# AUTO-GENERATED by x\n", "generated"),
+        ("generated/json_parser.rs", b"", "generated", "generated-artifacts"),
+        ("docs/tasks/artifacts/x/readings_1.txt", b"", "generated", "generated-artifacts"),
+        ("docs/tasks/artifacts/x/census.md", b"", "generated", "generated-artifacts"),
+        ("docs/tasks/artifacts/x/notes.md", b"# notes\n", "unread", "bundle-page-unread"),
+        ("docs/tasks/artifacts/x/README.md", b"# what this bundle holds\n", "unread", "bundle-page-unread"),
+        ("docs/tasks/artifacts/x/run.sh", b"#!/bin/bash\n", "authored", "code"),
+        ("docs/tasks/artifacts/x/t01.sv", b"module m; endmodule\n", "input", "test-text"),
+        ("docs/tasks/artifacts/x/results.txt", b"rows=3\n", "unread", "bundle-data-unread"),
+        ("docs/tasks/artifacts/x/probe.sha256", b"ab", "unread", "bundle-data-unread"),
+        ("json_corpus_bundle/third_party/a/b.json", b"{}", "input", "vendored-third-party"),
+        ("stimuli/sv/uvm/uvm-core/src/x.svh", b"// x\n", "input", "vendored-third-party"),
+        ("docs/systemverilog/2017/md/section-1.md", b"# 1\n", "input", "standard-text"),
+        ("rust/src/lib.rs", b"//! x\n", "authored", "code"),
+        ("grammars/json.ebnf", b"# json\n", "authored", "code"),
+        ("rust/Cargo.lock", b"# lock\n", "input", "dependency-lock"),
+        ("some/unknown.bin", b"\x00\x01", "unclassified", "-"),
+        ("regex_corpus_bundle/corpus/pcre2/canonical/cases.jsonl", b"{}", "generated", "generated-artifacts"),
+        ("regex_corpus_bundle/manifests/upstreams.lock.json", b"{}", "input", "bundle-manifest"),
+        ("tests/experimental/x.pl", b"#!/usr/bin/perl\n", "authored", "code"),
+        ("docs/book/src/a-chapter.md", b"# A chapter\n\nprose\n", "authored", "documents"),
+        # the lanes: a table a script writes whole is generated, a table of decisions kept by hand is not
+        ("stimuli/sv/characterization/adjudication_manifest_sv2023.tsv", b"suite\trelpath\n", "generated", "generated-artifacts"),
+        ("stimuli/sv/characterization/adjudication_summary.md", b"# summary\n", "generated", "generated-artifacts"),
+        ("stimuli/sv/characterization/rule_fire_partition_sv_2017.json", b"{}", "generated", "generated-artifacts"),
+        ("stimuli/sv/pipeline_context_units.tsv", b"suite\trelpath\n", "generated", "generated-artifacts"),
+        ("stimuli/vhdl/characterization/characterization.md", b"# vhdl\n", "generated", "generated-artifacts"),
+        ("stimuli/sv/characterization/refuted_dispositions.tsv", b"suite\trelpath\n", "authored", "hand-table"),
+        ("stimuli/sv/adjudication_repros/MANIFEST.tsv", b"id\texpect\n", "authored", "hand-table"),
+        ("stimuli/sv/parse_cost_sample.tsv", b"# PINNED\n", "authored", "pinned-selection"),
+        # the baselines: cases, contracts, and a contract a gate stamps
+        ("rust/test_data/semantic_annotation/sc01_contract.json", b"[]", "input", "test-cases"),
+        ("rust/test_data/grammar_quality/systemverilog_preprocessor_curated/a.expected.diag.json", b"[]", "input", "test-cases"),
+        ("rust/test_data/grammar_quality/systemverilog_width_compatibility_contract_cases.json", b"{}", "input", "test-cases"),
+        ("rust/test_data/grammar_quality/x_v0.json", b"{}", "authored", "contract"),
+        ("rust/test_data/grammar_quality/x_lightweight_v0.env", b"A=1\n", "authored", "contract"),
+        ("rust/test_data/ast_shape_contract/x_v1.json", b"{}", "authored", "contract"),
+        ("rust/test_data/grammar_quality/x_closure_contract.json", stamped, "mixed", "stamped-contract"),
+        # a block a script writes inside a page a hand wrote
+        ("docs/book/src/a-status-page.md", derived, "mixed", "derived-block-page"),
+        ("docs/tasks/X.md", b"prose that quotes `<!-- BEGIN DERIVED` inside a line\n", "authored", "documents"),
+        # the order: a generated header wins over every path rule, the generated rule over `*.md` and over a block marker
+        ("docs/tasks/artifacts/x/table.md", b"<!-- generated by tool.py -->\n", "generated", "generated-artifacts"),
+        ("scripts/emitted.py", b"# AUTO-GENERATED by x\n", "generated", "generated-artifacts"),
+        ("docs/tasks/artifacts/x/census_a.md", derived, "generated", "generated-artifacts"),
+        ("docs/tasks/artifacts/x/page.md", derived, "mixed", "derived-block-page"),
     )
     failed = 0
     if classify("stimuli/sv/subs/x", b"", "160000")[0] != "input":
         failed += 1
         print("  FAIL  a submodule pointer (mode 160000) is not an input")
-    for path, header, want in cases:
-        got = classify(path, header)[0]
-        if got != want:
+    for path, text, want_class, want_rule in cases:
+        got = classify(path, text[:HEADER_BYTES], body=text)[:2]
+        if got != (want_class, want_rule):
             failed += 1
-            print(f"  FAIL  {path}: {got} (wanted {want})")
-    print(f"TRACKED-INVENTORY-SELF-TEST: {len(cases) + 1} cases, {failed} failed")
+            print(f"  FAIL  {path}: {got[0]} / {got[1]} (wanted {want_class} / {want_rule})")
+    # every generated destination the hook declares names its producer, or says it has none
+    lane = classify("stimuli/sv/pipeline_context.tsv", b"")[2]
+    if "pipeline_context.py --write" not in lane:
+        failed += 1
+        print(f"  FAIL  a generated lane table does not name its producer: {lane}")
+    extra = 2
+    print(f"TRACKED-INVENTORY-SELF-TEST: {len(cases) + extra} cases, {failed} failed")
     return 1 if failed else 0
 
 

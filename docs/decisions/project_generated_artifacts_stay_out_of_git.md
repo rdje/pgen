@@ -15,6 +15,9 @@ answers:
   - "where does a consumer read a built parser book now that the renders are not in Git"
   - "is the table of release-chain durations a generated artifact"
   - "is an adjudication manifest or an answer key a generated artifact"
+  - "how do I tell whether a tracked file is generated or written by hand"
+  - "is a derived block inside a book page or a stamped identity block inside a contract a generated artifact"
+  - "is a ceiling, an allow-list or a pinned sample that a rebaseline command writes a generated artifact"
 tags: [generated-artifacts, git, repo-hygiene, release-ceremony, mdbook-render, director-decision]
 status: current
 metadata:
@@ -84,10 +87,20 @@ Every sentence that tells an agent to commit an output a command can write again
   to be git tracked then please git ignored"). A tracked file that a chain or a script re-derived is never left modified: its
   tracking is removed and it is ignored, in the commit that would otherwise have carried it. Through `PGEN-REPO-HYGIENE-0007` I had
   left such files modified in the working tree and called the tree "not clean by design"; that was wrong.
-- An authored page that holds a derived block (a status page, a book chapter with a table a script splices) is canonical
-  documentation and is committed. So is a record of one line per run (`svpp_ceremony_durations.tsv`): it is the concise
-  outcome the rule asks for, and no command can write it again without the run.
-- What I counted as generated: a file a command writes whole from tracked inputs or from a run.
+- A record of one line per run (`svpp_ceremony_durations.tsv`) is committed: it is the concise outcome the rule asks for,
+  and no command can write it again without the run.
+- **The test, per file (decided 2026-11-19, `PGEN-REPO-HYGIENE-0015`): does a tracked command write its bytes?** The evidence
+  is the write site, read in the script. A command writes the whole file: generated, declared in
+  `scripts/check_generated_artifacts.py`, out of Git. A hand wrote the file and a command writes a block inside it: `mixed`
+  (below). No command writes it: authored or an input. Bytes a hand typed or pasted are authored, whichever tool printed
+  them first. A command a person runs only to adopt a value into a policy file (a ceiling lowered by a `--rebaseline`, an
+  allow-list refreshed by a make target, a sample drawn once and pinned) acts as that person's hand: the adoption is the
+  decision, and no gate or chain runs it. `python3 scripts/tracked_inventory.py` applies the test to every tracked file.
+- **A block a command writes inside a file a hand wrote is generated content** (corrected 2026-11-19; this record said
+  such a page "is canonical documentation and is committed", with no reservation). The rule exempts no artifact for its
+  small size, and the canonical repository removed its embedded generated tables. 39 pages hold a `<!-- BEGIN DERIVED`
+  block and 4 contracts hold an `identity` block a gate stamps. Until `REPO-HYGIENE.3` item 9 moves the blocks out, such
+  a file is committed with its block current, and every status report counts it as not yet compliant.
 
 ## The canonical text is fuller than the global rule (found 2026-11-18, after this record was first written)
 
@@ -119,4 +132,10 @@ doctrine `GENERATED-ARTIFACTS`; `--all-tracked` counts what is still tracked.
   stays one line per run.
 - **An answer key is split, not kept whole**: the file where a hand-made decision is first written is a source; a value a command
   derives is an output. A file that holds both stays tracked, reported as not yet compliant, until `REPO-HYGIENE.3` splits it.
+  ⛔ **Corrected the same day (`PGEN-REPO-HYGIENE-0015`): the principle stands, its example was wrong.** I had named
+  `stimuli/sv/characterization/adjudication_manifest.tsv` as a file that holds decisions beside measured values. It does
+  not: `stimuli/sv/adjudicate_external_corpus.py` writes every column of the three manifests on each run and reads none
+  back; the decisions are first written in its source, in the suites' own keys and in three tables kept by hand
+  (`stimuli/sv/adjudication_repros/MANIFEST.tsv`, `RESIDUAL_ROWS.tsv`, `characterization/refuted_dispositions.tsv`). The
+  manifests are generated whole and leave Git with the other lane tables.
 - A baseline a gate stamps is not kept: the canonical text classes it as an output.

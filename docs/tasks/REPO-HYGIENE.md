@@ -141,14 +141,14 @@ own leaf under the code-change doctrine.
   - This leaf comes before the next release (`SV-CORPUS-GRAD.13c.2v.65`): a chain takes its re-key baseline from the tracked tables at a commit.
 - **Owed, in this order.**
   1. ✅ *Done 2026-11-18 (`PGEN-REPO-HYGIENE-0005`, checklist below).* The check on the staged set, as doctrine `GENERATED-ARTIFACTS` in the pre-commit hook, forced additions included; and the Knowledge Map out of Git. Still owed under this item: the same check in CI on a pushed range (the hosted run has no staged set, so there it passes on nothing), and `--all-tracked` as a gate once the legacy tracking is gone.
-  2. *The inventory*: every tracked file classed as authored, input, or generated, with its producer, by a script that is kept. The two rows "not yet read one by one" are read. ⏳ *First pass done 2026-11-19 (`PGEN-REPO-HYGIENE-0014`, the section below): `scripts/tracked_inventory.py`, 0 unclassified; 1,634 files explicitly unread, the next slices.*
-  3. *Per class* (✅ the Knowledge Map, `-0005`; ✅ the ten book renders, 523 files, `-0006`; ✅ the bundles' readings, 59 files, `-0007`; ✅ the 15 pages and records a release chain re-derives, `-0008`, on the director's instruction and BEFORE their readers were re-pointed; 13 files left by `--all-tracked`: 10 census pages that other scripts write, 2 compressed payloads, 1 file with a generated header): the tracking removed (`git rm --cached`), the ignore rule, the producer writing to ignored storage inside the repository, every gate and doctrine that reads the tracked copy re-pointed, and the regeneration verified from a clean checkout. The classes `-0523` left in the working tree first, so that the tree is clean again. Known readers of a tracked copy: the book lockstep and render checks, the Knowledge Map's sync check, `IDENTITY-CARRIER-CURRENCY`, `GENERATED-REPRODUCIBILITY`, the chain's re-key baseline (`REKEY-SNAPSHOT: … commit=`), the census gates.
+  2. *The inventory*: every tracked file classed as authored, input, or generated, with its producer, by a script that is kept. The two rows "not yet read one by one" are read. ⏳ *First pass done 2026-11-19 (`PGEN-REPO-HYGIENE-0014`): `scripts/tracked_inventory.py`, 0 unclassified. Second pass done 2026-11-19 (`PGEN-REPO-HYGIENE-0015`, the section at the end of this leaf): the 132 baselines read, 0 left; two errors of the first pass corrected; left unread, by rule: 1,498 data files and 207 pages of the evidence bundles, and 4 files.*
+  3. *Per class* (✅ the Knowledge Map, `-0005`; ✅ the ten book renders, 523 files, `-0006`; ✅ the bundles' readings, 59 files, `-0007`; ✅ the 15 pages and records a release chain re-derives, `-0008`, on the director's instruction and BEFORE their readers were re-pointed; 13 files left by `--all-tracked`: 10 census pages that other scripts write, 2 compressed payloads, 1 file with a generated header; ⏳ 42 since `-0015` declared 29 more: the lanes' 20 tables and pages are the next class): the tracking removed (`git rm --cached`), the ignore rule, the producer writing to ignored storage inside the repository, every gate and doctrine that reads the tracked copy re-pointed, and the regeneration verified from a clean checkout. The classes `-0523` left in the working tree first, so that the tree is clean again. Known readers of a tracked copy: the book lockstep and render checks, the Knowledge Map's sync check, `IDENTITY-CARRIER-CURRENCY`, `GENERATED-REPRODUCIBILITY`, the chain's re-key baseline (`REKEY-SNAPSHOT: … commit=`), the census gates.
   4. *The books.* The director reviews the mdBooks. With no render in Git, the README says how to build and open each one.
   5. *Every instruction that says to commit a regenerated output*: `COMMIT.md`, `DOCTRINE_ENFORCEMENT.md`, `README.md`, `MEMORY_ARCHITECTURE.md`, the release scripts' comments, each corrected.
   6. *For the director*: whether the unpublished commits, which hold generated files, are published as they are (the history is append-only by his earlier direction). No push until he settles it.
   7. *The Knowledge Map bundle of the policy repository*, ported (its query script and generated shards).
   8. *The built books, published by CI* (decided 2026-11-19, below): a workflow that builds the eleven books from source with the pinned `mdbook` and deploys them as a GitHub Pages site through the artifact-based deployment, so that no built file enters any branch; registered wherever the CI mirror and `FLOW-INTEGRITY` list workflows; the repository's Pages setting (source: GitHub Actions) switched on with the first push that carries it; then the contracts and build-recipe pages name the site.
-  9. *The answer keys, split* (decided 2026-11-19, below): each file that holds a hand-made decision beside a measured value is split by the inventory, the decisions into an authored file, the measured values into the lane's local output.
+  9. *The files a hand wrote that hold a block a command writes* (re-scoped 2026-11-19 by the second pass, `-0015`). The answer keys are NOT such files: I had read them wrongly (the correction is in the second pass's section); they are written whole and leave Git under item 3. What is such a file: 39 pages with a `<!-- BEGIN DERIVED` block and 4 contracts with a stamped `identity` block (class `mixed` in the inventory). Decided: the block is generated content and leaves the tracked file; the design (for a book page, the block injected when the book is built; for a contract, a local record beside it) is this item's own slice, after item 3.
 - **Decided 2026-11-19, by the director's delegation** ("Decide for yourself", with the bar: it benefits PGEN and is sota, signoff and production-grade).
   - *Built books: published, by CI, from source.* The repository is public (`gh repo view`: `PUBLIC`), so a site shows nothing the Markdown source does not already show. The books are the teaching surface of the integration contracts: the renders were tracked so that a consumer could read a book without `mdbook`, and taking them out of Git must not take that away. A site built by CI on each push is how a book is published without tracking its output. The deployment is the artifact-based one: a `gh-pages` branch would put generated files back into Git. Until the workflow lands and a push is allowed, a consumer reads the Markdown source or builds the book. Owed as item 8.
   - *The table of chain durations: kept.* `docs/tasks/artifacts/sv_corpus_grad/svpp_ceremony_durations.tsv` is 22 lines: one row per release ceremony, seven durations and a note. No command can write a past row again, and the canonical policy asks for exactly this ("Record concise outcomes and regeneration commands rather than bulk proof outputs"). It stays one line per run: a chain's per-step timings stay in its scratch directory.
@@ -424,6 +424,135 @@ own leaf under the code-change doctrine.
   `rust/src`, `grammars/` or the generator. `scripts/check_doctrines.sh` in the pre-commit hook on the staged set.
 - [x] **LOCKSTEP** — this leaf, `TASK_TREE`, `CHANGES`, `MEMORY`.
 - [x] **NEUTRALITY TIER** — OPS: a read-only inventory script. No engine byte, no grammar byte, no parser byte.
+
+###### `.3` item 2, the inventory: second pass (`PGEN-REPO-HYGIENE-0015`)
+
+- **The one question, decided.** For each tracked file: *does a tracked command write its bytes?* The evidence is the write
+  site, read in the script. The first pass had no stated question, and its rules went by a file's extension and place.
+  - A command writes the whole file: **generated**. It is declared in `scripts/check_generated_artifacts.py`, so the commit
+    hook refuses to stage it from now on, and it leaves Git under item 3.
+  - A hand wrote the file and a command writes a block inside it: **mixed** (a new class). Item 9.
+  - No command writes it: **authored** or **input**. Bytes a hand typed or pasted are authored, whichever tool printed them
+    first: the hand owns the claim.
+  - A command a person runs only to adopt a value into a policy file acts as that person's hand: a ceiling lowered by
+    `check_engine_neutrality.sh --rebaseline`, the allow-list written by `make differential_refresh_baseline`, the sample
+    drawn once by `corpus_parse_cost.py --select`. No gate and no chain runs one. A command a gate or a chain runs is not a
+    hand. The canonical policy keeps such values ("Existing enforcement ceilings are retained", its page on the decision
+    records) and asks for "concise outcomes" to be recorded.
+- **The 132 baselines, read: none left unread.**
+
+  | what they are | files | class | the evidence |
+  |---|---|---|---|
+  | the SystemVerilog lanes' tables | 14 | generated | written whole: the three adjudication manifests and the 1364-2005 lane's file list by `adjudicate_external_corpus.py`, the re-adjudication table by `pipeline_readjudication.py`, the clause, rule and rule-fire tables by their three scripts, the five context tables by `pipeline_context.py --write` |
+  | contracts a gate stamps | 4 | mixed | expectations written by hand, and an `identity` block `check_baseline_identity.sh --stamp` writes; three gates call it by themselves on a green run, and each of the four blocks reads "auto re-stamped by a GREEN … run" |
+  | lists of cases | 64 | input | the annotation suites (41), the regex stress list, the curated preprocessor cases and their nine expected-diagnostics files, six lists of legality cases, four corpus and triage lists, two harness lists; the gates read them and none has a mode that writes one |
+  | contracts, registers and policy files | 46 | authored | edited by hand: budgets, ceilings, dispositions, expected totals with a note per change, the eight AST-shape manifests |
+  | tables of decisions kept by hand | 3 | authored | the reproducer bank's manifest and its residual rows, and the refuted-rows dispositions; three scripts read them and none opens one for writing |
+  | the pinned parse-cost sample | 1 | authored | drawn once and adopted; its header forbids re-derivation per run |
+
+- **Three errors of the first pass (`-0014`), corrected here.**
+  1. *Its rule "a Markdown page is authored" was wrong for the pages a script writes.* Six pages of the lanes are written
+     whole by lane scripts and were counted as authored: the three adjudication summaries, the clause-coverage and
+     rule-coverage pages, and the VHDL lane's report (`stimuli/vhdl/characterization/characterization.md`, written by
+     `run_external_corpus.sh vhdl`; the hook named only the SystemVerilog reports). They are generated. And 207 pages under
+     `docs/tasks/artifacts/` were counted as authored without being read; 13 of them open with a generator's own
+     statement ("Generated by", "Produced by", "DERIVED — do not edit"). They are now `unread` and are read with their bundles.
+  2. *My decision of 2026-11-19 on the answer keys rested on a misreading.* I wrote that `expected`, `adjudication` and
+     `basis` in `adjudication_manifest.tsv` are decisions first written in that file, to be split from the measured
+     `observed`. They are not: `adjudicate_external_corpus.py` writes every column of all three manifests on each run
+     (`args.out_manifest.open("w")` and its two siblings) and reads no manifest back. The decisions are first written in its
+     source (the pinned per-file rulings), in the suites' own keys, and in the three tables kept by hand. So the manifests
+     are generated whole and nothing in them is lost by regenerating; item 9 is re-scoped above.
+  3. *"`rust/Cargo.lock` is an INPUT" described a file Git does not hold.* It is ignored (`.gitignore`, the line
+     `Cargo.lock`); the rule matched no file and I had not listed its matches. The inventory now prints every rule that
+     matches nothing. That the lock is ignored is a finding of its own: leaf `.4`, below.
+- **Declared in the hook: 13 → 42.** `check_generated_artifacts.py --all-tracked` now counts the 20 lane tables and pages
+  and the 9 files the first pass had found (the regex corpus's seven derived files, two outputs of an old stability
+  test). The inventory's `generated` class is that same list, so the two numbers are one: **42 generated files are still
+  tracked**. The inventory adds the producer to each (`PRODUCERS`).
+- **Found: a block a command writes, inside a file a hand wrote (43 files).** 39 pages hold a block between
+  `<!-- BEGIN DERIVED` and `<!-- END DERIVED` that one of six scripts writes (the doctrine table, the family status
+  blocks, the certification table, each parser book's grammar reference, the svpp contract's examples, the durations
+  table): 91 blocks in all, 67 of them the svpp contract's. Four contracts hold a stamped `identity` block. `COMMIT.md` said such a page "is committed",
+  with no reservation. The rule has no such exception ("small size … does not exempt an artifact"), and the canonical
+  repository shows the practice: its policy page records "The embedded generated address-member and actual-result tables
+  are removed", and a `git grep` there for a generated-block marker in its Markdown pages finds none. **Decided:** a block a
+  command writes is generated content; until item 9 moves it out, a mixed file is committed with its block current (the
+  doctrines that hold the blocks equal to their derivation stay as they are), and every status report counts the 43 as
+  not yet compliant.
+- **Checked against a second source: modification times.** A file a run writes again gets a new modification time even
+  when its bytes do not change. Of the 20 lane files classed generated, 14 were last written after their last commit
+  (by the chain of 2026-11-18 and by other runs). Of the 114 files classed authored or input, 3 were, and each is a
+  file a probe perturbs and restores, named in the probe's script: the two subjects of the baseline-identity probe
+  (`ADOPTED`, `DEFERRED`, run at 03:25 to 03:30 on 2026-11-19) and the flow-integrity register. The script and its output:
+  `rust/target/hygiene3/item2/` (local).
+- **Limits, stated.** (1) "No tracked command writes it" was established by reading the scripts that name each file or its
+  directory, the two Rust sites that write under `rust/test_data`, and every `--rebaseline`, `--stamp`, `--update` and
+  `--write` mode in the scripts; a writer that builds its path from parts and names neither the file nor its directory
+  would not have been seen. The modification times are the second net, and they see only this host since each file's
+  last commit. (2) The pages outside the lanes and the bundles (959 authored documents) were scanned for a generator's
+  statement in their first lines and for a `<!-- BEGIN DERIVED` line; a page a script writes without saying so is not
+  seen by either. (3) Of the 13 the hook counted before this pass, three are still not read: a vendored `.gz` test input
+  the signature rule flags (a false positive to remove by an authored list of source inputs), a compressed measurement,
+  and `docs/verilog/grammar_normalized.ebnf` with a generated-file header.
+- **Next, in order:** item 3 for the lane tables and pages (their readers first, as for the 15: the chain's re-key reads
+  the manifests at a commit, three censuses and two doctrines read them from disk), then the 1,498 data files and 207
+  pages of the bundles, then the four read-needed and the three above, then items 4 to 9.
+
+###### Acceptance Checklist (enforced) — `.3` item 2, second pass (`PGEN-REPO-HYGIENE-0015`)
+
+- [x] **REPRODUCE / ISSUE** — `python3 scripts/tracked_inventory.py` at `c000979dc`: `unread=1634`, of which `baseline-unread 132`;
+  and three files show the first pass's errors: `stimuli/sv/characterization/rule_coverage_sv_2017.md` opens with
+  "Generated by `stimuli/sv/corpus_rule_coverage.py`" and was listed `authored documents`; `adjudication_manifest.tsv` was
+  held as a hand-adjudicated table by the hook's own self-test; `git ls-files | grep -i cargo.lock` prints nothing.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `scripts/tracked_inventory.py` `RULES`: `("documents", "authored", ("*.md", …))` classed
+  every Markdown page by its extension; `baseline-unread` was a holding rule; no rule read a file for a block marker; the
+  script printed no rule that matched nothing. `scripts/check_generated_artifacts.py`: `OUTPUT_PATTERNS` named two lane
+  pages of `stimuli/sv/characterization/` and none of its tables, and its self-test listed `adjudication_manifest.tsv`
+  among the authored examples. Each read in the file; the producers read at their write sites
+  (`adjudicate_external_corpus.py` 8358, 8455, 8528, 8583; `pipeline_context.py` 1385 to 1389; `pipeline_readjudication.py`
+  726; `rule_fire_partition.py` 268, 278; `corpus_rule_coverage.py` 208, 289; `corpus_clause_coverage.py` 282, 489).
+- [x] **FIX** — the hook's declarations gain 17 patterns; the inventory gains the class `mixed`, two content rules
+  (`derived-block-page`, `stamped-contract`), the producers table, and five path rules (`test-cases`, `contract`,
+  `hand-table`, `pinned-selection`, `bundle-page-unread`, with `baseline-unread` and two rules the hook now covers
+  removed); it prints a rule that matches no file.
+- [x] **ADDRESSED (verified)** — `python3 scripts/tracked_inventory.py`: `files=7568 authored=2089 input=3685 generated=42
+  mixed=43 unread=1709 unclassified=0`, and no `baseline-unread` row; `--self-test` `43 cases, 0 failed`; nine mutants each
+  RED and the unmutated control green (`rust/target/hygiene3/item2/mutants.py`: the generated rule off 13 cases, the
+  submodule test off 1, no marker read 3, the path rules first 11, the markers before the generated rule 1, the hand
+  tables' rule removed 2, the bundle pages' rule removed 2, no producer named 1, a marker anywhere in a line 1).
+  `check_generated_artifacts.py --all-tracked`: `42 prohibited or unclassified output path(s)`, each of the 29 new ones
+  listed under its pattern; `--self-test` `49 cases, 0 failed` (36 before).
+- [x] **NO REGRESSION** — the staged check still passes on this commit's own staged set (no declared output is in it) and still
+  refuses the five forced additions of its self-test in an alternate index, the real index unchanged; the 13 files the
+  hook counted before are all among the 42; no file's tracking changed; no file under `rust/src`, `grammars/` or the
+  generator. `scripts/check_doctrines.sh` in the pre-commit hook on the staged set; `mdbook_docs_gate` for the book page.
+- [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (the row), the doctrine registry's sentence and the book's derived doctrine
+  block, `docs/book/src/developer-architecture.md` (the policy section: the rule, the one question, the classes, where the
+  adoption stands), `docs/book/src/quality-and-closure-model.md` (one stale sentence), `COMMIT.md`, the decision record,
+  this leaf, `TASK_TREE`, `CHANGES`, `MEMORY`.
+- [x] **NEUTRALITY TIER** — OPS: two repository-hygiene scripts and documents. No engine byte, no grammar byte, no parser byte.
+
+### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
+
+- **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and
+  `git check-ignore -v rust/Cargo.lock` answers `.gitignore:36:Cargo.lock`. The file exists on this host (1,206 lines).
+- **Why it matters.** `rust/Cargo.toml` declares ranges (`syn = "2.0"`, `quote = "1.0"`, `prettyplease = "0.2.37"`, and others).
+  A fresh clone, and the hosted CI, resolve those ranges on the day they build, so two machines can compile different
+  dependency versions from one commit. `prettyplease`, `syn` and `quote` take part in writing the generated parsers'
+  text, and the reproducibility gate compares that text between runs on one machine. The release ceremony's
+  source stamp runs `git diff HEAD -- grammars rust/src rust/Cargo.toml rust/Cargo.lock`
+  (`scripts/svpp_release_ceremony.sh`): on an ignored file that arm is always empty, so a dependency that moved under a
+  release is not seen by it.
+- **Not measured yet:** whether any dependency resolved today differs from the local lock, and whether a newer
+  `prettyplease` moves one generated byte. Both are this leaf's first step (a scratch copy under `rust/target/`, no
+  network change to the working build).
+- **The reading of the rule.** A lock file is written by Cargo, and it is not regenerable: tomorrow's resolution is
+  another file. The director's rule keeps "dependency declarations". Decided in principle: it is tracked as a pinned
+  input; the leaf measures first, then removes the ignore line, adds the file, and makes the builds use `--locked`
+  where the flow allows. The same line ignores the lock files of four smaller crates (`rtl_const_expr/`,
+  `rtl_frontend/`, `tools/generators/`, `test_parsers/json_test/`): each is read there.
+- **Tier.** OPS: an ignore rule, a build input, build flags. No parser byte expected; the measurement says.
 
 ## Acceptance Criteria (tree)
 - Each leaf removes only artifacts proven unreferenced by CI, scripts, hooks,

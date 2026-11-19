@@ -216,6 +216,57 @@ no-regression signal. The order is purely a source-reproducibility property: the
 order-insensitive (the generated parser re-inserts these into its own map), so the canonical emission
 changes nothing about how the parser parses.
 
+#### What Git holds, and what it never holds (the rule of 2026-11-18)
+
+The director's rule for every project he directs: *"Generated artifacts must never be Git tracked, committed, or otherwise
+stored in version control"*, and *"previous tracking does not exempt an artifact"*. Git holds what a person wrote and the
+inputs nothing here can write again; everything else is regenerated. The record of the rule and of each decision taken
+under it is `docs/decisions/project_generated_artifacts_stay_out_of_git.md`.
+
+**The test, applied to every tracked file: does a tracked command write its bytes?** The evidence is the line of the
+script that opens the file for writing. Four answers:
+
+| class | what it means | examples | what happens to it |
+|---|---|---|---|
+| **generated** | a command writes the whole file | a generated parser; a built book under `docs/*-html/`; a census page; `stimuli/sv/characterization/adjudication_manifest.tsv`, which the adjudicator writes on every run; the five `stimuli/sv/pipeline_context*.tsv` tables | never staged; where it is still tracked, its tracking is removed and it is ignored |
+| **mixed** | a person wrote the file, and a command writes a block inside it | a book page with a `<!-- BEGIN DERIVED` block (the table of doctrines, a family's status block, a grammar reference); a contract whose `identity` block a gate stamps | committed with its block current for now; the block is generated content and is to leave the file |
+| **authored** | a person wrote it | source code, a grammar, a script, a book chapter, a contract with its budgets and expected totals, a table of decisions kept by hand | kept |
+| **input** | nothing here can write it again | a test text, a list of test cases with the expectation written for each, a vendored corpus, a standard's text | kept |
+
+Two cases need a sentence each. *A value copied by hand is authored*, even when a tool printed it first: the person who
+pasted it owns the claim, and no command writes it again. And *a command a person runs only to adopt a value acts as that
+person's hand*: lowering a ceiling with `scripts/check_engine_neutrality.sh --rebaseline`, or refreshing the allow-list of
+`make differential_refresh_baseline`, records a decision. A command that a gate or a release chain runs by itself is
+different: what it writes is an output, whatever reads it afterwards. A baseline a gate stamps and then reads back is
+an output.
+
+**Two tools.**
+
+```bash
+python3 scripts/check_generated_artifacts.py                # the commit hook: refuses a generated file in the staged set
+python3 scripts/check_generated_artifacts.py --all-tracked  # counts the generated files Git still tracks
+python3 scripts/tracked_inventory.py                        # every tracked file in one class, with the rule that put it there
+python3 scripts/tracked_inventory.py --list mixed           # the files of one class, or of one rule
+```
+
+The hook reads the staged blobs, so a file added by force past an ignore rule is seen. The inventory's first rule is
+the hook's own list: the two cannot disagree about a generated file, and their two counts are one number. Each of its
+other rules states its evidence, and a class it has not read file by file is called `unread`, by name, never guessed.
+
+**Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory read 7,568 tracked files and left none
+unclassified. 42 generated files are still tracked: the 20 tables and pages of the SystemVerilog and VHDL corpus lanes,
+10 census pages, 7 derived files of the regex corpus, 2 outputs of an old test, and 3 not yet read. 43 files are mixed
+(39 pages, 4 contracts). 1,709 are unread: the data files and pages of the evidence bundles under
+`docs/tasks/artifacts/`. Out of Git already: the ten built books, the Knowledge Map, the bundles' readings, and the 15
+pages and records a release chain writes again. Nothing is pushed until the adoption is complete and the director has
+settled what happens to the history that still holds the old copies.
+
+**What a reader of a missing file does.** A fresh checkout has none of these outputs. A check that reads one follows
+one rule: where the output is a function of tracked inputs and takes seconds, the check writes it and compares; where
+it needs a corpus run or a built probe, the check prints `NOT EVALUATED`, names the file and the command that writes
+it, and does not block; where the file exists, it is checked as before and a wrong one fails. No check prints a pass
+about a file it did not read.
+
 ### Bootstrap and architecture evolution
 
 PGEN still carries history from earlier bootstrap phases, but the active direction is explicit: Rust-first, EBNF-backed, proof-first generation.
