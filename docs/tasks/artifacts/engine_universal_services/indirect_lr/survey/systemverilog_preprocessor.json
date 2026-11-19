@@ -1,9 +1,0 @@
-{
-  "candidates": [],
-  "covered_cycle_rules": [],
-  "declined": [],
-  "eliminated_base_rules": [],
-  "elimination_ran": true,
-  "grammar": "systemverilog_preprocessor",
-  "surviving_cycle_rules": []
-}

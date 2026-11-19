@@ -1477,6 +1477,48 @@ which had read nothing; a live page that splits today's rows with a table of Aug
 Measured 2026-11-19 on this slice's staged change. The 737 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 737
 moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED: 737 files, digests equal`.
 
+###### Acceptance Checklist (enforced) — `.3`, the bundles step (3), second slice: 216 more saved outputs, each with a writer in evidence; three hand-written files found among them and kept (`PGEN-REPO-HYGIENE-0036`)
+
+- **What was read, and how.** The 735 data files `-0035`'s rule did not take, in three passes
+  (`rust/target/hygiene3/bundles/prose_source.py`, `rest_buckets.py`; the tables they write are local):
+  - **(a) 75 files that open with a tool's line and hold prose.** For each prose line, its longest run of letters is
+    searched in every tracked script and Rust source: is the sentence PRINTED BY CODE? 63 files: every line found. The
+    other 12 were read; 10 more are printed by their bundle's script (found with a shorter phrase: the source splits
+    the string, e.g. `classify_recursion_name_growth.py` prints `verdict=HOLD (honest … margin …)`). **Two are a person's
+    notes** with output pasted in: `input_view_carrier/input_view_probe.txt` (an annotated disassembly and its
+    conclusion) and `engine_universal_services/guard_ab_structural.txt` (the analysis of a three-arm measurement). They
+    stay, classed `bundle-note`.
+  - **(b) 126 JSON files.** The signature "opens with `{`" proves nothing, so each kind was listed with its top-level keys
+    (102 kinds). None has a hand-kept key (`what_this_is`, `register`, `owner`, …); they are probe outcome dumps, census
+    dumps, manifests a script writes. **One is a person's input**: `l5_speculative_entry/declarations_0213.json`, the
+    declarations `emission_delta.py` was run with; it stays, classed `bundle-input`. Held for a reading of their own:
+    the six a bundle script names as an input, `geomean_reprofile/exemplars.json`, and the three `provenance.json`
+    of `parse_cost_ratchet/reached_subsets/`, which a branch of the ratchet reads.
+  - **(c) 28 files a script of their own bundle writes** (the scan's verdict), with no prose that code does not print.
+- [x] **REPRODUCE / ISSUE** — `python3 scripts/tracked_inventory.py` at `500a9a2db`: `unread=939`, 735 of them bundle data.
+- [x] **ROOT CAUSE (WHY + WHERE)** — as `-0035`: runs' outputs committed beside the scripts that wrote them. The first
+  rule could not take a file whose tool prints sentences, nor a JSON dump: both need the writer shown, not a shape.
+- [x] **FIX** — 216 lines appended to `docs/tasks/artifacts/.gitignore` under 46 bundle headings, each heading with the
+  count per kind (a), (b), (c); `git rm --cached` on the 216. The inventory: rules `bundle-note` (2 files) and
+  `bundle-input` (1 file).
+- [x] **ADDRESSED (verified)** — `ignored: 216 of 216`; `TRACKED-INVENTORY: files=6544 … unread=720` (516 data, 200 pages, 4
+  others; 939 before); the two notes and the input tracked and not ignored.
+- [x] **NO REGRESSION** — every doctrine on the staged change with the 216 on disk and with them moved aside: the line
+  below this checklist. `tracked_inventory.py --self-test` `79 cases` (a second declarations file beside the classed
+  one stays unread: the rule names a path, not a pattern); `check_generated_artifacts.py --self-test` `82 cases`. The
+  hook's count and the inventory's are one number (7). No file under `rust/src`, `grammars/` or the generator.
+- **What is left of the data, 516 files** (`rest.tsv`, by what a reading can start from): 262 with no prose that code
+  does not print and no writer seen (sweeps, censuses, layout probes, before/after captures by their names and first
+  lines; among them three inputs of an experiment, `in*.txt`, and lists a tool may read); 169 with prose no tracked
+  code prints (a person's notes, or reports of a tool whose source is gone); 29 a bundle script names as an input; 9
+  named by code outside the bundles; 16 with three commits or more; 18 patches; 3 empty files; 10 held above.
+- [x] **LOCKSTEP** — the book's section on what Git holds (953 out, 101 MB; the three kept files), this leaf, `TASK_TREE`,
+  `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: the inventory, one ignore file. No engine byte, no grammar byte, no parser byte.
+
+Measured 2026-11-19 on this slice's staged change. The 216 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 216
+moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED: 216 files, digests equal`.
+
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and

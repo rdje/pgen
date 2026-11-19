@@ -799,3 +799,270 @@
 /v1_build_value/memo_stats_725.txt
 # worst_cell_rootcause: 1 (sweep row (jsonl) 1)
 /worst_cell_rootcause/ladder_times.jsonl
+
+# ── read on 2026-11-19 (PGEN-REPO-HYGIENE-0036), three kinds, each with a writer in evidence:
+#    (a) a tool's first line, and every line of prose in the file is printed by tracked code;
+#    (b) a JSON dump whose keys are a probe's or a census's (no hand-kept key), not named as an input;
+#    (c) a file a script of its own bundle writes, with no prose that code does not print.
+# adaptive_fat_memo: 1 ((c) 1)
+/adaptive_fat_memo/load_snapshots_ab.txt
+# batch1_preflight: 8 ((b) 8)
+/batch1_preflight/dumps/alternation.outcome.json
+/batch1_preflight/dumps/anchor_complex.outcome.json
+/batch1_preflight/dumps/capture_groups.outcome.json
+/batch1_preflight/dumps/character_class.outcome.json
+/batch1_preflight/dumps/digit_sequence.outcome.json
+/batch1_preflight/dumps/email_basic.outcome.json
+/batch1_preflight/dumps/literal_simple.outcome.json
+/batch1_preflight/dumps/url_simple.outcome.json
+# carrier48_reprice: 6 ((a) 2, (b) 2, (c) 2)
+/carrier48_reprice/band_manifest.json
+/carrier48_reprice/decomposition.txt
+/carrier48_reprice/input_derivation.txt
+/carrier48_reprice/load_snapshots.txt
+/carrier48_reprice/raw_custody.json
+/carrier48_reprice/role_reprice.txt
+# ci_parity_gate_rot: 2 ((a) 2)
+/ci_parity_gate_rot/make_freshness_window_census.txt
+/ci_parity_gate_rot/regex_family_contract_after.txt
+# content_work_decomposition: 1 ((a) 1)
+/content_work_decomposition/decomposition_content.txt
+# deriv_boundary_index: 1 ((a) 1)
+/deriv_boundary_index/deriv_boundary_index.txt
+# deriv_event_width: 1 ((a) 1)
+/deriv_event_width/deriv_event_width.txt
+# dindex_reprice: 4 ((a) 1, (b) 2, (c) 1)
+/dindex_reprice/band_manifest.json
+/dindex_reprice/input_derivation.txt
+/dindex_reprice/raw_custody.json
+/dindex_reprice/role_reprice.txt
+# dv_bench: 1 ((a) 1)
+/dv_bench/census_regex_dvp_final.txt
+# engine_universal_services: 27 ((a) 7, (b) 16, (c) 4)
+/engine_universal_services/deep_nesting_cliff/fingerprint_after.json
+/engine_universal_services/deep_nesting_cliff/fingerprint_before.json
+/engine_universal_services/deep_nesting_cliff/logs/attempt_elision_census.txt
+/engine_universal_services/deep_nesting_cliff/logs/layout_aware_dispatch_census.txt
+/engine_universal_services/deep_nesting_cliff/logs/memo_collapse_census.txt
+/engine_universal_services/deep_nesting_cliff/logs/sample_reject_800_selftime.txt
+/engine_universal_services/deep_nesting_cliff/logs/spine_memo_refusal_census.txt
+/engine_universal_services/derivation_twin/result.txt
+/engine_universal_services/es19_residual_attribution/reproducibility_probe_BEFORE_repair.txt
+/engine_universal_services/es33_makefile_mirror/census.txt
+/engine_universal_services/guard_ab_entries.txt
+/engine_universal_services/indirect_lr/survey/builtin_return_annotation.json
+/engine_universal_services/indirect_lr/survey/builtin_semantic_annotation.json
+/engine_universal_services/indirect_lr/survey/ebnf.json
+/engine_universal_services/indirect_lr/survey/json.json
+/engine_universal_services/indirect_lr/survey/regex.json
+/engine_universal_services/indirect_lr/survey/return_annotation.json
+/engine_universal_services/indirect_lr/survey/rtl_const_expr.json
+/engine_universal_services/indirect_lr/survey/rtl_frontend.json
+/engine_universal_services/indirect_lr/survey/semantic_annotation.json
+/engine_universal_services/indirect_lr/survey/systemverilog_lrm_profiled_wrapper.json
+/engine_universal_services/indirect_lr/survey/systemverilog_preprocessor.json
+/engine_universal_services/indirect_lr/survey/vhdl.json
+/engine_universal_services/l4_first_byte_guard/agg_sv_top_earlgrey.json
+/engine_universal_services/l4_first_byte_guard/agg_svpp_uvm_component.json
+/engine_universal_services/lr_profile/lr_profile_audit.txt
+/engine_universal_services/sample_rederivation/result.txt
+# entry_fusion_step1: 1 ((a) 1)
+/entry_fusion_step1/regex_census.txt
+# eus67: 6 ((a) 1, (c) 5)
+/eus67/alloc_census.tsv
+/eus67/alloc_census_classes.tsv
+/eus67/alloc_prediction_scorecard.txt
+/eus67/attribution_chunks.tsv
+/eus67/attribution_owned.tsv
+/eus67/noregress_owned.tsv
+# eus67c: 5 ((a) 1, (c) 4)
+/eus67c/noregress.tsv
+/eus67c/rehash_classes.tsv
+/eus67c/rehash_meta.tsv
+/eus67c/rehash_tape.tsv
+/eus67c/thin_prediction_scorecard.txt
+# eus71: 2 ((b) 2)
+/eus71/frame_ceiling_readout.json
+/eus71/reservation_scaling_gen_mux_both_arms.json
+# fxstore_reprice: 4 ((a) 1, (b) 2, (c) 1)
+/fxstore_reprice/band_manifest.json
+/fxstore_reprice/input_derivation.txt
+/fxstore_reprice/raw_custody.json
+/fxstore_reprice/role_reprice.txt
+# geomean_reprofile: 14 ((a) 3, (b) 11)
+/geomean_reprofile/outcome_p10_ok.json
+/geomean_reprofile/outcome_p25_ok.json
+/geomean_reprofile/outcome_p50_ok.json
+/geomean_reprofile/outcome_p75_ok.json
+/geomean_reprofile/outcome_p90_ok.json
+/geomean_reprofile/outcome_p95_ok.json
+/geomean_reprofile/outcome_rej_1to2p5.json
+/geomean_reprofile/outcome_rej_sub1us.json
+/geomean_reprofile/sample_band_1to2p5.txt
+/geomean_reprofile/sample_band_2p5to20.txt
+/geomean_reprofile/sample_band_sub1us.txt
+/geomean_reprofile/strat60_cells.jsonl
+/geomean_reprofile/strat60_census.jsonl
+/geomean_reprofile/strat60_full_census.json
+# grammar_wellformed: 4 ((a) 1, (b) 3)
+/grammar_wellformed/arrow_disambiguation/accept_set_ledger.json
+/grammar_wellformed/comment_skip_prefix_guard/census.txt
+/grammar_wellformed/residual_self_reject/delimiter_arm_ledger.json
+/grammar_wellformed/residual_self_reject/reject_attribution.json
+# input_view_carrier: 1 ((a) 1)
+/input_view_carrier/input_view_carrier.txt
+# k1_tournament: 3 ((a) 1, (b) 2)
+/k1_tournament/outcome_nest_20_k1.json
+/k1_tournament/outcome_nest_80_k1.json
+/k1_tournament/sample_nest80_k1.txt
+# k1c_factor: 3 ((b) 3)
+/k1c_factor/ab_result.json
+/k1c_factor/outcome_nest80_k1c.json
+/k1c_factor/outcome_nest80_k1c2.json
+# k4b_delta: 33 ((a) 15, (b) 18)
+/k4b_delta/outcome_1224.json
+/k4b_delta/outcome_2880.json
+/k4b_delta/outcome_640.json
+/k4b_delta/outcome_6526.json
+/k4b_delta/outcome_6538.json
+/k4b_delta/outcome_725.json
+/k4b_delta/outcome_965.json
+/k4b_delta/sample_2880_k4b.txt
+/k4b_delta/sample_6526_k4b.txt
+/k4b_delta/sample_725_k4b.txt
+/k4b_delta/stepA_firstk/census_builtin_return_annotation.json
+/k4b_delta/stepA_firstk/census_builtin_return_annotation.txt
+/k4b_delta/stepA_firstk/census_builtin_semantic_annotation.json
+/k4b_delta/stepA_firstk/census_builtin_semantic_annotation.txt
+/k4b_delta/stepA_firstk/census_ebnf.json
+/k4b_delta/stepA_firstk/census_ebnf.txt
+/k4b_delta/stepA_firstk/census_json.json
+/k4b_delta/stepA_firstk/census_json.txt
+/k4b_delta/stepA_firstk/census_regex.json
+/k4b_delta/stepA_firstk/census_regex.txt
+/k4b_delta/stepA_firstk/census_return_annotation.json
+/k4b_delta/stepA_firstk/census_return_annotation.txt
+/k4b_delta/stepA_firstk/census_rtl_const_expr.json
+/k4b_delta/stepA_firstk/census_rtl_const_expr.txt
+/k4b_delta/stepA_firstk/census_rtl_frontend.json
+/k4b_delta/stepA_firstk/census_rtl_frontend.txt
+/k4b_delta/stepA_firstk/census_semantic_annotation.json
+/k4b_delta/stepA_firstk/census_semantic_annotation.txt
+/k4b_delta/stepA_firstk/census_systemverilog.txt
+/k4b_delta/stepA_firstk/census_systemverilog_preprocessor.json
+/k4b_delta/stepA_firstk/census_systemverilog_preprocessor.txt
+/k4b_delta/stepA_firstk/census_vhdl.json
+/k4b_delta/stepA_firstk/census_vhdl.txt
+# parser_direct_field: 2 ((a) 2)
+/parser_direct_field/parser_direct_census.txt
+/parser_direct_field/parser_field_attribution.txt
+# recursion_guard_expansion: 1 ((a) 1)
+/recursion_guard_expansion/recursion_guard_expansion.txt
+# recursion_name_growth: 1 ((a) 1)
+/recursion_name_growth/recursion_name_growth.txt
+# repr_step0: 2 ((a) 2)
+/repr_step0/census_regex_dvp.txt
+/repr_step0/census_regex_dvp_corrected.txt
+# reprofile12: 3 ((a) 3)
+/reprofile12/sample13_nfa_leaves.txt
+/reprofile12/sample_mi_leaves.txt
+/reprofile12/sample_nfa_leaves.txt
+# reprofile14: 1 ((a) 1)
+/reprofile14/sample14_nfa_leaves.txt
+# reprofile15: 1 ((a) 1)
+/reprofile15/sample15_nfa_leaves.txt
+# reprofile16: 1 ((a) 1)
+/reprofile16/sample16_nfa_leaves.txt
+# residual_stack_carrier: 2 ((a) 1, (c) 1)
+/residual_stack_carrier/carrier_layout_probe.txt
+/residual_stack_carrier/stack_carrier_attribution.txt
+# result_carrier_slimming: 1 ((c) 1)
+/result_carrier_slimming/rerun_load_snapshots.txt
+# rgx0089_backspace: 1 ((c) 1)
+/rgx0089_backspace/load_snapshots_ab.txt
+# semantic_telemetry_expansion: 1 ((a) 1)
+/semantic_telemetry_expansion/semantic_telemetry_expansion.txt
+# spec_step0: 22 ((a) 1, (b) 20, (c) 1)
+/spec_step0/alternation.entry.json
+/spec_step0/alternation.outcome.json
+/spec_step0/anchor_complex.entry.json
+/spec_step0/anchor_complex.outcome.json
+/spec_step0/capture_groups.entry.json
+/spec_step0/capture_groups.outcome.json
+/spec_step0/census_report.txt
+/spec_step0/character_class.entry.json
+/spec_step0/character_class.outcome.json
+/spec_step0/cost_model_output.txt
+/spec_step0/digit_sequence.entry.json
+/spec_step0/digit_sequence.outcome.json
+/spec_step0/email_basic.entry.json
+/spec_step0/email_basic.outcome.json
+/spec_step0/exp_entry_alone.json
+/spec_step0/exp_entry_both.json
+/spec_step0/exp_outcome_both.json
+/spec_step0/fix_entry_alone.json
+/spec_step0/literal_simple.entry.json
+/spec_step0/literal_simple.outcome.json
+/spec_step0/url_simple.entry.json
+/spec_step0/url_simple.outcome.json
+# spine_dispatch_step0: 1 ((b) 1)
+/spine_dispatch_step0/census_dispatch.json
+# spine_other_decomp: 1 ((a) 1)
+/spine_other_decomp/decomposition.txt
+# spine_step0: 3 ((b) 1, (c) 2)
+/spine_step0/census_spine.json
+/spine_step0/census_spine.txt
+/spine_step0/pricing_model_output.txt
+# stamp_recycle: 1 ((c) 1)
+/stamp_recycle/band_analysis.txt
+# sv_corpus_grad: 17 ((a) 10, (b) 6, (c) 1)
+/sv_corpus_grad/annex_a_brackets/census.tsv
+/sv_corpus_grad/cert_count_determinism/probe_run_arm.txt
+/sv_corpus_grad/config_use_param_override/after.txt
+/sv_corpus_grad/config_use_param_override/after_3_20_sv2017.txt
+/sv_corpus_grad/config_use_param_override/after_3_20_sv2023.txt
+/sv_corpus_grad/config_use_param_override/after_3_20_v2005.txt
+/sv_corpus_grad/config_use_param_override/after_v2005.txt
+/sv_corpus_grad/config_use_param_override/before.txt
+/sv_corpus_grad/config_use_param_override/before_3_20_sv2017.txt
+/sv_corpus_grad/config_use_param_override/before_3_20_sv2023.txt
+/sv_corpus_grad/config_use_param_override/before_3_20_v2005.txt
+/sv_corpus_grad/strictness_cost_arms/arm0_head.json
+/sv_corpus_grad/strictness_cost_arms/arm0_head_debug.json
+/sv_corpus_grad/strictness_cost_arms/arm0_head_release.json
+/sv_corpus_grad/strictness_cost_arms/designA.json
+/sv_corpus_grad/strictness_cost_arms/designB.json
+/sv_corpus_grad/strictness_cost_arms/t_only.json
+# thin_memo_lookup_expansion: 1 ((a) 1)
+/thin_memo_lookup_expansion/thin_memo_lookup_expansion.txt
+# three_band_pc_capture: 2 ((a) 1, (c) 1)
+/three_band_pc_capture/capture_analysis.txt
+/three_band_pc_capture/input_derivation.txt
+# try_parse_name_rollback: 1 ((a) 1)
+/try_parse_name_rollback/try_parse_name_rollback.txt
+# unified_deriv_tape: 1 ((a) 1)
+/unified_deriv_tape/unified_deriv_tape.txt
+# unitape_reprice: 4 ((a) 1, (b) 2, (c) 1)
+/unitape_reprice/band_manifest.json
+/unitape_reprice/input_derivation.txt
+/unitape_reprice/raw_custody.json
+/unitape_reprice/role_reprice.txt
+# v1_build_value: 1 ((b) 1)
+/v1_build_value/census_cases.jsonl
+# worst_cell_rootcause: 16 ((a) 1, (b) 15)
+/worst_cell_rootcause/entries_6538.json
+/worst_cell_rootcause/entries_flat_160.json
+/worst_cell_rootcause/entries_lookstar_8.json
+/worst_cell_rootcause/entries_nest_10.json
+/worst_cell_rootcause/entries_nest_20.json
+/worst_cell_rootcause/entries_nest_40.json
+/worst_cell_rootcause/entries_nest_80.json
+/worst_cell_rootcause/ladder.jsonl
+/worst_cell_rootcause/outcome_6538.json
+/worst_cell_rootcause/outcome_flat_160.json
+/worst_cell_rootcause/outcome_lookstar_8.json
+/worst_cell_rootcause/outcome_nest_10.json
+/worst_cell_rootcause/outcome_nest_20.json
+/worst_cell_rootcause/outcome_nest_40.json
+/worst_cell_rootcause/outcome_nest_80.json
+/worst_cell_rootcause/sample_nest80.txt

@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0036 (leaf REPO-HYGIENE.3: 216 more saved outputs out of Git, each shown to be written by a script; three files that looked like outputs turned out to be a person's work and stay; no parser byte)
+
+- **What left**: 216 result files of past experiments (29 MB). 953 are out in all (101 MB).
+- **The test this time**: a file leaves only if a writer is shown. Either every sentence in it is printed by a script that is in the repository, or it is a data dump with a tool's field names, or a script in its own folder writes it.
+- **Three kept**: two text files that begin like tool output are in fact notes a person wrote around pasted output, and one data file is an input a person wrote for a tool. They stay, and the inventory names them.
+- **Left to read**: 516 data files and 200 pages in the evidence folders.
+- **Status**: no release. Every parser family's label unchanged. Tracked files: 6,760 before, 6,544 after.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0035 (leaf REPO-HYGIENE.3: 737 saved outputs of past experiments are out of Git (72 MB), under one declaration; no parser byte)
 
 - **Background**: each task keeps a folder of evidence. Until now those folders held both what people wrote (scripts, analyses) and what the scripts printed (benchmark results, logs, profiler captures).

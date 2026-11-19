@@ -128,6 +128,13 @@ RULES = (
      ("docs/tasks/artifacts/README.md", "docs/tasks/artifacts/.gitignore"),
      "the page that says what an evidence bundle holds and where a saved output is found, and the declaration of the "
      "bundles' saved outputs, one line per file, kept by hand (Git, the commit hook and this inventory read it)"),
+    ("bundle-note", "authored",
+     ("docs/tasks/artifacts/input_view_carrier/input_view_probe.txt", "docs/tasks/artifacts/engine_universal_services/guard_ab_structural.txt"),
+     "a note a person wrote in a bundle, with a tool's output pasted into it: read 2026-11-19, its sentences are printed by "
+     "no tracked code (an annotated disassembly with its conclusion; the analysis of a three-arm measurement)"),
+    ("bundle-input", "input",
+     ("docs/tasks/artifacts/engine_universal_services/l5_speculative_entry/declarations_0213.json",),
+     "an input a person wrote for a tool, kept in a bundle: the declarations scripts/emission_delta.py was run with"),
     ("analysis-page", "authored",
      ("docs/tasks/artifacts/sv_corpus_grad/directive_census/census.md",
       "docs/tasks/artifacts/sv_corpus_grad/dpi_result_census/census.md",
@@ -370,6 +377,9 @@ def self_test():
         ("docs/tasks/artifacts/sv_corpus_grad/some_other_table.tsv", b"a\tb\n", "unread", "bundle-data-unread"),
         ("docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/bank/MANIFEST.tsv", b"# file\texpect\n", "authored", "bundle-register"),
         ("docs/tasks/artifacts/README.md", b"# What an evidence bundle holds\n", "authored", "bundle-declaration"),
+        ("docs/tasks/artifacts/engine_universal_services/guard_ab_structural.txt", b"memory-guard: started pid=1\n", "authored", "bundle-note"),
+        ("docs/tasks/artifacts/engine_universal_services/l5_speculative_entry/declarations_0213.json", b'{"change": "x"}', "input", "bundle-input"),
+        ("docs/tasks/artifacts/engine_universal_services/l5_speculative_entry/declarations_0214.json", b'{"change": "x"}', "unread", "bundle-data-unread"),
         ("docs/tasks/artifacts/.gitignore", b"# the saved outputs\n/k3_constants/a.txt\n", "authored", "bundle-declaration"),
         ("docs/tasks/artifacts/k3_constants/step0_analysis.md", b"# K3 step 0\n", "unread", "bundle-page-unread"),
         ("docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/coverage.tsv", b"class\trows\n", "generated", "generated-artifacts"),
