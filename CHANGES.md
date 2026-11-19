@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0009 (leaf REPO-HYGIENE.3: what the checks do on a copy of the repository without the 15 files a release re-derives; measured, a rule decided, four repairs ordered; documents only)
+
+- **The question**: the 15 files a release chain writes left Git yesterday. A fresh copy of the repository, which is what the hosted CI checks, does not have them. What do the checks do then?
+- **How it was measured**: the 15 files were moved aside on this machine, every check was run, and the files were put back, byte for byte.
+- **The answer**: 7 of the 51 checks fail, and none of the others passes while pretending to have read one of the files. So the hosted CI would fail on the next push; pushes are held anyway.
+- **The rule decided for every reader of such a file**: if the file can be rebuilt in seconds from what is in Git, the check rebuilds it. If it needs something only a working machine has (a run over the test corpus, a built parser), the check says plainly that it could not evaluate and why. A missing cache means measure again. No check reports a pass about a file it did not read.
+- **What that costs, stated**: on a fresh copy, some checks will say "not evaluated" instead of checking; they keep checking on the development machine and in the release chain.
+- **Next**: four repairs, in order, each tested by removing the file, damaging it, and leaving it right.
+- **Status**: no release. Every parser family's label unchanged. 13 generated files are still tracked.
+
 ## 2026-11-19 - PGEN-LIVE-DOC-CONTAINMENT-0023 (leaf LIVE-DOC-CONTAINMENT.14, item (2) and the blind-spot arm: the table check says when it compared nothing, judges what is staged, and can read the working tree; the book check sees prose swallowed into code; no parser byte)
 
 - **The table check**: it guards the tables in the documentation against cells that the renderer drops. With nothing staged it used to print nothing and pass, and a step that ran it too early read that silence as approval twice. It now says it compared nothing.

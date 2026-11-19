@@ -201,7 +201,52 @@ own leaf under the code-change doctrine.
 - [x] **NO REGRESSION** — the generated parsers are byte-identical: no file under `rust/src`, `grammars/` or the generator is in the commit, and `GENERATED-REPRODUCIBILITY` passes in the same run, reading its record from disk. `scripts/check_doctrines.sh`: 55 of 55 with the 15 files untracked and on disk, `PIPELINE-LANE-CURRENCY`, `CORPUS-KEY-INTEGRITY` and `CORPUS-CENSUS-CURRENCY` among them.
 - [x] **LOCKSTEP** — `.gitignore`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, the decision record, this leaf, `TASK_TREE`, `CHANGES`, `MEMORY`.
 - [x] **NEUTRALITY TIER** — OPS: ignore rules and documents. No engine byte, no grammar byte, no parser byte.
-- ⛔ **NOT measured, and owed before any push**: what each reader of these files does on a checkout that has none of them (hosted CI, the push mirror's export). The readers found so far, by `git grep` on the file names and by the two doctrines that failed when the pages were changed (the census pages' readers are not listed yet): `scripts/check_pipeline_lane_currency.sh`, `check_corpus_census.sh`, `check_baseline_identity.sh`, `check_generated_reproducibility.sh`, `check_corpus_key_integrity.sh`, `report_family_status.sh`, `audit_done_bar.sh`, `emission_delta.py`, `sv_ceremony_binaries.sh`, `sv_rekey_movers.py`, `rust/scripts/sv_external_corpus_conformance_gate.sh`, `json_parser_book_gate.sh`. Each must write the page again where a command can (the lane's pages are renders of its tables) or refuse by name, and none may pass on a missing file. That is this leaf's next step. Pushes are held in any case (item 6).
+- ✅ **Measured 2026-11-19 (`-0009`, the section below): 7 doctrines fail with the 15 absent, none passes on one; the repairs are ordered there.** Was: **NOT measured, and owed before any push**: what each reader of these files does on a checkout that has none of them (hosted CI, the push mirror's export). The readers found so far, by `git grep` on the file names and by the two doctrines that failed when the pages were changed (the census pages' readers are not listed yet): `scripts/check_pipeline_lane_currency.sh`, `check_corpus_census.sh`, `check_baseline_identity.sh`, `check_generated_reproducibility.sh`, `check_corpus_key_integrity.sh`, `report_family_status.sh`, `audit_done_bar.sh`, `emission_delta.py`, `sv_ceremony_binaries.sh`, `sv_rekey_movers.py`, `rust/scripts/sv_external_corpus_conformance_gate.sh`, `json_parser_book_gate.sh`. Each must write the page again where a command can (the lane's pages are renders of its tables) or refuse by name, and none may pass on a missing file. That is this leaf's next step. Pushes are held in any case (item 6).
+
+###### `.3`, the readers of the 15 on a tree that lacks them — measured 2026-11-19 (`PGEN-REPO-HYGIENE-0009`, documents only)
+
+- **How.** A scratch script (`rust/target/hygiene3/measure_missing15.sh`) checked the 15 files against the kept manifest
+  (`rust/target/svpp_1025r/rederived_tracked/MANIFEST.sha256`, 15 of 15 equal), moved them aside, ran
+  `scripts/check_doctrines.sh` on the tree as it stands otherwise (generated parsers, binaries and corpora present, so the
+  one variable is the 15 files), and restored them under a trap: `RESTORED: 15 files, digests equal to the manifest`, no
+  check re-wrote any of them, `git status` empty after. Hosted CI runs the same doctrine set on a fresh checkout.
+- **Result: 7 doctrines FAIL, 44 pass, and none of the 44 passes on one of these files** (the two others that name them,
+  `IDENTITY-CARRIERS` and `GENERATED-ARTIFACTS`, derive their population from the index or name the paths only to classify
+  them). So a push now would turn the hosted CI red; pushes are held in any case (item 6).
+
+  | doctrine | what it reads | its line with the files absent |
+  |---|---|---|
+  | `GENERATED-REPRODUCIBILITY` | `generated_reproducibility_v0.json`, its tier-1 record | "is missing — record it with `--rebaseline`" |
+  | `BASELINE-IDENTITY` | its register of `rust/test_data/grammar_quality/` | "register row `generated_reproducibility_v0.json` names nothing" |
+  | `FAMILY-STATUS-CURRENCY` | `report_family_status.sh` → `audit_done_bar.sh` → the same record | "`audit_done_bar.sh` exited 3 (MISCALIBRATED)" |
+  | `CORPUS-CENSUS-CURRENCY` | the three SV lane pages under `stimuli/sv/characterization/` | "the tracked census report is missing", three breaches |
+  | `CORPUS-KEY-INTEGRITY` | arm A6, `sv2023_lane/census.md` | "the raw two-edition census printed no parsable summary" |
+  | `PIPELINE-LANE-CURRENCY` | arms 2 to 6: the pipeline pages and three census pages | "does not exist; run without --check to publish it" and four more |
+  | `SV-STORE-GATE-BANK` | `store_gate_cache.tsv`, a memo | five arms of 13 fail |
+
+- **Decided: the rule every reader of a local output follows** (the canonical policy: outputs are regenerated, a check
+  never depends on a tracked output, and an adoption in progress says where it stands):
+  1. Where the output is a function of tracked inputs and costs seconds, the reader WRITES it at its ignored path when it
+     is absent and checks against what it wrote (the Knowledge Map's repair, `-0005`).
+  2. Where the output needs what a fresh checkout does not have (local dumps, a corpus run, a built probe), the reader says
+     `NOT EVALUATED — <path> is a local output this checkout does not have; <the command that writes it>` and does not
+     block. Where the output exists, the reader checks it as before and FAILS when it is wrong.
+  3. A memo that is absent is a miss: the reader re-measures, it does not fail.
+  4. No reader prints a pass about a file it did not read. A register that lists tracked baselines drops a file whose
+     tracking was removed.
+  - **The cost, stated:** on a fresh checkout (hosted CI) the arms of rule 2 no longer enforce anything; the currency they
+    guard is enforced where the outputs exist, the development host's commit hook and the release chain. That is a
+    narrower CI tier than before, and the status reports say so until a CI job can produce the outputs itself.
+- **Owed, in this order** (each its own slice, each with a RED control: absent → NOT EVALUATED by name, present and wrong →
+  FAIL, present and right → OK, written where rule 1 applies):
+  (a) the record's three readers: `BASELINE-IDENTITY`'s register row, `GENERATED-REPRODUCIBILITY`, `audit_done_bar.sh`;
+  (b) `CORPUS-CENSUS-CURRENCY` on the three SV lane pages;
+  (c) `CORPUS-KEY-INTEGRITY` A6 and `PIPELINE-LANE-CURRENCY` arms 2 to 6, renders of the lane dumps (rule 1 where the dumps
+      exist, rule 2 where they do not);
+  (d) `SV-STORE-GATE-BANK` on its memo (rule 3);
+  then the measurement again, expecting 51 of 51 with the 15 absent. The release tools that read these pages
+  (`sv_ceremony_binaries.sh`, `sv_rekey_movers.py`, `emission_delta.py`, the conformance and json book gates) run on the
+  host where a chain has just written them; each is read in the slice of the doctrine that reaches it.
 
 ## Acceptance Criteria (tree)
 - Each leaf removes only artifacts proven unreferenced by CI, scripts, hooks,
