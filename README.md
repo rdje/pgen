@@ -46,7 +46,8 @@ per-family bar is in [Roadmap and Live Status](docs/book/src/roadmap-and-live-st
 
 - Rust **1.95** or newer (the maintained Cargo packages declare this MSRV).
 - `bash`, `make`, and `git`.
-- [`mdbook`](https://rust-lang.github.io/mdBook/) if you want to build the books locally.
+- [`mdbook`](https://rust-lang.github.io/mdBook/) to build the books, which is how they are read: no built book is
+  in Git. CI pins its version in `.github/workflows/mdbook-docs-gate.yml`.
 
 ## Quick Start
 
@@ -126,13 +127,19 @@ governance, hosted-Actions policy, workflow parity — is in
 
 ## Documentation
 
-The [**live book**](docs/book/) is the primary documentation surface. Build or serve it:
+The [**live book**](docs/book/) is the primary documentation surface, and every parser family has a book of
+its own. Built books are not kept in Git (a generated file is never tracked): build them, then open the result
+in a browser.
 
 ```bash
-mdbook build docs/book
-mdbook serve docs/book --open
-make -C rust SHELL=/bin/bash mdbook_docs_gate    # gate it
+make -C rust SHELL=/bin/bash mdbook_docs_gate    # build and check all eleven books (a few seconds)
+mdbook build docs/book                           # or build one: the result is docs/book-html/index.html
+mdbook serve docs/book --open                    # or serve one live while reading or editing
 ```
+
+A parser's book is `docs/<family>_parser_book/` and builds to `docs/<family>_parser_book-html/index.html`. The
+eleven books, each with its source and the place its build lands, are listed in
+[Parser Families](docs/book/src/parser-families.md#per-parser-integration-reference-books).
 
 Documentation is split three ways, described in
 [Documentation Model](docs/book/src/documentation-model.md):

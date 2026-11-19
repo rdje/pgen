@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0055 (leaf REPO-HYGIENE.3, item 4: the README says how to build and open the books; documents only)
+
+- **Why**: the built books are no longer kept in Git, so a reader has to build one to read it as a book. The README told how to build the platform book only.
+- **Now**: the README says that built books are not in Git, gives the one command that builds and checks all eleven books (a few seconds), says where each built book opens, and links the page that lists the eleven.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0054 (leaf REPO-HYGIENE.3, slice (j): the SystemVerilog corpus conformance check runs on a fresh checkout; measured in a copy of the repository that holds only what Git holds; no parser byte)
 
 - **The problem**: the check that re-measures the SystemVerilog test corpus needs files that only a release machine has (the last release's answer key and three other tables a release writes). On a clone, in the push mirror and in the hosted CI it stopped with an error before measuring anything.

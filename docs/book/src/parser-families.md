@@ -8,7 +8,9 @@ Alongside this platform mastery book, **every PGEN parser has its own live mdBoo
 AST-integration reference for that parser (envelope shape, worked examples, build recipe, and — for the
 shipped families — a per-release changelog). The `src/*.md` source is tracked in git and is browsable on GitHub from each book's `SUMMARY.md`. The rendered
 `*-html/` is a build output and is not in Git, where generated artifacts never go (2026-11-18): `mdbook build docs/<book>`,
-or the book's gate, writes it locally. The `json` book is
+or the book's gate, writes it locally. One command builds and checks all eleven books in a few seconds,
+`make -C rust SHELL=/bin/bash mdbook_docs_gate`; each then opens in a browser at `docs/<book>-html/index.html`
+(this book at `docs/book-html/index.html`). The `json` book is
 explicit that json is a *simplified built-in* grammar, not a conforming JSON parser. Start at each book's
 **Welcome** page:
 
