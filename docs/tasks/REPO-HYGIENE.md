@@ -243,8 +243,9 @@ own leaf under the code-change doctrine.
   (b) ✅ done (`-0011`, checklist below) `CORPUS-CENSUS-CURRENCY` on the three SV lane pages (re-measured after (a): `FAMILY-STATUS-CURRENCY` passes, its only blocker was C8, and it reads the verdict-coverage tables, not these pages);
   (c) ✅ done (`-0012`, checklist below) `CORPUS-KEY-INTEGRITY` A6 and `PIPELINE-LANE-CURRENCY` arms 2 to 6, renders of the
       lane dumps (rule 1 where the dumps exist, rule 2 where they do not);
-  (d) `SV-STORE-GATE-BANK` on its memo (rule 3);
-  then the measurement again, expecting 51 of 51 with the 15 absent. The release tools that read these pages
+  (d) ✅ done (`-0013`, checklist below) `SV-STORE-GATE-BANK` on its memo (rule 2 at the gate, as for an absent probe; the
+      adjudicator, the memo's reader proper, already re-measures on a miss: rule 3);
+  then the measurement again: ✅ **51 of 51 with the 15 absent** (`-0013`). The release tools that read these pages
   (`sv_ceremony_binaries.sh`, `sv_rekey_movers.py`, `emission_delta.py`, the conformance and json book gates) run on the
   host where a chain has just written them; each is read in the slice of the doctrine that reaches it.
 
@@ -342,6 +343,34 @@ own leaf under the code-change doctrine.
   `MEMORY`.
 - [x] **NEUTRALITY TIER** — OPS: five SystemVerilog lane tools, two doctrines, one helper. No engine byte, no grammar byte, no
   parser byte.
+
+###### Acceptance Checklist (enforced) — `.3`, slice (d): `SV-STORE-GATE-BANK` on its memo, and the readers step closed (`PGEN-REPO-HYGIENE-0013`)
+
+- **What changed.** `scripts/check_sv_store_gate_bank.sh`: an absent memo the index does not hold → `NOT EVALUATED` by name,
+  judging nothing (its five memo arms cannot run), the path the probe-absent branch already takes; an absent memo the
+  index holds → FAIL. The memo path is overridable only under a two-variable self-test pair.
+- **Tried and withdrawn, measured.** A NOT EVALUATED branch for the LIVE memo-identity arm of
+  `stimuli/sv/store_gate_explanations.py`'s own self-test: any edit of that module moves the instrument digest in the memo's
+  key (`SV-CORPUS-GRAD.15`, by design), and A10 read `tracked_stale` above 0 with the memo present (the bank 12 of 13).
+  Reverted; the bank is 13 of 13 again. The gate never runs the bank without a memo now, so that branch is owed with the
+  next change that re-keys the memo anyway (a release chain re-derives it); it is not needed for any doctrine.
+- [x] **REPRODUCE / ISSUE** — the 15 moved aside after `-0012`: `SV-STORE-GATE-BANK` FAIL, five of 13 arms (A1, A7, A9, A10, A11).
+- [x] **ROOT CAUSE (WHY + WHERE)** — the bank's arms read `stimuli/sv/characterization/store_gate_cache.tsv` directly
+  (`probe.sh` A7, A9, A10, A11, and A1 through the module's LIVE arm), and the gate had a not-evaluated branch for an
+  absent probe but none for an absent memo.
+- [x] **FIX** — the memo branch and its two self-test arms (an absent local memo → NOT EVALUATED, rc 0, no OK line; a memo held
+  by an ALTERNATE index and absent from the tree → FAIL, rc 1).
+- [x] **ADDRESSED (verified)** — `check_sv_store_gate_bank.sh --self-test` 10 of 10 (8 before); with the memo present the bank
+  reads `13/13 as declared (fail=0)`; and the closing measurement, the 15 moved aside and restored
+  (`MEASURE_ALLOW_DIRTY=1 measure_missing15.sh`): `DOCTRINES rc=0`, `ALL 51 enforced doctrines PASS` (44 of 51 at `-0009`),
+  the four cheap pages written while aside, every file restored to the manifest's digest.
+- [x] **NO REGRESSION** — the bank's 13 arms unchanged and passing with the memo present; no file under `rust/src`, `grammars/` or
+  the generator; `scripts/check_doctrines.sh` in the pre-commit hook on the staged set.
+- [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (its row), the book's derived doctrine block, this leaf, `TASK_TREE`, `CHANGES`, `MEMORY`.
+- [x] **NEUTRALITY TIER** — OPS: one gate script. No engine byte, no grammar byte, no parser byte.
+- **The readers step is closed**: every doctrine reads a tree without the 15 correctly. Next under this leaf: item 2, the
+  inventory (the 13 files `--all-tracked` still counts, and the `.tsv` siblings of the pages, still tracked and written by
+  the same tools), then items 4 to 9.
 
 ## Acceptance Criteria (tree)
 - Each leaf removes only artifacts proven unreferenced by CI, scripts, hooks,

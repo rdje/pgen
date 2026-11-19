@@ -30,6 +30,13 @@ cd "$ROOT" || exit 2
 BANK="docs/tasks/artifacts/sv_corpus_grad/store_gate/probe.sh"
 # PGEN_RELEASE_PROBE overrides the probe path — a testability seam so the "not built" path is PROVEN, not asserted.
 PROBE="${PGEN_RELEASE_PROBE:-rust/target/release/parseability_probe}"
+# REPO-HYGIENE.3 (2026-11-19): the memo the bank's memo arms read (A1's live identity, A7, A9, A10, A11) is a LOCAL
+# OUTPUT since PGEN-REPO-HYGIENE-0008, written by the adjudicator. ⛔ Its path is overridable ONLY under the self-test
+# pair, so no ordinary run can point the gate at a missing memo to skip the bank.
+MEMO="stimuli/sv/characterization/store_gate_cache.tsv"
+if [ "${PGEN_STORE_GATE_BANK_SELFTEST:-}" = 1 ] && [ -n "${PGEN_STORE_GATE_BANK_SELFTEST_MEMO:-}" ]; then
+  MEMO="$PGEN_STORE_GATE_BANK_SELFTEST_MEMO"
+fi
 SUMMARY_RE='^store_gate bank: ([0-9]+)/([0-9]+) as declared \(fail=([0-9]+)\)$'
 
 # judge <bank-path> : 0 = the bank passes every arm it declares; 1 = breach; 2 = cannot inspect
@@ -75,13 +82,38 @@ if [ "${1:-}" = "--self-test" ]; then
   [ -f "$BANK" ] && grep -qE '^DECLARED=[0-9]+' "$BANK"; arm "the real bank exists and declares its arm count" $?
   ne="$(PGEN_RELEASE_PROBE="$td/no_such_probe" bash "$ROOT/scripts/check_sv_store_gate_bank.sh" 2>&1)"; rc=$?
   [ "$rc" -eq 0 ] && [[ "$ne" == *"NOT EVALUATED"* ]]; arm "without the release probe the gate exits 0 SAYING SO (NOT EVALUATED), never judging" $?
-  echo "sv-store-gate-bank self-test: $((8-fails))/8 (fail=$fails)"
+  # REPO-HYGIENE.3: an absent LOCAL memo is NOT EVALUATED by name; an absent memo the INDEX still holds is a broken
+  # checkout and fails. The second is driven through an ALTERNATE index that holds a path absent from the tree (the real
+  # index is never touched).
+  if [ -x "$PROBE" ]; then
+    nm="$(PGEN_STORE_GATE_BANK_SELFTEST=1 PGEN_STORE_GATE_BANK_SELFTEST_MEMO="$td/no_memo.tsv" bash "$ROOT/scripts/check_sv_store_gate_bank.sh" 2>&1)"; rc=$?
+    [ "$rc" -eq 0 ] && [[ "$nm" == *"NOT EVALUATED"*"local output"* ]] && [[ "$nm" != *"OK ("* ]]
+    arm "without the memo (a local output) the gate exits 0 SAYING SO (NOT EVALUATED), never judging" $?
+    ghost="rust/target/sv_store_gate_bank_selftest_tracked_memo.tsv"; rm -f "$ghost"
+    GIT_INDEX_FILE="$td/alt.index" git read-tree HEAD
+    GIT_INDEX_FILE="$td/alt.index" git update-index --add --cacheinfo "100644,$(git hash-object -w "$BANK"),$ghost"
+    tm="$(GIT_INDEX_FILE="$td/alt.index" PGEN_STORE_GATE_BANK_SELFTEST=1 PGEN_STORE_GATE_BANK_SELFTEST_MEMO="$ghost" bash "$ROOT/scripts/check_sv_store_gate_bank.sh" 2>&1)"; rc=$?
+    [ "$rc" -eq 1 ] && [[ "$tm" == *"TRACKED and absent"* ]]
+    arm "a memo the index tracks and the tree lacks is a FAILURE (a broken checkout), never excused" $?
+    selftest_arms=10
+  else
+    echo "  SKIP  the two memo arms (no release probe: the gate stops at the probe before the memo)"; selftest_arms=8
+  fi
+  echo "sv-store-gate-bank self-test: $((selftest_arms-fails))/$selftest_arms (fail=$fails)"
   [ "$fails" -eq 0 ] || exit 1
   exit 0
 fi
 
 if [ ! -x "$PROBE" ]; then
   echo "sv-store-gate-bank: NOT EVALUATED — $PROBE is absent and the bank's LIVE arms parse with it; nothing was judged here (the driver's scope note names this). The doctrine binds on every clone that has built the probe."
+  exit 0
+fi
+if [ ! -f "$MEMO" ]; then
+  if git ls-files --error-unmatch -- "$MEMO" >/dev/null 2>&1; then
+    echo "sv-store-gate-bank: FAIL — $MEMO is TRACKED and absent from the tree: a broken checkout, not a local output" >&2
+    exit 1
+  fi
+  echo "sv-store-gate-bank: NOT EVALUATED — $MEMO is a local output this checkout does not have (untracked since PGEN-REPO-HYGIENE-0008), and five of the bank's arms read it; nothing was judged here. The adjudicator writes it: python3 stimuli/sv/adjudicate_external_corpus.py"
   exit 0
 fi
 judge "$BANK"

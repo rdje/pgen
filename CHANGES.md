@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0013 (leaf REPO-HYGIENE.3, slice (d): the store-gate test bank says "not evaluated" without its cache; every check now behaves on a copy of the repository without the 15 release files; no parser byte)
+
+- **The last check**: a bank of tests about explanations of a class of parser refusals reads a cache the adjudicator writes. The cache left Git yesterday. Without it the bank now says it could not evaluate, as it already did without the release parser; with it, all 13 tests pass as before.
+- **The series' result**: with the 15 files removed, all 51 checks pass (44 before this series); the few pages that can be rebuilt in seconds are rebuilt, equal to the originals.
+- **A change tried and undone**: a small edit to the explanation module itself invalidated its cache by design (the cache records which version of the module produced each row). The edit was not needed and was reverted; it is listed for the next release, which rebuilds the cache anyway.
+- **Next**: classify the 13 generated files still tracked, and the tables written beside the pages.
+- **Status**: no release. Every parser family's label unchanged. 13 generated files are still tracked.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0012 (leaf REPO-HYGIENE.3, slice (c): the checks of the SystemVerilog preprocess-then-parse lane rebuild a missing page from the lane's own results, or say they cannot; no parser byte)
 
 - **What these checks guard**: the pages that summarise the corpus run through the preprocessor and the parser. The pages left Git yesterday; the raw results they are built from were already local.
