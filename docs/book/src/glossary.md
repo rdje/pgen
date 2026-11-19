@@ -148,6 +148,10 @@ Generated Parser Rule By Rule*.
 | **push inspection** | the reading of everything a push would publish for the first time, made by `scripts/inspect_unpublished_history.py` at every push (a pre-push hook). It stops the push on a secret-shaped string or on a generated file committed after the rule of 2026-11-18. |
 | **blobless clone** | a clone made with `git clone --filter=blob:none`: every commit and directory listing, and only the file contents a checkout needs. Old file contents stay on the server until someone asks for one. Here: 37 MB of Git data against 288 MiB. |
 | **local output** | a file a command writes again, which Git therefore does not hold (the rule of 2026-11-18). A check that needs one that is absent either writes it, when that costs seconds, or says `NOT EVALUATED` and names the command that writes it; it never passes about a file it did not read. |
+| **evidence bundle** (also *evidence folder*) | a directory under `docs/tasks/artifacts/` that holds what one task cites for a measurement or a decision. Git holds what a person wrote there: scripts, pages, inputs, hand-kept lists. It does not hold what a run of those scripts wrote |
+| **saved output** | a file a run of an evidence bundle's script wrote into the bundle's directory: a benchmark's output, a sweep over the corpus, a log. It is a local output: it stays on the machine that ran it. Each is declared by one line of `docs/tasks/artifacts/.gitignore`, added after the file was read |
+| **hand-kept file** | a data file in an evidence bundle that a person keeps, although its name looks like an output's. Four kinds: a *register* (a table or count a person keeps and a check reads), a *note* (a person's words, pasted output allowed), an *input* (a text or list a tool reads), a *patch* (a code change as a diff) |
+| **hand-kept declaration** | `docs/tasks/artifacts/HAND_KEPT.tsv`: one row per hand-kept file, with its path, its kind and what it is in a few words, written by a person who read the file. The commit check refuses a new data file in a bundle that has no row there; the inventory of tracked files classes each file by its row |
 
 ## Verifying a commit
 

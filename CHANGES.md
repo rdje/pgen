@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0041 (leaf REPO-HYGIENE.3, the evidence folders: one hand-kept list says which data files a person keeps; one file kept by mistake leaves Git; no parser byte)
+
+- **What changed**: the data files a person keeps in the evidence folders (notes, inputs, hand-kept tables) are now listed in one file, `docs/tasks/artifacts/HAND_KEPT.tsv`, one row each: the path, the kind, and what the file is in a few words. Before, they were twenty paths written inside a script, with one sentence for all of them.
+- **Who reads it**: the commit check, which refuses a new data file in an evidence folder that has no row, a row whose file is gone, and a row for a file that is a script's output; and the inventory of tracked files, which classes each file by its row.
+- **A hole closed**: the commit check used to search the inventory script's text for the new file's path. Four paths that the script only quotes as test examples were accepted that way. Measured on the previous commit, fixed, and one of the four is now a test case.
+- **A mistake found**: giving each file its own few words meant reading each again. One file kept as a person's note is printed by a script in its own folder; run again, the script gave the same bytes. It left Git. 19 rows remain; 1,179 script outputs are out of Git so far.
+- **Also**: the inventory's own test was run by no gate; it now runs on every commit (nineteen instrument tests).
+- **Status**: no release, no push. Every parser family's label unchanged. Next: the 280 data files still to read, each whole.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0040 (leaf REPO-HYGIENE.3, item 6, decided by the director's delegation: the commit history is never rewritten; what is not published yet is published as it is; every push is read first; no parser byte)
 
 - **The question**: files that scripts write were removed from Git this week, but every earlier commit still holds its copies. Should the commits that are not published yet be rewritten to take those copies out before they are pushed?

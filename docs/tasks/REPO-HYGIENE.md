@@ -1529,7 +1529,9 @@ moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED: 216 files, digests equa
   note through: a person's summary without a five-word run of lowercase words. Found by reading:
   - **five notes, kept** (`bundle-note`): `carrier_core/battery_summary.txt` (a battery's results in a person's words;
     the three files of the same name untracked in `-0035` are the battery's own log, checked again today), three
-    one-line `probe_provenance.txt` (which probes were compared), `svpp_expansion/once_reader_pieces/reading.txt`;
+    one-line `probe_provenance.txt` (which probes were compared), `svpp_expansion/once_reader_pieces/reading.txt`
+    (corrected by `PGEN-REPO-HYGIENE-0041`: this last one is NOT a note; its bundle's `read_clock.py` prints it, and it
+    left Git there. Four notes, not five);
   - **six inputs, kept** (`bundle-input`): `es96_inline_alt_template/in.txt`, `in_a.txt`, `in_opt.txt` (one line each, the
     texts an experiment parses) and three corpora of annotation lines written to probe a grammar
     (`arrow_disambiguation/corpus_probes.txt`, `arrow_value_reach/arrow_probe_corpus.txt`,
@@ -1675,6 +1677,88 @@ Measured 2026-11-19 on this slice's staged change: `DOCTRINES rc=0 PASS=55 FAIL=
 
 Measured 2026-11-19 on this slice's staged change: `DOCTRINES rc=0 PASS=55 FAIL=0` (a first run read `PASS=54 FAIL=1`,
 `KNOWLEDGE-MAP`: the local map had not been regenerated for the new decision record; the commit hook regenerates it).
+
+###### Acceptance Checklist (enforced) — `.3`, the bundles, step 1 of `-0039`: one declaration for what a person keeps, read by the hook and the inventory; one file kept in error leaves Git (`PGEN-REPO-HYGIENE-0041`)
+
+- [x] **REPRODUCE / ISSUE** — at `e833a0f02`: (i) what a person keeps among the bundles' data files is 20 paths inside
+  three tuples of `scripts/tracked_inventory.py` (`--list bundle-register`, `bundle-note`, `bundle-input`: 6, 7, 7),
+  with one sentence of evidence per rule for all its files. (ii) The hook's rule of `-0038` accepts a new data file
+  when the inventory's SOURCE TEXT holds its quoted path anywhere. Measured with that commit's
+  `unnamed_new_bundle_data` on that commit's inventory text: `ACCEPTED
+  docs/tasks/artifacts/engine_universal_services/l5_speculative_entry/declarations_0214.json`, and three more
+  (`x/results.txt`, `x/probe.sha256`, `sv_corpus_grad/some_other_table.tsv`): the four paths the inventory's self-test
+  quotes as its examples of files NOBODY HAS READ; a path quoted nowhere: `REFUSED`. (iii) The census for "no gate runs
+  the inventory's self-test": `git grep -n 'tracked_inventory.py --self-test' -- scripts .githooks rust/Makefile
+  .github` prints one line, the script's own usage text.
+- [x] **ROOT CAUSE (WHY + WHERE)** — (i), (ii) `-0036` to `-0038` put the kept paths where the first two were found, in
+  the inventory's `RULES`, and `check_generated_artifacts.py` `unnamed_new_bundle_data` tested `'"' + path + '"' not in
+  inventory_text`: a search of a program's text, which cannot tell a rule's path from a test's example or a comment.
+  A list a person keeps had no file of its own. (iii) the self-test was written with the inventory (`-0014`) and
+  registered with no gate, as the hook's had been until `-0040`.
+- [x] **FIX** — `docs/tasks/artifacts/HAND_KEPT.tsv` (new): a header row, then `path<TAB>kind<TAB>what`, the path
+  relative to the bundles' directory, the rows ascending by path. `check_generated_artifacts.py`: `hand_kept(text)`, a
+  strict reader (a row it cannot read raises; exit 2); `staged_hand_kept()` reads the INDEX's copy;
+  `hand_kept_breaches` refuses a row whose file the index lacks and a row for a file `classify` calls an output;
+  `main` refuses an index without the declaration; `unnamed_new_bundle_data(added, kept)` asks the rows and no longer
+  reads the inventory. `tracked_inventory.py`: the three path rules are gone; `KEPT_KINDS` gives each kind its class
+  and rule name (`bundle-register`, `bundle-note`, `bundle-input`, `bundle-patch`), asked after the generated rule and
+  the block markers and before every path rule; a kept file's evidence is its own row; the self-test prints `pass=N
+  fail=N`. `check_sv_ceremony_instruments.sh`: the inventory's self-test joins (floor 90); the hook's floor is 105.
+- **Found while writing the rows: one of the 20 was kept in error.** A row needs a few words saying what the file is,
+  so each file was read again. `svpp_expansion/once_reader_pieces/reading.txt`, kept by `-0037` as "the reading of a
+  prediction", is the output of its bundle's `read_clock.py`: `git grep -F 'the prediction stays'` finds the `print` at
+  its line 33, the bundle's `README.md` lists the file as that script's output, and `python3 read_clock.py`, run
+  today on the bundle's three clock tables, writes the same 1,463 bytes (`cmp`: equal; sha256 `4107d50ef3b2…`). It is
+  declared a saved output (one line of `.gitignore`, with the reason) and its tracking is removed; 19 rows remain.
+  `-0037` had read its first, middle and last line and had searched for no writer. For the other 19: a phrase of each
+  of the six notes is printed by no tracked code (`git grep -F`, code files only: two phrases occur, in comments), and
+  no code opens one of the other 13 for writing (`accepted_rise_gate/probe.sh` copies the register aside and puts it
+  back). Two rows say what the old sentence did not. `guard_ab_structural.txt` is a runner's capture with a person's
+  analysis of 2026-08-16 under it (two commits). `arrow_probe_corpus.txt` was not typed line by line: its 127 rows are
+  the 16 probe texts of `arrow_route_probes.sh` and 111 expansions of the five templates of
+  `arrow_position_census.sh` (counted: 16 of 16, 111 of 111, none left), gathered once; no tracked command writes the
+  file and `score_corpus.py` reads it, so it stays an input.
+- [x] **ADDRESSED (verified)** — `TRACKED-INVENTORY: files=6322 authored=2116 input=3671 generated=7 mixed=44 unread=484
+  unclassified=0`; the kept set before and after differs by `reading.txt` alone (`diff` of the two sorted lists: one
+  line). `GENERATED-ARTIFACTS-SELF-TEST: pass=105 fail=0` (85 before): the reader on a good text and on twelve refused
+  ones (no header, two cells, four cells, an unknown kind, no words, an anchored path, a path that climbs, a pattern,
+  a directory, rows out of order, a path twice); rows that cannot be true; the rule for a new file with the rows,
+  with none, and for the declaration itself; in the alternate index: a new table refused, the path the inventory
+  quotes refused (the commit before accepted it), the table accepted with its row staged, a row for a file the index
+  lacks refused, a row for a declared saved output refused, an unreadable declaration exit 2, an index without the
+  declaration refused. `TRACKED-INVENTORY-SELF-TEST: pass=90 fail=0` (81 cases before): a row gives the class of its
+  kind, a file without a row stays unread, the generated rule and a stamped block win over a row, a row wins over a
+  page rule and a test-text rule, the evidence quotes the row, the kinds classed are the reader's four. On a COPY of
+  the real index (`rust/target/hygiene3/hand_kept/hook_real.sh`; `GIT_INDEX_FILE` set for single commands): (1) a new
+  table, no row: rc 1, "… that docs/tasks/artifacts/HAND_KEPT.tsv does not name"; (2) its row written, not staged: rc
+  1; (3) the row staged: `OK`, rc 0; (4) the table out of the index, its row left: rc 1, "names it and the index holds
+  no such file"; `RESTORED: real index f1c8d32fa2a983d2 -> f1c8d32fa2a983d2`. Before the declaration was staged the
+  hook said "… HAND_KEPT.tsv: the declaration of what a person keeps among the bundles' data files is not in the
+  index", rc 1. Eighteen mutants, each applied in place, tested and restored (`mutants.py`; the two digests equal
+  after): fourteen of the hook, four of the inventory, `MUTANTS: killed=18 of 18`.
+- [x] **NO REGRESSION** — `reading.txt` is on disk and ignored (`git check-ignore -v`: the declaration's last line); the
+  hook on the staged change: `OK`; `--all-tracked`: 7 generated files still tracked, as before, the inventory's
+  number; `sv-ceremony-instruments: OK (nineteen self-tests …)`, 13 s (7 s with fifteen); every doctrine on the staged
+  change: the line below this checklist. No file under `rust/src`, `grammars/` or the generator.
+- **Stated, not hidden.** The hook checks that a row's file exists and is no declared output, not that the row's words
+  are true: the reading is the check, and it found one error in twenty. A patch is not asked when it arrives (`.patch`
+  and `.diff` are not among the eleven suffixes): the 18 patches are read in step 2 and the suffixes are decided with
+  them. The three `clock_*.tsv` beside `reading.txt` are outputs of `run_clock.sh`, still tracked, among the 280 of
+  step 2.
+- [x] **LOCKSTEP** — `docs/tasks/artifacts/README.md` (the kinds, the declaration, the two ways to commit a new file);
+  `DOCTRINE_ENFORCEMENT.md` (the hook's row, the instruments' row), the registry row of `SV-CEREMONY-INSTRUMENTS` and
+  the book's derived doctrine block; the book: what Git holds (the declaration in plain words with three rows; the
+  counts: 1,179 out, thirteen kept) and the glossary (evidence bundle, saved output, hand-kept file, hand-kept
+  declaration); `-0037`'s line corrected in place; this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: the commit hook, the inventory, one gate, one declaration. No engine byte, no grammar
+  byte, no parser byte.
+- **Next, step 2 of `-0039`: the 280 data files, each read whole.** The method gains two things from this slice: a kept
+  file gets its row at the reading, and before a row is written a phrase of the file is searched for in the tracked
+  code. First the 18 patches (and whether `.patch` and `.diff` join the suffixes the hook asks about) and the 3 empty
+  files; then the rest by bundle, `once_reader_pieces` with its three clock tables among the first.
+
+Measured 2026-11-19 on this slice's staged change: `DOCTRINES rc=0 PASS=55 FAIL=0` (a first run read `PASS=54 FAIL=1`,
+`<meta:book-content>`: the book's doctrine block had been derived before the last two edits of its sources; derived again).
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 

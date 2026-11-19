@@ -253,7 +253,7 @@ The hook reads the staged blobs, so a file added by force past an ignore rule is
 the hook's own list: the two cannot disagree about a generated file, and their two counts are one number. Each of its
 other rules states its evidence, and a class it has not read file by file is called `unread`, by name, never guessed.
 
-**Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory reads 6,319 tracked files and leaves none
+**Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory reads 6,322 tracked files and leaves none
 unclassified. Seven generated files are still tracked: a compressed measurement that is read with its evidence bundle;
 the four files of an audit made on 2026-08-10 that two instruments still read and no release step writes again (its
 owner is the task `SV-CORPUS-GRAD.61`); and the two result files of a stack-cost measurement of 2026-08-30 and
@@ -294,15 +294,39 @@ is that one line.
 `docs/tasks/artifacts/`. Git holds its scripts, its hand-written pages, its inputs and its hand-kept lists. What a run
 of those scripts wrote (a benchmark's output, a sweep over the test corpus, a profiler's capture, a log) stays on the
 machine that ran it. These saved outputs are declared, one line per file, in a single ignore file in that folder,
-which Git, the commit check and the inventory all read; no file is declared by its extension. 1,178 are out so far
+which Git, the commit check and the inventory all read; no file is declared by its extension. 1,179 are out so far
 (112 MB): each was read, the largest folder file by file and the rest by rules that need a writer in evidence (the
 first line is one only a tool writes and the file holds no sentence, or every sentence in it is printed by a tracked
-script, or a script of its own folder writes it), and the last 225 line by line. Fourteen files that looked like
-outputs were found to be a person's work and stay: seven notes, some with pasted output, and seven inputs. And
+script, or a script of its own folder writes it), and the last 225 line by line. Thirteen files that looked like
+outputs were found to be a person's work and stay: six notes, some with pasted output, and seven inputs. And
 the question is now asked when a file arrives: the commit check refuses a new data file in an evidence folder until
 its author has said which of the two it is. A page in the folder
 (`docs/tasks/artifacts/README.md`) says where a saved output that a task cites can still be found, and that one that
 is gone is not made again to look like the old one.
+
+**What a person keeps is declared too, one row per file.** A note, an input or a hand-kept list often has a data
+file's name, and a note with pasted output opens with a tool's own line: nothing in the file's name or first line says
+that a person keeps it. So each such file has one row in `docs/tasks/artifacts/HAND_KEPT.tsv`, written by a person who
+read the file: its path, its kind, and what it is in a few words. Three of its rows:
+
+```text
+path                                                        kind      what
+carrier_core/battery_summary.txt                            note      a test battery's results summed up in six lines by the person who ran it
+engine_universal_services/es96_inline_alt_template/in.txt   input     a one-line text the experiment parses
+sv_corpus_grad/store_gate/before_census.json                register  the store-gate counts of two profiles frozen before a change, with the command that counted them
+```
+
+There are four kinds. A *register* is a table or a count a person keeps, one row per decision, that a check reads. A
+*note* is a person's words: a summary, an analysis, a line saying which two programs were compared. An *input* is a
+text or a list a tool reads. A *patch* is a person's code change kept in the form of a diff. Two tools read the rows.
+The commit check refuses a new data file that has no row, a row whose file is no longer in Git, and a row for a file
+it calls an output itself; a row it cannot read (a missing cell, an unknown kind, rows out of order) stops the commit.
+The inventory gives each file the class of its kind and quotes the row as its evidence. The list has 19 rows today.
+
+Until 2026-11-19 these files were twenty paths written inside the inventory's source code, with one sentence for
+all of them. Giving each file its own few words found a mistake: a file that had been kept as a note is printed, line
+for line, by a script in its own folder (run again, the script gave the same bytes). It was a saved output, so it left
+Git, and nineteen rows remain.
 
 **History is never rewritten, and every push is read first** (decided 2026-11-19 by the director's delegation;
 `docs/decisions/project_unpublished_history_is_published_as_it_is.md`). The files that left Git are still in its

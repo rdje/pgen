@@ -1347,3 +1347,7 @@
 /unified_deriv_tape/layout_probe.txt
 # v1_build_value: 1
 /v1_build_value/static_site_inventory.txt
+
+# PGEN-REPO-HYGIENE-0041 (2026-11-19): one file that -0037 had kept as a note. Its bundle's read_clock.py prints every
+# line of it (run again on the bundle's clock tables: byte-equal), and the bundle's README names it as that output.
+/svpp_expansion/once_reader_pieces/reading.txt

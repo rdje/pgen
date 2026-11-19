@@ -1,0 +1,40 @@
+# docs/tasks/artifacts/HAND_KEPT.tsv — what a PERSON keeps among the evidence bundles' data files, declared one by one.
+#
+# A bundle's saved outputs are not in Git (the rule of 2026-11-18; they are declared in .gitignore beside this file).
+# A data file that IS in Git is one a person keeps, and by its name or its first line it looks like an output: a note
+# with a tool's output pasted in opens with the tool's banner. So each has one row here, written by a person who read
+# the file. No rule of shape or of extension writes a row.
+#
+# Two readers. The commit hook (scripts/check_generated_artifacts.py) refuses a new data file in a bundle that has no
+# row here, a row whose file is not in Git, and a row for a file it calls an output. The inventory of tracked files
+# (scripts/tracked_inventory.py) classes each file by the kind its row gives.
+#
+# One header row, then three tab-separated cells per row:
+#   path   one file, relative to this directory; the rows ascend by path (`LC_ALL=C sort`), none is written twice
+#   kind   register  a table or a count a person keeps, one row per decision, that a check reads
+#          note      a person's words: a summary, an analysis, a statement of what was compared (pasted output allowed)
+#          input     a text or a list a tool reads, written or gathered by a person
+#          patch     a person's code change kept in the form of a diff
+#   what   what it is, in a few words
+#
+# A row goes when its file goes. A file a tracked script writes is never given a row: it is a saved output.
+path	kind	what
+carrier_core/battery_summary.txt	note	a test battery's results summed up in six lines by the person who ran it (the battery's own logs are saved outputs)
+carrying_flatten_2b/probe_provenance.txt	note	one line: which base and candidate probes the bench compared, by fingerprint
+dv_bench/probe_provenance.txt	note	one line: which base and candidate probes the bench compared, by fingerprint
+engine_universal_services/es96_inline_alt_template/in.txt	input	a one-line text the experiment parses
+engine_universal_services/es96_inline_alt_template/in_a.txt	input	a one-line text the experiment parses
+engine_universal_services/es96_inline_alt_template/in_opt.txt	input	a one-line text the experiment parses
+engine_universal_services/guard_ab_structural.txt	note	the captured output of a three-arm measurement, and under it the analysis a person wrote on 2026-08-16
+engine_universal_services/l5_speculative_entry/declarations_0213.json	input	the declared blocks scripts/emission_delta.py was run with for PGEN-ENGINE-UNIVERSAL-SERVICES-0213
+engine_universal_services/parse_cost_ratchet/accepted_rises.tsv	register	the parse-cost rises accepted as irreducible, each with the measurement that proves it (the parse-cost ratchet reads it)
+engine_universal_services/parse_cost_ratchet/corpus_nodump.tsv	register	the declared roster of corpus files that give no rule-outcome dump, each with the leaf that owns it (the parse-cost measurement refuses a file outside it)
+engine_universal_services/parse_cost_ratchet/reach_markers.tsv	register	the reach markers: existing rules whose entry marks a sampled file as one a pending change can reach
+grammar_wellformed/arrow_disambiguation/corpus_probes.txt	input	annotation lines a person wrote to probe how the annotation grammar reads an arrow
+grammar_wellformed/arrow_value_reach/arrow_probe_corpus.txt	input	the probe lines of the bundle's two probe scripts (16 route probes, 111 census shapes) gathered once into the corpus score_corpus.py reads; no tracked command writes it
+grammar_wellformed/delimiter_containment/legitimate_values_corpus.txt	input	annotation lines whose values must stay legal (URLs, queries, fragments), written to probe delimiter containment
+input_view_carrier/input_view_probe.txt	note	an annotated disassembly of the probe's read paths, with the conclusion a person drew from it
+spine_bench/probe_provenance.txt	note	one line: which candidate and base probes the bench compared, by fingerprint
+sv_corpus_grad/store_gate/before_census.json	register	the store-gate counts of two profiles frozen before PGEN-SV-CORPUS-GRAD-0346, with the command that counted them
+sv_corpus_grad/svpp_corpus_census/bank/MANIFEST.tsv	register	the svpp bank's cases: file, expected verdict, the clause that decides it, the case's first line, profile
+sv_corpus_grad/verdict_coverage/permanent_deferral_ceilings.json	register	the row ceiling of each permanent no-verdict class with the argument its rows join (the verdict-coverage instrument refuses a run over one)

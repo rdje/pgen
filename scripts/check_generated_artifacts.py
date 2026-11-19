@@ -197,36 +197,98 @@ except DeclarationError as error:
     sys.exit(2)
 
 
+# What a PERSON keeps among a bundle's data files has ONE declaration too: docs/tasks/artifacts/HAND_KEPT.tsv
+# (REPO-HYGIENE.3, PGEN-REPO-HYGIENE-0041). A register, a note, an input or a patch looks like a saved output by its
+# name and often by its first line (a note with a tool's output pasted in opens with the tool's banner), so what tells
+# them apart is a person who read the file and wrote one row: its path, its kind, what it is. Two readers: this hook
+# (below) and the leaf's inventory, which classes each row's file by its kind. Until this file existed the rows were
+# twenty paths inside three rules of the inventory's source.
+# The reader is strict, like the reader of the saved outputs' declaration: a line it cannot read is REFUSED, never
+# skipped. A header row, then `path<TAB>kind<TAB>what`, the path relative to the bundles' directory and naming one
+# file, the rows in ascending order of path (so a file is found by eye, and no path is written twice).
+HAND_KEPT = 'docs/tasks/artifacts/HAND_KEPT.tsv'
+HAND_KEPT_HEADER = ('path', 'kind', 'what')
+HAND_KEPT_KINDS = ('register', 'note', 'input', 'patch')
+
+
+def hand_kept(text):
+    """{repository-relative path: (kind, what)} of the hand-kept declaration's text."""
+    rows, header_seen, previous = {}, False, None
+    for number, raw in enumerate(text.splitlines(), 1):
+        if not raw.strip() or raw.startswith('#'):
+            continue
+        where = f'{HAND_KEPT}:{number}'
+        cells = tuple(raw.split('\t'))
+        if not header_seen:
+            if cells != HAND_KEPT_HEADER:
+                raise DeclarationError(f'{where}: the first row is not the header `' + '<TAB>'.join(HAND_KEPT_HEADER) + '`')
+            header_seen = True
+            continue
+        if len(cells) != len(HAND_KEPT_HEADER):
+            raise DeclarationError(f'{where}: {len(cells)} tab-separated cells, not path, kind and what')
+        path, kind, what = cells
+        if (not path or path != path.strip() or path.startswith('/') or path.endswith('/') or '//' in path
+                or any(c in path for c in '*?[]!\\') or any(part in ('.', '..') for part in path.split('/'))):
+            raise DeclarationError(f'{where}: `{path}` does not name one file relative to {BUNDLE_ROOT}/')
+        if kind not in HAND_KEPT_KINDS:
+            raise DeclarationError(f'{where}: the kind `{kind}` is none of ' + ', '.join(HAND_KEPT_KINDS))
+        if not what.strip():
+            raise DeclarationError(f'{where}: `{path}` has no words saying what it is')
+        if previous is not None and path <= previous:
+            raise DeclarationError(f'{where}: `{path}` is not after `{previous}` (the rows ascend by path; none is written twice)')
+        previous = path
+        rows[BUNDLE_ROOT + '/' + path] = (kind, what.strip())
+    if not header_seen:
+        raise DeclarationError(f'{HAND_KEPT}: no header row `' + '<TAB>'.join(HAND_KEPT_HEADER) + '`')
+    return rows
+
+
+def staged_hand_kept():
+    """The declaration as the INDEX holds it: a row staged with this commit counts, an unstaged one does not.
+
+    None when the index has no such file: a commit that would leave the bundles without the declaration is refused.
+    """
+    if not git('ls-files', '--', HAND_KEPT):
+        return None
+    return hand_kept(git('show', ':' + HAND_KEPT).decode('utf-8'))
+
+
+def hand_kept_breaches(kept, tracked):
+    """(path, reason) for each row that cannot be true: this hook calls its file an output, or the index holds no such file."""
+    breaches = []
+    for path in sorted(kept):
+        reason = classify(path)
+        if reason:
+            breaches.append((path, HAND_KEPT + ' says a person keeps it, and it is ' + reason))
+        elif path not in tracked:
+            breaches.append((path, HAND_KEPT + ' names it and the index holds no such file: the row goes when the file goes'))
+    return breaches
+
+
 # A NEW data file in an evidence bundle is READ WHEN IT IS ADDED (REPO-HYGIENE.3, PGEN-REPO-HYGIENE-0038). The 1,178
 # saved outputs that left Git in 2026-11 had been committed beside their scripts for months, and nothing asked what
 # each was until a person read them one by one. A staged ADDITION under the bundles with a data suffix is refused
-# unless the inventory names its path: a file a person keeps (a register, a note, an input) is named there with what
-# it is, in the same commit; a saved output is declared in the bundles' ignore file, and then it cannot be staged.
-# The inventory is read as text, from the index (so the line added in this commit counts); it is not imported, since
-# the inventory imports this hook.
+# unless the hand-kept declaration names its path: a file a person keeps is given its row there, with what it is, in
+# the same commit; a saved output is declared in the bundles' ignore file, and then it cannot be staged.
 BUNDLE_DATA_SUFFIXES = ('.txt', '.tsv', '.csv', '.json', '.jsonl', '.log', '.out', '.sha256', '.dat', '.dump', '.trace')
-INVENTORY = 'scripts/tracked_inventory.py'
-UNNAMED_BUNDLE_DATA = ('a new data file in an evidence bundle that the inventory does not name: a saved output is declared in '
-                       + BUNDLE_DECLARATION + ' and not staged; a file a person keeps is named in ' + INVENTORY
-                       + ' (bundle-register, bundle-note, bundle-input) with what it is')
+UNNAMED_BUNDLE_DATA = ('a new data file in an evidence bundle that ' + HAND_KEPT + ' does not name: a saved output is declared in '
+                       + BUNDLE_DECLARATION + ' and not staged; a file a person keeps gets a row in ' + HAND_KEPT
+                       + ' (its path, its kind: ' + ', '.join(HAND_KEPT_KINDS) + ', and what it is), staged with it')
 
 
-def unnamed_new_bundle_data(added, inventory_text):
-    """The added paths under the bundles that are data by their suffix and that the inventory's text names nowhere."""
+def unnamed_new_bundle_data(added, kept):
+    """The added paths under the bundles that are data by their suffix and that the hand-kept declaration does not name."""
     return sorted(path for path in added
                   if path.startswith(BUNDLE_ROOT + '/') and path.endswith(BUNDLE_DATA_SUFFIXES)
-                  and '"' + path + '"' not in inventory_text)
+                  and path != HAND_KEPT and path not in kept)
 
 
 def staged_additions():
     return [path for path in git('diff', '--cached', '--name-only', '--diff-filter=A', '-z').decode().split('\0') if path]
 
 
-def staged_inventory_text():
-    try:
-        return git('show', ':' + INVENTORY).decode('utf-8', errors='replace')
-    except subprocess.CalledProcessError:
-        return ''
+def tracked_bundle_paths():
+    return {path for path in git('ls-files', '-z', '--', BUNDLE_ROOT).decode().split('\0') if path}
 
 
 def classify(path, header=b''):
@@ -411,18 +473,45 @@ def self_test():
                 print(f'self-test: FAIL: under the declaration {path} read {classify(path, b"")!r}', file=sys.stderr); failed += 1
     finally:
         BUNDLE_FILES.clear(); BUNDLE_FILES.update(saved_files); BUNDLE_DIRECTORIES = saved_directories
-    # a new data file in a bundle: refused unless the inventory names its path; a page, a script and a test text are not asked
-    inventory = 'RULES = (("bundle-register", "authored", ("docs/tasks/artifacts/t/kept_register.tsv",), "a register"),)\n'
+    # the declaration of what a person keeps: a header, then path, kind and what; a line the reader cannot read is refused
+    header = '\t'.join(HAND_KEPT_HEADER) + '\n'
+    declaration_cases += 1
+    kept = hand_kept('# what a person keeps\n\n' + header + 't/in.txt\tinput\ta text the probe parses\n'
+                     + 't/kept_register.tsv\tregister\tone row per decision \n')
+    if kept != {'docs/tasks/artifacts/t/in.txt': ('input', 'a text the probe parses'),
+                'docs/tasks/artifacts/t/kept_register.tsv': ('register', 'one row per decision')}:
+        print(f'self-test: FAIL: the hand-kept reader read {kept}', file=sys.stderr); failed += 1
+    for label, bad in (('no header row', 't/a.txt\tnote\tx\n'), ('comments and no header', '# what a person keeps\n'),
+                       ('two cells', header + 't/a.txt\tnote\n'), ('four cells', header + 't/a.txt\tnote\tx\ty\n'),
+                       ('a kind that is none of the four', header + 't/a.txt\toutput\tx\n'), ('no words', header + 't/a.txt\tnote\t \n'),
+                       ('an anchored path', header + '/t/a.txt\tnote\tx\n'), ('a path that climbs', header + 't/../a.txt\tnote\tx\n'),
+                       ('a pattern', header + 't/*.txt\tnote\tx\n'), ('a directory', header + 't/notes/\tnote\tx\n'),
+                       ('rows out of order', header + 't/b.txt\tnote\tx\nt/a.txt\tnote\tx\n'),
+                       ('a path written twice', header + 't/a.txt\tnote\tx\nt/a.txt\tinput\tx\n')):
+        declaration_cases += 1
+        try:
+            hand_kept(bad)
+            print('self-test: FAIL: the hand-kept reader took ' + label, file=sys.stderr); failed += 1
+        except DeclarationError:
+            pass
+    # a row that cannot be true: its file is an output by this hook's own reading, or the index holds no such file
+    declaration_cases += 1
+    got = hand_kept_breaches(dict(kept, **{'docs/tasks/artifacts/t/readings_1.txt': ('note', 'x')}), {'docs/tasks/artifacts/t/in.txt'})
+    if ([path for path, _reason in got] != ['docs/tasks/artifacts/t/kept_register.tsv', 'docs/tasks/artifacts/t/readings_1.txt']
+            or 'the index holds no such file' not in got[0][1] or 'says a person keeps it, and it is generated destination' not in got[1][1]):
+        print(f'self-test: FAIL: the hand-kept rows that cannot be true read {got}', file=sys.stderr); failed += 1
+    # a new data file in a bundle: refused unless the declaration names its path; a page, a script, a test text and the
+    # declaration itself are not asked
     added = ['docs/tasks/artifacts/t/kept_register.tsv', 'docs/tasks/artifacts/t/new_table.tsv', 'docs/tasks/artifacts/t/run.log',
              'docs/tasks/artifacts/t/README.md', 'docs/tasks/artifacts/t/probe.sh', 'docs/tasks/artifacts/t/case.sv',
-             'docs/tasks/artifacts/.gitignore', 'stimuli/sv/a_table.tsv', 'docs/tasks/artifacts/t/kept_register.tsv.txt']
+             'docs/tasks/artifacts/.gitignore', 'stimuli/sv/a_table.tsv', 'docs/tasks/artifacts/t/kept_register.tsv.txt', HAND_KEPT]
     declaration_cases += 1
-    got = unnamed_new_bundle_data(added, inventory)
+    got = unnamed_new_bundle_data(added, kept)
     if got != ['docs/tasks/artifacts/t/kept_register.tsv.txt', 'docs/tasks/artifacts/t/new_table.tsv', 'docs/tasks/artifacts/t/run.log']:
         print(f'self-test: FAIL: the new-bundle-data rule read {got}', file=sys.stderr); failed += 1
     declaration_cases += 1
-    if unnamed_new_bundle_data(added, '') != sorted(p for p in added if p.startswith('docs/tasks/artifacts/t/') and p.endswith(('.tsv', '.log', '.txt'))):
-        print('self-test: FAIL: with an empty inventory every new bundle data file is unnamed', file=sys.stderr); failed += 1
+    if unnamed_new_bundle_data(added, {}) != sorted(p for p in added if p.startswith('docs/tasks/artifacts/t/') and p.endswith(('.tsv', '.log', '.txt'))):
+        print('self-test: FAIL: with nothing declared every new bundle data file is unnamed, and the declaration is not asked', file=sys.stderr); failed += 1
     # a forced addition, in an alternate index and object store under ignored rust/target/: the real index is untouched
     parent = ROOT / 'rust/target/generated_artifacts_gate'
     parent.mkdir(parents=True, exist_ok=True)
@@ -443,6 +532,24 @@ def self_test():
         def staged():
             return subprocess.run([sys.executable, '-B', str(Path(__file__).resolve())], cwd=ROOT, env=env, text=True, capture_output=True)
 
+        def stage(path, data):
+            oid = alt('hash-object', '-w', '--stdin', data=data).decode().strip()
+            alt('update-index', '--add', '--cacheinfo', '100644,' + oid + ',' + path)
+
+        def from_head():
+            """The alternate index as HEAD's tree; a HEAD older than the hand-kept declaration gets one with no row."""
+            alt('read-tree', 'HEAD')
+            if not alt('ls-files', '--', HAND_KEPT):
+                stage(HAND_KEPT, header.encode())
+
+        def declaring(rows):
+            """Stage the index's declaration with these rows added, in order."""
+            table = hand_kept(alt('show', ':' + HAND_KEPT).decode('utf-8'))
+            table.update({BUNDLE_ROOT + '/' + path: row for path, row in rows.items()})
+            stage(HAND_KEPT, (header + ''.join(f'{path[len(BUNDLE_ROOT) + 1:]}\t{kind}\t{what}\n'
+                                               for path, (kind, what) in sorted(table.items()))).encode())
+
+        new_table = 'docs/tasks/artifacts/k3_constants/a_new_table_nobody_classed.tsv'
         cases = (
             ('an ignored file added by force', None, b'negative fixture: a generated output must be refused\n', 'generated destination/type'),
             ('a generated header under an authored name', 'notes/renamed_source.rs', b'// AUTO-GENERATED -- DO NOT EDIT\n', 'generated-file header'),
@@ -450,14 +557,19 @@ def self_test():
             ('the Knowledge Map', 'KNOWLEDGE_MAP.md', b'# Knowledge Map\n', 'generated destination/type: KNOWLEDGE_MAP.md'),
             ('a readings file', 'docs/tasks/artifacts/sv_corpus_grad/x/readings_forced.txt', b'TOTAL\n', 'generated destination/type'),
             ("a bundle's declared saved output", 'docs/tasks/artifacts/k3_constants/bench_base_r1.txt', b'# Regex parse perf probe\n', 'a saved output its bundle declares'),
-            ('a new table in a bundle that the inventory does not name', 'docs/tasks/artifacts/k3_constants/a_new_table_nobody_classed.tsv', b'rule\tentries\n', 'a new data file in an evidence bundle that the inventory does not name'),
+            ('a new table in a bundle that the declaration does not name', new_table, b'rule\tentries\n', 'a new data file in an evidence bundle that ' + HAND_KEPT + ' does not name'),
+            # Until PGEN-REPO-HYGIENE-0041 the rule searched the inventory's SOURCE TEXT for the quoted path, and that
+            # source quotes this very path in its self-test, as its example of a file nobody has read: it was accepted.
+            ('a new file whose path the inventory quotes as an unread example',
+             'docs/tasks/artifacts/engine_universal_services/l5_speculative_entry/declarations_0214.json', b'{"change": "x"}\n',
+             'a new data file in an evidence bundle that ' + HAND_KEPT + ' does not name'),
         )
-        alt('read-tree', 'HEAD')
+        from_head()
         clean = staged()
         if clean.returncode != 0:
             print('self-test: FAIL: an index equal to HEAD is refused as a staged set: ' + clean.stderr[:200], file=sys.stderr); failed += 1
         for label, path, data, want in cases:
-            alt('read-tree', 'HEAD')
+            from_head()
             if path is None:
                 forced = directory / 'forced-output.log'
                 forced.write_bytes(data)
@@ -466,13 +578,34 @@ def self_test():
                     print('self-test: FAIL: the fixture path is not ignored: ' + path, file=sys.stderr); failed += 1
                 alt('add', '-f', '--', path)
             else:
-                oid = alt('hash-object', '-w', '--stdin', data=data).decode().strip()
-                alt('update-index', '--add', '--cacheinfo', '100644,' + oid + ',' + path)
+                stage(path, data)
             result = staged()
             if result.returncode != 1 or path not in result.stderr or want not in result.stderr:
                 print(f'self-test: FAIL: {label}: rc={result.returncode} {result.stderr[:200]}', file=sys.stderr); failed += 1
+        # the declaration, staged: the same new table with its row is accepted; a row that cannot be true is refused; a
+        # declaration the reader cannot read stops the commit with exit 2; an index without the declaration is refused
+        kept_cases = (
+            ('a new table whose row is staged with it', {new_table: b'rule\tentries\n'},
+             lambda: declaring({'k3_constants/a_new_table_nobody_classed.tsv': ('register', 'a table of this self-test')}), 0, ''),
+            ('a row for a file the index lacks', {},
+             lambda: declaring({'k3_constants/zz_a_file_nobody_added.tsv': ('note', 'x')}), 1, 'the index holds no such file'),
+            ('a row for a declared saved output', {},
+             lambda: declaring({'k3_constants/bench_base_r1.txt': ('note', 'x')}), 1, 'says a person keeps it, and it is a saved output its bundle declares'),
+            ('a declaration with a kind that is none of the four', {},
+             lambda: stage(HAND_KEPT, (header + 'k3_constants/x.txt\tcapture\tx\n').encode()), 2, 'REFUSED'),
+            ('an index without the declaration', {},
+             lambda: alt('update-index', '--force-remove', '--', HAND_KEPT), 1, 'is not in the index'),
+        )
+        for label, files, declare, want_rc, want in kept_cases:
+            from_head()
+            for path, data in files.items():
+                stage(path, data)
+            declare()
+            result = staged()
+            if result.returncode != want_rc or want not in result.stderr:
+                print(f'self-test: FAIL: {label}: rc={result.returncode} {result.stderr[:300]}', file=sys.stderr); failed += 1
         # a deletion of a tracked output passes: the migration removes tracking through this same hook
-        alt('read-tree', 'HEAD')
+        from_head()
         tracked = [p for p in alt('ls-files', '-z').decode().split('\0') if p and classify(p) is not None]
         if tracked:
             alt('update-index', '--force-remove', '--', tracked[0])
@@ -481,7 +614,7 @@ def self_test():
                 print('self-test: FAIL: removing the tracking of an output is refused: ' + result.stderr[:200], file=sys.stderr); failed += 1
     if hashlib.sha256(index_path.read_bytes()).hexdigest() != before:
         print('self-test: FAIL: the real index changed', file=sys.stderr); failed += 1
-    cases_run = len(authored) + len(outputs) + declaration_cases + 1 + 7 + (1 if tracked else 0) + 1
+    cases_run = len(authored) + len(outputs) + declaration_cases + 1 + len(cases) + len(kept_cases) + (1 if tracked else 0) + 1
     print(f'generated-artifacts: self-test {"OK" if not failed else "FAILED"}: {cases_run} cases, {failed} failed')
     # the line a gate reads (scripts/check_sv_ceremony_instruments.sh holds this self-test to a floor since -0040)
     print(f'GENERATED-ARTIFACTS-SELF-TEST: pass={cases_run - failed} fail={failed}')
@@ -499,10 +632,18 @@ def main():
         return 1 if self_test() else 0
     try:
         rejected = check_entries(indexed_entries(args.all_tracked))
+        kept = staged_hand_kept()
+        if kept is None:
+            rejected.append((HAND_KEPT, 'the declaration of what a person keeps among the bundles\' data files is not in the index'))
+            kept = {}
+        rejected += hand_kept_breaches(kept, tracked_bundle_paths())
         if not args.all_tracked:
             already = {path for path, _reason in rejected}
             rejected += [(path, UNNAMED_BUNDLE_DATA)
-                         for path in unnamed_new_bundle_data(staged_additions(), staged_inventory_text()) if path not in already]
+                         for path in unnamed_new_bundle_data(staged_additions(), kept) if path not in already]
+    except DeclarationError as error:
+        print(f'generated-artifacts: REFUSED: {error}', file=sys.stderr)
+        return 2
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print('generated-artifacts: ERROR: ' + str(error), file=sys.stderr)
         return 2

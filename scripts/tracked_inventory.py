@@ -3,11 +3,15 @@
 
 The director's rule of 2026-11-18 (docs/decisions/project_generated_artifacts_stay_out_of_git.md): a file a command writes
 again is never tracked. Removing the tracking that remains needs to know, for every tracked file, what it is. This script
-answers that from rules, never from a hand list, and it says what it has NOT read instead of guessing.
+answers that from rules that each state their evidence, and it says what it has NOT read instead of guessing. One
+population no rule can tell apart: among an evidence bundle's data files, a note, an input or a register a person keeps
+looks like a saved output. There a person reads the file and writes one row of docs/tasks/artifacts/HAND_KEPT.tsv
+(path, kind, what it is); this script classes the file by that row, and the commit hook reads the same rows.
 
   tracked_inventory.py                 the counts per class and rule; the full table to rust/target/tracked_inventory/
   tracked_inventory.py --list CLASS    the files of one class (or rule name), one per line
-  tracked_inventory.py --self-test     every rule on literal paths, including the order between them
+  tracked_inventory.py --self-test     every rule on literal paths, including the order between them, and the rows of a
+                                       hand-kept declaration written in the test itself
 
 The one question, per file: DOES A TRACKED COMMAND WRITE ITS BYTES? The evidence is the write site, read in the script.
 Bytes a hand typed or pasted are authored, whichever tool printed them first: the hand owns the claim and no command writes
@@ -31,6 +35,7 @@ The table is a LOCAL output (rust/target/, ignored): what Git keeps is the count
 import argparse
 import collections
 import fnmatch
+import functools
 import os
 import re
 from pathlib import Path
@@ -39,7 +44,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from check_generated_artifacts import HEADER_BYTES, classify as classify_generated  # noqa: E402
+from check_generated_artifacts import (  # noqa: E402
+    HAND_KEPT, HAND_KEPT_KINDS, HEADER_BYTES, DeclarationError, classify as classify_generated, hand_kept)
 
 OUT_DIR = ROOT / "rust" / "target" / "tracked_inventory"
 CLASSES = ("authored", "input", "generated", "mixed", "unread", "unclassified")
@@ -122,32 +128,24 @@ MIXED_MARKERS = (
      "bundles that carries the marker"),
 )
 
+# What a person keeps among an evidence bundle's data files is declared row by row in docs/tasks/artifacts/HAND_KEPT.tsv
+# (the commit hook owns its reader). The KIND a row declares gives the class and the rule's name; the row's own words
+# are the evidence. Asked after the generated rule and the block markers, before every path rule: a row names one
+# file, and a person read that file. (PGEN-REPO-HYGIENE-0041; the rows were twenty paths in three rules of this source.)
+KEPT_KINDS = {
+    "register": ("authored", "bundle-register"),
+    "note": ("authored", "bundle-note"),
+    "input": ("input", "bundle-input"),
+    "patch": ("authored", "bundle-patch"),
+}
+
 # Ordered after the generated rule. (name, class, patterns, evidence). `*` crosses `/` (fnmatch).
 RULES = (
     ("bundle-declaration", "authored",
-     ("docs/tasks/artifacts/README.md", "docs/tasks/artifacts/.gitignore"),
-     "the page that says what an evidence bundle holds and where a saved output is found, and the declaration of the "
-     "bundles' saved outputs, one line per file, kept by hand (Git, the commit hook and this inventory read it)"),
-    ("bundle-note", "authored",
-     ("docs/tasks/artifacts/input_view_carrier/input_view_probe.txt", "docs/tasks/artifacts/engine_universal_services/guard_ab_structural.txt",
-      "docs/tasks/artifacts/carrier_core/battery_summary.txt",
-      "docs/tasks/artifacts/carrying_flatten_2b/probe_provenance.txt",
-      "docs/tasks/artifacts/dv_bench/probe_provenance.txt",
-      "docs/tasks/artifacts/spine_bench/probe_provenance.txt",
-      "docs/tasks/artifacts/svpp_expansion/once_reader_pieces/reading.txt"),
-     "a note a person wrote in a bundle, some with a tool's output pasted in: read 2026-11-19, its sentences are printed by "
-     "no tracked code (an annotated disassembly with its conclusion; the analysis of a three-arm measurement; a battery's "
-     "summary in a person's words; three one-line statements of which probes were compared; the reading of a prediction)"),
-    ("bundle-input", "input",
-     ("docs/tasks/artifacts/engine_universal_services/l5_speculative_entry/declarations_0213.json",
-      "docs/tasks/artifacts/engine_universal_services/es96_inline_alt_template/in.txt",
-      "docs/tasks/artifacts/engine_universal_services/es96_inline_alt_template/in_a.txt",
-      "docs/tasks/artifacts/engine_universal_services/es96_inline_alt_template/in_opt.txt",
-      "docs/tasks/artifacts/grammar_wellformed/arrow_disambiguation/corpus_probes.txt",
-      "docs/tasks/artifacts/grammar_wellformed/arrow_value_reach/arrow_probe_corpus.txt",
-      "docs/tasks/artifacts/grammar_wellformed/delimiter_containment/legitimate_values_corpus.txt"),
-     "an input a person wrote for a tool, kept in a bundle: the declarations scripts/emission_delta.py was run with; "
-     "three one-line texts an experiment parses; three corpora of annotation lines written to probe a grammar"),
+     ("docs/tasks/artifacts/README.md", "docs/tasks/artifacts/.gitignore", HAND_KEPT),
+     "the page that says what an evidence bundle holds and where a saved output is found, and the bundles' two "
+     "declarations, each kept by hand: the saved outputs, one line per file (Git, the commit hook and this inventory read "
+     "it), and what a person keeps among the data files, one row per file (the commit hook and this inventory read it)"),
     ("analysis-page", "authored",
      ("docs/tasks/artifacts/sv_corpus_grad/directive_census/census.md",
       "docs/tasks/artifacts/sv_corpus_grad/dpi_result_census/census.md",
@@ -190,15 +188,6 @@ RULES = (
      "of the readings it left), and one line per adopted parse-cost baseline, appended by the rebaseline (its identity, its "
      "three binding totals, the digests of its local files): the concise outcome the policy asks to record. No command can "
      "write a past line again, and a line is what a later copy of the files it names is held to"),
-    ("bundle-register", "authored",
-     ("docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/permanent_deferral_ceilings.json",
-      "docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/bank/MANIFEST.tsv",
-      "docs/tasks/artifacts/sv_corpus_grad/store_gate/before_census.json",
-      "docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/accepted_rises.tsv", "docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/reach_markers.tsv", "docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/corpus_nodump.tsv"),
-     "a register, a list of cases or a frozen count that a person keeps inside an evidence bundle and a doctrine reads "
-     "(the ceilings of the permanent no-verdict classes; the svpp bank's cases with the clause that decides each; the "
-     "store-gate counts frozen before PGEN-SV-CORPUS-GRAD-0346; the parse-cost ratchet's accepted rises, its reach markers "
-     "and its declared no-dump roster). Read 2026-11-19: no script opens one for writing"),
     ("hand-table", "authored",
      ("stimuli/sv/adjudication_repros/MANIFEST.tsv", "stimuli/sv/adjudication_repros/RESIDUAL_ROWS.tsv",
       "stimuli/sv/characterization/refuted_dispositions.tsv"),
@@ -281,8 +270,18 @@ def producer_of(path):
     return next((who for pattern, who in PRODUCERS if fnmatch.fnmatchcase(path, pattern)), None)
 
 
-def classify(path, header, mode="100644", body=None):
-    """(class, rule, evidence) for one tracked path. `body` is the whole file where a block marker is looked for."""
+@functools.lru_cache(maxsize=None)
+def declared_kept():
+    """The hand-kept declaration as the working tree holds it (the tree this inventory reads every header from)."""
+    path = ROOT / HAND_KEPT
+    return hand_kept(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
+def classify(path, header, mode="100644", body=None, kept=None):
+    """(class, rule, evidence) for one tracked path. `body` is the whole file where a block marker is looked for.
+
+    `kept` is the hand-kept declaration's rows ({path: (kind, what)}); None reads the working tree's file.
+    """
     if mode == "160000":
         return "input", "submodule", "a submodule pointer (gitlink): a vendored corpus, fetched by `git submodule update`"
     reason = classify_generated(path, header)
@@ -292,6 +291,9 @@ def classify(path, header, mode="100644", body=None):
     for name, patterns, marker, evidence in MIXED_MARKERS:
         if any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns) and marker.search(header if body is None else body):
             return "mixed", name, evidence
+    row = (declared_kept() if kept is None else kept).get(path)
+    if row:
+        return KEPT_KINDS[row[0]] + (f"a {row[0]} a person keeps, by its row in {HAND_KEPT}: {row[1]}",)
     for name, cls, patterns, evidence in RULES:
         if any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns):
             return cls, name, evidence
@@ -312,6 +314,9 @@ def report(rows):
     idle = [name for name, _, _, _ in RULES if (name not in {rule for _, rule in by_rule})]
     if idle:
         print("  rules matching no tracked file: " + ", ".join(idle))
+    stale = sorted(set(declared_kept()) - {r[0] for r in rows})
+    if stale:
+        print(f"  rows of {HAND_KEPT} naming no tracked file (the commit hook refuses them): " + ", ".join(stale))
     unc = [r[0] for r in rows if r[1] == "unclassified"]
     if unc:
         ext = collections.Counter(os.path.splitext(p)[1] or "(none)" for p in unc)
@@ -331,6 +336,24 @@ def self_test():
     """Every rule on literal paths, and the order between the rules. (path, header or whole text, wanted class, wanted rule.)"""
     derived = b"# Status\n\nprose\n\n<!-- BEGIN DERIVED: scripts/report_family_status.sh x --markdown -->\n| a |\n<!-- END DERIVED -->\n"
     stamped = b'{"identity": {"_verifier": "... DERIVED \xe2\x80\x94 re-stamp with --stamp, never hand-edit."}, "version": 3}'
+    # the hand-kept declaration of this test: the working tree's file is not read here
+    bundles = "docs/tasks/artifacts/"
+    kept = {bundles + path: (kind, "what it is") for path, kind in (
+        ("sv_corpus_grad/svpp_corpus_census/bank/MANIFEST.tsv", "register"),
+        ("sv_corpus_grad/verdict_coverage/permanent_deferral_ceilings.json", "register"),
+        ("engine_universal_services/parse_cost_ratchet/accepted_rises.tsv", "register"),
+        ("engine_universal_services/guard_ab_structural.txt", "note"),
+        ("spine_bench/probe_provenance.txt", "note"),
+        ("grammar_wellformed/arrow_value_reach/arrow_probe_corpus.txt", "input"),
+        ("engine_universal_services/l5_speculative_entry/declarations_0213.json", "input"),
+        ("x/fix_the_guard.patch", "patch"),
+        # rows that lose: the generated rule and a block marker are asked first
+        ("x/readings_2.txt", "note"),
+        ("engine_universal_services/eus79a_per_frame_census/census_identity.json", "register"),
+        # a row wins over every path rule: a page and a test text a person declared a note and an input
+        ("x/kept_page.md", "note"),
+        ("x/kept_case.sv", "input"),
+    )}
     cases = (
         ("generated/json_parser.rs", b"", "generated", "generated-artifacts"),
         ("docs/tasks/artifacts/x/readings_1.txt", b"", "generated", "generated-artifacts"),
@@ -395,7 +418,13 @@ def self_test():
         ("docs/tasks/artifacts/grammar_wellformed/arrow_value_reach/arrow_probe_corpus.txt", b'@x: { "s" => 1 }\n', "input", "bundle-input"),
         ("docs/tasks/artifacts/engine_universal_services/l5_speculative_entry/declarations_0213.json", b'{"change": "x"}', "input", "bundle-input"),
         ("docs/tasks/artifacts/engine_universal_services/l5_speculative_entry/declarations_0214.json", b'{"change": "x"}', "unread", "bundle-data-unread"),
+        ("docs/tasks/artifacts/x/fix_the_guard.patch", b"--- a/x\n+++ b/x\n", "authored", "bundle-patch"),
+        ("docs/tasks/artifacts/x/another.patch", b"--- a/x\n+++ b/x\n", "unread", "bundle-data-unread"),
+        ("docs/tasks/artifacts/x/readings_2.txt", b"TOTAL\n", "generated", "generated-artifacts"),
+        ("docs/tasks/artifacts/x/kept_page.md", b"# a note\n", "authored", "bundle-note"),
+        ("docs/tasks/artifacts/x/kept_case.sv", b"module m; endmodule\n", "input", "bundle-input"),
         ("docs/tasks/artifacts/.gitignore", b"# the saved outputs\n/k3_constants/a.txt\n", "authored", "bundle-declaration"),
+        ("docs/tasks/artifacts/HAND_KEPT.tsv", b"path\tkind\twhat\n", "authored", "bundle-declaration"),
         ("docs/tasks/artifacts/k3_constants/step0_analysis.md", b"# K3 step 0\n", "unread", "bundle-page-unread"),
         ("docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/coverage.tsv", b"class\trows\n", "generated", "generated-artifacts"),
         ("docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/permanent_deferral_ceilings.json", b"{}", "authored", "bundle-register"),
@@ -421,21 +450,34 @@ def self_test():
         ("docs/tasks/artifacts/x/page.md", derived, "mixed", "derived-block-page"),
     )
     failed = 0
-    if classify("stimuli/sv/subs/x", b"", "160000")[0] != "input":
+    if classify("stimuli/sv/subs/x", b"", "160000", kept=kept)[0] != "input":
         failed += 1
         print("  FAIL  a submodule pointer (mode 160000) is not an input")
     for path, text, want_class, want_rule in cases:
-        got = classify(path, text[:HEADER_BYTES], body=text)[:2]
+        got = classify(path, text[:HEADER_BYTES], body=text, kept=kept)[:2]
         if got != (want_class, want_rule):
             failed += 1
             print(f"  FAIL  {path}: {got[0]} / {got[1]} (wanted {want_class} / {want_rule})")
+    # without its row a kept file is one more unread data file: the class comes from the declaration, not from this source
+    if classify(bundles + "spine_bench/probe_provenance.txt", b"cand=d12513c0\n", kept={})[:2] != ("unread", "bundle-data-unread"):
+        failed += 1
+        print("  FAIL  a file with no row in the declaration is classed as if it had one")
+    # the evidence of a kept file is its own row's words
+    if "the texts an experiment parses" not in classify(bundles + "x/in.txt", b"a+b!\n", kept={bundles + "x/in.txt": ("input", "the texts an experiment parses")})[2]:
+        failed += 1
+        print("  FAIL  a kept file's evidence does not quote its row")
+    # every kind the commit hook's reader accepts has a class here, and no other
+    if set(KEPT_KINDS) != set(HAND_KEPT_KINDS):
+        failed += 1
+        print(f"  FAIL  the kinds classed here {sorted(KEPT_KINDS)} are not the declaration's {sorted(HAND_KEPT_KINDS)}")
     # every generated destination the hook declares names its producer, or says it has none
-    lane = classify("stimuli/sv/pipeline_context.tsv", b"")[2]
+    lane = classify("stimuli/sv/pipeline_context.tsv", b"", kept=kept)[2]
     if "pipeline_context.py --write" not in lane:
         failed += 1
         print(f"  FAIL  a generated lane table does not name its producer: {lane}")
-    extra = 2
-    print(f"TRACKED-INVENTORY-SELF-TEST: {len(cases) + extra} cases, {failed} failed")
+    total = len(cases) + 5
+    # the line a gate reads (scripts/check_sv_ceremony_instruments.sh holds this self-test to a floor)
+    print(f"TRACKED-INVENTORY-SELF-TEST: pass={total - failed} fail={failed}")
     return 1 if failed else 0
 
 
@@ -446,7 +488,11 @@ def main(argv):
     args = ap.parse_args(argv)
     if args.self_test:
         return self_test()
-    rows = inventory()
+    try:
+        rows = inventory()
+    except DeclarationError as error:
+        print(f"tracked-inventory: REFUSED: {error}", file=sys.stderr)
+        return 2
     if args.list:
         for r in rows:
             if args.list in (r[1], r[2]):
