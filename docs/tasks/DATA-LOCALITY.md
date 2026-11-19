@@ -137,8 +137,11 @@ re-run today would still write off-volume, and the rule for new ones is the live
   tool script and a one-line grammar), so the cost is entries, not bytes: 510 directories that a census must walk, and that
   grow with every test run.
 - **Reproduce** (not run in the commit that opened this leaf: it builds the library's test binary): count
-  `ls -d rust/target/fusibility_census_test_* | wc -l`, run the library's tests, count again; the names predict six more
-  directories per test process, which the fix's check measures before and after.
+  `find rust/target -maxdepth 1 -name 'fusibility_census_test_*' | wc -l`, run the library's tests, count again; the names
+  predict six more directories per test process, which the fix's check measures before and after. (This line first read
+  `ls -d` of a `target/<prefix>*` glob, which the §8 tool reads as a CITATION: the leak family was classed `cited`, and
+  the pass of 2026-11-19 removed its 264 week-old directories only by `apply --allow-cited`, `OPS-MEMSAFE.11`'s correction.
+  A reproduction command names the class; it does not ask the cleanup to keep it.)
 - **Root cause (read, WHY + WHERE)**: `rust/src/repo_scratch.rs` `repo_scratch_dir()` creates
   `<prefix>_<pid>_<counter>` under `rust/target` and returns a `PathBuf`; nothing owns its removal. `.2` moved the callers
   off `$TMPDIR`, where the operating system eventually empties the directory; on the repository volume nothing does.

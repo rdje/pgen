@@ -183,12 +183,20 @@ property of the entry:
 
 | Class | What makes an entry belong to it | What the pass does |
 |---|---|---|
-| `cargo` | the workspace's own target layout: `debug/`, `release/`, and Cargo's own files | `sweep` only: `cargo sweep --time 1`, after the day's chain |
+| `cargo` | the workspace's own target layout: `debug/`, `release/`, and Cargo's own files | never removed whole; `sweep` acts inside (below) |
 | `keep` | listed in `scripts/artifact_cleanup_keep.txt`, with a reason (e.g. the measured binaries the next release compares against) | never removed |
 | `cited` | a tracked file names it: a whole word, or inside a `{a,b}` expansion, or a `target/<prefix>*` glob | kept: it is evidence a record points to |
 | `cache` | a nested Cargo target directory (it holds `CACHEDIR.TAG`) | kept while the disk has room: a gate rebuilds it |
 | `stray` | none of the above, and nothing in it touched for 7 days | removed by `apply --stray` |
 | `young` | the same, but touched within 7 days | kept until it ages |
+
+The sweep, `cargo sweep --time 1`, run after the day's chain, does not follow these classes. It removes the build artifacts
+that Cargo's own fingerprints show unused for a day, in every Cargo profile directory below `rust/target`: on 2026-11-19 that
+was 42 directories in 21 top-level entries, the deepest eight levels down, including inside `cited` and `cache` entries. It
+removes no log, table or copied binary, and every binary a tracked record names was still present afterwards. The tool
+takes the sweep's reach from cargo-sweep's own verbose dry run, refuses a dry run that does not name `rust/target` itself,
+and checks for open files across the whole reach, not only in `debug/` and `release/`. That reach was found by the first
+pass: the earlier version checked two directories while the sweep worked in 42.
 
 A removal passes every gate for every path before anything is deleted, and one refusal deletes nothing. The
 working tree must be clean, no background job may hold the repository, no CI-mirror run may be in progress, and

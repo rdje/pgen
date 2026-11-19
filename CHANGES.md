@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-OPS-MEMSAFE-0039 (leaf OPS-MEMSAFE.5, the daily cleanup pass, the first through the new tool; and the correction it forced in leaf OPS-MEMSAFE.11: the sweep's reach is taken from its own dry run; no parser byte)
+
+- **The pass**: 710 stray entries removed from the build tree, and the one-day sweep of build artifacts. The build tree went from 225,349 MB to 217,377 MB. The binaries the next release compares against were checked afterwards and are unchanged.
+- **What the pass showed about the tool**: the sweep (an outside tool, cargo-sweep) does not only clean the two main build folders. It cleans every build folder below the build tree, 42 of them in 21 places, some eight levels deep, including inside folders the tool keeps as evidence. It removes only build artifacts unused for a day, and every binary a record names was still there afterwards. But the tool had been checking for open files in two folders while the sweep worked in 42. The tool now asks the sweep itself, through a dry run, which folders it will touch, checks all of them, and refuses if the dry run does not list the build tree at all.
+- **A wrong statement corrected**: an older decision record said the sweep does not reach nested build folders. For this version, it does; the record now says so.
+- **My own mistake, fixed**: a command I wrote yesterday in the leak task, to count the leaked folders, was in a form the tool reads as "a document refers to these, keep them". So the leaked folders were kept. They were removed by an explicit command after reading that one line, and the line is reworded.
+- **Status**: no release. Every parser family's label unchanged. 13 generated files are still tracked (unchanged).
+
 ## 2026-11-19 - PGEN-OPS-MEMSAFE-0038 (leaf OPS-MEMSAFE.11: the daily cleanup pass is one tool, `scripts/artifact_cleanup.py`, with a self-test; its first census; a test leak found and routed to DATA-LOCALITY.5; no parser byte)
 
 - **What it is**: once a day a session cleans the build tree, `rust/target`. Until now each pass wrote its own safety checks by hand, and two of those passes stopped on the wrong check. The pass is now one tracked tool.

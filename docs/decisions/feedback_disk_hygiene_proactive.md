@@ -97,3 +97,9 @@ was two crates for other platforms. **Rules from it:**
    rebuilt them by 2026-11-13).
 4. The addendum of 2026-11-05 is now code: every gate stops the deletion, and the handle reading is valid only if it lists
    the tool's own process.
+5. **Corrected the same day, by the first pass through the tool (`PGEN-OPS-MEMSAFE-0039`): Decision 5's extension of 2026-10-19
+   says "`cargo sweep` does not recurse into nested targets — measured". For cargo-sweep `0.8.0` run from `rust/`, it does:
+   `cargo sweep --time 1 --dry-run -v` names every Cargo profile directory below `rust/target`, 42 of them in 21 top-level
+   entries, the deepest eight levels down, and the sweep of 2026-11-19 changed directories inside six of those nested targets.
+   It removes only the hashed artifacts Cargo's fingerprints show unused for a day; every binary a tracked file names inside
+   them was present afterwards. The tool now takes the sweep's reach from that listing and gates every directory of it.

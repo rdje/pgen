@@ -9,12 +9,15 @@ latest pass is docs/ARTIFACT_CLEANUP.md, which `record` writes and `census` read
                                                     rust/target in one class (below); prints ARTIFACT-CLEANUP-CENSUS:
   artifact_cleanup.py apply [--allow-cited] PATH... remove these paths under rust/target, every gate first (below)
   artifact_cleanup.py apply --stray [--stray-days N] remove the census's stray class, every gate first
-  artifact_cleanup.py sweep [--dry-run]             `cargo sweep --time 1` in rust/, the same repository gates first
+  artifact_cleanup.py sweep [--dry-run]             `cargo sweep --time 1` in rust/, the same repository gates first;
+                                                    its reach is every Cargo profile directory below rust/target that
+                                                    its own verbose dry run names, at any depth and in any class: it
+                                                    removes only what Cargo's fingerprints show untouched for a day
   artifact_cleanup.py record --summary "ONE LINE"   overwrite docs/ARTIFACT_CLEANUP.md with the date and that line
   artifact_cleanup.py --self-test                   every gate and class on a scratch repository under rust/target
 
 The classes of a top-level entry of rust/target, decided by a property of the entry and never by a list of names:
-  cargo      the workspace's own target layout (debug/, release/, ...): only `sweep` acts there
+  cargo      the workspace's own target layout (debug/, release/, ...): never removed whole; `sweep` acts there
   keep       named in scripts/artifact_cleanup_keep.txt: never removed, not even with --allow-cited
   cited      a tracked file names the entry (a whole word, or inside a {a,b} expansion, or a target/<prefix>* glob):
              evidence a record points to, removed only by an explicit `apply --allow-cited`
@@ -29,8 +32,9 @@ refusal removes nothing:
               prints `handoff: OK`; no push-mirror run directory (rust/target/ci_workflow_local_gate/*)
   path        repository-relative under rust/target and below it; no symlinked ancestor; it exists; not a cargo-owned
               entry; not a KEEP path, inside one or holding one; not cited unless --allow-cited; no git worktree in it
-  handles     no open file or working directory under it, from ONE system-wide `lsof` listing whose reading is valid
-              only if it lists this process itself (a failed lsof never reads as "no handles": the 2026-11-12 pass)
+  handles     no open file or working directory under it (for `sweep`: under any directory of its reach), from ONE
+              system-wide `lsof` listing whose reading is valid only if it lists this process itself (a failed lsof
+              never reads as "no handles": the 2026-11-12 pass)
 """
 import argparse
 import datetime
@@ -58,6 +62,7 @@ BRACE = re.compile(rb"\{([^{}\s]*,[^{}\s]*)\}")
 NAME_CHARS = frozenset(WORD | set(b".+-"))
 BRACE_REACH = 256
 TARGET_GLOB = re.compile(rb"target/([A-Za-z0-9_.+-]+)\*")
+SWEEP_LINE = re.compile(r'cleaning: "(?P<path>[^"]+)" with (?P<how>\w+)')
 RECORD_DATE = re.compile(r"Last census: \*\*(\d{4}-\d{2}-\d{2} \d{2}:\d{2})\*\*")
 RECORD_HEADER = (
     "# Artifact cleanup record (§8 of the session directive — overwrite-only, latest entry only)\n"
@@ -95,7 +100,7 @@ class Context:
         return proc.returncode, proc.stdout + proc.stderr
 
     def _real_sweep(self, dry_run):
-        cmd = ["cargo", "sweep", "--time", "1"] + (["--dry-run"] if dry_run else [])
+        cmd = ["cargo", "sweep", "--time", "1", "-v"] + (["--dry-run"] if dry_run else [])
         proc = subprocess.run(cmd, cwd=self.root / "rust", capture_output=True, text=True)
         return proc.returncode, proc.stdout + proc.stderr
 
@@ -230,6 +235,37 @@ def du_mb(path):
     return int(out[0]) // 1024 if out else 0
 
 
+def du_total_mb(paths):
+    """The bytes of a SET of paths, each hard-linked inode counted once: one `du -c` over all of them. Separate `du` calls
+    double-count shared inodes, and one `du` over several paths credits a shared inode to whichever comes first, so a
+    per-directory figure depends on argument order (2026-11-19: two orders made two directories seem to shrink 750 MB)."""
+    existing = [str(p) for p in paths if os.path.lexists(p)]
+    if not existing:
+        return 0
+    out = subprocess.run(["du", "-skc", *existing], capture_output=True, text=True).stdout.strip().splitlines()
+    return int(out[-1].split()[0]) // 1024 if out else 0
+
+
+def sweep_reach(ctx):
+    """Every directory `cargo sweep --time 1` acts on, as its own verbose dry run names them.
+
+    cargo-sweep cleans every Cargo profile directory below the target, at any depth (measured 2026-11-19: 50-odd, one
+    seven levels down, inside entries this tool classes `cited` and `cache`), not only debug/ and release/. The listing
+    is valid only if it names the target root itself; a run that names nothing is no reading.
+    """
+    rc, text = ctx.sweep_command(True)
+    root = os.path.realpath(ctx.path(TARGET))
+    found = [(m.group("path"), m.group("how")) for m in SWEEP_LINE.finditer(text)]
+    if rc != 0 or not any(os.path.realpath(path) == root for path, _ in found):
+        first = next((line for line in text.splitlines() if line.strip()), "no output")
+        raise Refusal(f"sweep: the dry run did not name {TARGET} itself (rc={rc}): {first}; its reach is unknown")
+    reach = sorted({os.path.realpath(path) for path, _ in found if os.path.realpath(path) != root})
+    outside = [path for path in reach if not path.startswith(root + os.sep)]
+    if outside:
+        raise Refusal(f"sweep: the dry run names a directory outside {TARGET}: {outside[0]}")
+    return reach
+
+
 def record_age_hours(ctx):
     path = ctx.path(RECORD_FILE)
     if not path.exists():
@@ -358,6 +394,14 @@ def cmd_census(ctx, stray_days, out=print):
         for row in rows:
             if row[0] == cls:
                 out(f"{cls}: {row[1]} {du_mb(ctx.path(row[1]))} MB")
+    try:
+        reach = sweep_reach(ctx)
+        target_real = os.path.realpath(ctx.path(TARGET))
+        tops = {os.path.relpath(p, target_real).split(os.sep)[0] for p in reach}
+        out(f"sweep reach: {len(reach)} Cargo profile directories in {len(tops)} top-level entries, by its own dry run "
+            f"(it acts inside them whatever their class: {', '.join(sorted(tops))})")
+    except Refusal as refusal:
+        out(f"sweep reach: unknown ({refusal})")
     cited = [r for r in rows if r[0] == "cited"]
     young = [r for r in rows if r[0] == "young"]
     stray = [r for r in rows if r[0] == "stray"]
@@ -416,24 +460,38 @@ def cmd_apply(ctx, rels, allow_cited, stray, stray_days, out=print):
 
 def cmd_sweep(ctx, dry_run, out=print):
     stops = repository_gates(ctx)
-    profiles = [ctx.path(TARGET / p) for p in ("debug", "release") if ctx.path(TARGET / p).is_dir()]
-    held = holders_under(profiles, open_paths(ctx))
+    if stops:  # nothing runs, not even cargo-sweep's dry run, beside a mirror or a job
+        for reason in stops:
+            out(f"STOP: {reason}")
+        raise Refusal("sweep: nothing was swept")
+    reach = sweep_reach(ctx)
+    held = holders_under(reach, open_paths(ctx))
     for path, inside in held.items():
         stops.append(f"handles: {len(inside)} open file(s) or working directories under "
-                     f"{Path(path).relative_to(ctx.root)}, first {inside[0]}")
+                     f"{os.path.relpath(path, os.path.realpath(ctx.root))}, first {inside[0]}")
     if stops:
         for reason in stops:
             out(f"STOP: {reason}")
         raise Refusal("sweep: nothing was swept")
-    before = sum(du_mb(p) for p in profiles)
-    rc, text = ctx.sweep_command(dry_run)
-    for line in text.strip().splitlines()[-2:]:
-        out(f"cargo sweep: {line}")
-    if rc != 0:
-        raise Refusal(f"sweep: cargo sweep exited {rc}")
-    after = sum(du_mb(p) for p in profiles)
-    out(f"ARTIFACT-CLEANUP-SWEEP: {'dry-run ' if dry_run else ''}debug+release {before} -> {after} MB, "
-        f"freed {before - after} MB (cargo sweep --time 1)")
+    tops = {}
+    target_real = os.path.realpath(ctx.path(TARGET))
+    for path in reach:
+        top = os.path.relpath(path, target_real).split(os.sep)[0]
+        tops[top] = tops.get(top, 0) + 1
+    out(f"sweep reach: {len(reach)} Cargo profile directories in {len(tops)} top-level entries: "
+        + ", ".join(f"{top} ({count})" for top, count in sorted(tops.items())))
+    before = du_total_mb(reach)
+    if dry_run:
+        after = before
+    else:
+        rc, text = ctx.sweep_command(False)
+        for line in text.strip().splitlines()[-1:]:
+            out(f"cargo sweep: {line}")
+        if rc != 0:
+            raise Refusal(f"sweep: cargo sweep exited {rc}")
+        after = du_total_mb(reach)
+    out(f"ARTIFACT-CLEANUP-SWEEP: {'dry-run ' if dry_run else ''}reach={len(reach)} {before} -> {after} MB, "
+        f"freed {before - after} MB (cargo sweep --time 1, one du over the whole reach)")
     return 0
 
 
@@ -478,13 +536,22 @@ def self_test():
 
     jobs = {"rc": 0, "text": "handoff: OK — stub"}
     sweeps = []
+
+    def listing(t, extra=()):
+        """What `cargo sweep -v` prints: the target root, then each profile directory it cleans."""
+        lines = [f'[DEBUG] cleaning: "{t}" with remove_older_than']
+        lines += [f'[DEBUG] cleaning: "{t / d}" with remove_not_built_with_in_a_profile'
+                  for d in ("debug", "release", "nested_cache/debug", *extra)]
+        return 0, "\n".join(lines + ["[INFO] Would clean: 0 B"])
+
+    sweep_reply = {"value": listing}
     try:
         root = scratch / "repo"
         t = root / TARGET
         for d in ("scripts", "docs", "rust/src"):
             (root / d).mkdir(parents=True)
         ctx = Context(root, jobs_check=lambda: (jobs["rc"], jobs["text"]),
-                      sweep_command=lambda dry: (sweeps.append(dry), (0, "Would clean: 0 B"))[1])
+                      sweep_command=lambda dry: (sweeps.append(dry), sweep_reply["value"](t))[1])
         (root / ".gitignore").write_text("/rust/target/\n")
         (root / KEEP_FILE).write_text("# keep\nrust/target/keep_me\tthe measured binaries\n"
                                       "rust/target/keep_parent/inner\ta pinned copy\n")
@@ -501,6 +568,8 @@ def self_test():
                   "loose_old.out"):
             (t / f).write_text("x" * 5000)
         (t / "nested_cache/CACHEDIR.TAG").write_text("Signature: 8a477f597d28d172789f06886806bc55\n")
+        (t / "nested_cache/debug/deps").mkdir(parents=True)
+        (t / "nested_cache/debug/deps/liby.rlib").write_text("y" * 5000)
         (t / "stray_young").mkdir()
         (t / "stray_young/new.log").write_text("fresh")
         os.symlink(root / "docs", t / "link_out")
@@ -537,6 +606,8 @@ def self_test():
         # Census and record.
         rc, text = run(cmd_census, ctx, 7)
         check("census: rc 0 and the summary line", rc == 0 and "ARTIFACT-CLEANUP-CENSUS: due=yes" in text)
+        check("census: prints the sweep's reach, the nested target named", "sweep reach: 3 Cargo profile" in text
+              and "nested_cache" in text)
         rc, text = run(cmd_record, ctx, "a test pass, nothing removed")
         check("record: written", rc == 0 and (root / RECORD_FILE).read_text().count("Last census: **") == 1)
         stamp, age = record_age_hours(ctx)
@@ -612,13 +683,36 @@ def self_test():
               not os.path.lexists(t / "link_out") and (root / "docs/notes.md").exists())
         check("apply --stray with nothing left removes nothing", "removed=0" in run(cmd_apply, ctx, [], False, True, 7)[1])
 
-        # Sweep.
+        # Sweep: its reach is what its own dry run names, nested profile directories included.
+        del sweeps[:]
         rc, text = run(cmd_sweep, ctx, True)
-        check("sweep --dry-run calls cargo sweep with dry_run", rc == 0 and sweeps == [True])
+        check("sweep --dry-run runs only the dry run", rc == 0 and sweeps == [True])
+        check("sweep --dry-run reports a reach of three, the nested target among them",
+              "reach=3" in text and "nested_cache (1)" in text)
         holder = hold(t / "debug/deps/libx.rlib")
         time.sleep(0.5)
         rc, text = run(cmd_sweep, ctx, False)
-        check("sweep stops on a held file under debug", rc == 1 and "handles:" in text and sweeps == [True])
+        check("sweep stops on a held file under debug", rc == 1 and "handles:" in text and False not in sweeps)
+        holder.kill()
+        holder.wait()
+        holder = hold(t / "nested_cache/debug/deps/liby.rlib")
+        time.sleep(0.5)
+        rc, text = run(cmd_sweep, ctx, False)
+        check("sweep stops on a held file in a nested target its dry run names",
+              rc == 1 and "nested_cache/debug" in text and False not in sweeps)
+        holder.kill()
+        holder.wait()
+        holder = None
+        sweep_reply["value"] = lambda t: (0, '[DEBUG] cleaning: "' + str(t / "debug") + '" with x\n[INFO] Would clean: 0 B')
+        rc, text = run(cmd_sweep, ctx, False)
+        check("sweep refuses a dry run that does not name the target root", rc == 1 and "reach is unknown" in text)
+        sweep_reply["value"] = lambda t: listing(t, extra=("../../outside/debug",))
+        rc, text = run(cmd_sweep, ctx, False)
+        check("sweep refuses a dry run that names a directory outside the target", rc == 1 and "outside" in text)
+        sweep_reply["value"] = listing
+        del sweeps[:]
+        rc, text = run(cmd_sweep, ctx, False)
+        check("sweep runs: the dry run for its reach, then the sweep", rc == 0 and sweeps == [True, False])
     except Exception as error:  # a case that crashes is a failed case, and the summary line is still printed
         failures.append(f"unexpected {type(error).__name__}: {error}")
         print(f"FAIL: unexpected {type(error).__name__}: {error}")
