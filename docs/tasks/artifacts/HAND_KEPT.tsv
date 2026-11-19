@@ -65,6 +65,7 @@ engine_universal_services/eus69a_overshoot_census/depth_sweep_pattern_AFTER.txt	
 engine_universal_services/eus78_ceiling_locks/red_controls.txt	note	the two red controls of ENGINE-UNIVERSAL-SERVICES.78 written up: each mutation, what failed, the revert
 engine_universal_services/eus84_deep_nesting_memory/ladder_release_default_reservation.txt	note	a ladder run recorded on 2026-08-31 (release probe, default reservation) with the growth per doubling read from it
 engine_universal_services/guard_ab_structural.txt	note	the captured output of a three-arm measurement, and under it the analysis a person wrote on 2026-08-16
+engine_universal_services/guard_ab_timed.txt	note	the timed tier of the three-arm guard measurement (ENGINE-UNIVERSAL-SERVICES.20 (b)) written up: the rounds, the noise found and why the first pass could not decide
 engine_universal_services/guard_dry_run/plan_derived_summary.patch	patch	a defect put back on purpose (the guard summary read from the plan), under a header that says how to run it: the red arm of a calibration pair
 engine_universal_services/guard_emission_suppressed.patch	patch	a measurement-only arm (guard emission suppressed) that run_guard_ab_structural.sh applies and takes back
 engine_universal_services/l4_first_byte_guard/l4_first_byte_guard.patch	patch	the first-byte guard of ENGINE-UNIVERSAL-SERVICES.121 L4, as the patch its leaf says to apply to resume
@@ -74,13 +75,40 @@ engine_universal_services/l5_speculative_entry/declarations_0213.json	input	the 
 engine_universal_services/parse_cost_ratchet/accepted_rises.tsv	register	the parse-cost rises accepted as irreducible, each with the measurement that proves it (the parse-cost ratchet reads it)
 engine_universal_services/parse_cost_ratchet/corpus_nodump.tsv	register	the declared roster of corpus files that give no rule-outcome dump, each with the leaf that owns it (the parse-cost measurement refuses a file outside it)
 engine_universal_services/parse_cost_ratchet/reach_markers.tsv	register	the reach markers: existing rules whose entry marks a sampled file as one a pending change can reach
+eus67/shaped_arena_scaling.tsv	note	three measured rows of ENGINE-UNIVERSAL-SERVICES.67(b) under a person's question and the per-item deltas derived from them
+g1_atom_cost/custody.txt	note	the custody of the G1-A measurement: which probe, which preserved floor probe and which generated regex parser, by digest
 g1_atom_cost/g1a_pending_emitter.patch	patch	the two-hunk emitter change of RGX-0078.5.j.4 G1-A (a matched literal returns the expected literal), kept ready to apply
+g1_atom_cost/micro_repro_asm_diff.txt	note	the assembly of the isolated micro-repro, old against new success arm, under a person's headings; step1_design.md cites it
+g1a_emission/binary_effect.txt	note	the binary-level effect of G1-A read from a disassembly: the change worked and bought nothing, with the noise floor
+g1a_emission/post_regen_custody.txt	note	the eleven artifacts' digests after the G1-A regeneration, with the fixed point and the largest growth stated
+generated_lint_correctness/verification_capture.txt	note	the verification of GENERATED-LINT-CORRECTNESS.1 written up: before, after, and what the stage could never have seen
+generated_lint_correctness/verification_capture_leaf2.txt	note	the verification of GENERATED-LINT-CORRECTNESS.2 written up, with a corrected note on how the heavy jobs were run
+geomean_reprofile/exemplars.json	input	the eight exemplar cells of the re-profile (one per percentile band and two rejects): id, minimum time, size, verdict, pattern; the exemplar_inputs beside it hold their texts
 grammar_wellformed/arrow_disambiguation/corpus_probes.txt	input	annotation lines a person wrote to probe how the annotation grammar reads an arrow
+grammar_wellformed/arrow_disambiguation/red_controls.txt	note	two red controls of the AST identity sweep under a person's headings, with what each exit code means
 grammar_wellformed/arrow_value_reach/arrow_probe_corpus.txt	input	the probe lines of the bundle's two probe scripts (16 route probes, 111 census shapes) gathered once into the corpus score_corpus.py reads; no tracked command writes it
+grammar_wellformed/arrow_value_reach/arrow_value_reach_ruling.txt	note	the ruling of GRAMMAR-WELLFORMED.H.16.6e: the leaf's defect premise refuted by measurement, with the counts
+grammar_wellformed/arrow_value_reach/book_examples_verified.txt	note	the book's new arrow examples verified on both oracles, and a count corrected, in a person's words
+grammar_wellformed/arrow_value_reach/red_controls.txt	note	the red controls of GRAMMAR-WELLFORMED.H.16.6e: each instrument made to fail, with its exit code and refusal text
+grammar_wellformed/arrow_value_reach/two_oracle_census.txt	note	the interpreter against the shipped parser on four corpora, with why both oracles are read
+grammar_wellformed/arrow_value_reach/vintage_ledger_pristine_corpus.txt	note	the three arrow rows shown to be residue of an older corpus: the ledger's table under a person's reading
 grammar_wellformed/delimiter_containment/legitimate_values_corpus.txt	input	annotation lines whose values must stay legal (URLs, queries, fragments), written to probe delimiter containment
+grammar_wellformed/delimiter_containment/self_reject_matrix.txt	note	the five candidate formulations of delimiter containment scored, with the ruling (GRAMMAR-WELLFORMED.H.16.6d)
+grammar_wellformed/residual_self_reject/red_controls.txt	note	the proof that each instrument of GRAMMAR-WELLFORMED.H.16.6c can go red, with a first attempt that failed for the wrong reason
+grammar_wellformed/residual_self_reject/self_reject_matrix.txt	note	the two readings of the self-rejection metric and why they disagree (GRAMMAR-WELLFORMED.H.16.6c)
+grammar_wellformed/self_rejection_watch/instrument_claims_rechecked.txt	note	two published claims about the instrument checked again by measurement (GRAMMAR-WELLFORMED.H.16.6f)
 input_view_carrier/input_view_probe.txt	note	an annotated disassembly of the probe's read paths, with the conclusion a person drew from it
+k4b_delta/stepA_firstk/emission_evidence.txt	note	the emission evidence of PGEN-RGX-0078-0160: artifact custody, the fixed point, the census of emitted guards and a sample
 mtb_a/mtb_a_emitter.diff	patch	the whole emitter change of RGX-0078.5.i.7 MTB-A (the derivation tape), 2,230 lines, kept for a later session
+parser_direct_field/parser_layout_provenance.txt	note	the record of a layout probe of PGEN-RGX-0078-0184 with its adjudication: negative evidence only; step_result.md cites it
+parser_neutrality/battery_summary.txt	note	the battery of PARSER-NEUTRALITY.1 summed up after the run: each stage's exit, the test count explained, the clippy result
+parser_scratch_recycle/band_analysis.txt	note	the regression of PGEN-RGX-0078-0209 decomposed by timing band, with the root cause read from the gradient
 parser_scratch_recycle/refused_change.diff	patch	the refused change of PGEN-RGX-0078-0209: the fail sets, the guard and the semantic state recycled across parses
+quant_plus_iter/entry_rule_flip_capture.txt	note	the behavioural flip of QUANT-PLUS-ITER.1 written up, with an addendum that removes a confound
+raw_sampler_qualification/attempt.txt	note	the record of one attempt to qualify a raw sampler (PGEN-RGX-0078-0180): what was tried, what the tool refused, the outcome
+repr_step0/census_report.txt	note	the report of the construction and allocation census of RGX-0078.5.j.1: build, instruments, findings
+repr_step0/join_census.txt	note	the tables join_census.py printed, with a person's lines on how to read the two bounds and a cross-check
+reprofile12/decomposition13.txt	note	the compute decomposition of re-profile 13 after MTB-B: the instrument, its caveats and the shares per category
 spine_bench/probe_provenance.txt	note	one line: which candidate and base probes the bench compared, by fingerprint
 stamp_recycle/refused_change.diff	patch	the refused change of PGEN-RGX-0078-0210: the fail memos, the guard and the semantic state recycled across parses
 sv_corpus_grad/lrm_annex_a_gap/sv0065_fix/scope_randomize_primary_last.patch	patch	the SystemVerilog grammar change for SV-0065 (a scope randomize call as a primary), as a patch

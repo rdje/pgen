@@ -1886,6 +1886,65 @@ moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED, digests equal: 4`.
 Measured 2026-11-19 on this slice's staged change. The 35 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 35
 moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED, digests equal: 35 of 35`.
 
+###### Acceptance Checklist (enforced) — `.3`, the bundles, step 2 of `-0039`, third slice: 72 more data files read; 31 saved outputs leave Git, 28 kept by row, 13 held; a doctrine found reading the index (`PGEN-REPO-HYGIENE-0044`)
+
+- **What was read, and how.** The next 72 of the unread data files in path order
+  (`engine_universal_services/guard_ab_timed.txt` to `reprofile12/decomposition13.txt`; 35 and 37), with the reader and
+  the four tests of `-0043`. For 14 of them the reading did not settle the question and I read more of the file, the
+  bundle's README, or searched the scripts for the file's header.
+  - **31 saved outputs.** 29 with a writer in evidence: a script of the bundle prints the lines or names the file as
+    its output or default `OUT` (`probe.sh`, `measure_*_residency.sh`, `run_*_probes.sh`, `ledger_arms.py`, …); the
+    bundle's README lists the file as raw output (the two guard-feasibility reports, 239 KB and 45 KB, and the three
+    files of `indirect_lr/survey/`); or the file's first line names the command (the five tables of
+    `l5_consumer_entry`; a `diff` of two emissions of `generated/regex_parser.rs`). 2 with no writer in evidence and
+    every line a tool's (`generated_lint_correctness/degenerate_emission_sweep_capture*.txt`: a count per generated
+    artifact, before and after, under a capture line with its time).
+  - **27 notes and 1 input, kept.** The input: `geomean_reprofile/exemplars.json`, the eight exemplar cells whose texts
+    are the `exemplar_inputs/*.rgx` beside it; its bundle has no script.
+  - **A refinement of the third test, stated.** A comment that only says which command produced the rows is
+    provenance, not a note: the five tables of `l5_consumer_entry` open with two or three such lines and are saved
+    outputs. A file is a note when a person's sentences say what the rows MEAN (a method, a reading, a correction).
+- **13 held, each for a slice of its own, readers first.** The twelve files of `parse_cost_ratchet/reached_subsets/`
+  (a branch of the parse-cost ratchet reads them: `-0039`'s step 2), and `grammar_cert_status/derived_inputs.tsv`:
+- ⛔ **Found: a reader that the "moved aside" measurement cannot see.** `scripts/check_grammar_certification.sh` (doctrine
+  `GRAMMAR-CERT-CURRENCY`, every commit) reads its attestation `grammar_cert_status/derived_inputs.tsv` from the INDEX
+  (`cat_idx`: `git show ":$1"`). Measured: with the working-tree file moved aside the doctrine prints the same line,
+  `grammar-cert-currency: OK (… 11 input(s) unmoved since the attested derivation)`, rc 0. `-0029` found "the eight
+  doctrines that read bundle data" by moving 1,498 tracked files aside and running each doctrine: a reader of the
+  index passes that test. The census of such readers: 13 tracked scripts call `git show` or `git cat-file` (`git grep
+  -l -E 'git (-C [^ ]+ )?(show|cat-file)' -- scripts rust/scripts stimuli .githooks`); two read staged pages
+  (`check_gap_claims.sh`, `check_table_arity.sh`), and this one is the only one that reads a bundle data file. The
+  slices since `-0035` ran the doctrines with their outputs already out of the index, so they would have seen such a
+  reader; what `-0029`'s list missed is this one file. **And a release chain writes it**: `--restamp` writes the whole
+  file, and `scripts/svpp_release_ceremony.sh:433` runs `--restamp` as its last step, so the next release would leave a
+  tracked file modified. Owned here, scheduled as the NEXT slice: the doctrine measured on a checkout whose index has
+  no attestation (its header says the commit-distance arm then judges alone), then the file leaves Git.
+- [x] **REPRODUCE / ISSUE** — `python3 scripts/tracked_inventory.py` at `cf532de41`: `unread=392`, 188 of them bundle data
+  files that no class had read.
+- [x] **ROOT CAUSE (WHY + WHERE)** — as `-0035`: a run's outputs were committed beside the scripts and the hand-written
+  files of their bundle, and nothing asked which a file was.
+- [x] **FIX** — `docs/tasks/artifacts/HAND_KEPT.tsv`: 28 rows (27 `note`, 1 `input`); `docs/tasks/artifacts/.gitignore`:
+  31 lines, each under the comment that names its writer or says what was read; `git rm --cached` on the 31
+  (573,808 bytes).
+- [x] **ADDRESSED (verified)** — `TRACKED-INVENTORY: files=6252 authored=2196 input=3672 generated=7 mixed=44 unread=333
+  unclassified=0` (`bundle-note` 65, `bundle-patch` 17, `bundle-register` 10, `bundle-input` 8; 129 data files and
+  200 pages unread); `git check-ignore`: 31 of 31, all on disk; the 59 decided paths and the 13 held are the 72 read
+  (`comm` of the sorted lists); the hook on the staged change: `OK`.
+- [x] **NO REGRESSION** — every doctrine with the 31 on disk and with them moved aside, both with the 31 out of the
+  index: the lines below this checklist. `--all-tracked`: 7, the inventory's number. No file under `rust/src`,
+  `grammars/`, the generator or `scripts/`.
+- **Stated, not hidden.** As in `-0043`: the reading shows a file's sentences, its ends and the shape of every line;
+  I did not read every line of every file, and a doubtful file is kept. Two files left Git with no writer found.
+- [x] **LOCKSTEP** — the book's section on what Git holds (1,249 out; 100 rows; 333 unread of 6,252; the reader that
+  reads Git's staging area), this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: two declarations. No engine byte, no grammar byte, no parser byte, no script.
+- **Next, in this order.** (1f) the certification attestation, above. Then the 116 data files not yet read, from
+  `reprofile14` on in path order. Then the held ones: the twelve of `reached_subsets/` and, when the reading reaches
+  them, the seven tables of `sv_corpus_grad/svpp_corpus_census/`.
+
+Measured 2026-11-19 on this slice's staged change. The 31 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 31
+moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED, digests equal: 31 of 31`.
+
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and

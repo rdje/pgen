@@ -1431,3 +1431,67 @@
 /engine_universal_services/es31_label_hoist/probe.txt
 # family_share_gate/probe.sh (its header: Output: family_share_gate/probe.txt)
 /engine_universal_services/family_share_gate/probe.txt
+
+# PGEN-REPO-HYGIENE-0044 (2026-11-19): 59 more data files read (engine_universal_services/guard_ab_timed.txt to reprofile12); 31 are a tool's output, each with its writer or its reading on the line above it
+# the full PGEN_INDIRECT_LR_DUMP_ALL=1 report of ast_pipeline on the SystemVerilog grammar (the bundle's README says so)
+/engine_universal_services/guard_feasibility/census_systemverilog.txt
+# the same report on the LRM-profiled wrapper grammar (the bundle's README says so)
+/engine_universal_services/guard_feasibility/census_systemverilog_lrm_profiled_wrapper.txt
+# a PGEN_INDIRECT_LR_DUMP_ALL=1 transcript (the survey's README lists it as raw output)
+/engine_universal_services/indirect_lr/survey/systemverilog.dumpall.txt
+# the survey's per-grammar JSON (the survey's README lists it as raw output)
+/engine_universal_services/indirect_lr/survey/systemverilog.json
+# a PGEN_INDIRECT_LR_DUMP_ALL=1 transcript (the survey's README lists it as raw output)
+/engine_universal_services/indirect_lr/survey/systemverilog_lrm_profiled_wrapper.dumpall.txt
+# l5_consumer_entry/entry_clock.sh with PGEN_SVPP_ENTRY_DIGEST=1 (the table's first line says so)
+/engine_universal_services/l5_consumer_entry/fragment_digests.tsv
+# l5_consumer_entry/entry_clock.sh with PGEN_SVPP_ENTRY_DIGEST=1 (the table's first line says so)
+/engine_universal_services/l5_consumer_entry/guard_digests.tsv
+# the probe's --dump-rule-entry-counts-json on one file, as a table (its first line says so)
+/engine_universal_services/l5_consumer_entry/pinmux_rule_entries.tsv
+# l5_consumer_entry/entry_clock.sh with PGEN_SVPP_ENTRY_DIGEST=1 (the table's first line says so)
+/engine_universal_services/l5_consumer_entry/release_parser_digests.tsv
+# the probe's --dump-rule-entry-counts-json on the UVM macro headers, as a table (its first line says so)
+/engine_universal_services/l5_consumer_entry/uvm_macros_rule_entries.tsv
+# the output of scripts/emission_delta.py in its first form (the bundle's README says so)
+/engine_universal_services/l5_speculative_entry/emission_delta_0213.txt
+# probe_fingerprint_gate/probe.sh (its header: Output: probe_fingerprint_gate/probe.txt)
+/engine_universal_services/probe_fingerprint_gate/probe.txt
+# probe_fingerprint_gate/wrong_probe_cost.sh (its header: Output: wrong_probe_cost.txt)
+/engine_universal_services/probe_fingerprint_gate/wrong_probe_cost.txt
+# eus67/measure_chunk_residency.sh (its default OUT)
+/eus67/chunk_residency.tsv
+# eus67c/measure_thin_residency.sh (its default OUT)
+/eus67c/thin_residency.tsv
+# eus67c/measure_zero_fill_residency.sh (its default OUT)
+/eus67c/zero_fill_residency.tsv
+# diff over two emissions of generated/regex_parser.rs (its two headers name them)
+/g1a_emission/regex_artifact_diff.txt
+# no writer in evidence; every line is a count per generated artifact, before and after, under a capture line with its time
+/generated_lint_correctness/degenerate_emission_sweep_capture.txt
+# no writer in evidence; every line is a count per generated artifact, before and after, under a capture line with its time
+/generated_lint_correctness/degenerate_emission_sweep_capture_leaf2.txt
+# generated_lint_correctness/run_family5_decision_capture.sh (its header: regenerate family5_decision_capture.txt)
+/generated_lint_correctness/family5_decision_capture.txt
+# arrow_value_reach/arrow_route_probes.sh prints its lines
+/grammar_wellformed/arrow_value_reach/arrow_route_probes.txt
+# delimiter_containment/ledger_arms.py prints each scored line; three runs under a label each
+/grammar_wellformed/delimiter_containment/arm_ledger_expressiveness_and_blast_radius.txt
+# residual_self_reject/ledger_arms.py prints each scored line; two runs under a label each
+/grammar_wellformed/residual_self_reject/arm_ledger_real_and_probes.txt
+# lang_capability_audit/run_dual_run_telemetry_probes.sh prints its sections and arms
+/lang_capability_audit/dual_run_telemetry_probes.txt
+# lang_capability_audit/run_include_resolution_probes.sh (its header: Capture: include_resolution_probes.txt)
+/lang_capability_audit/include_resolution_probes.txt
+# lang_capability_audit/run_metagrammar_quote_probes.sh prints its sections
+/lang_capability_audit/metagrammar_quote_probes.txt
+# lang_capability_audit/run_native_builtin_audit.sh (its header: Capture: native_builtin_audit.txt)
+/lang_capability_audit/native_builtin_audit.txt
+# lang_capability_audit/run_primitive_pricing_probes.sh (its header: Capture: primitive_pricing_probes.txt)
+/lang_capability_audit/primitive_pricing_probes.txt
+# parser_scratch_recycle/review_artifact_delta.sh, its output verbatim (the file's header and step_result.md say so)
+/parser_scratch_recycle/artifact_delta_review.txt
+# quant_plus_iter/run_entry_rule_probes.sh prints its sections and arms
+/quant_plus_iter/entry_rule_probes_capture.txt
+# readme_policy/census_layer_a_ownership.sh prints the census
+/readme_policy/capture_layer_a_census.txt

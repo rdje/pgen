@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0044 (leaf REPO-HYGIENE.3, the evidence folders: 72 more data files read; 31 script outputs leave Git, 28 kept, 13 held; one check found reading Git's staging area; no parser byte)
+
+- **What was read**: the next 72 data files of the evidence folders, the same way as the 70 before.
+- **Result**: 31 are a tool's output and left Git. 27 are a person's notes and 1 is an input; each has its row in the hand-kept list. 13 are held back: a check reads them, and it must first be shown to work without them.
+- **A finding**: one check that runs at every commit reads a record of checksums from Git's staging area, not from the folder. An earlier measurement, made by moving files out of their folders, could not see that, so its list of checks that depend on these folders was one short. The same record is rewritten by the last step of every release. Its own slice is next.
+- **Counts**: 1,249 script outputs out of Git so far; the hand-kept list has 100 rows; 129 data files and 200 pages are still to be read.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0043 (leaf REPO-HYGIENE.3, the evidence folders: 70 more data files read; 35 script outputs leave Git, 35 files a person keeps get their row; no parser byte)
 
 - **What was read**: the first 70 of the 258 data files still unread in the evidence folders, folder by folder, with a small tool that shows for each file who names it, what every line is, and whether a script prints each sentence.
