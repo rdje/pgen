@@ -38,8 +38,9 @@ A task leaf written before the rule may cite a saved output by its path. Three p
    git show <that commit>^:<path>                                        # the file as it was
    ```
 
-   What happens to that history before anything is published is the director's decision and is not taken yet
-   (`REPO-HYGIENE.3`, item 6). If it is rewritten, this route ends and this page will say so.
+   This route does not close. The history of this repository is never rewritten, the part that is not published yet
+   included (decided 2026-11-19, `docs/decisions/project_unpublished_history_is_published_as_it_is.md`). In a clone
+   made with `--filter=blob:none` the second command fetches the file from the server at that moment.
 3. **Nowhere.** Then the capture is not available, and it is not made again to look like the old one. The bundle's
    script can be run again; a benchmark run today gives today's numbers. The numbers a leaf quotes remain a record of
    what was measured on its day, and the bundle's hand-written pages keep the judgment that was drawn from them.

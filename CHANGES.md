@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0040 (leaf REPO-HYGIENE.3, item 6, decided by the director's delegation: the commit history is never rewritten; what is not published yet is published as it is; every push is read first; no parser byte)
+
+- **The question**: files that scripts write were removed from Git this week, but every earlier commit still holds its copies. Should the commits that are not published yet be rewritten to take those copies out before they are pushed?
+- **The decision: no.** No commit is ever rewritten, published or not. This follows the director's rule that people must be able to see the whole history, and the numbers: the unpublished commits would add 23 MB of such files to 141 MB that are already published (76 % of everything stored), so a rewrite would change little, while it would change the identifiers of 154 commits, eight releases among them, that documents, contracts and scripts quote.
+- **What protects a push instead**: a new tool reads everything a push would publish and stops it if it finds something shaped like a key or a password, or a script-written file committed after the rule. Git runs it automatically at every push.
+- **For anyone cloning**: `git clone --filter=blob:none` downloads 37 MB where the full history is 288 MiB; old files are fetched only when asked for.
+- **Two gaps closed on the way**: the commit check's own test was not run by any gate; and two older tests could overwrite Git's staging area when a commit is made from a linked worktree. Both are fixed and covered.
+- **Status**: no release, and no push: the push still waits for the end of this clean-up. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0039 (leaf REPO-HYGIENE.3: where the work on the evidence folders stands, and the next steps in order; documents only; no parser byte)
 
 - **Done so far**: 1,178 result files of past experiments are out of Git (112 MB), all listed in one ignore file. Fourteen files that a person wrote were found among them and kept.

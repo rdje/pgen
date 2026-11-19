@@ -55,7 +55,13 @@ fi
 breach=0
 run() { # name tag floor command…
   local name=$1 tag=$2 floor=$3 out rc reason; shift 3
-  out=$("$@" 2>&1); rc=$?
+  # A self-test is no part of the commit that runs it. Git exports GIT_INDEX_FILE (and, from a linked worktree, GIT_DIR)
+  # to a hook; two of these self-tests build scratch repositories and `git add` into them, and with the index exported as
+  # an ABSOLUTE path those writes land in the caller's index. Measured 2026-11-19 on a copy of the index exported that
+  # way: 6,319 entries became 1 (emission_delta.py) and 4 (sv_rekey_movers.py). A plain commit from the main worktree
+  # exports `.git/index`, relative, which a scratch repository resolves inside itself: that is why no commit was hurt.
+  # Each self-test therefore runs without the caller's Git variables (REPO-HYGIENE.3, PGEN-REPO-HYGIENE-0040).
+  out=$(env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_PREFIX "$@" 2>&1); rc=$?
   if ! reason=$(judge "$name" "$tag" "$floor" "$rc" "$out"); then
     printf '%s\n' "$out" | tail -12 >&2
     echo "sv-ceremony-instruments: BREACH — $reason" >&2
@@ -99,9 +105,20 @@ run emission_chain EMISSION-CHAIN-SELF-TEST 59 bash scripts/emission_chain.sh --
 # emission chain asks that record whether the binding table moved, and the ratchet holds the tree and the local files
 # to its last line. Its reader refuses a malformed line and never rewrites an earlier one; both are tested here.
 run parse_cost_baseline_record PARSE-COST-BASELINE-RECORD-SELF-TEST 27 python3 scripts/parse_cost_baseline_record.py --self-test
+# Since REPO-HYGIENE.3 item 6 (PGEN-REPO-HYGIENE-0040): a push is the last act of a release, and what it would publish is read
+# at every push by scripts/inspect_unpublished_history.py (.githooks/pre-push). That tool decides whether a push goes out;
+# the commit hook whose classifier it uses decides what a commit may add. Neither self-test had a gate: the hook's 85
+# cases had been run by hand since 2026-11-18.
+run generated_artifacts GENERATED-ARTIFACTS-SELF-TEST 85 python3 -B scripts/check_generated_artifacts.py --self-test
+run inspect_unpublished_history INSPECT-UNPUBLISHED-HISTORY-SELF-TEST 29 python3 scripts/inspect_unpublished_history.py --self-test
+# ...and the hook that runs the inspection is there, executable, and still calls it. A hook that is gone refuses nothing.
+if [ ! -x .githooks/pre-push ] || ! grep -q 'python3 scripts/inspect_unpublished_history.py --base' .githooks/pre-push; then
+  echo "sv-ceremony-instruments: BREACH — .githooks/pre-push is missing, not executable, or no longer runs scripts/inspect_unpublished_history.py" >&2
+  breach=1
+fi
 if ! out=$(python3 scripts/svpp_ceremony_durations.py --check-book 2>&1); then
   printf '%s\n' "$out" >&2
   breach=1
 fi
 [ "$breach" = 0 ] || exit 1
-echo "sv-ceremony-instruments: OK (sixteen self-tests at or over their floors; the book's durations block equals the table)"
+echo "sv-ceremony-instruments: OK (eighteen self-tests at or over their floors; the pre-push inspection is wired; the book's durations block equals the table)"

@@ -483,6 +483,8 @@ def self_test():
         print('self-test: FAIL: the real index changed', file=sys.stderr); failed += 1
     cases_run = len(authored) + len(outputs) + declaration_cases + 1 + 7 + (1 if tracked else 0) + 1
     print(f'generated-artifacts: self-test {"OK" if not failed else "FAILED"}: {cases_run} cases, {failed} failed')
+    # the line a gate reads (scripts/check_sv_ceremony_instruments.sh holds this self-test to a floor since -0040)
+    print(f'GENERATED-ARTIFACTS-SELF-TEST: pass={cases_run - failed} fail={failed}')
     return failed
 
 

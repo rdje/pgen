@@ -270,7 +270,7 @@ is written again by its own tool when it is missing), the same comparison's two 
 files of the audit of the rows nothing can yet judge (two steps of a release write them), and the 20 tables and pages of the SystemVerilog and VHDL corpus
 lanes (the corpus answer key among them: the adjudicator writes it on every run, and
 the decisions it applies live in its source and in three tables kept by hand). Nothing is pushed until the adoption
-is complete and the director has settled what happens to the history that still holds the old copies.
+is complete. What happens to the history that still holds the old copies is decided, below.
 
 **What stands in for a table that left Git.** A release must still prove that the corpus results it compares with are
 the previous release's. Git holds one line per release for that
@@ -303,6 +303,25 @@ the question is now asked when a file arrives: the commit check refuses a new da
 its author has said which of the two it is. A page in the folder
 (`docs/tasks/artifacts/README.md`) says where a saved output that a task cites can still be found, and that one that
 is gone is not made again to look like the old one.
+
+**History is never rewritten, and every push is read first** (decided 2026-11-19 by the director's delegation;
+`docs/decisions/project_unpublished_history_is_published_as_it_is.md`). The files that left Git are still in its
+*history*, the record of every earlier commit: removing a file in a new commit does not remove its old copies. This
+project does not edit that record, for the commits that are not published yet either. People must be able to see the
+whole history, and a commit id that a ledger, a contract or a report has quoted must go on meaning what it meant
+(the tracked files cite 639 commits, 2,533 times). So the unpublished commits are published as they are. The
+numbers behind that: they would add 23 MB of generated files to the 141 MB the published history already holds, which
+is 76 % of everything stored there; taking them out of the unpublished part would change little and cost 154 commit
+ids, eight releases among them. Three things make this safe and cheap:
+
+- **A push is read before it goes out.** One tool lists every file content the push would publish for the first
+  time and reads each of them. It stops the push when it finds something shaped like a key or a password, or a
+  generated file in a commit made after the rule. Git runs it by itself at every push (a *pre-push hook*).
+- **A secret is the one thing that is not history.** If one is ever found, the push stops, the secret is revoked,
+  and what is done with its commit is the director's decision at that moment.
+- **Nobody has to download the past.** `git clone --filter=blob:none <url>` (a *blobless clone*) fetches all commits
+  and only the file contents the current tree needs: 37 MB where the complete history is 288 MiB, measured. An old
+  file is fetched when someone asks for it.
 
 **A release does not go on over a check that read nothing.** A check that finds a local file missing says `NOT
 EVALUATED`, or writes the file, and still ends without error: on a fresh checkout there is nothing to hold it to. In

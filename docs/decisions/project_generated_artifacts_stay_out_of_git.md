@@ -111,18 +111,21 @@ The director's policy repository (`fsmgen`, read-only for this project) holds th
   and then reads is an output.
 - "Producers and hooks must never automatically stage their generated results."
 - "Legacy tracking is noncompliance, not an exception; an adoption in progress must report that boundary explicitly."
-- "Publication remains held until unpublished-history inspection and the required cleanup complete." No push from this
-  repository until the director settles it.
+- "Publication remains held until unpublished-history inspection and the required cleanup complete." Settled 2026-11-19
+  (`project_unpublished_history_is_published_as_it_is.md`): the inspection is a tool every push runs, and the cleanup this
+  repository makes is forward, in new commits. The push itself waits for the adoption's end and for the pacing rule.
 
 `scripts/check_generated_artifacts.py` is that enforcement, copied, with this repository's output namespaces: the staged check is
 doctrine `GENERATED-ARTIFACTS`; `--all-tracked` counts what is still tracked.
 
 ## Open, and the director's to settle
 
-- **Unpublished history.** The commits not yet pushed hold generated files, as the published history does. The rule says:
-  "Inspect unpublished history before publishing: deleting a tracked file does not remove its old blobs." This
-  repository's history is append-only by an earlier direction of his (never amend, rebase or force-push). Before the next
-  push he decides whether the unpublished commits are published as they are.
+- **Unpublished history: DECIDED 2026-11-19, by his delegation** (`project_unpublished_history_is_published_as_it_is.md`).
+  The commits not yet pushed hold generated files, as the published history does (76 % of its stored bytes). The rule
+  says: "Inspect unpublished history before publishing: deleting a tracked file does not remove its old blobs." This
+  repository's history is append-only by an earlier direction of his (never amend, rebase or force-push). The
+  unpublished commits are published as they are; no commit is rewritten; `scripts/inspect_unpublished_history.py` reads
+  what each push would publish, and `.githooks/pre-push` runs it.
 
 ## Decided 2026-11-19, by the director's delegation ("Decide for yourself")
 

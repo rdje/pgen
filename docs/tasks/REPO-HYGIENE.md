@@ -145,7 +145,7 @@ own leaf under the code-change doctrine.
   3. *Per class* (✅ the Knowledge Map, `-0005`; ✅ the ten book renders, 523 files, `-0006`; ✅ the bundles' readings, 59 files, `-0007`; ✅ the 15 pages and records a release chain re-derives, `-0008`, on the director's instruction and BEFORE their readers were re-pointed; 13 files left by `--all-tracked`: 10 census pages that other scripts write, 2 compressed payloads, 1 file with a generated header; 42 once `-0015` had declared 29 more; ✅ the lanes' 20 tables and pages, `-0023`, readers first; ✅ the output directory of a legacy test, 15 files, `-0024`; ✅ the standards' grammar extracts and one report, 10 files, and the vendored `.gz` read as the input it is, `-0025`; ✅ the regex corpus's 7 derived files, `-0026`, their reader first; ✅ six census pages a script writes, `-0027` (the four others are written by hand and are not generated); ⏳ 1 left: the compressed measurement of a bundle, read with the bundles): the tracking removed (`git rm --cached`), the ignore rule, the producer writing to ignored storage inside the repository, every gate and doctrine that reads the tracked copy re-pointed, and the regeneration verified from a clean checkout. The classes `-0523` left in the working tree first, so that the tree is clean again. Known readers of a tracked copy: the book lockstep and render checks, the Knowledge Map's sync check, `IDENTITY-CARRIER-CURRENCY`, `GENERATED-REPRODUCIBILITY`, the chain's re-key baseline (`REKEY-SNAPSHOT: … commit=`), the census gates.
   4. *The books.* The director reviews the mdBooks. With no render in Git, the README says how to build and open each one.
   5. *Every instruction that says to commit a regenerated output*: `COMMIT.md`, `DOCTRINE_ENFORCEMENT.md`, `README.md`, `MEMORY_ARCHITECTURE.md`, the release scripts' comments, each corrected. *And the names that still say "tracked" for a file that no longer is* (added by `-0023`): the register's `tracked_assertion_command`, the comparator's `--assert-tracked`, the SystemVerilog status block's "the register's tracked assertion", and the scripts' comments that call a lane table tracked. They name the canonical copy on disk; renaming them moves a published block and several scripts at once, so it is one slice of its own.
-  6. *For the director*: whether the unpublished commits, which hold generated files, are published as they are (the history is append-only by his earlier direction). No push until he settles it.
+  6. ✅ **DECIDED 2026-11-19 by the director's delegation (`PGEN-REPO-HYGIENE-0040`, checklist at the end of this leaf): the unpublished commits are published as they are; no commit is rewritten; every push is read first.** Was: *For the director*: whether the unpublished commits, which hold generated files, are published as they are (the history is append-only by his earlier direction). No push until he settles it.
   7. *The Knowledge Map bundle of the policy repository*, ported (its query script and generated shards).
   8. *The built books, published by CI* (decided 2026-11-19, below): a workflow that builds the eleven books from source with the pinned `mdbook` and deploys them as a GitHub Pages site through the artifact-based deployment, so that no built file enters any branch; registered wherever the CI mirror and `FLOW-INTEGRITY` list workflows; the repository's Pages setting (source: GitHub Actions) switched on with the first push that carries it; then the contracts and build-recipe pages name the site.
   9. *The files a hand wrote that hold a block a command writes* (re-scoped 2026-11-19 by the second pass, `-0015`). The answer keys are NOT such files: I had read them wrongly (the correction is in the second pass's section); they are written whole and leave Git under item 3. What is such a file: 39 pages with a `<!-- BEGIN DERIVED` block and 4 contracts with a stamped `identity` block (class `mixed` in the inventory). Decided: the block is generated content and leaves the tracked file; the design (for a book page, the block injected when the book is built; for a contract, a local record beside it) is this item's own slice, after item 3.
@@ -1624,6 +1624,57 @@ Measured 2026-11-19 on this slice's staged change: `DOCTRINES rc=0 PASS=55 FAIL=
   6. Items 4 to 9 of this leaf, and `REPO-HYGIENE.4`.
 - **A lesson the method owes to `-0037`.** A file leaves Git with a writer in evidence, or after its lines were read.
   A rule on shapes took 850 files correctly and would have taken 14 files a person wrote; the reading caught them.
+
+###### Acceptance Checklist (enforced) — `.3`, item 6: the unpublished history is published as it is; no commit is rewritten; every push is read first (`PGEN-REPO-HYGIENE-0040`)
+
+- **Delegated 2026-11-19**: "I delegate you this decision … it better be sota, signoff and production-grade and in the
+  utmost interest of the PGEN". The decision, its measurements and its reasons are the record
+  `docs/decisions/project_unpublished_history_is_published_as_it_is.md`; this checklist is for the code that makes it
+  enforceable.
+- [x] **REPRODUCE / ISSUE** — (i) Nothing read what a push would publish: `ls .githooks`: `commit-msg`, `pre-commit`. The
+  154 unpublished commits hold 2,627 generated blobs and no tool had looked into any blob of them. (ii)
+  `git grep 'check_generated_artifacts.py --self-test' -- scripts .githooks rust/Makefile .github`: no line outside the
+  script itself; the commit hook's 85 cases were run by hand. (iii) With a copy of the index exported as an absolute
+  path, `bash scripts/check_sv_ceremony_instruments.sh` left that copy with 1 entry of 6,319.
+- [x] **ROOT CAUSE (WHY + WHERE)** — (i) the adoption wrote a hook for what a commit adds and none for what a push sends.
+  (ii) the hook's self-test was registered with no gate when it was written (`-0005`). (iii)
+  `check_sv_ceremony_instruments.sh` `run`: `out=$("$@" 2>&1)` hands the caller's `GIT_INDEX_FILE` to self-tests that
+  `git add` into scratch repositories (`emission_delta.py`: 1 entry left; `sv_rekey_movers.py`: 4); a relative
+  `.git/index`, which a plain commit exports, resolves inside the scratch repository, an absolute one does not.
+- [x] **FIX** — `scripts/inspect_unpublished_history.py` (new, read-only): every blob reachable from the head and not from
+  the base, classed by the commit hook's classifier and read whole for nine secret shapes; a breach on a secret, or on
+  a commit that is not an ancestor of `31eb84c0d` and adds or changes a generated path; `--published`, `--citations`.
+  `.githooks/pre-push` (new) runs it for each ref of a push. `check_sv_ceremony_instruments.sh`: the hook's self-test
+  (floor 85) and the inspection's (floor 29) join, the pre-push hook must be present, executable and call the
+  inspection, and every self-test runs under `env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE …`.
+- [x] **ADDRESSED (verified)** — the inspection of the real range: `UNPUBLISHED-HISTORY: commits=154 new_blobs=4923
+  stored_mb=60.4 generated_blobs=2627 generated_stored_mb=23.1 commits_adding_generated=72 of_which_after_enforcement=0
+  secret_shaped_blobs=0 home_path_blobs=314 OK`, exit 0, 2 min 20 s. Two reds on real commits, by mutation of the tool:
+  a shape that is in the last commit's blobs: exit 1, `✗ MEMORY.md: holds … A secret is not published`; the enforcement
+  point moved back: exit 1, `✗ commit 31eb84c0d699 adds or changes 1 generated path(s) … went past the commit hook`.
+  Refusals: a reversed range and an unknown revision, exit 2 each. The hook, fed the lines git feeds it: a deleted ref
+  rc 0 and nothing read; a new ref with no common commit rc 2; a remote id this clone lacks rc 2; the real range, the
+  line above, rc 0. `INSPECT-UNPUBLISHED-HISTORY-SELF-TEST: pass=29 fail=0`: nine secret shapes each read, built at run
+  time so the file holds none; seven things that are not secrets, the tool's own source among them; the adders and
+  the ones the decision covers; citations. Three mutants each fail it (a removal counts as an adder; every adder is
+  covered; an unquoted word is an assigned secret). The gate: `eighteen self-tests at or over their floors; the
+  pre-push inspection is wired`; with the hook not executable, `BREACH`, rc 1. The index: the gate and then the whole
+  doctrine run under an absolutely exported copy, `exported copy's entries: … (SAME), 6319 files`, `PASS=55 FAIL=0`.
+- [x] **NO REGRESSION** — under `GIT_INDEX_FILE=.git/index`, the form a plain commit exports, the real index holds its
+  6,319 entries after the gate, as before the change; the commit hook's self-test and the inspection's leave an
+  exported index untouched when run alone; every doctrine on the staged change: the line below this checklist. No
+  file under `rust/src`, `grammars/` or the generator.
+- **Stated, not hidden.** The push inspection reads shapes: a secret of a shape it does not know passes it. It reads
+  about 3 GB for the present range and takes two minutes; that is paid once per push.
+- [x] **LOCKSTEP** — the decision record and its index row; `project_generated_artifacts_stay_out_of_git.md` (the open
+  point closed); `docs/tasks/artifacts/README.md` (the route through history does not close); `DOCTRINE_ENFORCEMENT.md`
+  (two rows) and the book's derived doctrine block; `TOOLBOX.md` §1.4d; the book: what Git holds (the decision in
+  plain words) and the glossary (append-only history, push inspection, blobless clone); this leaf, `TASK_TREE`,
+  `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: one new tool, one new hook, one gate. No engine byte, no grammar byte, no parser byte.
+
+Measured 2026-11-19 on this slice's staged change: `DOCTRINES rc=0 PASS=55 FAIL=0` (a first run read `PASS=54 FAIL=1`,
+`KNOWLEDGE-MAP`: the local map had not been regenerated for the new decision record; the commit hook regenerates it).
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
