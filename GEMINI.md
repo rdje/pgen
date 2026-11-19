@@ -24,6 +24,7 @@
    Never stage a file a command writes again: a build product, a book render, a census or characterization page, a
    cache, a readings file, a log, a derived index. Previous tracking exempts nothing. Read the staged set before every
    commit. This supersedes any sentence, here or elsewhere, that says to commit a regenerated output. The repair of
-   what is still tracked is `REPO-HYGIENE.3`; until it is done the working tree holds re-derived files, uncommitted.
+   what is still tracked is `REPO-HYGIENE.3`. `git status` returns nothing at every handoff (director, 2026-11-19): a
+   tracked file that a run re-derived is never left modified; its tracking is removed and it is ignored.
 
 Nothing important may live only in this conversation — route it to a layer and commit.

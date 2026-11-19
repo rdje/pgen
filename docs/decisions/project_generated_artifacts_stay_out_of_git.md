@@ -12,6 +12,9 @@ answers:
   - "what do I do with the files a release chain re-derives"
   - "why is the working tree not clean after PGEN-SV-CORPUS-GRAD-0523"
   - "who decides whether unpublished history that holds generated files is published as it is"
+  - "where does a consumer read a built parser book now that the renders are not in Git"
+  - "is the table of release-chain durations a generated artifact"
+  - "is an adjudication manifest or an answer key a generated artifact"
 tags: [generated-artifacts, git, repo-hygiene, release-ceremony, mdbook-render, director-decision]
 status: current
 metadata:
@@ -77,8 +80,10 @@ Every sentence that tells an agent to commit an output a command can write again
 - I add or change no generated file in a commit. The staged set is read before every commit, and the commit's file list after it.
 - Through `PGEN-REPO-HYGIENE-0004` the pre-commit hook staged the Knowledge Map by itself: `PGEN-REPO-HYGIENE-0003` carries the map
   although its message says the opposite. Since `PGEN-REPO-HYGIENE-0005` the hook stages nothing and the map is untracked and ignored.
-- A file a chain or a script re-derives stays in the working tree. The working tree is therefore not clean between
-  commits, and a status report says so with the count.
+- A handoff-ready checkpoint has a clean tree: `git status` returns nothing (the director, 2026-11-19: "If they are not intended
+  to be git tracked then please git ignored"). A tracked file that a chain or a script re-derived is never left modified: its
+  tracking is removed and it is ignored, in the commit that would otherwise have carried it. Through `PGEN-REPO-HYGIENE-0007` I had
+  left such files modified in the working tree and called the tree "not clean by design"; that was wrong.
 - An authored page that holds a derived block (a status page, a book chapter with a table a script splices) is canonical
   documentation and is committed. So is a record of one line per run (`svpp_ceremony_durations.tsv`): it is the concise
   outcome the rule asks for, and no command can write it again without the run.
@@ -105,5 +110,13 @@ doctrine `GENERATED-ARTIFACTS`; `--all-tracked` counts what is still tracked.
   "Inspect unpublished history before publishing: deleting a tracked file does not remove its old blobs." This
   repository's history is append-only by an earlier direction of his (never amend, rebase or force-push). Before the next
   push he decides whether the unpublished commits are published as they are.
-- **Two classes I kept and want confirmed**: the durations table (one line per run); an adjudicated answer key that a
-  script writes from hand-made decisions. A baseline a gate stamps is not kept: the canonical text classes it as an output.
+
+## Decided 2026-11-19, by the director's delegation ("Decide for yourself")
+
+- **The built books are published by CI, from source**, as a GitHub Pages site deployed from a build artifact, so that no built
+  file enters any branch. The repository is public; the site shows nothing the Markdown source does not. Owed by `REPO-HYGIENE.3`.
+- **The table of chain durations stays in Git**: one row per release ceremony, the concise outcome the policy asks to record. It
+  stays one line per run.
+- **An answer key is split, not kept whole**: the file where a hand-made decision is first written is a source; a value a command
+  derives is an output. A file that holds both stays tracked, reported as not yet compliant, until `REPO-HYGIENE.3` splits it.
+- A baseline a gate stamps is not kept: the canonical text classes it as an output.

@@ -1,5 +1,17 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0008 (leaf REPO-HYGIENE.3: the 15 pages and records a release chain re-derives leave Git, so that the working tree is clean at a handoff; two decisions the director delegated; ignore rules and documents; no parser byte)
+
+- **What was wrong**: after the last release I left 15 generated files modified in the working tree and called that state intended. The director's rule for a handoff is that `git status` shows nothing.
+- **What changed**: those 15 files are no longer tracked and are ignored: eight census pages, five pages that describe the corpus lanes, a cache and a record of digests. They are on disk as the release chain wrote them. The working tree is clean.
+- **What was not done**: no whole directory is ignored. The directories also hold hand-written files, and ignoring them would hide new ones.
+- **A limit, stated plainly**: the checks that read these files pass here, where the files are on disk. What they do on a fresh copy of the repository, which has none of them, is not measured yet. It is the leaf's next step, and nothing is pushed before it.
+- **Built books** (a decision the director delegated): the HTML pages of the parser books will be published by CI, built from the Markdown source on each push and served as a web site, with no built file going back into Git. The repository is public, so the site shows nothing new. Not built yet.
+- **The table of chain durations** (delegated): kept. One line per release, 22 lines, and no command can write a past line again.
+- **Answer keys** (delegated): a person's decisions are sources and stay; measured values are outputs. A file that holds both is to be split; until then it stays tracked and is reported as not yet compliant.
+- **Where the repository stands**: 13 generated files are still tracked, down from 611 a day ago.
+- **Status**: no release. Every parser family's label unchanged.
+
 ## 2026-11-18 - PGEN-REPO-HYGIENE-0007 (leaf REPO-HYGIENE.3: the readings files of the evidence bundles leave Git, 59 files, their totals kept in each bundle's README; documents and an ignore rule; no parser byte)
 
 - **What it is**: an evidence bundle is a folder of short test texts with a script that reads them on a built parser. What the script printed was kept in the folder as a readings file, one per release and edition. Those files are outputs, and outputs stay out of Git.
