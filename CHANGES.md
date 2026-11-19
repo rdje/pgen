@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0046 (leaf REPO-HYGIENE.3, the evidence folders: the last 116 unread data files read; 50 script outputs leave Git, 52 kept, 14 held; no parser byte)
+
+- **What was read**: the 116 data files of the evidence folders that had not been read yet. With this, every data file has been read once.
+- **Result**: 50 are a tool's output and left Git. Four of them are tables that steps of a release write: the next release would have changed four tracked files. 46 are a person's notes, 5 are inputs and 1 is a hand-kept table; each has its row in the hand-kept list.
+- **Held back**: 26 data files in three groups. A check or a release step reads them, so each group gets its own slice, in which the reader is first shown to work without the file.
+- **Counts**: 1,299 script outputs out of Git so far; the hand-kept list has 156 rows; after the 26 held files come the 200 pages of the evidence folders.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0045 (leaf REPO-HYGIENE.3: the checksums behind the grammar certification table become a record of one line per re-derivation; the check's own test repaired and run at every commit; no parser byte)
 
 - **The problem**: the check that keeps the book's grammar certification table current reads a small file of checksums. A release's last step rewrote that whole file, so each release changed a tracked file that a command writes: the rule of 2026-11-18 forbids that.

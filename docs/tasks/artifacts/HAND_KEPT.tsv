@@ -113,9 +113,49 @@ raw_sampler_qualification/attempt.txt	note	the record of one attempt to qualify 
 repr_step0/census_report.txt	note	the report of the construction and allocation census of RGX-0078.5.j.1: build, instruments, findings
 repr_step0/join_census.txt	note	the tables join_census.py printed, with a person's lines on how to read the two bounds and a cross-check
 reprofile12/decomposition13.txt	note	the compute decomposition of re-profile 13 after MTB-B: the instrument, its caveats and the shares per category
+reprofile14/decomposition14.txt	note	the compute decomposition of re-profile 14 (PGEN-RGX-0078-0107): the instrument, its caveats, the shares per category
+reprofile15/decomposition15.txt	note	the compute decomposition of re-profile 15 (PGEN-RGX-0078-0113): the instrument, its caveats, the shares per category
+reprofile16/decomposition16.txt	note	the compute decomposition of re-profile 16 (PGEN-RGX-0078-0120): the instrument, its caveats, the shares per category
+residual_stack_carrier/carrier_layout_provenance.txt	note	the provenance of a layout probe in eight lines: its source, the library it was built against, by digest; step_result.md cites it
+result_carrier_slimming/adjudication.txt	note	the ratchet adjudication of PGEN-RGX-0078-0212 in a person's words: two runs, a custody conflict recorded, the verdict
+result_carrier_slimming/wire_oracle_result.txt	note	the result of the wire-format identity check of PGEN-RGX-0078-0212 in five lines: the two probes and what was compared
+spec_step0/census_boundary_extract.json	input	the boundary classification taken from a census; the bundle's cost_model.py opens it
 spine_bench/probe_provenance.txt	note	one line: which candidate and base probes the bench compared, by fingerprint
 stamp_recycle/refused_change.diff	patch	the refused change of PGEN-RGX-0078-0210: the fail memos, the guard and the semantic state recycled across parses
+structured_witness_synth/ab_matrix_current_vintage.txt	note	the A/B matrix of STRUCTURED-WITNESS-SYNTH.1 at one parser vintage, with the tool, the target rule and the reading in a person's comments
+structured_witness_synth/pass3f_verification_summary.txt	note	the verification of pass 3f of STRUCTURED-WITNESS-SYNTH.3 summed up: what landed and what each check read
+sv_corpus_grad/cert_union_adjudication/attribution_arm.txt	note	the attribution arm of SV-CORPUS-GRAD.13c.2x(a): why this arm is the faithful before, with the run under it
+sv_corpus_grad/cert_union_adjudication/corpus_full_before_after.txt	note	the full external corpus before and after the fix of SV-CORPUS-GRAD.13c.2y, with why the file exists
+sv_corpus_grad/cert_union_adjudication/corpus_implies_after.txt	note	the four real files with an implies assertion after the fix, with a control the author did not build
+sv_corpus_grad/cert_union_adjudication/corpus_implies_before.txt	note	the four real files with an implies assertion before the fix: who wrote them and what each read
+sv_corpus_grad/cert_union_adjudication/head_measurement.txt	note	the three-seed certificate tuple at one commit, under a header that says how the run lifted a print cap
+sv_corpus_grad/cert_union_adjudication/implies_trace.txt	note	a scoped trace excerpt with the reading that names why implies was refused
+sv_corpus_grad/cert_union_adjudication/probe_matrix.tsv	note	a table a person wrote: each probe, the clause that makes it legal, its verdict before and after, its class
+sv_corpus_grad/clause22_examples/examples_1364_2005.txt	input	14 examples IEEE 1364-2005 prints under clause 19, each with what the standard says of it; run.py reads it
+sv_corpus_grad/clause22_examples/examples_1800_2017.txt	input	40 examples IEEE 1800-2017 prints under clause 22, each with what the standard says of it; run.py reads it
+sv_corpus_grad/clause22_examples/examples_1800_2023.txt	input	45 examples IEEE 1800-2023 prints under clause 22, each with what the standard says of it; its header explains the cells; run.py reads it
+sv_corpus_grad/config_use_param_override/ast_identity_3_20.txt	note	the AST identity across the use_clause split of SV-CORPUS-GRAD.3.20, with the question it answers
+sv_corpus_grad/config_use_param_override/ast_shape_negative_control.txt	note	two negative controls of the AST shape gate, the first of which failed to fire, and why
+sv_corpus_grad/config_use_param_override/ir_split_verification_3_20.txt	note	the use_clause split verified in the generator's own tree, with why a count cannot see the defect
+sv_corpus_grad/config_use_param_override/rule_profile_census.txt	note	the per-profile rule census before and after the grammar edit of SV-CORPUS-GRAD.3.19, with why it runs first
+sv_corpus_grad/config_use_param_override/rule_profile_census_3_20.txt	note	the per-profile rule census before and after the edit of SV-CORPUS-GRAD.3.20, with the move predicted in advance
+sv_corpus_grad/config_use_param_override/trace_h1_before.txt	note	the trace that shows where a config use clause stops, with a byte map of the reproducer
+sv_corpus_grad/config_use_param_override/transitions_v2005.txt	note	the per-file transitions of the 1364-2005 lane for SV-CORPUS-GRAD.3.19, with why zero was expected
+sv_corpus_grad/cycle_delay_range_diag/global_measurement.txt	note	the corpus measurement of SV-CORPUS-GRAD.3.8 with how it was kept comparable to the baseline
+sv_corpus_grad/es17_slice9_flip/corpus_transitions.tsv	note	the corpus transitions of the slice-9 admission flip: fourteen rows under a header that says why the file exists and what unit starts from it
+sv_corpus_grad/families_classifier_vintage/vintage_and_corruption.txt	note	the finding of SV-CORPUS-GRAD.3.21 written up: the classifier read an old table by default, reproduced, with the two refusals that replace vigilance
+sv_corpus_grad/fused_bracket_literal_diag/after.txt	note	the reproducer matrix after the fix of SV-CORPUS-GRAD.3.9, under a person's section headings
+sv_corpus_grad/fused_bracket_literal_diag/census_effect.txt	note	what retiring two fused tokens did to the per-profile rule census, with the reason
+sv_corpus_grad/fused_bracket_literal_diag/global_measurement.txt	note	the corpus measurement of SV-CORPUS-GRAD.3.9 on both lanes, with how it was kept comparable
+sv_corpus_grad/fused_bracket_literal_diag/sweep_fused_delimiter_literals.txt	note	the grammar-wide sweep of fused delimiter literals the charter of SV-CORPUS-GRAD.3.9 required, with its ruling per token
+sv_corpus_grad/fused_number_literal_diag/census_effect.txt	note	what adding two white-space seams did to the per-profile rule census, with a correction of how the tool was first used
+sv_corpus_grad/fused_number_literal_diag/global_measurement.txt	note	the corpus measurement of SV-CORPUS-GRAD.3.10 on both lanes, with how it was kept comparable
+sv_corpus_grad/fused_number_literal_diag/sweep_fused_number_literals.txt	note	the exhaustive sweep of the fused number-literal class, with the test stated before it ran
+sv_corpus_grad/fused_number_literal_diag/trace_before_differential.txt	note	a differential trace of the parser before the fix: two inputs that differ by white space only, with the reading
+sv_corpus_grad/fused_number_literal_diag/transitions.txt	note	the before-to-after transitions of the reproducer matrix, with a person's reading of each group
+sv_corpus_grad/kupi_planner_gap/ruled_out.txt	note	what was ruled out for SV-CORPUS-GRAD.13c.2x.9 by measurement: four candidate causes, each with its evidence
 sv_corpus_grad/lrm_annex_a_gap/sv0065_fix/scope_randomize_primary_last.patch	patch	the SystemVerilog grammar change for SV-0065 (a scope randomize call as a primary), as a patch
+sv_corpus_grad/macro_text_tokens/declared_movers_1_0_21.tsv	input	the declared movers of svpp release 1.0.21: the corpus rows the release was declared to move, which the release chain was run with
 sv_corpus_grad/param_usage_one_line_fallback/candidate_1019.patch	patch	the svpp grammar candidate that release 1.0.19 started from; the bundle's enumerate.py reads it
 sv_corpus_grad/param_usage_one_line_fallback/candidate_45.patch	patch	the svpp grammar change SV-CORPUS-GRAD.13c.2v.45 proposed, as a patch
 sv_corpus_grad/spaced_literal_diag/diff_summary.txt	note	the before and after of the spaced number literal fix (PGEN-SV-CORPUS-GRAD-0020) in a person's words: lane counts, adjudication counts, gates
@@ -123,5 +163,17 @@ sv_corpus_grad/store_gate/before_census.json	register	the store-gate counts of t
 sv_corpus_grad/svpp_ceremony_durations.tsv	record	one line per release chain, appended after the chain by svpp_ceremony_durations.py record: how long each step took
 sv_corpus_grad/svpp_corpus_census/bank/MANIFEST.tsv	register	the svpp bank's cases: file, expected verdict, the clause that decides it, the case's first line, profile
 sv_corpus_grad/svpp_release_readings.tsv	record	one line per release chain, appended by sv_rekey_movers.py record: the digest of each reading the chain left
+sv_corpus_grad/time_literal_ws_diag/census_effect.txt	note	what the time-literal guard did to the per-profile rule census (nothing), with why that was required
+sv_corpus_grad/time_literal_ws_diag/design_adjudication.txt	note	the design adjudication of SV-CORPUS-GRAD.3.11: why the strict fix was implemented, verified and then reverted
+sv_corpus_grad/time_literal_ws_diag/gates.txt	note	the gate readings on the candidate parser of SV-CORPUS-GRAD.3.11, kept as the evidence for its revert
+sv_corpus_grad/time_literal_ws_diag/global_measurement.txt	note	the corpus measurement of SV-CORPUS-GRAD.3.11 on both lanes, with how it was kept comparable
+sv_corpus_grad/time_literal_ws_diag/keyed_population.txt	note	the keyed corpus population derived before the fix was measured, with the method of its two passes
+sv_corpus_grad/time_literal_ws_diag/sweep_lexical_adjacency.txt	note	the exhaustive sweep of Annex A's lexical adjacency constraints, on two axes, with the ruling for each
+sv_corpus_grad/time_literal_ws_diag/trace_before_differential.txt	note	a differential trace of the parser before the fix: two inputs that differ by white space only, with the verdict
+sv_corpus_grad/v2005_keyword_faithfulness/witnesses/MANIFEST.tsv	register	the witness manifest of the 1364-2005 keyword census: one row per IEEE 1800-only keyword the reach analysis arrives at; a keyword with no row refuses the census
+sv_corpus_grad/v2005_punctuation_adjudication/adjudication.tsv	note	a table a person wrote: twenty punctuation tokens, what each profile accepts, and the verdict per token
 sv_corpus_grad/verdict_coverage/permanent_deferral_ceilings.json	register	the row ceiling of each permanent no-verdict class with the argument its rows join (the verdict-coverage instrument refuses a run over one)
+sv_replay_debt/argmax_fix_standalone_verification.txt	note	the argument-length failure of the stimuli gate reproduced outside it and the fix verified, with the arithmetic
+sv_replay_debt/h1258_matrix_at_head.txt	note	an infix matrix checked again at one commit, and the hypothesis it refutes
+v1_build_value/m3_battery_partial_status.txt	note	the status of a battery that was killed part-way (PGEN-RGX-0078-0156): what had passed, where it stopped, what state it left
 v1_build_value/m3_reverted_diff.patch	patch	the reverted change of RGX-0078.5.j.4 V1 M3: a stack-inline buffer for converted values

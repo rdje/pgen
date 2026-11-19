@@ -1495,3 +1495,105 @@
 /quant_plus_iter/entry_rule_probes_capture.txt
 # readme_policy/census_layer_a_ownership.sh prints the census
 /readme_policy/capture_layer_a_census.txt
+
+# PGEN-REPO-HYGIENE-0046 (2026-11-19): 102 more data files read (reprofile14 to v1_build_value); 50 are a tool's output, each with its writer or its reading on the line above it
+# no writer in evidence; seven cell names, one per line, and nothing else
+/result_carrier_slimming/wire_oracle_rejects.txt
+# spine_dispatch_step0/census_dispatch.py (its header redirects into this file)
+/spine_dispatch_step0/census_dispatch.txt
+# spine_dispatch_step0/pricing_model.py (its header redirects into this file)
+/spine_dispatch_step0/pricing_model_output.txt
+# rust/scripts/sv_cert_recognized_union_gate.sh writes this summary
+/structured_witness_synth/union_gate_rebaselined_green.txt
+# the same gate's summary and marker under three lines that give the command and the guard's result
+/structured_witness_synth/union_gate_rerun.txt
+# adjudicator_hole_sizing/stage_claim_census.py prints its lines
+/sv_corpus_grad/adjudicator_hole_sizing/stage_claim_census.txt
+# answer_key_intended_invalid/census.py writes after/census.tsv (OUT_TSV); one header line
+/sv_corpus_grad/answer_key_intended_invalid/after/census.tsv
+# baseline_identity/probe.sh prints its controls and arms
+/sv_corpus_grad/baseline_identity/probe_run.txt
+# no writer in evidence; every line is a count or a row of a comparison of two lane tables
+/sv_corpus_grad/ch22_directive_split/delta.txt
+# no writer in evidence; ten verdict rows, one per file
+/sv_corpus_grad/ch22_directive_split/strip_probe/probe.txt
+# config_use_param_override/truncation_census.py prints both censuses
+/sv_corpus_grad/config_use_param_override/truncation_census.txt
+# contract_accept_set_ledger/measure_accept_set_transitions.py (its text: writes accept_set_transitions.tsv beside itself)
+/sv_corpus_grad/contract_accept_set_ledger/accept_set_transitions.tsv
+# lines filtered from a probe's trace under three lines that give the command
+/sv_corpus_grad/dist_list_braces/trace_d1_before.txt
+# doctrine_prose_census/census.py: one row per number found in a doctrine's prose
+/sv_corpus_grad/doctrine_prose_census/after_run.txt
+# doctrine_prose_census/census.py: one row per number found in a doctrine's prose
+/sv_corpus_grad/doctrine_prose_census/founding_run.txt
+# enum_base_range/sweep.py prints the matrix and the sweep
+/sv_corpus_grad/enum_base_range/sweep.txt
+# es13c2f4_pathpulse/arm_red_control.py (the bundle's README pairs the two)
+/sv_corpus_grad/es13c2f4_pathpulse/arm_red_control.txt
+# es13c2f4d_extractor_guard/probe.sh prints its arms
+/sv_corpus_grad/es13c2f4d_extractor_guard/probe.txt
+# es13c2i_envelope_cap/probe.sh prints its arms
+/sv_corpus_grad/es13c2i_envelope_cap/probe.txt
+# lines of a probe's trace under three lines that give the command and the input bytes
+/sv_corpus_grad/fused_bracket_literal_diag/trace_r1_before.txt
+# fused_number_literal_diag/run_matrix.sh prints the matrix and its header
+/sv_corpus_grad/fused_number_literal_diag/after.txt
+# fused_number_literal_diag/run_matrix.sh prints the matrix and its header
+/sv_corpus_grad/fused_number_literal_diag/before.txt
+# one line the stimuli generator prints ([reach-path]); the bundle's probe.sh names it in a comment only
+/sv_corpus_grad/kupi_planner_gap/reach_path.txt
+# stimuli/sv/lrm_annex_a_gap_census.py writes census.tsv beside its page
+/sv_corpus_grad/lrm_annex_a_gap/census.tsv
+# stimuli/sv/lrm_keyword_enumeration_census.py writes census.tsv beside its page
+/sv_corpus_grad/lrm_keyword_enumeration/census.tsv
+# stimuli/sv/audit_no_sv_key.py redirected into this file (the bundle's README gives the command)
+/sv_corpus_grad/no_sv_key_secondary_keys/report.txt
+# nonterminal_as_literal_sweep.py prints the sweep
+/sv_corpus_grad/nonterminal_as_literal_sweep.txt
+# param_usage_one_line_fallback/run.sh printed it (the bundle's README says so)
+/sv_corpus_grad/param_usage_one_line_fallback/readings.txt
+# rejects_own_file_census/census.py writes it (OUT_TSV)
+/sv_corpus_grad/rejects_own_file_census/census.tsv
+# stimuli/sv/cluster_rejects_valid.py --out (its default)
+/sv_corpus_grad/rejects_valid_clusters.tsv
+# an earlier table of stimuli/sv/cluster_rejects_valid.py (same header and columns)
+/sv_corpus_grad/rejects_valid_clusters_v2.tsv
+# an earlier table of stimuli/sv/cluster_rejects_valid.py (same header and columns)
+/sv_corpus_grad/rejects_valid_clusters_v3.tsv
+# stimuli/sv/classify_rejects_valid_families.py --out-tsv (its default)
+/sv_corpus_grad/rejects_valid_families.tsv
+# an earlier table of stimuli/sv/classify_rejects_valid_families.py (same header and columns)
+/sv_corpus_grad/rejects_valid_families_v2.tsv
+# an earlier table of stimuli/sv/classify_rejects_valid_families.py (same header and columns)
+/sv_corpus_grad/rejects_valid_families_v3.tsv
+# scope_prefix_rendering_drift/sweep_scope_prefix_renderings.py, a run kept from before the fix
+/sv_corpus_grad/scope_prefix_rendering_drift/sweep_before.txt
+# the result of one arm of the strictness-cost measurement, as the bundle's arm tooling stamped it
+/sv_corpus_grad/strictness_cost_arms/designC.json
+# time_literal_ws_diag/run_matrix.sh prints the matrix and its header
+/sv_corpus_grad/time_literal_ws_diag/after.txt
+# time_literal_ws_diag/run_matrix.sh prints the matrix and its header
+/sv_corpus_grad/time_literal_ws_diag/before.txt
+# no writer in evidence; the output of a four-stage run, one section per stage
+/sv_corpus_grad/unique0_diag/global_measurement.txt
+# stimuli/sv/v2005_keyword_faithfulness_census.py writes census.tsv beside its page
+/sv_corpus_grad/v2005_keyword_faithfulness/census.tsv
+# stimuli/sv/v2005_rejects_valid_census.py writes census.tsv into its output directory
+/sv_corpus_grad/v2005_rejects_valid/census.tsv
+# once_reader_pieces/run_clock.sh, through the entry clock, writes clock_<list>.tsv
+/svpp_expansion/once_reader_pieces/clock_plain.tsv
+# once_reader_pieces/run_clock.sh, through the entry clock, writes clock_<list>.tsv
+/svpp_expansion/once_reader_pieces/clock_uvm_macros.tsv
+# once_reader_pieces/run_clock.sh, through the entry clock, writes clock_<list>.tsv
+/svpp_expansion/once_reader_pieces/clock_uvm_src.tsv
+# whole_unit_cost/nesting.sh's table (the bundle's README says so)
+/svpp_expansion/whole_unit_cost/nesting.tsv
+# whole_unit_cost/two_readings.sh clock's rows (the bundle's README says so)
+/svpp_expansion/whole_unit_cost/two_readings_clock.tsv
+# termlit_step0/attempt_census.py writes it (OUT_JSON)
+/termlit_step0/attempt_census.json
+# termlit_step0/attempt_census.py writes it (OUT_TXT)
+/termlit_step0/attempt_census.txt
+# termlit_step0/pricing_model.py prints the model
+/termlit_step0/pricing_model_output.txt

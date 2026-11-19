@@ -2009,6 +2009,64 @@ moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED, digests equal: 31 of 31
 
 Measured 2026-11-19 on this slice's staged change: `DOCTRINES rc=0 PASS=55 FAIL=0`; `✅ mdBook docs gate passed.`
 
+###### Acceptance Checklist (enforced) — `.3`, the bundles, step 2 of `-0039`, fourth slice: the last 116 unread data files read; 50 saved outputs leave Git, 52 kept by row, 14 held (`PGEN-REPO-HYGIENE-0046`)
+
+- **What was read, and how.** The 116 data files not yet read, in path order (`reprofile14/decomposition14.txt` to
+  `v1_build_value/m3_battery_partial_status.txt`; 40, 40 and 36), with the reader and the four tests of `-0043` and the
+  refinement of `-0044`. For 28 of them the reading did not settle the question, and I read more of the file, its
+  bundle's README, or searched the scripts for the file's header or for the line that opens it.
+  - **50 saved outputs** (638,850 bytes). 42 with a writer in evidence: a script of the bundle or of `stimuli/sv/`
+    prints the lines or writes the file (`OUT_TSV`, `OUT_JSON`, a redirect in its header, the README's command). 8 with
+    no writer in evidence and every line a tool's: a list of seven cell names, a comparison of two lane tables, ten
+    verdict rows, lines filtered from a trace under the command that produced them (twice), a gate's summary under
+    three lines of provenance, the output of a four-stage run, one line the stimuli generator prints.
+  - **Four of them are written by steps of the release ceremony**, and were tracked: `lrm_keyword_enumeration/census.tsv`
+    (`svpp_release_ceremony.sh:414`, `--write`), `v2005_keyword_faithfulness/census.tsv` (`:415`),
+    `rejects_own_file_census/census.tsv` (`:417`; 14 commits, one per release) and
+    `answer_key_intended_invalid/after/census.tsv` (`:419`). The next release would have left each modified. Their
+    pages had left Git in `-0027`; the tables beside them had been held since `-0037`.
+  - **46 notes, 5 inputs and 1 register, kept.** The inputs: the three files of examples the standards print under
+    their compiler-directive clause, each example with what the standard says of it (`clause22_examples/run.py` reads
+    one); the declared movers of svpp release `1.0.21`; the extract `spec_step0/cost_model.py` opens. The register:
+    the witness manifest of the 1364-2005 keyword census. Two notes are tables a person wrote, with no check reading
+    them (`cert_union_adjudication/probe_matrix.tsv`, `v2005_punctuation_adjudication/adjudication.tsv`).
+- **14 held, with the 12 of `-0044`: 26 data files, in three groups, each for a slice of its own, readers first.**
+  The thirteen data files of `sv_corpus_grad/svpp_corpus_census/` (`census.py` writes nine and reads four
+  dispositions tables a person keeps; `scripts/sv_rekey_movers.py:610` reads `movers.tsv`; the release ceremony runs
+  the census); `svpp_expansion/tree_switch_movers.tsv` (`scripts/svpp_tree_switch_movers.py` derives it and reads it
+  back); the twelve of `parse_cost_ratchet/reached_subsets/`.
+- [x] **REPRODUCE / ISSUE** — `python3 scripts/tracked_inventory.py` at `414d4f5cd`: `unread=332`, 128 of them bundle
+  data files, 116 not yet read.
+- [x] **ROOT CAUSE (WHY + WHERE)** — as `-0035`: a run's outputs were committed beside the scripts and the hand-written
+  files of their bundle, and nothing asked which a file was.
+- [x] **FIX** — `docs/tasks/artifacts/HAND_KEPT.tsv`: 52 rows (46 `note`, 5 `input`, 1 `register`);
+  `docs/tasks/artifacts/.gitignore`: 50 lines, each under the comment that names its writer or says what was read;
+  `git rm --cached` on the 50.
+- [x] **ADDRESSED (verified)** — `TRACKED-INVENTORY: files=6202 authored=2244 input=3677 generated=7 mixed=44 unread=230
+  unclassified=0` (`bundle-note` 111, `bundle-patch` 17, `bundle-input` 13, `bundle-register` 11, `run-record` 4; 26
+  data files, all held, and 200 pages unread); `git check-ignore`: 50 of 50, all on disk; the 102 decided paths and
+  the 14 held are the 116 read (`comm` of the sorted lists); the hook on the staged change: `OK`.
+- [x] **NO REGRESSION** — every doctrine with the 50 out of the index, on disk and moved aside: the lines below this
+  checklist; no check wrote one of them back while they were aside. `PIPELINE-LANE-CURRENCY`'s arm (4) runs
+  `rejects_own_file_census/census.py --check`: with `census.tsv` moved aside it prints the same line,
+  `REJECTS-OWN-FILE-CENSUS: OK — identity holds (inputs re-hashed)`: the check re-hashes the inputs the census page
+  names and does not open the table. `--all-tracked`: 7, the inventory's number. No file under `rust/src`,
+  `grammars/`, the generator or `scripts/`.
+- **Stated, not hidden.** As in `-0043`: the reading shows a file's sentences, its ends and the shape of every line; I
+  did not read every line of every file, and a doubtful file is kept. Eight files left Git with no writer found.
+  The ceremony's census steps were not run for this slice: they write their tables where they wrote them, now
+  ignored.
+- **Where step 2 stands.** Of the 280 data files of `-0039`: 120 saved outputs out (`-0042` 4, `-0043` 35, `-0044` 31,
+  this slice 50), 133 kept by row (18, 35, 28, 52), 1 replaced by a record (`-0045`), 26 held.
+- [x] **LOCKSTEP** — the book's section on what Git holds (1,299 out; 156 rows; 230 unread of 6,202), this leaf,
+  `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: two declarations. No engine byte, no grammar byte, no parser byte, no script.
+- **Next, in this order.** The three held groups, readers first: `svpp_corpus_census` (13), `tree_switch_movers.tsv`
+  (1), `reached_subsets` (12). Then step 3 of `-0039`, the 200 pages.
+
+Measured 2026-11-19 on this slice's staged change. The 50 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 50
+moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED, digests equal: 50 of 50`.
+
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and
