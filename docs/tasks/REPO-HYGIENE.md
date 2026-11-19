@@ -2539,7 +2539,8 @@ FAIL=0`; `RESTORED, digests equal: 55 of 55`.
   register's `pass_query` (`.full_pass == true`), reads a field that is unchanged.
 - **Routed, with its reason.** The runner's fixed lane-list path is why the gate places a file in the canonical
   directory at all. The runner's bytes key the lane reports, so the path becomes an argument inside the next release
-  chain: item 8 of `SV-CORPUS-GRAD.13c.2v.65`.
+  chain: item 8 of `SV-CORPUS-GRAD.13c.2v.65`. ⚠️ *Corrected by `-0056`, below: the runner's bytes key no report; the
+  claim was not checked. The runner takes the path since `-0056` and the gate places nothing.*
 - [x] **LOCKSTEP** — the book (*what a reader of a missing file does*: the conformance gate on a fresh checkout),
   `DOCTRINE_ENFORCEMENT.md` and the book's derived doctrine block (twenty-two instruments), `SV-CORPUS-GRAD.13c.2v.65`
   item 8, this leaf (the (j) line above), `TASK_TREE`, `CHANGES`, `MEMORY.md`.
@@ -2547,6 +2548,81 @@ FAIL=0`; `RESTORED, digests equal: 55 of 55`.
   byte, no parser byte; no byte of a lane tool.
 - **Next.** Items 4 to 9 of this leaf, `REPO-HYGIENE.4` and `.5`. Nothing is owed before a push but the full mirror
   itself.
+
+###### Acceptance Checklist (enforced) — `.3`, slice (j), second pass: a claim of `-0054` was wrong; the lane runner takes the lane list's path; the gate writes nothing in the canonical directory; a mutation run overwrote four local release outputs, restored (`PGEN-REPO-HYGIENE-0056`)
+
+- **The wrong claim, mine.** `-0054` says, in the gate's header, in its section above and in its commit message, that the
+  lane runner cannot be edited outside a release chain "because its bytes key the lane reports". I had not checked.
+  A lane report's identity rows name six things: the parse binary, the grammar, the grammar's raw AST, the generated
+  parser, and the two dumps (`stimuli/sv/characterization/characterization.md`, lines 25 to 32). The runner is not one.
+  What IS keyed on a tool's bytes, read from the code: the store-gate memo on `store_gate_explanations.py` and
+  `adjudicate_dark_worklist.py` (`INSTRUMENT_FILES`), and three doctrines on their one instrument each
+  (`corpus_parse_cost.py`, `corpus_verdict_coverage.py`, `rule_fire_partition.py`). Neither the runner, nor the
+  adjudicator, nor `corpus_conformance_compare.py` is in any of them. The work-around `-0054` built on that claim
+  (place the derived lane list in the canonical directory, remove it by a trap) was therefore not needed.
+- **The fix it should have been.**
+  - `stimuli/run_external_corpus.sh`: `PGEN_CORPUS_LANE_LIST`, the `sv2005` lane's file list read from a path handed in.
+    Known to the environment guard. Two refusals (exit 6): for a family that collects its own files, where it would
+    be ignored in silence; and without `PGEN_CORPUS_OUT_DIR`, because a canonical report is measured from the
+    canonical list. A canonical run is unchanged.
+  - The gate, on every run and every checkout: the sv lane, one adjudication to derive the list in the state
+    directory, the sv2005 lane handed that path, the adjudication of both. No lane list is read from the canonical
+    directory, nothing is placed there, the trap is gone.
+- **A second write into the canonical directory, older than this leaf.** The gate left the adjudicator's five sv2023
+  arguments to their defaults, which are canonical paths. On the release host each run of the gate adjudicated the
+  canonical sv2023 dump against its own scratch sv lane and wrote `adjudication_manifest_sv2023.tsv` and its summary:
+  their mtime read 19:11 after the run of 19:09. The bytes stayed the release record's (`b5c6488e…`, the last line of
+  `svpp_release_readings.tsv`) because nothing had changed; in a release's mirror phase a candidate would have written
+  its own. All seventeen paths the adjudicator takes are now named, in the state directory; an arm holds that.
+- ⛔ **An incident of this slice: a mutant overwrote four local outputs of the last release chain.** One arm of the
+  self-test called the real runner as a canonical `sv2005` run with a lane list handed in, to see it refuse. The
+  mutant that removes that refusal then RAN the lane: at 19:34 it measured the one-row fixture and wrote
+  `characterization_v2005.md`, `results_v2005.tsv` (1 line), `positions_v2005.tsv` (0 bytes) and `durations_v2005.tsv`
+  under `stimuli/sv/characterization/`. Found by reading the mutant's own description three minutes later.
+  - *Restored.* The report from two copies that agree (`rust/target/svpp_1025r/rederived_tracked/…` and a snapshot of
+    03:45, digest `16ce5537…`); `results_v2005.tsv` (2,943 rows) and `positions_v2005.tsv` from snapshots whose digests
+    equal the two output rows of that report (`0daaed18…`, `4ae6c7bd…`): byte-exact. `durations_v2005.tsv` from the
+    gate's own measurement of 19:11 the same day: the timings of 2026-11-18 are lost. No tracked script reads that
+    file (`git grep durations_v2005`: the runner alone, which writes it). The four damaged files are kept in
+    `rust/target/hygiene3/hand_kept/j/damaged_1934/`.
+  - *Made impossible.* The arm now hands a list that does not exist: past a broken refusal the runner stops at
+    `lane list not found` (exit 4) before it writes; the other real-runner arm runs redirected and capped at one
+    file. The mutant harness stamps the time and counts files under the canonical directory newer than the stamp:
+    `0` on the full run of 27.
+- [x] **REPRODUCE / ISSUE** — the claim: `grep -c "$(shasum -a 256 stimuli/run_external_corpus.sh | cut -c1-64)"
+  stimuli/sv/characterization/characterization.md` prints 0. The sv2023 write: `ls -la` after Run A of 19:09,
+  `adjudication_manifest_sv2023.tsv` 19:11. The incident: `results_v2005.tsv` 50 bytes at 19:34.
+- [x] **ROOT CAUSE (WHY + WHERE)** — the claim: written from memory of a rule ("a tool's bytes may key a reading: check
+  `INSTRUMENT_FILES` and the identity rows") without the check the rule asks for. `git log -S'PGEN_CORPUS_OUT_DIR'
+  --format=%h -- rust/scripts/sv_external_corpus_conformance_gate.sh` shows the gate has redirected the runner's outputs
+  since it was written, and never the adjudicator's sv2023 ones, which did not exist then. The incident: an arm that
+  tests a refusal by attempting the refused act, with nothing behind the refusal.
+- [x] **FIX** — the runner (26 lines added, 2 changed); the gate (the uniform flow, the adjudicator's seventeen paths,
+  the two real-runner arms rebuilt); `--self-test` 23 arms; the floor in `SV-CEREMONY-INSTRUMENTS`.
+- [x] **ADDRESSED (verified)** — on the final bytes (gate `821d1570394c`, runner `9aebb947b687`), 2026-11-19 19:39 to 19:45,
+  each under the memory guard:
+  - the live tree: `RUN A (live tree): rc=0`, 193 s; `no_regression: true`, 0 regressions; files under
+    `stimuli/sv/characterization/` modified by the run: **0** (`find -newer` a stamp);
+  - a tracked-files-only copy: `RUN B: rc=0`, 132 s; `comparison: NOT EVALUATED`; stages `corpus_sv`,
+    `adjudicate_lane_list`, `corpus_sv2005`, `adjudicate`; the copy's canonical directory afterwards holds
+    `refuted_dispositions.tsv` alone;
+  - the runner, for real: a lane list with `sv`: exit 6; with `sv2005` and no redirection: exit 6; redirected with an
+    absent list: exit 4 naming the handed path; a near-miss of the variable's name: exit 6.
+- [x] **NO REGRESSION** — the two runs' fresh manifests are byte-identical lane by lane, and the first equals the
+  last release chain's (`28e6ea9f…`, `e6eef5b4…`), as in `-0054`: the uniform flow measures the same thing. The three
+  restored files carry the digests their report records. `SV-EXTERNAL-CORPUS-CONFORMANCE-GATE-SELF-TEST: pass=23
+  fail=0` under bash 5.3 and 3.2; `CONFORMANCE-GATE-MUTANTS: killed=27 of 27` (24 on the gate, 3 on the runner), with
+  0 canonical files touched. Every doctrine, run after the restoration and on the staged change:
+  `DOCTRINES rc=0 PASS=55 FAIL=0`.
+- **Routed item withdrawn.** `SV-CORPUS-GRAD.13c.2v.65` item 8 (the runner's lane-list path) is done here. Its item 6
+  gives the same unchecked reason for the adjudicator (the memo "keyed on the adjudicator's bytes"); the sentence
+  is corrected there, with what the code keys.
+- [x] **LOCKSTEP** — the book (the conformance check on a fresh checkout: the list is always derived and handed over;
+  the incident, in one sentence), `DOCTRINE_ENFORCEMENT.md` and the book's derived doctrine block, the book's *Gate Flow*
+  (the runner's third variable), `SV-CORPUS-GRAD.13c.2v.65` items 6 and 8, this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: one family gate and the corpus lane runner. No engine byte, no grammar byte, no parser
+  byte.
+- **Next.** Items 5, 7, 8, 9 of this leaf, `REPO-HYGIENE.4` and `.5`.
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 

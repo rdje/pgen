@@ -34,7 +34,10 @@
 #                                         touched, so a pending run can be DIFFED before promotion
 #   PGEN_CORPUS_REBASELINE=1              proceed despite parameter drift, establishing a new
 #                                         baseline; loud, never silent
-#   ⛔ These three are the COMPLETE set. Since SV-CORPUS-GRAD.12c.3 any OTHER `PGEN_CORPUS_*`
+#   PGEN_CORPUS_LANE_LIST                 sv2005 only, and only with PGEN_CORPUS_OUT_DIR: the lane's
+#                                         file list, read from this path instead of the canonical
+#                                         `v2005_lane_files.tsv` (repo-relative or absolute)
+#   ⛔ These are the COMPLETE set (with PGEN_CORPUS_TIMEOUT_RECONFIRM_MAX). Since SV-CORPUS-GRAD.12c.3 any OTHER `PGEN_CORPUS_*`
 #   variable is REFUSED (exit 6) rather than ignored: a near-miss like `PGEN_CORPUS_OUTDIR` used
 #   to be silently unread, so the run wrote to the CANONICAL directory while the operator believed
 #   it was sandboxed.
@@ -86,7 +89,7 @@ FAM="${1:?usage: run_external_corpus.sh <sv|sv2005|sv2023|vhdl> [timeout_s] [job
 # guard's very first run refused the guard's own state variable — the holder of the whitelist sat
 # inside the namespace the whitelist polices. Special-casing it would have been the enumerate-the-
 # exceptions anti-pattern this guard exists to avoid; renaming it out of the namespace is the fix.
-KNOWN_CORPUS_ENV_VARS="PGEN_CORPUS_OUT_DIR PGEN_CORPUS_REBASELINE PGEN_CORPUS_TIMEOUT_RECONFIRM_MAX"
+KNOWN_CORPUS_ENV_VARS="PGEN_CORPUS_OUT_DIR PGEN_CORPUS_REBASELINE PGEN_CORPUS_TIMEOUT_RECONFIRM_MAX PGEN_CORPUS_LANE_LIST"
 
 # The decision as a pure function, so it can carry ground truth (an instrument with no ground truth
 # is a confident guess — docs/decisions/feedback_instrument_needs_ground_truth.md).
@@ -182,6 +185,27 @@ case "$FAM" in
         EXTRA_DIRS=();;
   *) echo "unknown family '$FAM' (expected sv|sv2005|sv2023|vhdl)" >&2; exit 2;;
 esac
+
+# REPO-HYGIENE.3 (2026-11-19, `PGEN-REPO-HYGIENE-0056`): THE LANE LIST CAN BE HANDED IN. `v2005_lane_files.tsv` is a
+# LOCAL OUTPUT of the canonical directory: the adjudicator derives it from the sv lane's outcomes, so a checkout that
+# never ran a chain has none (`lane list not found … (run the adjudicator first)`, exit 4), and a caller that measures
+# into scratch has derived its own from its own sv lane. Until this line the path was fixed, and the conformance gate
+# had to PLACE its list in the canonical directory for this script to find it.
+# Two refusals keep the variable honest:
+#   - it is read by the list-driven family only; anywhere else it would be ignored in silence, the failure the
+#     environment guard above exists for;
+#   - it is read by a REDIRECTED run only: a canonical report is measured from the canonical list.
+if [ -n "${PGEN_CORPUS_LANE_LIST:-}" ]; then
+  [ "$FAM" = sv2005 ] || {
+    echo "external-corpus[$FAM]: REFUSING — PGEN_CORPUS_LANE_LIST is read by the list-driven family sv2005 only; '$FAM' collects its own files and would ignore it" >&2
+    exit 6
+  }
+  [ -n "${PGEN_CORPUS_OUT_DIR:-}" ] || {
+    echo "external-corpus[$FAM]: REFUSING — PGEN_CORPUS_LANE_LIST without PGEN_CORPUS_OUT_DIR: the canonical report is measured from the canonical lane list (${LANE_LIST#"$ROOT_EARLY"/})" >&2
+    exit 6
+  }
+  case "$PGEN_CORPUS_LANE_LIST" in /*) LANE_LIST="$PGEN_CORPUS_LANE_LIST" ;; *) LANE_LIST="$ROOT_EARLY/$PGEN_CORPUS_LANE_LIST" ;; esac
+fi
 
 if [ "$FAM" = sv2005 ]; then
   SUBS="$ROOT/stimuli/sv/subs"

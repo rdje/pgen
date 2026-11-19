@@ -33,14 +33,15 @@
 #     probe, which is not the binary this gate proved. The values below are the ones the release ceremony passes
 #     (`scripts/svpp_release_ceremony.sh`: `stimuli/run_external_corpus.sh "$lane" 60 8 0`, the release probe); the
 #     self-test holds the two scripts to one another, and where a report exists the runner refuses a difference;
-#   - the verilog_2005 lane is LIST-DRIVEN: the runner reads its files from `v2005_lane_files.tsv` in the canonical
-#     directory, a list the adjudicator derives from the sv lane's outcomes, and that list is a local output too. The
-#     first run of this gate in a tracked-files-only copy of the tree (2026-11-19) stopped there: `lane list not found
-#     … (run the adjudicator first)`. Where the list is absent the gate now does what that message says: it
-#     adjudicates its own sv lane once to derive the list, places it where the runner reads it, runs the lane, and
-#     REMOVES what it placed, on every way out. Where the list is there (the release host) nothing changes. The
-#     runner's fixed path is why the list has to be placed at all; the runner's bytes key the lane reports, so that
-#     path becomes an argument with the next release chain (`SV-CORPUS-GRAD.13c.2v.65`), not here;
+#   - the verilog_2005 lane is LIST-DRIVEN: the runner reads its files from `v2005_lane_files.tsv`, a list the
+#     adjudicator derives from the sv lane's outcomes, and that list is a local output too. The first run of this gate
+#     in a tracked-files-only copy of the tree (2026-11-19) stopped there: `lane list not found … (run the adjudicator
+#     first)`. The gate now does what that message says, everywhere: it adjudicates its own sv lane once to derive the
+#     list in its state directory and hands the runner that path (`PGEN_CORPUS_LANE_LIST`, `-0056`). It reads no lane
+#     list from the canonical directory and writes nothing there. (`-0054` placed the derived list in the canonical
+#     directory and removed it after, on the claim that the runner could not be edited outside a release chain
+#     because its bytes key the lane reports. They do not: a report's identity rows name the probe, the grammar,
+#     the generated parser and the two dumps. The claim was mine and unchecked.)
 #   - the DECLARED reading needs the pipeline's re-adjudication table, a local output as well. Without it the reader
 #     of record says so and `full_pass` is false, but it still printed the sv_2017 lane's permanent and burnable
 #     counts as 0, and the summary's totals were the verilog_2005 lane's alone (33 and 14 where the release host
@@ -60,7 +61,6 @@ CEREMONY="$ROOT_DIR/scripts/svpp_release_ceremony.sh"
 LANE_TIMEOUT_S=60
 LANE_JOBS=8
 LANE_MAX_FILES=0
-LANE_LIST_PLACED=""   # the lane list this run placed in the canonical directory, removed on every way out
 NOT_EVALUATED_WHY="the last release chain's answer-key manifests are local outputs this checkout does not have (a release chain writes them: stimuli/run_external_corpus.sh sv, sv2005)"
 
 require_tool() { command -v "$1" >/dev/null 2>&1 || { echo "error: required tool '$1' not found" >&2; exit 2; }; }
@@ -103,10 +103,8 @@ gate_main() {
 local WORK_DIR="$STATE_DIR/work" LOG_DIR="$STATE_DIR/logs"
 local SUMMARY_TXT="$STATE_DIR/summary.txt" SUMMARY_JSON="$STATE_DIR/summary.json" COMPARISON_JSON="$STATE_DIR/comparison.json"
 local KEY_MANIFEST="$KEY_DIR/adjudication_manifest.tsv" KEY_MANIFEST_V2005="$KEY_DIR/adjudication_manifest_v2005.tsv"
-local KEY_MEMO="$KEY_DIR/store_gate_cache.tsv" LANE_LIST="$KEY_DIR/v2005_lane_files.tsv" KEY_STATE MEMO_SEED LANE_LIST_SOURCE
-# ONE removal, on every way out (the end, a failed stage, a refusal): the trap. A second, explicit removal after the
-# lane was written first; with the trap in place a mutant without it changed nothing, so it went.
-trap 'if [[ -n "$LANE_LIST_PLACED" ]]; then rm -f "$LANE_LIST_PLACED"; fi' EXIT
+local KEY_MEMO="$KEY_DIR/store_gate_cache.tsv" KEY_STATE MEMO_SEED
+local LANE_LIST_SOURCE="derived from this run's sv lane and handed to the runner (work/v2005_lane_files.tsv)"
 require_tool jq; require_tool python3; require_tool shasum
 require_file "$RUNNER"; require_file "$ADJUDICATOR"; require_file "$COMPARE"
 KEY_STATE="$(key_state)"
@@ -153,6 +151,12 @@ run_logged() {
 local started_at; started_at="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 # 1. re-measure both lanes into scratch, under the binding parameters (explicit: see slice (j) above)
 local C="$WORK_DIR/characterization"
+# EVERY path the adjudicator reads or writes is named here, in the state directory. An argument left out takes the
+# adjudicator's default, which is the canonical file: until `-0056` the five sv2023 arguments were left out, so on the
+# release host every run of this gate adjudicated the canonical sv2023 dump against its own scratch sv lane and WROTE
+# the canonical `adjudication_manifest_sv2023.tsv` and its summary (their mtime moved with each run of 2026-11-19; the
+# bytes stayed the release record's, `b5c6488e…`, because nothing had changed). This gate measures two lanes: there
+# is no sv2023 dump in its state directory, and the adjudicator skips that lane by its own rule.
 adjudicate() { # $1 = the stage's name. Without the sv2005 outcomes it writes the sv manifest and the lane list, and stops there.
     run_logged "$1" python3 "$ADJUDICATOR" \
         --results "$C/results.tsv" --positions "$C/positions.tsv" --report "$C/characterization.md" \
@@ -160,23 +164,15 @@ adjudicate() { # $1 = the stage's name. Without the sv2005 outcomes it writes th
         --out-manifest "$WORK_DIR/adjudication_manifest.tsv" --out-manifest-v2005 "$WORK_DIR/adjudication_manifest_v2005.tsv" \
         --out-summary "$WORK_DIR/adjudication_summary.md" --out-summary-v2005 "$WORK_DIR/adjudication_summary_v2005.md" \
         --out-lane-list "$WORK_DIR/v2005_lane_files.tsv" \
+        --results-sv2023 "$C/results_sv2023.tsv" --positions-sv2023 "$C/positions_sv2023.tsv" --report-sv2023 "$C/characterization_sv2023.md" \
+        --out-manifest-sv2023 "$WORK_DIR/adjudication_manifest_sv2023.tsv" --out-summary-sv2023 "$WORK_DIR/adjudication_summary_sv2023.md" \
         --store-gate-cache "$WORK_DIR/store_gate_cache.tsv"
 }
 run_logged "corpus_sv"     env PGEN_CORPUS_OUT_DIR="$WORK_DIR/characterization" PGEN_PARSE_PROBE_BIN="$PROBE" bash "$RUNNER" sv     "$LANE_TIMEOUT_S" "$LANE_JOBS" "$LANE_MAX_FILES"
-if [[ -e "$LANE_LIST" ]]; then
-    LANE_LIST_SOURCE="the last release chain's (${LANE_LIST#"$ROOT_DIR"/})"
-elif key_is_tracked "$LANE_LIST"; then
-    echo "error: $LANE_LIST is tracked and absent from the tree: a broken checkout" >&2; exit 2
-else
-    echo "==> the verilog_2005 lane's file list is ABSENT (a local output the adjudicator writes) — deriving it from this run's sv lane"
-    adjudicate "adjudicate_lane_list"
-    require_file "$WORK_DIR/v2005_lane_files.tsv"
-    LANE_LIST_PLACED="$LANE_LIST"
-    cp "$WORK_DIR/v2005_lane_files.tsv" "$LANE_LIST"
-    LANE_LIST_SOURCE="derived from this run's sv lane, placed for the runner and removed after"
-fi
-run_logged "corpus_sv2005" env PGEN_CORPUS_OUT_DIR="$WORK_DIR/characterization" PGEN_PARSE_PROBE_BIN="$PROBE" bash "$RUNNER" sv2005 "$LANE_TIMEOUT_S" "$LANE_JOBS" "$LANE_MAX_FILES"
-echo "==> verilog_2005 lane list: $LANE_LIST_SOURCE"
+# the verilog_2005 lane's files: derived from THIS run's sv lane, in the state directory, and handed to the runner
+adjudicate "adjudicate_lane_list"
+require_file "$WORK_DIR/v2005_lane_files.tsv"
+run_logged "corpus_sv2005" env PGEN_CORPUS_OUT_DIR="$WORK_DIR/characterization" PGEN_PARSE_PROBE_BIN="$PROBE" PGEN_CORPUS_LANE_LIST="$WORK_DIR/v2005_lane_files.tsv" bash "$RUNNER" sv2005 "$LANE_TIMEOUT_S" "$LANE_JOBS" "$LANE_MAX_FILES"
 # 2. adjudicate the fresh outcomes against the answer keys
 adjudicate "adjudicate"
 # 3. compare with the last release chain's adjudication — the exit code is the regression bit. With no key the fresh
@@ -280,7 +276,7 @@ self_test() {
 #!/usr/bin/env bash
 echo "argv=$* probe=${PGEN_PARSE_PROBE_BIN-} out=${PGEN_CORPUS_OUT_DIR-}" >>"$SELFTEST_CALLS"
 if [ "$1" = sv2005 ]; then
-    echo "sv2005 lane list: $([ -f "$SELFTEST_LANE_LIST" ] && tail -1 "$SELFTEST_LANE_LIST" || echo '<none>')" >>"$SELFTEST_CALLS"
+    echo "sv2005 lane list: ${PGEN_CORPUS_LANE_LIST:-<not handed>} $([ -f "${PGEN_CORPUS_LANE_LIST-}" ] && tail -1 "$PGEN_CORPUS_LANE_LIST" | cut -f2 || echo '<none>')" >>"$SELFTEST_CALLS"
     [ -z "${SELFTEST_FAIL_SV2005-}" ] || exit 4
     : >"$PGEN_CORPUS_OUT_DIR/results_v2005.tsv"
 fi
@@ -291,10 +287,17 @@ import os, shutil, sys
 a = dict(zip(sys.argv[1::2], sys.argv[2::2]))
 shutil.copy(os.environ["SELFTEST_FRESH"], a["--out-manifest"]); shutil.copy(os.environ["SELFTEST_FRESH_V2005"], a["--out-manifest-v2005"])
 memo = a["--store-gate-cache"]
+state = os.environ["SELFTEST_STATE_DIR"]
+named = ["--results", "--positions", "--report", "--results-v2005", "--positions-v2005", "--report-v2005", "--results-sv2023",
+         "--positions-sv2023", "--report-sv2023", "--out-manifest", "--out-manifest-v2005", "--out-manifest-sv2023", "--out-summary",
+         "--out-summary-v2005", "--out-summary-sv2023", "--out-lane-list", "--store-gate-cache"]
+left_out = [k for k in named if k not in a]
+outside = [k for k in named if k in a and not a[k].startswith(state + "/")]
 with open(a["--out-lane-list"], "w") as fh:
     fh.write("suite\trelpath\trepo_path\ns\tderived.v\tstimuli/sv/subs/s/derived.v\n")
 with open(os.environ["SELFTEST_CALLS"], "a") as fh:
     fh.write("adjudicator: sv2005 outcomes " + ("present" if os.path.isfile(a["--results-v2005"]) else "absent") + "\n")
+    fh.write("adjudicator paths: left to a default=" + (",".join(left_out) or "none") + " outside the state directory=" + (",".join(outside) or "none") + "\n")
     fh.write("memo=" + (open(memo).read().strip() if os.path.isfile(memo) else "<none>") + "\n")
 STUB
     chmod +x "$T/bin/probe" "$T/bin/runner" "$T/bin/adjudicator"
@@ -304,10 +307,10 @@ STUB
     printf '%s\n' "$head" $'s\tv.v\tpass\tmust_accept\tmatch\tx' >"$T/fixtures/v2005.tsv"
     export SELFTEST_CALLS="$T/calls.txt"
     arm() { if [ "$2" = 1 ]; then pass=$((pass + 1)); echo "  ✓ $1"; else fail=$((fail + 1)); echo "  ✗ $1"; fi; }
-    # run_arm NAME KEY(whole|none|one|empty) MEMO(yes|no) FRESH(base|worse) [tracked] [LANE_LIST(yes|no)] [fail_sv2005]
-    #   ->  sets RC, OUT, J (summary.json), TXT, KD (the arm's key directory)
+    # run_arm NAME KEY(whole|none|one|empty) MEMO(yes|no) FRESH(base|worse) [tracked] [fail_sv2005] [READJ(yes|no)]
+    #   ->  sets RC, OUT, J (summary.json), TXT, KD (the arm's key directory), KD_BEFORE (its listing before the run)
     run_arm() {
-        local name="$1" key="$2" memo="$3" fresh="$4" tracked="${5:-}" lane_list="${6:-yes}" fail_sv2005="${7:-}" readj="${8:-yes}"
+        local name="$1" key="$2" memo="$3" fresh="$4" tracked="${5:-}" fail_sv2005="${6:-}" readj="${7:-yes}"
         local kd="$T/$name/key" sd="$T/$name/state"
         mkdir -p "$kd" "$sd"; : >"$SELFTEST_CALLS"
         case "$key" in
@@ -316,9 +319,8 @@ STUB
             empty) : >"$kd/adjudication_manifest.tsv"; cp "$T/fixtures/v2005.tsv" "$kd/adjudication_manifest_v2005.tsv" ;;
         esac
         [ "$memo" = yes ] && echo "the-last-chain's-memo" >"$kd/store_gate_cache.tsv"
-        [ "$lane_list" = yes ] && printf 'suite\trelpath\trepo_path\ns\tlast_chain.v\tstimuli/sv/subs/s/last_chain.v\n' >"$kd/v2005_lane_files.tsv"
         [ "$readj" = yes ] && printf 'suite\trelpath\tverdict\tpipeline_status\traw_class\n' >"$kd/pipeline_readjudication.tsv"
-        export SELFTEST_LANE_LIST="$kd/v2005_lane_files.tsv"; KD="$kd"
+        KD="$kd"; KD_BEFORE="$(ls -la "$kd" | shasum -a 256)"
         # Each arm runs THIS script as a child, in the mode below, so the gate's body runs as it does in production: at
         # the top level, with `set -e` and its EXIT trap. The first form called the function inside `$( )`: bash clears
         # `-e` in a command substitution and does not hand it an EXIT trap, so a stage that failed did not stop the
@@ -333,26 +335,29 @@ STUB
     }
     # `|| true` after each read of a summary: an arm whose gate stopped early has none, and under `set -e` the failed
     # read would end the self-test without its verdict line (a mutant showed it)
-    local RC OUT J TXT KD q
+    local RC OUT J TXT KD KD_BEFORE q
 
     run_arm present whole yes base
     q="$(jq -r '[.key_state, (.no_regression|tostring), (.regressions_total|tostring), (.tracked_manifest_sha256|type), (.comparison|startswith("evaluated")|tostring), (.version|tostring)] | join(" ")' "$J" 2>/dev/null || true)"
     arm "the key present and the fresh run equal to it: exit 0, no_regression true, 0 regressions, the key's digest named" "$([ "$RC" = 0 ] && [ "$q" = "present true 0 string true 2" ] && grep -q '^no_regression: true$' "$TXT" && echo 1 || echo 0)"
     arm "both lanes are run with the binding parameters and the gate's own probe, never the runner's defaults" "$([ "$(grep -c '^argv=' "$SELFTEST_CALLS")" = 2 ] && grep -q "^argv=sv $LANE_TIMEOUT_S $LANE_JOBS $LANE_MAX_FILES probe=$T/bin/probe out=$T/present/state/work/characterization$" "$SELFTEST_CALLS" && grep -q "^argv=sv2005 $LANE_TIMEOUT_S $LANE_JOBS $LANE_MAX_FILES probe=$T/bin/probe " "$SELFTEST_CALLS" && echo 1 || echo 0)"
     arm "the declared reading with the pipeline's table: its counts are numbers, in the summary and in the text" "$([ "$(jq -r '[(.permanent_no_verdict|type), (.burnable_no_verdict|type), (.sv_2017.declared_evaluated|tostring)] | join(" ")' "$J" 2>/dev/null || true)" = "number number true" ] && grep -q -E '^burnable_no_verdict: [0-9]+$' "$TXT" && grep -q -E '^sv_2017_declared_adjudicated: [0-9]+$' "$TXT" && echo 1 || echo 0)"
-    arm "the lane list there (the release host): the sv2005 lane reads it, one adjudication, and the list is left as it was" "$([ "$(grep -c '^adjudicator:' "$SELFTEST_CALLS")" = 1 ] && grep -q '^sv2005 lane list: s	last_chain.v' "$SELFTEST_CALLS" && [ "$(tail -1 "$KD/v2005_lane_files.tsv" | cut -f2)" = last_chain.v ] && grep -q "^verilog_2005_lane_list: the last release chain's" "$TXT" && echo 1 || echo 0)"
+    arm "the sv2005 lane is handed the list this run derived from its own sv lane: one adjudication before it, one after" "$([ "$(grep -E '^(argv=sv |adjudicator:|sv2005 lane list:)' "$SELFTEST_CALLS" | sed 's/ probe=.*//' | tr '\n' '|')" = "argv=sv 60 8 0|adjudicator: sv2005 outcomes absent|sv2005 lane list: $T/present/state/work/v2005_lane_files.tsv derived.v|adjudicator: sv2005 outcomes present|" ] && grep -q "^verilog_2005_lane_list: derived from this run" "$TXT" && echo 1 || echo 0)"
+    arm "the adjudicator is handed every one of its seventeen paths, each in the state directory: none is left to a canonical default" "$([ "$(grep -c '^adjudicator paths: left to a default=none outside the state directory=none$' "$SELFTEST_CALLS")" = 2 ] && echo 1 || echo 0)"
+    arm "the canonical directory is read and never written: its listing is the same before and after" "$([ "$(ls -la "$KD" | shasum -a 256)" = "$KD_BEFORE" ] && echo 1 || echo 0)"
     arm "the adjudication memo is seeded from the last chain's when it is there" "$(grep -q "^memo=the-last-chain's-memo$" "$SELFTEST_CALLS" && printf '%s' "$OUT" | grep -q 'adjudication memo: seeded' && echo 1 || echo 0)"
 
     run_arm regressed whole yes worse
     q="$(jq -r '[.key_state, (.no_regression|tostring), (.regressions_total|tostring)] | join(" ")' "$J" 2>/dev/null || true)"
     arm "RED: a row that matched in the key and no longer does: exit 1, no_regression false, 1 regression" "$([ "$RC" = 1 ] && [ "$q" = "present false 1" ] && grep -q '^no_regression: false$' "$TXT" && echo 1 || echo 0)"
 
-    run_arm absent none no worse "" no "" no
+    run_arm absent none no worse "" "" no
     q="$(jq -r '[.key_state, (.no_regression|tostring), (.regressions_total|tostring), (.improvements_total|tostring), (.tracked_manifest_sha256|tostring), (.comparison|startswith("NOT EVALUATED: ")|tostring), (.sv_2017|has("regressions")|tostring), (.sv_2017.unexplained|tostring), (.full_pass|tostring)] | join(" ")' "$J" 2>/dev/null || true)"
     arm "the key absent and untracked: exit 0, the comparison NOT EVALUATED by name, no_regression null and no regression field at all" "$([ "$RC" = 0 ] && [ "$q" = "absent null null null null true false 2 false" ] && echo 1 || echo 0)"
     arm "the same run's text never says true, false or 0 for what was not compared" "$(grep -q '^no_regression: NOT EVALUATED$' "$TXT" && grep -q '^regressions_total: NOT EVALUATED$' "$TXT" && grep -q '^sv_2017_observed_pass_to_fail: NOT EVALUATED$' "$TXT" && ! printf '%s' "$OUT" | grep -q -E '0 regressions|regressions=0|no_regression: (true|false)' && printf '%s' "$OUT" | grep -q 'says the fresh run completed, and nothing about a regression' && echo 1 || echo 0)"
     arm "the fresh run is still asserted: its own counts and full_pass come from the reader of record" "$([ "$(jq -r '[.sv_2017.rows, .sv_2017.match, .verilog_2005.rows] | join(" ")' "$J" 2>/dev/null || true)" = "3 1 1" ] && echo 1 || echo 0)"
     arm "the declared reading without the pipeline's table: its counts are withheld, never the other lane's alone" "$([ "$(jq -r '[(.permanent_no_verdict|tostring), (.burnable_no_verdict|tostring), (.sv_2017|has("burnable_no_verdict")|tostring), (.verilog_2005.burnable_no_verdict|tostring), (.declared_reading|startswith("NOT EVALUATED")|tostring), (.full_pass|tostring)] | join(" ")' "$J" 2>/dev/null || true)" = "null null false 0 true false" ] && grep -q '^burnable_no_verdict: NOT EVALUATED$' "$TXT" && grep -q '^sv_2017_declared_adjudicated: NOT EVALUATED$' "$TXT" && grep -q '^declared_reading: NOT EVALUATED' "$TXT" && echo 1 || echo 0)"
+    arm "with no key the canonical directory is still not written: nothing is placed there for the runner" "$([ "$(ls -la "$KD" | shasum -a 256)" = "$KD_BEFORE" ] && grep -q "^sv2005 lane list: $T/absent/state/work/v2005_lane_files.tsv derived.v$" "$SELFTEST_CALLS" && echo 1 || echo 0)"
     arm "an absent memo is an empty one, and the run says so" "$(grep -q '^memo=<none>$' "$SELFTEST_CALLS" && grep -q '^memo: empty' "$TXT" && echo 1 || echo 0)"
 
     run_arm one_of_two one no base
@@ -361,16 +366,25 @@ STUB
     arm "RED: an empty manifest is not an absent one: exit 2" "$([ "$RC" = 2 ] && printf '%s' "$OUT" | grep -q 'adjudication_manifest.tsv is empty' && [ ! -s "$SELFTEST_CALLS" ] && echo 1 || echo 0)"
     run_arm tracked_absent none no base tracked
     arm "RED: absent while the index holds it is a broken checkout: exit 2, never NOT EVALUATED" "$([ "$RC" = 2 ] && printf '%s' "$OUT" | grep -q 'is tracked and absent from the tree' && [ ! -s "$SELFTEST_CALLS" ] && echo 1 || echo 0)"
-    run_arm list_absent whole yes base "" no
-    arm "the lane list absent: the sv lane is adjudicated once to derive it, the sv2005 lane reads the derived list, and both lanes are adjudicated after" "$([ "$RC" = 0 ] && [ "$(grep -E '^(argv=sv |adjudicator:|sv2005 lane list:)' "$SELFTEST_CALLS" | sed 's/ probe=.*//' | tr '\n' '|')" = "argv=sv 60 8 0|adjudicator: sv2005 outcomes absent|sv2005 lane list: s	derived.v	stimuli/sv/subs/s/derived.v|adjudicator: sv2005 outcomes present|" ] && echo 1 || echo 0)"
-    arm "what the gate placed in the canonical directory is gone when it ends, and the summary says where the list came from" "$([ ! -e "$KD/v2005_lane_files.tsv" ] && grep -q '^verilog_2005_lane_list: derived from this run' "$TXT" && echo 1 || echo 0)"
-    run_arm list_absent_lane_fails whole yes base "" no fail
-    arm "RED: the sv2005 lane fails after the list was placed: the gate fails and the list is still removed" "$([ "$RC" != 0 ] && grep -q '^sv2005 lane list: s	derived.v' "$SELFTEST_CALLS" && [ ! -e "$KD/v2005_lane_files.tsv" ] && echo 1 || echo 0)"
-    run_arm list_tracked_absent whole yes base tracked no
-    arm "RED: the lane list absent while the index holds it: exit 2, nothing derived in its place" "$([ "$RC" = 2 ] && printf '%s' "$OUT" | grep -q 'v2005_lane_files.tsv is tracked and absent from the tree' && ! grep -q '^adjudicator:' "$SELFTEST_CALLS" && [ ! -e "$KD/v2005_lane_files.tsv" ] && echo 1 || echo 0)"
+    run_arm lane_fails whole yes base "" fail
+    arm "RED: the sv2005 lane fails: the gate fails there, before any comparison" "$([ "$RC" != 0 ] && grep -q "^sv2005 lane list: " "$SELFTEST_CALLS" && [ "$(grep -c '^adjudicator:' "$SELFTEST_CALLS")" = 1 ] && [ ! -s "$T/lane_fails/state/summary.json" ] && echo 1 || echo 0)"
     run_arm memo_only whole no base
     arm "the key present and the memo absent: the comparison is evaluated on an empty memo" "$([ "$RC" = 0 ] && [ "$(jq -r '.no_regression|tostring' "$J" 2>/dev/null || true)" = true ] && grep -q '^memo=<none>$' "$SELFTEST_CALLS" && echo 1 || echo 0)"
 
+    # The REAL runner and the variable this gate hands it: refused where it would be ignored, and for a canonical run.
+    # ⛔ Each call is built so that a runner whose refusal is BROKEN still cannot write a canonical file. The first
+    # form of the second arm handed an existing file to a canonical `sv2005` run: the mutant that removed the refusal
+    # then RAN that lane on a one-row fixture and overwrote four local outputs of the last release chain under
+    # stimuli/sv/characterization/ (2026-11-19 19:34; restored from snapshots, REPO-HYGIENE.3 `-0056`). Now: the list
+    # handed in does not exist, so past a broken refusal the runner stops at `lane list not found` (exit 4) before it
+    # writes anything; and the family that collects its own files is run REDIRECTED, capped at one file.
+    local rr absent_list="$T/no_such_lane_list.tsv"
+    set +e
+    rr="$(PGEN_CORPUS_OUT_DIR="$T/runner_out" PGEN_CORPUS_LANE_LIST="$absent_list" bash "$ROOT_DIR/stimuli/run_external_corpus.sh" sv "$LANE_TIMEOUT_S" "$LANE_JOBS" 1 2>&1)"; RC=$?
+    arm "the runner refuses a lane list for a family that collects its own files (exit 6)" "$([ "$RC" = 6 ] && printf '%s' "$rr" | grep -q 'PGEN_CORPUS_LANE_LIST is read by the list-driven family sv2005 only' && echo 1 || echo 0)"
+    rr="$(PGEN_CORPUS_LANE_LIST="$absent_list" bash "$ROOT_DIR/stimuli/run_external_corpus.sh" sv2005 "$LANE_TIMEOUT_S" "$LANE_JOBS" "$LANE_MAX_FILES" 2>&1)"; RC=$?
+    arm "the runner refuses a handed lane list for a canonical run (exit 6): the canonical report reads the canonical list" "$([ "$RC" = 6 ] && printf '%s' "$rr" | grep -q 'PGEN_CORPUS_LANE_LIST without PGEN_CORPUS_OUT_DIR' && echo 1 || echo 0)"
+    set -e
     # the two scripts that hold the lanes' binding parameters say the same thing
     arm "the release ceremony runs the lanes with the same parameters ($LANE_TIMEOUT_S $LANE_JOBS $LANE_MAX_FILES)" "$(grep -q -F "stimuli/run_external_corpus.sh \"\$lane\" $LANE_TIMEOUT_S $LANE_JOBS $LANE_MAX_FILES;" "$CEREMONY" && echo 1 || echo 0)"
     # no `case` inside `$( )`: bash 3.2 (the system shell of macOS) ends the substitution at a pattern's `)`

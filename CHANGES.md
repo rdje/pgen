@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0056 (leaf REPO-HYGIENE.3, slice (j), second pass: a wrong claim of the previous entry corrected and the fix done properly; an incident during testing, restored; no parser byte)
+
+- **A wrong claim, corrected**: the previous entry's work was built on my statement that the script which measures the corpus could not be changed outside a release. I had not checked it, and it is false. The work-around built on it (placing a file among the release's files, then removing it) is gone.
+- **The proper fix**: the measuring script now accepts the file list it needs as an argument, and refuses that argument where it would be ignored or would change an official measurement. The conformance check produces the list in its own scratch folder on every run and hands it over. The check no longer writes anything among the release's files; it also used to rewrite one of them on every run, with the same content, and no longer does.
+- **An incident**: while the check's test was being verified by planting faults, one planted fault made the test run a real measurement over the release's files: four files of the last release were overwritten with a one-line result. Three were restored exactly (their fingerprints are recorded by the release); the fourth, a table of timings no check reads, was replaced by the same day's timings. The test was rebuilt so that it cannot do this even when the script is broken, and the fault-planting run now counts the release files it touched: none.
+- **The evidence, again**: on the final version the check passes on the release machine (0 regressions, 0 release files modified) and in a copy of the repository holding only what Git holds; the two produce the same result tables, byte for byte. 23 test cases; 27 planted faults each caught.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0055 (leaf REPO-HYGIENE.3, item 4: the README says how to build and open the books; documents only)
 
 - **Why**: the built books are no longer kept in Git, so a reader has to build one to read it as a book. The README told how to build the platform book only.

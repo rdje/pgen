@@ -474,10 +474,19 @@ holding nothing but what Git holds. Three things followed.
   report. With no previous report it would have used a shorter time limit and a different build of the parser. The
   check now states the settings itself, the same ones a release uses.
 - The second of its two measurements reads a list of files that only the first one can produce. The check now
-  produces that list itself when it is missing, and removes it afterwards.
+  always produces that list itself, in its own scratch folder, and hands it to the measuring script. It writes
+  nothing among the release's files (it used to rewrite one of them on every run, with the same content).
 
 The copy and the release machine then produced the same two result tables, byte for byte. A clone measures what the
 release machine measures; what it cannot do is compare with a release it does not have, and it says so.
+
+One of this check's own tests went wrong while it was being written, and the event is recorded here because it
+touched a release's files. The check's test is itself tested by planting faults and seeing the test fail. One
+planted fault removed a refusal from the measuring script, and the test then ran that script for real: it
+overwrote four files of the last release on this machine with a one-line measurement. Three were restored exactly
+from copies whose fingerprints the release had recorded; the fourth, a table of timings that no check reads, was
+replaced by the same day's timings. The test now asks for something the script cannot do even when its refusal is
+broken, and the fault-planting run counts the release files it touched: none.
 
 ### Bootstrap and architecture evolution
 

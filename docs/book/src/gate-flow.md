@@ -858,6 +858,12 @@ PGEN_CORPUS_OUT_DIR=rust/target/scratch stimuli/run_external_corpus.sh sv   # me
 PGEN_CORPUS_REBASELINE=1              stimuli/run_external_corpus.sh sv 30  # new baseline, on purpose
 ```
 
+A third variable serves a caller that measures both SystemVerilog lanes into scratch (the corpus conformance
+check does). The `sv2005` lane does not search for its files: it reads a list that the adjudicator derives from the
+`sv` lane's results, by default the list the last release left on the machine. `PGEN_CORPUS_LANE_LIST=<path>` hands
+it another list. It is refused (exit 6) without `PGEN_CORPUS_OUT_DIR`, because the canonical report is measured
+from the canonical list, and for any other lane, which would ignore it without a word.
+
 Two supporting properties make the comparison the refusal protects actually practical:
 
 - **Every timeout is re-run alone** at the same deadline before it is recorded, because a

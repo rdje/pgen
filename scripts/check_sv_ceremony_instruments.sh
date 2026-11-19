@@ -127,8 +127,10 @@ run svpp_corpus_census SVPP-CORPUS-CENSUS-SELF-TEST 20 python3 -B docs/tasks/art
 # family-status stage runs inside the push mirror (a ceremony step) and in the hosted CI. The last release chain's
 # answer key is a local output: neither checkout has it, and the gate exited 2 there before it measured anything. Its
 # self-test holds the three states of the key, the memo, the lanes' binding parameters, the verilog_2005 lane's file
-# list and the declared reading's counts, on stubs: no corpus is read. Each arm runs the gate's own body as a child.
-run sv_external_corpus_conformance_gate SV-EXTERNAL-CORPUS-CONFORMANCE-GATE-SELF-TEST 21 bash rust/scripts/sv_external_corpus_conformance_gate.sh --self-test
+# list (derived by the gate and handed to the runner), the seventeen paths it gives the adjudicator and the declared
+# reading's counts, on stubs: no corpus is read. Each arm runs the gate's own body as a child. Two arms call the real
+# runner for a refusal, built so that a broken refusal cannot write a canonical file (one did, 2026-11-19).
+run sv_external_corpus_conformance_gate SV-EXTERNAL-CORPUS-CONFORMANCE-GATE-SELF-TEST 23 bash rust/scripts/sv_external_corpus_conformance_gate.sh --self-test
 run inspect_unpublished_history INSPECT-UNPUBLISHED-HISTORY-SELF-TEST 29 python3 scripts/inspect_unpublished_history.py --self-test
 # ...and the hook that runs the inspection is there, executable, and still calls it. A hook that is gone refuses nothing.
 if [ ! -x .githooks/pre-push ] || ! grep -q 'python3 scripts/inspect_unpublished_history.py --base' .githooks/pre-push; then
