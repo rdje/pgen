@@ -1261,7 +1261,7 @@ content **only when its lexeme begins with a grammar-declared
 structural sigil** — a character some content rule's author
 *leading-negated* (the same `grammar_content_sigils` set used by the
 permissive-content rule). `` `endif `` begins with `` ` ``, and
-`non_directive_text := /[^`\r\n]…/` leading-negates `` ` ``, so it *is*
+`` non_directive_text := /[^`\r\n]…/ `` leading-negates `` ` ``, so it *is*
 a sigil; `)` is ordinary punctuation no content rule negates, so it is
 *not*. The guard engages for `` `endif ``, stays inert for `)`. This is
 derived entirely from the grammar the author wrote.

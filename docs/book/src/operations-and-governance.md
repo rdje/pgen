@@ -171,6 +171,36 @@ Two design rules from its verification history are worth teaching:
 - severity is never gated by verbosity: breach and warning lines always print;
   verbosity only governs informational sampling output.
 
+### The daily artifact cleanup, and how it decides what is safe to delete
+
+The build tree `rust/target` is where every build, gate and investigation writes, so it grows every day: on
+2026-11-19 it held 1,177 top-level entries and 225,349 MB (`du -sm`). Once a day a session runs the cleanup pass the
+session directive asks for (§8), with one tool, `scripts/artifact_cleanup.py`, and writes the result to
+`docs/ARTIFACT_CLEANUP.md`: the date and one line.
+
+The tool never decides from a list of names. It puts every top-level entry in exactly one class, each class a
+property of the entry:
+
+| Class | What makes an entry belong to it | What the pass does |
+|---|---|---|
+| `cargo` | the workspace's own target layout: `debug/`, `release/`, and Cargo's own files | `sweep` only: `cargo sweep --time 1`, after the day's chain |
+| `keep` | listed in `scripts/artifact_cleanup_keep.txt`, with a reason (e.g. the measured binaries the next release compares against) | never removed |
+| `cited` | a tracked file names it: a whole word, or inside a `{a,b}` expansion, or a `target/<prefix>*` glob | kept: it is evidence a record points to |
+| `cache` | a nested Cargo target directory (it holds `CACHEDIR.TAG`) | kept while the disk has room: a gate rebuilds it |
+| `stray` | none of the above, and nothing in it touched for 7 days | removed by `apply --stray` |
+| `young` | the same, but touched within 7 days | kept until it ages |
+
+A removal passes every gate for every path before anything is deleted, and one refusal deletes nothing. The
+working tree must be clean, no background job may hold the repository, no CI-mirror run may be in progress, and
+no process may hold a file open under the path. Open files are read from one `lsof` listing that must include
+the tool's own process; a listing that misses its own reader is treated as no reading at all. That rule exists
+because an earlier hand-written pass read `lsof`'s exit code, which is 1 both when it fails and when it finds
+nothing.
+
+The first census found 710 stray entries (1.2 GB). Most of them were 510 directories that the library's own tests
+create and never remove, six per test run. That leak is a defect with its own task (`DATA-LOCALITY.5`); until it
+is fixed, the daily pass removes those directories once they are a week old.
+
 ## Build Integrity (what the batteries compile is not what the repo ships)
 
 PGEN's test batteries build `--lib` and `--tests` under the *default* feature

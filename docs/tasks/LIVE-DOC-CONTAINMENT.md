@@ -316,9 +316,24 @@ from scratch next time, per this tree's own §Phase-2.5 discipline.
   Commit: pending
 
 - ID: `LIVE-DOC-CONTAINMENT.14`
-  Status: `todo` (opened 2026-11-17 by `SV-CORPUS-GRAD.13c.2v.57`, `PGEN-SV-CORPUS-GRAD-0517`; scheduled: each book with the next commit that touches its source, the two table-check items with the first of them)
+  Status: `todo`, the main book's item done 2026-11-19 (opened 2026-11-17 by `SV-CORPUS-GRAD.13c.2v.57`, `PGEN-SV-CORPUS-GRAD-0517`; scheduled: each book with the next commit that touches its source; the table-check items and the blind-spot arm below as their own slice right after the §8 pass of 2026-11-19, re-sequenced because the first book's commit was a tool commit, `PGEN-OPS-MEMSAFE-0038`)
   Goal: `four rendered books print backticks that should have closed a code span, and the table check that guards the class inside tables passes on nothing without saying so. Measured 2026-11-17 with scripts/book_stray_backticks.py (the rendered page is the oracle: a delimiter that found its partner is gone from the page): systemverilog_parser_book 60 on 4 pages (changelog-index 24, schema-versioning 20, preprocess-parse-pipeline 13, json-carrier 3), regex_parser_book 14 on 5, the main book 7 on 3 (grammar-wellformedness 5, lexical-annotations 1, stimuli-and-quality 1), vhdl_parser_book 2 on 1; the svpp book's 24 on 7 were fixed by the opening leaf and its gate fails on one since. Three shapes: a backtick inside a span of one backtick (a regular expression that excludes it, a JSON value holding a directive's word), the paste token inside a span of two, a backslash before a backtick inside a span. Second item: scripts/check_table_arity.sh ratchets the STAGED set against HEAD and exits 0 with no file staged, printing nothing that says so; a post-chain step ran it that way on 2026-09-22 and again on 2026-11-17, and each time the commit hook refused afterwards; the pipe-in-a-span class it guards had already cost two refusals (2026-09-16, 2026-09-17).`
   Acceptance: `(1) each of the four books reads backticks_outside_code=0, and its book gate carries the rendered_code_spans arm the svpp gate has (the main book: its docs gate); (2) check_table_arity.sh run with nothing staged says that it compared nothing and exits non-zero, or takes a --worktree mode that reads the files as they stand, with a self-test arm for each; (3) the outside-a-table class has a ratchet a commit cannot skip: either the gates of (1) are reachable from the commit hook, or a source-side arm counts what the page oracle counts.`
+  Progress 2026-11-19 (`PGEN-OPS-MEMSAFE-0038`, which touched the main book's source): **the main book reads
+  `backticks_outside_code=0`** (7 on 3 pages before), and `rust/scripts/mdbook_docs_gate.sh` carries the
+  `rendered_code_spans` arm (GREEN `rc=0`; RED `rc=1` with one stray backtick planted in a page, the page restored
+  byte-identical after). Five source spans fixed, each found from the rendered page, not by reading the source: the
+  first prose-swallowing `<code>` element names where a paragraph's parity flipped. `grammar-wellformedness.md`: a bare
+  directive backtick in prose twice (`4 `` `include `` fragments`, `its `` `ifdef `` preamble`) and an LRM quote that
+  opens on `` `__FILE__ `` beside `` $display(`__FILE__); `` in a one-backtick span; `lexical-annotations.md`: a sample
+  string holding a backtick in a one-backtick span; `stimuli-and-quality.md`: a regular expression excluding a backtick
+  in a one-backtick span.
+  ⛔ **A blind spot of the oracle, found doing it**: two parity flips in one paragraph cancel, and the page then prints
+  no backtick while prose sits inside `<code>`. The `__FILE__` paragraph printed nothing at all, and the `ifdef` flip
+  printed nothing of its own; both were found by a second reading, `<code>` content over 60 characters holding four or
+  more English function words (`the and is of to a with which`), which flagged exactly those spans in 32 pages and
+  nothing after the fixes. Owed in the next slice: that reading as an arm of `scripts/book_stray_backticks.py`, with its
+  self-test, beside item (2).
   Verification: pending
   Commit: pending
 

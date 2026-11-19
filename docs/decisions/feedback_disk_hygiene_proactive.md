@@ -78,3 +78,22 @@ was two crates for other platforms. **Rules from it:**
    which this host never downloaded. The question "can a cold build run offline?" is answered by
    `cargo fetch --offline --target aarch64-apple-darwin`, and finally by a cold `cargo check --offline` into a scratch `--target-dir`.
 4. `CARGO_HOME` is `/Volumes/SSD/claude-scratch/pgen/cargo-home`, not `~/.cargo`: that is the load-bearing offline cache to keep.
+
+## Addendum 2026-11-19 — the pass is one tool (`OPS-MEMSAFE.11`, `PGEN-OPS-MEMSAFE-0038`)
+
+`scripts/artifact_cleanup.py` replaces the hand-written pass. What it changes in this record:
+
+1. **The inventory is a classification by property**, not the list in Decision 3: `cargo` (only `sweep` acts there), `keep`,
+   `cited` (a tracked file names the top-level entry, including `{a,b}` and `target/<prefix>*` forms), `cache` (a nested
+   cargo target, by `CACHEDIR.TAG`), `stray` (none of these, untouched 7 days), `young`. The passes of 2026-10 kept every
+   log "under a path a live tracked document cites"; `cited` is that rule, applied to whole entries.
+2. **The KEEP list is a file**, `scripts/artifact_cleanup_keep.txt`, one path and its reason per line. Decision 4's July items
+   (`rust/target/generated_logs/spine_bench/`, `termlit_emission/bench/`, `reprofile*/sample*_raw.txt`, `regex_parser.<hash>.rs`)
+   are found nowhere under `rust/target` outside `debug/` and `release/` (searched 2026-11-19; the one match is a mirror
+   export's copy of the tracked `docs/tasks/artifacts/spine_bench/` sources); `preserved_probes/` and `CARGO_HOME` are outside it, so
+   the tool cannot reach them.
+3. **The gate caches** (`parse_harness_*`, `ebnf_frontend_build`) are working sets the gates rebuild; they are removed with
+   `apply --allow-cited` when the disk needs room, not by default (the 2026-11-12 pass removed them and the gates had
+   rebuilt them by 2026-11-13).
+4. The addendum of 2026-11-05 is now code: every gate stops the deletion, and the handle reading is valid only if it lists
+   the tool's own process.

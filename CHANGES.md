@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-OPS-MEMSAFE-0038 (leaf OPS-MEMSAFE.11: the daily cleanup pass is one tool, `scripts/artifact_cleanup.py`, with a self-test; its first census; a test leak found and routed to DATA-LOCALITY.5; no parser byte)
+
+- **What it is**: once a day a session cleans the build tree, `rust/target`. Until now each pass wrote its own safety checks by hand, and two of those passes stopped on the wrong check. The pass is now one tracked tool.
+- **How it decides**: every top-level entry of the build tree is put in one class by what it is, never by a list of names: Cargo's own layout, an entry on the KEEP list, an entry some tracked file names (evidence a record points to), a gate's build cache, a stray entry nothing names and nothing has touched for a week, or a young one. Only stray entries are removed by default.
+- **How it refuses**: before anything is deleted, every path passes every check: the working tree is clean, no background job holds the repository, no CI-mirror run is in progress, nothing has a file open under the path. One refusal deletes nothing. The open-file reading counts only if it lists the tool itself, so a failed reading can never look like "nothing open".
+- **How it was tested**: a self-test of 48 cases on a scratch repository; then twelve deliberately broken copies of the tool, one check disabled in each, and every broken copy failed the self-test. The first draft let one through (a name inside a longer word); a case was added for it.
+- **What the first census found**: 1,177 entries; 710 stray, 1,156 MB. Most of them are 510 directories that the library's own tests create and never remove, six per test run. That is a defect, now owned as `DATA-LOCALITY.5` and scheduled after the repository-hygiene work; until it is fixed, the daily pass removes those directories once they are a week old.
+- **The main book, riding**: this commit touches the main book, and an open task fixes each book with the next commit that touches it. Five places where a code span could not hold its text (a backtick inside it, or a bare backtick in prose) made the rendered pages print stray backticks or show prose as code; all five fixed, the stray count 7 → 0, and the book's gate now fails on one. Two of the five printed no backtick at all; that blind spot of the check is owned in the same task.
+- **Status**: no release. Every parser family's label unchanged. 13 generated files are still tracked (unchanged by this commit).
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0008 (leaf REPO-HYGIENE.3: the 15 pages and records a release chain re-derives leave Git, so that the working tree is clean at a handoff; two decisions the director delegated; ignore rules and documents; no parser byte)
 
 - **What was wrong**: after the last release I left 15 generated files modified in the working tree and called that state intended. The director's rule for a handoff is that `git status` shows nothing.

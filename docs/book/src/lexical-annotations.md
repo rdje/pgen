@@ -313,7 +313,7 @@ Two holes in the boundary tracking were measured on three-rule grammars and clos
   join rule and then recorded as *not fusable*, because the word-shape check saw a backtick before the
   trailing word run (the rule that keeps a structural literal like `(?C` glued to its argument). So
   `` `abc `` + `def` rendered `` `abcdef `` while `abc` + `def` rendered `abc def`, and fourteen
-  directive keywords needed a hand-written `@sample: "`name "` each. The regex's own trailing
+  directive keywords needed a hand-written `` @sample: "`name " `` each. The regex's own trailing
   assertion now marks the tail fusable, whatever precedes the run; fixed literals never take that
   path, so `(?C1` is unchanged.
 - **Comment introducers across a boundary.** The join rule separated word-char boundaries only, so a

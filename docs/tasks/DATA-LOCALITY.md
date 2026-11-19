@@ -68,6 +68,7 @@ instrument's `--self-test` now refuses both mistakes by name.
 | `.2` | take the LIVE surface to **0** — 4 shell, 1 python, 13 Rust test, 1 Rust PRODUCTION site | ✅ `done` 2026-09-15 |
 | `.3` | the `DATA-LOCALITY` doctrine: the live surface is held at 0, the frozen cohort counted | ✅ `done` 2026-09-15 |
 | `.4` | the FROZEN cohort's disposition — 67 sites in 46 probe artifacts, counted and left as the record | ✅ `done` 2026-09-15 (ruled, not edited) |
+| `.5` | scratch that stays on the volume and is never removed: `repo_scratch_dir()` hands out a bare path, six test call sites leak theirs | `todo` (opened 2026-11-19, `PGEN-OPS-MEMSAFE-0038`; scheduled after `REPO-HYGIENE.3`) |
 
 ## Acceptance criteria (tree)
 
@@ -125,6 +126,38 @@ costume. They are COUNTED and CLASSIFIED on every run, so the exemption is a **n
 silence, and the REACH arm refuses a run in which that number falls to zero. ⚠️ Honest bound, stated
 rather than discovered: this rules the cohort out of the FIX, not out of the POLICY — a probe script
 re-run today would still write off-volume, and the rule for new ones is the live surface's rule.
+
+## `.5` scratch that stays on the volume and is never removed — `todo` (opened 2026-11-19 by the §8 tool's first census, `PGEN-OPS-MEMSAFE-0038`)
+
+- **Found by** `scripts/artifact_cleanup.py census` (`OPS-MEMSAFE.11`), which classes every top-level entry of `rust/target`.
+  Of its 710 stray entries, 510 are two families named by a process id and a counter: `fusibility_census_test_<pid>_<n>`
+  (340 in all, stray and young) and `pgen_parse_harness_<pid>_<n>` (170). They come from 85 process ids, and every one of
+  them left exactly four of the first (counters 0 to 3) and two of the second (counters 4 and 5): one process, the library's
+  test binary, makes all six. 76 and 38 are younger than seven days, so 19 such runs in the last week. Each is small (an empty directory, or a fake
+  tool script and a one-line grammar), so the cost is entries, not bytes: 510 directories that a census must walk, and that
+  grow with every test run.
+- **Reproduce** (not run in the commit that opened this leaf: it builds the library's test binary): count
+  `ls -d rust/target/fusibility_census_test_* | wc -l`, run the library's tests, count again; the names predict six more
+  directories per test process, which the fix's check measures before and after.
+- **Root cause (read, WHY + WHERE)**: `rust/src/repo_scratch.rs` `repo_scratch_dir()` creates
+  `<prefix>_<pid>_<counter>` under `rust/target` and returns a `PathBuf`; nothing owns its removal. `.2` moved the callers
+  off `$TMPDIR`, where the operating system eventually empties the directory; on the repository volume nothing does.
+  - `rust/src/ast_pipeline/fusibility_census.rs` lines 6106, 6315, 6592 and 7084: each test removes the file it wrote
+    (`remove_file`) and leaves the directory.
+  - `rust/src/parse_harness.rs` `fake_tool_fixture` (line 931): the directory and its two files are never removed.
+  - The production path is sound: `parse_harness.rs` removes its own workdir on success and keeps it on failure by
+    design, to debug a failed compile (line 421).
+- **Also named, not yet read**: 31 zero-byte `tmp*.json` files (the youngest 7.5 days) from `tempfile.mkstemp(dir=rust/target)`
+  in evidence scripts, e.g. `docs/tasks/artifacts/engine_universal_services/lr_profile/family_census.py` and
+  `sample_impact.py`; whether they leak on every run or only when a run is interrupted is the first thing to read.
+- **The fix, decided**: a guard type in `repo_scratch` that removes its directory when dropped (the `tempfile::TempDir`
+  shape, rooted on the volume), used by every test caller; the production harness keeps its explicit success/failure
+  policy. A check that a library test run leaves no `<prefix>_<pid>_<n>` directory behind (counted before and after).
+- **Scheduled**: after `REPO-HYGIENE.3`'s current step and before the next svpp release. The change touches
+  `rust/src/ast_pipeline/`, which moves `GENERATED-REPRODUCIBILITY`'s emission-source digest (`.2` had to re-baseline it);
+  that record left Git in `PGEN-REPO-HYGIENE-0008`, and how its readers behave without the tracked copy is the step
+  `REPO-HYGIENE.3` is on now. Until this lands, the daily §8 pass removes the week-old directories as stray.
+- **Tier**: OPS / test hygiene. No engine behaviour, no grammar byte, no parser byte.
 
 ## Acceptance Checklist (enforced)
 

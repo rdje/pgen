@@ -83,7 +83,7 @@ and gates any heavy job.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| parked | `OPS-MEMSAFE.11` | `todo` (opened 2026-11-12, `PGEN-OPS-MEMSAFE-0036`; governance) | The §8 pass has no tracked tool: each pass hand-writes its gates. Due at the first pass after svpp `1.0.19` ships. |
+| — | `OPS-MEMSAFE.11` | `done` 2026-11-19 (`PGEN-OPS-MEMSAFE-0038`) | `scripts/artifact_cleanup.py`: the §8 pass's census, gated removals, sweep and record, with a self-test that twelve mutants turn RED. The next `.5` pass runs through it. |
 | — | `OPS-MEMSAFE.9` | `done` 2026-11-06 (`PGEN-OPS-MEMSAFE-0033`) | The director's order: watch the trend. The guard's one stop is Memory Used over 90 % and still rising; a launch at 86 % is still refused. |
 | — | `OPS-MEMSAFE.8` | `done` 2026-11-05 (`PGEN-OPS-MEMSAFE-0032`) | The director's RAM policy, session directive §23: a launch refused at 86 %, a stop after 5 min at 86 % or 2 min at 88 %, one sample at 90 %, a restart at 80 %. |
 | — | `OPS-MEMSAFE.7` | `done` 2026-11-05 (`PGEN-OPS-MEMSAFE-0031`) | The director's order: Memory Used under 88 %, 90 % only briefly, never for hours. A seconds account per level, exit 93 `used-ceiling`, and a launch at 88 % exit 96. |
@@ -221,6 +221,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 | `2026-11-10` | `OPS-MEMSAFE.5` (recurring) | `scripts/check_no_background_jobs.sh` OK · `git ls-files rust/target` 0 · `lsof +D` 0 on each of 7 candidates, the deletion gated by `set -euo pipefail` · pinned probes checksummed before and after · `sv_ceremony_binaries.sh verify rust/target/svpp14` before and after | 7,316 MB freed (`du` 112,275 → 104,959 MB): the three `parse_harness_*` targets, `ebnf_frontend_build`, two scratch `incremental/` caches, `svpp11/bin`; the three pinned binaries the same bytes (`b5787d910a94`, `62710bf7f02d`, `6d56da51c22d`); `verify` `OK … notes=1` (the uplifted debug `ast_pipeline`); the 943 stale `*.log` / `*.bin` unchanged since the 2026-11-06 census, 0 deleted; `debug/{deps,incremental}` kept (the next build is the reader switch's); disk 35 % used, 2.4 TB free; `PGEN-OPS-MEMSAFE-0035`; record overwritten |
 | `2026-11-12` | `OPS-MEMSAFE.5` (recurring) | one gated script (`set -euo pipefail`, a message on every stop): `git ls-files rust/target` 0 · the tree clean · `scripts/check_no_background_jobs.sh` OK · no mirror run directory · `lsof +D` 0 lines on each of 10 candidates · pinned binaries checksummed after · `sv_ceremony_binaries.sh verify rust/target/emission_0213` before and after | 29,896 MB freed (`du` 173,633 → 143,737 MB): the three `parse_harness_*` targets, `ebnf_frontend_build`, six duplicated `lib_<profile>` package-facts libraries (`svpp93/p13`, `svpp18/switch`); the pinned binaries the same bytes (`9068f31332dc`, `022690e0c150`, `8474fbff7651`); `verify` `OK … notes=0`; `debug/{deps,incremental}` (94 GB) kept, its sweep scheduled as the last step of the svpp `1.0.19` chain; 1,173 stale `*.log` / `*.bin` (608 MB) kept, not re-classified; the record now carries a census date; disk 39 % used, 2.3 TB free; `PGEN-OPS-MEMSAFE-0036` |
 | `2026-11-13` | `OPS-MEMSAFE.5` (recurring), `.11`'s third item | one gated script (`rust/target/svpp_1019/sweep_0037.sh`): `git ls-files rust/target` 0 · the tree clean · `scripts/check_no_background_jobs.sh` OK · no mirror run directory · `lsof +D` 0 lines under `rust/target/debug` and `rust/target/release` · `cargo sweep --time 1 --dry-run` first · `sv_ceremony_binaries.sh verify rust/target/svpp_1019` after | `SWEEP: rust/target 156374 -> 153202 MB, freed 3172 MB (cargo sweep --time 1)`, after svpp `1.0.19`'s commit; the three measured binaries the same bytes (`5c6784ee34f1`, `5f22477d5a35`, `d98ec7c3ac15`); `verify` `OK … notes=0` (after one `restore`: the doctrines' run had re-uplifted the debug `ast_pipeline`, a note by design); `debug/{deps,incremental}` 65,191 and 37,932 MB, measured as a live working set and not a backlog; disk 40 % used, 2.3 TB free; `PGEN-OPS-MEMSAFE-0037` |
+| `2026-11-19` | `OPS-MEMSAFE.11` | `python3 scripts/artifact_cleanup.py --self-test` · twelve mutants, one gate disabled each, in a throwaway copy · `census` on this tree | **PASS**: `48 cases, 0 failed`, its scratch repository removed after; every mutant `rc=1` (the word-boundary mutant first passed, the case that catches it was added); `ARTIFACT-CLEANUP-CENSUS: due=yes … entries=1177 cited=343 cache=0 young=117 stray=710 stray_mb=1156 keep=2`; `PGEN-OPS-MEMSAFE-0038` |
 
 ## Commit Log
 
@@ -230,6 +231,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 | `OPS-MEMSAFE.2` | `PGEN-OPS-MEMSAFE-0003 (leaf OPS-MEMSAFE.2)` | disk-floor axis (pre-flight + in-flight exit 95) + T10/T11 + regression green + disk-hygiene decision record + docs lockstep |
 | `OPS-MEMSAFE.3` | `PGEN-OPS-MEMSAFE-0004 (leaf OPS-MEMSAFE.3)` | destructive-target guard (refuse-by-default `clean` family, exit 96) + doctrine check registered + `preserved_probes/` relocation + decision record + docs lockstep |
 | `OPS-MEMSAFE.5` | `PGEN-OPS-MEMSAFE-0009 (leaf OPS-MEMSAFE.5)` | the §8 recurring artifact cleanup of 2026-09-29 + the new `docs/ARTIFACT_CLEANUP.md` record (latest run only) |
+| `OPS-MEMSAFE.11` | `PGEN-OPS-MEMSAFE-0038 (leaf OPS-MEMSAFE.11)` | the §8 pass's tool `scripts/artifact_cleanup.py` and its KEEP list; the first census; the test leak logged as `DATA-LOCALITY.5` |
 | `OPS-MEMSAFE.9` | `PGEN-OPS-MEMSAFE-0033 (leaf OPS-MEMSAFE.9)` | the guard's one Memory Used stop, over 90 % and still rising; the timed levels removed; `--used-stop-pct`, `--used-rise-points`, `--used-rise-s` |
 | `OPS-MEMSAFE.8` | `PGEN-OPS-MEMSAFE-0032 (leaf OPS-MEMSAFE.8)` | the guard's Memory Used levels moved to the director's §23 policy, `--used-launch-pct` |
 | `OPS-MEMSAFE.7` | `PGEN-OPS-MEMSAFE-0031 (leaf OPS-MEMSAFE.7)` | the sustained Memory Used axis (exit 93 `used-ceiling`, pre-flight exit 96), three marker fields, the seam `PGEN_MEMORY_GUARD_FAKE_USED_PCT_FILE` |
@@ -237,6 +239,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 
 ## Changelog
 
+- `2026-11-19` (02:30): leaf `.11` done (`PGEN-OPS-MEMSAFE-0038`): `scripts/artifact_cleanup.py`. Its first census classes all 1,177 entries of `rust/target`: 710 stray (1,156 MB), among them a live test leak (`DATA-LOCALITY.5`).
 - `2026-11-13` (05:49): the sweep `.11` scheduled as the svpp `1.0.19` chain's last step ran after the release's commit (`PGEN-OPS-MEMSAFE-0037`): 3,172 MB. The measurement corrects the record of five passes: the debug cache is the working set of a chain a day, and a one-day sweep holds 3 GiB of its 103 GB.
 - `2026-11-12` (21:35): the `.5` recurring cleanup (`PGEN-OPS-MEMSAFE-0036`) — 29,896 MB: four gate-local build caches and six duplicated package-facts libraries; the record gains a census date, because a pass that removed nothing left it showing 2026-11-10 for two days; leaf `.11` opened and parked (the pass has no tracked tool; this pass's hand-written gates stopped twice, both times before deleting anything). Mirror run 14's marker routed into `.4`.
 - `2026-11-05`: Leaf `.8` opened and closed on the director's RAM policy (§23).
@@ -747,7 +750,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 - [x] **LOCKSTEP** — this leaf (its opening text corrected above); `docs/TASK_TREE.md`; `CHANGES.md`; `MEMORY.md`; the baseline's `cost.md`. No book page describes the entry pass's concurrency or lists the ceremony's steps (`grep -rn 'family_tests\|ADJUDICATION-REPROS' docs/book/src docs/systemverilog_preprocessor_parser_book/src docs/systemverilog_parser_book/src` prints changelog lines only).
 - [x] **NEUTRALITY TIER** — the SystemVerilog family's operations instrument and its release script. No engine, grammar or parser byte.
 
-## Leaf `.11` — the §8 pass has no tracked tool: each pass hand-writes its gates (`todo`, parked; opened 2026-11-12 by the pass of that day, `PGEN-OPS-MEMSAFE-0036`; governance)
+## Leaf `.11` — the §8 pass has no tracked tool: each pass hand-writes its gates (✅ `done` 2026-11-19, `PGEN-OPS-MEMSAFE-0038`; opened 2026-11-12 by the pass of that day, `PGEN-OPS-MEMSAFE-0036`; governance)
 
 - **What happened in the pass of 2026-11-12.** I wrote the pass as a scratch script (`rust/target/mirror_125/cleanup_0036.sh`), as every
   pass before it was written. Its gates stopped it twice before anything was deleted, and neither stop was the gate I meant.
@@ -778,10 +781,70 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
   - **Decided from that.** Each pass runs `cargo sweep --time 1` after the day's chain: seconds, and it removes what a day
     has not touched. Emptying the debug profile returns about 100 GB and costs one cold build; it is done when the disk
     needs room. At 40 % used and 2.3 TB free it does not.
-- **Owed.** `scripts/artifact_cleanup.sh`: `census` (read-only: sizes, the candidates of the inventory's classes, the record's
-  age), `apply <paths>` (the gates of this pass, each stopping with its reason; a path outside `rust/target` or on the KEEP
-  list refused), a self-test on a scratch tree with a held-open file and a planted mirror run directory, and the record's
-  census line printed for the pass to paste. `TOOLBOX.md` names it.
-- **When.** At the first pass after svpp `1.0.19` ships. Until then a pass copies the gates of
-  `rust/target/mirror_125/cleanup_0036.sh`, which is why that file is kept.
+- **Owed, as written 2026-11-12.** `scripts/artifact_cleanup.sh` with `census`, `apply <paths>` (each gate stopping with its
+  reason, a path outside `rust/target` or on the KEEP list refused), a self-test on a scratch tree with a held-open file and a
+  planted mirror run directory, the record's census line for the pass to paste, and `TOOLBOX.md` naming it.
+- **✅ Done 2026-11-19 (`PGEN-OPS-MEMSAFE-0038`): `scripts/artifact_cleanup.py`, its KEEP list
+  `scripts/artifact_cleanup_keep.txt`, `TOOLBOX.md`'s quick chooser, the book's *Host-Resource Governance* section.**
+  Python, not shell: the citation test and the self-test that holds a file open are clearer there, and the name the leaf wrote
+  was a placeholder, not a requirement.
+  - `census` (read-only, 13 s here): the record's age (`due=yes` past 24 h), the disk, the KEEP paths, and every top-level
+    entry of `rust/target` in exactly one class, each class a PROPERTY of the entry: `cargo` (the workspace's own layout,
+    which only `sweep` touches), `keep`, `cited` (a tracked file names it: evidence a record points to), `cache` (a nested
+    cargo target, by its `CACHEDIR.TAG`), `stray` (none of these, nothing in it touched for 7 days), `young` (the same, newer).
+  - `apply PATH…` / `apply --stray`: every gate for every path before anything is removed, and one refusal removes nothing.
+    Repository gates: no tracked file under `rust/target`, `git status` empty, the job census exits 0 AND prints
+    `handoff: OK`, no push-mirror run directory. Path gates: below `rust/target`, no symlinked ancestor, exists, not
+    cargo-owned, not a KEEP path or inside or holding one, not cited unless `--allow-cited`, no git worktree in it, no open
+    handle. `sweep`: the repository gates and no handle under `debug/` or `release/`, then `cargo sweep --time 1`.
+    `record --summary`: rewrites `docs/ARTIFACT_CLEANUP.md` as the directive asks (the date and one line).
+  - **The citation test** is `git grep -w -F` emulated over one read of every tracked file (5 s for 225 MB, where 1,177
+    `git grep` patterns with `-o` ran past five minutes twice and were stopped), plus two forms a literal word misses,
+    each measured here before it was written: a brace expansion (`svpp_all_population{,_k}` in this tree names
+    `svpp_all_population_k`, which no literal line does) and a `target/<prefix>*` glob.
+  - **The handle test** reads ONE system-wide `lsof` listing (0.2 s; the hand-written passes ran `lsof +D` per path) and
+    accepts it only if the listing holds the tool's own process: the 2026-11-12 pass's second stop was `lsof` exiting 1 on
+    nothing found, and a listing that misses its own reader is no reading, so a failed `lsof` can never pass as "no handles".
+- **What the first census found** (2026-11-19 02:20): 1,177 entries; 343 cited, 117 young, 2 KEEP, 5 cargo, 0 cache (the
+  gate caches are cited: `parse_harness_*` by their crates and by the decision record's glob), **710 stray, 1,156 MB**. Two
+  findings in the stray set, each owned:
+  - **A test leak, live**: `fusibility_census_test_<pid>_<n>` (340) and `pgen_parse_harness_<pid>_<n>` (170), from 85
+    process ids that each left exactly four and two (one library test process makes all six), 19 of them in the last week. `rust/src/repo_scratch.rs` `repo_scratch_dir()` hands out a bare path
+    that nothing removes; the fusibility tests delete the file inside it and the parse harness's `fake_tool_fixture`
+    deletes nothing. Logged and scheduled as `DATA-LOCALITY.5`. Until it lands, each daily pass removes the week-old ones.
+  - **Zero-byte `tmp*.json` files** (31, the youngest 7.5 days) from `tempfile.mkstemp(dir=rust/target)` in evidence
+    scripts (`docs/tasks/artifacts/engine_universal_services/lr_profile/*.py` and others): named in `DATA-LOCALITY.5`, their
+    failure mode not yet read.
+- **The pass itself runs in the next commit** (`.5`, recurring): the tool refuses a dirty tree, so it cannot run before it is
+  committed. `rust/target/mirror_125/cleanup_0036.sh` was kept for this leaf only and is no longer needed; it stays with its
+  directory, which tracked records cite (mirror run 14's log).
+
+#### Acceptance Checklist (enforced) — `.11` (`PGEN-OPS-MEMSAFE-0038`)
+
+- [x] **REPRODUCE / ISSUE** — `ls scripts | grep -i -E "clean|hygiene|disk"` printed nothing and `grep -c ARTIFACT_CLEANUP TOOLBOX.md` printed 0 before
+  this commit; the verification log's `.5` rows name scratch scripts (`rust/target/mirror_125/cleanup_0036.sh`,
+  `rust/target/svpp_1019/sweep_0037.sh`), each written by hand for its pass.
+- [x] **ROOT CAUSE (WHY + WHERE)** — the pass was a procedure in a decision record (`docs/decisions/feedback_disk_hygiene_proactive.md`, the
+  inventory and the KEEP list as prose), so each pass re-implemented its gates; the 2026-11-12 pass's two stops (its own `tee`
+  under `rust/target`, and `lsof +D` exiting 1 under `set -e`) are both in that script, read above.
+- [x] **FIX** — `scripts/artifact_cleanup.py` (`census`, `apply`, `sweep`, `record`, `--self-test`) and its KEEP list; the classes
+  and gates as described in this leaf.
+- [x] **ADDRESSED (verified)** — `python3 scripts/artifact_cleanup.py --self-test` → `ARTIFACT-CLEANUP-SELF-TEST: 48 cases, 0 failed`, on a
+  scratch repository under `rust/target` that it removes after (`ls rust/target/artifact_cleanup_selftest` → absent). It goes
+  RED: twelve mutants, each one gate disabled in a copy (held file unseen, nothing cited, mirror ignored, braces ignored, glob
+  ignored, a KEEP path's parent allowed, the `lsof` control off with an empty listing, the job census read by exit code only,
+  a dirty tree ignored, a symlinked ancestor allowed, the word boundary skipped, `CACHEDIR.TAG` ignored), and each mutant
+  fails at least one case, `rc=1`. The word-boundary mutant passed on the first draft (no case put a name inside a longer
+  word with its tokens present elsewhere); the case `ab.cd` / `zab.cdz` was added and the mutant now fails. `census` on this
+  tree: `ARTIFACT-CLEANUP-CENSUS: due=yes record_age_h=140.6 disk_used_pct=34 free_gib=2438 entries=1177 cited=343 cache=0
+  young=117 stray=710 stray_mb=1156 keep=2`.
+- [x] **NO REGRESSION** — a new script and a data file; one existing gate changed, `rust/scripts/mdbook_docs_gate.sh`, by one added
+  arm (`LIVE-DOC-CONTAINMENT.14`, riding because this commit touches the main book: GREEN `rc=0`, RED `rc=1` on a planted
+  stray backtick); no hook or Rust file changed; no file under `rust/src`, `grammars/` or the generator in the commit.
+  `scripts/check_doctrines.sh` in the pre-commit hook on the staged set.
+- [x] **LOCKSTEP** — `TOOLBOX.md` (quick chooser), `docs/book/src/operations-and-governance.md`, the decision record's addendum, this
+  leaf, `DATA-LOCALITY.md` (`.5` logged), `TASK_TREE`, `CHANGES`, `MEMORY`. Riding, by `LIVE-DOC-CONTAINMENT.14`'s schedule (each
+  book with the next commit that touches its source): the main book's five broken code spans in three pages
+  (`backticks_outside_code` 7 → 0) and its docs gate's `rendered_code_spans` arm; that leaf records them.
+- [x] **NEUTRALITY TIER** — OPS: a host-hygiene script. No engine byte, no grammar byte, no parser byte.
 
