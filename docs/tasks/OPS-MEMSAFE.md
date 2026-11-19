@@ -906,3 +906,59 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
   `docs/ARTIFACT_CLEANUP.md` (written by `record`), `TASK_TREE`, `CHANGES`, `MEMORY`.
 - [x] **NEUTRALITY TIER** — OPS: a host-hygiene script and documents. No engine byte, no grammar byte, no parser byte.
 
+### ✅ `.12` — the handoff check read another repository's job as this project's (`done` 2026-11-19, `PGEN-OPS-MEMSAFE-0040`; found at a handoff point of `REPO-HYGIENE.3`)
+
+- **Found.** After `PGEN-REPO-HYGIENE-0052`, with a clean tree, `bash scripts/check_no_background_jobs.sh` answered `handoff: 1
+  project-owned process(es) STILL RUNNING — not handoff-ready` and listed one process: `…/archogen/scripts/host_guard.py run
+  --root …/archogen --wait 1800 -- /usr/bin/env -i PATH=…`, a guarded job of another repository's session on this host.
+  Its cwd is under that repository (`lsof -a -p <pid> -d cwd`), it holds no file of this one (`lsof -p <pid>`: 0 paths under
+  this repository), and it is no child of this session.
+- **Impact.** The standing rule is that this check is GREEN at every handoff. While the other session runs such jobs,
+  this repository could not be declared handoff-ready although no job of it runs; and the listed process is one this
+  session must not touch.
+
+#### Acceptance Checklist (enforced) — `.12` (`PGEN-OPS-MEMSAFE-0040`)
+
+- [x] **REPRODUCE / ISSUE** — the real instance above, and live controls of this session's own, each a 25 s process run
+  from `/` (`rust/target/hygiene3/hand_kept/handoff_controls.sh`): A, a wrapper whose ARGUMENTS carry `/usr/bin/env -i
+  PATH=/usr/bin:/bin:<repo>/tools:<repo>/fx/perl/bin true`; B, a command whose argument is a file of this repository; C, a
+  command with `--root=<repo>`. Before the fix: `control A … BLOCKING, the check's rc=1`, and B and C blocking.
+- [x] **ROOT CAUSE (WHY + WHERE)** — WHY: `ps -o command= -p <pid> | tr ':' '\n' | grep github/pgen` on the listed process
+  prints three entries of its `PATH=` word (`…/pgen/fx/perl/bin`, `…/pgen/tools`, `…/pgen/tools/generators`): the user's
+  PATH holds three directories of this repository, and the other session's guard passes the PATH on its child's
+  command line. WHERE: `check_no_background_jobs.sh`, `sample`: `names_repo=0; case "$cmd" in *"$REPO_ROOT"*) names_repo=1 ;;
+  esac`, a substring test over the whole command line (it also matched any sibling directory whose name starts with
+  this repository's). `git log -S'case "$cmd" in *"$REPO_ROOT"*) names_repo=1' --format='%h %ad %s' --date=short --
+  scripts/check_no_background_jobs.sh` prints one commit, `efa7f4572 2026-08-30 PGEN-ENGINE-UNIVERSAL-SERVICES-0137`: the
+  test is as old as the property-based census, written when one session used the host.
+- [x] **FIX** — the command line is read word by word. `word_names_repo`: in a word the repository root must end the
+  word or be followed by `/` or a closing delimiter, at any occurrence. `mixed_list`: an environment assignment handed on
+  (`NAME=value`, the name a shell identifier) whose value, read as a `:`-separated list, has an element outside this
+  repository is the user's environment passing through, and that word is not read; an assignment whose every element
+  is under the repository (`HOME=<repo>`, `PGEN_PARSER_LIBS_DIR=<repo>/parser_libs`) still names it. A property, not a
+  list of variable names. `names_repo_controls`: fifteen literal command lines read on EVERY invocation; one that reads
+  wrongly refuses with exit 2 before any process is judged.
+- **Two forms were written.** The first skipped every `NAME=value` word. It hid more than the defect needed: a wrapper
+  carrying one environment pointer at this repository would have stopped blocking. Control D below was added for it
+  and the rule narrowed to the mixed list before any commit. A "two or more elements" test in the second form
+  survived its mutant (a one-element value outside the repository names it under neither reading) and was removed.
+- [x] **ADDRESSED (verified)** — after the fix: `control A … not blocking, the check's rc=0`; on the host, with 4 of the
+  other repository's guarded jobs alive whose command line holds this repository's path (`ps -Ao command= | grep
+  'archogen/scripts/host_guard.py' | grep -c 'github/pgen/'`): `handoff: OK — no project-owned background job is running`,
+  rc 0, under bash 5.3 and under the system's bash 3.2 (each exit code read with no pipe after the command).
+- [x] **NO REGRESSION** — `control B … BLOCKING, the check's rc=1`, `control C … BLOCKING, the check's rc=1`, and D (a wrapper
+  whose arguments carry `/usr/bin/env PGEN_PARSER_LIBS_DIR=<repo>/parser_libs true`) `BLOCKING, the check's rc=1`; no control
+  process left behind (`pgrep` counts 0). Eight mutants of the reader, each applied in place and restored (digest
+  equal; `rust/target/hygiene3/hand_kept/mutants_handoff.py`): the defect back; every assignment skipped; any list
+  skipped; every `x=y` word skipped; a sibling directory taken for this repository; the closing delimiters unread;
+  only the first occurrence read; no word naming it: `HANDOFF-READER-MUTANTS: killed=8 of 8`, each `rc=2 handoff: REFUSED
+  (2) — control: …`. `git diff --numstat HEAD -- scripts/check_no_background_jobs.sh`: `83 2`; the two removed lines are the
+  exit-code comment and the substring test, and every other line of the script, the handle arm and the two-sample
+  lifetime rule among them, is byte-identical. Every doctrine on the staged change: `DOCTRINES rc=0 PASS=55 FAIL=0`.
+- **What the check still cannot tell apart, stated.** A wrapper whose only mention of this repository sits inside a
+  list that also names other places is read as passing the user's environment through. That is the foreign job's
+  exact shape. A job of this project with a handle on a repository file, a path argument, or an assignment that
+  points only at the repository blocks as before (controls B, C, D).
+- [x] **LOCKSTEP** — the book (*Operations and Governance*: what the handoff check reads, with this case), this leaf,
+  `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: one host-governance script. No engine byte, no grammar byte, no parser byte.

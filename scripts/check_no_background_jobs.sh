@@ -39,7 +39,8 @@
 #
 # Usage:  bash scripts/check_no_background_jobs.sh [--all]
 #   --all  also list ADVISORY rows (inherited-cwd session infrastructure); never changes the exit code
-# Exit:   0 = no project work running · 1 = project work still running · 2 = usage error
+# Exit:   0 = no project work running · 1 = project work still running · 2 = usage error, or a control of this
+#         reader read wrongly (it then says nothing about the host)
 
 set -uo pipefail
 
@@ -75,6 +76,86 @@ EXCLUDE=" $(ancestry "$$" | tr '\n' ' ') "
 # same pid with the same command is present in both samples; one seen once is reported as transient.
 # RED control (measured): `tail -f README.md &` is present at both samples and blocks; a `cat README.md`
 # reader is gone by the second and does not.
+# ⛔ OPS-MEMSAFE.12 (2026-11-19, `PGEN-OPS-MEMSAFE-0040`). "The command line names a repo path" was a substring test over
+# the whole line, and ANOTHER repository's guarded job read as this project's: `<other>/scripts/host_guard.py run --root
+# <other> -- /usr/bin/env -i PATH=…:<repo>/fx/perl/bin:<repo>/tools:… make …`, its cwd in the other repository and no
+# handle here; the user's PATH holds three directories of this repository. The line is now read WORD BY WORD:
+#   * in a word, the repository root must END the word, or be followed by `/` or by a closing delimiter: a sibling
+#     directory whose name merely starts with this one's is another place;
+#   * an environment assignment handed on (`NAME=value`, the name a shell identifier) whose value, read as a
+#     `:`-separated list, has an element OUTSIDE this repository is the user's environment passing through (a search
+#     path), not a pointer at this project: that word is not read. A property, not a list of variable names: an
+#     assignment whose every element is under the repository (`HOME=<repo>`, `PGEN_PARSER_LIBS_DIR=<repo>/parser_libs`,
+#     `X=<repo>/a:<repo>/b`) still names it. (A one-element value outside the repository is skipped too, and names
+#     nothing either way: a "two or more elements" test was written first and a mutant showed it decides nothing.)
+word_names_repo() { # $1 = one word (or one list element); 0 when it names this repository or a path under it
+  local rest="$1"
+  while :; do
+    case "$rest" in *"$REPO_ROOT"*) ;; *) return 1 ;; esac
+    rest="${rest#*"$REPO_ROOT"}"
+    case "$rest" in ''|/*|[\"\':\)\],\;]*) return 0 ;; esac
+  done
+}
+mixed_list() { # $1 = an assignment's value; 0 when one of its `:`-separated elements is outside this repository
+  local part parts outside=0
+  IFS=':' read -r -a parts <<< "$1"
+  [ "${#parts[@]}" -gt 0 ] || return 1 # an empty value; and bash 3.2 under `set -u` refuses to expand an empty array
+  for part in "${parts[@]}"; do
+    [ -n "$part" ] || continue
+    word_names_repo "$part" || outside=1
+  done
+  [ "$outside" = 1 ]
+}
+names_repo_of() { # $1 = a command line as ps prints it; 0 when one of its words names this repository
+  local word words
+  case "$1" in *"$REPO_ROOT"*) ;; *) return 1 ;; esac
+  read -r -a words <<< "$1"
+  [ "${#words[@]}" -gt 0 ] || return 1
+  for word in "${words[@]}"; do
+    case "$word" in
+      [A-Za-z_]*=*)
+        case "${word%%=*}" in
+          *[!A-Za-z0-9_]*) ;;
+          *) if mixed_list "${word#*=}"; then continue; fi ;;
+        esac ;;
+    esac
+    word_names_repo "$word" && return 0
+  done
+  return 1
+}
+
+# The reader's ground truth, on EVERY invocation (milliseconds): a control that reads wrongly REFUSES before any
+# process is judged. `@R@` is the repository root; the first cell is whether the line names the repository.
+names_repo_controls() {
+  local want line got
+  while IFS='|' read -r want line; do
+    [ -n "$line" ] || continue
+    line="${line//@R@/$REPO_ROOT}"
+    if names_repo_of "$line"; then got=1; else got=0; fi
+    if [ "$got" != "$want" ]; then
+      printf 'handoff: REFUSED (2) — control: `%s` read named=%s, wanted %s; nothing is said about the host\n' "$line" "$got" "$want" >&2
+      exit 2
+    fi
+  done <<'CONTROLS'
+0|python3 -I -B /elsewhere/guard.py run --root /elsewhere -- /usr/bin/env -i PATH=/usr/bin:@R@/fx/perl/bin:@R@/tools make all
+0|tool --lib=/elsewhere PERL5LIB=/opt/lib:@R@/fx/perl/lib run
+0|tail -f @R@2/README.md
+0|tool @R@2/x:@R@-old/y
+1|/usr/bin/env -i HOME=@R@ true
+1|timeout 600 env PGEN_PARSER_LIBS_DIR=@R@/parser_libs tool
+1|env PGEN_DIRS=@R@/a:@R@/b tool
+1|bash @R@/scripts/check_doctrines.sh
+1|FOO=1 bash @R@/scripts/x.sh
+1|FOO= bash @R@/scripts/x.sh
+1|python3 tool.py --root=@R@
+1|tool --dirs=@R@:/elsewhere
+1|tool @R@2/x:@R@
+1|caffeinate -i -t 300 @R@
+1|python3 -c os.chdir('@R@')
+CONTROLS
+}
+names_repo_controls
+
 sample() {
 # ONE lsof call, pattern-free: which pids hold a repo FILE, and which merely inherited a repo cwd.
 LSOF="$(lsof -u "$(id -u)" -Fpfn 2>/dev/null | awk -v R="$REPO_ROOT/" -v RE="$REPO_ROOT" '
@@ -104,7 +185,7 @@ while IFS= read -r line; do
 
   h="$(handles_of "$pid")"; h="${h:-0}"
   incwd=0; cwd_in_repo "$pid" && incwd=1
-  names_repo=0; case "$cmd" in *"$REPO_ROOT"*) names_repo=1 ;; esac
+  names_repo=0; names_repo_of "$cmd" && names_repo=1
 
   if [ "$h" -gt 0 ] || [ "$names_repo" = 1 ]; then
     BLOCKING="${BLOCKING}${line}"$'\n'

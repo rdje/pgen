@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-OPS-MEMSAFE-0040 (leaf OPS-MEMSAFE.12: the handoff check no longer takes another repository's job for this project's; no parser byte)
+
+- **What happened**: the check that must be green before a session ends ("no job of this project is still running") reported a job that belongs to another repository's session on the same machine.
+- **Why**: that job's command line carried the user's `PATH`, which lists three directories of this repository, and the check looked for the repository's path anywhere in a command line.
+- **The fix**: the check reads a command line word by word and skips a `NAME=value` word only when its value is a list that also names a place outside this repository (a search path). A job that names a file of this repository, holds one open, or carries a variable pointing only at the repository still blocks. Fifteen example command lines are tested on every run.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0052 (leaf REPO-HYGIENE.3: the test texts of the evidence folders and the last four unread files; every tracked file is now classed; no parser byte)
 
 - **The milestone**: the inventory of tracked files reads `unread=0`. Each of the 6,151 tracked files is in a class (written by a person, an input, written by a command, or a person's file with a command-written block), by a rule that says what was read.

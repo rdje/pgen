@@ -209,6 +209,32 @@ The first census found 710 stray entries (1.2 GB). Most of them were 510 directo
 create and never remove, six per test run. That leak is a defect with its own task (`DATA-LOCALITY.5`); until it
 is fixed, the daily pass removes those directories once they are a week old.
 
+**The handoff check: is a job of this project still running?** A session may end only when the working tree is
+clean *and* no job of the project is still running: a job that outlives its session can rewrite tracked files after
+the commit that blessed them. `bash scripts/check_no_background_jobs.sh` answers the second half. It reads every
+process of the user twice, five seconds apart, and calls a process this project's when it holds a file of the
+repository open, or when its command line names a path of the repository; a process seen in one sample only (a
+terminal's status probe, Git's own maintenance) is reported as transient. A process that merely inherited the
+repository as its working directory is listed as advisory and does not block.
+
+The host is shared with other repositories' sessions, and on 2026-11-19 the check blocked on one of *their* jobs.
+That job's command line carried the user's `PATH`, and the `PATH` holds three directories of this repository:
+
+```text
+…/other-repo/scripts/host_guard.py run --root …/other-repo -- /usr/bin/env -i PATH=/usr/bin:…/pgen/tools:… make …
+```
+
+A `PATH` is the user's environment being passed along, not a pointer at this project. The check now reads a command
+line word by word. A word of the form `NAME=value` is skipped when its value is a list (`a:b:c`) that also names a
+place outside this repository; a value that points only into the repository (`HOME=…/pgen`, or a variable naming one
+of its folders) still counts. In every word the repository's path must be followed by `/` or end the word, so a
+neighbouring directory with a longer name is not mistaken for it. Fifteen example command lines are read on every
+run, and the check refuses to answer (exit 2) if one of them is read wrongly.
+
+One shape remains that the check cannot tell apart: a job whose only mention of this repository sits inside such a
+mixed list. That is exactly what the other repository's job looks like. A job of this project that holds a file of
+the repository open, or is given one of its paths, still blocks.
+
 ## Build Integrity (what the batteries compile is not what the repo ships)
 
 PGEN's test batteries build `--lib` and `--tests` under the *default* feature
