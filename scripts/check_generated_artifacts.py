@@ -270,7 +270,10 @@ def hand_kept_breaches(kept, tracked):
 # each was until a person read them one by one. A staged ADDITION under the bundles with a data suffix is refused
 # unless the hand-kept declaration names its path: a file a person keeps is given its row there, with what it is, in
 # the same commit; a saved output is declared in the bundles' ignore file, and then it cannot be staged.
-BUNDLE_DATA_SUFFIXES = ('.txt', '.tsv', '.csv', '.json', '.jsonl', '.log', '.out', '.sha256', '.dat', '.dump', '.trace')
+# A patch is asked too (PGEN-REPO-HYGIENE-0042): of the 18 patch files the bundles held, 17 were a person's code change
+# and one was `diff` run over two generated parsers, which is a tool's output under a patch's name.
+BUNDLE_DATA_SUFFIXES = ('.txt', '.tsv', '.csv', '.json', '.jsonl', '.log', '.out', '.sha256', '.dat', '.dump', '.trace',
+                        '.patch', '.diff')
 UNNAMED_BUNDLE_DATA = ('a new data file in an evidence bundle that ' + HAND_KEPT + ' does not name: a saved output is declared in '
                        + BUNDLE_DECLARATION + ' and not staged; a file a person keeps gets a row in ' + HAND_KEPT
                        + ' (its path, its kind: ' + ', '.join(HAND_KEPT_KINDS) + ', and what it is), staged with it')
@@ -504,13 +507,16 @@ def self_test():
     # declaration itself are not asked
     added = ['docs/tasks/artifacts/t/kept_register.tsv', 'docs/tasks/artifacts/t/new_table.tsv', 'docs/tasks/artifacts/t/run.log',
              'docs/tasks/artifacts/t/README.md', 'docs/tasks/artifacts/t/probe.sh', 'docs/tasks/artifacts/t/case.sv',
-             'docs/tasks/artifacts/.gitignore', 'stimuli/sv/a_table.tsv', 'docs/tasks/artifacts/t/kept_register.tsv.txt', HAND_KEPT]
+             'docs/tasks/artifacts/.gitignore', 'stimuli/sv/a_table.tsv', 'docs/tasks/artifacts/t/kept_register.tsv.txt', HAND_KEPT,
+             'docs/tasks/artifacts/t/emission_before_after.diff', 'docs/tasks/artifacts/t/refused_change.patch', 'rust/a_change.patch']
     declaration_cases += 1
-    got = unnamed_new_bundle_data(added, kept)
-    if got != ['docs/tasks/artifacts/t/kept_register.tsv.txt', 'docs/tasks/artifacts/t/new_table.tsv', 'docs/tasks/artifacts/t/run.log']:
+    got = unnamed_new_bundle_data(added, dict(kept, **{'docs/tasks/artifacts/t/refused_change.patch': ('patch', 'a refused change')}))
+    if got != ['docs/tasks/artifacts/t/emission_before_after.diff', 'docs/tasks/artifacts/t/kept_register.tsv.txt',
+               'docs/tasks/artifacts/t/new_table.tsv', 'docs/tasks/artifacts/t/run.log']:
         print(f'self-test: FAIL: the new-bundle-data rule read {got}', file=sys.stderr); failed += 1
     declaration_cases += 1
-    if unnamed_new_bundle_data(added, {}) != sorted(p for p in added if p.startswith('docs/tasks/artifacts/t/') and p.endswith(('.tsv', '.log', '.txt'))):
+    if unnamed_new_bundle_data(added, {}) != sorted(p for p in added if p.startswith('docs/tasks/artifacts/t/')
+                                                    and p.endswith(('.tsv', '.log', '.txt', '.diff', '.patch'))):
         print('self-test: FAIL: with nothing declared every new bundle data file is unnamed, and the declaration is not asked', file=sys.stderr); failed += 1
     # a forced addition, in an alternate index and object store under ignored rust/target/: the real index is untouched
     parent = ROOT / 'rust/target/generated_artifacts_gate'

@@ -1351,3 +1351,11 @@
 # PGEN-REPO-HYGIENE-0041 (2026-11-19): one file that -0037 had kept as a note. Its bundle's read_clock.py prints every
 # line of it (run again on the bundle's clock tables: byte-equal), and the bundle's README names it as that output.
 /svpp_expansion/once_reader_pieces/reading.txt
+
+# PGEN-REPO-HYGIENE-0042 (2026-11-19): the 18 patch files and the 3 empty files read. One diff is no person's code: it
+# is `diff -u0` over two generated SystemVerilog parsers (its two headers name them). Three empty files are what `comm`
+# wrote when no file went from pass to fail (the note beside them says so, and stays).
+/engine_universal_services/es19_residual_attribution/e22e_sv_emission.diff
+/sv_corpus_grad/spaced_literal_diag/main_pass_to_fail.txt
+/sv_corpus_grad/spaced_literal_diag/rv_new.txt
+/sv_corpus_grad/spaced_literal_diag/v2005_pass_to_fail.txt

@@ -1760,6 +1760,66 @@ Measured 2026-11-19 on this slice's staged change: `DOCTRINES rc=0 PASS=55 FAIL=
 Measured 2026-11-19 on this slice's staged change: `DOCTRINES rc=0 PASS=55 FAIL=0` (a first run read `PASS=54 FAIL=1`,
 `<meta:book-content>`: the book's doctrine block had been derived before the last two edits of its sources; derived again).
 
+###### Acceptance Checklist (enforced) — `.3`, the bundles, step 2 of `-0039`, first slice: the 18 patch files and the 3 empty files read; 17 patches and one note kept by row, four saved outputs leave Git; a new patch is asked (`PGEN-REPO-HYGIENE-0042`)
+
+- **What was read, and how.** The 18 files of the 280 whose name ends `.patch` or `.diff`, the 3 empty files, and the
+  one file beside the empty ones.
+  - **Each patch, whole, by a reader** (`rust/target/hygiene3/hand_kept/patch_lines.py`): every line classed (a file
+    header, an `index` line, a hunk header, a context, added or removed line, a comment before the first header); no
+    line of another kind in any of the 18. And `git apply --numstat` parses each and names the files it changes.
+    17 change hand-written sources only: 12 the engine (`rust/src/ast_pipeline/…`), 5 a grammar
+    (`grammars/systemverilog_preprocessor.ebnf` four times, `grammars/systemverilog.ebnf` once). The eleven of at
+    most 95 lines were read line by line; of the seven longer ones (213 to 2,230 lines) the first added comments were
+    read, and what each is was taken from its own comments and from the page or leaf that names it.
+  - **Who writes one:** nobody. `git grep` of each name over the tracked code finds comments, and three scripts that
+    READ a patch (`es31_label_hoist/probe.sh` and `run_guard_ab_structural.sh`: `git apply "$PATCH"`;
+    `l5_consumer_entry/build_candidate.sh`: `patch -p1`).
+  - **One is not a person's code.** `engine_universal_services/es19_residual_attribution/e22e_sv_emission.diff`: its two
+    headers are `--- rust/target/e22_backup/generated_pre_e/systemverilog_parser.rs` and `+++
+    generated/systemverilog_parser.rs`, 9 hunks with no context lines; its leaf says "`diff -u0` over the pre-`.22`(e)
+    and current SystemVerilog parsers yields 9 hunks / 60 added / 9 removed lines". A comparison of two generated
+    files, written by `diff`: a saved output.
+  - **The three empty files** (`sv_corpus_grad/spaced_literal_diag/main_pass_to_fail.txt`, `v2005_pass_to_fail.txt`,
+    `rv_new.txt`): the page beside them says what two are, "per-FILE pass-set comm diff: pass->fail = 0
+    (main_pass_to_fail.txt empty)": what `comm` wrote when no file moved. Saved outputs. That page, `diff_summary.txt`
+    (24 lines, read whole), is a person's summary of the fix of `PGEN-SV-CORPUS-GRAD-0020`; three of its phrases occur
+    in no tracked code. Kept, kind `note`.
+- [x] **REPRODUCE / ISSUE** — `python3 scripts/tracked_inventory.py` at `8d64f6640`: `unread=484`, 280 of them bundle
+  data, 18 patch files among them that no class had read. And with a new `docs/tasks/artifacts/t/x.patch` among the
+  staged additions the hook's rule answers nothing: `.patch` and `.diff` are not among its eleven suffixes
+  (`BUNDLE_DATA_SUFFIXES`), so the next `diff` output saved under a patch's name would enter as the last one did.
+- [x] **ROOT CAUSE (WHY + WHERE)** — as `-0035`: a run's outputs were committed beside the scripts and the hand-written
+  files of their bundle, and nothing asked which a file was. For the hook: `-0038` listed the suffixes of the outputs
+  it had seen leave; a patch was taken to be a person's code by its name.
+- [x] **FIX** — `docs/tasks/artifacts/HAND_KEPT.tsv`: 18 rows (17 of kind `patch`, each with what the change is and, where
+  one exists, the script that reads it; one `note`). `docs/tasks/artifacts/.gitignore`: 4 lines with their reason;
+  `git rm --cached` on the 4. `check_generated_artifacts.py`: `.patch` and `.diff` join `BUNDLE_DATA_SUFFIXES`.
+- [x] **ADDRESSED (verified)** — `TRACKED-INVENTORY: files=6318 authored=2134 input=3671 generated=7 mixed=44 unread=462
+  unclassified=0` (`bundle-patch` 17, `bundle-note` 7, `bundle-input` 7, `bundle-register` 6; 258 data files and 200
+  pages unread); `git check-ignore`: the 4 ignored, on disk. `GENERATED-ARTIFACTS-SELF-TEST: pass=105 fail=0`: among
+  the staged additions of the rule's case, a `.diff` with no row is unnamed, a `.patch` with its row is not, a
+  `.patch` outside the bundles is not asked. A nineteenth mutant (the two suffixes removed) fails the self-test:
+  `MUTANTS: killed=19 of 19`.
+- [x] **NO REGRESSION** — every doctrine on the staged change, with the 4 files on disk and with them moved aside: the
+  lines below this checklist (`-0028` had measured that only the eight doctrines of step (1) read any bundle data
+  file; measured again for these 4). The hook on the staged change: `OK`; `--all-tracked`: 7, the inventory's number.
+  `TRACKED-INVENTORY-SELF-TEST: pass=90 fail=0`. No file under `rust/src`, `grammars/` or the generator.
+- **Stated, not hidden.** Seven patches were read by a reader and by their first comments, not line by line: 5,161
+  of the 5,734 patch lines. What that reading proves is that every line is diff syntax over hand-written sources;
+  what each change does is taken from its own comments and its leaf. Whether a kept patch still applies to today's
+  tree was not asked: a refused or reverted change is a record of what was tried, and the two scripts that apply one
+  say so themselves when it no longer applies.
+- [x] **LOCKSTEP** — `docs/tasks/artifacts/README.md` (a patch is asked; the kinds), `DOCTRINE_ENFORCEMENT.md` (the
+  hook's row) and the book's derived doctrine block, the book's section on what Git holds (the patches in plain
+  words; 1,183 out, 37 rows, 462 unread of 6,318), this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: the commit hook, one declaration, one ignore file. No engine byte, no grammar byte, no
+  parser byte.
+- **Left of the data, 258 files**, each to be read whole, bundle by bundle: `once_reader_pieces` first (its three
+  `clock_*.tsv` are `run_clock.sh`'s output and `read_clock.py` reads them), then by the buckets of `-0037`.
+
+Measured 2026-11-19 on this slice's staged change. The 4 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 4
+moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED, digests equal: 4`.
+
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and

@@ -19,22 +19,40 @@
 #
 # A row goes when its file goes. A file a tracked script writes is never given a row: it is a saved output.
 path	kind	what
+adaptive_fat_memo/refused_change.diff	patch	the refused change of PGEN-RGX-0078-0214: the emitter's memo map sized by the input's length (one hunk)
 carrier_core/battery_summary.txt	note	a test battery's results summed up in six lines by the person who ran it (the battery's own logs are saved outputs)
 carrying_flatten_2b/probe_provenance.txt	note	one line: which base and candidate probes the bench compared, by fingerprint
+carrying_flatten_2b/step2b_emitter.diff	patch	the emitter change of RGX-0078.5.j.2 STEP-2b (the in-place carrying flatten) as it was built
 dv_bench/probe_provenance.txt	note	one line: which base and candidate probes the bench compared, by fingerprint
+engine_universal_services/A2.5_direct_lr_normalization.patch	patch	the normalization of direct left recursion of GRAMMAR-WELLFORMED.A2.5, as a patch (its leaf calls it history)
+engine_universal_services/es31_label_hoist/unhoist.patch	patch	the reverse of the label hoist; the bundle's probe.sh applies it to build its un-hoisted arm
 engine_universal_services/es96_inline_alt_template/in.txt	input	a one-line text the experiment parses
 engine_universal_services/es96_inline_alt_template/in_a.txt	input	a one-line text the experiment parses
 engine_universal_services/es96_inline_alt_template/in_opt.txt	input	a one-line text the experiment parses
 engine_universal_services/guard_ab_structural.txt	note	the captured output of a three-arm measurement, and under it the analysis a person wrote on 2026-08-16
+engine_universal_services/guard_dry_run/plan_derived_summary.patch	patch	a defect put back on purpose (the guard summary read from the plan), under a header that says how to run it: the red arm of a calibration pair
+engine_universal_services/guard_emission_suppressed.patch	patch	a measurement-only arm (guard emission suppressed) that run_guard_ab_structural.sh applies and takes back
+engine_universal_services/l4_first_byte_guard/l4_first_byte_guard.patch	patch	the first-byte guard of ENGINE-UNIVERSAL-SERVICES.121 L4, as the patch its leaf says to apply to resume
+engine_universal_services/l5_consumer_entry/directive_guard.ebnf.patch	patch	a trial svpp grammar (the directive alternatives behind one lookahead) as a patch against the tracked grammar; build_candidate.sh reads such a patch
+engine_universal_services/l5_consumer_entry/fragment_layout.ebnf.patch	patch	a trial svpp grammar (the layout before a macro fragment read once) as a patch against the tracked grammar; build_candidate.sh reads such a patch
 engine_universal_services/l5_speculative_entry/declarations_0213.json	input	the declared blocks scripts/emission_delta.py was run with for PGEN-ENGINE-UNIVERSAL-SERVICES-0213
 engine_universal_services/parse_cost_ratchet/accepted_rises.tsv	register	the parse-cost rises accepted as irreducible, each with the measurement that proves it (the parse-cost ratchet reads it)
 engine_universal_services/parse_cost_ratchet/corpus_nodump.tsv	register	the declared roster of corpus files that give no rule-outcome dump, each with the leaf that owns it (the parse-cost measurement refuses a file outside it)
 engine_universal_services/parse_cost_ratchet/reach_markers.tsv	register	the reach markers: existing rules whose entry marks a sampled file as one a pending change can reach
+g1_atom_cost/g1a_pending_emitter.patch	patch	the two-hunk emitter change of RGX-0078.5.j.4 G1-A (a matched literal returns the expected literal), kept ready to apply
 grammar_wellformed/arrow_disambiguation/corpus_probes.txt	input	annotation lines a person wrote to probe how the annotation grammar reads an arrow
 grammar_wellformed/arrow_value_reach/arrow_probe_corpus.txt	input	the probe lines of the bundle's two probe scripts (16 route probes, 111 census shapes) gathered once into the corpus score_corpus.py reads; no tracked command writes it
 grammar_wellformed/delimiter_containment/legitimate_values_corpus.txt	input	annotation lines whose values must stay legal (URLs, queries, fragments), written to probe delimiter containment
 input_view_carrier/input_view_probe.txt	note	an annotated disassembly of the probe's read paths, with the conclusion a person drew from it
+mtb_a/mtb_a_emitter.diff	patch	the whole emitter change of RGX-0078.5.i.7 MTB-A (the derivation tape), 2,230 lines, kept for a later session
+parser_scratch_recycle/refused_change.diff	patch	the refused change of PGEN-RGX-0078-0209: the fail sets, the guard and the semantic state recycled across parses
 spine_bench/probe_provenance.txt	note	one line: which candidate and base probes the bench compared, by fingerprint
+stamp_recycle/refused_change.diff	patch	the refused change of PGEN-RGX-0078-0210: the fail memos, the guard and the semantic state recycled across parses
+sv_corpus_grad/lrm_annex_a_gap/sv0065_fix/scope_randomize_primary_last.patch	patch	the SystemVerilog grammar change for SV-0065 (a scope randomize call as a primary), as a patch
+sv_corpus_grad/param_usage_one_line_fallback/candidate_1019.patch	patch	the svpp grammar candidate that release 1.0.19 started from; the bundle's enumerate.py reads it
+sv_corpus_grad/param_usage_one_line_fallback/candidate_45.patch	patch	the svpp grammar change SV-CORPUS-GRAD.13c.2v.45 proposed, as a patch
+sv_corpus_grad/spaced_literal_diag/diff_summary.txt	note	the before and after of the spaced number literal fix (PGEN-SV-CORPUS-GRAD-0020) in a person's words: lane counts, adjudication counts, gates
 sv_corpus_grad/store_gate/before_census.json	register	the store-gate counts of two profiles frozen before PGEN-SV-CORPUS-GRAD-0346, with the command that counted them
 sv_corpus_grad/svpp_corpus_census/bank/MANIFEST.tsv	register	the svpp bank's cases: file, expected verdict, the clause that decides it, the case's first line, profile
 sv_corpus_grad/verdict_coverage/permanent_deferral_ceilings.json	register	the row ceiling of each permanent no-verdict class with the argument its rows join (the verdict-coverage instrument refuses a run over one)
+v1_build_value/m3_reverted_diff.patch	patch	the reverted change of RGX-0078.5.j.4 V1 M3: a stack-inline buffer for converted values

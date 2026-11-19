@@ -29,6 +29,10 @@ tracked files, which classes each file by the kind of its row. A row goes when i
 Writing those few words is a check in itself. When the first twenty rows were written (2026-11-19), one file kept as
 a note turned out to be printed line for line by a script of its own bundle. It is a saved output, and it left Git.
 
+A patch is asked like any other data file. Of the 18 patch files the bundles held, 17 were a person's code change (a
+change that was refused or reverted, a trial grammar, an arm a script applies for one measurement and takes back).
+One was the output of `diff` run over two generated parsers: a tool's output with a patch's name. It left Git too.
+
 ## What Git does not hold
 
 What a run of those scripts wrote: a benchmark's output, a corpus sweep, a profiler's capture, a log, a table or a page
@@ -68,12 +72,13 @@ is not staged. What a check needs on every checkout is never a saved output: it 
 of a record.
 
 The commit hook asks the question at the moment a file is added. A new file here whose name ends like data (`.txt`,
-`.tsv`, `.csv`, `.json`, `.jsonl`, `.log`, `.out`, `.sha256`, `.dat`, `.dump`, `.trace`) is refused unless
+`.tsv`, `.csv`, `.json`, `.jsonl`, `.log`, `.out`, `.sha256`, `.dat`, `.dump`, `.trace`) or like a patch (`.patch`,
+`.diff`) is refused unless
 [`HAND_KEPT.tsv`](HAND_KEPT.tsv) has a row for it. So there are two ways to commit a bundle that has such a file, and
 the author chooses by reading it:
 
 - **a tool wrote it**: add its line to [`.gitignore`](.gitignore); Git then no longer offers it;
-- **a person keeps it** (a register, a note, an input): add its row to [`HAND_KEPT.tsv`](HAND_KEPT.tsv), in the
+- **a person keeps it** (a register, a note, an input, a patch): add its row to [`HAND_KEPT.tsv`](HAND_KEPT.tsv), in the
   place its path has in the order of the rows, and stage that file with it. The row is read from what is staged: a
   row written and not staged does not count.
 

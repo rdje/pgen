@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0042 (leaf REPO-HYGIENE.3, the evidence folders: the 18 patch files read; 17 kept, one script output and three empty files leave Git; no parser byte)
+
+- **What was read**: the 18 patch files in the evidence folders (a patch is a code change written as lines removed and lines added), and 3 empty files.
+- **Result**: 17 patches are a person's code (a change that was refused or reverted, a trial grammar, an arm applied for one measurement) and stay, each with a row in the hand-kept list saying what it is. One was the output of the `diff` program run over two generated parsers; it left Git, with the three empty files, which a comparison wrote when it found nothing.
+- **The commit check now asks a new patch file** the same question as any other data file: is it a person's work (then it gets a row) or a tool's output (then it is not committed).
+- **Counts**: 1,183 script outputs out of Git so far; the hand-kept list has 37 rows; 258 data files and 200 pages in the evidence folders are still to be read.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0041 (leaf REPO-HYGIENE.3, the evidence folders: one hand-kept list says which data files a person keeps; one file kept by mistake leaves Git; no parser byte)
 
 - **What changed**: the data files a person keeps in the evidence folders (notes, inputs, hand-kept tables) are now listed in one file, `docs/tasks/artifacts/HAND_KEPT.tsv`, one row each: the path, the kind, and what the file is in a few words. Before, they were twenty paths written inside a script, with one sentence for all of them.
