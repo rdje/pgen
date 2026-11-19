@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0047 (leaf REPO-HYGIENE.3, the evidence folders: ten tables that a release writes leave Git; four hand-kept tables listed; a check that spoke for a missing table fixed; no parser byte)
+
+- **What left Git**: the nine tables a release writes when it measures the preprocessor parser on the test corpus (refusals, changes since the release before, accepted error tests, for three editions), and one table that a script derives. A release rewrote the nine each time.
+- **What stays**: four tables a person keeps, which say for each refused file which sentence of the standard makes the refusal right. Each has its row in the hand-kept list.
+- **A defect fixed**: the check that joins the written tables with the hand-kept ones printed "every accepted error test adjudicated" even when the table of error tests was missing. It now says "not evaluated" and names the missing table. Its test has 20 cases and runs at every commit (twenty-one instrument tests).
+- **Counts**: 1,309 script outputs out of Git so far; the hand-kept list has 160 rows; 12 data files are still held, then come the 200 pages.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0046 (leaf REPO-HYGIENE.3, the evidence folders: the last 116 unread data files read; 50 script outputs leave Git, 52 kept, 14 held; no parser byte)
 
 - **What was read**: the 116 data files of the evidence folders that had not been read yet. With this, every data file has been read once.

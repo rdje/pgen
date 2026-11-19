@@ -179,7 +179,7 @@ def write_table(root, table, tree_dir):
 def read_table(root):
     path = Path(root) / TABLE
     if not path.is_file():
-        raise Refused(f"{path} does not exist")
+        raise Refused(f"{path} does not exist (a local output: `derive --tree-dir DIR` writes it)")
     return [l.split("\t") for l in path.read_text().splitlines() if l and not l.startswith(("#", "profile\t"))]
 
 

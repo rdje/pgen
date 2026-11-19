@@ -2067,6 +2067,68 @@ Measured 2026-11-19 on this slice's staged change: `DOCTRINES rc=0 PASS=55 FAIL=
 Measured 2026-11-19 on this slice's staged change. The 50 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 50
 moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED, digests equal: 50 of 50`.
 
+###### Acceptance Checklist (enforced) — `.3`, the bundles (1g): the svpp corpus census's nine written tables and the tree-switch movers table leave Git; four dispositions tables kept; the dispositions check no longer speaks for an absent table (`PGEN-REPO-HYGIENE-0047`)
+
+- **Readers first, measured before anything moved.** The thirteen data files of `sv_corpus_grad/svpp_corpus_census/` and
+  `svpp_expansion/tree_switch_movers.tsv`, held by `-0046`.
+  - `census.py` WRITES nine: `rejections`, `movers` and `error_tests`, each for the default reading, `sv_2023` and
+    `verilog_2005` (`files["rejections"].open("w")`, `files["movers"]`, `files["errors"]`). The release ceremony runs it
+    per profile (`svpp_release_ceremony.sh:323`), so each release rewrote tracked files (`movers.tsv`: 7 commits).
+  - `census.py --check-dispositions` READS the rejections and error-test tables it wrote, and four tables a person
+    keeps: `residual_dispositions.tsv` and its two profile siblings (each rejection with the text of the standard that
+    makes it right) and `error_test_dispositions.tsv` (why accepting each accepted suite error test is right). No
+    script opens one of the four for writing. The ceremony runs the check after the census (`:324`, expecting
+    `SVPP-CORPUS-CENSUS: OK`). No doctrine runs either.
+  - `scripts/sv_rekey_movers.py:610` names a `movers.tsv` of its own self-test's scratch directory, not this one.
+  - `scripts/svpp_tree_switch_movers.py derive` writes `tree_switch_movers.tsv` whole (its first line says so); `check`
+    and `summary` read it back. No ceremony step and no doctrine calls them; the gate runs its `--self-test`, on
+    throwaway files.
+- [x] **REPRODUCE / ISSUE** — at `d7da1c91b`. (i) ten tables that tracked commands write are tracked. (ii) with
+  `error_tests.tsv` moved aside and `rejections.tsv` in place, `python3 …/census.py --check-dispositions` prints
+  `SVPP-CORPUS-CENSUS: OK — profile=default 88 rejections, every one adjudicated; every accepted error test
+  adjudicated`, rc 0: the second half was not read. (iii) the census for "no gate runs this self-test": `git grep -n
+  'svpp_corpus_census/census.py --self-test' -- scripts rust/scripts rust/Makefile .githooks .github` prints nothing;
+  its summary counted its arms with a constant (`({15 - failures}/15)`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — (i) as `-0035`. (ii) `census.py` `check_dispositions`: `if
+  files["errors"].exists():` guarded the reading of the error tests and the closing line was printed either way; the
+  absence of `rejections` was reported, the absence of `errors` was not (the shape `-0019` and `-0030` removed
+  elsewhere: an absent input skipped, a verdict printed over the rest). (iii) registered with no gate when written.
+- [x] **FIX** — `census.py`: `check_dispositions` says `NOT EVALUATED — <table> is absent (a local output: run the census
+  first)` for EITHER absent table and prints nothing about a half it did not read; `reading_files` and
+  `check_dispositions` take the directory, so the self-test drives the check on a directory of its own; five arms;
+  the summary counts its arms and prints `pass=N fail=N`. `svpp_tree_switch_movers.py`: the refusal for an absent
+  table names the verb that writes it. `check_sv_ceremony_instruments.sh`: the census's self-test joins (floor 20):
+  twenty-one. `docs/tasks/artifacts/.gitignore`: 10 lines, each under its writer; `git rm --cached` on the 10
+  (64,716 bytes). `HAND_KEPT.tsv`: 4 rows of kind `register`.
+- [x] **ADDRESSED (verified)** — `SVPP-CORPUS-CENSUS-SELF-TEST: pass=20 fail=0` (15 before): no census ran, NOT EVALUATED by
+  name; the error-test table absent, NOT EVALUATED and no word about that half; both read and adjudicated, OK; a
+  rejection with no disposition, rc 1; an accepted error test with no disposition, rc 1. Three mutants each fail it
+  (the error-test table's absence not asked; an unadjudicated rejection passes; an unadjudicated error test passes).
+  On the real tables, present: `OK — profile=default 88 rejections …`, `sv_2023 95`, `verilog_2005 56`, as before the
+  change; with the ten moved aside: `NOT EVALUATED — …/rejections.tsv is absent (a local output: run the census
+  first)`. `svpp_tree_switch_movers.py summary` with its table aside: `TREE-SWITCH-MOVERS-REFUSED: … does not exist`,
+  rc 2 (measured before the wording change); `TREE-SWITCH-MOVERS-SELF-TEST: pass=15 fail=0`. `git check-ignore`: 10 of
+  10. `TRACKED-INVENTORY: files=6192 authored=2248 input=3677 generated=7 mixed=44 unread=216 unclassified=0`
+  (`bundle-register` 15; 12 data files, all held, and 200 pages unread). `sv-ceremony-instruments: OK (twenty-one
+  self-tests …)`.
+- [x] **NO REGRESSION** — every doctrine with the 10 out of the index, on disk and moved aside: the lines below this
+  checklist (a first pair of runs read `PASS=54 FAIL=1`, `TASK-ACCEPTANCE`: this checklist was not written yet); no
+  check wrote one of the ten back. `--all-tracked`: 7, the inventory's number. No file under `rust/src`, `grammars/`
+  or the generator.
+- **Stated, not hidden.** The ceremony was not run for this slice. Its census step writes the nine tables where it
+  wrote them, now ignored, and its dispositions step reads them there; on a checkout where no census ran that step
+  reads NOT EVALUATED, which the ceremony's driver stops on (`-0033`). The four dispositions tables were read by their
+  header and first rows and by who opens them, not row by row.
+- [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (the instruments' row), the registry row and the book's derived doctrine
+  block; the book's section on what Git holds (1,309 out; 160 rows; 216 unread of 6,192; the two groups settled); this
+  leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: one census tool of a bundle, one release instrument's message, one gate, two
+  declarations. No engine byte, no grammar byte, no parser byte.
+- **Left of the data: the twelve files of `parse_cost_ratchet/reached_subsets/`**, held; then the 200 pages.
+
+Measured 2026-11-19 on this slice's staged change. The 10 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 10
+moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED, digests equal: 10 of 10`.
+
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and

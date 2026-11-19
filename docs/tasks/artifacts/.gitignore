@@ -1597,3 +1597,25 @@
 /termlit_step0/attempt_census.txt
 # termlit_step0/pricing_model.py prints the model
 /termlit_step0/pricing_model_output.txt
+
+# PGEN-REPO-HYGIENE-0047 (2026-11-19): two held groups, readers first: the nine tables the svpp corpus census writes at each release, and the tree-switch movers table
+# svpp_corpus_census/census.py writes it (files["errors"]); a step of the release ceremony
+/sv_corpus_grad/svpp_corpus_census/error_tests.tsv
+# svpp_corpus_census/census.py --profile sv_2023 writes it; a step of the release ceremony
+/sv_corpus_grad/svpp_corpus_census/error_tests_sv_2023.tsv
+# svpp_corpus_census/census.py --profile verilog_2005 writes it; a step of the release ceremony
+/sv_corpus_grad/svpp_corpus_census/error_tests_verilog_2005.tsv
+# svpp_corpus_census/census.py --before writes it (files["movers"]); a step of the release ceremony
+/sv_corpus_grad/svpp_corpus_census/movers.tsv
+# svpp_corpus_census/census.py --profile sv_2023 --before writes it; a step of the release ceremony
+/sv_corpus_grad/svpp_corpus_census/movers_sv_2023.tsv
+# svpp_corpus_census/census.py --profile verilog_2005 --before writes it; a step of the release ceremony
+/sv_corpus_grad/svpp_corpus_census/movers_verilog_2005.tsv
+# svpp_corpus_census/census.py writes it (files["rejections"]); a step of the release ceremony
+/sv_corpus_grad/svpp_corpus_census/rejections.tsv
+# svpp_corpus_census/census.py --profile sv_2023 writes it; a step of the release ceremony
+/sv_corpus_grad/svpp_corpus_census/rejections_sv_2023.tsv
+# svpp_corpus_census/census.py --profile verilog_2005 writes it; a step of the release ceremony
+/sv_corpus_grad/svpp_corpus_census/rejections_verilog_2005.tsv
+# scripts/svpp_tree_switch_movers.py derive writes it (its first line says so)
+/svpp_expansion/tree_switch_movers.tsv

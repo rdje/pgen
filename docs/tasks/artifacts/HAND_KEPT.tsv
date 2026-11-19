@@ -162,6 +162,10 @@ sv_corpus_grad/spaced_literal_diag/diff_summary.txt	note	the before and after of
 sv_corpus_grad/store_gate/before_census.json	register	the store-gate counts of two profiles frozen before PGEN-SV-CORPUS-GRAD-0346, with the command that counted them
 sv_corpus_grad/svpp_ceremony_durations.tsv	record	one line per release chain, appended after the chain by svpp_ceremony_durations.py record: how long each step took
 sv_corpus_grad/svpp_corpus_census/bank/MANIFEST.tsv	register	the svpp bank's cases: file, expected verdict, the clause that decides it, the case's first line, profile
+sv_corpus_grad/svpp_corpus_census/error_test_dispositions.tsv	register	why the directive parser is right to accept each suite error test it accepts, one row per test; census.py --check-dispositions reads it
+sv_corpus_grad/svpp_corpus_census/residual_dispositions.tsv	register	the disposition of each file the directive parser refuses under the default reading, with the text of the standard that makes the refusal right; census.py --check-dispositions reads it
+sv_corpus_grad/svpp_corpus_census/residual_dispositions_sv_2023.tsv	register	the same dispositions under the sv_2023 reading; census.py --check-dispositions --profile sv_2023 reads it
+sv_corpus_grad/svpp_corpus_census/residual_dispositions_verilog_2005.tsv	register	the same dispositions under the verilog_2005 reading; census.py --check-dispositions --profile verilog_2005 reads it
 sv_corpus_grad/svpp_release_readings.tsv	record	one line per release chain, appended by sv_rekey_movers.py record: the digest of each reading the chain left
 sv_corpus_grad/time_literal_ws_diag/census_effect.txt	note	what the time-literal guard did to the per-profile rule census (nothing), with why that was required
 sv_corpus_grad/time_literal_ws_diag/design_adjudication.txt	note	the design adjudication of SV-CORPUS-GRAD.3.11: why the strict fix was implemented, verified and then reverted

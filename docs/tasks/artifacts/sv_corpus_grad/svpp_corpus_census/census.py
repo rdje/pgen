@@ -91,12 +91,16 @@ ERROR_TESTS = re.compile(
     r"|stray|vendor)[^/]*$")
 
 
-def reading_files(profile: str | None) -> dict[str, Path]:
-    """The output and disposition files of one reading; the default reading keeps the unsuffixed names."""
+def reading_files(profile: str | None, base: Path = HERE) -> dict[str, Path]:
+    """The output and disposition files of one reading; the default reading keeps the unsuffixed names.
+
+    The dispositions tables are kept by hand and are in Git. `rejections`, `movers`, `errors` and `report` are what a
+    census run WRITES: local outputs since REPO-HYGIENE.3 (PGEN-REPO-HYGIENE-0047), present where a census ran.
+    """
     sfx = f"_{profile}" if profile else ""
-    return {"dispositions": HERE / f"residual_dispositions{sfx}.tsv", "rejections": HERE / f"rejections{sfx}.tsv",
-            "movers": HERE / f"movers{sfx}.tsv", "report": HERE / f"census{sfx}.md",
-            "errors": HERE / f"error_tests{sfx}.tsv"}
+    return {"dispositions": base / f"residual_dispositions{sfx}.tsv", "rejections": base / f"rejections{sfx}.tsv",
+            "movers": base / f"movers{sfx}.tsv", "report": base / f"census{sfx}.md",
+            "errors": base / f"error_tests{sfx}.tsv", "error_dispositions": base / ERROR_DISPOSITIONS.name}
 FAMILY = "systemverilog_preprocessor"
 TAG = "SVPP-CORPUS-CENSUS"
 TOP_WORDS = 40   # the per-word table's length; the remainder is one summed row
@@ -387,11 +391,15 @@ def run_bank(probe: str) -> int:
     return 1 if misses else 0
 
 
-def check_dispositions(profile: str | None = None) -> int:
-    files = reading_files(profile)
-    if not files["rejections"].exists():
-        print(f"{TAG}: NOT EVALUATED — {rel(files['rejections'])} is absent (run the census first)")
-        return 0
+def check_dispositions(profile: str | None = None, base: Path = HERE) -> int:
+    files = reading_files(profile, base)
+    # Both tables are written by one census run. With either absent NOTHING is said about the half it holds: until
+    # PGEN-REPO-HYGIENE-0047 an absent error-test table was skipped and the line below still read "every accepted
+    # error test adjudicated" (measured with the table moved aside).
+    for half in ("rejections", "errors"):
+        if not files[half].exists():
+            print(f"{TAG}: NOT EVALUATED — {rel(files[half])} is absent (a local output: run the census first)")
+            return 0
     rejected = [l.split("\t", 1)[0] for l in files["rejections"].read_text(encoding="utf-8").splitlines()
                 if l and not l.startswith("#")]
     missing, stale = judge_dispositions(rejected, load_dispositions(files["dispositions"]))
@@ -399,13 +407,11 @@ def check_dispositions(profile: str | None = None) -> int:
         print(f"{TAG}: ✗ unadjudicated rejection {p}", file=sys.stderr)
     for p in stale:
         print(f"{TAG}: ✗ disposition names a file the parser no longer rejects: {p}", file=sys.stderr)
-    e_missing = []
-    if files["errors"].exists():
-        rows = [l.split("\t") for l in files["errors"].read_text(encoding="utf-8").splitlines() if l and not l.startswith("#")]
-        accepted = {r[0] for r in rows if r[1] == "pass"}
-        e_missing = sorted(p for p in accepted if p not in load_dispositions(ERROR_DISPOSITIONS))
-        for p in e_missing:
-            print(f"{TAG}: ✗ an accepted suite error test carries no disposition: {p}", file=sys.stderr)
+    rows = [l.split("\t") for l in files["errors"].read_text(encoding="utf-8").splitlines() if l and not l.startswith("#")]
+    accepted = {r[0] for r in rows if r[1] == "pass"}
+    e_missing = sorted(p for p in accepted if p not in load_dispositions(files["error_dispositions"]))
+    for p in e_missing:
+        print(f"{TAG}: ✗ an accepted suite error test carries no disposition: {p}", file=sys.stderr)
     if missing or stale or e_missing:
         return 1
     print(f"{TAG}: OK — profile={profile or 'default'} {len(rejected)} rejections, every one adjudicated; "
@@ -414,11 +420,12 @@ def check_dispositions(profile: str | None = None) -> int:
 
 
 def self_test() -> int:
-    failures = 0
+    failures = total = 0
 
     def expect(label, got, want):
-        nonlocal failures
+        nonlocal failures, total
         ok = got == want
+        total += 1
         failures += not ok
         print(f"  {'ok ' if ok else 'FAIL'} {label}: got {got!r}" + ("" if ok else f", want {want!r}"))
 
@@ -450,7 +457,41 @@ def self_test() -> int:
     moved = {"kind": "non_directive_line", "body": {"text": [[], "y"], "end": "\n"}}
     expect("deltas: changed text is a MOVE, whatever else is declared", classify_deltas(dump([run]), dump([moved])), "moved")
     expect("deltas: a dropped item is a MOVE", classify_deltas(dump([run, run]), dump([run_new])), "moved")
-    print(f"{TAG}-SELF-TEST: {'pass' if not failures else 'FAIL'} ({15 - failures}/15)")
+    # --check-dispositions on a directory of its own: what it says when a table a census writes is not there
+    import contextlib
+    import io
+    import shutil
+    scratch = ROOT / "rust" / "target" / "svpp_corpus_census_selftest"
+    shutil.rmtree(scratch, ignore_errors=True)
+    scratch.mkdir(parents=True)
+
+    def said(**tables):
+        for name in ("rejections.tsv", "error_tests.tsv", "residual_dispositions.tsv", "error_test_dispositions.tsv"):
+            (scratch / name).unlink(missing_ok=True)
+        for name, text in tables.items():
+            (scratch / (name + ".tsv")).write_text(text, encoding="utf-8")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            rc = check_dispositions(None, scratch)
+        return rc, out.getvalue()
+
+    rejected, ruled = "# path\tverdict\na.sv\tfail\t`undef\t1\tx\n", "# path\tdisposition\ttext\na.sv\trefused_by_clause\t§22.5.2\n"
+    tests, why = "# path\tverdict\ne_bad.v\tpass\n", "# path\tdisposition\twhy\ne_bad.v\tsystemverilog_elaboration\tnot a directive error\n"
+    rc, text = said()
+    expect("no census ran: NOT EVALUATED, by name", (rc, "NOT EVALUATED" in text and "rejections.tsv" in text, ": OK" in text), (0, True, False))
+    rc, text = said(rejections=rejected, residual_dispositions=ruled)
+    expect("the error-test table absent: NOT EVALUATED, and no word about that half",
+           (rc, "NOT EVALUATED" in text and "error_tests.tsv" in text, "adjudicated" in text), (0, True, False))
+    rc, text = said(rejections=rejected, residual_dispositions=ruled, error_tests=tests, error_test_dispositions=why)
+    expect("both tables read and every row adjudicated: OK", (rc, ": OK" in text), (0, True))
+    rc, text = said(rejections=rejected, error_tests=tests, error_test_dispositions=why)
+    expect("a rejection with no disposition is refused", (rc, "unadjudicated rejection a.sv" in text), (1, True))
+    rc, text = said(rejections=rejected, residual_dispositions=ruled, error_tests=tests)
+    expect("an accepted error test with no disposition is refused", (rc, "carries no disposition: e_bad.v" in text), (1, True))
+    shutil.rmtree(scratch, ignore_errors=True)
+    print(f"{TAG}-SELF-TEST: {'pass' if not failures else 'FAIL'} ({total - failures}/{total})")
+    # the line a gate reads (scripts/check_sv_ceremony_instruments.sh: the release ceremony runs this census)
+    print(f"{TAG}-SELF-TEST: pass={total - failures} fail={failures}")
     return 1 if failures else 0
 
 

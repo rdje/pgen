@@ -119,6 +119,10 @@ run tracked_inventory TRACKED-INVENTORY-SELF-TEST 90 python3 -B scripts/tracked_
 # record's last line. Its self-test had no gate, and one of its thirteen arms had gone red unseen: it asserted a
 # breach that depends on the tree's history.
 run grammar_cert_currency GRAMMAR-CERT-CURRENCY-SELF-TEST 18 bash scripts/check_grammar_certification.sh --self-test
+# Since PGEN-REPO-HYGIENE-0047: the ceremony's census of the preprocessor parser over the corpus writes its tables as local
+# outputs, and its dispositions check must say NOT EVALUATED when one is not there. It did for one of the two and
+# claimed the other half adjudicated; the self-test that would hold that had no gate.
+run svpp_corpus_census SVPP-CORPUS-CENSUS-SELF-TEST 20 python3 -B docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census.py --self-test
 run inspect_unpublished_history INSPECT-UNPUBLISHED-HISTORY-SELF-TEST 29 python3 scripts/inspect_unpublished_history.py --self-test
 # ...and the hook that runs the inspection is there, executable, and still calls it. A hook that is gone refuses nothing.
 if [ ! -x .githooks/pre-push ] || ! grep -q 'python3 scripts/inspect_unpublished_history.py --base' .githooks/pre-push; then
@@ -130,4 +134,4 @@ if ! out=$(python3 scripts/svpp_ceremony_durations.py --check-book 2>&1); then
   breach=1
 fi
 [ "$breach" = 0 ] || exit 1
-echo "sv-ceremony-instruments: OK (twenty self-tests at or over their floors; the pre-push inspection is wired; the book's durations block equals the table)"
+echo "sv-ceremony-instruments: OK (twenty-one self-tests at or over their floors; the pre-push inspection is wired; the book's durations block equals the table)"
