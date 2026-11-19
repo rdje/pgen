@@ -1147,10 +1147,47 @@ own leaf under the code-change doctrine.
   (`corpus_verdict_coverage.py`) did not refuse, it derived another page. It reads `explained_svpp_audit/after/audit.tsv`
   by default and takes its absence without a word. That is the shape `-0019` removed from the contradiction census (an
   absent input skipped, a verdict printed over the rest); it is repaired in the slice of this doctrine's tables.
-- **Owed, each its own slice, readers first as for the lanes:** (1a) the verdict-coverage tables and page, with that
-  repair; (1b) the parse-cost baseline; (1c) the two tables of `sv2023_lane` and its parity page, which also frees the
+- **Owed, each its own slice, readers first as for the lanes:** (1a) ✅ done (`-0030`, checklist below) the verdict-coverage
+  tables and page, with that repair; (1b) the parse-cost baseline; (1c) the two tables of `sv2023_lane` and its parity page, which also frees the
   edit `-0019` left (`production_parity.py`'s traceback); (1d) the three audit tables and their pages, and the two lane
   census tables; (1e) the per-frame census, after reading why it refuses.
+
+###### Acceptance Checklist (enforced) — `.3`, the bundles (1a): the verdict-coverage tables and page leave Git (`PGEN-REPO-HYGIENE-0030`)
+
+- **What they are.** `docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/`: `coverage.tsv`, `strata.tsv`,
+  `pipeline_coverage.tsv` and the page `coverage.md`, all written by `stimuli/sv/corpus_verdict_coverage.py` (a chain step)
+  from the manifests, the audit table, the lane's dump and the ceilings register. The register
+  (`permanent_deferral_ceilings.json`) is kept by hand and stays.
+- [x] **REPRODUCE / ISSUE** — with the bundles' data files moved aside (`-0028`): `sv-corpus-denominator: FAIL — required file
+  missing: …/verdict_coverage/coverage.tsv`, and `FAMILY-STATUS-CURRENCY` through it. And with the tables back and the
+  audit table still absent (`-0029`): `coverage.md is NOT what the instrument produces today — it is STALE`, on a page
+  nobody had touched.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `scripts/check_sv_corpus_denominator.sh`: a precondition loop over three of the files
+  (`required file missing`), then `read_bytes` of each published copy with no reading of the index.
+  `stimuli/sv/corpus_verdict_coverage.py` `main`: `if args.audit.is_file(): …` with no `else`, so an absent audit table was
+  zero corroborated and zero undecidable rows, and the page derived from that differs from the published one.
+- [x] **FIX** — the gate: `absent_verdict` (compare / breach / write) and `published`; an absent local file is written from
+  the scratch derivation once every copy that is here equals it, the OK line names what was written; with no corpus
+  scan the page and the strata table are not written from the partial derivation; the audit table joins the inputs
+  the gate asks the index about. The instrument refuses an absent audit table. `git rm --cached` on the four; four
+  ignore rules by name; the hook declares the four and not the register.
+- [x] **ADDRESSED (verified)** — the four absent and untracked: rc 0, the same tuple (`7734/2943/5659/3639/0`; under the
+  pipeline `11586/2943/1807/1098/0`), `artifacts fresh: none compared; WRITTEN, were absent local outputs and are not
+  compared: coverage.tsv, pipeline_coverage.tsv, coverage.md, strata.tsv`, and each written file `equal to the original`.
+  One absent while tracked: rc 1, "is TRACKED and absent from the tree". A stale table beside an absent, untracked page:
+  rc 1, the STALE breach, `NOT EVALUATED — coverage.md … is absent and was not written, because a copy that is here is
+  stale`, and no page on disk. The instrument alone without its audit table: `⛔ REFUSING: the audit table … is absent`,
+  rc 1; the gate with that table tracked and absent: rc 1. Two mutants of the rule each refused on the per-run check
+  (an absent tracked file written over; an absent local file a breach).
+- [x] **NO REGRESSION** — with every file present the gate prints its line as before (`artifacts fresh: coverage.tsv,
+  pipeline_coverage.tsv, coverage.md, strata.tsv`); the key's two per-run controls still pass; the register is tracked
+  and not ignored; `check_generated_artifacts.py --self-test` `62 cases`, `tracked_inventory.py --self-test` `58 cases`. The
+  measurement with the four moved aside and the change staged is the line below this checklist. No file under
+  `rust/src`, `grammars/` or the generator.
+- [x] **LOCKSTEP** — `.gitignore`, `DOCTRINE_ENFORCEMENT.md` (its row) and the book's derived doctrine block, this leaf,
+  `TASK_TREE`, `CHANGES`.
+- [x] **NEUTRALITY TIER** — OPS: one doctrine, one lane instrument, two hygiene scripts, ignore rules. No engine byte, no grammar
+  byte, no parser byte.
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 

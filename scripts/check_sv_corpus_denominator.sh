@@ -99,7 +99,20 @@ def anchor_tuples(text):
 # An instrument with no ground truth is a confident guess
 # (docs/decisions/feedback_instrument_needs_ground_truth.md). Both the positive control AND the
 # negatives are pinned, and a MISS refuses (exit 2) rather than reporting a clean tree.
+def absent_verdict(exists, tracked):
+    """What this gate does with one published file: compare the copy that is here; a copy the index tracks and the tree
+    lacks is a breach; an absent copy the index does not hold is a local output, written from this derivation."""
+    return "compare" if exists else ("breach" if tracked else "write")
+
+
 def self_check():
+    # the published-file rule on its three cases (REPO-HYGIENE.3): a wrong cell here REFUSES before anything is derived
+    for (exists, tracked), want in (((True, True), "compare"), ((True, False), "compare"),
+                                    ((False, True), "breach"), ((False, False), "write")):
+        if absent_verdict(exists, tracked) != want:
+            print(f"sv-corpus-denominator: REFUSED (2) — control: a published file with exists={exists} tracked={tracked} "
+                  f"read {absent_verdict(exists, tracked)!r}, wanted {want!r}", file=sys.stderr)
+            sys.exit(2)
     cases = [
         # (text, expected)
         ("x **Live verdict-coverage tuple — `1/2/3/4/5`** y", ["1/2/3/4/5"]),
@@ -129,7 +142,7 @@ def self_check():
 self_check()
 
 # --- preconditions ------------------------------------------------------------------------------
-for p in (INSTRUMENT, f"{ART}/coverage.tsv", f"{ART}/strata.tsv", f"{ART}/coverage.md"):
+for p in (INSTRUMENT,):
     if not os.path.isfile(p):
         print(f"sv-corpus-denominator: FAIL — required file missing: {p}", file=sys.stderr)
         sys.exit(1)
@@ -141,7 +154,10 @@ for p in (INSTRUMENT, f"{ART}/coverage.tsv", f"{ART}/strata.tsv", f"{ART}/covera
 # regardless and ended in a traceback, `FileNotFoundError` in read_manifest.)
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from local_output import is_tracked  # noqa: E402
-KEY = ("stimuli/sv/characterization/adjudication_manifest.tsv", "stimuli/sv/characterization/adjudication_manifest_v2005.tsv")
+# ...and so is the audit table the instrument splits the `explained` rows by (audit_explained_svpp.py writes it). The
+# instrument used to read its absence as zero rows and derive another page; it refuses now, and this gate asks first.
+KEY = ("stimuli/sv/characterization/adjudication_manifest.tsv", "stimuli/sv/characterization/adjudication_manifest_v2005.tsv",
+       "docs/tasks/artifacts/sv_corpus_grad/explained_svpp_audit/after/audit.tsv")
 if os.environ.get("PGEN_SV_DENOMINATOR_SELFTEST") == "1" and os.environ.get("PGEN_SV_DENOMINATOR_SELFTEST_KEY"):
     # the self-test's seam, usable only under the pair: it points the KEY at paths no checkout has
     KEY = tuple(os.environ["PGEN_SV_DENOMINATOR_SELFTEST_KEY"].split(":"))
@@ -227,26 +243,47 @@ def strata_without_tick_column(raw):
     return "\n".join(out)
 
 
+# REPO-HYGIENE.3 (2026-11-19): the four published files (coverage.tsv, strata.tsv, coverage.md, pipeline_coverage.tsv)
+# are what the instrument writes: LOCAL OUTPUTS once their tracking is removed. `published` returns the bytes of the
+# copy that is here; an absent one the index does not hold is queued and WRITTEN below from this very derivation,
+# after every copy that is here was compared and none was stale (rule 1); an absent one the index still TRACKS is a
+# broken checkout and a breach.
+to_write = []
+
+
+def published(name):
+    path = f"{ART}/{name}"
+    what = absent_verdict(os.path.isfile(path), (not os.path.isfile(path)) and is_tracked(ROOT, path))
+    if what == "compare":
+        return read_bytes(path)
+    if what == "breach":
+        note(f"{path} is TRACKED and absent from the tree: a broken checkout, not a local output")
+    else:
+        to_write.append(name)
+    return None
+
+
 # coverage.tsv is scan-independent, so it is compared in BOTH modes.
 compared, unevaluated = [], []
 for name in ("coverage.tsv",):
-    if read_bytes(f"{ART}/{name}") != read_bytes(f"{SCRATCH}/{name}"):
+    pub = published(name)
+    if pub is not None and pub != read_bytes(f"{SCRATCH}/{name}"):
         note(f"the tracked {ART}/{name} is NOT what the instrument produces today — it is STALE. "
              f"Re-run: python3 {INSTRUMENT}")
-    compared.append(name)
+    if pub is not None:
+        compared.append(name)
 # SVPP-EXPANSION.6c.1 — the reading UNDER THE PIPELINE: produced only when the re-adjudication table
 # exists (it is derived from a .gitignored lane dump, so a clone without the lane reports it NOT
 # EVALUATED); when produced, the tracked copy must be fresh and its tuple must sit in the anchor
 # paragraph beside the raw one.
 pipeline_derived = None
 if os.path.isfile(f"{SCRATCH}/pipeline_coverage.tsv"):
-    if not os.path.isfile(f"{ART}/pipeline_coverage.tsv"):
-        note(f"the instrument produced pipeline_coverage.tsv but {ART}/pipeline_coverage.tsv is not tracked — "
-             f"publish it: python3 {INSTRUMENT}")
-    elif read_bytes(f"{ART}/pipeline_coverage.tsv") != read_bytes(f"{SCRATCH}/pipeline_coverage.tsv"):
+    pub = published("pipeline_coverage.tsv")
+    if pub is not None and pub != read_bytes(f"{SCRATCH}/pipeline_coverage.tsv"):
         note(f"the tracked {ART}/pipeline_coverage.tsv is NOT what the instrument produces today — it is STALE. "
              f"Re-run: python3 {INSTRUMENT}")
-    compared.append("pipeline_coverage.tsv")
+    if pub is not None:
+        compared.append("pipeline_coverage.tsv")
     with open(f"{SCRATCH}/pipeline_coverage.tsv", encoding="utf-8") as fh:
         for line in fh:
             if line.startswith("TUPLE\t"):
@@ -259,18 +296,36 @@ else:
 
 if corpus_present:
     for name in ("coverage.md", "strata.tsv"):
-        if read_bytes(f"{ART}/{name}") != read_bytes(f"{SCRATCH}/{name}"):
+        pub = published(name)
+        if pub is not None and pub != read_bytes(f"{SCRATCH}/{name}"):
             note(f"the tracked {ART}/{name} is NOT what the instrument produces today — it is "
                  f"STALE. Re-run: python3 {INSTRUMENT}")
-        compared.append(name)
+        if pub is not None:
+            compared.append(name)
 else:
-    if (strata_without_tick_column(read_bytes(f"{ART}/strata.tsv"))
-            != strata_without_tick_column(read_bytes(f"{SCRATCH}/strata.tsv"))):
+    pub = read_bytes(f"{ART}/strata.tsv") if os.path.isfile(f"{ART}/strata.tsv") else None
+    if pub is not None and (strata_without_tick_column(pub)
+                            != strata_without_tick_column(read_bytes(f"{SCRATCH}/strata.tsv"))):
         note(f"the tracked {ART}/strata.tsv disagrees with the instrument on its "
              f"corpus-INDEPENDENT columns — it is STALE. Re-run: python3 {INSTRUMENT}")
-    compared.append("strata.tsv (all but the corpus-dependent tick column)")
+    if pub is not None:
+        compared.append("strata.tsv (all but the corpus-dependent tick column)")
     unevaluated.append("coverage.md and strata.tsv's DARK-half backtick column: the vendored "
-                       f"corpora are submodules and {CORPUS_PROBE} is empty here")
+                       f"corpora are submodules and {CORPUS_PROBE} is empty here"
+                       + ("" if pub is not None and os.path.isfile(f"{ART}/coverage.md") else
+                          "; and a page or table that is absent is not written from a derivation without the corpus scan"))
+    to_write = [n for n in to_write if n not in ("coverage.md", "strata.tsv")]
+
+# rule 1: every copy that is here equals this derivation, so the absent local ones are written from it, and said
+written = []
+if to_write and not failures:
+    os.makedirs(ART, exist_ok=True)
+    for name in to_write:
+        shutil.copyfile(f"{SCRATCH}/{name}", f"{ART}/{name}")
+        written.append(name)
+elif to_write:
+    unevaluated.append(f"{', '.join(to_write)} under {ART} is absent and was not written, because a copy that is here is "
+                       f"stale (below); re-run: python3 {INSTRUMENT}")
 
 # --- derive the published tuple from the FRESH artifacts ----------------------------------------
 buckets, classes = {}, {}
@@ -349,5 +404,7 @@ if failures:
     sys.exit(1)
 
 print(f"sv-corpus-denominator: OK (tuple {derived} = adjudicated/routed/no-verdict/dark/bar" + (f"; under the pipeline {pipeline_derived}" if pipeline_derived else "") + f"; "
-      f"artifacts fresh: {', '.join(compared)}; trust bound: {TRUST_BOUND})")
+      f"artifacts fresh: {', '.join(compared) if compared else 'none compared'}"
+      + (f"; WRITTEN, were absent local outputs and are not compared: {', '.join(written)}" if written else "")
+      + f"; trust bound: {TRUST_BOUND})")
 PYEOF

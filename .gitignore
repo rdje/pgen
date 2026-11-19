@@ -552,3 +552,9 @@ stimuli/vhdl/characterization/characterization*.md
 # rebuilt in under a second; the census check writes the oracle files when they are absent.
 regex_corpus_bundle/corpus/**/*.json
 regex_corpus_bundle/corpus/**/*.jsonl
+# Tables and pages of evidence bundles that a chain step writes, bundle by bundle (REPO-HYGIENE.3, the bundles step (1)).
+# verdict_coverage (stimuli/sv/corpus_verdict_coverage.py); its ceilings register stays tracked:
+docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/coverage.md
+docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/coverage.tsv
+docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/strata.tsv
+docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/pipeline_coverage.tsv

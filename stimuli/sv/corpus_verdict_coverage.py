@@ -602,6 +602,11 @@ def main():
 
     # The .12 audit splits the `explained` rows further: corroborated vs undecidable.
     corroborated = undecidable = 0
+    if not args.audit.is_file():
+        # REPO-HYGIENE.3 (2026-11-19): an absent audit table used to be read as zero rows of each kind, and a different
+        # page was derived without a word (the gate then called the published page stale). An absent input is refused.
+        raise SystemExit(f"⛔ REFUSING: the audit table {args.audit} is absent; stimuli/sv/audit_explained_svpp.py writes "
+                         f"it. The split of the explained rows is not derived from a table that is not here.")
     if args.audit.is_file():
         with args.audit.open(encoding="utf-8") as fh:
             h = fh.readline().rstrip("\n").split("\t")

@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0030 (leaf REPO-HYGIENE.3, the bundles (1a): the tables that count how much of the corpus has a verdict are out of Git; an instrument that tolerated a missing input now refuses; no parser byte)
+
+- **What left**: three tables and one page that a script rebuilds from the corpus results. The hand-kept list of limits in the same folder stays.
+- **The check that reads them**: it already rebuilt them on every run to compare. Now, when one is missing and Git does not track it, it writes it from that rebuild and says which ones it wrote. If a copy that is present is out of date, it reports that and writes nothing.
+- **A defect fixed**: when one of the instrument's input tables was missing, it counted zero rows and produced a different page without saying anything. It now stops with a message.
+- **How it was tested**: the four files removed (rebuilt identical), one removed while still tracked (refused), an out-of-date table beside a missing page (reported, nothing written), and two deliberate breakages of the rule, each caught.
+- **Status**: no release. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0029 (leaf REPO-HYGIENE.3: which evidence files the checks actually need, measured file by file; no parser byte)
 
 - **The measurement**: each of the eight checks that reads the evidence folders was run with all their data files removed, and the files it asked for were put back one by one until it passed. Result: 20 files in 8 folders.

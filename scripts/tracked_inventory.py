@@ -73,6 +73,9 @@ PRODUCERS = (
     ("docs/verilog/md/*", "tools/ieee_lrm_converter.py, the first conversion run (two sections; superseded by docs/verilog/2005/)"),
     ("docs/verilog/txt/*", "tools/ieee_lrm_converter.py, the first conversion run (two sections; superseded by docs/verilog/2005/)"),
     ("docs/systemverilog/profiled_generation_report.json", "tools/extract_systemverilog_lrm_profiles.py (--output-report)"),
+    ("docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/*",
+     "stimuli/sv/corpus_verdict_coverage.py (the chain step verdict_coverage; scripts/check_sv_corpus_denominator.sh writes an "
+     "absent one from the derivation it runs anyway)"),
     ("docs/tasks/artifacts/corpus_key_audit/census.md", "docs/tasks/artifacts/corpus_key_audit/key_contradiction_census.py (--md)"),
     ("docs/tasks/artifacts/sv_corpus_grad/answer_key_intended_invalid/after/census.md", "docs/tasks/artifacts/sv_corpus_grad/answer_key_intended_invalid/census.py"),
     ("docs/tasks/artifacts/sv_corpus_grad/ivtest_extension_flags/census.md", "docs/tasks/artifacts/sv_corpus_grad/ivtest_extension_flags/census.py (--md)"),
@@ -332,7 +335,8 @@ def self_test():
         ("docs/tasks/artifacts/sv_corpus_grad/svpp_release_readings.tsv", b"release\trecorded\treadings\n", "authored", "run-record"),
         ("docs/tasks/artifacts/sv_corpus_grad/some_other_table.tsv", b"a\tb\n", "unread", "bundle-data-unread"),
         ("docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/bank/MANIFEST.tsv", b"# file\texpect\n", "authored", "bundle-register"),
-        ("docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/coverage.tsv", b"class\trows\n", "unread", "bundle-data-unread"),
+        ("docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/coverage.tsv", b"class\trows\n", "generated", "generated-artifacts"),
+        ("docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/permanent_deferral_ceilings.json", b"{}", "authored", "bundle-register"),
         # the baselines: cases, contracts, and a contract a gate stamps
         ("rust/test_data/semantic_annotation/sc01_contract.json", b"[]", "input", "test-cases"),
         ("rust/test_data/grammar_quality/systemverilog_preprocessor_curated/a.expected.diag.json", b"[]", "input", "test-cases"),
