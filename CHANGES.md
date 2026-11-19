@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-20 - PGEN-REPO-HYGIENE-0074 (leaf REPO-HYGIENE.3: the rest of the generated-artifact work is deferred under the director's new priority rule; work returns to the SystemVerilog release; text only)
+
+- **The rule** (the director, 2026-11-20): product work first; housekeeping waits until it blocks product work. Recorded as a standing decision.
+- **What waits**: the last pieces of moving generated content out of Git (one table, five records, and a record the published site will need for three status figures). None of them blocks a parser release, and the commit check still refuses any new generated file.
+- **What comes back first**: the next SystemVerilog preprocessor release (`1.0.25`).
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-20 - PGEN-REPO-HYGIENE-0073 (leaf REPO-HYGIENE.3, item 9, fifth slice: each parser book's status page and the roadmap's cross-family view are rendered when the books are built; no parser byte)
 
 - **What changed for a reader**: the status and distance figures read as before; they are now computed each time a book is built. The short note at the top of each status page says so.
