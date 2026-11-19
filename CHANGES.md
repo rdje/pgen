@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0050 (leaf REPO-HYGIENE.3, the evidence folders: the commit check holds every tracked data file to the hand-kept list, not only new ones; no parser byte)
+
+- **What changed**: until now the commit check asked a data file in an evidence folder for its row only when the file was added. A row could then be removed while its file stayed, and nothing objected. The check now asks every tracked data file at every commit: it has a row, or it is declared a script output.
+- **Why only now**: the rule could not be stated while 280 tracked data files had no row. The last of them was settled earlier today.
+- **Measured**: on a copy of the real staging area, removing one row while its file stays is refused; removing the file with its row is accepted.
+- **Status**: no release, no push. Every parser family's label unchanged. Next: the 200 pages of the evidence folders.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0049 (leaf REPO-HYGIENE.3, the evidence folders: the last data file without a row gets one; documents only; no parser byte)
 
 - **What changed**: one data file in the evidence folders was tracked with no row in the hand-kept list and no declaration as a script output: the record that says which version of the code a stack-cost measurement was made on. It has its row now (164 rows).

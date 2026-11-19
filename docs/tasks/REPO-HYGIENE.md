@@ -2201,6 +2201,46 @@ moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED, digests equal: 9 of 9`.
   staged change: `OK`; 164 rows; every doctrine on the staged change: `DOCTRINES rc=0 PASS=55 FAIL=0`.
 - **Lockstep**: the book's count of rows (164: 16 registers), this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
 
+###### Acceptance Checklist (enforced) — `.3`, the bundles: the hook holds EVERY tracked bundle data file to the declarations, not only what a commit adds (`PGEN-REPO-HYGIENE-0050`)
+
+- [x] **REPRODUCE / ISSUE** — at `2f9f78d7f`, on a copy of the real index: with the row of
+  `carrier_core/battery_summary.txt` removed from the staged declaration and the file still tracked,
+  `python3 -B scripts/check_generated_artifacts.py` answered `OK`. The rule of `-0038` asked only the staged ADDITIONS
+  (`git diff --cached --diff-filter=A`): a row could be dropped, or a tracked file could have none, and no commit was
+  refused. The inventory would show such a file as `bundle-data-unread`, to whoever ran it.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `check_generated_artifacts.py` `main`: `unnamed_new_bundle_data(staged_additions(), kept)`.
+  The rule could not be stated for the index while 280 tracked data files had no row; `-0038` said so ("a
+  modification of a file already tracked is not asked: the 280 data files still unread are debt this leaf owns").
+  Since `-0048` none is unread, and since `-0049` every one has a row or a declaration.
+- [x] **FIX** — `undeclared_bundle_data(paths, kept)`: under the bundles, a data suffix, not the declaration itself, no
+  row, and no output by its path (`classify(path) is None`: a declared output still tracked is the migration's debt
+  and is counted by `--all-tracked`; staged, `check_entries` refuses it). `main` applies it to
+  `tracked_bundle_paths()` in both modes; `staged_additions` is gone. The summary lines say what is held. The
+  inventory's `bundle-data-unread` evidence says the hook refuses one. Floor 106 in `check_sv_ceremony_instruments.sh`.
+- [x] **ADDRESSED (verified)** — on a copy of the real index (`rust/target/hygiene3/hand_kept/hook_real_dropped_row.sh`;
+  `GIT_INDEX_FILE` set for single commands): (0) the index as it is: `OK`, rc 0; (1) the row dropped and staged, the
+  file tracked: `FAIL: 1 … carrier_core/battery_summary.txt: a data file in an evidence bundle that
+  docs/tasks/artifacts/HAND_KEPT.tsv does not name`, rc 1; (2) the file out of the index with its row: `OK`, rc 0;
+  `RESTORED: real index 3bf21101ee8f18c3 -> 3bf21101ee8f18c3`. `GENERATED-ARTIFACTS-SELF-TEST: pass=106 fail=0` (105
+  before): the rule on fourteen paths (a row, a new table, a look-alike name, a diff, a patch with its row, a page, a
+  script, a test text, both declarations, paths outside the bundles, and a log and a readings file, which are outputs
+  by their path and are not asked here); in the alternate index a new case, a row dropped while its file stays.
+  Twenty-one mutants each fail a self-test (`mutants.py`; two new: a declared output still tracked refused as
+  undeclared, which the index equal to `HEAD` catches; only additions asked, which the dropped row catches).
+- [x] **NO REGRESSION** — `--all-tracked`: 7 generated files still tracked, as before, the inventory's number: the four
+  with a data suffix among them are outputs by their path and are not counted twice. The hook on this slice's staged
+  change: `OK`. `TRACKED-INVENTORY-SELF-TEST: pass=90 fail=0`; `sv-ceremony-instruments: OK (twenty-one self-tests …)`.
+  Every doctrine on the staged change: the line below this checklist. No file under `rust/src`, `grammars/` or the
+  generator.
+- **A limit of the rule, stated.** It reads a suffix, as `-0038` did: a capture saved under another suffix, and a page
+  a script writes, are not asked. The pages are step 3.
+- [x] **LOCKSTEP** — `docs/tasks/artifacts/README.md`, `DOCTRINE_ENFORCEMENT.md` (two rows) and the book's derived doctrine
+  block, the book's section on what Git holds, this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: the commit hook, the inventory's wording, one gate's floor. No engine byte, no grammar
+  byte, no parser byte.
+
+Measured 2026-11-19 on this slice's staged change: `DOCTRINES rc=0 PASS=55 FAIL=0`; `✅ mdBook docs gate passed.`
+
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and

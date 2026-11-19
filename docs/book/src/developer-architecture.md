@@ -321,7 +321,8 @@ There are five kinds. A *register* is a table or a count a person keeps, one row
 text or a list a tool reads. A *patch* is a person's code change kept in the form of a diff. A *record* has one line
 per event (a release, an adoption, a re-derivation), added by the command that makes the event and never edited:
 it is what Git holds instead of the files the event writes. Two tools read the rows.
-The commit check refuses a new data file that has no row, a row whose file is no longer in Git, and a row for a file
+The commit check refuses a data file that has no row (a new one, and since the last data file was read also any
+tracked one: a row cannot be removed while its file stays), a row whose file is no longer in Git, and a row for a file
 it calls an output itself; a row it cannot read (a missing cell, an unknown kind, rows out of order) stops the commit.
 The inventory gives each file the class of its kind and quotes the row as its evidence. The list has 164 rows today:
 114 notes, 17 patches, 16 registers, 13 inputs and 4 records.

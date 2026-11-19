@@ -204,7 +204,8 @@ RULES = (
      ("docs/tasks/artifacts/*.txt", "docs/tasks/artifacts/*.tsv", "docs/tasks/artifacts/*.json",
       "docs/tasks/artifacts/*.jsonl", "docs/tasks/artifacts/*.csv", "docs/tasks/artifacts/*.out",
       "docs/tasks/artifacts/*.sha256", "docs/tasks/artifacts/*.patch", "docs/tasks/artifacts/*.diff"),
-     "an evidence bundle's data: an input it reads or an output its runner wrote; read one by one under REPO-HYGIENE.3 item 2"),
+     "an evidence bundle's data file with no row in the hand-kept declaration and no declaration as a saved output. Every "
+     "one was read by 2026-11-19 (REPO-HYGIENE.3); since PGEN-REPO-HYGIENE-0050 the commit hook refuses an index that holds one"),
     ("read-needed", "unread",
      ("parser_libs/*", "json_corpus_bundle/results/*", "rust/.last_sync_timestamp"),
      "read one by one, recorded in the leaf: the SV std facts bundles are a build input (`include_str!`) whose producer is "

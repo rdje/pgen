@@ -72,10 +72,11 @@ bundle is committed, each output is added to [`.gitignore`](.gitignore) with a c
 is not staged. What a check needs on every checkout is never a saved output: it is an input, a register, or one line
 of a record.
 
-The commit hook asks the question at the moment a file is added. A new file here whose name ends like data (`.txt`,
-`.tsv`, `.csv`, `.json`, `.jsonl`, `.log`, `.out`, `.sha256`, `.dat`, `.dump`, `.trace`) or like a patch (`.patch`,
-`.diff`) is refused unless
-[`HAND_KEPT.tsv`](HAND_KEPT.tsv) has a row for it. So there are two ways to commit a bundle that has such a file, and
+The commit hook holds every tracked file here whose name ends like data (`.txt`, `.tsv`, `.csv`, `.json`, `.jsonl`,
+`.log`, `.out`, `.sha256`, `.dat`, `.dump`, `.trace`) or like a patch (`.patch`, `.diff`) to the two declarations, at
+every commit: such a file is refused unless
+[`HAND_KEPT.tsv`](HAND_KEPT.tsv) has a row for it. That covers a file being added, and it also covers a row being
+removed while its file stays (since 2026-11-19; before, only an added file was asked). So there are two ways to commit a bundle that has such a file, and
 the author chooses by reading it:
 
 - **a tool wrote it**: add its line to [`.gitignore`](.gitignore); Git then no longer offers it;

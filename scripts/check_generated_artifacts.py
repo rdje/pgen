@@ -9,7 +9,8 @@ as of its commit 1cd61c576, 2026-11-18): the staged check reads Git INDEX BLOBS,
 substitution cannot hide a forced addition; --all-tracked reads the whole index and also reports unchanged legacy paths.
 What is this repository's own: OUTPUT_PATTERNS, the --self-test, and the count line of --all-tracked.
 
-  check_generated_artifacts.py               the staged additions and changes (a deletion passes): the pre-commit doctrine
+  check_generated_artifacts.py               the staged additions and changes (a deletion passes), and the evidence
+                                             bundles' two declarations held to the whole index: the pre-commit doctrine
   check_generated_artifacts.py --all-tracked the whole index: the migration's census; it FAILS while legacy outputs are tracked
   check_generated_artifacts.py --self-test   the classifier on authored and generated examples, and a forced addition
                                              staged in an alternate index under rust/target/ (the real index is untouched)
@@ -268,29 +269,27 @@ def hand_kept_breaches(kept, tracked):
     return breaches
 
 
-# A NEW data file in an evidence bundle is READ WHEN IT IS ADDED (REPO-HYGIENE.3, PGEN-REPO-HYGIENE-0038). The 1,178
-# saved outputs that left Git in 2026-11 had been committed beside their scripts for months, and nothing asked what
-# each was until a person read them one by one. A staged ADDITION under the bundles with a data suffix is refused
-# unless the hand-kept declaration names its path: a file a person keeps is given its row there, with what it is, in
-# the same commit; a saved output is declared in the bundles' ignore file, and then it cannot be staged.
+# EVERY tracked data file of an evidence bundle is DECLARED (REPO-HYGIENE.3). The 1,318 saved outputs that left Git in
+# 2026-11 had been committed beside their scripts for months, and nothing asked what each was until a person read them
+# one by one. First the question was put to a staged ADDITION (PGEN-REPO-HYGIENE-0038); since PGEN-REPO-HYGIENE-0050,
+# when the last tracked data file had been read, it is put to the whole index, so that a row cannot be dropped while
+# its file stays: a file under the bundles with a data suffix has a row in the hand-kept declaration (a file a person
+# keeps, with what it is), or this hook calls it an output by its path (a saved output its bundle declares, which
+# cannot be staged; one still tracked is the migration's debt and is counted by --all-tracked).
 # A patch is asked too (PGEN-REPO-HYGIENE-0042): of the 18 patch files the bundles held, 17 were a person's code change
 # and one was `diff` run over two generated parsers, which is a tool's output under a patch's name.
 BUNDLE_DATA_SUFFIXES = ('.txt', '.tsv', '.csv', '.json', '.jsonl', '.log', '.out', '.sha256', '.dat', '.dump', '.trace',
                         '.patch', '.diff')
-UNNAMED_BUNDLE_DATA = ('a new data file in an evidence bundle that ' + HAND_KEPT + ' does not name: a saved output is declared in '
-                       + BUNDLE_DECLARATION + ' and not staged; a file a person keeps gets a row in ' + HAND_KEPT
-                       + ' (its path, its kind: ' + ', '.join(HAND_KEPT_KINDS) + ', and what it is), staged with it')
+UNDECLARED_BUNDLE_DATA = ('a data file in an evidence bundle that ' + HAND_KEPT + ' does not name: a saved output is declared in '
+                          + BUNDLE_DECLARATION + ' and not tracked; a file a person keeps has a row in ' + HAND_KEPT
+                          + ' (its path, its kind: ' + ', '.join(HAND_KEPT_KINDS) + ', and what it is), staged with it')
 
 
-def unnamed_new_bundle_data(added, kept):
-    """The added paths under the bundles that are data by their suffix and that the hand-kept declaration does not name."""
-    return sorted(path for path in added
+def undeclared_bundle_data(paths, kept):
+    """The paths under the bundles that are data by their suffix, have no row, and are no output by their path."""
+    return sorted(path for path in paths
                   if path.startswith(BUNDLE_ROOT + '/') and path.endswith(BUNDLE_DATA_SUFFIXES)
-                  and path != HAND_KEPT and path not in kept)
-
-
-def staged_additions():
-    return [path for path in git('diff', '--cached', '--name-only', '--diff-filter=A', '-z').decode().split('\0') if path]
+                  and path != HAND_KEPT and path not in kept and classify(path) is None)
 
 
 def tracked_bundle_paths():
@@ -506,21 +505,22 @@ def self_test():
     if ([path for path, _reason in got] != ['docs/tasks/artifacts/t/kept_register.tsv', 'docs/tasks/artifacts/t/readings_1.txt']
             or 'the index holds no such file' not in got[0][1] or 'says a person keeps it, and it is generated destination' not in got[1][1]):
         print(f'self-test: FAIL: the hand-kept rows that cannot be true read {got}', file=sys.stderr); failed += 1
-    # a new data file in a bundle: refused unless the declaration names its path; a page, a script, a test text and the
-    # declaration itself are not asked
-    added = ['docs/tasks/artifacts/t/kept_register.tsv', 'docs/tasks/artifacts/t/new_table.tsv', 'docs/tasks/artifacts/t/run.log',
-             'docs/tasks/artifacts/t/README.md', 'docs/tasks/artifacts/t/probe.sh', 'docs/tasks/artifacts/t/case.sv',
-             'docs/tasks/artifacts/.gitignore', 'stimuli/sv/a_table.tsv', 'docs/tasks/artifacts/t/kept_register.tsv.txt', HAND_KEPT,
-             'docs/tasks/artifacts/t/emission_before_after.diff', 'docs/tasks/artifacts/t/refused_change.patch', 'rust/a_change.patch']
+    # a data file in a bundle: refused unless the declaration names its path; a page, a script, a test text, the
+    # declaration itself and a file this hook calls an output by its path (a log, a readings file) are not asked here
+    tracked_now = ['docs/tasks/artifacts/t/kept_register.tsv', 'docs/tasks/artifacts/t/new_table.tsv', 'docs/tasks/artifacts/t/run.log',
+                   'docs/tasks/artifacts/t/README.md', 'docs/tasks/artifacts/t/probe.sh', 'docs/tasks/artifacts/t/case.sv',
+                   'docs/tasks/artifacts/.gitignore', 'stimuli/sv/a_table.tsv', 'docs/tasks/artifacts/t/kept_register.tsv.txt', HAND_KEPT,
+                   'docs/tasks/artifacts/t/emission_before_after.diff', 'docs/tasks/artifacts/t/refused_change.patch', 'rust/a_change.patch',
+                   'docs/tasks/artifacts/t/readings_1_0_25.txt']
     declaration_cases += 1
-    got = unnamed_new_bundle_data(added, dict(kept, **{'docs/tasks/artifacts/t/refused_change.patch': ('patch', 'a refused change')}))
+    got = undeclared_bundle_data(tracked_now, dict(kept, **{'docs/tasks/artifacts/t/refused_change.patch': ('patch', 'a refused change')}))
     if got != ['docs/tasks/artifacts/t/emission_before_after.diff', 'docs/tasks/artifacts/t/kept_register.tsv.txt',
-               'docs/tasks/artifacts/t/new_table.tsv', 'docs/tasks/artifacts/t/run.log']:
-        print(f'self-test: FAIL: the new-bundle-data rule read {got}', file=sys.stderr); failed += 1
+               'docs/tasks/artifacts/t/new_table.tsv']:
+        print(f'self-test: FAIL: the undeclared-bundle-data rule read {got}', file=sys.stderr); failed += 1
     declaration_cases += 1
-    if unnamed_new_bundle_data(added, {}) != sorted(p for p in added if p.startswith('docs/tasks/artifacts/t/')
-                                                    and p.endswith(('.tsv', '.log', '.txt', '.diff', '.patch'))):
-        print('self-test: FAIL: with nothing declared every new bundle data file is unnamed, and the declaration is not asked', file=sys.stderr); failed += 1
+    if undeclared_bundle_data(tracked_now, {}) != sorted(p for p in tracked_now if p.startswith('docs/tasks/artifacts/t/')
+                                                         and p.endswith(('.tsv', '.tsv.txt', '.diff', '.patch'))):
+        print('self-test: FAIL: with nothing declared every bundle data file is undeclared, and the declaration is not asked', file=sys.stderr); failed += 1
     # a forced addition, in an alternate index and object store under ignored rust/target/: the real index is untouched
     parent = ROOT / 'rust/target/generated_artifacts_gate'
     parent.mkdir(parents=True, exist_ok=True)
@@ -551,14 +551,17 @@ def self_test():
             if not alt('ls-files', '--', HAND_KEPT):
                 stage(HAND_KEPT, header.encode())
 
-        def declaring(rows):
-            """Stage the index's declaration with these rows added, in order."""
+        def declaring(rows, without=()):
+            """Stage the index's declaration with these rows added and those rows dropped, in order."""
             table = hand_kept(alt('show', ':' + HAND_KEPT).decode('utf-8'))
             table.update({BUNDLE_ROOT + '/' + path: row for path, row in rows.items()})
+            for path in without:
+                del table[BUNDLE_ROOT + '/' + path]
             stage(HAND_KEPT, (header + ''.join(f'{path[len(BUNDLE_ROOT) + 1:]}\t{kind}\t{what}\n'
                                                for path, (kind, what) in sorted(table.items()))).encode())
 
         new_table = 'docs/tasks/artifacts/k3_constants/a_new_table_nobody_classed.tsv'
+        kept_in_head = 'carrier_core/battery_summary.txt'   # a row and a tracked file of HEAD's tree
         cases = (
             ('an ignored file added by force', None, b'negative fixture: a generated output must be refused\n', 'generated destination/type'),
             ('a generated header under an authored name', 'notes/renamed_source.rs', b'// AUTO-GENERATED -- DO NOT EDIT\n', 'generated-file header'),
@@ -566,12 +569,12 @@ def self_test():
             ('the Knowledge Map', 'KNOWLEDGE_MAP.md', b'# Knowledge Map\n', 'generated destination/type: KNOWLEDGE_MAP.md'),
             ('a readings file', 'docs/tasks/artifacts/sv_corpus_grad/x/readings_forced.txt', b'TOTAL\n', 'generated destination/type'),
             ("a bundle's declared saved output", 'docs/tasks/artifacts/k3_constants/bench_base_r1.txt', b'# Regex parse perf probe\n', 'a saved output its bundle declares'),
-            ('a new table in a bundle that the declaration does not name', new_table, b'rule\tentries\n', 'a new data file in an evidence bundle that ' + HAND_KEPT + ' does not name'),
+            ('a new table in a bundle that the declaration does not name', new_table, b'rule\tentries\n', 'a data file in an evidence bundle that ' + HAND_KEPT + ' does not name'),
             # Until PGEN-REPO-HYGIENE-0041 the rule searched the inventory's SOURCE TEXT for the quoted path, and that
             # source quotes this very path in its self-test, as its example of a file nobody has read: it was accepted.
             ('a new file whose path the inventory quotes as an unread example',
              'docs/tasks/artifacts/engine_universal_services/l5_speculative_entry/declarations_0214.json', b'{"change": "x"}\n',
-             'a new data file in an evidence bundle that ' + HAND_KEPT + ' does not name'),
+             'a data file in an evidence bundle that ' + HAND_KEPT + ' does not name'),
         )
         from_head()
         clean = staged()
@@ -604,6 +607,10 @@ def self_test():
              lambda: stage(HAND_KEPT, (header + 'k3_constants/x.txt\tcapture\tx\n').encode()), 2, 'REFUSED'),
             ('an index without the declaration', {},
              lambda: alt('update-index', '--force-remove', '--', HAND_KEPT), 1, 'is not in the index'),
+            # the whole index is held, not only what a commit adds: a row dropped while its file stays tracked
+            ('a row dropped while its file stays', {},
+             lambda: declaring({}, without=(kept_in_head,)), 1,
+             BUNDLE_ROOT + '/' + kept_in_head + ': a data file in an evidence bundle that ' + HAND_KEPT + ' does not name'),
         )
         for label, files, declare, want_rc, want in kept_cases:
             from_head()
@@ -645,11 +652,9 @@ def main():
         if kept is None:
             rejected.append((HAND_KEPT, 'the declaration of what a person keeps among the bundles\' data files is not in the index'))
             kept = {}
-        rejected += hand_kept_breaches(kept, tracked_bundle_paths())
-        if not args.all_tracked:
-            already = {path for path, _reason in rejected}
-            rejected += [(path, UNNAMED_BUNDLE_DATA)
-                         for path in unnamed_new_bundle_data(staged_additions(), kept) if path not in already]
+        tracked = tracked_bundle_paths()
+        rejected += hand_kept_breaches(kept, tracked)
+        rejected += [(path, UNDECLARED_BUNDLE_DATA) for path in undeclared_bundle_data(tracked, kept)]
     except DeclarationError as error:
         print(f'generated-artifacts: REFUSED: {error}', file=sys.stderr)
         return 2
@@ -657,8 +662,8 @@ def main():
         print('generated-artifacts: ERROR: ' + str(error), file=sys.stderr)
         return 2
     if rejected:
-        scope = 'complete index' if args.all_tracked else 'staged additions/changes'
-        print(f'generated-artifacts: FAIL: {len(rejected)} prohibited or unclassified output path(s) in {scope}', file=sys.stderr)
+        scope = 'complete index' if args.all_tracked else "staged additions/changes, and the bundles' declarations held to the index"
+        print(f'generated-artifacts: FAIL: {len(rejected)} refused path(s) in {scope}', file=sys.stderr)
         limit = len(rejected) if args.list else 25
         for path, reason in rejected[:limit]:
             print(f'  {path}: {reason}', file=sys.stderr)
@@ -671,7 +676,8 @@ def main():
             for reason, count in sorted(by_reason.items(), key=lambda item: -item[1]):
                 print(f'GENERATED-TRACKED: {count} {reason}', file=sys.stderr)
         return 1
-    scope = 'complete index' if args.all_tracked else 'staged additions/changes only; legacy full-index compliance is a separate check'
+    scope = 'complete index' if args.all_tracked else ("staged additions/changes, and the bundles' declarations held to the index; "
+                                                        'legacy full-index compliance is a separate check (--all-tracked)')
     print('generated-artifacts: OK: ' + scope)
     return 0
 
