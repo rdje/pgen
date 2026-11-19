@@ -124,6 +124,10 @@ MIXED_MARKERS = (
 
 # Ordered after the generated rule. (name, class, patterns, evidence). `*` crosses `/` (fnmatch).
 RULES = (
+    ("bundle-declaration", "authored",
+     ("docs/tasks/artifacts/README.md", "docs/tasks/artifacts/.gitignore"),
+     "the page that says what an evidence bundle holds and where a saved output is found, and the declaration of the "
+     "bundles' saved outputs, one line per file, kept by hand (Git, the commit hook and this inventory read it)"),
     ("analysis-page", "authored",
      ("docs/tasks/artifacts/sv_corpus_grad/directive_census/census.md",
       "docs/tasks/artifacts/sv_corpus_grad/dpi_result_census/census.md",
@@ -365,6 +369,9 @@ def self_test():
         ("docs/tasks/artifacts/sv_corpus_grad/svpp_release_readings.tsv", b"release\trecorded\treadings\n", "authored", "run-record"),
         ("docs/tasks/artifacts/sv_corpus_grad/some_other_table.tsv", b"a\tb\n", "unread", "bundle-data-unread"),
         ("docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/bank/MANIFEST.tsv", b"# file\texpect\n", "authored", "bundle-register"),
+        ("docs/tasks/artifacts/README.md", b"# What an evidence bundle holds\n", "authored", "bundle-declaration"),
+        ("docs/tasks/artifacts/.gitignore", b"# the saved outputs\n/k3_constants/a.txt\n", "authored", "bundle-declaration"),
+        ("docs/tasks/artifacts/k3_constants/step0_analysis.md", b"# K3 step 0\n", "unread", "bundle-page-unread"),
         ("docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/coverage.tsv", b"class\trows\n", "generated", "generated-artifacts"),
         ("docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/permanent_deferral_ceilings.json", b"{}", "authored", "bundle-register"),
         ("docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/entries.tsv", b"sub_corpus\ttier\n", "generated", "generated-artifacts"),

@@ -253,12 +253,12 @@ The hook reads the staged blobs, so a file added by force past an ignore rule is
 the hook's own list: the two cannot disagree about a generated file, and their two counts are one number. Each of its
 other rules states its evidence, and a class it has not read file by file is called `unread`, by name, never guessed.
 
-**Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory reads 7,495 tracked files and leaves none
+**Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory reads 6,760 tracked files and leaves none
 unclassified. Seven generated files are still tracked: a compressed measurement that is read with its evidence bundle;
 the four files of an audit made on 2026-08-10 that two instruments still read and no release step writes again (its
 owner is the task `SV-CORPUS-GRAD.61`); and the two result files of a stack-cost measurement of 2026-08-30 and
 2026-08-31, from which a check derives figures this book publishes (they leave with the record that names them). 44
-files are mixed (39 pages, 5 contracts). 1,676 are unread: the data files and
+files are mixed (39 pages, 5 contracts). 939 are unread: the data files and
 pages of the evidence bundles under `docs/tasks/artifacts/`. Out of Git already: the ten built books, the Knowledge
 Map, the bundles' readings, the 15 pages and records a release chain writes again, the output directory of an old
 test (15 files), the grammar extracts and one report that tools derive from the standards' text (10 files; the text
@@ -289,6 +289,16 @@ one the line names is refused: it is not the baseline, whatever it contains. And
 tree writes the missing files back, because it reproduces them byte for byte (measured before they left Git). An
 adoption is a deliberate command; it writes the files and appends the line together, and the commit of an adoption
 is that one line.
+
+**The evidence folders keep what a person wrote.** Each task keeps a folder of evidence under
+`docs/tasks/artifacts/`. Git holds its scripts, its hand-written pages, its inputs and its hand-kept lists. What a run
+of those scripts wrote (a benchmark's output, a sweep over the test corpus, a profiler's capture, a log) stays on the
+machine that ran it. These saved outputs are declared, one line per file, in a single ignore file in that folder,
+which Git, the commit check and the inventory all read; no file is declared by its extension. The first 737 are out
+(72 MB): each was read, the largest folder file by file and the rest by a rule (its first line is one only a tool
+writes, it holds no line of prose, and no code outside the folders names it). A page in the folder
+(`docs/tasks/artifacts/README.md`) says where a saved output that a task cites can still be found, and that one that
+is gone is not made again to look like the old one.
 
 **A release does not go on over a check that read nothing.** A check that finds a local file missing says `NOT
 EVALUATED`, or writes the file, and still ends without error: on a fresh checkout there is nothing to hold it to. In

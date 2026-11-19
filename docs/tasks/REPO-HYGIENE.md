@@ -1417,6 +1417,66 @@ closed or owned: an instrument that derived another page from an absent input; a
 file Git does not hold; a re-measure that printed "holds" without measuring; a release driver that passed a gate
 which had read nothing; a live page that splits today's rows with a table of August; a gate that refused in silence.
 
+###### Acceptance Checklist (enforced) — `.3`, the bundles steps (2) and (3), first slice: one declaration for the saved outputs, and the first 737 leave Git (`PGEN-REPO-HYGIENE-0035`)
+
+- **Step (2) read, and folded into (3).** The scan of `-0028` had found 133 files "a bundle script names without a write
+  seen"; 129 today. Read: the scan missed writes made through a function's argument (`run_ab.sh`: `sweep "$BASE"
+  "$OUT/corpus_base.jsonl" …`). Fourteen A/B bundles from one template account for most of them (corpus sweeps, their
+  stdout, two digest files each); the others are hand-written pages (`step_result.md`, `PREDICTION_*.md`) and patches,
+  which stay. They are saved outputs or authored files like every other file of step (3), and are read with it.
+- **Decided: the saved outputs stay where they are, ignored, under ONE declaration.** `docs/tasks/artifacts/.gitignore`, one
+  line per file (or per directory), kept by hand. Git reads it; `check_generated_artifacts.py` reads the same lines and
+  refuses a forced addition; the inventory's first rule is that hook's list. Not a move to another directory: every
+  task-tree paragraph that cites a file would then name a path that exists nowhere, on the host included. Not a rule
+  by extension: it would hide the next hand-written input with that suffix. `docs/tasks/artifacts/README.md` says what a
+  bundle holds and where a cited output is found (the host; history, while the director has not decided on it; else
+  nowhere, and it is not made again).
+- **The method of the read.** `k3_constants`, the largest tree: file by file. 103 data files, one commit each, 18 kinds
+  of first line, all a tool's (the probe's banner, sweep rows, the sampler's "Analysis of sampling", certificate lines,
+  A/B summaries); its four analysis pages and its script stay. Then a rule, applied to all 1,369 remaining data
+  files (`rust/target/hygiene3/bundles/signatures.py`): the first line matches one of 13 shapes only a tool writes
+  (a memory-guard log, a probe's banner, a sweep row, a digest line, a sampler capture, a census headline, …), the
+  file holds NO line of prose (five lowercase words in a row, read over the whole file), it has at most two commits,
+  and no code outside the bundles names it. 634 files in 46 bundles satisfy all four. A JSON object and a separator
+  line were left out of the rule: a hand-kept register opens the same way. Twelve drawn at random were read first and
+  last line: all tool output.
+- [x] **REPRODUCE / ISSUE** — `python3 scripts/tracked_inventory.py` at `06d28f910`: `unread=1676`, of which 1,471 data files of
+  evidence bundles that no class had read; `git ls-files docs/tasks/artifacts/k3_constants | wc -l`: 108, 27.8 MB of
+  benchmark output, tracked.
+- [x] **ROOT CAUSE (WHY + WHERE)** — a run's outputs were committed beside the scripts that wrote them, bundle after
+  bundle, since nothing declared a bundle's directory as a place where a command writes: `check_generated_artifacts.py`
+  held `OUTPUT_PATTERNS` only, a tuple of patterns in its source, and the root `.gitignore` had no line for a bundle's
+  data.
+- [x] **FIX** — `check_generated_artifacts.py`: `bundle_declared` (two shapes of line; anything else `DeclarationError`,
+  exit 2) and `classify`'s first test. `docs/tasks/artifacts/.gitignore` (new, 737 lines under 47 bundle headings) and
+  `README.md` (new). `git rm --cached` on the 737. The inventory: rule `bundle-declaration` for the two new files.
+- [x] **ADDRESSED (verified)** — `ignored: 103 of 103` and `ignored: 634 of 634` (`git check-ignore`, each path); the four
+  pages and the script of `k3_constants` still tracked and not ignored. `generated-artifacts: self-test OK: 82 cases`
+  (69 before): the reader on both shapes; six lines refused (unanchored, `*`, `!`, `[ab]`, `//`, `/`); under a
+  declaration a declared file and a file under a declared directory are outputs, and a page beside them, a longer
+  name and a look-alike directory name are not; a declared file added by force in an alternate index is refused
+  with "a saved output its bundle declares". `TRACKED-INVENTORY: files=6760 … unread=939` (735 data, 200 pages; 7,495
+  and 1,676 before).
+- [x] **NO REGRESSION** — every doctrine on the staged change with the 737 on disk and with the 737 moved aside: the
+  line below this checklist. `-0028` had measured it for every data file at once (only the eight doctrines of step
+  (1) read any). The hook's count of generated files still tracked and the inventory's are one number (7).
+  `tracked_inventory.py --self-test` `76 cases`. No file under `rust/src`, `grammars/` or the generator.
+- **Owed, in this order.** (a) The 735 data files the rule did not take: 75 with a tool's first line and some prose
+  (a report with sentences, or a capture a hand annotated), 156 that open like a register may (a JSON object, a
+  separator line), 504 others (328 outputs with a first line seen once or twice, 114 tables, 41 prose notes, 18
+  patches, 3 empty), read bundle by bundle, largest first. (b) The 200 pages: which a script writes. (c) A rule for
+  the next bundle: the hook refuses a NEW data file under `docs/tasks/artifacts/` that is neither declared a saved
+  output nor listed as an input or a register, so that the reading is done when the file is added and not months
+  later. (d) Steps (4) and (5) as planned.
+- [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (the hook's row) and the book's derived doctrine block; the book's section
+  on what Git holds (the evidence folders, in plain words; the counts); `docs/tasks/artifacts/README.md`; this leaf,
+  `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: the commit hook, the inventory, one ignore file, one page. No engine byte, no grammar byte,
+  no parser byte.
+
+Measured 2026-11-19 on this slice's staged change. The 737 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 737
+moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED: 737 files, digests equal`.
+
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and

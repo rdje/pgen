@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0035 (leaf REPO-HYGIENE.3: 737 saved outputs of past experiments are out of Git (72 MB), under one declaration; no parser byte)
+
+- **Background**: each task keeps a folder of evidence. Until now those folders held both what people wrote (scripts, analyses) and what the scripts printed (benchmark results, logs, profiler captures).
+- **The rule applied**: Git keeps what a person wrote. What a run printed stays on the machine that ran it.
+- **How it is declared**: one ignore file in the evidence folder lists each such output by name. Git, the commit check and the file inventory all read that one file. Nothing is declared by file extension, so a new hand-written input cannot be hidden by accident.
+- **How the 737 were chosen**: the largest folder was read file by file. The rest were taken by a strict rule (the file starts with a line only a tool writes, contains no sentence, and nothing outside the folders reads it); a random sample was then read by eye. 735 data files did not meet the rule and will be read folder by folder.
+- **For readers of old tasks**: a new page in the evidence folder explains where a file that a task cites can still be found.
+- **Status**: no release. Every parser family's label unchanged. Tracked files: 7,495 before, 6,760 after.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0034 (leaf REPO-HYGIENE.3, the bundles (1e): a check that stopped without a word now says why; the first of five steps on the evidence folders is complete; no parser byte)
 
 - **A defect fixed**: one check, when the record it reads was missing, ended with an error code and an empty screen. It now prints what is missing. The same silence in two more of its exits is fixed too.

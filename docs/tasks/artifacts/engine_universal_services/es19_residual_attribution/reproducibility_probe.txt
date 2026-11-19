@@ -1,9 +1,0 @@
-
-ES19-REPRODUCIBILITY: is generated/ what HEAD produces?
-HEAD: fc0bf31f PGEN-ENGINE-UNIVERSAL-SERVICES-0060 (leaf ENGINE-UNIVERSAL-SERVICES.19 slice 2 — …
-
-building ast_pipeline_bootstrap from HEAD...
-  ✓ return_annotation                reproduces from HEAD (675 sites, ce8512e8d836…)
-  ✓ semantic_annotation              reproduces from HEAD (3758 sites, b0f3eebbaa73…)
-
-ES19-REPRODUCIBILITY: every checked artifact re-derives byte-identically from HEAD

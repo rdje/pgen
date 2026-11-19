@@ -153,7 +153,53 @@ BINARY_OUTPUTS = {
 }
 
 
+# The evidence bundles' SAVED OUTPUTS are declared in one file, docs/tasks/artifacts/.gitignore (REPO-HYGIENE.3, the
+# bundles step (3)): what a closed experiment's run wrote beside its scripts and its hand-written pages. Git reads it as
+# an ignore file; this hook reads the same lines, so a path Git ignores there is a path this hook refuses when it is
+# added by force; and the leaf's inventory takes its first rule from this hook. One declaration, three readers.
+# Two shapes of line only, both anchored: `/bundle/file` (that file) and `/bundle/dir/` (everything under it). A
+# wildcard, a negation or an unanchored line is REFUSED: this reader would read it otherwise than Git does.
+BUNDLE_DECLARATION = 'docs/tasks/artifacts/.gitignore'
+BUNDLE_ROOT = 'docs/tasks/artifacts'
+
+
+class DeclarationError(Exception):
+    pass
+
+
+def bundle_declared(text):
+    """(files, directories) of a declaration file's text, as repository-relative paths."""
+    files, directories = set(), []
+    for number, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith('#'):
+            continue
+        if not line.startswith('/') or any(c in line for c in '*?[]!\\') or '//' in line or line in ('/', '//'):
+            raise DeclarationError(f'{BUNDLE_DECLARATION}:{number}: `{line}` is neither `/bundle/file` nor `/bundle/dir/`')
+        if line.endswith('/'):
+            directories.append(BUNDLE_ROOT + line)
+        else:
+            files.add(BUNDLE_ROOT + line)
+    return files, tuple(directories)
+
+
+def read_bundle_declaration():
+    path = ROOT / BUNDLE_DECLARATION
+    if not path.is_file():
+        return set(), ()
+    return bundle_declared(path.read_text(encoding='utf-8'))
+
+
+try:
+    BUNDLE_FILES, BUNDLE_DIRECTORIES = read_bundle_declaration()
+except DeclarationError as error:
+    print(f'generated-artifacts: REFUSED: {error}', file=sys.stderr)
+    sys.exit(2)
+
+
 def classify(path, header=b''):
+    if path in BUNDLE_FILES or any(path.startswith(directory) for directory in BUNDLE_DIRECTORIES):
+        return 'a saved output its bundle declares: ' + BUNDLE_DECLARATION
     for pattern in OUTPUT_PATTERNS:
         if fnmatch.fnmatchcase(path, pattern):
             return 'generated destination/type: ' + pattern
@@ -237,6 +283,7 @@ def check_entries(entries):
 
 def self_test():
     """The classifier on examples, then a forced addition in an alternate index. Returns the number of failed cases."""
+    global BUNDLE_DIRECTORIES
     failed = 0
     authored = {
         'rust/src/families/systemverilog/preprocessor.rs': b'//! The preprocessor.\n',
@@ -309,6 +356,29 @@ def self_test():
     for path, data in outputs.items():
         if classify(path, data) is None:
             print('self-test: FAIL: output example not classed: ' + path, file=sys.stderr); failed += 1
+    # the bundles' declaration: two shapes of line and nothing else; a declared file is an output, its neighbour is not
+    declaration_cases = 1
+    files, directories = bundle_declared('# a comment\n\n/k3/bench_base_r1.txt\n/k3/logs/\n')
+    if files != {'docs/tasks/artifacts/k3/bench_base_r1.txt'} or directories != ('docs/tasks/artifacts/k3/logs/',):
+        print(f'self-test: FAIL: the declaration reader read {files} {directories}', file=sys.stderr); failed += 1
+    for bad in ('k3/bench.txt', '/k3/*.txt', '!/k3/keep.md', '/k3/[ab].txt', '/k3//x.txt', '/'):
+        declaration_cases += 1
+        try:
+            bundle_declared(bad + '\n')
+            print('self-test: FAIL: the declaration reader took the line: ' + bad, file=sys.stderr); failed += 1
+        except DeclarationError:
+            pass
+    saved_files, saved_directories = set(BUNDLE_FILES), BUNDLE_DIRECTORIES
+    try:
+        BUNDLE_FILES.clear(); BUNDLE_FILES.update(files); BUNDLE_DIRECTORIES = directories
+        for path, want in (('docs/tasks/artifacts/k3/bench_base_r1.txt', True), ('docs/tasks/artifacts/k3/logs/run1/a.txt', True),
+                           ('docs/tasks/artifacts/k3/step0_analysis.md', False), ('docs/tasks/artifacts/k3/bench_base_r1.txt.md', False),
+                           ('docs/tasks/artifacts/k3/logs_of_mine.txt', False)):
+            declaration_cases += 1
+            if (classify(path, b'') is not None) != want:
+                print(f'self-test: FAIL: under the declaration {path} read {classify(path, b"")!r}', file=sys.stderr); failed += 1
+    finally:
+        BUNDLE_FILES.clear(); BUNDLE_FILES.update(saved_files); BUNDLE_DIRECTORIES = saved_directories
     # a forced addition, in an alternate index and object store under ignored rust/target/: the real index is untouched
     parent = ROOT / 'rust/target/generated_artifacts_gate'
     parent.mkdir(parents=True, exist_ok=True)
@@ -335,6 +405,7 @@ def self_test():
             ('a book render', 'docs/systemverilog_preprocessor_parser_book-html/forced.html', b'<html></html>\n', 'generated destination/type: docs/*-html/*'),
             ('the Knowledge Map', 'KNOWLEDGE_MAP.md', b'# Knowledge Map\n', 'generated destination/type: KNOWLEDGE_MAP.md'),
             ('a readings file', 'docs/tasks/artifacts/sv_corpus_grad/x/readings_forced.txt', b'TOTAL\n', 'generated destination/type'),
+            ("a bundle's declared saved output", 'docs/tasks/artifacts/k3_constants/bench_base_r1.txt', b'# Regex parse perf probe\n', 'a saved output its bundle declares'),
         )
         alt('read-tree', 'HEAD')
         clean = staged()
@@ -365,7 +436,7 @@ def self_test():
                 print('self-test: FAIL: removing the tracking of an output is refused: ' + result.stderr[:200], file=sys.stderr); failed += 1
     if hashlib.sha256(index_path.read_bytes()).hexdigest() != before:
         print('self-test: FAIL: the real index changed', file=sys.stderr); failed += 1
-    cases_run = len(authored) + len(outputs) + 1 + 5 + (1 if tracked else 0) + 1
+    cases_run = len(authored) + len(outputs) + declaration_cases + 1 + 6 + (1 if tracked else 0) + 1
     print(f'generated-artifacts: self-test {"OK" if not failed else "FAILED"}: {cases_run} cases, {failed} failed')
     return failed
 
