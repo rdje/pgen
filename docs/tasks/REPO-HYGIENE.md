@@ -2185,6 +2185,22 @@ moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED, digests equal: 10 of 10
 Measured 2026-11-19 on this slice's staged change. The 9 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 9
 moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED, digests equal: 9 of 9`.
 
+###### `.3`, the bundles: the one tracked data file with neither a row nor a declaration gets its row (`PGEN-REPO-HYGIENE-0049`, a declaration and documents)
+
+- **Measured** with the hook's own functions on the index of `eae9b1271`: 1,630 tracked files under the bundles, 168 with a
+  data suffix; 163 have a row; 4 are declared outputs still tracked (the two per-frame captures and the two audit
+  tables, counted by `--all-tracked`); ONE has neither: `eus79a_per_frame_census/census_identity.json`.
+- **What it is.** The identity record of the per-frame stack-cost census: which tree each census was measured on and
+  which inputs the published margins depend on, in a person's words; `scripts/check_baseline_identity.sh --stamp` writes
+  its `identity` block, so the inventory classes it `mixed` (the block marker is asked before a row: `stamped-contract`,
+  5 files, unchanged). `scripts/check_per_frame_census_currency.sh` reads it. It gets a row of kind `register`.
+- **Why now, and alone.** The next slice makes the hook hold EVERY tracked bundle data file to the declaration. Its
+  self-test stages cases on an index equal to `HEAD`'s tree and wants that index accepted, so `HEAD` must satisfy the
+  rule before the commit that adds it.
+- **Verified.** `TRACKED-INVENTORY: files=6183 … mixed=44 unread=204`, as before (the file stays `mixed`); the hook on the
+  staged change: `OK`; 164 rows; every doctrine on the staged change: `DOCTRINES rc=0 PASS=55 FAIL=0`.
+- **Lockstep**: the book's count of rows (164: 16 registers), this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and

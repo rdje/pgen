@@ -65,6 +65,7 @@ engine_universal_services/eus69a_overshoot_census/census_debug_96MiB_shapes_AFTE
 engine_universal_services/eus69a_overshoot_census/depth_sweep_pattern.txt	note	the recorded depth sweeps that located the abort of ENGINE-UNIVERSAL-SERVICES.69(a), with a person's section notes
 engine_universal_services/eus69a_overshoot_census/depth_sweep_pattern_AFTER.txt	note	the depth sweeps after the fix of ENGINE-UNIVERSAL-SERVICES.85, with a person's reading of each
 engine_universal_services/eus78_ceiling_locks/red_controls.txt	note	the two red controls of ENGINE-UNIVERSAL-SERVICES.78 written up: each mutation, what failed, the revert
+engine_universal_services/eus79a_per_frame_census/census_identity.json	register	the identity record of the per-frame stack-cost census: which tree each census was measured on and which inputs the published margins depend on; a gate stamps its identity block, so the inventory classes the file mixed; check_per_frame_census_currency.sh reads it
 engine_universal_services/eus84_deep_nesting_memory/ladder_release_default_reservation.txt	note	a ladder run recorded on 2026-08-31 (release probe, default reservation) with the growth per doubling read from it
 engine_universal_services/guard_ab_structural.txt	note	the captured output of a three-arm measurement, and under it the analysis a person wrote on 2026-08-16
 engine_universal_services/guard_ab_timed.txt	note	the timed tier of the three-arm guard measurement (ENGINE-UNIVERSAL-SERVICES.20 (b)) written up: the rounds, the noise found and why the first pass could not decide

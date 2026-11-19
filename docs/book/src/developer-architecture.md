@@ -323,8 +323,8 @@ per event (a release, an adoption, a re-derivation), added by the command that m
 it is what Git holds instead of the files the event writes. Two tools read the rows.
 The commit check refuses a new data file that has no row, a row whose file is no longer in Git, and a row for a file
 it calls an output itself; a row it cannot read (a missing cell, an unknown kind, rows out of order) stops the commit.
-The inventory gives each file the class of its kind and quotes the row as its evidence. The list has 163 rows today:
-114 notes, 17 patches, 15 registers, 13 inputs and 4 records.
+The inventory gives each file the class of its kind and quotes the row as its evidence. The list has 164 rows today:
+114 notes, 17 patches, 16 registers, 13 inputs and 4 records.
 
 Until 2026-11-19 these files were twenty paths written inside the inventory's source code, with one sentence for
 all of them. Giving each file its own few words found a mistake: a file that had been kept as a note is printed, line

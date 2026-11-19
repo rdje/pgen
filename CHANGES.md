@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0049 (leaf REPO-HYGIENE.3, the evidence folders: the last data file without a row gets one; documents only; no parser byte)
+
+- **What changed**: one data file in the evidence folders was tracked with no row in the hand-kept list and no declaration as a script output: the record that says which version of the code a stack-cost measurement was made on. It has its row now (164 rows).
+- **Why**: the next change makes the commit check hold every tracked data file to the list, not only new ones. That rule can only be added once every existing file satisfies it.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0048 (leaf REPO-HYGIENE.3, the evidence folders: the last held data files settled; every data file has been read; no parser byte)
 
 - **What was settled**: twelve files kept for three past acceptances of a rise in parsing cost. The cost check opens such a measurement only while that rise is the next step from the current reference; later references have been adopted, so nothing reads these any more.
