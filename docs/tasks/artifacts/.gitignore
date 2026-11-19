@@ -1619,3 +1619,23 @@
 /sv_corpus_grad/svpp_corpus_census/rejections_verilog_2005.tsv
 # scripts/svpp_tree_switch_movers.py derive writes it (its first line says so)
 /svpp_expansion/tree_switch_movers.tsv
+
+# PGEN-REPO-HYGIENE-0048 (2026-11-19): the last held group: the nine tables of three past reached-subset measurements of the parse-cost ratchet
+# stimuli/sv/corpus_parse_cost.py --manifest … --probe <the baseline probe> wrote it (the provenance.json beside it gives the command and the probe)
+/engine_universal_services/parse_cost_ratchet/reached_subsets/SV-CORPUS-GRAD.27/base_rule_costs.tsv
+# derived from the per-file tables by reached_files_of (its first line says so); the list the instrument was run with
+/engine_universal_services/parse_cost_ratchet/reached_subsets/SV-CORPUS-GRAD.27/manifest.tsv
+# stimuli/sv/corpus_parse_cost.py --manifest … --probe <the new probe> wrote it (the provenance.json beside it gives the command and the probe)
+/engine_universal_services/parse_cost_ratchet/reached_subsets/SV-CORPUS-GRAD.27/new_rule_costs.tsv
+# stimuli/sv/corpus_parse_cost.py --manifest … --probe <the baseline probe> wrote it (the provenance.json beside it gives the command and the probe)
+/engine_universal_services/parse_cost_ratchet/reached_subsets/SV-CORPUS-GRAD.28/base_rule_costs.tsv
+# derived from the per-file tables by reached_files_of (its first line says so); the list the instrument was run with
+/engine_universal_services/parse_cost_ratchet/reached_subsets/SV-CORPUS-GRAD.28/manifest.tsv
+# stimuli/sv/corpus_parse_cost.py --manifest … --probe <the new probe> wrote it (the provenance.json beside it gives the command and the probe)
+/engine_universal_services/parse_cost_ratchet/reached_subsets/SV-CORPUS-GRAD.28/new_rule_costs.tsv
+# stimuli/sv/corpus_parse_cost.py --manifest … --probe <the baseline probe> wrote it (the provenance.json beside it gives the command and the probe)
+/engine_universal_services/parse_cost_ratchet/reached_subsets/SV-CORPUS-GRAD.31/base_rule_costs.tsv
+# derived from the per-file tables by reached_files_of (its first line says so); the list the instrument was run with
+/engine_universal_services/parse_cost_ratchet/reached_subsets/SV-CORPUS-GRAD.31/manifest.tsv
+# stimuli/sv/corpus_parse_cost.py --manifest … --probe <the new probe> wrote it (the provenance.json beside it gives the command and the probe)
+/engine_universal_services/parse_cost_ratchet/reached_subsets/SV-CORPUS-GRAD.31/new_rule_costs.tsv

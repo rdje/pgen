@@ -2129,6 +2129,62 @@ moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED, digests equal: 50 of 50
 Measured 2026-11-19 on this slice's staged change. The 10 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 10
 moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED, digests equal: 10 of 10`.
 
+###### Acceptance Checklist (enforced) — `.3`, the bundles (1h): the nine tables of three past reached-subset measurements leave Git; their three provenance notes kept; step 2 of `-0039` is done (`PGEN-REPO-HYGIENE-0048`)
+
+- **Readers first, measured before anything moved.** The twelve files of
+  `engine_universal_services/parse_cost_ratchet/reached_subsets/` (three leaves, four files each), held since `-0037`.
+  - **One reader**: `scripts/check_parse_cost_ratchet.sh`, `_reached_files_and_contained_guards` (`git grep -n
+    reached_subsets -- '*.sh' '*.py' '*.rs' rust/Makefile`: that function and the constant it uses). It opens
+    `reached_subsets/<leaf>/manifest.tsv` and the two per-rule tables when tier 2 (a re-measure) finds a binding metric
+    ROSE from the baseline's total `b` to `n` and `accepted_rises.tsv` holds a row for exactly `(metric, b, n)` under
+    this invariant.
+  - **That cannot happen again for these three leaves.** Their eight rows name the totals of September's baselines
+    (`entries 405,715,674 → 408,966,609` for `.27`, `408,966,609 → 409,991,237` for `.28`, `410,989,639 → 416,213,348`
+    for `.31`, and the `committed` and `memo_hits` rows beside them). The baseline adopted on 2026-11-12, the last line
+    of `adopted_baselines.tsv`, reads `entries 408,323,523`, `committed 7,129,342`, `memo_hits 175,143,977`: the
+    `from` of none of the eight. Seven rows were accepted after them.
+  - **What the twelve are.** Per leaf: `base_rule_costs.tsv` and `new_rule_costs.tsv`, written by
+    `stimuli/sv/corpus_parse_cost.py --manifest … --probe …` under the baseline probe and the new one; `manifest.tsv`,
+    the reached files "derived from the per-file tables (reached_files_of)" (its first line); and `provenance.json`,
+    which no script writes: the day, the instrument's command, the two probes by fingerprint, and what binds the
+    subset to the run. The binding itself compared the subset with the per-file table of that day's baseline, which
+    later baselines replaced.
+- [x] **REPRODUCE / ISSUE** — `python3 scripts/tracked_inventory.py` at `3ae75f7c9`: `unread=216`, 12 of them bundle data
+  files: nine tables an instrument run wrote, tracked, and three notes with no row.
+- [x] **ROOT CAUSE (WHY + WHERE)** — as `-0035`. And for these: `ENGINE-UNIVERSAL-SERVICES.110` asked for "a per-leaf
+  subset artifact" beside the accepted-rise row and tracked the measurement with it; what a later reader needs of an
+  acceptance is its row (the claim, the scope, the reason) and how the measurement was made.
+- [x] **FIX** — `docs/tasks/artifacts/.gitignore`: 9 lines, each under its writer; `git rm --cached` on the 9 (239,050
+  bytes). `HAND_KEPT.tsv`: 3 rows of kind `note` for the three `provenance.json`. `TOOLBOX.md` (the arm's entry): the
+  subset is a local output, made and read on the host that measures the acceptance; Git holds the accepted-rise row
+  and the subset's `provenance.json`.
+- [x] **ADDRESSED (verified)** — `TRACKED-INVENTORY: files=6183 authored=2251 input=3677 generated=7 mixed=44 unread=204
+  unclassified=0`, and `rules matching no tracked file: dependency-lock, bundle-data-unread`: NO data file of an
+  evidence bundle is unread any more (200 pages and 4 others are). `git check-ignore`: 9 of 9, all on disk. The hook
+  on the staged change: `OK`.
+- [x] **NO REGRESSION** — every doctrine with the 9 out of the index, on disk and moved aside: the lines below this
+  checklist; none was written back. `bash scripts/check_parse_cost_ratchet.sh` with the nine aside: `parse-cost-ratchet:
+  OK (identity fresh for: generated parser, grammar raw ast, instrument, sample inputs; 192 pinned sample files; local
+  baseline: 3 of 3 file(s) held to the last line of …)`, rc 0. `python3 scripts/parse_cost_containment.py --self-test`:
+  nine suites, each `failed=0`. `--all-tracked`: 7, the inventory's number. No script changed.
+- **Stated, not hidden.** A re-verification of the three past acceptances from Git alone is no longer possible; it
+  already was not, since their binding needs the per-file baseline of September. On this host the nine tables are
+  still in their directories. The NEXT acceptance under this invariant makes its subset on the host that runs it: the
+  ratchet refuses with "no reached-subset artifact for `<leaf>`" where there is none, and an acceptance that nothing
+  could evaluate is a breach there, never a pass.
+- **Step 2 of `-0039` is done.** Of the 280 data files: 139 saved outputs out (`-0042` 4, `-0043` 35, `-0044` 31, `-0046`
+  50, `-0047` 10, this slice 9), 140 kept by row (18, 35, 28, 52, 4, 3), 1 replaced by a record (`-0045`).
+- [x] **LOCKSTEP** — `TOOLBOX.md`; the book's section on what Git holds (1,318 out; 163 rows; 204 unread of 6,183; the
+  third group settled); this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: two declarations, one toolbox entry. No engine byte, no grammar byte, no parser byte,
+  no script.
+- **Next, in this order.** (a) The rule of `-0038` for the WHOLE index: every tracked data file of a bundle has a row
+  or is a declared output, so a row cannot be dropped while its file stays (one file needs a row first:
+  `eus79a_per_frame_census/census_identity.json`, the stamped record). (b) Step 3 of `-0039`: the 200 pages.
+
+Measured 2026-11-19 on this slice's staged change. The 9 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 9
+moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED, digests equal: 9 of 9`.
+
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and

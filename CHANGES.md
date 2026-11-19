@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0048 (leaf REPO-HYGIENE.3, the evidence folders: the last held data files settled; every data file has been read; no parser byte)
+
+- **What was settled**: twelve files kept for three past acceptances of a rise in parsing cost. The cost check opens such a measurement only while that rise is the next step from the current reference; later references have been adopted, so nothing reads these any more.
+- **Result**: nine are tables the measuring script wrote and left Git. Three are short notes on how each measurement was made; they stay, each with its row.
+- **Where this stands**: every data file of the evidence folders has been read. Of 280: 139 were script outputs and are out of Git, 140 are kept with a row in the hand-kept list, one became a record. 1,318 script outputs are out in all; the list has 163 rows.
+- **Next**: the commit check will hold every tracked data file to the list (not only new ones), then the 200 pages of the evidence folders are read.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0047 (leaf REPO-HYGIENE.3, the evidence folders: ten tables that a release writes leave Git; four hand-kept tables listed; a check that spoke for a missing table fixed; no parser byte)
 
 - **What left Git**: the nine tables a release writes when it measures the preprocessor parser on the test corpus (refusals, changes since the release before, accepted error tests, for three editions), and one table that a script derives. A release rewrote the nine each time.

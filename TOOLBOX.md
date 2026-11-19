@@ -1985,7 +1985,12 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
   store before looking for an identifier, tainting the memo of keyword-typed ports (`memo_store_tainted`) — the
   shapes now open with `&( declaration_identifier )`. Eighteen arms in `--self-test`. Keep the baseline probe: the
   `1.0.238` bytes were still at `rust/target/s371/probe_head` when `.27` needed them; the `reproducibility` gate is what
-  makes that binary re-derivable from its commit.
+  makes that binary re-derivable from its commit. ⭐ The subset is a LOCAL OUTPUT (`REPO-HYGIENE.3`, 2026-11-19): it is made
+  and read on the host that measures the acceptance, its three tables are declared in `docs/tasks/artifacts/.gitignore`
+  when the acceptance is committed, and what Git holds of it is the accepted-rise row and a `provenance.json` beside the
+  subset (the day, the instrument's command, the two probes by fingerprint), with its row in
+  `docs/tasks/artifacts/HAND_KEPT.tsv`. Once a later baseline is adopted the row's `from` and `to` can no longer be met
+  and the subset is read by nothing.
 - ⭐⭐ **TIER 1 IS FIVE ARMS, NOT ONE.** (1) baseline identity; (2) `--verify-families` — every
   generated parser's declared `_lr` names are classified (0.1 s); (3) `--verify-family-share` — the
   published corpus share is re-hashed against its tracked derivation (~1 s); (4) co-publication —
