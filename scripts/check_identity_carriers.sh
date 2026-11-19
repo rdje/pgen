@@ -51,14 +51,31 @@ ROW2 = re.compile(r"^\|\s*`([^`|]+)`\s*(\([^|]*\))?\s*\|\s*`([0-9a-f]{64})`\s*\|
 HEADING = re.compile(r"^## Instrument identity\b")
 FROZEN = re.compile(r"/(before|after)/")
 
+def local_carriers(on_disk, indexed, declared_output):
+    """The paths on disk that join the population beside the index's: the declared outputs, and nothing else. A pure
+    function of its three arguments, so the self-test drives it on literal names."""
+    return [f for f in on_disk if f not in indexed and declared_output(f)]
+
+
 def population():
     env = os.environ.get("PGEN_IDENTITY_CARRIERS")
     if env is not None:
         return [f for f in env.split("\n") if f.strip()]
     p = subprocess.run(["git", "ls-files", "docs/tasks/artifacts/*.md", "docs/tasks/artifacts/**/*.md",
                         "stimuli/*/characterization/*.md"], capture_output=True, text=True, cwd=ROOT)
+    candidates = set(p.stdout.split())
+    # REPO-HYGIENE.3 (2026-11-19): a page a script writes is a LOCAL OUTPUT, not in the index, and it is still a carrier
+    # WHERE IT EXISTS: its identity table makes the same promise to whoever reads it on this machine. The population was
+    # the index alone, so each page that left Git took its table out of this gate without a word: 15 carriers on disk were
+    # unread on the day this was measured, against 11 read. A declared output (the commit hook's own classifier) that is
+    # on disk is read like a tracked one; one that is absent, as on a fresh checkout, is not here to promise anything.
+    import glob
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    from check_generated_artifacts import classify as declared_output
+    on_disk = glob.glob("docs/tasks/artifacts/**/*.md", recursive=True) + glob.glob("stimuli/*/characterization/*.md")
+    candidates.update(local_carriers(on_disk, candidates, declared_output))
     out = []
-    for f in sorted(set(p.stdout.split())):
+    for f in sorted(candidates):
         try:
             with open(f, encoding="utf-8") as fh:
                 if any(HEADING.match(l) for l in fh):
@@ -126,7 +143,8 @@ def owning_oracles(path):
     rel = os.path.relpath(path, ROOT) if os.path.isabs(path) else path
     base = os.path.basename(rel); parent = "/" + os.path.basename(os.path.dirname(rel)); out = []
     for o in p.stdout.split():
-        if o.endswith("check_identity_carriers.sh") or not os.path.isfile(o): continue
+        # the commit hook's classifier names a path to CLASS it as an output and judges none of its rows: it owns nothing
+        if o.endswith("check_identity_carriers.sh") or o.endswith("check_generated_artifacts.py") or not os.path.isfile(o): continue
         try:
             t = open(o, encoding="utf-8").read()
         except OSError:
@@ -182,6 +200,9 @@ def self_test():
         ("owning_oracles: a basename alone owns nothing (.58c)", None, None),
         ("owning_oracles: the oracle naming the carrier's directory owns it (.58c)", None, None),
         ("owning_oracles: the key-integrity gate owns the raw two-edition census it judges (.58d, arm A6)", None, None),
+        ("owning_oracles: the commit hook's classifier, which names paths to class them, owns nothing", None, None),
+        ("population: a declared local output on disk that carries the heading is read (REPO-HYGIENE.3)", None, None),
+        ("population: nothing is read that is neither in the index nor a declared output", None, None),
     ]
     misses = []
     for label, args, want in cells:
@@ -202,6 +223,29 @@ def self_test():
     if "check_corpus_key_integrity.sh" not in owning_oracles("docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/census.md"): misses.append("owning_oracles misses CORPUS-KEY-INTEGRITY for sv2023_lane/census.md (its arm A6)")
     if not (FROZEN.search("docs/tasks/artifacts/x/before/report.md") and not FROZEN.search("docs/tasks/artifacts/x/report.md")):
         misses.append("frozen path rule wrong")
+    # the classifier names census pages by path since 2026-11-19; it must never be read as the oracle that judges one
+    if any("check_generated_artifacts.py" in owning_oracles(c) for c in (
+            "docs/tasks/artifacts/corpus_key_audit/census.md", "docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/census.md")):
+        misses.append("owning_oracles takes the commit hook's classifier for an oracle that judges a carrier")
+    # the rule on literal names: a declared output joins, a stray page does not, a tracked one is not added twice
+    got = local_carriers(["a/declared.md", "a/stray.md", "a/tracked.md"], {"a/tracked.md"}, lambda f: f == "a/declared.md")
+    if got != ["a/declared.md"]: misses.append(f"population: the local-carrier rule selected {got}, wanted ['a/declared.md']")
+    # the population, re-derived here by another route (the tree walked, the classifier asked, the index asked per file)
+    if os.environ.get("PGEN_IDENTITY_CARRIERS") is None:
+        import glob
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        from check_generated_artifacts import classify as _declared
+        def _carries(f):
+            try:
+                with open(f, encoding="utf-8") as fh: return any(HEADING.match(l) for l in fh)
+            except OSError: return False
+        def _indexed(f): return subprocess.run(["git", "ls-files", "--error-unmatch", "--", f], capture_output=True, cwd=ROOT).returncode == 0
+        _pop = set(population())
+        _disk = [f for f in glob.glob("docs/tasks/artifacts/**/*.md", recursive=True) + glob.glob("stimuli/*/characterization/*.md") if _carries(f)]
+        _unread = [f for f in _disk if f not in _pop and (_indexed(f) or _declared(f))]
+        if _unread: misses.append(f"population: {len(_unread)} carrier(s) on disk are tracked or declared outputs and are not read: {_unread[:3]}")
+        _stray = [f for f in _pop if not _indexed(f) and not _declared(f)]
+        if _stray: misses.append(f"population: {len(_stray)} path(s) read that are neither in the index nor a declared output: {_stray[:3]}")
     if misses:
         print(f"{TAG}: self-test FAILED — {misses}", file=sys.stderr); sys.exit(2)
     print(f"{TAG}: self-test OK — {len(cells)} controls, every verdict cell, both structural rules and the ownership rule observed")

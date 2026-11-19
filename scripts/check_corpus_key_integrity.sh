@@ -108,7 +108,19 @@ say() { printf 'corpus-key-integrity: %s\n' "$1" >&2; }
 M17="stimuli/sv/characterization/adjudication_manifest.tsv"
 M05="stimuli/sv/characterization/adjudication_manifest_v2005.tsv"
 M23="stimuli/sv/characterization/adjudication_manifest_sv2023.tsv"
-HELD=""; SKIPPED=""
+HELD=""; SKIPPED=""; WRITTEN=""
+# A PUBLISHED artifact of a census (A3's census.md, A4's provenance.md) is what that census writes: a local output once its
+# tracking is removed. Absent and not in the index, it is WRITTEN from the run the arm has just made and the arm says so
+# (nothing was compared, so nothing is claimed about a previous copy); absent while the index tracks it stays a breach.
+#   publish_absent <arm> <artifact> <fresh copy>   0 written (said)   1 tracked and absent (said, a breach)
+publish_absent() {
+  local arm="$1" artifact="$2" fresh="$3"
+  if key_tracked "$artifact"; then say "✗ ($arm) the published artifact is missing: $artifact"; return 1; fi
+  mkdir -p "$(dirname "$artifact")" && cp "$fresh" "$artifact" || { say "✗ ($arm) could not write $artifact"; return 1; }
+  say "  ($arm) $artifact was absent (a local output of its census): written from this run, not compared"
+  WRITTEN="$WRITTEN $arm"
+  return 0
+}
 # The index's answer, with a seam the self-test alone can use: KEY_TRACKED_FORCE is ASSIGNED here, so a value in the
 # environment is overwritten and no caller can excuse an absent tracked key by exporting it.
 KEY_TRACKED_FORCE=""
@@ -242,7 +254,7 @@ verdict_from_parity() {
 
 run_doctrine() {
   local rc=0 out line tmp
-  HELD=""; SKIPPED=""
+  HELD=""; SKIPPED=""; WRITTEN=""
 
   # ---- A1 INSTRUMENT ALIVE (corpus-independent; binds on every commit).
   [ -f "$CENSUS" ] || { say "✗ the census is missing: $CENSUS"; return 1; }
@@ -319,7 +331,7 @@ run_doctrine() {
       # ---- A3 the PUBLISHED artifact is what a fresh run produces. A derived file nobody re-derives
       # rots, and the rot is invisible precisely because the file looks authoritative.
       if [ ! -f "$ARTIFACT" ]; then
-        say "✗ (A3) the published census artifact is missing: $ARTIFACT"; rc=1
+        publish_absent A3 "$ARTIFACT" "$tmp" || rc=1
       elif ! diff -q "$ARTIFACT" "$tmp" >/dev/null 2>&1; then
         say "✗ (A3) $ARTIFACT is NOT what the census produces today — it is stale or hand-edited."
         say "       Re-derive and commit it: python3 $CENSUS"
@@ -347,7 +359,7 @@ run_doctrine() {
       line="$(printf '%s\n' "$out" | grep -E '^KEY-PROVENANCE-CENSUS: ' | tail -1)"
       verdict_from_provenance "$line" || { rc=1; a4=1; }
       if [ ! -f "$PROV_ARTIFACT" ]; then
-        say "✗ (A4) the published provenance artifact is missing: $PROV_ARTIFACT"; rc=1; a4=1
+        publish_absent A4 "$PROV_ARTIFACT" "$ptmp" || { rc=1; a4=1; }
       elif ! diff -q "$PROV_ARTIFACT" "$ptmp" >/dev/null 2>&1; then
         say "✗ (A4) $PROV_ARTIFACT is NOT what the census produces today — stale or hand-edited."
         say "       Re-derive and commit it: python3 $PROV"
@@ -533,6 +545,27 @@ self_test() {
     printf '  ⚠️ KEY end-to-end SKIPPED — %s is absent here. Not a pass.\n' "$M17"
   fi
 
+  # A published census page that is absent: written when it is a local output, a breach when the index tracks it. One arm
+  # reads the index's answer, so it holds before and after the page's tracking is removed.
+  if [ -f "$ARTIFACT" ] && [ -f "$M17" ] && [ -f "$M05" ]; then
+    local pkeep pout prc
+    pkeep="$(mktemp "$ROOT/rust/target/census_artifact_absent.XXXXXX")"; cp "$ARTIFACT" "$pkeep"; rm -f "$ARTIFACT"
+    pout="$(bash "$ROOT/scripts/check_corpus_key_integrity.sh" 2>&1)"; prc=$?
+    if python3 scripts/local_output.py is-tracked "$ARTIFACT"; then
+      if [ "$prc" -eq 1 ] && printf '%s' "$pout" | grep -q '(A3) the published artifact is missing' && [ ! -e "$ARTIFACT" ]; then
+        printf '  ✅ A3 RED: a published census page the index tracks and the tree lacks is a breach, and nothing is written (rc 1)\n'; pass=$((pass+1))
+      else printf '  ❌ A3: a tracked, absent census page scored rc %d\n' "$prc"; fail=$((fail+1)); fi
+    else
+      if [ "$prc" -eq 0 ] && cmp -s "$ARTIFACT" "$pkeep" && printf '%s' "$pout" | grep -q '(A3) .* was absent (a local output of its census): written' \
+         && printf '%s' "$pout" | grep -q 'WRITTEN, were absent and are not compared: A3;'; then
+        printf '  ✅ A3: an absent local census page is written from the run, equal to the original, and the closing line says so (rc 0)\n'; pass=$((pass+1))
+      else printf '  ❌ A3: an absent local census page scored rc %d; closing line: %s\n' "$prc" "$(printf '%s' "$pout" | tail -1 | cut -c1-150)"; fail=$((fail+1)); fi
+    fi
+    cp "$pkeep" "$ARTIFACT"; rm -f "$pkeep"
+  else
+    printf '  ⚠️ A3 absent-page arm SKIPPED — the page or the manifests are absent here. Not a pass.\n'
+  fi
+
   # The NOT EVALUATED branch rests on the census REFUSING with exit 2 when the corpora are absent.
   # ⛔ That claim is exercised, not assumed: a submodule-less clone is simulated by relocating a COPY
   # of the census so its own `parents[4]` repo-root walk lands somewhere with no vendored corpus.
@@ -574,8 +607,8 @@ case "${1:-}" in
       # The closing line names the arms that JUDGED something and the arms that read nothing. A1 = both instruments
       # alive, A2 = key clean, A3/A4 = each published artifact current (A4: residual within its ceiling), A5 = the
       # sv_2023 carry-over agrees with the parity artifact, A6 = the raw two-edition census current.
-      if [ -n "$SKIPPED" ]; then
-        echo "corpus-key-integrity: OK for what was evaluated — held:${HELD:- none}; NOT EVALUATED:$SKIPPED (each named above with its reason; not a pass for those)"
+      if [ -n "$SKIPPED" ] || [ -n "$WRITTEN" ]; then
+        echo "corpus-key-integrity: OK for what was evaluated — held:${HELD:- none};${WRITTEN:+ WRITTEN, were absent and are not compared:$WRITTEN;} NOT EVALUATED:${SKIPPED:- none} (each named above with its reason; not a pass for those)"
         exit 0
       fi
       echo "corpus-key-integrity: OK (both censuses self-test alive; key clean; provenance residual within ceiling; both published artifacts current; the sv_2023 carry-over agrees with the parity artifact; the raw two-edition census current)"

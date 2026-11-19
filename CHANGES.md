@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0027 (leaf REPO-HYGIENE.3, item 3: six census pages are out of Git, four that looked the same are kept, and a check that had quietly lost half its subjects reads them again; no parser byte)
+
+- **What left**: six census pages that scripts write.
+- **What nearly left by mistake**: four more pages with the same file name are reports written by a person. A rule added three days ago classed every page of that name as generated. The rule now names the pages a script actually writes, one by one.
+- **A weakened check repaired**: one check re-computes the checksums that each report states for its inputs, to catch a report that no longer matches. It only looked at pages that Git tracks. Since the report pages began leaving Git, 15 reports on this machine were no longer looked at, against 11 that were, and the check still said OK. It now also reads the reports on disk that are declared as script output: 26 in all.
+- **Also**: the answer-key check rebuilds its own census page when it is missing, and says so.
+- **Status**: no release. Every parser family's label unchanged. One generated file is still tracked (42 this morning), and 43 hold a generated block.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0026 (leaf REPO-HYGIENE.3, item 3: the regex test corpus's derived files are out of Git; no parser byte)
 
 - **What left**: seven files that two scripts build from the vendored PCRE2 and PHP test data: four file lists and the answer key of the regex compile test (2,189 patterns with PCRE2's own verdict for each).

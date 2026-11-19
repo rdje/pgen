@@ -507,7 +507,20 @@ docs/tasks/artifacts/sv_corpus_grad/strictness_cost_arms/*.graph.json
 # are not intended to be git tracked then please git ignored"): census pages, the lanes' characterization pages, the store
 # gate's cache, the generated-reproducibility record. Local outputs; the chain and their own scripts write them again. These rules stand last so that no re-inclusion above
 # (`!docs/**/*.md`) overrides them.
-docs/tasks/artifacts/**/census*.md
+# (the census pages a script writes, one by one: `**/census*.md` also matched four pages written by hand, and would have
+# hidden a new one from `git status`; PGEN-REPO-HYGIENE-0027)
+docs/tasks/artifacts/corpus_key_audit/census.md
+docs/tasks/artifacts/sv_corpus_grad/answer_key_intended_invalid/after/census.md
+docs/tasks/artifacts/sv_corpus_grad/ivtest_extension_flags/census.md
+docs/tasks/artifacts/sv_corpus_grad/lrm_annex_a_gap/census.md
+docs/tasks/artifacts/sv_corpus_grad/lrm_keyword_enumeration/census.md
+docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_lane/census.md
+docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_tolerant_lane/census.md
+docs/tasks/artifacts/sv_corpus_grad/rejects_own_file_census/census.md
+docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/census.md
+docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census*.md
+docs/tasks/artifacts/sv_corpus_grad/v2005_keyword_faithfulness/census.md
+docs/tasks/artifacts/sv_corpus_grad/v2005_rejects_valid/census.md
 stimuli/sv/characterization/characterization*.md
 stimuli/sv/characterization/pipeline_characterization.md
 stimuli/sv/characterization/pipeline_readjudication.md
