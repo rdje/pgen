@@ -197,6 +197,38 @@ except DeclarationError as error:
     sys.exit(2)
 
 
+# A NEW data file in an evidence bundle is READ WHEN IT IS ADDED (REPO-HYGIENE.3, PGEN-REPO-HYGIENE-0038). The 1,178
+# saved outputs that left Git in 2026-11 had been committed beside their scripts for months, and nothing asked what
+# each was until a person read them one by one. A staged ADDITION under the bundles with a data suffix is refused
+# unless the inventory names its path: a file a person keeps (a register, a note, an input) is named there with what
+# it is, in the same commit; a saved output is declared in the bundles' ignore file, and then it cannot be staged.
+# The inventory is read as text, from the index (so the line added in this commit counts); it is not imported, since
+# the inventory imports this hook.
+BUNDLE_DATA_SUFFIXES = ('.txt', '.tsv', '.csv', '.json', '.jsonl', '.log', '.out', '.sha256', '.dat', '.dump', '.trace')
+INVENTORY = 'scripts/tracked_inventory.py'
+UNNAMED_BUNDLE_DATA = ('a new data file in an evidence bundle that the inventory does not name: a saved output is declared in '
+                       + BUNDLE_DECLARATION + ' and not staged; a file a person keeps is named in ' + INVENTORY
+                       + ' (bundle-register, bundle-note, bundle-input) with what it is')
+
+
+def unnamed_new_bundle_data(added, inventory_text):
+    """The added paths under the bundles that are data by their suffix and that the inventory's text names nowhere."""
+    return sorted(path for path in added
+                  if path.startswith(BUNDLE_ROOT + '/') and path.endswith(BUNDLE_DATA_SUFFIXES)
+                  and '"' + path + '"' not in inventory_text)
+
+
+def staged_additions():
+    return [path for path in git('diff', '--cached', '--name-only', '--diff-filter=A', '-z').decode().split('\0') if path]
+
+
+def staged_inventory_text():
+    try:
+        return git('show', ':' + INVENTORY).decode('utf-8', errors='replace')
+    except subprocess.CalledProcessError:
+        return ''
+
+
 def classify(path, header=b''):
     if path in BUNDLE_FILES or any(path.startswith(directory) for directory in BUNDLE_DIRECTORIES):
         return 'a saved output its bundle declares: ' + BUNDLE_DECLARATION
@@ -379,6 +411,18 @@ def self_test():
                 print(f'self-test: FAIL: under the declaration {path} read {classify(path, b"")!r}', file=sys.stderr); failed += 1
     finally:
         BUNDLE_FILES.clear(); BUNDLE_FILES.update(saved_files); BUNDLE_DIRECTORIES = saved_directories
+    # a new data file in a bundle: refused unless the inventory names its path; a page, a script and a test text are not asked
+    inventory = 'RULES = (("bundle-register", "authored", ("docs/tasks/artifacts/t/kept_register.tsv",), "a register"),)\n'
+    added = ['docs/tasks/artifacts/t/kept_register.tsv', 'docs/tasks/artifacts/t/new_table.tsv', 'docs/tasks/artifacts/t/run.log',
+             'docs/tasks/artifacts/t/README.md', 'docs/tasks/artifacts/t/probe.sh', 'docs/tasks/artifacts/t/case.sv',
+             'docs/tasks/artifacts/.gitignore', 'stimuli/sv/a_table.tsv', 'docs/tasks/artifacts/t/kept_register.tsv.txt']
+    declaration_cases += 1
+    got = unnamed_new_bundle_data(added, inventory)
+    if got != ['docs/tasks/artifacts/t/kept_register.tsv.txt', 'docs/tasks/artifacts/t/new_table.tsv', 'docs/tasks/artifacts/t/run.log']:
+        print(f'self-test: FAIL: the new-bundle-data rule read {got}', file=sys.stderr); failed += 1
+    declaration_cases += 1
+    if unnamed_new_bundle_data(added, '') != sorted(p for p in added if p.startswith('docs/tasks/artifacts/t/') and p.endswith(('.tsv', '.log', '.txt'))):
+        print('self-test: FAIL: with an empty inventory every new bundle data file is unnamed', file=sys.stderr); failed += 1
     # a forced addition, in an alternate index and object store under ignored rust/target/: the real index is untouched
     parent = ROOT / 'rust/target/generated_artifacts_gate'
     parent.mkdir(parents=True, exist_ok=True)
@@ -406,6 +450,7 @@ def self_test():
             ('the Knowledge Map', 'KNOWLEDGE_MAP.md', b'# Knowledge Map\n', 'generated destination/type: KNOWLEDGE_MAP.md'),
             ('a readings file', 'docs/tasks/artifacts/sv_corpus_grad/x/readings_forced.txt', b'TOTAL\n', 'generated destination/type'),
             ("a bundle's declared saved output", 'docs/tasks/artifacts/k3_constants/bench_base_r1.txt', b'# Regex parse perf probe\n', 'a saved output its bundle declares'),
+            ('a new table in a bundle that the inventory does not name', 'docs/tasks/artifacts/k3_constants/a_new_table_nobody_classed.tsv', b'rule\tentries\n', 'a new data file in an evidence bundle that the inventory does not name'),
         )
         alt('read-tree', 'HEAD')
         clean = staged()
@@ -436,7 +481,7 @@ def self_test():
                 print('self-test: FAIL: removing the tracking of an output is refused: ' + result.stderr[:200], file=sys.stderr); failed += 1
     if hashlib.sha256(index_path.read_bytes()).hexdigest() != before:
         print('self-test: FAIL: the real index changed', file=sys.stderr); failed += 1
-    cases_run = len(authored) + len(outputs) + declaration_cases + 1 + 6 + (1 if tracked else 0) + 1
+    cases_run = len(authored) + len(outputs) + declaration_cases + 1 + 7 + (1 if tracked else 0) + 1
     print(f'generated-artifacts: self-test {"OK" if not failed else "FAILED"}: {cases_run} cases, {failed} failed')
     return failed
 
@@ -452,6 +497,10 @@ def main():
         return 1 if self_test() else 0
     try:
         rejected = check_entries(indexed_entries(args.all_tracked))
+        if not args.all_tracked:
+            already = {path for path, _reason in rejected}
+            rejected += [(path, UNNAMED_BUNDLE_DATA)
+                         for path in unnamed_new_bundle_data(staged_additions(), staged_inventory_text()) if path not in already]
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print('generated-artifacts: ERROR: ' + str(error), file=sys.stderr)
         return 2

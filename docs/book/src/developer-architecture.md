@@ -298,7 +298,9 @@ which Git, the commit check and the inventory all read; no file is declared by i
 (112 MB): each was read, the largest folder file by file and the rest by rules that need a writer in evidence (the
 first line is one only a tool writes and the file holds no sentence, or every sentence in it is printed by a tracked
 script, or a script of its own folder writes it), and the last 225 line by line. Fourteen files that looked like
-outputs were found to be a person's work and stay: seven notes, some with pasted output, and seven inputs. A page in the folder
+outputs were found to be a person's work and stay: seven notes, some with pasted output, and seven inputs. And
+the question is now asked when a file arrives: the commit check refuses a new data file in an evidence folder until
+its author has said which of the two it is. A page in the folder
 (`docs/tasks/artifacts/README.md`) says where a saved output that a task cites can still be found, and that one that
 is gone is not made again to look like the old one.
 

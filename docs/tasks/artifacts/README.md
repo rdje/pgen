@@ -50,3 +50,12 @@ Keep the scripts, the pages and the inputs here. A run's outputs may be written 
 bundle is committed, each output is added to [`.gitignore`](.gitignore) with a comment line naming the leaf, and it
 is not staged. What a check needs on every checkout is never a saved output: it is an input, a register, or one line
 of a record.
+
+The commit hook asks the question at the moment a file is added. A new file here whose name ends like data (`.txt`,
+`.tsv`, `.csv`, `.json`, `.jsonl`, `.log`, `.out`, `.sha256`, `.dat`, `.dump`, `.trace`) is refused unless
+`scripts/tracked_inventory.py` names its path. So there are two ways to commit a bundle that has such a file, and the
+author chooses by reading it:
+
+- **a tool wrote it**: add its line to [`.gitignore`](.gitignore); Git then no longer offers it;
+- **a person keeps it** (a register, a note, an input): add its path to the inventory's rule `bundle-register`,
+  `bundle-note` or `bundle-input`, with a few words saying what it is, and stage the inventory with it.

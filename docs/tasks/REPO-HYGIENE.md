@@ -1560,6 +1560,40 @@ moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED: 216 files, digests equa
 Measured 2026-11-19 on this slice's staged change. The 225 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 225
 moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED: 225 files, digests equal`.
 
+###### Acceptance Checklist (enforced) — `.3`, the bundles step (3), the rule for the next bundle: a new data file is read when it is added (`PGEN-REPO-HYGIENE-0038`)
+
+- [x] **REPRODUCE / ISSUE** — at `355f266f9`, `printf 'rule\tceiling\n' > docs/tasks/artifacts/k3_constants/zz_new_register.tsv;
+  git add` it; `python3 -B scripts/check_generated_artifacts.py`: `OK`. A new capture, or a new register, entered a
+  bundle with no question asked: the hook refuses declared outputs and generated headers, and a new `.tsv` is neither.
+  That is how 1,178 saved outputs came to be tracked.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `check_generated_artifacts.py` `check_entries`: each staged path goes through `classify`,
+  which knows the declared destinations and a few header shapes. A path that matches none is accepted. Nothing reads
+  what KIND of file a new bundle file is.
+- [x] **FIX** — `unnamed_new_bundle_data(added, inventory_text)`: the staged additions (`git diff --cached --diff-filter=A`)
+  under `docs/tasks/artifacts/` whose name ends with one of eleven data suffixes, minus those whose path the inventory
+  names. The inventory is read as text from the index (`git show :scripts/tracked_inventory.py`), so the line added in
+  the same commit counts and an unstaged one does not; it is not imported, the inventory imports the hook. `main`
+  appends them to the refused list with a sentence that gives both ways out. `docs/tasks/artifacts/README.md` says
+  the same to the author of a bundle.
+- [x] **ADDRESSED (verified)** — on the real index, restored after (`rust/target/hygiene3/bundles/hook_real.sh`): (1) the
+  new table staged, the inventory silent: `FAIL: 1 … zz_new_register.tsv: a new data file in an evidence bundle that the
+  inventory does not name`, rc 1; (2) the inventory names it in the working tree only: rc 1; (3) the inventory's line
+  staged with it: `OK`, rc 0; `RESTORED: staged entries 0; inventory unchanged`. `generated-artifacts: self-test OK: 85
+  cases` (82 before): the function on nine paths (a named register, a new table, a log, a page, a script, a test
+  text, the declaration file, a table outside the bundles, a look-alike name), an empty inventory, and an addition in
+  the alternate index. Four mutants each fail it (the inventory not asked; any bundle file is data; the rule not
+  applied to staged additions; a path outside the bundles asked too).
+- [x] **NO REGRESSION** — with nothing of the kind staged the hook prints `OK` as before; a modification of a file already
+  tracked is not asked (the 280 data files still unread are debt this leaf owns, not a new arrival); every doctrine
+  on the staged change: the line below this checklist. No file under `rust/src`, `grammars/` or the generator.
+- **A limit of the rule, stated.** It reads a suffix. A page a script writes (`.md`) and a capture saved under another
+  suffix are not asked; the inventory's reading of the 200 pages is step (b) of this leaf's owed list.
+- [x] **LOCKSTEP** — `docs/tasks/artifacts/README.md`, `DOCTRINE_ENFORCEMENT.md` (the hook's row) and the book's derived
+  doctrine block, the book's section on what Git holds, this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: the commit hook, one page. No engine byte, no grammar byte, no parser byte.
+
+Measured 2026-11-19 on this slice's staged change: `DOCTRINES rc=0 PASS=55 FAIL=0`.
+
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and

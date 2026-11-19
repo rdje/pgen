@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0038 (leaf REPO-HYGIENE.3: from now on, a new data file in an evidence folder must be identified when it is committed; no parser byte)
+
+- **Why**: 1,178 result files had been committed over months because nothing asked, when a file was added, whether a person or a tool had written it. Sorting them afterwards took a reading of each.
+- **What changed**: the commit check now refuses a new data file in an evidence folder until its author says which it is. A tool's output goes into the ignore list and stays local. A file a person keeps is named in the inventory with a few words saying what it is.
+- **How it was tested**: on the real staging area in three situations (refused, refused, accepted), and with four deliberate breakages of the rule, each caught.
+- **Limit**: the rule goes by the file name's ending, so a page written by a script is not caught by it; those pages are a later step.
+- **Status**: no release. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0037 (leaf REPO-HYGIENE.3: 225 more saved outputs out of Git, this time read one by one; eleven files that looked like outputs are a person's work and stay; no parser byte)
 
 - **What left**: 225 result files of past experiments (10 MB). 1,178 are out in all (112 MB).
