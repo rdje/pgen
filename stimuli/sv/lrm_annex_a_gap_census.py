@@ -30,7 +30,7 @@ must be declared before it can be counted, so a new one cannot land silently.
 Usage:
     python3 stimuli/sv/lrm_annex_a_gap_census.py [--write]
 
-Without `--write` the artifact is recomputed and compared against the tracked copy (gate mode).
+Without `--write` the artifact is recomputed and compared against the canonical copy (gate mode).
 """
 
 from __future__ import annotations
@@ -284,7 +284,7 @@ def render_md(rows: list[dict]) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", action="store_true",
-                    help="write the artifact instead of comparing against the tracked copy")
+                    help="write the artifact instead of comparing against the canonical copy")
     args = ap.parse_args()
 
     extractor = load_extractor()

@@ -1380,10 +1380,10 @@ def main() -> int:
         return self_test()
     all_rows, all_file_rows, all_define_rows, all_unit_rows, all_fragment_rows = derive_all(args.suite)
     if NOT_EVALUATED:
-        # A partial corpus can neither re-derive the tracked context nor rewrite it: --check is NOT EVALUATED (said,
+        # A partial corpus can neither re-derive the canonical context nor rewrite it: --check is NOT EVALUATED (said,
         # exit 0, the sibling arms' convention) and --write REFUSES (exit 2) rather than publishing a shrunken table.
         print(f"PIPELINE-CONTEXT: NOT EVALUATED — {len(NOT_EVALUATED)} registered suite(s) absent or empty here "
-              f"({', '.join(NOT_EVALUATED)}); the tracked context cannot be re-derived from a partial corpus "
+              f"({', '.join(NOT_EVALUATED)}); the canonical context cannot be re-derived from a partial corpus "
               f"(git submodule update --init --depth 1 -- stimuli/sv/subs/<suite>)")
         return 2 if args.write else 0
     if args.write:

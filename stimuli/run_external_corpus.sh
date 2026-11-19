@@ -143,14 +143,14 @@ unset _name _unknown_corpus_vars _known
 # ⛔ Capture what the CALLER actually supplied BEFORE any default is applied. The whole
 # reconciliation below turns on the difference between "the caller asked for 20s" and "nobody
 # said, so the script's own default was 20s" — `${2:-20}` erases exactly that difference, and
-# erasing it is how the tracked artifact came to be silently re-measured under parameters it
+# erasing it is how the lane report came to be silently re-measured under parameters it
 # does not record.
 ARG_TIMEOUT="${2-}"
 ARG_JOBS="${3-}"
 ARG_MAX="${4-}"
 ARG_PROBE="${PGEN_PARSE_PROBE_BIN-}"
 
-# The script's own fallbacks — used ONLY when there is no tracked artifact to inherit from.
+# The script's own fallbacks — used ONLY when there is no canonical report to inherit from.
 DEFAULT_TIMEOUT=20
 DEFAULT_JOBS=8
 DEFAULT_MAX=0            # 0 = no cap
@@ -236,7 +236,7 @@ CANON_REPORT="$CANON_OUTDIR/$REPORT_NAME"
 # ⛔ THE DEFECT THIS CLOSES. `characterization.md` faithfully records the parameters it was
 # produced with — that is the FLOW-INTEGRITY hand-off-provenance work — but the record was
 # WRITE-ONLY: nothing read it back and compared it against the run about to overwrite it. All
-# three tracked artifacts (sv / vhdl / sv2005) were produced at `60 8 0` against the RELEASE
+# three canonical reports (sv / vhdl / sv2005) were produced at `60 8 0` against the RELEASE
 # probe, while this script's own defaults were `20 8 0` against the DEBUG probe, and
 # `stimuli/sv/subs/.../mm_ram.sv` parses in 12 s release vs 127 s debug. So the documented bare
 # invocation re-measured a graduation oracle under a ~10x slower binary at a 3x tighter deadline
@@ -250,7 +250,7 @@ CANON_REPORT="$CANON_OUTDIR/$REPORT_NAME"
 # from the artifact itself on every run, so it cannot rot. Adopt what the artifact records when
 # the caller says nothing; REFUSE when the caller says something else.
 REC_TIMEOUT=""; REC_JOBS=""; REC_MAX=""; REC_PROBE_REL=""
-# SV-CORPUS-GRAD.14a: a lane that has no tracked report of its own yet inherits the provenance of
+# SV-CORPUS-GRAD.14a: a lane that has no canonical report of its own yet inherits the provenance of
 # its sibling lane over the same population (`sv2023` <- `sv`), so its FIRST run is measured under
 # the family's recorded parameters — never under the script's debug-probe fallbacks (`.3.27`).
 PROV_REPORT="$CANON_REPORT"
@@ -283,7 +283,7 @@ reconcile() {
   if [ -n "$caller" ]; then
     RECONCILED_VALUE="$caller"; RECONCILED_SOURCE="caller"
     if [ -n "$recorded" ] && [ "$caller" != "$recorded" ]; then
-      DRIFT_LINES+=("$(printf '  %-22s pending run: %-46s tracked artifact: %s' "$label" "$caller" "$recorded")")
+      DRIFT_LINES+=("$(printf '  %-22s pending run: %-46s canonical report: %s' "$label" "$caller" "$recorded")")
     fi
   elif [ -n "$recorded" ]; then
     RECONCILED_VALUE="$recorded"; RECONCILED_SOURCE="provenance"
@@ -361,7 +361,7 @@ mkdir -p "$OUTDIR"
   printf '  %-18s %-52s (%s)\n' "parallel jobs"    "$JOBS"                "$SRC_JOBS"
   printf '  %-18s %-52s (%s)\n' "max files"        "$MAX_FILES"           "$SRC_MAX"
   printf '  %-18s %-52s (%s)\n' "parse binary"     "$PROBE_REL"           "$SRC_PROBE"
-  [ -f "$CANON_REPORT" ] || echo "  (no tracked artifact for this family yet — script defaults are in force)"
+  [ -f "$CANON_REPORT" ] || echo "  (no canonical report for this family yet — script defaults are in force)"
   [ "$OUTDIR" = "$CANON_OUTDIR" ] || echo "  output redirected to ${OUTDIR#"$ROOT"/} — nothing tracked is overwritten"
 } >&2
 
@@ -371,7 +371,7 @@ export PROBE GRAMMAR TIMEOUT_S
 # Columns 1-3 are the `results.tsv` contract (the dump three consumers unpack by position); column 4 goes only to the durations sidecar.
 #
 # CORPUS-GRAD-ALL.2.1 — column 3 is REPO-ROOT-RELATIVE, never absolute. An absolute path bakes
-# the checkout root into the artifact, which made the tracked VHDL characterization report
+# the checkout root into the artifact, which made the VHDL characterization report (tracked then)
 # unreproducible: every one of its 13 720 rows pointed at a DIFFERENT clone (a home-directory copy
 # on another volume), so the report could be neither re-run nor diffed against a later one, and it
 # breached both the repo-root-relative-paths rule and the same-volume data-locality policy. A
@@ -518,7 +518,7 @@ fi
 
 # Substitute the re-confirmed verdicts, then emit BOTH artifacts in a deterministic order.
 #
-# ⛔ The sort is not cosmetic. `xargs -P` appends in COMPLETION order, so the tracked artifact's
+# ⛔ The sort is not cosmetic. `xargs -P` appends in COMPLETION order, so the lane report's
 # row order was nondeterministic: a re-run whose every verdict was identical still produced a
 # diff of thousands of moved lines, which is precisely why nobody diffed it. An oracle that
 # cannot be compared with the run replacing it is the defect this leaf owns.
@@ -544,7 +544,7 @@ rm -f "$RAW" "$RAW.sorted" "$RECONFIRM_FILE"
 # ---- instrument identity (SV-CORPUS-GRAD.10) ----
 #
 # ⛔ A characterization report that does not name WHICH parser produced it cannot be checked
-# for staleness. The axis-2 FRESHNESS AUDIT (2026-08-08) had to prove the tracked SV report
+# for staleness. The axis-2 FRESHNESS AUDIT (2026-08-08) had to prove the SV report (tracked then)
 # stale by comparing the GIT COMMIT DATES of two OTHER files, because the report itself said
 # only "against `parseability_probe`" — not which build, not which grammar, not which HEAD.
 # Content hashes make the artifact self-dating: a later reader re-hashes the same three
@@ -710,7 +710,7 @@ SLOWEST_F=$(printf '%s' "$SLOWEST_LINE" | cut -f3); SLOWEST_F="${SLOWEST_F:-(non
   [ "$OUTDIR" = "$CANON_OUTDIR" ] || {
     echo
     echo "⚠️ **NON-CANONICAL RUN** — written to \`${OUTDIR#"$ROOT/"}\` via \`PGEN_CORPUS_OUT_DIR\`,"
-    echo "not to the tracked \`${CANON_OUTDIR#"$ROOT/"}\`. Diff it against the tracked artifact"
+    echo "not to the canonical \`${CANON_OUTDIR#"$ROOT/"}\`. Diff it against the canonical report"
     echo "before promoting anything."
   }
   echo

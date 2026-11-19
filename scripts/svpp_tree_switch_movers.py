@@ -16,10 +16,10 @@ is named here with the two statuses equal (found by the switch's ceremony, which
 
 VERBS
   derive --tree-dir DIR [--stage-dir DIR]   write the table from DIR/lane_tree_<profile>.tsv; refuse a mover no rule names
-  check  --tree-dir DIR [--stage-dir DIR]   re-derive, compare with the tracked table; a row or a class that moved is RED
+  check  --tree-dir DIR [--stage-dir DIR]   re-derive, compare with the canonical table; a row or a class that moved is RED
                              --stage-dir: where the stage readings are (default: the characterization directory, which
                              holds them only until the switch's own ceremony re-derives the lanes under the tree)
-  summary                    the tracked table by profile, by move and by class
+  summary                    the canonical table by profile, by move and by class
   --self-test                each verb on throwaway files
 
 EXIT 0 ok; 1 a check failed; 2 refused (no reading, or a mover no rule names).

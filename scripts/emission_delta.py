@@ -8,7 +8,7 @@ instrument carries the last change's constants; the release ceremony's driver na
 control was a separate act by hand, and the one first recorded had been run with an earlier form of the script.
 
 THE RULE: the change is a parameter (a declarations file), the two emissions are parameters (a directory each), which
-emission each directory holds is checked against the tracked reproducibility baseline, and the control is a verb of the
+emission each directory holds is checked against the canonical reproducibility baseline, and the control is a verb of the
 instrument, run by the same script on the same pair.
 
 THE CLAIM IT CHECKS, per artifact, byte for byte:

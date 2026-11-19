@@ -144,7 +144,7 @@ own leaf under the code-change doctrine.
   2. *The inventory*: every tracked file classed as authored, input, or generated, with its producer, by a script that is kept. The two rows "not yet read one by one" are read. ⏳ *First pass done 2026-11-19 (`PGEN-REPO-HYGIENE-0014`): `scripts/tracked_inventory.py`, 0 unclassified. Second pass done 2026-11-19 (`PGEN-REPO-HYGIENE-0015`, the section at the end of this leaf): the 132 baselines read, 0 left; two errors of the first pass corrected; left unread, by rule: 1,498 data files and 207 pages of the evidence bundles, and 4 files.*
   3. *Per class* (✅ the Knowledge Map, `-0005`; ✅ the ten book renders, 523 files, `-0006`; ✅ the bundles' readings, 59 files, `-0007`; ✅ the 15 pages and records a release chain re-derives, `-0008`, on the director's instruction and BEFORE their readers were re-pointed; 13 files left by `--all-tracked`: 10 census pages that other scripts write, 2 compressed payloads, 1 file with a generated header; 42 once `-0015` had declared 29 more; ✅ the lanes' 20 tables and pages, `-0023`, readers first; ✅ the output directory of a legacy test, 15 files, `-0024`; ✅ the standards' grammar extracts and one report, 10 files, and the vendored `.gz` read as the input it is, `-0025`; ✅ the regex corpus's 7 derived files, `-0026`, their reader first; ✅ six census pages a script writes, `-0027` (the four others are written by hand and are not generated); ⏳ 1 left: the compressed measurement of a bundle, read with the bundles): the tracking removed (`git rm --cached`), the ignore rule, the producer writing to ignored storage inside the repository, every gate and doctrine that reads the tracked copy re-pointed, and the regeneration verified from a clean checkout. The classes `-0523` left in the working tree first, so that the tree is clean again. Known readers of a tracked copy: the book lockstep and render checks, the Knowledge Map's sync check, `IDENTITY-CARRIER-CURRENCY`, `GENERATED-REPRODUCIBILITY`, the chain's re-key baseline (`REKEY-SNAPSHOT: … commit=`), the census gates.
   4. ✅ *Done 2026-11-19 (`PGEN-REPO-HYGIENE-0055`).* *The books.* The director reviews the mdBooks. With no render in Git, the README says how to build and open each one. The README's *Documentation* section: built books are not in Git; one command builds and checks all eleven (`make -C rust SHELL=/bin/bash mdbook_docs_gate`; measured, the `index.html` of 11 of 11 books written by that one command, 3 s); where one book's build lands; the list of the eleven is the table of *Parser Families* in the platform book, which the README links (the README policy keeps inventories out of the README). The prerequisites line says a book is read by building it and where CI pins `mdbook`. `README.md`: 185 lines, 9,030 bytes (`wc -l -c`); the README doctrine passed on the staged file. Until item 8 (the site CI publishes) a reader without `mdbook` reads the Markdown source.
-  5. ⏳ *First part done 2026-11-19 (`PGEN-REPO-HYGIENE-0057`, checklist near the end of this leaf): the one instruction that said to stage a render, and 29 stale phrases in 15 files (documents, decision records, nine scripts); the second part is measured there (257 script lines in 61 files to read, and the names); its first step, the doctrine registry and table, is `-0060`, which also classifies the rest and decides the word (*canonical*). Its second step, the names (the comparator's four options, the register's field, the gate summary's keys, the published blocks, the adjudicator's memo message), is `-0061`, with each earlier spelling read for one release; left: 196 script lines to read by hand.* *Every instruction that says to commit a regenerated output*: `COMMIT.md`, `DOCTRINE_ENFORCEMENT.md`, `README.md`, `MEMORY_ARCHITECTURE.md`, the release scripts' comments, each corrected. *And the names that still say "tracked" for a file that no longer is* (added by `-0023`): the register's `tracked_assertion_command`, the comparator's `--assert-tracked`, the SystemVerilog status block's "the register's tracked assertion", and the scripts' comments that call a lane table tracked. They name the canonical copy on disk; renaming them moves a published block and several scripts at once, so it is one slice of its own.
+  5. ✅ *Done 2026-11-19 but for 29 lines that ride the next release chain.* *First part done 2026-11-19 (`PGEN-REPO-HYGIENE-0057`, checklist near the end of this leaf): the one instruction that said to stage a render, and 29 stale phrases in 15 files (documents, decision records, nine scripts); the second part is measured there (257 script lines in 61 files to read, and the names); its first step, the doctrine registry and table, is `-0060`, which also classifies the rest and decides the word (*canonical*). Its second step, the names (the comparator's four options, the register's field, the gate summary's keys, the published blocks, the adjudicator's memo message), is `-0061`, with each earlier spelling read for one release. Its third step, `-0062`: the 196 remaining lines read, 73 corrected in 23 files, 135 kept as true, 29 left for the release chain in four files whose bytes key a reading (`SV-CORPUS-GRAD.13c.2v.65` item 9).* *Every instruction that says to commit a regenerated output*: `COMMIT.md`, `DOCTRINE_ENFORCEMENT.md`, `README.md`, `MEMORY_ARCHITECTURE.md`, the release scripts' comments, each corrected. *And the names that still say "tracked" for a file that no longer is* (added by `-0023`): the register's `tracked_assertion_command`, the comparator's `--assert-tracked`, the SystemVerilog status block's "the register's tracked assertion", and the scripts' comments that call a lane table tracked. They name the canonical copy on disk; renaming them moves a published block and several scripts at once, so it is one slice of its own.
   6. ✅ **DECIDED 2026-11-19 by the director's delegation (`PGEN-REPO-HYGIENE-0040`, checklist at the end of this leaf): the unpublished commits are published as they are; no commit is rewritten; every push is read first.** Was: *For the director*: whether the unpublished commits, which hold generated files, are published as they are (the history is append-only by his earlier direction). No push until he settles it.
   7. *The Knowledge Map bundle of the policy repository*, ported (its query script and generated shards).
   8. *The built books, published by CI* (decided 2026-11-19, below): a workflow that builds the eleven books from source with the pinned `mdbook` and deploys them as a GitHub Pages site through the artifact-based deployment, so that no built file enters any branch; registered wherever the CI mirror and `FLOW-INTEGRITY` list workflows; the repository's Pages setting (source: GitHub Actions) switched on with the first push that carries it; then the contracts and build-recipe pages name the site.
@@ -2803,6 +2803,62 @@ FAIL=0`; `RESTORED, digests equal: 55 of 55`.
   and status producer; documents. No engine byte, no grammar byte, no parser byte.
 - **Next.** The rest of the second part: 196 script lines that say "tracked" and name no path, read by hand, and 5
   the census flags (3 are the registry's true phrases, 2 are comments); then items 7, 8, 9.
+
+###### Acceptance Checklist (enforced) — `.3` item 5, second part, third step: the 196 lines read; 73 comments, help texts and messages corrected in 23 files (`PGEN-REPO-HYGIENE-0062`)
+
+- **The reading.** Every script line the census of `-0060` counts was read with the file it speaks of looked up in the
+  index (`git ls-files --error-unmatch`), twice: once on the list, once more on what was kept. Three classes.
+  - *Corrected, 73 edits in 23 files*: the line calls a canonical output tracked. The lane reports, the answer-key
+    manifests, the census tables and pages, the pipeline's context and re-adjudication tables, the parse-cost
+    baseline and its family share, the rule-fire partition, the tree-switch movers table, the reproducibility
+    baseline. Seven checks (`check_corpus_census.sh`, `check_corpus_key_integrity.sh`, `check_pipeline_lane_currency.sh`,
+    `check_sv_corpus_denominator.sh`, `check_sv_rule_fire_partition.sh`, `check_identity_carriers.sh`,
+    `check_parse_cost_ratchet.sh`), the ceremony's binaries script, the lane runner, four census tools, the three
+    pipeline tools, two coverage tools, and five single lines; `TOOLBOX.md` (one phrase). Among them the
+    messages a person reads: the runner's parameter-drift line and its banner in a non-canonical report, the
+    binaries script's "(3) the canonical report … is ABSENT", the census tools' gate-mode verdicts, the ratchet's
+    co-publication refusal. No statement of any script changed.
+  - *Kept, 135 lines*: true as written. A file Git holds (a grammar, a script, the standards' text, a register, the
+    durations table, a contract manifest); the index itself as the subject (the hook, the inventory, the cleanup,
+    the push inspection, the CI mirror); a test of "tracked and absent", where the word is the index's answer; a
+    dated account of a file that was tracked on that day.
+  - *Left for a chain, 29 lines in four files whose bytes key a reading*: `corpus_parse_cost.py` 13,
+    `store_gate_explanations.py` 10, `corpus_verdict_coverage.py` 2, `rust/Makefile` 4 (two of the four name a
+    tracked file). `SV-CORPUS-GRAD.13c.2v.65`, owed item 9, which this slice corrects: the ratchet script and
+    `TOOLBOX.md` are done here (their bytes key nothing), and `rust/Makefile` joins the list (the reproducibility
+    check derives the emission recipe from it).
+- [x] **REPRODUCE / ISSUE** — `python3 rust/target/hygiene3/hand_kept/item5b.py` after `-0061`: `ITEM5B: lines=238
+  NO-PATH=196 STALE=5 TRUE=37`.
+- [x] **ROOT CAUSE (WHY + WHERE)** — as `-0057` and `-0060`: the slices that took a file out of Git re-pointed its
+  readers and not the sentences about it. Looked up per file, e.g. `git ls-files --error-unmatch
+  rust/test_data/grammar_quality/generated_reproducibility_v0.json` fails (the baseline `emission_delta.py` called
+  tracked), and `git ls-files docs/tasks/artifacts/sv_corpus_grad/lrm_keyword_enumeration` prints nothing (the census
+  a tool compared "against the tracked copy").
+- [x] **FIX** — `rust/target/hygiene3/hand_kept/item5b_lines.py`: 73 exact replacements, each with the number of times
+  its old text had to be found, all counted before any file was written: `ITEM5B-LINES: files=23 edits=73`.
+- [x] **ADDRESSED (verified)** — the census after: `ITEM5B: lines=167 NO-PATH=129 STALE=3 TRUE=35`. The 3 are the
+  registry's true phrases of `-0060` (a path on a neighbouring line); of the other 164, 29 are in the four files
+  left for a chain and 135 are kept.
+- [x] **NO REGRESSION** — text only, and measured where a message moved. None of the edited scripts' digests is named
+  by a canonical output (searched by digest before the edits: 0 files each). Syntax: `bash -n` and `py_compile` over
+  the 22 scripts. Self-tests: `SV-CEREMONY-BINARIES-SELF-TEST: pass=9 fail=0`, `PIPELINE-CONTEXT-SELF-TEST: checks=44
+  failed=0`, `TREE-SWITCH-MOVERS-SELF-TEST: pass=15 fail=0`, `EMISSION-DELTA-SELF-TEST: pass=34 fail=0`. The lane runner,
+  through the conformance gate on the live tree under the memory guard: `RUN A (live tree): rc=0`, 152 s,
+  `no_regression` true, 0 regressions, the fresh manifests byte-identical to the canonical ones (`28e6ea9f…`,
+  `e6eef5b4…`), 0 canonical files modified; the scratch reports carry the banner's new words. Every doctrine on the
+  staged change: `DOCTRINES rc=0 PASS=55 FAIL=0`.
+- **Found, not caused by this slice, closed in the next commit.** `python3 stimuli/sv/lrm_keyword_enumeration_census.py
+  --self-test` prints `LRM-KEYWORD-ENUMERATION: self-test arms=17 failed=1`, and HEAD's copy of the file prints the same
+  line. The failing arm is "red: nothing else moved — exactly six rows changed verdict". Measured: the arm removes
+  the grammar's `kw_tri0` and `kw_tri1` branches by a pattern that matches four lines today (two in `net_type`, two
+  in `default_nettype_value`), so twelve rows move to `MISSING`, six in each production. The instrument reads
+  rightly; its control is out of date, and nothing runs this self-test (the release ceremony runs the census with
+  `--write`). Owner: `DOCTRINE-GAP-OWNERSHIP.26`, first slice (the control repaired, the self-test given a runner).
+- [x] **LOCKSTEP** — `TOOLBOX.md`, `SV-CORPUS-GRAD.13c.2v.65` item 9, this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`. No
+  book page: no sentence of a book quotes one of the 73.
+- [x] **NEUTRALITY TIER** — OPS: comments, help texts and messages of checks and corpus tools. No engine byte, no
+  grammar byte, no parser byte.
+- **Item 5 is done but for the 29 lines routed to the chain.** Next: items 7, 8, 9.
 
 ### ⏳ `REPO-HYGIENE.4` `in progress` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; `-0058`: the five lock files are tracked; `-0059`: the hook refuses a manifest without its lock; `--locked` owed) — the Cargo lock file was ignored, so no commit pinned the dependency versions
 

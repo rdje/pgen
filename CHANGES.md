@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0062 (leaf REPO-HYGIENE.3, item 5, second part, third step: the remaining comments and messages that called a command-written file "tracked" are corrected; text only; no parser byte)
+
+- **What**: 196 lines of scripts used the word "tracked" without naming a file. Each was read, and the file it speaks of was looked up in Git. 73 were wrong (the file is written by a command and is no longer in Git) and now say "canonical"; they are comments, help texts and messages, in 23 files. 135 are right and stay. 29 are in four files whose exact text is part of what a release records, and are corrected with the next release (`SV-CORPUS-GRAD.13c.2v.65`, item 9).
+- **Checked**: nothing but text changed. The SystemVerilog corpus check on the real corpus reads no regression and the same answer key, byte for byte.
+- **Found**: the self-test of one census tool fails one of its seventeen checks, and did before this change. Cause measured: the test removes two grammar branches by a pattern that now matches four. The tool is right; its test is out of date, and nothing runs it. Fixed in the next commit (`DOCTRINE-GAP-OWNERSHIP.26`).
+- **Status**: no release, no push. Every parser family's label unchanged. This closes item 5 of the leaf but for the 29 lines above.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0061 (leaf REPO-HYGIENE.3, item 5, second part, second step: tools and books say "canonical" for a file a release writes; the old option and field names are read for one more release; no parser byte)
 
 - **What**: several tools named the SystemVerilog answer key and its companions "tracked", from the time Git held them. Git no longer does (a file a command writes again is never kept in Git), so the names were false. They now say "canonical": the copy at its usual place, written by a release. Renamed together: four options of the corpus comparator (`--assert-canonical` and three others), the status register's field `canonical_assertion_command`, three keys of the conformance check's result file (its format version goes from 2 to 3), the sentences of the status audit, and one message of the answer-key tool.

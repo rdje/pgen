@@ -9,7 +9,7 @@
 # session that no longer existed had been running for 1 h 24 m and was overwriting
 # three TRACKED artifacts of an already-CLOSED leaf, at a different measurement
 # configuration, with its log gone with the session. A background job outlives the
-# session that spawned it, and its output paths are tracked files.
+# session that spawned it, and its output paths are files the next session trusts (tracked files then).
 #
 # ⛔ HOW IT DETECTS — PATTERN-FREE, and that is the whole point (`.77`(b)).
 # The first cut matched COMMAND LINES against a list of project tokens, and the director

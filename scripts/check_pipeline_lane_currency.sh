@@ -19,7 +19,7 @@
 # facts; its per-package dump `pipeline_library.tsv` and the unit-membership dump `pipeline_library_members.tsv`
 # (.6d.2) are summarised in the report and read by the re-adjudication, .gitignored like the lane's). Three
 # things can rot independently: the context (a vendored suite gains a header directory and the
-# tracked table is not re-derived), the report (a lane re-run whose numbers nobody published), and
+# canonical table is not re-derived), the report (a lane re-run whose numbers nobody published), and
 # the identity block (already `IDENTITY-CARRIERS`' business — this doctrine does NOT re-check it).
 #
 # WHAT IT ASSERTS, six arms, each blind to what the others see:
@@ -37,7 +37,7 @@
 #   (2) REPORT — `pipeline_vs_raw.py --check`: the tracked report equals a fresh render of the two
 #       dumps on this tree, the `parse binary` digest row and the `Measured at HEAD` line masked (a
 #       rebuilt probe and the commit the render ran on are provenance, not staleness — the same
-#       reading IDENTITY-CARRIERS gives that label; without the HEAD mask the tracked report was DRIFT
+#       reading IDENTITY-CARRIERS gives that label; without the HEAD mask the published report was DRIFT
 #       on every commit after the one that published it — SVPP-EXPANSION.5(g)(h)). The dumps are .gitignored,
 #       so where either is absent the arm reports NOT EVALUATED, loudly, and passes — a clone that
 #       has not run the lanes has nothing to compare, and saying so is the honest verdict.
@@ -82,7 +82,7 @@ run_arms() {
   out="$(python3 "$REPORT_TOOL" --check 2>&1)"; local r2=$?
   if [ $r2 -ne 0 ]; then echo "$TAG: ✗ (2) REPORT — $(printf '%s' "$out" | grep -E 'DRIFT|REFUSED' | tail -1 | cut -c1-200)" >&2; rc=1
   else echo "$TAG: (2) REPORT — $(printf '%s' "$out" | grep -E '^PIPELINE-VS-RAW: (OK|NOT EVALUATED)' | tail -1 | cut -c1-160)"; fi
-  # arm (3) — SVPP-EXPANSION.6a: the tracked re-adjudication report + per-row table equal a fresh render
+  # arm (3) — SVPP-EXPANSION.6a: the canonical re-adjudication report + per-row table equal a fresh render
   out="$(python3 "$READJ_TOOL" --check 2>&1)"; local r3=$?
   if [ $r3 -ne 0 ]; then echo "$TAG: ✗ (3) READJUDICATION — $(printf '%s' "$out" | grep -E 'DRIFT|REFUSED' | tail -1 | cut -c1-200)" >&2; rc=1
   else echo "$TAG: (3) READJUDICATION — $(printf '%s' "$out" | grep -E '^PIPELINE-READJUDICATION: (OK|NOT EVALUATED)' | tail -1 | cut -c1-160)"; fi

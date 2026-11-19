@@ -1993,7 +1993,7 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
   and the subset is read by nothing.
 - ⭐⭐ **TIER 1 IS FIVE ARMS, NOT ONE.** (1) baseline identity; (2) `--verify-families` — every
   generated parser's declared `_lr` names are classified (0.1 s); (3) `--verify-family-share` — the
-  published corpus share is re-hashed against its tracked derivation (~1 s); (4) co-publication —
+  published corpus share is re-hashed against its canonical derivation (~1 s); (4) co-publication —
   every designated live surface carries that derived pair; (5) `--verify-probe-fingerprint` — the
   PROBE is asked which generated parser it was compiled against (0.02 s). Arms 2-4 were on demand or
   ungated before `.21` (f), which is why the bound below could go stale in four documents at once.

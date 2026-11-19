@@ -66,7 +66,7 @@
 #       `sv2005` lane is the second kind: `stimuli/run_external_corpus.sh:405` reads
 #       `v2005_lane_files.tsv`, which `adjudicate_external_corpus.py` derives, and re-counting
 #       `stimuli/sv/subs` for it answers a different question than the producer asked. Measured on
-#       the tracked report, under the lane's OWN `-name '*.v'` extension set, the walk reads
+#       the lane report, under the lane's OWN `-name '*.v'` extension set, the walk reads
 #       360 / 3 799 / 341 against a published 356 / 1 909 / 341 — so the filesystem source breaches
 #       2 of 3 suites even under the reading most favourable to it, and the suite where it agrees
 #       (`sv2v`, sets IDENTICAL, 341 = 341) agrees by accident of what that suite contains.
@@ -102,7 +102,7 @@
 # raw. Its arms:
 #
 #   (a) FRESHNESS, byte-for-byte, on `SV-CORPUS-DENOMINATOR`'s shape: the normalizer is re-run into
-#       a SCRATCH directory (0.11 s) and the three tracked artifacts must be identical to what it
+#       a SCRATCH directory (0.11 s) and the three canonical outputs must be identical to what it
 #       produces. ⛔ SCRATCH, never in place — a check that regenerates the file it then compares
 #       always passes. ⛔ ONE NAMED EXCLUSION: the summary's `outputs` key, which records WHERE the
 #       run wrote. That is a property of the INVOCATION, so a scratch run and a canonical run
@@ -136,8 +136,8 @@
 # was current.
 #
 # ⛔ WHY THERE IS NO SECOND ARTIFACT. The obvious design — a machine-readable census JSON beside
-# the report — was rejected: two tracked files holding the same counts is a second thing to drift,
-# and this doctrine exists because a number drifted. The tracked report IS the census, this gate
+# the report — was rejected: two files holding the same counts is a second thing to drift,
+# and this doctrine exists because a number drifted. The report IS the census, this gate
 # re-derives from it, and `scripts/report_family_status.sh` publishes from the same file, so the
 # gate and the book cannot read different numbers.
 #
@@ -150,7 +150,7 @@
 # this report"* grepped the tracked tree for the LITERAL path `stimuli/vhdl/characterization`. The
 # corpus runner composes that path as `$ROOT/stimuli/$FAM/characterization`, so a reader of exactly
 # that shape is INVISIBLE to the pattern — and there is one: `stimuli/run_external_corpus.sh` reads
-# the tracked report back on EVERY run (its provenance reconciliation, lines 215-222), and four
+# the canonical report back on EVERY run (its provenance reconciliation, lines 215-222), and four
 # other tracked scripts read the same identity table. ⇒ *"nothing reads it"* is FALSE and was never
 # the claim worth making. What IS true, and is what this doctrine rests on, is narrower and was
 # checked directly: the runner takes FIELD 2 of that table row — the PATH — and never field 3, the
@@ -187,7 +187,7 @@ ROOT = os.getcwd()
 # ⛔ THE SCHEMA PATH IS A SEAM, and it is the SAME seam `scripts/report_family_status.sh` reads —
 # one variable, not two, so a control that redirects the producer redirects its gate with it. It
 # exists so the RED arms can be driven against a CONSTRUCTED declaration pointing at a mutated COPY
-# of the real report, instead of mutating a tracked file and hoping the restore runs.
+# of the real report, instead of mutating the canonical report and hoping the restore runs.
 SCHEMA = (os.environ.get("PGEN_FAMILY_STATUS_SCHEMA")
           or "rust/test_data/grammar_quality/family_status_block_v0.json")
 SELF = "scripts/check_corpus_census.sh"
@@ -204,7 +204,7 @@ def refuse(msg):
 
 # =================================================================================================
 # The report reader. Everything below is a pure function of the report TEXT, so the self-test can
-# drive every arm from constructed text without touching a tracked file.
+# drive every arm from constructed text without touching the canonical report.
 # =================================================================================================
 TOTALS_COLS = ("files", "pass", "fail", "timeout", "crash", "rate")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")

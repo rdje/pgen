@@ -6,7 +6,7 @@
 #   An artifact that tells its reader "re-hash these inputs; if any differs this report no longer
 #   describes your tree" is making a checkable promise — and a promise nobody checks is a claim.
 #
-# ⭐ WHY THIS IS A DOCTRINE, MEASURED. Tracked artifacts under docs/tasks/artifacts and
+# ⭐ WHY THIS IS A DOCTRINE, MEASURED. Artifacts (tracked then; local outputs since REPO-HYGIENE.3) under docs/tasks/artifacts and
 # stimuli/*/characterization open with an `## Instrument identity` table naming their inputs and each
 # input's sha256, in their own words instructing the reader to re-hash them. `.13i` measured (2026-08-14)
 # that SIX live carriers existed and exactly ONE was gate-checked — and the one with a gate was the one

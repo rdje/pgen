@@ -72,7 +72,7 @@ REFUSAL POSTURE
 ---------------
 The run FAILS (rc 1) when an Annex B list does not extract to its pinned count, when a snapshot
 rule has no terminator, when the Annex A markdown and the snapshot disagree about the members of
-one enumeration, or when the tracked artifact disagrees with a fresh derivation (gate mode).  A
+one enumeration, or when the canonical artifact disagrees with a fresh derivation (gate mode).  A
 member that is neither a keyword, a defined production, a `$name` nor a symbol is classified
 `literal` (the LRM writes bare words such as `none` in `default_nettype_value`) and REPORTED,
 never scored and never silently dropped.
@@ -917,11 +917,11 @@ def self_test() -> int:
     finally:
         EDITIONS["1364-2005"] = saved
 
-    # Gate mode disagrees with a tampered tracked artifact.
-    tracked = ARTIFACT_DIR / "census.tsv"
-    if tracked.exists():
-        arm("gate: tracked artifact equals a fresh derivation", tracked.read_text() == tsv1,
-            "byte-identical" if tracked.read_text() == tsv1 else "DIFFERS — run --write after review")
+    # Gate mode disagrees with a tampered canonical artifact.
+    canonical = ARTIFACT_DIR / "census.tsv"
+    if canonical.exists():
+        arm("gate: canonical artifact equals a fresh derivation", canonical.read_text() == tsv1,
+            "byte-identical" if canonical.read_text() == tsv1 else "DIFFERS — run --write after review")
 
     shutil.rmtree(scratch)
     failed = [c for c in checks if not c[1]]
@@ -932,7 +932,7 @@ def self_test() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--write", action="store_true",
-                    help="write the artifact instead of comparing against the tracked copy")
+                    help="write the artifact instead of comparing against the canonical copy")
     ap.add_argument("--self-test", action="store_true", help="fire the refusal and control arms")
     ap.add_argument("--grammar", default=None,
                     help="control only: a repo-relative grammar path to census instead of the "
@@ -945,7 +945,7 @@ def main() -> int:
         grammar_rel = args.grammar or SHIPPED_GRAMMAR_REL
         if args.grammar and args.write:
             print(f"{HEADLINE} REFUSED — --write is not available under --grammar (a control "
-                  "run can never become the tracked baseline)", file=sys.stderr)
+                  "run can never become the canonical baseline)", file=sys.stderr)
             return 2
         tsv, md, stats, _, _ = run(grammar_rel)
         print(headline(stats))
@@ -964,14 +964,14 @@ def main() -> int:
                   f"{md_path.relative_to(REPO_ROOT)}")
             return 0
         if not tsv_path.exists() or not md_path.exists():
-            print(f"{HEADLINE} no tracked artifact under {ARTIFACT_DIR.relative_to(REPO_ROOT)}; "
+            print(f"{HEADLINE} no canonical artifact under {ARTIFACT_DIR.relative_to(REPO_ROOT)}; "
                   "review the headline and run --write", file=sys.stderr)
             return 1
         if tsv_path.read_text() != tsv or md_path.read_text() != md:
-            print(f"{HEADLINE} DRIFT — the tracked artifact is not what this tree derives; "
+            print(f"{HEADLINE} DRIFT — the canonical artifact is not what this tree derives; "
                   "re-run with --write after reviewing the diff", file=sys.stderr)
             return 1
-        print(f"{HEADLINE} tracked artifact equals a fresh derivation")
+        print(f"{HEADLINE} canonical artifact equals a fresh derivation")
         return 0
     except Refused as exc:
         print(f"{HEADLINE} REFUSED — {exc}", file=sys.stderr)

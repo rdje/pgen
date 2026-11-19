@@ -528,7 +528,7 @@ def caller_split_containment(base: dict[str, dict[str, int]], new: dict[str, dic
 ENTRIES_HEADER_V9 = ["sub_corpus", "tier", "path", "accepted", "entries", "committed", "memo_hits",
                      "lr_entries", "lr_committed"]
 ENTRIES_HEADER_V10 = ENTRIES_HEADER_V9 + ["furthest"]
-# ENGINE-UNIVERSAL-SERVICES.110: `new_rule_commits` — commits of rules the tracked baseline table
+# ENGINE-UNIVERSAL-SERVICES.110: `new_rule_commits` — commits of rules the canonical baseline table
 # does not know, per file (the pending change reached the file).
 ENTRIES_HEADER_V11 = ENTRIES_HEADER_V10 + ["new_rule_commits"]
 # … and `reach_marker_entries`: commits of the pre-existing rules `reach_markers.tsv` names.
@@ -718,7 +718,7 @@ def reached_files_and_contained_guards(base_files: dict[str, dict], new_files: d
     per-file sums, re-checked here). (1) The REACHED set is DERIVED from the run's own per-file
     numbers, never declared: a file whose parse advanced (accepted `no → yes`, or still rejected
     with `furthest` strictly forward) or in which a rule NEW to the measurement COMMITTED
-    (`new_rule_commits`, counted by the instrument from its own dump against the tracked baseline
+    (`new_rule_commits`, counted by the instrument from its own dump against the canonical baseline
     rule table) — the files where the change's new readings actually fired, so where a losing
     branch that now succeeds is counted on its callers (C3-B) and a still-rejected parse may take
     another path to the same stop. (2) A subset artifact carries the per-rule costs of EXACTLY

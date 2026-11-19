@@ -31,7 +31,7 @@
 #     ⛔ An arm COUNT floor is enforced: a self-test that runs zero arms and prints `failed=0` is a
 #     control that cannot fail, which is worse than no control (see the `--self-test` arms below).
 #
-#   A4 PROVENANCE CLASSIFIED (corpus-INDEPENDENT — it reads the tracked manifests, not the vendored
+#   A4 PROVENANCE CLASSIFIED (corpus-INDEPENDENT — it reads the canonical manifests, not the vendored
 #     corpora) — the provenance census's self-test must pass, its published `provenance.md` must be
 #     byte-identical to a fresh derivation, and its UNMATCHED RESIDUAL must not RISE above the
 #     pinned ceiling. ⛔ That ceiling is the rot-catcher: a rise means the manifests gained a basis
@@ -43,7 +43,7 @@
 #     AGREE with the production-parity artifact it reads: `production_parity.py --check` re-derives the
 #     artifact from the tracked sv_2017 manifest and the two in-repo Annex A texts, holds parity.tsv /
 #     parity.md to it, and then requires every row it decides IDENTICAL to read `CARRIES OVER` in the
-#     tracked sv_2023 manifest (no `re-read is owed` row may be IDENTICAL). ⛔ WHY: the adjudicator reads
+#     canonical sv_2023 manifest (no `re-read is owed` row may be IDENTICAL). ⛔ WHY: the adjudicator reads
 #     the artifact that reads the manifest the adjudicator wrote, so a NEW 2017 clause pin needs two
 #     passes (adjudicate → parity → adjudicate); PGEN-SV-CORPUS-GRAD-0439 stopped after one and published
 #     three rows as owed beside an artifact saying IDENTICAL — nothing compared the pair. The red control
@@ -62,7 +62,7 @@
 #
 # CONTRACT (DOCTRINE_ENFORCEMENT.md §4): exit code is the verdict (0 holds / 1 breach / 2 cannot
 # run); explains on stderr; deterministic; MUTATES NOTHING — the census is driven with `--md`
-# pointing at a scratch file so the tracked artifact is never written by this gate.
+# pointing at a scratch file so the canonical page is never written by this gate.
 #
 # Usage:
 #   bash scripts/check_corpus_key_integrity.sh              # the doctrine

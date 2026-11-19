@@ -33,7 +33,7 @@
 #     (2) THE LR-FAMILY CLASSIFIER (`--verify-families`, ~0.1 s). Every generated parser's
 #       declared `_lr` rule names must be classified by the shipped predicate.
 #     (3) THE PUBLISHED FAMILY SHARE (`--verify-family-share`, ~1 s). The corpus-wide LR-family
-#       share is re-hashed against the tracked derivation, and its raw counts must reproduce it.
+#       share is re-hashed against the canonical derivation, and its raw counts must reproduce it.
 #     (4) CO-PUBLICATION. Every designated live surface must carry that derived share, so it
 #       cannot be quoted anywhere in the repository after it has gone stale.
 #     (5) THE PROBE FINGERPRINT (`--verify-probe-fingerprint`, ~0.02 s). The four identity rows
@@ -619,7 +619,7 @@ else:
 # ── TIER 1, arm 3: the PUBLISHED FAMILY SHARE ───────────────────────────────────────────────────
 #
 # The corpus-wide share the blind-spot bound is computed from. Derived by a ~70 s full-corpus
-# census into a tracked artifact; re-hashed here against its four recorded inputs in ~1 s.
+# census into a canonical artifact; re-hashed here against its four recorded inputs in ~1 s.
 # REPO-HYGIENE.3: family_share.json is what `--rederive-family-share` writes, a local output. Present, arms 3 and 4
 # run as before (its value is held by the instrument's own constant, and the live surfaces are held to it). Absent
 # and untracked, both arms are NOT EVALUATED, by name: the census that writes it is not a matter of seconds.
@@ -699,7 +699,7 @@ if derived_share:
         if wrong:
             copublication_problem(
                 surface,
-                f"{surface} publishes LR-family share(s) {wrong} but the tracked derivation says "
+                f"{surface} publishes LR-family share(s) {wrong} but the canonical derivation says "
                 f"{derived_share}. Update the anchor, or re-derive if the tree moved.")
 
 # ── TIER 1, arm 5: THE PROBE FINGERPRINT — which parser does the EXECUTABLE embed? ──────────────

@@ -80,12 +80,12 @@ The run FAILS (rc 1) when:
     IEEE-1800-only keyword cannot land silently;
   - a witness fails its `sv_2017` control while the model says its keyword IS reachable — an
     unexplained hole, which must be adjudicated rather than counted as "clean";
-  - the tracked artifact disagrees with a fresh derivation (gate mode).
+  - the canonical artifact disagrees with a fresh derivation (gate mode).
 
 Usage:
     python3 stimuli/sv/v2005_keyword_faithfulness_census.py [--write]
 
-Without `--write` the census is recomputed and compared against the tracked copy (gate mode).
+Without `--write` the census is recomputed and compared against the canonical copy (gate mode).
 """
 
 from __future__ import annotations
@@ -622,12 +622,12 @@ def main() -> int:
 
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--write", action="store_true",
-                    help="write the artifact instead of comparing against the tracked copy")
+                    help="write the artifact instead of comparing against the canonical copy")
     # ⭐ CONTROL-ONLY KNOBS, and they are knobs so that the refusals can be PROVEN without
     # mutating a tracked input.  An instrument that can only ever return one reading is not a
     # measurement; `probe.sh` beside the artifact drives these to make each refusal fire and to
     # show the verdict column MOVING when the profile changes.  Either knob forbids `--write`,
-    # so a control run can never become the tracked baseline.
+    # so a control run can never become the canonical baseline.
     ap.add_argument("--profile", default=None,
                     help=f"control only: the dialect profile to census (default {PROFILE})")
     ap.add_argument("--witness-dir", default=None,
@@ -763,7 +763,7 @@ def main() -> int:
         return 0
 
     if controlled:
-        # ⛔ A CONTROL RUN MUST NOT BE COMPARED AGAINST THE TRACKED BASELINE. Its whole purpose is
+        # ⛔ A CONTROL RUN MUST NOT BE COMPARED AGAINST THE CANONICAL BASELINE. Its whole purpose is
         # to produce a DIFFERENT reading (another profile, a mutated witness set), so the drift
         # check would fire on every arm and mask the refusal the arm is actually testing —
         # measured: two `probe.sh` arms reported DRIFT instead of the missing-witness and

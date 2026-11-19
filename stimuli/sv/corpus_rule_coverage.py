@@ -217,7 +217,7 @@ def main():
                 status = "na_profile"
             fh.write(f"{rule}\t{status}\t{fired_file_count.get(rule, 0)}\t{sat_list}\n")
 
-    # --- tracked report
+    # --- canonical report
     md_path = Path(f"{args.out_prefix}_{args.profile}.md")
     thin = [(r, fired_file_count[r]) for r in covered if fired_file_count[r] <= 3]
     thin.sort(key=lambda x: (x[1], x[0]))

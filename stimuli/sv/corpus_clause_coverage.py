@@ -309,7 +309,7 @@ def main():
     unkeyed_neg_sv2017 = sum(unkeyed_neg["sv_2017"].values())
     unkeyed_neg_v2005 = sum(unkeyed_neg["verilog_2005"].values())
 
-    # ---- tracked report
+    # ---- canonical report
     L = []
     L.append("# SV external-corpus LRM-clause coverage + negatives density "
              "(SV-CORPUS-GRAD.7b)")

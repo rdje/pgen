@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare the preprocess→parse lane with the raw lane and publish the report (SVPP-EXPANSION.4).
 
-Reads three dumps and one tracked table, joins them per corpus row, and writes
+Reads three dumps and one canonical table, joins them per corpus row, and writes
 `stimuli/sv/characterization/pipeline_characterization.md` — the PUBLISHED claim (a page this script writes: a local output since REPO-HYGIENE.3) of what the
 pipeline recognises that the raw lane could not (and the reverse):
 
@@ -201,7 +201,7 @@ def main() -> int:
     pipeline = read_tsv(pathlib.Path(args.pipeline), 7)          # suite status relpath secs rc furthest origin
     if not pipeline:
         # SVPP-EXPANSION.5(g)(h), 2026-09-09: a lane run the memory guard killed left an EMPTY dump, and the
-        # render that followed published the tracked report from it (rows=0). An empty dump is not a
+        # render that followed published the report from it (rows=0). An empty dump is not a
         # measurement; refuse to render (or check) from it, and write nothing.
         dump = pathlib.Path(args.pipeline)
         shown = dump.relative_to(ROOT) if dump.is_absolute() and dump.is_relative_to(ROOT) else dump
@@ -488,7 +488,7 @@ def main() -> int:
         # number moving, and that row is provenance (IDENTITY-CARRIERS treats `parse binary` as a note),
         # so the comparison masks it and holds every other line equal. The `Measured at HEAD` line is
         # provenance of the same kind and is masked too (SVPP-EXPANSION.5(g)(h), 2026-09-09): it names
-        # the commit the RENDER ran on, so the tracked report was DRIFT on every commit after the one
+        # the commit the RENDER ran on, so the published report was DRIFT on every commit after the one
         # that published it — the doctrine asked for a re-render per commit of the repository, which is
         # a treadmill, not currency. The numbers, the tables and the context are what must hold equal.
         PROVENANCE_PREFIXES = ("| parse binary |", "Measured at `HEAD` = ")

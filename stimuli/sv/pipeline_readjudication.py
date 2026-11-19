@@ -62,7 +62,7 @@ and says, row by row, what expansion changed:
                  `hollow`, `refused_*`.
 
 ⛔ NOTHING here rewrites the answer key. The manifest is read, never written; the report is a
-derivation of tracked inputs plus the lane dump, held current by `PIPELINE-LANE-CURRENCY` (`--check`).
+derivation of the canonical inputs plus the lane dump, held current by `PIPELINE-LANE-CURRENCY` (`--check`).
 
 INPUTS (repo-root-relative)
 ---------------------------
@@ -627,7 +627,7 @@ def main() -> int:
     ap.add_argument("--out-tsv", default=str(CHAR / "pipeline_readjudication.tsv"))
     ap.add_argument("--self-test", action="store_true", help="the .57b store-gate explanation on literal rows")
     ap.add_argument("--check", action="store_true",
-                    help="re-render into rust/target/ and diff against the tracked report and table; drift exits 1, "
+                    help="re-render into rust/target/ and diff against the canonical report and table; drift exits 1, "
                          "an absent dump is NOT EVALUATED (0), an empty dump is REFUSED (2)")
     args = ap.parse_args()
     if args.self_test:

@@ -332,7 +332,7 @@ def emit_repros(rows: list[dict[str, object]]) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--write", action="store_true", help="refresh the tracked report files")
+    ap.add_argument("--write", action="store_true", help="refresh the canonical report files")
     ap.add_argument("--self-test", action="store_true", help="drive every refusal arm + a GREEN control")
     ap.add_argument("--emit-repros", action="store_true",
                     help="(c3) write the two-sided ratchet reproducers + print their manifest rows")
@@ -388,7 +388,7 @@ def main() -> int:
             if not path.exists() or path.read_text() != want:
                 stale.append(_shown(path))
         if stale:
-            print(f"⛔ tracked artifact(s) DIFFER from a fresh derivation: {', '.join(stale)} — "
+            print(f"⛔ canonical artifact(s) DIFFER from a fresh derivation: {', '.join(stale)} — "
                   f"re-run with --write.", file=sys.stderr)
             return 1
     return 0

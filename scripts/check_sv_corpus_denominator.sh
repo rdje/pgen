@@ -25,7 +25,7 @@
 # quoted. This check re-derives it instead.
 #
 # WHAT IT ASSERTS
-#   (1) FRESHNESS — the tracked census artifacts are byte-identical to a fresh re-run of the
+#   (1) FRESHNESS — the canonical census tables are byte-identical to a fresh re-run of the
 #       instrument. ⛔ The re-run goes to a SCRATCH directory: a check that regenerates the file
 #       it then compares always passes.
 #   (2) CO-PUBLICATION — every designated LIVE surface carries the derived
@@ -274,7 +274,7 @@ for name in ("coverage.tsv",):
         compared.append(name)
 # SVPP-EXPANSION.6c.1 — the reading UNDER THE PIPELINE: produced only when the re-adjudication table
 # exists (it is derived from a .gitignored lane dump, so a clone without the lane reports it NOT
-# EVALUATED); when produced, the tracked copy must be fresh and its tuple must sit in the anchor
+# EVALUATED); when produced, the canonical copy must be fresh and its tuple must sit in the anchor
 # paragraph beside the raw one.
 pipeline_derived = None
 if os.path.isfile(f"{SCRATCH}/pipeline_coverage.tsv"):

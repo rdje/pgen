@@ -15,8 +15,8 @@
 # (`CI-PARITY-GATE-ROT.2`'s thesis) — and worse here, an unclassified one reads as a defect surface
 # and sends a reader hunting phantoms. This gate makes the number classified AND read.
 #
-# WHAT IT BINDS (tier 1, seconds — it reads tracked artifacts, it does not re-parse the corpus):
-#   1. the tracked partition artifact is CONSISTENT with the tracked coverage artifact it derives
+# WHAT IT BINDS (tier 1, seconds — it reads canonical outputs, it does not re-parse the corpus):
+#   1. the canonical partition table is CONSISTENT with the canonical coverage table it derives
 #      from — same gap population, same profile. A stale partition is refused, not reported.
 #   2. every `unwitnessed` rule carries a hand adjudication with a measured construct behind it.
 #   3. the `unadjudicated` count is ZERO and the `unwitnessed`-class ratchet may only go DOWN.

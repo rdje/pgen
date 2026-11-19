@@ -4,7 +4,7 @@
 # SV-CORPUS-GRAD.53 (2026-10-09). THE FINDING, MEASURED ON RELEASE 1.0.252: the ceremony builds the debug `ast_pipeline`,
 # the debug `parseability_probe` and the lowmem release `parseability_probe` once, publishes them at
 # `rust/target/{debug,release}/…`, and every lane, adjudication, sweep and pipeline reading names the bytes it measured
-# with (the `parse binary` row of each tracked report). Later chain steps REBUILD those paths — `verilog_2005_conformance_gate`
+# with (the `parse binary` row of each canonical report). Later chain steps REBUILD those paths — `verilog_2005_conformance_gate`
 # rebuilds the release probe (the release path held `b7ce38c4…` from 12:19 while every raw lane report named `6af036ea…`),
 # the parity / equivalence gates and the lib suite rebuild the debug binaries (the debug probe the three pipeline readings
 # named, `5a60442e…`, was gone by 17:53) — and a rebuild is NOT byte-reproducible on this host (the identical tree rebuilt
@@ -14,13 +14,13 @@
 #
 # THE RULE: copy the three binaries aside the moment they are built, put them BACK at their published paths before every
 # measuring step that follows a rebuilding gate and as the LAST step of the chain, and VERIFY at the end that the copies,
-# the published paths, every tracked report and the store-gate memo all name the same bytes. The copies are the ceremony's
+# the published paths, every canonical report and the store-gate memo all name the same bytes. The copies are the ceremony's
 # recovery point too (the 2026-10-08 host reboot resumed from `rust/target/sv48/` — with sha_final.txt, not with bytes).
 #
 # ⛔ Why RESTORE rather than pointing every tool at the copies: the lane runner RECORDS the probe path it measured with
 # in the tracked report's identity row and adopts that path on its next run (`stimuli/run_external_corpus.sh`, the
 # `.3.27` provenance reconcile); a tracked report naming `rust/target/svNN/bin/…` would send the next ceremony's lanes to
-# a path the §8 artifact cleanup deletes within a week. The published paths are the ONLY paths a tracked artifact may
+# a path the §8 artifact cleanup deletes within a week. The published paths are the ONLY paths a canonical report may
 # name; the copies guarantee what those paths hold.
 #
 # VERBS
@@ -37,7 +37,7 @@
 #                            names holds its copy — except the UPLIFTED debug ast_pipeline, a NOTE when it differs: cargo
 #                            re-uplifts it on every build of its feature set (every doctrines run, the pre-commit hook) after
 #                            the chain's last restore, so it cannot be held at commit time; SV-CORPUS-GRAD.56);
-#                            (3) every tracked lane report's `parse binary` row names the published path of its role and
+#                            (3) every canonical lane report's `parse binary` row names the published path of its role and
 #                            the copy's digest (raw lanes → release, pipeline readings → debug); (4) the store-gate memo
 #                            names each lane report's binary (`store_gate_explanations.py --check-identity`); (5) the
 #                            generated parser on disk is the recorded one (NOT EVALUATED when absent)
@@ -59,8 +59,8 @@ ROOT = Path(os.environ.get("PGEN_SV_CEREMONY_ROOT") or REPO).resolve()  # the tr
 WARM = os.environ.get("PGEN_SV_CEREMONY_NO_WARM") != "1"
 MEMO_MODULE = "stimuli/sv/store_gate_explanations.py"
 CHAR = "stimuli/sv/characterization"
-# role -> (published path, the tracked reports whose identity row of the given LABEL must name that path and the copy's digest)
-# SV-CORPUS-GRAD.56: the debug ast_pipeline IS named by a tracked row — the rejects-own-file census's `expansion binary` —
+# role -> (published path, the canonical reports whose identity row of the given LABEL must name that path and the copy's digest)
+# SV-CORPUS-GRAD.56: the debug ast_pipeline IS named by a canonical report's row — the rejects-own-file census's `expansion binary` —
 # so arm (3) holds that row to the ceremony's copy; arm (2) reports the published path's drift as a NOTE for this role only,
 # because cargo re-uplifts the binary on every build of its feature set (every doctrines run, the pre-commit hook) AFTER
 # the chain's last restore, so the path cannot be held to the ceremony's bytes at commit time (measured on 1.0.253).
@@ -212,13 +212,13 @@ def verify(scratch: Path) -> int:
                 notes.append(msg + " (an uplifted path: cargo re-uplifts it on every build of its feature set after the last restore — a note, not a breach; the tracked row naming it is held by arm (3))")
             else:
                 breaches.append(msg)
-    # (3) the tracked reports
+    # (3) the canonical reports
     reports = 0
     for role, (published, report_list) in ROLES.items():
         for rel, label in report_list:
             rp = ROOT / rel
             if not rp.is_file():
-                breaches.append(f"(3) the tracked report {rel} is ABSENT"); continue
+                breaches.append(f"(3) the canonical report {rel} is ABSENT"); continue
             row = report_row(rp, label); reports += 1
             if row is None:
                 breaches.append(f"(3) {rel} carries no `{label}` identity row"); continue
@@ -281,7 +281,7 @@ def self_test() -> int:
               rc == 0 and all(copy_path(scratch, r).is_file() for r in ROLES) and len(ident) == 3 + len(RECORDED)
               and ident["release"]["sha256"] == sha(root / ROLES["release"][0]) and (scratch / "sha_final.txt").is_file()
               and ident[f"recorded:{RECORDED[1]}"]["sha256"] == "(absent)")
-        # the tracked reports and the memo, agreeing
+        # the canonical reports and the memo, agreeing
         (root / CHAR).mkdir(parents=True)
         for role, (published, reports) in ROLES.items():
             for rel, label in reports:
@@ -323,7 +323,7 @@ def self_test() -> int:
         rel = ROLES["release"][1][3][0]
         (root / rel).write_text(f"| parse binary | `rust/target/debug/parseability_probe` | `{'9' * 64}` |\n")
         rc, out = run("verify", str(scratch), root=root)
-        check("a tracked report naming another path and other bytes is named twice under (3)",
+        check("a canonical report naming another path and other bytes is named twice under (3)",
               rc == 1 and f"(3) {rel} names `rust/target/debug/parseability_probe`, not the release probe's" in out
               and f"(3) {rel} names 999999999999…" in out)
         (root / rel).write_text(f"| parse binary | `{ROLES['release'][0]}` | `{ident['release']['sha256']}` |\n")
