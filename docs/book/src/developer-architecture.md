@@ -253,15 +253,16 @@ The hook reads the staged blobs, so a file added by force past an ignore rule is
 the hook's own list: the two cannot disagree about a generated file, and their two counts are one number. Each of its
 other rules states its evidence, and a class it has not read file by file is called `unread`, by name, never guessed.
 
-**Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory reads 7,508 tracked files and leaves none
+**Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory reads 7,505 tracked files and leaves none
 unclassified. One generated file is still tracked, a compressed measurement that is read with its evidence bundle. 43
-files are mixed (39 pages, 4 contracts). 1,701 are unread: the data files and
+files are mixed (39 pages, 4 contracts). 1,693 are unread: the data files and
 pages of the evidence bundles under `docs/tasks/artifacts/`. Out of Git already: the ten built books, the Knowledge
 Map, the bundles' readings, the 15 pages and records a release chain writes again, the output directory of an old
 test (15 files), the grammar extracts and one report that tools derive from the standards' text (10 files; the text
 itself stays, it cannot be written again without the IEEE documents), the regex corpus's 7 derived files (rebuilt
 from the vendored test data in under a second), six census pages that scripts write, the three tables and one page that count how much of the corpus has a
-verdict (the check that reads them rebuilds them on every run, and writes one that is missing), and the 20 tables and pages of the SystemVerilog and VHDL corpus
+verdict (the check that reads them rebuilds them on every run, and writes one that is missing), the five files of the
+parse-cost baseline (below), and the 20 tables and pages of the SystemVerilog and VHDL corpus
 lanes (the corpus answer key among them: the adjudicator writes it on every run, and
 the decisions it applies live in its source and in three tables kept by hand). Nothing is pushed until the adoption
 is complete and the director has settled what happens to the history that still holds the old copies.
@@ -270,6 +271,19 @@ is complete and the director has settled what happens to the history that still 
 the previous release's. Git holds one line per release for that
 (`docs/tasks/artifacts/sv_corpus_grad/svpp_release_readings.tsv`): the checksum of each of the 20 result files that
 release left. The comparison refuses a copy that does not match all 20.
+
+**The parse-cost baseline: Git holds the adoption, not the measurement.** The parse-cost check (a *ratchet*: a
+measured cost may fall and may never rise unnoticed) compares a new measurement with a *baseline*, the measurement
+that was last accepted as the reference. The baseline is two tables, a page and a timing file that the measuring
+script writes, so they are local files. What Git holds is one line per *adoption*
+(`docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/adopted_baselines.tsv`): the day, the checksums
+of the four inputs the cost is an exact function of (grammar, generated parser, measuring script, sampled files), the
+three totals that may not rise, and the checksums of the baseline's files. Three things follow. The check can say
+whether the baseline still describes the tree on a checkout that has none of the files. A local file that is not the
+one the line names is refused: it is not the baseline, whatever it contains. And a new measurement of an unchanged
+tree writes the missing files back, because it reproduces them byte for byte (measured before they left Git). An
+adoption is a deliberate command; it writes the files and appends the line together, and the commit of an adoption
+is that one line.
 
 **What a reader of a missing file does.** A fresh checkout has none of these outputs. A check that reads one follows
 one rule: where the output is a function of tracked inputs and takes seconds, the check writes it and compares; where

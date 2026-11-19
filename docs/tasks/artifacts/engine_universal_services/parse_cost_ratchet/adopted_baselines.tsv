@@ -1,0 +1,11 @@
+# docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/adopted_baselines.tsv — the ADOPTED parse-cost baselines, one line per adoption.
+#
+# Appended by `PGEN_PARSE_COST_REBASELINE=1 bash scripts/check_parse_cost_ratchet.sh` (make -C rust sv_parse_cost_rebaseline)
+# and by nothing else. Never edited: the last line is what PARSE-COST-RATCHET holds the tree and the local baseline to.
+#   adopted            the day of the adoption
+#   grammar_raw_ast … sample_inputs   the four inputs the binding counters are an exact function of (sha256)
+#   entries, committed, memo_hits     the binding totals over the pinned sample: the ceiling
+#   entries_tsv, rule_costs_tsv, cost_md   sha256 of the local baseline files this adoption wrote
+# Reader and rules: scripts/parse_cost_baseline_record.py
+adopted	grammar_raw_ast	generated_parser	instrument	sample_inputs	entries	committed	memo_hits	entries_tsv	rule_costs_tsv	cost_md
+2026-11-12	e880d4d69928f48d2241c644b461285015741317a849009b39c92cd4da9779d6	81d5f2081a8fdde3468697a7d67a89187b824e8065063fe657a65d76065f5e3f	5ee21a35e87004baa806bd383086616bbbc7737c3f23b844112db6c5e70ca08a	c3e01f2d29714af9bb15e977e3ca52c48045616d1cf157a8c13e5bd645016205	408323523	7129342	175143977	6588ec84bf0d46443e0408c22b35f344dadcff621b05fd0eee2c51cdde5cc884	f1918dd96fed4d9afdd1219da98f7ab54dbb52a7684d70f2d2a4bbcb0e8c4060	fd30ebc72caba8438721f51530712cb1cc91b055e2c51e2206520fda757de08d

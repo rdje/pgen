@@ -76,6 +76,11 @@ PRODUCERS = (
     ("docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/*",
      "stimuli/sv/corpus_verdict_coverage.py (the chain step verdict_coverage; scripts/check_sv_corpus_denominator.sh writes an "
      "absent one from the derivation it runs anyway)"),
+    ("docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/family_share.json",
+     "stimuli/sv/corpus_parse_cost.py --rederive-family-share (make -C rust sv_parse_cost_family_share), a full-corpus census"),
+    ("docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/*",
+     "stimuli/sv/corpus_parse_cost.py measures; PGEN_PARSE_COST_REBASELINE=1 scripts/check_parse_cost_ratchet.sh adopts (make -C rust "
+     "sv_parse_cost_rebaseline) and appends the adoption to adopted_baselines.tsv; a re-measure of an unmoved tree writes an absent one"),
     ("docs/tasks/artifacts/corpus_key_audit/census.md", "docs/tasks/artifacts/corpus_key_audit/key_contradiction_census.py (--md)"),
     ("docs/tasks/artifacts/sv_corpus_grad/answer_key_intended_invalid/after/census.md", "docs/tasks/artifacts/sv_corpus_grad/answer_key_intended_invalid/census.py"),
     ("docs/tasks/artifacts/sv_corpus_grad/ivtest_extension_flags/census.md", "docs/tasks/artifacts/sv_corpus_grad/ivtest_extension_flags/census.py (--md)"),
@@ -145,17 +150,21 @@ RULES = (
      "a record kept by hand, one row per event (the grammar revision register), or a note"),
     ("run-record", "authored",
      ("docs/tasks/artifacts/sv_corpus_grad/svpp_ceremony_durations.tsv",
-      "docs/tasks/artifacts/sv_corpus_grad/svpp_release_readings.tsv"),
+      "docs/tasks/artifacts/sv_corpus_grad/svpp_release_readings.tsv",
+      "docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/adopted_baselines.tsv"),
      "one line per release chain, appended after the chain by svpp_ceremony_durations.py record (its durations; the digests "
-     "of the readings it left): the concise outcome the policy asks to record. No command can write a past line again, and "
-     "the readings' line is what a later copy of them is held to"),
+     "of the readings it left), and one line per adopted parse-cost baseline, appended by the rebaseline (its identity, its "
+     "three binding totals, the digests of its local files): the concise outcome the policy asks to record. No command can "
+     "write a past line again, and a line is what a later copy of the files it names is held to"),
     ("bundle-register", "authored",
      ("docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/permanent_deferral_ceilings.json",
       "docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/bank/MANIFEST.tsv",
-      "docs/tasks/artifacts/sv_corpus_grad/store_gate/before_census.json"),
+      "docs/tasks/artifacts/sv_corpus_grad/store_gate/before_census.json",
+      "docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/accepted_rises.tsv", "docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/reach_markers.tsv", "docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/corpus_nodump.tsv"),
      "a register, a list of cases or a frozen count that a person keeps inside an evidence bundle and a doctrine reads "
      "(the ceilings of the permanent no-verdict classes; the svpp bank's cases with the clause that decides each; the "
-     "store-gate counts frozen before PGEN-SV-CORPUS-GRAD-0346). Read 2026-11-19: no script opens one for writing"),
+     "store-gate counts frozen before PGEN-SV-CORPUS-GRAD-0346; the parse-cost ratchet's accepted rises, its reach markers "
+     "and its declared no-dump roster). Read 2026-11-19: no script opens one for writing"),
     ("hand-table", "authored",
      ("stimuli/sv/adjudication_repros/MANIFEST.tsv", "stimuli/sv/adjudication_repros/RESIDUAL_ROWS.tsv",
       "stimuli/sv/characterization/refuted_dispositions.tsv"),
@@ -337,6 +346,10 @@ def self_test():
         ("docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/bank/MANIFEST.tsv", b"# file\texpect\n", "authored", "bundle-register"),
         ("docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/coverage.tsv", b"class\trows\n", "generated", "generated-artifacts"),
         ("docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/permanent_deferral_ceilings.json", b"{}", "authored", "bundle-register"),
+        ("docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/entries.tsv", b"sub_corpus\ttier\n", "generated", "generated-artifacts"),
+        ("docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/adopted_baselines.tsv", b"adopted\tentries\n", "authored", "run-record"),
+        ("docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/accepted_rises.tsv", b"# a register\n", "authored", "bundle-register"),
+        ("docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/reached_subsets/X.1/manifest.tsv", b"path\n", "unread", "bundle-data-unread"),
         # the baselines: cases, contracts, and a contract a gate stamps
         ("rust/test_data/semantic_annotation/sc01_contract.json", b"[]", "input", "test-cases"),
         ("rust/test_data/grammar_quality/systemverilog_preprocessor_curated/a.expected.diag.json", b"[]", "input", "test-cases"),

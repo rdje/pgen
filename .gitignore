@@ -558,3 +558,10 @@ docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/coverage.md
 docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/coverage.tsv
 docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/strata.tsv
 docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/pipeline_coverage.tsv
+# the parse-cost baseline (stimuli/sv/corpus_parse_cost.py; adopted by the rebaseline) and the derived family share;
+# adopted_baselines.tsv and the three registers beside them stay tracked:
+docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/cost.md
+docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/entries.tsv
+docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/rule_costs.tsv
+docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/advisory.json
+docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/family_share.json

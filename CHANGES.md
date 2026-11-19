@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0031 (leaf REPO-HYGIENE.3, the bundles (1b): the parse-cost reference measurement is out of Git; Git keeps one line per accepted reference instead; three silent gaps closed; no parser byte)
+
+- **Background**: one check measures how much work the SystemVerilog parser does on 192 sample files and refuses a change that makes it do more. It compares with a reference measurement that was accepted earlier.
+- **What left Git**: that reference (two tables, a page, a timing file) and one derived statistic. A script writes them, so they are local files now.
+- **What Git keeps instead**: one line per accepted reference, with the three totals that may not rise and the checksums of the inputs and of the files. The check holds the local files to that line: a file that does not match is refused. On a machine without the files, a new measurement of an unchanged tree writes them back; this was run, and they came back byte for byte.
+- **Three gaps closed**: (1) the release tooling asked Git whether a table had changed, which always answers "no" for a file Git does not hold; it now compares checksums. (2) A measurement that was requested and could not run used to end with "holds"; it now stops with an error. (3) Without the files the check used to refuse outright; it now still verifies that the reference matches the tree.
+- **How it was tested**: nine states of the files and of the record, two real measurements (2.5 minutes each), one real acceptance of a new reference followed by a full restore, and three deliberate breakages of the rule, each caught.
+- **Status**: no release. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0030 (leaf REPO-HYGIENE.3, the bundles (1a): the tables that count how much of the corpus has a verdict are out of Git; an instrument that tolerated a missing input now refuses; no parser byte)
 
 - **What left**: three tables and one page that a script rebuilds from the corpus results. The hand-kept list of limits in the same folder stays.

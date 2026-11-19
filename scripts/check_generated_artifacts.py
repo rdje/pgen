@@ -61,6 +61,14 @@ OUTPUT_PATTERNS = (
     'docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/coverage.tsv',
     'docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/strata.tsv',
     'docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/pipeline_coverage.tsv',
+    # The parse-cost baseline: what the instrument measures and the rebaseline adopts, and the family share its census
+    # derives. What Git holds of a baseline is one line of adopted_baselines.tsv; the registers beside it
+    # (accepted_rises.tsv, reach_markers.tsv, corpus_nodump.tsv) are kept by hand. None of those four is here.
+    'docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/cost.md',
+    'docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/entries.tsv',
+    'docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/rule_costs.tsv',
+    'docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/advisory.json',
+    'docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/family_share.json',
     'stimuli/sv/characterization/characterization*.md',
     'stimuli/sv/characterization/pipeline_characterization.md',
     'stimuli/sv/characterization/pipeline_readjudication.md',
@@ -214,6 +222,8 @@ def self_test():
         'docs/tasks/artifacts/sv_corpus_grad/what_a_macro_string_means/README.md': b'# What a macro string means\n',
         'docs/tasks/artifacts/sv_corpus_grad/directive_census/census.md': b'# Compiler-directive lines the corpus writes\n',
         'docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/permanent_deferral_ceilings.json': b'{"register": "x"}\n',
+        'docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/adopted_baselines.tsv': b'adopted\tentries\n',
+        'docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/accepted_rises.tsv': b'# a register\n',
         'docs/tasks/artifacts/sv_corpus_grad/a_new_bundle/census.md': b'# a census reported by hand\n',
         'docs/tasks/artifacts/sv_corpus_grad/what_a_macro_string_means/run.sh': b'#!/bin/bash\n',
         'docs/tasks/artifacts/sv_corpus_grad/what_a_macro_string_means/texts/a1.sv': b'`define F(p) p\n',
@@ -252,6 +262,8 @@ def self_test():
         'stability_test_results/arithmetic.ebnf': b'expr := term\n',
         'docs/verilog/grammar_clean.ebnf': b'',
         'docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/coverage.tsv': b'',
+        'docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/entries.tsv': b'',
+        'docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/family_share.json': b'',
         'docs/verilog/md/section-2-normative-references.md': b'',
         'docs/systemverilog/profiled_generation_report.json': b'',
         'docs/tasks/artifacts/x/measurement.tsv.gz': b'\x1f\x8b' + b'\0' * 16,

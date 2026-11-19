@@ -1148,7 +1148,7 @@ own leaf under the code-change doctrine.
   by default and takes its absence without a word. That is the shape `-0019` removed from the contradiction census (an
   absent input skipped, a verdict printed over the rest); it is repaired in the slice of this doctrine's tables.
 - **Owed, each its own slice, readers first as for the lanes:** (1a) ✅ done (`-0030`, checklist below) the verdict-coverage
-  tables and page, with that repair; (1b) the parse-cost baseline; (1c) the two tables of `sv2023_lane` and its parity page, which also frees the
+  tables and page, with that repair; (1b) ✅ done (`-0031`, checklist below) the parse-cost baseline; (1c) the two tables of `sv2023_lane` and its parity page, which also frees the
   edit `-0019` left (`production_parity.py`'s traceback); (1d) the three audit tables and their pages, and the two lane
   census tables; (1e) the per-frame census, after reading why it refuses.
 
@@ -1188,6 +1188,84 @@ own leaf under the code-change doctrine.
   `TASK_TREE`, `CHANGES`.
 - [x] **NEUTRALITY TIER** — OPS: one doctrine, one lane instrument, two hygiene scripts, ignore rules. No engine byte, no grammar
   byte, no parser byte.
+
+Measured 2026-11-19 on (1a)'s staged change, the four moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `written while absent
+and equal to the original: 4 of 4`. (This line is the one the checklist's NO REGRESSION box points at; `-0030` was committed
+without it and `-0031` adds it, from that run's output.)
+
+###### Acceptance Checklist (enforced) — `.3`, the bundles (1b): the parse-cost baseline leaves Git; Git holds the adoption (`PGEN-REPO-HYGIENE-0031`)
+
+- **What they are.** `docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/`: `entries.tsv`, `rule_costs.tsv`,
+  `cost.md` and `advisory.json` are what `stimuli/sv/corpus_parse_cost.py` measures and the rebaseline copies in (a step
+  of the emission chain, so no person's hand); `family_share.json` is what `--rederive-family-share` writes. The three
+  files beside them were read for a writer and have none: `accepted_rises.tsv` (39 commits by hand), `reach_markers.tsv`,
+  `corpus_nodump.tsv`; they are classed `bundle-register` and stay. `reached_subsets/` (12 files, the frozen evidence of
+  three acceptances) belongs to step (3).
+- **Regeneration, measured before anything moved.** The re-measure the last release chain left
+  (`rust/target/parse_cost_ratchet/scratch`, 2026-11-18 20:06) against the tracked files: `entries.tsv`, `rule_costs.tsv`
+  and `cost.md` BYTE-EQUAL; `advisory.json` differs (wall clock, by construction).
+- **Decided: Git holds the adoption.** A ratchet compares with a baseline. With the baseline a local file it compares
+  with whatever is on disk, which is the loss `-0022` repaired for the re-key comparator. So one line per adopted
+  baseline is tracked (`adopted_baselines.tsv`: the day, the four identity digests, the three binding totals, the sha256
+  of the three files that are exact functions of the tree), appended by the rebaseline and never rewritten: the
+  policy's "record concise outcomes". Its first line is the baseline Git held (adopted in `36cd08a1b`, 2026-11-12), read
+  from its own files. An ignore rule alone was the alternative and was not taken, for that reason.
+- [x] **REPRODUCE / ISSUE** — (i) the five absent and untracked, every doctrine run: `parse-cost-ratchet: REFUSING — required
+  file missing: …/cost.md`, and it is the only doctrine of 55 that fails. (ii) `scripts/emission_chain.sh` asked
+  `git diff --quiet -- …/entries.tsv` whether the binding table moved: for a path Git does not hold that returns 0, so
+  every table would have read "byte-identical to HEAD's, as declared". Its self-test stands a file in for that
+  function; no arm ran it. (iii) A re-measure that is asked for and cannot run printed NOT EVALUATED and exited 0;
+  `make sv_parse_cost_ratchet` then printed "parse-cost ratchet holds", the line the release chain's step waits for.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `scripts/check_parse_cost_ratchet.sh`: a precondition loop over `cost.md`, `entries.tsv`
+  and `advisory.json`; the identity read from `cost.md` (`read_identity`) and the ceiling from `entries.tsv` (`totals_of`),
+  both files the instrument writes; `else: fail("… is missing")` for the family share; and a verdict block that prints
+  OK whatever tier 2 did. `scripts/emission_chain.sh` `entries_moved`: a question put to Git about a file's bytes.
+- [x] **FIX** — `scripts/parse_cost_baseline_record.py` (new): the record's one reader; it refuses a moved header, a short
+  line, a digest that is not a sha256, a total that is not a positive integer; `append` writes nothing when the last
+  line already names the baseline and never rewrites an earlier byte. The gate: identity and ceiling from the record's
+  last line; `local_state` (held / not-adopted / unheld / absent / broken-checkout) per file, its six cases checked on
+  every run; a held table must sum to the line's totals or the run is refused; the family share present, absent or
+  tracked-and-absent; tier 2 compares with the line's totals when the table is absent and writes an absent file whose
+  bytes are the ones the line names; the rebaseline builds and validates the line before writing anything, keeps what
+  it replaces under `rust/target/parse_cost_ratchet/previous_baseline/`, writes the files and appends the line; asked
+  and not run is exit 2. The emission chain: `entries_against FILE DIGEST` (0 same, 1 moved, 2 no answer) against the
+  digest HEAD's record names, and a third verdict that stops the chain. `git rm --cached` on the five, five ignore rules
+  by name, the hook declares the five.
+- [x] **ADDRESSED (verified)** — every-commit tier, nine states (`rust/target/hygiene3/bundles/pc_states.sh`): all present
+  rc 0 `3 of 3 file(s) held`; a row appended to the local rule table rc 1 `is NOT the adopted baseline`; a tracked file
+  absent rc 1; the record's ceiling raised by one rc 2 `names entries=408,323,524 and the table it names by sha256 sums
+  to entries=408,323,523`; the record's parser digest changed rc 1 `BASELINE IS STALE`; no adoption, no record, a short
+  line: rc 2 each; the family share's value edited: rc 1, five breaches. The five absent and untracked: rc 0, identity
+  fresh for all four inputs, two NOT EVALUATED lines, `0 of 3 file(s) held … absent here`. Ratchet tier, run for real
+  under the memory guard: files present, `OK`, 144 s; the four baseline files absent, `WRITTEN — entries.tsv,
+  rule_costs.tsv, cost.md, advisory.json`, the three BYTE-EQUAL to the kept originals, then `3 of 3 held`; the family
+  share absent too, through `make`: `REFUSING — a re-measure was asked for and did not run`, `make: *** Error 2`. One
+  real adoption, the instrument moved by one comment line (`t4_adopt.sh`, everything restored after): tier 1 stale on
+  `instrument`; family share re-derived (2.633 %, 95 s); `REBASELINED … names it in a NEW last line`; record 2 lines,
+  earlier bytes untouched, fields that moved `adopted, instrument, cost_md`; the three files held to the new line; the
+  four replaced files kept and equal to what was there; the instrument put back, the gate names the stale digest.
+  Three mutants of `local_state` each refused on the per-run check.
+- [x] **NO REGRESSION** — every doctrine on the staged change with the files present and with the five absent: the two
+  lines below this checklist. `emission_chain.sh --self-test` `pass=59 fail=0` (51 before; five arms on `entries_against`
+  with files of their own, three on the stop); `parse_cost_baseline_record.py --self-test` `pass=27 fail=0`, run on every
+  commit by `SV-CEREMONY-INSTRUMENTS` (sixteen self-tests); `check_generated_artifacts.py --self-test` `66 cases`,
+  `tracked_inventory.py --self-test` `62 cases`. The record and the three registers are tracked and not ignored. A
+  message edit in `rust/Makefile` was taken back: that file is an input of `GENERATED-REPRODUCIBILITY`, and one echo
+  line is not worth a re-derivation of every generated parser. The August probes that rewrite the baseline in place
+  (`accepted_rise_gate/probe.sh` and two more) were read, not run: a file that is not the adopted one is one more
+  collected breach, so each arm's own exit code and message still decide, and their control arm restores the files
+  first. No file under `rust/src`, `grammars/` or the generator; the instrument is unchanged (it is an input of the
+  baseline).
+- [x] **LOCKSTEP** — `.gitignore`; `DOCTRINE_ENFORCEMENT.md` (two rows) and the book's derived doctrine block; `TOOLBOX.md`
+  (the ratchet's output, the chain's verdict line, the floor); the book: `developer-architecture.md` (the adoption, in
+  plain words), `diagnosing-unknowns.md`, `glossary.md` (parse-cost baseline, adoption, adoption record, local output);
+  this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: one doctrine, one release-chain launcher, one new record reader, two hygiene scripts, ignore
+  rules. No engine byte, no grammar byte, no parser byte.
+
+Measured 2026-11-19 on (1b)'s staged change. The five present, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The five
+absent: `DOCTRINES rc=0 PASS=55 FAIL=0`, with `parse-cost-ratchet: NOT EVALUATED` twice (the baseline's files; the family
+share) and its OK line reading `0 of 3 file(s) held … absent here`; `RESTORED: equal`.
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 

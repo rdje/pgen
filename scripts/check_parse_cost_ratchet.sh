@@ -106,8 +106,18 @@
 # That is reported as NOT EVALUATED — loudly, never as a pass
 # (docs/decisions/feedback_a_check_that_cannot_run_must_say_so.md).
 #
+# ⭐ WHAT GIT HOLDS OF THE BASELINE (REPO-HYGIENE.3, 2026-11-19). The baseline's two tables, its page and its
+# wall-clock file are what the instrument writes: benchmark outputs, local and ignored. Git holds ONE LINE PER
+# ADOPTION in `adopted_baselines.tsv` beside them: the four identity digests, the three binding totals (the ceiling)
+# and the sha256 of the three files that are exact functions of the tree. Tier 1 reads the identity from that line,
+# so it is evaluated on a checkout that has none of the files. A local file that is not the one the line names is a
+# breach: it is not the baseline. Tier 2 compares with the line's totals when the table is absent, and writes an
+# absent table when its re-measure IS the adopted one. The rebaseline writes the files and appends the line
+# together (scripts/parse_cost_baseline_record.py is the record's one reader).
+#
 # CONTRACT (DOCTRINE_ENFORCEMENT.md §4): exit code is the verdict (0 holds / 1 breach / 2 refuses);
-# explains on stderr; deterministic; does not mutate tracked state; path-agnostic.
+# explains on stderr; deterministic; does not mutate tracked state (the rebaseline, the deliberate adoption, appends
+# one line to the record); path-agnostic.
 #
 # Usage:
 #   bash scripts/check_parse_cost_ratchet.sh                  # tier 1 (identity)
@@ -117,7 +127,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT" || exit 2
 
 exec python3 - "$@" <<'PYEOF'
-import hashlib, json, os, re, shutil, subprocess, sys
+import hashlib, json, os, re, shutil, subprocess, sys, time
 
 ROOT = os.getcwd()
 INSTRUMENT = "stimuli/sv/corpus_parse_cost.py"
@@ -168,6 +178,18 @@ try:
     CONTAINMENT_IMPORT_ERROR = None
 except Exception as exc:  # pragma: no cover - a missing module is reported, never silently skipped
     CONTAINMENT, CONTAINMENT_IMPORT_ERROR = None, exc
+# REPO-HYGIENE.3 (2026-11-19): the baseline's files are LOCAL OUTPUTS. Git holds one line per adoption
+# (`adopted_baselines.tsv`), and that line is what the tree and the local files are held to. One reader of it, shared
+# with the emission chain; the tracked-or-local question has one answer too (scripts/local_output.py).
+try:
+    import parse_cost_baseline_record as BASELINE_RECORD
+    from local_output import is_tracked
+except Exception as exc:
+    print(f"parse-cost-ratchet: REFUSING — the reader of the adoption record could not be imported: {exc}",
+          file=sys.stderr)
+    sys.exit(2)
+RECORD = BASELINE_RECORD.RECORD
+BASELINE_FILES = ("entries.tsv", "rule_costs.tsv", "cost.md", "advisory.json")
 
 REMEASURE = os.environ.get("PGEN_PARSE_COST_REMEASURE", "0") == "1"
 REBASELINE = os.environ.get("PGEN_PARSE_COST_REBASELINE", "0") == "1"
@@ -302,11 +324,35 @@ def _net_of_retired_work_verdict(base_rules, new_rules, edges, declared, d_commi
                   f"{other_rise:+,} covered by {falls:,} retired entries, committed {d_committed:+,}")
 
 
+def local_state(exists, tracked, digest, wanted):
+    """What one local baseline file is, from four facts: is it on disk, does the index hold it, its sha256, and the
+    sha256 the record's last line names for it (None: the record names none — advisory.json is wall clock).
+
+      held             on disk and the record's bytes
+      not-adopted      on disk and NOT the record's bytes: a breach, it is not the baseline
+      unheld           on disk and the record names no digest for it
+      absent           not on disk and not in the index: a local output this checkout does not have
+      broken-checkout  not on disk and the index holds it: a breach
+    """
+    if not exists:
+        return "broken-checkout" if tracked else "absent"
+    if wanted is None:
+        return "unheld"
+    return "held" if digest == wanted else "not-adopted"
+
+
 def self_check():
     """GROUND TRUTH, re-run on every invocation (microseconds). Positive controls AND negatives;
     a MISS refuses (exit 2) rather than reporting a clean tree
     (docs/decisions/feedback_instrument_needs_ground_truth.md)."""
     h = "0" * 64
+    for facts, want in (((True, False, h, h), "held"), ((True, True, h, h), "held"),
+                        ((True, False, "1" * 64, h), "not-adopted"), ((True, False, None, None), "unheld"),
+                        ((False, False, None, h), "absent"), ((False, True, None, h), "broken-checkout")):
+        if local_state(*facts) != want:
+            print(f"parse-cost-ratchet: REFUSING — control: a local baseline file with (exists, tracked, digest, "
+                  f"wanted) = {facts} read {local_state(*facts)!r}, wanted {want!r}", file=sys.stderr)
+            sys.exit(2)
     cases = [
         (f"| grammar | `grammars/systemverilog.ebnf` | `{h}` |", {"grammar": ("grammars/systemverilog.ebnf", h)}),
         (f"| generated parser | `generated/x.rs` | `{h}` |", {"generated parser": ("generated/x.rs", h)}),
@@ -397,19 +443,51 @@ def self_check():
 self_check()
 
 # ── preconditions ───────────────────────────────────────────────────────────────────────────────
-for p in (INSTRUMENT, MANIFEST, f"{ART}/cost.md", f"{ART}/entries.tsv", f"{ART}/advisory.json"):
+for p in (INSTRUMENT, MANIFEST, RECORD):
     if not os.path.isfile(p):
         print(f"parse-cost-ratchet: REFUSING — required file missing: {p}", file=sys.stderr)
         sys.exit(2)
 
-with open(f"{ART}/cost.md", encoding="utf-8") as fh:
-    baseline_md = fh.read()
-ident = read_identity(baseline_md)
-if not ident:
-    print(f"parse-cost-ratchet: REFUSING — {ART}/cost.md carries NO instrument-identity rows. "
-          f"A baseline that cannot say what produced it cannot be checked for staleness.",
-          file=sys.stderr)
+# ⭐ THE BASELINE'S IDENTITY AND ITS CEILING ARE READ FROM THE RECORD (REPO-HYGIENE.3). They used to be read from
+# cost.md and entries.tsv, which the instrument writes: benchmark outputs, out of Git since 2026-11-19. A ratchet whose
+# baseline is a local file compares with whatever is on disk; the record's last line is what was ADOPTED.
+try:
+    adopted = BASELINE_RECORD.last()
+except BASELINE_RECORD.RecordError as exc:
+    print(f"parse-cost-ratchet: REFUSING — {RECORD} cannot be read as a record of adoptions: {exc}", file=sys.stderr)
     sys.exit(2)
+if adopted is None and not REBASELINE:
+    print(f"parse-cost-ratchet: REFUSING — {RECORD} holds NO adoption. A ratchet with no adopted baseline has "
+          f"nothing to hold the tree to. Adopt a first one:\n"
+          f"        make -C rust SHELL=/bin/bash sv_parse_cost_rebaseline", file=sys.stderr)
+    sys.exit(2)
+ident = ({label: (None, adopted[col]) for label, col in BASELINE_RECORD.IDENTITY.items()} if adopted else {})
+
+# The four files of the local baseline, each held to that line. A present file that is not the adopted one is a
+# breach; so is an absent one the index still tracks; an absent local one is named, and what needs it is not evaluated.
+baseline_local = {}
+for _name in BASELINE_FILES:
+    _path = f"{ART}/{_name}"
+    _exists = os.path.isfile(_path)
+    _wanted = adopted[BASELINE_RECORD.FILES[_name]] if (adopted and _name in BASELINE_RECORD.FILES) else None
+    _digest = sha256_of(_path) if (_exists and _wanted) else None
+    baseline_local[_name] = local_state(_exists, (not _exists) and is_tracked(ROOT, _path), _digest, _wanted)
+    if baseline_local[_name] == "broken-checkout":
+        fail(f"{_path} is TRACKED and absent from the tree: a broken checkout, not a local output")
+    elif baseline_local[_name] == "not-adopted":
+        fail(f"the local {_path} is NOT the adopted baseline: its sha256 is `{_digest[:16]}…` and the last line of "
+             f"{RECORD} (adopted {adopted['adopted']}) names `{_wanted[:16]}…`.\n"
+             f"      A baseline is adopted by the rebaseline, which writes the file and the record's line together; a "
+             f"file that differs was edited, or belongs to another adoption.\n"
+             f"      Put the adopted file back (the rebaseline keeps the one it replaced under "
+             f"{STATE}/previous_baseline/), or delete this one and re-measure an unmoved tree, which writes it:\n"
+             f"        make -C rust SHELL=/bin/bash sv_parse_cost_ratchet")
+absent_local = [n for n in BASELINE_FILES if baseline_local[n] == "absent"]
+if absent_local:
+    unevaluated.append(f"{', '.join(absent_local)} under {ART}: local output(s) this checkout does not have. The "
+                       f"identity and the binding totals are read from {RECORD}; what needs the files (accept flips, "
+                       f"the per-rule attribution of an accepted rise, the wall-clock advisory) is not evaluated. A "
+                       f"re-measure of an unmoved tree writes them: make -C rust SHELL=/bin/bash sv_parse_cost_ratchet")
 
 # The sampled corpus files, from the pinned manifest.
 sample = []
@@ -542,8 +620,18 @@ else:
 #
 # The corpus-wide share the blind-spot bound is computed from. Derived by a ~70 s full-corpus
 # census into a tracked artifact; re-hashed here against its four recorded inputs in ~1 s.
-share_proc = subprocess.run([sys.executable, INSTRUMENT, "--verify-family-share"],
-                            capture_output=True, text=True)
+# REPO-HYGIENE.3: family_share.json is what `--rederive-family-share` writes, a local output. Present, arms 3 and 4
+# run as before (its value is held by the instrument's own constant, and the live surfaces are held to it). Absent
+# and untracked, both arms are NOT EVALUATED, by name: the census that writes it is not a matter of seconds.
+share_state = ("present" if os.path.isfile(FAMILY_SHARE)
+               else ("broken-checkout" if is_tracked(ROOT, FAMILY_SHARE) else "absent"))
+if share_state == "absent":
+    unevaluated.append(f"the published family share and its co-publication (arms 3 and 4): {FAMILY_SHARE} is a local "
+                       f"output this checkout does not have; `make -C rust SHELL=/bin/bash sv_parse_cost_family_share` "
+                       f"writes it (a full-corpus census, about 70 s)")
+share_proc = (subprocess.CompletedProcess([], 0, "", "") if share_state == "absent" else
+              subprocess.run([sys.executable, INSTRUMENT, "--verify-family-share"],
+                             capture_output=True, text=True))
 # CI-PARITY-GATE-ROT.121 — the instrument's own NOT EVALUATED reasons (an absent manifest, an uninitialised corpus)
 # are carried into this gate's scope block; before, a rc-0 run's stderr was dropped and a rc-2 cannot-run was a breach.
 for _l in (share_proc.stderr or "").splitlines():
@@ -563,8 +651,8 @@ if os.path.isfile(FAMILY_SHARE):
         derived_share = str(fs["corpus_family_share_pct"])
     except (OSError, KeyError, json.JSONDecodeError) as exc:
         fail(f"{FAMILY_SHARE} could not be read for the co-publication check: {exc}")
-else:
-    fail(f"{FAMILY_SHARE} is missing — the published family share has no tracked derivation. "
+elif share_state == "broken-checkout":
+    fail(f"{FAMILY_SHARE} is TRACKED and absent from the tree: a broken checkout, not a local output. "
          f"Re-derive it:\n"
          f"        make -C rust SHELL=/bin/bash sv_parse_cost_family_share")
 
@@ -589,6 +677,9 @@ def copublication_problem(surface, msg):
 
 if derived_share:
     for surface in LIVE_SURFACES:
+        if (not os.path.isfile(surface) and surface in REGENERATED_SURFACES
+                and baseline_local.get(os.path.basename(surface)) == "absent"):
+            continue  # the baseline's page is a local output this checkout does not have: said once, below
         if not os.path.isfile(surface):
             copublication_problem(surface, f"designated live surface missing: {surface}")
             continue
@@ -1458,6 +1549,22 @@ def totals_of(tsv_path):
         return tot, rows
 
 
+# ⭐ THE RECORD'S CEILING AGAINST ITS OWN TABLE, on every run (REPO-HYGIENE.3). A HELD table sums to the totals of
+# the line that names it, by construction. A line whose totals its own table does not sum to was edited: with the
+# table absent a re-measure would be compared with those totals, so a raised ceiling must not survive a run that
+# can see it. Refused (2), never averaged.
+if adopted is not None and baseline_local["entries.tsv"] == "held":
+    _held_tot, _ = totals_of(f"{ART}/entries.tsv")
+    _off = [k for k in BINDING if _held_tot[k] != adopted[k]]
+    if _off:
+        print(f"parse-cost-ratchet: REFUSING — the last line of {RECORD} names "
+              + ", ".join(f"{k}={adopted[k]:,}" for k in _off)
+              + " and the table it names by sha256 sums to "
+              + ", ".join(f"{k}={_held_tot[k]:,}" for k in _off) + ". The record's totals were edited.",
+              file=sys.stderr)
+        sys.exit(2)
+
+tier2_ran = False
 if REMEASURE or REBASELINE:
     if not corpus_present:
         unevaluated.append("tier 2 (the ratchet) could not run: the pinned sample is not checked out")
@@ -1476,7 +1583,11 @@ if REMEASURE or REBASELINE:
                "improvement worth promoting.")
     elif probe_fp_code == 3:
         unevaluated.append("tier 2 (the ratchet) could not run: no parseability_probe is built")
+    elif share_state == "absent":
+        unevaluated.append(f"tier 2 (the ratchet) could not run: the page the instrument writes quotes the family "
+                           f"share, and {FAMILY_SHARE} is absent here (above)")
     else:
+        tier2_ran = True
         scratch = os.path.join(ROOT, STATE, "scratch")
         shutil.rmtree(scratch, ignore_errors=True)
         os.makedirs(scratch, exist_ok=True)
@@ -1492,8 +1603,18 @@ if REMEASURE or REBASELINE:
         # tier 1 above. The honest limit it carried — *"tier 2 is on demand, so this arm runs when
         # an operator re-measures, NOT on every commit"* — was the whole reason it had to move.
 
-        base_tot, base_rows = totals_of(f"{ART}/entries.tsv")
         new_tot, new_rows = totals_of(f"{scratch}/entries.tsv")
+        if os.path.isfile(f"{ART}/entries.tsv"):
+            base_tot, base_rows = totals_of(f"{ART}/entries.tsv")
+        elif adopted is not None:
+            # the ceiling is in Git; the table is not here
+            base_tot, base_rows = {k: adopted[k] for k in BINDING}, {}
+        else:
+            base_tot, base_rows = dict(new_tot), {}
+            notes.append(f"a FIRST baseline: {RECORD} holds no adoption and there is no table to compare with")
+        if adopted is not None and stale and baseline_local["rule_costs.tsv"] == "absent":
+            unevaluated.append("the re-measure's `new_rule_commits` column: the baseline per-rule table is absent, so "
+                               "the instrument could tell no rule new, and the column reads 0 on a tree that moved")
 
         # ⭐ An accept-flip is reported SEPARATELY from a cost move. Conflating them is how a
         # correctness change gets read as a performance regression (or hides one): a file that
@@ -1557,9 +1678,11 @@ if REMEASURE or REBASELINE:
                              f"deliberately so the ratchet tightens: "
                              f"PGEN_PARSE_COST_REBASELINE=1 bash scripts/check_parse_cost_ratchet.sh")
 
-        # advisory, never a failure
-        with open(f"{ART}/advisory.json", encoding="utf-8") as fh:
-            base_adv = json.load(fh)
+        # advisory, never a failure (without the baseline's own wall-clock file it is not evaluated: said above)
+        base_adv = {}
+        if os.path.isfile(f"{ART}/advisory.json"):
+            with open(f"{ART}/advisory.json", encoding="utf-8") as fh:
+                base_adv = json.load(fh)
         with open(f"{scratch}/advisory.json", encoding="utf-8") as fh:
             new_adv = json.load(fh)
         bp, np_ = base_adv.get("total_parse_ms", 0), new_adv.get("total_parse_ms", 0)
@@ -1571,6 +1694,32 @@ if REMEASURE or REBASELINE:
                   f"band. Machine-dependent by construction: it is the only view of the FUSED "
                   f"cascade_* graph, which the binding counters cannot see.", file=sys.stderr)
 
+        # rule 1 (REPO-HYGIENE.3): an absent local baseline file is WRITTEN from this re-measure when, and only when,
+        # the record's last line names these very bytes, which an unmoved tree gives. Otherwise this measurement is
+        # not the baseline, and nothing is written in its name.
+        if adopted is not None and absent_local and not REBASELINE:
+            _written, _other = [], []
+            for name, col in BASELINE_RECORD.FILES.items():
+                if baseline_local[name] != "absent":
+                    continue
+                if sha256_of(os.path.join(scratch, name)) == adopted[col]:
+                    os.makedirs(os.path.join(ROOT, ART), exist_ok=True)
+                    shutil.copyfile(os.path.join(scratch, name), os.path.join(ROOT, ART, name))
+                    _written.append(name)
+                else:
+                    _other.append(name)
+            if (baseline_local["advisory.json"] == "absent" and not _other
+                    and all(os.path.isfile(os.path.join(ROOT, ART, n)) for n in BASELINE_RECORD.FILES)):
+                shutil.copyfile(os.path.join(scratch, "advisory.json"), os.path.join(ROOT, ART, "advisory.json"))
+                _written.append("advisory.json (this host's wall clock; it advises and is held to nothing)")
+            if _written:
+                notes.append(f"WRITTEN — {', '.join(_written)} under {ART}: absent local baseline file(s), written "
+                             f"from this re-measure because their sha256 are the ones the last line of {RECORD} names")
+            if _other:
+                unevaluated.append(f"{', '.join(_other)} under {ART} was not written: this tree's re-measure is not "
+                                   f"the adopted baseline (its sha256 is not the record's), so the adopted file comes "
+                                   f"from a re-measure at the adoption's tree")
+
         if REBASELINE and not failures:
             # ⛔ `rule_graph.json` is DELIBERATELY NOT PROMOTED. It is an exact function of a
             # tracked grammar, and a field a command answers exactly is looked up, never stored
@@ -1579,9 +1728,36 @@ if REMEASURE or REBASELINE:
             # ⛔ And since `SV-CORPUS-GRAD.3.38` the BASELINE's graph is not stored either:
             # `_baseline_edges` derives it from the committed grammar revision whose raw_ast digest
             # the identity table records — the stored copy had drifted sixty rules unnoticed.
-            for name in ("entries.tsv", "rule_costs.tsv", "cost.md", "advisory.json"):
+            # ⭐ REPO-HYGIENE.3: the four files are local, so an adoption is TWO writes that must agree: the files, and
+            # one line of the record naming them. The line is built and validated from the scratch files BEFORE
+            # anything is written; and what is replaced is kept, because `git checkout` no longer brings a local
+            # baseline back.
+            with open(os.path.join(scratch, "cost.md"), encoding="utf-8") as fh:
+                _new_ident = read_identity(fh.read())
+            try:
+                _row = {"adopted": time.strftime("%Y-%m-%d")}
+                _row.update({col: _new_ident[label][1] for label, col in BASELINE_RECORD.IDENTITY.items()})
+                _row.update({k: new_tot[k] for k in BINDING})
+                _row.update({col: sha256_of(os.path.join(scratch, name))
+                             for name, col in BASELINE_RECORD.FILES.items()})
+                BASELINE_RECORD.format_line(_row)
+            except (KeyError, BASELINE_RECORD.RecordError) as exc:
+                print(f"parse-cost-ratchet: REFUSING — this measurement cannot be recorded as an adoption ({exc!r}); "
+                      f"nothing was written.", file=sys.stderr)
+                sys.exit(2)
+            _prev = os.path.join(ROOT, STATE, "previous_baseline")
+            shutil.rmtree(_prev, ignore_errors=True)
+            os.makedirs(_prev, exist_ok=True)
+            os.makedirs(os.path.join(ROOT, ART), exist_ok=True)
+            for name in BASELINE_FILES:
+                if os.path.isfile(os.path.join(ROOT, ART, name)):
+                    shutil.copyfile(os.path.join(ROOT, ART, name), os.path.join(_prev, name))
                 shutil.copyfile(os.path.join(scratch, name), os.path.join(ROOT, ART, name))
-            print(f"parse-cost-ratchet: REBASELINED — {ART} now records this measurement.",
+            _appended = BASELINE_RECORD.append(_row)
+            print(f"parse-cost-ratchet: REBASELINED — {ART} now holds this measurement (local files; the ones it "
+                  f"replaced are in {STATE}/previous_baseline/), and {RECORD} "
+                  + ("names it in a NEW last line: commit that line, it is the adoption"
+                     if _appended else "already names it in its last line: nothing to commit"),
                   file=sys.stderr)
 elif not stale:
     # ⛔ THIS NOTE HAS BEEN WRONG ONCE AND NARROW TWICE, AND THE HISTORY IS THE ARGUMENT FOR
@@ -1618,7 +1794,24 @@ if failures:
         print(f"  ✗ {f}", file=sys.stderr)
     sys.exit(1)
 
+# ⛔ A RE-MEASURE THAT WAS ASKED FOR AND DID NOT RUN IS NOT "HOLDS" (REPO-HYGIENE.3). This path used to end in the OK
+# line below, exit 0, and `make sv_parse_cost_ratchet` then printed "parse-cost ratchet holds", which is the line the
+# release ceremony's step waits for: a ratchet that compared nothing read as a ratchet that held. With the baseline's
+# files local the case is one lost file away, on the development host. Asked and not run is a REFUSAL (2).
+if (REMEASURE or REBASELINE) and not tier2_ran:
+    print("parse-cost-ratchet: REFUSING — a re-measure was asked for and did not run (the NOT EVALUATED line above says "
+          "why). Nothing was compared, so nothing is reported as holding.", file=sys.stderr)
+    sys.exit(2)
+
 checked = ", ".join(sorted(live)) or "nothing (see NOT EVALUATED above)"
+# read again, not remembered: this run may have written an absent file, or adopted a baseline
+_adopted_now = BASELINE_RECORD.last()
+_held_now = [n for n, col in BASELINE_RECORD.FILES.items()
+             if _adopted_now and os.path.isfile(f"{ART}/{n}") and sha256_of(f"{ART}/{n}") == _adopted_now[col]]
+_absent_now = [n for n in BASELINE_FILES if not os.path.isfile(f"{ART}/{n}")]
+_local = (f"local baseline: {len(_held_now)} of {len(BASELINE_RECORD.FILES)} file(s) held to the last line of {RECORD}"
+          + (f", adopted {_adopted_now['adopted']}" if _adopted_now else "")
+          + (f"; absent here: {', '.join(_absent_now)}" if _absent_now else ""))
 print(f"parse-cost-ratchet: OK (identity fresh for: {checked}; "
-      f"{len(sample)} pinned sample files)")
+      f"{len(sample)} pinned sample files; {_local})")
 PYEOF

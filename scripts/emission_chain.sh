@@ -31,7 +31,7 @@
 #       After a stop that was fixed: the driver's run --resume, then as `run`.
 #   rebaseline --scratch DIR --entries identical|may-move
 #       The middle step alone: the chain's binaries restored, the family share, the rebaseline, the ratchet, and whether
-#       entries.tsv moved against HEAD's.
+#       entries.tsv moved against the one HEAD's record of adopted baselines names.
 #   commands VERB …
 #       What VERB would run, one line per command, running nothing.
 #   --self-test
@@ -119,11 +119,22 @@ probes_are_previous() {
   cmp -s "$RELEASE_PROBE" "$PREVIOUS/bin/release/parseability_probe" && cmp -s "$DEBUG_PROBE" "$PREVIOUS/bin/debug/parseability_probe"
 }
 
-# 0: entries.tsv is byte-identical to HEAD's; 1: it moved.
+# FILE and the sha256 a record names for it -> 0: the same bytes; 1: it moved; 2: no answer (no file, or no digest).
+entries_against() {
+  local file=$1 want=$2 have
+  [ -f "$file" ] || return 2
+  [[ "$want" =~ ^[0-9a-f]{64}$ ]] || return 2
+  have="$(shasum -a 256 "$file" | cut -d' ' -f1)"
+  [ "$have" = "$want" ]
+}
+
+# 0: the local entries.tsv is the one HEAD's record of adopted baselines names; 1: it moved; 2: no answer.
+# Until REPO-HYGIENE.3 (2026-11-19) this was `git diff --quiet` on the table. The table is a local output now, and git
+# reports no difference for a path it does not hold: every table would have read identical, in silence. The record
+# (adopted_baselines.tsv) is what Git holds of a baseline; HEAD's last line is the baseline before this change.
 entries_moved() {
   if [ -n "$FAKE" ]; then return "$(cat "$FAKE/fake/entries_moved" 2>/dev/null || echo 0)"; fi
-  if git diff --quiet -- "$PCR/entries.tsv"; then return 0; fi
-  return 1
+  entries_against "$PCR/entries.tsv" "$(python3 scripts/parse_cost_baseline_record.py field entries_tsv --rev HEAD 2>/dev/null)"
 }
 
 cmd_prep() {
@@ -170,14 +181,17 @@ rebaseline() {
   step family_share "$S/family_share.log" 'parse-cost: derived family share' make -C rust SHELL=/bin/bash sv_parse_cost_family_share
   step parse_cost_rebaseline "$S/parse_cost_rebaseline.log" 'parse-cost-ratchet: REBASELINED' make -C rust SHELL=/bin/bash sv_parse_cost_rebaseline
   step parse_cost_check "$S/parse_cost_check.log" '^parse-cost-ratchet: OK' bash "$RATCHET"
-  if [ "$DRY" = 1 ]; then echo "entries: git diff --quiet -- $PCR/entries.tsv (declared: $ENTRIES)"; return 0; fi
-  local moved=0 verdict
-  entries_moved || moved=1
+  if [ "$DRY" = 1 ]; then echo "entries: sha256 of $PCR/entries.tsv against the one HEAD's record names (declared: $ENTRIES)"; return 0; fi
+  local moved verdict
+  entries_moved
+  moved=$?
   case "$ENTRIES:$moved" in
-    identical:0) verdict="entries.tsv is byte-identical to HEAD's, as declared" ;;
-    identical:1) stop "rebaseline: entries.tsv moved and the change declared it identical, so the change is on the parse path: git diff --stat -- $PCR/entries.tsv" ;;
-    may-move:0) verdict="entries.tsv is byte-identical to HEAD's (declared: may move)" ;;
-    *) verdict="entries.tsv moved (declared: may move); the ratchet holds on the new counts" ;;
+    *:2) stop "rebaseline: whether entries.tsv moved has no answer: $PCR/entries.tsv is absent, or HEAD's $PCR/adopted_baselines.tsv names no table" ;;
+    identical:0) verdict="entries.tsv is the one HEAD's record names, as declared" ;;
+    identical:1) stop "rebaseline: entries.tsv moved and the change declared it identical, so the change is on the parse path: compare rust/target/parse_cost_ratchet/previous_baseline/entries.tsv with $PCR/entries.tsv" ;;
+    may-move:0) verdict="entries.tsv is the one HEAD's record names (declared: may move)" ;;
+    may-move:1) verdict="entries.tsv moved (declared: may move); the ratchet holds on the new counts" ;;
+    *) stop "rebaseline: entries_moved answered $moved under --entries $ENTRIES" ;;
   esac
   echo "EMISSION-CHAIN-REBASELINE: OK $verdict" | tee "$S/emission_rebaseline.ok"
 }
@@ -256,7 +270,7 @@ self_test() {
   check "commands prep: the probes are compared with the previous chain's" 0 "probes: cmp -s $RELEASE_PROBE $base/p/bin/release/parseability_probe"
   me commands run $A --reason "two words" --entries identical
   check "commands run: the first leg accepts sv_parser_unchanged with the reason" 0 "driver_run: bash $DRIVER run --scratch $base/s --previous $base/p --accept sv_parser_unchanged=two\\ words"
-  check "commands run: the rebaseline's four steps and the binding question" 0 "entries: git diff --quiet -- $PCR/entries.tsv (declared: identical)"
+  check "commands run: the rebaseline's four steps and the binding question" 0 "entries: sha256 of $PCR/entries.tsv against the one HEAD's record names (declared: identical)"
   check "commands run: the last leg resumes" 0 "--accept sv_parser_unchanged=two\\ words --resume"
   [ "$(printf '%s\n' "$out" | grep -c '^[a-z_]*: ')" = 7 ] && { good=$((good + 1)); echo "  PASS  commands run: seven lines, in the chain's order"; } || { bad=$((bad + 1)); echo "  FAIL  commands run: $(printf '%s\n' "$out" | grep -c '^[a-z_]*: ') lines"; }
   [ ! -e "$base/calls" ] && [ ! -e "$base/s/master.log" ] && { good=$((good + 1)); echo "  PASS  commands ran nothing"; } || { bad=$((bad + 1)); echo "  FAIL  commands ran something: $(calls)"; }
@@ -293,7 +307,7 @@ self_test() {
 
   good_fakes; me run $A --reason r --entries identical
   check "run: the planned stop, the rebaseline, the resume" 0 "EMISSION-CHAIN: DONE CEREMONY-DURATION: whole=1 h"
-  check "run: the binding table's verdict is printed" 0 "EMISSION-CHAIN-REBASELINE: OK entries.tsv is byte-identical to HEAD's, as declared"
+  check "run: the binding table's verdict is printed" 0 "EMISSION-CHAIN-REBASELINE: OK entries.tsv is the one HEAD's record names, as declared"
   [ "$(calls)" = "driver_run restore family_share parse_cost_rebaseline parse_cost_check driver_resume " ] && { good=$((good + 1)); echo "  PASS  run: six commands, in order"; } || { bad=$((bad + 1)); echo "  FAIL  run ran: $(calls)"; }
   [ "$(grep -c '^CEREMONY-RC=' "$base/s/master.log")" = 2 ] && grep -q '^CEREMONY-RC=1$' "$base/s/master.log" && grep -q '^CEREMONY-RC=0$' "$base/s/master.log" && { good=$((good + 1)); echo "  PASS  master.log holds both legs, each with its exit code"; } || { bad=$((bad + 1)); echo "  FAIL  master.log: $(grep -c '^CEREMONY-RC=' "$base/s/master.log")"; }
   good_fakes; echo 1 > "$base/fake/entries_moved"; me run $A --reason r --entries identical
@@ -302,7 +316,19 @@ self_test() {
   good_fakes; echo 1 > "$base/fake/entries_moved"; me run $A --reason r --entries may-move
   check "run: entries.tsv moved under a change that declared it goes on, and says so" 0 "entries.tsv moved (declared: may move)"
   good_fakes; me run $A --reason r --entries may-move
-  check "run: a table that did not move under may-move is said" 0 "byte-identical to HEAD's (declared: may move)"
+  check "run: a table that did not move under may-move is said" 0 "is the one HEAD's record names (declared: may move)"
+  good_fakes; echo 2 > "$base/fake/entries_moved"; me run $A --reason r --entries identical
+  check "run: a question with no answer stops, under identical" 1 "EMISSION-CHAIN-STOPPED: rebaseline: whether entries.tsv moved has no answer"
+  [ ! -e "$base/s/emission_rebaseline.ok" ] && { good=$((good + 1)); echo "  PASS  and no verdict was written"; } || { bad=$((bad + 1)); echo "  FAIL  a verdict was written"; }
+  good_fakes; echo 2 > "$base/fake/entries_moved"; me run $A --reason r --entries may-move
+  check "run: and under may-move" 1 "whether entries.tsv moved has no answer"
+  # the comparison itself, on files of its own (the fake above stands in for it everywhere else)
+  printf 'path\tentries\nA\t1\n' > "$base/t.tsv"; local d; d="$(shasum -a 256 "$base/t.tsv" | cut -d' ' -f1)"
+  entries_against "$base/t.tsv" "$d"; rc=$?; out="rc=$rc"; check "entries_against: the same bytes" 0 "rc=0"
+  printf 'B\t2\n' >> "$base/t.tsv"; entries_against "$base/t.tsv" "$d"; rc=$?; out="moved rc=$rc"; rc=0; check "entries_against: one more row is a move" 0 "moved rc=1"
+  entries_against "$base/absent.tsv" "$d"; rc=$?; out="absent rc=$rc"; rc=0; check "entries_against: no file is no answer" 0 "absent rc=2"
+  entries_against "$base/t.tsv" ""; rc=$?; out="nodigest rc=$rc"; rc=0; check "entries_against: no digest is no answer, never 'the same'" 0 "nodigest rc=2"
+  entries_against "$base/t.tsv" "REFUSED"; rc=$?; out="word rc=$rc"; rc=0; check "entries_against: a word in place of a digest is no answer" 0 "word rc=2"
   good_fakes; echo "CEREMONY-STOPPED: lib_suite: rc=101, wanted /test result: ok/" > "$base/fake/driver_run.out"; me run $A --reason r --entries identical
   check "run: another stop ends the chain with the driver's line" 1 "the driver stopped (rc=1): CEREMONY-STOPPED: lib_suite"
   [ "$(calls)" = "driver_run " ] && { good=$((good + 1)); echo "  PASS  and no rebaseline ran"; } || { bad=$((bad + 1)); echo "  FAIL  it ran: $(calls)"; }
