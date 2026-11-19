@@ -1,0 +1,12 @@
+# docs/tasks/artifacts/grammar_cert_status/derivations.tsv — the re-derivations of the published per-grammar certification table, one line per re-derivation.
+#
+# Appended by `bash scripts/check_grammar_certification.sh --restamp` and by nothing else: tier 2 re-derives the
+# table, and a line is appended when the published block equals the fresh derivation and something moved since
+# the last line. Never edited: GRAMMAR-CERT-CURRENCY (every commit) holds the tree to the LAST line, and refuses
+# a commit in which an earlier line changed. An input whose sha256 equals the last line's has not moved since
+# that re-derivation; one that differs is counted against the staleness budget.
+#   derived   the day of the re-derivation
+#   block     sha256 of the published DERIVED block the line was made for
+#   inputs    path=sha256 of every input the table is a function of, separated by one space
+derived	block	inputs
+2026-11-18	805319dcba45a92bad1e09516c0081860ee03b26ad523de92e714740d156d1f5	scripts/report_grammar_certification.sh=6a4eb44490b64b1401df9bdc78ecea9bf2f0693e6f0ed4df5e67f783ea5da8f5 rust/test_data/grammar_quality/systemverilog_recognized_cert_union_contract.json=891e22400fad9d77c4077adf3191d2a95dbe5e4c1723f137b12e572b0b85929e grammars/json.ebnf=bf1ac3ee547fab914fca383efc1c946fc59600a17df10b8a8483fe13a6f53b04 grammars/regex.ebnf=fd1fde31f624f18a903c8bd439e25e4659bf6bc609bba49a91e0bb139fc20a27 grammars/return_annotation.ebnf=2bc4b8cf7ca8cb51d7f9056d58b769cde26b7c59afff38636238128a93c61652 grammars/rtl_const_expr.ebnf=3910a558101f5fabf4bf2f59f349b68958e71e08500d11748bc2ff0e5b24e239 grammars/rtl_frontend.ebnf=d732d894999344a4039f1b7902fa09750b38f604e2d1d7d3110f79d26c51fe39 grammars/semantic_annotation.ebnf=3a2bfbca35bc785e3565bfaddb7ed5e6fbbb9ea4ac22111029b819a8d2081b7d grammars/systemverilog_preprocessor.ebnf=4801275133a7f1c41cc72e04480d89634e68ff059f4c3cac65d65cef765eae07 grammars/vhdl.ebnf=5bd5a096926703ee6033b3cea352212860df38379e9c2ac06200cbcce998081b grammars/systemverilog.ebnf=782a81ac7348d479dcd36ad4719d5c2e8b4a5df38cee78ff09232f0d8b2e1bf6

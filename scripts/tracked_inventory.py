@@ -137,6 +137,10 @@ KEPT_KINDS = {
     "note": ("authored", "bundle-note"),
     "input": ("input", "bundle-input"),
     "patch": ("authored", "bundle-patch"),
+    # one line per event (a release chain, an adoption, a re-derivation), appended by the command that makes the event:
+    # the concise outcome the policy asks to record. No command can write a past line again, and the last line is what
+    # a later copy of the files it names is held to
+    "record": ("authored", "run-record"),
 }
 
 # Ordered after the generated rule. (name, class, patterns, evidence). `*` crosses `/` (fnmatch).
@@ -180,14 +184,6 @@ RULES = (
     ("record", "authored",
      ("docs/contracts/*.tsv", "*.NOTE"),
      "a record kept by hand, one row per event (the grammar revision register), or a note"),
-    ("run-record", "authored",
-     ("docs/tasks/artifacts/sv_corpus_grad/svpp_ceremony_durations.tsv",
-      "docs/tasks/artifacts/sv_corpus_grad/svpp_release_readings.tsv",
-      "docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/adopted_baselines.tsv"),
-     "one line per release chain, appended after the chain by svpp_ceremony_durations.py record (its durations; the digests "
-     "of the readings it left), and one line per adopted parse-cost baseline, appended by the rebaseline (its identity, its "
-     "three binding totals, the digests of its local files): the concise outcome the policy asks to record. No command can "
-     "write a past line again, and a line is what a later copy of the files it names is held to"),
     ("hand-table", "authored",
      ("stimuli/sv/adjudication_repros/MANIFEST.tsv", "stimuli/sv/adjudication_repros/RESIDUAL_ROWS.tsv",
       "stimuli/sv/characterization/refuted_dispositions.tsv"),
@@ -347,6 +343,8 @@ def self_test():
         ("grammar_wellformed/arrow_value_reach/arrow_probe_corpus.txt", "input"),
         ("engine_universal_services/l5_speculative_entry/declarations_0213.json", "input"),
         ("x/fix_the_guard.patch", "patch"),
+        ("sv_corpus_grad/svpp_release_readings.tsv", "record"),
+        ("engine_universal_services/parse_cost_ratchet/adopted_baselines.tsv", "record"),
         # rows that lose: the generated rule and a block marker are asked first
         ("x/readings_2.txt", "note"),
         ("engine_universal_services/eus79a_per_frame_census/census_identity.json", "register"),

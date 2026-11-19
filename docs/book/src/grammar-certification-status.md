@@ -181,11 +181,28 @@ bash scripts/check_grammar_certification.sh --self-test  # prove the arms fire (
 arm used to count commits between the page's last commit and an input's. That measures how long ago the page was
 *touched*, not whether the table is stale: a re-derivation that reads identical leaves no byte to commit, so the
 count kept growing and the arm twice refused a table that had just been re-derived unchanged. `--restamp` now runs
-tier 2 and, when the published block equals the fresh derivation, records the sha256 of every input in a tracked
-sidecar (`docs/tasks/artifacts/grammar_cert_status/derived_inputs.tsv`). Tier 1 compares digests first: an input that
-still has its recorded digest has not moved since the table was last re-derived, however many commits have passed;
-one that differs is counted against the budget, and its remedy always produces a file to commit. A sidecar that was
-restamped but not staged, or one made for another block, is not evidence, and the commit count judges alone.
+tier 2 and, when the published block equals the fresh derivation, records the sha256 of every input. Tier 1
+compares digests first: an input that still has its recorded digest has not moved since the table was last
+re-derived, however many commits have passed; one that differs is counted against the budget, and its remedy always
+produces a line to commit. A line that was written but not staged, or one made for another block, is not evidence,
+and the commit count judges alone.
+
+**The record of re-derivations** (2026-11-19). What `--restamp` writes is one line of a record,
+`docs/tasks/artifacts/grammar_cert_status/derivations.tsv`: the day, the checksum of the published table, and the
+checksum of each of its inputs. One line per re-derivation, added only when something moved since the line before,
+and never edited afterwards:
+
+```text
+derived      block         inputs
+2026-11-18   805319dc…     scripts/report_grammar_certification.sh=6a4eb444… grammars/json.ebnf=bf1ac3ee… …
+```
+
+Tier 1 holds the tree to the last line, and refuses a commit in which an earlier line was changed or removed. Until
+that day the same checksums were in a file that `--restamp` rewrote whole. A release's last step runs `--restamp`,
+so each release rewrote a tracked file, which the rule that generated files stay out of Git does not allow. Taking
+the file out of Git was not the answer: the check would then have judged by checksums on the machine that ran the
+release and by commit count everywhere else, two verdicts for one commit. A record keeps one verdict for every copy
+of the repository, and each line stays as the trace of a re-derivation that happened.
 
 ⚠️ **Stated plainly, because a gate's limits belong beside its green tick**: tier 1 is a *staleness*
 argument, not a correctness proof — it inherits whatever tier 2 last established. And because

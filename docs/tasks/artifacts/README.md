@@ -15,14 +15,15 @@ What a person wrote:
   output, one line saying which two programs were compared);
 - **its patches**: a person's code change kept in the form of a diff;
 - **its records**: one line per event, appended by the command that makes the event and never rewritten (an adopted
-  baseline, the readings a release left).
+  baseline, the readings a release left, a re-derivation of a published table). A record is what Git holds INSTEAD
+  of the files such an event writes.
 
 ### The data files a person keeps are declared one by one
 
 A register, a note or an input often has a data file's name (`.txt`, `.tsv`, `.json`), and a note with pasted output
 opens with a tool's line. Nothing in its name or its first line says a person keeps it. So each such file has one
-row in [`HAND_KEPT.tsv`](HAND_KEPT.tsv) in this directory: its path, its kind (`register`, `note`, `input` or `patch`)
-and what it is, in a few words. A person writes the row after reading the file. Two tools read the rows: the commit
+row in [`HAND_KEPT.tsv`](HAND_KEPT.tsv) in this directory: its path, its kind (`register`, `note`, `input`, `patch`
+or `record`) and what it is, in a few words. A person writes the row after reading the file. Two tools read the rows: the commit
 hook, which refuses a row whose file is not in Git and a row for a file it calls an output; and by the inventory of
 tracked files, which classes each file by the kind of its row. A row goes when its file goes.
 
@@ -87,5 +88,5 @@ python3 scripts/check_generated_artifacts.py    # what the commit hook will answ
 python3 scripts/tracked_inventory.py --list bundle-note    # the files of one kind (bundle-register, bundle-input, bundle-patch)
 ```
 
-The hook stops with exit 2 on a row it cannot read: fewer or more than three cells, a kind that is none of the four,
+The hook stops with exit 2 on a row it cannot read: fewer or more than three cells, a kind that is none of the five,
 a path that is a pattern or leaves this directory, rows out of order, a path written twice.

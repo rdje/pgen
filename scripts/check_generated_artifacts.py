@@ -200,7 +200,10 @@ except DeclarationError as error:
 # What a PERSON keeps among a bundle's data files has ONE declaration too: docs/tasks/artifacts/HAND_KEPT.tsv
 # (REPO-HYGIENE.3, PGEN-REPO-HYGIENE-0041). A register, a note, an input or a patch looks like a saved output by its
 # name and often by its first line (a note with a tool's output pasted in opens with the tool's banner), so what tells
-# them apart is a person who read the file and wrote one row: its path, its kind, what it is. Two readers: this hook
+# them apart is a person who read the file and wrote one row: its path, its kind, what it is. A fifth kind since
+# PGEN-REPO-HYGIENE-0045, `record`: one line per event, appended by the command that makes the event and never
+# rewritten (an adopted baseline, the readings a release left, a re-derivation of a published table). It is what Git
+# holds INSTEAD of the files such an event writes, and it is declared here like every other data file a bundle keeps. Two readers: this hook
 # (below) and the leaf's inventory, which classes each row's file by its kind. Until this file existed the rows were
 # twenty paths inside three rules of the inventory's source.
 # The reader is strict, like the reader of the saved outputs' declaration: a line it cannot read is REFUSED, never
@@ -208,7 +211,7 @@ except DeclarationError as error:
 # file, the rows in ascending order of path (so a file is found by eye, and no path is written twice).
 HAND_KEPT = 'docs/tasks/artifacts/HAND_KEPT.tsv'
 HAND_KEPT_HEADER = ('path', 'kind', 'what')
-HAND_KEPT_KINDS = ('register', 'note', 'input', 'patch')
+HAND_KEPT_KINDS = ('register', 'note', 'input', 'patch', 'record')
 
 
 def hand_kept(text):
@@ -486,7 +489,7 @@ def self_test():
         print(f'self-test: FAIL: the hand-kept reader read {kept}', file=sys.stderr); failed += 1
     for label, bad in (('no header row', 't/a.txt\tnote\tx\n'), ('comments and no header', '# what a person keeps\n'),
                        ('two cells', header + 't/a.txt\tnote\n'), ('four cells', header + 't/a.txt\tnote\tx\ty\n'),
-                       ('a kind that is none of the four', header + 't/a.txt\toutput\tx\n'), ('no words', header + 't/a.txt\tnote\t \n'),
+                       ('a kind that is none of the five', header + 't/a.txt\toutput\tx\n'), ('no words', header + 't/a.txt\tnote\t \n'),
                        ('an anchored path', header + '/t/a.txt\tnote\tx\n'), ('a path that climbs', header + 't/../a.txt\tnote\tx\n'),
                        ('a pattern', header + 't/*.txt\tnote\tx\n'), ('a directory', header + 't/notes/\tnote\tx\n'),
                        ('rows out of order', header + 't/b.txt\tnote\tx\nt/a.txt\tnote\tx\n'),
@@ -597,7 +600,7 @@ def self_test():
              lambda: declaring({'k3_constants/zz_a_file_nobody_added.tsv': ('note', 'x')}), 1, 'the index holds no such file'),
             ('a row for a declared saved output', {},
              lambda: declaring({'k3_constants/bench_base_r1.txt': ('note', 'x')}), 1, 'says a person keeps it, and it is a saved output its bundle declares'),
-            ('a declaration with a kind that is none of the four', {},
+            ('a declaration with a kind that is none of the five', {},
              lambda: stage(HAND_KEPT, (header + 'k3_constants/x.txt\tcapture\tx\n').encode()), 2, 'REFUSED'),
             ('an index without the declaration', {},
              lambda: alt('update-index', '--force-remove', '--', HAND_KEPT), 1, 'is not in the index'),

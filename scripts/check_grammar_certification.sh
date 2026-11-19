@@ -55,8 +55,8 @@
 # Usage:
 #   bash scripts/check_grammar_certification.sh              # tier 1 (the doctrine)
 #   bash scripts/check_grammar_certification.sh --oracle     # tier 2: re-derive and diff (65 s)
-#   bash scripts/check_grammar_certification.sh --restamp    # tier 2, then record what the table was re-derived
-#                                                            # against (the attestation tier 1 reads) — stage the sidecar
+#   bash scripts/check_grammar_certification.sh --restamp    # tier 2, then append ONE LINE to the record of
+#                                                            # re-derivations (what tier 1 reads) — commit that line
 #   bash scripts/check_grammar_certification.sh --self-test  # prove the refusal arms fire
 #
 # ⭐ THE ATTESTATION (GRAMMAR-CERT-STATUS.6, 2026-10-05). Tier 1's fourth arm used to measure a COMMIT
@@ -66,11 +66,21 @@
 # happened to need another edit (measured twice: -0032 at a lead of 14, and the commit after release
 # 1.0.250 at 11, with the table re-derived identical in that release's own ceremony). The arm is now
 # keyed on DIGESTS: `--restamp` runs tier 2 and, when the published block equals a fresh derivation,
-# writes the sha256 of every declared input (and of the block) to a tracked sidecar. Tier 1 then asks of
+# records the sha256 of every declared input (and of the block). Tier 1 then asks of
 # each input "has it moved since the table was last re-derived?" — unmoved inputs need nothing, however
 # many commits have passed; a moved one is counted against the same budget, and its remedy (`--restamp`)
-# always produces a diff to stage. No sidecar, or one made for another block: the commit-distance arm
-# judges alone, exactly as before.
+# always produces a diff to stage. No record, or a last line made for another block: the commit-distance
+# arm judges alone, exactly as before.
+#
+# ⭐ THE RECORD (REPO-HYGIENE.3, PGEN-REPO-HYGIENE-0045, 2026-11-19). The attestation was a file `--restamp`
+# rewrote WHOLE (`derived_inputs.tsv`), and the release ceremony runs `--restamp` as its last step: a
+# tracked file that a chain writes again, which the rule of 2026-11-18 does not allow. Taking it out of Git
+# was not the answer either: tier 1 would then judge by digests on the host that ran the chain and by
+# commit distance on every other checkout, two verdicts for one commit. What every checkout needs is ONE
+# LINE of a record: `derivations.tsv`, one line per re-derivation (the day, the block, every input's
+# digest), appended by `--restamp` and by nothing else, never edited. Tier 1 holds the tree to the LAST
+# line and refuses a commit in which an earlier line was changed or removed. A re-derivation of a tree in
+# which nothing moved appends nothing.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT" || exit 2
 
@@ -79,7 +89,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT" || exit 2
 PAGE="${PGEN_GCC_PAGE:-docs/book/src/grammar-certification-status.md}"
 PRODUCER="${PGEN_GCC_PRODUCER:-scripts/report_grammar_certification.sh}"
 SV_CONTRACT="rust/test_data/grammar_quality/systemverilog_recognized_cert_union_contract.json"
-ATTEST="${PGEN_GCC_ATTEST:-docs/tasks/artifacts/grammar_cert_status/derived_inputs.tsv}"
+ATTEST="${PGEN_GCC_ATTEST:-docs/tasks/artifacts/grammar_cert_status/derivations.tsv}"
 # ⭐ The lead is BUDGETED, not zero-tolerance. `BASELINE-IDENTITY` (SV-CORPUS-GRAD.13c.2x.4) learned
 # this the hard way: its first cut made a moved input a hard failure inside a pre-commit enforcer,
 # and ONE COMMENT LINE in the SV grammar blocked every commit in the repository. Staleness inside
@@ -101,10 +111,10 @@ say()  { printf 'grammar-cert-currency: %s\n' "$*" >&2; }
 # ---------------------------------------------------------------------------- the attestation
 # The content the NEXT COMMIT will hold: the index when the path is in it, the file otherwise (a test
 # subject under rust/target is not in the index). This enforcer runs from .githooks/pre-commit and must
-# judge the tree the commit WILL create (.5's rule) — a restamped sidecar that was not staged is not
-# evidence for that tree. So: the INDEX version when the path is in the index; the working file only for
-# a path git IGNORES (a self-test subject); an untracked, un-ignored file yields nothing — "restamped but
-# not staged" reads as "no attestation", which is what the commit would contain.
+# judge the tree the commit WILL create (.5's rule) — a line `--restamp` appended that was not staged is
+# not evidence for that tree. So: the INDEX version when the path is in the index; the working file only
+# for a path git IGNORES (a self-test subject); an untracked, un-ignored file yields nothing — "restamped
+# but not staged" reads as the record the commit would contain.
 cat_idx()  { git show ":$1" 2>/dev/null && return 0; git check-ignore -q "$1" 2>/dev/null && cat "$1" 2>/dev/null; }
 sha_of()   { shasum -a 256 | cut -d' ' -f1; }
 block_of() { sed -n '/<!-- BEGIN DERIVED/,/<!-- END DERIVED -->/p'; }
@@ -116,18 +126,39 @@ declared_inputs() { # everything the table is a function of
   done
   printf '%s\n' $inputs
 }
-write_attest() { # $1 = sidecar path — called by --restamp AFTER tier 2 passed, and by the self-test's own arms
-  local out="$1" f
+# The record of re-derivations: comment lines, one header row, then one line per re-derivation:
+#   derived <TAB> block <TAB> inputs      the day; sha256 of the published DERIVED block; `path=sha256` of every
+#                                         input the table is a function of, separated by one space
+RECORD_HEADER=$'derived\tblock\tinputs'
+derivations()     { grep -v '^#' | grep -Fxv "$RECORD_HEADER" | grep -v '^[[:space:]]*$'; }   # stdin: a record's text
+last_derivation() { derivations | tail -1; }
+derivation_now()  { # the block and the inputs of the tree as it stands: fields 2 and 3 of a line
+  local f inputs=""
+  for f in $(declared_inputs); do inputs="$inputs${inputs:+ }$f=$(sha_of < "$f")"; done
+  printf '%s\t%s\n' "$(block_of < "$PAGE" | sha_of)" "$inputs"
+}
+write_attest() { # $1 = record path — APPEND one line. Called by --restamp AFTER tier 2 passed, and by the self-test.
+  local out="$1" now
   mkdir -p "$(dirname "$out")" || return 2
-  {
-    printf '# what the published per-grammar certification table was last RE-DERIVED against (GRAMMAR-CERT-STATUS.6).\n'
-    printf '# Written ONLY by: bash scripts/check_grammar_certification.sh --restamp   (tier 2 re-derives the table; this\n'
-    printf '# file is written when the published block equals the fresh derivation). Tier 1 reads it on every commit: an\n'
-    printf '# input whose sha256 still equals its row has not moved since that derivation; one that differs is counted\n'
-    printf '# against the staleness budget. The `block` row ties the attestation to the block it was made for.\n'
-    printf 'block\t%s\t%s\n' "$PAGE" "$(block_of < "$PAGE" | sha_of)"
-    for f in $(declared_inputs); do printf 'input\t%s\t%s\n' "$f" "$(sha_of < "$f")"; done
-  } > "$out"
+  if [ ! -s "$out" ]; then
+    {
+      printf '# %s — the re-derivations of the published per-grammar certification table, one line per re-derivation.\n' "$out"
+      printf '#\n'
+      printf '# Appended by `bash scripts/check_grammar_certification.sh --restamp` and by nothing else: tier 2 re-derives the\n'
+      printf '# table, and a line is appended when the published block equals the fresh derivation and something moved since\n'
+      printf '# the last line. Never edited: GRAMMAR-CERT-CURRENCY (every commit) holds the tree to the LAST line, and refuses\n'
+      printf '# a commit in which an earlier line changed. An input whose sha256 equals the last line'"'"'s has not moved since\n'
+      printf '# that re-derivation; one that differs is counted against the staleness budget.\n'
+      printf '#   derived   the day of the re-derivation\n'
+      printf '#   block     sha256 of the published DERIVED block the line was made for\n'
+      printf '#   inputs    path=sha256 of every input the table is a function of, separated by one space\n'
+      printf '%s\n' "$RECORD_HEADER"
+    } > "$out" || return 2
+  fi
+  now=$(derivation_now)
+  # nothing moved since the last recorded re-derivation: the record already says so, and a second line would say it twice
+  [ "$(last_derivation < "$out" | cut -f2-)" = "$now" ] && return 0
+  printf '%s\t%s\n' "$(date +%Y-%m-%d)" "$now" >> "$out"
 }
 
 # ---------------------------------------------------------------------------- tier 1, arm by arm
@@ -220,20 +251,43 @@ tier1() {
   # last re-derived, and nothing is counted for it. Only a MOVED input (or a tree with no attestation, or
   # one made for another block) is measured by commit distance, from the later of the page's and the
   # attestation's last commits.
+  # ---- THE RECORD ONLY GROWS (PGEN-REPO-HYGIENE-0045). A record is where each re-derivation was first written: the
+  # commit being made may ADD lines to it and may not change or drop one. The past is the parent commit's copy
+  # (HEAD); a subject HEAD does not hold (a self-test's file) has no past to protect unless the arm supplies one.
+  local past present
+  if [ -n "${PGEN_GCC_ATTEST_BASE:-}" ]; then past=$(derivations < "$PGEN_GCC_ATTEST_BASE")
+  else past=$(git show "HEAD:$ATTEST" 2>/dev/null | derivations); fi
+  if [ -n "$past" ]; then
+    present=$(cat_idx "$ATTEST" | derivations | head -n "$(printf '%s\n' "$past" | wc -l | tr -d ' ')")
+    if [ "$present" != "$past" ]; then
+      say "✗ (1) $ATTEST no longer begins with the lines the previous commit holds: a line of the record was"
+      say "      changed or removed. A record only grows: put the earlier lines back; --restamp appends the new one."
+      rc=1
+    fi
+  fi
+
   local page_c f in_c lead base_c att att_block cur_block att_c rec cur attested=0 unmoved=0
   if git diff --cached --name-only 2>/dev/null | grep -Fxq "$PAGE" && [ "${PGEN_GCC_MEASURE_STAGED_PAGE:-0}" != "1" ]; then
     say "NOTE — $PAGE is STAGED in this commit, so the block is being republished here and the"
     say "       staleness budget is satisfied by construction. (An UNSTAGED page is still measured:"
     say "       rot past the budget stays impossible for anyone who does not republish.)"
   else
-    att=$(cat_idx "$ATTEST")
+    local record att_inputs
+    record=$(cat_idx "$ATTEST")
+    att=$(printf '%s\n' "$record" | last_derivation)
+    if [ -n "$att" ] && ! printf '%s\n' "$att" | grep -Eq $'^[0-9]{4}-[0-9]{2}-[0-9]{2}\t[0-9a-f]{64}\t[^\t]+=[0-9a-f]{64}( [^ \t]+=[0-9a-f]{64})*$'; then
+      say "REFUSED (2) — the last line of $ATTEST is not `day<TAB>block<TAB>path=sha256 …`; the record cannot be read,"
+      say "              so nothing can be said about what the table was re-derived against."
+      return 2
+    fi
     cur_block=$(cat_idx "$PAGE" | block_of | sha_of)
-    att_block=$(printf '%s\n' "$att" | awk -F'\t' '$1=="block"{print $3; exit}')
+    att_block=$(printf '%s\n' "$att" | cut -f2)
+    att_inputs=$(printf '%s\n' "$att" | cut -f3 | tr ' ' '\n')
     if [ -n "$att_block" ] && [ "$att_block" = "$cur_block" ]; then
       attested=1
     elif [ -n "$att" ]; then
-      say "NOTE — $ATTEST attests ANOTHER block than the one $PAGE publishes; it is not evidence for"
-      say "       this table, so commit distance judges alone. Re-attest: bash $0 --restamp"
+      say "NOTE — the last line of $ATTEST was made for ANOTHER block than the one $PAGE publishes; it is not"
+      say "       evidence for this table, so commit distance judges alone. Re-derive: bash $0 --restamp"
     fi
     page_c=$(git log -1 --format=%H -- "$PAGE" 2>/dev/null)
     base_c="$page_c"
@@ -246,7 +300,7 @@ tier1() {
     for f in $(declared_inputs); do
       local moved_by_digest=0
       if [ "$attested" = 1 ]; then
-        rec=$(printf '%s\n' "$att" | awk -F'\t' -v p="$f" '$1=="input" && $2==p {print $3; exit}')
+        rec=$(printf '%s\n' "$att_inputs" | awk -v p="$f=" 'index($0, p) == 1 {print substr($0, length(p) + 1); exit}')
         cur=$(cat_idx "$f" | sha_of)
         if [ -n "$rec" ] && [ "$rec" = "$cur" ]; then unmoved=$((unmoved + 1)); continue; fi
         moved_by_digest=1
@@ -263,8 +317,8 @@ tier1() {
       [ "${lead:-0}" -eq 0 ] && continue
       if [ "$lead" -gt "$BUDGET" ]; then
         say "✗ (1) $f leads the published table by $lead commits (budget $BUDGET) — the table may"
-        say "      be stale. Re-derive it: bash $0 --restamp   (tier 2; when the table reads identical the"
-        say "      recorded digests are refreshed — stage $ATTEST). If it differs, republish the block first:"
+        say "      be stale. Re-derive it: bash $0 --restamp   (tier 2; when the table reads identical one"
+        say "      line is appended to the record — commit $ATTEST). If it differs, republish the block first:"
         say "      bash $PRODUCER --markdown"
         rc=1
       else
@@ -276,7 +330,7 @@ tier1() {
 
   if [ "$rc" -eq 0 ]; then
     local tail=""; [ "$notes" -gt 0 ] && tail=", $notes staleness note(s) inside budget"
-    [ "$unmoved" -gt 0 ] && tail="$tail; $unmoved input(s) unmoved since the attested derivation"
+    [ "$unmoved" -gt 0 ] && tail="$tail; $unmoved input(s) unmoved since the last re-derivation on record"
     say "OK (tier 1: block well-formed, --check wired and refusing, population agrees, no input past budget$tail)"
   fi
   return "$rc"
@@ -310,9 +364,15 @@ restamp() {
     say "              (bash $PRODUCER --markdown, splice the block), then --restamp."
     return 2
   }
+  local had=0
+  [ -f "$ATTEST" ] && had=$(derivations < "$ATTEST" | wc -l | tr -d ' ')
   write_attest "$ATTEST" || { say "REFUSED (2) — could not write $ATTEST"; return 2; }
-  say "restamped $ATTEST — $(grep -c '^input' "$ATTEST") input digest(s) recorded for the block tier 2 just re-derived."
-  say "Stage it with the commit: git add $ATTEST"
+  if [ "$(derivations < "$ATTEST" | wc -l | tr -d ' ')" = "$had" ]; then
+    say "restamped: nothing to record — the block and every input equal the last line of $ATTEST."
+  else
+    say "restamped $ATTEST — one line appended: $(last_derivation < "$ATTEST" | cut -f3 | tr ' ' '\n' | grep -c .) input digest(s) for the block tier 2 just re-derived."
+    say "Commit that line with the change that moved the inputs: git add $ATTEST"
+  fi
 }
 
 # ---------------------------------------------------------------------------- the refusal arms
@@ -370,25 +430,49 @@ STUB
     "$PAGE" > "$t/extra_family.md"
   arm "a published family that does not ship BREACHES" 1 env PGEN_GCC_PAGE="$t/extra_family.md" bash "$0"
 
-  # --- A4 the attestation (GRAMMAR-CERT-STATUS.6). Each arm measures the REAL page (the staged-page
-  # shortcut switched off, so the arm's verdict does not depend on what this commit stages) under a
-  # budget of ZERO, where the commit-distance arm alone would refuse whenever any input has a newer commit.
+  # --- A4 the record of re-derivations (GRAMMAR-CERT-STATUS.6; a record since PGEN-REPO-HYGIENE-0045). Each arm
+  # measures the REAL page (the staged-page shortcut switched off, so the arm's verdict does not depend on what
+  # this commit stages) under a budget of ZERO.
+  local zero="PGEN_GCC_MEASURE_STAGED_PAGE=1 PGEN_GRAMMAR_CERT_LEAD_BUDGET=0"
   write_attest "$t/attest_current.tsv"
-  arm "inputs attested unmoved HOLD past the budget" 0 env PGEN_GCC_ATTEST="$t/attest_current.tsv" \
-      PGEN_GCC_MEASURE_STAGED_PAGE=1 PGEN_GRAMMAR_CERT_LEAD_BUDGET=0 bash "$0"
-  awk -F'\t' 'BEGIN{OFS="\t"} $1=="input" && !d {$3="0000000000000000000000000000000000000000000000000000000000000000"; d=1} {print}' \
+  arm "inputs unmoved since the last line HOLD"       0 env PGEN_GCC_ATTEST="$t/attest_current.tsv" $zero bash "$0"
+  sed -E '$ s/=[0-9a-f]{64}/=0000000000000000000000000000000000000000000000000000000000000000/' \
       "$t/attest_current.tsv" > "$t/attest_moved.tsv"
-  arm "an input MOVED since the attestation BREACHES"  1 env PGEN_GCC_ATTEST="$t/attest_moved.tsv" \
-      PGEN_GCC_MEASURE_STAGED_PAGE=1 PGEN_GRAMMAR_CERT_LEAD_BUDGET=0 bash "$0"
-  awk -F'\t' 'BEGIN{OFS="\t"} $1=="block" {$3="1111111111111111111111111111111111111111111111111111111111111111"} {print}' \
+  arm "an input MOVED since the last line BREACHES"   1 env PGEN_GCC_ATTEST="$t/attest_moved.tsv" $zero bash "$0"
+  # A last line made for ANOTHER block is no evidence, and commit distance then judges alone. What commit distance
+  # says depends on the tree's HISTORY: on 2026-11-19 every input's lead over the page was 0, and this arm, which
+  # then wanted a breach, read rc 0 (12 of 13 arms, with no gate running this self-test). So it asserts what does
+  # not depend on history: the verdict equals the verdict with no record at all, the NOTE is printed, and no input
+  # is called unmoved.
+  awk -F'\t' 'BEGIN{OFS="\t"} /^[0-9]/ {$2="1111111111111111111111111111111111111111111111111111111111111111"} {print}' \
       "$t/attest_current.tsv" > "$t/attest_other_block.tsv"
-  arm "an attestation for ANOTHER block is not evidence" 1 env PGEN_GCC_ATTEST="$t/attest_other_block.tsv" \
-      PGEN_GCC_MEASURE_STAGED_PAGE=1 PGEN_GRAMMAR_CERT_LEAD_BUDGET=0 bash "$0"
+  other_block_is_no_evidence() {
+    local note with without
+    note=$(env PGEN_GCC_ATTEST="$t/attest_other_block.tsv" $zero bash "$0" 2>&1); with=$?
+    env PGEN_GCC_ATTEST="$t/no_record_here.tsv" $zero bash "$0" >/dev/null 2>&1; without=$?
+    [ "$with" = "$without" ] && printf '%s\n' "$note" | grep -q 'made for ANOTHER block' \
+      && ! printf '%s\n' "$note" | grep -q 'unmoved since the last re-derivation on record'
+  }
+  arm "a last line for ANOTHER block is not evidence" 0 other_block_is_no_evidence
+  # the LAST line is the one the tree is held to: an earlier line with other digests changes nothing
+  { sed '$d' "$t/attest_current.tsv"; tail -1 "$t/attest_moved.tsv"; tail -1 "$t/attest_current.tsv"; } > "$t/attest_two.tsv"
+  arm "the LAST line is the one that counts"          0 env PGEN_GCC_ATTEST="$t/attest_two.tsv" $zero bash "$0"
+  { cat "$t/attest_current.tsv"; printf 'not a line of the record\n'; } > "$t/attest_unreadable.tsv"
+  arm "a last line that cannot be read REFUSES"       2 env PGEN_GCC_ATTEST="$t/attest_unreadable.tsv" $zero bash "$0"
+  appends_nothing() { local n; n=$(wc -l < "$1"); write_attest "$1" && [ "$(wc -l < "$1")" = "$n" ]; }
+  arm "nothing moved: a re-derivation appends no line" 0 appends_nothing "$t/attest_current.tsv"
+  # the record only grows
+  arm "a record that GREW by one line holds"          0 env PGEN_GCC_ATTEST="$t/attest_two.tsv" \
+      PGEN_GCC_ATTEST_BASE="$t/attest_moved.tsv" $zero bash "$0"
+  arm "a record that LOST a past line BREACHES"       1 env PGEN_GCC_ATTEST="$t/attest_current.tsv" \
+      PGEN_GCC_ATTEST_BASE="$t/attest_two.tsv" $zero bash "$0"
   arm "--restamp REFUSES an unknown extra argument"   2 bash "$0" --restamp-now
 
   printf '  (the DIFF arm — a drifted table — needs the 65 s derivation and is driven by --oracle,\n' >&2
   printf '   not here. Stated rather than quietly skipped.)\n' >&2
   printf 'grammar-cert-currency self-test: %d/%d arms as expected\n' "$pass" "$total" >&2
+  # the line a gate reads (scripts/check_sv_ceremony_instruments.sh: the release ceremony runs --restamp)
+  printf 'GRAMMAR-CERT-CURRENCY-SELF-TEST: pass=%d fail=%d\n' "$pass" "$((total - pass))"
   [ "$pass" = "$total" ]
 }
 

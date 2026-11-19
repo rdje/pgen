@@ -15,9 +15,11 @@
 #          note      a person's words: a summary, an analysis, a statement of what was compared (pasted output allowed)
 #          input     a text or a list a tool reads, written or gathered by a person
 #          patch     a person's code change kept in the form of a diff
+#          record    one line per event (a release, an adoption, a re-derivation), appended by the command that makes
+#                    the event and never rewritten: what Git holds instead of the files the event writes
 #   what   what it is, in a few words
 #
-# A row goes when its file goes. A file a tracked script writes is never given a row: it is a saved output.
+# A row goes when its file goes. A file a tracked script writes WHOLE is never given a row: it is a saved output.
 path	kind	what
 adaptive_fat_memo/adjudication.txt	note	the ratchet adjudication of PGEN-RGX-0078-0214 in a person's words: protocol, custody, the verdict REFUSE and why the mechanism priced at zero
 adaptive_fat_memo/refused_change.diff	patch	the refused change of PGEN-RGX-0078-0214: the emitter's memo map sized by the input's length (one hunk)
@@ -73,6 +75,7 @@ engine_universal_services/l5_consumer_entry/directive_guard.ebnf.patch	patch	a t
 engine_universal_services/l5_consumer_entry/fragment_layout.ebnf.patch	patch	a trial svpp grammar (the layout before a macro fragment read once) as a patch against the tracked grammar; build_candidate.sh reads such a patch
 engine_universal_services/l5_speculative_entry/declarations_0213.json	input	the declared blocks scripts/emission_delta.py was run with for PGEN-ENGINE-UNIVERSAL-SERVICES-0213
 engine_universal_services/parse_cost_ratchet/accepted_rises.tsv	register	the parse-cost rises accepted as irreducible, each with the measurement that proves it (the parse-cost ratchet reads it)
+engine_universal_services/parse_cost_ratchet/adopted_baselines.tsv	record	one line per adopted parse-cost baseline, appended by the rebaseline: its four input digests, its three binding totals, the digests of its local files
 engine_universal_services/parse_cost_ratchet/corpus_nodump.tsv	register	the declared roster of corpus files that give no rule-outcome dump, each with the leaf that owns it (the parse-cost measurement refuses a file outside it)
 engine_universal_services/parse_cost_ratchet/reach_markers.tsv	register	the reach markers: existing rules whose entry marks a sampled file as one a pending change can reach
 eus67/shaped_arena_scaling.tsv	note	three measured rows of ENGINE-UNIVERSAL-SERVICES.67(b) under a person's question and the per-item deltas derived from them
@@ -84,6 +87,7 @@ g1a_emission/post_regen_custody.txt	note	the eleven artifacts' digests after the
 generated_lint_correctness/verification_capture.txt	note	the verification of GENERATED-LINT-CORRECTNESS.1 written up: before, after, and what the stage could never have seen
 generated_lint_correctness/verification_capture_leaf2.txt	note	the verification of GENERATED-LINT-CORRECTNESS.2 written up, with a corrected note on how the heavy jobs were run
 geomean_reprofile/exemplars.json	input	the eight exemplar cells of the re-profile (one per percentile band and two rejects): id, minimum time, size, verdict, pattern; the exemplar_inputs beside it hold their texts
+grammar_cert_status/derivations.tsv	record	one line per re-derivation of the published certification table, appended by check_grammar_certification.sh --restamp: the day, the block's digest, every input's digest
 grammar_wellformed/arrow_disambiguation/corpus_probes.txt	input	annotation lines a person wrote to probe how the annotation grammar reads an arrow
 grammar_wellformed/arrow_disambiguation/red_controls.txt	note	two red controls of the AST identity sweep under a person's headings, with what each exit code means
 grammar_wellformed/arrow_value_reach/arrow_probe_corpus.txt	input	the probe lines of the bundle's two probe scripts (16 route probes, 111 census shapes) gathered once into the corpus score_corpus.py reads; no tracked command writes it
@@ -116,6 +120,8 @@ sv_corpus_grad/param_usage_one_line_fallback/candidate_1019.patch	patch	the svpp
 sv_corpus_grad/param_usage_one_line_fallback/candidate_45.patch	patch	the svpp grammar change SV-CORPUS-GRAD.13c.2v.45 proposed, as a patch
 sv_corpus_grad/spaced_literal_diag/diff_summary.txt	note	the before and after of the spaced number literal fix (PGEN-SV-CORPUS-GRAD-0020) in a person's words: lane counts, adjudication counts, gates
 sv_corpus_grad/store_gate/before_census.json	register	the store-gate counts of two profiles frozen before PGEN-SV-CORPUS-GRAD-0346, with the command that counted them
+sv_corpus_grad/svpp_ceremony_durations.tsv	record	one line per release chain, appended after the chain by svpp_ceremony_durations.py record: how long each step took
 sv_corpus_grad/svpp_corpus_census/bank/MANIFEST.tsv	register	the svpp bank's cases: file, expected verdict, the clause that decides it, the case's first line, profile
+sv_corpus_grad/svpp_release_readings.tsv	record	one line per release chain, appended by sv_rekey_movers.py record: the digest of each reading the chain left
 sv_corpus_grad/verdict_coverage/permanent_deferral_ceilings.json	register	the row ceiling of each permanent no-verdict class with the argument its rows join (the verdict-coverage instrument refuses a run over one)
 v1_build_value/m3_reverted_diff.patch	patch	the reverted change of RGX-0078.5.j.4 V1 M3: a stack-inline buffer for converted values

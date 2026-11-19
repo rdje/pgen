@@ -1945,6 +1945,70 @@ moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED, digests equal: 35 of 35
 Measured 2026-11-19 on this slice's staged change. The 31 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 31
 moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED, digests equal: 31 of 31`.
 
+###### Acceptance Checklist (enforced) — `.3`, the bundles (1f): the certification attestation becomes an append-only record; a fifth kind, `record`; the doctrine's self-test repaired and gated (`PGEN-REPO-HYGIENE-0045`)
+
+- [x] **REPRODUCE / ISSUE** — at `ce757e2f7`. (i) `docs/tasks/artifacts/grammar_cert_status/derived_inputs.tsv` (22 commits) is
+  written WHOLE by `bash scripts/check_grammar_certification.sh --restamp` (`write_attest`: `{ … } > "$out"`), and
+  `scripts/svpp_release_ceremony.sh:433` runs that command as its last step (`step final cert_restamp`): a tracked
+  file a chain writes again. (ii) Tier 1 reads it from the index (`cat_idx`), so `-0029`'s measurement did not list
+  `GRAMMAR-CERT-CURRENCY` (`-0044`). (iii) Without any attestation (`PGEN_GCC_ATTEST=<no such file>`) tier 1 prints
+  `OK (… no input past budget)` and judges by commit distance alone: a checkout without the file and the host that
+  holds it can give two verdicts for one commit as soon as an input's commit leads the page's by more than the
+  budget. (iv) `git grep -n 'check_grammar_certification.sh --self-test' -- scripts rust/scripts rust/Makefile
+  .githooks .github`: one line, the script's own usage text; and run by hand it reads `grammar-cert-currency
+  self-test: 12/13 arms as expected`, `✗ an attestation for ANOTHER block is not evidence rc=0 (want 1)`.
+- [x] **ROOT CAUSE (WHY + WHERE)** — (i) `GRAMMAR-CERT-STATUS.6` (2026-10-05) stored the digests as a sidecar that each
+  `--restamp` replaces, six weeks before the rule of 2026-11-18. (iv) the arm ran tier 1 at a budget of zero with an
+  attestation made for another block and wanted rc 1 "because the commit-distance arm alone would refuse whenever
+  any input has a newer commit": measured today, the lead of each of the 11 inputs over the page's last commit
+  (`52e81dfb8`) is 0, so nothing is counted. The arm asserted a fact of the tree's history. The self-test was never
+  registered with a gate, so the day it turned red passed unseen.
+- [x] **FIX** — `scripts/check_grammar_certification.sh`: the attestation is `derivations.tsv`, a record (comment lines, one
+  header row, then `day<TAB>block<TAB>path=sha256 …` per re-derivation). `write_attest` APPENDS one line, and none
+  when the block and every input equal the last line; `--restamp` says which (`restamped …` in both cases, the word
+  the ceremony's step looks for). Tier 1 holds the tree to the LAST line; a last line that is not of that form:
+  `REFUSED (2)`; a commit whose record does not begin with the lines its parent holds: breach. The self-test: the
+  three attestation arms on the record's form, the other-block arm asserting what does not depend on history (the
+  same verdict as with no record, the NOTE printed, no input called unmoved), five new arms, and a `pass=N fail=N`
+  line. `derivations.tsv` (new): its first line is the last attestation, digest for digest, dated 2026-11-18 (the
+  day of that re-derivation's commit); `derived_inputs.tsv` is deleted. `check_generated_artifacts.py`: a fifth
+  kind, `record`; `tracked_inventory.py`: `record` gives `run-record`, and that rule's three paths leave its source
+  for rows of `HAND_KEPT.tsv` (the two release records, the adopted baselines), with the new record's row.
+  `check_sv_ceremony_instruments.sh`: the doctrine's self-test joins (floor 18): twenty.
+- [x] **ADDRESSED (verified)** — tier 1 on the staged record: `OK (… 11 input(s) unmoved since the last re-derivation on
+  record)`, rc 0, as with the old file; the converted line equals a line written today but for its day (compared
+  field for field). The real `--restamp` on the unmoved tree (tier 2, 70 s): `OK (tier 2: the published table equals
+  a fresh derivation)`, `restamped: nothing to record — the block and every input equal the last line of …`, the
+  record's digest unchanged, `git status` unchanged. `GRAMMAR-CERT-CURRENCY-SELF-TEST: pass=18 fail=0`: unmoved
+  holds; a moved input breaches; another block is no evidence; the last line is the one that counts; an unreadable
+  last line refuses; nothing moved appends nothing; a record that grew holds; a record that lost a line breaches.
+  Six mutants, each applied in place and restored (`rust/target/hygiene3/hand_kept/mutants_gcc.py`): the first line
+  read, a lost line taken, an unreadable line taken, always append, another block as evidence, a moved input
+  called unmoved: `MUTANTS: killed=6 of 6`. The hook refused the new record until its row was staged (`… a new data
+  file in an evidence bundle that docs/tasks/artifacts/HAND_KEPT.tsv does not name`), then `OK`.
+  `TRACKED-INVENTORY: files=6252 authored=2197 input=3672 generated=7 mixed=44 unread=332 unclassified=0`
+  (`run-record` 4, by their rows). `sv-ceremony-instruments: OK (twenty self-tests …)`.
+- [x] **NO REGRESSION** — `GENERATED-ARTIFACTS-SELF-TEST: pass=105 fail=0`, `TRACKED-INVENTORY-SELF-TEST: pass=90 fail=0`; the
+  nineteen mutants of `-0042` still each fail (`killed=19 of 19`); every doctrine on the staged change: the line
+  below this checklist. The certification table's block and its inputs are untouched (the record's line still
+  names their digests). No file under `rust/src`, `grammars/` or the generator.
+- **Why a record and not a local file.** The bundles' own page says it: what a check needs on every checkout is never
+  a saved output; it is an input, a register, or one line of a record. Out of Git, the digests would be on the host
+  that ran the release and nowhere else, and tier 1 would fall back on commit distance elsewhere: the arm
+  `GRAMMAR-CERT-STATUS.6` replaced because it refused a table that was provably current.
+- **Stated, not hidden.** The record's first line was converted by hand from the old file, not written by a
+  `--restamp`; it is held to the same digests. A release whose inputs moved will leave ONE new line in a tracked
+  file, to be committed with the release, like the two release records. The ceremony was not run for this slice;
+  its step reads the word `restamped`, which both messages begin with.
+- [x] **LOCKSTEP** — the book: *Grammar Certification Status* (the record, with a line of it), what Git holds (five
+  kinds; how the file was found and settled; 104 rows), the glossary (record); `docs/tasks/artifacts/README.md`;
+  `DOCTRINE_ENFORCEMENT.md` (three rows), two registry rows and the book's derived doctrine block;
+  `docs/tasks/GRAMMAR-CERT-STATUS.md` (a dated pointer under `.6`); this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: one doctrine, the commit hook, the inventory, one gate, one record. No engine byte, no
+  grammar byte, no parser byte.
+
+Measured 2026-11-19 on this slice's staged change: `DOCTRINES rc=0 PASS=55 FAIL=0`; `✅ mdBook docs gate passed.`
+
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and

@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0045 (leaf REPO-HYGIENE.3: the checksums behind the grammar certification table become a record of one line per re-derivation; the check's own test repaired and run at every commit; no parser byte)
+
+- **The problem**: the check that keeps the book's grammar certification table current reads a small file of checksums. A release's last step rewrote that whole file, so each release changed a tracked file that a command writes: the rule of 2026-11-18 forbids that.
+- **Why it was not simply removed from Git**: without the file the check falls back on counting commits, so the machine that ran the release and every other copy of the repository could disagree about the same commit.
+- **What was done**: the file is now a record, one line per re-derivation (the day, the table's checksum, each input's checksum). A line is added only when something moved; no earlier line may change, and the check refuses a commit that changes one. The check reads the last line. Its verdict today is the same as before.
+- **A fifth kind in the hand-kept list**: `record`. The three records that already existed (two per release, one per adopted parse-cost baseline) are listed there too, instead of inside a script.
+- **A defect found and fixed**: the check's own test was run by nothing and had one failing case of thirteen; it expected a failure that depends on the order of past commits. It has 18 cases now and runs at every commit (twenty instrument tests).
+- **Status**: no release, no push. Every parser family's label unchanged. The certification table itself is untouched.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0044 (leaf REPO-HYGIENE.3, the evidence folders: 72 more data files read; 31 script outputs leave Git, 28 kept, 13 held; one check found reading Git's staging area; no parser byte)
 
 - **What was read**: the next 72 data files of the evidence folders, the same way as the 70 before.

@@ -114,6 +114,11 @@ run generated_artifacts GENERATED-ARTIFACTS-SELF-TEST 105 python3 -B scripts/che
 # (docs/tasks/artifacts/HAND_KEPT.tsv), which the commit hook above and the inventory of tracked files both read. The
 # inventory's self-test had no gate either: nothing ran it between the day it was written (2026-11-19) and this line.
 run tracked_inventory TRACKED-INVENTORY-SELF-TEST 90 python3 -B scripts/tracked_inventory.py --self-test
+# Since PGEN-REPO-HYGIENE-0045: the ceremony's last step appends one line to the record of re-derivations of the
+# certification table (check_grammar_certification.sh --restamp), and GRAMMAR-CERT-CURRENCY holds every commit to that
+# record's last line. Its self-test had no gate, and one of its thirteen arms had gone red unseen: it asserted a
+# breach that depends on the tree's history.
+run grammar_cert_currency GRAMMAR-CERT-CURRENCY-SELF-TEST 18 bash scripts/check_grammar_certification.sh --self-test
 run inspect_unpublished_history INSPECT-UNPUBLISHED-HISTORY-SELF-TEST 29 python3 scripts/inspect_unpublished_history.py --self-test
 # ...and the hook that runs the inspection is there, executable, and still calls it. A hook that is gone refuses nothing.
 if [ ! -x .githooks/pre-push ] || ! grep -q 'python3 scripts/inspect_unpublished_history.py --base' .githooks/pre-push; then
@@ -125,4 +130,4 @@ if ! out=$(python3 scripts/svpp_ceremony_durations.py --check-book 2>&1); then
   breach=1
 fi
 [ "$breach" = 0 ] || exit 1
-echo "sv-ceremony-instruments: OK (nineteen self-tests at or over their floors; the pre-push inspection is wired; the book's durations block equals the table)"
+echo "sv-ceremony-instruments: OK (twenty self-tests at or over their floors; the pre-push inspection is wired; the book's durations block equals the table)"

@@ -258,7 +258,7 @@ unclassified. Seven generated files are still tracked: a compressed measurement 
 the four files of an audit made on 2026-08-10 that two instruments still read and no release step writes again (its
 owner is the task `SV-CORPUS-GRAD.61`); and the two result files of a stack-cost measurement of 2026-08-30 and
 2026-08-31, from which a check derives figures this book publishes (they leave with the record that names them). 44
-files are mixed (39 pages, 5 contracts). 333 are unread: the data files and
+files are mixed (39 pages, 5 contracts). 332 are unread: the data files and
 pages of the evidence bundles under `docs/tasks/artifacts/`. Out of Git already: the ten built books, the Knowledge
 Map, the bundles' readings, the 15 pages and records a release chain writes again, the output directory of an old
 test (15 files), the grammar extracts and one report that tools derive from the standards' text (10 files; the text
@@ -316,13 +316,15 @@ engine_universal_services/es96_inline_alt_template/in.txt   input     a one-line
 sv_corpus_grad/store_gate/before_census.json                register  the store-gate counts of two profiles frozen before a change, with the command that counted them
 ```
 
-There are four kinds. A *register* is a table or a count a person keeps, one row per decision, that a check reads. A
+There are five kinds. A *register* is a table or a count a person keeps, one row per decision, that a check reads. A
 *note* is a person's words: a summary, an analysis, a line saying which two programs were compared. An *input* is a
-text or a list a tool reads. A *patch* is a person's code change kept in the form of a diff. Two tools read the rows.
+text or a list a tool reads. A *patch* is a person's code change kept in the form of a diff. A *record* has one line
+per event (a release, an adoption, a re-derivation), added by the command that makes the event and never edited:
+it is what Git holds instead of the files the event writes. Two tools read the rows.
 The commit check refuses a new data file that has no row, a row whose file is no longer in Git, and a row for a file
 it calls an output itself; a row it cannot read (a missing cell, an unknown kind, rows out of order) stops the commit.
-The inventory gives each file the class of its kind and quotes the row as its evidence. The list has 100 rows today:
-65 notes, 17 patches, 10 registers and 8 inputs.
+The inventory gives each file the class of its kind and quotes the row as its evidence. The list has 104 rows today:
+65 notes, 17 patches, 10 registers, 8 inputs and 4 records.
 
 Until 2026-11-19 these files were twenty paths written inside the inventory's source code, with one sentence for
 all of them. Giving each file its own few words found a mistake: a file that had been kept as a note is printed, line
@@ -344,18 +346,26 @@ table row, a sentence, numbers), and every sentence in it, marked with the scrip
 Every line is a tool's and no person's sentence is in it (a log, lines cut from a log): a saved output. A person's
 sentences that no script prints: a note, kept, whatever output is pasted under them. A value a person froze and a
 script reads: a register, kept. Of the first 142 files, 66 were saved outputs and left Git (each is declared under a
-line naming the script that writes it), 58 are notes, 4 are registers and 1 is an input. 13 are held back, because a
-check reads them and must first be shown to work without them. 129 data files remain (the 13 among them), then the
-200 pages.
+line naming the script that writes it), 58 are notes, 4 are registers and 1 is an input. 12 are held back, because a
+check reads them and must first be shown to work without them, and one more became a record (below). 128 data files
+remain (the 12 among them), then the 200 pages.
 
-**A check can read a file from Git's staging area, not from the folder.** One of the held files was found this way.
+**A check can read a file from Git's staging area, not from the folder.** One file was found this way.
 A check that runs at every commit (it keeps a published table of the book current) reads a small record of
 checksums. It does not open the file in the folder: it asks Git for the copy that is about to be committed. An
 earlier measurement of "which checks need which files" had moved files out of their folders and run every check; this
 check passed that test, because Git still had its copy. So the list of checks that depend on these folders was one
-short. The record is also rewritten by the last step of every release, which means the next release would have left
-a tracked file changed. It gets its own slice next: first measure the check on a copy of the repository where Git
-has no such record, then take the record out of Git.
+short. The record was also rewritten whole by the last step of every release, which means the next release would
+have left a tracked file changed.
+
+It was settled the same day, and not by taking the file out of Git. Without it, the check falls back on counting
+commits, so it would have given one verdict on the machine that ran the release (which still has the file) and
+another everywhere else. What every copy of the repository needs is one line: the checksums the table was last
+derived from. So the file became a *record*: one line per re-derivation, added only when something moved, never
+edited; the check holds the tree to the last line and refuses a commit that changes an earlier one. Its page is
+*Grammar Certification Status*. The check's own test turned out to be run by nothing and to have one failing case
+out of thirteen (it expected a failure that depends on the order of past commits); it is repaired, has 18 cases,
+and now runs at every commit.
 
 **History is never rewritten, and every push is read first** (decided 2026-11-19 by the director's delegation;
 `docs/decisions/project_unpublished_history_is_published_as_it_is.md`). The files that left Git are still in its
