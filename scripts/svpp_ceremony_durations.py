@@ -91,11 +91,22 @@ def cmd_read(scratch):
     return 0
 
 
-def cmd_record(root, scratch, release, note):
+def cmd_record(root, scratch, release, note, readings=True):
+    """One command records a chain twice: its durations here, and the digests of the readings it left in the release
+    record (scripts/sv_rekey_movers.py record), which is what the NEXT chain's before-copy is held to. The readings go
+    first: if they cannot be recorded, no durations row is written either, so a chain is never half recorded."""
     run = read_run(scratch)
     rows = read_table(root)
     if any(r["release"] == release for r in rows):
         raise Refused(f"{release} already has a row")
+    if readings:
+        import subprocess
+        done = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "sv_rekey_movers.py"), "--root", str(root),
+                               "record", "--release", release], capture_output=True, text=True)
+        if done.returncode != 0:
+            raise Refused(f"the readings {release} left could not be recorded, so no row is written here either: "
+                          f"{(done.stdout + done.stderr).strip()[-300:]}")
+        print(done.stdout.strip())
     import datetime
     start = datetime.datetime.fromtimestamp(run["start"]).strftime("%Y-%m-%d %H:%M")
     cells = [release, run["lane_jobs"], run["lane_probe"], start, str(run["whole"])] + \
@@ -183,9 +194,11 @@ def self_test(root):
     (base / TABLE).write_text("release\t" + "\t".join(COLUMNS[1:]) + "\nshort\trow\n")
     check("a row of the wrong width REFUSES", refused(lambda: read_table(base)))
     (base / TABLE).write_text("release\t" + "\t".join(COLUMNS[1:]) + "\n1.0.1\t5\trust/target/debug/parseability_probe\t2026-01-01 00:00\t3600\t1\t1\t1\t1\t1\t1\tn\n")
-    cmd_record(base, scratch, "1.0.2", "note")
+    check("a chain whose readings cannot be recorded gets no durations row either",
+          refused(lambda: cmd_record(base, scratch, "1.0.2", "note")) and len(read_table(base)) == 1)
+    cmd_record(base, scratch, "1.0.2", "note", readings=False)
     check("record appends a row", read_table(base)[-1]["whole_s"] == "3760")
-    check("a release is recorded once", refused(lambda: cmd_record(base, scratch, "1.0.2", "note")))
+    check("a release is recorded once", refused(lambda: cmd_record(base, scratch, "1.0.2", "note", readings=False)))
     (base / BOOK).write_text("before\n" + render(read_table(base)) + "\nafter\n")
     check("the book's block reads current", cmd_check_book(base) == 0)
     (base / BOOK).write_text((base / BOOK).read_text().replace("1.0.2", "1.0.3"))

@@ -113,6 +113,12 @@ RULES = (
     ("record", "authored",
      ("docs/contracts/*.tsv", "*.NOTE"),
      "a record kept by hand, one row per event (the grammar revision register), or a note"),
+    ("run-record", "authored",
+     ("docs/tasks/artifacts/sv_corpus_grad/svpp_ceremony_durations.tsv",
+      "docs/tasks/artifacts/sv_corpus_grad/svpp_release_readings.tsv"),
+     "one line per release chain, appended after the chain by svpp_ceremony_durations.py record (its durations; the digests "
+     "of the readings it left): the concise outcome the policy asks to record. No command can write a past line again, and "
+     "the readings' line is what a later copy of them is held to"),
     ("hand-table", "authored",
      ("stimuli/sv/adjudication_repros/MANIFEST.tsv", "stimuli/sv/adjudication_repros/RESIDUAL_ROWS.tsv",
       "stimuli/sv/characterization/refuted_dispositions.tsv"),
@@ -276,6 +282,8 @@ def self_test():
         ("stimuli/sv/characterization/refuted_dispositions.tsv", b"suite\trelpath\n", "authored", "hand-table"),
         ("stimuli/sv/adjudication_repros/MANIFEST.tsv", b"id\texpect\n", "authored", "hand-table"),
         ("stimuli/sv/parse_cost_sample.tsv", b"# PINNED\n", "authored", "pinned-selection"),
+        ("docs/tasks/artifacts/sv_corpus_grad/svpp_release_readings.tsv", b"release\trecorded\treadings\n", "authored", "run-record"),
+        ("docs/tasks/artifacts/sv_corpus_grad/some_other_table.tsv", b"a\tb\n", "unread", "bundle-data-unread"),
         # the baselines: cases, contracts, and a contract a gate stamps
         ("rust/test_data/semantic_annotation/sc01_contract.json", b"[]", "input", "test-cases"),
         ("rust/test_data/grammar_quality/systemverilog_preprocessor_curated/a.expected.diag.json", b"[]", "input", "test-cases"),

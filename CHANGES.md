@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0022 (leaf REPO-HYGIENE.3, item 3 slice (i): the release comparison is anchored again; a weakness introduced yesterday found and repaired before any release ran with it; no parser byte)
+
+- **What the tool does**: a release re-reads the whole test corpus and compares every result with a copy taken before the build. The tool first proves that this copy really is the previous release's, by its checksums.
+- **What had gone wrong**: the checksums were read from report pages in Git. Those pages left Git yesterday, and this tool was not adjusted. Since then it could prove 3 of the 20 result files (19 before), and still printed its normal line. No release ran in that state.
+- **The repair**: Git now holds one line per release with the checksum of each of the 20 result files. The tool requires all 20 to match, or refuses. The line is written by the same command that records how long the release took, so a release cannot be recorded without it. Comparisons with releases older than today still work through the old pages in history.
+- **How it was tested**: the tool's test set went from 42 to 51 cases (a copy from another release, a result file changed since the release, a line missing one file, a release recorded twice, and so on).
+- **Still owed before any push**: one long test that re-runs the corpus and compares with the stored answer key needs the same treatment; it is run by the pre-push replica of the CI, not by the commit checks.
+- **Next**: remove the 20 corpus tables and pages from Git.
+- **Status**: no release. Every parser family's label unchanged. 42 generated files are still tracked, and 43 hold a generated block.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0021 (leaf REPO-HYGIENE.3, item 3 slice (h2): the per-family status pages are checked honestly on a copy of the repository without the corpus results; every check now passes there; no parser byte)
 
 - **What these pages are**: in each parser's book, a block that says where that parser stands against the three requirements for "Done", with the corpus counts. A script derives each block and a check holds the published block equal to it.

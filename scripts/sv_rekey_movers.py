@@ -7,21 +7,34 @@ directory as a default. Nothing could notice: a directory of older dumps compare
 held, by luck (that older copy against today's dumps reads IDENTICAL on all 15 files), and the same clone had three more
 ways to pass without comparing anything: no file named, a row too short to key, and a dump that was empty on both sides.
 
-THE RULE: the baseline has no default, and it proves what it is. The readings are ignored by git, but the tracked reports
-name each one's digest, so `compare` holds every copy to the digest the reports at the baseline revision name. A copy from
-any other release has other wall-clock columns and therefore another digest, and is REFUSED.
+THE RULE: the baseline has no default, and it proves what it is. The readings are local outputs, ignored by git. What Git
+holds is the RELEASE RECORD (docs/tasks/artifacts/sv_corpus_grad/svpp_release_readings.tsv): one line per release chain, the
+digest of each of the 20 readings that chain left. `snapshot` holds every reading on disk to the record's last line at
+HEAD, and `compare` holds every copy to the record's last line at the baseline revision. A copy from any other release
+has other wall-clock columns and therefore another digest, and is REFUSED.
+
+WHY A RECORD (REPO-HYGIENE.3, 2026-11-19). Until then the anchor was the tracked REPORTS, which name the readings' digests
+in their identity tables. Those reports are outputs a chain writes again, and they left Git on 2026-11-19
+(PGEN-REPO-HYGIENE-0008). Nobody had re-pointed this tool: `snapshot` went on printing its line with 3 of 20 readings held
+(19 before), and `compare` would have accepted any copy of the other 17. A revision that has no record (any commit before
+the record's first) is still read through the reports it tracked, so a deliberate older comparison works as it did; the
+verdict line names the anchor it used.
 
 A moved verdict and a moved message are different events. The lane dumps carry the preprocessor's message in a column, and
 a release that rewords a message moves it on every row it reaches, so that column is counted apart. Without
 --messages-may-move a moved message is a mover like any other.
 
 VERBS
-  snapshot <scratch>                 copy every reading into <scratch>/before_dumps with MANIFEST.tsv, on a tree whose
-                                     tracked readings are unmodified and whose dumps are what the reports at HEAD name
+  snapshot <scratch>                 copy every reading into <scratch>/before_dumps with MANIFEST.tsv, on a tree with no
+                                     modified tracked file under the readings' directory and whose 20 readings are the
+                                     ones the release record at HEAD names (all 20, or REFUSED)
+  record --release X                 after a chain: append the release's line to the record (the 20 digests of the live
+                                     readings). REFUSED when X has a line, or when no reading moved since the last line
   compare <scratch> <group>...       compare the live readings with that copy; groups: raw, pipeline, tables, all
       [--messages-may-move]          a release that declares it rewords messages: a message-only row is counted, not RED
-      [--baseline-rev REV]           read the reports at REV instead of HEAD (a read after the release commit, or a
-                                     deliberate comparison with an older copy); the verdict line names it
+      [--baseline-rev REV]           read the record at REV instead of HEAD (a read after the release commit, whose own
+                                     line is by then the last; or a deliberate comparison with an older copy); the
+                                     verdict line names it
       [--declared-movers TABLE]      a release that DECLARES the verdicts it moves (SVPP-EXPANSION.9.3(d) part 3, the reader
                                      switch): TABLE has the columns profile, suite, relpath, stage, tree (the statuses before
                                      and after). A moved row of a pipeline reading, of a pipeline library or of the
@@ -51,6 +64,13 @@ from pathlib import Path
 CHAR = "stimuli/sv/characterization"
 BEFORE = "before_dumps"
 MANIFEST = "MANIFEST.tsv"
+RECORD = "docs/tasks/artifacts/sv_corpus_grad/svpp_release_readings.tsv"
+RECORD_HEADER = (
+    "# The readings each svpp / SystemVerilog release chain left under stimuli/sv/characterization/, one line per chain: the\n"
+    "# sha256 of each. The readings are local outputs (not in Git); this line is what proves a copy of them is that\n"
+    "# release's. Appended by `python3 scripts/sv_rekey_movers.py record --release X` after a chain (the durations table's\n"
+    "# `record` calls it); read by its `snapshot` and `compare`. No command can write a past line again.\n"
+    "release\trecorded\treadings\n")
 REPORT_GLOBS = [f"{CHAR}/*.md", "docs/tasks/artifacts/sv_corpus_grad/*/*.md"]
 NAMED_DIGEST = re.compile(r"`(" + re.escape(CHAR) + r"/[A-Za-z0-9_.]+\.tsv)`\s*\|\s*`([0-9a-f]{64})`")
 
@@ -102,8 +122,31 @@ def git(root, *args):
     return done.returncode, done.stdout
 
 
+def parse_record(text, where):
+    """[(release, recorded, {reading: digest})] of a release record's text; REFUSED on a line it cannot read."""
+    rows = []
+    for number, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.startswith("#") or line.startswith("release\t"):
+            continue
+        cells = line.split("\t")
+        pairs = dict(pair.split("=", 1) for pair in cells[2].split(" ") if "=" in pair) if len(cells) == 3 else {}
+        if len(cells) != 3 or not cells[0] or not pairs or any(not re.fullmatch(r"[0-9a-f]{64}", d) for d in pairs.values()):
+            raise Refused(f"{where} line {number} is not `release<TAB>date<TAB>name=sha256 ...`")
+        rows.append((cells[0], cells[1], pairs))
+    return rows
+
+
 def named_digests(root, rev):
-    """Every dump digest a tracked report names at `rev`: {file name: {digest: [report, ...]}}."""
+    """({file name: {digest, ...}}, anchor) at `rev`. The anchor is the release record's LAST line there (`record:<release>`,
+    one digest per reading). A revision with no record is read through the reports it tracked (`reports`): every digest a
+    report's identity table names, the anchor of every release before 2026-11-19."""
+    rc, out = git(root, "show", f"{rev}:{RECORD}")
+    if rc == 0:
+        rows = parse_record(out, f"{RECORD} at {rev}")
+        if not rows:
+            raise Refused(f"{RECORD} at {rev} holds no release")
+        release, _, digests = rows[-1]
+        return {name: {digest} for name, digest in digests.items()}, f"record:{release}"
     rc, out = git(root, "grep", "-h", "-E", r"`stimuli/sv/characterization/[A-Za-z0-9_.]+\.tsv` *\| *`[0-9a-f]{64}`",
                   rev, "--", *REPORT_GLOBS)
     if rc not in (0, 1):
@@ -112,14 +155,36 @@ def named_digests(root, rev):
     for line in out.splitlines():
         for path, digest in NAMED_DIGEST.findall(line):
             named.setdefault(path.rsplit("/", 1)[1], set()).add(digest)
-    return named
+    return named, "reports"
+
+
+def record(root, release):
+    """Append the release's line: the digest of every live reading."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", release or ""):
+        raise Refused(f"a release id is letters, digits, dots, dashes and underscores: {release!r}")
+    char, path = root / CHAR, root / RECORD
+    missing = [name for name in ALL_DUMPS if not (char / name).is_file()]
+    if missing:
+        raise Refused(f"no such reading: {missing[0]} (and {len(missing) - 1} more)")
+    rows = parse_record(path.read_text(), RECORD) if path.is_file() else []
+    if any(row[0] == release for row in rows):
+        raise Refused(f"release {release} already has a line in {RECORD}")
+    digests = {name: sha256(char / name) for name in sorted(ALL_DUMPS)}
+    if rows and rows[-1][2] == digests:
+        raise Refused(f"every reading is byte-equal to the ones release {rows[-1][0]} left: no chain ran since, nothing to record")
+    import datetime
+    line = f"{release}\t{datetime.date.today().isoformat()}\t" + " ".join(f"{name}={digest}" for name, digest in digests.items()) + "\n"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text((path.read_text() if path.is_file() else RECORD_HEADER) + line)
+    print(f"REKEY-RECORD: release={release} readings={len(digests)} -> {RECORD}")
 
 
 def snapshot(root, scratch):
     char = root / CHAR
     rc, out = git(root, "status", "--porcelain", "--", CHAR)
     if rc != 0 or out.strip():
-        raise Refused(f"the tracked readings under {CHAR} are modified: take the copy from a committed tree")
+        raise Refused(f"a tracked file under {CHAR} is modified, or a file there is neither tracked nor ignored: take the "
+                      f"copy from a committed tree")
     rc, head = git(root, "rev-parse", "HEAD")
     if rc != 0:
         raise Refused("no HEAD")
@@ -134,18 +199,25 @@ def snapshot(root, scratch):
     missing = [name for name in ALL_DUMPS if not (char / name).is_file()]
     if missing:
         raise Refused(f"no such reading: {missing[0]} (and {len(missing) - 1} more)")
-    named = named_digests(root, "HEAD")
+    named, anchor = named_digests(root, "HEAD")
+    if anchor.startswith("record:"):
+        # the record names EVERY reading: one it does not name, or names with another digest, is not that release's
+        unnamed = [name for name in ALL_DUMPS if name not in named]
+        if unnamed:
+            raise Refused(f"the release record at HEAD ({anchor[7:]}) names no digest for {', '.join(unnamed[:3])} "
+                          f"({len(unnamed)} of {len(ALL_DUMPS)})")
     stale = [name for name in ALL_DUMPS if name in named and named[name] != {sha256(char / name)}]
     if stale:
-        raise Refused(f"the dump on disk is not what the reports at HEAD name: {', '.join(stale[:3])} "
-                      f"({len(stale)} of {len(ALL_DUMPS)})")
+        what = (f"the release record at HEAD names (release {anchor[7:]}): a lane ran since that release, or its line was "
+                f"never recorded (`record --release X` after a chain)") if anchor.startswith("record:") else "the reports at HEAD name"
+        raise Refused(f"the reading on disk is not what {what}: {', '.join(stale[:3])} ({len(stale)} of {len(ALL_DUMPS)})")
     before.mkdir(parents=True, exist_ok=True)
     rows = []
     for name in ALL_DUMPS:
         shutil.copyfile(char / name, before / name)
         rows.append(f"{name}\t{sha256(before / name)}")
-    manifest.write_text(f"# commit\t{head}\n" + "\n".join(rows) + "\n")
-    print(f"REKEY-SNAPSHOT: files={len(rows)} named_by_a_report={sum(name in named for name in ALL_DUMPS)} "
+    manifest.write_text(f"# commit\t{head}\n# anchor\t{anchor}\n" + "\n".join(rows) + "\n")
+    print(f"REKEY-SNAPSHOT: files={len(rows)} held={sum(name in named for name in ALL_DUMPS)} anchor={anchor} "
           f"commit={head[:12]} -> {before}")
 
 
@@ -168,7 +240,7 @@ def read_manifest(scratch):
 
 def hold_the_baseline(root, scratch, names, rev):
     commit, digests = read_manifest(scratch)
-    named = named_digests(root, rev)
+    named, anchor = named_digests(root, rev)
     checked = 0
     for name in names:
         copy = scratch / BEFORE / name
@@ -179,10 +251,13 @@ def hold_the_baseline(root, scratch, names, rev):
             raise Refused(f"{copy} no longer matches its manifest")
         if name in named:
             if actual not in named[name]:
-                raise Refused(f"{copy} is not the {name} the reports at {rev} name: it is another release's copy "
+                raise Refused(f"{copy} is not the {name} the {'release record' if anchor.startswith('record:') else 'reports'} "
+                              f"at {rev} name{'s' if anchor.startswith('record:') else ''}: it is another release's copy "
                               f"(taken at {commit[:12]}). A deliberate comparison names its revision with --baseline-rev")
             checked += 1
-    return commit, checked
+        elif anchor.startswith("record:"):
+            raise Refused(f"the release record at {rev} ({anchor[7:]}) names no digest for {name}: the copy cannot be held to it")
+    return commit, checked, anchor
 
 
 def rows_of(path, keys, ignored):
@@ -332,7 +407,7 @@ def compare(root, scratch, group_names, messages_may_move, rev, declared=None):
     missing = [name for name in names if not (root / CHAR / name).is_file()]
     if missing:
         raise Refused(f"no live reading {missing[0]}")
-    commit, held = hold_the_baseline(root, scratch, names, rev)
+    commit, held, anchor = hold_the_baseline(root, scratch, names, rev)
     bad = rows_total = messages_moved = declared_total = 0
     samples = []
     for name in names:
@@ -361,7 +436,7 @@ def compare(root, scratch, group_names, messages_may_move, rev, declared=None):
         bad += messages_moved
     for key, was, now in samples[:12]:
         print("  MESSAGE", key[-1], "\n    was:", was[:220], "\n    now:", now[:220])
-    against = f"files={len(names)} rows={rows_total} digests_held={held} baseline={commit[:12]} rev={rev}"
+    against = f"files={len(names)} rows={rows_total} digests_held={held} baseline={commit[:12]} rev={rev} anchor={anchor}"
     if bad:
         print(f"REKEY-MOVERS: MOVED {bad} {against}")
         return 1
@@ -399,16 +474,29 @@ def self_test(tool_root):
             (root / CHAR / name).write_text(body)
 
     def commit_report(message):
+        """The anchor of every release before 2026-11-19: a tracked report whose identity table names each digest."""
         lines = [f"| x | `{CHAR}/{n}` | `{sha256(root / CHAR / n)}` |" for n in ALL_DUMPS]
         (root / CHAR / "report.md").write_text("\n".join(lines) + "\n")
         git(root, "add", ".")
         git(root, *git_env, "commit", "-q", "-m", message)
 
+    def commit_record(release, message):
+        """A release since then: the tool's own `record`, then the commit that carries the record's new line."""
+        rc, text = run("record", "--release", release)
+        if rc != 0:
+            raise SystemExit(f"self-test setup: record --release {release} failed: {text}")
+        git(root, "add", "-A")
+        git(root, *git_env, "commit", "-q", "-m", message)
+
     subprocess.run(["git", "init", "-q", str(root)], check=True)
-    # As in this repository: the lanes' dumps are ignored by git, the tables are tracked.
-    (root / ".gitignore").write_text("".join(f"{CHAR}/{n}\n" for n in GROUPS["raw"] + GROUPS["pipeline"]))
+    # As in this repository: every reading is a local output, ignored by git; Git holds the release record, and beside the
+    # readings one table kept by hand.
+    (root / ".gitignore").write_text("".join(f"{CHAR}/{n}\n" for n in ALL_DUMPS))
+    (root / CHAR / "hand_table.tsv").write_text("suite\trelpath\tdisposition\n")
     write_readings(1)
-    commit_report("first")
+    commit_report("the last release before the record")
+    legacy_rev = git(root, "rev-parse", "HEAD")[1].strip()
+    legacy = base / "svppLEGACY"
     old = base / "svppOLD"
     new = base / "svppNEW"
 
@@ -430,33 +518,67 @@ def self_test(tool_root):
         path.write_text(kept.replace(old_text, new_text))
         return path, kept
 
-    check("snapshot takes every reading", run("snapshot", str(old)), 0, f"files={len(ALL_DUMPS)}")
+    check("a revision with no record is read through the reports it tracked", run("snapshot", str(legacy)), 0, "anchor=reports")
+    commit_record("r1", "the first recorded release")
+    check("snapshot takes every reading and holds each to the record", run("snapshot", str(old)), 0,
+          f"files={len(ALL_DUMPS)} held={len(ALL_DUMPS)} anchor=record:r1")
     check("no group named REFUSES (comparing nothing is not IDENTICAL)", run("compare", str(old)), 2, "no group named")
     check("a directory with no manifest REFUSES", run("compare", str(base / "nothing"), "all"), 2, "does not exist")
-    check("the same readings read IDENTICAL", run("compare", str(old), "all"), 0, "REKEY-MOVERS: IDENTICAL")
+    check("the same readings read IDENTICAL, and the line names its anchor", run("compare", str(old), "all"), 0,
+          f"digests_held={len(ALL_DUMPS)}")
+    check("a release recorded twice REFUSES", run("record", "--release", "r1"), 2, "already has a line")
+    check("a record when no reading moved REFUSES", run("record", "--release", "r1b"), 2, "nothing to record")
+    check("a release id with a tab or a space REFUSES", run("record", "--release", "r 2"), 2, "a release id is")
 
-    # The 1.0.12 case: a later release moved the readings and its reports, and this copy is from before it.
+    # The 1.0.12 case: a later release moved the readings and recorded its line, and this copy is from before it.
     write_readings(2)
-    commit_report("the next release")
+    commit_record("r2", "the next release")
     check("another release's copy REFUSES (the 1.0.12 case)", run("compare", str(old), "all"), 2, "another release's copy")
     check("a deliberate older comparison names its revision", run("compare", str(old), "all", "--baseline-rev", "HEAD~1"),
-          0, "rev=HEAD~1")
+          0, "rev=HEAD~1 anchor=record:r1")
+    check("a copy taken under the reports is held to them at its own revision",
+          run("compare", str(legacy), "all", "--baseline-rev", legacy_rev), 0, "anchor=reports")
     check("snapshot into a used directory at another commit REFUSES", run("snapshot", str(old)), 2, "not a fresh directory")
     check("the right copy of this release reads IDENTICAL", (run("snapshot", str(new)), run("compare", str(new), "all"))[1],
           0, "REKEY-MOVERS: IDENTICAL")
 
-    # A dump that is not what the reports name cannot be copied.
+    # A reading that is not what the record names cannot be copied: a lane ran since the release, or its line is missing.
     path, kept = live("results.tsv", "pass", "pass")
     path.write_text(kept + "s\tpass\tz.sv\n")
-    check("a dump the reports do not name REFUSES at snapshot", run("snapshot", str(base / "other")), 2, "not what the reports")
+    check("a reading the record does not name REFUSES at snapshot", run("snapshot", str(base / "other")), 2,
+          "not what the release record at HEAD names (release r2)")
     path.write_text(kept)
-
-    # A modified tracked reading means the copy would not be of a committed tree.
+    # ...and that holds for EVERY reading: the memo was named by no report, so the old anchor never held it.
     path = root / CHAR / "store_gate_cache.tsv"
     kept = path.read_text()
     path.write_text(kept + "moved\n")
-    check("a modified tracked reading REFUSES at snapshot", run("snapshot", str(base / "other")), 2, "take the copy from a committed tree")
+    check("a moved memo, which no report ever named, REFUSES at snapshot", run("snapshot", str(base / "other")), 2,
+          "store_gate_cache.tsv")
     path.write_text(kept)
+    # A line of the record that lacks a reading holds nothing for it: REFUSED, never "held=19".
+    record_path = root / RECORD
+    kept = record_path.read_text()
+    lines = kept.rstrip("\n").split("\n")
+    lines[-1] = " ".join(cell for cell in lines[-1].split(" ") if not cell.startswith("positions.tsv="))
+    record_path.write_text("\n".join(lines) + "\n")
+    git(root, "add", "-A")
+    git(root, *git_env, "commit", "-q", "-m", "a record line that lacks a reading")
+    check("a record line that names no digest for a reading REFUSES at snapshot", run("snapshot", str(base / "other")), 2,
+          "names no digest for positions.tsv")
+    check("...and at compare", run("compare", str(new), "raw"), 2, "names no digest for positions.tsv")
+    record_path.write_text(kept)
+    git(root, "add", "-A")
+    git(root, *git_env, "commit", "-q", "-m", "the record restored")
+    check("the restored record holds the copy again (read at its own commit)", run("compare", str(new), "all"), 0,
+          "REKEY-MOVERS: IDENTICAL")
+
+    # A modified tracked file beside the readings means the tree is not a committed one.
+    hand = root / CHAR / "hand_table.tsv"
+    kept = hand.read_text()
+    hand.write_text(kept + "s\tx.sv\tedited\n")
+    check("a modified tracked file beside the readings REFUSES at snapshot", run("snapshot", str(base / "other")), 2,
+          "take the copy from a committed tree")
+    hand.write_text(kept)
 
     path, kept = live("results.tsv", "pass", "fail")
     check("a moved verdict is RED", run("compare", str(new), "raw"), 1, "MOVED")
@@ -602,6 +724,9 @@ def main(argv):
     try:
         if len(argv) >= 2 and argv[0] == "snapshot":
             snapshot(root, Path(argv[1]) if os.path.isabs(argv[1]) else root / argv[1])
+            return 0
+        if len(argv) == 3 and argv[0] == "record" and argv[1] == "--release":
+            record(root, argv[2])
             return 0
         if len(argv) >= 2 and argv[0] == "compare":
             scratch = Path(argv[1]) if os.path.isabs(argv[1]) else root / argv[1]

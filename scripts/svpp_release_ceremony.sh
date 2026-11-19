@@ -447,7 +447,7 @@ cmd_prep() {
     esac
   done
   [ "$breach" = 0 ] || stop "a doctrine is RED before the chain: read $report. Name one that can only pass after the chain with --doctrine-may-fail ID; a source doctrine is fixed now, not after the re-key"
-  git diff --quiet -- "$CHAR" || stop "the tracked readings moved: take the before-copies from a committed tree"
+  git diff --quiet -- "$CHAR" || stop "a tracked file under $CHAR moved: take the before-copies from a committed tree"
   python3 scripts/sv_rekey_movers.py snapshot "$S" || exit $?
   cp "$RELEASE_PROBE" "$S/before_release_probe" && cp "$DEBUG_PROBE" "$S/before_debug_probe" || stop "the before-probes could not be copied"
   awk -F'\t' '{print $3}' "$CHAR/results.tsv" > "$S/corpus_files.txt"

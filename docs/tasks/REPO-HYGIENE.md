@@ -586,10 +586,15 @@ own leaf under the code-change doctrine.
       the checks it calls, with the Done-bar audit's leg 3 (`audit_done_bar.sh`) and `corpus_conformance_compare.py
       --assert-tracked`. An assertion whose input is an absent local output is UNPROVEN there, the audit's own word for a
       leg it cannot see, and never UNMET;
-  (i) the release tools that read a table **at a commit** (the re-key's baseline in `sv_rekey_movers.py` and
-      `svpp_release_ceremony.sh`, the parity-lag arm's `git show <commit>:…adjudication_manifest.tsv`), re-pointed to the
-      previous chain's kept copies (`--previous`); then the tracking of the 20 removed, their ignore rules, and the
-      measurement again.
+  (i) ✅ done (`-0022`, checklist below) the re-key comparator's anchor: a tracked release record, one line per chain,
+      in place of the tracked reports; the parity-lag arm's `git show <commit>:…` fixture is recorded under (g);
+  (i2) the tracking of the 20 removed, their ignore rules, and the measurement again;
+  (j) **owed before any push**: `rust/scripts/sv_external_corpus_conformance_gate.sh`, which the SystemVerilog
+      family-status gate and the `sota-exit-gate` workflow run. It requires the two canonical manifests
+      (`require_file`, exit 2) and copies the store-gate memo (`cp`, which has failed on a checkout without it since
+      `-0008`). On a checkout without them the comparison with the last release's key is NOT EVALUATED and the gate
+      asserts the fresh run alone; its summary must say which, and no reader may take an unevaluated `no_regression`
+      for a true one. Measured with the next full mirror, never by a doctrine (it runs both corpus lanes).
   Not readers of a tracked copy, so not in this list: the 25 bundle scripts and the lane's own tools that read the
   tables from disk. The files stay at the same paths on the host where a chain wrote them.
 
@@ -800,6 +805,61 @@ own leaf under the code-change doctrine.
 - [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (its row), the book's derived doctrine block, this leaf, `TASK_TREE`, `CHANGES`.
 - [x] **NEUTRALITY TIER** — OPS: the status producer, its doctrine, the Done-bar audit, one lane comparator, a probe driver. No
   engine byte, no grammar byte, no parser byte.
+
+###### Acceptance Checklist (enforced) — `.3` item 3, slice (i): the re-key comparator's anchor is a release record (`PGEN-REPO-HYGIENE-0022`)
+
+- **A regression of mine, found here.** `scripts/sv_rekey_movers.py` is what proves, in a release chain, that the copy of the
+  corpus readings taken before the build is the previous release's and no other. It did so through the tracked
+  reports: their identity tables name each reading's sha256, and the tool held every copy to the digests the reports
+  named at a revision. On 2026-11-19 (`-0008`) I removed the tracking of those reports, on the director's instruction
+  and before any reader was re-pointed, and I did not read this tool. Measured today: at the commit before `-0008`,
+  13 tracked reports named 19 of the 20 readings; at `HEAD`, 3 reports name 3. `snapshot` went on printing its line
+  (`REKEY-SNAPSHOT: files=20 named_by_a_report=3`), exit 0. The next chain's `compare` would have accepted any copy of
+  the other 17. No chain ran in that state.
+- **Decided: the anchor is a record of the release, not a page.** `docs/tasks/artifacts/sv_corpus_grad/svpp_release_readings.tsv`:
+  one line per release chain, the sha256 of each of the 20 readings that chain left under
+  `stimuli/sv/characterization/`. It is the concise outcome the policy asks to record: a reading cannot be written
+  again with the same bytes (every run has its own wall-clock columns), so no command can write a past line again.
+  It is appended after a chain by the same command that records the chain's durations
+  (`svpp_ceremony_durations.py record <scratch> --release X`, readings first: a chain is never half recorded). The
+  inventory classes it, with the durations table, as `run-record`.
+- **What the tool does now.** `snapshot` holds **all 20** readings on disk to the record's last line at `HEAD` (a reading
+  the line does not name, or names with another digest, is REFUSED); `compare` holds every copy to the record's last
+  line at the baseline revision; the verdict line names its anchor (`anchor=record:<release>`). A revision that has
+  no record is read through the reports it tracked (`anchor=reports`), so a deliberate comparison with an older copy
+  works as before. More than before is held: the store-gate memo and one library table were named by no report.
+- **The first line.** `1.0.24-service-1.1.7`, the last chain (scratch `rust/target/svpp_1025r`), recorded a day after it.
+  What says today's readings are that chain's: the 15 pages it re-derived are on disk byte-equal to the manifest taken
+  at its end (15 of 15), and the reports on disk name 18 of the 20 readings, each with the digest the reading has
+  today (0 mismatches). The two no report names are the memo (last written 2026-11-18 21:41) and
+  `pipeline_library_members.tsv` (21:53), inside that chain's run.
+- [x] **REPRODUCE / ISSUE** — `python3 scripts/sv_rekey_movers.py snapshot <dir>` at `d45057b43`: `REKEY-SNAPSHOT: files=20
+  named_by_a_report=3 commit=d45057b43a7a`, rc 0; `git grep` of the digest pattern over the report globs: 19 readings
+  named at `fa9c55c1b~1`, 3 at `HEAD`.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `sv_rekey_movers.py` `named_digests`: `git grep … rev -- stimuli/sv/characterization/*.md
+  docs/tasks/artifacts/sv_corpus_grad/*/*.md`, and `snapshot` / `hold_the_baseline`: `if name in named`, so a reading no
+  tracked report names was copied and compared with no digest held, and the count of held readings was printed, never
+  required.
+- [x] **FIX** — the record, its reader (`named_digests` returns the anchor too), its writer (`record --release X`), the
+  all-or-refused hold under a record, the durations tool's call, the ceremony's message, the doctrine's floors
+  (`SV-REKEY-MOVERS-SELF-TEST` 51, durations 12), the svpp book's sentence.
+- [x] **ADDRESSED (verified)** — `sv_rekey_movers.py --self-test`: `pass=51 fail=0` (42 arms before) on a throwaway repository
+  that models this one (every reading ignored, the record tracked, one hand-kept table beside them): all 20 held under
+  the record; another release's copy REFUSED; a reading the record does not name REFUSED at `snapshot`; a moved memo
+  REFUSED (the old anchor never held it); a record line that lacks one reading REFUSED at `snapshot` and at `compare`
+  ("names no digest for positions.tsv"), never "held=19"; a release recorded twice, a record with no reading moved
+  and a malformed release id each REFUSED; a revision without a record read through its reports. The durations
+  tool: `pass=12 fail=0`, the new arm "a chain whose readings cannot be recorded gets no durations row either".
+  `scripts/check_sv_ceremony_instruments.sh`: `OK (fifteen self-tests at or over their floors …)`. The real run on this
+  repository can only be read after this commit (the tool reads the record at `HEAD`): it is the first line of the
+  next slice's checklist.
+- [x] **NO REGRESSION** — the 42 earlier arms pass unchanged in meaning (two were re-worded: the anchor they refuse by is
+  the record); a legacy revision is read as before; no chain step's verdict pattern changed (`REKEY-MOVERS: …`); the
+  ceremony's own self-test passes under the doctrine (17 arms). No file under `rust/src`, `grammars/` or the generator.
+- [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (the row), the book's derived doctrine block,
+  `docs/systemverilog_preprocessor_parser_book/src/schema-versioning.md` (what "nothing moved" is compared against),
+  `scripts/tracked_inventory.py` (the rule `run-record`), this leaf, `TASK_TREE`, `CHANGES`.
+- [x] **NEUTRALITY TIER** — OPS: release tooling and a record. No engine byte, no grammar byte, no parser byte.
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 

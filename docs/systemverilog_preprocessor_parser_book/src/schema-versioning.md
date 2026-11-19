@@ -118,7 +118,7 @@ The stress test, steered generation and a parse of each joined file are in the `
 
 ### What "nothing moved" is compared against
 
-`scripts/sv_rekey_movers.py compare` holds every before-copy to the digest the tracked reports at the last commit name for that dump. A copy from another release has other wall-clock columns, so another digest, and is refused. A release that rewords a preprocessor message declares it with `--messages-may-move`: a row whose only change is its message is counted apart, and a moved verdict still stops the chain.
+`scripts/sv_rekey_movers.py compare` holds every before-copy to the digest the *release record* names for that reading at the last commit. The record (`docs/tasks/artifacts/sv_corpus_grad/svpp_release_readings.tsv`) has one line per release chain: the sha256 of each of the 20 readings that chain left. The readings themselves are local outputs and are not in Git; the line is what proves a copy of them is that release's. A copy from another release has other wall-clock columns, so another digest, and is refused. After a chain, `python3 scripts/svpp_ceremony_durations.py record <scratch> --release X` appends the release's line together with its durations row. A release that rewords a preprocessor message declares it with `--messages-may-move`: a row whose only change is its message is counted apart, and a moved verdict still stops the chain.
 
 ```text
 REKEY-MOVERS: IDENTICAL files=20 rows=147885 digests_held=18 baseline=09e8d87238ea rev=HEAD
