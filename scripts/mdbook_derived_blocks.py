@@ -120,6 +120,16 @@ class Writer:
         return self.marker or f"a BEGIN line matching {self.pattern.pattern}"
 
 
+# The per-family status block of each parser book and the cross-family view of the platform book
+# (scripts/report_family_status.sh): one writer each, over the done-bar register's families (the self-test holds the two
+# equal). Class `tree` where the block derives from tracked files alone; `host` where it reads a corpus run's local
+# outputs, which a fresh checkout lacks. Measured 2026-11-20 on a detached worktree of HEAD (PGEN-REPO-HYGIENE-0073):
+# eight families render there (exit 0); `systemverilog` and `vhdl` and the cross-family view say NOT EVALUATED (exit 4:
+# their corpus censuses are local outputs).
+STATUS_FAMILIES = ("ebnf", "json", "regex", "return_annotation", "rtl_const_expr", "rtl_frontend", "semantic_annotation",
+                   "systemverilog", "systemverilog_preprocessor", "vhdl")
+STATUS_HOST_FAMILIES = ("systemverilog", "vhdl")
+
 # The parser books' Grammar Reference: one writer per family, the closed population scripts/report_grammar_reference.sh
 # lists (the self-test holds the two equal). Class `build`: the writer reads the grammar through the debug ast_pipeline.
 GRAMMAR_REFERENCE_FAMILIES = ("ebnf", "json", "regex", "return_annotation", "rtl_const_expr", "rtl_frontend",
@@ -151,7 +161,23 @@ WRITERS = (
         pages=(f"docs/{family}_parser_book/src/grammar-reference.md",),
     )
     for family in GRAMMAR_REFERENCE_FAMILIES
+) + tuple(
+    Writer(
+        key=f"family_status:{family}",
+        marker=f"<!-- BEGIN DERIVED: scripts/report_family_status.sh {family} --markdown -->",
+        argv=("bash", "scripts/report_family_status.sh", family, "--markdown"),
+        needs="host" if family in STATUS_HOST_FAMILIES else "tree",
+        pages=(f"docs/{family}_parser_book/src/status-and-distance.md",),
+    )
+    for family in STATUS_FAMILIES
 ) + (
+    Writer(
+        key="family_status:cross-family",
+        marker="<!-- BEGIN DERIVED: scripts/report_family_status.sh --cross-family --markdown -->",
+        argv=("bash", "scripts/report_family_status.sh", "--cross-family", "--markdown"),
+        needs="host",
+        pages=("docs/book/src/roadmap-and-live-status.md",),
+    ),
     # The svpp contract reference: rule quotes, Rust items and snippets, the annotation totals. One writer, four kinds of
     # block, told apart by the marker, which the writer reads and validates itself (its own BEGIN pattern). Class `tree`:
     # it reads the grammars, the AST-shape manifest, the Rust sources and the books' test modules, all tracked.
@@ -699,6 +725,9 @@ def self_test():
         and not any(o is not w and o.matches(w.marker) for w in WRITERS if w.marker for o in WRITERS))
     listed = subprocess.run(["bash", "scripts/report_grammar_reference.sh", "--list"], cwd=ROOT, capture_output=True,
                             text=True)
+    register = json.loads((ROOT / "rust/test_data/grammar_quality/done_bar_family_register_v0.json").read_text())
+    arm("the registry's status writers are exactly the done-bar register's families, and the host ones among them",
+        sorted(register["families"]) == sorted(STATUS_FAMILIES) and set(STATUS_HOST_FAMILIES) <= set(STATUS_FAMILIES))
     arm("the registry's Grammar Reference writers are exactly the families report_grammar_reference.sh lists",
         listed.returncode == 0 and sorted(line.split("\t")[0] for line in listed.stdout.splitlines() if line)
         == sorted(GRAMMAR_REFERENCE_FAMILIES))

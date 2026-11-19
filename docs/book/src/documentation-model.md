@@ -270,7 +270,10 @@ the built page is a fresh derivation of the tree it was built from, on a laptop,
 before and after (`REPO-HYGIENE.3` item 9). Moved so far (2026-11-19): the doctrine roster, the svpp book's table of
 release-chain durations, the ten parser books' *Grammar Reference* chapters (37,565 tracked lines became 346), and the
 67 rule quotes, Rust items and snippets of the svpp contract reference (the svpp integration contract, which no book
-built, is now the svpp book's chapter *Integration Contract*, so its quotes render there). The pages whose blocks
+built, is now the svpp book's chapter *Integration Contract*, so its quotes render there), and the eleven family status
+blocks (each parser book's *Status and Distance* and this book's cross-family view). Three of those status blocks read a
+corpus run's local outputs (`systemverilog`, `vhdl`, the cross-family view): class `host`, so a checkout without them
+shows a notice there. The pages whose blocks
 still carry their body are counted by `python3 scripts/tracked_inventory.py --list derived-block-page`.
 
 ## Coverage Closure Rule

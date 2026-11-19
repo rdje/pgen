@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-20 - PGEN-REPO-HYGIENE-0073 (leaf REPO-HYGIENE.3, item 9, fifth slice: each parser book's status page and the roadmap's cross-family view are rendered when the books are built; no parser byte)
+
+- **What changed for a reader**: the status and distance figures read as before; they are now computed each time a book is built. The short note at the top of each status page says so.
+- **One gap, owned**: three of these figures (SystemVerilog, VHDL and the cross-family view) come from corpus runs made on the release machine. A copy of the repository without those runs shows a visible note in their place. Before anything is published, a one-line-per-release record of those figures will be kept in Git so the published site can show them.
+- **The release procedure**: three steps that wrote these figures into the pages are gone; the check that followed them now confirms each one renders.
+- **Checked**: all eleven books, built before and after, are identical; every figure block is the same as before.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-20 - PGEN-REPO-HYGIENE-0072 (leaf REPO-HYGIENE.3, item 9, fourth slice: the svpp contract reference is rendered when the books are built; the svpp integration contract becomes a chapter of the svpp book; no parser byte)
 
 - **What changed for a reader**: the rule quotes, code examples and API signatures in the SystemVerilog and svpp books read as before; they are now built from the grammar and the Rust sources each time the books are built. The svpp book has a new chapter, *Integration Contract*: the contract document itself, rendered complete.

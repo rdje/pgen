@@ -9,10 +9,12 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 
 > This page is **DERIVED BY MEASUREMENT**. The block below is produced by
 > [`scripts/report_family_status.sh`](../../../scripts/report_family_status.sh), which reads the
-> done-bar audit and the corpus census rather than any hand-maintained note. Do not hand-edit it —
-> re-run with `systemverilog --markdown` and republish;
-> `--check docs/systemverilog_parser_book/src/status-and-distance.md` refuses when the two
-> disagree. Every field, and the producer that answers it, is declared in
+> done-bar audit and the corpus census rather than any hand-maintained note. It is not kept in the
+> page: the page's source holds the block's two marker lines, and the block is rendered each time
+> this book is built (`systemverilog --markdown`). Where the family's corpus outputs are absent (a
+> checkout that has not run the corpus), the built page shows a notice in its place. `--check
+> docs/systemverilog_parser_book/src/status-and-distance.md` holds the block empty in the source and
+> renderable. Every field, and the producer that answers it, is declared in
 > `rust/test_data/grammar_quality/family_status_block_v0.json`.
 
 ## The three-leg bar, and what it takes to clear it
@@ -32,52 +34,6 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 ## Where SystemVerilog stands
 
 <!-- BEGIN DERIVED: scripts/report_family_status.sh systemverilog --markdown -->
-
-**Claimed status:** `Provisional (corpus pending)` · **language owner:** `external-standard` · **standard:** IEEE 1800 SystemVerilog LRM
-
-**Distance to `Done`: 3 of the 3 legs are not met.**
-
-| Leg | State | Why, derived without this machine's gate artifacts |
-|---|---|---|
-| 1 — stimuli-generator proof | ⚠️ **UNPROVEN** | rests on a gate artifact, which this repository never tracks — run the family-status gate to establish it |
-| 2 — gates green and invoked | ⚠️ **UNPROVEN** | 17 covering gate targets, 17 invoked, 0 invoked by nothing; rests on a gate artifact, which this repository never tracks — run the family-status gate to establish it |
-| 3 — external corpus passing | ⛔ **UNMET** | the external-corpus CONFORMANCE gate's own assertion is false — `full_pass` needs zero unexplained divergences on both lanes and every row adjudicated under its declared reading (the preprocess→parse pipeline for a row the raw lane defers to it; the permanently unadjudicable classes named and bounded, never counted as a gap), and rows still carry no verdict under that reading (`corpus_conformance_compare.py --assert-canonical` prints the count) |
-
-**Corpus.** Denominator: every row of the SystemVerilog corpus adjudication manifests over stimuli/sv/subs + stimuli/sv/uvm — **16 336 rows**, counted by `stimuli/sv/corpus_verdict_coverage.py` and held current by `bash scripts/check_sv_corpus_denominator.sh`.
-
-| Outcome | Rows | Share of the corpus |
-|---|---:|---:|
-| **Passing** — the parser's verdict matches the answer key | 6 315 | 38.7 % |
-| Divergence with a recorded explanation | 1 419 | 8.7 % |
-| **Known defects** — divergence with no explanation | 0 | 0.0 % |
-| Routed to another lane's manifest | 2 943 | 18.0 % |
-| **No verdict** — nothing is known about these rows | 5 659 | 34.6 % |
-| Total | 16 336 | 100.0 % |
-
-Only **7 734 rows (47.3 %)** were asked a question they could answer, and **3 639** of the no-verdict rows are *dark* — the parse failed and nobody has looked at why. ⛔ The pass share above is a share of the WHOLE corpus, not of the adjudicated part: reporting 6315/7734 would quietly drop the 34.6 % carrying no verdict at all and the 18.0 % answered in another lane's manifest.
-
-**Under the reading leg 3 asserts** (`DONE-BAR.3f`): the table above is the RAW lane; the bar reads a row the raw lane defers to the preprocess→parse pipeline under that pipeline's re-adjudication, and names — never demands — the permanently unadjudicable classes, each held under a recorded ceiling. Derived by the register's canonical assertion (`python3 stimuli/sv/corpus_conformance_compare.py --assert-canonical stimuli/sv/characterization/adjudication_manifest.tsv --assert-canonical-v2005 stimuli/sv/characterization/adjudication_manifest_v2005.tsv`), its sv_2017 reading cross-checked against the tuple under the pipeline that `bash scripts/check_sv_corpus_denominator.sh` prints.
-
-| Lane | Rows | Adjudicated | Permanently unadjudicable (named, bounded) | **Still awaiting a verdict** | Unexplained | Bar rows | `full_pass` |
-|---|---:|---:|---:|---:|---:|---:|---|
-| `sv_2017` — the corpus, raw rows read under the pipeline where it re-read them | 16 336 | 11 586 | 684 | **1 123** | 0 | 0 | `false` |
-| `verilog_2005` — the routed rows, read raw under IEEE 1364-2005 | 2 943 | 2 896 | 33 | **14** | 0 | 0 | `false` |
-| **Both lanes — the corpus** | 16 336 | 14 482 | 717 | **1 137** | 0 | 0 | `false` |
-
-The three row counts sum to the denominator (14 482 + 717 + 1 137 = 16 336). **1 137 rows still stand between this corpus and leg 3** — every one in a named class with an owning leaf; the permanently unadjudicable rows stay in the raw table above as no-verdict rows and are never relabelled. The re-adjudication table is current with the raw classes (0 stale rows). The pre-`.3f` bit (`no_verdict == 0` on the raw lane, unreachable by construction) reads `false` and is kept by name as `full_pass_raw_lane`.
-
-**What remains between here and `Done`.** Derived from the task-tree index: the trees still OPEN whose work is attributed to this family, out of the 117 trees the index carries. **5 trees own this family's remaining work**, and **27** cross-cutting trees can gate any family.
-
-| Open tree | Status verdict | Where the detail lives |
-|---|---|---|
-| `SV-CORPUS-GRAD` | open | [`docs/tasks/SV-CORPUS-GRAD.md`](../../tasks/SV-CORPUS-GRAD.md) |
-| `SV-EXH-PROOF` | open | [`docs/tasks/SV-EXH-PROOF.md`](../../tasks/SV-EXH-PROOF.md) |
-| `SV-PARSE-STRICT` | open | [`docs/tasks/SV-PARSE-STRICT.md`](../../tasks/SV-PARSE-STRICT.md) |
-| `SV-REPLAY-DEBT` | open | [`docs/tasks/SV-REPLAY-DEBT.md`](../../tasks/SV-REPLAY-DEBT.md) |
-| `SV-SPEED` | open | [`docs/tasks/SV-SPEED.md`](../../tasks/SV-SPEED.md) |
-
-⚠️ **The item here is a TREE, not a leaf, and that is a measured limit.** A leaf's status is free prose, and this repository has measured leaves reading `todo` for days after their fix shipped, so a per-leaf list would publish that defect as a number. The two prose arms — the index row and the tree file's own metadata — disagree on some trees, and every disagreement is counted OPEN and shown above: over-reporting is the only safe direction for a list that says how much is left.
-
 <!-- END DERIVED -->
 
 ## How to read the corpus table honestly

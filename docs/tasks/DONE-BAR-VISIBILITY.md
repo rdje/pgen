@@ -1235,3 +1235,10 @@ None.
   attribution; every family now publishes a finite open-tree list. New leaves `.7` (per-leaf
   granularity, blocked on the leaf-convention defect) and `.8` (the 4 DISPUTED + 7 unreadable
   tracker statuses the two-arm check found).
+- 2026-11-20: the status blocks are rendered when the books are built, under `REPO-HYGIENE.3` item 9
+  (`PGEN-REPO-HYGIENE-0073`, which owns the change): each page keeps its block's two marker lines; `--check` and
+  `--check-all` hold the block empty, the book running the preprocessor and the derivation a block for its marker (a
+  NOT EVALUATED family's page still held); the release ceremony's three status splices are gone. The probe driver
+  `artifacts/done_bar_visibility/run_family_status_gate_probes.sh`: CTRL-1 and CTRL-3 read the new verdict, RED-9 is a
+  body pasted into the block (it was a stale copy); 12 of 12 pass. Nothing runs that driver (`git grep -l 'run_family_status_gate_probes' -- scripts rust .github
+  .githooks | wc -l` → 0, 2026-11-20): `DOCTRINE-GAP-OWNERSHIP.26`.

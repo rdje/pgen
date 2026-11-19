@@ -257,10 +257,11 @@ other rules states its evidence, and a class it has not read file by file is cal
 unclassified and none set aside as "still to be read". Seven generated files are still tracked: a compressed measurement that is read with its evidence bundle;
 the four files of an audit made on 2026-08-10 that two instruments still read and no release step writes again (its
 owner is the task `SV-CORPUS-GRAD.61`); and the two result files of a stack-cost measurement of 2026-08-30 and
-2026-08-31, from which a check derives figures this book publishes (they leave with the record that names them). 17
-files are mixed (12 pages, 5 contracts): a block a script writes still sits inside a file a hand wrote. Four writers
-have moved out: the doctrine roster's block, the svpp book's durations table, the ten Grammar Reference chapters and
-the svpp contract reference's 67 blocks are empty in their pages and are rendered when the book is built
+2026-08-31, from which a check derives figures this book publishes (they leave with the record that names them). 6
+files are mixed (1 page, 5 records): a block a script writes still sits inside a file a hand wrote. Five writers have
+moved out: the doctrine roster's block, the svpp book's durations table, the ten Grammar Reference chapters, the svpp
+contract reference's 67 blocks and the eleven family status blocks are empty in their pages and are rendered when the
+book is built
 ([Derived blocks](documentation-model.md#derived-blocks-rendered-when-the-book-is-built)). Out of Git already: the ten built books, the Knowledge
 Map, the bundles' readings, the 15 pages and records a release chain writes again, the output directory of an old
 test (15 files), the grammar extracts and one report that tools derive from the standards' text (10 files; the text

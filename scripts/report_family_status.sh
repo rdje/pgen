@@ -20,8 +20,8 @@
 # ⭐ ONE PRODUCER, TWO RENDERINGS (director, same day). The BRIEF form is what the engineer reports
 # in chat — the director is NOT the operator of this surface and is never expected to run it; a
 # command nobody runs is the GATE-REACHABILITY defect wearing a status report. The THOROUGH form is
-# the `<!-- BEGIN DERIVED -->` block published into the family's book. `--check` re-derives and
-# DIFFS the published block so the two can never disagree — the `report_grammar_certification.sh`
+# the `<!-- BEGIN DERIVED -->` block of the family's book, rendered when the book is built (REPO-HYGIENE.3 item 9);
+# `--check` holds the page's block empty and renderable, so the two can never disagree — the `report_grammar_certification.sh`
 # shape, including the lesson that cost that script its check: an argument parser that ACCEPTS
 # `--check` while nothing implements it is worse than no flag at all (GRAMMAR-CERT-STATUS.1b).
 #
@@ -56,11 +56,11 @@
 # usage:
 #   bash scripts/report_family_status.sh <family>              # brief, for the chat report
 #   bash scripts/report_family_status.sh <family> --markdown   # the book's DERIVED block
-#   bash scripts/report_family_status.sh <family> --check FILE  # re-derive and diff the published block
+#   bash scripts/report_family_status.sh <family> --check FILE  # the block empty in FILE and rendered by its book
 #   bash scripts/report_family_status.sh --cross-family        # the whole roster, one screenful
 #   bash scripts/report_family_status.sh --cross-family --markdown        # the platform book's block
-#   bash scripts/report_family_status.sh --cross-family --check FILE      # …and diff it
-#   bash scripts/report_family_status.sh --check-all           # every published block, incl. the cross view
+#   bash scripts/report_family_status.sh --cross-family --check FILE      # …and hold it the same way
+#   bash scripts/report_family_status.sh --check-all           # every status block, incl. the cross view
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT" || exit 2
 
@@ -1338,38 +1338,58 @@ else:
 PY
 }
 
-# --- --check: derive, then DIFF ---------------------------------------------------------------
+# --- --check: the block is empty in its page, and the book renders it -------------------------------------------------
 # ⛔⛔ THE FLAG AND ITS IMPLEMENTATION LIVE OR DIE TOGETHER. The sibling producer kept `--check` in
 # its argument parser after a rewrite deleted the diff, and the check then exited 0 on every input
 # — including a path that does not exist — for a whole commit, while three surfaces went on
 # advertising the capability (GRAMMAR-CERT-STATUS.1b). The RED controls for this block are in the
 # owning task leaf, and they are what makes this paragraph a claim rather than a hope.
-# check_page <page> <fresh-block> — exit 0 in sync, 1 breached, 2 could not evaluate.
+# ⭐ SINCE REPO-HYGIENE.3 item 9 (PGEN-REPO-HYGIENE-0073) THE BLOCK IS RENDERED WHEN THE BOOK IS BUILT and the page keeps
+# its two marker lines only, so there is no kept copy to diff: a built book is a fresh derivation by construction. What
+# this holds instead: exactly one block for the expected marker, EMPTY (a rendering pasted back is a generated file in
+# Git), the page's book running the preprocessor, and the fresh derivation a block for that marker. A family that is NOT
+# EVALUATED here (its corpus outputs are absent) still has its page held to the first three.
+# check_page <page> <marker> [<fresh-block>] — exit 0 as the book builds it, 1 breached, 2 could not evaluate.
+marker_of() {
+  if [ "$1" = '*' ]; then echo '<!-- BEGIN DERIVED: scripts/report_family_status.sh --cross-family --markdown -->'
+  else echo "<!-- BEGIN DERIVED: scripts/report_family_status.sh $1 --markdown -->"; fi
+}
 check_page() {
-  RFS_FRESH="$2" python3 - "$1" <<'PYCHECK'
-import difflib, os, pathlib, re, sys
-page = sys.argv[1]
-fresh = os.environ["RFS_FRESH"].strip()
-# An EMPTY derivation must REFUSE, never compare: an empty string equals an empty block, so a
-# broken producer would report the page in sync BY CONSTRUCTION.
-if not fresh:
-    print("report_family_status: REFUSED (2) - the fresh derivation is EMPTY, so there is nothing "
-          "to compare against; comparing would pass by construction.", file=sys.stderr)
+  RFS_MARKER="$2" RFS_FRESH="${3-}" python3 - "$1" "$ROOT" <<'PYCHECK'
+import os, sys
+from pathlib import Path
+page, root = sys.argv[1], sys.argv[2]
+sys.path.insert(0, os.path.join(root, "scripts"))
+import mdbook_derived_blocks as mdb
+marker, fresh = os.environ["RFS_MARKER"], os.environ.get("RFS_FRESH", "").strip()
+try:
+    mine = [b for b in mdb.find_blocks(Path(page).read_text(encoding="utf-8"), page) if b.marker == marker]
+except mdb.Refusal as error:
+    print(f"report_family_status: REFUSED (2) - {error}", file=sys.stderr)
     sys.exit(2)
-m = re.search(r"<!-- BEGIN DERIVED.*?<!-- END DERIVED -->", pathlib.Path(page).read_text(), re.S)
-if not m:
-    print(f"report_family_status: REFUSED (2) - {page} carries no DERIVED block", file=sys.stderr)
+if len(mine) != 1 or mine[0].end_line != mdb.END_LINE:
+    print(f"report_family_status: REFUSED (2) - {page} carries {len(mine)} block(s) opened by {marker}, want exactly one "
+          f"closed by {mdb.END_LINE}", file=sys.stderr)
     sys.exit(2)
-published = m.group(0).strip()
-if published != fresh:
-    print("report_family_status: FAILED (1) - the published status block is OUT OF SYNC with the "
-          "tree.\n  Re-derive and republish it:\n"
-          "    bash scripts/report_family_status.sh <family> --markdown", file=sys.stderr)
-    print("\n".join(difflib.unified_diff(published.split("\n"), fresh.split("\n"),
-                                         f"published:{page}", "fresh derivation", lineterm="")),
-          file=sys.stderr)
+if mine[0].body:
+    print(f"report_family_status: FAILED (1) - {page}:{mine[0].begin + 1} carries the status block's body "
+          f"({len(mine[0].body)} lines); the book renders it when it is built (REPO-HYGIENE.3 item 9). Empty it:\n"
+          f"    python3 scripts/mdbook_derived_blocks.py strip {page}", file=sys.stderr)
     sys.exit(1)
-print(f"report_family_status: OK (published block equals a fresh derivation, {len(fresh)} bytes)")
+rel = os.path.relpath(os.path.abspath(page), root)
+book = None if rel.startswith("..") else mdb.book_of(rel)
+if book is not None and not mdb.book_registers(book, Path(root)):
+    print(f"report_family_status: FAILED (1) - {book}/book.toml does not register the preprocessor that renders the "
+          f"block", file=sys.stderr)
+    sys.exit(1)
+if not fresh:
+    print(f"report_family_status: OK (the block is empty in {page} and its book renders it; the render NOT EVALUATED here)")
+    sys.exit(0)
+lines = fresh.split("\n")
+if lines[0] != marker or lines[-1] != mdb.END_LINE:
+    print(f"report_family_status: FAILED (1) - the derivation is not a block for {marker}", file=sys.stderr)
+    sys.exit(1)
+print(f"report_family_status: OK (the block is empty in {page} and the book renders it: {len(fresh)} bytes)")
 PYCHECK
 }
 
@@ -1387,10 +1407,11 @@ if [ "$CHECK_ALL" -eq 1 ]; then
       rc_all=1; continue
     fi
     fresh="$(render "$fam" markdown)"; rrc=$?
-    # 4 = the producer said NOT EVALUATED for this family, by name, on stderr: its block is neither rendered nor compared
-    if [ "$rrc" -eq 4 ]; then n_ne=$((n_ne + 1)); continue; fi
-    [ "$rrc" -eq 0 ] || { rc_all=2; continue; }
-    if out="$(check_page "$page" "$fresh" 2>&1)"; then
+    # 4 = the producer said NOT EVALUATED for this family, by name, on stderr: its render is not evaluated, its page is
+    if [ "$rrc" -eq 4 ]; then n_ne=$((n_ne + 1)); fresh=""; fi
+    [ "$rrc" -eq 0 ] || [ "$rrc" -eq 4 ] || { rc_all=2; continue; }
+    if out="$(check_page "$page" "$(marker_of "$fam")" "$fresh" 2>&1)"; then
+      [ "$rrc" -eq 4 ] && continue
       n_ok=$((n_ok + 1))
     else
       rc="$?"; [ "$rc_all" -eq 2 ] || rc_all="$rc"
@@ -1407,9 +1428,9 @@ if [ "$CHECK_ALL" -eq 1 ]; then
     fresh="$(render '*' cross_markdown)"; rrc=$?
     if [ "$rrc" -eq 4 ]; then n_ne=$((n_ne + 1)); fresh=""
     elif [ "$rrc" -ne 0 ]; then rc_all=2; fi
-    if [ -n "${fresh:-}" ]; then
-      if out="$(check_page "$CROSS_PAGE" "$fresh" 2>&1)"; then
-        n_ok=$((n_ok + 1))
+    if [ "$rrc" -eq 0 ] || [ "$rrc" -eq 4 ]; then
+      if out="$(check_page "$CROSS_PAGE" "$(marker_of '*')" "$fresh" 2>&1)"; then
+        [ "$rrc" -eq 0 ] && n_ok=$((n_ok + 1))
       else
         rc="$?"; [ "$rc_all" -eq 2 ] || rc_all="$rc"
         printf '%s\n' "$out" >&2
@@ -1418,19 +1439,21 @@ if [ "$CHECK_ALL" -eq 1 ]; then
   fi
   if [ "$rc_all" -eq 0 ]; then
     if [ "$n_ne" -eq 0 ]; then
-      echo "report_family_status: OK ($n_ok published blocks — the family pages and the cross-family view — equal a fresh derivation)"
+      echo "report_family_status: OK ($n_ok status blocks — the family pages and the cross-family view — empty in their pages and rendered by their books)"
     else
-      echo "report_family_status: OK for what was evaluated ($n_ok published blocks equal a fresh derivation; $n_ne NOT EVALUATED, each named above with the local output it lacks — not a pass for those)"
+      echo "report_family_status: OK for what was evaluated ($n_ok status blocks render here, empty in their pages; $n_ne NOT EVALUATED, each named above with the local output it lacks, their pages held empty — not a pass for those renders)"
     fi
   fi
   exit "$rc_all"
 fi
 
 RENDERED="$(render "${FAMILY:-*}" "$MODE")"; rrc=$?
+if [ -n "$CHECK" ] && { [ "$rrc" -eq 0 ] || [ "$rrc" -eq 4 ]; }; then
+  [ "$rrc" -eq 4 ] && RENDERED=""
+  check_page "$CHECK" "$(marker_of "${FAMILY:-*}")" "$RENDERED"; crc=$?
+  [ "$crc" -eq 0 ] && [ "$rrc" -eq 4 ] && exit 4   # the page holds; the render is NOT EVALUATED, said by name on stderr
+  exit "$crc"
+fi
 [ "$rrc" -eq 4 ] && exit 4   # NOT EVALUATED, said by name on stderr
 [ "$rrc" -eq 0 ] || exit 2
-if [ -n "$CHECK" ]; then
-  check_page "$CHECK" "$RENDERED"
-  exit $?
-fi
 printf '%s\n' "$RENDERED"

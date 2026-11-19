@@ -10,9 +10,12 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 > This page is **DERIVED BY MEASUREMENT**. The block below is produced by
 > [`scripts/report_family_status.sh`](../../../scripts/report_family_status.sh), which reads the
 > done-bar audit, the task-tree index and — where one is wired — the family's corpus census, rather
-> than any hand-maintained note. Do not hand-edit it: re-run with `rtl_frontend --markdown` and
-> republish; `--check docs/rtl_frontend_parser_book/src/status-and-distance.md` refuses when the two
-> disagree. Every field, and the producer that answers it, is declared in
+> than any hand-maintained note. It is not kept in the page: the page's source holds the block's two
+> marker lines, and the block is rendered each time this book is built (`rtl_frontend --markdown`).
+> Where the family's corpus outputs are absent (a checkout that has not run the corpus), the built
+> page shows a notice in its place. `--check
+> docs/rtl_frontend_parser_book/src/status-and-distance.md` holds the block empty in the source and
+> renderable. Every field, and the producer that answers it, is declared in
 > `rust/test_data/grammar_quality/family_status_block_v0.json`.
 
 ## The three-leg bar, and what it takes to clear it
@@ -32,27 +35,6 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 ## Where `rtl_frontend` stands
 
 <!-- BEGIN DERIVED: scripts/report_family_status.sh rtl_frontend --markdown -->
-
-**Claimed status:** `Mostly Done` · **language owner:** `unadjudicated` · **standard:** a synthesizable SUBSET of IEEE 1800 that PGEN itself delimits; SV corpora exist but exercise far more than the subset. DONE-BAR.3 owes the ruling.
-
-**Distance to `Done`: 3 of the 3 legs are not met.**
-
-| Leg | State | Why, derived without this machine's gate artifacts |
-|---|---|---|
-| 1 — stimuli-generator proof | ⚠️ **UNPROVEN** | no family-status gate computes this family's closure at all |
-| 2 — gates green and invoked | ⛔ **UNMET** | 2 covering gate targets, 2 invoked, 0 invoked by nothing; no family-status gate computes this family's closure at all |
-| 3 — external corpus passing | ⛔ **UNMET** | no external corpus is wired and the language ownership is UNADJUDICATED (owed by DONE-BAR.3) |
-
-**Corpus.** ⛔ **NOT MEASURED** — whether a corpus for the full standard counts against this SUBSET language is an open ruling; until it is made, a corpus count would be measured against a denominator nobody has agreed to. Owed by `DONE-BAR.3`.
-
-**Under the reading leg 3 asserts:** ⛔ **NOT MEASURED** — the done-bar register declares no canonical leg-3 assertion for this family (`leg3_surface.canonical_assertion_command`), so there is no declared reading to count under; owed by `DONE-BAR.3`.
-
-**What remains between here and `Done`.** Derived from the task-tree index: the trees still OPEN whose work is attributed to this family, out of the 117 trees the index carries. **0 trees own this family's remaining work**, and **27** cross-cutting trees can gate any family.
-
-No open tree is attributed to this family — every tree that owned its work is closed. That is not the same as meeting the bar: the legs above are what decide `Done`, and cross-cutting work can still gate this family.
-
-⚠️ **The item here is a TREE, not a leaf, and that is a measured limit.** A leaf's status is free prose, and this repository has measured leaves reading `todo` for days after their fix shipped, so a per-leaf list would publish that defect as a number. The two prose arms — the index row and the tree file's own metadata — disagree on some trees, and every disagreement is counted OPEN and shown above: over-reporting is the only safe direction for a list that says how much is left.
-
 <!-- END DERIVED -->
 
 ## How to read this block

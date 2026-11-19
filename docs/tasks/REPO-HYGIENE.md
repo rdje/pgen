@@ -148,7 +148,7 @@ own leaf under the code-change doctrine.
   6. ✅ **DECIDED 2026-11-19 by the director's delegation (`PGEN-REPO-HYGIENE-0040`, checklist at the end of this leaf): the unpublished commits are published as they are; no commit is rewritten; every push is read first.** Was: *For the director*: whether the unpublished commits, which hold generated files, are published as they are (the history is append-only by his earlier direction). No push until he settles it.
   7. ✅ *Done 2026-11-19 (`PGEN-REPO-HYGIENE-0068`).* *Measured and planned 2026-11-19 (`PGEN-REPO-HYGIENE-0064`, section near the end of this leaf): the newer bundle bounds a card at 819 bytes per line and 121 of the 362 cards here exceed it; three slices decided (the cards fit, the core is copied in, the old generator is retired). ⛔ WAITS FOR THE DIRECTOR since `-0066`: the core also refuses 13 ids and would write 315 topic shards against its limit of 256, because it takes a card's topic from the first two words of its id; the recommendation is in that section. ✅ DECIDED 2026-11-19 by the director's delegation (`-0067`): the canonical core with one declared change (a card states its topic), a closed register of 17 topics, no bound raised; cards step A done there; ✅ step B done, `-0068`: ITEM 7 IS DONE.* *The Knowledge Map bundle of the policy repository*, ported (its query script and generated shards).
   8. ✅ *Done 2026-11-19 as far as a commit can (`PGEN-REPO-HYGIENE-0063`, checklist near the end of this leaf): the builder, the workflow, the doctrine arm and the mirror's replay exist; the Pages setting, the first hosted run and the pages that name the site's address are owed at the first push.* *The built books, published by CI* (decided 2026-11-19, below): a workflow that builds the eleven books from source with the pinned `mdbook` and deploys them as a GitHub Pages site through the artifact-based deployment, so that no built file enters any branch; registered wherever the CI mirror and `FLOW-INTEGRITY` list workflows; the repository's Pages setting (source: GitHub Actions) switched on with the first push that carries it; then the contracts and build-recipe pages name the site.
-  9. ⏳ *Design decided and the first writer moved 2026-11-19 (`PGEN-REPO-HYGIENE-0069`, checklist at the end of this leaf): one mdBook preprocessor that every book registers renders a derived block at build time from a closed registry of writers; the doctrine roster is moved (one block, one page), the built book byte-identical before and after. Second slice done (`-0070`): the durations table. Third (`-0071`): the ten grammar references, a new writer class `build`, and the Pages workflow builds the binary they need. Fourth (`-0072`): the svpp contract reference's 67 blocks; the svpp integration contract becomes a chapter of its book. Next, one writer per slice: the svpp contract reference's 67 blocks, the eleven status blocks, the certification table; then the five stamped records.* *The files a hand wrote that hold a block a command writes* (re-scoped 2026-11-19 by the second pass, `-0015`). The answer keys are NOT such files: I had read them wrongly (the correction is in the second pass's section); they are written whole and leave Git under item 3. What is such a file: 39 pages with a `<!-- BEGIN DERIVED` block and 4 contracts with a stamped `identity` block (class `mixed` in the inventory). Decided: the block is generated content and leaves the tracked file; the design (for a book page, the block injected when the book is built; for a contract, a local record beside it) is this item's own slice, after item 3.
+  9. ⏳ *Design decided and the first writer moved 2026-11-19 (`PGEN-REPO-HYGIENE-0069`, checklist at the end of this leaf): one mdBook preprocessor that every book registers renders a derived block at build time from a closed registry of writers; the doctrine roster is moved (one block, one page), the built book byte-identical before and after. Second slice done (`-0070`): the durations table. Third (`-0071`): the ten grammar references, a new writer class `build`, and the Pages workflow builds the binary they need. Fourth (`-0072`): the svpp contract reference's 67 blocks; the svpp integration contract becomes a chapter of its book. Fifth (`-0073`): the eleven family status blocks, three of them `host`. Owed BEFORE THE FIRST PUSH (the site goes live with it): what the site shows for those three, a tracked one-line-per-release record of each corpus tuple, read when the local outputs are absent. Next, one writer per slice: the svpp contract reference's 67 blocks, the eleven status blocks, the certification table; then the five stamped records.* *The files a hand wrote that hold a block a command writes* (re-scoped 2026-11-19 by the second pass, `-0015`). The answer keys are NOT such files: I had read them wrongly (the correction is in the second pass's section); they are written whole and leave Git under item 3. What is such a file: 39 pages with a `<!-- BEGIN DERIVED` block and 4 contracts with a stamped `identity` block (class `mixed` in the inventory). Decided: the block is generated content and leaves the tracked file; the design (for a book page, the block injected when the book is built; for a contract, a local record beside it) is this item's own slice, after item 3.
 - **Decided 2026-11-19, by the director's delegation** ("Decide for yourself", with the bar: it benefits PGEN and is sota, signoff and production-grade).
   - *Built books: published, by CI, from source.* The repository is public (`gh repo view`: `PUBLIC`), so a site shows nothing the Markdown source does not already show. The books are the teaching surface of the integration contracts: the renders were tracked so that a consumer could read a book without `mdbook`, and taking them out of Git must not take that away. A site built by CI on each push is how a book is published without tracking its output. The deployment is the artifact-based one: a `gh-pages` branch would put generated files back into Git. Until the workflow lands and a push is allowed, a consumer reads the Markdown source or builds the book. Owed as item 8.
   - *The table of chain durations: kept.* `docs/tasks/artifacts/sv_corpus_grad/svpp_ceremony_durations.tsv` is 22 lines: one row per release ceremony, seven durations and a note. No command can write a past row again, and the canonical policy asks for exactly this ("Record concise outcomes and regeneration commands rather than bulk proof outputs"). It stays one line per run: a chain's per-step timings stay in its scratch directory.
@@ -3492,6 +3492,59 @@ Measured 2026-11-19 on `-0071`'s staged change, after the fix above: `doctrines:
   (their corpus counts read a corpus run's local outputs), and the release ceremony's four splice steps.
 
 Measured 2026-11-20 on `-0072`'s staged change: `doctrines: ALL 51 enforced doctrines PASS.` (`DOCTRINES rc=0`);
+`TABLE-ARITY-RATCHET: OK`.
+
+###### Acceptance Checklist (enforced) — `.3` item 9, fifth slice: the eleven family status blocks are rendered when their books are built; the first `host` writers; the ceremony's three status splices retired (`PGEN-REPO-HYGIENE-0073`)
+
+- **The writer and the classes, measured.** `report_family_status.sh FAMILY --markdown` (ten parser books' *Status and
+  Distance*) and `--cross-family --markdown` (the platform book's *Roadmap and Live Status*). On a detached `git
+  worktree` of `0772221de`, which has a real `.git` link and none of this host's local outputs (the shape of a CI
+  checkout; a `checkout-index` copy is not, since there the writers' Git controls answer for the repository around
+  it, measured: three refused), eight families render (exit 0) and `systemverilog`, `vhdl` and the cross-family view say
+  NOT EVALUATED (exit 4: their corpus censuses are local outputs). So eight `tree` writers and three `host` writers; the
+  registry's self-test holds its families equal to the done-bar register. The worktree was removed after
+  (`git worktree list`: one entry).
+- **What the site will show for the three, owned.** A `host` block shows a notice where its inputs are absent, so the
+  site would show one in place of the SystemVerilog, VHDL and cross-family status. The canonical policy keeps "concise
+  outcomes": the fix is a tracked record of one line per release with each corpus tuple, which the writer reads when the
+  census is absent, labelled with its release. It is item 9's next slice and is owed before the first push, since the
+  site is published by that push (item 8).
+- [x] **REPRODUCE / ISSUE** — at `6b4b8ae98`, 11 pages held the rendered status blocks; `--check` and `--check-all` diffed
+  them with a fresh derivation, and the release ceremony's final phase spliced three of them
+  (`splice_svpp_status`, `splice_sv_status`, `splice_cross`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `-0069`'s, for this writer: `check_page` in `report_family_status.sh` compared the
+  page's copy with the derivation, and `svpp_release_ceremony.sh` `phase_final` wrote the copy.
+- [x] **FIX** — eleven registered writers (`STATUS_FAMILIES`, `STATUS_HOST_FAMILIES`). `check_page PAGE MARKER [FRESH]`:
+  exactly one block for the marker, empty, the page's book registering the preprocessor, the derivation a block for the
+  marker; a NOT EVALUATED family's page is still held (it was skipped). The ceremony's three status splices removed
+  (`status_check_all`, already the next step, holds the blocks). `check_family_status.sh` tier C's wording. The ten
+  pages' note and the roadmap's sentence no longer say "re-run and republish". The probe driver's three arms.
+- [x] **ADDRESSED (verified)** — the red control first: with the bodies still in the pages, `--check-all` exited 1 naming
+  all 11 ("carries the status block's body"). Then, per page, `expand` of the stripped page equals the page before: 11
+  of 11; after the note was rewritten, every line where the expanded page differs from `6b4b8ae98` lies outside the
+  block (34 lines, all of the note). Per book, the build with the preprocessor equals a build of every page
+  pre-expanded: 11 of 11 books. `family-status: OK (every family status block, and the cross-family view, empty in its
+  page and rendered by its book)`, 8.4 s. The probe driver: `family-status gate probes: 12 passed, 0 failed`. The docs
+  gate: `DERIVED-BLOCKS: pages=38 registered_blocks=90 rendered=90 not_rendered=0 … failures=0`, rc 0.
+  `TRACKED-INVENTORY: … mixed=6` (17 before; `derived-block-page` 12 to 1: the certification page).
+- [x] **NO REGRESSION** — `DERIVED-BLOCKS-SELF-TEST: pass=45 fail=0` (the status population held to the register);
+  `sv-ceremony-instruments: OK` (the ceremony's own self-test among them); `TRACKED-INVENTORY-SELF-TEST: pass=102
+  fail=0`. No file under `rust/src`, `grammars/` or the generator: every generated parser is byte-identical. Every
+  doctrine on the staged change: the line below this checklist.
+- **Stated limits.** The docs gate took 75 s where it took 5 s at `-0068`: each status block costs about 3 s (the two
+  done-bar audit runs, family-independent), paid once by `check --render` and again by each book's build. A shared
+  cache of those two runs within one gate run would remove most of it; recorded here, not done. The probe driver is run
+  by nothing (`git grep -l 'run_family_status_gate_probes' -- scripts rust .github .githooks | wc -l` → 0; the class
+  `DOCTRINE-GAP-OWNERSHIP.26` owns).
+- [x] **LOCKSTEP** — the book (*Documentation Model*, *Developer Architecture*: 6 mixed; *Roadmap and Live Status*'s
+  sentence; the ten status pages' note); `DOCTRINE_ENFORCEMENT.md` and the registry (`FAMILY-STATUS-CURRENCY`); the tree
+  `DONE-BAR-VISIBILITY` (a pointer in its changelog); the inventory's text; this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: the books' build, a writer, a release step. No engine byte, no grammar byte, no parser byte.
+- **Next.** The site's record for the three `host` status blocks (before any push); then the certification table
+  (`report_grammar_certification.sh`, `build`, about 65 s) and the ceremony's last splice; then the five stamped records.
+
+Measured 2026-11-20 on `-0073`'s staged change: `doctrines: ALL 51 enforced doctrines PASS.` (`DOCTRINES rc=0`; the first
+run refused my claim that nothing runs the probe driver, written without its census: the census is now beside it);
 `TABLE-ARITY-RATCHET: OK`.
 
 ### ⏳ `REPO-HYGIENE.4` `in progress` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; `-0058`: the five lock files are tracked; `-0059`: the hook refuses a manifest without its lock; `--locked` owed) — the Cargo lock file was ignored, so no commit pinned the dependency versions

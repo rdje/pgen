@@ -50,7 +50,7 @@ echo "==========================================================================
 
 # CTRL-1 — the real tree passes, all three tiers. Without this the RED arms prove nothing.
 arm "CTRL-1 the real tree passes all three tiers" 0 \
-    "family-status: OK (all published family status blocks equal a fresh derivation)" --
+    "family-status: OK (every family status block, and the cross-family view, empty in its page and rendered by its book)" --
 
 # CTRL-2 — the scratch MIRROR of the real pages also passes, which is what makes the mutations below
 # meaningful: they differ from a passing state by exactly one thing.
@@ -114,7 +114,7 @@ CROSS_PAGE="docs/book/src/roadmap-and-live-status.md"
 # what makes the three mutations below differ from a passing state by exactly one thing.
 cp "$CROSS_PAGE" "$WORK/cross_clean.md"
 xarm "CTRL-3 a copy of the real cross-family page passes" 0 \
-    "family-status: OK (all published family status blocks equal a fresh derivation)" "$WORK/cross_clean.md"
+    "family-status: OK (every family status block, and the cross-family view, empty in its page and rendered by its book)" "$WORK/cross_clean.md"
 
 # RED-6 — the cross-family view is NOT PUBLISHED. The roster page is the only surface that answers
 # "how far is the PROJECT"; its absence must fail rather than be skipped as an optional extra.
@@ -138,8 +138,10 @@ cat "$CROSS_PAGE" "$CROSS_PAGE" > "$WORK/cross_dup.md"
 xarm "RED-8 a roster page carrying two DERIVED blocks" 1 \
     "carries 2 BEGIN and 2 END DERIVED marker(s)" "$WORK/cross_dup.md"
 
-# RED-9 — a STALE roster page: structurally perfect, so tier A passes it, and only the tier C oracle
-# can see that a number has moved. This is the arm that proves the tiers are not redundant.
+# RED-9 — a roster page with text PASTED into its block: structurally perfect, so tier A passes it, and only tier C sees
+# the body. Until REPO-HYGIENE.3 item 9 the block was kept in the page and this arm was a STALE copy; since the book
+# renders the block when it is built, any body in the tracked page is the defect (a generated file in Git). This is
+# still the arm that proves the tiers are not redundant.
 python3 - "$CROSS_PAGE" "$WORK/cross_stale.md" <<'PY'
 import pathlib, sys
 page, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
@@ -148,8 +150,8 @@ end = "<!-- END DERIVED -->"
 assert text.count(end) == 1
 out.write_text(text.replace(end, "Nothing remains for any family.\n\n" + end), encoding="utf-8")
 PY
-xarm "RED-9 a structurally perfect but STALE roster page" 1 \
-    "the published status block is OUT OF SYNC" "$WORK/cross_stale.md"
+xarm "RED-9 a structurally perfect roster page with text pasted into its block" 1 \
+    "carries the status block's body" "$WORK/cross_stale.md"
 
 echo "------------------------------------------------------------------------------"
 printf 'family-status gate probes: %d passed, %d failed\n' "$pass" "$fail"

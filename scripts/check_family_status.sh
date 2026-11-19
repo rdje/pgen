@@ -139,13 +139,15 @@ if [ "$red_rc" -ne 2 ] || [[ "$red_out" != *"no published page at"* ]]; then
 fi
 echo "$TAG: tier B OK (the producer still refuses a page that does not exist)"
 
-# --- tier C: derive all ten and DIFF ------------------------------------------------------------
+# --- tier C: every block empty in its page, and rendered by its book --------------------------------------
+# Since REPO-HYGIENE.3 item 9 (PGEN-REPO-HYGIENE-0073) each block is rendered when its book is built, so a built book
+# cannot publish a stale status; what tier C holds is each page's block EMPTY, its book running the preprocessor, and the
+# render wherever this checkout has the block's inputs (a family whose corpus outputs are absent: NOT EVALUATED, named).
 out="$(bash "$PRODUCER" --check-all 2>&1)"; rc=$?
 printf '%s\n' "$out" >&2
 if [ "$rc" -ne 0 ]; then
-  echo "$TAG: the published status block(s) above are OUT OF SYNC with the tree." >&2
-  echo "  Re-derive and republish each one:" >&2
-  echo "    bash scripts/report_family_status.sh <family> --markdown" >&2
+  echo "$TAG: the status block(s) above are not as the books build them (a body in a tracked page, a book that does not" >&2
+  echo "  run the preprocessor, or a derivation that fails)." >&2
   exit "$rc"
 fi
 # The closing line repeats the producer's verdict, never a wider one: where the producer said NOT EVALUATED for a family
@@ -153,5 +155,5 @@ fi
 if printf '%s\n' "$out" | grep -q '^report_family_status: OK for what was evaluated'; then
   echo "$TAG: OK for what was evaluated — $(printf '%s\n' "$out" | grep -c '^report_family_status: NOT EVALUATED') block(s) NOT EVALUATED, each named above; not a pass for those"
 else
-  echo "$TAG: OK (all published family status blocks equal a fresh derivation)"
+  echo "$TAG: OK (every family status block, and the cross-family view, empty in its page and rendered by its book)"
 fi

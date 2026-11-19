@@ -427,9 +427,9 @@ phase_rekey() {
 }
 
 phase_final() {
-  step final splice_svpp_status 'spliced ' 0 0 -- splice docs/systemverilog_preprocessor_parser_book/src/status-and-distance.md "bash scripts/report_family_status.sh systemverilog_preprocessor --markdown"
-  step final splice_sv_status 'spliced ' 0 0 -- splice docs/systemverilog_parser_book/src/status-and-distance.md "bash scripts/report_family_status.sh systemverilog --markdown"
-  step final splice_cross 'spliced ' 0 0 -- splice docs/book/src/roadmap-and-live-status.md "bash scripts/report_family_status.sh --cross-family --markdown"
+  # The family status blocks are rendered when the books are built (REPO-HYGIENE.3 item 9, PGEN-REPO-HYGIENE-0073): the
+  # three splices that wrote them into the tracked pages are gone; status_check_all below holds each block empty in its
+  # page and renders it from this release's outputs.
   step final splice_cert 'spliced ' 0 0 -- splice docs/book/src/grammar-certification-status.md "bash scripts/report_grammar_certification.sh --markdown"
   step final cert_restamp 'restamped' 0 0 -- bash scripts/check_grammar_certification.sh --restamp
   step final status_check_all 'report_family_status: OK' 0 0 -- bash scripts/report_family_status.sh --check-all
