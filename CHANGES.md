@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0021 (leaf REPO-HYGIENE.3, item 3 slice (h2): the per-family status pages are checked honestly on a copy of the repository without the corpus results; every check now passes there; no parser byte)
+
+- **What these pages are**: in each parser's book, a block that says where that parser stands against the three requirements for "Done", with the corpus counts. A script derives each block and a check holds the published block equal to it.
+- **The difficulty**: for SystemVerilog and VHDL the block is derived from the corpus run's results, which are leaving Git. On a fresh copy of the repository those two blocks, and the summary page that has a row for every parser, cannot be re-derived.
+- **What changed**: there, the check now says "not evaluated" for those three, by name, compares the other eight, and its last line says so instead of "all blocks equal". A missing result that Git still tracks is refused, as is a census that gives no numbers for any other reason. In the audit of the "Done" requirements, the external-corpus requirement reads "unproven" with its reason when the answer key is not there.
+- **A test repaired**: one case of this page's own test set had been failing to set itself up since 2026-09-01 (it looked for a literal number that changed); nothing runs that test set automatically. Fixed, and four cases added: 22 of 22 pass.
+- **Where the series stands**: with the 20 files removed, all 51 checks pass (44 before the series).
+- **Next**: the release tools that read these tables from a past commit, then removing the 20 files from Git.
+- **Status**: no release. Every parser family's label unchanged. 42 generated files are still tracked, and 43 hold a generated block.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0020 (leaf REPO-HYGIENE.3, item 3 slice (h): three more checks say "not evaluated" without the corpus tables they read; 50 of 51 checks now pass on a copy of the repository without the 20 files; no parser byte)
 
 - **The three checks**: the count of corpus files that have a verdict; the classification of grammar rules that never fired on the corpus; and a bank of tests about one class of parser refusals. Each reads a table that a corpus run writes.

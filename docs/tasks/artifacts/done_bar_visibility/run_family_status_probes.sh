@@ -51,8 +51,10 @@ arm "CTRL-1 the published page equals a fresh derivation" 0 \
 # --- RED-1..4: the four arms that were mutually indistinguishable in the sibling's defect --------
 # RED-1 — a MUTATED number inside the published block. This is the rot the doctrine exists for: the
 # book says one thing and the tree says another, and today the reader cannot tell which is lying.
-sed 's/| \*\*Passing\*\* — the parser.s verdict matches the answer key | 5 845 |/| **Passing** — the parser'"'"'s verdict matches the answer key | 9 999 |/' \
-    "$PAGE" > "$WORK/mutated.md"
+# ⛔ The mutation names the ROW, never its number: it used to replace the literal `5 845`, the count on the day this
+# driver was written (2026-08-30). The count moved two days later (`a072e23ee`) and the arm read SETUP FAILED from then
+# until 2026-11-19, in a driver nothing runs (DOCTRINE-GAP-OWNERSHIP.26).
+sed -E 's/^(\| \*\*Passing\*\* — [^|]*\| )[0-9][0-9 ]*( \|)/\19 999\2/' "$PAGE" > "$WORK/mutated.md"
 if ! grep -q '9 999' "$WORK/mutated.md"; then
     echo "  ⛔ SETUP FAILED: the RED-1 mutation did not apply — the arm would pass vacuously" >&2
     fail=$((fail + 1))
@@ -226,6 +228,43 @@ for spec in "RED-15 an attribution bucket with no vocabulary entry is REFUSED|$W
         printf '%s\n' "$out" | tail -n 4 | sed 's/^/     | /'; fail=$((fail + 1))
     fi
 done
+
+# --- a family whose inputs are LOCAL OUTPUTS this checkout does not have (REPO-HYGIENE.3, 2026-11-19) -------------
+# A corpus census, and the corpus answer key, are written by a corpus run and are not in Git: a fresh checkout has
+# none. The producer must then say NOT EVALUATED for that family BY NAME, exit 4, and render nothing; the roster
+# check must count it and not fail. And it must still REFUSE (2) a census that printed no tuple for any other reason:
+# the excuse needs the gate's own words "NOT EVALUATED" and "local output", never the mere absence of a tuple.
+python3 - "$WORK/census_local_schema.json" "$WORK/census_silent_schema.json" <<'PYX'
+import json, pathlib, sys
+d = json.loads(pathlib.Path("rust/test_data/grammar_quality/family_status_block_v0.json").read_text())
+local = json.loads(json.dumps(d))
+local["corpus_census"]["vhdl"]["freshness_gate"] = "echo 'a-census: NOT EVALUATED — vhdl: probe/census.md is a local output this checkout does not have; it is written by: run_it'"
+pathlib.Path(sys.argv[1]).write_text(json.dumps(local, indent=2))
+silent = json.loads(json.dumps(d))
+silent["corpus_census"]["vhdl"]["freshness_gate"] = "echo 'a-census: NOT EVALUATED — vhdl: the probe is not built'"
+pathlib.Path(sys.argv[2]).write_text(json.dumps(silent, indent=2))
+PYX
+ne_arm() {  # ne_arm <label> <want-rc> <want-substring> <schema> -- <producer args...>
+    local label="$1" want_rc="$2" want="$3" sch="$4"; shift 5
+    local out err rc
+    out="$(PGEN_FAMILY_STATUS_SCHEMA="$sch" bash "$PRODUCER" "$@" 2>"$WORK/ne.err")"; rc=$?; err="$(cat "$WORK/ne.err")"
+    # a NOT EVALUATED answer renders NOTHING on stdout: a block must never be published from inputs that are not here
+    if [[ "$rc" == "$want_rc" && "$err$out" == *"$want"* ]] && { [[ "$want_rc" != 4 ]] || [[ -z "$out" ]]; }; then
+        printf '  ✅ %-58s exit=%s, message matched\n' "$label" "$rc"; pass=$((pass + 1))
+    else
+        printf '  ⛔ %-58s exit=%s (want %s), stdout bytes=%s\n' "$label" "$rc" "$want_rc" "${#out}"
+        printf '     wanted substring: %s\n' "$want"
+        printf '%s\n' "$err" | tail -n 4 | sed 's/^/     | /'; fail=$((fail + 1))
+    fi
+}
+ne_arm "NE-1 a census that is an absent local output: NOT EVALUATED by name" 4 \
+       "report_family_status: NOT EVALUATED — vhdl: its corpus census was not evaluated" "$WORK/census_local_schema.json" -- vhdl --markdown
+ne_arm "NE-2 the cross-family view with such a family: NOT EVALUATED" 4 \
+       "report_family_status: NOT EVALUATED — the cross-family view: it holds a row for each family, and 1 cannot be derived here: vhdl" "$WORK/census_local_schema.json" -- --cross-family --markdown
+ne_arm "NE-3 the roster check counts it by name and does not fail" 0 \
+       "2 NOT EVALUATED, each named above with the local output it lacks" "$WORK/census_local_schema.json" -- --check-all
+ne_arm "NE-4 RED: no tuple for ANOTHER reason is still REFUSED" 2 \
+       "printed no \`corpus-census[vhdl]: OK (tuple \` line" "$WORK/census_silent_schema.json" -- vhdl --markdown
 
 echo "------------------------------------------------------------------------------"
 printf 'family-status probes: %d passed, %d failed\n' "$pass" "$fail"

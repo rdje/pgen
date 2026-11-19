@@ -44,6 +44,11 @@
 # that gate prints, so an arithmetic drift between the two refuses instead of publishing.
 #
 # Exit codes follow the repository convention: 2 = COULD NOT EVALUATE, 1 = evaluated and BREACHED.
+# 4 = NOT EVALUATED (REPO-HYGIENE.3, 2026-11-19): a family's block is derived from a corpus census or from the corpus
+#     answer key, which a corpus run writes; they are LOCAL OUTPUTS and a fresh checkout has none. The producer then
+#     says `report_family_status: NOT EVALUATED — <family>: <the output and what writes it>` and renders nothing: a
+#     block is never published, and never compared, from inputs that are not here. `--check-all` counts such a family
+#     by name and does not fail on it; a single-family call exits 4.
 #
 # usage:
 #   bash scripts/report_family_status.sh <family>              # brief, for the chat report
@@ -153,6 +158,19 @@ def refuse(msg):
     sys.exit(2)
 
 
+class NotEvaluated(Exception):
+    """A family's derivation needs a LOCAL OUTPUT this checkout does not have (the header's exit 4)."""
+
+
+def local_output_line(text):
+    """The line in which a gate or a command says its input is a local output this checkout lacks, or None. Both
+    words are required: a gate's NOT EVALUATED for another reason (a probe not built, a corpus absent) is not this."""
+    for ln in (text or "").splitlines():
+        if "NOT EVALUATED" in ln and "local output" in ln:
+            return ln.strip()
+    return None
+
+
 def read(p):
     with open(p, encoding="utf-8") as fh:
         return fh.read()
@@ -208,6 +226,11 @@ LEG_REASONS = [
     ("no gate in the tracked universe",
      "no gate in the tracked universe is attributable to this family"),
     ("unmet_closure_criteria_count", "the family-status gate records unmet closure criteria"),
+    # REPO-HYGIENE.3: the conformance gate's assertion is derived from the corpus answer key, a local output of the
+    # corpus run. On a checkout without it the audit says so (UNPROVEN), and so does this table.
+    ("tracked_assertion_command NOT EVALUATED",
+     "the external-corpus conformance gate's assertion reads the corpus answer key, a local output of the corpus run "
+     "that this checkout does not have — leg 3 is not established here; run the corpus lane to establish it"),
     ("no artifact on this machine — result UNPROVEN",
      "the external-corpus gate has produced no artifact in this tree"),
 ]
@@ -235,6 +258,10 @@ def self_check():
           "    ✅ pass_query `.full_pass == true` holds over the TRACKED manifests (rows=4) — leg 3 MET by the surface's own assertion (tracked derivation)"],
          "the external-corpus conformance gate's own assertion holds — zero unexplained divergences on both lanes and every row adjudicated under its declared reading, the permanently unadjudicable classes named and bounded"),
         (["    ℹ️ a TRIAGE gate characterizes; the family's CONFORMANCE gate carries the assertion"], None),
+        (["    ℹ️ a TRIAGE gate characterizes; the family's CONFORMANCE gate carries the assertion",
+          "    ⚠️ tracked_assertion_command NOT EVALUATED (m.tsv is a local output this checkout does not have) — result UNPROVEN"],
+         "the external-corpus conformance gate's assertion reads the corpus answer key, a local output of the corpus run "
+         "that this checkout does not have — leg 3 is not established here; run the corpus lane to establish it"),
         (["some sentence this table has never seen"], None),
     ]
     for lines, want in cases:
@@ -525,6 +552,9 @@ def derive(FAMILY):
                    f"Its own words:\n  " + out.strip().replace("\n", "\n  "))
         marker = census["tuple_marker"]
         if marker not in out:
+            said = local_output_line(out)
+            if said:   # the census's own inputs are local outputs this checkout does not have: nothing to publish
+                raise NotEvaluated(f"its corpus census was not evaluated (`{gate}`): {said}")
             refuse(f"`{gate}` printed no `{marker}` line, so there is no tuple to cross-check against")
         gate_tuple = out.split(marker, 1)[1].split()[0]
 
@@ -740,6 +770,8 @@ def derive(FAMILY):
             refuse(f"the tracked leg-3 assertion of '{FAMILY}' (`{assertion_cmd}`) printed no JSON "
                    f"(exit {proc.returncode}); its declared-reading counts must not be published. Its "
                    f"own words:\n  " + ((proc.stdout or "") + (proc.stderr or "")).strip().replace("\n", "\n  "))
+        if "not_evaluated" in data:   # the answer key is a local output this checkout does not have
+            raise NotEvaluated(f"its leg-3 assertion was not evaluated (`{assertion_cmd}`): NOT EVALUATED — {data['not_evaluated']}")
         if "refused" in data:
             refuse(f"the tracked leg-3 assertion of '{FAMILY}' REFUSED: {data['refused']} — a refusal is "
                    f"never rendered as a count")
@@ -1272,12 +1304,28 @@ def render_cross(ds):
 
 
 # --- dispatch -----------------------------------------------------------------------------------
+def not_evaluated(who, why):
+    print(f"report_family_status: NOT EVALUATED — {who}: {why}", file=sys.stderr)
+    sys.exit(4)
+
+
 if CROSS:
-    print("\n".join(render_cross([derive(f) for f in sorted(register["families"])])))
-elif MODE == "markdown":
-    print("\n".join(render_markdown(derive(FAMILY))))
+    # the cross-family view holds one row per family: with one family's inputs absent the page cannot be derived
+    ds, missing = [], []
+    for f in sorted(register["families"]):
+        try:
+            ds.append(derive(f))
+        except NotEvaluated as e:
+            missing.append(f"{f} ({e})")
+    if missing:
+        not_evaluated("the cross-family view", f"it holds a row for each family, and {len(missing)} cannot be derived here: " + "; ".join(missing))
+    print("\n".join(render_cross(ds)))
 else:
-    print("\n".join(render_text(derive(FAMILY))))
+    try:
+        d = derive(FAMILY)
+    except NotEvaluated as e:
+        not_evaluated(FAMILY, str(e))
+    print("\n".join(render_markdown(d) if MODE == "markdown" else render_text(d)))
 PY
 }
 
@@ -1322,14 +1370,17 @@ if [ "$CHECK_ALL" -eq 1 ]; then
   # no published page must FAIL rather than be skipped — a check whose population is hand-listed
   # stops covering the thing it was written for the first time the roster grows.
   fams="$(python3 -c "import json;print(' '.join(sorted(json.load(open('rust/test_data/grammar_quality/done_bar_family_register_v0.json'))['families'])))")" || exit 2
-  rc_all=0; n_ok=0
+  rc_all=0; n_ok=0; n_ne=0
   for fam in $fams; do
     page="docs/${fam}_parser_book/src/status-and-distance.md"
     if [ ! -f "$page" ]; then
       echo "report_family_status: FAILED (1) - $fam is a registered family with NO published status page at $page" >&2
       rc_all=1; continue
     fi
-    fresh="$(render "$fam" markdown)" || { rc_all=2; continue; }
+    fresh="$(render "$fam" markdown)"; rrc=$?
+    # 4 = the producer said NOT EVALUATED for this family, by name, on stderr: its block is neither rendered nor compared
+    if [ "$rrc" -eq 4 ]; then n_ne=$((n_ne + 1)); continue; fi
+    [ "$rrc" -eq 0 ] || { rc_all=2; continue; }
     if out="$(check_page "$page" "$fresh" 2>&1)"; then
       n_ok=$((n_ok + 1))
     else
@@ -1344,7 +1395,9 @@ if [ "$CHECK_ALL" -eq 1 ]; then
     echo "report_family_status: FAILED (1) - no published cross-family view at $CROSS_PAGE" >&2
     rc_all=1
   else
-    fresh="$(render '*' cross_markdown)" || rc_all=2
+    fresh="$(render '*' cross_markdown)"; rrc=$?
+    if [ "$rrc" -eq 4 ]; then n_ne=$((n_ne + 1)); fresh=""
+    elif [ "$rrc" -ne 0 ]; then rc_all=2; fi
     if [ -n "${fresh:-}" ]; then
       if out="$(check_page "$CROSS_PAGE" "$fresh" 2>&1)"; then
         n_ok=$((n_ok + 1))
@@ -1354,11 +1407,19 @@ if [ "$CHECK_ALL" -eq 1 ]; then
       fi
     fi
   fi
-  [ "$rc_all" -eq 0 ] && echo "report_family_status: OK ($n_ok published blocks — the family pages and the cross-family view — equal a fresh derivation)"
+  if [ "$rc_all" -eq 0 ]; then
+    if [ "$n_ne" -eq 0 ]; then
+      echo "report_family_status: OK ($n_ok published blocks — the family pages and the cross-family view — equal a fresh derivation)"
+    else
+      echo "report_family_status: OK for what was evaluated ($n_ok published blocks equal a fresh derivation; $n_ne NOT EVALUATED, each named above with the local output it lacks — not a pass for those)"
+    fi
+  fi
   exit "$rc_all"
 fi
 
-RENDERED="$(render "${FAMILY:-*}" "$MODE")" || exit 2
+RENDERED="$(render "${FAMILY:-*}" "$MODE")"; rrc=$?
+[ "$rrc" -eq 4 ] && exit 4   # NOT EVALUATED, said by name on stderr
+[ "$rrc" -eq 0 ] || exit 2
 if [ -n "$CHECK" ]; then
   check_page "$CHECK" "$RENDERED"
   exit $?

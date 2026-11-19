@@ -423,6 +423,21 @@ def main():
         self_test()
     readj, ceilings = read_readjudication(a.readjudication), read_ceilings(a.ceilings)
     if a.assert_tracked:
+        # REPO-HYGIENE.3 (2026-11-19): the manifests are written whole by the raw lane's adjudicator and leave Git, so a
+        # fresh checkout has none. Absent and not in the index: the assertion is NOT EVALUATED, said in the JSON
+        # (`not_evaluated`), exit 3: never a verdict. Absent while the index still TRACKS one: `refused`, exit 2.
+        absent = [p for p in (a.assert_tracked, a.assert_tracked_v2005) if p and not os.path.isfile(p)]
+        if absent:
+            sys.path.insert(0, os.path.join(ROOT, "scripts"))
+            from local_output import is_tracked
+            still_tracked = [p for p in absent if is_tracked(ROOT, os.path.abspath(p))]
+            if still_tracked:
+                out = {"refused": f"{', '.join(still_tracked)} is tracked and absent from the tree: a broken checkout"}
+            else:
+                out = {"not_evaluated": f"{', '.join(absent)} is a local output this checkout does not have; the raw "
+                                        f"lane's adjudicator writes it (stimuli/run_external_corpus.sh sv, sv2005)"}
+            json.dump(out, sys.stdout, indent=1); print()
+            sys.exit(2 if "refused" in out else 3)
         if a.assert_tracked_v2005:
             out = assert_tracked_both(read_manifest(a.assert_tracked), read_manifest(a.assert_tracked_v2005), readj, ceilings)
         else:

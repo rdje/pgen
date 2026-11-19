@@ -148,4 +148,10 @@ if [ "$rc" -ne 0 ]; then
   echo "    bash scripts/report_family_status.sh <family> --markdown" >&2
   exit "$rc"
 fi
-echo "$TAG: OK (all published family status blocks equal a fresh derivation)"
+# The closing line repeats the producer's verdict, never a wider one: where the producer said NOT EVALUATED for a family
+# (its inputs are local outputs this checkout does not have), "all blocks equal" would be a pass about blocks nobody read.
+if printf '%s\n' "$out" | grep -q '^report_family_status: OK for what was evaluated'; then
+  echo "$TAG: OK for what was evaluated — $(printf '%s\n' "$out" | grep -c '^report_family_status: NOT EVALUATED') block(s) NOT EVALUATED, each named above; not a pass for those"
+else
+  echo "$TAG: OK (all published family status blocks equal a fresh derivation)"
+fi

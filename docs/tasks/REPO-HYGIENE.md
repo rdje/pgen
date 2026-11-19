@@ -581,7 +581,7 @@ own leaf under the code-change doctrine.
   (g) ✅ done (`-0019`, checklist below) `CORPUS-KEY-INTEGRITY` arms A2 to A5;
   (h) ✅ done (`-0020`, checklist below) `SV-CORPUS-DENOMINATOR`, `SV-RULE-FIRE-PARTITION`, `SV-STORE-GATE-BANK` arm A7;
       the measurement again after it: ✅ **50 of 51 with the 20 absent**, `FAMILY-STATUS-CURRENCY` left;
-  (h2) `FAMILY-STATUS-CURRENCY`, moved here from (e) on reading it: its producer runs the census check (VHDL), the
+  (h2) ✅ done (`-0021`, checklist below; ✅ **51 of 51 with the 20 absent**) `FAMILY-STATUS-CURRENCY`, moved here from (e) on reading it: its producer runs the census check (VHDL), the
       denominator check (SystemVerilog) and the family's leg-3 assertion, which reads the manifests; it is repaired after
       the checks it calls, with the Done-bar audit's leg 3 (`audit_done_bar.sh`) and `corpus_conformance_compare.py
       --assert-tracked`. An assertion whose input is an absent local output is UNPROVEN there, the audit's own word for a
@@ -750,6 +750,56 @@ own leaf under the code-change doctrine.
   under `rust/src`, `grammars/` or the generator. `scripts/check_doctrines.sh` in the pre-commit hook on the staged set.
 - [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (three rows), the book's derived doctrine block, this leaf, `TASK_TREE`, `CHANGES`.
 - [x] **NEUTRALITY TIER** — OPS: three doctrines and one lane instrument. No engine byte, no grammar byte, no parser byte.
+
+###### Acceptance Checklist (enforced) — `.3` item 3, slice (h2): `FAMILY-STATUS-CURRENCY`, the Done-bar audit's leg 3 and the tracked assertion (`PGEN-REPO-HYGIENE-0021`)
+
+- **What this touches, and why with care.** The per-family status blocks in the eleven books are what the director reads
+  for "how far is each parser". They were designed as a reading of the *tracked* tree alone (`DONE-BAR.3c`), so that
+  any checkout could re-derive them. For SystemVerilog and VHDL that reading rests on a corpus census and on the
+  corpus answer key, which a corpus run writes and which leave Git. So on a fresh checkout those two blocks, and the
+  cross-family view that holds a row for each, cannot be re-derived. Decided: they are then `NOT EVALUATED` by name;
+  nothing is rendered and nothing is compared for them, and no closing line says "all".
+- **What changed.**
+  - `stimuli/sv/corpus_conformance_compare.py --assert-tracked`: a manifest absent and not in the index → the JSON
+    `{"not_evaluated": …}`, exit 3; absent and tracked → `{"refused": …}`, exit 2 (it printed nothing and the caller
+    read "Expecting value").
+  - `scripts/audit_done_bar.sh`: `not_evaluated` makes leg 3 UNPROVEN with the reason in its line; one more
+    ground-truth control (25).
+  - `scripts/report_family_status.sh`: exit 4 and `report_family_status: NOT EVALUATED — <family>: …` when the census
+    gate says in its own words that its input is a local output this checkout lacks, or the assertion answers
+    `not_evaluated`; the cross-family view likewise, naming the families; `--check-all` counts such blocks and closes
+    with `OK for what was evaluated (… N NOT EVALUATED …)`; one more leg reason in its closed list.
+  - `scripts/check_family_status.sh`: its closing line repeats the producer's verdict.
+- **Found doing it, fixed here.** The producer's probe driver
+  (`docs/tasks/artifacts/done_bar_visibility/run_family_status_probes.sh`) had a rotted arm: RED-1 replaced the literal
+  pass count `5 845` in the SystemVerilog page; the count moved on 2026-09-01 (`a072e23ee`), two days after the driver
+  was written, and the arm read `SETUP FAILED` from then on. Nothing runs the driver, so nobody saw it for 79 days
+  (the class `DOCTRINE-GAP-OWNERSHIP.26` owns). The mutation now names the row, not its number.
+- [x] **REPRODUCE / ISSUE** — the 20 moved aside and their deletions staged (`-0016`): `report_family_status: REFUSED (2) - leg 3 of
+  systemverilog carries no reason this reader recognises` over `tracked_assertion_command could not be evaluated
+  (Expecting value: line 1 column 1 (char 0))`, and `` `bash scripts/check_corpus_census.sh vhdl` printed no … tuple ``.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `corpus_conformance_compare.py` `main`: `read_manifest(a.assert_tracked)` with no existence
+  test, so an absent manifest ended in a traceback and an empty stdout. `audit_done_bar.sh` `leg3_pass_from_tracked`:
+  `json.loads` of that empty text → "could not be evaluated", a verdict (`False`). `report_family_status.sh` `derive`:
+  `if marker not in out: refuse(…)` for any census that printed no tuple, and no reading of the gate's reason.
+- [x] **FIX** — the four edits above; four probe arms (NE-1 to NE-4) and RED-1's repair.
+- [x] **ADDRESSED (verified)** — the doctrine with the 20 absent and untracked: rc 0, three lines `report_family_status: NOT
+  EVALUATED —` (systemverilog; vhdl; the cross-family view, naming both), `OK for what was evaluated (8 published
+  blocks equal a fresh derivation; 3 NOT EVALUATED …)`, and `family-status: OK for what was evaluated — 3 block(s) NOT
+  EVALUATED`. The comparator alone there: `{"not_evaluated": "… is a local output this checkout does not have …"}`,
+  exit 3. The audit's tracked-only reading there: `⚠️ tracked_assertion_command NOT EVALUATED (…) — result UNPROVEN`.
+  With one manifest absent while tracked: the comparator `{"refused": "… is tracked and absent from the tree: a broken
+  checkout"}`, exit 2, and the doctrine rc 2. The probe driver: `22 passed, 0 failed`; NE-4 is the RED control of the
+  excuse (a census that says `NOT EVALUATED` for another reason, with no tuple, is REFUSED). **And the measurement
+  again** (`MEASURE_ALLOW_DIRTY=1 measure_missing20.sh`): `PASS=55 FAIL=0`, `ALL 51 enforced doctrines PASS` (44 of 51
+  at `-0016`); every file restored to its digest, the index at 7,568 entries.
+- [x] **NO REGRESSION** — with every file present: `report_family_status: OK (11 published blocks — the family pages and the
+  cross-family view — equal a fresh derivation)` and the doctrine's old closing line; `audit_done_bar.sh` rc 0, 25
+  controls reproduced; the driver's 18 earlier arms pass. No published block changed (no book page is in this commit
+  but the doctrine table). No file under `rust/src`, `grammars/` or the generator.
+- [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (its row), the book's derived doctrine block, this leaf, `TASK_TREE`, `CHANGES`.
+- [x] **NEUTRALITY TIER** — OPS: the status producer, its doctrine, the Done-bar audit, one lane comparator, a probe driver. No
+  engine byte, no grammar byte, no parser byte.
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 

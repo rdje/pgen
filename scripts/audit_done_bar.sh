@@ -434,6 +434,10 @@ def leg3_pass_from_tracked(entry, gate, runner=None):
         data = json.loads(text)
     except (OSError, ValueError) as e:
         return False, f"tracked_assertion_command could not be evaluated ({e}) — an assertion that cannot run is not a pass"
+    if "not_evaluated" in data:
+        # REPO-HYGIENE.3 (2026-11-19): the assertion's input (the corpus answer key) is a LOCAL OUTPUT this checkout
+        # does not have. That is a leg this audit cannot SEE: UNPROVEN, its own word, never a verdict either way.
+        return None, f"tracked_assertion_command NOT EVALUATED ({data['not_evaluated']})"
     if "refused" in data:
         return False, f"tracked_assertion_command REFUSED ({data['refused']}) — a refusal is not a pass"
     tmp = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, dir=os.path.join(ROOT, "rust", "target") if os.path.isdir(os.path.join(ROOT, "rust", "target")) else None)
@@ -540,6 +544,9 @@ control("C8 tracked assertion full_pass=true IS a pass",
         leg3_pass_from_tracked(_c8_entry, "x_conformance_gate", runner=lambda c: '{"full_pass": true, "rows": 4, "no_verdict": 0}')[0], True)
 control("C8 a REFUSED tracked assertion is not a pass",
         leg3_pass_from_tracked(_c8_entry, "x_conformance_gate", runner=lambda c: '{"refused": "no bucket"}')[0], False)
+control("C8 an assertion whose input is an absent local output -> not evaluated (None) WITH its reason, never a verdict",
+        (lambda r: r[0] is None and "NOT EVALUATED" in (r[1] or "") and "a local output" in (r[1] or ""))(
+            leg3_pass_from_tracked(_c8_entry, "x_conformance_gate", runner=lambda c: '{"not_evaluated": "m.tsv is a local output this checkout does not have"}')), True)
 control("C8 no tracked_assertion_command declared -> not evaluated (None), never a verdict",
         leg3_pass_from_tracked(_c7_entry, "x_conformance_gate", runner=lambda c: '{"full_pass": true}')[0], None)
 # C9 (DONE-BAR.3c): a TRIAGE gate is a ⛔ reason only when it is the ONLY corpus gate.
@@ -872,7 +879,7 @@ def leg3(family, report):
             # DONE-BAR.3c: no artifact, but the register may declare the assertion's TRACKED derivation
             passed, why = leg3_pass_from_tracked(entry, g)
             if passed is None:
-                report.append("    ⚠️ no artifact on this machine — result UNPROVEN")
+                report.append(f"    ⚠️ {why} — result UNPROVEN" if why else "    ⚠️ no artifact on this machine — result UNPROVEN")
                 continue
             report.append(f"    {'✅' if passed else '⛔'} {why}")
             if passed:
