@@ -172,6 +172,15 @@ sits in `~/.claude` and would not survive a machine loss or harness switch.
   Verification: `done — E2E battery (all from the live repo): [1] scripts/check_memory_architecture.sh green at HEAD ("memory-arch: OK"); [2] core.hooksPath=.githooks (armed); [3] the .4 install commit 0ed9d83c was created WITH the hooks active (pre-commit printed "memory-arch: OK") — live proof; [4] commit-msg REJECTS "   no id here" + ACCEPTS "PGEN-MEMORY-ARCH-0006 ..."; [5] check FAILS at MEMORY_POINTER_LINE_CAP=5 (MEMORY.md=23 lines) + passes at default; [6] layer inventory: A=MEMORY.md 23 lines, B=33 task-trees + TASK_TREE.md, C=54 decision records + INDEX, D=git 1700 commits + CHANGES.md, E1=6/6 bootstrap pointers. LIVE-DOCS SYNCED: LIVE_ACHIEVEMENT_STATUS.md (refreshed stale header + 2 new tracker notes: MEMORY-ARCH closed + the SV .7.2 reach consolidation), CHANGES.md (per-leaf), docs/TASK_TREE.md (tree promoted active→Completed). NOTE: E4 CI workflow added + is valid YAML running the same check, but a live CI run is not exercised from this local session (the local hooks + the in-session check ARE exercised; CI will run server-side on push per push-pacing). Tree CLOSED. NO Rust/grammar/generated code; no release bump.`
   Commit: `done — PGEN-MEMORY-ARCH-0006`
 
+- ID: `MEMORY-ARCH.8`
+  Status: `done` (`PGEN-MEMORY-ARCH-0009`, opened AND closed 2026-11-19; the third time `.6`'s shape recurred)
+  Goal: `Restore working headroom under the layer-A byte cap by demoting history to layer C, never by raising the cap.`
+  Context: `MEASURED: MEMORY.md = 32 722 of 32 768 bytes (46 spare) after fourteen REPO-HYGIENE slices in one session, each of which rewrote one sentence of the next action and four of which had to trim other sentences to commit; one commit was refused by MEMORY-ARCH at 32 773 bytes (PGEN-REPO-HYGIENE-0028, first attempt). The weight is one bullet, in_flight_uncommitted, 10 610 bytes, of which 7 005 are a chain of one sentence per release commit from svpp 1.0.17 to service 1.1.7, joined by "on": history, which this layer's own header forbids ("OVERWRITE … never append").`
+  Acceptance: `MEMORY.md back under ~85 % of the byte cap with no cap change and no pointer lost: every slice, leaf and ledger id of the demoted text present in the record it moved to; the record indexed and carrying answers:.`
+  Verification: `done — MEMORY.md 32 722 -> 26 181 bytes (99 % -> 79 %), 38 lines, cap unchanged at 32 768 / 50. The chain moved verbatim into docs/decisions/project_sv_release_history_demoted_from_layer_a_2026_11.md; 74 ids extracted from it by pattern, all 74 present in the record; it holds no wiki-link. The pointer keeps what is current: the next release (.13c.2v.65) and the record's name.`
+  Commit: `done — PGEN-MEMORY-ARCH-0009`
+  Note: `The shape recurs because a release's one-line summary is written where the next action is rewritten. Since this slice the summary of a finished release goes to its task-tree block and CHANGES.md only; layer A names the next release and nothing of the last.`
+
 ## Decisions
 
 - `2026-06-02`: full migration + full enforcement + replace-root-MEMORY.md (director).

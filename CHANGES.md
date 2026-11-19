@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-MEMORY-ARCH-0009 (leaf MEMORY-ARCH.8: the resume note is back to "where the work is now"; its release history moved, unchanged, to a record; documents only; no parser byte)
+
+- **What the resume note is**: the short file a new session reads first. It has a size limit that is never raised, so that it stays a pointer and not a log.
+- **What happened**: it had filled up again (46 bytes left; one commit today was refused for 5 bytes). Most of the weight was a running list of the last eight releases.
+- **What changed**: that list moved, word for word, to a record of its own, with an entry in the index of records. The note now names the next release and where the history is. Size: 99 % of the limit before, 79 % after.
+- **How it was checked**: every commit, task and ledger identifier in the moved text (74) is present in the record.
+- **Status**: no release. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0028 (leaf REPO-HYGIENE.3: the evidence folders measured before anything in them is moved; documents only; no parser byte)
 
 - **What they are**: 240 folders under the task records that hold the scripts, inputs and saved outputs of past experiments and investigations: 1,704 files not yet read one by one, most of them benchmark and test outputs saved run by run.
