@@ -576,16 +576,46 @@ own leaf under the code-change doctrine.
   - *The two clause-coverage files*: no check reads them; `corpus_clause_coverage.py` writes them from the manifest.
 - **Owed, in this order** (each its own slice, each with its RED control: absent and untracked → `NOT EVALUATED` by name or
   written; present and wrong → FAIL; present and right → OK; absent and still tracked → FAIL):
-  (e) `CORPUS-CENSUS-CURRENCY` on the lane list, and `FAMILY-STATUS-CURRENCY` on a census that was not evaluated;
+  (e) ✅ done (`-0017`, checklist below) `CORPUS-CENSUS-CURRENCY` on the lane list;
   (f) `PIPELINE-LANE-CURRENCY` arms 1 to 4;
   (g) `CORPUS-KEY-INTEGRITY` arms A2 to A5;
   (h) `SV-CORPUS-DENOMINATOR`, `SV-RULE-FIRE-PARTITION`, `SV-STORE-GATE-BANK` arm A7;
+  (h2) `FAMILY-STATUS-CURRENCY`, moved here from (e) on reading it: its producer runs the census check (VHDL), the
+      denominator check (SystemVerilog) and the family's leg-3 assertion, which reads the manifests; it is repaired after
+      the checks it calls, with the Done-bar audit's leg 3 (`audit_done_bar.sh`) and `corpus_conformance_compare.py
+      --assert-tracked`. An assertion whose input is an absent local output is UNPROVEN there, the audit's own word for a
+      leg it cannot see, and never UNMET;
   (i) the release tools that read a table **at a commit** (the re-key's baseline in `sv_rekey_movers.py` and
       `svpp_release_ceremony.sh`, the parity-lag arm's `git show <commit>:…adjudication_manifest.tsv`), re-pointed to the
       previous chain's kept copies (`--previous`); then the tracking of the 20 removed, their ignore rules, and the
       measurement again.
   Not readers of a tracked copy, so not in this list: the 25 bundle scripts and the lane's own tools that read the
   tables from disk. The files stay at the same paths on the host where a chain wrote them.
+
+###### Acceptance Checklist (enforced) — `.3` item 3, slice (e): `CORPUS-CENSUS-CURRENCY` on the 1364-2005 lane list (`PGEN-REPO-HYGIENE-0017`)
+
+- [x] **REPRODUCE / ISSUE** — the 20 moved aside and their deletions staged (`-0016`): `corpus-census: 1 breach(es)`, "the declared
+  lane list `stimuli/sv/characterization/v2005_lane_files.tsv` does not exist in this tree, so the denominator of
+  …characterization_v2005.md cannot be re-derived at all".
+- [x] **ROOT CAUSE (WHY + WHERE)** — `scripts/check_corpus_census.sh` `lane_list_breaches`: `if not os.path.isfile(lane_path): return
+  [breach]`, whatever the index says. The list is written by `adjudicate_external_corpus.py` (`--out-lane-list`,
+  `args.out_lane_list.open("w")`) on each run: a local output once its tracking is removed.
+- [x] **FIX** — an absent list the index does not hold is `NOT EVALUATED` by name with the lane's producer command, and the
+  report's own structure and arithmetic are still checked; an absent list the index holds stays a breach (the same
+  `report_is_tracked` the report uses). The message for an absent local report no longer names one commit: it is now
+  also true of the VHDL report.
+- [x] **ADDRESSED (verified)** — `rust/target/hygiene3/item3_lane/states_e.sh`, the list moved and restored under a trap
+  (`RESTORED: equal bytes`): present and right → rc 0, `OK (tuple 2943/2548/395/0/0 …)`; absent and tracked → rc 1, the
+  breach above; absent and untracked → rc 0, `NOT EVALUATED — systemverilog_v2005_raw_parse: the lane list … is a local
+  output this checkout does not have …; it is written by: …` and the same `OK` line for what was read; present with one
+  row removed → rc 1, two breaches (`ispras-sv-tests` 356 published against 355 listed; totals 2943 against 2942). The
+  self-test: 42 controls (41 before); the old control "an absent declared list is a BREACH" now drives the tracked
+  branch through the seam, and a new one drives the untracked branch.
+- [x] **NO REGRESSION** — with every file present the five families read as before (`OK (tuple 2189/1879/262/48 …)`,
+  `16336/10022/6314/0/0`, `16336/10048/6288/0/0`, `2943/2548/395/0/0`, `13720/4370/9350/0/0`); no file under `rust/src`,
+  `grammars/` or the generator. `scripts/check_doctrines.sh` in the pre-commit hook on the staged set.
+- [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (its row), the book's derived doctrine block, this leaf, `TASK_TREE`, `CHANGES`.
+- [x] **NEUTRALITY TIER** — OPS: one check. No engine byte, no grammar byte, no parser byte.
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 

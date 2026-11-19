@@ -616,17 +616,28 @@ def self_test():
         control("lane list REFUSE: a `lane_list` source with no path")
         if got != "REFUSED":
             misses.append(f"lane list REFUSE: a `lane_list` source with no path gave {got!r}")
-        # FAIL (not refuse): the declared list is absent — a breach, because a census whose
-        # population cannot be re-derived is not current.
+        # FAIL (not refuse): the declared list is absent while the index TRACKS it — a breach, because a
+        # census whose population cannot be re-derived is not current.
+        _absent = {"denominator_source": "lane_list", "lane_list": "no/such/lane.tsv", "report": "control-report"}
+        _real_tracked = globals()["report_is_tracked"]   # lane_list_breaches looks the name up at call time
+        drained = []
+        globals()["report_is_tracked"] = lambda _path: True
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                got = lane_list_breaches("control", _absent, c_lane, "REGEN", drained)
+        finally:
+            globals()["report_is_tracked"] = _real_tracked
+        control("lane list: an absent declared list the index TRACKS is a BREACH, not a skip")
+        if not any("does not exist in this tree" in x for x in got) or drained:
+            misses.append(f"lane list absent-tracked arm: got {got!r}, unevaluated {drained!r}")
+        # NOT EVALUATED: the same absent list when the index does not hold it (a local output of the lane's run) is
+        # named with its producer, breaches nothing, and is never silent.
         drained = []
         with contextlib.redirect_stderr(io.StringIO()):
-            got = lane_list_breaches("control",
-                                     {"denominator_source": "lane_list",
-                                      "lane_list": "no/such/lane.tsv", "report": "control-report"},
-                                     c_lane, "REGEN", drained)
-        control("lane list: an absent declared list is a BREACH, not a skip")
-        if not any("does not exist in this tree" in x for x in got):
-            misses.append(f"lane list absent-file arm: got {got!r}")
+            got = lane_list_breaches("control", _absent, c_lane, "REGEN-CMD", drained)
+        control("lane list: an absent, untracked list is NOT EVALUATED with its producer, and breaches nothing")
+        if got or len(drained) != 1 or "local output" not in drained[0] or "REGEN-CMD" not in drained[0]:
+            misses.append(f"lane list absent-untracked arm: got {got!r}, unevaluated {drained!r}")
         # The header row is skipped BY POSITION: a list whose every row names suite `suite` must
         # still count 100, not 99 — the reading that drops a header by matching its word.
         path = lane_file({"suite": 100}, name="header_word.tsv")
@@ -987,9 +998,16 @@ def lane_list_breaches(family, decl, census, regen, unevaluated_out):
                f"source names WHERE the population comes from; without the path there is nothing "
                f"to re-derive and the arm would silently pass.")
     if not os.path.isfile(lane_path):
-        return [f"{family}: the declared lane list `{lane_path}` does not exist in this tree, so "
-                f"the denominator of {decl['report']} cannot be re-derived at all. Re-derive the "
-                f"lane: {regen}"]
+        # REPO-HYGIENE.3 (2026-11-19): the list is written by the lane's adjudicator on each run, a LOCAL OUTPUT. Absent
+        # and not in the index, the denominator is NOT EVALUATED by name with the command that writes the list: never a
+        # pass, never a block. Absent while the index still TRACKS it is a broken checkout, and stays a breach.
+        if report_is_tracked(lane_path):
+            return [f"{family}: the declared lane list `{lane_path}` does not exist in this tree, so "
+                    f"the denominator of {decl['report']} cannot be re-derived at all. Re-derive the "
+                    f"lane: {regen}"]
+        unevaluated_out.append(f"{family}: the lane list {lane_path} is a local output this checkout does not have, "
+                               f"so the denominator of {decl['report']} is not re-derived; it is written by: {regen}")
+        return []
 
     suite_col = decl.get("lane_list_suite_column", 1)
     path_col = decl.get("lane_list_path_column", 3)
@@ -1073,9 +1091,8 @@ def check_family(family, decl):
         if report_is_tracked(report_path):
             failures.append(f"{family}: the tracked census report is missing: {report_path}")
         else:
-            unevaluated.append(f"{family}: {report_path} is a local output this checkout does not have "
-                               f"(untracked since PGEN-REPO-HYGIENE-0008), so its census is not read; it is "
-                               f"written by: {decl['regenerate']}")
+            unevaluated.append(f"{family}: {report_path} is a local output this checkout does not have, so its "
+                               f"census is not read; it is written by: {decl['regenerate']}")
         return None
     with open(report_path, encoding="utf-8") as fh:
         text = fh.read()

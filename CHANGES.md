@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0017 (leaf REPO-HYGIENE.3, item 3 slice (e): the corpus census check no longer fails when the Verilog-2005 file list is not in this copy of the repository; no parser byte)
+
+- **What it checks**: that the number of files published for the Verilog-2005 corpus run equals the list of files that run actually parsed. A script writes that list on every run, so it must leave Git.
+- **What changed**: when the list is missing and Git does not track it, the check says it could not evaluate the count, names the command that writes the list, and still checks the page's own arithmetic. A list Git tracks and the copy lacks is still a failure, and so is a list that disagrees with the page.
+- **How it was tested**: four states of the list (right, missing but tracked, missing and untracked, one row removed), restored afterwards; the check's self-test has one more case for each new branch.
+- **Next**: the checks of the preprocess-then-parse run.
+- **Status**: no release. Every parser family's label unchanged. 42 generated files are still tracked, and 43 hold a generated block.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0016 (leaf REPO-HYGIENE.3, item 3: what breaks when the 20 corpus tables and pages are not in Git, measured; documents only; no parser byte)
 
 - **The question**: the 20 tables and pages of the SystemVerilog and VHDL corpus runs must leave Git. Which checks stop working on a copy of the repository that does not have them?
