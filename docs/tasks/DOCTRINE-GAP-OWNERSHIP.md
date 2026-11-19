@@ -1896,6 +1896,11 @@ disclaimer. ⭐ The nine were written from the enforcers' own headers precisely 
   since, so its witness table names rules that are no longer candidates. `git grep -l v2005_punctuation_adjudication.py
   -- '*.sh' '*.py' rust/Makefile .github` prints the script alone: nothing runs it. Owned here with the class: retire
   the fixed witnesses (or the tool, if its census has no candidate left), and catch `Refused` in its self-test.
+  ➕ **Its `--emit-repros` mode, decided 2026-11-19 (`PGEN-REPO-HYGIENE-0053`).** That mode wrote 20 files into the
+  reproducer bank on 2026-08-25 (17 over-acceptances, 3 controls); they are the bank's inputs now, read at every
+  release. A repaired script would write the 3 controls again, and a tracked file a command writes again is not
+  allowed. So the repair retires the mode (or makes it refuse a file the bank already holds): the bank's files are
+  written by a person.
 
 ### ⛔ `.23` — **THE BOOK LABELS `bash scripts/check_doctrines.sh` AS `~1.0 s` WHILE THE DRIVER'S REAL SERIAL COST IS 20.52 s — THE NUMBER IS RIGHT AND THE COMMAND IT LABELS IS NOT** (`todo`, routed 2026-08-30 by `-0300`, low severity, PARKED behind `.22` and the SV lane)
 

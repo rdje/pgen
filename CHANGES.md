@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0053 (leaf REPO-HYGIENE.3: the first implementation's generated parsers leave Git; the test texts outside the evidence folders are read; a sentence of the previous entry corrected; no parser byte)
+
+- **Found**: 48 files in the Perl prototype's test folder were parsers its generators had written. They had been in Git since 2025 and were counted as code a person wrote, because the inventory classed them by their file extension.
+- **Done**: those 48, seven test inputs that the Perl input generators wrote, and two empty files are no longer in Git. All remain in the history. The generators are not in the repository, so the parsers cannot be produced again; nothing in the current build reads that folder, and its README now says what it is.
+- **The check**: the commit check now recognises such a parser by its first lines, under any name.
+- **Also read**: the 1,719 test texts outside the evidence folders, for a script that writes them. One script wrote 20 reproducers once, in August 2026, to pin defects that are fixed since; it cannot write them again, and they stay as inputs.
+- **Correction**: the previous entry said every file was classed "by a rule that says what was read". Two rules class a file by its name alone. The book now says what was read and what was not.
+- **Counts**: 6,094 tracked files, none unclassified; 7 command-written files still tracked, each with a named owner.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-OPS-MEMSAFE-0040 (leaf OPS-MEMSAFE.12: the handoff check no longer takes another repository's job for this project's; no parser byte)
 
 - **What happened**: the check that must be green before a session ends ("no job of this project is still running") reported a job that belongs to another repository's session on the same machine.

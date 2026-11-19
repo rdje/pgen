@@ -253,8 +253,8 @@ The hook reads the staged blobs, so a file added by force past an ignore rule is
 the hook's own list: the two cannot disagree about a generated file, and their two counts are one number. Each of its
 other rules states its evidence, and a class it has not read file by file is called `unread`, by name, never guessed.
 
-**Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory reads 6,151 tracked files and leaves none
-unclassified and, since 2026-11-19, none unread: every tracked file is in a class, by a rule that says what was read. Seven generated files are still tracked: a compressed measurement that is read with its evidence bundle;
+**Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory reads 6,094 tracked files and leaves none
+unclassified and none set aside as "still to be read". Seven generated files are still tracked: a compressed measurement that is read with its evidence bundle;
 the four files of an audit made on 2026-08-10 that two instruments still read and no release step writes again (its
 owner is the task `SV-CORPUS-GRAD.61`); and the two result files of a stack-cost measurement of 2026-08-30 and
 2026-08-31, from which a check derives figures this book publishes (they leave with the record that names them). 44
@@ -392,6 +392,26 @@ hand and built into the parser: inputs. One was the per-file results table of th
 inventory had recorded as having no script; the folder's own README names the script. It left Git, and the JSON
 parser's book now gives the command that writes it. The last was an empty marker file left by a build step that no
 longer exists; it was deleted.
+
+**What "read" means, and a correction.** For a moment this page said that every file was in a class "by a rule that
+says what was read". That went too far. Two of the inventory's rules class a file by its name alone: a text with a
+grammar's or a test input's extension is an *input*, and a file with a programming language's extension is *code*.
+Such a rule is right only if no command writes the file. The 1,719 test texts outside the evidence folders have
+since been searched for a writer, the same way as the 655 inside. The code files have been read for one thing only:
+whether their first lines say that a generator wrote them.
+
+**What that reading found: the first implementation's generated parsers.** The project began as a Perl program, and
+its test folder is still in the repository. 48 files in it were parsers that the Perl generators had written, kept
+in Git since 2025 and counted as code a person wrote. Each says what it is in its first lines; the generators
+themselves are no longer in the repository, so those parsers cannot be produced again. They left Git, with seven
+test inputs the Perl input generators had written and two empty files. All of it remains in the history, and the
+folder's README now says what the folder is. Nothing in the current build reads that folder. The commit check now
+recognises such a parser by its first lines, under any name.
+
+One group was read and kept. Twenty files in the SystemVerilog reproducer bank (small texts that must keep being
+accepted or rejected at every release) were written once by a script, in August 2026, to pin seventeen defects
+before they were fixed. The script writes such a file only for a defect it can still confirm. The defects are
+fixed, so it cannot write them again: they are inputs now.
 
 **A check can read a file from Git's staging area, not from the folder.** One file was found this way.
 A check that runs at every commit (it keeps a published table of the book current) reads a small record of

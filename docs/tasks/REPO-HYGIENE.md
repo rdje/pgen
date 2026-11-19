@@ -2383,6 +2383,91 @@ Measured 2026-11-19 on this slice's staged change. The 9 on disk, untracked: `DO
 moved aside (run on the staged code and declarations, before the documents were staged): `DOCTRINES rc=0 PASS=55
 FAIL=0`; `RESTORED, digests equal: 9 of 9`.
 
+###### Acceptance Checklist (enforced) — `.3`, step (5) of `-0028`: the legacy test directories and the 1,719 test texts outside the bundles; 48 parsers the retired Perl generators wrote had been classed as authored code (`PGEN-REPO-HYGIENE-0053`)
+
+- **A sentence of `-0052` went further than its reading, corrected here.** `unread=0` counts the files no rule had set
+  aside as "to be read". It did not mean each file had been read for a writer: the rule `test-text` classed 2,366
+  files by their extension, and `-0052` searched the 655 inside the bundles only; the rule `code` classes by suffix and
+  path. The book and `CHANGES` said "by a rule that says what was read". This slice reads the other 1,719 texts, and
+  reads the code class for one thing (below); the book now says which.
+- **The 1,719 texts outside the bundles**, in 25 directories: the reproducer bank `stimuli/sv/adjudication_repros` 995,
+  `rule_fire_probes` 5, four corpus directories under `rust/test_data/grammar_quality` 646, `rust/test_data/ebnf_frontend` 5,
+  `rust/perf` 2, `specs` 1, and the Perl prototype's `tests/` 54, `test/` 7, `test_includes/` 4. Read three ways
+  (`rust/target/hygiene3/hand_kept/texts_writers.py`): every tracked code file (1,050, the bundles' scripts among them)
+  for a line that names a directory, a parent of it or one of its files, and writes; each text's first 14 lines for a
+  generator's statement (8 found: 4 are prose in reproducers, 1 a JSON key, 3 real); and every use of a variable that
+  holds such a directory.
+  - **The reproducer bank has one writer, and it wrote once.** `stimuli/sv/v2005_punctuation_adjudication.py --emit-repros`
+    (`emit_repros`, lines 260 to 329) wrote 17 `accepts_invalid_v2005_punct_<rule>.sv` and 3 `control_v2005_punct_*.sv` on
+    2026-08-25 (`264927d42`, their only commit). It writes an `accepts_invalid` file for a row it CONFIRMS as an
+    over-acceptance; the seventeen were fixed, the manifest reads them `REJECT invalid`, and the script now refuses
+    before any row (`DOCTRINE-GAP-OWNERSHIP.26`). Their comments hold a count measured that day
+    (`leg3_committed=…`). No command writes them again: they are the bank's inputs, read by
+    `run_adjudication_repros.py` at every release. The three controls would be written again by a repaired script;
+    `.26` now carries the decision that the mode is retired with the repair. The other 975 have no writer.
+  - **The corpus directories, the encoding fixtures, the probes, the bench patterns**: no line of tracked code writes
+    into one; `rust/perf/patterns.tsv` is the vendored frozen corpus its `VENDORED.md` names.
+- **The Perl prototype's tree** (`tests/`, `test/`, `test_includes/`, `legacy/`, `specs/`: 145 tracked files). No live code
+  reads a path of it: `git grep -l -I -E '(bootstrap_tests|tests/(artifacts|experimental|grammars|inputs?|specs|performance)/|test_includes|test/(grammars|inputs)/|legacy/tools|specs/ebnf\.spec|tests/(run_tests|generate_)|ebnf_to_json|ast_transform\.pl)'`
+  over every tracked file outside those directories and outside the documents prints 17 files; read, each names
+  `ebnf_to_json.pl` (a tool that is not in the tree) in a comment, a usage text or a check that live files do not call
+  it, or matches `generate_` by accident; none names a path of the tree.
+  - **48 generated parsers, classed `authored code` by their suffix.** 17 under `tests/artifacts/` (12 modules, 5 drivers)
+    carry the placeholder comment of the template `legacy/tools/ast_transform.pl` filled, on line 1 or 6; 31 under
+    `tests/experimental/` open with `package yapg::GeneratedParser;`. Neither emitter is in the tree (`git grep -l yapg`
+    outside the 31: none; the placeholder text outside the 17: none). Over all 6,151 tracked files the two lines match
+    exactly these 48.
+  - **7 generated texts.** `tests/final_test.txt` opens with the banner five tracked input generators print;
+    `tests/generated_input.txt` is the `-o` file of the command `tests/TEST_GUIDE.md` gives, with the generator's `---`
+    separator; `tests/complex_test.txt` and `tests/hierarchical_test.txt` hold the generators' identifier list and random
+    strings; `tests/inputs/generated_test_inputs.txt` and `final_test_inputs.txt` open with `# Generated with seed:` (no
+    tracked tool prints that line); `test/grammars/advanced_return_annotations_test.json` names its generator,
+    `ebnf_to_json.pl`, and the time of its run.
+  - **2 empty files** under `tests/experimental/` (`bootstrap_return_annotation_parser_new.pl`, `ebnf_parser_fixed.pl`; 0
+    bytes, one commit each): deleted.
+  - **Kept as inputs or code, with the evidence that is missing.** `tests/quoted_test.txt`, `safe_test.txt` and
+    `simple_test.txt` use the generators' words, and "test string" is in none of the generators: no writer shown.
+    The grammars, the `.spec` files and the hand-written tests stay.
+- **The code class, read for one thing.** The first 12 lines of its 1,081 files for a generator's words: 55 lines.
+  48 are the parsers above; 4 are grammars (the three extracts `-0025` read and kept as snapshots maintained by
+  hand, and a hand-written wrapper whose comment names a generated grammar); 3 are not statements (two module comments about a gate for auto-generated annotations, one probe's comment). A generated code
+  file that does not say so in its first lines is not seen by this reading. `test_parsers/json_test/src/lib.rs` (one
+  commit, 2025-08-30) has the shape of an early generator's output and no line that says so: no evidence, kept.
+- [x] **REPRODUCE / ISSUE** — at `4ec0a7080`: `git ls-files tests/artifacts tests/experimental` holds the 48, and
+  `python3 scripts/tracked_inventory.py --list code` lists each as `authored code`; `--list test-text` lists the 7 texts as
+  inputs.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `scripts/tracked_inventory.py` `RULES`: `code` matches `*.pl` and `*.pm`, `test-text` matches
+  `tests/*.txt` and `test/*.json`; the hook's header rule reads comment lines that say "generated by", and a package
+  line or a placeholder comment is neither. The files were committed with the prototype on 2025-08-30.
+- [x] **FIX** — `check_generated_artifacts.py`: `LEGACY_PARSER_LINE` (the two generator lines, in a file's first 8 lines,
+  under any name) and seven declared paths with their evidence. `tracked_inventory.py`: five producer lines; the
+  `test-text` rule states what was searched; five self-test cases. Root `.gitignore`: 55 lines, one per file, under
+  their generator. `git rm --cached` on the 55, `git rm` on the 2 empty files.
+- [x] **ADDRESSED (verified)** — `TRACKED-INVENTORY: files=6094 authored=2379 input=3664 generated=7 mixed=44 unread=0
+  unclassified=0` (`code` 1,031); `--all-tracked`: 7, the inventory's number; `git check-ignore`: 55 of 55 ignored, on disk.
+  `GENERATED-ARTIFACTS-SELF-TEST: pass=127 fail=0` (115 before); `TRACKED-INVENTORY-SELF-TEST: pass=98 fail=0` (93); the
+  gate's floors raised to both.
+- [x] **NO REGRESSION** — the 55 working copies are byte-identical to the blobs of `4ec0a7080` (`git hash-object` against
+  `git rev-parse HEAD:<path>`: 55 of 55), so each is also in the history. No staged path under `rust/src`, `grammars`,
+  `rust/build.rs` or `rust/generated` (`git diff --cached --name-only`: 0). Every doctrine with the 55 out of the index,
+  on disk and moved aside: the lines below this checklist; none was written back.
+- **Stated, not hidden.** Three hand-written tests of the prototype load one of the 48 (`tests/artifacts/simple_lr_test.pl`,
+  `tests/experimental/final_test.pl`, `ultimate_dot_notation_test.pl`); on a fresh clone they have no parser, and no
+  command can write it. They ran from no gate before this slice either: the prototype's library (`perl/`) is not
+  tracked, and a fourth test requires a parser that is not tracked. `tests/README.md` now says what the directory is.
+  Whether the prototype's tree stays in the repository at all is `REPO-HYGIENE.5`, widened below.
+- [x] **LOCKSTEP** — `tests/README.md` (a status note), the book (what Git holds: the correction, the legacy parsers,
+  the counts), `DOCTRINE_ENFORCEMENT.md` and the book's derived doctrine block, `DOCTRINE-GAP-OWNERSHIP.26` (the emit
+  mode), this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: the commit hook, the inventory, one ignore file, one README. No engine byte, no
+  grammar byte, no parser byte.
+- **Next.** Steps (1) to (5) of `-0028` are done. Slice (j) before any push; then items 4 to 9 of this leaf,
+  `REPO-HYGIENE.4` and `.5`.
+
+Measured 2026-11-19 on this slice's staged change. The 55 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 55
+moved aside (run on the staged code and ignore lines, before the documents were staged): `DOCTRINES rc=0 PASS=55
+FAIL=0`; `RESTORED, digests equal: 55 of 55`.
+
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and
@@ -2414,6 +2499,14 @@ FAIL=0`; `RESTORED, digests equal: 9 of 9`.
 - **Owed.** Read both pages against `rust/Makefile` and the scripts they name; correct or retire each stale section;
   decide whether the pages are live documents (then a currency doctrine covers them) or history (then they say so).
 - **Tier.** Documents only.
+- ➕ **Widened 2026-11-19 (`PGEN-REPO-HYGIENE-0053`): the Perl prototype's tree.** `tests/`, `test/`, `test_includes/`,
+  `legacy/` and `specs/` hold 88 tracked files of the first implementation after `-0053` (grammars, `.spec` files,
+  hand-written tests, three guides). No gate runs them, their library (`perl/`) is not tracked, and three of the tests
+  load a generated parser that is no longer in Git. `tests/README.md` says so since `-0053`. Owed with the two pages
+  above: read the guides (`tests/TEST_GUIDE.md`, `tests/GENERATE_TEST_INPUT.md`, `tests/bootstrap_tests/README.md`)
+  against what exists, and either mark the tree as the archive it is in one place a reader lands on, or propose its
+  removal to the director with the list of what the Rust tests do not cover. Authored work: nothing is deleted
+  without that list.
 
 ## Acceptance Criteria (tree)
 - Each leaf removes only artifacts proven unreferenced by CI, scripts, hooks,

@@ -1,5 +1,13 @@
 # LinkedSpec Test Framework
 
+> **Status (2026-11-19).** This directory is the test tree of the first, Perl implementation of the generator. No
+> step of the current build or of its checks runs it, and its library (`perl/`) is not in this repository. The
+> parsers the Perl generators wrote here (`artifacts/*.pm` and their drivers, the generated parsers under
+> `experimental/`) and the inputs its input generators wrote are no longer kept in Git, because a generated file is
+> not tracked; each is in the history up to commit `4ec0a7080` (`git show 4ec0a7080:tests/<path>`). Three tests here
+> load one of those parsers and cannot run from a fresh clone. The tests of the Rust implementation are under
+> `rust/`.
+
 A simple test framework for validating LinkedSpec functionality.
 
 ## Structure

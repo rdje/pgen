@@ -581,3 +581,65 @@ docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/adjudication.md
 
 # REPO-HYGIENE.3 (PGEN-REPO-HYGIENE-0052): the JSON corpus's per-file results, which json_corpus_bundle/scripts/run_json_corpus.sh --tsv writes.
 /json_corpus_bundle/results/json_corpus_results.tsv
+
+# REPO-HYGIENE.3 (PGEN-REPO-HYGIENE-0053): what the Perl prototype's generators wrote into its test tree. Local files,
+# one line each: the hand-written tests and inputs beside them stay tracked. No emitter is in the tree; each file is
+# in Git up to commit 4ec0a7080 (`git show 4ec0a7080:<path>`).
+# parsers the template of legacy/tools/ast_transform.pl produced (their first lines say so)
+/tests/artifacts/MyParser.pl
+/tests/artifacts/MyParser.pm
+/tests/artifacts/TestLRAnnotations.pm
+/tests/artifacts/TestLRFixed.pm
+/tests/artifacts/TestReturns.pl
+/tests/artifacts/TestReturns.pm
+/tests/artifacts/Test_debug.pm
+/tests/artifacts/Test_final.pm
+/tests/artifacts/Test_fixed.pm
+/tests/artifacts/Test_grouped_quantifier.pm
+/tests/artifacts/Test_grouped_quantifiers.pm
+/tests/artifacts/my_parser.pl
+/tests/artifacts/simple_left_recursion.pl
+/tests/artifacts/simple_left_recursion.pm
+/tests/artifacts/simple_return_annotation_parser.pl
+/tests/artifacts/test_lr_annotations.pm
+/tests/artifacts/test_lr_fixed.pm
+# parsers yapg, the first Perl generator, produced (first line `package yapg::GeneratedParser;`)
+/tests/experimental/bootstrap_complete_fix.pl
+/tests/experimental/bootstrap_final_fixed.pl
+/tests/experimental/bootstrap_final_test.pl
+/tests/experimental/bootstrap_return_annotation_parser_working.pl
+/tests/experimental/bootstrap_test_fixed.pl
+/tests/experimental/bootstrap_warning_fixed.pl
+/tests/experimental/bootstrap_with_captures.pl
+/tests/experimental/bootstrap_with_whitespace.pl
+/tests/experimental/comprehensive_test_parser.pl
+/tests/experimental/final_test_parser.pl
+/tests/experimental/fixed_hdl_parser.pl
+/tests/experimental/fixed_parser.pl
+/tests/experimental/nested_final_test_parser.pl
+/tests/experimental/nested_integration_fixed_parser.pl
+/tests/experimental/or_annotations_parser_fixed.pl
+/tests/experimental/practical_test_fixed_parser.pl
+/tests/experimental/practical_test_parser.pl
+/tests/experimental/quantified_test_fixed_parser.pl
+/tests/experimental/quantified_test_parser.pl
+/tests/experimental/return_annotation_parser_fixed.pl
+/tests/experimental/simple_group_parser_final.pl
+/tests/experimental/simple_group_parser_fixed.pl
+/tests/experimental/simple_group_parser_v2.pl
+/tests/experimental/simple_group_parser_v3.pl
+/tests/experimental/simple_group_parser_v4.pl
+/tests/experimental/simple_group_parser_v5.pl
+/tests/experimental/simple_parser_final.pl
+/tests/experimental/simple_parser_final2.pl
+/tests/experimental/simple_parser_fixed.pl
+/tests/experimental/simple_return_annotation_parser_fixed.pl
+/tests/experimental/ultimate_parser_fixed.pl
+# inputs tests/generate_test_input*.pl and a seeded generator wrote, and one raw-AST dump of ebnf_to_json.pl
+/test/grammars/advanced_return_annotations_test.json
+/tests/complex_test.txt
+/tests/final_test.txt
+/tests/generated_input.txt
+/tests/hierarchical_test.txt
+/tests/inputs/final_test_inputs.txt
+/tests/inputs/generated_test_inputs.txt

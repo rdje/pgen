@@ -80,6 +80,12 @@ PRODUCERS = (
     ("docs/verilog/txt/*", "tools/ieee_lrm_converter.py, the first conversion run (two sections; superseded by docs/verilog/2005/)"),
     ("docs/systemverilog/profiled_generation_report.json", "tools/extract_systemverilog_lrm_profiles.py (--output-report)"),
     ("json_corpus_bundle/results/json_corpus_results.tsv", "json_corpus_bundle/scripts/run_json_corpus.sh --tsv, over the vendored JSONTestSuite"),
+    # the Perl prototype's test tree (PGEN-REPO-HYGIENE-0053): no emitter below is in the tree, so none can be replayed
+    ("tests/artifacts/*", "the template legacy/tools/ast_transform.pl filled (the template and ebnf_to_json.pl are not in the tree)"),
+    ("tests/experimental/*", "yapg, the first Perl generator (not in the tree)"),
+    ("tests/inputs/*", "a seeded input generator that is not in the tree (the file's first line names the seed)"),
+    ("tests/*.txt", "tests/generate_test_input*.pl (the banner they print, their `-o FILE` form, their identifier list)"),
+    ("test/grammars/*.json", "ebnf_to_json.pl (not in the tree; the file names it and the time of its run)"),
     ("docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/*",
      "stimuli/sv/corpus_verdict_coverage.py (the chain step verdict_coverage; scripts/check_sv_corpus_denominator.sh writes an "
      "absent one from the derivation it runs anyway)"),
@@ -203,7 +209,11 @@ RULES = (
     ("test-text", "input",
      ("*.sv", "*.svh", "*.v", "*.vh", "*.vhd", "*.vhdl", "*.ebnf", "*.phpt", "*.re", "*.regex", "*.rx", "*.rgx",
       "*.pattern", "*.spec", "*.gen", "*.fragment", "tests/*.txt", "test/*.txt", "test/*.json", "rust/perf/*"),
-     "a text a parser, a test or an evidence bundle reads: an input, kept"),
+     "a text a parser, a test or an evidence bundle reads: an input, kept. Each was searched for a tracked writer by "
+     "2026-11-19 (REPO-HYGIENE.3: the 655 of the evidence bundles in PGEN-REPO-HYGIENE-0052, the other 1,719 in -0053) and "
+     "none writes one again. Twenty reproducers of stimuli/sv/adjudication_repros were written ONCE by "
+     "stimuli/sv/v2005_punctuation_adjudication.py --emit-repros: it writes a reproducer for an over-acceptance it "
+     "confirms, and the seventeen it confirmed are fixed"),
     ("bundle-data-unread", "unread",
      ("docs/tasks/artifacts/*.txt", "docs/tasks/artifacts/*.tsv", "docs/tasks/artifacts/*.json",
       "docs/tasks/artifacts/*.jsonl", "docs/tasks/artifacts/*.csv", "docs/tasks/artifacts/*.out",
@@ -405,6 +415,13 @@ def self_test():
         # a grammar a test script writes into its output directory is an output, whatever its extension says
         ("stability_test_results/arithmetic.ebnf", b"expr := term\n", "generated", "generated-artifacts"),
         ("tests/fixtures/arithmetic.ebnf", b"expr := term\n", "input", "test-text"),
+        # the Perl prototype's tree: a parser a retired generator emitted is generated whatever its suffix says; a test
+        # a person wrote beside it and a hand-written input are not
+        ("tests/experimental/simple_parser_fixed.pl", b"package yapg::GeneratedParser;\nuse strict;\n", "generated", "generated-artifacts"),
+        ("tests/artifacts/TestReturns.pm", b"package TestReturns; # Placeholder, will be replaced by tools/ast_transform.pl\n", "generated", "generated-artifacts"),
+        ("tests/generated_input.txt", b'(item "07DEiVsQrqnh6")\n---\n(value 207)\n', "generated", "generated-artifacts"),
+        ("tests/artifacts/simple_lr_test.pl", b"#!/usr/bin/perl\nuse strict;\nuse TestLRFixed;\n", "authored", "code"),
+        ("tests/quoted_test.txt", b'(hello "test string" world)\n', "input", "test-text"),
         ("docs/book/src/a-chapter.md", b"# A chapter\n\nprose\n", "authored", "documents"),
         # the lanes: a table a script writes whole is generated, a table of decisions kept by hand is not
         ("stimuli/sv/characterization/adjudication_manifest_sv2023.tsv", b"suite\trelpath\n", "generated", "generated-artifacts"),

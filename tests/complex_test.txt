@@ -1,1 +1,0 @@
-(sample (example data) (simple_value (data "QNRbXx3K5W")))
