@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0023 (leaf REPO-HYGIENE.3, item 3 slice (i2): the 20 tables and pages of the corpus runs are out of Git; no parser byte)
+
+- **What left**: the answer-key tables and their summaries, the compile-context tables, the coverage tables and pages, and the VHDL corpus report: 20 files that scripts write on every corpus run. They stay on disk, ignored by Git.
+- **What stayed**: the four tables in the same folders that people maintain by hand (the reproducer list, two tables of recorded decisions, and the fixed sample used to measure parsing cost).
+- **How it was checked**: with the files removed from disk as well, all 51 checks pass and say "not evaluated" where they have nothing to read; the five compile-context tables are rebuilt and equal the originals. With the files on disk, all 51 pass as before. The release comparison tool, run on the real repository, holds all 20 result files to the new release record and refuses when one is changed.
+- **Not yet checked**: the long pre-push replica of the CI, and a whole release run, on a repository in this state. The first is owed before any push; the second is the next release, read step by step.
+- **Status**: no release. Every parser family's label unchanged. 22 generated files are still tracked (42 this morning), and 43 hold a generated block.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0022 (leaf REPO-HYGIENE.3, item 3 slice (i): the release comparison is anchored again; a weakness introduced yesterday found and repaired before any release ran with it; no parser byte)
 
 - **What the tool does**: a release re-reads the whole test corpus and compares every result with a copy taken before the build. The tool first proves that this copy really is the previous release's, by its checksums.

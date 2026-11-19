@@ -142,9 +142,9 @@ own leaf under the code-change doctrine.
 - **Owed, in this order.**
   1. ✅ *Done 2026-11-18 (`PGEN-REPO-HYGIENE-0005`, checklist below).* The check on the staged set, as doctrine `GENERATED-ARTIFACTS` in the pre-commit hook, forced additions included; and the Knowledge Map out of Git. Still owed under this item: the same check in CI on a pushed range (the hosted run has no staged set, so there it passes on nothing), and `--all-tracked` as a gate once the legacy tracking is gone.
   2. *The inventory*: every tracked file classed as authored, input, or generated, with its producer, by a script that is kept. The two rows "not yet read one by one" are read. ⏳ *First pass done 2026-11-19 (`PGEN-REPO-HYGIENE-0014`): `scripts/tracked_inventory.py`, 0 unclassified. Second pass done 2026-11-19 (`PGEN-REPO-HYGIENE-0015`, the section at the end of this leaf): the 132 baselines read, 0 left; two errors of the first pass corrected; left unread, by rule: 1,498 data files and 207 pages of the evidence bundles, and 4 files.*
-  3. *Per class* (✅ the Knowledge Map, `-0005`; ✅ the ten book renders, 523 files, `-0006`; ✅ the bundles' readings, 59 files, `-0007`; ✅ the 15 pages and records a release chain re-derives, `-0008`, on the director's instruction and BEFORE their readers were re-pointed; 13 files left by `--all-tracked`: 10 census pages that other scripts write, 2 compressed payloads, 1 file with a generated header; ⏳ 42 since `-0015` declared 29 more: the lanes' 20 tables and pages are the next class): the tracking removed (`git rm --cached`), the ignore rule, the producer writing to ignored storage inside the repository, every gate and doctrine that reads the tracked copy re-pointed, and the regeneration verified from a clean checkout. The classes `-0523` left in the working tree first, so that the tree is clean again. Known readers of a tracked copy: the book lockstep and render checks, the Knowledge Map's sync check, `IDENTITY-CARRIER-CURRENCY`, `GENERATED-REPRODUCIBILITY`, the chain's re-key baseline (`REKEY-SNAPSHOT: … commit=`), the census gates.
+  3. *Per class* (✅ the Knowledge Map, `-0005`; ✅ the ten book renders, 523 files, `-0006`; ✅ the bundles' readings, 59 files, `-0007`; ✅ the 15 pages and records a release chain re-derives, `-0008`, on the director's instruction and BEFORE their readers were re-pointed; 13 files left by `--all-tracked`: 10 census pages that other scripts write, 2 compressed payloads, 1 file with a generated header; 42 once `-0015` had declared 29 more; ✅ the lanes' 20 tables and pages, `-0023`, readers first; ⏳ 22 left: 10 census pages, the regex corpus's 7 derived files, 2 outputs of an old test, and the 3 not yet read): the tracking removed (`git rm --cached`), the ignore rule, the producer writing to ignored storage inside the repository, every gate and doctrine that reads the tracked copy re-pointed, and the regeneration verified from a clean checkout. The classes `-0523` left in the working tree first, so that the tree is clean again. Known readers of a tracked copy: the book lockstep and render checks, the Knowledge Map's sync check, `IDENTITY-CARRIER-CURRENCY`, `GENERATED-REPRODUCIBILITY`, the chain's re-key baseline (`REKEY-SNAPSHOT: … commit=`), the census gates.
   4. *The books.* The director reviews the mdBooks. With no render in Git, the README says how to build and open each one.
-  5. *Every instruction that says to commit a regenerated output*: `COMMIT.md`, `DOCTRINE_ENFORCEMENT.md`, `README.md`, `MEMORY_ARCHITECTURE.md`, the release scripts' comments, each corrected.
+  5. *Every instruction that says to commit a regenerated output*: `COMMIT.md`, `DOCTRINE_ENFORCEMENT.md`, `README.md`, `MEMORY_ARCHITECTURE.md`, the release scripts' comments, each corrected. *And the names that still say "tracked" for a file that no longer is* (added by `-0023`): the register's `tracked_assertion_command`, the comparator's `--assert-tracked`, the SystemVerilog status block's "the register's tracked assertion", and the scripts' comments that call a lane table tracked. They name the canonical copy on disk; renaming them moves a published block and several scripts at once, so it is one slice of its own.
   6. *For the director*: whether the unpublished commits, which hold generated files, are published as they are (the history is append-only by his earlier direction). No push until he settles it.
   7. *The Knowledge Map bundle of the policy repository*, ported (its query script and generated shards).
   8. *The built books, published by CI* (decided 2026-11-19, below): a workflow that builds the eleven books from source with the pinned `mdbook` and deploys them as a GitHub Pages site through the artifact-based deployment, so that no built file enters any branch; registered wherever the CI mirror and `FLOW-INTEGRITY` list workflows; the repository's Pages setting (source: GitHub Actions) switched on with the first push that carries it; then the contracts and build-recipe pages name the site.
@@ -588,7 +588,8 @@ own leaf under the code-change doctrine.
       leg it cannot see, and never UNMET;
   (i) ✅ done (`-0022`, checklist below) the re-key comparator's anchor: a tracked release record, one line per chain,
       in place of the tracked reports; the parity-lag arm's `git show <commit>:…` fixture is recorded under (g);
-  (i2) the tracking of the 20 removed, their ignore rules, and the measurement again;
+  (i2) ✅ done (`-0023`, checklist below) the tracking of the 20 removed, their ignore rules, and the measurement again:
+       **51 of 51 with the files absent**; `--all-tracked` 42 → 22;
   (j) **owed before any push**: `rust/scripts/sv_external_corpus_conformance_gate.sh`, which the SystemVerilog
       family-status gate and the `sota-exit-gate` workflow run. It requires the two canonical manifests
       (`require_file`, exit 2) and copies the store-gate memo (`cp`, which has failed on a checkout without it since
@@ -860,6 +861,45 @@ own leaf under the code-change doctrine.
   `docs/systemverilog_preprocessor_parser_book/src/schema-versioning.md` (what "nothing moved" is compared against),
   `scripts/tracked_inventory.py` (the rule `run-record`), this leaf, `TASK_TREE`, `CHANGES`.
 - [x] **NEUTRALITY TIER** — OPS: release tooling and a record. No engine byte, no grammar byte, no parser byte.
+
+###### Acceptance Checklist (enforced) — `.3` item 3, slice (i2): the corpus lanes' 20 tables and pages leave Git (`PGEN-REPO-HYGIENE-0023`)
+
+- **What leaves.** The three adjudication manifests and their three summaries, the 1364-2005 lane's file list, the
+  re-adjudication table, the clause-coverage table and page, the rule-coverage table and page, the rule-fire partition's
+  two files, the five compile-context tables, and the VHDL lane's report. Each is written whole by a lane script
+  (`-0015`). They stay on disk where they are, ignored; a chain and their own scripts write them again.
+- **What stays, in the same directories.** The tables kept by hand: `stimuli/sv/adjudication_repros/MANIFEST.tsv` and
+  `RESIDUAL_ROWS.tsv`, `stimuli/sv/characterization/refuted_dispositions.tsv`, and the pinned
+  `stimuli/sv/parse_cost_sample.tsv`. The ignore rules name files and patterns of the 20 only; each of the four was
+  checked tracked and not ignored.
+- **The comparator on this repository, after `-0022`** (owed from that slice): `sv_rekey_movers.py snapshot` → `REKEY-SNAPSHOT:
+  files=20 held=20 anchor=record:1.0.24-service-1.1.7`; `compare <copy> all` → `REKEY-MOVERS: IDENTICAL files=20 rows=147885
+  digests_held=20 … anchor=record:1.0.24-service-1.1.7`; RED: one line appended to the memo → `REKEY-MOVERS-REFUSED: the
+  reading on disk is not what the release record at HEAD names … store_gate_cache.tsv (1 of 20)`, rc 2; the memo restored.
+- [x] **REPRODUCE / ISSUE** — `python3 scripts/check_generated_artifacts.py --all-tracked`: `42 prohibited or unclassified output
+  path(s) in complete index`, 20 of them under `stimuli/`; `git ls-files` printed each of the 20.
+- [x] **ROOT CAUSE (WHY + WHERE)** — the 20 were committed with each release by the workflow that wrote them (the release chain's
+  re-key and the lane scripts write at tracked paths), and seven doctrines and the release comparator read the tracked
+  copies; each reader is repaired in slices (e) to (i) above.
+- [x] **FIX** — `git rm --cached` on the 20; 13 ignore rules at the end of `.gitignore`, with the four hand-kept tables named as
+  not matched.
+- [x] **ADDRESSED (verified)** — with the change staged: `git status --short` lists 20 `D` and the staged `.gitignore`, nothing
+  unstaged and nothing untracked; `git check-ignore` holds for each of the 20 and each is on disk;
+  `check_generated_artifacts.py --all-tracked`: 22; the staged check `OK`; the inventory `files=7549 … generated=22 mixed=43
+  unread=1708 unclassified=0`. **The files then moved aside** (`rust/target/hygiene3/item3_lane/measure_absent_untracked.sh`,
+  no index operation): `DOCTRINES rc=0`, `PASS=55 FAIL=0`, `ALL 51 enforced doctrines PASS`, 8 `NOT EVALUATED` lines; the five
+  context tables written while absent, each `equal to the original`; `RESTORED: 20 files, digests equal`.
+- [x] **NO REGRESSION** — with the files on disk and untracked, every doctrine passes in the pre-commit hook on this commit's
+  staged set (the state of the development host from now on), the self-tests of slices (f) and (g) taking their
+  untracked branch for real. No file under `rust/src`, `grammars/` or the generator.
+- [x] **LOCKSTEP** — `.gitignore`; `docs/book/src/developer-architecture.md` (where the adoption stands; what stands in for a
+  table that left Git); `docs/book/src/gate-flow.md` (two sentences that called the lane list tracked);
+  `DOCTRINE_ENFORCEMENT.md` (the count in `GENERATED-ARTIFACTS`' row) and the book's derived doctrine block; this leaf,
+  `TASK_TREE`, `CHANGES`, `MEMORY`.
+- [x] **NEUTRALITY TIER** — OPS: ignore rules and documents. No engine byte, no grammar byte, no parser byte.
+- **Not covered by a commit check, stated:** what the push mirror and the hosted CI do without these files (slice (j)); and
+  the release chain itself, which has not run since the readers and the comparator changed. Its first run is read step
+  by step (`.13c.2v.65`, svpp `1.0.25`).
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 

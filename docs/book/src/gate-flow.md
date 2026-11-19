@@ -1029,8 +1029,9 @@ the gate's:
 
 That transferable rule has a sharper form, and SystemVerilog's **second** lane is where
 it bites. `stimuli/run_external_corpus.sh` collects with `find` for the `sv` and `vhdl`
-lanes — and for `sv2005` it reads a **tracked list**, `v2005_lane_files.tsv`, which
-`stimuli/sv/adjudicate_external_corpus.py` derives from the `sv` lane's own results. A
+lanes — and for `sv2005` it reads a **list**, `v2005_lane_files.tsv`, which
+`stimuli/sv/adjudicate_external_corpus.py` derives from the `sv` lane's own results (a local
+output of that run, not in Git since 2026-11-19: a checkout that has none says so by name). A
 denominator arm that walks `stimuli/sv/subs` for that lane is not re-deriving the
 producer's population; it is computing a different one and comparing it to a report that
 never claimed it.
@@ -1040,7 +1041,7 @@ So the source is **declared**, exactly as `sub_corpus_dirs` is:
 | `denominator_source` | the population is… | who uses it |
 |---|---|---|
 | `filesystem` *(default)* | every regular file under each declared sub-corpus matching `file_extensions` | `vhdl`, `systemverilog_raw_parse` |
-| `lane_list` | every row of the tracked list the producer reads | `systemverilog_v2005_raw_parse` |
+| `lane_list` | every row of the list the producer reads (a local output of the lane's run) | `systemverilog_v2005_raw_parse` |
 
 Omitting the field keeps the walk, so every entry written before it exists behaves
 byte-for-byte as it did.

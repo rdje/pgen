@@ -513,3 +513,20 @@ stimuli/sv/characterization/pipeline_characterization.md
 stimuli/sv/characterization/pipeline_readjudication.md
 stimuli/sv/characterization/store_gate_cache.tsv
 rust/test_data/grammar_quality/generated_reproducibility_v0.json
+# The corpus lanes' tables and pages, each written whole by a lane script (REPO-HYGIENE.3 item 3, PGEN-REPO-HYGIENE-0023; the
+# inventory, scripts/tracked_inventory.py, names the script beside each). Local outputs. The tables kept by hand in the
+# same directories stay tracked and are NOT matched here: stimuli/sv/adjudication_repros/{MANIFEST,RESIDUAL_ROWS}.tsv,
+# stimuli/sv/characterization/refuted_dispositions.tsv, and the pinned stimuli/sv/parse_cost_sample.tsv.
+stimuli/sv/characterization/adjudication_manifest*.tsv
+stimuli/sv/characterization/adjudication_summary*.md
+stimuli/sv/characterization/v2005_lane_files.tsv
+stimuli/sv/characterization/pipeline_readjudication.tsv
+stimuli/sv/characterization/clause_coverage.tsv
+stimuli/sv/characterization/clause_coverage.md
+stimuli/sv/characterization/rule_coverage_*.tsv
+stimuli/sv/characterization/rule_coverage_*.md
+stimuli/sv/characterization/rule_fire_partition_*.tsv
+stimuli/sv/characterization/rule_fire_partition_*.json
+stimuli/sv/pipeline_context.tsv
+stimuli/sv/pipeline_context_*.tsv
+stimuli/vhdl/characterization/characterization*.md
