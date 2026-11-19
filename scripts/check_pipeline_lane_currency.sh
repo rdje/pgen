@@ -74,7 +74,10 @@ PROFILE_CENSUS_TOOL=docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_lane/cen
 
 run_arms() {
   local rc=0 out
-  out="$(python3 "$CTX_TOOL" --check 2>&1)" || { echo "$TAG: ✗ (1) CONTEXT — $(printf '%s' "$out" | tail -1)" >&2; rc=1; }
+  # the tool's VERDICT line (DRIFT or REFUSED), not its last line: the per-suite lines and the derivation's notes go to
+  # stdout and the verdict to stderr, so the last line of the two streams joined was a note about one include
+  # (measured 2026-11-19: the failure read "fragment …: a tie, not applied" and never said DRIFT)
+  out="$(python3 "$CTX_TOOL" --check 2>&1)" || { v="$(printf '%s' "$out" | grep -E '^PIPELINE-CONTEXT: (DRIFT|REFUSED)' | tail -1)"; echo "$TAG: ✗ (1) CONTEXT — ${v:-$(printf '%s' "$out" | tail -1)}" >&2; rc=1; }
   [ $rc -eq 0 ] && echo "$TAG: (1) CONTEXT — $(printf '%s' "$out" | grep -E '^PIPELINE-CONTEXT: (OK|DRIFT|NOT EVALUATED)' | tail -1 | cut -c1-160)"
   out="$(python3 "$REPORT_TOOL" --check 2>&1)"; local r2=$?
   if [ $r2 -ne 0 ]; then echo "$TAG: ✗ (2) REPORT — $(printf '%s' "$out" | grep -E 'DRIFT|REFUSED' | tail -1 | cut -c1-200)" >&2; rc=1
@@ -105,11 +108,14 @@ if [ "${1:-}" = "--self-test" ]; then
   C23=docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_lane/census.md; CTOL=docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_tolerant_lane/census.md
   ROF=docs/tasks/artifacts/sv_corpus_grad/rejects_own_file_census/census.md; READJ_MD=stimuli/sv/characterization/pipeline_readjudication.md
   cp "$ROF" "$ROF.selftest.bak"; cp "$READJ_MD" "$READJ_MD.selftest.bak"
+  MAN=stimuli/sv/characterization/adjudication_manifest.tsv; [ -f "$MAN" ] && cp "$MAN" "$MAN.selftest.bak"
+  restore_man() { [ -f "$MAN.selftest.bak" ] && mv -f "$MAN.selftest.bak" "$MAN"; return 0; }
+  in_index() { git ls-files --error-unmatch -- "$1" >/dev/null 2>&1; }
   cp "$CTX" "$CTX.selftest.bak"; cp "$REP" "$REP.selftest.bak"; cp "$READJ" "$READJ.selftest.bak"; cp "$C23" "$C23.selftest.bak"; cp "$CTOL" "$CTOL.selftest.bak"; [ -f "$DUMP" ] && cp "$DUMP" "$DUMP.selftest.bak"
   restore() { mv -f "$ROF.selftest.bak" "$ROF"; mv -f "$READJ_MD.selftest.bak" "$READJ_MD"; mv -f "$CTX.selftest.bak" "$CTX"; mv -f "$REP.selftest.bak" "$REP"; mv -f "$READJ.selftest.bak" "$READJ"; mv -f "$C23.selftest.bak" "$C23"; mv -f "$CTOL.selftest.bak" "$CTOL"; [ -f "$DUMP.selftest.bak" ] && mv -f "$DUMP.selftest.bak" "$DUMP"; return 0; }
   # one verdict cell of a profile census set back to the pre-.57 reading — the staleness .4c.3 found, reconstructed
   stale_cell() { python3 -c 'import sys,pathlib; p=pathlib.Path(sys.argv[1]); s=p.read_text(); assert "chained_must_accept" in s, "no must-accept cell to edit"; p.write_text(s.replace("chained_must_accept","chained_only",1))' "$1"; }
-  trap restore EXIT
+  trap 'restore; restore_man' EXIT
   # arm A — GREEN control on the real tree
   if run_arms >/dev/null 2>&1; then echo "  PASS A green control (the real tree holds)"; else echo "  FAIL A green control"; fails=$((fails+1)); fi
   # arm B — RED: a context row deleted must be DRIFT
@@ -177,10 +183,65 @@ PY
       echo "  PASS K an absent re-adjudication report is written from the dumps, equal to the original"
     else echo "  FAIL K an absent re-adjudication report was not written as the original (rc=$k_rc)"; fails=$((fails+1)); fi
     cp "$READJ_MD.selftest.bak" "$READJ_MD"
+    # arms L, M, N — REPO-HYGIENE.3 item 3 (2026-11-19): the lane's TABLES are written whole by their scripts and leave Git
+    # like the pages. Each arm removes one and reads the verdict the INDEX decides: a table the index still tracks and
+    # the tree lacks is refused (a broken checkout); a table the index does not hold is a local output, WRITTEN where
+    # its inputs are at hand (the context from the corpus, the re-adjudication table from the dumps and the manifest)
+    # and NOT EVALUATED by name where they are not (nothing here can write the manifest). Both readings are tested by
+    # the same arm, so it holds before and after the tables' tracking is removed.
+    rm -f "$CTX"
+    l_out="$(run_arms 2>&1)"; l_rc=$?
+    if in_index "$CTX"; then
+      if [ "$l_rc" != 0 ] && printf '%s' "$l_out" | grep -q '(1) CONTEXT — .*tracked and absent'; then echo "  PASS L an absent context table the index tracks is refused"
+      else echo "  FAIL L an absent tracked context table was not refused (rc=$l_rc)"; fails=$((fails+1)); fi
+    else
+      if [ "$l_rc" = 0 ] && printf '%s' "$l_out" | grep -q '(1) CONTEXT — .*were absent (local outputs): written' && cmp -s "$CTX" "$CTX.selftest.bak"; then
+        echo "  PASS L an absent local context table is written from the derivation, equal to the original"
+      else echo "  FAIL L an absent local context table was not written as the original (rc=$l_rc)"; fails=$((fails+1)); fi
+    fi
+    cp "$CTX.selftest.bak" "$CTX"
+    mv "$MAN" "$MAN.selftest.gone"
+    m_out="$(run_arms 2>&1)"; m_rc=$?
+    if in_index "$MAN"; then
+      if [ "$m_rc" != 0 ] && printf '%s' "$m_out" | grep -q '(2) REPORT — .*REFUSED — tracked input' && printf '%s' "$m_out" | grep -q '(3) READJUDICATION — .*REFUSED — tracked input'; then
+        echo "  PASS M an absent manifest the index tracks is refused by arms (2) and (3)"
+      else echo "  FAIL M an absent tracked manifest was not refused by both arms (rc=$m_rc)"; fails=$((fails+1)); fi
+    else
+      if [ "$m_rc" = 0 ] && printf '%s' "$m_out" | grep -q '(2) REPORT — PIPELINE-VS-RAW: NOT EVALUATED — .*local output' \
+         && printf '%s' "$m_out" | grep -q '(3) READJUDICATION — PIPELINE-READJUDICATION: NOT EVALUATED — .*local output' && [ ! -e "$MAN" ]; then
+        echo "  PASS M an absent local manifest is NOT EVALUATED by name in arms (2) and (3), and nothing is written"
+      else echo "  FAIL M an absent local manifest was not named NOT EVALUATED (rc=$m_rc)"; fails=$((fails+1)); fi
+    fi
+    mv "$MAN.selftest.gone" "$MAN"
+    rm -f "$READJ"
+    n_out="$(run_arms 2>&1)"; n_rc=$?
+    if in_index "$READJ"; then
+      if [ "$n_rc" != 0 ] && printf '%s' "$n_out" | grep -q '(3) READJUDICATION — .*DRIFT — .*does not exist'; then echo "  PASS N an absent re-adjudication table the index tracks is refused"
+      else echo "  FAIL N an absent tracked re-adjudication table was not refused (rc=$n_rc)"; fails=$((fails+1)); fi
+    else
+      if [ "$n_rc" = 0 ] && printf '%s' "$n_out" | grep -q '(3) READJUDICATION — PIPELINE-READJUDICATION: OK — .*was absent' && cmp -s "$READJ" "$READJ.selftest.bak" \
+         && printf '%s' "$n_out" | grep -q '(4) REJECTS-OWN-FILE CENSUS — REJECTS-OWN-FILE-CENSUS: OK'; then
+        echo "  PASS N an absent local re-adjudication table is written from the dumps, equal to the original, and arm (4) reads it"
+      else echo "  FAIL N an absent local re-adjudication table was not written as the original (rc=$n_rc)"; fails=$((fails+1)); fi
+    fi
+    cp "$READJ.selftest.bak" "$READJ"
+    # arm O — the manifest AND the re-adjudication table absent: arm (3) cannot write the table without the manifest, so
+    # arm (4), which re-hashes the table, must say so by name (a local output) or refuse (a tracked one)
+    mv "$MAN" "$MAN.selftest.gone"; rm -f "$READJ"
+    o_out="$(run_arms 2>&1)"; o_rc=$?
+    if in_index "$READJ"; then
+      if [ "$o_rc" != 0 ] && printf '%s' "$o_out" | grep -q '(4) REJECTS-OWN-FILE CENSUS — .*DRIFT — .*pipeline_readjudication.tsv is absent'; then echo "  PASS O an absent re-adjudication table the index tracks is refused by arm (4)"
+      else echo "  FAIL O arm (4) did not refuse an absent tracked re-adjudication table (rc=$o_rc)"; fails=$((fails+1)); fi
+    else
+      if [ "$o_rc" = 0 ] && printf '%s' "$o_out" | grep -q '(4) REJECTS-OWN-FILE CENSUS — REJECTS-OWN-FILE-CENSUS: NOT EVALUATED — .*pipeline_readjudication.tsv is a local output' && [ ! -e "$READJ" ]; then
+        echo "  PASS O with the manifest absent too, arm (4) names the absent local re-adjudication table NOT EVALUATED"
+      else echo "  FAIL O arm (4) did not name an absent local re-adjudication table (rc=$o_rc)"; fails=$((fails+1)); fi
+    fi
+    mv "$MAN.selftest.gone" "$MAN"; cp "$READJ.selftest.bak" "$READJ"
   else
-    echo "  SKIP C/D/E/F/G/H/I/J/K (no dump on this tree — the arms need one to mutate)"
+    echo "  SKIP C/D/E/F/G/H/I/J/K/L/M/N/O (no dump on this tree — the arms need one to mutate)"
   fi
-  echo "$TAG-SELF-TEST: arms=$([ -f "$DUMP" ] && echo 11 || echo 2) failed=$fails"
+  echo "$TAG-SELF-TEST: arms=$([ -f "$DUMP" ] && echo 15 || echo 2) failed=$fails"
   [ $fails -eq 0 ] || exit 7
   exit 0
 fi

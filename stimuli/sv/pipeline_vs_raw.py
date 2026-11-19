@@ -177,6 +177,22 @@ def main() -> int:
             if not needed.exists():
                 print(f"PIPELINE-VS-RAW: NOT EVALUATED — {needed.relative_to(ROOT) if needed.is_relative_to(ROOT) else needed} is absent here (the dumps are .gitignored; run the lanes to re-derive)")
                 return 0
+        # REPO-HYGIENE.3 (2026-11-19): the manifest and the context tables are outputs too (the raw lane's adjudicator,
+        # pipeline_context.py). Absent and not in the index: NOT EVALUATED by name. Absent while the index holds one: a
+        # broken checkout, REFUSED.
+        for needed, producer in ((pathlib.Path(args.manifest), "stimuli/run_external_corpus.sh sv (its adjudication step)"),
+                                 (pathlib.Path(args.context), "python3 stimuli/sv/pipeline_context.py --write"),
+                                 (pathlib.Path(args.context_defines), "python3 stimuli/sv/pipeline_context.py --write"),
+                                 (pathlib.Path(args.context_units), "python3 stimuli/sv/pipeline_context.py --write"),
+                                 (pathlib.Path(args.context_fragments), "python3 stimuli/sv/pipeline_context.py --write")):
+            if needed.exists():
+                continue
+            shown = needed.relative_to(ROOT) if needed.is_relative_to(ROOT) else needed
+            if is_tracked(ROOT, needed):
+                print(f"PIPELINE-VS-RAW: REFUSED — tracked input {shown} is absent from the tree", file=sys.stderr)
+                return 2
+            print(f"PIPELINE-VS-RAW: NOT EVALUATED — {shown} is a local output this checkout does not have; it is written by: {producer}")
+            return 0
         scratch_dir = ROOT / "rust" / "target" / "pipeline_vs_raw_check"
         scratch_dir.mkdir(parents=True, exist_ok=True)
         scratch = scratch_dir / tracked.name
@@ -195,6 +211,10 @@ def main() -> int:
         return 2
     raw = {r[2]: r[1] for r in read_tsv(pathlib.Path(args.raw), 3)}  # repo-rel path -> status
     manifest = {}
+    if not pathlib.Path(args.manifest).exists():   # a render needs it: say so, never a traceback
+        print(f"PIPELINE-VS-RAW: REFUSED — {args.manifest} is absent; the raw lane's adjudication writes it "
+              f"(stimuli/run_external_corpus.sh sv); nothing rendered", file=sys.stderr)
+        return 2
     mrows = read_tsv(pathlib.Path(args.manifest), 6)
     for r in mrows[1:]:                                             # suite relpath observed expected adjudication basis
         manifest[(r[0], r[1])] = r[4]

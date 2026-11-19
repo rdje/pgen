@@ -47,7 +47,9 @@ OUTPUT (deterministic; sorted; no timestamps)
 
 USAGE
     python3 stimuli/sv/pipeline_context.py --write            # re-derive every registered suite
-    python3 stimuli/sv/pipeline_context.py --check            # re-derive and diff against the tracked TSV (exit 1 on drift)
+    python3 stimuli/sv/pipeline_context.py --check            # re-derive and diff against the five tables (exit 1 on drift);
+                                                              # a table that is absent and not in the index is a local
+                                                              # output and is WRITTEN from the derivation, said in the line
     python3 stimuli/sv/pipeline_context.py --self-test        # the synthetic tree; exit 7 on a miss
     python3 stimuli/sv/pipeline_context.py --suite opentitan  # report one suite, write nothing
     python3 stimuli/sv/pipeline_context.py --list-suites      # every registered suite, one per line (the lane's roster)
@@ -62,6 +64,9 @@ import pathlib
 import re
 import sys
 import tempfile
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts"))
+from local_output import is_tracked  # noqa: E402  (REPO-HYGIENE.3: a tracked output vs a local one)
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 if not (ROOT / "grammars" / "systemverilog.ebnf").exists():
@@ -1389,15 +1394,31 @@ def main() -> int:
         FRAGMENTS_TSV.write_text(render_fragments(all_fragment_rows))
         print(f"PIPELINE-CONTEXT: wrote {TSV.relative_to(ROOT)} rows={len(all_rows)}, {FILES_TSV.relative_to(ROOT)} rows={len(all_file_rows)}, {DEFINES_TSV.relative_to(ROOT)} rows={len(all_define_rows)} and {UNITS_TSV.relative_to(ROOT)} rows={len(all_unit_rows)}, {FRAGMENTS_TSV.relative_to(ROOT)} rows={len(all_fragment_rows)}")
     if args.check:
-        current = TSV.read_text() if TSV.exists() else ""
-        current_files = FILES_TSV.read_text() if FILES_TSV.exists() else ""
-        current_defines = DEFINES_TSV.read_text() if DEFINES_TSV.exists() else ""
-        current_units = UNITS_TSV.read_text() if UNITS_TSV.exists() else ""
-        current_fragments = FRAGMENTS_TSV.read_text() if FRAGMENTS_TSV.exists() else ""
-        if current != render(all_rows) or current_files != render_files(all_file_rows) or current_defines != render_defines(all_define_rows) or current_units != render_units(all_unit_rows) or current_fragments != render_fragments(all_fragment_rows):
-            print(f"PIPELINE-CONTEXT: DRIFT — the tracked context differs from a fresh derivation; run --write", file=sys.stderr)
+        tables = ((TSV, render(all_rows)), (FILES_TSV, render_files(all_file_rows)), (DEFINES_TSV, render_defines(all_define_rows)),
+                  (UNITS_TSV, render_units(all_unit_rows)), (FRAGMENTS_TSV, render_fragments(all_fragment_rows)))
+        drift, written = [], []
+        for path, fresh in tables:
+            name = str(path.relative_to(ROOT))
+            if not path.exists():
+                # REPO-HYGIENE.3 (2026-11-19): the tables are a derivation of the corpus trees, written whole by --write.
+                # Absent and not in the index, a table is a LOCAL OUTPUT and is written from this very derivation (seconds,
+                # every input at hand); nothing is compared for it, so nothing is claimed about a previous copy. Absent
+                # while the index still holds it is a broken checkout, and stays DRIFT.
+                if is_tracked(ROOT, path):
+                    drift.append(f"{name} is tracked and absent from the tree")
+                else:
+                    path.write_text(fresh)
+                    written.append(name)
+            elif path.read_text() != fresh:
+                drift.append(f"{name} differs from a fresh derivation")
+        if drift:
+            print(f"PIPELINE-CONTEXT: DRIFT — {'; '.join(drift)}; run --write", file=sys.stderr)
             return 1
-        print("PIPELINE-CONTEXT: OK — the tracked context equals a fresh derivation")
+        if written:   # what was WRITTEN leads the line: a reader that shows its first 160 characters must see it
+            print(f"PIPELINE-CONTEXT: OK — {len(written)} of 5 context tables were absent (local outputs): written from this "
+                  f"derivation, not compared ({', '.join(written)}); the other {5 - len(written)} equal it")
+        else:
+            print("PIPELINE-CONTEXT: OK — the five context tables equal a fresh derivation")
     return 0
 
 

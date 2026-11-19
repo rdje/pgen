@@ -637,7 +637,14 @@ def main() -> int:
     manifest_path = pathlib.Path(args.manifest)
     for needed in (manifest_path, EXPLAINED_AUDIT, DARK_AUDIT, DARK_ADJUDICATION):
         if not needed.exists():
-            print(f"PIPELINE-READJUDICATION: REFUSED — tracked input {rel(needed)} is absent", file=sys.stderr)
+            # REPO-HYGIENE.3 (2026-11-19): the manifest is written by the raw lane's adjudicator on each run. Under --check,
+            # absent and not in the index, it is a LOCAL OUTPUT this checkout does not have: NOT EVALUATED by name, exit
+            # 0. Absent while the index holds it, or needed for a render, it is REFUSED as before.
+            if args.check and not is_tracked(ROOT, needed):
+                print(f"PIPELINE-READJUDICATION: NOT EVALUATED — {rel(needed)} is a local output this checkout does not "
+                      f"have; the lane's run writes it (stimuli/run_external_corpus.sh sv for the manifest)")
+                return 0
+            print(f"PIPELINE-READJUDICATION: REFUSED — {'tracked ' if is_tracked(ROOT, needed) else ''}input {rel(needed)} is absent", file=sys.stderr)
             return 2
     if args.check:
         if not dump.exists():

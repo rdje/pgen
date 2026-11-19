@@ -577,7 +577,7 @@ own leaf under the code-change doctrine.
 - **Owed, in this order** (each its own slice, each with its RED control: absent and untracked → `NOT EVALUATED` by name or
   written; present and wrong → FAIL; present and right → OK; absent and still tracked → FAIL):
   (e) ✅ done (`-0017`, checklist below) `CORPUS-CENSUS-CURRENCY` on the lane list;
-  (f) `PIPELINE-LANE-CURRENCY` arms 1 to 4;
+  (f) ✅ done (`-0018`, checklist below) `PIPELINE-LANE-CURRENCY` arms 1 to 4;
   (g) `CORPUS-KEY-INTEGRITY` arms A2 to A5;
   (h) `SV-CORPUS-DENOMINATOR`, `SV-RULE-FIRE-PARTITION`, `SV-STORE-GATE-BANK` arm A7;
   (h2) `FAMILY-STATUS-CURRENCY`, moved here from (e) on reading it: its producer runs the census check (VHDL), the
@@ -616,6 +616,49 @@ own leaf under the code-change doctrine.
   `grammars/` or the generator. `scripts/check_doctrines.sh` in the pre-commit hook on the staged set.
 - [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (its row), the book's derived doctrine block, this leaf, `TASK_TREE`, `CHANGES`.
 - [x] **NEUTRALITY TIER** — OPS: one check. No engine byte, no grammar byte, no parser byte.
+
+###### Acceptance Checklist (enforced) — `.3` item 3, slice (f): the lane doctrine's arms 1 to 4 on a tree without the lane's tables (`PGEN-REPO-HYGIENE-0018`)
+
+- **What changed.** `stimuli/sv/pipeline_context.py --check`: each of the five tables is read by itself; one that is absent and
+  not in the index is written from the derivation the check has just made (rule 1), one the index tracks and the tree
+  lacks is DRIFT, and a DRIFT line now names the table. `stimuli/sv/pipeline_vs_raw.py --check` and
+  `stimuli/sv/pipeline_readjudication.py --check`: an absent manifest (and, for the first, an absent context table) the
+  index does not hold is `NOT EVALUATED` by name with what writes it; a tracked one missing is REFUSED; a render without
+  the manifest is REFUSED with a sentence where the first tool printed a traceback. The rejects-own-file census: an
+  absent re-adjudication table the index does not hold is `NOT EVALUATED` by name. The re-adjudication table itself
+  was already written when absent and local (`-0012`'s loop covers the page and the table).
+- **Found doing it, fixed here.** The doctrine's arm 1 printed, on a failure, the last line of the tool's two streams
+  joined. The verdict goes to stderr and 222 lines of per-suite counts and notes go to stdout, so the line shown was a
+  note about one include ("fragment …: a tie, not applied") and never DRIFT. This is the line `-0016`'s table quotes for
+  arm 1. The arm now prints the tool's DRIFT or REFUSED line.
+- [x] **REPRODUCE / ISSUE** — the 20 moved aside and their deletions staged (`-0016`): arms 1 to 4 fail. Each tool alone in that
+  state (`rust/target/hygiene3/item3_lane/with_missing.sh`): the context check rc 1; `pipeline_vs_raw.py --check` rc 1 with
+  `FileNotFoundError … adjudication_manifest.tsv`; `pipeline_readjudication.py --check` rc 2 "REFUSED — tracked input …
+  is absent"; the census rc 1 "DRIFT — … pipeline_readjudication.tsv is absent".
+- [x] **ROOT CAUSE (WHY + WHERE)** — `pipeline_context.py` `main`: `current = TSV.read_text() if TSV.exists() else ""`, compared
+  whole, so an absent table was a difference whatever the index said. `pipeline_vs_raw.py` `main`: `read_tsv(args.manifest)`
+  with no existence test (the check tested the two dumps only). `pipeline_readjudication.py` `main`: the loop over
+  `(manifest_path, EXPLAINED_AUDIT, DARK_AUDIT, DARK_ADJUDICATION)` refused before `--check` was read.
+  `rejects_own_file_census/census.py` `check`: `if not p.exists(): … DRIFT` for every input but the sv_2023 dump.
+- [x] **FIX** — the four edits above, each through `scripts/local_output.py` `is_tracked`; the doctrine's arm-1 line; self-test
+  arms L, M, N, O.
+- [x] **ADDRESSED (verified)** — the doctrine with the 20 absent and untracked: rc 0, `(1) CONTEXT — PIPELINE-CONTEXT: OK — 5 of 5
+  context tables were absent (local outputs): written from this derivation, not compared`, and the five written files
+  byte-equal to the originals (`WRITTEN-WHILE-ABSENT … (equal to the original)`, five times); arms 2, 3 and 4
+  `NOT EVALUATED — … is a local output this checkout does not have`; arms 5 and 6 as before. The self-test, 15 arms (11
+  before), in two states of the index: the tables tracked, `failed=0` (L, M, N, O each read "… the index tracks is
+  refused"); their tracking removed with the files on disk, `failed=0` (L "written from the derivation, equal to the
+  original", M "NOT EVALUATED by name in arms (2) and (3), and nothing is written", N "written from the dumps, equal to
+  the original, and arm (4) reads it", O "arm (4) names the absent local re-adjudication table NOT EVALUATED"). RED
+  control: with `HEAD`'s four tools put back and the tracking removed, L, M and O FAIL (`failed=3`); N passes there, as
+  it should: it holds what `-0012` already did.
+- [x] **NO REGRESSION** — with every file present the six arms read as before (`PIPELINE-LANE-CURRENCY: OK`; arm 1 now says
+  "the five context tables equal a fresh derivation"); arms A to K unchanged and passing in both states;
+  `PIPELINE-CONTEXT-SELF-TEST: checks=44 failed=0`, `PIPELINE-READJUDICATION-SELF-TEST: checks=12 failed=0`. Every file
+  moved by a test restored to its digest (`RESTORED: digests equal; staged entries: 0`). No file under `rust/src`,
+  `grammars/` or the generator. `scripts/check_doctrines.sh` in the pre-commit hook on the staged set.
+- [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (its row), the book's derived doctrine block, this leaf, `TASK_TREE`, `CHANGES`.
+- [x] **NEUTRALITY TIER** — OPS: four SystemVerilog lane tools and one doctrine. No engine byte, no grammar byte, no parser byte.
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 

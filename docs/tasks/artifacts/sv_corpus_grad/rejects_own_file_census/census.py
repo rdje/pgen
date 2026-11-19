@@ -454,6 +454,13 @@ def check(full: bool) -> int:
             if label == "sv_2023 dump":
                 print(f"REJECTS-OWN-FILE-CENSUS: NOT EVALUATED for {label} (absent on this tree)")
                 continue
+            # REPO-HYGIENE.3 (2026-11-19): the re-adjudication table is written by pipeline_readjudication.py. Absent and
+            # not in the index it is a LOCAL OUTPUT this checkout does not have: NOT EVALUATED by name. Absent while the
+            # index holds it stays DRIFT.
+            if not is_tracked(ROOT, p):
+                print(f"REJECTS-OWN-FILE-CENSUS: NOT EVALUATED — {path} is a local output this checkout does not have; "
+                      f"`python3 stimuli/sv/pipeline_readjudication.py` writes it")
+                return 0
             print(f"REJECTS-OWN-FILE-CENSUS: DRIFT — {path} is absent", file=sys.stderr)
             return 1
         if sha256_of(p) != sha:

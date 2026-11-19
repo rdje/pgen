@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0018 (leaf REPO-HYGIENE.3, item 3 slice (f): the checks of the SystemVerilog preprocess-then-parse run work on a copy of the repository without that run's tables; no parser byte)
+
+- **What these checks guard**: the tables that say how each corpus is compiled (include directories, defines, file order), and the tables and pages of results built on them. Scripts write all of them, so they must leave Git.
+- **What changed**: when one of the five compile-context tables is missing and Git does not track it, the check rebuilds it from the corpus, as it already did to compare, and the rebuilt table equals the original byte for byte. When the answer table of the plain corpus run is missing, the checks that need it say they could not evaluate and name what writes it. A table Git tracks and the copy lacks is still refused.
+- **A reporting defect fixed**: when the compile-context check failed, the line shown was an unrelated note about one include file, not the verdict. It now shows the verdict.
+- **How it was tested**: four new self-test cases that read the right answer whether Git tracks the tables or not, run in both situations; three of them fail when the previous tools are put back.
+- **Next**: the check of the corpus answer key.
+- **Status**: no release. Every parser family's label unchanged. 42 generated files are still tracked, and 43 hold a generated block.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0017 (leaf REPO-HYGIENE.3, item 3 slice (e): the corpus census check no longer fails when the Verilog-2005 file list is not in this copy of the repository; no parser byte)
 
 - **What it checks**: that the number of files published for the Verilog-2005 corpus run equals the list of files that run actually parsed. A script writes that list on every run, so it must leave Git.
