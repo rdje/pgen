@@ -33,6 +33,15 @@ make -C rust regex_pcre2_compile_oracle_gate
 
 This fetches the pinned upstream sources, extracts only the relevant subsets, and writes file-level inventories under `corpus/pcre2/`.
 
+**What is in Git, and what is a local output (since 2026-11-19).** In Git: the vendored upstream trees under `third_party/`, the lock file, the schemas and these scripts. Not in Git: everything the scripts write under `corpus/` (the four inventories; the compile-oracle cases, skips and summary). They are derived from the vendored trees with no network, in under a second:
+
+```bash
+python3 regex_corpus_bundle/scripts/fetch_regex_corpora.py --inventory-only     # the four inventories
+python3 regex_corpus_bundle/scripts/normalize_pcre2_compile_oracle.py        # the compile-oracle cases, skips and summary
+```
+
+Both were checked on 2026-11-19 to write the files Git held until then, byte for byte. `scripts/check_corpus_census.sh regex` writes the oracle files itself when they are absent, and compares them with a fresh normalization when they are present.
+
 Implemented case-level normalizers now include:
 
 - PCRE2 text-safe syntax slice from `testdata/testinput*`

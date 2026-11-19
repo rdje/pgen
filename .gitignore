@@ -533,3 +533,9 @@ stimuli/vhdl/characterization/characterization*.md
 # The output directory of a legacy test (tests/experimental/run_stability_tests.pl writes every file in it; REPO-HYGIENE.3,
 # PGEN-REPO-HYGIENE-0024).
 /stability_test_results/
+# The regex corpus bundle's derived files (REPO-HYGIENE.3, PGEN-REPO-HYGIENE-0026): the inventories that
+# regex_corpus_bundle/scripts/fetch_regex_corpora.py --inventory-only writes from the vendored trees, and the compile-oracle
+# cases, skips and summary that normalize_pcre2_compile_oracle.py writes from the vendored PCRE2 test data. Each is
+# rebuilt in under a second; the census check writes the oracle files when they are absent.
+regex_corpus_bundle/corpus/**/*.json
+regex_corpus_bundle/corpus/**/*.jsonl

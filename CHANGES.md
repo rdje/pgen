@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0026 (leaf REPO-HYGIENE.3, item 3: the regex test corpus's derived files are out of Git; no parser byte)
+
+- **What left**: seven files that two scripts build from the vendored PCRE2 and PHP test data: four file lists and the answer key of the regex compile test (2,189 patterns with PCRE2's own verdict for each).
+- **Checked before removing**: both scripts rebuild the files exactly as Git held them, in under a second and without the network.
+- **What changed for the check that reads them**: when the answer key is missing and Git does not track it, the check rebuilds it and says so. If a copy that is present does not match a fresh rebuild, it reports that and overwrites nothing.
+- **How it was tested**: with the seven files removed, all 51 checks pass (two failed before the change) and the rebuilt files equal the originals; three new self-test cases, each caught failing when the new code is deliberately broken.
+- **Status**: no release. Every parser family's label unchanged. 11 generated files are still tracked (42 this morning), and 43 hold a generated block.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0025 (leaf REPO-HYGIENE.3, item 3: files derived from the standards' text are out of Git, after checking they can be rebuilt identically; no parser byte)
 
 - **The standards' text stays**: the Verilog, SystemVerilog and VHDL standards, converted to text section by section, are the reference every compliance question is settled against. They cannot be rebuilt without the IEEE documents, which are not in Git.

@@ -676,6 +676,56 @@ def self_test():
     if _live is not None and _live != _ref:
         misses.append(f"semantic_digest disagrees with the verifier: {_live[:12]} vs {_ref[:12]}")
 
+    # REPO-HYGIENE.3: the oracle census's artifacts are local outputs the normalizer writes in under a second. Absent and
+    # not in the index, all three are WRITTEN and say so; absent while tracked, the arm fails. Driven on the real
+    # declaration with its artifacts pointed into scratch, so no tracked path is touched.
+    if "regex" in owned and owned["regex"].get("kind") == "oracle_expectation":
+        _odir = os.path.join(ROOT, "rust", "target", "corpus_census_selftest_oracle")
+        shutil.rmtree(_odir, ignore_errors=True); os.makedirs(_odir, exist_ok=True)
+        _real = owned["regex"]
+        _odecl = dict(_real, scratch_dir=os.path.join(_odir, "scratch"),
+                      artifacts={k: os.path.join("rust", "target", "corpus_census_selftest_oracle", os.path.basename(v))
+                                 for k, v in _real["artifacts"].items()})
+        _saved = (len(failures), len(unevaluated), len(notes))
+        control("oracle census: three absent, untracked artifacts are WRITTEN by the normalizer, and the arm says so")
+        _got = check_oracle_expectation("selftest_oracle", _odecl)
+        _new_f, _new_n = failures[_saved[0]:], notes[_saved[2]:]
+        _written = all(os.path.isfile(v) for v in _odecl["artifacts"].values())
+        _same = _written and all(
+            open(_odecl["artifacts"][k], "rb").read() == open(_real["artifacts"][k], "rb").read()
+            for k in ("cases_jsonl", "skips_jsonl") if os.path.isfile(_real["artifacts"][k]))
+        if _got is None or _new_f or not _written or not _same or not any("was absent" in n and "written" in n for n in _new_n):
+            misses.append(f"oracle absent-untracked: returned {_got!r}, failures {_new_f!r}, written {_written}, "
+                          f"equal to the canonical copies {_same}, notes {_new_n!r}")
+        del failures[_saved[0]:]; del unevaluated[_saved[1]:]; del notes[_saved[2]:]
+        control("oracle census: a written artifact that is then edited is STALE, never rewritten over")
+        if _written:   # (when the first control wrote nothing, it has said so; this one needs its files)
+            with open(_odecl["artifacts"]["skips_jsonl"], "a", encoding="utf-8") as _fh:
+                _fh.write('{"hand": "edited"}\n')
+            os.remove(_odecl["artifacts"]["summary_json"])
+            check_oracle_expectation("selftest_oracle", _odecl)
+            _new_f, _new_u = failures[_saved[0]:], unevaluated[_saved[1]:]
+            if not any("STALE" in f for f in _new_f) or os.path.isfile(_odecl["artifacts"]["summary_json"]) \
+                    or not any("was not written" in u for u in _new_u):
+                misses.append(f"oracle stale-beside-absent: failures {_new_f!r}, unevaluated {_new_u!r}, "
+                              f"summary rewritten {os.path.isfile(_odecl['artifacts']['summary_json'])}")
+        else:
+            misses.append("oracle stale-beside-absent: not driven, the artifacts it edits were never written")
+        del failures[_saved[0]:]; del unevaluated[_saved[1]:]; del notes[_saved[2]:]
+        control("oracle census: an absent artifact the index still TRACKS is a failure, never written")
+        shutil.rmtree(_odir, ignore_errors=True); os.makedirs(_odir, exist_ok=True)
+        _real_tracked = globals()["report_is_tracked"]
+        globals()["report_is_tracked"] = lambda _path: True
+        try:
+            _got = check_oracle_expectation("selftest_oracle", _odecl)
+        finally:
+            globals()["report_is_tracked"] = _real_tracked
+        _new_f = failures[_saved[0]:]
+        if _got is not None or len(_new_f) != 1 or "tracked census artifact" not in _new_f[0] or os.listdir(_odir):
+            misses.append(f"oracle absent-tracked: returned {_got!r}, failures {_new_f!r}, files {os.listdir(_odir)!r}")
+        del failures[_saved[0]:]; del unevaluated[_saved[1]:]; del notes[_saved[2]:]
+        shutil.rmtree(_odir, ignore_errors=True)
+
     # REPO-HYGIENE.3: a census report that is a LOCAL OUTPUT and absent is NOT EVALUATED by name (never a pass, never a
     # failure); one the index still tracks and the tree lacks stays a failure. Both branches driven here, and the module's
     # verdict lists put back exactly as they were, so the controls cannot leak into the real run's verdict.
@@ -797,8 +847,13 @@ def check_oracle_expectation(family, decl):
     tracked env, and this gate checks that its arithmetic closes against the denominator it is
     published beside."""
     arts = decl["artifacts"]
-    for name, path in arts.items():
-        if not os.path.isfile(path):
+    # REPO-HYGIENE.3 (2026-11-19): the three artifacts are what the normalizer writes from the vendored test data, in under
+    # a second: LOCAL OUTPUTS once their tracking is removed. One that is absent and not in the index is WRITTEN below by
+    # the normalizer itself, after the artifacts that are here were compared (rule 1; said in a NOTE, never silently).
+    # One absent while the index still TRACKS it is a broken checkout, and stays a failure.
+    absent = [(name, path) for name, path in arts.items() if not os.path.isfile(path)]
+    for name, path in absent:
+        if report_is_tracked(path):
             failures.append(f"{family}: the tracked census artifact `{name}` is missing: {path}")
             return None
 
@@ -823,8 +878,9 @@ def check_oracle_expectation(family, decl):
         with open(p, "rb") as fh:
             return fh.read()
 
+    stale_before = len(failures)
     for name in ("cases_jsonl", "skips_jsonl"):
-        if raw(arts[name]) != raw(fresh[name]):
+        if os.path.isfile(arts[name]) and raw(arts[name]) != raw(fresh[name]):
             failures.append(f"{family}: the tracked {arts[name]} is NOT what the normalizer "
                             f"produces today — it is STALE. Re-run: {decl['regenerate']}")
 
@@ -841,10 +897,26 @@ def check_oracle_expectation(family, decl):
             d.pop(k, None)
         return json.dumps(d, sort_keys=True, indent=1)
 
-    if summary_without(arts["summary_json"]) != summary_without(fresh["summary_json"]):
+    if os.path.isfile(arts["summary_json"]) and summary_without(arts["summary_json"]) != summary_without(fresh["summary_json"]):
         failures.append(f"{family}: the tracked {arts['summary_json']} disagrees with a fresh "
                         f"normalizer run outside its {'/'.join(excluded)} key(s) — it is STALE. "
                         f"Re-run: {decl['regenerate']}")
+    if absent and len(failures) == stale_before:
+        # every artifact that is here equals the fresh run, so the normalizer may write the canonical three: the ones it
+        # rewrites hold the bytes just compared, and the summary's `outputs` block names the canonical paths
+        proc = subprocess.run(
+            [sys.executable, decl["normalizer"], "--output-jsonl", arts["cases_jsonl"],
+             "--summary-json", arts["summary_json"], "--skip-jsonl", arts["skips_jsonl"]],
+            capture_output=True, text=True, cwd=ROOT)
+        if proc.returncode != 0 or any(not os.path.isfile(path) for _, path in absent):
+            failures.append(f"{family}: the normalizer could not write the absent local artifact(s) "
+                            f"{', '.join(path for _, path in absent)} (exit {proc.returncode})")
+            return None
+        notes.append(f"{family}: {', '.join(path for _, path in absent)} was absent (a local output of "
+                     f"{decl['normalizer']}): written from the vendored test data, not compared")
+    elif absent:
+        unevaluated.append(f"{family}: {', '.join(path for _, path in absent)} is absent and was not written, because an "
+                           f"artifact that is here is stale (above); re-run: {decl['regenerate']}")
 
     # --- the DENOMINATOR, derived from the FRESH summary ----------------------------------------
     with open(fresh["summary_json"], encoding="utf-8") as fh:

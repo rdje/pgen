@@ -142,7 +142,7 @@ own leaf under the code-change doctrine.
 - **Owed, in this order.**
   1. ✅ *Done 2026-11-18 (`PGEN-REPO-HYGIENE-0005`, checklist below).* The check on the staged set, as doctrine `GENERATED-ARTIFACTS` in the pre-commit hook, forced additions included; and the Knowledge Map out of Git. Still owed under this item: the same check in CI on a pushed range (the hosted run has no staged set, so there it passes on nothing), and `--all-tracked` as a gate once the legacy tracking is gone.
   2. *The inventory*: every tracked file classed as authored, input, or generated, with its producer, by a script that is kept. The two rows "not yet read one by one" are read. ⏳ *First pass done 2026-11-19 (`PGEN-REPO-HYGIENE-0014`): `scripts/tracked_inventory.py`, 0 unclassified. Second pass done 2026-11-19 (`PGEN-REPO-HYGIENE-0015`, the section at the end of this leaf): the 132 baselines read, 0 left; two errors of the first pass corrected; left unread, by rule: 1,498 data files and 207 pages of the evidence bundles, and 4 files.*
-  3. *Per class* (✅ the Knowledge Map, `-0005`; ✅ the ten book renders, 523 files, `-0006`; ✅ the bundles' readings, 59 files, `-0007`; ✅ the 15 pages and records a release chain re-derives, `-0008`, on the director's instruction and BEFORE their readers were re-pointed; 13 files left by `--all-tracked`: 10 census pages that other scripts write, 2 compressed payloads, 1 file with a generated header; 42 once `-0015` had declared 29 more; ✅ the lanes' 20 tables and pages, `-0023`, readers first; ✅ the output directory of a legacy test, 15 files, `-0024`; ✅ the standards' grammar extracts and one report, 10 files, and the vendored `.gz` read as the input it is, `-0025`; ⏳ 18 left: 10 census pages, the regex corpus's 7 derived files, one compressed measurement of a bundle): the tracking removed (`git rm --cached`), the ignore rule, the producer writing to ignored storage inside the repository, every gate and doctrine that reads the tracked copy re-pointed, and the regeneration verified from a clean checkout. The classes `-0523` left in the working tree first, so that the tree is clean again. Known readers of a tracked copy: the book lockstep and render checks, the Knowledge Map's sync check, `IDENTITY-CARRIER-CURRENCY`, `GENERATED-REPRODUCIBILITY`, the chain's re-key baseline (`REKEY-SNAPSHOT: … commit=`), the census gates.
+  3. *Per class* (✅ the Knowledge Map, `-0005`; ✅ the ten book renders, 523 files, `-0006`; ✅ the bundles' readings, 59 files, `-0007`; ✅ the 15 pages and records a release chain re-derives, `-0008`, on the director's instruction and BEFORE their readers were re-pointed; 13 files left by `--all-tracked`: 10 census pages that other scripts write, 2 compressed payloads, 1 file with a generated header; 42 once `-0015` had declared 29 more; ✅ the lanes' 20 tables and pages, `-0023`, readers first; ✅ the output directory of a legacy test, 15 files, `-0024`; ✅ the standards' grammar extracts and one report, 10 files, and the vendored `.gz` read as the input it is, `-0025`; ✅ the regex corpus's 7 derived files, `-0026`, their reader first; ⏳ 11 left: 10 census pages and one compressed measurement of a bundle): the tracking removed (`git rm --cached`), the ignore rule, the producer writing to ignored storage inside the repository, every gate and doctrine that reads the tracked copy re-pointed, and the regeneration verified from a clean checkout. The classes `-0523` left in the working tree first, so that the tree is clean again. Known readers of a tracked copy: the book lockstep and render checks, the Knowledge Map's sync check, `IDENTITY-CARRIER-CURRENCY`, `GENERATED-REPRODUCIBILITY`, the chain's re-key baseline (`REKEY-SNAPSHOT: … commit=`), the census gates.
   4. *The books.* The director reviews the mdBooks. With no render in Git, the README says how to build and open each one.
   5. *Every instruction that says to commit a regenerated output*: `COMMIT.md`, `DOCTRINE_ENFORCEMENT.md`, `README.md`, `MEMORY_ARCHITECTURE.md`, the release scripts' comments, each corrected. *And the names that still say "tracked" for a file that no longer is* (added by `-0023`): the register's `tracked_assertion_command`, the comparator's `--assert-tracked`, the SystemVerilog status block's "the register's tracked assertion", and the scripts' comments that call a lane table tracked. They name the canonical copy on disk; renaming them moves a published block and several scripts at once, so it is one slice of its own.
   6. *For the director*: whether the unpublished commits, which hold generated files, are published as they are (the history is append-only by his earlier direction). No push until he settles it.
@@ -987,6 +987,41 @@ own leaf under the code-change doctrine.
   this leaf, `TASK_TREE`, `CHANGES`, `MEMORY`.
 - [x] **NEUTRALITY TIER** — OPS: two hygiene scripts, two extraction tools (one line each), documents. No engine byte, no
   grammar byte, no parser byte.
+
+###### Acceptance Checklist (enforced) — `.3` item 3: the regex corpus's seven derived files leave Git (`PGEN-REPO-HYGIENE-0026`)
+
+- **What they are.** Under `regex_corpus_bundle/corpus/pcre2/`: four inventories that `fetch_regex_corpora.py --inventory-only`
+  writes from the vendored trees, and the compile-oracle cases, skips and summary that
+  `normalize_pcre2_compile_oracle.py` writes from the vendored PCRE2 test data (`testinput2` / `testoutput2`). No network.
+- **Regeneration verified before the tracking was removed.** The normalizer into scratch, 0.07 s: the cases and the skips
+  byte-equal to the tracked copies; the summary equal outside its `outputs` block, which names where the run wrote.
+  `--inventory-only` in place, 0.08 s: `git status` empty afterwards, so the four inventories are byte-equal.
+- **Measured first** (the 7 moved aside, their deletions staged): 2 of 51 doctrines fail, `CORPUS-CENSUS-CURRENCY` ("the
+  tracked census artifact `cases_jsonl` is missing") and `FAMILY-STATUS-CURRENCY` through it. Read: the oracle gate
+  normalizes into its own work directory and the bundle's contract gate records an absent inventory as absent; neither
+  needed a change. `REGEX-ORACLE-ANCHOR-SYNC` reads the anchors and the ratchet's constant, none of the 7.
+- [x] **REPRODUCE / ISSUE** — the measurement above: `PASS=53 FAIL=2`.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `scripts/check_corpus_census.sh` `check_oracle_expectation`: `if not os.path.isfile(path):
+  failures.append("… is missing")` for each artifact, whatever the index says, although the arm re-runs the normalizer
+  into scratch on every run.
+- [x] **FIX** — rule 1 in that arm: the artifacts that are here are compared with the fresh normalization as before; an
+  absent one the index does not hold is then written by the normalizer with its canonical paths, and a NOTE says so; if
+  an artifact that is here is stale, nothing is written and the absent one is named `NOT EVALUATED`; an absent one the
+  index still tracks is a failure. `git rm --cached` on the 7; two ignore rules; the bundle's README says what is in
+  Git and gives the two commands.
+- [x] **ADDRESSED (verified)** — the 7 absent and untracked: the census rc 0, `NOTE — regex: … was absent (a local output of …):
+  written from the vendored test data, not compared`, `corpus-census[regex]: OK (tuple 2189/1879/262/48 …)`, and the three
+  files written `equal to the original`, the summary included. All doctrines there: `PASS=55 FAIL=0` (53 and 2 before).
+  The self-test: 45 controls (42 before): three absent artifacts written and equal to the canonical ones; a written
+  artifact then edited beside an absent one → STALE, nothing rewritten; absent while tracked → a failure, nothing
+  written. Three mutants, each refused by a control with exit 2 (the write removed; the index not asked; a stale
+  artifact overwritten).
+- [x] **NO REGRESSION** — with the files present the regex census reads as before (the same tuple), the four other families too;
+  `check_generated_artifacts.py --all-tracked`: 11 (18); the inventory `files=7517 … generated=11 …`. No file under
+  `rust/src`, `grammars/` or the generator. `scripts/check_doctrines.sh` in the pre-commit hook on the staged set.
+- [x] **LOCKSTEP** — `.gitignore`, `regex_corpus_bundle/README.md`, `DOCTRINE_ENFORCEMENT.md` (two rows) and the book's derived
+  doctrine block, `docs/book/src/developer-architecture.md`, this leaf, `TASK_TREE`, `CHANGES`.
+- [x] **NEUTRALITY TIER** — OPS: one check, ignore rules, documents. No engine byte, no grammar byte, no parser byte.
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
