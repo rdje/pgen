@@ -8258,9 +8258,9 @@ def main():
                          "dumps this run may read (SV-CORPUS-GRAD.13e.6)")
     ap.add_argument("--store-gate-cache", type=Path, default=None,
                     help="SV-CORPUS-GRAD.13w: the memo of store-gate measurements (re-measured per row when its "
-                         "bytes or the parser change). Default (SV-CORPUS-GRAD.53): the TRACKED memo "
-                         "stimuli/sv/characterization/store_gate_cache.tsv when --out-manifest is the tracked "
-                         "manifest, otherwise a memo BESIDE --out-manifest seeded from the tracked one - a scratch "
+                         "bytes or the parser change). Default (SV-CORPUS-GRAD.53): the CANONICAL memo "
+                         "stimuli/sv/characterization/store_gate_cache.tsv when --out-manifest is the canonical "
+                         "manifest, otherwise a memo BESIDE --out-manifest seeded from the canonical one - a scratch "
                          "run never writes the tracked memo")
     ap.add_argument("--store-gate-jobs", type=int, default=8)
     ap.add_argument("--report-v2005",

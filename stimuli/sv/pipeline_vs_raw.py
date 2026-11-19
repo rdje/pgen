@@ -2,7 +2,7 @@
 """Compare the preprocess→parse lane with the raw lane and publish the report (SVPP-EXPANSION.4).
 
 Reads three dumps and one tracked table, joins them per corpus row, and writes
-`stimuli/sv/characterization/pipeline_characterization.md` — the TRACKED claim of what the
+`stimuli/sv/characterization/pipeline_characterization.md` — the PUBLISHED claim (a page this script writes: a local output since REPO-HYGIENE.3) of what the
 pipeline recognises that the raw lane could not (and the reverse):
 
     stimuli/sv/characterization/pipeline_results.tsv   the pipeline lane (run_pipeline_lane.sh)

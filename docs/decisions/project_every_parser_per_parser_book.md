@@ -1,6 +1,6 @@
 ---
 name: project-every-parser-per-parser-book
-description: STANDING DIRECTIVE (director 2026-06-08) — EVERY PGEN parser shall have its OWN per-parser mdBook (the canonical AST-integration reference for that parser), and each such book SHALL be referenced/linked from the top-level platform book (docs/book/, the Parser Families chapter). Both the src/*.md and the rendered *-html/ are tracked in git for GitHub browsability. As of 2026-06-08: regex/SV/SVPP/vhdl/rtl_frontend/rtl_const_expr/json have books; ebnf + return_annotation + semantic_annotation still need one.
+description: STANDING DIRECTIVE (director 2026-06-08) — EVERY PGEN parser shall have its OWN per-parser mdBook (the canonical AST-integration reference for that parser), and each such book SHALL be referenced/linked from the top-level platform book (docs/book/, the Parser Families chapter). The src/*.md is tracked in git and browsable on GitHub; the rendered *-html/ was tracked too until 2026-11-18 and is a local build output since (generated artifacts stay out of Git). As of 2026-06-08: regex/SV/SVPP/vhdl/rtl_frontend/rtl_const_expr/json have books; ebnf + return_annotation + semantic_annotation still need one.
 metadata:
   node_type: memory
   type: project
@@ -19,8 +19,10 @@ which shall be referenced from the top-level mdBook." So:
    the **Parser Families** chapter's "Per-Parser Integration Reference Books" table (added by
    `PGEN-BOOK-XLINK-0001`), with repo-relative `../../<parser>_parser_book/src/welcome.md` links that
    resolve when browsing the repo on GitHub.
-3. Both the `src/*.md` source AND the rendered `../<parser>_parser_book-html/` are tracked in git (so the
-   book is browsable on GitHub without an mdbook install), and each book has a repo-standard gate
+3. The `src/*.md` source is tracked in git. ⚠️ SUPERSEDED 2026-11-18 for the render: `../<parser>_parser_book-html/` was
+   tracked "so the book is browsable on GitHub without an mdbook install"; a generated artifact is never tracked
+   (`project_generated_artifacts_stay_out_of_git.md`), so the render is a local build output, and a site built by CI is
+   how a book is read without `mdbook` (`REPO-HYGIENE.3` item 8). Each book has a repo-standard gate
    `make -C rust SHELL=/bin/bash <parser>_parser_book_gate` (required files exist + `mdbook build`).
 
 **Why.** The book is the director's window into the project ([[feedback_regex_book_live]]); a per-parser

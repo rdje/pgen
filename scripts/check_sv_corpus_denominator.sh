@@ -268,7 +268,7 @@ compared, unevaluated = [], []
 for name in ("coverage.tsv",):
     pub = published(name)
     if pub is not None and pub != read_bytes(f"{SCRATCH}/{name}"):
-        note(f"the tracked {ART}/{name} is NOT what the instrument produces today — it is STALE. "
+        note(f"the {ART}/{name} on disk is NOT what the instrument produces today — it is STALE. "
              f"Re-run: python3 {INSTRUMENT}")
     if pub is not None:
         compared.append(name)
@@ -280,7 +280,7 @@ pipeline_derived = None
 if os.path.isfile(f"{SCRATCH}/pipeline_coverage.tsv"):
     pub = published("pipeline_coverage.tsv")
     if pub is not None and pub != read_bytes(f"{SCRATCH}/pipeline_coverage.tsv"):
-        note(f"the tracked {ART}/pipeline_coverage.tsv is NOT what the instrument produces today — it is STALE. "
+        note(f"the {ART}/pipeline_coverage.tsv on disk is NOT what the instrument produces today — it is STALE. "
              f"Re-run: python3 {INSTRUMENT}")
     if pub is not None:
         compared.append("pipeline_coverage.tsv")
@@ -298,7 +298,7 @@ if corpus_present:
     for name in ("coverage.md", "strata.tsv"):
         pub = published(name)
         if pub is not None and pub != read_bytes(f"{SCRATCH}/{name}"):
-            note(f"the tracked {ART}/{name} is NOT what the instrument produces today — it is "
+            note(f"the {ART}/{name} on disk is NOT what the instrument produces today — it is "
                  f"STALE. Re-run: python3 {INSTRUMENT}")
         if pub is not None:
             compared.append(name)
@@ -306,7 +306,7 @@ else:
     pub = read_bytes(f"{ART}/strata.tsv") if os.path.isfile(f"{ART}/strata.tsv") else None
     if pub is not None and (strata_without_tick_column(pub)
                             != strata_without_tick_column(read_bytes(f"{SCRATCH}/strata.tsv"))):
-        note(f"the tracked {ART}/strata.tsv disagrees with the instrument on its "
+        note(f"the {ART}/strata.tsv on disk disagrees with the instrument on its "
              f"corpus-INDEPENDENT columns — it is STALE. Re-run: python3 {INSTRUMENT}")
     if pub is not None:
         compared.append("strata.tsv (all but the corpus-dependent tick column)")

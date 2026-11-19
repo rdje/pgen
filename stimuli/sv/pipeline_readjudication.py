@@ -80,7 +80,7 @@ INPUTS (repo-root-relative)
 
 OUTPUTS
 -------
-  stimuli/sv/characterization/pipeline_readjudication.md    the tracked report
+  stimuli/sv/characterization/pipeline_readjudication.md    the report (a local output)
   stimuli/sv/characterization/pipeline_readjudication.tsv   one row per re-read manifest row:
       suite  relpath  raw_class  prior_stratum  pipeline_status  landing  construct  verdict  origin
       (a `refuted` row's verdict reads `refuted:<disposition>` once the table dispositions it)

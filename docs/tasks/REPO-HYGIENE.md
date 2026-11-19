@@ -144,7 +144,7 @@ own leaf under the code-change doctrine.
   2. *The inventory*: every tracked file classed as authored, input, or generated, with its producer, by a script that is kept. The two rows "not yet read one by one" are read. ⏳ *First pass done 2026-11-19 (`PGEN-REPO-HYGIENE-0014`): `scripts/tracked_inventory.py`, 0 unclassified. Second pass done 2026-11-19 (`PGEN-REPO-HYGIENE-0015`, the section at the end of this leaf): the 132 baselines read, 0 left; two errors of the first pass corrected; left unread, by rule: 1,498 data files and 207 pages of the evidence bundles, and 4 files.*
   3. *Per class* (✅ the Knowledge Map, `-0005`; ✅ the ten book renders, 523 files, `-0006`; ✅ the bundles' readings, 59 files, `-0007`; ✅ the 15 pages and records a release chain re-derives, `-0008`, on the director's instruction and BEFORE their readers were re-pointed; 13 files left by `--all-tracked`: 10 census pages that other scripts write, 2 compressed payloads, 1 file with a generated header; 42 once `-0015` had declared 29 more; ✅ the lanes' 20 tables and pages, `-0023`, readers first; ✅ the output directory of a legacy test, 15 files, `-0024`; ✅ the standards' grammar extracts and one report, 10 files, and the vendored `.gz` read as the input it is, `-0025`; ✅ the regex corpus's 7 derived files, `-0026`, their reader first; ✅ six census pages a script writes, `-0027` (the four others are written by hand and are not generated); ⏳ 1 left: the compressed measurement of a bundle, read with the bundles): the tracking removed (`git rm --cached`), the ignore rule, the producer writing to ignored storage inside the repository, every gate and doctrine that reads the tracked copy re-pointed, and the regeneration verified from a clean checkout. The classes `-0523` left in the working tree first, so that the tree is clean again. Known readers of a tracked copy: the book lockstep and render checks, the Knowledge Map's sync check, `IDENTITY-CARRIER-CURRENCY`, `GENERATED-REPRODUCIBILITY`, the chain's re-key baseline (`REKEY-SNAPSHOT: … commit=`), the census gates.
   4. ✅ *Done 2026-11-19 (`PGEN-REPO-HYGIENE-0055`).* *The books.* The director reviews the mdBooks. With no render in Git, the README says how to build and open each one. The README's *Documentation* section: built books are not in Git; one command builds and checks all eleven (`make -C rust SHELL=/bin/bash mdbook_docs_gate`; measured, the `index.html` of 11 of 11 books written by that one command, 3 s); where one book's build lands; the list of the eleven is the table of *Parser Families* in the platform book, which the README links (the README policy keeps inventories out of the README). The prerequisites line says a book is read by building it and where CI pins `mdbook`. `README.md`: 185 lines, 9,030 bytes (`wc -l -c`); the README doctrine passed on the staged file. Until item 8 (the site CI publishes) a reader without `mdbook` reads the Markdown source.
-  5. *Every instruction that says to commit a regenerated output*: `COMMIT.md`, `DOCTRINE_ENFORCEMENT.md`, `README.md`, `MEMORY_ARCHITECTURE.md`, the release scripts' comments, each corrected. *And the names that still say "tracked" for a file that no longer is* (added by `-0023`): the register's `tracked_assertion_command`, the comparator's `--assert-tracked`, the SystemVerilog status block's "the register's tracked assertion", and the scripts' comments that call a lane table tracked. They name the canonical copy on disk; renaming them moves a published block and several scripts at once, so it is one slice of its own.
+  5. ⏳ *First part done 2026-11-19 (`PGEN-REPO-HYGIENE-0057`, checklist near the end of this leaf): the one instruction that said to stage a render, and 29 stale phrases in 15 files (documents, decision records, nine scripts); the second part is measured there (257 script lines in 61 files to read, and the names).* *Every instruction that says to commit a regenerated output*: `COMMIT.md`, `DOCTRINE_ENFORCEMENT.md`, `README.md`, `MEMORY_ARCHITECTURE.md`, the release scripts' comments, each corrected. *And the names that still say "tracked" for a file that no longer is* (added by `-0023`): the register's `tracked_assertion_command`, the comparator's `--assert-tracked`, the SystemVerilog status block's "the register's tracked assertion", and the scripts' comments that call a lane table tracked. They name the canonical copy on disk; renaming them moves a published block and several scripts at once, so it is one slice of its own.
   6. ✅ **DECIDED 2026-11-19 by the director's delegation (`PGEN-REPO-HYGIENE-0040`, checklist at the end of this leaf): the unpublished commits are published as they are; no commit is rewritten; every push is read first.** Was: *For the director*: whether the unpublished commits, which hold generated files, are published as they are (the history is append-only by his earlier direction). No push until he settles it.
   7. *The Knowledge Map bundle of the policy repository*, ported (its query script and generated shards).
   8. *The built books, published by CI* (decided 2026-11-19, below): a workflow that builds the eleven books from source with the pinned `mdbook` and deploys them as a GitHub Pages site through the artifact-based deployment, so that no built file enters any branch; registered wherever the CI mirror and `FLOW-INTEGRITY` list workflows; the repository's Pages setting (source: GitHub Actions) switched on with the first push that carries it; then the contracts and build-recipe pages name the site.
@@ -2623,6 +2623,53 @@ FAIL=0`; `RESTORED, digests equal: 55 of 55`.
 - [x] **NEUTRALITY TIER** — OPS: one family gate and the corpus lane runner. No engine byte, no grammar byte, no parser
   byte.
 - **Next.** Items 5, 7, 8, 9 of this leaf, `REPO-HYGIENE.4` and `.5`.
+
+###### Acceptance Checklist (enforced) — `.3` item 5, first part: the instructions that said to commit a regenerated output, and the sentences that called a local output tracked (`PGEN-REPO-HYGIENE-0057`)
+
+- **Two censuses** (`rust/target/hygiene3/hand_kept/item5_census.py`, `item5_tracked.py`) over the live documents, the
+  decision records, the contracts, the books' sources and every live script: a line that pairs committing or staging
+  with a regenerated output, and a line that calls tracked or committed one of the files that are local outputs
+  today, by name. 13 lines of the first kind in the bootstrap files and `COMMIT.md`: each states the rule. 43 lines of
+  the second kind in 23 files, each read; three more of the same sentence were found by reading around them.
+- **One instruction that said to commit a render**, corrected: `docs/decisions/feedback_regex_book_live.md`, step 9
+  ("Stage both source `.md` AND rendered `.html`"). The decision that the renders are tracked
+  (`project_every_parser_per_parser_book.md`, two sentences) and its index line are marked superseded, with what
+  replaces them.
+- **Stale sentences corrected**, each checked against `git ls-files --error-unmatch <path>` (every file named is a
+  local output; `refuted_dispositions.tsv`, which one sentence also calls tracked, IS tracked and stays as written):
+  the doctrine registry and `DOCTRINE_ENFORCEMENT.md` (four phrases each: the key's census page, the VHDL report, the
+  include context, the pipeline page, "the tracked census": five phrases each), `TOOLBOX.md` (the pipeline report),
+  the wellformedness chapter (one dated entry), and comments or messages in eight scripts: the lane runner (3), `check_corpus_census.sh`,
+  `check_pipeline_lane_currency.sh`, `check_sv_corpus_denominator.sh` (4 messages), `run_pipeline_lane.sh`,
+  `pipeline_vs_raw.py`, `pipeline_readjudication.py`, and the adjudicator's `--store-gate-cache` help text.
+- **Read and left**: three contract and ledger paragraphs that quote a past release's "`rule_costs.tsv` HEAD vs fresh"
+  (a record of that release); lines where "committed" is the parse-cost metric of that name; variable names.
+- [x] **REPRODUCE / ISSUE** — `python3 rust/target/hygiene3/hand_kept/item5_tracked.py --detail …`: `ITEM5-TRACKED: lines=43
+  files=23` before the edits.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `git ls-files --error-unmatch stimuli/vhdl/characterization/characterization.md` (and
+  the nine other paths the sentences name) fails: each file left Git in `-0006` to `-0033`, and those slices
+  re-pointed the READERS of a tracked copy, not the sentences about it.
+- [x] **FIX** — text only: comments, help text, four message strings, registry strings, documents. No statement of
+  any script changed.
+- [x] **ADDRESSED (verified)** — the same census after the edits and the re-derived doctrine block: `ITEM5-TRACKED: lines=17 files=11`,
+  each remaining line read: variable and option names (the second part), the metric `committed`, three
+  release-record paragraphs, the decision record's list of what was tracked on the day of the decision, and one
+  true sentence (`refuted_dispositions.tsv` is tracked). 29 phrases corrected in 15 files.
+- [x] **NO REGRESSION** — the three doctrines whose scripts were touched, run alone: `SV-CORPUS-DENOMINATOR rc=0`,
+  `PIPELINE-LANE-CURRENCY: OK`, `corpus-census[vhdl]: OK`. The lane tools touched (the runner, the adjudicator) through
+  the conformance gate on the live tree: `rc=0`, `no_regression: true`, the fresh manifests byte-identical to the last
+  chain's (`28e6ea9f…`, `e6eef5b4…`), 0 canonical files modified. None of the nine scripts' digests is recorded in a
+  canonical output (searched by digest before the edit); the two files whose bytes key the store-gate memo and the
+  parse-cost instrument were not touched. Every doctrine: `DOCTRINES rc=0 PASS=55 FAIL=0`.
+- **The second part, measured and owed.** A wider census, any script line that says "tracked" beside an artifact
+  word with no qualifier: **257 lines in 61 files**. Many are right (a register, a contract, a grammar is tracked);
+  each needs its file named and looked up. With them go the NAMES: the register's `tracked_assertion_command`, the
+  comparator's `--tracked` and `--assert-tracked`, the status block's "the register's tracked assertion". Two of the
+  61 files key a reading by their bytes (`store_gate_explanations.py`, `corpus_parse_cost.py`): their lines wait for a
+  release chain and a re-baseline; the rest do not.
+- [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` and the book's derived doctrine block, `TOOLBOX.md`, the wellformedness
+  chapter, three decision records, this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: comments, messages and documents. No engine byte, no grammar byte, no parser byte.
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 

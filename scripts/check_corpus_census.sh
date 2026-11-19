@@ -7,7 +7,7 @@
 #   A corpus pass rate nobody re-derives is a number about a tree that no longer exists.
 #
 # ⭐ WHY THIS IS A DOCTRINE AND NOT A NOTE — IT IS A MEASURED ROT, NOT A HYPOTHETICAL.
-# `stimuli/vhdl/characterization/characterization.md` is TRACKED and carries, in its own words:
+# `stimuli/vhdl/characterization/characterization.md` (TRACKED when this doctrine was founded; a local output since REPO-HYGIENE.3) carries, in its own words:
 #
 #     "Re-hash these three inputs; if any hash differs from the row below, this report no longer
 #      describes your tree and the honest act is to re-measure, not to quote."

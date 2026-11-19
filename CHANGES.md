@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0057 (leaf REPO-HYGIENE.3, item 5, first part: sentences that still said a command-written file is kept in Git are corrected; text only)
+
+- **What**: one instruction still told a contributor to add a built book page to a commit, and about twenty sentences (in the doctrine table, the toolbox, one book chapter, three decision records and the comments of nine scripts) still called "tracked" a file that left Git this week. Each was checked against what Git holds and corrected.
+- **Not changed**: what any script does. The corpus conformance check, run afterwards, produced the same result tables byte for byte.
+- **Still owed**: a wider reading of 257 script lines that use the word "tracked", and the renaming of three option and field names that carry it.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0056 (leaf REPO-HYGIENE.3, slice (j), second pass: a wrong claim of the previous entry corrected and the fix done properly; an incident during testing, restored; no parser byte)
 
 - **A wrong claim, corrected**: the previous entry's work was built on my statement that the script which measures the corpus could not be changed outside a release. I had not checked it, and it is false. The work-around built on it (placing a file among the release's files, then removing it) is gone.

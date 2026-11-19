@@ -50,7 +50,9 @@ For ANY change that touches:
 6. `docs/<parser>_parser_book/src/walking-the-ast.md` — if walker recipes change.
 7. `docs/<parser>_parser_book/src/rules-top-level.md` — status line summarising the slice.
 8. Run `make <parser>_parser_book_gate` to rebuild HTML and assert chapter set + landing pages green.
-9. Stage both source `.md` AND rendered `.html` (HTML is tracked under `docs/<parser>_parser_book-html/`).
+9. Stage the source `.md` only. ⚠️ SUPERSEDED 2026-11-18: this step said to stage the rendered `.html` too (it was
+   tracked under `docs/<parser>_parser_book-html/`). A generated artifact is never staged
+   (`project_generated_artifacts_stay_out_of_git.md`): rebuild the render, check it, do not add it.
 
 **Also update on the same commit:**
 - `docs/contracts/PGEN_<PARSER>_PARSER_INTEGRATION_CONTRACT.md` — Contract Identity bump + new Highlights section.

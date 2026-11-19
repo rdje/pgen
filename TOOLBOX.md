@@ -259,7 +259,7 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
   and writes `stimuli/sv/characterization/pipeline_results.tsv` (`suite status relpath secs rc
   furthest origin`, five statuses: `pass` / `fail` / `pp_fail` (rc 3, the preprocessor refused) /
   `timeout` / `crash`); `stimuli/sv/pipeline_vs_raw.py` joins it row for row with the raw lane's
-  `results.tsv` and the answer key's `adjudication_manifest.tsv` and writes the TRACKED report
+  `results.tsv` and the answer key's `adjudication_manifest.tsv` and writes the report (a local output)
   `stimuli/sv/characterization/pipeline_characterization.md` (per-suite table, the raw→pipeline
   transition matrix with `pass → fail` split into HOLLOW raw passes — the rejection lands in an
   included file — and own-file ones, the by-adjudication-class table, the top ORIGIN files and lines,

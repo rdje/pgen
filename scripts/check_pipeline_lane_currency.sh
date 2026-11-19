@@ -6,7 +6,7 @@
 #   The preprocess→parse lane's published numbers are a RENDER of two dumps under a DERIVED context;
 #   a copy of any of the three that nobody re-derives is a number about a tree that no longer exists.
 #
-# WHY A DOCTRINE. `stimuli/sv/characterization/pipeline_characterization.md` is the TRACKED claim of
+# WHY A DOCTRINE. `stimuli/sv/characterization/pipeline_characterization.md` is the PUBLISHED claim (a local output since REPO-HYGIENE.3) of
 # what the SystemVerilog front end recognises once macros are expanded — the release reading the
 # raw lane cannot give (SVPP-EXPANSION.4: 4 157 UVM + OpenTitan rows carry NO verdict in the raw
 # answer key). It is produced by `stimuli/sv/pipeline_vs_raw.py` from the lane's dump and the raw

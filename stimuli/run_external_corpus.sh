@@ -368,7 +368,7 @@ mkdir -p "$OUTDIR"
 export PROBE GRAMMAR TIMEOUT_S
 
 # Parse a single file; emit "<subcorpus>\t<status>\t<repo-root-relative path>\t<wall seconds>".
-# Columns 1-3 are the tracked `results.tsv` contract; column 4 goes only to the durations sidecar.
+# Columns 1-3 are the `results.tsv` contract (the dump three consumers unpack by position); column 4 goes only to the durations sidecar.
 #
 # CORPUS-GRAD-ALL.2.1 — column 3 is REPO-ROOT-RELATIVE, never absolute. An absolute path bakes
 # the checkout root into the artifact, which made the tracked VHDL characterization report
@@ -527,7 +527,7 @@ awk -F'\t' -v OFS='\t' -v RF="$RECONFIRM_FILE" '
   { if ($3 in r) print r[$3]; else print }
 ' "$RAW" | sort -t'	' -k1,1 -k3,3 > "$RAW.sorted"
 
-# ⛔ THE TRACKED ARTIFACT SHAPES ARE HELD: results.tsv stays 3 columns and durations.tsv
+# ⛔ THE ARTIFACTS' SHAPES ARE HELD: results.tsv stays 3 columns and durations.tsv
 # stays 4. The `furthest_position` column added in SV-CORPUS-GRAD.12a is projected into a
 # THIRD sidecar rather than appended to either, for the reason already measured for the
 # duration column: three consumers hard-unpack exactly three fields
@@ -587,7 +587,7 @@ HEAD_DATE="$(git -C "$ROOT" log -1 --date=short --format=%ad 2>/dev/null || prin
 # modified copy of this script, an untracked file anywhere.
 #
 # ⛔ THE EXCLUSION IS BY EXACT PATH AND NEVER BY DIRECTORY, and that distinction is load-bearing:
-# `v2005_lane_files.tsv` is tracked, sits in the SAME directory, and IS an input to the `sv2005`
+# `v2005_lane_files.tsv` (tracked when this was written; a local output of the adjudicator since REPO-HYGIENE.3) sits in the SAME directory, and IS an input to the `sv2005`
 # lane. A directory-scoped exclusion would silence the one row that must not be silenced.
 SELF_REPORTS=( "${CANON_OUTDIR#"$ROOT/"}/characterization.md" )
 if [ "$GRAMMAR" = systemverilog ]; then

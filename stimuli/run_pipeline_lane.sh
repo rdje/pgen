@@ -20,7 +20,7 @@
 # resolves to the includer's own top.
 #
 # Output (repo-root-relative, sorted, deterministic; the dump is .gitignored like the raw lane's —
-# the tracked claim is `pipeline_characterization.md`, written by `stimuli/sv/pipeline_vs_raw.py`):
+# the published claim is `pipeline_characterization.md`, written by `stimuli/sv/pipeline_vs_raw.py`):
 #   stimuli/sv/characterization/pipeline_results.tsv
 #     suite<TAB>status<TAB>relpath<TAB>secs<TAB>rc<TAB>furthest<TAB>origin_or_reason
 #   <the dump>.provenance   (SV-CORPUS-GRAD.38; ignored like the dump) — WHICH RUN wrote the dump, as
