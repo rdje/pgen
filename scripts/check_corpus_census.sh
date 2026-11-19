@@ -665,6 +665,32 @@ def self_test():
     if _live is not None and _live != _ref:
         misses.append(f"semantic_digest disagrees with the verifier: {_live[:12]} vs {_ref[:12]}")
 
+    # REPO-HYGIENE.3: a census report that is a LOCAL OUTPUT and absent is NOT EVALUATED by name (never a pass, never a
+    # failure); one the index still tracks and the tree lacks stays a failure. Both branches driven here, and the module's
+    # verdict lists put back exactly as they were, so the controls cannot leak into the real run's verdict.
+    control("local output: report_is_tracked reads a tracked file as tracked and an absent, untracked one as not")
+    if not report_is_tracked("scripts/check_corpus_census.sh") or report_is_tracked("rust/target/no_such_census.md"):
+        misses.append("report_is_tracked misreads a tracked or an untracked path")
+    _saved = (len(failures), len(unevaluated))
+    _decl = {"kind": "raw_parse", "report": "rust/target/no_such_census.md", "regenerate": "bash produce_it.sh"}
+    control("local output: an absent, untracked report is NOT EVALUATED with its producer, and fails nothing")
+    _got = check_family("selftest_family", _decl)
+    _new_u, _new_f = unevaluated[_saved[1]:], failures[_saved[0]:]
+    if _got is not None or _new_f or len(_new_u) != 1 or "local output" not in _new_u[0] or "produce_it.sh" not in _new_u[0]:
+        misses.append(f"absent untracked report: returned {_got!r}, failures {_new_f!r}, unevaluated {_new_u!r}")
+    del failures[_saved[0]:]; del unevaluated[_saved[1]:]
+    control("local output: an absent report the index still TRACKS is a failure, never excused")
+    _real_tracked = globals()["report_is_tracked"]   # check_family looks the name up at call time
+    globals()["report_is_tracked"] = lambda _path: True
+    try:
+        check_family("selftest_family", _decl)
+    finally:
+        globals()["report_is_tracked"] = _real_tracked
+    _new_u, _new_f = unevaluated[_saved[1]:], failures[_saved[0]:]
+    if _new_u or len(_new_f) != 1 or "tracked census report is missing" not in _new_f[0]:
+        misses.append(f"absent tracked report: failures {_new_f!r}, unevaluated {_new_u!r}")
+    del failures[_saved[0]:]; del unevaluated[_saved[1]:]
+
     if misses:
         print(f"{TAG}: the reader does not discriminate ({len(misses)} control(s) missed):",
               file=sys.stderr)
@@ -1017,6 +1043,18 @@ def _lstat_mode(path):
         return 0
 
 
+def report_is_tracked(path):
+    """Does the INDEX hold `path`? A git that cannot answer is read as tracked, so a missing report fails rather than
+    being excused on a reading nobody took."""
+    try:
+        p = subprocess.run(["git", "ls-files", "--error-unmatch", "--", path], capture_output=True, text=True)
+    except OSError:
+        return True
+    if p.returncode == 0:
+        return True
+    return "did not match any file" not in p.stderr
+
+
 def check_family(family, decl):
     """Returns the census tuple for `family`, appending to the module-level verdict lists."""
     kind = decl.get("kind")
@@ -1028,7 +1066,16 @@ def check_family(family, decl):
                f"that reports nothing is indistinguishable from a census that passed.")
     report_path = decl["report"]
     if not os.path.isfile(report_path):
-        failures.append(f"{family}: the tracked census report is missing: {report_path}")
+        # REPO-HYGIENE.3 (2026-11-19): a census a corpus run writes is a LOCAL OUTPUT since PGEN-REPO-HYGIENE-0008,
+        # untracked and absent from a fresh checkout. Absent there, it is NOT EVALUATED by name with the command that
+        # writes it; it never passes and never blocks. A report the index still TRACKS and the tree lacks is a broken
+        # checkout, and stays a failure.
+        if report_is_tracked(report_path):
+            failures.append(f"{family}: the tracked census report is missing: {report_path}")
+        else:
+            unevaluated.append(f"{family}: {report_path} is a local output this checkout does not have "
+                               f"(untracked since PGEN-REPO-HYGIENE-0008), so its census is not read; it is "
+                               f"written by: {decl['regenerate']}")
         return None
     with open(report_path, encoding="utf-8") as fh:
         text = fh.read()

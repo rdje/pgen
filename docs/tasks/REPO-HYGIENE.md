@@ -240,7 +240,7 @@ own leaf under the code-change doctrine.
 - **Owed, in this order** (each its own slice, each with a RED control: absent → NOT EVALUATED by name, present and wrong →
   FAIL, present and right → OK, written where rule 1 applies):
   (a) ✅ done (`-0010`, checklist below) the record's three readers: `BASELINE-IDENTITY`'s register row, `GENERATED-REPRODUCIBILITY`, `audit_done_bar.sh`;
-  (b) `CORPUS-CENSUS-CURRENCY` on the three SV lane pages;
+  (b) ✅ done (`-0011`, checklist below) `CORPUS-CENSUS-CURRENCY` on the three SV lane pages (re-measured after (a): `FAMILY-STATUS-CURRENCY` passes, its only blocker was C8, and it reads the verdict-coverage tables, not these pages);
   (c) `CORPUS-KEY-INTEGRITY` A6 and `PIPELINE-LANE-CURRENCY` arms 2 to 6, renders of the lane dumps (rule 1 where the dumps
       exist, rule 2 where they do not);
   (d) `SV-STORE-GATE-BANK` on its memo (rule 3);
@@ -281,6 +281,30 @@ own leaf under the code-change doctrine.
   rc 0), `EBNF-FRONTEND-SILENT-TRUNCATION.md` (`.7`), `DOCTRINE-GAP-OWNERSHIP.md` (`.26`), this leaf, `TASK_TREE`,
   `CHANGES`, `MEMORY`.
 - [x] **NEUTRALITY TIER** — OPS: three checks, one register row, a probe. No engine byte, no grammar byte, no parser byte.
+
+###### Acceptance Checklist (enforced) — `.3`, slice (b): `CORPUS-CENSUS-CURRENCY` on the three SV lane pages (`PGEN-REPO-HYGIENE-0011`)
+
+- **Re-measured after (a)**, the 15 files moved aside and restored (`measure_missing15.sh`): four doctrines fail
+  (`CORPUS-CENSUS-CURRENCY`, `CORPUS-KEY-INTEGRITY`, `PIPELINE-LANE-CURRENCY`, `SV-STORE-GATE-BANK`). `FAMILY-STATUS-CURRENCY`
+  passes, honestly: the SystemVerilog family's status block derives from `verdict_coverage/` (`family_status_block_v0.json`,
+  `corpus_census.systemverilog.kind = verdict_coverage`), not from the lane pages.
+- [x] **REPRODUCE / ISSUE** — `HEAD`'s check with the three pages absent: rc 1, `3 breach(es)`, each `the tracked census report is
+  missing: stimuli/sv/characterization/characterization*.md`.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `scripts/check_corpus_census.sh` `check_family`: `os.path.isfile(report_path)` false → a
+  failure, whatever the index says; the three pages are untracked since `-0008`, and a corpus run writes them
+  (`family_status_block_v0.json`, each family's `regenerate`).
+- [x] **FIX** — an absent report the index does not track is `NOT EVALUATED` (rule 2) with its `regenerate` command; one it
+  tracks stays a failure (`report_is_tracked`, which reads a git it cannot run as "tracked", so the excuse needs a reading).
+- [x] **ADDRESSED (verified)** — `rust/target/hygiene3/states_b.sh` and a second read of the lines: the pages absent → rc 0, three
+  `NOT EVALUATED — systemverilog…: … is a local output this checkout does not have …; it is written by: …` lines and no OK
+  line for them; one page present and damaged (a pass count moved by one) → rc 1, three arithmetic breaches naming it;
+  the pages present and right → the same `OK (tuple 16336/10022/6314/0/0 …)` lines as before. The self-test: 41 controls
+  (38 before), the three new ones drive the predicate, the untracked branch and the tracked branch, the module's verdict
+  lists restored after each. Every page restored byte-identical (`cmp`).
+- [x] **NO REGRESSION** — the regex and VHDL censuses read as before (`OK (tuple 2189/1879/262/48 …)`, `OK (tuple 13720/4370/9350/0/0 …)`);
+  no file under `rust/src`, `grammars/` or the generator; `scripts/check_doctrines.sh` in the pre-commit hook on the staged set.
+- [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (its row), the book's derived doctrine block, this leaf, `TASK_TREE`, `CHANGES`, `MEMORY`.
+- [x] **NEUTRALITY TIER** — OPS: one check. No engine byte, no grammar byte, no parser byte.
 
 ## Acceptance Criteria (tree)
 - Each leaf removes only artifacts proven unreferenced by CI, scripts, hooks,

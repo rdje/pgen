@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0011 (leaf REPO-HYGIENE.3, slice (b): the corpus census check says "not evaluated" for a SystemVerilog census page this copy of the repository does not have; no parser byte)
+
+- **What it checks**: that the pass rates published for each parser's test corpus agree with the census pages a corpus run writes. The three SystemVerilog census pages left Git yesterday; a fresh copy of the repository has none.
+- **What changed**: when such a page is absent, the check now says it could not evaluate that census and names the command that writes it. A page Git still tracks and the copy lacks is still a failure.
+- **How it was tested**: the pages removed (not evaluated, no failure), one page damaged (three failures naming it), the pages intact (the same results as before).
+- **Status**: no release. Every parser family's label unchanged. 13 generated files are still tracked.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0010 (leaf REPO-HYGIENE.3, slice (a): the three checks that read the parser-reproducibility record now behave correctly when it is absent; a rotted test of one check repaired; two findings owned; no parser byte)
 
 - **The record**: a file that lists the fingerprints of every generated parser, written when a full check proves them current. It left Git yesterday. Three checks read it.
