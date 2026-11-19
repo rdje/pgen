@@ -64,7 +64,9 @@ PRODUCERS = (
     ("regex_corpus_bundle/corpus/*",
      "regex_corpus_bundle/scripts/fetch_regex_corpora.py (the inventories) and normalize_pcre2_compile_oracle.py (the "
      "compile-oracle cases, skips and summary), from the vendored upstream testdata"),
-    ("stability_test_results/*", "tests/experimental/run_stability_tests.pl (a report, and a sample `# Generated with seed`)"),
+    ("stability_test_results/*",
+     "tests/experimental/run_stability_tests.pl: the directory is its output directory. It writes each grammar and input "
+     "from text held in the script (`open my $fh, '>', \"$test_dir/…\"`, 13 times), a generated sample, and its report"),
     ("docs/tasks/artifacts/*/census*.md", "the bundle's census script"),
     ("docs/tasks/artifacts/*/readings_*.txt", "the bundle's runner on a probe"),
     ("docs/*-html/*", "mdbook build"),
@@ -133,8 +135,7 @@ RULES = (
      "a document or a configuration file written by hand (a page may hold a derived block; the page itself is authored)"),
     ("test-text", "input",
      ("*.sv", "*.svh", "*.v", "*.vh", "*.vhd", "*.vhdl", "*.ebnf", "*.phpt", "*.re", "*.regex", "*.rx", "*.rgx",
-      "*.pattern", "*.spec", "*.gen", "*.fragment", "tests/*.txt", "test/*.txt", "test/*.json",
-     "stability_test_results/*_input.txt", "rust/perf/*"),
+      "*.pattern", "*.spec", "*.gen", "*.fragment", "tests/*.txt", "test/*.txt", "test/*.json", "rust/perf/*"),
      "a text a parser, a test or an evidence bundle reads: an input, kept"),
     ("bundle-data-unread", "unread",
      ("docs/tasks/artifacts/*.txt", "docs/tasks/artifacts/*.tsv", "docs/tasks/artifacts/*.json",
@@ -272,6 +273,9 @@ def self_test():
         ("regex_corpus_bundle/corpus/pcre2/canonical/cases.jsonl", b"{}", "generated", "generated-artifacts"),
         ("regex_corpus_bundle/manifests/upstreams.lock.json", b"{}", "input", "bundle-manifest"),
         ("tests/experimental/x.pl", b"#!/usr/bin/perl\n", "authored", "code"),
+        # a grammar a test script writes into its output directory is an output, whatever its extension says
+        ("stability_test_results/arithmetic.ebnf", b"expr := term\n", "generated", "generated-artifacts"),
+        ("tests/fixtures/arithmetic.ebnf", b"expr := term\n", "input", "test-text"),
         ("docs/book/src/a-chapter.md", b"# A chapter\n\nprose\n", "authored", "documents"),
         # the lanes: a table a script writes whole is generated, a table of decisions kept by hand is not
         ("stimuli/sv/characterization/adjudication_manifest_sv2023.tsv", b"suite\trelpath\n", "generated", "generated-artifacts"),

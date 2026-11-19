@@ -530,3 +530,6 @@ stimuli/sv/characterization/rule_fire_partition_*.json
 stimuli/sv/pipeline_context.tsv
 stimuli/sv/pipeline_context_*.tsv
 stimuli/vhdl/characterization/characterization*.md
+# The output directory of a legacy test (tests/experimental/run_stability_tests.pl writes every file in it; REPO-HYGIENE.3,
+# PGEN-REPO-HYGIENE-0024).
+/stability_test_results/

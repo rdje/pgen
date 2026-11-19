@@ -63,8 +63,7 @@ OUTPUT_PATTERNS = (
     'stimuli/vhdl/characterization/characterization*.md',
     'regex_corpus_bundle/corpus/*.json',
     'regex_corpus_bundle/corpus/*.jsonl',
-    'stability_test_results/stability_test_report.txt',
-    'stability_test_results/pipeline_input.txt',
+    'stability_test_results/*',
     '*.pyc', '*.pyo', '*.gcda', '*.gcno', '*.prof', '*.pack', '*.bundle', '*.log',
 )
 OUTPUT_HEADER = re.compile(
@@ -202,6 +201,7 @@ def self_test():
         'stimuli/vhdl/characterization/characterization.md': b'',
         'regex_corpus_bundle/corpus/pcre2/canonical/cases.jsonl': b'',
         'stability_test_results/stability_test_report.txt': b'',
+        'stability_test_results/arithmetic.ebnf': b'expr := term\n',
         'rust/test_data/grammar_quality/generated_reproducibility_v0.json': b'',
         'notes/a_run.log': b'',
         'src/renamed.rs': b'// AUTO-GENERATED -- DO NOT EDIT\n',

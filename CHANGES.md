@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0024 (leaf REPO-HYGIENE.3, item 3: the output folder of an old test is out of Git; one more classification error corrected; no parser byte)
+
+- **What left**: a folder of 15 files that an old Perl test script creates every time it runs (12 small grammars, 3 input and report files). The script that holds their text stays.
+- **The error corrected**: the inventory had called 13 of these files test inputs because of their file extension. It now reads the script that writes the folder.
+- **Said plainly**: the same extension rule still covers 2,374 other files (reproducers, corpus cases, bundle texts, old test folders). For those, "input" means only that the file looks like one; whether a script writes it will be read with the evidence bundles and the old test folders.
+- **Status**: no release. Every parser family's label unchanged. 20 generated files are still tracked, and 43 hold a generated block.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0023 (leaf REPO-HYGIENE.3, item 3 slice (i2): the 20 tables and pages of the corpus runs are out of Git; no parser byte)
 
 - **What left**: the answer-key tables and their summaries, the compile-context tables, the coverage tables and pages, and the VHDL corpus report: 20 files that scripts write on every corpus run. They stay on disk, ignored by Git.

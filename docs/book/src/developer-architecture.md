@@ -253,12 +253,12 @@ The hook reads the staged blobs, so a file added by force past an ignore rule is
 the hook's own list: the two cannot disagree about a generated file, and their two counts are one number. Each of its
 other rules states its evidence, and a class it has not read file by file is called `unread`, by name, never guessed.
 
-**Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory reads 7,549 tracked files and leaves none
-unclassified. 22 generated files are still tracked: 10 census pages, 7 derived files of the regex corpus, 2 outputs of
-an old test, and 3 not yet read. 43 files are mixed (39 pages, 4 contracts). 1,708 are unread: the data files and
+**Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory reads 7,534 tracked files and leaves none
+unclassified. 20 generated files are still tracked: 10 census pages, 7 derived files of the regex corpus, and 3 not
+yet read. 43 files are mixed (39 pages, 4 contracts). 1,708 are unread: the data files and
 pages of the evidence bundles under `docs/tasks/artifacts/`. Out of Git already: the ten built books, the Knowledge
-Map, the bundles' readings, the 15 pages and records a release chain writes again, and the 20 tables and pages of the
-SystemVerilog and VHDL corpus lanes (the corpus answer key among them: the adjudicator writes it on every run, and
+Map, the bundles' readings, the 15 pages and records a release chain writes again, the output directory of an old
+test (15 files), and the 20 tables and pages of the SystemVerilog and VHDL corpus lanes (the corpus answer key among them: the adjudicator writes it on every run, and
 the decisions it applies live in its source and in three tables kept by hand). Nothing is pushed until the adoption
 is complete and the director has settled what happens to the history that still holds the old copies.
 

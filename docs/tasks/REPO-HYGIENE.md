@@ -142,7 +142,7 @@ own leaf under the code-change doctrine.
 - **Owed, in this order.**
   1. ✅ *Done 2026-11-18 (`PGEN-REPO-HYGIENE-0005`, checklist below).* The check on the staged set, as doctrine `GENERATED-ARTIFACTS` in the pre-commit hook, forced additions included; and the Knowledge Map out of Git. Still owed under this item: the same check in CI on a pushed range (the hosted run has no staged set, so there it passes on nothing), and `--all-tracked` as a gate once the legacy tracking is gone.
   2. *The inventory*: every tracked file classed as authored, input, or generated, with its producer, by a script that is kept. The two rows "not yet read one by one" are read. ⏳ *First pass done 2026-11-19 (`PGEN-REPO-HYGIENE-0014`): `scripts/tracked_inventory.py`, 0 unclassified. Second pass done 2026-11-19 (`PGEN-REPO-HYGIENE-0015`, the section at the end of this leaf): the 132 baselines read, 0 left; two errors of the first pass corrected; left unread, by rule: 1,498 data files and 207 pages of the evidence bundles, and 4 files.*
-  3. *Per class* (✅ the Knowledge Map, `-0005`; ✅ the ten book renders, 523 files, `-0006`; ✅ the bundles' readings, 59 files, `-0007`; ✅ the 15 pages and records a release chain re-derives, `-0008`, on the director's instruction and BEFORE their readers were re-pointed; 13 files left by `--all-tracked`: 10 census pages that other scripts write, 2 compressed payloads, 1 file with a generated header; 42 once `-0015` had declared 29 more; ✅ the lanes' 20 tables and pages, `-0023`, readers first; ⏳ 22 left: 10 census pages, the regex corpus's 7 derived files, 2 outputs of an old test, and the 3 not yet read): the tracking removed (`git rm --cached`), the ignore rule, the producer writing to ignored storage inside the repository, every gate and doctrine that reads the tracked copy re-pointed, and the regeneration verified from a clean checkout. The classes `-0523` left in the working tree first, so that the tree is clean again. Known readers of a tracked copy: the book lockstep and render checks, the Knowledge Map's sync check, `IDENTITY-CARRIER-CURRENCY`, `GENERATED-REPRODUCIBILITY`, the chain's re-key baseline (`REKEY-SNAPSHOT: … commit=`), the census gates.
+  3. *Per class* (✅ the Knowledge Map, `-0005`; ✅ the ten book renders, 523 files, `-0006`; ✅ the bundles' readings, 59 files, `-0007`; ✅ the 15 pages and records a release chain re-derives, `-0008`, on the director's instruction and BEFORE their readers were re-pointed; 13 files left by `--all-tracked`: 10 census pages that other scripts write, 2 compressed payloads, 1 file with a generated header; 42 once `-0015` had declared 29 more; ✅ the lanes' 20 tables and pages, `-0023`, readers first; ✅ the output directory of a legacy test, 15 files, `-0024`; ⏳ 20 left: 10 census pages, the regex corpus's 7 derived files, and the 3 not yet read): the tracking removed (`git rm --cached`), the ignore rule, the producer writing to ignored storage inside the repository, every gate and doctrine that reads the tracked copy re-pointed, and the regeneration verified from a clean checkout. The classes `-0523` left in the working tree first, so that the tree is clean again. Known readers of a tracked copy: the book lockstep and render checks, the Knowledge Map's sync check, `IDENTITY-CARRIER-CURRENCY`, `GENERATED-REPRODUCIBILITY`, the chain's re-key baseline (`REKEY-SNAPSHOT: … commit=`), the census gates.
   4. *The books.* The director reviews the mdBooks. With no render in Git, the README says how to build and open each one.
   5. *Every instruction that says to commit a regenerated output*: `COMMIT.md`, `DOCTRINE_ENFORCEMENT.md`, `README.md`, `MEMORY_ARCHITECTURE.md`, the release scripts' comments, each corrected. *And the names that still say "tracked" for a file that no longer is* (added by `-0023`): the register's `tracked_assertion_command`, the comparator's `--assert-tracked`, the SystemVerilog status block's "the register's tracked assertion", and the scripts' comments that call a lane table tracked. They name the canonical copy on disk; renaming them moves a published block and several scripts at once, so it is one slice of its own.
   6. *For the director*: whether the unpublished commits, which hold generated files, are published as they are (the history is append-only by his earlier direction). No push until he settles it.
@@ -900,6 +900,35 @@ own leaf under the code-change doctrine.
 - **Not covered by a commit check, stated:** what the push mirror and the hosted CI do without these files (slice (j)); and
   the release chain itself, which has not run since the readers and the comparator changed. Its first run is read step
   by step (`.13c.2v.65`, svpp `1.0.25`).
+
+###### Acceptance Checklist (enforced) — `.3` item 3: the output directory of a legacy test leaves Git, and a fourth error of the first pass (`PGEN-REPO-HYGIENE-0024`)
+
+- **The fourth error of the first pass (`-0014`), of the same kind as the first.** It classed 13 of the 15 files of
+  `stability_test_results/` as inputs by their extension (12 `.ebnf`, `deep_input.txt`, `invalid_input.txt`) and 2 as
+  outputs. All 15 are outputs: `tests/experimental/run_stability_tests.pl` sets `$test_dir = "stability_test_results"`, writes
+  each grammar and input there from text held in the script (`open my $fh, '>', "$test_dir/…"`, 13 times), a generated
+  sample (`> $test_dir/pipeline_input.txt`) and its report. The source of those texts is the script, which stays.
+- **Not read yet, and said so.** The rule that classes a text by its extension still holds 2,374 files: 1,000 under
+  `stimuli/sv` (the reproducer bank and the rule-fire probes), 655 inside the evidence bundles, 646 corpus cases under
+  `rust/test_data/grammar_quality`, and about 60 files of the legacy `tests/`, `test/` and `test_includes/` directories
+  (one is named `tests/generated_input.txt`). Whether a script writes any of them is read with the bundles (the 655)
+  and in a slice for the legacy test directories; until then "input" there means "has a text's extension, and no
+  writer was looked for".
+- [x] **REPRODUCE / ISSUE** — `git ls-files stability_test_results | wc -l`: 15; the inventory listed 13 of them `input test-text`.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `scripts/tracked_inventory.py` `RULES`, `test-text`: `"*.ebnf"` and
+  `"stability_test_results/*_input.txt"`, an extension and a name, with no look at the script that writes the directory;
+  `check_generated_artifacts.py` named two of the 15 files.
+- [x] **FIX** — the hook declares `stability_test_results/*`; the inventory's producers table says how the script writes the
+  directory; `git rm -r --cached stability_test_results`; `/stability_test_results/` ignored.
+- [x] **ADDRESSED (verified)** — with the change staged: 15 `D`, the files on disk and ignored; `check_generated_artifacts.py
+  --all-tracked`: 20 (22); the inventory `files=7534 … input=3672 generated=20 …` (13 fewer inputs). Nothing else names the
+  directory: `git grep` for it finds the script, the hook and the inventory.
+- [x] **NO REGRESSION** — `check_generated_artifacts.py --self-test` `50 cases, 0 failed`; `tracked_inventory.py --self-test` `47
+  cases, 0 failed` (a grammar in that directory is generated, the same text under `tests/fixtures/` is an input); the
+  nine mutants each RED. No file under `rust/src`, `grammars/` or the generator.
+- [x] **LOCKSTEP** — `.gitignore`, `DOCTRINE_ENFORCEMENT.md` (the row's counts) and the book's derived doctrine block,
+  `docs/book/src/developer-architecture.md` (where the adoption stands), this leaf, `TASK_TREE`, `CHANGES`.
+- [x] **NEUTRALITY TIER** — OPS: two hygiene scripts, an ignore rule, documents. No engine byte, no grammar byte, no parser byte.
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
