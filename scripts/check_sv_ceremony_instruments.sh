@@ -109,7 +109,7 @@ run parse_cost_baseline_record PARSE-COST-BASELINE-RECORD-SELF-TEST 27 python3 s
 # at every push by scripts/inspect_unpublished_history.py (.githooks/pre-push). That tool decides whether a push goes out;
 # the commit hook whose classifier it uses decides what a commit may add. Neither self-test had a gate: the hook's 85
 # cases had been run by hand since 2026-11-18.
-run generated_artifacts GENERATED-ARTIFACTS-SELF-TEST 106 python3 -B scripts/check_generated_artifacts.py --self-test
+run generated_artifacts GENERATED-ARTIFACTS-SELF-TEST 115 python3 -B scripts/check_generated_artifacts.py --self-test
 # Since PGEN-REPO-HYGIENE-0041: what a person keeps among the evidence bundles' data files is declared in one file
 # (docs/tasks/artifacts/HAND_KEPT.tsv), which the commit hook above and the inventory of tracked files both read. The
 # inventory's self-test had no gate either: nothing ran it between the day it was written (2026-11-19) and this line.

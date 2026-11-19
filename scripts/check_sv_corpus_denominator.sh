@@ -384,13 +384,28 @@ for surface in LIVE_SURFACES:
 # bar one link from its bound. ⛔ The pointer is EXISTENCE-CHECKED rather than printed blind — an
 # unchecked path in a passing gate's own success line is how a reference rots into a dangling one,
 # which is the whole family of defect this repository's currency doctrines exist to stop.
+# ⭐ REPO-HYGIENE.3 (PGEN-REPO-HYGIENE-0051, 2026-11-19): the page is what its census tool writes whole (the release
+# chain runs that tool, and CORPUS-KEY-INTEGRITY tier A4 holds the page to it), so it is a LOCAL OUTPUT and follows the
+# rule of this gate's other published files: a copy that is here is the link; an absent copy the index still tracks is
+# a broken checkout; an absent copy the index does not hold is WRITTEN, by its own tool, from the answer keys this run
+# has already required (a fraction of a second). Until then its absence was a breach, and this doctrine runs before
+# the one whose tier A4 would have written it: measured with the page moved aside, `1 breach(es)`.
 TRUST_BOUND = "docs/tasks/artifacts/corpus_key_audit/provenance.md"
-if not os.path.isfile(os.path.join(ROOT, TRUST_BOUND)):
-    note(f"the bar's trust-bound artifact is missing: {TRUST_BOUND}. The denominator says how much "
-         "of the corpus was ASKED a question; that artifact says how much of the answer key rests "
-         "on evidence outside the standard. Re-derive it: python3 "
-         "docs/tasks/artifacts/corpus_key_audit/key_provenance_census.py "
-         "(CORPUS-KEY-INTEGRITY tier A4 holds it current).")
+TRUST_BOUND_TOOL = "docs/tasks/artifacts/corpus_key_audit/key_provenance_census.py"
+bound_here = os.path.isfile(os.path.join(ROOT, TRUST_BOUND))
+bound = absent_verdict(bound_here, (not bound_here) and is_tracked(ROOT, TRUST_BOUND))
+if bound == "breach":
+    note(f"{TRUST_BOUND} is TRACKED and absent from the tree: a broken checkout, not a local output")
+elif bound == "write":
+    made = subprocess.run([sys.executable, os.path.join(ROOT, TRUST_BOUND_TOOL)], cwd=ROOT, capture_output=True, text=True)
+    if made.returncode == 0 and os.path.isfile(os.path.join(ROOT, TRUST_BOUND)):
+        written.append(os.path.basename(TRUST_BOUND) + " (the trust bound, by its census)")
+    else:
+        said = ((made.stderr or made.stdout).strip().splitlines() or ["no output"])[-1]
+        note(f"the bar's trust-bound artifact is missing and its tool did not write it: {TRUST_BOUND} (rc "
+             f"{made.returncode}: {said[:160]}). The denominator says how much of the corpus was ASKED a question; "
+             f"that artifact says how much of the answer key rests on evidence outside the standard. Re-derive it: "
+             f"python3 {TRUST_BOUND_TOOL}")
 
 # --- verdict -------------------------------------------------------------------------------------
 if unevaluated:

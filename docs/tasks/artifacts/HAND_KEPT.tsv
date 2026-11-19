@@ -179,7 +179,6 @@ sv_corpus_grad/time_literal_ws_diag/keyed_population.txt	note	the keyed corpus p
 sv_corpus_grad/time_literal_ws_diag/sweep_lexical_adjacency.txt	note	the exhaustive sweep of Annex A's lexical adjacency constraints, on two axes, with the ruling for each
 sv_corpus_grad/time_literal_ws_diag/trace_before_differential.txt	note	a differential trace of the parser before the fix: two inputs that differ by white space only, with the verdict
 sv_corpus_grad/v2005_keyword_faithfulness/witnesses/MANIFEST.tsv	register	the witness manifest of the 1364-2005 keyword census: one row per IEEE 1800-only keyword the reach analysis arrives at; a keyword with no row refuses the census
-sv_corpus_grad/v2005_punctuation_adjudication/adjudication.tsv	note	a table a person wrote: twenty punctuation tokens, what each profile accepts, and the verdict per token
 sv_corpus_grad/verdict_coverage/permanent_deferral_ceilings.json	register	the row ceiling of each permanent no-verdict class with the argument its rows join (the verdict-coverage instrument refuses a run over one)
 sv_replay_debt/argmax_fix_standalone_verification.txt	note	the argument-length failure of the stimuli gate reproduced outside it and the fix verified, with the arithmetic
 sv_replay_debt/h1258_matrix_at_head.txt	note	an infix matrix checked again at one commit, and the hypothesis it refutes

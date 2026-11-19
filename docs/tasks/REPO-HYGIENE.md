@@ -2025,7 +2025,7 @@ Measured 2026-11-19 on this slice's staged change: `DOCTRINES rc=0 PASS=55 FAIL=
     `rejects_own_file_census/census.tsv` (`:417`; 14 commits, one per release) and
     `answer_key_intended_invalid/after/census.tsv` (`:419`). The next release would have left each modified. Their
     pages had left Git in `-0027`; the tables beside them had been held since `-0037`.
-  - **46 notes, 5 inputs and 1 register, kept.** The inputs: the three files of examples the standards print under
+  - **46 notes, 5 inputs and 1 register, kept** (corrected by `-0051`: one of the 46, `v2005_punctuation_adjudication/adjudication.tsv`, is written by a script and left Git there)**.** The inputs: the three files of examples the standards print under
     their compiler-directive clause, each example with what the standard says of it (`clause22_examples/run.py` reads
     one); the declared movers of svpp release `1.0.21`; the extract `spec_step0/cost_model.py` opens. The register:
     the witness manifest of the 1364-2005 keyword census. Two notes are tables a person wrote, with no check reading
@@ -2240,6 +2240,89 @@ moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `RESTORED, digests equal: 9 of 9`.
   byte, no parser byte.
 
 Measured 2026-11-19 on this slice's staged change: `DOCTRINES rc=0 PASS=55 FAIL=0`; `✅ mdBook docs gate passed.`
+
+###### Acceptance Checklist (enforced) — `.3`, the bundles, step 3 of `-0039`: the 200 pages read; 21 that a script writes leave Git; a row of `-0046` kept in error corrected; two readers repaired on the way (`PGEN-REPO-HYGIENE-0051`)
+
+- **What was read, and how.** The 200 pages (`.md`) of the evidence bundles, by TWO tests made independently
+  (`rust/target/hygiene3/hand_kept/pages_scan.py`, `pages_prose.py`): (a) a tracked script names the page on a line where
+  it writes, or the page's own first 14 lines say a command writes it; (b) at least half of the page's sentences are
+  printed by tracked code, or the page is mostly table rows. (a) gave 15 candidates: 9 written by a script, and 6 a
+  person's pages that use such words in prose or describe produced material. Reading the heads of 12 pages whose names
+  look written (`summary.md`, `price.md`, `REPORT.md`, `enumeration.md`, …) showed two forms (a) had missed, 12 pages:
+  the adjudicator's summary page under another name, and earlier vintages of the cluster and family pages, which state
+  no generator. (b) flagged 21 pages, the same 21. They are: four copies of the corpus characterization page and eight of the adjudicator's summary
+  page (`ch22_directive_fix/`, `ch22_directive_split/`, before and after, two lanes); three cluster pages and three
+  family pages (`stimuli/sv/cluster_rejects_valid.py --summary`, `classify_rejects_valid_families.py --out-md`), with
+  `corpus_grad_all/vhdl_fail_clusters.md` (120 KB); `corpus_key_audit/provenance.md`; and
+  `v2005_punctuation_adjudication/adjudication.md`. The other 179 are a person's pages: READMEs (64), step results (34),
+  design pre-registrations, source audits, analyses.
+- ⛔ **A row of `-0046` was wrong, and step 3 found it.** `v2005_punctuation_adjudication/adjudication.md` opens with
+  "DERIVED — do not edit by hand. Regenerate with `python3 stimuli/sv/v2005_punctuation_adjudication.py --write`", and
+  that script writes `adjudication.tsv` beside it (`tsv_path.write_text(tsv)`, line 366). `-0046` had kept that table as
+  "a table a person wrote". Why: my reader printed the first three lines naming a file, and for the name
+  `adjudication.tsv` those were three other bundles' files; I then looked for a script in the bundle's own directory
+  only. Corrected: the row is removed and the table declared a saved output. **Every kept row was then re-checked**
+  (`recheck_kept.py`: any tracked code that names the file's directory and its name and writes within six lines): 17 of
+  164 rows come up, 16 are a reader, a copy under a scratch directory or another file of the same name (each read),
+  and one is this table. The reader now prints twelve naming lines. `cert_union_adjudication/probe_matrix.tsv`, the
+  other table kept as a person's, has no writer.
+- [x] **REPRODUCE / ISSUE** — at `2e2edd538`. (i) `python3 scripts/tracked_inventory.py`: `unread=204`, 200 of them bundle
+  pages. (ii) the wrong row, above. (iii) with a line for `adjudication.tsv` in the working tree's
+  `docs/tasks/artifacts/.gitignore` and its row removed, `python3 -B scripts/check_generated_artifacts.py --self-test` read
+  `pass=110 fail=3`: "an index equal to HEAD is refused …: HAND_KEPT.tsv says a person keeps it, and it is a saved output
+  its bundle declares". (iv) with `corpus_key_audit/provenance.md` moved aside and out of the index, every doctrine:
+  `PASS=53 FAIL=2`: `SV-CORPUS-DENOMINATOR`, "the bar's trust-bound artifact is missing" (and `TASK-ACCEPTANCE`, this
+  checklist not yet written), while a later doctrine wrote the page back, byte-equal.
+- [x] **ROOT CAUSE (WHY + WHERE)** — (i) as `-0035`. (iii) `check_generated_artifacts.py` `read_bundle_declaration` read the
+  saved outputs' declaration from the WORKING TREE and the rows from the INDEX; the self-test's alternate index is
+  `HEAD`'s tree, so a commit that moves a file from kept to saved output met its new line beside `HEAD`'s old row. (iv)
+  `check_sv_corpus_denominator.sh` existence-checked the page and breached on its absence, while its four other
+  published files follow `absent_verdict` (compare, breach if the index tracks it, write if it does not); and it runs
+  before `CORPUS-KEY-INTEGRITY`, whose tier A4 writes an absent page (`publish_absent`). The release ceremony also
+  writes that page (`svpp_release_ceremony.sh:407`).
+- [x] **FIX** — `docs/tasks/artifacts/.gitignore`: 22 lines (the 21 pages and the table), each under its writer; `git rm
+  --cached` on the 22 (230,379 bytes); the wrong row removed. `check_generated_artifacts.py`: `read_bundle_declaration`
+  reads the index's copy (the working tree's only where the index has none); `PAGE_STATEMENT`: a Markdown page whose
+  first 14 lines say "Generated by `…`", "DERIVED … do not edit" or "DERIVED. Re-run", or "Input: … generator: `…`" is
+  refused, anywhere in the repository. `tracked_inventory.py`: the rule `bundle-page-unread` (unread) is `bundle-page`
+  (authored), with what was read. `check_sv_corpus_denominator.sh`: the trust-bound page follows `absent_verdict`; an
+  absent, untracked one is written by its census tool (0.13 s) and named in the OK line. Floor 115.
+- [x] **ADDRESSED (verified)** — `TRACKED-INVENTORY: files=6161 authored=2429 input=3677 generated=7 mixed=44 unread=4
+  unclassified=0` (`bundle-page` 179; the 4 unread are `read-needed`, step (4)). `GENERATED-ARTIFACTS-SELF-TEST: pass=115
+  fail=0` (106 before): three pages that describe produced material are authored; four that state a generator are
+  outputs; a file its STAGED ignore line declares, added by force, is refused as "a saved output its bundle declares";
+  a kept file becomes a saved output in one commit (its line in, its row and its tracking out): accepted. The
+  statement, measured before it was added: 10 of the 21 pages carry one, 0 of the 179 kept pages, 0 of every tracked
+  page outside the bundles. Twenty-four mutants each fail a self-test (three new: the declaration read from the working
+  tree; a stated generator taken; a page that describes produced material refused). The denominator: page present,
+  `OK (… trust bound: …/provenance.md)`; absent and untracked, `OK (… WRITTEN, were absent local outputs and are not
+  compared: provenance.md (the trust bound, by its census) …)`, the page back with its digest (`ddeccc6cdeed3208`);
+  absent under an index that tracks it (`HEAD`'s tree, `GIT_INDEX_FILE` for that one command): `1 breach(es): ✗ … is
+  TRACKED and absent from the tree: a broken checkout, not a local output`, rc 1, nothing written.
+  `python3 scripts/inspect_unpublished_history.py` with today's declarations: `commits=165 … of_which_after_enforcement=0
+  … OK`.
+- [x] **NO REGRESSION** — every doctrine with the 22 out of the index, on disk and moved aside: the lines below this
+  checklist. `TRACKED-INVENTORY-SELF-TEST: pass=90 fail=0`; `sv-ceremony-instruments: OK (twenty-one self-tests …)`;
+  `--all-tracked`: 7, the inventory's number. No file under `rust/src`, `grammars/` or the generator.
+- **Stated, not hidden.** A generator that states nothing in its page and that no script names is seen by neither
+  test's first half; the second half (who prints its sentences) covered the 200 pages today, not tomorrow's: the hook
+  asks a new page only for a statement. The 179 pages were not read line by line. `v2005_punctuation_adjudication.py`
+  itself no longer runs: its default mode and its self-test refuse ("17 witness row(s) name a rule the census no longer
+  derives"), since the over-acceptances it adjudicated were fixed; logged with `DOCTRINE-GAP-OWNERSHIP.26`, which owns
+  probes nothing runs.
+- [x] **LOCKSTEP** — `docs/tasks/artifacts/README.md` (a page can be a saved output; the staged copy is read),
+  `DOCTRINE_ENFORCEMENT.md` (two rows) and the book's derived doctrine block, the book's section on what Git holds (the
+  pages; 1,340 out; 163 rows; 4 unread of 6,161), `docs/tasks/DOCTRINE-GAP-OWNERSHIP.md` (`.26`), this leaf, `TASK_TREE`,
+  `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: the commit hook, the inventory, one doctrine's arm, one gate's floor, two declarations.
+  No engine byte, no grammar byte, no parser byte.
+- **Steps 1 to 3 of `-0039` are done.** Next, step 4: steps (4) and (5) of `-0028` (the 655 test texts in bundles, the
+  4 `read-needed` files, the legacy test directories); then slice (j) before any push; then items 4 to 9 and
+  `REPO-HYGIENE.4`.
+
+Measured 2026-11-19 on this slice's staged change. The 22 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 22
+moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `corpus_key_audit/provenance.md` was written back by `SV-CORPUS-DENOMINATOR`
+during that run; `RESTORED, digests equal: 22 of 22`.
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 

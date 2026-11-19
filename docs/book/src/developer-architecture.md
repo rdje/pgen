@@ -253,13 +253,13 @@ The hook reads the staged blobs, so a file added by force past an ignore rule is
 the hook's own list: the two cannot disagree about a generated file, and their two counts are one number. Each of its
 other rules states its evidence, and a class it has not read file by file is called `unread`, by name, never guessed.
 
-**Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory reads 6,183 tracked files and leaves none
+**Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory reads 6,161 tracked files and leaves none
 unclassified. Seven generated files are still tracked: a compressed measurement that is read with its evidence bundle;
 the four files of an audit made on 2026-08-10 that two instruments still read and no release step writes again (its
 owner is the task `SV-CORPUS-GRAD.61`); and the two result files of a stack-cost measurement of 2026-08-30 and
 2026-08-31, from which a check derives figures this book publishes (they leave with the record that names them). 44
-files are mixed (39 pages, 5 contracts). 204 are unread: 200 pages of the
-evidence bundles under `docs/tasks/artifacts/` (every data file there has been read) and 4 others. Out of Git already: the ten built books, the Knowledge
+files are mixed (39 pages, 5 contracts). 4 are unread (every data file and every page of the evidence bundles under
+`docs/tasks/artifacts/` has been read). Out of Git already: the ten built books, the Knowledge
 Map, the bundles' readings, the 15 pages and records a release chain writes again, the output directory of an old
 test (15 files), the grammar extracts and one report that tools derive from the standards' text (10 files; the text
 itself stays, it cannot be written again without the IEEE documents), the regex corpus's 7 derived files (rebuilt
@@ -294,7 +294,7 @@ is that one line.
 `docs/tasks/artifacts/`. Git holds its scripts, its hand-written pages, its inputs and its hand-kept lists. What a run
 of those scripts wrote (a benchmark's output, a sweep over the test corpus, a profiler's capture, a log) stays on the
 machine that ran it. These saved outputs are declared, one line per file, in a single ignore file in that folder,
-which Git, the commit check and the inventory all read; no file is declared by its extension. 1,318 are out so far
+which Git, the commit check and the inventory all read; no file is declared by its extension. 1,340 are out so far
 (115 MB): each was read, the largest folder file by file and the rest by rules that need a writer in evidence (the
 first line is one only a tool writes and the file holds no sentence, or every sentence in it is printed by a tracked
 script, or a script of its own folder writes it), and the last 225 line by line. Thirteen files that looked like
@@ -324,8 +324,8 @@ it is what Git holds instead of the files the event writes. Two tools read the r
 The commit check refuses a data file that has no row (a new one, and since the last data file was read also any
 tracked one: a row cannot be removed while its file stays), a row whose file is no longer in Git, and a row for a file
 it calls an output itself; a row it cannot read (a missing cell, an unknown kind, rows out of order) stops the commit.
-The inventory gives each file the class of its kind and quotes the row as its evidence. The list has 164 rows today:
-114 notes, 17 patches, 16 registers, 13 inputs and 4 records.
+The inventory gives each file the class of its kind and quotes the row as its evidence. The list has 163 rows today:
+113 notes, 17 patches, 16 registers, 13 inputs and 4 records.
 
 Until 2026-11-19 these files were twenty paths written inside the inventory's source code, with one sentence for
 all of them. Giving each file its own few words found a mistake: a file that had been kept as a note is printed, line
@@ -367,8 +367,22 @@ check opens such a measurement only while the accepted rise is the next step fro
 reference has moved on since (seven later rises were accepted), so nothing can open these again. Nine of the twelve are tables the
 measuring script wrote, and left Git. The other three are short notes saying how each measurement was made (the day,
 the command, which two programs were compared); those stay. With this, every data file of the evidence folders has
-been read and settled: of 280, 139 were script outputs, 140 are kept with a row, and one became a record. What
-remains is the 200 pages.
+been read and settled: of 280, 140 were script outputs, 139 are kept with a row, and one became a record.
+
+**The 200 pages were read last.** A page can be a script's output too: a summary or a census page that a script
+writes whole. Two tests were made independently and agreed on every page. The first asks whether a script names the
+page where it writes, or whether the page itself says, in its first lines, that a command writes it. The second asks
+who prints the page's sentences: if a script prints at least half of them, or the page is mostly table rows, a
+script wrote it. 21 pages met both and left Git (copies of corpus summary pages kept before and after two past
+fixes, pages that list groups of refused files, one page about where the test corpus's expected answers come from).
+The other 179 are a person's pages. The commit check now also refuses a page whose own first lines say a command
+writes it.
+
+The reading of the pages corrected one of this clean-up's own mistakes. One of the script-written pages named its
+script, and that script also writes the table next to the page, which had been kept a few hours earlier as "a table
+a person wrote". The cause was a tool of the reading that showed only the first three places naming a file; for a
+common file name those were other folders' files. The table left Git, every other kept file was checked again by a
+stricter search (one more was looked at and was right), and the tool now shows twelve places.
 
 **A check can read a file from Git's staging area, not from the folder.** One file was found this way.
 A check that runs at every commit (it keeps a published table of the book current) reads a small record of

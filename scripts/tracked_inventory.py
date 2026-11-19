@@ -158,10 +158,13 @@ RULES = (
      "a page a person wrote: the report of a census run at a past release (its population, its instrument, its findings, "
      "in prose). Read 2026-11-19: no script of its bundle writes a census.md (classify.py and raw_envelope_census.py write "
      "tables to a path they are given). The hook's pattern `*/census*.md` had called these four generated"),
-    ("bundle-page-unread", "unread",
+    ("bundle-page", "authored",
      ("docs/tasks/artifacts/*.md",),
-     "a page of an evidence bundle: a README or note a hand wrote, or a summary its script wrote; the first pass called "
-     "every one of them authored, and some open with a generator's own statement. Read with its bundle, REPO-HYGIENE.3 item 2"),
+     "a page of an evidence bundle that a person wrote: a README, a pre-registration, a design, a result, an analysis. The "
+     "200 pages were read on 2026-11-19 (REPO-HYGIENE.3, PGEN-REPO-HYGIENE-0051) by two tests that agreed on every page: a "
+     "tracked script names the page where it writes, or the page's own first lines say a command writes it; and at least "
+     "half of the page's sentences are printed by tracked code, or it is mostly table rows. 21 pages met them and left "
+     "Git; a page here met neither. The commit hook refuses a page that states its generator"),
     ("bundle-manifest", "input",
      ("regex_corpus_bundle/manifests/upstreams.lock.json",),
      "the upstream lock fetch_regex_corpora.py reads"),
@@ -361,7 +364,7 @@ def self_test():
         ("docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_lane/census.tsv", b"cell\trows\n", "generated", "generated-artifacts"),
         ("docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/worklist.tsv", b"suite\trelpath\n", "generated", "generated-artifacts"),
         ("docs/tasks/artifacts/sv_corpus_grad/explained_svpp_audit/after/audit.tsv", b"class\tsuite\n", "generated", "generated-artifacts"),
-        ("docs/tasks/artifacts/sv_corpus_grad/explained_svpp_audit/README.md", b"# audit\n", "unread", "bundle-page-unread"),
+        ("docs/tasks/artifacts/sv_corpus_grad/explained_svpp_audit/README.md", b"# audit\n", "authored", "bundle-page"),
         ("docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_debug_96MiB.txt", b"FAMILY PROFILE\n", "generated", "generated-artifacts"),
         ("docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/per_frame_census.sh", b"#!/bin/bash\n", "authored", "code"),
         ("docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_identity.json", b'{"identity": {"_verifier": "DERIVED - re-stamp with --stamp, never hand-edit."}}', "mixed", "stamped-contract"),
@@ -371,9 +374,9 @@ def self_test():
         ("docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census_sv_2023.md", b"", "generated", "generated-artifacts"),
         # a census page is generated when a script writes it, never because of its name
         ("docs/tasks/artifacts/sv_corpus_grad/tf_body_census/census.md", b"# Function and task bodies\n", "authored", "analysis-page"),
-        ("docs/tasks/artifacts/x/census.md", b"# a census a person reports\n", "unread", "bundle-page-unread"),
-        ("docs/tasks/artifacts/x/notes.md", b"# notes\n", "unread", "bundle-page-unread"),
-        ("docs/tasks/artifacts/x/README.md", b"# what this bundle holds\n", "unread", "bundle-page-unread"),
+        ("docs/tasks/artifacts/x/census.md", b"# a census a person reports\n", "authored", "bundle-page"),
+        ("docs/tasks/artifacts/x/notes.md", b"# notes\n", "authored", "bundle-page"),
+        ("docs/tasks/artifacts/x/README.md", b"# what this bundle holds\n", "authored", "bundle-page"),
         ("docs/tasks/artifacts/x/run.sh", b"#!/bin/bash\n", "authored", "code"),
         ("docs/tasks/artifacts/x/t01.sv", b"module m; endmodule\n", "input", "test-text"),
         ("docs/tasks/artifacts/x/results.txt", b"rows=3\n", "unread", "bundle-data-unread"),
@@ -424,7 +427,7 @@ def self_test():
         ("docs/tasks/artifacts/x/kept_case.sv", b"module m; endmodule\n", "input", "bundle-input"),
         ("docs/tasks/artifacts/.gitignore", b"# the saved outputs\n/k3_constants/a.txt\n", "authored", "bundle-declaration"),
         ("docs/tasks/artifacts/HAND_KEPT.tsv", b"path\tkind\twhat\n", "authored", "bundle-declaration"),
-        ("docs/tasks/artifacts/k3_constants/step0_analysis.md", b"# K3 step 0\n", "unread", "bundle-page-unread"),
+        ("docs/tasks/artifacts/k3_constants/step0_analysis.md", b"# K3 step 0\n", "authored", "bundle-page"),
         ("docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/coverage.tsv", b"class\trows\n", "generated", "generated-artifacts"),
         ("docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/permanent_deferral_ceilings.json", b"{}", "authored", "bundle-register"),
         ("docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/entries.tsv", b"sub_corpus\ttier\n", "generated", "generated-artifacts"),

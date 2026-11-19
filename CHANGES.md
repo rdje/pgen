@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0051 (leaf REPO-HYGIENE.3, the evidence folders: the 200 pages read; 21 script-written pages leave Git; one earlier mistake corrected; two checks repaired; no parser byte)
+
+- **What was read**: the 200 pages of the evidence folders, by two independent tests that agreed on every page.
+- **Result**: 21 pages are written whole by a script (corpus summary pages kept before and after past fixes, pages listing groups of refused files, one page about where expected answers come from) and left Git. 179 are a person's pages.
+- **A mistake of this clean-up, found and corrected**: a table kept earlier today as "written by a person" is written by a script, the same one that writes the page beside it. It left Git. Every other kept file was checked again with a stricter search; the rest stand.
+- **The commit check**: it now refuses a page whose own first lines say a command writes it, and it reads both of the evidence folders' lists from what is being committed (one was read from the folder, which made a commit that moves a file from "kept" to "script output" impossible to pass).
+- **Another check repaired**: the check that keeps the corpus counts honest failed outright when one derived page was missing, although a later check would have written that page. It now writes the page itself, in a fraction of a second.
+- **Counts**: 1,340 script outputs out of Git so far; the hand-kept list has 163 rows; 4 files in the whole repository remain to be read.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0050 (leaf REPO-HYGIENE.3, the evidence folders: the commit check holds every tracked data file to the hand-kept list, not only new ones; no parser byte)
 
 - **What changed**: until now the commit check asked a data file in an evidence folder for its row only when the file was added. A row could then be removed while its file stayed, and nothing objected. The check now asks every tracked data file at every commit: it has a row, or it is declared a script output.

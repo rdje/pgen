@@ -1886,6 +1886,16 @@ disclaimer. ⭐ The nine were written from the enforcers' own headers precisely 
   or a leaf cites as proof, inventoried, and each given a runner (a `make` target the CI mirror replays, so
   `GATE-REACHABILITY` sees it) or retired with its reason. A probe that mutates tracked files (this one edits the grammar
   and the register under a backup) is not run from the commit hook.
+- ➕ **2026-11-19, four more instances met by `REPO-HYGIENE.3` (`-0041` to `-0051`), the census this leaf owes started.**
+  Three self-tests that nothing ran are now run by `SV-CEREMONY-INSTRUMENTS`: `scripts/tracked_inventory.py --self-test`
+  (`-0041`), `scripts/check_grammar_certification.sh --self-test` (`-0045`; it read 12 of 13, an arm asserted a breach that
+  depends on the tree's history) and `svpp_corpus_census/census.py --self-test` (`-0047`; its count was a constant). ⛔ One
+  is ROTTED AND NOT REPAIRED: `python3 stimuli/sv/v2005_punctuation_adjudication.py --self-test` ends in a traceback
+  (`Refused: 17 witness row(s) name a rule the census no longer derives as a candidate: and_assign, …`), and its default
+  mode refuses with the same sentence, rc 2: the seventeen over-acceptances it adjudicated on 2026-08-25 were fixed
+  since, so its witness table names rules that are no longer candidates. `git grep -l v2005_punctuation_adjudication.py
+  -- '*.sh' '*.py' rust/Makefile .github` prints the script alone: nothing runs it. Owned here with the class: retire
+  the fixed witnesses (or the tool, if its census has no candidate left), and catch `Refused` in its self-test.
 
 ### ⛔ `.23` — **THE BOOK LABELS `bash scripts/check_doctrines.sh` AS `~1.0 s` WHILE THE DRIVER'S REAL SERIAL COST IS 20.52 s — THE NUMBER IS RIGHT AND THE COMMAND IT LABELS IS NOT** (`todo`, routed 2026-08-30 by `-0300`, low severity, PARKED behind `.22` and the SV lane)
 
