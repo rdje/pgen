@@ -1149,7 +1149,7 @@ own leaf under the code-change doctrine.
   absent input skipped, a verdict printed over the rest); it is repaired in the slice of this doctrine's tables.
 - **Owed, each its own slice, readers first as for the lanes:** (1a) ✅ done (`-0030`, checklist below) the verdict-coverage
   tables and page, with that repair; (1b) ✅ done (`-0031`, checklist below) the parse-cost baseline; (1c) ✅ done (`-0032`, checklist below) the two tables of `sv2023_lane` and its parity page, which also frees the
-  edit `-0019` left (`production_parity.py`'s traceback); (1d) the three audit tables and their pages, and the two lane
+  edit `-0019` left (`production_parity.py`'s traceback); (1d) ✅ done (`-0033`, checklist below) but for the August table, which `SV-CORPUS-GRAD.61` owns: the three audit tables and their pages, and the two lane
   census tables; (1e) the per-frame census, after reading why it refuses.
 
 ###### Acceptance Checklist (enforced) — `.3`, the bundles (1a): the verdict-coverage tables and page leave Git (`PGEN-REPO-HYGIENE-0030`)
@@ -1314,6 +1314,67 @@ share) and its OK line reading `0 of 3 file(s) held … absent here`; `RESTORED:
 
 Measured 2026-11-19 on (1c)'s staged change. The three present, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The three
 absent: `DOCTRINES rc=0 PASS=55 FAIL=0`; `written while absent and equal to the original: 3 of 3`.
+
+###### Acceptance Checklist (enforced) — `.3`, the bundles (1d): the two pipeline census tables and the dark audit's five files leave Git; a release stops on a gate that read nothing (`PGEN-REPO-HYGIENE-0033`)
+
+- **What they are.** Under `docs/tasks/artifacts/sv_corpus_grad/`: `pipeline_sv2023_lane/census.tsv` and
+  `pipeline_sv2023_tolerant_lane/census.tsv` (written with their pages, which left in `-0027`, by
+  `pipeline_sv2023_lane/census.py`); `dark_chained_only/`: `audit.tsv`, `worklist.tsv`, `summary.md`
+  (`stimuli/sv/audit_dark_chained_only.py`) and `adjudication.tsv`, `adjudication.md` (`adjudicate_dark_worklist.py`), two
+  steps of the release chain. The chain of 2026-11-18 re-wrote all five and left them byte-equal to the committed
+  copies (`git diff --quiet`, their mtimes 22:04 and 22:06).
+- **Read and kept, with an owner: `explained_svpp_audit/`.** Its `after/audit.tsv` is one commit of 2026-08-10. Two
+  instruments read it today, and the live coverage page prints its two counts beside today's: 1,433 rows then, 1,365
+  rows of that class now, 87 gone, 19 never audited; the page sends the reader to a leaf closed on 2026-10-09. No chain
+  step writes it, so it cannot be written again, and the policy's order is producer first: `SV-CORPUS-GRAD.61`, opened in
+  this commit, makes the audit a chain step, corrects the page, and then the bundle leaves.
+- [x] **REPRODUCE / ISSUE** — (i) `-0029`: `PIPELINE-LANE-CURRENCY` needed five of these files back. (ii) With the dark
+  audit's files absent the gate printed `(3) READJUDICATION — … NOT EVALUATED …` and then `PIPELINE-LANE-CURRENCY: OK`, exit 0;
+  `scripts/svpp_release_ceremony.sh:410` waits for exactly that line. The same holds for `corpus-key-integrity: OK for what
+  was evaluated` and `IDENTITY-CARRIERS: OK (… not_evaluated=2)`. (iii) `adjudicate_dark_worklist.py` without its worklist and
+  `audit_dark_chained_only.py` without the manifest: a traceback each.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `pipeline_sv2023_lane/census.py --check` wrote an absent page and read an absent table
+  as the empty string. `check_pipeline_lane_currency.sh`: `if run_arms; then echo "$TAG: OK"`, whatever the arms printed.
+  `svpp_release_ceremony.sh` `step`: ok when the exit code is 0 and the verdict's pattern is in the log; nothing asked
+  whether the gate had read its subject. Until the outputs were local the question did not arise for a file Git held.
+- [x] **FIX** — the census tool writes each absent local output and prints `WRITTEN`; the lane gate quotes which file,
+  and its closing line lists the arms that read nothing (`HELD for what was evaluated — (3) NOT EVALUATED; (5) WRITTEN; …`,
+  never the bare `OK`). The release driver: `UNREAD_VERDICT`, read in every step's log; a step that holds one is stopped
+  with the line, and `--accept` passes it with a reason. The dark audit refuses an absent manifest or positions table in a
+  sentence that names its writer. `git rm --cached` on the seven; seven ignore rules by name; the hook declares them.
+- [x] **ADDRESSED (verified)** — the lane gate's self-test before the untracking: `PASS P a census table the index tracks
+  and the tree lacks is refused, and nothing is written`; after it: `PASS P an absent local census table is written from
+  the dumps, equal to the original, and arm (5) names it`; `arms=16 failed=0`. Both census tables absent: `(5) … census.tsv
+  WRITTEN (absent, a local output; not compared)`, `(6)` the same, both equal to the kept copies. The dark audit's five
+  absent: `(3) READJUDICATION — PIPELINE-READJUDICATION: NOT EVALUATED — …/dark_chained_only/audit.tsv is a local output this
+  checkout does not have`, `IDENTITY-CARRIERS: OK (live=17 frozen=7 … not_evaluated=2)`, and back at `live=19 …
+  not_evaluated=0` with the files. One of each absent: `PIPELINE-LANE-CURRENCY: HELD for what was evaluated — (3) NOT
+  EVALUATED; (5) WRITTEN; …`, rc 0. The driver: `SVPP-RELEASE-CEREMONY-SELF-TEST: pass=29 fail=0` (17 before): nine
+  phrasings each stop the chain at the step, the step before it ok, the step after it not run; a count of zero and
+  the words in a sentence do not; `--accept` passes. Four mutants each fail it (the step ignores what it found; the
+  counted form unread; the written form unread; the words alone stop it). The dark audit without its manifest: `⛔ REFUSING: the manifest …
+  is absent. It is a local output of the raw lane's run`.
+- [x] **NO REGRESSION** — the classifier was run over every stored run before its self-test was trusted: 0 of the 411
+  step logs of the three stored chains (`svpp_1023r`, `svpp_1024r`, `svpp_1025r`) hold an unread verdict, so no chain that
+  ran would have stopped. With every file present the lane gate prints `PIPELINE-LANE-CURRENCY: OK` as before. Neither
+  dark page records its tool's digest, so the audit's edit stales nothing (`IDENTITY-CARRIERS` at `live=19`).
+  **One edit was taken back after a doctrine refused it**: the same one-line refusal in `adjudicate_dark_worklist.py`.
+  That file's bytes key every row of the store-gate memo, and `SV-STORE-GATE-BANK` arm A10 read `tracked_rows=108
+  tracked_stale=108`. The memo is a reading a release holds; the sentence is item 7 of `SV-CORPUS-GRAD.13c.2v.65`, whose
+  chain measures every memo row again. `store_gate bank: 13/13 as declared` after the revert.
+  `DARK-CHAINED-AUDIT-SELF-TEST: checks=11 failed=0`; `PIPELINE-SV2023-CENSUS-SELFTEST: arms=37 failed=0`;
+  `check_generated_artifacts.py --self-test` `69 cases`; `tracked_inventory.py --self-test` `68 cases`. Every doctrine on
+  the staged change, the seven present and the seven absent: the line below this checklist. No file under `rust/src`,
+  `grammars/` or the generator.
+- [x] **LOCKSTEP** — `.gitignore`; `DOCTRINE_ENFORCEMENT.md` (two rows) and the book's derived doctrine block; the book's
+  section on what Git holds (the release stops on a check that read nothing); `SV-CORPUS-GRAD.61` (opened); this leaf,
+  `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: one doctrine, the release driver, three lane tools, two hygiene scripts, ignore rules. No
+  engine byte, no grammar byte, no parser byte.
+
+Measured 2026-11-19 on (1d)'s staged change. The seven present, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The seven
+absent: `DOCTRINES rc=0 PASS=55 FAIL=0`; `census tables written while absent and equal to the originals: 2 of 2` (the dark
+audit's five are a chain's to write). A first run of both read `PASS=54 FAIL=1`: `SV-STORE-GATE-BANK`, the edit taken back above.
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 

@@ -253,9 +253,11 @@ The hook reads the staged blobs, so a file added by force past an ignore rule is
 the hook's own list: the two cannot disagree about a generated file, and their two counts are one number. Each of its
 other rules states its evidence, and a class it has not read file by file is called `unread`, by name, never guessed.
 
-**Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory reads 7,502 tracked files and leaves none
-unclassified. One generated file is still tracked, a compressed measurement that is read with its evidence bundle. 43
-files are mixed (39 pages, 4 contracts). 1,690 are unread: the data files and
+**Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory reads 7,495 tracked files and leaves none
+unclassified. Five generated files are still tracked: a compressed measurement that is read with its evidence bundle,
+and the four files of an audit made on 2026-08-10 that two instruments still read and no release step writes again
+(its owner is the task `SV-CORPUS-GRAD.61`). 43
+files are mixed (39 pages, 4 contracts). 1,679 are unread: the data files and
 pages of the evidence bundles under `docs/tasks/artifacts/`. Out of Git already: the ten built books, the Knowledge
 Map, the bundles' readings, the 15 pages and records a release chain writes again, the output directory of an old
 test (15 files), the grammar extracts and one report that tools derive from the standards' text (10 files; the text
@@ -263,7 +265,8 @@ itself stays, it cannot be written again without the IEEE documents), the regex 
 from the vendored test data in under a second), six census pages that scripts write, the three tables and one page that count how much of the corpus has a
 verdict (the check that reads them rebuilds them on every run, and writes one that is missing), the five files of the
 parse-cost baseline (below), the two tables and the page that compare the two editions of the standard on the corpus (each
-is written again by its own tool when it is missing), and the 20 tables and pages of the SystemVerilog and VHDL corpus
+is written again by its own tool when it is missing), the same comparison's two tables under the preprocessor, the five
+files of the audit of the rows nothing can yet judge (two steps of a release write them), and the 20 tables and pages of the SystemVerilog and VHDL corpus
 lanes (the corpus answer key among them: the adjudicator writes it on every run, and
 the decisions it applies live in its source and in three tables kept by hand). Nothing is pushed until the adoption
 is complete and the director has settled what happens to the history that still holds the old copies.
@@ -285,6 +288,12 @@ one the line names is refused: it is not the baseline, whatever it contains. And
 tree writes the missing files back, because it reproduces them byte for byte (measured before they left Git). An
 adoption is a deliberate command; it writes the files and appends the line together, and the commit of an adoption
 is that one line.
+
+**A release does not go on over a check that read nothing.** A check that finds a local file missing says `NOT
+EVALUATED`, or writes the file, and still ends without error: on a fresh checkout there is nothing to hold it to. In
+a release every check must have read its subject. The release driver therefore reads each step's output for such a
+line and stops the release there, naming the line; the person running it puts the file back or runs the step that
+writes it, and resumes.
 
 **What a reader of a missing file does.** A fresh checkout has none of these outputs. A check that reads one follows
 one rule: where the output is a function of tracked inputs and takes seconds, the check writes it and compares; where

@@ -61,6 +61,23 @@ OUTPUT_PATTERNS = (
     'docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/coverage.tsv',
     'docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/strata.tsv',
     'docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/pipeline_coverage.tsv',
+    # The audit of the explained rows, as stimuli/sv/audit_explained_svpp.py wrote it on 2026-08-10. STILL TRACKED: two
+    # instruments read after/audit.tsv and no chain step writes it again; SV-CORPUS-GRAD.61 makes the audit a chain
+    # step, and then the four leave. Declared here so that no commit can add to them.
+    'docs/tasks/artifacts/sv_corpus_grad/explained_svpp_audit/after/audit.tsv',
+    'docs/tasks/artifacts/sv_corpus_grad/explained_svpp_audit/after/summary.md',
+    'docs/tasks/artifacts/sv_corpus_grad/explained_svpp_audit/before/audit.tsv',
+    'docs/tasks/artifacts/sv_corpus_grad/explained_svpp_audit/before/summary.md',
+    # The dark audit's tables and pages: two steps of the release chain write them (audit_dark_chained_only.py,
+    # adjudicate_dark_worklist.py). The re-adjudication reads two of them and says NOT EVALUATED without them.
+    'docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/audit.tsv',
+    'docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/worklist.tsv',
+    'docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/summary.md',
+    'docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/adjudication.tsv',
+    'docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/adjudication.md',
+    # The two profile censuses' tables under the pipeline (census.py writes an absent one, as it does their pages).
+    'docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_lane/census.tsv',
+    'docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_tolerant_lane/census.tsv',
     # The raw two-edition census's table and the production-parity table and page (their tools write an absent one).
     'docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/census.tsv',
     'docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/parity.tsv',
@@ -267,6 +284,8 @@ def self_test():
         'docs/verilog/grammar_clean.ebnf': b'',
         'docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/coverage.tsv': b'',
         'docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/parity.tsv': b'',
+        'docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/adjudication.md': b'',
+        'docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_tolerant_lane/census.tsv': b'',
         'docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/entries.tsv': b'',
         'docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/family_share.json': b'',
         'docs/verilog/md/section-2-normative-references.md': b'',

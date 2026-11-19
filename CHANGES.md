@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0033 (leaf REPO-HYGIENE.3, the bundles (1d): seven more script-written files out of Git; a release can no longer pass a check that read nothing; one stale figure on a live page found and given an owner; no parser byte)
+
+- **What left**: two comparison tables and the five files of one audit. Scripts write all seven; the last release rewrote them identically.
+- **A gap closed in the release tooling**: a check that finds a local file missing says "not evaluated", or recreates the file, and ends without error. That is correct on a fresh copy of the repository. But three checks then still printed "OK", and the release tooling only looked for that word. It now reads each step's output and stops the release when a check did not actually read its subject. Run against every stored release log (411 steps), it would have stopped none of them.
+- **A finding, with an owner**: the page that reports how much of the test corpus has a verdict splits one group of rows using a table made on 2026-08-10. That group had 1,433 rows then and has 1,365 now (87 gone, 19 never examined), and the page points to a task that was closed in October. The headline figures are not affected. Correcting it changes a table that only a release may change, so it is scheduled as `SV-CORPUS-GRAD.61`; the August table stays in Git until then.
+- **Status**: no release. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0032 (leaf REPO-HYGIENE.3, the bundles (1c): three more script-written files are out of Git; the tools that write them now recreate a missing one; no parser byte)
 
 - **What left**: two tables and one page that compare how the corpus reads under the 2017 and the 2023 edition of the SystemVerilog standard. Two scripts write them.

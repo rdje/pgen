@@ -569,3 +569,12 @@ docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/family_share.j
 docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/census.tsv
 docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/parity.tsv
 docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/parity.md
+# the two profile censuses' tables under the pipeline (pipeline_sv2023_lane/census.py):
+docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_lane/census.tsv
+docs/tasks/artifacts/sv_corpus_grad/pipeline_sv2023_tolerant_lane/census.tsv
+# the dark audit's tables and pages (stimuli/sv/audit_dark_chained_only.py, adjudicate_dark_worklist.py; chain steps):
+docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/audit.tsv
+docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/worklist.tsv
+docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/summary.md
+docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/adjudication.tsv
+docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/adjudication.md

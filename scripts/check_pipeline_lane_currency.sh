@@ -94,10 +94,10 @@ run_arms() {
   # re-adjudication table and the sv_2023 answer key it joins (the producer's own derive-and-diff)
   out="$(python3 "$PROFILE_CENSUS_TOOL" --check 2>&1)"; local r5=$?
   if [ $r5 -ne 0 ]; then echo "$TAG: ✗ (5) TWO-EDITION CENSUS — $(printf '%s' "$out" | grep -E 'STALE|REFUSED' | tail -1 | cut -c1-200)" >&2; rc=1
-  else echo "$TAG: (5) TWO-EDITION CENSUS — $(printf '%s' "$out" | grep -q 'was absent' && printf 'census.md WRITTEN (it was absent, a local output); ')$(printf '%s' "$out" | grep -E '^PIPELINE-SV2023-CENSUS: ' | tail -1 | cut -c1-160)"; fi
+  else echo "$TAG: (5) TWO-EDITION CENSUS — $(printf '%s\n' "$out" | sed -n -E 's/^[^:]*: WRITTEN — (.*) was absent \(a local output\).*/\1 WRITTEN (absent, a local output; not compared); /p' | tail -1)$(printf '%s' "$out" | grep -E '^PIPELINE-SV2023-CENSUS: ' | tail -1 | cut -c1-160)"; fi
   out="$(python3 "$PROFILE_CENSUS_TOOL" --other sv_2023_tolerant --check 2>&1)"; local r6=$?
   if [ $r6 -ne 0 ]; then echo "$TAG: ✗ (6) TOLERANT CENSUS — $(printf '%s' "$out" | grep -E 'STALE|REFUSED' | tail -1 | cut -c1-200)" >&2; rc=1
-  else echo "$TAG: (6) TOLERANT CENSUS — $(printf '%s' "$out" | grep -q 'was absent' && printf 'census.md WRITTEN (it was absent, a local output); ')$(printf '%s' "$out" | grep -E '^PIPELINE-TOLERANT-CENSUS: ' | tail -1 | cut -c1-160)"; fi
+  else echo "$TAG: (6) TOLERANT CENSUS — $(printf '%s\n' "$out" | sed -n -E 's/^[^:]*: WRITTEN — (.*) was absent \(a local output\).*/\1 WRITTEN (absent, a local output; not compared); /p' | tail -1)$(printf '%s' "$out" | grep -E '^PIPELINE-TOLERANT-CENSUS: ' | tail -1 | cut -c1-160)"; fi
   return $rc
 }
 
@@ -183,6 +183,21 @@ PY
       echo "  PASS K an absent re-adjudication report is written from the dumps, equal to the original"
     else echo "  FAIL K an absent re-adjudication report was not written as the original (rc=$k_rc)"; fails=$((fails+1)); fi
     cp "$READJ_MD.selftest.bak" "$READJ_MD"
+    # arm P — REPO-HYGIENE.3 (-0033): the two profile censuses' TABLES are local outputs like their pages. One arm reads
+    # the index's answer, so it holds before and after their tracking is removed: tracked and absent, the census reads
+    # STALE and writes nothing; local and absent, it is written equal to the original and arm (5) says which file.
+    C23T="${C23%.md}.tsv"; cp "$C23T" "$C23T.selftest.bak"; rm -f "$C23T"
+    p_out="$(run_arms 2>&1)"; p_rc=$?
+    if in_index "$C23T"; then
+      if [ "$p_rc" != 0 ] && printf '%s' "$p_out" | grep -q '(5) TWO-EDITION CENSUS — .*STALE' && [ ! -e "$C23T" ]; then
+        echo "  PASS P a census table the index tracks and the tree lacks is refused, and nothing is written"
+      else echo "  FAIL P a tracked, absent census table was not refused (rc=$p_rc)"; fails=$((fails+1)); fi
+    else
+      if [ "$p_rc" = 0 ] && printf '%s' "$p_out" | grep -q '(5) TWO-EDITION CENSUS — census.tsv WRITTEN (absent, a local output; not compared)' && cmp -s "$C23T" "$C23T.selftest.bak"; then
+        echo "  PASS P an absent local census table is written from the dumps, equal to the original, and arm (5) names it"
+      else echo "  FAIL P an absent local census table was not written as the original (rc=$p_rc)"; fails=$((fails+1)); fi
+    fi
+    mv -f "$C23T.selftest.bak" "$C23T"
     # arms L, M, N — REPO-HYGIENE.3 item 3 (2026-11-19): the lane's TABLES are written whole by their scripts and leave Git
     # like the pages. Each arm removes one and reads the verdict the INDEX decides: a table the index still tracks and
     # the tree lacks is refused (a broken checkout); a table the index does not hold is a local output, WRITTEN where
@@ -241,9 +256,27 @@ PY
   else
     echo "  SKIP C/D/E/F/G/H/I/J/K/L/M/N/O (no dump on this tree — the arms need one to mutate)"
   fi
-  echo "$TAG-SELF-TEST: arms=$([ -f "$DUMP" ] && echo 15 || echo 2) failed=$fails"
+  echo "$TAG-SELF-TEST: arms=$([ -f "$DUMP" ] && echo 16 || echo 2) failed=$fails"
   [ $fails -eq 0 ] || exit 7
   exit 0
 fi
 
-if run_arms; then echo "$TAG: OK"; exit 0; else echo "$TAG: ✗ FAIL — the lane's published context or report no longer describes this tree; re-derive (pipeline_context.py --write; run_pipeline_lane.sh all; pipeline_vs_raw.py; the profile censuses: pipeline_sv2023_lane/census.py [--other sv_2023_tolerant])" >&2; exit 1; fi
+# The closing line names the arms that read nothing (REPO-HYGIENE.3, -0033). It used to read "OK" whatever the arms said,
+# and "PIPELINE-LANE-CURRENCY: OK" is the line a release chain's step waits for. An arm that said NOT EVALUATED, or wrote
+# the file it was to compare, is listed, and the line no longer begins with the bare word.
+unread_arms() {  # the arms' lines on stdin -> "(3) NOT EVALUATED; (5) WRITTEN; "
+  sed -n -E -e 's/^[^(]*(\([0-9]\)) .*NOT EVALUATED.*/\1 NOT EVALUATED; /p' -e 's/^[^(]*(\([0-9]\)) .*(WRITTEN|was absent \(a local output).*/\1 WRITTEN; /p' | tr -d '\n'
+}
+if [ "${1:-}" = "--closing-line-self-test" ]; then
+  got="$(printf '%s\n' "$TAG: (1) CONTEXT — PIPELINE-CONTEXT: OK" "$TAG: (2) REPORT — PIPELINE-VS-RAW: OK — a.md was absent (a local output since x): written" \
+        "$TAG: (3) READJUDICATION — PIPELINE-READJUDICATION: NOT EVALUATED — t.tsv is a local output" "$TAG: (5) TWO-EDITION CENSUS — census.tsv WRITTEN (absent, a local output; not compared); rows=1" \
+        "$TAG: (6) TOLERANT CENSUS — PIPELINE-TOLERANT-CENSUS: rows=1 (current)" | unread_arms)"
+  [ "$got" = "(2) WRITTEN; (3) NOT EVALUATED; (5) WRITTEN; " ] && { echo "$TAG-CLOSING-LINE-SELF-TEST: pass=1 fail=0"; exit 0; }
+  echo "$TAG-CLOSING-LINE-SELF-TEST: pass=0 fail=1 (read: $got)"; exit 1
+fi
+ARMS_OUT="$(mktemp "$ROOT/rust/target/pipeline_lane_arms.XXXXXX")" || exit 2
+if run_arms > "$ARMS_OUT"; then
+  cat "$ARMS_OUT"; UNREAD="$(unread_arms < "$ARMS_OUT")"; rm -f "$ARMS_OUT"
+  if [ -n "$UNREAD" ]; then echo "$TAG: HELD for what was evaluated — ${UNREAD}each named above with its reason; not a pass for those"; else echo "$TAG: OK"; fi
+  exit 0
+else cat "$ARMS_OUT"; rm -f "$ARMS_OUT"; echo "$TAG: ✗ FAIL — the lane's published context or report no longer describes this tree; re-derive (pipeline_context.py --write; run_pipeline_lane.sh all; pipeline_vs_raw.py; the profile censuses: pipeline_sv2023_lane/census.py [--other sv_2023_tolerant])" >&2; exit 1; fi

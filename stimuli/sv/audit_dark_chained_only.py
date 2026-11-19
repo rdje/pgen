@@ -384,7 +384,16 @@ def classify_fact_channel(stripped: str, stuck: int, names, declared_elsewhere=N
     return ("UNDECLARED-ANYWHERE", ",".join(local[:3]))
 
 
+def refuse_absent(path: Path, what: str):
+    """An input of this audit is a local output of the corpus run (REPO-HYGIENE.3): absent, a sentence that names its
+    writer, never a traceback."""
+    if not path.is_file():
+        raise SystemExit(f"⛔ REFUSING: {what} {path} is absent. It is a local output of the raw lane's run; write it "
+                         f"first:\n   stimuli/run_external_corpus.sh sv")
+
+
 def read_manifest(path: Path):
+    refuse_absent(path, "the manifest")
     rows = []
     with path.open(encoding="utf-8") as fh:
         header = fh.readline().rstrip("\n").split("\t")
@@ -401,6 +410,7 @@ def read_manifest(path: Path):
 
 
 def read_positions(path: Path):
+    refuse_absent(path, "the positions table")
     out = {}
     with path.open(encoding="utf-8") as fh:
         for line in fh:

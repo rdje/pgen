@@ -124,6 +124,15 @@ resolve() {
   esac
 }
 
+# A verdict that says a check READ NOTHING, or WROTE what it was to compare (REPO-HYGIENE.3, 2026-11-19). Since the
+# reports and tables a release re-derives are local outputs, a gate that finds one absent says NOT EVALUATED, or writes
+# it, and exits 0: right on a fresh checkout, where there is nothing to hold. In a release every arm must have read
+# its subject, and three gates print their OK line all the same (`corpus-key-integrity: OK for what was evaluated`,
+# `IDENTITY-CARRIERS: OK (… not_evaluated=2)`, `PIPELINE-LANE-CURRENCY: OK`), which is the line their step waits for. A
+# step whose log holds one of these is NOT ok. Measured before it was added: 0 of the 411 step logs of the three
+# stored chains (svpp_1023r, svpp_1024r, svpp_1025r) hold one.
+UNREAD_VERDICT='NOT EVALUATED( —| \(|:)|not_evaluated=[1-9]|WRITTEN, were absent|WRITTEN \(absent|WRITTEN (—|-) |was absent \(a local output'
+
 # step PHASE NAME VERDICT BUDGET_MB TIMEOUT_S -- command…   (BUDGET_MB 0: light, no guard)
 step() {
   local phase=$1 name=$2 verdict=$3 budget=$4 timeout=$5; shift 5; [ "${1:-}" = "--" ] && shift
@@ -147,7 +156,9 @@ step() {
   fi
   end=$(date +%s)
   line=""; [ -n "$verdict" ] && line=$(grep -E -- "$verdict" "$log" | tail -1)
-  if [ "$rc" -eq 0 ] && { [ -z "$verdict" ] || [ -n "$line" ]; }; then
+  local unread=""
+  unread=$(grep -E -m1 -- "$UNREAD_VERDICT" "$log")
+  if [ "$rc" -eq 0 ] && { [ -z "$verdict" ] || [ -n "$line" ]; } && [ -z "$unread" ]; then
     status=ok
   elif reason=$(accepted_reason "$name"); then
     status="accepted: $reason"
@@ -158,6 +169,7 @@ step() {
   echo "   rc=$rc $((end - start))s ${status} ${line:0:230}"
   if [ "$status" = stopped ]; then
     tail -4 "$log" | cut -c1-220 | sed 's/^/   | /'
+    [ -z "$unread" ] || [ "$rc" -ne 0 ] || stop "$name: a check in this step read nothing, or wrote what it was to compare: ${unread:0:200} (log: $log). A release does not go on over a check that did not run: put the file back or run its writer, then --resume"
     stop "$name: rc=$rc, wanted /${verdict:-exit 0}/ (log: $log)"
   fi
 }
@@ -497,6 +509,13 @@ selftest_steps() {
   step demo second 'wanted' 0 0 -- echo other
   step demo third '' 0 0 -- true
 }
+# Only for --self-test: a gate that exits 0 and prints its OK line beside the line in CEREMONY_SELFTEST_LINE.
+selftest_unread_steps() {
+  parse_args "$@"
+  step demo evaluated 'gate: OK' 0 0 -- printf '%s\n' 'gate: (1) held' 'gate: OK'
+  step demo unread 'gate: OK' 0 0 -- printf '%s\n' "${CEREMONY_SELFTEST_LINE:-gate: (2) held}" 'gate: OK'
+  step demo after '' 0 0 -- true
+}
 
 self_test() {
   local base="rust/target/svpp_ceremony_selftest.$$" pass=0 fail=0 out rc
@@ -531,6 +550,32 @@ self_test() {
   out=$(bash "$SELF" _selftest_steps --scratch "$base/s" --resume --rerun-from first --accept "second=the reason" 2>&1); rc=$?
   case "$out" in *"skip [demo] first"*) rc=9 ;; esac; check "--rerun-from runs a recorded step again" 0 "[demo] first"
   out=$(bash "$SELF" _selftest_steps --scratch "$base/s" --rerun-from first 2>&1); rc=$?; check "--rerun-from without --resume REFUSES" 2 "goes with --resume"
+  # a gate that exits 0 with its OK line while one of its arms read nothing: the step is not ok (REPO-HYGIENE.3)
+  local n=0 unread_line
+  while IFS= read -r unread_line; do
+    n=$((n + 1)); mkdir -p "$base/u$n"
+    out=$(CEREMONY_SELFTEST_LINE="$unread_line" bash "$SELF" _selftest_unread_steps --scratch "$base/u$n" 2>&1); rc=$?
+    check "an OK line beside an unread verdict stops the chain ($n: ${unread_line:0:44})" 1 "CEREMONY-STOPPED: unread: a check in this step read nothing"
+  done <<'UNREAD'
+gate: NOT EVALUATED — the table is a local output this checkout does not have
+gate: ⚠️ NOT EVALUATED (A6) — the raw lane dumps are local outputs, absent here
+GATE: OK (live=17 frozen=7 rows_equal=91 notes=3 not_evaluated=2)
+gate: OK for what was evaluated — held: A1; WRITTEN, were absent and are not compared: A5; NOT EVALUATED: none
+gate: (5) CENSUS — census.tsv WRITTEN (absent, a local output; not compared); rows=16336
+tool: WRITTEN — census.tsv was absent (a local output): written from this derivation, not compared
+gate: (2) REPORT — TOOL: OK — report.md was absent (a local output since a commit): written from the dumps
+gate: OK (tuple 1/2/3/4/5; artifacts fresh: none compared; WRITTEN, were absent local outputs and are not compared: a.tsv)
+gate: note — WRITTEN — entries.tsv under a/b: absent local baseline file(s), written from this re-measure
+UNREAD
+  case "$(cut -f2,6 "$base/u1/steps.tsv" | tr '\t\n' '=;')" in
+    'evaluated=ok;unread=stopped;') pass=$((pass + 1)); echo "  PASS  the step before it is ok, the step is stopped, the step after it did not run" ;;
+    *) fail=$((fail + 1)); echo "  FAIL  steps.tsv: $(cat "$base/u1/steps.tsv")" ;;
+  esac
+  mkdir -p "$base/u0"
+  out=$(CEREMONY_SELFTEST_LINE='GATE: OK (live=19 frozen=7 rows_equal=99 notes=3 not_evaluated=0); the arm is NOT EVALUATED on a fresh checkout, said in prose' bash "$SELF" _selftest_unread_steps --scratch "$base/u0" 2>&1); rc=$?
+  check "a count of zero and the words in a sentence do not stop it" 0 "[demo] after"
+  out=$(CEREMONY_SELFTEST_LINE='gate: NOT EVALUATED — x' bash "$SELF" _selftest_unread_steps --scratch "$base/u1" --resume --accept "unread=the reason" 2>&1); rc=$?
+  check "--accept passes an unread step with its reason" 0 "accepted: the reason"
   printf 'x' > "$base/s/steps.source_stamp"; : > "$base/s/before_release_probe"; chmod +x "$base/s/before_release_probe"; mkdir -p "$base/s/before_dumps"; : > "$base/s/before_dumps/MANIFEST.tsv"
   out=$(bash "$SELF" run --scratch "$base/s" --previous "$base/release" --resume 2>&1); rc=$?; check "a resume on moved source REFUSES" 2 "the source moved"
   out=$(bash "$SELF" run --scratch "$base/s" --previous "$base/release" 2>&1); rc=$?; check "a run into a used directory REFUSES" 2 "not a fresh directory"
@@ -547,5 +592,6 @@ case "$verb" in
   durations) python3 scripts/svpp_ceremony_durations.py read "${1:-}" ;;
   --self-test) self_test ;;
   _selftest_steps) selftest_steps "$@" ;;
+  _selftest_unread_steps) selftest_unread_steps "$@" ;;
   *) sed -n '2,/^set -uo/p' "$SELF" | sed '$d' >&2; exit 2 ;;
 esac
