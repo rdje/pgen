@@ -35,10 +35,48 @@ fail=0
 note() { printf 'sv-rule-fire-partition: %s\n' "$1" >&2; }
 breach() { note "✗ $1"; fail=1; }
 
-for f in "$COV" "$PART_TSV" "$PART_JSON" "$INSTRUMENT"; do
-  [ -f "$f" ] || { breach "$f is MISSING — the partition cannot be checked. Re-derive: make -C rust SHELL=/bin/bash sv_rule_fire_partition"; }
+# REPO-HYGIENE.3 (2026-11-19): the census table and the partition's two files are written whole by
+# corpus_rule_coverage.py and rule_fire_partition.py (tier 2), LOCAL OUTPUTS once their tracking is removed. One that
+# is absent and not in the index makes this tier NOT EVALUATED by name: no OK line, nothing blocked. One absent while
+# the index still TRACKS it, or the instrument itself missing, is a breach as before. PGEN_SV_RULE_FIRE_SELFTEST_FILES
+# (under the self-test pair only) points the three at other paths, so both readings are driven without moving a file.
+if [ "${PGEN_SV_RULE_FIRE_SELFTEST:-}" = 1 ] && [ -n "${PGEN_SV_RULE_FIRE_SELFTEST_FILES:-}" ]; then
+  IFS=: read -r COV PART_TSV PART_JSON <<< "$PGEN_SV_RULE_FIRE_SELFTEST_FILES"
+fi
+# The two readings of an absent file, driven on EVERY run as children of this gate under the pair (a child skips them):
+# a branch nothing runs rots. Absent and not in the index -> exit 0, NOT EVALUATED by name, no OK line. Absent and in
+# the index -> exit 1; that index is an ALTERNATE one holding a path the tree lacks, scoped to the one child (the real
+# index is never written). Both controls name paths of their own, so the state of the real three files cannot colour
+# them. A control that does not behave REFUSES (2).
+if [ "${PGEN_SV_RULE_FIRE_SELFTEST:-}" != 1 ]; then
+  cdir="rust/target/sv_rule_fire_partition/controls"; mkdir -p "$cdir" || exit 2
+  ghost="$cdir/ghost_census.tsv"; rm -f "$ghost"
+  c_out="$(PGEN_SV_RULE_FIRE_SELFTEST=1 PGEN_SV_RULE_FIRE_SELFTEST_FILES="$cdir/no_census.tsv:$cdir/no_partition.tsv:$cdir/no_partition.json" bash "$ROOT/scripts/check_sv_rule_fire_partition.sh" 2>&1)"; c_rc=$?
+  if [ "$c_rc" -ne 0 ] || [[ "$c_out" != *"NOT EVALUATED"*"no_census.tsv"*"is a local output"* ]] || [[ "$c_out" == *"sv-rule-fire-partition: OK"* ]]; then
+    note "REFUSED (2) — control: an absent, untracked census read rc $c_rc; wanted exit 0, NOT EVALUATED by name and no OK line"; exit 2
+  fi
+  alt="$ROOT/$cdir/alt.index"
+  if ! { GIT_INDEX_FILE="$alt" git read-tree HEAD && GIT_INDEX_FILE="$alt" git update-index --add --cacheinfo "100644,$(git hash-object "$INSTRUMENT"),$ghost"; } >/dev/null 2>&1; then
+    note "REFUSED (2) — control: the alternate index could not be built"; exit 2
+  fi
+  c_out="$(GIT_INDEX_FILE="$alt" PGEN_SV_RULE_FIRE_SELFTEST=1 PGEN_SV_RULE_FIRE_SELFTEST_FILES="$ghost:$cdir/no_partition.tsv:$cdir/no_partition.json" bash "$ROOT/scripts/check_sv_rule_fire_partition.sh" 2>&1)"; c_rc=$?
+  if [ "$c_rc" -ne 1 ] || [[ "$c_out" != *"$ghost is TRACKED and absent"* ]]; then
+    note "REFUSED (2) — control: an absent census the index tracks read rc $c_rc; wanted exit 1, TRACKED and absent"; exit 2
+  fi
+fi
+[ -f "$INSTRUMENT" ] || breach "$INSTRUMENT is MISSING — the partition cannot be checked"
+local_absent=""
+for f in "$COV" "$PART_TSV" "$PART_JSON"; do
+  [ -f "$f" ] && continue
+  if python3 scripts/local_output.py is-tracked "$f"; then
+    breach "$f is TRACKED and absent from the tree — the partition cannot be checked. Re-derive: make -C rust SHELL=/bin/bash sv_rule_fire_partition"
+  else local_absent="$local_absent $f"; fi
 done
 [ "$fail" = 0 ] || { note "1 breach(es)"; exit 1; }
+if [ -n "$local_absent" ]; then
+  note "NOT EVALUATED —$local_absent is a local output this checkout does not have, so the partition is not checked; it is written by: make -C rust SHELL=/bin/bash sv_rule_fire_partition. NOT a pass."
+  exit 0
+fi
 
 # ── tier 1b (SV-CORPUS-GRAD.22, 2026-09-24): the census's RULE SET is the grammar's rule INVENTORY ──
 # The census (`corpus_rule_coverage.py`) writes one row per rule of `ast_pipeline --dump-rule-profiles`,

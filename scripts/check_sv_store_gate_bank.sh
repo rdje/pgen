@@ -37,6 +37,12 @@ MEMO="stimuli/sv/characterization/store_gate_cache.tsv"
 if [ "${PGEN_STORE_GATE_BANK_SELFTEST:-}" = 1 ] && [ -n "${PGEN_STORE_GATE_BANK_SELFTEST_MEMO:-}" ]; then
   MEMO="$PGEN_STORE_GATE_BANK_SELFTEST_MEMO"
 fi
+# The two manifests arm A7 reads (the conservation of the store-gate partition) are written whole by the adjudicator
+# too, and leave Git with the lane's other tables: the same reading, the same self-test-only override.
+MANIFESTS="stimuli/sv/characterization/adjudication_manifest.tsv stimuli/sv/characterization/adjudication_manifest_v2005.tsv"
+if [ "${PGEN_STORE_GATE_BANK_SELFTEST:-}" = 1 ] && [ -n "${PGEN_STORE_GATE_BANK_SELFTEST_MANIFESTS:-}" ]; then
+  MANIFESTS="$PGEN_STORE_GATE_BANK_SELFTEST_MANIFESTS"
+fi
 SUMMARY_RE='^store_gate bank: ([0-9]+)/([0-9]+) as declared \(fail=([0-9]+)\)$'
 
 # judge <bank-path> : 0 = the bank passes every arm it declares; 1 = breach; 2 = cannot inspect
@@ -95,7 +101,14 @@ if [ "${1:-}" = "--self-test" ]; then
     tm="$(GIT_INDEX_FILE="$td/alt.index" PGEN_STORE_GATE_BANK_SELFTEST=1 PGEN_STORE_GATE_BANK_SELFTEST_MEMO="$ghost" bash "$ROOT/scripts/check_sv_store_gate_bank.sh" 2>&1)"; rc=$?
     [ "$rc" -eq 1 ] && [[ "$tm" == *"TRACKED and absent"* ]]
     arm "a memo the index tracks and the tree lacks is a FAILURE (a broken checkout), never excused" $?
-    selftest_arms=10
+    # the manifests arm A7 reads: an absent local one is NOT EVALUATED by name, an absent tracked one is a failure
+    nk="$(PGEN_STORE_GATE_BANK_SELFTEST=1 PGEN_STORE_GATE_BANK_SELFTEST_MANIFESTS="$td/no_manifest.tsv" bash "$ROOT/scripts/check_sv_store_gate_bank.sh" 2>&1)"; rc=$?
+    [ "$rc" -eq 0 ] && [[ "$nk" == *"NOT EVALUATED"*"no_manifest.tsv is a local output"*"A7"* ]] && [[ "$nk" != *"OK ("* ]]
+    arm "without a manifest (a local output) the gate exits 0 SAYING SO (NOT EVALUATED), never judging" $?
+    tk="$(GIT_INDEX_FILE="$td/alt.index" PGEN_STORE_GATE_BANK_SELFTEST=1 PGEN_STORE_GATE_BANK_SELFTEST_MANIFESTS="$ghost" bash "$ROOT/scripts/check_sv_store_gate_bank.sh" 2>&1)"; rc=$?
+    [ "$rc" -eq 1 ] && [[ "$tk" == *"$ghost is TRACKED and absent"* ]]
+    arm "a manifest the index tracks and the tree lacks is a FAILURE (a broken checkout), never excused" $?
+    selftest_arms=12
   else
     echo "  SKIP  the two memo arms (no release probe: the gate stops at the probe before the memo)"; selftest_arms=8
   fi
@@ -116,4 +129,13 @@ if [ ! -f "$MEMO" ]; then
   echo "sv-store-gate-bank: NOT EVALUATED — $MEMO is a local output this checkout does not have (untracked since PGEN-REPO-HYGIENE-0008), and five of the bank's arms read it; nothing was judged here. The adjudicator writes it: python3 stimuli/sv/adjudicate_external_corpus.py"
   exit 0
 fi
+for mf in $MANIFESTS; do
+  [ -f "$mf" ] && continue
+  if python3 scripts/local_output.py is-tracked "$mf"; then
+    echo "sv-store-gate-bank: FAIL — $mf is TRACKED and absent from the tree: a broken checkout, not a local output" >&2
+    exit 1
+  fi
+  echo "sv-store-gate-bank: NOT EVALUATED — $mf is a local output this checkout does not have, and the bank's arm A7 reads it; nothing was judged here. The raw lane's adjudicator writes it (stimuli/run_external_corpus.sh sv, sv2005). NOT a pass."
+  exit 0
+done
 judge "$BANK"

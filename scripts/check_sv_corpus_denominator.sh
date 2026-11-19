@@ -134,6 +134,67 @@ for p in (INSTRUMENT, f"{ART}/coverage.tsv", f"{ART}/strata.tsv", f"{ART}/covera
         print(f"sv-corpus-denominator: FAIL — required file missing: {p}", file=sys.stderr)
         sys.exit(1)
 
+# REPO-HYGIENE.3 (2026-11-19): the instrument derives the denominator from the two adjudication manifests, and the raw
+# lane's adjudicator writes every column of them on each run: LOCAL OUTPUTS once their tracking is removed, so a fresh
+# checkout has none. Absent and not in the index: the denominator is NOT EVALUATED by name, no tuple is printed, and
+# nothing blocks. Absent while the index still TRACKS one: a broken checkout, a failure. (The instrument was run
+# regardless and ended in a traceback, `FileNotFoundError` in read_manifest.)
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+from local_output import is_tracked  # noqa: E402
+KEY = ("stimuli/sv/characterization/adjudication_manifest.tsv", "stimuli/sv/characterization/adjudication_manifest_v2005.tsv")
+if os.environ.get("PGEN_SV_DENOMINATOR_SELFTEST") == "1" and os.environ.get("PGEN_SV_DENOMINATOR_SELFTEST_KEY"):
+    # the self-test's seam, usable only under the pair: it points the KEY at paths no checkout has
+    KEY = tuple(os.environ["PGEN_SV_DENOMINATOR_SELFTEST_KEY"].split(":"))
+
+
+def key_controls():
+    """The key's two readings, driven on every run as CHILDREN of this gate under the self-test pair (a child skips
+    them, so there is no recursion). A branch nothing runs rots; these cost two short processes that stop at the key.
+      absent and not in the index   -> exit 0, NOT EVALUATED by name, no tuple
+      absent and in the index       -> exit 1 (the index is an ALTERNATE one that holds a path the tree lacks, scoped
+                                       to that one child; the real index is never written)
+    A control that does not behave REFUSES (2): a reader whose branches are unproven publishes nothing."""
+    if os.environ.get("PGEN_SV_DENOMINATOR_SELFTEST") == "1":
+        return
+    me, scratch = "scripts/check_sv_corpus_denominator.sh", "rust/target/sv_corpus_denominator_gate_controls"
+    os.makedirs(scratch, exist_ok=True)
+    env = dict(os.environ, PGEN_SV_DENOMINATOR_SELFTEST="1", PGEN_SV_DENOMINATOR_SELFTEST_KEY=f"{scratch}/no_such_manifest.tsv")
+    p = subprocess.run(["bash", me], env=env, capture_output=True, text=True)
+    out = p.stdout + p.stderr
+    if p.returncode != 0 or "NOT EVALUATED" not in out or "local output" not in out or "OK (tuple" in out:
+        print(f"sv-corpus-denominator: REFUSED (2) — control: an absent, untracked key read rc {p.returncode} and "
+              f"{out.strip()[-160:]!r}; wanted exit 0, NOT EVALUATED by name and no tuple", file=sys.stderr)
+        sys.exit(2)
+    alt, ghost = os.path.join(ROOT, scratch, "alt.index"), f"{scratch}/ghost_manifest.tsv"
+    alt_env = dict(os.environ, GIT_INDEX_FILE=alt)
+    try:
+        blob = subprocess.run(["git", "hash-object", me], capture_output=True, text=True, check=True).stdout.strip()
+        subprocess.run(["git", "read-tree", "HEAD"], env=alt_env, check=True, capture_output=True)
+        subprocess.run(["git", "update-index", "--add", "--cacheinfo", f"100644,{blob},{ghost}"], env=alt_env, check=True, capture_output=True)
+    except (OSError, subprocess.CalledProcessError) as e:
+        print(f"sv-corpus-denominator: REFUSED (2) — control: the alternate index could not be built ({e})", file=sys.stderr)
+        sys.exit(2)
+    p = subprocess.run(["bash", me], env=dict(env, GIT_INDEX_FILE=alt, PGEN_SV_DENOMINATOR_SELFTEST_KEY=ghost), capture_output=True, text=True)
+    out = p.stdout + p.stderr
+    if p.returncode != 1 or "TRACKED and absent" not in out:
+        print(f"sv-corpus-denominator: REFUSED (2) — control: an absent key the index tracks read rc {p.returncode} and "
+              f"{out.strip()[-160:]!r}; wanted exit 1, TRACKED and absent", file=sys.stderr)
+        sys.exit(2)
+
+
+key_controls()
+key_absent = [p for p in KEY if not os.path.isfile(p)]
+if key_absent:
+    key_tracked = [p for p in key_absent if is_tracked(ROOT, p)]
+    if key_tracked:
+        print(f"sv-corpus-denominator: FAIL — {', '.join(key_tracked)} is TRACKED and absent from the tree: a broken "
+              f"checkout, not a local output", file=sys.stderr)
+        sys.exit(1)
+    print(f"sv-corpus-denominator: NOT EVALUATED — {', '.join(key_absent)} is a local output this checkout does not have, "
+          f"so the denominator and the bar are not re-derived and no tuple is printed; the raw lane's adjudicator writes "
+          f"it (stimuli/run_external_corpus.sh sv, sv2005). NOT a pass.", file=sys.stderr)
+    sys.exit(0)
+
 # The vendored corpora are submodules; without them the backtick census cannot run.
 corpus_present = os.path.isdir(CORPUS_PROBE) and bool(os.listdir(CORPUS_PROBE))
 

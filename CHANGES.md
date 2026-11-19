@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0020 (leaf REPO-HYGIENE.3, item 3 slice (h): three more checks say "not evaluated" without the corpus tables they read; 50 of 51 checks now pass on a copy of the repository without the 20 files; no parser byte)
+
+- **The three checks**: the count of corpus files that have a verdict; the classification of grammar rules that never fired on the corpus; and a bank of tests about one class of parser refusals. Each reads a table that a corpus run writes.
+- **What changed**: when its table is missing and Git does not track it, each says it could not evaluate and names the file, and prints no "OK". A table Git tracks and the copy lacks is a failure. Two of them had crashed with a Python error instead.
+- **Self-checking**: the first two checks had no test of their own. Each now tries both situations on itself every time it runs (about a second), and refuses to give a verdict if either does not behave. Six deliberate breakages were each caught that way.
+- **Where the series stands**: with the 20 files removed, 50 of the 51 checks pass (44 before the series). The last one is the check of the per-family status pages.
+- **Status**: no release. Every parser family's label unchanged. 42 generated files are still tracked, and 43 hold a generated block.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0019 (leaf REPO-HYGIENE.3, item 3 slice (g): the check of the corpus answer key says plainly when there is no answer key to check; three defects in that check fixed; no parser byte)
 
 - **What it guards**: the answer key of the SystemVerilog corpus (for each test file, whether the parser must accept or reject it, and on what basis). A script writes those tables on every corpus run, so they must leave Git; a fresh copy of the repository will have none.

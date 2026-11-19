@@ -479,6 +479,9 @@ def read_manifest(path: Path):
     """Rows as dicts. `basis` is load-bearing here: a disposition attaches to the
     per-row REASON, never to the class blob the reason sits under."""
     rows = []
+    if not path.is_file():   # the answer key is written by the raw lane's adjudicator: absent, say so, never a traceback
+        raise SystemExit(f"⛔ REFUSING: the manifest {path} is absent; the raw lane's adjudicator writes it "
+                         f"(stimuli/run_external_corpus.sh sv). Nothing is derived from a key that is not here.")
     with path.open(encoding="utf-8") as fh:
         header = fh.readline().rstrip("\n").split("\t")
         idx = {name: header.index(name) for name in

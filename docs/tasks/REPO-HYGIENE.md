@@ -579,7 +579,8 @@ own leaf under the code-change doctrine.
   (e) ✅ done (`-0017`, checklist below) `CORPUS-CENSUS-CURRENCY` on the lane list;
   (f) ✅ done (`-0018`, checklist below) `PIPELINE-LANE-CURRENCY` arms 1 to 4;
   (g) ✅ done (`-0019`, checklist below) `CORPUS-KEY-INTEGRITY` arms A2 to A5;
-  (h) `SV-CORPUS-DENOMINATOR`, `SV-RULE-FIRE-PARTITION`, `SV-STORE-GATE-BANK` arm A7;
+  (h) ✅ done (`-0020`, checklist below) `SV-CORPUS-DENOMINATOR`, `SV-RULE-FIRE-PARTITION`, `SV-STORE-GATE-BANK` arm A7;
+      the measurement again after it: ✅ **50 of 51 with the 20 absent**, `FAMILY-STATUS-CURRENCY` left;
   (h2) `FAMILY-STATUS-CURRENCY`, moved here from (e) on reading it: its producer runs the census check (VHDL), the
       denominator check (SystemVerilog) and the family's leg-3 assertion, which reads the manifests; it is repaired after
       the checks it calls, with the Done-bar audit's leg 3 (`audit_done_bar.sh`) and `corpus_conformance_compare.py
@@ -710,6 +711,45 @@ own leaf under the code-change doctrine.
   digest. No file under `rust/src`, `grammars/` or the generator. `scripts/check_doctrines.sh` in the pre-commit hook.
 - [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (its row), the book's derived doctrine block, this leaf, `TASK_TREE`, `CHANGES`.
 - [x] **NEUTRALITY TIER** — OPS: one doctrine, one census tool, one helper. No engine byte, no grammar byte, no parser byte.
+
+###### Acceptance Checklist (enforced) — `.3` item 3, slice (h): the denominator, the rule-fire partition and the store-gate bank on a tree without their inputs (`PGEN-REPO-HYGIENE-0020`)
+
+- **What changed.** `scripts/check_sv_corpus_denominator.sh` asks the index about the two manifests before it runs the
+  instrument; `scripts/check_sv_rule_fire_partition.sh` asks it about the census table and the partition's two files;
+  `scripts/check_sv_store_gate_bank.sh` asks it about the two manifests arm A7 reads. In each: absent and not tracked →
+  `NOT EVALUATED` by name, exit 0, no OK line; absent and tracked → a failure; present → as before.
+  `corpus_verdict_coverage.py` `read_manifest` refuses an absent manifest in a sentence (it ended in a traceback).
+- **Where the controls live.** The first two doctrines had no self-test mode, and a probe nothing runs rots
+  (`DOCTRINE-GAP-OWNERSHIP.26`). So each drives its two readings on every run, as two short child runs of itself under a
+  pair of variables the script honours only together: one on a path no checkout has, one under an alternate index that
+  holds a path the tree lacks (the variable is scoped to that one child; the real index is never written). A control that
+  does not behave makes the gate refuse (exit 2). Cost measured: the denominator gate 0.37 s and the rule-fire gate 1.98 s,
+  whole. The bank's gate keeps its `--self-test`, two arms more.
+- [x] **REPRODUCE / ISSUE** — the 20 moved aside and their deletions staged (`-0016`): `sv-corpus-denominator: FAIL — the census
+  instrument refused to run` over a `FileNotFoundError` traceback; `sv-rule-fire-partition: ✗ … is MISSING`, three times;
+  `sv-store-gate-bank: FAIL … 12/13 as declared`, arm A7 ending in a traceback.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `check_sv_corpus_denominator.sh`: its precondition loop names four files and not the
+  manifests the instrument opens (`corpus_verdict_coverage.py` `read_manifest`, `path.open`). `check_sv_rule_fire_partition.sh`:
+  `[ -f "$f" ] || breach "… is MISSING"` for each file, whatever the index says. `check_sv_store_gate_bank.sh`: a
+  not-evaluated branch for the probe and for the memo, none for the manifests `store_gate/probe.sh` line 74 reads.
+- [x] **FIX** — the three branches above through `scripts/local_output.py`; the per-run controls in the first two; two self-test
+  arms in the third; the instrument's sentence.
+- [x] **ADDRESSED (verified)** — with the 20 absent and untracked: each gate rc 0, its last line `NOT EVALUATED — … is a local
+  output this checkout does not have …`, and 0 lines holding `OK (`. With one file absent while tracked: the denominator
+  rc 1 "`adjudication_manifest_v2005.tsv` is TRACKED and absent from the tree", the rule-fire gate rc 1 "… is TRACKED and
+  absent from the tree", the bank's gate rc 1 likewise. Mutants, each making its gate refuse (rc 2, a `control:` line):
+  the denominator's three (an absent local key exits 1; the index is not asked; the key test removed so the gate
+  derives and prints a tuple), the rule-fire gate's three (an absent local file is a breach; the index is not asked;
+  an OK line printed beside NOT EVALUATED). The bank's gate `--self-test`: `12/12 (fail=0)` (10 before). **And the
+  measurement again** (`MEASURE_ALLOW_DIRTY=1 measure_missing20.sh`): `PASS=54 FAIL=1`, only `FAMILY-STATUS-CURRENCY`;
+  the five context tables written while aside; every file restored to its digest, the index at 7,568 entries.
+- [x] **NO REGRESSION** — with every file present the three read as before: `sv-corpus-denominator: OK (tuple
+  7734/2943/5659/3639/0 …; under the pipeline 11586/2943/1807/1098/0 …)`, `sv-rule-fire-partition: OK (coverage_gap=52,
+  lr_eliminated_original=2, lr_synthetic=14, unreachable_from_entry=23; 91 never-fired rules …)`, `store_gate bank: 13/13
+  as declared (fail=0)`. `stimuli/sv/store_gate_explanations.py` is not touched (an edit there re-keys the memo). No file
+  under `rust/src`, `grammars/` or the generator. `scripts/check_doctrines.sh` in the pre-commit hook on the staged set.
+- [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (three rows), the book's derived doctrine block, this leaf, `TASK_TREE`, `CHANGES`.
+- [x] **NEUTRALITY TIER** — OPS: three doctrines and one lane instrument. No engine byte, no grammar byte, no parser byte.
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
