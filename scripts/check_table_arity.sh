@@ -60,6 +60,7 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SELF="$ROOT/scripts/$(basename "${BASH_SOURCE[0]}")"   # this script, so a mutant copy's self-test runs the mutant
 cd "$ROOT" || exit 1
 
 HEADLINE="TABLE-ARITY-RATCHET"
@@ -618,13 +619,77 @@ if [ "${1:-}" = "--self-test" ]; then
     note "arm $arms FAILED — a wrong base must degrade loudly, not block (got '$bad_base_out')"
   fi
 
+  # ARMS — the populations and the readers, end to end through this script, under an ALTERNATE index so the real one is
+  # never touched (LIVE-DOC-CONTAINMENT.14). Each runs the script as the hook does and reads its exit code and its line.
+  earm() {  # earm <description> <expected rc> <expected text> <command...>
+    local desc="$1" want_rc="$2" want_text="$3"; shift 3
+    arms=$((arms + 1))
+    local out rc
+    out="$("$@" 2>&1)"; rc=$?
+    if [ "$rc" = "$want_rc" ] && printf '%s' "$out" | grep -qF "$want_text"; then
+      passed=$((passed + 1)); ok "arm $arms — $desc"
+    else
+      note "arm $arms FAILED — $desc (expected rc=$want_rc and '$want_text', got rc=$rc: $(printf '%s' "$out" | tail -n 1))"
+    fi
+  }
+  alt="$WORK/selftest/alt.index"
+  rm -f "$alt"
+  GIT_INDEX_FILE="$alt" git read-tree HEAD
+  earm "nothing staged: the check says it compared nothing, rc 0" 0 "NOT EVALUATED — nothing staged" \
+       env GIT_INDEX_FILE="$alt" bash "$SELF"
+  bad_blob="$(git hash-object -w "$WORK/selftest/over.md")"
+  good_blob="$(git hash-object -w "$WORK/selftest/escaped.md")"
+  ghost="rust/target/table_arity_ratchet/selftest/staged_only.md"   # in the index, never on disk
+  rm -f "$ghost"
+  GIT_INDEX_FILE="$alt" git update-index --add --cacheinfo "100644,${bad_blob},${ghost}"
+  earm "a staged file absent on disk is judged from its index blob: RISE, rc 1" 1 "RISE" \
+       env GIT_INDEX_FILE="$alt" bash "$SELF"
+  GIT_INDEX_FILE="$alt" git read-tree HEAD
+  split="rust/target/table_arity_ratchet/selftest/staged_vs_disk.md"
+  cp "$WORK/selftest/over.md" "$split"                              # on disk: one OVER row
+  GIT_INDEX_FILE="$alt" git update-index --add --cacheinfo "100644,${good_blob},${split}"
+  earm "the staged blob is judged, not the file on disk: a clean blob over a defective file passes" 0 "OK — 1 staged" \
+       env GIT_INDEX_FILE="$alt" bash "$SELF"
+  earm "--worktree reads the file as it stands: the same defective file is a RISE, rc 1" 1 "RISE" \
+       bash "$SELF" --worktree "$split"
+  earm "--worktree on a clean file: OK, rc 0" 0 "OK — 1 working-tree" \
+       bash "$SELF" --worktree "$WORK/selftest/escaped.md"
+  rm -f "$alt" "$split"
+
   ok "--self-test: arms=${passed}/${arms}"
   [ "$passed" = "$arms" ] || exit 1
   exit 0
 fi
 
-staged="$(git diff --cached --name-only --diff-filter=ACM 2>/dev/null | grep -E '\.md$' || true)"
-[ -n "$staged" ] || exit 0
+# ── The populations and the two readers (LIVE-DOC-CONTAINMENT.14, 2026-11-19). ─────────────────────────────────────────
+# Default: the STAGED markdown files, each read from its INDEX blob, which is what the commit holds. Until 2026-11-19 the
+# file was chosen from the index and then read from the WORKING TREE, so a file staged and edited again was judged on the
+# text the commit does not hold, and a staged file absent on disk was skipped as if it had no table.
+# --worktree [PATH...]: the markdown files as they stand on disk, against HEAD: the paths given, or every tracked markdown
+# file that differs from HEAD plus every untracked, unignored one. It answers "what would a commit of this see" before
+# anything is staged; until it existed the only answer was to stage first (a post-chain step ran the check with nothing
+# staged on 2026-09-22 and 2026-11-17, read its silence as a pass, and the hook refused afterwards).
+# With nothing to compare, the check SAYS so. It still exits 0: the hook runs it on every commit, most of which stage no
+# markdown, and a refusal there would block them all.
+MODE="index"
+if [ "${1:-}" = "--worktree" ]; then
+  MODE="worktree"; shift
+  if [ "$#" -gt 0 ]; then
+    files="$(printf '%s\n' "$@")"
+  else
+    files="$( { git diff --name-only --diff-filter=ACM HEAD -- '*.md'; git ls-files --others --exclude-standard -- '*.md'; } 2>/dev/null | sort -u)"
+  fi
+else
+  files="$(git diff --cached --name-only --diff-filter=ACM 2>/dev/null | grep -E '\.md$' || true)"
+fi
+if [ -z "$files" ]; then
+  if [ "$MODE" = "index" ]; then
+    ok "NOT EVALUATED — nothing staged: no staged markdown file to compare (--worktree reads the files as they stand)"
+  else
+    ok "NOT EVALUATED — no markdown file differs from HEAD in the working tree"
+  fi
+  exit 0
+fi
 
 if [ ! -r "$CENSUS" ]; then
   note "NOT EVALUATED — the census instrument $CENSUS is absent. That is a repository-integrity"
@@ -632,7 +697,7 @@ if [ ! -r "$CENSUS" ]; then
   exit 0
 fi
 
-rm -rf "$WORK/head"; mkdir -p "$WORK/head"
+rm -rf "$WORK/head" "$WORK/index"; mkdir -p "$WORK/head" "$WORK/index"
 fail=0; checked=0; s_adj=0; s_unadj=0
 
 if [ ! -r "docs/tasks/artifacts/live_means_live/table_pipe_repair.py" ]; then
@@ -640,22 +705,32 @@ if [ ! -r "docs/tasks/artifacts/live_means_live/table_pipe_repair.py" ]; then
   note "  arity, backtick and in-span arms still run; the column arm reports nothing rather than"
   note "  scoring every table as clean."
 fi
-for f in $staged; do
-  [ -f "$f" ] || continue
-  after="$(arity_of "$f")"
+# The list is read on fd 3, so a command in the body that reads standard input cannot swallow the rest of it.
+while IFS= read -r f <&3; do
+  [ -n "$f" ] || continue
+  # The text this mode judges: the index blob (default) or the file on disk (--worktree). Either way the links of the
+  # semantic arm resolve against the file's REAL directory and its predicates are keyed by its REAL path.
+  if [ "$MODE" = "index" ]; then
+    src="$WORK/index/$(printf '%s' "$f" | tr '/' '_')"
+    git show ":$f" > "$src" 2>/dev/null || continue
+  else
+    [ -f "$f" ] || continue
+    src="$f"
+  fi
+  after="$(arity_of "$src")"
   [ -n "$after" ] || continue
   set -- $after; a_over="$1"; a_under="$2"; a_tables="${3:-0}"
   [ "$a_tables" -gt 0 ] || continue           # no table in the file -> nothing to judge
   checked=$((checked + 1))
-  a_unpaired="$(unpaired_of "$f")"
-  a_inspan="$(inspan_of "$f")"
+  a_unpaired="$(unpaired_of "$src")"
+  a_inspan="$(inspan_of "$src")"
   # ⛔ The per-row reasons go to a FILE, not to /dev/null. An earlier revision discarded them and
   # then told the operator "the offending rows are listed above" — a false line in the gate's own
   # output, the same failure this file already carries a fix for one arm up. They are replayed only
   # on a RISE, so a file with a pre-existing baseline does not re-print it on every commit; a NOT
   # CREDIBLE warning is an INSTRUMENT defect and is replayed unconditionally.
   a_semerr="$WORK/sem_staged.txt"
-  a_semraw="$(semantic_of "$f" "$(dirname "$f")" "$f" 2>"$a_semerr")"
+  a_semraw="$(semantic_of "$src" "$(dirname "$f")" "$f" 2>"$a_semerr")"
   set -- ${a_semraw:-0 0 0}; a_sem="$1"; s_adj=$((s_adj + ${2:-0})); s_unadj=$((s_unadj + ${3:-0}))
   grep -F 'NOT CREDIBLE' "$a_semerr" >&2 || true
 
@@ -728,15 +803,16 @@ for f in $staged; do
     note "  Predicates live in docs/tasks/artifacts/live_means_live/table_pipe_repair.py."
     fail=1
   fi
-done
+done 3<<< "$files"
 
 [ "$fail" = 0 ] || exit 1
+what="staged"; [ "$MODE" = "worktree" ] && what="working-tree"
 if [ "$checked" = 0 ]; then
-  ok "NOT EVALUATED — no staged markdown file contains a table"
+  ok "NOT EVALUATED — no ${what} markdown file contains a table"
 else
   # ⛔ THE SUMMARY LINE IS A CLAIM. It names what the semantic arm did NOT evaluate, because a
   # table with no registered predicate is unexamined, not clean — and a green run that hides that
   # is the failure this gate already shipped once (feedback_check_the_summary_line_on_the_failing_run).
-  ok "OK — ${checked} staged markdown file(s) containing a table, none raising an arity, backtick, in-span-boundary or column-predicate defect (semantic arm: ${s_adj} table(s) adjudicated, ${s_unadj} NOT EVALUATED — no predicate registered)"
+  ok "OK — ${checked} ${what} markdown file(s) containing a table, none raising an arity, backtick, in-span-boundary or column-predicate defect (semantic arm: ${s_adj} table(s) adjudicated, ${s_unadj} NOT EVALUATED — no predicate registered)"
 fi
 exit 0

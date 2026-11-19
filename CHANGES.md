@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-LIVE-DOC-CONTAINMENT-0023 (leaf LIVE-DOC-CONTAINMENT.14, item (2) and the blind-spot arm: the table check says when it compared nothing, judges what is staged, and can read the working tree; the book check sees prose swallowed into code; no parser byte)
+
+- **The table check**: it guards the tables in the documentation against cells that the renderer drops. With nothing staged it used to print nothing and pass, and a step that ran it too early read that silence as approval twice. It now says it compared nothing.
+- **A defect found while doing it**: the check picked the staged files and then read the copies on disk, so a file edited again after staging was judged on text the commit does not contain. It now reads exactly what is staged.
+- **A new mode**: `--worktree` reads the documents as they stand, before anything is staged.
+- **The book check**: it counted stray backticks on the built pages. When two broken code spans fall in the same paragraph they cancel, no backtick is printed, and the prose between them is shown as code. The check now also counts code spans that read as sentences. Every book is clean on it except the SystemVerilog book, whose broken pages are already listed for repair.
+- **How it was tested**: each new behaviour was reverted in a copy, and each reverted copy failed the self-test.
+- **Status**: no release. Every parser family's label unchanged. 13 generated files are still tracked (unchanged).
+
 ## 2026-11-19 - PGEN-OPS-MEMSAFE-0039 (leaf OPS-MEMSAFE.5, the daily cleanup pass, the first through the new tool; and the correction it forced in leaf OPS-MEMSAFE.11: the sweep's reach is taken from its own dry run; no parser byte)
 
 - **The pass**: 710 stray entries removed from the build tree, and the one-day sweep of build artifacts. The build tree went from 225,349 MB to 217,377 MB. The binaries the next release compares against were checked afterwards and are unchanged.

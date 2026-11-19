@@ -316,7 +316,7 @@ from scratch next time, per this tree's own §Phase-2.5 discipline.
   Commit: pending
 
 - ID: `LIVE-DOC-CONTAINMENT.14`
-  Status: `todo`, the main book's item done 2026-11-19 (opened 2026-11-17 by `SV-CORPUS-GRAD.13c.2v.57`, `PGEN-SV-CORPUS-GRAD-0517`; scheduled: each book with the next commit that touches its source; the table-check items and the blind-spot arm below as their own slice right after the §8 pass of 2026-11-19, re-sequenced because the first book's commit was a tool commit, `PGEN-OPS-MEMSAFE-0038`)
+  Status: `todo`: the main book's item, item (2) and the blind-spot arm done 2026-11-19; three books and item (3) left (opened 2026-11-17 by `SV-CORPUS-GRAD.13c.2v.57`, `PGEN-SV-CORPUS-GRAD-0517`; scheduled: each remaining book (SystemVerilog 60 + 9 prose, regex 14, VHDL 2) with the next commit that touches its source; item (3) after `REPO-HYGIENE.3`'s current step, decided as a doctrine reachable from the hook that builds the eleven books (0.4 s each, measured) and holds each book's two counts under a ceiling that only falls)
   Goal: `four rendered books print backticks that should have closed a code span, and the table check that guards the class inside tables passes on nothing without saying so. Measured 2026-11-17 with scripts/book_stray_backticks.py (the rendered page is the oracle: a delimiter that found its partner is gone from the page): systemverilog_parser_book 60 on 4 pages (changelog-index 24, schema-versioning 20, preprocess-parse-pipeline 13, json-carrier 3), regex_parser_book 14 on 5, the main book 7 on 3 (grammar-wellformedness 5, lexical-annotations 1, stimuli-and-quality 1), vhdl_parser_book 2 on 1; the svpp book's 24 on 7 were fixed by the opening leaf and its gate fails on one since. Three shapes: a backtick inside a span of one backtick (a regular expression that excludes it, a JSON value holding a directive's word), the paste token inside a span of two, a backslash before a backtick inside a span. Second item: scripts/check_table_arity.sh ratchets the STAGED set against HEAD and exits 0 with no file staged, printing nothing that says so; a post-chain step ran it that way on 2026-09-22 and again on 2026-11-17, and each time the commit hook refused afterwards; the pipe-in-a-span class it guards had already cost two refusals (2026-09-16, 2026-09-17).`
   Acceptance: `(1) each of the four books reads backticks_outside_code=0, and its book gate carries the rendered_code_spans arm the svpp gate has (the main book: its docs gate); (2) check_table_arity.sh run with nothing staged says that it compared nothing and exits non-zero, or takes a --worktree mode that reads the files as they stand, with a self-test arm for each; (3) the outside-a-table class has a ratchet a commit cannot skip: either the gates of (1) are reachable from the commit hook, or a source-side arm counts what the page oracle counts.`
   Progress 2026-11-19 (`PGEN-OPS-MEMSAFE-0038`, which touched the main book's source): **the main book reads
@@ -334,6 +334,44 @@ from scratch next time, per this tree's own §Phase-2.5 discipline.
   more English function words (`the and is of to a with which`), which flagged exactly those spans in 32 pages and
   nothing after the fixes. Owed in the next slice: that reading as an arm of `scripts/book_stray_backticks.py`, with its
   self-test, beside item (2).
+  Progress 2026-11-19 (`PGEN-LIVE-DOC-CONTAINMENT-0023`): **item (2) and the blind-spot arm**.
+  - `scripts/check_table_arity.sh` with nothing staged prints `NOT EVALUATED — nothing staged: no staged markdown file
+    to compare (--worktree reads the files as they stand)`. Decided: it still exits 0. Item (2) offered "exits non-zero"
+    or a `--worktree` mode; the hook runs this check on every commit and most commits stage no markdown, so a refusal
+    there would block them all. The silence was the defect, and it is gone.
+  - `--worktree [PATH…]` reads the files as they stand against `HEAD`: the paths given, or every tracked markdown file
+    that differs from `HEAD` plus every untracked, unignored one.
+  - ⛔ **A defect found doing it, fixed in the same slice**: the default mode chose files from the index and then read the
+    WORKING TREE (`arity_of "$f"`), so a file staged and edited again was judged on text the commit does not hold, and a
+    staged file absent on disk was skipped as tableless. It now reads each file's index blob (`git show ":$f"`), with the
+    semantic arm's links and predicates still keyed by the real path.
+  - `scripts/book_stray_backticks.py` counts `prose_in_code`: an inline `<code>` (not in `<pre>`) over 60 characters with
+    at least 8 spaces and 4 English function words (the lone "a" left out: the first draft flagged a regular expression
+    for `[a-zA-Z_]`). Measured on the eleven books: 0 in ten, 9 spans in the SystemVerilog book's owed pages. The script
+    now fails on either count; its two callers (the main docs gate, the svpp book gate) read 0 and 0 and pass.
+
+  ## Acceptance Checklist (enforced) — `.14`, item (2) and the blind-spot arm (`PGEN-LIVE-DOC-CONTAINMENT-0023`)
+  - [x] **REPRODUCE / ISSUE** — before: `bash scripts/check_table_arity.sh` with nothing staged printed nothing and exited 0; the
+    main book's `__FILE__` paragraph read `backticks_outside_code=0` while prose sat in `<code>` (the rendered page, read).
+  - [x] **ROOT CAUSE (WHY + WHERE)** — `check_table_arity.sh`: `[ -n "$staged" ] || exit 0` (silence), and the loop's
+    `arity_of "$f"` on the working-tree path after choosing `$f` from `git diff --cached` (the wrong side);
+    `book_stray_backticks.py` counted printed backticks only, and two failed delimiters in one paragraph pair with each
+    other and print none.
+  - [x] **FIX** — the population and the reader split by mode (`index` reads `git show ":$f"`, `--worktree` reads the file),
+    a NOT EVALUATED line for each empty population, the list read on fd 3; `prose_in_code` with `reads_as_prose`.
+  - [x] **ADDRESSED (verified)** — `check_table_arity.sh --self-test` → `arms=34/34` (29 before), the five new arms run the whole
+    script under an alternate index: nothing staged, a staged blob absent on disk (RISE), a clean blob over a defective
+    file on disk (OK), `--worktree` on the defective file (RISE) and on a clean one (OK). Each new behaviour reverted in a
+    copy turns the self-test RED: the old working-tree reader fails arms 31 and 32, the old silence arm 30, no
+    `--worktree` arms 33 and 34. `book_stray_backticks.py --self-test` → `pass=13 fail=0` (8 before); three mutants
+    (the reading off, the lone "a" counted with no spacing rule, `<pre>` not excluded) each fail one case.
+  - [x] **NO REGRESSION** — the 29 earlier arms of the table check unchanged and passing; on this tree both modes print their NOT
+    EVALUATED line, `rc=0`; `bash rust/scripts/mdbook_docs_gate.sh` and `systemverilog_preprocessor_parser_book_gate.sh`
+    `rc=0` with `prose_in_code=0`; `report_doctrines.sh --check docs/book/src/the-enforced-doctrines.md` `rc=0` after the
+    block's re-render (one row changed); no file under `rust/src`, `grammars/` or the generator.
+  - [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (the row of `TABLE-ARITY-RATCHET`), the book's derived doctrine block, this
+    leaf, `TASK_TREE`, `CHANGES`, `MEMORY`.
+  - [x] **NEUTRALITY TIER** — OPS: two document checks. No engine byte, no grammar byte, no parser byte.
   Verification: pending
   Commit: pending
 
@@ -374,6 +412,7 @@ it is the evidence a registry would need.
 
 ## Verification Log
 
+- `2026-11-19` — `.14` item (2) and the blind-spot arm (`PGEN-LIVE-DOC-CONTAINMENT-0023`): table check `--self-test` `arms=34/34`, three reverted behaviours RED; `book_stray_backticks.py --self-test` `pass=13 fail=0`, three mutants RED; the two gates that call it `rc=0`; eleven books measured (`prose_in_code` 0 in ten, 9 in the SystemVerilog book).
 - `2026-08-08` — `.1`: doctrine copy 333 lines / 20 775 B; donor-leakage grep = 3, all provenance
   in PGEN's own note, 0 in the normative body. `DERIVED_STATE_CONTAINMENT.md` authored at the repo
   root. Baseline for `.2`: `MEMORY.md` 7 080 B / 7 168 B cap = **88 B headroom (98.7 % full)**;
@@ -506,6 +545,8 @@ it is the evidence a registry would need.
   near-miss in this tree, and the reason the rule is `<a\s`.
 
 ## Commit Log
+
+- `PGEN-LIVE-DOC-CONTAINMENT-0023` — `.14` item (2) and the blind-spot arm: the table check says when it compared nothing, reads the INDEX blob (it read the working tree), and gains `--worktree`; the stray-backtick check counts prose swallowed into code.
 
 - `PGEN-LIVE-DOC-CONTAINMENT-0018` — `.11` **CLOSED — A COUNT IS NOT A SCHEMA, and both shapes that land on the declared arity and are still wrong now BLOCK.** `TABLE-ARITY-RATCHET` gains a **STRUCTURAL** arm (a cell boundary that falls inside a code span — no per-table knowledge, and it is the root cause of the OVER class as well) and a **SEMANTIC** arm (a registered column matched against the **WHOLE cell**, plus its link target). Predicates are **IMPORTED** from `table_pipe_repair.py`, never re-declared, so the gate and the repair tool cannot drift apart about what a healthy column looks like. ⭐ THREE RED controls, all replayed from real git history: `9dc3289d` (0 OVER / 0 UNDER with 3 in-span boundaries), `8c3b93f9` (passes arity, backtick AND in-span while 4 rows are wrong), `bd12c92e` (a `File` link resolving to `docs/docs/tasks/…`). Self-test **16 → 29 arms, 29/29**. ⛔ **Sized before gating**: 118 in-span rows in 27 of 1 169 tracked files, **25** of them arity-clean and provably invisible to the arm that shipped. ⛔ **4 of 67 `File` cells of the resume index held 1 424 / 435 / 1 247 / 56 717 characters of frontier narration** and passed the old substring predicate; both renderers confirm **4 → 0**, repaired by the tracked `table_last_cell_repair.py` under a three-part invariant. ⚠️ **The link arm's SCOPE is a measurement, not a taste**: unscoped it refuses **192 of 236** relative links in a SHIPPED contract, every one a deliberate sibling-repo pointer `DOCPATH` § Non-Goals had already adjudicated — the second time in this tree a link-shaped rule came one step from refusing correct rows in a shipped artifact. ⚠️ Two defects in this slice's OWN new code, both found by running it: `grep -q` under `pipefail` turns a MATCH into a failed pipeline (the arm failed exactly when the behaviour was right), and the gate told the operator *"the offending rows are listed above"* while sending them to `/dev/null`. ⚠️ And my first RED control did not fire because I injected ONE defect into a file whose `HEAD` baseline was **4** — a ratchet must allow a fall, so a RED control for a ratchet has to exceed the baseline.
 
