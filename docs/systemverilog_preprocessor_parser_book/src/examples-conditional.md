@@ -404,12 +404,6 @@ tree nests recursively: a `pp_conditional` can appear inside any branch's
 polarity object. The grammar is:
 
 <!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_if_keyword pp_if_branch | prose-read-at: 47ec705155ce -->
-```ebnf
-pp_if_keyword := kw_ifdef  -> {kind: "ifdef", token: $1}
-               | kw_ifndef -> {kind: "ifndef", token: $1}
-pp_if_branch := pp_if_keyword if_condition conditional_tail? newline? pp_group_item*
-             -> {keyword: $1, macro: $2, tail: $3, items: $5, end: $4}
-```
 <!-- END DERIVED svpp_contract_reference.py -->
 
 so for the input above `if_branch.keyword` is the clean typed object:
@@ -479,79 +473,6 @@ point is `parse_grammar_profile_ast_dump_named` (string-name overload,
 grammar `"systemverilog_preprocessor"`, profile `"sv_2017"`, the default):
 
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: conditional -->
-```rust
-use pgen::embedding_api::{
-    parse_grammar_profile_ast_dump_named, AstDumpOptions, ParseStatus,
-};
-
-/// The text of a token: a token is the list `[layout, "text"]`.
-fn token_text(token: &serde_json::Value) -> Option<&str> {
-    token.get(1)?.as_str()
-}
-
-let outcome = parse_grammar_profile_ast_dump_named(
-    "systemverilog_preprocessor",
-    "sv_2017",
-    "`ifdef X\n`define A 1\n`else\n`define B 2\n`endif\n",
-    &AstDumpOptions { pretty: true, max_ast_bytes: None },
-);
-
-// The AST-dump schema version this code was written for (the contract's
-// Schema Versioning table). It is not a field of AstDumpPayload: the
-// library publishes the one its parser writes, compared below.
-const SVPP_AST_SCHEMA_VERSION: u32 = 13;
-
-match outcome.status {
-    ParseStatus::Success => {
-        let dump = outcome.ast_dump.expect("Success carries an AST dump");
-        assert!(!dump.truncated, "dump_json would hold the truncation envelope");
-        // Refuse a library whose parser writes another schema (embedding API 2.4.0).
-        let published = pgen::embedding_api::parser_embedding_api_contract();
-        let identity = &published.family_contracts["systemverilog_preprocessor"];
-        assert_eq!(identity.ast_dump_schema_version, SVPP_AST_SCHEMA_VERSION);
-
-        // AstDumpPayload exposes dump_json/truncated/full_bytes/emitted_bytes.
-        // dump_json is the parser's node for the entry rule,
-        // {content: {Json: <the tree>}, rule_name, span}: the tree is inside it.
-        let node: serde_json::Value =
-            serde_json::from_str(&dump.dump_json).expect("dump_json is valid JSON");
-        assert_eq!(node["rule_name"], "systemverilog_preprocessor_file");
-        let root = &node["content"]["Json"];
-        assert_eq!(root["type"], "systemverilog_preprocessor_file");
-
-        let cond = &root["items"][0];
-        assert_eq!(cond["kind"], "conditional");
-        let body = &cond["body"];
-
-        // --- if_branch: {keyword, macro, tail, items} ---
-        let ifb = &body["if_branch"];
-        // `keyword` is the polarity object: read `ifdef` / `ifndef`
-        // from keyword.kind.
-        assert_eq!(ifb["keyword"]["kind"], "ifdef");
-        // The condition is the `macro` field; for a plain name it is a token.
-        assert_eq!(token_text(&ifb["macro"]), Some("X"));
-        assert!(ifb["tail"].as_array().unwrap().is_empty());
-        let if_items = ifb["items"].as_array().unwrap();
-        assert_eq!(if_items.len(), 1);
-        assert_eq!(if_items[0]["kind"], "define");
-        assert_eq!(token_text(&if_items[0]["body"]["name"]), Some("A"));
-
-        // --- elsif_branches: [] (no `elsif) ---
-        assert!(body["elsif_branches"].as_array().unwrap().is_empty());
-
-        // --- else_branch: typed object (present), [] when absent ---
-        let elseb = &body["else_branch"];
-        assert!(elseb["tail"].as_array().unwrap().is_empty());
-        let else_items = elseb["items"].as_array().unwrap();
-        assert_eq!(else_items.len(), 1);
-        assert_eq!(else_items[0]["kind"], "define");
-        assert_eq!(token_text(&else_items[0]["body"]["name"]), Some("B"));
-    }
-    ParseStatus::Failure => {
-        eprintln!("parse failed: {:?}", outcome.diagnostic);
-    }
-}
-```
 <!-- END DERIVED svpp_contract_reference.py -->
 
 The `keyword` polarity is read directly from the typed

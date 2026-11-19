@@ -13,14 +13,6 @@ is a **canonical-JSON payload string plus truncation metadata** — it has
 **exactly four fields**:
 
 <!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api AstDumpPayload -->
-```rust
-pub struct AstDumpPayload {
-    pub dump_json: String,
-    pub truncated: bool,
-    pub full_bytes: usize,
-    pub emitted_bytes: usize,
-}
-```
 <!-- END DERIVED svpp_contract_reference.py -->
 
 - `dump_json`: canonical (key-sorted) JSON, the parser's node for the entry rule.
@@ -77,18 +69,6 @@ parser-generation default and the embedding-API entry). It is
 **typed** — it wraps the `source_text` body:
 
 <!-- BEGIN DERIVED svpp_contract_reference.py rules: systemverilog_file | prose-read-at: 449372a77eeb -->
-```ebnf
-@profile_alias: { "2017": sv_2017, "ieee1800-2017": sv_2017, "ieee_1800_2017": sv_2017 }
-@profile_alias: { "2023": sv_2023, "ieee1800-2023": sv_2023, "ieee_1800_2023": sv_2023 }
-@profile_alias: { "1364-2005": verilog_2005, "ieee1364-2005": verilog_2005, "ieee_1364_2005": verilog_2005 }
-@branch_policy: priority_first
-@priority: [12, 3, 2, 1, 1]
-@coverage_target: 4
-@critical_path: true
-@entry: true
-systemverilog_file := trivia source_text trivia
-                   -> {type: "systemverilog_file", source_text: $2}
-```
 <!-- END DERIVED svpp_contract_reference.py -->
 
 ```json
@@ -144,25 +124,6 @@ For a 3-element sequence rule like `a b c`, the envelope shape is `[<a-shape>, <
 The tree holds typed objects, and arrays where a rule has no annotation. One walk reads both:
 
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-generic -->
-```rust
-/// Every `kind` in a tree: the generic walk. An object is a typed shape, an array is a list
-/// (or an untyped sequence), a string is text. An object's fields come sorted by name; an
-/// array keeps the order of the source.
-fn kinds(node: &serde_json::Value, out: &mut Vec<String>) {
-    match node {
-        serde_json::Value::Object(fields) => {
-            if let Some(kind) = fields.get("kind").and_then(|kind| kind.as_str()) {
-                out.push(kind.to_string());
-            }
-            for value in fields.values() {
-                kinds(value, out);
-            }
-        }
-        serde_json::Value::Array(items) => items.iter().for_each(|item| kinds(item, out)),
-        _ => {} // a string is text; a bool, a number or null is a value an annotation wrote
-    }
-}
-```
 <!-- END DERIVED svpp_contract_reference.py -->
 
 See [Walking the AST](walking-the-ast.md) for a walker that reads names out of the typed shapes.

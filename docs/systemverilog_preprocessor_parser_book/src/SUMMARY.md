@@ -38,5 +38,6 @@
 
 # Reference
 
+- [Integration Contract](integration-contract.md)
 - [Glossary](glossary.md)
 - [Changelog Index](changelog-index.md)

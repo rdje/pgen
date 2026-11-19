@@ -16,18 +16,6 @@ Both profiles share `grammars/systemverilog.ebnf` as the single source. The prof
 ## `systemverilog_file`: the root
 
 <!-- BEGIN DERIVED svpp_contract_reference.py rules: systemverilog_file | prose-read-at: 449372a77eeb -->
-```ebnf
-@profile_alias: { "2017": sv_2017, "ieee1800-2017": sv_2017, "ieee_1800_2017": sv_2017 }
-@profile_alias: { "2023": sv_2023, "ieee1800-2023": sv_2023, "ieee_1800_2023": sv_2023 }
-@profile_alias: { "1364-2005": verilog_2005, "ieee1364-2005": verilog_2005, "ieee_1364_2005": verilog_2005 }
-@branch_policy: priority_first
-@priority: [12, 3, 2, 1, 1]
-@coverage_target: 4
-@critical_path: true
-@entry: true
-systemverilog_file := trivia source_text trivia
-                   -> {type: "systemverilog_file", source_text: $2}
-```
 <!-- END DERIVED svpp_contract_reference.py -->
 
 The root of every parse is `{type: "systemverilog_file", source_text: [...]}`. It is the one object in the tree tagged
@@ -37,21 +25,6 @@ spellings a profile request may use, settings for the generator of test inputs, 
 ## `source_text`: the list of top-level items
 
 <!-- BEGIN DERIVED svpp_contract_reference.py rules: source_text source_text_item source_text_item_unit_sv_only | prose-read-at: 7d33a1c81f18 -->
-```ebnf
-source_text := source_text_item*
-            -> [$1**]
-source_text_item := description                       -> {kind: "description", body: $1}
-                  | source_text_item_unit_sv_only
-                  | package_import_declaration         -> {kind: "package_import_declaration", body: $1}
-                  | timeunits_declaration              -> {kind: "timeunits_declaration", body: $1}
-                  | &opaque_directive_line compiler_directive
-                                                       -> {kind: "compiler_directive", body: $2}
-@branch_policy: priority_first
-@priority: [24, 16, 16, 12, 10, 8, 4]
-@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
-source_text_item_unit_sv_only := local_parameter_declaration semi -> {kind: "local_parameter_declaration", body: $1}
-                               | parameter_declaration_with_default semi       -> {kind: "parameter_declaration", body: $1}
-```
 <!-- END DERIVED svpp_contract_reference.py -->
 
 `source_text` is a flat array with one element per top-level item, in the order of the source. Each element is a
@@ -61,18 +34,6 @@ source_text_item_unit_sv_only := local_parameter_declaration semi -> {kind: "loc
 ## `description`: a design unit
 
 <!-- BEGIN DERIVED svpp_contract_reference.py rules: description description_unit_item_sv_only | prose-read-at: 2482300bd6a6 -->
-```ebnf
-description := module_declaration                 -> {kind: "module_declaration", body: $1}
-             | udp_declaration                    -> {kind: "udp_declaration", body: $1}
-             | interface_declaration              -> {kind: "interface_declaration", body: $1}
-             | program_declaration                -> {kind: "program_declaration", body: $1}
-             | package_declaration                -> {kind: "package_declaration", body: $1}
-             | description_unit_item_sv_only
-             | attribute_instance* bind_directive -> {kind: "bind_directive", attributes: $1, body: $2}
-             | config_declaration                 -> {kind: "config_declaration", body: $1}
-@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
-description_unit_item_sv_only := attribute_instance* package_item -> {kind: "package_item", attributes: $1, body: $2}
-```
 <!-- END DERIVED svpp_contract_reference.py -->
 
 `description`'s `kind` names what is declared. A class or a function declared at the top level arrives under

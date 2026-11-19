@@ -10,6 +10,7 @@ script renders the body when the book is built, as an mdBook preprocessor regist
 
     [preprocessor.derived-blocks]
     command = "python3 -I ../../scripts/mdbook_derived_blocks.py"
+    after = ["links"]
 
 THE REGISTRY (`WRITERS`, below) is the closed list of block writers this script will run. A marker line is matched
 against it in full, so a page cannot make the build run a command the registry does not name. A block whose marker no
@@ -62,6 +63,9 @@ END_RE = re.compile(r"^<!-- END DERIVED(?: [^ >][^>]*)? -->$")
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 PREPROCESSOR_TABLE = "[preprocessor.derived-blocks]"
 PREPROCESSOR_COMMAND = 'command = "python3 -I ../../scripts/mdbook_derived_blocks.py"'
+# mdBook runs a custom preprocessor before its own `links` preprocessor unless told otherwise, and then a block inside a
+# document a chapter includes is never seen (measured on the svpp book's Integration Contract chapter, PGEN-REPO-HYGIENE-0072)
+PREPROCESSOR_ORDER = 'after = ["links"]'
 RENDER_TIMEOUT_S = 600
 CLASSES = ("tree", "build", "host")
 REQUIRE_BUILD = "PGEN_DERIVED_BLOCKS_REQUIRE_BUILD"
@@ -78,24 +82,42 @@ class Writer:
     `marker` is the exact BEGIN line a page carries (and the first line the writer prints); `end` the END line that
     closes its block; `argv` the command, run from the repository root; `needs` is `tree`, `build` or `host` (module
     docstring); `pages` the pages that must hold its block.
+
+    A writer whose blocks differ by their marker (one writer, many kinds of block) gives `pattern` instead of `marker`:
+    the whole BEGIN line must match it, and its command may name `{marker}` (the block's BEGIN line, passed as ONE
+    argument, never through a shell) and `{page}` (the repository-relative page the block is rendered for), which the
+    writer then reads and validates itself.
     """
 
-    def __init__(self, key, marker, argv, needs, pages, end=END_LINE):
+    def __init__(self, key, marker, argv, needs, pages, end=END_LINE, pattern=None):
         if needs not in CLASSES:
             raise ValueError(f"writer {key}: needs must be one of {CLASSES}, not {needs!r}")
         if not END_RE.match(end):
             raise ValueError(f"writer {key}: {end!r} is not an END DERIVED line")
-        self.key, self.marker, self.end = key, marker, end
+        if (marker is None) == (pattern is None):
+            raise ValueError(f"writer {key}: give exactly one of marker and pattern")
+        self.key, self.marker, self.end, self.pattern = key, marker, end, pattern
         self.argv, self.needs, self.pages = tuple(argv), needs, tuple(pages)
 
-    def command(self):
-        return " ".join(self.argv)
+    def matches(self, line):
+        return line == self.marker if self.pattern is None else bool(self.pattern.fullmatch(line))
+
+    def argv_for(self, marker=None, page=None):
+        """The command for one block: `{marker}` and `{page}` replaced, each as one whole argument."""
+        values = {"{marker}": marker or self.marker or "", "{page}": page or ""}
+        return tuple(values.get(arg, arg) for arg in self.argv)
+
+    def command(self, marker=None, page=None):
+        return " ".join(self.argv_for(marker, page))
 
     def required(self, environ=None):
         """True when a failure to render this writer's block fails the build: always for `tree`, for `build` only when
         PGEN_DERIVED_BLOCKS_REQUIRE_BUILD=1, never for `host`."""
         env = os.environ if environ is None else environ
         return self.needs == "tree" or (self.needs == "build" and env.get(REQUIRE_BUILD) == "1")
+
+    def describe(self):
+        return self.marker or f"a BEGIN line matching {self.pattern.pattern}"
 
 
 # The parser books' Grammar Reference: one writer per family, the closed population scripts/report_grammar_reference.sh
@@ -129,6 +151,25 @@ WRITERS = (
         pages=(f"docs/{family}_parser_book/src/grammar-reference.md",),
     )
     for family in GRAMMAR_REFERENCE_FAMILIES
+) + (
+    # The svpp contract reference: rule quotes, Rust items and snippets, the annotation totals. One writer, four kinds of
+    # block, told apart by the marker, which the writer reads and validates itself (its own BEGIN pattern). Class `tree`:
+    # it reads the grammars, the AST-shape manifest, the Rust sources and the books' test modules, all tracked.
+    Writer(
+        key="svpp_contract_reference",
+        marker=None,
+        pattern=re.compile(r"<!-- BEGIN DERIVED svpp_contract_reference\.py (?:rules|totals|snippet|item)[^>]*-->"),
+        end="<!-- END DERIVED svpp_contract_reference.py -->",
+        argv=("python3", "-I", "scripts/svpp_contract_reference.py", "block", "{page}", "{marker}"),
+        needs="tree",
+        pages=("docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md",)
+        + tuple(f"docs/systemverilog_parser_book/src/{page}" for page in (
+            "ast-envelope.md", "examples-minimal-module.md", "parse-content-variants.md", "public-api.md", "quickstart.md",
+            "rules-top-level.md", "walking-the-ast.md"))
+        + tuple(f"docs/systemverilog_preprocessor_parser_book/src/{page}" for page in (
+            "ast-envelope.md", "examples-conditional.md", "examples-single-define.md", "public-api.md", "quickstart.md",
+            "rules-top-level.md", "walking-the-ast.md")),
+    ),
 )
 
 
@@ -177,43 +218,48 @@ def find_blocks(text, where="page"):
 
 def writer_for(marker, writers=None):
     for writer in WRITERS if writers is None else writers:
-        if marker == writer.marker:
+        if writer.matches(marker):
             return writer
     return None
 
 
-def render(writer, root=None):
-    """(ok, text): the writer's block, or why it could not render. The text must be a block for the writer's marker."""
+def render(writer, root=None, marker=None, page=None):
+    """(ok, text): the block a writer prints for MARKER (its own marker by default) on PAGE, or why it could not render.
+    The text must be a block for that marker: its first line the marker, its last the writer's END line."""
+    marker = marker or writer.marker
     try:
-        done = subprocess.run(writer.argv, cwd=root or ROOT, capture_output=True, text=True, timeout=RENDER_TIMEOUT_S)
+        done = subprocess.run(writer.argv_for(marker, page), cwd=root or ROOT, capture_output=True, text=True,
+                              timeout=RENDER_TIMEOUT_S)
     except (OSError, subprocess.TimeoutExpired) as error:
-        return False, f"`{writer.command()}` did not complete: {error}"
+        return False, f"`{writer.command(marker, page)}` did not complete: {error}"
     out = done.stdout.rstrip("\n")
     if done.returncode != 0:
         said = (done.stderr.strip().splitlines() or ["(nothing on stderr)"])[-1]
-        return False, f"`{writer.command()}` exited {done.returncode}: {said}"
+        return False, f"`{writer.command(marker, page)}` exited {done.returncode}: {said}"
     lines = out.split("\n")
-    if lines[0] != writer.marker or lines[-1] != writer.end or len(lines) < 3:
-        return False, (f"`{writer.command()}` printed no block for its marker (first line {lines[0][:80]!r}, "
+    if lines[0] != marker or lines[-1] != writer.end or len(lines) < 3:
+        return False, (f"`{writer.command(marker, page)}` printed no block for its marker (first line {lines[0][:80]!r}, "
                        f"last line {lines[-1][:80]!r}, {len(lines)} lines)")
     return True, out
 
 
-def notice(writer, reason):
-    """What a built page shows where a `host` block could not render: visible, and naming the command."""
+def notice(writer, reason, marker=None, page=None):
+    """What a built page shows where a block whose class is not required could not render: visible, naming the command."""
     return "\n".join((
-        writer.marker,
+        marker or writer.marker,
         "",
-        f"> ⚠️ **Not rendered in this build.** This section is derived by `{writer.command()}` when the book is built, "
-        f"and that command could not run here: {reason}. Build the book where its inputs exist.",
+        f"> ⚠️ **Not rendered in this build.** This section is derived by `{writer.command(marker, page)}` when the book "
+        f"is built, and that command could not run here: {reason}. Build the book where its inputs exist.",
         "",
         writer.end,
     ))
 
 
-def expand_text(text, where="page", writers=None, root=None, environ=None):
-    """(text, failures): TEXT with every registered block rendered. A failure is (writer, reason); a block whose class is
-    not required is replaced by its notice, a required one that failed is left empty and reported."""
+def expand_text(text, where="page", writers=None, root=None, environ=None, page=None):
+    """(text, failures): TEXT with every registered block rendered for PAGE (the repository-relative page it is built
+    as; `where` by default). A failure is (writer, reason); a block whose class is not required is replaced by its
+    notice, a required one that failed is left empty and reported."""
+    page = page or where
     blocks = find_blocks(text, where)
     lines = text.split("\n")
     failures = []
@@ -228,12 +274,12 @@ def expand_text(text, where="page", writers=None, root=None, environ=None):
             raise Refusal(f"{where}:{block.begin + 1}: the block of {writer.key} has a body in the tracked page; "
                           f"its body is rendered at build time ({WHY}). Empty it: "
                           f"python3 scripts/mdbook_derived_blocks.py strip {where}")
-        ok, rendered = render(writer, root)
+        ok, rendered = render(writer, root, block.marker, page)
         if not ok:
             failures.append((writer, rendered))
             if writer.required(environ):
                 continue
-            rendered = notice(writer, rendered)
+            rendered = notice(writer, rendered, block.marker, page)
         lines[block.begin:block.end + 1] = rendered.split("\n")
     return "\n".join(lines), failures
 
@@ -260,8 +306,24 @@ def has_unregistered_body(text, where="page", writers=None):
     return any(writer_for(b.marker, writers) is None and b.body for b in find_blocks(text, where))
 
 
+# A document outside every book whose derived blocks a book renders, by including it in one of its chapters: the
+# document -> the chapter that includes it (`{{#include <document, relative to the chapter>}}`), listed in its book's
+# SUMMARY.md. The svpp integration contract is read by downstream consumers at its own path; its book publishes it.
+INCLUDED_DOCUMENTS = {
+    "docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md":
+        "docs/systemverilog_preprocessor_parser_book/src/integration-contract.md",
+}
+
+
+def include_line(document, chapter):
+    return "{{#include " + os.path.relpath(document, os.path.dirname(chapter)) + "}}"
+
+
 def book_of(page):
-    """The book directory a page belongs to (`docs/<book>/src/...` -> `docs/<book>`), or None for a page outside one."""
+    """The book directory a page belongs to (`docs/<book>/src/...` -> `docs/<book>`; an included document -> the book of
+    the chapter that includes it), or None for a page no book builds."""
+    if str(page) in INCLUDED_DOCUMENTS:
+        return book_of(INCLUDED_DOCUMENTS[str(page)])
     parts = Path(page).parts
     if len(parts) >= 4 and parts[0] == "docs" and parts[2] == "src":
         return Path(parts[0], parts[1])
@@ -277,16 +339,25 @@ def book_registers(book_dir, root=None):
         return False
     if PREPROCESSOR_TABLE not in text:
         return False
-    section = text.split(PREPROCESSOR_TABLE, 1)[1].split("\n[", 1)[0]
-    return PREPROCESSOR_COMMAND in section.split("\n")
+    section = text.split(PREPROCESSOR_TABLE, 1)[1].split("\n[", 1)[0].split("\n")
+    return PREPROCESSOR_COMMAND in section and PREPROCESSOR_ORDER in section
 
 
 # --- the mdBook protocol ------------------------------------------------------------------------------------------------
 
 def preprocess(stream_in, stream_out, writers=None, root=None, environ=None):
     context, book = json.load(stream_in)
-    del context  # the repository root comes from this script's own path, so a copy of the tree is read as itself
+    # the repository root comes from this script's own path, so a copy of the tree is read as itself; the context gives
+    # the book's own root and source directory, from which each chapter's repository-relative page is named
+    base = root or ROOT
+    book_src = Path(context.get("root") or ".") / (((context.get("config") or {}).get("book") or {}).get("src") or "src")
     failures = []
+
+    def page_of(source_path):
+        try:
+            return str((book_src / source_path).resolve().relative_to(Path(base).resolve()))
+        except ValueError:
+            return source_path
 
     def walk(items):
         for item in items:
@@ -294,7 +365,7 @@ def preprocess(stream_in, stream_out, writers=None, root=None, environ=None):
             if not chapter:
                 continue
             where = chapter.get("source_path") or chapter.get("path") or chapter.get("name", "chapter")
-            content, failed = expand_text(chapter.get("content") or "", where, writers, root, environ)
+            content, failed = expand_text(chapter.get("content") or "", where, writers, root, environ, page_of(where))
             chapter["content"] = content
             failures.extend((where, writer, reason) for writer, reason in failed)
             walk(chapter.get("sub_items") or [])
@@ -336,6 +407,27 @@ def read_page(page, root=None):
         raise Refusal(f"cannot read {page}: {error}")
 
 
+def included_document_fault(document, root=None):
+    """Why the book that should render DOCUMENT's blocks does not (None when it does): the chapter must exist, include
+    the document by its relative path, and be listed in the book's SUMMARY.md."""
+    base = root or ROOT
+    chapter = INCLUDED_DOCUMENTS[document]
+    try:
+        text = (base / chapter).read_text(encoding="utf-8")
+    except OSError:
+        return f"{document}: the chapter that should include it, {chapter}, does not exist: no book renders its blocks"
+    if include_line(document, chapter) not in text.split("\n"):
+        return f"{document}: {chapter} does not hold the line {include_line(document, chapter)}: no book renders its blocks"
+    summary_path = base / book_of(chapter) / "src" / "SUMMARY.md"
+    try:
+        summary = summary_path.read_text(encoding="utf-8")
+    except OSError:
+        summary = ""
+    if f"({os.path.relpath(chapter, os.path.dirname(summary_path.relative_to(base)))})" not in summary:
+        return f"{document}: {chapter} is not listed in {summary_path.relative_to(base)}: the book does not build it"
+    return None
+
+
 def check(pages, do_render, writers=None, root=None, out=sys.stdout, environ=None):
     """(exit code, summary line). Every failure is printed on its own line before the verdict."""
     writers = WRITERS if writers is None else writers
@@ -349,7 +441,11 @@ def check(pages, do_render, writers=None, root=None, out=sys.stdout, environ=Non
         unregistered += sum(1 for _b, w in mine if w is None)
         for writer, declared_page in declared:
             if declared_page == page and not any(w is writer for _b, w in mine):
-                failures.append(f"{page}: holds no block of {writer.key} (its marker: {writer.marker})")
+                failures.append(f"{page}: holds no block of {writer.key} ({writer.describe()})")
+        if any(w is not None for _b, w in mine) and page in INCLUDED_DOCUMENTS:
+            why = included_document_fault(page, root)
+            if why:
+                failures.append(why)
         for block, writer in mine:
             if writer is None:
                 continue
@@ -363,7 +459,7 @@ def check(pages, do_render, writers=None, root=None, out=sys.stdout, environ=Non
             else:
                 books.add(book)
             if do_render:
-                ok, said = render(writer, root)
+                ok, said = render(writer, root, block.marker, page)
                 if ok:
                     rendered += 1
                 elif not writer.required(environ):
@@ -377,7 +473,7 @@ def check(pages, do_render, writers=None, root=None, out=sys.stdout, environ=Non
     for book in sorted(books):
         if not book_registers(book, root):
             failures.append(f"{book}/book.toml does not register the preprocessor ({PREPROCESSOR_TABLE} with "
-                            f"{PREPROCESSOR_COMMAND}): the built book would show an empty block")
+                            f"{PREPROCESSOR_COMMAND} and {PREPROCESSOR_ORDER}): the built book would show an empty block")
     for line in failures:
         print(f"derived-blocks: FAIL: {line}", file=out)
     summary = (f"DERIVED-BLOCKS: pages={len(targets)} registered_blocks={blocks_seen} "
@@ -399,7 +495,7 @@ def self_test():
     (scratch / "scripts").mkdir(parents=True)
     (scratch / "docs" / "b" / "src").mkdir(parents=True)
     (scratch / "docs" / "b" / "book.toml").write_text(
-        f'[book]\ntitle = "b"\n\n{PREPROCESSOR_TABLE}\n{PREPROCESSOR_COMMAND}\n', encoding="utf-8")
+        f'[book]\ntitle = "b"\n\n{PREPROCESSOR_TABLE}\n{PREPROCESSOR_COMMAND}\n{PREPROCESSOR_ORDER}\n', encoding="utf-8")
     (scratch / "docs" / "c" / "src").mkdir(parents=True)
     (scratch / "docs" / "c" / "book.toml").write_text('[book]\ntitle = "c"\n', encoding="utf-8")
     good = "<!-- BEGIN DERIVED: t good -->"
@@ -424,6 +520,13 @@ def self_test():
         try:
             fn()
         except Refusal:
+            return True
+        return False
+
+    def raises_value(fn):
+        try:
+            fn()
+        except ValueError:
             return True
         return False
 
@@ -542,14 +645,58 @@ def self_test():
         code == 1 and "failures=1" in summary)
     host_required = check(["docs/b/src/h.md"], True, writers, scratch, io.StringIO(), environ={REQUIRE_BUILD: "1"})
     arm("requiring the build class never requires a host block", host_required[0] == 0)
+    # a writer of many kinds of block: one pattern, the block's own marker and its page passed as whole arguments
+    (scratch / "scripts" / "pat.sh").write_text(f"printf '%s\\n' \"$2\" '' \"page=$1\" '' '{END_LINE}'\n")
+    w_pat = Writer("pat", None, ("bash", "scripts/pat.sh", "{page}", "{marker}"), "tree", (),
+                   pattern=re.compile(r"<!-- BEGIN DERIVED: t pat [^>]*-->"))
+    m1, m2 = "<!-- BEGIN DERIVED: t pat one -->", "<!-- BEGIN DERIVED: t pat two \"quoted\" $HOME -->"
+    text, failed = expand_text(f"{m1}\n{END_LINE}\n{m2}\n{END_LINE}\n", "docs/b/src/q.md", (w_pat,), scratch)
+    arm("a pattern writer renders each block for its own marker, passed whole (no shell), and for its page",
+        not failed and text == f"{m1}\n\npage=docs/b/src/q.md\n\n{END_LINE}\n{m2}\n\npage=docs/b/src/q.md\n\n{END_LINE}\n")
+    arm("a writer gives exactly one of marker and pattern",
+        all(raises_value(lambda kw=kw: Writer("x", argv=(), needs="tree", pages=(), **kw)) for kw in
+            ({"marker": None}, {"marker": good, "pattern": re.compile("x")})))
+    import io as _io
+    book_json = {"items": [{"Chapter": {"name": "P", "content": f"{m1}\n{END_LINE}\n", "path": "p.md",
+                                        "source_path": "p.md", "sub_items": []}}]}
+    sink = _io.StringIO()
+    code = preprocess(_io.StringIO(json.dumps([{"root": str(scratch / "docs" / "b"), "config": {"book": {"src": "src"}}},
+                                               book_json])), sink, (w_pat,), scratch, {})
+    arm("the protocol names each chapter by its repository-relative page",
+        code == 0 and "page=docs/b/src/p.md" in json.loads(sink.getvalue())["items"][0]["Chapter"]["content"])
+    # a document outside every book, rendered by the chapter of a book that includes it
+    saved = dict(INCLUDED_DOCUMENTS)
+    try:
+        INCLUDED_DOCUMENTS.clear()
+        INCLUDED_DOCUMENTS["docs/contracts/x.md"] = "docs/b/src/x-chapter.md"
+        (scratch / "docs" / "contracts").mkdir()
+        (scratch / "docs" / "contracts" / "x.md").write_text(f"# X\n\n{good}\n{END_LINE}\n", encoding="utf-8")
+        verdicts = []
+        for step in ("no chapter", "no include", "not in SUMMARY", "complete"):
+            if step == "no include":
+                (scratch / "docs" / "b" / "src" / "x-chapter.md").write_text("# X\n", encoding="utf-8")
+            if step == "not in SUMMARY":
+                (scratch / "docs" / "b" / "src" / "x-chapter.md").write_text(
+                    include_line("docs/contracts/x.md", "docs/b/src/x-chapter.md") + "\n", encoding="utf-8")
+            if step == "complete":
+                (scratch / "docs" / "b" / "src" / "SUMMARY.md").write_text("# S\n\n- [X](x-chapter.md)\n", encoding="utf-8")
+            code, _summary = check(["docs/contracts/x.md"], False, writers, scratch, _io.StringIO())
+            verdicts.append(code)
+        arm("an included document's book must hold the chapter, its include line and its SUMMARY entry",
+            verdicts == [1, 1, 1, 0] and include_line("docs/contracts/x.md", "docs/b/src/x-chapter.md")
+            == "{{#include ../../contracts/x.md}}" and book_of("docs/contracts/x.md") == Path("docs/b"))
+    finally:
+        INCLUDED_DOCUMENTS.clear()
+        INCLUDED_DOCUMENTS.update(saved)
     arm("book_of reads only docs/<book>/src/...",
         book_of("docs/book/src/a.md") == Path("docs/book") and book_of("docs/contracts/X.md") is None
         and book_of("docs/book/a.md") is None)
-    arm("every real writer's marker is a BEGIN line and every declared page is under a book's src/",
-        all(w.marker.startswith(BEGIN_PREFIX) and w.marker.endswith("-->") and all(book_of(p) for p in w.pages)
+    arm("every real writer's marker (or pattern) opens a BEGIN line and every declared page is built by a book",
+        all((w.marker or w.pattern.pattern).startswith(BEGIN_PREFIX) and all(book_of(p) for p in w.pages)
             for w in WRITERS))
-    arm("the real registry has no duplicate marker or key",
-        len({w.marker for w in WRITERS}) == len(WRITERS) == len({w.key for w in WRITERS}))
+    arm("the real registry has no duplicate marker or key, and no fixed marker another writer's pattern also matches",
+        len({w.marker or w.pattern.pattern for w in WRITERS}) == len(WRITERS) == len({w.key for w in WRITERS})
+        and not any(o is not w and o.matches(w.marker) for w in WRITERS if w.marker for o in WRITERS))
     listed = subprocess.run(["bash", "scripts/report_grammar_reference.sh", "--list"], cwd=ROOT, capture_output=True,
                             text=True)
     arm("the registry's Grammar Reference writers are exactly the families report_grammar_reference.sh lists",

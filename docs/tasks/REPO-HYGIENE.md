@@ -148,7 +148,7 @@ own leaf under the code-change doctrine.
   6. ✅ **DECIDED 2026-11-19 by the director's delegation (`PGEN-REPO-HYGIENE-0040`, checklist at the end of this leaf): the unpublished commits are published as they are; no commit is rewritten; every push is read first.** Was: *For the director*: whether the unpublished commits, which hold generated files, are published as they are (the history is append-only by his earlier direction). No push until he settles it.
   7. ✅ *Done 2026-11-19 (`PGEN-REPO-HYGIENE-0068`).* *Measured and planned 2026-11-19 (`PGEN-REPO-HYGIENE-0064`, section near the end of this leaf): the newer bundle bounds a card at 819 bytes per line and 121 of the 362 cards here exceed it; three slices decided (the cards fit, the core is copied in, the old generator is retired). ⛔ WAITS FOR THE DIRECTOR since `-0066`: the core also refuses 13 ids and would write 315 topic shards against its limit of 256, because it takes a card's topic from the first two words of its id; the recommendation is in that section. ✅ DECIDED 2026-11-19 by the director's delegation (`-0067`): the canonical core with one declared change (a card states its topic), a closed register of 17 topics, no bound raised; cards step A done there; ✅ step B done, `-0068`: ITEM 7 IS DONE.* *The Knowledge Map bundle of the policy repository*, ported (its query script and generated shards).
   8. ✅ *Done 2026-11-19 as far as a commit can (`PGEN-REPO-HYGIENE-0063`, checklist near the end of this leaf): the builder, the workflow, the doctrine arm and the mirror's replay exist; the Pages setting, the first hosted run and the pages that name the site's address are owed at the first push.* *The built books, published by CI* (decided 2026-11-19, below): a workflow that builds the eleven books from source with the pinned `mdbook` and deploys them as a GitHub Pages site through the artifact-based deployment, so that no built file enters any branch; registered wherever the CI mirror and `FLOW-INTEGRITY` list workflows; the repository's Pages setting (source: GitHub Actions) switched on with the first push that carries it; then the contracts and build-recipe pages name the site.
-  9. ⏳ *Design decided and the first writer moved 2026-11-19 (`PGEN-REPO-HYGIENE-0069`, checklist at the end of this leaf): one mdBook preprocessor that every book registers renders a derived block at build time from a closed registry of writers; the doctrine roster is moved (one block, one page), the built book byte-identical before and after. Second slice done (`-0070`): the durations table. Third (`-0071`): the ten grammar references, a new writer class `build`, and the Pages workflow builds the binary they need. Next, one writer per slice: the svpp contract reference's 67 blocks, the eleven status blocks, the certification table; then the five stamped records.* *The files a hand wrote that hold a block a command writes* (re-scoped 2026-11-19 by the second pass, `-0015`). The answer keys are NOT such files: I had read them wrongly (the correction is in the second pass's section); they are written whole and leave Git under item 3. What is such a file: 39 pages with a `<!-- BEGIN DERIVED` block and 4 contracts with a stamped `identity` block (class `mixed` in the inventory). Decided: the block is generated content and leaves the tracked file; the design (for a book page, the block injected when the book is built; for a contract, a local record beside it) is this item's own slice, after item 3.
+  9. ⏳ *Design decided and the first writer moved 2026-11-19 (`PGEN-REPO-HYGIENE-0069`, checklist at the end of this leaf): one mdBook preprocessor that every book registers renders a derived block at build time from a closed registry of writers; the doctrine roster is moved (one block, one page), the built book byte-identical before and after. Second slice done (`-0070`): the durations table. Third (`-0071`): the ten grammar references, a new writer class `build`, and the Pages workflow builds the binary they need. Fourth (`-0072`): the svpp contract reference's 67 blocks; the svpp integration contract becomes a chapter of its book. Next, one writer per slice: the svpp contract reference's 67 blocks, the eleven status blocks, the certification table; then the five stamped records.* *The files a hand wrote that hold a block a command writes* (re-scoped 2026-11-19 by the second pass, `-0015`). The answer keys are NOT such files: I had read them wrongly (the correction is in the second pass's section); they are written whole and leave Git under item 3. What is such a file: 39 pages with a `<!-- BEGIN DERIVED` block and 4 contracts with a stamped `identity` block (class `mixed` in the inventory). Decided: the block is generated content and leaves the tracked file; the design (for a book page, the block injected when the book is built; for a contract, a local record beside it) is this item's own slice, after item 3.
 - **Decided 2026-11-19, by the director's delegation** ("Decide for yourself", with the bar: it benefits PGEN and is sota, signoff and production-grade).
   - *Built books: published, by CI, from source.* The repository is public (`gh repo view`: `PUBLIC`), so a site shows nothing the Markdown source does not already show. The books are the teaching surface of the integration contracts: the renders were tracked so that a consumer could read a book without `mdbook`, and taking them out of Git must not take that away. A site built by CI on each push is how a book is published without tracking its output. The deployment is the artifact-based one: a `gh-pages` branch would put generated files back into Git. Until the workflow lands and a push is allowed, a consumer reads the Markdown source or builds the book. Owed as item 8.
   - *The table of chain durations: kept.* `docs/tasks/artifacts/sv_corpus_grad/svpp_ceremony_durations.tsv` is 22 lines: one row per release ceremony, seven durations and a note. No command can write a past row again, and the canonical policy asks for exactly this ("Record concise outcomes and regeneration commands rather than bulk proof outputs"). It stays one line per run: a chain's per-step timings stay in its scratch directory.
@@ -3418,6 +3418,81 @@ Measured 2026-11-19 on `-0070`'s staged change: `doctrines: ALL 51 enforced doct
 
 Measured 2026-11-19 on `-0071`'s staged change, after the fix above: `doctrines: ALL 51 enforced doctrines PASS.`
 (`DOCTRINES rc=0`); `TABLE-ARITY-RATCHET: OK`.
+
+###### Acceptance Checklist (enforced) — `.3` item 9, fourth slice: the svpp contract reference's 67 blocks are rendered when their book is built; the svpp integration contract becomes a chapter of the svpp book (`PGEN-REPO-HYGIENE-0072`)
+
+- **The writer.** `scripts/svpp_contract_reference.py` writes four kinds of block (`rules` 24, `snippet` 30, `item` 12,
+  `totals` 1) into 14 pages of the SystemVerilog and svpp books and into the svpp integration contract. One writer, many
+  markers: the registry gains a writer by PATTERN, whose command receives the block's own marker (one argument, no
+  shell) and the page it is rendered for, because a block of the SystemVerilog book reads that book's grammar and test
+  module and every other block the svpp ones. The writer reads and validates the marker itself (its own `BEGIN`
+  pattern). Class `tree`: the grammars, the AST-shape manifest, the Rust sources and the two test modules are tracked.
+- **The contract, decided.** It is read by downstream consumers at `docs/contracts/` and no book built it, so its seven
+  blocks had nowhere to render. Its blocks stay as marker lines: they carry the `prose-read-at` stamps of check C, which
+  record that a person read the prose against the rules (the act of `restamp`, not generated content). The svpp book
+  gains a chapter *Integration Contract* (`integration-contract.md`, one line: `{{#include
+  ../../contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md}}`), so every build of the book, the
+  site included, publishes the whole contract rendered. The preprocessor's registry names that pairing
+  (`INCLUDED_DOCUMENTS`), and `check` holds the chapter, its include line and its `SUMMARY.md` entry. The contract's
+  identity block gains a bullet *Derived sections* telling a reader of the file where they are rendered; its two
+  relative links (to two book pages, which would break when the file is read as a chapter) became repository URLs.
+- **Found by measuring, both fixed here.**
+  1. *The include was rendered empty.* mdBook runs a custom preprocessor BEFORE its own `links` preprocessor unless told
+     otherwise, so the first build of the chapter showed the contract with empty blocks and no notice (`grep -c
+     'directive_ahead pp_directive' integration-contract.html` read 0). Every `book.toml` now orders the preprocessor
+     `after = ["links"]`, and the registration check requires it (after: 1).
+  2. *The contract carried eleven broken code spans.* Rendered for the first time, the svpp book's code-span arm read
+     `backticks_outside_code=5 … prose_in_code=5` on the new chapter: regular expressions that exclude a backtick, and
+     JSON holding one, inside single-backtick spans (table rows 48 and 49, lines 94, 863 and 989), and two bare `` `" ``
+     tokens in a quotation of 1800-2017 §22.5.1 and 1800-2023 (line 1236) that paired with each other. A document
+     shipped to downstream consumers had been printing them; no gate read it because no book rendered it. Re-delimited
+     (double backticks, the quotation's words unchanged): `backticks_outside_code=0 pages_with_one=0 prose_in_code=0`
+     over the whole svpp book.
+- [x] **REPRODUCE / ISSUE** — at `0772221de`, `tracked_inventory.py --list derived-block-page` printed 27 pages; the
+  writer's 67 blocks held 1,619 body lines in 15 files, and `svpp_contract_reference.py splice` re-wrote them.
+- [x] **ROOT CAUSE (WHY + WHERE)** — the same as `-0069`'s for this writer (the copy in the page was the only way to show
+  it; check B compared it with `want_body`), plus two gaps the registry had: it matched a writer by one exact marker
+  (`writer_for`: `marker == writer.marker`), and it knew no page outside a book's `src/` (`book_of`).
+- [x] **FIX** — the module: `Writer(pattern=…)`, `argv_for` (`{marker}`, `{page}`), the protocol naming each chapter by its
+  repository-relative page, `INCLUDED_DOCUMENTS` with `included_document_fault`, `PREPROCESSOR_ORDER`, the registered
+  writer and its 15 pages. The writer: verb `block PAGE MARKER` (`render_block`); check B holds an empty body and a
+  block naming what its source still holds (C, D, E, F, G, I, J unchanged); `restamp_text` stamps marker lines and never
+  writes a body; `splice` refuses with the reason; check A's SystemVerilog half reads its Grammar Reference as built
+  (`-0071`). Its self-test converted: fixtures stamped with empty bodies, a pasted body is the B case (44 cases, 43
+  before). The 15 pages stripped. The chapter and its `SUMMARY.md` entry. The two Rust test modules' doc comments
+  (`//!` lines only) and the enforcer's header no longer name `splice`.
+- [x] **ADDRESSED (verified)** — `block PAGE MARKER` reproduces each of the 67 blocks as it stood in its tracked page
+  before the strip: 67 of 67. Per page, `expand` of the stripped page equals the page before: 15 of 15 (the contract's
+  three deliberate edits, the links and the bullet, made before that copy was taken); the contract once more with the
+  span corrections applied to the copy, byte-identical, 22 diff lines against `0772221de`, each intended. Per book, built
+  with the preprocessor equals a build without it from every page pre-expanded (the contract placed where the include
+  finds it): the SystemVerilog book 53 of 53 files, the svpp book 56 of 56. `check --render`: `DERIVED-BLOCKS: pages=27
+  registered_blocks=79 rendered=79 not_rendered=0 … failures=0`, 3.4 s. `svpp-contract-reference: OK (release 1.0.24,
+  schema 13, 184 annotations; 342 grammar rules read, 67 derived block(s) each naming what its source holds, 24 with their
+  prose read against the present rules, …)`. The docs gate, all eleven book gates included: rc 0. `TRACKED-INVENTORY:
+  files=6109 … mixed=17` (32 before; `derived-block-page` 27 to 12).
+- [x] **NO REGRESSION** — `DERIVED-BLOCKS-SELF-TEST: pass=44 fail=0` (40 before: a pattern writer's blocks each rendered
+  for their own marker passed whole, `$HOME` and quotation marks included, and their page; a writer gives exactly one of
+  marker and pattern; the protocol names a chapter by its repository page; an included document needs its chapter, its
+  include line and its `SUMMARY.md` entry, each refused alone; no fixed marker another writer's pattern matches). The
+  arm that runs `report_grammar_reference.sh --list` caught my own syntax slip in that writer's fixture on the way.
+  `svpp-contract-reference: self-test OK (44 cases)`; `grammar-reference-SELF-TEST: pass`;
+  `SVPP-CEREMONY-DURATIONS-SELF-TEST: pass=14 fail=0`; `TRACKED-INVENTORY-SELF-TEST: pass=102 fail=0`. Under `rust/src`
+  only `//!` lines changed (`git diff -U0 rust/src`, non-comment lines: 0): every generated parser and every compiled
+  item is byte-identical. Every doctrine on the staged change: the line below this checklist.
+- **Stated limits.** The contract read as a file on GitHub shows its derived sections as marker lines, by the rule; its
+  new bullet says where they are rendered. Each of the 67 blocks costs one process at build time (the svpp book builds in
+  about 1.7 s, `check --render` of all 79 blocks 3.4 s).
+- [x] **LOCKSTEP** — the book (*Documentation Model*: what has moved; *Developer Architecture*: 6,109 files, 17 mixed); the
+  svpp book's `SUMMARY.md` and its new chapter; the contract's identity block; `DOCTRINE_ENFORCEMENT.md` and the registry
+  (`SVPP-CONTRACT-REFERENCE`); the inventory's evidence text; this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: the books' build, a writer, a contract document's formatting. No engine byte, no grammar
+  byte, no parser byte.
+- **Next.** Item 9, fifth slice: the eleven family status blocks (`report_family_status.sh`), the first `host` writer
+  (their corpus counts read a corpus run's local outputs), and the release ceremony's four splice steps.
+
+Measured 2026-11-20 on `-0072`'s staged change: `doctrines: ALL 51 enforced doctrines PASS.` (`DOCTRINES rc=0`);
+`TABLE-ARITY-RATCHET: OK`.
 
 ### ⏳ `REPO-HYGIENE.4` `in progress` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; `-0058`: the five lock files are tracked; `-0059`: the hook refuses a manifest without its lock; `--locked` owed) — the Cargo lock file was ignored, so no commit pinned the dependency versions
 

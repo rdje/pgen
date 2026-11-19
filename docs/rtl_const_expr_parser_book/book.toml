@@ -22,3 +22,5 @@ level = 1
 # only its two marker lines (scripts/mdbook_derived_blocks.py, whose registry names every writer it runs).
 [preprocessor.derived-blocks]
 command = "python3 -I ../../scripts/mdbook_derived_blocks.py"
+# after mdBook's own `links` preprocessor, so a block inside an `{{#include}}`d document is rendered too
+after = ["links"]

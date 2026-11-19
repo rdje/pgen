@@ -4,7 +4,8 @@
 WHAT THIS PROVES. The svpp parser contract and the svpp book say what the grammar in the tree says:
   A  the instrument reads the grammar whole: every annotation of the tracked inventory is found in the text of its rule;
   B  every grammar rule the contract shows in a reference section, and every rule a page of the svpp book shows, is
-     DERIVED from the grammar (a block between markers, equal to a fresh render), and no hand-typed rule definition
+     DERIVED from the grammar (a block between markers, EMPTY in the tracked page and rendered by the book when it is
+     built, REPO-HYGIENE.3 item 9), every block names what its source still holds, and no hand-typed rule definition
      stands beside them (the book's own Grammar Reference page is derived whole by another script and is not read here);
   C  the prose under a derived block was last read against the rules as they are now (`prose-read-at`), so a rule that
      changes forces its prose to be read again, by `restamp`, an act and not a side effect;
@@ -33,12 +34,20 @@ item kinds "carry no body"), 11 of the 28 rules they quoted differed from the gr
 schema `7` and release `1.0.10` while the parser shipped schema `8` and `1.0.16`. Every one is a hand-written sentence in a
 document whose other parts are derived or gated. The doctrines passed 49 of 49 through all of it.
 
+THE BLOCKS ARE RENDERED WHEN THE BOOK IS BUILT (REPO-HYGIENE.3 item 9, PGEN-REPO-HYGIENE-0072). A block's body is
+generated content: the tracked page keeps its marker lines only, and the books' preprocessor (scripts/mdbook_derived_blocks.py)
+runs `block PAGE MARKER` between them. The contract, which no book builds by itself, is a chapter of the svpp book
+(`integration-contract.md` includes it), so its blocks render there. The `prose-read-at` stamp in a marker line is not
+generated content: it records that a person read the prose against the rules, and `restamp` is that act.
+
 VERBS
   --check            (default) every check; one line per failure, then the verdict
-  splice             rewrite the body of every derived block, in the contract and the book, from the grammar and the inventory
+  block PAGE MARKER  the block MARKER opens, rendered for PAGE (a page of the SystemVerilog book reads its own grammar and
+                     test module; every other page, the contract included, the svpp ones): the books' preprocessor runs it
   restamp            record that the prose under every derived block was read against the present rules
   render RULE...     the named rules as the grammar defines them
   --self-test        each check, passing and failing, on throwaway files
+  (`splice`, which wrote every block's body into the tracked pages, is retired: the book renders them.)
 
 EXIT 0 ok; 1 a check failed; 2 refused (an input that cannot be read).
 """
@@ -298,9 +307,9 @@ def check_document(label, text, rules, inv, past, snippets=None, rust_derived=Fa
         except KeyError as gone:
             fails.append(f"B  {where}: the block names what no longer exists: {gone.args[0]}")
             continue
-        if "\n".join(lines[begin + 1:end]) != want:
-            fails.append(f"B  {where}: the derived {kind} block is not what its source holds now ({' '.join(names) or 'totals'}); "
-                         f"run `python3 scripts/svpp_contract_reference.py splice`")
+        if end > begin + 1:
+            fails.append(f"B  {where}: the derived {kind} block carries its body in the tracked page ({end - begin - 1} lines); "
+                         f"the book renders it when it is built: python3 scripts/mdbook_derived_blocks.py strip <the page>")
         if kind == "rules":
             rule_blocks += 1
             now = digest(want)
@@ -494,22 +503,36 @@ def load():
     return read(CONTRACT), read(GRAMMAR), read(MANIFEST), read(LEDGER), pages, read(BANK), read(SNIPPETS)
 
 
-def rewrite(contract_text, grammar_text, manifest_text, bodies, stamps, snippets_text=None):
+def restamp_text(contract_text, grammar_text, manifest_text, snippets_text=None):
+    """(text, changed, blocks): every `rules` block's marker line stamped with the digest of the rules it renders now.
+    The act of `restamp`: a person read the prose under each block against those rules. Bodies are never written."""
     rules, _ = grammar_rules(grammar_text)
     inv = inventory(manifest_text)
     lines, found = blocks(contract_text)
     snippets = snippet_regions(snippets_text) if snippets_text is not None else None
     changed = 0
     for begin, end, kind, names, stamp, _h2, heading in reversed(found):
+        if kind != "rules":
+            continue
         want = want_body(kind, names, rules, inv, snippets)
-        if bodies and "\n".join(lines[begin + 1:end]) != want:
-            lines[begin + 1:end] = want.split("\n")
-            changed += 1
-        if stamps and kind == "rules" and stamp != digest(want):
+        if stamp != digest(want):
             lines[begin] = (f"<!-- BEGIN DERIVED svpp_contract_reference.py rules: {' '.join(names)} | prose-read-at: "
                             f"{digest(want)} -->")
             changed += 1
     return "\n".join(lines), changed, len(found)
+
+
+def render_block(page, marker):
+    """The block MARKER opens, as the book renders it for PAGE: MARKER, the body its source holds now, the END line. A page
+    of the SystemVerilog book reads that book's grammar and test module; every other page the svpp ones."""
+    m = BEGIN.match(marker)
+    if not m:
+        raise KeyError(f"not a marker of this script: {marker[:120]}")
+    sv = os.path.normpath(page).startswith(os.path.normpath(SV_BOOK) + os.sep)
+    rules, _ = grammar_rules(read(SV_GRAMMAR if sv else GRAMMAR))
+    snippets = snippet_regions(read(SV_SNIPPETS if sv else SNIPPETS))
+    body = want_body(m.group(1), (m.group(2) or "").split(), rules, inventory(read(MANIFEST)), snippets)
+    return f"{marker}\n{body}\n{END}"
 
 
 def self_test():
@@ -533,7 +556,8 @@ def self_test():
                 "## Release 1.0.1 Highlights\n\n```ebnf\nitem := old\n```\n\n## Reference\n\n### The root\n\n"
                 "<!-- BEGIN DERIVED svpp_contract_reference.py rules: file item -->\n" + END + "\n\nprose\n\n"
                 "<!-- BEGIN DERIVED svpp_contract_reference.py totals -->\n" + END + "\n\n## Known Gaps\n\nNone.\n\n## End\n")
-    good, _, n = rewrite(skeleton, grammar, manifest, True, True)
+    good, _, n = restamp_text(skeleton, grammar, manifest)
+    n = len(blocks(good)[1])
     assert n == 2
     rules, order = grammar_rules(grammar)
     assert order == ["file", "item", "a", "b"] and rules["file"].startswith("@entry: true\nfile :=") and "between" not in rules["item"]
@@ -552,11 +576,12 @@ def self_test():
         "annotations": rows[:3] + [{"rule": "a", "branch_index": 0, "annotation_type": "return_scalar", "normalized_text": "$0"}]}}))
     changed = grammar.replace("item* tail?", "item*")
     fails, _ = check(good, changed, manifest, ledger, pages)
-    assert sorted({f[0] for f in fails}) == ["B", "C"], fails
-    spliced, _, _ = rewrite(good, changed, manifest, True, False)
-    expect("a rule changed, block spliced, prose not read again", "C", contract=spliced, g=changed)
-    restamped, _, _ = rewrite(spliced, changed, manifest, False, True)
+    assert sorted({f[0] for f in fails}) == ["C"], fails
+    expect("a rule changed: the prose under it was read against other rules", "C", g=changed)
+    restamped, _, _ = restamp_text(good, changed, manifest)
     expect("then restamped", None, contract=restamped, g=changed)
+    expect("a rendering pasted into a block of the tracked contract", "B",
+           contract=good.replace("-->\n" + END, "-->\nfile := item* tail?\n" + END, 1))
     expect("a hand-typed rule in a reference section", "B", contract=good.replace("prose\n", "prose\n\n```ebnf\nitem := a\n```\n"))
     expect("a hand-typed rule in a past release's section is history", None)
     expect("a grammar line reference", "E", contract=good.replace("prose\n", "per the grammar (line 12)\n"))
@@ -582,23 +607,24 @@ def self_test():
     fails, _ = check(good, grammar, manifest, ledger, paged)
     assert [f[0] for f in fails] == ["B"] and "rules-top-level.md: 1 hand-typed" in fails[0], fails
     paged["rules-top-level.md"] = pages["rules-top-level.md"] + "\n## A page\n\n<!-- BEGIN DERIVED svpp_contract_reference.py rules: item -->\n" + END + "\n"
-    spliced_page, _, _ = rewrite(paged["rules-top-level.md"], grammar, manifest, True, True)
+    spliced_page, _, _ = restamp_text(paged["rules-top-level.md"], grammar, manifest)
     fails, facts = check(good, grammar, manifest, ledger, dict(paged, **{"rules-top-level.md": spliced_page}))
     assert not fails and facts["blocks"] == 3 and facts["rule_blocks"] == 2, (fails, facts)
     fails, _ = check(good, grammar, manifest, ledger, dict(paged, **{DERIVED_PAGE: "```ebnf\nitem := anything\n```\n"}))
-    assert [f[0] for f in fails] == ["B", "C"], fails
+    assert [f[0] for f in fails] == ["C"], fails
     cases += 3
     source = ("mod x {\n    // BOOK-SNIPPET-BEGIN one\n    let a = 1;\n        let b = 2;\n    // BOOK-SNIPPET-END one\n"
               "    const SVPP_AST_SCHEMA_VERSION: u32 = 3;\n}\n")
     assert snippet_regions(source) == {"one": "let a = 1;\n    let b = 2;"}
     rusty = dict(pages)
     rusty["quickstart.md"] += "\n<!-- BEGIN DERIVED svpp_contract_reference.py snippet: one -->\n" + END + "\n"
-    rusty["quickstart.md"], _, _ = rewrite(rusty["quickstart.md"], grammar, manifest, True, True, source)
-    assert "```rust\nlet a = 1;\n    let b = 2;\n```" in rusty["quickstart.md"]
+    rusty["quickstart.md"], _, _ = restamp_text(rusty["quickstart.md"], grammar, manifest, source)
+    assert want_body("snippet", ["one"], {}, None, snippet_regions(source)) == "```rust\nlet a = 1;\n    let b = 2;\n```"
     fails, facts = check(good, grammar, manifest, ledger, rusty, snippets_text=source)
     assert not fails and facts["blocks"] == 3, (fails, facts)
-    fails, _ = check(good, grammar, manifest, ledger, rusty, snippets_text=source.replace("let a = 1;", "let a = 9;"))
-    assert [f[0] for f in fails] == ["B"] and "derived snippet block" in fails[0], fails
+    pasted = rusty["quickstart.md"].replace("snippet: one -->\n" + END, "snippet: one -->\n```rust\nlet a = 1;\n```\n" + END)
+    fails, _ = check(good, grammar, manifest, ledger, dict(rusty, **{"quickstart.md": pasted}), snippets_text=source)
+    assert [f[0] for f in fails] == ["B"] and "derived snippet block carries its body" in fails[0], fails
     fails, _ = check(good, grammar, manifest, ledger, dict(rusty, **{"quickstart.md": rusty["quickstart.md"] + "\n```rust\nlet typed = 0;\n```\n"}),
                      snippets_text=source)
     assert [f[0] for f in fails] == ["B"] and "hand-typed rust block" in fails[0], fails
@@ -609,7 +635,7 @@ def self_test():
     assert [f[0] for f in fails] == ["B"] and "names what no longer exists" in fails[0], fails
     sv_source = "fn t() {\n    // BOOK-SNIPPET-BEGIN minimal-module\n    const SV_AST_SCHEMA_VERSION: u32 = 34;\n    // BOOK-SNIPPET-END minimal-module\n}\n"
     sv_contract = "- SystemVerilog AST-dump schema version:\n  - `34` (x)\n"
-    sv_page, _, _ = rewrite("# P\n\n<!-- BEGIN DERIVED svpp_contract_reference.py snippet: minimal-module -->\n" + END + "\n", grammar, manifest, True, True, sv_source)
+    sv_page, _, _ = restamp_text("# P\n\n<!-- BEGIN DERIVED svpp_contract_reference.py snippet: minimal-module -->\n" + END + "\n", grammar, manifest, sv_source)
     sv_pages = {page: sv_page for page in SV_PAGES}
     assert check_sv_book(sv_pages, sv_source, sv_contract) == ([], len(SV_PAGES), 0)
     fails, _, _ = check_sv_book(sv_pages, sv_source, sv_contract.replace("`34`", "`35`"))
@@ -622,11 +648,11 @@ def self_test():
     # the SystemVerilog book's rules come from its own grammar, and the instrument is held to that grammar's Grammar Reference
     sv_grammar = "root := a b\n     -> {type: \"r\", x: $1}\n\na := /a/\nb := /b/\n"
     reference = "### `root`\n\n### `a`\n\n### `b`\n"
-    ruled, _, _ = rewrite(sv_page + "\n<!-- BEGIN DERIVED svpp_contract_reference.py rules: root -->\n" + END + "\n", sv_grammar, manifest, True, True, sv_source)
-    assert "root := a b" in ruled and "prose-read-at" in ruled
+    ruled, _, _ = restamp_text(sv_page + "\n<!-- BEGIN DERIVED svpp_contract_reference.py rules: root -->\n" + END + "\n", sv_grammar, manifest, sv_source)
+    assert "root := a b" not in ruled and "prose-read-at" in ruled
     assert check_sv_book(dict(sv_pages, **{"rules-top-level.md": ruled}), sv_source, sv_contract, sv_grammar, reference) == ([], len(SV_PAGES) + 1, 1)
     fails, _, _ = check_sv_book(dict(sv_pages, **{"rules-top-level.md": ruled}), sv_source, sv_contract, sv_grammar.replace("x: $1", "x: $2"), reference)
-    assert sorted(f[0] for f in fails) == ["B", "C"], fails
+    assert sorted(f[0] for f in fails) == ["C"], fails
     fails, _, _ = check_sv_book(dict(sv_pages, **{"rules-top-level.md": ruled + "\n```ebnf\na := /a/\n```\n"}), sv_source, sv_contract, sv_grammar, reference)
     assert len(fails) == 1 and "hand-typed rule definition" in fails[0], fails
     fails, _, _ = check_sv_book(dict(sv_pages, **{"rules-top-level.md": ruled}), sv_source, sv_contract, sv_grammar, reference + "### `c`\n")
@@ -639,11 +665,10 @@ def self_test():
     want = ("```rust\npub fn f(\n    a: &str,\n) -> Result<(), E>;\n\npub struct S {\n    #[serde(rename = \"k\")]\n    pub a: usize,\n}\n\n"
             "pub const N: usize = 1; // one\n\npub struct T(u8);\n```")
     assert render_items("t", ["f", "S", "N", "T"]) == want, render_items("t", ["f", "S", "N", "T"])
-    item_page, _, _ = rewrite("# P\n\n<!-- BEGIN DERIVED svpp_contract_reference.py item: t f S -->\n" + END + "\n", grammar, manifest, True, True, sv_source)
+    item_page, _, _ = restamp_text("# P\n\n<!-- BEGIN DERIVED svpp_contract_reference.py item: t f S -->\n" + END + "\n", grammar, manifest, sv_source)
     assert check_document("p", item_page, {}, None, None, {}, True)[0] == []
-    ITEM_TEXT["t"] = ITEM_TEXT["t"].replace("a: &str", "a: &[u8]")
-    fails = check_document("p", item_page, {}, None, None, {}, True)[0]
-    assert len(fails) == 1 and "derived item block is not what its source holds now" in fails[0], fails
+    fails = check_document("p", item_page.replace("item: t f S -->\n" + END, "item: t f S -->\n" + want + "\n" + END), {}, None, None, {}, True)[0]
+    assert len(fails) == 1 and "derived item block carries its body" in fails[0], fails
     fails = check_document("p", item_page.replace("item: t f S", "item: t f Gone"), {}, None, None, {}, True)[0]
     assert len(fails) == 1 and "declared 0 times" in fails[0], fails
     fails = check_document("p", item_page.replace("item: t f S", "item: nosuch f"), {}, None, None, {}, True)[0]
@@ -678,6 +703,20 @@ def self_test():
 def main(argv):
     if "--self-test" in argv:
         return self_test()
+    if argv[:1] == ["block"]:
+        if len(argv) != 3:
+            print("svpp-contract-reference: REFUSED - usage: block PAGE MARKER", file=sys.stderr)
+            return 2
+        try:
+            print(render_block(argv[1], argv[2]))
+        except KeyError as gone:
+            print(f"svpp-contract-reference: REFUSED - {gone.args[0]}", file=sys.stderr)
+            return 2
+        return 0
+    if argv[:1] == ["splice"]:
+        print("svpp-contract-reference: REFUSED - `splice` is retired: since REPO-HYGIENE.3 item 9 the book renders every "
+              "derived block when it is built and the tracked pages keep the marker lines only", file=sys.stderr)
+        return 2
     if argv[:1] == ["render"]:
         rules, _ = grammar_rules(read(GRAMMAR))
         try:
@@ -687,7 +726,7 @@ def main(argv):
             return 2
         return 0
     contract, grammar, manifest, ledger, pages, bank, snippets_text = load()
-    if argv[:1] in (["splice"], ["restamp"]):
+    if argv[:1] == ["restamp"]:
         changed = total = 0
         documents = [(CONTRACT, contract, snippets_text)] + [(os.path.join(BOOK, page), text, snippets_text)
                                                              for page, text in sorted(pages.items()) if page != DERIVED_PAGE]
@@ -695,7 +734,7 @@ def main(argv):
         sv_grammar = read(SV_GRAMMAR)
         documents += [(os.path.join(SV_BOOK, page), read(os.path.join(SV_BOOK, page)), read(SV_SNIPPETS), sv_grammar) for page in SV_PAGES]
         for path, body, source, grammar_of in documents:
-            text, doc_changed, doc_total = rewrite(body, grammar_of, manifest, argv[0] == "splice", argv[0] == "restamp", source)
+            text, doc_changed, doc_total = restamp_text(body, grammar_of, manifest, source)
             if doc_changed:
                 with open(os.path.join(ROOT, path), "w", encoding="utf-8") as handle:
                     handle.write(text)
@@ -729,7 +768,7 @@ def main(argv):
         print(f"svpp-contract-reference: {len(fails)} failure(s)")
         return 1
     print(f"svpp-contract-reference: OK (release {facts['release']}, schema {facts['schema']}, {facts['count']} annotations; "
-          f"{facts['rules']} grammar rules read, {facts['blocks']} derived block(s) equal to a fresh render, "
+          f"{facts['rules']} grammar rules read, {facts['blocks']} derived block(s) each naming what its source holds, "
           f"{facts['rule_blocks']} with their prose read against the present rules, {facts['sites']} registered sentence(s) held, "
           f"{facts['open']} open ledger row(s), {len(COMPONENTS)} published identities equal to their contracts)")
     return 0

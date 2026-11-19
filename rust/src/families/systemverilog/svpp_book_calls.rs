@@ -1,9 +1,10 @@
 //! The Rust the `systemverilog_preprocessor` parser book shows, compiled and run (`SV-CORPUS-GRAD.13c.2v.37`).
 //!
-//! Every region between `// BOOK-SNIPPET-BEGIN <name>` and `// BOOK-SNIPPET-END <name>` is copied into the book by
-//! `python3 scripts/svpp_contract_reference.py splice`, as a derived block of kind `snippet`, and the doctrine
-//! `SVPP-CONTRACT-REFERENCE` refuses a commit in which the book and this file differ. So the code a consumer copies
-//! from the book is code this file compiled, and each test below runs it on the parser of this build.
+//! Every region between `// BOOK-SNIPPET-BEGIN <name>` and `// BOOK-SNIPPET-END <name>` is a derived block of kind
+//! `snippet` in the book, rendered from this file each time the book is built (`scripts/mdbook_derived_blocks.py` runs
+//! `scripts/svpp_contract_reference.py block`; REPO-HYGIENE.3 item 9), so the book and this file cannot differ, and the
+//! doctrine `SVPP-CONTRACT-REFERENCE` refuses a commit whose book names a region this file no longer has. So the code a
+//! consumer copies from the book is code this file compiled, and each test below runs it on the parser of this build.
 //!
 //! `pgen` is this crate under the name a consumer links it by: the paths inside the regions are a consumer's own.
 //!

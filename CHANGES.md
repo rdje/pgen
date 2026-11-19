@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-20 - PGEN-REPO-HYGIENE-0072 (leaf REPO-HYGIENE.3, item 9, fourth slice: the svpp contract reference is rendered when the books are built; the svpp integration contract becomes a chapter of the svpp book; no parser byte)
+
+- **What changed for a reader**: the rule quotes, code examples and API signatures in the SystemVerilog and svpp books read as before; they are now built from the grammar and the Rust sources each time the books are built. The svpp book has a new chapter, *Integration Contract*: the contract document itself, rendered complete.
+- **Why the contract became a chapter**: its rule quotes are written by a script too, and no book built the contract, so they had nowhere to be rendered once out of Git. Read as a plain file, the contract now says where its rendered sections are.
+- **Fixed on the way**: the contract had eleven formatting faults that printed stray backticks in code, invisible until something rendered it. And the new chapter first came out with its quotes empty: the build step ran before the book expanded the included file; it now runs after.
+- **Checked**: each of the 67 sections is reproduced exactly; both books built before and after are identical apart from the new chapter.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0071 (leaf REPO-HYGIENE.3, item 9, third slice: each parser book's grammar reference is rendered when the book is built; the published site requires it; no parser byte)
 
 - **What changed for a reader**: each parser book's *Grammar Reference* reads as before, except its short paragraph on how the page is kept true and one table label, both rewritten because they described the old mechanism. The chapter is now built from the grammar each time the book is built, so it can never describe an older grammar.

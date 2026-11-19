@@ -13,14 +13,6 @@ is a **canonical-JSON payload string plus truncation metadata** — it has
 **exactly four fields**:
 
 <!-- BEGIN DERIVED svpp_contract_reference.py item: embedding_api AstDumpPayload -->
-```rust
-pub struct AstDumpPayload {
-    pub dump_json: String,
-    pub truncated: bool,
-    pub full_bytes: usize,
-    pub emitted_bytes: usize,
-}
-```
 <!-- END DERIVED svpp_contract_reference.py -->
 
 - `dump_json`: canonical (key-sorted) JSON, the parser's node for the entry rule.
@@ -71,15 +63,6 @@ The `content.Json` of the parsed `dump_json` is what this book's per-rule chapte
 The sv_preprocessor grammar root is `systemverilog_preprocessor_file`:
 
 <!-- BEGIN DERIVED svpp_contract_reference.py rules: systemverilog_preprocessor_file | prose-read-at: 4dbe515584c2 -->
-```ebnf
-@profile_alias: { "2017": sv_2017, "ieee1800-2017": sv_2017, "ieee_1800_2017": sv_2017 }
-@profile_alias: { "2023": sv_2023, "ieee1800-2023": sv_2023, "ieee_1800_2023": sv_2023 }
-@profile_alias: { "1364-2005": verilog_2005, "ieee1364-2005": verilog_2005, "ieee_1364_2005": verilog_2005 }
-@default_profile: sv_2017
-@entry: true
-systemverilog_preprocessor_file := pp_item* refused_top_level?
--> {type: "systemverilog_preprocessor_file", items: $1}
-```
 <!-- END DERIVED svpp_contract_reference.py -->
 
 `systemverilog_preprocessor_file` produces the object `{type: "systemverilog_preprocessor_file", items}`; `items` is the list of zero or more typed `pp_item` objects. (`refused_top_level?` puts nothing in the tree.)
@@ -89,28 +72,6 @@ systemverilog_preprocessor_file := pp_item* refused_top_level?
 `pp_item` is the primary top-level dispatcher. It is an 18-kind `kind`-tagged shape covering every preprocessor line form (10 kinds through `1.0.7`; release `1.0.8` added the eight kinds of the seven clause-22 directives the grammar had not derived). Since `1.0.15` the sixteen directive kinds are the alternatives of `pp_directive`, which `pp_item` enters behind one look-ahead:
 
 <!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_item pp_directive directive_ahead | prose-read-at: adbca619113d -->
-```ebnf
-pp_item := &directive_ahead pp_directive -> {kind: $2.kind, body: $2.body}
-         | pp_non_directive_line  -> {kind: "non_directive_line",  body: $1}
-         | pp_blank_line          -> {kind: "blank_line",          body: $1}
-pp_directive := pp_define              -> {kind: "define",              body: $1}
-              | pp_undef               -> {kind: "undef",               body: $1}
-              | pp_include             -> {kind: "include",             body: $1}
-              | pp_timescale           -> {kind: "timescale",           body: $1}
-              | pp_default_nettype     -> {kind: "default_nettype",     body: $1}
-              | pp_celldefine          -> {kind: "celldefine",          body: $1}
-              | pp_endcelldefine       -> {kind: "endcelldefine",       body: $1}
-              | pp_resetall            -> {kind: "resetall",            body: $1}
-              | pp_undefineall         -> {kind: "undefineall",         body: $1}
-              | pp_unconnected_drive   -> {kind: "unconnected_drive",   body: $1}
-              | pp_nounconnected_drive -> {kind: "nounconnected_drive", body: $1}
-              | pp_pragma              -> {kind: "pragma",              body: $1}
-              | pp_line                -> {kind: "line",                body: $1}
-              | pp_begin_keywords      -> {kind: "begin_keywords",      body: $1}
-              | pp_end_keywords        -> {kind: "end_keywords",        body: $1}
-              | pp_conditional         -> {kind: "conditional",         body: $1}
-directive_ahead := /(?:[ \t]+|\/\*([^*]|\*+[^*\/])*\*+\/)*`/
-```
 <!-- END DERIVED svpp_contract_reference.py -->
 
 Each branch produces an object with:
@@ -121,61 +82,6 @@ Each branch produces an object with:
 A typical consumer dispatch:
 
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-dispatch -->
-```rust
-/// What this example collects while it walks.
-#[derive(Debug, Default)]
-struct Seen {
-    defines: Vec<String>,
-    includes: Vec<String>,
-    conditions: Vec<String>,
-    unknown_kinds: Vec<String>,
-}
-
-fn walk_file(root: &serde_json::Value, seen: &mut Seen) {
-    // The root is the only object tagged with `type`.
-    assert_eq!(root["type"], "systemverilog_preprocessor_file");
-    walk_items(&root["items"], seen);
-}
-
-fn walk_items(items: &serde_json::Value, seen: &mut Seen) {
-    for item in items.as_array().into_iter().flatten() {
-        walk_item(item, seen);
-    }
-}
-
-fn walk_item(item: &serde_json::Value, seen: &mut Seen) {
-    let body = &item["body"]; // every kind carries one since release 1.0.11
-    match item["kind"].as_str().unwrap_or("") {
-        "define" => seen.defines.push(define_summary(body)),
-        "include" => seen.includes.push(include_target(&body["path"])),
-        "conditional" => walk_conditional(body, seen),
-        // {name, comment}
-        "undef" => {}
-        // {unit, precision, comment}, or {macro, comment}
-        "timescale" => {}
-        // {nettype, comment}
-        "default_nettype" => {}
-        // {comment}
-        "celldefine" | "endcelldefine" | "resetall" | "undefineall" | "nounconnected_drive" | "end_keywords" => {}
-        // {drive, comment}
-        "unconnected_drive" => {}
-        // {name, expressions, comment}
-        "pragma" => {}
-        // {number, filename, level}
-        "line" => {}
-        // {version, comment}
-        "begin_keywords" => {}
-        // {text, end}: a line that is not a directive
-        "non_directive_line" => {}
-        // {kind: "blank", text}
-        "blank_line" => {}
-        // {text, end}: inside a conditional group only, a line that does not parse, kept whole
-        "malformed_directive" => {}
-        // A kind a later release adds: note it and go on.
-        other => seen.unknown_kinds.push(other.to_string()),
-    }
-}
-```
 <!-- END DERIVED svpp_contract_reference.py -->
 
 The catch-all arm is exactly where a walker written against schema `5` meets release `1.0.8`: the eight clause-22
@@ -207,24 +113,6 @@ Per-rule, the AST dump produces JSON in one of two shapes:
 The typed surface covers all load-bearing dispatchers. Identifier-leaf and whitespace-leaf rules remain envelope-shaped strings.
 
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: walk-generic -->
-```rust
-/// Every `kind` in a tree, in document order: the generic walk.
-/// An object is a typed shape, an array is a list or a token, a string is text.
-fn kinds(node: &serde_json::Value, out: &mut Vec<String>) {
-    match node {
-        serde_json::Value::Object(fields) => {
-            if let Some(kind) = fields.get("kind").and_then(|kind| kind.as_str()) {
-                out.push(kind.to_string());
-            }
-            for value in fields.values() {
-                kinds(value, out);
-            }
-        }
-        serde_json::Value::Array(items) => items.iter().for_each(|item| kinds(item, out)),
-        _ => {} // a string is text; nothing else needs a visit
-    }
-}
-```
 <!-- END DERIVED svpp_contract_reference.py -->
 
 See [Walking the AST](walking-the-ast.md) for the full walker pattern.

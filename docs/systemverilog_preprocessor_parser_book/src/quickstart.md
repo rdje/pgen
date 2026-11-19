@@ -28,25 +28,6 @@ feature. `PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_PATH` names another file for th
 The sv_preprocessor family does not yet expose a per-grammar convenience entry point in `pgen::embedding_api`. The stable host surface during this release is the generic-by-grammar `parse_grammar_profile_named` path.
 
 <!-- BEGIN DERIVED svpp_contract_reference.py snippet: quickstart-parse -->
-```rust
-use pgen::embedding_api::{parse_grammar_profile_named, ParseStatus};
-
-let outcome = parse_grammar_profile_named(
-    "systemverilog_preprocessor",
-    "sv_2017",
-    "`define WIDTH 8\n`define DEPTH 16\n",
-);
-
-match outcome.status {
-    ParseStatus::Success => {
-        // For the AST dump, call parse_grammar_profile_ast_dump_named
-        // (see Public API Surface).
-    }
-    ParseStatus::Failure => {
-        eprintln!("parse failed: {:?}", outcome.diagnostic);
-    }
-}
-```
 <!-- END DERIVED svpp_contract_reference.py -->
 
 ## 4. Walk the pp_item dispatch

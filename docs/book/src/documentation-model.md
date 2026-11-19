@@ -268,7 +268,9 @@ the built page is a fresh derivation of the tree it was built from, on a laptop,
 
 **Where the move stands.** The writers are moved one at a time, each with proof that the built book is byte-identical
 before and after (`REPO-HYGIENE.3` item 9). Moved so far (2026-11-19): the doctrine roster, the svpp book's table of
-release-chain durations, and the ten parser books' *Grammar Reference* chapters (37,565 tracked lines became 346). The pages whose blocks
+release-chain durations, the ten parser books' *Grammar Reference* chapters (37,565 tracked lines became 346), and the
+67 rule quotes, Rust items and snippets of the svpp contract reference (the svpp integration contract, which no book
+built, is now the svpp book's chapter *Integration Contract*, so its quotes render there). The pages whose blocks
 still carry their body are counted by `python3 scripts/tracked_inventory.py --list derived-block-page`.
 
 ## Coverage Closure Rule

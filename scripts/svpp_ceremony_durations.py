@@ -191,7 +191,8 @@ def self_test(root):
     (base / Path(TABLE).parent).mkdir(parents=True)
     (base / Path(BOOK).parent).mkdir(parents=True)
     toml = base / mdbook_derived_blocks.book_of(BOOK) / "book.toml"
-    toml.write_text(f'[book]\n\n{mdbook_derived_blocks.PREPROCESSOR_TABLE}\n{mdbook_derived_blocks.PREPROCESSOR_COMMAND}\n')
+    toml.write_text(f'[book]\n\n{mdbook_derived_blocks.PREPROCESSOR_TABLE}\n{mdbook_derived_blocks.PREPROCESSOR_COMMAND}\n'
+                    f'{mdbook_derived_blocks.PREPROCESSOR_ORDER}\n')
     scratch = base / "s"
     scratch.mkdir()
     passed = failed = 0

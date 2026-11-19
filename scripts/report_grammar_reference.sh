@@ -432,7 +432,8 @@ def self_test():
     shutil.rmtree(scratch, ignore_errors=True)
     book = os.path.join(scratch, "docs", "selftest_parser_book")
     os.makedirs(os.path.join(book, "src"))
-    registered = f"[book]\n\n{mdbook_derived_blocks.PREPROCESSOR_TABLE}\n{mdbook_derived_blocks.PREPROCESSOR_COMMAND}\n"
+    registered = (f"[book]\n\n{mdbook_derived_blocks.PREPROCESSOR_TABLE}\n{mdbook_derived_blocks.PREPROCESSOR_COMMAND}\n"
+                  f"{mdbook_derived_blocks.PREPROCESSOR_ORDER}\n")
 
     def checked(page_text, toml_text=registered):
         with open(os.path.join(book, "book.toml"), "w") as fh:

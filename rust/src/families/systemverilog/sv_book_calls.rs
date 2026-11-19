@@ -2,9 +2,10 @@
 //!
 //! `pgen` is this crate under the name a consumer links it by: the paths inside the marked regions are a
 //! consumer's own. The regions are the text of three blocks of the book (its quickstart call, its minimal-module
-//! example and the schema-pin pattern of its walker page): `python3 scripts/svpp_contract_reference.py splice` copies them into
-//! the pages, and the doctrine `SVPP-CONTRACT-REFERENCE` refuses a commit in which page and region differ, or in
-//! which the schema they pin is not the contract's. The book's other Rust is not compiled yet (the leaf above).
+//! example and the schema-pin pattern of its walker page): the book renders them into its pages each time it is built
+//! (`scripts/mdbook_derived_blocks.py`; REPO-HYGIENE.3 item 9), and the doctrine `SVPP-CONTRACT-REFERENCE` refuses a
+//! commit whose page names a region this file no longer has, or in which the schema they pin is not the contract's.
+//! The book's other Rust is not compiled yet (the leaf above).
 //!
 //! Run as the book showed it through SystemVerilog release `1.0.246`, the first region failed: it read the tree
 //! at the top of `dump_json`, where the parser's node for the entry rule stands. The tree is its `content.Json`.

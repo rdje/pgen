@@ -141,10 +141,10 @@ class DerivedBody:
 MIXED_MARKERS = (
     ("derived-block-page", ("*.md",), DerivedBody,
      "an authored page holding a block, with its body, that a script writes between `<!-- BEGIN DERIVED` and `<!-- END "
-     "DERIVED` (report_family_status.sh, report_grammar_certification.sh, report_grammar_reference.sh, "
-     "svpp_contract_reference.py, svpp_ceremony_durations.py); a doctrine holds the block equal to its derivation. A "
-     "writer that scripts/mdbook_derived_blocks.py registers (report_doctrines.sh since PGEN-REPO-HYGIENE-0069) leaves "
-     "its block empty and the book renders it"),
+     "DERIVED` (report_family_status.sh, report_grammar_certification.sh); a doctrine holds the block equal to its "
+     "derivation. A writer that scripts/mdbook_derived_blocks.py registers leaves its block empty and the book renders it: "
+     "report_doctrines.sh (PGEN-REPO-HYGIENE-0069), svpp_ceremony_durations.py (-0070), report_grammar_reference.sh "
+     "(-0071), svpp_contract_reference.py (-0072)"),
     ("stamped-contract", ("rust/test_data/*.json", "docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_identity.json"),
      re.compile(rb"re-stamp with --stamp, never hand-edit"),
      "a contract whose expectations a hand wrote and whose `identity` block scripts/check_baseline_identity.sh --stamp writes; "

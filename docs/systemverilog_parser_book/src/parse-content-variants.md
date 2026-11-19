@@ -10,17 +10,6 @@ The parser builds one node for each rule it reads: `{rule_name, content, span}`.
 ([AST Envelope](ast-envelope.md)). `content` is this type, copied from `rust/src/ast_pipeline/mod.rs`:
 
 <!-- BEGIN DERIVED svpp_contract_reference.py item: ast_pipeline ParseContent -->
-```rust
-pub enum ParseContent<'input> {
-    Terminal(&'input str),
-    TransformedTerminal(String),
-    #[serde(rename = "Json")]
-    Shaped(PgenValue<'input>),
-    Sequence(Vec<&'input ParseNode<'input>>),
-    Alternative(&'input ParseNode<'input>),
-    Quantified(Vec<&'input ParseNode<'input>>, &'static &'static str),
-}
-```
 <!-- END DERIVED svpp_contract_reference.py -->
 
 `Shaped` is the value a rule's return annotation built. It is written under the name `Json`, which is why the tree of an
