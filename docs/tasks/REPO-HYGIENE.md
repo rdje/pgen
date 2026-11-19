@@ -578,7 +578,7 @@ own leaf under the code-change doctrine.
   written; present and wrong → FAIL; present and right → OK; absent and still tracked → FAIL):
   (e) ✅ done (`-0017`, checklist below) `CORPUS-CENSUS-CURRENCY` on the lane list;
   (f) ✅ done (`-0018`, checklist below) `PIPELINE-LANE-CURRENCY` arms 1 to 4;
-  (g) `CORPUS-KEY-INTEGRITY` arms A2 to A5;
+  (g) ✅ done (`-0019`, checklist below) `CORPUS-KEY-INTEGRITY` arms A2 to A5;
   (h) `SV-CORPUS-DENOMINATOR`, `SV-RULE-FIRE-PARTITION`, `SV-STORE-GATE-BANK` arm A7;
   (h2) `FAMILY-STATUS-CURRENCY`, moved here from (e) on reading it: its producer runs the census check (VHDL), the
       denominator check (SystemVerilog) and the family's leg-3 assertion, which reads the manifests; it is repaired after
@@ -659,6 +659,57 @@ own leaf under the code-change doctrine.
   `grammars/` or the generator. `scripts/check_doctrines.sh` in the pre-commit hook on the staged set.
 - [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (its row), the book's derived doctrine block, this leaf, `TASK_TREE`, `CHANGES`.
 - [x] **NEUTRALITY TIER** — OPS: four SystemVerilog lane tools and one doctrine. No engine byte, no grammar byte, no parser byte.
+
+###### Acceptance Checklist (enforced) — `.3` item 3, slice (g): `CORPUS-KEY-INTEGRITY` on a tree without the answer key (`PGEN-REPO-HYGIENE-0019`)
+
+- **What changed.** The three adjudication manifests are the answer key this doctrine checks, and they leave Git. Each of
+  A2 to A5 first asks the index about the manifests it reads (`key_inputs`, through `scripts/local_output.py is-tracked`,
+  a small command-line form added for the shell doctrines): absent and not tracked → the arm is `NOT EVALUATED` by
+  name; absent and tracked → a breach; present → the arm runs as before. The closing line names what judged and what
+  did not.
+- **Three defects found doing it, fixed here.**
+  1. *The closing line claimed arms that had not run.* It read "OK (both censuses self-test alive; key clean; provenance
+     residual within ceiling; both published artifacts current; …)" whenever nothing failed, also when A2, A3 or A6 had
+     said `NOT EVALUATED`. It now reads `OK for what was evaluated — held: …; NOT EVALUATED: …` in that case.
+  2. *A4 did not run on a checkout without the vendored corpora.* The A2/A3 branch for absent corpora ended with
+     `return $rc`, before A4. A4 reads the manifests, not the corpora (the header and the registry both say it is
+     corpus-independent). It now runs whenever the manifests are here.
+  3. *The contradiction census skipped an absent manifest.* `load_rows` has `if not path.is_file(): continue`: with one
+     manifest absent it scanned a part of its population, with both absent "keyed rows scanned: 0", and printed a
+     verdict. It now refuses by name (exit 2) and writes no page.
+- **Left as it is, and why.** `production_parity.py` still ends in a traceback when run alone without the sv_2017
+  manifest. Its page (`sv2023_lane/parity.md`, tracked, a generated bundle file) records the tool's own digest, so any
+  edit of the tool makes the page stale and would force a regenerated file into this commit. The doctrine no longer
+  calls the tool in that state. The edit goes with the bundle's migration.
+- **Recorded for item 6 (the unpublished history).** A5's end-to-end control reads two manifests from history
+  (`git show b9084e85c:stimuli/sv/characterization/adjudication_manifest.tsv` and its sv_2023 sibling): a fixture that
+  lives only in a past commit. It keeps working while that commit is reachable, and it already says `SKIPPED … Not a
+  pass` on a shallow clone. A history rewrite that drops generated blobs would remove it.
+- [x] **REPRODUCE / ISSUE** — the 20 moved aside and their deletions staged (`-0016`): `(A5) parity.tsv / parity.md are NOT a fresh
+  derivation` and no parsable summary; `(A2) the census scanned ZERO keyed rows`; `(A3) … census.md is NOT what the
+  census produces today` (a diff against a page of zeros); `(A4) the provenance census exited 2`.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `scripts/check_corpus_key_integrity.sh` `run_doctrine` ran each tool with no reading of
+  its inputs, and each tool met an absent manifest in its own way: `production_parity.py` `MANIFEST.open` (a
+  traceback), `key_contradiction_census.py` `load_rows` (a silent skip), `key_provenance_census.py` (a refusal, exit
+  2, which the doctrine read as a breach).
+- [x] **FIX** — `key_inputs` and the per-arm branches; `HELD` / `SKIPPED` and the closing line; A4 after the corpora branch;
+  the census's refusal; `local_output.py is-tracked`. The seam the self-test uses (`KEY_TRACKED_FORCE`) is assigned
+  empty by the script itself, so a value exported by a caller is overwritten (run with it exported as `no` and every
+  file present: rc 0, the ordinary closing line).
+- [x] **ADDRESSED (verified)** — the doctrine with the 20 absent and untracked: rc 0, three `NOT EVALUATED` lines (A5; A6;
+  A2/A3/A4), and `corpus-key-integrity: OK for what was evaluated — held: A1; NOT EVALUATED: A5 A6 A2 A3 A4`. The
+  self-test, 34 arms (29 before), in two states of the index: the manifests tracked → `34 passed, 0 failed`, the
+  end-to-end arm reading "tracked and absent is refused (rc 1)"; their tracking removed with the files on disk → `34
+  passed, 0 failed`, the same arm reading "leaves A2 to A6 NOT EVALUATED by name, A1 held, and the closing line says
+  so". The arm for defect 2 runs the real doctrine path on a census that sees no corpora: A2/A3 `NOT EVALUATED`, and
+  `(A4) provenance classified over …` printed. The census alone with the manifests absent: `⛔ REFUSING: manifest(s)
+  absent: …`, exit 2, no page written.
+- [x] **NO REGRESSION** — with every file present the doctrine reads as before, the same four lines and the same closing line
+  (`99 IDENTICAL rows`, `key clean over 499 keyed rows`, `provenance classified over 10630 rows (950 clause-cited, 2
+  unmatched)`); the 29 earlier arms unchanged and passing in both states; every file a test moved restored to its
+  digest. No file under `rust/src`, `grammars/` or the generator. `scripts/check_doctrines.sh` in the pre-commit hook.
+- [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` (its row), the book's derived doctrine block, this leaf, `TASK_TREE`, `CHANGES`.
+- [x] **NEUTRALITY TIER** — OPS: one doctrine, one census tool, one helper. No engine byte, no grammar byte, no parser byte.
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 

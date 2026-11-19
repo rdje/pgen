@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0019 (leaf REPO-HYGIENE.3, item 3 slice (g): the check of the corpus answer key says plainly when there is no answer key to check; three defects in that check fixed; no parser byte)
+
+- **What it guards**: the answer key of the SystemVerilog corpus (for each test file, whether the parser must accept or reject it, and on what basis). A script writes those tables on every corpus run, so they must leave Git; a fresh copy of the repository will have none.
+- **What changed**: before each of its tests the check asks whether the tables are present and whether Git tracks them. Missing and untracked: that test is reported as not evaluated, by name. Missing but tracked: a failure. Present: as before.
+- **Three defects found and fixed**: the final line said "key clean, published pages current" even when those tests had not run, and now lists what was judged and what was not. One test was silently skipped on a copy without the vendored test suites although it does not need them. And one census ignored a missing table and reported on whatever was left, even on nothing; it now refuses.
+- **How it was tested**: five new self-test cases, run both with the tables tracked and with their tracking removed; all 34 pass in both.
+- **Next**: three smaller checks, then the page of per-family status.
+- **Status**: no release. Every parser family's label unchanged. 42 generated files are still tracked, and 43 hold a generated block.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0018 (leaf REPO-HYGIENE.3, item 3 slice (f): the checks of the SystemVerilog preprocess-then-parse run work on a copy of the repository without that run's tables; no parser byte)
 
 - **What these checks guard**: the tables that say how each corpus is compiled (include directories, defines, file order), and the tables and pages of results built on them. Scripts write all of them, so they must leave Git.

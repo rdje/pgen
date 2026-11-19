@@ -34,3 +34,11 @@ def is_tracked(root, path) -> bool:
     if proc.returncode == 0:
         return True
     return "did not match any file" not in proc.stderr
+
+
+if __name__ == "__main__":   # for the shell doctrines:  python3 scripts/local_output.py is-tracked PATH  (0 tracked, 1 local)
+    import sys
+    if len(sys.argv) != 3 or sys.argv[1] != "is-tracked":
+        print("usage: local_output.py is-tracked PATH   (exit 0: the index holds it; 1: a local output; 2: usage)", file=sys.stderr)
+        sys.exit(2)
+    sys.exit(0 if is_tracked(Path(__file__).resolve().parents[1], sys.argv[2]) else 1)

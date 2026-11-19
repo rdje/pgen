@@ -98,6 +98,41 @@ MAX_UNCLASSIFIED=4
 
 say() { printf 'corpus-key-integrity: %s\n' "$1" >&2; }
 
+# REPO-HYGIENE.3 (2026-11-19): the three adjudication manifests ARE the answer key this doctrine checks, and the raw
+# lane's adjudicator writes every column of them on each run (stimuli/sv/adjudicate_external_corpus.py), so they are
+# LOCAL OUTPUTS once their tracking is removed: a fresh checkout has no key to check. One reading, by the index:
+#   key_inputs <arm label> <manifest>...   0 every manifest is here
+#                                          1 one is absent while the index TRACKS it: a broken checkout, said, a breach
+#                                          3 one is absent and not in the index: said NOT EVALUATED by name, never a pass
+# HELD and SKIPPED record which arms judged something, so the closing line never claims an arm that read nothing.
+M17="stimuli/sv/characterization/adjudication_manifest.tsv"
+M05="stimuli/sv/characterization/adjudication_manifest_v2005.tsv"
+M23="stimuli/sv/characterization/adjudication_manifest_sv2023.tsv"
+HELD=""; SKIPPED=""
+# The index's answer, with a seam the self-test alone can use: KEY_TRACKED_FORCE is ASSIGNED here, so a value in the
+# environment is overwritten and no caller can excuse an absent tracked key by exporting it.
+KEY_TRACKED_FORCE=""
+key_tracked() {
+  case "$KEY_TRACKED_FORCE" in yes) return 0 ;; no) return 1 ;; esac
+  python3 scripts/local_output.py is-tracked "$1"
+}
+key_inputs() {
+  local label="$1" f local_absent="" tracked_absent=""; shift
+  for f in "$@"; do
+    [ -f "$f" ] && continue
+    if key_tracked "$f"; then tracked_absent="$tracked_absent $f"; else local_absent="$local_absent $f"; fi
+  done
+  if [ -n "$tracked_absent" ]; then
+    say "✗ ($label) the index tracks the answer key and the tree lacks it:$tracked_absent — a broken checkout"; return 1
+  fi
+  if [ -n "$local_absent" ]; then
+    say "⚠️ NOT EVALUATED ($label) —$local_absent: the answer key is a local output this checkout does not have, so there"
+    say "   is no key here to check. The raw lane's adjudicator writes it (stimuli/run_external_corpus.sh sv, sv2005, sv2023). NOT a pass."
+    return 3
+  fi
+  return 0
+}
+
 # ---- verdict readers. Kept as pure functions of a SUMMARY LINE so the self-test can drive every
 # refusal without fabricating a census. ⛔ Both REFUSE a line they cannot parse: a reader that
 # treats an unrecognized line as "no findings" fails in the PASSING direction, which is the whole
@@ -207,6 +242,7 @@ verdict_from_parity() {
 
 run_doctrine() {
   local rc=0 out line tmp
+  HELD=""; SKIPPED=""
 
   # ---- A1 INSTRUMENT ALIVE (corpus-independent; binds on every commit).
   [ -f "$CENSUS" ] || { say "✗ the census is missing: $CENSUS"; return 1; }
@@ -214,19 +250,28 @@ run_doctrine() {
   line="$(printf '%s\n' "$out" | grep -E 'SELF-TEST: .*arms=' | tail -1)"
   verdict_from_selftest "$line" || { printf '%s\n' "$out" >&2; rc=1; }
 
-  # ---- A5 PARITY AGREEMENT (corpus-independent: the tracked manifests + the two in-repo Annex A texts; binds on
-  # every commit). The parity script prints BOTH its lines whatever the first says, so a stale artifact and a
-  # lagging manifest are named in one run.
+  [ $rc -eq 0 ] && HELD="$HELD A1"
+
+  # ---- A5 PARITY AGREEMENT (corpus-independent: the two manifests + the two in-repo Annex A texts). The parity
+  # script prints BOTH its lines whatever the first says, so a stale artifact and a lagging manifest are named in one run.
   [ -f "$PARITY" ] || { say "✗ the parity derivation is missing: $PARITY"; return 1; }
-  out="$(python3 "$PARITY" --check 2>&1)"; local parity_rc=$?
-  if [ "$parity_rc" -eq 2 ]; then
-    say "✗ (A5) the parity derivation REFUSED:"; printf '%s\n' "$out" >&2; rc=1
+  local key_rc=0
+  key_inputs A5 "$M17" "$M23" || key_rc=$?
+  if [ "$key_rc" -eq 1 ]; then rc=1
+  elif [ "$key_rc" -eq 3 ]; then SKIPPED="$SKIPPED A5"
   else
-    if ! printf '%s\n' "$out" | grep -q '^production-parity: current'; then
-      say "✗ (A5) parity.tsv / parity.md are NOT a fresh derivation — re-run: python3 $PARITY --write"; rc=1
+    out="$(python3 "$PARITY" --check 2>&1)"; local parity_rc=$?
+    if [ "$parity_rc" -eq 2 ]; then
+      say "✗ (A5) the parity derivation REFUSED:"; printf '%s\n' "$out" >&2; rc=1
+    else
+      local a5=0
+      if ! printf '%s\n' "$out" | grep -q '^production-parity: current'; then
+        say "✗ (A5) parity.tsv / parity.md are NOT a fresh derivation — re-run: python3 $PARITY --write"; rc=1; a5=1
+      fi
+      line="$(printf '%s\n' "$out" | grep -E '^PARITY-MANIFEST-AGREEMENT: ' | tail -1)"
+      verdict_from_parity "$line" || { printf '%s\n' "$out" | grep -E '^  STALE' | head -10 >&2; rc=1; a5=1; }
+      [ "$a5" -eq 0 ] && HELD="$HELD A5"
     fi
-    line="$(printf '%s\n' "$out" | grep -E '^PARITY-MANIFEST-AGREEMENT: ' | tail -1)"
-    verdict_from_parity "$line" || { printf '%s\n' "$out" | grep -E '^  STALE' | head -10 >&2; rc=1; }
   fi
 
   # ---- A6 the RAW TWO-EDITION CENSUS is current (SV-CORPUS-GRAD.58d). Its raw dumps are .gitignored: absent, the arm
@@ -237,72 +282,84 @@ run_doctrine() {
   if [ "$lane_missing" -eq 1 ]; then
     say "⚠️ NOT EVALUATED (A6) — the raw lane dumps or lane reports are local outputs, absent here (run stimuli/run_external_corpus.sh sv under"
     say "   both profiles). This is a fresh clone, NOT a pass."
+    SKIPPED="$SKIPPED A6"
   else
     out="$(python3 "$LANE_CENSUS" --check 2>&1)"; local lane_rc=$?
     line="$(printf '%s\n' "$out" | grep -E '^SV2023-LANE-CENSUS: ' | tail -1)"
     if [ "$lane_rc" -eq 2 ]; then say "✗ (A6) the raw two-edition census REFUSED:"; printf '%s\n' "$out" >&2; rc=1
     elif [ "$lane_rc" -eq 0 ] && [ -z "$line" ] && printf '%s\n' "$out" | grep -q '^sv2023-lane-census: NOT EVALUATED'; then
       say "⚠️ NOT EVALUATED (A6) — $(printf '%s\n' "$out" | grep '^sv2023-lane-census: NOT EVALUATED' | tail -1 | cut -c1-200)"
-    else verdict_from_lane_census "$line" || rc=1; fi
+      SKIPPED="$SKIPPED A6"
+    elif verdict_from_lane_census "$line"; then HELD="$HELD A6"; else rc=1; fi
   fi
 
-  # ---- A2/A3 (corpus-dependent). The census REFUSES with exit 2 when the submodules are absent.
+  # ---- A2/A3 (corpus-dependent) and A4 read the sv_2017 and verilog_2005 manifests.
+  key_rc=0
+  key_inputs "A2/A3/A4" "$M17" "$M05" || key_rc=$?
+  [ "$key_rc" -eq 1 ] && rc=1
+  [ "$key_rc" -eq 3 ] && SKIPPED="$SKIPPED A2 A3 A4"
+
+  # ---- A2/A3. The census REFUSES with exit 2 when the submodules are absent.
   # ⛔ Scratch is REPO-DERIVED, never $TMPDIR: project-owned data stays on the repository's own
   # volume, and rust/target/ is git-ignored (the same choice every other self-test here makes).
   mkdir -p rust/target || return 2
-  tmp="$(mktemp "$ROOT/rust/target/corpus_key_census.XXXXXX")" || return 2
-  out="$(python3 "$CENSUS" --md "$tmp" 2>&1)"; local census_rc=$?
-  if [ "$census_rc" -eq 2 ]; then
-    say "⚠️ NOT EVALUATED (A2/A3) — the vendored corpora are absent (git submodules), so the key"
-    say "   cannot be measured. This is a fresh clone, NOT a pass. Populate them with:"
-    say "   git submodule update --init --recursive"
+  if [ "$key_rc" -eq 0 ]; then
+    tmp="$(mktemp "$ROOT/rust/target/corpus_key_census.XXXXXX")" || return 2
+    out="$(python3 "$CENSUS" --md "$tmp" 2>&1)"; local census_rc=$?
+    if [ "$census_rc" -eq 2 ]; then
+      say "⚠️ NOT EVALUATED (A2/A3) — the vendored corpora are absent (git submodules), so the key"
+      say "   cannot be measured. This is a fresh clone, NOT a pass. Populate them with:"
+      say "   git submodule update --init --recursive"
+      SKIPPED="$SKIPPED A2 A3"
+    elif [ "$census_rc" -ne 0 ]; then
+      say "✗ (A2) the census exited $census_rc:"; printf '%s\n' "$out" >&2; rc=1
+    else
+      line="$(printf '%s\n' "$out" | grep -E '^KEY-CONTRADICTION-CENSUS: ' | tail -1)"
+      if verdict_from_census "$line"; then HELD="$HELD A2"; else rc=1; fi
+      # ---- A3 the PUBLISHED artifact is what a fresh run produces. A derived file nobody re-derives
+      # rots, and the rot is invisible precisely because the file looks authoritative.
+      if [ ! -f "$ARTIFACT" ]; then
+        say "✗ (A3) the published census artifact is missing: $ARTIFACT"; rc=1
+      elif ! diff -q "$ARTIFACT" "$tmp" >/dev/null 2>&1; then
+        say "✗ (A3) $ARTIFACT is NOT what the census produces today — it is stale or hand-edited."
+        say "       Re-derive and commit it: python3 $CENSUS"
+        diff -u "$ARTIFACT" "$tmp" 2>&1 | head -30 >&2
+        rc=1
+      else HELD="$HELD A3"; fi
+    fi
     rm -f "$tmp"
-    [ $rc -eq 0 ] && say "  (A1) instrument alive — the corpus-independent tier still bound."
-    return $rc
   fi
-  if [ "$census_rc" -ne 0 ]; then
-    say "✗ (A2) the census exited $census_rc:"; printf '%s\n' "$out" >&2; rm -f "$tmp"; return 1
-  fi
-  line="$(printf '%s\n' "$out" | grep -E '^KEY-CONTRADICTION-CENSUS: ' | tail -1)"
-  verdict_from_census "$line" || rc=1
 
-  # ---- A3 the PUBLISHED artifact is what a fresh run produces. A derived file nobody re-derives
-  # rots, and the rot is invisible precisely because the file looks authoritative.
-  if [ ! -f "$ARTIFACT" ]; then
-    say "✗ (A3) the published census artifact is missing: $ARTIFACT"; rc=1
-  elif ! diff -q "$ARTIFACT" "$tmp" >/dev/null 2>&1; then
-    say "✗ (A3) $ARTIFACT is NOT what the census produces today — it is stale or hand-edited."
-    say "       Re-derive and commit it: python3 $CENSUS"
-    diff -u "$ARTIFACT" "$tmp" 2>&1 | head -30 >&2
-    rc=1
-  fi
-  # ---- A4 the PROVENANCE census: same two obligations (instrument alive, artifact current), plus
-  # a ceiling on the unmatched residual.
-  [ -f "$PROV" ] || { say "✗ the provenance census is missing: $PROV"; rm -f "$tmp"; return 1; }
+  # ---- A4 the PROVENANCE census: the instrument is alive (its self-test, which reads no manifest and binds on every
+  # checkout), the artifact is current, and the unmatched residual is under its ceiling. ⛔ Until 2026-11-19 a checkout
+  # without the vendored corpora RETURNED above, before this arm: A4 reads the manifests, not the corpora, and it
+  # ran on no such checkout while the closing line said "provenance residual within ceiling".
+  [ -f "$PROV" ] || { say "✗ the provenance census is missing: $PROV"; return 1; }
   out="$(python3 "$PROV" --self-test 2>&1)"
   line="$(printf '%s\n' "$out" | grep -E 'SELF-TEST: .*arms=' | tail -1)"
   MIN_ARMS="$MIN_PROV_ARMS" verdict_from_selftest_prov "$line" || { printf '%s\n' "$out" >&2; rc=1; }
 
-  local ptmp
-  ptmp="$(mktemp "$ROOT/rust/target/corpus_key_prov.XXXXXX")" || { rm -f "$tmp"; return 2; }
-  out="$(python3 "$PROV" --md "$ptmp" 2>&1)"; local prov_rc=$?
-  if [ "$prov_rc" -eq 0 ]; then
-    line="$(printf '%s\n' "$out" | grep -E '^KEY-PROVENANCE-CENSUS: ' | tail -1)"
-    verdict_from_provenance "$line" || rc=1
-    if [ ! -f "$PROV_ARTIFACT" ]; then
-      say "✗ (A4) the published provenance artifact is missing: $PROV_ARTIFACT"; rc=1
-    elif ! diff -q "$PROV_ARTIFACT" "$ptmp" >/dev/null 2>&1; then
-      say "✗ (A4) $PROV_ARTIFACT is NOT what the census produces today — stale or hand-edited."
-      say "       Re-derive and commit it: python3 $PROV"
-      diff -u "$PROV_ARTIFACT" "$ptmp" 2>&1 | head -20 >&2
-      rc=1
+  if [ "$key_rc" -eq 0 ]; then
+    local ptmp a4=0
+    ptmp="$(mktemp "$ROOT/rust/target/corpus_key_prov.XXXXXX")" || return 2
+    out="$(python3 "$PROV" --md "$ptmp" 2>&1)"; local prov_rc=$?
+    if [ "$prov_rc" -eq 0 ]; then
+      line="$(printf '%s\n' "$out" | grep -E '^KEY-PROVENANCE-CENSUS: ' | tail -1)"
+      verdict_from_provenance "$line" || { rc=1; a4=1; }
+      if [ ! -f "$PROV_ARTIFACT" ]; then
+        say "✗ (A4) the published provenance artifact is missing: $PROV_ARTIFACT"; rc=1; a4=1
+      elif ! diff -q "$PROV_ARTIFACT" "$ptmp" >/dev/null 2>&1; then
+        say "✗ (A4) $PROV_ARTIFACT is NOT what the census produces today — stale or hand-edited."
+        say "       Re-derive and commit it: python3 $PROV"
+        diff -u "$PROV_ARTIFACT" "$ptmp" 2>&1 | head -20 >&2
+        rc=1; a4=1
+      fi
+    else
+      say "✗ (A4) the provenance census exited $prov_rc:"; printf '%s\n' "$out" >&2; rc=1; a4=1
     fi
-  else
-    say "✗ (A4) the provenance census exited $prov_rc:"; printf '%s\n' "$out" >&2; rc=1
+    [ "$a4" -eq 0 ] && HELD="$HELD A4"
+    rm -f "$ptmp"
   fi
-  rm -f "$ptmp"
-
-  rm -f "$tmp"
   return $rc
 }
 
@@ -446,6 +503,36 @@ self_test() {
     printf '  ⚠️ A6 end-to-end SKIPPED — the raw dumps or the census artifact are absent. Not a pass.\n'
   fi
 
+  # REPO-HYGIENE.3 (2026-11-19): the manifests are the answer key and a local output of the raw lane's run. key_inputs
+  # reads the index: three arms on its three verdicts (the absent path is one no checkout has), then one end to end on
+  # the real doctrine path, which reads the verdict the index gives TODAY, so it holds before and after the manifests'
+  # tracking is removed.
+  local krc
+  key_inputs "selftest" "$CENSUS" >/dev/null 2>&1; krc=$?
+  if [ "$krc" -eq 0 ]; then printf '  ✅ KEY: every input present reads 0\n'; pass=$((pass+1)); else printf '  ❌ KEY: a present input read %d, wanted 0\n' "$krc"; fail=$((fail+1)); fi
+  KEY_TRACKED_FORCE=yes; key_inputs "selftest" "rust/target/no_such_manifest.tsv" >/dev/null 2>&1; krc=$?; KEY_TRACKED_FORCE=""
+  if [ "$krc" -eq 1 ]; then printf '  ✅ KEY RED: an absent manifest the index tracks is a breach (rc 1)\n'; pass=$((pass+1)); else printf '  ❌ KEY: an absent tracked manifest read %d, wanted 1\n' "$krc"; fail=$((fail+1)); fi
+  key_inputs "selftest" "rust/target/no_such_manifest.tsv" >/dev/null 2>&1; krc=$?
+  if [ "$krc" -eq 3 ]; then printf '  ✅ KEY: an absent manifest the index does not hold is NOT EVALUATED (rc 3), never 0\n'; pass=$((pass+1)); else printf '  ❌ KEY: an absent local manifest read %d, wanted 3\n' "$krc"; fail=$((fail+1)); fi
+  if [ -f "$M17" ]; then
+    local kout
+    mv "$M17" "$M17.selftest.gone"
+    kout="$(bash "$ROOT/scripts/check_corpus_key_integrity.sh" 2>&1)"; krc=$?   # the whole gate, closing line included
+    mv "$M17.selftest.gone" "$M17"
+    if python3 scripts/local_output.py is-tracked "$M17"; then
+      if [ "$krc" -eq 1 ] && printf '%s' "$kout" | grep -q 'the index tracks the answer key and the tree lacks it'; then
+        printf '  ✅ KEY RED end-to-end: the sv_2017 manifest tracked and absent is refused (rc 1)\n'; pass=$((pass+1))
+      else printf '  ❌ KEY end-to-end: a tracked, absent manifest scored rc %d\n' "$krc"; fail=$((fail+1)); fi
+    else
+      if [ "$krc" -eq 0 ] && printf '%s' "$kout" | grep -q 'NOT EVALUATED (A2/A3/A4)' \
+         && printf '%s' "$kout" | grep -q '^corpus-key-integrity: OK for what was evaluated — held: A1; NOT EVALUATED: A5 A6 A2 A3 A4 '; then
+        printf '  ✅ KEY end-to-end: the sv_2017 manifest absent and local leaves A2 to A6 NOT EVALUATED by name, A1 held, and the closing line says so (rc 0)\n'; pass=$((pass+1))
+      else printf '  ❌ KEY end-to-end: an absent local manifest scored rc %d; closing line: %s\n' "$krc" "$(printf '%s' "$kout" | tail -1 | cut -c1-160)"; fail=$((fail+1)); fi
+    fi
+  else
+    printf '  ⚠️ KEY end-to-end SKIPPED — %s is absent here. Not a pass.\n' "$M17"
+  fi
+
   # The NOT EVALUATED branch rests on the census REFUSING with exit 2 when the corpora are absent.
   # ⛔ That claim is exercised, not assumed: a submodule-less clone is simulated by relocating a COPY
   # of the census so its own `parents[4]` repo-root walk lands somewhere with no vendored corpus.
@@ -454,6 +541,20 @@ self_test() {
   fake="$(mktemp -d "$ROOT/rust/target/corpus_key_norepo.XXXXXX")" || return 2
   mkdir -p "$fake/a/b/c/d" && cp "$CENSUS" "$fake/a/b/c/d/census.py"
   python3 "$fake/a/b/c/d/census.py" --md "$fake/out.md" >/dev/null 2>&1; rc=$?
+  # and on that same corpus-less census the real doctrine path must still run A4, which reads the manifests and not
+  # the corpora: until 2026-11-19 it returned before A4 and the closing line claimed the provenance residual anyway.
+  local a4out="" a4rc=0 real_census="$CENSUS"
+  if [ -f "$M17" ] && [ -f "$M05" ]; then
+    CENSUS="$fake/a/b/c/d/census.py"
+    a4out="$(run_doctrine 2>&1)"; a4rc=$?
+    CENSUS="$real_census"
+    if [ "$a4rc" -eq 0 ] && printf '%s' "$a4out" | grep -q 'NOT EVALUATED (A2/A3) — the vendored corpora are absent' \
+       && printf '%s' "$a4out" | grep -q '(A4) provenance classified over'; then
+      printf '  ✅ A4 without the corpora: A2/A3 are NOT EVALUATED and A4 still judges the manifests (rc 0)\n'; pass=$((pass+1))
+    else printf '  ❌ A4 without the corpora: rc %d, and A4 %s\n' "$a4rc" "$(printf '%s' "$a4out" | grep -q '(A4) provenance classified over' && echo ran || echo 'did not run')"; fail=$((fail+1)); fi
+  else
+    printf '  ⚠️ A4-without-the-corpora SKIPPED — the manifests are absent here. Not a pass.\n'
+  fi
   rm -rf "$fake"
   if [ "$rc" -eq 2 ]; then
     printf '  ✅ REFUSAL: the census exits 2 with no vendored corpus (the NOT EVALUATED branch)\n'
@@ -470,6 +571,13 @@ self_test() {
 case "${1:-}" in
   --self-test) self_test; exit $? ;;
   "") run_doctrine || exit 1
+      # The closing line names the arms that JUDGED something and the arms that read nothing. A1 = both instruments
+      # alive, A2 = key clean, A3/A4 = each published artifact current (A4: residual within its ceiling), A5 = the
+      # sv_2023 carry-over agrees with the parity artifact, A6 = the raw two-edition census current.
+      if [ -n "$SKIPPED" ]; then
+        echo "corpus-key-integrity: OK for what was evaluated — held:${HELD:- none}; NOT EVALUATED:$SKIPPED (each named above with its reason; not a pass for those)"
+        exit 0
+      fi
       echo "corpus-key-integrity: OK (both censuses self-test alive; key clean; provenance residual within ceiling; both published artifacts current; the sv_2023 carry-over agrees with the parity artifact; the raw two-edition census current)"
       exit 0 ;;
   *)  say "unknown argument: $1"; exit 2 ;;

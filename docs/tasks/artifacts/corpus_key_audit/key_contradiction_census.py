@@ -362,6 +362,14 @@ def main() -> int:
         print(f"⛔ REFUSING: {IVTEST} is absent (the vendored corpora are git submodules). "
               "This census is NOT EVALUATED — never report that as a pass.", file=sys.stderr)
         return 2
+    # REPO-HYGIENE.3 (2026-11-19): load_rows() SKIPS a manifest that is not on disk, so with one absent this census
+    # scanned a part of its population (or none: "keyed rows scanned: 0") and printed a verdict over it. The manifests
+    # are the answer key, written by the raw lane's adjudicator; absent, there is nothing to scan and the census says so.
+    missing = [str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path) for path in MANIFESTS.values() if not path.is_file()]
+    if missing:
+        print(f"⛔ REFUSING: manifest(s) absent: {', '.join(missing)}. This census is NOT EVALUATED — never report "
+              "that as a pass.", file=sys.stderr)
+        return 2
 
     rows = load_rows()
     res = census(rows)
