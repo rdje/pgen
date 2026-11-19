@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0016 (leaf REPO-HYGIENE.3, item 3: what breaks when the 20 corpus tables and pages are not in Git, measured; documents only; no parser byte)
+
+- **The question**: the 20 tables and pages of the SystemVerilog and VHDL corpus runs must leave Git. Which checks stop working on a copy of the repository that does not have them?
+- **The answer**: 7 of the 51 checks fail and the other 44 pass. Two of the seven crash with a Python error instead of saying what is missing.
+- **What each will do instead** (decided): the five tables that describe how each corpus is compiled are rebuilt from the corpus in seconds, so a check writes them when they are missing. The others need a corpus run, so a check that finds one missing says "not evaluated", names the file and the command that writes it, and does not block.
+- **A measurement thrown away**: a first run used a trick to avoid touching Git's index, and the checks' own self-tests overwrote the substitute index. One of its eight failures was that damage. The run was repeated in a way that cannot do this; the real index was never affected.
+- **Next**: repair the seven checks in five steps, then the release tools that read these tables at a past commit, then remove the 20 files from Git.
+- **Status**: no release. Every parser family's label unchanged. 42 generated files are still tracked, and 43 hold a generated block.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0015 (leaf REPO-HYGIENE.3, item 2: the inventory's second pass; one test for every tracked file; the corpus tables found generated; three errors of the first pass corrected; no parser byte)
 
 - **The test**: for each file Git tracks, does a command of this repository write its bytes? If a command writes the whole file it is generated and must leave Git. If a person wrote it, it stays. If a person wrote it and a command writes a block inside it, it is "mixed", a new class.

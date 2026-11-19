@@ -533,6 +533,60 @@ own leaf under the code-change doctrine.
   this leaf, `TASK_TREE`, `CHANGES`, `MEMORY`.
 - [x] **NEUTRALITY TIER** — OPS: two repository-hygiene scripts and documents. No engine byte, no grammar byte, no parser byte.
 
+###### `.3` item 3, the lanes' 20 tables and pages: their readers on a tree that lacks them — measured 2026-11-19 (`PGEN-REPO-HYGIENE-0016`, documents only)
+
+- **How.** `rust/target/hygiene3/item3_lane/measure_missing20.sh`: the 20 files' digests taken, their deletions staged
+  (`git rm --cached`), the files moved aside, `scripts/check_doctrines.sh` run, then the files moved back, the index reset and
+  the digests compared, all under one trap: `RESTORED: 20 files, digests equal to the manifest`, `INDEX: 7568 entries
+  (before: 7568); status lines: 0`. No doctrine wrote any of the 20 while they were aside. Everything else stayed in
+  place (generated parsers, binaries, corpora, the lane's local dumps), so the one variable is the 20 files.
+- **A first run was invalid, and is not counted.** I had run the doctrines with `GIT_INDEX_FILE` exported to a copy of the
+  index without the 20, so that the real index would not be written. The variable is inherited by every `git` call,
+  including those inside the scratch repositories the doctrines' self-tests create: the copy went from 7,548 entries
+  to 1 during the run, and one of that run's eight failures (`CI-MIRROR-DOCS-SURFACES`, "actual root markdown surface:"
+  empty) was that damage. Two controls say so: the same check passes with a plain copy of the index exported and
+  nothing moved, and fails on the damaged copy with every file present. The real index was never touched. The second
+  run stages the deletions in the real index and resets them.
+- **Result: 7 doctrines FAIL, 44 pass** (and the four checks of the registry itself). Among the scripts the 44 run, the
+  ones that name one of the 20 classify it (`check_generated_artifacts.py`), quote it in the registry's text, or test
+  themselves on a throwaway repository (the re-key tools under `SV-CEREMONY-INSTRUMENTS`); I read those three and did not
+  trace every tool the 44 call.
+
+  | doctrine | what it reads among the 20 | its line with the files absent |
+  |---|---|---|
+  | `PIPELINE-LANE-CURRENCY` | the five context tables (arm 1), the manifest and the re-adjudication table (arms 2 to 4) | arm 1 prints the derivation's notes and fails; "REFUSED — tracked input … adjudication_manifest.tsv is absent"; "DRIFT — … pipeline_readjudication.tsv is absent" |
+  | `CORPUS-CENSUS-CURRENCY` | the 1364-2005 lane's file list | "the declared lane list … does not exist in this tree, so the denominator … cannot be re-derived at all" |
+  | `FAMILY-STATUS-CURRENCY` | the VHDL lane report through the census check; the manifest through the SystemVerilog family's assertion command | "printed no `corpus-census[vhdl]: OK (tuple ` line"; "tracked_assertion_command could not be evaluated" |
+  | `CORPUS-KEY-INTEGRITY` | the three manifests (arms A2 to A5) | "the census scanned ZERO keyed rows", then its page reads stale; the provenance census "exited 2"; the parity tables "are NOT a fresh derivation" |
+  | `SV-CORPUS-DENOMINATOR` | the manifest | a Python traceback: `FileNotFoundError` in `corpus_verdict_coverage.py` `read_manifest` |
+  | `SV-RULE-FIRE-PARTITION` | the rule-coverage table and the partition's two files | "is MISSING — the partition cannot be checked", three times |
+  | `SV-STORE-GATE-BANK` | the manifest (arm A7) | a traceback in the arm; `12/13 as declared` |
+
+  Arms 5 and 6 of the lane doctrine and arm A6 of the key doctrine already say `NOT EVALUATED` by name (`-0012`), and the
+  census check already says it for the VHDL report.
+- **Decided: which of the four rules of `-0009` each file follows.**
+  - *The five context tables*: rule 1 where the corpus trees are on disk. `pipeline_context.py` derives them from the
+    corpus in seconds, and arm 1 already re-derives them on every commit to compare; an absent local table is written
+    from that derivation. Without the corpus trees: rule 2.
+  - *The re-adjudication table*: rule 1 where the lane's dumps and the manifest are on disk (its page beside it already
+    is, `-0012`); rule 2 otherwise.
+  - *The three manifests, their summaries and the lane list; the rule-coverage and rule-fire tables; the VHDL report*:
+    rule 2. Each needs a corpus run or the lane's dumps, and a reader that finds one absent says
+    `NOT EVALUATED — <path> is a local output this checkout does not have; <the command that writes it>`.
+  - *The two clause-coverage files*: no check reads them; `corpus_clause_coverage.py` writes them from the manifest.
+- **Owed, in this order** (each its own slice, each with its RED control: absent and untracked → `NOT EVALUATED` by name or
+  written; present and wrong → FAIL; present and right → OK; absent and still tracked → FAIL):
+  (e) `CORPUS-CENSUS-CURRENCY` on the lane list, and `FAMILY-STATUS-CURRENCY` on a census that was not evaluated;
+  (f) `PIPELINE-LANE-CURRENCY` arms 1 to 4;
+  (g) `CORPUS-KEY-INTEGRITY` arms A2 to A5;
+  (h) `SV-CORPUS-DENOMINATOR`, `SV-RULE-FIRE-PARTITION`, `SV-STORE-GATE-BANK` arm A7;
+  (i) the release tools that read a table **at a commit** (the re-key's baseline in `sv_rekey_movers.py` and
+      `svpp_release_ceremony.sh`, the parity-lag arm's `git show <commit>:…adjudication_manifest.tsv`), re-pointed to the
+      previous chain's kept copies (`--previous`); then the tracking of the 20 removed, their ignore rules, and the
+      measurement again.
+  Not readers of a tracked copy, so not in this list: the 25 bundle scripts and the lane's own tools that read the
+  tables from disk. The files stay at the same paths on the host where a chain wrote them.
+
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and
