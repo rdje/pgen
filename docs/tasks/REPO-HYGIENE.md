@@ -590,7 +590,8 @@ own leaf under the code-change doctrine.
       in place of the tracked reports; the parity-lag arm's `git show <commit>:…` fixture is recorded under (g);
   (i2) ✅ done (`-0023`, checklist below) the tracking of the 20 removed, their ignore rules, and the measurement again:
        **51 of 51 with the files absent**; `--all-tracked` 42 → 22;
-  (j) **owed before any push**: `rust/scripts/sv_external_corpus_conformance_gate.sh`, which the SystemVerilog
+  (j) ✅ done (`-0054`, checklist below; measured in a tracked-files-only copy of the tree, not left to the mirror).
+      As opened: **owed before any push**: `rust/scripts/sv_external_corpus_conformance_gate.sh`, which the SystemVerilog
       family-status gate and the `sota-exit-gate` workflow run. It requires the two canonical manifests
       (`require_file`, exit 2) and copies the store-gate memo (`cp`, which has failed on a checkout without it since
       `-0008`). On a checkout without them the comparison with the last release's key is NOT EVALUATED and the gate
@@ -2467,6 +2468,85 @@ FAIL=0`; `RESTORED, digests equal: 9 of 9`.
 Measured 2026-11-19 on this slice's staged change. The 55 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 55
 moved aside (run on the staged code and ignore lines, before the documents were staged): `DOCTRINES rc=0 PASS=55
 FAIL=0`; `RESTORED, digests equal: 55 of 55`.
+
+###### Acceptance Checklist (enforced) — `.3`, slice (j): the SystemVerilog external-corpus conformance gate on a checkout without the release host's local outputs (`PGEN-REPO-HYGIENE-0054`)
+
+- **What (j) said.** `rust/scripts/sv_external_corpus_conformance_gate.sh`, which the SystemVerilog family-status gate and the
+  `sota-exit-gate` workflow run, required the two answer-key manifests (`require_file`, exit 2) and copied the
+  store-gate memo (`cp`). Both are local outputs since `-0023`. It was "measured with the next full mirror".
+- **It was measured now instead**, in two real runs of the gate, each about two minutes under the memory guard: on
+  the live tree, and in a copy of the tree that holds tracked files only (`git checkout-index --prefix`, 6,070 files,
+  the corpus submodules copied in, the release probe copied in: what a clone or the push mirror's export holds).
+  The copy found two defects the reading of the script had not.
+- **Five defects, each fixed.**
+  1. *The key.* Absent manifests: exit 2 before any measurement. Now: both there, the comparison is evaluated;
+     neither there and neither in the index, it is NOT EVALUATED, the fresh run is asserted alone, `no_regression`
+     is null, the regression fields are withheld and the exit code is 0; one of two, an empty one, or an absent one
+     the index holds: exit 2.
+  2. *The memo.* Absent: an empty memo, said in the summary.
+  3. *The lanes' parameters.* The gate ran `run_external_corpus.sh sv` with no argument. The runner adopts an omitted
+     parameter from the lane report it replaces; without that report (a local output) it uses its defaults: a 20 s
+     timeout and the DEBUG probe, not the release probe the gate had just proved. The gate now passes `60 8 0` and
+     its own probe, the values the release ceremony passes; a self-test arm holds the two scripts to one another.
+  4. *The verilog_2005 lane's file list* (found by the copy: `lane list not found: … (run the adjudicator first)`,
+     exit 4). The runner reads `v2005_lane_files.tsv` from the canonical directory, and the adjudicator derives it
+     from the sv lane: a local output. Absent, the gate now adjudicates its sv lane once, places the derived list
+     where the runner reads it, and removes it on every way out (one `trap`). There, nothing changes.
+  5. *The declared reading's counts* (found by the copy's summary). Without the pipeline's re-adjudication table
+     (a local output) the reader of record says the declared reading is not evaluated, and still prints the sv_2017
+     lane's permanent and burnable counts as 0: the summary's totals read 33 and 14, the verilog_2005 lane's alone,
+     where the live tree reads 717 and 1,137. The summary now withholds every count that reading produces.
+- [x] **REPRODUCE / ISSUE** — at `7bc5fcc6e`, the gate in the tracked-files-only copy: defect 1 by the script's own line 42
+  (`require_file "$TRACKED_MANIFEST"`); with 1 to 3 fixed, `RUN B … rc=1`, `error: stage 'corpus_sv2005' failed`, `lane list
+  not found`; with 4 fixed, `rc=0` and `burnable_no_verdict` 14 against the live tree's 1137.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `git ls-files stimuli/sv/characterization` prints one file, `refuted_dispositions.tsv`:
+  every other file of that directory (884 on the release host) is a local output, and the gate, the runner
+  (`LANE_LIST="$ROOT_EARLY/stimuli/sv/characterization/v2005_lane_files.tsv"`, `DEFAULT_TIMEOUT=20`,
+  `DEFAULT_PROBE_REL="rust/target/debug/parseability_probe"`) and the reader of record (`DEFAULT_READJUDICATION`) each read
+  one of them as if a checkout always had it. `-0023` untracked them and listed this gate as owed.
+- [x] **FIX** — the gate: `key_state`, the memo's two states, `LANE_TIMEOUT_S`/`LANE_JOBS`/`LANE_MAX_FILES` and
+  `PGEN_PARSE_PROBE_BIN`, the lane list's bootstrap and its `trap`, the summary's withheld fields (`version` 2, with
+  `key_state`, `comparison`, `declared_reading`, `memo`, `verilog_2005_lane_list`, `lane_parameters`), and `--self-test`. No
+  byte of the runner, the adjudicator or the reader of record: each keys a reading.
+- [x] **ADDRESSED (verified)** — on the final bytes of the gate (`05a474e9d443`), 2026-11-19:
+  - the copy: `RUN B (tracked-files-only export): rc=0`, 121 s; `key_state: absent`, `comparison: NOT EVALUATED: …`,
+    `no_regression: NOT EVALUATED`, `declared_reading: NOT EVALUATED — no pipeline re-adjudication table`,
+    `burnable_no_verdict: NOT EVALUATED`, `verilog_2005_lane_list: derived from this run's sv lane, placed for the runner
+    and removed after`; the copy's canonical directory afterwards holds `refuted_dispositions.tsv` alone;
+  - the live tree: `RUN A (live tree): rc=0`, 193 s; `key_state: present`, `no_regression: true`, `regressions_total: 0`,
+    717 permanent, 1137 burnable, `full_pass: false` as before.
+- [x] **NO REGRESSION** — the two runs' fresh manifests are byte-identical, lane by lane (`fresh_manifest_sha256`
+  `28e6ea9f…` and `fresh_manifest_v2005_sha256` `e6eef5b4…` in both), and the first equals the last release chain's
+  manifest on the live tree (`tracked_manifest_sha256` `28e6ea9f…`): a clone measures what the release host measures,
+  with an empty memo and a derived lane list (its digest equals the last chain's list, `397f3048…`). The gate's
+  self-test: `SV-EXTERNAL-CORPUS-CONFORMANCE-GATE-SELF-TEST: pass=21 fail=0` under bash 5.3 and under the system's bash
+  3.2 (`bash -n` under both); each arm runs the gate's own body as a child process on stubs, and the readers
+  (`corpus_conformance_compare.py`, `local_output.py`) are the real ones. Twenty-three mutants of the gate, each
+  applied in place and restored: `CONFORMANCE-GATE-MUTANTS: killed=23 of 23`. Every doctrine on the staged change:
+  `DOCTRINES rc=0 PASS=55 FAIL=0`.
+- **Three faults of my own, each caught by the self-test or a mutant before commit.** (1) Arms called the gate's body
+  inside `$( )`: bash clears `set -e` there and hands no EXIT trap, so a failed stage did not stop the gate and the arm
+  that needs the stop was red on a gate that was right; arms now run the script as a child. (2) A `case` inside `$( )`
+  read wrongly under bash 3.2. (3) A read of an absent summary ended the self-test without its verdict line. A second,
+  explicit removal of the placed lane list survived its mutant and was deleted: the trap is the one removal.
+- **What changes for a release, stated.** The release ceremony runs this gate on the LIVE tree in its mirror phase
+  (`make -C rust sv_parser_family_status_gate`): there the key is present and the comparison is evaluated, as before.
+  In the push mirror's export and in the hosted CI the comparison with the last release is not evaluated; before
+  `-0023` it was, against the tracked manifests. On the release host a regression is still caught twice (this gate in
+  the mirror phase, the re-key comparator after it); in CI it is not judged at all, and the summary says so.
+- **Not measured here.** The hosted CI itself and the push mirror's own export (its build of the probe, a 7 GB
+  runner): they run with the next push. The gate's summary shape changed (`version` 2); its one reader, the
+  register's `pass_query` (`.full_pass == true`), reads a field that is unchanged.
+- **Routed, with its reason.** The runner's fixed lane-list path is why the gate places a file in the canonical
+  directory at all. The runner's bytes key the lane reports, so the path becomes an argument inside the next release
+  chain: item 8 of `SV-CORPUS-GRAD.13c.2v.65`.
+- [x] **LOCKSTEP** — the book (*what a reader of a missing file does*: the conformance gate on a fresh checkout),
+  `DOCTRINE_ENFORCEMENT.md` and the book's derived doctrine block (twenty-two instruments), `SV-CORPUS-GRAD.13c.2v.65`
+  item 8, this leaf (the (j) line above), `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: one family gate script and the per-commit instruments gate. No engine byte, no grammar
+  byte, no parser byte; no byte of a lane tool.
+- **Next.** Items 4 to 9 of this leaf, `REPO-HYGIENE.4` and `.5`. Nothing is owed before a push but the full mirror
+  itself.
 
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 

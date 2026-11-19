@@ -461,6 +461,24 @@ it needs a corpus run or a built probe, the check prints `NOT EVALUATED`, names 
 it, and does not block; where the file exists, it is checked as before and a wrong one fails. No check prints a pass
 about a file it did not read.
 
+**The corpus conformance check on a fresh checkout.** One check re-measures the whole SystemVerilog test corpus
+(16,336 files) and compares the result with the *answer key of the last release*: a table saying, file by file,
+whether the parser's verdict agrees with what the corpus expects. That table is a file a release writes, so only
+the machine that made the release has it. On 2026-11-19 the check was run for real in a copy of the repository
+holding nothing but what Git holds. Three things followed.
+
+- With no answer key the check now measures the corpus and reports the result on its own. Its summary says
+  `comparison: NOT EVALUATED`, gives no "no regression" verdict, and exits without error. On the release machine
+  nothing changed: the comparison is made, and a regression fails.
+- The check used to let the measuring script pick its own settings, which that script copies from the previous
+  report. With no previous report it would have used a shorter time limit and a different build of the parser. The
+  check now states the settings itself, the same ones a release uses.
+- The second of its two measurements reads a list of files that only the first one can produce. The check now
+  produces that list itself when it is missing, and removes it afterwards.
+
+The copy and the release machine then produced the same two result tables, byte for byte. A clone measures what the
+release machine measures; what it cannot do is compare with a release it does not have, and it says so.
+
 ### Bootstrap and architecture evolution
 
 PGEN still carries history from earlier bootstrap phases, but the active direction is explicit: Rust-first, EBNF-backed, proof-first generation.

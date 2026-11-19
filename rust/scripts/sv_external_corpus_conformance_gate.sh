@@ -18,28 +18,69 @@
 #      is what the DONE-BAR register's leg3_surface pass_query reads. ⛔ A green exit is "no regression"; it
 #      is NOT "the corpus passes". Conflating the two is the silent relabelling DONE-BAR exists to stop.
 # State: rust/target/sv_external_corpus_conformance_gate/{summary.txt,summary.json,comparison.json,work,logs}
+# ⛔ REPO-HYGIENE.3 slice (j) (2026-11-19, `PGEN-REPO-HYGIENE-0054`): THE KEY IS A LOCAL OUTPUT. Since `-0023` the last
+# release chain's two answer-key manifests, its lane reports and its adjudication memo are written on the host that
+# ran the chain and are not in Git: a clone, the push mirror's export and the hosted CI have none. This gate read the
+# manifests with `require_file` (exit 2) and copied the memo with `cp`, so on every such checkout the SystemVerilog
+# family-status stage went red before it measured anything. Five things changed, and nothing else:
+#   - the comparison with the last release's key is EVALUATED when both manifests are there and NOT EVALUATED when
+#     neither is and the index does not hold them; then the gate asserts the fresh run alone, the summary says so by
+#     name, `no_regression` is null (never true) and the exit code is 0. One manifest of the two, an empty one, or an
+#     absent one the index still tracks is a broken host: exit 2;
+#   - an absent memo is an empty memo (every row adjudicated from nothing: slower, same verdicts);
+#   - the lanes are run with EXPLICIT binding parameters. The runner adopts an omitted parameter from the lane report
+#     it is about to replace, and without that report falls back to its own defaults: a 20 s timeout and the DEBUG
+#     probe, which is not the binary this gate proved. The values below are the ones the release ceremony passes
+#     (`scripts/svpp_release_ceremony.sh`: `stimuli/run_external_corpus.sh "$lane" 60 8 0`, the release probe); the
+#     self-test holds the two scripts to one another, and where a report exists the runner refuses a difference;
+#   - the verilog_2005 lane is LIST-DRIVEN: the runner reads its files from `v2005_lane_files.tsv` in the canonical
+#     directory, a list the adjudicator derives from the sv lane's outcomes, and that list is a local output too. The
+#     first run of this gate in a tracked-files-only copy of the tree (2026-11-19) stopped there: `lane list not found
+#     … (run the adjudicator first)`. Where the list is absent the gate now does what that message says: it
+#     adjudicates its own sv lane once to derive the list, places it where the runner reads it, runs the lane, and
+#     REMOVES what it placed, on every way out. Where the list is there (the release host) nothing changes. The
+#     runner's fixed path is why the list has to be placed at all; the runner's bytes key the lane reports, so that
+#     path becomes an argument with the next release chain (`SV-CORPUS-GRAD.13c.2v.65`), not here;
+#   - the DECLARED reading needs the pipeline's re-adjudication table, a local output as well. Without it the reader
+#     of record says so and `full_pass` is false, but it still printed the sv_2017 lane's permanent and burnable
+#     counts as 0, and the summary's totals were the verilog_2005 lane's alone (33 and 14 where the release host
+#     reads 717 and 1,137: measured in the same copy of the tree). The summary now withholds every count that
+#     reading produces when it was not evaluated, and names the reading's state.
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 RUST_DIR="$ROOT_DIR/rust"
 STATE_DIR="${PGEN_SV_EXTERNAL_CORPUS_CONFORMANCE_STATE_DIR:-$RUST_DIR/target/sv_external_corpus_conformance_gate}"
-WORK_DIR="$STATE_DIR/work"
-LOG_DIR="$STATE_DIR/logs"
-SUMMARY_TXT="$STATE_DIR/summary.txt"
-SUMMARY_JSON="$STATE_DIR/summary.json"
-COMPARISON_JSON="$STATE_DIR/comparison.json"
 CORPUS_ROOTS="stimuli/sv/subs stimuli/sv/uvm"
-TRACKED_DIR="$ROOT_DIR/stimuli/sv/characterization"
-TRACKED_MANIFEST="$TRACKED_DIR/adjudication_manifest.tsv"
-TRACKED_MANIFEST_V2005="$TRACKED_DIR/adjudication_manifest_v2005.tsv"
+KEY_DIR="$ROOT_DIR/stimuli/sv/characterization"
 PROBE="$RUST_DIR/target/release/parseability_probe"
 RUNNER="$ROOT_DIR/stimuli/run_external_corpus.sh"
 ADJUDICATOR="$ROOT_DIR/stimuli/sv/adjudicate_external_corpus.py"
 COMPARE="$ROOT_DIR/stimuli/sv/corpus_conformance_compare.py"
+CEREMONY="$ROOT_DIR/scripts/svpp_release_ceremony.sh"
+LANE_TIMEOUT_S=60
+LANE_JOBS=8
+LANE_MAX_FILES=0
+LANE_LIST_PLACED=""   # the lane list this run placed in the canonical directory, removed on every way out
+NOT_EVALUATED_WHY="the last release chain's answer-key manifests are local outputs this checkout does not have (a release chain writes them: stimuli/run_external_corpus.sh sv, sv2005)"
 
 require_tool() { command -v "$1" >/dev/null 2>&1 || { echo "error: required tool '$1' not found" >&2; exit 2; }; }
 require_file() { [[ -s "$1" ]] || { echo "error: required file missing or empty: $1" >&2; exit 2; }; }
-require_tool jq; require_tool python3; require_tool shasum
-require_file "$TRACKED_MANIFEST"; require_file "$TRACKED_MANIFEST_V2005"; require_file "$RUNNER"; require_file "$ADJUDICATOR"; require_file "$COMPARE"
+# Is a path of the key in the INDEX? (0 tracked, 1 a local output.) One answer for every reader: scripts/local_output.py.
+key_is_tracked() { python3 "$ROOT_DIR/scripts/local_output.py" is-tracked "$1"; }
+# present | absent | broken:<why>. Never a guess: both manifests there and non-empty, or neither there and neither tracked.
+key_state() {
+    local f present=0 absent=0 why=""
+    for f in "$KEY_DIR/adjudication_manifest.tsv" "$KEY_DIR/adjudication_manifest_v2005.tsv"; do
+        if [[ -s "$f" ]]; then present=$((present + 1))
+        elif [[ -e "$f" ]]; then why="$f is empty"
+        elif key_is_tracked "$f"; then why="$f is tracked and absent from the tree: a broken checkout"
+        else absent=$((absent + 1)); fi
+    done
+    if [[ -n "$why" ]]; then echo "broken:$why"
+    elif [[ $present -eq 2 ]]; then echo present
+    elif [[ $absent -eq 2 ]]; then echo absent
+    else echo "broken:one of the two answer-key manifests is under $KEY_DIR and the other is not"; fi
+}
 # DONE-BAR.5i (2026-10-19): the release probe is KEPT when the published path holds one that carries the generated
 # SystemVerilog parser, and BUILT HERE when it does not. Two rules meet at this line and both hold:
 #   - `.5h`'s — a gate PROVES the binary it measures with, never `-x` alone. The push mirror's export has no
@@ -57,6 +98,23 @@ probe_carries_sv() {
     [[ -x "$1" ]] || return 1
     [[ -n "$("$1" --parser-fingerprint 2>/dev/null | jq -r '.parsers.systemverilog // empty' 2>/dev/null || true)" ]]
 }
+
+gate_main() {
+local WORK_DIR="$STATE_DIR/work" LOG_DIR="$STATE_DIR/logs"
+local SUMMARY_TXT="$STATE_DIR/summary.txt" SUMMARY_JSON="$STATE_DIR/summary.json" COMPARISON_JSON="$STATE_DIR/comparison.json"
+local KEY_MANIFEST="$KEY_DIR/adjudication_manifest.tsv" KEY_MANIFEST_V2005="$KEY_DIR/adjudication_manifest_v2005.tsv"
+local KEY_MEMO="$KEY_DIR/store_gate_cache.tsv" LANE_LIST="$KEY_DIR/v2005_lane_files.tsv" KEY_STATE MEMO_SEED LANE_LIST_SOURCE
+# ONE removal, on every way out (the end, a failed stage, a refusal): the trap. A second, explicit removal after the
+# lane was written first; with the trap in place a mutant without it changed nothing, so it went.
+trap 'if [[ -n "$LANE_LIST_PLACED" ]]; then rm -f "$LANE_LIST_PLACED"; fi' EXIT
+require_tool jq; require_tool python3; require_tool shasum
+require_file "$RUNNER"; require_file "$ADJUDICATOR"; require_file "$COMPARE"
+KEY_STATE="$(key_state)"
+case "$KEY_STATE" in
+    present) echo "==> answer key: present under ${KEY_DIR#"$ROOT_DIR"/} — the fresh run is compared with the last release chain's" ;;
+    absent)  echo "==> answer key: ABSENT (a local output, not in the index) — the comparison is NOT EVALUATED; the fresh run is asserted alone" ;;
+    *)       echo "error: the answer key is neither whole nor absent: ${KEY_STATE#broken:}" >&2; exit 2 ;;
+esac
 if probe_carries_sv "$PROBE"; then
     echo "==> release probe kept: $PROBE ($(shasum -a 256 "$PROBE" | cut -c1-16)…) carries the generated SystemVerilog parser"
 else
@@ -68,6 +126,7 @@ else
     probe_carries_sv "$PROBE" || { echo "error: $PROBE still does not carry the generated SystemVerilog parser after the build (log: $LOG_DIR/build_release_parseability_probe.log)" >&2; exit 2; }
     echo "    built: $PROBE ($(shasum -a 256 "$PROBE" | cut -c1-16)…)"
 fi
+local root
 for root in $CORPUS_ROOTS; do
     [[ -d "$ROOT_DIR/$root" ]] && [[ -n "$(ls -A "$ROOT_DIR/$root" 2>/dev/null)" ]] || { echo "error: corpus root $root is absent or empty (submodules not checked out) — this gate cannot run, and says so" >&2; exit 2; }
 done
@@ -79,75 +138,257 @@ rm -rf "$WORK_DIR"; mkdir -p "$WORK_DIR/characterization" "$LOG_DIR"
 # and never the tracked file: release 1.0.252 committed 54 tracked sv_2017 rows this gate had measured against a
 # rebuilt probe (`b7ce38c4...`) the tracked report does not name (`6af036ea...`). The adjudicator resolves the same
 # sibling path on its own when --store-gate-cache is omitted; it is passed here so the gate's intent is explicit.
-cp "$TRACKED_DIR/store_gate_cache.tsv" "$WORK_DIR/store_gate_cache.tsv"
+if [[ -s "$KEY_MEMO" ]]; then
+    cp "$KEY_MEMO" "$WORK_DIR/store_gate_cache.tsv"; MEMO_SEED="seeded from the last release chain's memo"
+else
+    MEMO_SEED="empty (the last release chain's memo is a local output this checkout does not have)"
+fi
+echo "==> adjudication memo: $MEMO_SEED"
 : >"$SUMMARY_TXT"
 run_logged() {
     local label="$1"; shift; local log_file="$LOG_DIR/${label}.log"
     echo "==> ${label}"
     if "$@" >"$log_file" 2>&1; then echo "    ok (${log_file})"; else echo "error: stage '$label' failed (log: $log_file)" >&2; tail -n 40 "$log_file" >&2 || true; return 1; fi
 }
-started_at="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-# 1. re-measure both lanes into scratch (the binding parameters are adopted from the tracked reports)
-run_logged "corpus_sv"     env PGEN_CORPUS_OUT_DIR="$WORK_DIR/characterization" bash "$RUNNER" sv
-run_logged "corpus_sv2005" env PGEN_CORPUS_OUT_DIR="$WORK_DIR/characterization" bash "$RUNNER" sv2005
-C="$WORK_DIR/characterization"
+local started_at; started_at="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+# 1. re-measure both lanes into scratch, under the binding parameters (explicit: see slice (j) above)
+local C="$WORK_DIR/characterization"
+adjudicate() { # $1 = the stage's name. Without the sv2005 outcomes it writes the sv manifest and the lane list, and stops there.
+    run_logged "$1" python3 "$ADJUDICATOR" \
+        --results "$C/results.tsv" --positions "$C/positions.tsv" --report "$C/characterization.md" \
+        --results-v2005 "$C/results_v2005.tsv" --positions-v2005 "$C/positions_v2005.tsv" --report-v2005 "$C/characterization_v2005.md" \
+        --out-manifest "$WORK_DIR/adjudication_manifest.tsv" --out-manifest-v2005 "$WORK_DIR/adjudication_manifest_v2005.tsv" \
+        --out-summary "$WORK_DIR/adjudication_summary.md" --out-summary-v2005 "$WORK_DIR/adjudication_summary_v2005.md" \
+        --out-lane-list "$WORK_DIR/v2005_lane_files.tsv" \
+        --store-gate-cache "$WORK_DIR/store_gate_cache.tsv"
+}
+run_logged "corpus_sv"     env PGEN_CORPUS_OUT_DIR="$WORK_DIR/characterization" PGEN_PARSE_PROBE_BIN="$PROBE" bash "$RUNNER" sv     "$LANE_TIMEOUT_S" "$LANE_JOBS" "$LANE_MAX_FILES"
+if [[ -e "$LANE_LIST" ]]; then
+    LANE_LIST_SOURCE="the last release chain's (${LANE_LIST#"$ROOT_DIR"/})"
+elif key_is_tracked "$LANE_LIST"; then
+    echo "error: $LANE_LIST is tracked and absent from the tree: a broken checkout" >&2; exit 2
+else
+    echo "==> the verilog_2005 lane's file list is ABSENT (a local output the adjudicator writes) — deriving it from this run's sv lane"
+    adjudicate "adjudicate_lane_list"
+    require_file "$WORK_DIR/v2005_lane_files.tsv"
+    LANE_LIST_PLACED="$LANE_LIST"
+    cp "$WORK_DIR/v2005_lane_files.tsv" "$LANE_LIST"
+    LANE_LIST_SOURCE="derived from this run's sv lane, placed for the runner and removed after"
+fi
+run_logged "corpus_sv2005" env PGEN_CORPUS_OUT_DIR="$WORK_DIR/characterization" PGEN_PARSE_PROBE_BIN="$PROBE" bash "$RUNNER" sv2005 "$LANE_TIMEOUT_S" "$LANE_JOBS" "$LANE_MAX_FILES"
+echo "==> verilog_2005 lane list: $LANE_LIST_SOURCE"
 # 2. adjudicate the fresh outcomes against the answer keys
-run_logged "adjudicate" python3 "$ADJUDICATOR" \
-    --results "$C/results.tsv" --positions "$C/positions.tsv" --report "$C/characterization.md" \
-    --results-v2005 "$C/results_v2005.tsv" --positions-v2005 "$C/positions_v2005.tsv" --report-v2005 "$C/characterization_v2005.md" \
-    --out-manifest "$WORK_DIR/adjudication_manifest.tsv" --out-manifest-v2005 "$WORK_DIR/adjudication_manifest_v2005.tsv" \
-    --out-summary "$WORK_DIR/adjudication_summary.md" --out-summary-v2005 "$WORK_DIR/adjudication_summary_v2005.md" \
-    --out-lane-list "$WORK_DIR/v2005_lane_files.tsv" \
-    --store-gate-cache "$WORK_DIR/store_gate_cache.tsv"
-# 3. compare with the tracked adjudication — the exit code is the regression bit
+adjudicate "adjudicate"
+# 3. compare with the last release chain's adjudication — the exit code is the regression bit. With no key the fresh
+#    manifests are read against THEMSELVES: the same reader computes `full_pass` and the counts from the fresh run, and
+#    its regression fields (0 by construction) are withheld from the summary below, never published as a finding.
+local left="$KEY_MANIFEST" left_v2005="$KEY_MANIFEST_V2005" compare_rc
+if [[ "$KEY_STATE" != present ]]; then left="$WORK_DIR/adjudication_manifest.tsv"; left_v2005="$WORK_DIR/adjudication_manifest_v2005.tsv"; fi
 set +e
-python3 "$COMPARE" --tracked "$TRACKED_MANIFEST" --fresh "$WORK_DIR/adjudication_manifest.tsv" \
-    --tracked-v2005 "$TRACKED_MANIFEST_V2005" --fresh-v2005 "$WORK_DIR/adjudication_manifest_v2005.tsv" \
+python3 "$COMPARE" --tracked "$left" --fresh "$WORK_DIR/adjudication_manifest.tsv" \
+    --tracked-v2005 "$left_v2005" --fresh-v2005 "$WORK_DIR/adjudication_manifest_v2005.tsv" \
+    --readjudication "$KEY_DIR/pipeline_readjudication.tsv" \
     --out "$COMPARISON_JSON" >"$LOG_DIR/compare.log" 2>&1
 compare_rc=$?
 set -e
-cat "$LOG_DIR/compare.log"
+# the reader's own lines say "0 regressions" of a manifest read against itself: shown only when a key was compared
+if [[ "$KEY_STATE" == present ]]; then cat "$LOG_DIR/compare.log"; else echo "    (the reader's log: $LOG_DIR/compare.log; its regression lines are not findings on this checkout)"; fi
 if [[ $compare_rc -eq 2 ]] || [[ ! -s "$COMPARISON_JSON" ]]; then echo "error: the comparison REFUSED (log: $LOG_DIR/compare.log)" >&2; exit 2; fi
 # 4. the artifact
 sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
+local probe_fp key_sha="" key_sha_v2005=""
 probe_fp="$("$PROBE" --parser-fingerprint 2>/dev/null | jq -r '.parsers.systemverilog // empty' 2>/dev/null || true)"
+if [[ "$KEY_STATE" == present ]]; then key_sha="$(sha "$KEY_MANIFEST")"; key_sha_v2005="$(sha "$KEY_MANIFEST_V2005")"; fi
 jq -n \
-    --arg gate "sv_external_corpus_conformance_gate" --argjson version 1 \
+    --arg gate "sv_external_corpus_conformance_gate" --argjson version 2 \
     --arg started_at_utc "$started_at" --arg generated_at_utc "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" \
-    --arg corpus_roots "$CORPUS_ROOTS" \
-    --arg tracked_manifest_sha256 "$(sha "$TRACKED_MANIFEST")" --arg fresh_manifest_sha256 "$(sha "$WORK_DIR/adjudication_manifest.tsv")" \
-    --arg tracked_manifest_v2005_sha256 "$(sha "$TRACKED_MANIFEST_V2005")" --arg fresh_manifest_v2005_sha256 "$(sha "$WORK_DIR/adjudication_manifest_v2005.tsv")" \
+    --arg corpus_roots "$CORPUS_ROOTS" --arg key_state "$KEY_STATE" --arg not_evaluated_why "$NOT_EVALUATED_WHY" --arg memo_seed "$MEMO_SEED" --arg lane_list "$LANE_LIST_SOURCE" \
+    --arg lane_parameters "timeout_s=$LANE_TIMEOUT_S jobs=$LANE_JOBS max_files=$LANE_MAX_FILES" \
+    --arg tracked_manifest_sha256 "$key_sha" --arg fresh_manifest_sha256 "$(sha "$WORK_DIR/adjudication_manifest.tsv")" \
+    --arg tracked_manifest_v2005_sha256 "$key_sha_v2005" --arg fresh_manifest_v2005_sha256 "$(sha "$WORK_DIR/adjudication_manifest_v2005.tsv")" \
     --arg probe_sha256 "$(sha "$PROBE")" --arg systemverilog_parser_fingerprint "${probe_fp:-unknown}" \
     --argjson comparison "$(cat "$COMPARISON_JSON")" --argjson regression_exit "$compare_rc" \
-    '{gate: $gate, version: $version, started_at_utc: $started_at_utc, generated_at_utc: $generated_at_utc,
-      corpus_roots: ($corpus_roots | split(" ")),
-      tracked_manifest_sha256: $tracked_manifest_sha256, fresh_manifest_sha256: $fresh_manifest_sha256,
-      tracked_manifest_v2005_sha256: $tracked_manifest_v2005_sha256, fresh_manifest_v2005_sha256: $fresh_manifest_v2005_sha256,
+    '($key_state == "present") as $evaluated | ($comparison.sv_2017.declared_evaluated == true) as $declared
+     | {gate: $gate, version: $version, started_at_utc: $started_at_utc, generated_at_utc: $generated_at_utc,
+      corpus_roots: ($corpus_roots | split(" ")), lane_parameters: $lane_parameters, memo: $memo_seed, verilog_2005_lane_list: $lane_list,
+      key_state: $key_state, declared_reading: $comparison.sv_2017.declared_reading,
+      comparison: (if $evaluated then "evaluated against the last release chain'"'"'s answer-key manifests" else "NOT EVALUATED: " + $not_evaluated_why end),
+      tracked_manifest_sha256: (if $evaluated then $tracked_manifest_sha256 else null end), fresh_manifest_sha256: $fresh_manifest_sha256,
+      tracked_manifest_v2005_sha256: (if $evaluated then $tracked_manifest_v2005_sha256 else null end), fresh_manifest_v2005_sha256: $fresh_manifest_v2005_sha256,
       probe_sha256: $probe_sha256, systemverilog_parser_fingerprint: $systemverilog_parser_fingerprint,
-      regressions_total: $comparison.regressions_total, improvements_total: $comparison.improvements_total,
-      no_regression: ($regression_exit == 0), full_pass: $comparison.full_pass,
-      full_pass_raw_lane: $comparison.full_pass_raw_lane, permanent_no_verdict: $comparison.permanent_no_verdict,
-      burnable_no_verdict: $comparison.burnable_no_verdict, full_pass_requires: $comparison.full_pass_requires,
-      sv_2017: ($comparison.sv_2017 | del(.regression_rows, .improvement_rows)),
-      verilog_2005: ($comparison.verilog_2005 | del(.regression_rows, .improvement_rows)),
+      regressions_total: (if $evaluated then $comparison.regressions_total else null end),
+      improvements_total: (if $evaluated then $comparison.improvements_total else null end),
+      no_regression: (if $evaluated then ($regression_exit == 0) else null end), full_pass: $comparison.full_pass,
+      full_pass_raw_lane: $comparison.full_pass_raw_lane,
+      permanent_no_verdict: (if $declared then $comparison.permanent_no_verdict else null end),
+      burnable_no_verdict: (if $declared then $comparison.burnable_no_verdict else null end), full_pass_requires: $comparison.full_pass_requires,
+      sv_2017: ($comparison.sv_2017 | del(.regression_rows, .improvement_rows)
+                | if $evaluated then . else del(.regressions, .improvements, .tracked_equals_fresh, .observed_pass_to_fail, .observed_fail_to_pass) end
+                | if $declared then . else del(.permanent_no_verdict, .permanent_by_class, .burnable_no_verdict, .declared_adjudicated, .declared_routed,
+                                                .declared_no_verdict, .declared_bar, .declared_dark, .readjudication_rows, .readjudication_stale, .readjudication_stale_rows) end),
+      verilog_2005: ($comparison.verilog_2005 | del(.regression_rows, .improvement_rows)
+                | if $evaluated then . else del(.regressions, .improvements, .tracked_equals_fresh, .observed_pass_to_fail, .observed_fail_to_pass) end),
       comparison_json: "rust/target/sv_external_corpus_conformance_gate/comparison.json"}' >"$SUMMARY_JSON"
 {
     echo "gate: sv_external_corpus_conformance_gate"
     echo "corpus_roots: $CORPUS_ROOTS"
-    echo "no_regression: $([[ $compare_rc -eq 0 ]] && echo true || echo false)"
+    echo "lane_parameters: $(jq -r '.lane_parameters' "$SUMMARY_JSON")"
+    echo "key_state: $KEY_STATE"
+    echo "comparison: $(jq -r '.comparison' "$SUMMARY_JSON")"
+    if [[ "$KEY_STATE" == present ]]; then
+        echo "no_regression: $([[ $compare_rc -eq 0 ]] && echo true || echo false)"
+    else
+        echo "no_regression: NOT EVALUATED"
+    fi
     echo "full_pass: $(jq -r '.full_pass' "$SUMMARY_JSON")"
     echo "full_pass_raw_lane: $(jq -r '.full_pass_raw_lane' "$SUMMARY_JSON")"
-    echo "permanent_no_verdict: $(jq -r '.permanent_no_verdict' "$SUMMARY_JSON")"
-    echo "burnable_no_verdict: $(jq -r '.burnable_no_verdict' "$SUMMARY_JSON")"
-    echo "regressions_total: $(jq -r '.regressions_total' "$SUMMARY_JSON")"
-    echo "improvements_total: $(jq -r '.improvements_total' "$SUMMARY_JSON")"
+    echo "declared_reading: $(jq -r '.declared_reading' "$SUMMARY_JSON" | cut -c1-200)"
+    echo "permanent_no_verdict: $(jq -r '.permanent_no_verdict // "NOT EVALUATED"' "$SUMMARY_JSON")"
+    echo "burnable_no_verdict: $(jq -r '.burnable_no_verdict // "NOT EVALUATED"' "$SUMMARY_JSON")"
+    echo "regressions_total: $(jq -r '.regressions_total // "NOT EVALUATED"' "$SUMMARY_JSON")"
+    echo "improvements_total: $(jq -r '.improvements_total // "NOT EVALUATED"' "$SUMMARY_JSON")"
+    local lane k
     for lane in sv_2017 verilog_2005; do
-        for k in rows match explained unexplained routed no_verdict permanent_no_verdict burnable_no_verdict observed_pass_to_fail; do echo "${lane}_${k}: $(jq -r ".${lane}.${k}" "$SUMMARY_JSON")"; done
+        for k in rows match explained unexplained routed no_verdict; do echo "${lane}_${k}: $(jq -r ".${lane}.${k}" "$SUMMARY_JSON")"; done
+        for k in permanent_no_verdict burnable_no_verdict; do echo "${lane}_${k}: $(jq -r ".${lane}.${k} // \"NOT EVALUATED\"" "$SUMMARY_JSON")"; done
+        if [[ "$KEY_STATE" == present ]]; then echo "${lane}_observed_pass_to_fail: $(jq -r ".${lane}.observed_pass_to_fail" "$SUMMARY_JSON")"; else echo "${lane}_observed_pass_to_fail: NOT EVALUATED"; fi
     done
-    for k in declared_adjudicated declared_routed declared_no_verdict declared_bar readjudication_stale; do echo "sv_2017_${k}: $(jq -r ".sv_2017.${k}" "$SUMMARY_JSON")"; done
-    echo "tracked_manifest_sha256: $(jq -r '.tracked_manifest_sha256' "$SUMMARY_JSON")"
+    for k in declared_adjudicated declared_routed declared_no_verdict declared_bar readjudication_stale; do echo "sv_2017_${k}: $(jq -r ".sv_2017.${k} // \"NOT EVALUATED\"" "$SUMMARY_JSON")"; done
+    echo "tracked_manifest_sha256: $(jq -r '.tracked_manifest_sha256 // "NOT EVALUATED"' "$SUMMARY_JSON")"
     echo "fresh_manifest_sha256: $(jq -r '.fresh_manifest_sha256' "$SUMMARY_JSON")"
+    echo "memo: $MEMO_SEED"
+    echo "verilog_2005_lane_list: $LANE_LIST_SOURCE"
     echo "summary_json: $SUMMARY_JSON"
 } >"$SUMMARY_TXT"
 cat "$SUMMARY_TXT"
-exit "$compare_rc"
+if [[ "$KEY_STATE" == present ]]; then exit "$compare_rc"; fi
+echo "sv-external-corpus-conformance: the comparison with the last release's key is NOT EVALUATED on this checkout; exit 0 says the fresh run completed, and nothing about a regression"
+exit 0
+}
+
+# The gate's own logic on stubs: the three states of the key, the memo, the parameters handed to the runner, and what
+# the summary may say in each. No corpus is read and nothing is built: a stub probe, a stub runner that records how
+# it was called, and a stub adjudicator that publishes the manifests an arm prepared. The reader of the manifests
+# (`corpus_conformance_compare.py`) and `scripts/local_output.py` are the real ones.
+self_test() {
+    require_tool jq; require_tool python3; require_tool shasum
+    local T="$RUST_DIR/target/sv_external_corpus_conformance_gate_selftest" pass=0 fail=0
+    rm -rf "$T"; mkdir -p "$T/bin" "$T/corpus_root" "$T/fixtures"
+    : >"$T/corpus_root/a_file"
+    printf '#!/usr/bin/env bash\n[ "${1:-}" = --parser-fingerprint ] && echo '"'"'{"parsers":{"systemverilog":"stub-fingerprint"}}'"'"'\n' >"$T/bin/probe"
+    cat >"$T/bin/runner" <<'STUB'
+#!/usr/bin/env bash
+echo "argv=$* probe=${PGEN_PARSE_PROBE_BIN-} out=${PGEN_CORPUS_OUT_DIR-}" >>"$SELFTEST_CALLS"
+if [ "$1" = sv2005 ]; then
+    echo "sv2005 lane list: $([ -f "$SELFTEST_LANE_LIST" ] && tail -1 "$SELFTEST_LANE_LIST" || echo '<none>')" >>"$SELFTEST_CALLS"
+    [ -z "${SELFTEST_FAIL_SV2005-}" ] || exit 4
+    : >"$PGEN_CORPUS_OUT_DIR/results_v2005.tsv"
+fi
+STUB
+    cat >"$T/bin/adjudicator" <<'STUB'
+#!/usr/bin/env python3
+import os, shutil, sys
+a = dict(zip(sys.argv[1::2], sys.argv[2::2]))
+shutil.copy(os.environ["SELFTEST_FRESH"], a["--out-manifest"]); shutil.copy(os.environ["SELFTEST_FRESH_V2005"], a["--out-manifest-v2005"])
+memo = a["--store-gate-cache"]
+with open(a["--out-lane-list"], "w") as fh:
+    fh.write("suite\trelpath\trepo_path\ns\tderived.v\tstimuli/sv/subs/s/derived.v\n")
+with open(os.environ["SELFTEST_CALLS"], "a") as fh:
+    fh.write("adjudicator: sv2005 outcomes " + ("present" if os.path.isfile(a["--results-v2005"]) else "absent") + "\n")
+    fh.write("memo=" + (open(memo).read().strip() if os.path.isfile(memo) else "<none>") + "\n")
+STUB
+    chmod +x "$T/bin/probe" "$T/bin/runner" "$T/bin/adjudicator"
+    local head=$'suite\trelpath\tobserved\texpected\tadjudication\tbasis'
+    printf '%s\n' "$head" $'s\ta.sv\tpass\tmust_accept\tmatch\tx' $'s\tb.sv\tfail\tmust_accept\tdivergence:unexplained_rejects_valid\tx' $'s\tc.sv\tpass\tmust_accept\tmatch\tx' >"$T/fixtures/base.tsv"
+    printf '%s\n' "$head" $'s\ta.sv\tfail\tmust_accept\tdivergence:unexplained_rejects_valid\tx' $'s\tb.sv\tfail\tmust_accept\tdivergence:unexplained_rejects_valid\tx' $'s\tc.sv\tpass\tmust_accept\tmatch\tx' >"$T/fixtures/worse.tsv"
+    printf '%s\n' "$head" $'s\tv.v\tpass\tmust_accept\tmatch\tx' >"$T/fixtures/v2005.tsv"
+    export SELFTEST_CALLS="$T/calls.txt"
+    arm() { if [ "$2" = 1 ]; then pass=$((pass + 1)); echo "  ✓ $1"; else fail=$((fail + 1)); echo "  ✗ $1"; fi; }
+    # run_arm NAME KEY(whole|none|one|empty) MEMO(yes|no) FRESH(base|worse) [tracked] [LANE_LIST(yes|no)] [fail_sv2005]
+    #   ->  sets RC, OUT, J (summary.json), TXT, KD (the arm's key directory)
+    run_arm() {
+        local name="$1" key="$2" memo="$3" fresh="$4" tracked="${5:-}" lane_list="${6:-yes}" fail_sv2005="${7:-}" readj="${8:-yes}"
+        local kd="$T/$name/key" sd="$T/$name/state"
+        mkdir -p "$kd" "$sd"; : >"$SELFTEST_CALLS"
+        case "$key" in
+            whole) cp "$T/fixtures/base.tsv" "$kd/adjudication_manifest.tsv"; cp "$T/fixtures/v2005.tsv" "$kd/adjudication_manifest_v2005.tsv" ;;
+            one)   cp "$T/fixtures/base.tsv" "$kd/adjudication_manifest.tsv" ;;
+            empty) : >"$kd/adjudication_manifest.tsv"; cp "$T/fixtures/v2005.tsv" "$kd/adjudication_manifest_v2005.tsv" ;;
+        esac
+        [ "$memo" = yes ] && echo "the-last-chain's-memo" >"$kd/store_gate_cache.tsv"
+        [ "$lane_list" = yes ] && printf 'suite\trelpath\trepo_path\ns\tlast_chain.v\tstimuli/sv/subs/s/last_chain.v\n' >"$kd/v2005_lane_files.tsv"
+        [ "$readj" = yes ] && printf 'suite\trelpath\tverdict\tpipeline_status\traw_class\n' >"$kd/pipeline_readjudication.tsv"
+        export SELFTEST_LANE_LIST="$kd/v2005_lane_files.tsv"; KD="$kd"
+        # Each arm runs THIS script as a child, in the mode below, so the gate's body runs as it does in production: at
+        # the top level, with `set -e` and its EXIT trap. The first form called the function inside `$( )`: bash clears
+        # `-e` in a command substitution and does not hand it an EXIT trap, so a stage that failed did not stop the
+        # gate there, and the arm that needs it to stop was red on a gate that was right.
+        set +e
+        OUT="$(SELFTEST_FRESH="$T/fixtures/$fresh.tsv" SELFTEST_FRESH_V2005="$T/fixtures/v2005.tsv" SELFTEST_FAIL_SV2005="$fail_sv2005" \
+               SELFTEST_KEY_DIR="$kd" SELFTEST_STATE_DIR="$sd" SELFTEST_BIN="$T/bin" SELFTEST_ROOTS="${T#"$ROOT_DIR"/}/corpus_root" \
+               SELFTEST_TRACKED="$tracked" bash "${BASH_SOURCE[0]}" --self-test-child 2>&1)"
+        RC=$?
+        set -e
+        J="$sd/summary.json"; TXT="$sd/summary.txt"
+    }
+    # `|| true` after each read of a summary: an arm whose gate stopped early has none, and under `set -e` the failed
+    # read would end the self-test without its verdict line (a mutant showed it)
+    local RC OUT J TXT KD q
+
+    run_arm present whole yes base
+    q="$(jq -r '[.key_state, (.no_regression|tostring), (.regressions_total|tostring), (.tracked_manifest_sha256|type), (.comparison|startswith("evaluated")|tostring), (.version|tostring)] | join(" ")' "$J" 2>/dev/null || true)"
+    arm "the key present and the fresh run equal to it: exit 0, no_regression true, 0 regressions, the key's digest named" "$([ "$RC" = 0 ] && [ "$q" = "present true 0 string true 2" ] && grep -q '^no_regression: true$' "$TXT" && echo 1 || echo 0)"
+    arm "both lanes are run with the binding parameters and the gate's own probe, never the runner's defaults" "$([ "$(grep -c '^argv=' "$SELFTEST_CALLS")" = 2 ] && grep -q "^argv=sv $LANE_TIMEOUT_S $LANE_JOBS $LANE_MAX_FILES probe=$T/bin/probe out=$T/present/state/work/characterization$" "$SELFTEST_CALLS" && grep -q "^argv=sv2005 $LANE_TIMEOUT_S $LANE_JOBS $LANE_MAX_FILES probe=$T/bin/probe " "$SELFTEST_CALLS" && echo 1 || echo 0)"
+    arm "the declared reading with the pipeline's table: its counts are numbers, in the summary and in the text" "$([ "$(jq -r '[(.permanent_no_verdict|type), (.burnable_no_verdict|type), (.sv_2017.declared_evaluated|tostring)] | join(" ")' "$J" 2>/dev/null || true)" = "number number true" ] && grep -q -E '^burnable_no_verdict: [0-9]+$' "$TXT" && grep -q -E '^sv_2017_declared_adjudicated: [0-9]+$' "$TXT" && echo 1 || echo 0)"
+    arm "the lane list there (the release host): the sv2005 lane reads it, one adjudication, and the list is left as it was" "$([ "$(grep -c '^adjudicator:' "$SELFTEST_CALLS")" = 1 ] && grep -q '^sv2005 lane list: s	last_chain.v' "$SELFTEST_CALLS" && [ "$(tail -1 "$KD/v2005_lane_files.tsv" | cut -f2)" = last_chain.v ] && grep -q "^verilog_2005_lane_list: the last release chain's" "$TXT" && echo 1 || echo 0)"
+    arm "the adjudication memo is seeded from the last chain's when it is there" "$(grep -q "^memo=the-last-chain's-memo$" "$SELFTEST_CALLS" && printf '%s' "$OUT" | grep -q 'adjudication memo: seeded' && echo 1 || echo 0)"
+
+    run_arm regressed whole yes worse
+    q="$(jq -r '[.key_state, (.no_regression|tostring), (.regressions_total|tostring)] | join(" ")' "$J" 2>/dev/null || true)"
+    arm "RED: a row that matched in the key and no longer does: exit 1, no_regression false, 1 regression" "$([ "$RC" = 1 ] && [ "$q" = "present false 1" ] && grep -q '^no_regression: false$' "$TXT" && echo 1 || echo 0)"
+
+    run_arm absent none no worse "" no "" no
+    q="$(jq -r '[.key_state, (.no_regression|tostring), (.regressions_total|tostring), (.improvements_total|tostring), (.tracked_manifest_sha256|tostring), (.comparison|startswith("NOT EVALUATED: ")|tostring), (.sv_2017|has("regressions")|tostring), (.sv_2017.unexplained|tostring), (.full_pass|tostring)] | join(" ")' "$J" 2>/dev/null || true)"
+    arm "the key absent and untracked: exit 0, the comparison NOT EVALUATED by name, no_regression null and no regression field at all" "$([ "$RC" = 0 ] && [ "$q" = "absent null null null null true false 2 false" ] && echo 1 || echo 0)"
+    arm "the same run's text never says true, false or 0 for what was not compared" "$(grep -q '^no_regression: NOT EVALUATED$' "$TXT" && grep -q '^regressions_total: NOT EVALUATED$' "$TXT" && grep -q '^sv_2017_observed_pass_to_fail: NOT EVALUATED$' "$TXT" && ! printf '%s' "$OUT" | grep -q -E '0 regressions|regressions=0|no_regression: (true|false)' && printf '%s' "$OUT" | grep -q 'says the fresh run completed, and nothing about a regression' && echo 1 || echo 0)"
+    arm "the fresh run is still asserted: its own counts and full_pass come from the reader of record" "$([ "$(jq -r '[.sv_2017.rows, .sv_2017.match, .verilog_2005.rows] | join(" ")' "$J" 2>/dev/null || true)" = "3 1 1" ] && echo 1 || echo 0)"
+    arm "the declared reading without the pipeline's table: its counts are withheld, never the other lane's alone" "$([ "$(jq -r '[(.permanent_no_verdict|tostring), (.burnable_no_verdict|tostring), (.sv_2017|has("burnable_no_verdict")|tostring), (.verilog_2005.burnable_no_verdict|tostring), (.declared_reading|startswith("NOT EVALUATED")|tostring), (.full_pass|tostring)] | join(" ")' "$J" 2>/dev/null || true)" = "null null false 0 true false" ] && grep -q '^burnable_no_verdict: NOT EVALUATED$' "$TXT" && grep -q '^sv_2017_declared_adjudicated: NOT EVALUATED$' "$TXT" && grep -q '^declared_reading: NOT EVALUATED' "$TXT" && echo 1 || echo 0)"
+    arm "an absent memo is an empty one, and the run says so" "$(grep -q '^memo=<none>$' "$SELFTEST_CALLS" && grep -q '^memo: empty' "$TXT" && echo 1 || echo 0)"
+
+    run_arm one_of_two one no base
+    arm "RED: one manifest of the two: exit 2 before any lane runs" "$([ "$RC" = 2 ] && printf '%s' "$OUT" | grep -q 'one of the two answer-key manifests' && [ ! -s "$SELFTEST_CALLS" ] && echo 1 || echo 0)"
+    run_arm empty_manifest empty no base
+    arm "RED: an empty manifest is not an absent one: exit 2" "$([ "$RC" = 2 ] && printf '%s' "$OUT" | grep -q 'adjudication_manifest.tsv is empty' && [ ! -s "$SELFTEST_CALLS" ] && echo 1 || echo 0)"
+    run_arm tracked_absent none no base tracked
+    arm "RED: absent while the index holds it is a broken checkout: exit 2, never NOT EVALUATED" "$([ "$RC" = 2 ] && printf '%s' "$OUT" | grep -q 'is tracked and absent from the tree' && [ ! -s "$SELFTEST_CALLS" ] && echo 1 || echo 0)"
+    run_arm list_absent whole yes base "" no
+    arm "the lane list absent: the sv lane is adjudicated once to derive it, the sv2005 lane reads the derived list, and both lanes are adjudicated after" "$([ "$RC" = 0 ] && [ "$(grep -E '^(argv=sv |adjudicator:|sv2005 lane list:)' "$SELFTEST_CALLS" | sed 's/ probe=.*//' | tr '\n' '|')" = "argv=sv 60 8 0|adjudicator: sv2005 outcomes absent|sv2005 lane list: s	derived.v	stimuli/sv/subs/s/derived.v|adjudicator: sv2005 outcomes present|" ] && echo 1 || echo 0)"
+    arm "what the gate placed in the canonical directory is gone when it ends, and the summary says where the list came from" "$([ ! -e "$KD/v2005_lane_files.tsv" ] && grep -q '^verilog_2005_lane_list: derived from this run' "$TXT" && echo 1 || echo 0)"
+    run_arm list_absent_lane_fails whole yes base "" no fail
+    arm "RED: the sv2005 lane fails after the list was placed: the gate fails and the list is still removed" "$([ "$RC" != 0 ] && grep -q '^sv2005 lane list: s	derived.v' "$SELFTEST_CALLS" && [ ! -e "$KD/v2005_lane_files.tsv" ] && echo 1 || echo 0)"
+    run_arm list_tracked_absent whole yes base tracked no
+    arm "RED: the lane list absent while the index holds it: exit 2, nothing derived in its place" "$([ "$RC" = 2 ] && printf '%s' "$OUT" | grep -q 'v2005_lane_files.tsv is tracked and absent from the tree' && ! grep -q '^adjudicator:' "$SELFTEST_CALLS" && [ ! -e "$KD/v2005_lane_files.tsv" ] && echo 1 || echo 0)"
+    run_arm memo_only whole no base
+    arm "the key present and the memo absent: the comparison is evaluated on an empty memo" "$([ "$RC" = 0 ] && [ "$(jq -r '.no_regression|tostring' "$J" 2>/dev/null || true)" = true ] && grep -q '^memo=<none>$' "$SELFTEST_CALLS" && echo 1 || echo 0)"
+
+    # the two scripts that hold the lanes' binding parameters say the same thing
+    arm "the release ceremony runs the lanes with the same parameters ($LANE_TIMEOUT_S $LANE_JOBS $LANE_MAX_FILES)" "$(grep -q -F "stimuli/run_external_corpus.sh \"\$lane\" $LANE_TIMEOUT_S $LANE_JOBS $LANE_MAX_FILES;" "$CEREMONY" && echo 1 || echo 0)"
+    # no `case` inside `$( )`: bash 3.2 (the system shell of macOS) ends the substitution at a pattern's `)`
+    local real; real="$(key_state)"
+    arm "on this tree the real key reads present or absent, never broken (it reads: ${real%%:*})" "$( { [ "$real" = present ] || [ "$real" = absent ]; } && echo 1 || echo 0)"
+    echo "SV-EXTERNAL-CORPUS-CONFORMANCE-GATE-SELF-TEST: pass=$pass fail=$fail"
+    [ "$fail" = 0 ] || { echo "  (the arms' trees are kept for reading: $T)"; return 1; }
+    rm -rf "$T"
+}
+
+case "${1:-}" in
+    --self-test) self_test; exit $? ;;
+    --self-test-child)   # one arm of the self-test: the gate's own body on the arm's stubs. Never a measurement.
+        KEY_DIR="${SELFTEST_KEY_DIR:?}"; STATE_DIR="${SELFTEST_STATE_DIR:?}"; CORPUS_ROOTS="${SELFTEST_ROOTS:?}"
+        PROBE="${SELFTEST_BIN:?}/probe"; RUNNER="$SELFTEST_BIN/runner"; ADJUDICATOR="$SELFTEST_BIN/adjudicator"
+        if [[ -n "${SELFTEST_TRACKED-}" ]]; then key_is_tracked() { return 0; }; fi
+        echo "==> SELF-TEST ARM: stubs under $SELFTEST_BIN; nothing below is a measurement"
+        gate_main ;;
+    "") gate_main ;;
+    *) echo "usage: sv_external_corpus_conformance_gate.sh [--self-test]" >&2; exit 2 ;;
+esac

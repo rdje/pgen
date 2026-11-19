@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0054 (leaf REPO-HYGIENE.3, slice (j): the SystemVerilog corpus conformance check runs on a fresh checkout; measured in a copy of the repository that holds only what Git holds; no parser byte)
+
+- **The problem**: the check that re-measures the SystemVerilog test corpus needs files that only a release machine has (the last release's answer key and three other tables a release writes). On a clone, in the push mirror and in the hosted CI it stopped with an error before measuring anything.
+- **How it was found out**: the check was run for real in a copy of the repository holding only tracked files. That run found two further defects that reading the script had not: the second of its two measurements needs a file list only the first can produce, and two counts in its summary were silently partial.
+- **What it does now**: with no answer key it measures the corpus, reports the result, says `comparison: NOT EVALUATED`, and gives no "no regression" verdict. It states its own measurement settings (the ones a release uses) instead of falling back to different defaults. It produces the missing file list itself and removes it afterwards. It withholds the counts it cannot compute.
+- **The evidence**: the copy and the release machine produced the same two result tables, byte for byte (16,336 files; 6,315 agreeing, 0 unexplained). On the release machine the comparison is still made: 0 regressions.
+- **Kept honest**: the check has a self-test of 21 cases, run on every commit, and 23 deliberate faults planted in the check each made that self-test fail.
+- **Not measured**: the hosted CI itself; it runs with the next push.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0053 (leaf REPO-HYGIENE.3: the first implementation's generated parsers leave Git; the test texts outside the evidence folders are read; a sentence of the previous entry corrected; no parser byte)
 
 - **Found**: 48 files in the Perl prototype's test folder were parsers its generators had written. They had been in Git since 2025 and were counted as code a person wrote, because the inventory classed them by their file extension.

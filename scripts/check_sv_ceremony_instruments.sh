@@ -14,7 +14,7 @@
 # derived durations block equals the tracked table.
 #
 # CONTRACT (DOCTRINE_ENFORCEMENT.md §4): exit 0 = the doctrine holds; 1 = a breach (the instrument's own output on stderr).
-# Deterministic: each self-test works on a throwaway tree under rust/target and removes it. About 13 s (measured with nineteen, 2026-11-19; 7 s with fifteen).
+# Deterministic: each self-test works on a throwaway tree under rust/target and removes it. About 17 s (measured with twenty-two, 2026-11-19; 13 s with nineteen, 7 s with fifteen).
 #
 # USAGE:
 #   bash scripts/check_sv_ceremony_instruments.sh              # the doctrine
@@ -123,6 +123,12 @@ run grammar_cert_currency GRAMMAR-CERT-CURRENCY-SELF-TEST 18 bash scripts/check_
 # outputs, and its dispositions check must say NOT EVALUATED when one is not there. It did for one of the two and
 # claimed the other half adjudicated; the self-test that would hold that had no gate.
 run svpp_corpus_census SVPP-CORPUS-CENSUS-SELF-TEST 20 python3 -B docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census.py --self-test
+# Since PGEN-REPO-HYGIENE-0054 (slice (j) of REPO-HYGIENE.3): the SystemVerilog external-corpus conformance gate, which the
+# family-status stage runs inside the push mirror (a ceremony step) and in the hosted CI. The last release chain's
+# answer key is a local output: neither checkout has it, and the gate exited 2 there before it measured anything. Its
+# self-test holds the three states of the key, the memo, the lanes' binding parameters, the verilog_2005 lane's file
+# list and the declared reading's counts, on stubs: no corpus is read. Each arm runs the gate's own body as a child.
+run sv_external_corpus_conformance_gate SV-EXTERNAL-CORPUS-CONFORMANCE-GATE-SELF-TEST 21 bash rust/scripts/sv_external_corpus_conformance_gate.sh --self-test
 run inspect_unpublished_history INSPECT-UNPUBLISHED-HISTORY-SELF-TEST 29 python3 scripts/inspect_unpublished_history.py --self-test
 # ...and the hook that runs the inspection is there, executable, and still calls it. A hook that is gone refuses nothing.
 if [ ! -x .githooks/pre-push ] || ! grep -q 'python3 scripts/inspect_unpublished_history.py --base' .githooks/pre-push; then
@@ -134,4 +140,4 @@ if ! out=$(python3 scripts/svpp_ceremony_durations.py --check-book 2>&1); then
   breach=1
 fi
 [ "$breach" = 0 ] || exit 1
-echo "sv-ceremony-instruments: OK (twenty-one self-tests at or over their floors; the pre-push inspection is wired; the book's durations block equals the table)"
+echo "sv-ceremony-instruments: OK (twenty-two self-tests at or over their floors; the pre-push inspection is wired; the book's durations block equals the table)"
