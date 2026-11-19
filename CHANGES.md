@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0061 (leaf REPO-HYGIENE.3, item 5, second part, second step: tools and books say "canonical" for a file a release writes; the old option and field names are read for one more release; no parser byte)
+
+- **What**: several tools named the SystemVerilog answer key and its companions "tracked", from the time Git held them. Git no longer does (a file a command writes again is never kept in Git), so the names were false. They now say "canonical": the copy at its usual place, written by a release. Renamed together: four options of the corpus comparator (`--assert-canonical` and three others), the status register's field `canonical_assertion_command`, three keys of the conformance check's result file (its format version goes from 2 to 3), the sentences of the status audit, and one message of the answer-key tool.
+- **What a reader of the books sees**: every parser book's *Status and Distance* page heads its table "Why, derived without this machine's gate artifacts" where it said "derived from the tracked tree". The SystemVerilog, VHDL and regex pages now say which canonical file their numbers are read from, and that a fresh copy of the repository without that file is told `NOT EVALUATED` instead of being shown a number. The main book's glossary defines *canonical output*. No number on any page changed.
+- **Old names**: each still works for one release. The comparator says so when one is used, and refuses a command that gives both the old and the new name of one option. Their removal is scheduled (`SV-CORPUS-GRAD.13c.2v.66`, item 7).
+- **Found and fixed on the way**: a test of mine that could not fail (a deliberate fault showed it, and the test was rewritten); a status register that declared two different commands for one check was refused with a misleading message, and is now refused by name; a refusal that printed an empty reason.
+- **Checked**: the SystemVerilog corpus check on the real corpus reads no regression and the same answer key, byte for byte, as the last release; old and new names give identical results; 21 deliberate faults in the renamed code were each caught.
+- **Left**: 196 comment and message lines in other scripts to read one by one; five measuring scripts whose text is part of what a release records are corrected with the next release (`SV-CORPUS-GRAD.13c.2v.65`, item 9).
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0060 (leaf REPO-HYGIENE.3, item 5, second part, first step: the doctrine chapter no longer calls "tracked" a file that left Git; text only)
 
 - **What**: the chapter of the book that lists the enforced rules is produced from one table of sentences. Thirteen of those sentences, and their thirteen twins in the hand-written version, still called "tracked" a table or report that left Git this week. Each was checked against what Git holds and corrected; seventeen that are true were left.

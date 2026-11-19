@@ -156,6 +156,32 @@ PY
 arm "RED-1d a family with no claimed_status refuses" 2 "is never defaulted" \
     -- "PGEN_DONE_BAR_REGISTER=$WORK/register_no_claim.json"
 
+# RED-1e / CTRL-5 — ONE ASSERTION PER SURFACE (REPO-HYGIENE.3, 2026-11-19). The leg-3 surface's field
+#          `canonical_assertion_command` was spelled `tracked_assertion_command` while the manifests its
+#          command reads were in Git; the earlier spelling is read for one release. RED-1e: a surface that
+#          declares BOTH with different commands must refuse (exit 2): reading either would be the audit
+#          choosing the answer. CTRL-5: the earlier spelling ALONE is read, and its command is the one run.
+#          The commands are literals (`printf` of a JSON object) and the artifact root is an empty directory,
+#          so neither arm reads a local output or a gate artifact: both reproduce on a fresh clone.
+mkdir -p "$WORK/target_empty"
+python3 - "$REGISTER_SRC" "$WORK/register_two_assertions.json" "$WORK/register_earlier_spelling.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+s = d["families"]["systemverilog"]["leg3_surface"]
+if "canonical_assertion_command" not in s or "tracked_assertion_command" in s:
+    raise SystemExit("probe fixture: the systemverilog surface no longer declares exactly `canonical_assertion_command` — register moved?")
+s["tracked_assertion_command"] = "printf '{\"full_pass\": true, \"rows\": 3}'"
+json.dump(d, open(sys.argv[2], "w"), indent=2)
+del s["canonical_assertion_command"]
+s["tracked_assertion_command"] = "printf '{\"full_pass\": false, \"rows\": 7}'"
+json.dump(d, open(sys.argv[3], "w"), indent=2)
+PY
+arm "RED-1e a surface declaring two assertion commands refuses" 2 "Two assertions are not one" \
+    -- "PGEN_DONE_BAR_REGISTER=$WORK/register_two_assertions.json" "PGEN_DONE_BAR_TARGET_DIR=$WORK/target_empty"
+arm "CTRL-5 the field's earlier spelling alone is read and run" 0 \
+    "is FALSE over the CANONICAL manifests (rows=7) — leg 3 UNMET by the surface's own assertion" \
+    -- "PGEN_DONE_BAR_REGISTER=$WORK/register_earlier_spelling.json" "PGEN_DONE_BAR_TARGET_DIR=$WORK/target_empty"
+
 # ---------------------------------------------------------------------------
 # RED-2 — an EMPTY derived roster must REFUSE, never exit 0. A derivation that finds nothing and
 #         reports success is the vacuous green this repository has shipped before

@@ -169,6 +169,28 @@ if _stale:
         f"adjudication describes a tree that no longer exists; remove it or restore the grammar."
     )
 
+# Arm 4 (REPO-HYGIENE.3) — ONE ASSERTION PER SURFACE. `leg3_surface.canonical_assertion_command` was spelled
+# `tracked_assertion_command` while the manifests its command reads were in Git, and the earlier spelling is read
+# for one release. A surface that declares both with DIFFERENT commands declares two assertions; reading either
+# would be the audit choosing the answer.
+ASSERTION_FIELD, EARLIER_ASSERTION_FIELD = "canonical_assertion_command", "tracked_assertion_command"
+
+
+def leg3_assertion_command(surface):
+    """(command, clash): the surface's assertion command under either spelling of its field; `clash` when both are
+    declared and differ."""
+    new, old = surface.get(ASSERTION_FIELD) or "", surface.get(EARLIER_ASSERTION_FIELD) or ""
+    return (new or old), bool(new and old and new != old)
+
+
+_two = sorted(n for n in register if leg3_assertion_command(register[n].get("leg3_surface") or {})[1])
+if _two:
+    refuse(
+        f"famil(y|ies) {', '.join(_two)} declare `{ASSERTION_FIELD}` and its earlier spelling "
+        f"`{EARLIER_ASSERTION_FIELD}` with different commands in rust/test_data/grammar_quality/"
+        f"done_bar_family_register_v0.json. Two assertions are not one: remove the earlier spelling."
+    )
+
 # The roster is the adjudicated families, and their status is the HAND-AUTHORED claim the register
 # carries (`claimed_status`, moved here from the tracker by LIVE-MEANS-LIVE.1a). ⛔ It is never
 # defaulted: a family whose claim is missing or empty blocks the audit, because a family with no
@@ -414,18 +436,22 @@ def leg3_pass_from_artifact(entry, gate, summary_txt_path):
     return False, f"pass_query `{query}` is FALSE over the artifact — leg 3 UNMET by the surface's own assertion"
 
 
-def leg3_pass_from_tracked(entry, gate, runner=None):
+def leg3_pass_from_canonical(entry, gate, runner=None):
     """DONE-BAR.3c: (passed, why) for one conformance gate with NO artifact on this machine, when the
-    register declares a `tracked_assertion_command` — a command printing the SAME assertion (the
-    `full_pass` the artifact would carry, with its counts) derived from the TRACKED tree alone. The
-    published book blocks are a tracked-only reading, so without this the leg's reason fell through
-    to the next line — for SystemVerilog, the TRIAGE sentence, false since the conformance gate landed
-    (2026-09-03) — while the assertion it should have published was derivable from the tracked
-    manifests all along. `runner` is the seam the controls use (a stub returning literal JSON)."""
+    register declares a `canonical_assertion_command` — a command printing the SAME assertion (the
+    `full_pass` the artifact would carry, with its counts) derived from the corpus answer key at its
+    CANONICAL path alone. The published book blocks are read without any gate artifact, so without this
+    the leg's reason fell through to the next line — for SystemVerilog, the TRIAGE sentence, false since
+    the conformance gate landed (2026-09-03) — while the assertion it should have published was derivable
+    from the manifests all along. The manifests were in Git until REPO-HYGIENE.3; they are local outputs of
+    the corpus run now, and on a checkout without them the command says NOT EVALUATED (below). The field's
+    earlier spelling is read too (`leg3_assertion_command`; Arm 4 of the register's validation has already
+    refused a surface that declares two different commands). `runner` is the seam the controls use (a stub
+    returning literal JSON)."""
     surface = entry.get("leg3_surface") or {}
     if surface.get("gate") != gate:
         return None, None
-    cmd = surface.get("tracked_assertion_command") or ""
+    cmd, _clash = leg3_assertion_command(surface)
     query = surface.get("pass_query") or ""
     if not cmd or not query:
         return None, None
@@ -433,13 +459,13 @@ def leg3_pass_from_tracked(entry, gate, runner=None):
         text = runner(cmd) if runner else subprocess.run(cmd, shell=True, capture_output=True, text=True, cwd=ROOT).stdout
         data = json.loads(text)
     except (OSError, ValueError) as e:
-        return False, f"tracked_assertion_command could not be evaluated ({e}) — an assertion that cannot run is not a pass"
+        return False, f"canonical_assertion_command could not be evaluated ({e}) — an assertion that cannot run is not a pass"
     if "not_evaluated" in data:
         # REPO-HYGIENE.3 (2026-11-19): the assertion's input (the corpus answer key) is a LOCAL OUTPUT this checkout
         # does not have. That is a leg this audit cannot SEE: UNPROVEN, its own word, never a verdict either way.
-        return None, f"tracked_assertion_command NOT EVALUATED ({data['not_evaluated']})"
+        return None, f"canonical_assertion_command NOT EVALUATED ({data['not_evaluated']})"
     if "refused" in data:
-        return False, f"tracked_assertion_command REFUSED ({data['refused']}) — a refusal is not a pass"
+        return False, f"canonical_assertion_command REFUSED ({data['refused']}) — a refusal is not a pass"
     tmp = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, dir=os.path.join(ROOT, "rust", "target") if os.path.isdir(os.path.join(ROOT, "rust", "target")) else None)
     try:
         json.dump(data, tmp); tmp.close()
@@ -457,8 +483,8 @@ def leg3_pass_from_tracked(entry, gate, runner=None):
                                                    "permanent_no_verdict", "unexplained", "declared_bar",
                                                    "readjudication_stale", "adjudicated", "no_verdict") if k in data)
     if r.returncode == 0:
-        return True, f"pass_query `{query}` holds over the TRACKED manifests ({counts}) — leg 3 MET by the surface's own assertion (tracked derivation)"
-    return False, f"pass_query `{query}` is FALSE over the TRACKED manifests ({counts}) — leg 3 UNMET by the surface's own assertion (tracked derivation)"
+        return True, f"pass_query `{query}` holds over the CANONICAL manifests ({counts}) — leg 3 MET by the surface's own assertion (canonical derivation)"
+    return False, f"pass_query `{query}` is FALSE over the CANONICAL manifests ({counts}) — leg 3 UNMET by the surface's own assertion (canonical derivation)"
 
 
 def triage_line(has_conformance_sibling):
@@ -533,22 +559,34 @@ open(os.path.join(_c7, "summary.json"), "w").write('{"full_pass": true}')
 control("C7 conformance artifact with full_pass=true IS a pass", leg3_pass_from_artifact(_c7_entry, "x_conformance_gate", _c7_txt)[0], True)
 control("C7 an artifact with NO declared surface is not a pass", leg3_pass_from_artifact({"leg3_surface": None}, "x_conformance_gate", _c7_txt)[0], False)
 
-# C8 (DONE-BAR.3c): with NO artifact, a declared tracked_assertion_command is evaluated by the SAME
+# C8 (DONE-BAR.3c): with NO artifact, a declared canonical_assertion_command is evaluated by the SAME
 # pass_query — on literals through the runner seam: False is not a pass, True is, a refusal is not,
 # and a surface declaring no command is NOT EVALUATED (None), never a verdict.
-_c8_entry = {"leg3_surface": {"gate": "x_conformance_gate", "summary_json": "s", "pass_query": ".full_pass == true",
-                              "tracked_assertion_command": "stub"}}
-control("C8 tracked assertion full_pass=false is NOT a pass",
-        leg3_pass_from_tracked(_c8_entry, "x_conformance_gate", runner=lambda c: '{"full_pass": false, "rows": 4, "no_verdict": 1}')[0], False)
-control("C8 tracked assertion full_pass=true IS a pass",
-        leg3_pass_from_tracked(_c8_entry, "x_conformance_gate", runner=lambda c: '{"full_pass": true, "rows": 4, "no_verdict": 0}')[0], True)
-control("C8 a REFUSED tracked assertion is not a pass",
-        leg3_pass_from_tracked(_c8_entry, "x_conformance_gate", runner=lambda c: '{"refused": "no bucket"}')[0], False)
+_c8_surface = {"gate": "x_conformance_gate", "summary_json": "s", "pass_query": ".full_pass == true"}
+_c8_entry = {"leg3_surface": dict(_c8_surface, canonical_assertion_command="stub")}
+control("C8 canonical assertion full_pass=false is NOT a pass",
+        leg3_pass_from_canonical(_c8_entry, "x_conformance_gate", runner=lambda c: '{"full_pass": false, "rows": 4, "no_verdict": 1}')[0], False)
+control("C8 canonical assertion full_pass=true IS a pass",
+        leg3_pass_from_canonical(_c8_entry, "x_conformance_gate", runner=lambda c: '{"full_pass": true, "rows": 4, "no_verdict": 0}')[0], True)
+control("C8 a REFUSED canonical assertion is not a pass",
+        leg3_pass_from_canonical(_c8_entry, "x_conformance_gate", runner=lambda c: '{"refused": "no bucket"}')[0], False)
 control("C8 an assertion whose input is an absent local output -> not evaluated (None) WITH its reason, never a verdict",
         (lambda r: r[0] is None and "NOT EVALUATED" in (r[1] or "") and "a local output" in (r[1] or ""))(
-            leg3_pass_from_tracked(_c8_entry, "x_conformance_gate", runner=lambda c: '{"not_evaluated": "m.tsv is a local output this checkout does not have"}')), True)
-control("C8 no tracked_assertion_command declared -> not evaluated (None), never a verdict",
-        leg3_pass_from_tracked(_c7_entry, "x_conformance_gate", runner=lambda c: '{"full_pass": true}')[0], None)
+            leg3_pass_from_canonical(_c8_entry, "x_conformance_gate", runner=lambda c: '{"not_evaluated": "m.tsv is a local output this checkout does not have"}')), True)
+control("C8 no canonical_assertion_command declared -> not evaluated (None), never a verdict",
+        leg3_pass_from_canonical(_c7_entry, "x_conformance_gate", runner=lambda c: '{"full_pass": true}')[0], None)
+# C8b (REPO-HYGIENE.3): the field's earlier spelling is read for one release, and its command is the one run. The
+# reader of the two spellings, on literals: either alone, both with one command (one assertion), both with different
+# commands (a clash: Arm 4 refuses the register; the probe driver's RED-1e drives that refusal for real), neither.
+_c8_ran = []
+_c8_run = lambda c: (_c8_ran.append(c), '{"full_pass": true, "rows": 4}')[1]
+control("C8b the earlier spelling tracked_assertion_command is read: its command is the one run, and a true assertion is a pass",
+        (leg3_pass_from_canonical({"leg3_surface": dict(_c8_surface, tracked_assertion_command="old-stub")}, "x_conformance_gate", runner=_c8_run)[0], _c8_ran), (True, ["old-stub"]))
+control("C8b the two spellings of the field: either alone, both equal, both different (the only clash), neither",
+        [leg3_assertion_command(s) for s in ({"canonical_assertion_command": "n"}, {"tracked_assertion_command": "o"},
+                                             {"canonical_assertion_command": "n", "tracked_assertion_command": "n"},
+                                             {"canonical_assertion_command": "n", "tracked_assertion_command": "o"}, {})],
+        [("n", False), ("o", False), ("n", False), ("n", True), ("", False)])
 # C9 (DONE-BAR.3c): a TRIAGE gate is a ⛔ reason only when it is the ONLY corpus gate.
 control("C9 triage beside a conformance gate carries no ⛔", "⛔" in triage_line(True), False)
 control("C9 triage alone is the ⛔ reason", "⛔" in triage_line(False), True)
@@ -876,8 +914,8 @@ def leg3(family, report):
             continue
         art = find_artifact(g)
         if art is None:
-            # DONE-BAR.3c: no artifact, but the register may declare the assertion's TRACKED derivation
-            passed, why = leg3_pass_from_tracked(entry, g)
+            # DONE-BAR.3c: no artifact, but the register may declare the assertion's CANONICAL derivation
+            passed, why = leg3_pass_from_canonical(entry, g)
             if passed is None:
                 report.append(f"    ⚠️ {why} — result UNPROVEN" if why else "    ⚠️ no artifact on this machine — result UNPROVEN")
                 continue

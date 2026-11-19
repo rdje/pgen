@@ -37,11 +37,11 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 
 **Distance to `Done`: 3 of the 3 legs are not met.**
 
-| Leg | State | Why, derived from the tracked tree |
+| Leg | State | Why, derived without this machine's gate artifacts |
 |---|---|---|
 | 1 — stimuli-generator proof | ⚠️ **UNPROVEN** | rests on a gate artifact, which this repository never tracks — run the family-status gate to establish it |
 | 2 — gates green and invoked | ⚠️ **UNPROVEN** | 17 covering gate targets, 17 invoked, 0 invoked by nothing; rests on a gate artifact, which this repository never tracks — run the family-status gate to establish it |
-| 3 — external corpus passing | ⛔ **UNMET** | the external-corpus CONFORMANCE gate's own assertion is false — `full_pass` needs zero unexplained divergences on both lanes and every row adjudicated under its declared reading (the preprocess→parse pipeline for a row the raw lane defers to it; the permanently unadjudicable classes named and bounded, never counted as a gap), and rows still carry no verdict under that reading (`corpus_conformance_compare.py --assert-tracked` prints the count) |
+| 3 — external corpus passing | ⛔ **UNMET** | the external-corpus CONFORMANCE gate's own assertion is false — `full_pass` needs zero unexplained divergences on both lanes and every row adjudicated under its declared reading (the preprocess→parse pipeline for a row the raw lane defers to it; the permanently unadjudicable classes named and bounded, never counted as a gap), and rows still carry no verdict under that reading (`corpus_conformance_compare.py --assert-canonical` prints the count) |
 
 **Corpus.** Denominator: every row of the SystemVerilog corpus adjudication manifests over stimuli/sv/subs + stimuli/sv/uvm — **16 336 rows**, counted by `stimuli/sv/corpus_verdict_coverage.py` and held current by `bash scripts/check_sv_corpus_denominator.sh`.
 
@@ -56,7 +56,7 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 
 Only **7 734 rows (47.3 %)** were asked a question they could answer, and **3 639** of the no-verdict rows are *dark* — the parse failed and nobody has looked at why. ⛔ The pass share above is a share of the WHOLE corpus, not of the adjudicated part: reporting 6315/7734 would quietly drop the 34.6 % carrying no verdict at all and the 18.0 % answered in another lane's manifest.
 
-**Under the reading leg 3 asserts** (`DONE-BAR.3f`): the table above is the RAW lane; the bar reads a row the raw lane defers to the preprocess→parse pipeline under that pipeline's re-adjudication, and names — never demands — the permanently unadjudicable classes, each held under a recorded ceiling. Derived by the register's tracked assertion (`python3 stimuli/sv/corpus_conformance_compare.py --assert-tracked stimuli/sv/characterization/adjudication_manifest.tsv --assert-tracked-v2005 stimuli/sv/characterization/adjudication_manifest_v2005.tsv`), its sv_2017 reading cross-checked against the tuple under the pipeline that `bash scripts/check_sv_corpus_denominator.sh` prints.
+**Under the reading leg 3 asserts** (`DONE-BAR.3f`): the table above is the RAW lane; the bar reads a row the raw lane defers to the preprocess→parse pipeline under that pipeline's re-adjudication, and names — never demands — the permanently unadjudicable classes, each held under a recorded ceiling. Derived by the register's canonical assertion (`python3 stimuli/sv/corpus_conformance_compare.py --assert-canonical stimuli/sv/characterization/adjudication_manifest.tsv --assert-canonical-v2005 stimuli/sv/characterization/adjudication_manifest_v2005.tsv`), its sv_2017 reading cross-checked against the tuple under the pipeline that `bash scripts/check_sv_corpus_denominator.sh` prints.
 
 | Lane | Rows | Adjudicated | Permanently unadjudicable (named, bounded) | **Still awaiting a verdict** | Unexplained | Bar rows | `full_pass` |
 |---|---:|---:|---:|---:|---:|---:|---|
@@ -118,7 +118,7 @@ the first two classes too — a bar no parser could meet. The counts under this 
 *Under the reading leg 3 asserts* table inside the derived block above (`DONE-BAR.3g`): per lane,
 adjudicated + permanently unadjudicable + **still awaiting a verdict** = the denominator, with the
 unexplained and bar counts and `full_pass` itself. They are derived on every render from the
-register's tracked assertion (`stimuli/sv/corpus_conformance_compare.py --assert-tracked …`), the
+register's canonical assertion (`stimuli/sv/corpus_conformance_compare.py --assert-canonical …`), the
 same command the done-bar audit evaluates, and cross-checked against the tuple *under the pipeline*
 that `bash scripts/check_sv_corpus_denominator.sh` prints — so the book, the audit and the
 denominator doctrine cannot disagree about this reading.
@@ -129,10 +129,16 @@ denominator doctrine cannot disagree about this reading.
   messages and the thorough block above — so the two cannot tell different stories.
 - `--check` re-derives the block and diffs it against what is published here, refusing on any
   difference. Republishing is the only way to change a number on this page.
-- The block is derived from the **tracked tree alone**. Legs 1 and the *green-now* half of leg 2
-  rest on gate artifacts under `rust/target/`, which is never tracked, so publishing this
+- The block is derived **without this machine's gate artifacts**. Legs 1 and the *green-now* half
+  of leg 2 rest on gate artifacts under `rust/target/`, which is never tracked, so publishing this
   machine's reading of them would make the check fail on a fresh clone. Run
   `bash scripts/audit_done_bar.sh` to see what the gate artifacts in *your* tree say.
+- The corpus table and the reading leg 3 asserts are read from the corpus run's **canonical outputs**:
+  the verdict-coverage tables (`docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/`) and the
+  answer-key manifests (`stimuli/sv/characterization/adjudication_manifest*.tsv`). A *canonical output* is a file the corpus run writes again at one fixed path: Git does not
+  hold it (a generated file is never tracked; until 2026-11-19 these files were, and the tools
+  called them *tracked*). On a checkout that does not have them the producer says `NOT EVALUATED`
+  for this family and compares nothing. It never publishes another block in their absence.
 
 ## Why this page publishes no "release distance"
 

@@ -25,17 +25,20 @@
 # shape, including the lesson that cost that script its check: an argument parser that ACCEPTS
 # `--check` while nothing implements it is worse than no flag at all (GRAMMAR-CERT-STATUS.1b).
 #
-# ⛔⛔ WHY THE BOOK HALF IS DERIVED TRACKED-ONLY, AND THE CHAT HALF IS NOT.
+# ⛔⛔ WHY THE BOOK HALF IS DERIVED WITHOUT ANY GATE ARTIFACT, AND THE CHAT HALF IS NOT.
 # Leg 1 and the green-NOW half of leg 2 rest on gate artifacts under `rust/target/`, which is
 # UNTRACKED. The same commit therefore reads "artifact STALE" on the machine that ran the gate and
 # "no artifact on this machine" on a fresh clone. Publishing either sentence into a gate-held block
 # would make `--check` FAIL for every reader who had not run the gate first — a gate that fails on
 # a clean clone of its own repository, which is precisely the class CI-PARITY-GATE-ROT exists for.
-# So the BOOK block is derived from a TRACKED-ONLY run of the audit (its own
-# `PGEN_DONE_BAR_TARGET_DIR` testability seam, pointed at an empty directory), i.e. what the
-# repository proves to any reader who clones it; the CHAT form adds this machine's artifact
-# readings on top, clearly labelled. One derivation pass, two renderings, the book half being the
-# subset every clone agrees on.
+# So the BOOK block is derived from an ARTIFACT-FREE run of the audit (its own
+# `PGEN_DONE_BAR_TARGET_DIR` testability seam, pointed at an empty directory); the CHAT form adds
+# this machine's artifact readings on top, clearly labelled. One derivation pass, two renderings.
+# Until REPO-HYGIENE.3 that run was called TRACKED-ONLY, and it was: every input was in Git. Since
+# then a family's corpus census and its answer key are local outputs of the corpus run, at their
+# canonical paths. The artifact-free run reads the tracked tree and those canonical outputs; on a
+# checkout that has none of them the producer says NOT EVALUATED for that family (exit 4, below)
+# and publishes no other sentence, so two clones still never publish two different blocks.
 #
 # ⛔ NOTHING HERE IS RE-IMPLEMENTED. The leg states come from `scripts/audit_done_bar.sh` (which
 # carries 13 ground-truth controls and refuses rather than guessing) and the corpus counts are read
@@ -115,8 +118,9 @@ rm -rf "$WORK" && mkdir -p "$WORK/empty_target" || {
   echo "report_family_status: REFUSED (2) - cannot create scratch under rust/target/family_status" >&2; exit 2; }
 
 # --- the two audit runs ---------------------------------------------------------------------
-# TRACKED-ONLY (book + chat): the audit with its artifact root pointed at an empty directory, so
-# every verdict rests on tracked inputs alone and is identical in every clone.
+# ARTIFACT-FREE (book + chat): the audit with its artifact root pointed at an empty directory, so
+# no verdict rests on this machine's gate artifacts: each rests on tracked inputs and, for leg 3 of a
+# family that declares one, on the canonical assertion over the corpus answer key (a local output).
 # LOCAL (chat only): the ordinary run, which additionally reads this machine's gate artifacts.
 # ⛔ Exit 1 is a VALID audit (it means some `Done` row fails the bar); 2 is a refusal and 3 is
 # MISCALIBRATED, and neither may be rendered — an instrument that says it cannot be trusted is not
@@ -128,11 +132,13 @@ run_audit() {  # run_audit <target-dir> <text-out> <json-out>
     echo "report_family_status: REFUSED (2) - scripts/audit_done_bar.sh exited $rc (2=refusal, 3=MISCALIBRATED);" >&2
     echo "                      the bar legs cannot be reported without it. Its own words:" >&2
     sed 's/^/                        /' "$2.err" >&2
+    # a MISCALIBRATED audit names its failed controls on stdout, not stderr: without them the words above were empty
+    [ "$rc" -ne 3 ] || grep -E 'MISCALIBRATED|^  ⛔ ' "$2" | sed 's/^/                        /' >&2
     return 2
   fi
   return 0
 }
-run_audit "$WORK/empty_target" "$WORK/tracked.txt" "$WORK/tracked.json" || exit 2
+run_audit "$WORK/empty_target" "$WORK/artifact_free.txt" "$WORK/artifact_free.json" || exit 2
 run_audit "$ROOT/rust/target"  "$WORK/local.txt"   "$WORK/local.json"   || exit 2
 
 # render <family> <mode> — one derivation pass, printed. Every caller below goes through this, so
@@ -197,7 +203,7 @@ LEG_REASONS = [
      "rests on a gate artifact, which this repository never tracks — run the family-status gate to establish it"),
     ("no family-status gate exists",
      "no family-status gate computes this family's closure at all"),
-    # DONE-BAR.3c: the conformance gate's OWN assertion, evaluated over the tracked manifests when no
+    # DONE-BAR.3c: the conformance gate's OWN assertion, evaluated over the canonical manifests when no
     # artifact is on this machine (the book's reading) or over the artifact (the chat's). Listed BEFORE
     # the triage sentence: for 35 days SystemVerilog's block published "only a TRIAGE gate" while a
     # conformance gate existed, because the triage line was the first ⛔ this table recognised.
@@ -205,7 +211,7 @@ LEG_REASONS = [
      "the external-corpus CONFORMANCE gate's own assertion is false — `full_pass` needs zero unexplained divergences on "
      "both lanes and every row adjudicated under its declared reading (the preprocess→parse pipeline for a row the raw "
      "lane defers to it; the permanently unadjudicable classes named and bounded, never counted as a gap), and rows "
-     "still carry no verdict under that reading (`corpus_conformance_compare.py --assert-tracked` prints the count)"),
+     "still carry no verdict under that reading (`corpus_conformance_compare.py --assert-canonical` prints the count)"),
     ("MET by the surface's own assertion",
      "the external-corpus conformance gate's own assertion holds — zero unexplained divergences on both lanes and every row adjudicated under its declared reading, the permanently unadjudicable classes named and bounded"),
     ("holds over rust/target/",
@@ -228,7 +234,7 @@ LEG_REASONS = [
     ("unmet_closure_criteria_count", "the family-status gate records unmet closure criteria"),
     # REPO-HYGIENE.3: the conformance gate's assertion is derived from the corpus answer key, a local output of the
     # corpus run. On a checkout without it the audit says so (UNPROVEN), and so does this table.
-    ("tracked_assertion_command NOT EVALUATED",
+    ("canonical_assertion_command NOT EVALUATED",
      "the external-corpus conformance gate's assertion reads the corpus answer key, a local output of the corpus run "
      "that this checkout does not have — leg 3 is not established here; run the corpus lane to establish it"),
     ("no artifact on this machine — result UNPROVEN",
@@ -249,17 +255,17 @@ def self_check():
         # DONE-BAR.3c: the conformance gate's assertion wins over a triage sibling's line, whichever
         # order the audit prints them in — and the informational triage line alone matches nothing.
         (["    ℹ️ a TRIAGE gate characterizes; the family's CONFORMANCE gate carries the assertion",
-          "    ⛔ pass_query `.full_pass == true` is FALSE over the TRACKED manifests (rows=16336) — leg 3 UNMET by the surface's own assertion (tracked derivation)"],
+          "    ⛔ pass_query `.full_pass == true` is FALSE over the CANONICAL manifests (rows=16336) — leg 3 UNMET by the surface's own assertion (canonical derivation)"],
          "the external-corpus CONFORMANCE gate's own assertion is false — `full_pass` needs zero unexplained divergences on "
          "both lanes and every row adjudicated under its declared reading (the preprocess→parse pipeline for a row the raw "
          "lane defers to it; the permanently unadjudicable classes named and bounded, never counted as a gap), and rows "
-         "still carry no verdict under that reading (`corpus_conformance_compare.py --assert-tracked` prints the count)"),
+         "still carry no verdict under that reading (`corpus_conformance_compare.py --assert-canonical` prints the count)"),
         (["    ⛔ a TRIAGE gate is not a conformance gate",
-          "    ✅ pass_query `.full_pass == true` holds over the TRACKED manifests (rows=4) — leg 3 MET by the surface's own assertion (tracked derivation)"],
+          "    ✅ pass_query `.full_pass == true` holds over the CANONICAL manifests (rows=4) — leg 3 MET by the surface's own assertion (canonical derivation)"],
          "the external-corpus conformance gate's own assertion holds — zero unexplained divergences on both lanes and every row adjudicated under its declared reading, the permanently unadjudicable classes named and bounded"),
         (["    ℹ️ a TRIAGE gate characterizes; the family's CONFORMANCE gate carries the assertion"], None),
         (["    ℹ️ a TRIAGE gate characterizes; the family's CONFORMANCE gate carries the assertion",
-          "    ⚠️ tracked_assertion_command NOT EVALUATED (m.tsv is a local output this checkout does not have) — result UNPROVEN"],
+          "    ⚠️ canonical_assertion_command NOT EVALUATED (m.tsv is a local output this checkout does not have) — result UNPROVEN"],
          "the external-corpus conformance gate's assertion reads the corpus answer key, a local output of the corpus run "
          "that this checkout does not have — leg 3 is not established here; run the corpus lane to establish it"),
         (["some sentence this table has never seen"], None),
@@ -306,7 +312,7 @@ def parse_audit_text(path):
 
 
 self_check()
-tracked = parse_audit_text(os.path.join(WORK, "tracked.txt"))
+artifact_free = parse_audit_text(os.path.join(WORK, "artifact_free.txt"))
 local = parse_audit_text(os.path.join(WORK, "local.txt"))
 
 # ---------------------------------------------------------------------------------------------
@@ -495,7 +501,7 @@ def derive(FAMILY):
         refuse(f"'{FAMILY}' is not a parser family. The roster is derived, not typed — it is the "
                f"`families` map of {REGISTER_PATH}: {', '.join(sorted(register['families']))}")
     entry = register["families"][FAMILY]
-    for label, parsed in (("tracked-only", tracked), ("local", local)):
+    for label, parsed in (("artifact-free", artifact_free), ("local", local)):
         if FAMILY not in parsed:
             refuse(f"the {label} audit report has no section for '{FAMILY}' — the report format this "
                    f"reader was built against has changed; fix this reader rather than publishing a "
@@ -506,7 +512,7 @@ def derive(FAMILY):
 
     legs = {}
     for n in (1, 2, 3):
-        leg = tracked[FAMILY]["legs"][n]
+        leg = artifact_free[FAMILY]["legs"][n]
         reason = reason_for(leg["lines"])
         if reason is None:
             refuse(f"leg {n} of {FAMILY} carries no reason this reader recognises. Its lines were:\n  "
@@ -517,11 +523,11 @@ def derive(FAMILY):
 
     # Leg 2 additionally carries COUNTS, and they are the distance a reader can act on.
     cov = None
-    for ln in tracked[FAMILY]["legs"][2]["lines"]:
+    for ln in artifact_free[FAMILY]["legs"][2]["lines"]:
         m = COVERING_RE.search(ln)
         if m:
             cov = tuple(int(x) for x in m.groups())
-    unrun = [m.group(1) for ln in tracked[FAMILY]["legs"][2]["lines"] for m in [UNRUN_RE.search(ln)] if m]
+    unrun = [m.group(1) for ln in artifact_free[FAMILY]["legs"][2]["lines"] for m in [UNRUN_RE.search(ln)] if m]
     if cov is None:
         refuse(f"leg 2 of {FAMILY} publishes no covering-gate count; the audit's line format has moved")
 
@@ -538,7 +544,7 @@ def derive(FAMILY):
     local_legs = {n: local[FAMILY]["legs"][n]["verdict"] for n in (1, 2, 3)}
 
     # ---------------------------------------------------------------------------------------------
-    # 2. The corpus — counts read from the TRACKED census, freshness proved by the census's own gate.
+    # 2. The corpus — counts read from the CANONICAL census, freshness proved by the census's own gate.
     # ---------------------------------------------------------------------------------------------
     corpus = None
     census = schema.get("corpus_census", {}).get(FAMILY)
@@ -566,7 +572,7 @@ def derive(FAMILY):
     # reads as *nothing is wrong* when the truth is *nobody has looked*. So `kind` dispatches, and
     # an unknown kind REFUSES rather than falling through to whichever template is first.
     if census and census.get("kind") == "raw_parse":
-        # ⭐ THE PRODUCER DERIVES THE TUPLE AGAIN, FROM THE SAME TRACKED REPORT THE GATE READ, and
+        # ⭐ THE PRODUCER DERIVES THE TUPLE AGAIN, FROM THE SAME CANONICAL REPORT THE GATE READ, and
         # the two are held equal below. That duplication is the design, not an oversight: it is the
         # SystemVerilog arm's shape one family over — one artifact, two independent readers, and a
         # refusal if they disagree. A single reader shared by both would agree with itself.
@@ -634,9 +640,9 @@ def derive(FAMILY):
                       instrument=census["instrument"], gate=gate, report=report_path,
                       answer_key=census["answer_key"])
     elif census and census.get("kind") == "oracle_expectation":
-        # ⭐ Same two-arm rule as every other kind: this script derives the tuple from the TRACKED
-        # artifacts and the gate derives it from a FRESH normalizer run plus the anchor. Equal, or
-        # refuse. The gate has already proved the tracked artifacts byte-equal to a fresh run, so
+        # ⭐ Same two-arm rule as every other kind: this script derives the tuple from the CANONICAL
+        # outputs and the gate derives it from a FRESH normalizer run plus the anchor. Equal, or
+        # refuse. The gate has already proved the canonical outputs byte-equal to a fresh run, so
         # reading them here is reading the fresh numbers by a different route.
         with open(census["artifacts"]["summary_json"], encoding="utf-8") as fh:
             summ = json.load(fh)
@@ -655,7 +661,7 @@ def derive(FAMILY):
                    f"{gate_tuple}. Two readings of one census disagree — neither may be published "
                    f"until they are reconciled.")
         if a_cells != cells:
-            refuse(f"the verdict tuple is over {a_cells} cells while the tracked summary emits "
+            refuse(f"the verdict tuple is over {a_cells} cells while the canonical summary emits "
                    f"{cells}")
 
         # ⛔ THE CLASS MAP IS THE SAME SEMANTIC AS SystemVerilog's, deliberately, because the two
@@ -753,33 +759,36 @@ def derive(FAMILY):
     # 2b. The reading leg 3 ASSERTS (DONE-BAR.3f / .3g) — the corpus table is the RAW lane; the bar
     # reads a row the raw lane defers to the preprocess→parse pipeline under that pipeline's
     # re-adjudication, and names (never demands) the permanently unadjudicable classes. The counts
-    # come from the register's `tracked_assertion_command` — the SAME command the done-bar audit
+    # come from the register's `canonical_assertion_command` — the SAME command the done-bar audit
     # evaluates `pass_query` over, so the book and the audit read one derivation — and the sv_2017
     # lane's reading is CROSS-CHECKED against the tuple under the pipeline the census gate prints:
-    # two instruments, one reading, equal or refuse. A family declaring no tracked assertion renders
-    # NOT MEASURED with the owing leaf, never a blank.
+    # two instruments, one reading, equal or refuse. A family declaring no canonical assertion renders
+    # NOT MEASURED with the owing leaf, never a blank. The field's earlier spelling,
+    # `tracked_assertion_command`, is read for one release (REPO-HYGIENE.3), exactly as the audit reads
+    # it. A surface that declares both spellings with different commands never reaches this line: the
+    # audit refuses such a register (its Arm 4, exit 2), and this producer stops on an audit refusal.
     # ---------------------------------------------------------------------------------------------
     declared = None
     surface = entry.get("leg3_surface") or {}
-    assertion_cmd = surface.get("tracked_assertion_command") or ""
+    assertion_cmd = surface.get("canonical_assertion_command") or surface.get("tracked_assertion_command") or ""
     if assertion_cmd:
         proc = subprocess.run(assertion_cmd, shell=True, capture_output=True, text=True, cwd=ROOT)
         try:
             data = json.loads(proc.stdout)
         except ValueError:
-            refuse(f"the tracked leg-3 assertion of '{FAMILY}' (`{assertion_cmd}`) printed no JSON "
+            refuse(f"the canonical leg-3 assertion of '{FAMILY}' (`{assertion_cmd}`) printed no JSON "
                    f"(exit {proc.returncode}); its declared-reading counts must not be published. Its "
                    f"own words:\n  " + ((proc.stdout or "") + (proc.stderr or "")).strip().replace("\n", "\n  "))
         if "not_evaluated" in data:   # the answer key is a local output this checkout does not have
             raise NotEvaluated(f"its leg-3 assertion was not evaluated (`{assertion_cmd}`): NOT EVALUATED — {data['not_evaluated']}")
         if "refused" in data:
-            refuse(f"the tracked leg-3 assertion of '{FAMILY}' REFUSED: {data['refused']} — a refusal is "
+            refuse(f"the canonical leg-3 assertion of '{FAMILY}' REFUSED: {data['refused']} — a refusal is "
                    f"never rendered as a count")
         need = ("rows", "declared_adjudicated", "permanent_no_verdict", "burnable_no_verdict", "unexplained",
                 "declared_bar", "readjudication_stale", "full_pass", "full_pass_raw_lane")
         missing = [k for k in need if k not in data]
         if missing:
-            refuse(f"the tracked leg-3 assertion of '{FAMILY}' carries no {missing}; the comparator's "
+            refuse(f"the canonical leg-3 assertion of '{FAMILY}' carries no {missing}; the comparator's "
                    f"output shape has moved — fix this reader rather than publishing a partial reading")
         if data["rows"] != data["declared_adjudicated"] + data["permanent_no_verdict"] + data["burnable_no_verdict"]:
             refuse(f"the declared reading of '{FAMILY}' does not partition the corpus: rows={data['rows']} but "
@@ -812,7 +821,7 @@ def derive(FAMILY):
             l = data["sv_2017"]
             mine = (l["declared_adjudicated"], l["declared_routed"], l["declared_no_verdict"], l["declared_bar"])
             if mine != (pa, pr, pn, pb):
-                refuse(f"the tracked leg-3 assertion reads the sv_2017 lane under the pipeline as "
+                refuse(f"the canonical leg-3 assertion reads the sv_2017 lane under the pipeline as "
                        f"{'/'.join(str(x) for x in mine)} (adjudicated/routed/no-verdict/bar) while `{gate}` derives "
                        f"{pa}/{pr}/{pn}/{pb}. Two readings of one lane disagree — neither may be published "
                        f"until they are reconciled.")
@@ -893,7 +902,7 @@ def render_markdown(d):
     out.append("")
     out.append(f"**Distance to `Done`: {len(unmet)} of the 3 legs are not met.**")
     out.append("")
-    out.append("| Leg | State | Why, derived from the tracked tree |")
+    out.append("| Leg | State | Why, derived without this machine's gate artifacts |")
     out.append("|---|---|---|")
     for n in (1, 2, 3):
         out.append(f"| {n} — {LEGNAME[n]} | {MARK[legs[n]['verdict']]} **{legs[n]['verdict']}** | "
@@ -995,7 +1004,7 @@ def render_markdown(d):
         out.append(f"**Under the reading leg 3 asserts** (`DONE-BAR.3f`): the table above is the RAW lane; "
                    f"the bar reads a row the raw lane defers to the preprocess→parse pipeline under that "
                    f"pipeline's re-adjudication, and names — never demands — the permanently unadjudicable "
-                   f"classes, each held under a recorded ceiling. Derived by the register's tracked assertion "
+                   f"classes, each held under a recorded ceiling. Derived by the register's canonical assertion "
                    f"(`{cell(declared['command'])}`)"
                    + (f", its sv_2017 reading cross-checked against the tuple under the pipeline that "
                       f"`{declared['cross_checked_by']}` prints" if declared.get("cross_checked_by") else "")
@@ -1025,7 +1034,7 @@ def render_markdown(d):
     else:
         owed = schema["fields"]["leg3_declared_reading"].get("owed_by_when_absent", "DONE-BAR.3")
         out.append(f"**Under the reading leg 3 asserts:** ⛔ **NOT MEASURED** — the done-bar register declares no "
-                   f"tracked leg-3 assertion for this family (`leg3_surface.tracked_assertion_command`), so there is "
+                   f"canonical leg-3 assertion for this family (`leg3_surface.canonical_assertion_command`), so there is "
                    f"no declared reading to count under; owed by `{owed}`.")
 
     out.append("")
@@ -1121,7 +1130,7 @@ def render_text(d):
                        f"unexplained {l['unexplained']}  bar {l['bar']}  full_pass={str(l['full_pass']).lower()}")
     else:
         owed = schema["fields"]["leg3_declared_reading"].get("owed_by_when_absent", "DONE-BAR.3")
-        out.append(f"  leg 3 reads (declared) . NOT MEASURED — no tracked leg-3 assertion declared; owed by {owed}")
+        out.append(f"  leg 3 reads (declared) . NOT MEASURED — no canonical leg-3 assertion declared; owed by {owed}")
     names = ", ".join(n for n, _f, _a, _b in family_open) or "(none)"
     out.append(f"  remaining work ......... {len(family_open)} open tree(s) own this family's work: {names}")
     out.append(f"                          + {cross_open} cross-cutting tree(s) that can gate any family")

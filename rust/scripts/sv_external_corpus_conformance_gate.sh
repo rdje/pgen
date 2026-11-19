@@ -5,9 +5,9 @@
 # which is not a conformance gate. This one is:
 #   1. it RE-MEASURES the vendored third-party corpus under the family's declared corpus roots —
 #      stimuli/sv/subs (23 vendored suites) and stimuli/sv/uvm — through stimuli/run_external_corpus.sh,
-#      both lanes (sv_2017 and verilog_2005), into a SCRATCH state dir (never the tracked artifacts);
+#      both lanes (sv_2017 and verilog_2005), into a SCRATCH state dir (never the canonical outputs);
 #   2. it ADJUDICATES the fresh outcomes against the answer keys (stimuli/sv/adjudicate_external_corpus.py);
-#   3. it COMPARES the fresh adjudication with the TRACKED one (stimuli/sv/corpus_conformance_compare.py):
+#   3. it COMPARES the fresh adjudication with the CANONICAL one (stimuli/sv/corpus_conformance_compare.py):
 #      any regression of the recorded answer-key agreement FAILS the gate (exit 1);
 #   4. it records `full_pass` — zero unexplained divergences, and every row adjudicated under its DECLARED
 #      reading (the preprocess→parse pipeline's re-adjudication for a row the raw lane defers to it; the
@@ -90,7 +90,7 @@ key_state() {
 #   - `SV-CORPUS-GRAD.53`'s — a ceremony's MEASURED binary is kept, not re-derived. The published release probe is the
 #     ceremony's lowmem copy; cargo's own `deps/` copy differs byte for byte, and cargo RE-UPLIFTS on every build of a
 #     unit, fresh or not (`scripts/sv_ceremony_binaries.sh`, role `pipeline`, measured). An unconditional `cargo build`
-#     here would swap the identity every tracked lane report names ("parse binary") — the `1.0.252` defect, again.
+#     here would swap the identity every canonical lane report names ("parse binary") — the `1.0.252` defect, again.
 #   The proof is the probe's own `--parser-fingerprint` (`.parsers.systemverilog`), which a feature-less build lacks.
 #   The build is the ceremony's lowmem release configuration (LTO off, 64 codegen units — the published probe's own
 #   build; ≈8 GB peak instead of 12, what a 7 GB CI runner and the 14 GB guard budget carry); verdicts do not depend on it.
@@ -132,9 +132,9 @@ done
 rm -rf "$WORK_DIR"; mkdir -p "$WORK_DIR/characterization" "$LOG_DIR"
 # SV-CORPUS-GRAD.53: this gate re-measures the lanes with whatever binary sits at the release path WHEN IT RUNS (built
 # above only when none carries the parser — DONE-BAR.5i), so
-# its adjudication memo lives BESIDE its scratch manifest - seeded from the tracked memo so agreeing rows stay hits -
-# and never the tracked file: release 1.0.252 committed 54 tracked sv_2017 rows this gate had measured against a
-# rebuilt probe (`b7ce38c4...`) the tracked report does not name (`6af036ea...`). The adjudicator resolves the same
+# its adjudication memo lives BESIDE its scratch manifest - seeded from the canonical memo so agreeing rows stay hits -
+# and never the canonical file: release 1.0.252 committed 54 sv_2017 rows of the memo (tracked then) that this gate had
+# measured against a rebuilt probe (`b7ce38c4...`) the lane report does not name (`6af036ea...`). The adjudicator resolves the same
 # sibling path on its own when --store-gate-cache is omitted; it is passed here so the gate's intent is explicit.
 if [[ -s "$KEY_MEMO" ]]; then
     cp "$KEY_MEMO" "$WORK_DIR/store_gate_cache.tsv"; MEMO_SEED="seeded from the last release chain's memo"
@@ -181,8 +181,8 @@ adjudicate "adjudicate"
 local left="$KEY_MANIFEST" left_v2005="$KEY_MANIFEST_V2005" compare_rc
 if [[ "$KEY_STATE" != present ]]; then left="$WORK_DIR/adjudication_manifest.tsv"; left_v2005="$WORK_DIR/adjudication_manifest_v2005.tsv"; fi
 set +e
-python3 "$COMPARE" --tracked "$left" --fresh "$WORK_DIR/adjudication_manifest.tsv" \
-    --tracked-v2005 "$left_v2005" --fresh-v2005 "$WORK_DIR/adjudication_manifest_v2005.tsv" \
+python3 "$COMPARE" --canonical "$left" --fresh "$WORK_DIR/adjudication_manifest.tsv" \
+    --canonical-v2005 "$left_v2005" --fresh-v2005 "$WORK_DIR/adjudication_manifest_v2005.tsv" \
     --readjudication "$KEY_DIR/pipeline_readjudication.tsv" \
     --out "$COMPARISON_JSON" >"$LOG_DIR/compare.log" 2>&1
 compare_rc=$?
@@ -196,12 +196,12 @@ local probe_fp key_sha="" key_sha_v2005=""
 probe_fp="$("$PROBE" --parser-fingerprint 2>/dev/null | jq -r '.parsers.systemverilog // empty' 2>/dev/null || true)"
 if [[ "$KEY_STATE" == present ]]; then key_sha="$(sha "$KEY_MANIFEST")"; key_sha_v2005="$(sha "$KEY_MANIFEST_V2005")"; fi
 jq -n \
-    --arg gate "sv_external_corpus_conformance_gate" --argjson version 2 \
+    --arg gate "sv_external_corpus_conformance_gate" --argjson version 3 \
     --arg started_at_utc "$started_at" --arg generated_at_utc "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" \
     --arg corpus_roots "$CORPUS_ROOTS" --arg key_state "$KEY_STATE" --arg not_evaluated_why "$NOT_EVALUATED_WHY" --arg memo_seed "$MEMO_SEED" --arg lane_list "$LANE_LIST_SOURCE" \
     --arg lane_parameters "timeout_s=$LANE_TIMEOUT_S jobs=$LANE_JOBS max_files=$LANE_MAX_FILES" \
-    --arg tracked_manifest_sha256 "$key_sha" --arg fresh_manifest_sha256 "$(sha "$WORK_DIR/adjudication_manifest.tsv")" \
-    --arg tracked_manifest_v2005_sha256 "$key_sha_v2005" --arg fresh_manifest_v2005_sha256 "$(sha "$WORK_DIR/adjudication_manifest_v2005.tsv")" \
+    --arg canonical_manifest_sha256 "$key_sha" --arg fresh_manifest_sha256 "$(sha "$WORK_DIR/adjudication_manifest.tsv")" \
+    --arg canonical_manifest_v2005_sha256 "$key_sha_v2005" --arg fresh_manifest_v2005_sha256 "$(sha "$WORK_DIR/adjudication_manifest_v2005.tsv")" \
     --arg probe_sha256 "$(sha "$PROBE")" --arg systemverilog_parser_fingerprint "${probe_fp:-unknown}" \
     --argjson comparison "$(cat "$COMPARISON_JSON")" --argjson regression_exit "$compare_rc" \
     '($key_state == "present") as $evaluated | ($comparison.sv_2017.declared_evaluated == true) as $declared
@@ -209,8 +209,8 @@ jq -n \
       corpus_roots: ($corpus_roots | split(" ")), lane_parameters: $lane_parameters, memo: $memo_seed, verilog_2005_lane_list: $lane_list,
       key_state: $key_state, declared_reading: $comparison.sv_2017.declared_reading,
       comparison: (if $evaluated then "evaluated against the last release chain'"'"'s answer-key manifests" else "NOT EVALUATED: " + $not_evaluated_why end),
-      tracked_manifest_sha256: (if $evaluated then $tracked_manifest_sha256 else null end), fresh_manifest_sha256: $fresh_manifest_sha256,
-      tracked_manifest_v2005_sha256: (if $evaluated then $tracked_manifest_v2005_sha256 else null end), fresh_manifest_v2005_sha256: $fresh_manifest_v2005_sha256,
+      canonical_manifest_sha256: (if $evaluated then $canonical_manifest_sha256 else null end), fresh_manifest_sha256: $fresh_manifest_sha256,
+      canonical_manifest_v2005_sha256: (if $evaluated then $canonical_manifest_v2005_sha256 else null end), fresh_manifest_v2005_sha256: $fresh_manifest_v2005_sha256,
       probe_sha256: $probe_sha256, systemverilog_parser_fingerprint: $systemverilog_parser_fingerprint,
       regressions_total: (if $evaluated then $comparison.regressions_total else null end),
       improvements_total: (if $evaluated then $comparison.improvements_total else null end),
@@ -219,11 +219,11 @@ jq -n \
       permanent_no_verdict: (if $declared then $comparison.permanent_no_verdict else null end),
       burnable_no_verdict: (if $declared then $comparison.burnable_no_verdict else null end), full_pass_requires: $comparison.full_pass_requires,
       sv_2017: ($comparison.sv_2017 | del(.regression_rows, .improvement_rows)
-                | if $evaluated then . else del(.regressions, .improvements, .tracked_equals_fresh, .observed_pass_to_fail, .observed_fail_to_pass) end
+                | if $evaluated then . else del(.regressions, .improvements, .canonical_equals_fresh, .observed_pass_to_fail, .observed_fail_to_pass) end
                 | if $declared then . else del(.permanent_no_verdict, .permanent_by_class, .burnable_no_verdict, .declared_adjudicated, .declared_routed,
                                                 .declared_no_verdict, .declared_bar, .declared_dark, .readjudication_rows, .readjudication_stale, .readjudication_stale_rows) end),
       verilog_2005: ($comparison.verilog_2005 | del(.regression_rows, .improvement_rows)
-                | if $evaluated then . else del(.regressions, .improvements, .tracked_equals_fresh, .observed_pass_to_fail, .observed_fail_to_pass) end),
+                | if $evaluated then . else del(.regressions, .improvements, .canonical_equals_fresh, .observed_pass_to_fail, .observed_fail_to_pass) end),
       comparison_json: "rust/target/sv_external_corpus_conformance_gate/comparison.json"}' >"$SUMMARY_JSON"
 {
     echo "gate: sv_external_corpus_conformance_gate"
@@ -250,7 +250,7 @@ jq -n \
         if [[ "$KEY_STATE" == present ]]; then echo "${lane}_observed_pass_to_fail: $(jq -r ".${lane}.observed_pass_to_fail" "$SUMMARY_JSON")"; else echo "${lane}_observed_pass_to_fail: NOT EVALUATED"; fi
     done
     for k in declared_adjudicated declared_routed declared_no_verdict declared_bar readjudication_stale; do echo "sv_2017_${k}: $(jq -r ".sv_2017.${k} // \"NOT EVALUATED\"" "$SUMMARY_JSON")"; done
-    echo "tracked_manifest_sha256: $(jq -r '.tracked_manifest_sha256 // "NOT EVALUATED"' "$SUMMARY_JSON")"
+    echo "canonical_manifest_sha256: $(jq -r '.canonical_manifest_sha256 // "NOT EVALUATED"' "$SUMMARY_JSON")"
     echo "fresh_manifest_sha256: $(jq -r '.fresh_manifest_sha256' "$SUMMARY_JSON")"
     echo "memo: $MEMO_SEED"
     echo "verilog_2005_lane_list: $LANE_LIST_SOURCE"
@@ -338,8 +338,8 @@ STUB
     local RC OUT J TXT KD KD_BEFORE q
 
     run_arm present whole yes base
-    q="$(jq -r '[.key_state, (.no_regression|tostring), (.regressions_total|tostring), (.tracked_manifest_sha256|type), (.comparison|startswith("evaluated")|tostring), (.version|tostring)] | join(" ")' "$J" 2>/dev/null || true)"
-    arm "the key present and the fresh run equal to it: exit 0, no_regression true, 0 regressions, the key's digest named" "$([ "$RC" = 0 ] && [ "$q" = "present true 0 string true 2" ] && grep -q '^no_regression: true$' "$TXT" && echo 1 || echo 0)"
+    q="$(jq -r '[.key_state, (.no_regression|tostring), (.regressions_total|tostring), (.canonical_manifest_sha256|type), (.comparison|startswith("evaluated")|tostring), (.version|tostring), (.sv_2017.canonical_equals_fresh|tostring), (.verilog_2005.canonical_equals_fresh|tostring), ([has("tracked_manifest_sha256"), (.sv_2017|has("tracked_equals_fresh"))]|any|tostring)] | join(" ")' "$J" 2>/dev/null || true)"
+    arm "the key present and the fresh run equal to it: exit 0, no_regression true, 0 regressions, the key's digest named; summary version 3, whose keys say canonical and never tracked" "$([ "$RC" = 0 ] && [ "$q" = "present true 0 string true 3 true true false" ] && grep -q '^no_regression: true$' "$TXT" && echo 1 || echo 0)"
     arm "both lanes are run with the binding parameters and the gate's own probe, never the runner's defaults" "$([ "$(grep -c '^argv=' "$SELFTEST_CALLS")" = 2 ] && grep -q "^argv=sv $LANE_TIMEOUT_S $LANE_JOBS $LANE_MAX_FILES probe=$T/bin/probe out=$T/present/state/work/characterization$" "$SELFTEST_CALLS" && grep -q "^argv=sv2005 $LANE_TIMEOUT_S $LANE_JOBS $LANE_MAX_FILES probe=$T/bin/probe " "$SELFTEST_CALLS" && echo 1 || echo 0)"
     arm "the declared reading with the pipeline's table: its counts are numbers, in the summary and in the text" "$([ "$(jq -r '[(.permanent_no_verdict|type), (.burnable_no_verdict|type), (.sv_2017.declared_evaluated|tostring)] | join(" ")' "$J" 2>/dev/null || true)" = "number number true" ] && grep -q -E '^burnable_no_verdict: [0-9]+$' "$TXT" && grep -q -E '^sv_2017_declared_adjudicated: [0-9]+$' "$TXT" && echo 1 || echo 0)"
     arm "the sv2005 lane is handed the list this run derived from its own sv lane: one adjudication before it, one after" "$([ "$(grep -E '^(argv=sv |adjudicator:|sv2005 lane list:)' "$SELFTEST_CALLS" | sed 's/ probe=.*//' | tr '\n' '|')" = "argv=sv 60 8 0|adjudicator: sv2005 outcomes absent|sv2005 lane list: $T/present/state/work/v2005_lane_files.tsv derived.v|adjudicator: sv2005 outcomes present|" ] && grep -q "^verilog_2005_lane_list: derived from this run" "$TXT" && echo 1 || echo 0)"
@@ -352,8 +352,8 @@ STUB
     arm "RED: a row that matched in the key and no longer does: exit 1, no_regression false, 1 regression" "$([ "$RC" = 1 ] && [ "$q" = "present false 1" ] && grep -q '^no_regression: false$' "$TXT" && echo 1 || echo 0)"
 
     run_arm absent none no worse "" "" no
-    q="$(jq -r '[.key_state, (.no_regression|tostring), (.regressions_total|tostring), (.improvements_total|tostring), (.tracked_manifest_sha256|tostring), (.comparison|startswith("NOT EVALUATED: ")|tostring), (.sv_2017|has("regressions")|tostring), (.sv_2017.unexplained|tostring), (.full_pass|tostring)] | join(" ")' "$J" 2>/dev/null || true)"
-    arm "the key absent and untracked: exit 0, the comparison NOT EVALUATED by name, no_regression null and no regression field at all" "$([ "$RC" = 0 ] && [ "$q" = "absent null null null null true false 2 false" ] && echo 1 || echo 0)"
+    q="$(jq -r '[.key_state, (.no_regression|tostring), (.regressions_total|tostring), (.improvements_total|tostring), (.canonical_manifest_sha256|tostring), (.comparison|startswith("NOT EVALUATED: ")|tostring), ([(.sv_2017, .verilog_2005) | (has("regressions"), has("canonical_equals_fresh"))]|any|tostring), (.sv_2017.unexplained|tostring), (.full_pass|tostring)] | join(" ")' "$J" 2>/dev/null || true)"
+    arm "the key absent and untracked: exit 0, the comparison NOT EVALUATED by name, no_regression null and no comparison field at all, in either lane" "$([ "$RC" = 0 ] && [ "$q" = "absent null null null null true false 2 false" ] && echo 1 || echo 0)"
     arm "the same run's text never says true, false or 0 for what was not compared" "$(grep -q '^no_regression: NOT EVALUATED$' "$TXT" && grep -q '^regressions_total: NOT EVALUATED$' "$TXT" && grep -q '^sv_2017_observed_pass_to_fail: NOT EVALUATED$' "$TXT" && ! printf '%s' "$OUT" | grep -q -E '0 regressions|regressions=0|no_regression: (true|false)' && printf '%s' "$OUT" | grep -q 'says the fresh run completed, and nothing about a regression' && echo 1 || echo 0)"
     arm "the fresh run is still asserted: its own counts and full_pass come from the reader of record" "$([ "$(jq -r '[.sv_2017.rows, .sv_2017.match, .verilog_2005.rows] | join(" ")' "$J" 2>/dev/null || true)" = "3 1 1" ] && echo 1 || echo 0)"
     arm "the declared reading without the pipeline's table: its counts are withheld, never the other lane's alone" "$([ "$(jq -r '[(.permanent_no_verdict|tostring), (.burnable_no_verdict|tostring), (.sv_2017|has("burnable_no_verdict")|tostring), (.verilog_2005.burnable_no_verdict|tostring), (.declared_reading|startswith("NOT EVALUATED")|tostring), (.full_pass|tostring)] | join(" ")' "$J" 2>/dev/null || true)" = "null null false 0 true false" ] && grep -q '^burnable_no_verdict: NOT EVALUATED$' "$TXT" && grep -q '^sv_2017_declared_adjudicated: NOT EVALUATED$' "$TXT" && grep -q '^declared_reading: NOT EVALUATED' "$TXT" && echo 1 || echo 0)"

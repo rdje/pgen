@@ -334,12 +334,16 @@ one shared helper (`rust/scripts/lib/parser_family_status_bar.sh`):
   (a `*triage*` name is refused outright), it is **external-backed** (its script reads a declared
   corpus root), and it is **actually invoked** (reachable per `scripts/check_gate_reachability.sh`)
   — and its artifact must satisfy the declared pass assertion. While no surface is declared, leg 3
-  is unmet. Since `DONE-BAR.3c` (2026-10-08) a surface may also declare `tracked_assertion_command`:
-  the same assertion derived from the **tracked tree alone** (SystemVerilog: `full_pass` over the
-  tracked adjudication manifests, `corpus_conformance_compare.py --assert-tracked … --assert-tracked-v2005 …`),
+  is unmet. Since `DONE-BAR.3c` (2026-10-08) a surface may also declare `canonical_assertion_command`:
+  the same assertion derived from the corpus answer key **at its canonical path alone** (SystemVerilog:
+  `full_pass` over the adjudication manifests, `corpus_conformance_compare.py --assert-canonical … --assert-canonical-v2005 …`),
   evaluated by the same `pass_query` when no artifact is on the machine — which is how the book's
-  blocks, a tracked-only reading, state the assertion's own verdict and counts instead of the next
-  sentence the audit happens to print. A triage gate beside a conformance gate is information, not a
+  blocks, a reading made without any gate artifact, state the assertion's own verdict and counts instead
+  of the next sentence the audit happens to print. The manifests are *canonical outputs* (see the
+  [Glossary](glossary.md)): until 2026-11-19 they were in Git, and the field and the options were spelled
+  `tracked_assertion_command`, `--assert-tracked` and `--assert-tracked-v2005`; those spellings are read
+  for one more release. On a checkout without the manifests the command says `NOT EVALUATED`, and so do
+  the audit and the book's block. A triage gate beside a conformance gate is information, not a
   reason.
 - ⛔ **An assertion whose zero no work can reach is not a bar, it is a label** (`DONE-BAR.3f`,
   2026-10-08). Until that leaf, SystemVerilog's `full_pass` was *zero unexplained divergences and zero

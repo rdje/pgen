@@ -1654,7 +1654,7 @@ def sha256_of(path: Path) -> str:
 
 
 def verify_outcome_identity(report: Path, dumps, *, rerun: str) -> None:
-    """REFUSE when a raw dump is not the one the TRACKED report describes (SV-CORPUS-GRAD.13e.6).
+    """REFUSE when a raw dump is not the one the CANONICAL report describes (SV-CORPUS-GRAD.13e.6).
 
     ⛔ WHY THIS EXISTS, MEASURED. `results.tsv` / `positions.tsv` are `.gitignore`d — deliberately,
     they are 1.4 MB of regenerable intermediate — so they carry NEITHER an identity block NOR a
@@ -1665,7 +1665,8 @@ def verify_outcome_identity(report: Path, dumps, *, rerun: str) -> None:
     (275 -> 274). A stale dump that hides a FIX inflates the bar and the campaign works on phantoms;
     one that hides a REGRESSION deflates it and the campaign ships. Both are silent.
 
-    ⭐ THE IDENTITY TRANSFERS THROUGH THE TRACKED FILE. An identity block on a DERIVATION cannot say
+    ⭐ THE IDENTITY TRANSFERS THROUGH THE LANE REPORT (a tracked file when this was written; the canonical
+    report, a local output of the lane's run, since REPO-HYGIENE.3). An identity block on a DERIVATION cannot say
     that its own input was measured against yesterday's parser — so the runner now digests the dumps
     it just wrote into the report's own identity table, and this refuses when the copy on disk is a
     different one. The report says WHICH parser; the digest says the dump is that parser's.
@@ -1725,7 +1726,7 @@ def verify_outcome_identity(report: Path, dumps, *, rerun: str) -> None:
             raise SystemExit(
                 f"outcome-identity: {rel} is NOT the dump {_rel(report)} describes "
                 f"(report {want[:12]}..., disk {got[:12]}...). Every number this adjudication "
-                f"publishes would be about a different parse than the tracked report claims. "
+                f"publishes would be about a different parse than the canonical report claims. "
                 f"Re-run the lane: `{rerun}`")
         checked.append(rel)
     if checked:
@@ -5003,7 +5004,7 @@ class IvtestIndex:
     # ---- SV-CORPUS-GRAD.13e.13 --------------------------------------------
     # ⛔ THE OTHER LISTS THE VENDORED RUNNERS READ ARE ANSWER KEYS OF THE SAME STANDING AS THE
     # TWO THIS INDEX ALREADY TRUSTED, AND 596 ROWS SAT IN NO VERDICT BECAUSE NOBODY HAD READ THE
-    # RUNNERS. Measured on the tracked manifest (2026-10-08): of the 596 `deferred:no_sv_key`
+    # RUNNERS. Measured on the manifest of 2026-10-08: of the 596 `deferred:no_sv_key`
     # rows ("no regress-sv.list entry"), 496 are named by another ivtest list and 100 by none.
     # What each list IS, read from the vendored runner that consumes it — never from its name:
     #   regress-ivl1 / regress-vhdl / regress-synth   vvp_reg.pl:52-59 — the SAME read_regression_list
@@ -6174,33 +6175,35 @@ def _sg():
 
 
 def report_parse_binary_sha(report: Path) -> str:
-    """The `parse binary` digest the TRACKED lane report names; "" when the report is absent.
+    """The `parse binary` digest the CANONICAL lane report names; "" when the report is absent.
     ONE definition — the memo module's (SV-CORPUS-GRAD.53 gave it a reader-side check that uses the same one)."""
     return _sg().report_parse_binary_sha(Path(report))
 
 
-def resolve_store_gate_cache(explicit, out_manifest, tracked_cache, tracked_manifest, log=print) -> Path:
+def resolve_store_gate_cache(explicit, out_manifest, canonical_cache, canonical_manifest, log=print) -> Path:
     """SV-CORPUS-GRAD.53. The memo a run WRITES follows the manifest it PUBLISHES: an explicit --store-gate-cache
-    wins; a run publishing the TRACKED manifest writes the TRACKED memo; any other run (the conformance gate's
+    wins; a run publishing the CANONICAL manifest writes the CANONICAL memo; any other run (the conformance gate's
     scratch re-measure, an experiment under --out-manifest) writes a memo BESIDE its manifest, seeded from the
-    tracked one so agreeing rows stay hits — and never touches the tracked file. Release 1.0.252 committed 54
-    tracked sv_2017 rows that `sv_external_corpus_conformance_gate.sh` had measured against a rebuilt probe the
-    tracked report does not name (the gate passed scratch --report/--out-manifest paths and the memo path
-    defaulted to the tracked file). This is the writer-side half of the fix; the memo module's
-    `check_identity` (the store-gate bank's A13 arm) is the reader-side half."""
+    canonical one so agreeing rows stay hits — and never touches the canonical file. Release 1.0.252 committed 54
+    sv_2017 rows of the memo (a tracked file then) that `sv_external_corpus_conformance_gate.sh` had measured against
+    a rebuilt probe the lane report does not name (the gate passed scratch --report/--out-manifest paths and the memo
+    path defaulted to the canonical file). This is the writer-side half of the fix; the memo module's
+    `check_identity` (the store-gate bank's A13 arm) is the reader-side half. The canonical manifest and memo are the
+    files at the default paths under stimuli/sv/characterization/: local outputs of a release chain since
+    REPO-HYGIENE.3, which this function called "tracked" while Git held them."""
     if explicit is not None:
         return Path(explicit)
-    out_manifest, tracked_cache, tracked_manifest = Path(out_manifest), Path(tracked_cache), Path(tracked_manifest)
-    if out_manifest.resolve() == tracked_manifest.resolve():
-        return tracked_cache
-    sibling = out_manifest.parent / tracked_cache.name
+    out_manifest, canonical_cache, canonical_manifest = Path(out_manifest), Path(canonical_cache), Path(canonical_manifest)
+    if out_manifest.resolve() == canonical_manifest.resolve():
+        return canonical_cache
+    sibling = out_manifest.parent / canonical_cache.name
     seeded = ""
-    if not sibling.exists() and tracked_cache.is_file():
+    if not sibling.exists() and canonical_cache.is_file():
         sibling.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(tracked_cache, sibling)
-        seeded = ", seeded from the tracked memo"
-    log(f"store-gate: a run publishing {out_manifest} is not the tracked adjudication - its memo is {sibling}"
-        f"{seeded}; the tracked memo is not written (SV-CORPUS-GRAD.53)")
+        shutil.copyfile(canonical_cache, sibling)
+        seeded = ", seeded from the canonical memo"
+    log(f"store-gate: a run publishing {out_manifest} is not the canonical adjudication - its memo is {sibling}"
+        f"{seeded}; the canonical memo is not written (SV-CORPUS-GRAD.53)")
     return sibling
 
 
@@ -7255,21 +7258,22 @@ def _self_test_store_gate() -> int:
         check("match and accepts-invalid rows are byte-identical", by[("s", "c.sv")] == manifest[2] and by[("s", "r.sv")] == manifest[3])
         check("the cache holds exactly the candidate population", sorted(k[2] for k in cache) == ["a.sv", "b.sv"])
         # SV-CORPUS-GRAD.53: the memo a run writes follows the manifest it publishes
-        (d / "tracked").mkdir()
-        tracked_cache = d / "tracked" / "store_gate_cache.tsv"; tracked_manifest = d / "tracked" / "adjudication_manifest.tsv"
-        sg.save_cache(tracked_cache, {("sv_2017", "s", "a.sv"): dict(zip(sg.CACHE_COLUMNS, ["sv_2017", "s", "a.sv", "1" * 64, "2" * 64, "3" * 64, sg.EXPLAINED, "T", "class"]))})
+        (d / "canonical").mkdir()
+        canonical_cache = d / "canonical" / "store_gate_cache.tsv"; canonical_manifest = d / "canonical" / "adjudication_manifest.tsv"
+        sg.save_cache(canonical_cache, {("sv_2017", "s", "a.sv"): dict(zip(sg.CACHE_COLUMNS, ["sv_2017", "s", "a.sv", "1" * 64, "2" * 64, "3" * 64, sg.EXPLAINED, "T", "class"]))})
         msgs = []
         check(".53: an explicit --store-gate-cache wins, silently",
-              resolve_store_gate_cache(d / "x.tsv", d / "w" / "m.tsv", tracked_cache, tracked_manifest, log=msgs.append) == d / "x.tsv" and not msgs)
-        check(".53: a run publishing the tracked manifest writes the tracked memo, silently",
-              resolve_store_gate_cache(None, tracked_manifest, tracked_cache, tracked_manifest, log=msgs.append) == tracked_cache and not msgs)
-        before = tracked_cache.read_bytes()
-        got = resolve_store_gate_cache(None, d / "w" / "adjudication_manifest.tsv", tracked_cache, tracked_manifest, log=msgs.append)
-        check(".53: any other run writes BESIDE its manifest, seeded from the tracked memo, and says so",
+              resolve_store_gate_cache(d / "x.tsv", d / "w" / "m.tsv", canonical_cache, canonical_manifest, log=msgs.append) == d / "x.tsv" and not msgs)
+        check(".53: a run publishing the canonical manifest writes the canonical memo, silently",
+              resolve_store_gate_cache(None, canonical_manifest, canonical_cache, canonical_manifest, log=msgs.append) == canonical_cache and not msgs)
+        before = canonical_cache.read_bytes()
+        got = resolve_store_gate_cache(None, d / "w" / "adjudication_manifest.tsv", canonical_cache, canonical_manifest, log=msgs.append)
+        check(".53: any other run writes BESIDE its manifest, seeded from the canonical memo, and says so",
               got == d / "w" / "store_gate_cache.tsv" and got.read_bytes() == before and len(msgs) == 1
-              and "seeded" in msgs[0] and "the tracked memo is not written" in msgs[0])
-        check(".53: the tracked memo is untouched by that resolution", tracked_cache.read_bytes() == before)
-        got2 = resolve_store_gate_cache(None, d / "w" / "adjudication_manifest.tsv", tracked_cache, tracked_manifest, log=msgs.append)
+              and "seeded from the canonical memo" in msgs[0] and "the canonical memo is not written" in msgs[0]
+              and "tracked" not in msgs[0])
+        check(".53: the canonical memo is untouched by that resolution", canonical_cache.read_bytes() == before)
+        got2 = resolve_store_gate_cache(None, d / "w" / "adjudication_manifest.tsv", canonical_cache, canonical_manifest, log=msgs.append)
         check(".53: an existing sibling memo is reused, never re-seeded over", got2 == got and len(msgs) == 2 and "seeded" not in msgs[1])
     print(f"store-gate self-test: {'PASS' if not fails else 'FAIL'} ({len(fails)} failing)")
     return 1 if fails else 0
@@ -7825,7 +7829,7 @@ def finish_row(suite, rel, observed, text, expected, basis, positions, profile="
     """The edition-INDEPENDENT tail every lane runs after its key: the not-source-text guard, the
     preprocessor-dependency flag with its .12a refutation, the .13s reject-arm demotion, and the
     verdict. One body for three lanes (SV-CORPUS-GRAD.14b.2); byte-identical to the two inline
-    copies it replaced (the tracked manifests re-derive unchanged). `profile` is the lane's parse
+    copies it replaced (the manifests, tracked then, re-derived unchanged). `profile` is the lane's parse
     profile - the ONE edition-dependent input, needed since SV-CORPUS-GRAD.18 because a
     `begin_keywords region unreserves words RELATIVE to the profile."""
     expected, basis = apply_not_source_text(suite, rel, text, expected, basis)
@@ -8254,19 +8258,19 @@ def main():
     ap.add_argument("--report",
                     default=root / "stimuli/sv/characterization/characterization.md",
                     type=Path,
-                    help="the TRACKED sv-lane report whose instrument identity names the raw "
+                    help="the CANONICAL sv-lane report whose instrument identity names the raw "
                          "dumps this run may read (SV-CORPUS-GRAD.13e.6)")
     ap.add_argument("--store-gate-cache", type=Path, default=None,
                     help="SV-CORPUS-GRAD.13w: the memo of store-gate measurements (re-measured per row when its "
                          "bytes or the parser change). Default (SV-CORPUS-GRAD.53): the CANONICAL memo "
                          "stimuli/sv/characterization/store_gate_cache.tsv when --out-manifest is the canonical "
                          "manifest, otherwise a memo BESIDE --out-manifest seeded from the canonical one - a scratch "
-                         "run never writes the tracked memo")
+                         "run never writes the canonical memo")
     ap.add_argument("--store-gate-jobs", type=int, default=8)
     ap.add_argument("--report-v2005",
                     default=root / "stimuli/sv/characterization/characterization_v2005.md",
                     type=Path,
-                    help="the TRACKED sv2005-lane report, same role as --report")
+                    help="the CANONICAL sv2005-lane report, same role as --report")
     # --- the sv_2023 profile lane (leaf .14b.2) ---
     ap.add_argument("--results-sv2023",
                     default=root / "stimuli/sv/characterization/results_sv2023.tsv", type=Path,
@@ -8276,7 +8280,7 @@ def main():
                     default=root / "stimuli/sv/characterization/positions_sv2023.tsv", type=Path)
     ap.add_argument("--report-sv2023",
                     default=root / "stimuli/sv/characterization/characterization_sv2023.md", type=Path,
-                    help="the TRACKED sv2023-lane report, same role as --report")
+                    help="the CANONICAL sv2023-lane report, same role as --report")
     ap.add_argument("--out-manifest-sv2023",
                     default=root / "stimuli/sv/characterization/adjudication_manifest_sv2023.tsv", type=Path)
     ap.add_argument("--out-summary-sv2023",

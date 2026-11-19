@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
-"""Compare a FRESH adjudication of the SystemVerilog external corpus against the TRACKED one
+"""Compare a FRESH adjudication of the SystemVerilog external corpus against the CANONICAL one
 (DONE-BAR.3b — the SV external-corpus CONFORMANCE gate's judgement).
+
+The CANONICAL adjudication is the answer-key manifest at its canonical path,
+`stimuli/sv/characterization/adjudication_manifest*.tsv`, which the raw lane's adjudicator writes whole on a release
+chain. Since REPO-HYGIENE.3 (2026-11-19) it is a local output and no longer a file Git holds, so this tool no longer
+calls it "tracked". The four option spellings of before that day (`--tracked`, `--tracked-v2005`, `--assert-tracked`,
+`--assert-tracked-v2005`) are accepted for one release, with a note on stderr; one option given in both spellings is
+refused (exit 2).
 
 Two different bits, deliberately kept apart:
 
-  * `regressions` — rows where the recorded answer-key agreement got WORSE: a tracked `match` that
-    no longer matches, or a tracked `divergence:explained_*` that is now `divergence:unexplained_*`.
+  * `regressions` — rows where the recorded answer-key agreement got WORSE: a canonical `match` that
+    no longer matches, or a canonical `divergence:explained_*` that is now `divergence:unexplained_*`.
     The gate's EXIT CODE is this bit: any regression fails it. (`observed` pass→fail flips on rows
     with no verdict are reported as `observed_pass_to_fail`, never counted as regressions — they have
     no key to regress against; the corpus-census and denominator doctrines own them.)
@@ -20,8 +27,8 @@ Two different bits, deliberately kept apart:
     no parser, key or corpus work can ever give a verdict — a $readmemh image, Verilog-AMS, a verdict
     the suite's own contract leaves to the implementation — bounded by a ceilings register the
     coverage instrument refuses to exceed) and the `deferred:chained_only` rows the raw lane defers
-    to the preprocess→parse pipeline BY DESIGN (SVPP-EXPANSION.6c.1). Measured on the tracked
-    manifest that day: 6 245 no-verdict rows, of which 716 permanent and 4 933 chained_only — 5 649
+    to the preprocess→parse pipeline BY DESIGN (SVPP-EXPANSION.6c.1). Measured on the manifest
+    of that day: 6 245 no-verdict rows, of which 716 permanent and 4 933 chained_only — 5 649
     rows the bit demanded a verdict for that no work on the parser could supply. The verilog_2005
     lane carried 29 more (impl_varying / NI) under the same arguments and no bound at all.
 
@@ -39,14 +46,14 @@ The row sets must be identical (a corpus file that vanished or appeared is a cor
 parser verdict) — otherwise the comparison REFUSES (exit 2).
 
 Usage:
-    python3 stimuli/sv/corpus_conformance_compare.py --tracked A.tsv --fresh B.tsv \\
-        [--tracked-v2005 A5.tsv --fresh-v2005 B5.tsv] --out comparison.json
-    python3 stimuli/sv/corpus_conformance_compare.py --assert-tracked A.tsv [--assert-tracked-v2005 A5.tsv]
+    python3 stimuli/sv/corpus_conformance_compare.py --canonical A.tsv --fresh B.tsv \\
+        [--canonical-v2005 A5.tsv --fresh-v2005 B5.tsv] --out comparison.json
+    python3 stimuli/sv/corpus_conformance_compare.py --assert-canonical A.tsv [--assert-canonical-v2005 A5.tsv]
     python3 stimuli/sv/corpus_conformance_compare.py --self-test
-`--readjudication` / `--ceilings` default to the tracked table and register; the declared reading is
+`--readjudication` / `--ceilings` default to the canonical table and the tracked register; the declared reading is
 NOT EVALUATED (never a pass) without the table and REFUSES without the register.
 """
-import argparse, csv, importlib.util, json, os, sys
+import argparse, contextlib, csv, importlib.util, io, json, os, sys
 
 MATCH = "match"
 UNEXPLAINED = "divergence:unexplained_"
@@ -187,28 +194,28 @@ FULL_PASS_REQUIRES = ("zero unexplained divergences on the raw lane and zero bar
                       "the verilog_2005 lane: zero unexplained and every non-permanent row adjudicated (DONE-BAR.3f)")
 
 
-def compare(tracked, fresh, lane="sv_2017", readj=None, ceilings=None):
-    """Pure. tracked/fresh: {(suite, relpath): row} with `observed` and `adjudication`. `lane`
+def compare(canonical, fresh, lane="sv_2017", readj=None, ceilings=None):
+    """Pure. canonical/fresh: {(suite, relpath): row} with `observed` and `adjudication`. `lane`
     selects the bucket map: the sv_2017 lane uses the verdict-coverage instrument's CLASSES (imported,
     refusing an unbucketed class) and its declared reading needs `readj` (the re-adjudication table)
     and `ceilings` (the permanent register); the verilog_2005 lane uses the prefix rule above and the
     register's own section."""
-    if set(tracked) != set(fresh):
-        only_t = sorted(set(tracked) - set(fresh))[:5]; only_f = sorted(set(fresh) - set(tracked))[:5]
-        return {"refused": f"row sets differ: {len(set(tracked)-set(fresh))} only in tracked (e.g. {only_t}), "
-                           f"{len(set(fresh)-set(tracked))} only in fresh (e.g. {only_f})"}
+    if set(canonical) != set(fresh):
+        only_t = sorted(set(canonical) - set(fresh))[:5]; only_f = sorted(set(fresh) - set(canonical))[:5]
+        return {"refused": f"row sets differ: {len(set(canonical)-set(fresh))} only in canonical (e.g. {only_t}), "
+                           f"{len(set(fresh)-set(canonical))} only in fresh (e.g. {only_f})"}
     regressions, improvements, observed_p2f, observed_f2p = [], [], [], []
-    for k in sorted(tracked):
-        t, f = tracked[k]["adjudication"], fresh[k]["adjudication"]
+    for k in sorted(canonical):
+        t, f = canonical[k]["adjudication"], fresh[k]["adjudication"]
         if t == MATCH and f != MATCH:
-            regressions.append({"suite": k[0], "relpath": k[1], "tracked": t, "fresh": f})
+            regressions.append({"suite": k[0], "relpath": k[1], "canonical": t, "fresh": f})
         elif t.startswith(EXPLAINED) and f.startswith(UNEXPLAINED):
-            regressions.append({"suite": k[0], "relpath": k[1], "tracked": t, "fresh": f})
+            regressions.append({"suite": k[0], "relpath": k[1], "canonical": t, "fresh": f})
         elif t != MATCH and f == MATCH:
-            improvements.append({"suite": k[0], "relpath": k[1], "tracked": t, "fresh": f})
+            improvements.append({"suite": k[0], "relpath": k[1], "canonical": t, "fresh": f})
         elif t.startswith(UNEXPLAINED) and f.startswith(EXPLAINED):
-            improvements.append({"suite": k[0], "relpath": k[1], "tracked": t, "fresh": f})
-        to, fo = tracked[k]["observed"], fresh[k]["observed"]
+            improvements.append({"suite": k[0], "relpath": k[1], "canonical": t, "fresh": f})
+        to, fo = canonical[k]["observed"], fresh[k]["observed"]
         if to == "pass" and fo != "pass":
             observed_p2f.append({"suite": k[0], "relpath": k[1], "adjudication": f})
         elif to != "pass" and fo == "pass":
@@ -233,8 +240,8 @@ def compare(tracked, fresh, lane="sv_2017", readj=None, ceilings=None):
         "improvements": len(improvements), "improvement_rows": improvements[:50],
         "observed_pass_to_fail": len(observed_p2f), "observed_fail_to_pass": len(observed_f2p),
         "full_pass_raw_lane": raw_full_pass,
-        "tracked_equals_fresh": all(tracked[k]["adjudication"] == fresh[k]["adjudication"]
-                                    and tracked[k]["observed"] == fresh[k]["observed"] for k in tracked),
+        "canonical_equals_fresh": all(canonical[k]["adjudication"] == fresh[k]["adjudication"]
+                                      and canonical[k]["observed"] == fresh[k]["observed"] for k in canonical),
     }
     if lane == "sv_2017":
         d = declared_reading(fresh, readj, ceilings)
@@ -270,22 +277,22 @@ ASSERTION_FIELDS = ("rows", "match", "explained", "unexplained", "routed", "no_v
                     "readjudication_stale", "full_pass_requires")
 
 
-def assert_tracked(tracked, lane="sv_2017", readj=None, ceilings=None):
+def assert_canonical(canonical, lane="sv_2017", readj=None, ceilings=None):
     """DONE-BAR.3c: the leg-3 assertion over ONE manifest — `compare(m, m)` restricted to the fields the
-    assertion is made of. `full_pass` is the comparator's own definition, so a TRACKED-ONLY reader and
-    the artifact's reader ask one question."""
-    c = compare(tracked, tracked, lane=lane, readj=readj, ceilings=ceilings)
+    assertion is made of. `full_pass` is the comparator's own definition, so a reader with no gate artifact
+    and the artifact's reader ask one question."""
+    c = compare(canonical, canonical, lane=lane, readj=readj, ceilings=ceilings)
     if "refused" in c:
         return {"refused": c["refused"], "lane": lane}
-    return {k: c[k] for k in ASSERTION_FIELDS if k in c} | {"lane": lane, "source": "tracked manifest"}
+    return {k: c[k] for k in ASSERTION_FIELDS if k in c} | {"lane": lane, "source": "canonical manifest"}
 
 
-def assert_tracked_both(tracked, tracked_v2005, readj=None, ceilings=None):
-    """DONE-BAR.3f: the assertion over BOTH tracked manifests, shaped like the gate artifact's top level
+def assert_canonical_both(canonical, canonical_v2005, readj=None, ceilings=None):
+    """DONE-BAR.3f: the assertion over BOTH canonical manifests, shaped like the gate artifact's top level
     (`full_pass` = both lanes; the counts summed) so the audit's `pass_query` reads the same bit from
-    the tracked tree and from `summary.json`."""
-    a = assert_tracked(tracked, "sv_2017", readj, ceilings)
-    b = assert_tracked(tracked_v2005, "verilog_2005", readj, ceilings)
+    the canonical manifests and from `summary.json`."""
+    a = assert_canonical(canonical, "sv_2017", readj, ceilings)
+    b = assert_canonical(canonical_v2005, "verilog_2005", readj, ceilings)
     if "refused" in a or "refused" in b:
         return {"refused": "; ".join(f"{x['lane']}: {x['refused']}" for x in (a, b) if "refused" in x),
                 "sv_2017": a, "verilog_2005": b}
@@ -298,7 +305,53 @@ def assert_tracked_both(tracked, tracked_v2005, readj=None, ceilings=None):
             "rows": a["rows"], "routed": a["routed"], "routed_answered_in_verilog_2005": b["rows"],
             "declared_bar": a["declared_bar"], "readjudication_stale": a["readjudication_stale"],
             "declared_adjudicated": a["declared_adjudicated"] + b["adjudicated"],
-            "source": "tracked manifests"} | {k: a[k] + b[k] for k in summed}
+            "source": "canonical manifests"} | {k: a[k] + b[k] for k in summed}
+
+
+# REPO-HYGIENE.3 (2026-11-19): the answer-key manifests left Git, and the options that named them "tracked" name them
+# "canonical". Each earlier spelling is accepted for ONE release: the release after svpp 1.0.25 removes this table.
+EARLIER_SPELLINGS = {"--tracked": "--canonical", "--tracked-v2005": "--canonical-v2005",
+                     "--assert-tracked": "--assert-canonical", "--assert-tracked-v2005": "--assert-canonical-v2005"}
+
+
+def earlier_spellings(argv):
+    """(used, clashes): the earlier option spellings on a command line, in order, and those whose option is ALSO given
+    in its new spelling. argparse would let the last one win in silence, and two spellings of one option are two
+    answers. The parser takes no abbreviation (`allow_abbrev=False`), so every option is on the line under one of
+    the spellings read here."""
+    words = [w.split("=", 1)[0] for w in argv]
+    used = [w for w in words if w in EARLIER_SPELLINGS]
+    clashes = sorted({w for w in used if EARLIER_SPELLINGS[w] in words})
+    return used, clashes
+
+
+def build_parser():
+    ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--canonical", "--tracked", dest="canonical", metavar="MANIFEST",
+                    help="the canonical sv_2017 answer-key manifest (earlier spelling: --tracked)")
+    ap.add_argument("--fresh")
+    ap.add_argument("--canonical-v2005", "--tracked-v2005", dest="canonical_v2005", metavar="MANIFEST_V2005",
+                    help="the canonical verilog_2005 manifest (earlier spelling: --tracked-v2005)")
+    ap.add_argument("--fresh-v2005")
+    ap.add_argument("--out")
+    ap.add_argument("--assert-canonical", "--assert-tracked", dest="assert_canonical", metavar="MANIFEST",
+                    help="DONE-BAR.3c: print, as JSON on stdout, the leg-3 assertion (`full_pass` and its counts) "
+                         "over the canonical manifest alone — the same `compare()` with the manifest as both sides, "
+                         "so the audit's reading without a gate artifact can evaluate the register's pass_query "
+                         "(earlier spelling: --assert-tracked)")
+    ap.add_argument("--assert-canonical-v2005", "--assert-tracked-v2005", dest="assert_canonical_v2005",
+                    metavar="MANIFEST_V2005",
+                    help="DONE-BAR.3f: with --assert-canonical, the verilog_2005 manifest too; the JSON is then the "
+                         "artifact's top-level shape (`full_pass` = both lanes) (earlier spelling: "
+                         "--assert-tracked-v2005)")
+    ap.add_argument("--lane", default="sv_2017")
+    ap.add_argument("--readjudication", default=DEFAULT_READJUDICATION,
+                    help="the pipeline re-adjudication table (DONE-BAR.3f; default: the canonical one; absent → the "
+                         "declared reading is NOT EVALUATED, which is never a pass)")
+    ap.add_argument("--ceilings", default=DEFAULT_CEILINGS,
+                    help="the permanent-deferral ceilings register (SV-CORPUS-GRAD.13f; absent → REFUSED)")
+    return ap
 
 
 def self_test():
@@ -313,8 +366,8 @@ def self_test():
     base = {("s", "a"): r("pass", MATCH), ("s", "b"): r("fail", "divergence:unexplained_rejects_valid"),
             ("s", "c"): r("fail", "divergence:explained_svpp_include"), ("s", "d"): r("pass", "deferred:chained_only")}
     same = compare(base, base, readj={}, ceilings=CEIL)
-    arm("identical manifests: 0 regressions, tracked_equals_fresh, full_pass False (an unexplained and a deferred row remain)",
-        same["regressions"] == 0 and same["tracked_equals_fresh"] and same["full_pass"] is False and same["unexplained"] == 1 and same["no_verdict"] == 1)
+    arm("identical manifests: 0 regressions, canonical_equals_fresh, full_pass False (an unexplained and a deferred row remain)",
+        same["regressions"] == 0 and same["canonical_equals_fresh"] and same["full_pass"] is False and same["unexplained"] == 1 and same["no_verdict"] == 1)
     routed = {("s", "a"): r("pass", MATCH), ("s", "v"): r("pass", "deferred:v2005_profile_lane")}
     rt = compare(routed, routed, readj={}, ceilings=CEIL)
     arm("a ROUTED row (deferred:v2005_profile_lane) is counted as routed, not no-verdict — the instrument's bucket map, imported",
@@ -327,7 +380,8 @@ def self_test():
         "refused" not in v and v["no_verdict"] == 1 and v["routed"] == 0)
     worse = dict(base); worse[("s", "a")] = r("fail", "divergence:unexplained_rejects_valid")
     w = compare(base, worse, readj={}, ceilings=CEIL)
-    arm("RED: a tracked match that stops matching is a regression (exit-code bit)", w["regressions"] == 1 and w["regression_rows"][0]["relpath"] == "a")
+    arm("RED: a canonical match that stops matching is a regression (exit-code bit), its row naming both sides",
+        w["regressions"] == 1 and w["regression_rows"][0] == {"suite": "s", "relpath": "a", "canonical": MATCH, "fresh": "divergence:unexplained_rejects_valid"})
     worse2 = dict(base); worse2[("s", "c")] = r("fail", "divergence:unexplained_rejects_valid")
     arm("RED: explained -> unexplained is a regression", compare(base, worse2, readj={}, ceilings=CEIL)["regressions"] == 1)
     better = dict(base); better[("s", "b")] = r("pass", MATCH)
@@ -340,11 +394,11 @@ def self_test():
     arm("full_pass is true only with 0 unexplained AND 0 burnable no-verdict rows (explained rows allowed)", compare(full, full, readj={}, ceilings=CEIL)["full_pass"] is True)
     arm("a row-set difference REFUSES the comparison", "refused" in compare(base, {k: v for k, v in base.items() if k != ("s", "d")}, readj={}, ceilings=CEIL))
     arm("presence is not a pass: the same artifact shape can read full_pass False and True", same["full_pass"] is False and compare(full, full, readj={}, ceilings=CEIL)["full_pass"] is True)
-    at = assert_tracked(base, readj={}, ceilings=CEIL)
-    arm("DONE-BAR.3c: --assert-tracked over one manifest is compare(m, m)'s assertion — full_pass False with 1 unexplained + 1 no-verdict, counts carried",
-        at["full_pass"] is False and at["unexplained"] == 1 and at["no_verdict"] == 1 and at["rows"] == 4 and at["adjudicated"] == 3 and at["source"] == "tracked manifest")
-    arm("DONE-BAR.3c: --assert-tracked reads True on an all-adjudicated manifest, and REFUSES (never scores) an unbucketed class",
-        assert_tracked(full, readj={}, ceilings=CEIL)["full_pass"] is True and "refused" in assert_tracked({("s", "a"): r("pass", "deferred:made_up")}, readj={}, ceilings=CEIL))
+    at = assert_canonical(base, readj={}, ceilings=CEIL)
+    arm("DONE-BAR.3c: --assert-canonical over one manifest is compare(m, m)'s assertion — full_pass False with 1 unexplained + 1 no-verdict, counts carried",
+        at["full_pass"] is False and at["unexplained"] == 1 and at["no_verdict"] == 1 and at["rows"] == 4 and at["adjudicated"] == 3 and at["source"] == "canonical manifest")
+    arm("DONE-BAR.3c: --assert-canonical reads True on an all-adjudicated manifest, and REFUSES (never scores) an unbucketed class",
+        assert_canonical(full, readj={}, ceilings=CEIL)["full_pass"] is True and "refused" in assert_canonical({("s", "a"): r("pass", "deferred:made_up")}, readj={}, ceilings=CEIL))
     # --- DONE-BAR.3f: the declared reading ---------------------------------------------------------
     perm_only = {("s", "a"): r("pass", MATCH), ("s", "p"): r("fail", "deferred:not_source_text")}
     po = compare(perm_only, perm_only, readj={}, ceilings=CEIL)
@@ -388,45 +442,65 @@ def self_test():
         and vb["full_pass"] is False and vb["burnable_no_verdict"] == 1 and "declared_adjudicated" not in vb)
     arm("3f RED: the verilog_2005 lane's ceiling binds too",
         "refused" in compare(v5p, v5p, lane="verilog_2005", ceilings={"sv_2017": CEIL["sv_2017"], "verilog_2005": {"deferred:impl_varying_v2005": 0, "deferred:ni_unimplemented": 9}}))
-    both = assert_tracked_both(perm_only, v5p, readj={}, ceilings=CEIL)
-    both_red = assert_tracked_both(perm_only, v5b, readj={}, ceilings=CEIL)
-    arm("3f --assert-tracked over BOTH manifests is the artifact's top-level shape: full_pass = both lanes, rows / permanent / burnable summed; one burnable v2005 row turns it False",
+    both = assert_canonical_both(perm_only, v5p, readj={}, ceilings=CEIL)
+    both_red = assert_canonical_both(perm_only, v5b, readj={}, ceilings=CEIL)
+    arm("3f --assert-canonical over BOTH manifests is the artifact's top-level shape: full_pass = both lanes, rows / permanent / burnable summed; one burnable v2005 row turns it False",
         both["full_pass"] is True and both["rows"] == 2 and both["routed_answered_in_verilog_2005"] == 3 and both["permanent_no_verdict"] == 3 and both["burnable_no_verdict"] == 0
         and both_red["full_pass"] is False and both_red["burnable_no_verdict"] == 1 and both_red["sv_2017"]["full_pass"] is True)
     arm("3f a refusal in either lane is the combined assertion's refusal",
-        "refused" in assert_tracked_both(perm_only, v5p, readj={}, ceilings=None))
+        "refused" in assert_canonical_both(perm_only, v5p, readj={}, ceilings=None))
+    # --- REPO-HYGIENE.3: the options are spelled `canonical`; each earlier spelling is accepted for one release ----
+    ap = build_parser()
+    new = ap.parse_args(["--canonical", "A", "--fresh", "B", "--canonical-v2005", "A5", "--fresh-v2005", "B5", "--out", "O"])
+    old = ap.parse_args(["--tracked", "A", "--fresh", "B", "--tracked-v2005", "A5", "--fresh-v2005", "B5", "--out", "O"])
+    arm("the comparison's two earlier spellings (--tracked, --tracked-v2005) parse to what the new ones parse to",
+        vars(new) == vars(old) and (new.canonical, new.canonical_v2005) == ("A", "A5"))
+    new = ap.parse_args(["--assert-canonical", "A", "--assert-canonical-v2005", "A5"])
+    old = ap.parse_args(["--assert-tracked", "A", "--assert-tracked-v2005", "A5"])
+    arm("the assertion's two earlier spellings (--assert-tracked, --assert-tracked-v2005) parse to what the new ones parse to",
+        vars(new) == vars(old) and (new.assert_canonical, new.assert_canonical_v2005) == ("A", "A5"))
+    arm("the four options that name a manifest each have one earlier spelling, the same word with `tracked` for `canonical`",
+        sorted(EARLIER_SPELLINGS.values()) == ["--assert-canonical", "--assert-canonical-v2005", "--canonical", "--canonical-v2005"]
+        and all(k.replace("tracked", "canonical") == v for k, v in EARLIER_SPELLINGS.items()))
+    arm("an earlier spelling on the line is named (the note on stderr), a new one is not; `--opt=value` is read too",
+        earlier_spellings(["--assert-tracked=A", "--assert-canonical-v2005", "A5"]) == (["--assert-tracked"], [])
+        and earlier_spellings(["--canonical", "A", "--fresh", "B", "--out", "O"]) == ([], []))
+    arm("RED: one option given in BOTH spellings is a clash, named (two answers, never the last one in silence)",
+        earlier_spellings(["--tracked", "A", "--canonical", "B", "--fresh", "C"]) == (["--tracked"], ["--tracked"])
+        and earlier_spellings(["--assert-canonical", "A", "--assert-tracked-v2005", "A5"]) == (["--assert-tracked-v2005"], []))
+    def refused(argv):
+        """Does the parser refuse this line? Its usage text is kept off the self-test's stderr."""
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                ap.parse_args(argv)
+        except SystemExit:
+            return True
+        return False
+    arm("RED: an abbreviated option is refused (`--assert-tracked-v` would be an earlier spelling that neither the note "
+        "nor the clash check reads); the same line spelled out parses",
+        refused(["--assert-canonical", "A", "--assert-tracked-v", "A5"]) and refused(["--canonical-v", "A5"])
+        and not refused(["--assert-canonical", "A", "--assert-tracked-v2005", "A5"]))
     print(f"corpus_conformance_compare: self-test {'OK' if ok else 'FAILED'}")
     sys.exit(0 if ok else 1)
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--self-test", action="store_true")
-    ap.add_argument("--tracked"); ap.add_argument("--fresh")
-    ap.add_argument("--tracked-v2005"); ap.add_argument("--fresh-v2005")
-    ap.add_argument("--out")
-    ap.add_argument("--assert-tracked", metavar="MANIFEST",
-                    help="DONE-BAR.3c: print, as JSON on stdout, the leg-3 assertion (`full_pass` and its counts) "
-                         "over the tracked manifest alone — the same `compare()` with the manifest as both sides, "
-                         "so the audit's TRACKED-ONLY reading can evaluate the register's pass_query without an artifact")
-    ap.add_argument("--assert-tracked-v2005", metavar="MANIFEST_V2005",
-                    help="DONE-BAR.3f: with --assert-tracked, the verilog_2005 manifest too; the JSON is then the "
-                         "artifact's top-level shape (`full_pass` = both lanes)")
-    ap.add_argument("--lane", default="sv_2017")
-    ap.add_argument("--readjudication", default=DEFAULT_READJUDICATION,
-                    help="the pipeline re-adjudication table (DONE-BAR.3f; default: the tracked one; absent → the "
-                         "declared reading is NOT EVALUATED, which is never a pass)")
-    ap.add_argument("--ceilings", default=DEFAULT_CEILINGS,
-                    help="the permanent-deferral ceilings register (SV-CORPUS-GRAD.13f; absent → REFUSED)")
+    ap = build_parser()
     a = ap.parse_args()
     if a.self_test:
         self_test()
+    used, clashes = earlier_spellings(sys.argv[1:])
+    if clashes:
+        ap.error("; ".join(f"{w} and {EARLIER_SPELLINGS[w]} are two spellings of one option: give one" for w in clashes))
+    for w in used:
+        print(f"corpus-conformance: note: {w} is the earlier spelling of {EARLIER_SPELLINGS[w]} "
+              f"(accepted for one release, REPO-HYGIENE.3)", file=sys.stderr)
     readj, ceilings = read_readjudication(a.readjudication), read_ceilings(a.ceilings)
-    if a.assert_tracked:
+    if a.assert_canonical:
         # REPO-HYGIENE.3 (2026-11-19): the manifests are written whole by the raw lane's adjudicator and leave Git, so a
         # fresh checkout has none. Absent and not in the index: the assertion is NOT EVALUATED, said in the JSON
         # (`not_evaluated`), exit 3: never a verdict. Absent while the index still TRACKS one: `refused`, exit 2.
-        absent = [p for p in (a.assert_tracked, a.assert_tracked_v2005) if p and not os.path.isfile(p)]
+        absent = [p for p in (a.assert_canonical, a.assert_canonical_v2005) if p and not os.path.isfile(p)]
         if absent:
             sys.path.insert(0, os.path.join(ROOT, "scripts"))
             from local_output import is_tracked
@@ -438,17 +512,17 @@ def main():
                                         f"lane's adjudicator writes it (stimuli/run_external_corpus.sh sv, sv2005)"}
             json.dump(out, sys.stdout, indent=1); print()
             sys.exit(2 if "refused" in out else 3)
-        if a.assert_tracked_v2005:
-            out = assert_tracked_both(read_manifest(a.assert_tracked), read_manifest(a.assert_tracked_v2005), readj, ceilings)
+        if a.assert_canonical_v2005:
+            out = assert_canonical_both(read_manifest(a.assert_canonical), read_manifest(a.assert_canonical_v2005), readj, ceilings)
         else:
-            out = assert_tracked(read_manifest(a.assert_tracked), lane=a.lane, readj=readj, ceilings=ceilings)
+            out = assert_canonical(read_manifest(a.assert_canonical), lane=a.lane, readj=readj, ceilings=ceilings)
         json.dump(out, sys.stdout, indent=1); print()
         sys.exit(2 if "refused" in out else 0)
-    if not (a.tracked and a.fresh and a.out):
-        ap.error("--tracked, --fresh and --out are required")
-    out = {"sv_2017": compare(read_manifest(a.tracked), read_manifest(a.fresh), readj=readj, ceilings=ceilings)}
-    if a.tracked_v2005 and a.fresh_v2005:
-        out["verilog_2005"] = compare(read_manifest(a.tracked_v2005), read_manifest(a.fresh_v2005), lane="verilog_2005", ceilings=ceilings)
+    if not (a.canonical and a.fresh and a.out):
+        ap.error("--canonical, --fresh and --out are required")
+    out = {"sv_2017": compare(read_manifest(a.canonical), read_manifest(a.fresh), readj=readj, ceilings=ceilings)}
+    if a.canonical_v2005 and a.fresh_v2005:
+        out["verilog_2005"] = compare(read_manifest(a.canonical_v2005), read_manifest(a.fresh_v2005), lane="verilog_2005", ceilings=ceilings)
     refused = [k for k, v in out.items() if "refused" in v]
     lanes = [v for v in out.values() if "refused" not in v]
     out["regressions_total"] = sum(v["regressions"] for v in lanes)

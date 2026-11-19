@@ -37,7 +37,7 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 
 **Distance to `Done`: 3 of the 3 legs are not met.**
 
-| Leg | State | Why, derived from the tracked tree |
+| Leg | State | Why, derived without this machine's gate artifacts |
 |---|---|---|
 | 1 — stimuli-generator proof | ⚠️ **UNPROVEN** | rests on a gate artifact, which this repository never tracks — run the family-status gate to establish it |
 | 2 — gates green and invoked | ⚠️ **UNPROVEN** | 9 covering gate targets, 9 invoked, 0 invoked by nothing; rests on a gate artifact, which this repository never tracks — run the family-status gate to establish it |
@@ -45,7 +45,7 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 
 **Corpus.** ⛔ **NOT MEASURED** — the language is standardized, so a corpus exists in the world, but none is wired into this repository. An UNMET leg, never an inapplicable one. Owed by `CORPUS-GRAD-ALL.1`.
 
-**Under the reading leg 3 asserts:** ⛔ **NOT MEASURED** — the done-bar register declares no tracked leg-3 assertion for this family (`leg3_surface.tracked_assertion_command`), so there is no declared reading to count under; owed by `DONE-BAR.3`.
+**Under the reading leg 3 asserts:** ⛔ **NOT MEASURED** — the done-bar register declares no canonical leg-3 assertion for this family (`leg3_surface.canonical_assertion_command`), so there is no declared reading to count under; owed by `DONE-BAR.3`.
 
 **What remains between here and `Done`.** Derived from the task-tree index: the trees still OPEN whose work is attributed to this family, out of the 117 trees the index carries. **1 tree own this family's remaining work**, and **27** cross-cutting trees can gate any family.
 

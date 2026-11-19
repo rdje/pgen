@@ -37,7 +37,7 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 
 **Distance to `Done`: 3 of the 3 legs are not met.**
 
-| Leg | State | Why, derived from the tracked tree |
+| Leg | State | Why, derived without this machine's gate artifacts |
 |---|---|---|
 | 1 — stimuli-generator proof | ⚠️ **UNPROVEN** | rests on a gate artifact, which this repository never tracks — run the family-status gate to establish it |
 | 2 — gates green and invoked | ⚠️ **UNPROVEN** | 9 covering gate targets, 9 invoked, 0 invoked by nothing; rests on a gate artifact, which this repository never tracks — run the family-status gate to establish it |
@@ -68,7 +68,7 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 | `nvc` | 2 074 | 594 | 1 480 | 28.6 % |
 | `vunit` | 294 | 84 | 210 | 28.6 % |
 
-**Under the reading leg 3 asserts:** ⛔ **NOT MEASURED** — the done-bar register declares no tracked leg-3 assertion for this family (`leg3_surface.tracked_assertion_command`), so there is no declared reading to count under; owed by `DONE-BAR.3`.
+**Under the reading leg 3 asserts:** ⛔ **NOT MEASURED** — the done-bar register declares no canonical leg-3 assertion for this family (`leg3_surface.canonical_assertion_command`), so there is no declared reading to count under; owed by `DONE-BAR.3`.
 
 **What remains between here and `Done`.** Derived from the task-tree index: the trees still OPEN whose work is attributed to this family, out of the 117 trees the index carries. **0 trees own this family's remaining work**, and **27** cross-cutting trees can gate any family.
 
@@ -99,7 +99,12 @@ list that says how much is left.
   messages and the thorough block above — so the two cannot tell different stories.
 - `--check` re-derives the block and diffs it against what is published here, refusing on any
   difference. Republishing is the only way to change a number on this page.
-- The block is derived from the **tracked tree alone**. Legs 1 and the *green-now* half of leg 2
-  rest on gate artifacts under `rust/target/`, which is never tracked, so publishing this machine's
-  reading of them would make the check fail on a fresh clone. Run
+- The block is derived **without this machine's gate artifacts**. Legs 1 and the *green-now* half
+  of leg 2 rest on gate artifacts under `rust/target/`, which is never tracked, so publishing this
+  machine's reading of them would make the check fail on a fresh clone. Run
   `bash scripts/audit_done_bar.sh` to see what the gate artifacts in *your* tree say.
+- The corpus line is read from the corpus run's **canonical output**, the lane report
+  `stimuli/vhdl/characterization/characterization.md`. A *canonical output* is a file the corpus run writes again at one fixed path: Git does not
+  hold it (a generated file is never tracked; until 2026-11-19 these files were, and the tools
+  called them *tracked*). On a checkout that does not have it the producer says `NOT EVALUATED`
+  for this family and compares nothing. It never publishes another block in its absence.
