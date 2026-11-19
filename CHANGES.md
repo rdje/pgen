@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0060 (leaf REPO-HYGIENE.3, item 5, second part, first step: the doctrine chapter no longer calls "tracked" a file that left Git; text only)
+
+- **What**: the chapter of the book that lists the enforced rules is produced from one table of sentences. Thirteen of those sentences, and their thirteen twins in the hand-written version, still called "tracked" a table or report that left Git this week. Each was checked against what Git holds and corrected; seventeen that are true were left.
+- **Measured for the rest**: 284 lines of scripts use the word the same way. 44 are right, 10 are wrong, 230 name no file and have to be read. The word will be replaced by "canonical" (the copy a release wrote, at its usual place), and three option and field names will move with it in one step.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0059 (leaf REPO-HYGIENE.4, second slice: a commit is refused when a component has no dependency lock file in Git; no parser byte)
 
 - **What**: the commit check now also verifies that every component which declares third-party libraries has its lock file in Git. The lock files went missing for a year because a broad exclusion rule hid them and nothing looked.
