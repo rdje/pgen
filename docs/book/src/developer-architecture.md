@@ -400,7 +400,8 @@ which versions it was built with. Measured that day: a fresh copy of the reposit
 version for 81 of those libraries, three of which take part in writing the generated parsers' text. The five lock
 files are now tracked. A lock file is written by a tool and is still not a generated artifact in the rule's sense:
 no command writes the same file again, because tomorrow's choice of versions is a different one. It is a pinned
-input, like a vendored test suite.
+input, like a vendored test suite. The commit check now refuses a commit in which a component declares its
+dependencies and has no lock file in Git.
 
 **What "read" means, and a correction.** For a moment this page said that every file was in a class "by a rule that
 says what was read". That went too far. Two of the inventory's rules class a file by its name alone: a text with a

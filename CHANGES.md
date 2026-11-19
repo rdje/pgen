@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0059 (leaf REPO-HYGIENE.4, second slice: a commit is refused when a component has no dependency lock file in Git; no parser byte)
+
+- **What**: the commit check now also verifies that every component which declares third-party libraries has its lock file in Git. The lock files went missing for a year because a broad exclusion rule hid them and nothing looked.
+- **Tested**: seven new test cases; five deliberate faults in the new rule were each caught, and the 24 earlier ones still are.
+- **Still owed**: build commands that fail instead of quietly choosing new library versions.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0058 (leaf REPO-HYGIENE.4, first slice: the dependency lock files are tracked; no parser byte)
 
 - **The problem**: the file that records which exact version of each third-party library the build uses was excluded from Git. Two machines building the same commit could use different versions.

@@ -2671,7 +2671,7 @@ FAIL=0`; `RESTORED, digests equal: 55 of 55`.
   chapter, three decision records, this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
 - [x] **NEUTRALITY TIER** — OPS: comments, messages and documents. No engine byte, no grammar byte, no parser byte.
 
-### ⏳ `REPO-HYGIENE.4` `in progress` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; first slice `-0058`: the five lock files are tracked; the rule and `--locked` owed) — the Cargo lock file was ignored, so no commit pinned the dependency versions
+### ⏳ `REPO-HYGIENE.4` `in progress` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; `-0058`: the five lock files are tracked; `-0059`: the hook refuses a manifest without its lock; `--locked` owed) — the Cargo lock file was ignored, so no commit pinned the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and
   `git check-ignore -v rust/Cargo.lock` answers `.gitignore:36:Cargo.lock`. The file exists on this host (1,206 lines).
@@ -2743,6 +2743,36 @@ FAIL=0`; `RESTORED, digests equal: 55 of 55`.
   `MEMORY.md`.
 - [x] **NEUTRALITY TIER** — OPS: an ignore rule, five build inputs, the inventory. No engine byte, no grammar byte, no
   parser byte.
+
+#### Acceptance Checklist (enforced) — `.4`, second slice: the commit hook refuses a manifest without its lock (`PGEN-REPO-HYGIENE-0059`)
+
+- **Owed item 1 of `-0058`.** `scripts/check_generated_artifacts.py`: `unpinned_manifests`, over every path of the index:
+  a tracked `Cargo.toml` outside the vendored trees whose `Cargo.lock` the index does not hold is refused, by name
+  (`UNPINNED_MANIFEST`). It runs with the hook's other index rules on every commit, whatever the commit touches, and in
+  CI through the same doctrine.
+- [x] **REPRODUCE / ISSUE** — until `-0058` the index held five manifests and no lock, and no check said so:
+  `git ls-files '*Cargo.toml' | wc -l` 5, `git ls-files '*Cargo.lock' | wc -l` 0 at `436a684ef`.
+- [x] **ROOT CAUSE (WHY + WHERE)** — the hook held the index to one half of the rule (no generated artifact in) and not
+  to the other (the dependency declarations kept): `main()` in `check_generated_artifacts.py` read staged outputs and
+  the bundles' two declarations. `git log -S'Cargo.lock' --format=%h -- scripts/check_generated_artifacts.py` printed
+  one commit before this one, the self-test's example of an authored file.
+- [x] **FIX** — `UNPINNED_MANIFEST`, `unpinned_manifests`, `index_paths`, one line in `main()`; seven self-test cases
+  (six on lists of paths, one on a copy of HEAD's index with a lock taken out).
+- [x] **ADDRESSED (verified)** — the hook on the real index: `OK`. On HEAD's index with `rtl_const_expr/Cargo.lock` taken
+  out (the self-test's alternate index): rc 1, `rtl_const_expr/Cargo.toml: a tracked Cargo.toml with no tracked
+  Cargo.lock beside it`.
+- [x] **NO REGRESSION** — `GENERATED-ARTIFACTS-SELF-TEST: pass=134 fail=0` (127 before; the floor raised). Five mutants of
+  the rule, each applied in place and restored (digest equal): the rule not applied, a lock anywhere pinning every
+  manifest, a vendored manifest held to it, any name ending in `Cargo.toml` taken for one, none ever unpinned:
+  `LOCK-RULE-MUTANTS: killed=5 of 5`. The hook's twenty-four earlier mutants on the revised file: `MUTANTS: killed=24 of
+  24`. The files the build reads are byte-identical: no build input is in this commit. Every doctrine:
+  `DOCTRINES rc=0 PASS=55 FAIL=0`.
+- **A limit of the rule, stated.** A workspace member's manifest has no lock of its own: its root's lock covers it.
+  There is no workspace in this repository; the first one will be refused by name, and the rule is taught then.
+- **Still owed in this leaf.** `--locked` where a build is run for a verdict; a named update step.
+- [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md` and the book's derived doctrine block, the book (the lock paragraph),
+  this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: the commit hook. No engine byte, no grammar byte, no parser byte.
 
 ### `REPO-HYGIENE.5` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0052`; after `.3`) — two pages under `rust/docs/` describe a sync step and its stamp file that the Makefile no longer has
 

@@ -341,6 +341,30 @@ def undeclared_bundle_data(paths, kept):
                   and path != HAND_KEPT and path not in kept and classify(path) is None)
 
 
+# THE OTHER HALF OF THE RULE (REPO-HYGIENE.4, PGEN-REPO-HYGIENE-0059). The director's sentence keeps "dependency
+# declarations". A Cargo manifest declares RANGES; the lock file beside it is what says which versions a commit was
+# built with. Cargo writes that file, and it is still an input: no command writes the same one again (2026-11-19: a
+# fresh resolution of rust/Cargo.toml chose another version for 81 packages). A blanket ignore line hid all five
+# lock files of this repository from its first commit. So the index is held to it: a tracked manifest outside the
+# vendored trees has its lock tracked beside it. A workspace member, covered by its root's lock, would be refused
+# here by name; there is none, and the rule learns the first one when it appears.
+UNPINNED_MANIFEST = ('a tracked Cargo.toml with no tracked Cargo.lock beside it: no commit pins its dependency versions. '
+                     'Add the lock file (and look for an ignore rule that hides it)')
+
+
+def unpinned_manifests(paths):
+    """The tracked Cargo manifests whose lock file the index does not hold. `paths` is every path of the index."""
+    held = set(paths)
+    return sorted(path for path in held
+                  if path.rsplit('/', 1)[-1] == 'Cargo.toml'
+                  and not any(fnmatch.fnmatchcase(path, pattern) for pattern in VENDORED_INPUTS)
+                  and path[:-len('Cargo.toml')] + 'Cargo.lock' not in held)
+
+
+def index_paths():
+    return [path for path in git('ls-files', '-z').decode().split('\0') if path]
+
+
 def tracked_bundle_paths():
     return {path for path in git('ls-files', '-z', '--', BUNDLE_ROOT).decode().split('\0') if path}
 
@@ -526,6 +550,18 @@ def self_test():
         'inputs/renamed.bin': b'\xcf\xfa\xed\xfe' + b'\0' * 16,
         'renamed.json': b'{"producer":"tool", "command":[], "exit":0, "stdout":"ok"}',
     }
+    # a manifest and its lock: the function on lists of paths
+    lock_cases = (
+        ('each manifest has its lock', ['rust/Cargo.toml', 'rust/Cargo.lock', 'a/b/Cargo.toml', 'a/b/Cargo.lock', 'Cargo.toml', 'Cargo.lock'], []),
+        ('a manifest alone', ['rust/Cargo.toml', 'rust/Cargo.lock', 'tools/x/Cargo.toml'], ['tools/x/Cargo.toml']),
+        ('a lock in another directory does not pin it', ['a/Cargo.toml', 'b/Cargo.lock'], ['a/Cargo.toml']),
+        ('the root manifest alone', ['Cargo.toml', 'rust/Cargo.lock'], ['Cargo.toml']),
+        ('a vendored tree keeps what its upstream ships', ['regex_corpus_bundle/third_party/upstream/x/Cargo.toml', 'stimuli/sv/uvm/y/Cargo.toml'], []),
+        ('a file whose name only ends like a manifest', ['docs/NotCargo.toml', 'x/Cargo.toml.orig'], []),
+    )
+    for label, paths, want in lock_cases:
+        if unpinned_manifests(paths) != want:
+            print(f'self-test: FAIL: {label}: {unpinned_manifests(paths)}', file=sys.stderr); failed += 1
     for path, data in authored.items():
         if classify(path, data) is not None:
             print('self-test: FAIL: authored example classed as an output: ' + path, file=sys.stderr); failed += 1
@@ -706,6 +742,18 @@ def self_test():
             result = staged()
             if result.returncode != want_rc or want not in result.stderr:
                 print(f'self-test: FAIL: {label}: rc={result.returncode} {result.stderr[:300]}', file=sys.stderr); failed += 1
+        # the whole index is held to the lock rule too: HEAD's index with one lock file taken out is refused, by name
+        from_head()
+        lock_cases_on_index = 0
+        manifests = [p for p in alt('ls-files', '-z').decode().split('\0') if p.rsplit('/', 1)[-1] == 'Cargo.toml'
+                     and not any(fnmatch.fnmatchcase(p, pattern) for pattern in VENDORED_INPUTS)]
+        if manifests:
+            lock_cases_on_index = 1
+            lock = manifests[0][:-len('Cargo.toml')] + 'Cargo.lock'
+            alt('update-index', '--force-remove', '--', lock)
+            result = staged()
+            if result.returncode != 1 or (manifests[0] + ': a tracked Cargo.toml with no tracked Cargo.lock beside it') not in result.stderr:
+                print(f'self-test: FAIL: a manifest whose lock left the index: rc={result.returncode} {result.stderr[:300]}', file=sys.stderr); failed += 1
         # a deletion of a tracked output passes: the migration removes tracking through this same hook
         from_head()
         tracked = [p for p in alt('ls-files', '-z').decode().split('\0') if p and classify(p) is not None]
@@ -716,7 +764,8 @@ def self_test():
                 print('self-test: FAIL: removing the tracking of an output is refused: ' + result.stderr[:200], file=sys.stderr); failed += 1
     if hashlib.sha256(index_path.read_bytes()).hexdigest() != before:
         print('self-test: FAIL: the real index changed', file=sys.stderr); failed += 1
-    cases_run = len(authored) + len(outputs) + declaration_cases + 1 + len(cases) + len(kept_cases) + (1 if tracked else 0) + 1
+    cases_run = (len(authored) + len(outputs) + declaration_cases + 1 + len(cases) + len(kept_cases) + (1 if tracked else 0) + 1
+                 + len(lock_cases) + lock_cases_on_index)
     print(f'generated-artifacts: self-test {"OK" if not failed else "FAILED"}: {cases_run} cases, {failed} failed')
     # the line a gate reads (scripts/check_sv_ceremony_instruments.sh holds this self-test to a floor since -0040)
     print(f'GENERATED-ARTIFACTS-SELF-TEST: pass={cases_run - failed} fail={failed}')
@@ -741,6 +790,7 @@ def main():
         tracked = tracked_bundle_paths()
         rejected += hand_kept_breaches(kept, tracked)
         rejected += [(path, UNDECLARED_BUNDLE_DATA) for path in undeclared_bundle_data(tracked, kept)]
+        rejected += [(path, UNPINNED_MANIFEST) for path in unpinned_manifests(index_paths())]
     except DeclarationError as error:
         print(f'generated-artifacts: REFUSED: {error}', file=sys.stderr)
         return 2
