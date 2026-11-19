@@ -141,7 +141,7 @@ own leaf under the code-change doctrine.
   - This leaf comes before the next release (`SV-CORPUS-GRAD.13c.2v.65`): a chain takes its re-key baseline from the tracked tables at a commit.
 - **Owed, in this order.**
   1. ✅ *Done 2026-11-18 (`PGEN-REPO-HYGIENE-0005`, checklist below).* The check on the staged set, as doctrine `GENERATED-ARTIFACTS` in the pre-commit hook, forced additions included; and the Knowledge Map out of Git. Still owed under this item: the same check in CI on a pushed range (the hosted run has no staged set, so there it passes on nothing), and `--all-tracked` as a gate once the legacy tracking is gone.
-  2. *The inventory*: every tracked file classed as authored, input, or generated, with its producer, by a script that is kept. The two rows "not yet read one by one" are read.
+  2. *The inventory*: every tracked file classed as authored, input, or generated, with its producer, by a script that is kept. The two rows "not yet read one by one" are read. ⏳ *First pass done 2026-11-19 (`PGEN-REPO-HYGIENE-0014`, the section below): `scripts/tracked_inventory.py`, 0 unclassified; 1,634 files explicitly unread, the next slices.*
   3. *Per class* (✅ the Knowledge Map, `-0005`; ✅ the ten book renders, 523 files, `-0006`; ✅ the bundles' readings, 59 files, `-0007`; ✅ the 15 pages and records a release chain re-derives, `-0008`, on the director's instruction and BEFORE their readers were re-pointed; 13 files left by `--all-tracked`: 10 census pages that other scripts write, 2 compressed payloads, 1 file with a generated header): the tracking removed (`git rm --cached`), the ignore rule, the producer writing to ignored storage inside the repository, every gate and doctrine that reads the tracked copy re-pointed, and the regeneration verified from a clean checkout. The classes `-0523` left in the working tree first, so that the tree is clean again. Known readers of a tracked copy: the book lockstep and render checks, the Knowledge Map's sync check, `IDENTITY-CARRIER-CURRENCY`, `GENERATED-REPRODUCIBILITY`, the chain's re-key baseline (`REKEY-SNAPSHOT: … commit=`), the census gates.
   4. *The books.* The director reviews the mdBooks. With no render in Git, the README says how to build and open each one.
   5. *Every instruction that says to commit a regenerated output*: `COMMIT.md`, `DOCTRINE_ENFORCEMENT.md`, `README.md`, `MEMORY_ARCHITECTURE.md`, the release scripts' comments, each corrected.
@@ -371,6 +371,59 @@ own leaf under the code-change doctrine.
 - **The readers step is closed**: every doctrine reads a tree without the 15 correctly. Next under this leaf: item 2, the
   inventory (the 13 files `--all-tracked` still counts, and the `.tsv` siblings of the pages, still tracked and written by
   the same tools), then items 4 to 9.
+
+###### `.3` item 2, the inventory: first pass (`PGEN-REPO-HYGIENE-0014`)
+
+- **The tool.** `scripts/tracked_inventory.py`: every index entry in one class by an ordered rule that names its evidence. The
+  first rule is `scripts/check_generated_artifacts.py`'s own classifier, imported, so the inventory and the commit hook
+  cannot disagree about a file the hook names; a submodule pointer is recognised by its mode (160000), not its name; a
+  class not yet read file by file is `unread`, by rule, never guessed; anything no rule matches is `unclassified`. The
+  table is a local output (`rust/target/tracked_inventory/inventory.tsv`); Git keeps the script and these counts.
+  `--self-test` 22 cases; three mutants RED (the generated rule off: 5 cases; the submodule test off: 1; the path rules
+  ahead of the generated classifier: 5).
+- **The first pass, on `0e559334c`'s tree (7,567 tracked files): unclassified 0.**
+
+  | class | files | rules |
+  |---|---|---|
+  | authored | 2,290 | documents 1,211; code 1,077; records 2 (the grammar revision register, a note) |
+  | input | 3,621 | test texts 2,387; vendored third party 810; standards' text 399; submodule pointers 24; one upstream lock |
+  | generated | 22 | the hook's classifier 13; the derived regex corpus 7; a legacy test's outputs 2 |
+  | unread | 1,634 | evidence-bundle data 1,498; baselines and answer keys 132; read-needed 4 |
+
+- **Nine generated files found that the hook's classifier does not name**, each with its producer read in the script:
+  the seven `.json` / `.jsonl` files under `regex_corpus_bundle/corpus/` (written by `fetch_regex_corpora.py`, the
+  inventories, and `normalize_pcre2_compile_oracle.py`, the compile-oracle cases, skips and summary, from the vendored
+  upstream testdata; the regex census and `REGEX-ORACLE-ANCHOR-SYNC` read them, so their tracking is removed the way the
+  15 were, readers first), and `stability_test_results/stability_test_report.txt` and `pipeline_input.txt` (written by
+  `tests/experimental/run_stability_tests.pl`). They join item 3's classes.
+- **Two judgement calls, decided.** The standards' text under `docs/{systemverilog,verilog,vhdl}/` is an INPUT: it was
+  converted once from the IEEE documents, which are not in the repository, and no command here writes it again; it is
+  the reference the LRM rule reads. `rust/Cargo.lock` is an INPUT: Cargo's resolution of the declared dependencies, the
+  pinned build input the offline build reads (the policy keeps dependency declarations).
+- **Read-needed (4), recorded.** `parser_libs/sv_{2017,2023}_std/package/std.facts.json`: build inputs embedded with
+  `include_str!`, checked in by `SV-EXH-PROOF.3.3.4.b.6.2.37.1`; whether a command derives them is to be read there.
+  `json_corpus_bundle/results/json_corpus_results.tsv`: a results table no tracked script writes (last touched
+  2026-06-08, `PGEN-EXTERNAL-CORPUS-0006`). `rust/.last_sync_timestamp`: an empty marker nothing writes.
+- **Next, in order:** the 132 baselines and answer keys (item 9 decides the split), then the 1,498 bundle data files read
+  bundle by bundle (an input a runner reads stays; an output it wrote leaves Git once its README holds the outcome), then
+  the four read-needed, then item 3 for every class found.
+
+###### Acceptance Checklist (enforced) — `.3` item 2, first pass (`PGEN-REPO-HYGIENE-0014`)
+
+- [x] **REPRODUCE / ISSUE** — the leaf's table of 2026-11-18 had two rows "not yet read one by one" (138 `.tsv`, 130 `.json`, 766
+  under `rust/test_data/`), and no tool classed a tracked file beyond the hook's output patterns.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `scripts/check_generated_artifacts.py --all-tracked` answers one question (does a declared
+  output pattern or header match?) and is silent on everything else, so a file outside its patterns was neither known
+  authored nor known generated; measured: 676 tracked files carry a "derived / generated" word in their first 4 KB,
+  most of them scripts and records that say it in prose, so a word is not a class.
+- [x] **FIX** — `scripts/tracked_inventory.py`, ordered rules with evidence, the hook's classifier first, submodules by mode,
+  `unread` and `unclassified` explicit; the nine generated files found named with their producers.
+- [x] **ADDRESSED (verified)** — `python3 scripts/tracked_inventory.py`: `files=7567 authored=2290 input=3621 generated=22
+  unread=1634 unclassified=0`; `--self-test` 22 cases, 0 failed; three mutants RED (5, 1, 5 cases).
+- [x] **NO REGRESSION** — a new read-only script; no existing script, gate or document behaviour changed; no file under
+  `rust/src`, `grammars/` or the generator. `scripts/check_doctrines.sh` in the pre-commit hook on the staged set.
+- [x] **LOCKSTEP** — this leaf, `TASK_TREE`, `CHANGES`, `MEMORY`.
+- [x] **NEUTRALITY TIER** — OPS: a read-only inventory script. No engine byte, no grammar byte, no parser byte.
 
 ## Acceptance Criteria (tree)
 - Each leaf removes only artifacts proven unreferenced by CI, scripts, hooks,
