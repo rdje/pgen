@@ -35,8 +35,10 @@ So the simplified grammar is **right on the common JSON core** but diverges from
 - **3 deep-nesting files abort** instead of being rejected — a robustness defect, not a conformance one.
 
 These are **grammar-scope limits, not engine bugs**: the PEG engine faithfully implements `json.ebnf`. The
-full per-file results live in `json_corpus_bundle/results/json_corpus_results.tsv` and the root-cause
-analysis in `json_corpus_bundle/results/characterization.md`.
+root-cause analysis is in `json_corpus_bundle/results/characterization.md`. The full per-file results (one line per
+corpus file: its name, its class, the parser's verdict, the exit code) are written by the runner,
+`json_corpus_bundle/scripts/run_json_corpus.sh --tsv json_corpus_bundle/results/json_corpus_results.tsv`; that table
+is a file a command writes, so it is not kept in Git (since 2026-11-19) and is produced again by that command.
 
 ## Roadmap
 

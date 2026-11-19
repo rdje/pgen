@@ -79,6 +79,7 @@ PRODUCERS = (
     ("docs/verilog/md/*", "tools/ieee_lrm_converter.py, the first conversion run (two sections; superseded by docs/verilog/2005/)"),
     ("docs/verilog/txt/*", "tools/ieee_lrm_converter.py, the first conversion run (two sections; superseded by docs/verilog/2005/)"),
     ("docs/systemverilog/profiled_generation_report.json", "tools/extract_systemverilog_lrm_profiles.py (--output-report)"),
+    ("json_corpus_bundle/results/json_corpus_results.tsv", "json_corpus_bundle/scripts/run_json_corpus.sh --tsv, over the vendored JSONTestSuite"),
     ("docs/tasks/artifacts/sv_corpus_grad/verdict_coverage/*",
      "stimuli/sv/corpus_verdict_coverage.py (the chain step verdict_coverage; scripts/check_sv_corpus_denominator.sh writes an "
      "absent one from the derivation it runs anyway)"),
@@ -209,11 +210,11 @@ RULES = (
       "docs/tasks/artifacts/*.sha256", "docs/tasks/artifacts/*.patch", "docs/tasks/artifacts/*.diff"),
      "an evidence bundle's data file with no row in the hand-kept declaration and no declaration as a saved output. Every "
      "one was read by 2026-11-19 (REPO-HYGIENE.3); since PGEN-REPO-HYGIENE-0050 the commit hook refuses an index that holds one"),
-    ("read-needed", "unread",
-     ("parser_libs/*", "json_corpus_bundle/results/*", "rust/.last_sync_timestamp"),
-     "read one by one, recorded in the leaf: the SV std facts bundles are a build input (`include_str!`) whose producer is "
-     "to be read; the JSON corpus results table has no producer in any tracked script; the sync timestamp is an empty "
-     "marker nothing writes"),
+    ("build-input", "input",
+     ("parser_libs/*",),
+     "the facts of the IEEE 1800 std package for each profile (mailbox, process, semaphore as built-in classes), written "
+     "by a person as a data slice (SV-EXH-PROOF.3.3.4.b.6.2.37.1, 2026-05-25) and embedded at build time by "
+     "rust/src/families/systemverilog/mod.rs (`include_str!`). Read 2026-11-19: no tracked script writes one"),
     ("test-cases", "input",
      ("rust/test_data/return_annotation/*.json", "rust/test_data/return_annotations/*.json",
       "rust/test_data/semantic_annotation/*.json", "rust/test_data/regex/*.json",
@@ -394,6 +395,9 @@ def self_test():
         ("rust/src/lib.rs", b"//! x\n", "authored", "code"),
         ("grammars/json.ebnf", b"# json\n", "authored", "code"),
         ("rust/Cargo.lock", b"# lock\n", "input", "dependency-lock"),
+        ("parser_libs/sv_2023_std/package/std.facts.json", b'{"format_version": 1}', "input", "build-input"),
+        ("json_corpus_bundle/results/json_corpus_results.tsv", b"i_x.json\ti\treject\t1\n", "generated", "generated-artifacts"),
+        ("json_corpus_bundle/results/characterization.md", b"# JSON corpus characterization\n", "authored", "documents"),
         ("some/unknown.bin", b"\x00\x01", "unclassified", "-"),
         ("regex_corpus_bundle/corpus/pcre2/canonical/cases.jsonl", b"{}", "generated", "generated-artifacts"),
         ("regex_corpus_bundle/manifests/upstreams.lock.json", b"{}", "input", "bundle-manifest"),

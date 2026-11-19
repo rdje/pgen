@@ -130,6 +130,10 @@ OUTPUT_PATTERNS = (
     'docs/verilog/md/*',
     'docs/verilog/txt/*',
     'docs/systemverilog/profiled_generation_report.json',
+    # The JSON corpus's per-file results: json_corpus_bundle/scripts/run_json_corpus.sh --tsv writes the table whole
+    # (PGEN-REPO-HYGIENE-0052; the inventory had called it "no producer in any tracked script": the bundle's README
+    # gives the command). The dated analysis beside it, results/characterization.md, is a person's page.
+    'json_corpus_bundle/results/json_corpus_results.tsv',
     '*.pyc', '*.pyo', '*.gcda', '*.gcno', '*.prof', '*.pack', '*.bundle', '*.log',
 )
 # Vendored third-party trees, kept as published: an upstream file is an INPUT whatever its first line or its first

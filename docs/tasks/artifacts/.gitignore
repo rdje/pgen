@@ -1685,3 +1685,21 @@
 /sv_corpus_grad/v2005_punctuation_adjudication/adjudication.md
 # stimuli/sv/v2005_punctuation_adjudication.py --write writes it beside its page (tsv_path.write_text); kept as a note by -0046 in error
 /sv_corpus_grad/v2005_punctuation_adjudication/adjudication.tsv
+
+# PGEN-REPO-HYGIENE-0052 (2026-11-19): step 4, the test texts: eight pattern files a script writes beside its outcome dumps
+# batch1_preflight/preflight_store_counters.sh writes it (printf of a pattern the script holds, into its dumps directory)
+/batch1_preflight/dumps/alternation.pattern
+# batch1_preflight/preflight_store_counters.sh writes it (printf of a pattern the script holds, into its dumps directory)
+/batch1_preflight/dumps/anchor_complex.pattern
+# batch1_preflight/preflight_store_counters.sh writes it (printf of a pattern the script holds, into its dumps directory)
+/batch1_preflight/dumps/capture_groups.pattern
+# batch1_preflight/preflight_store_counters.sh writes it (printf of a pattern the script holds, into its dumps directory)
+/batch1_preflight/dumps/character_class.pattern
+# batch1_preflight/preflight_store_counters.sh writes it (printf of a pattern the script holds, into its dumps directory)
+/batch1_preflight/dumps/digit_sequence.pattern
+# batch1_preflight/preflight_store_counters.sh writes it (printf of a pattern the script holds, into its dumps directory)
+/batch1_preflight/dumps/email_basic.pattern
+# batch1_preflight/preflight_store_counters.sh writes it (printf of a pattern the script holds, into its dumps directory)
+/batch1_preflight/dumps/literal_simple.pattern
+# batch1_preflight/preflight_store_counters.sh writes it (printf of a pattern the script holds, into its dumps directory)
+/batch1_preflight/dumps/url_simple.pattern

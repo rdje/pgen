@@ -253,13 +253,12 @@ The hook reads the staged blobs, so a file added by force past an ignore rule is
 the hook's own list: the two cannot disagree about a generated file, and their two counts are one number. Each of its
 other rules states its evidence, and a class it has not read file by file is called `unread`, by name, never guessed.
 
-**Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory reads 6,161 tracked files and leaves none
-unclassified. Seven generated files are still tracked: a compressed measurement that is read with its evidence bundle;
+**Where the adoption stands (2026-11-19, `REPO-HYGIENE.3`).** The inventory reads 6,151 tracked files and leaves none
+unclassified and, since 2026-11-19, none unread: every tracked file is in a class, by a rule that says what was read. Seven generated files are still tracked: a compressed measurement that is read with its evidence bundle;
 the four files of an audit made on 2026-08-10 that two instruments still read and no release step writes again (its
 owner is the task `SV-CORPUS-GRAD.61`); and the two result files of a stack-cost measurement of 2026-08-30 and
 2026-08-31, from which a check derives figures this book publishes (they leave with the record that names them). 44
-files are mixed (39 pages, 5 contracts). 4 are unread (every data file and every page of the evidence bundles under
-`docs/tasks/artifacts/` has been read). Out of Git already: the ten built books, the Knowledge
+files are mixed (39 pages, 5 contracts). Out of Git already: the ten built books, the Knowledge
 Map, the bundles' readings, the 15 pages and records a release chain writes again, the output directory of an old
 test (15 files), the grammar extracts and one report that tools derive from the standards' text (10 files; the text
 itself stays, it cannot be written again without the IEEE documents), the regex corpus's 7 derived files (rebuilt
@@ -294,7 +293,7 @@ is that one line.
 `docs/tasks/artifacts/`. Git holds its scripts, its hand-written pages, its inputs and its hand-kept lists. What a run
 of those scripts wrote (a benchmark's output, a sweep over the test corpus, a profiler's capture, a log) stays on the
 machine that ran it. These saved outputs are declared, one line per file, in a single ignore file in that folder,
-which Git, the commit check and the inventory all read; no file is declared by its extension. 1,340 are out so far
+which Git, the commit check and the inventory all read; no file is declared by its extension. 1,348 are out so far
 (115 MB): each was read, the largest folder file by file and the rest by rules that need a writer in evidence (the
 first line is one only a tool writes and the file holds no sentence, or every sentence in it is printed by a tracked
 script, or a script of its own folder writes it), and the last 225 line by line. Thirteen files that looked like
@@ -383,6 +382,16 @@ script, and that script also writes the table next to the page, which had been k
 a person wrote". The cause was a tool of the reading that showed only the first three places naming a file; for a
 common file name those were other folders' files. The table left Git, every other kept file was checked again by a
 stricter search (one more was looked at and was right), and the tool now shows twelve places.
+
+**The test texts, and the last four files.** The evidence folders also hold 655 small texts that parsers are run on
+(SystemVerilog fragments, grammars, regular expressions). They were searched for a script that writes them. One
+script does: it writes eight pattern files from patterns held in its own source, beside the results it computes from
+them. Those eight left Git; the other 647 are inputs a person wrote or copied. Four files elsewhere had been set
+aside as "to be read". Two hold the names of three classes the SystemVerilog standard library defines, written by
+hand and built into the parser: inputs. One was the per-file results table of the JSON test corpus, which the
+inventory had recorded as having no script; the folder's own README names the script. It left Git, and the JSON
+parser's book now gives the command that writes it. The last was an empty marker file left by a build step that no
+longer exists; it was deleted.
 
 **A check can read a file from Git's staging area, not from the folder.** One file was found this way.
 A check that runs at every commit (it keeps a published table of the book current) reads a small record of

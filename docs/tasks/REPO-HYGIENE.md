@@ -2324,6 +2324,65 @@ Measured 2026-11-19 on this slice's staged change. The 22 on disk, untracked: `D
 moved aside: `DOCTRINES rc=0 PASS=55 FAIL=0`; `corpus_key_audit/provenance.md` was written back by `SV-CORPUS-DENOMINATOR`
 during that run; `RESTORED, digests equal: 22 of 22`.
 
+###### Acceptance Checklist (enforced) — `.3`, step 4 of `-0039` (steps (4) and (5) of `-0028`, but for the legacy test directories): the 655 test texts and the 4 `read-needed` files; the inventory leaves NO file unread (`PGEN-REPO-HYGIENE-0052`)
+
+- **The 655 test texts of the bundles** (`.sv` 549, `.ebnf` 72, `.v` 9, `.pattern` 8, `.rgx` 8, `.rx` 8, `.fragment` 1, in 59
+  directories), read for a WRITER, by three scans (`rust/target/hygiene3/hand_kept/texts_scan.py` and two inline ones).
+  The first, any writing line that names a text or its directory, flagged 24 directories, every line a READ (a probe
+  that parses the text and redirects its own output) or a write into scratch. The second, a write whose TARGET names
+  a tracked text outside scratch, found none, and was wrong to: it treated every shell variable as scratch. The third,
+  the scripts beside tracked texts with a non-scratch write on a line that names a text suffix (21 scripts, each line
+  read), found the one writer: `batch1_preflight/preflight_store_counters.sh:92`, `src="$OUTDIR/$nm.pattern"` then
+  `printf '%s' "$pat" > "$src"`, with `OUTDIR` the bundle's own `dumps/` and the eight patterns constants of the
+  script. Its eight `.pattern` files are saved outputs, like the eight outcome dumps beside them that `-0036` took.
+  The other 647 are inputs: reproducers, probe grammars, the svpp bank's 229 cases, witnesses, bench patterns. Two
+  directories hold texts DERIVED once from vendored corpus files, with no tracked writer, and stay inputs:
+  `ch22_directive_split/strip_probe/` (ten corpus files with their directive lines blanked) and
+  `geomean_reprofile/exemplar_inputs/` (the eight exemplar patterns).
+- **The 4 `read-needed` files.**
+  - `parser_libs/sv_2017_std/package/std.facts.json` and its `sv_2023` twin (byte-equal, 752 bytes, one commit,
+    2026-05-25): the facts of the std package (mailbox, process, semaphore as built-in classes), a data slice a person
+    wrote; `rust/src/families/systemverilog/mod.rs` embeds them (`include_str!`). No tracked script writes one. Class
+    `input`, rule `build-input`.
+  - `json_corpus_bundle/results/json_corpus_results.tsv` (318 rows): the inventory had said "no producer in any tracked
+    script". There is one: `json_corpus_bundle/scripts/run_json_corpus.sh --tsv OUT` (`printf '%s' "$rows" > "$TSV"`, line
+    70), and the bundle's own README gives the command with this path. Generated: declared in the hook's
+    `OUTPUT_PATTERNS` and the root `.gitignore`, tracking removed. No code reads it.
+  - `rust/.last_sync_timestamp` (0 bytes, one commit, 2025-09-26): a stamp file whose modification time an old sync
+    step compared. `grep -c last_sync rust/Makefile`: 0; no script names it. Deleted from Git and from the tree.
+- [x] **REPRODUCE / ISSUE** — `python3 scripts/tracked_inventory.py` at `df02a1c18`: `unread=4` (`read-needed`), and 2,374
+  `test-text` inputs classed by suffix, 655 of them in bundles and never read for a writer.
+- [x] **ROOT CAUSE (WHY + WHERE)** — as `-0035` for the eight pattern files; for the JSON table, `EXTERNAL-CORPUS.2`
+  (2026-06-08) committed the runner's table beside its dated analysis; the stamp was left by a mechanism the Makefile
+  no longer has.
+- [x] **FIX** — `docs/tasks/artifacts/.gitignore`: 8 lines under their writer; `check_generated_artifacts.py`
+  `OUTPUT_PATTERNS`: the JSON table; root `.gitignore`: the same path; `git rm --cached` on the 9; `git rm` on the stamp.
+  `tracked_inventory.py`: `PRODUCERS` names the runner; the rule `read-needed` is gone; `build-input` (input) classes
+  `parser_libs/*`; three self-test cases.
+- [x] **ADDRESSED (verified)** — `TRACKED-INVENTORY: files=6151 authored=2429 input=3671 generated=7 mixed=44 unread=0
+  unclassified=0`: **every tracked file is in a class by a rule that states its evidence.** `git check-ignore`: the 9
+  ignored, on disk. `TRACKED-INVENTORY-SELF-TEST: pass=93 fail=0` (90 before); `GENERATED-ARTIFACTS-SELF-TEST: pass=115
+  fail=0`; the hook on the staged change: `OK`.
+- [x] **NO REGRESSION** — every doctrine with the 9 out of the index, on disk and moved aside: the lines below this
+  checklist; none was written back. `--all-tracked`: 7, the inventory's number. No file under `rust/src`, `grammars/`
+  or the generator; the two facts bundles the build embeds are untouched.
+- **Stated, not hidden.** The texts were read for a writer, not for what they say: a text that no script writes is
+  kept as an input whatever it holds. A script that writes a text through a path the third scan cannot follow (a
+  directory handed in as an argument) is not seen. The legacy test directories of step (5) are not in this slice.
+  `rust/docs/TECHNICAL_ARCHITECTURE.md` and `rust/docs/TEST_AUTOMATION.md` still describe the retired stamp and its
+  sync step: `REPO-HYGIENE.5`, opened below.
+- [x] **LOCKSTEP** — the JSON parser book (the table is a local output; the command), `json_corpus_bundle/README.md`, the
+  main book's section on what Git holds (no file unread; the JSON table; the texts; 1,348 out), `DOCTRINE_ENFORCEMENT.md`
+  and the book's derived doctrine block, this leaf, `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: the commit hook's declared outputs, the inventory, two ignore files. No engine byte, no
+  grammar byte, no parser byte.
+- **Next.** The legacy test directories of step (5); then slice (j) before any push; then items 4 to 9 of this leaf,
+  `REPO-HYGIENE.4` and `.5`.
+
+Measured 2026-11-19 on this slice's staged change. The 9 on disk, untracked: `DOCTRINES rc=0 PASS=55 FAIL=0`. The 9
+moved aside (run on the staged code and declarations, before the documents were staged): `DOCTRINES rc=0 PASS=55
+FAIL=0`; `RESTORED, digests equal: 9 of 9`.
+
 ### `REPO-HYGIENE.4` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0015`; after `.3`'s item 3) — the Cargo lock file is ignored, so no commit pins the dependency versions
 
 - **Found** reading the inventory's rules against their matches: `git ls-files | grep -i cargo.lock` prints nothing and
@@ -2344,6 +2403,17 @@ during that run; `RESTORED, digests equal: 22 of 22`.
   where the flow allows. The same line ignores the lock files of four smaller crates (`rtl_const_expr/`,
   `rtl_frontend/`, `tools/generators/`, `test_parsers/json_test/`): each is read there.
 - **Tier.** OPS: an ignore rule, a build input, build flags. No parser byte expected; the measurement says.
+
+### `REPO-HYGIENE.5` `todo` (opened 2026-11-19, `PGEN-REPO-HYGIENE-0052`; after `.3`) — two pages under `rust/docs/` describe a sync step and its stamp file that the Makefile no longer has
+
+- **Found** removing the stamp: `rust/.last_sync_timestamp` was tracked, empty, and named by no script; `grep -c last_sync
+  rust/Makefile` prints 0. `rust/docs/TECHNICAL_ARCHITECTURE.md` (lines 343, 366, 380) and `rust/docs/TEST_AUTOMATION.md`
+  (lines 161, 226) present it as the live change-tracking mechanism, with the Makefile variable `SYNC_TIMESTAMP`.
+- **Why it matters.** A reader of those pages is told to rely on a step that does not exist. How much else of the two
+  pages describes retired machinery is not measured.
+- **Owed.** Read both pages against `rust/Makefile` and the scripts they name; correct or retire each stale section;
+  decide whether the pages are live documents (then a currency doctrine covers them) or history (then they say so).
+- **Tier.** Documents only.
 
 ## Acceptance Criteria (tree)
 - Each leaf removes only artifacts proven unreferenced by CI, scripts, hooks,

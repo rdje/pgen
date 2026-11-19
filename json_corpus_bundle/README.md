@@ -15,7 +15,8 @@ json_corpus_bundle/
 ├── scripts/run_json_corpus.sh                   (the reproducible runner)
 ├── results/
 │   ├── characterization.md                      (the dated, root-caused measurement)
-│   └── json_corpus_results.tsv                  (per-file: name, class, outcome, exit code)
+│   └── json_corpus_results.tsv                  (per-file: name, class, outcome, exit code; the runner writes it:
+│                                                 a local output, not in Git since 2026-11-19)
 └── third_party/upstream/JSONTestSuite/          (immutable vendored snapshot)
     ├── PROVENANCE.md                            (upstream URL, pinned commit, license)
     ├── LICENSE                                  (MIT, © 2016 Nicolas Seriot)

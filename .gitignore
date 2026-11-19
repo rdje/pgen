@@ -578,3 +578,6 @@ docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/worklist.tsv
 docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/summary.md
 docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/adjudication.tsv
 docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/adjudication.md
+
+# REPO-HYGIENE.3 (PGEN-REPO-HYGIENE-0052): the JSON corpus's per-file results, which json_corpus_bundle/scripts/run_json_corpus.sh --tsv writes.
+/json_corpus_bundle/results/json_corpus_results.tsv

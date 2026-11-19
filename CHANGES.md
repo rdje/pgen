@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-19 - PGEN-REPO-HYGIENE-0052 (leaf REPO-HYGIENE.3: the test texts of the evidence folders and the last four unread files; every tracked file is now classed; no parser byte)
+
+- **The milestone**: the inventory of tracked files reads `unread=0`. Each of the 6,151 tracked files is in a class (written by a person, an input, written by a command, or a person's file with a command-written block), by a rule that says what was read.
+- **The test texts**: 655 small texts in the evidence folders were searched for a script that writes them. One script writes eight pattern files; those left Git. 647 are inputs.
+- **The last four files**: two hand-written data files that are built into the SystemVerilog parser (inputs, kept); the JSON test corpus's per-file results table, which a script writes (out of Git; the JSON parser's book gives the command); and an empty marker file of a build step that no longer exists (deleted).
+- **Opened**: `REPO-HYGIENE.5`, two pages under `rust/docs/` still describe that retired build step.
+- **Still tracked on purpose**: 7 command-written files with a named owner each, and 44 files with a command-written block, which a later item of the same task takes out.
+- **Status**: no release, no push. Every parser family's label unchanged.
+
 ## 2026-11-19 - PGEN-REPO-HYGIENE-0051 (leaf REPO-HYGIENE.3, the evidence folders: the 200 pages read; 21 script-written pages leave Git; one earlier mistake corrected; two checks repaired; no parser byte)
 
 - **What was read**: the 200 pages of the evidence folders, by two independent tests that agreed on every page.
