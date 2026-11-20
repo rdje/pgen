@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-20 - PGEN-SV-CORPUS-GRAD-0527 (leaf SV-CORPUS-GRAD.13c.2v.67 opened, ledger SVPP-0065: the preprocessing service's older reader accepts a block the compiler ignores that holds an open string; evidence first, no code; the preprocessor family's label back to Mostly Done)
+
+- **What was found**: a block the compiler ignores (its condition is false) must still follow the language's lexical rules, and a string literal must end on its line (IEEE 1800 §22.6 and §5.9; 1364-2005 §19.4 and §3.6). The service's older reader, an option and not the default, does not check the strings of an ignored block, so it accepts four such texts that the default reader refuses, under every profile.
+- **The evidence**: six texts with a runner, `docs/tasks/artifacts/sv_corpus_grad/what_an_ignored_block_holds/`: 8 of 12 readings as the standard reads under each profile on release `1.0.25`.
+- **What is decided**: the older reader will refuse what the default reader refuses there; and a refusal will name the clause that holds, the lexical one for an ignored block. Release `1.0.26` with service `1.1.9`.
+- **Status**: `systemverilog_preprocessor` reads `Mostly Done` while the entry is open. No release, no code.
+
 ## 2026-11-20 - PGEN-SV-CORPUS-GRAD-0526 (leaf SV-CORPUS-GRAD.13c.2v.66, item 10 done: the certification check's self-test no longer depends on what is staged)
 
 - **What changes**: the self-test of the grammar-certification check wrote its test records from the files on disk and then read them with a check that reads what is staged for the next commit. With an edited grammar not yet staged, three of its arms failed, and a release had to be told the check may fail. Its records now come from what is staged, the reader the check uses, and a new arm drives exactly that case. The command that re-derives the published table (`--restamp`) is unchanged: it still records the files on disk, as the release chain needs.

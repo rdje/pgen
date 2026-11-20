@@ -1214,7 +1214,9 @@ those of [Contract Identity](#contract-identity). Where this prose and the inven
 
 ## Known Gaps
 
-**None is open.** Release `1.0.25` closed the last one (`SVPP-0063`) and one more found while it was prepared (`SVPP-0064`).
+**One is open** (`SVPP-0065`, found while release `1.0.25` was prepared, owned by `SV-CORPUS-GRAD.13c.2v.67`, release `1.0.26` with service `1.1.9`): the preprocessing service's older reader (`expander=stage`) accepts a block the compiler ignores that holds a string literal nothing closes on its line. 1800 §22.6 and 1364-2005 §19.4: what the compiler ignores "shall still follow the ... lexical conventions"; a string literal is contained in a single line (1800 §5.9, 1364-2005 §3.6). The default reader refuses it since `1.0.25`; the older reader reads no string literal on an ignored line. Evidence: `docs/tasks/artifacts/sv_corpus_grad/what_an_ignored_block_holds/`.
+
+Release `1.0.25` closed `SVPP-0063` and one more found while it was prepared (`SVPP-0064`).
 
 Closed by `1.0.25` (AST-dump schema `14`; preprocessing service `1.1.8`), two entries. The first was found on 2026-11-18 by the texts written for two entries of the preprocessing service; the second while this release was prepared, by reading 1800-2023's sentence on the token `` `""" `` before the release's grammar was frozen (`SV-CORPUS-GRAD.13c.2v.65`). The standard is the judge: where two tools or two readings differ, its sentence decides, and a tool is a witness, named at its latest release (Verilator 5.054, Icarus 13.0).
 
