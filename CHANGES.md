@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-11-20 - PGEN-SV-CORPUS-GRAD-0530 (leaf SV-CORPUS-GRAD.13c.2v.68, owed item 1 decided: how far a define reaches inside a block the compiler ignores; documents only)
+
+- **The decision**: inside a block the compiler ignores, comments and string literals are read as the language reads them, so a directive written inside one is text; and a define reaches as far as it would if the block were compiled (a line that ends in a backslash continues it). The standard's sentence on where macro text ends decides one case against both reference tools, and the release that implements it will say so.
+- **What it will move**: the default reader refuses two small classes it passes today, the older reader passes two it refuses; the code and the release come next.
+
 ## 2026-11-20 - PGEN-PARSE-DIAGNOSTICS-0002 (leaf PARSE-DIAGNOSTICS.1 DONE: the census of what each parser says when it refuses an input; two findings routed out; no parser byte)
 
 - **What it measured**: every refused input on disk, through the probe, sorted by what the message says (specific, in an engine mechanism's words, generic, a limit) and where it points. The SystemVerilog parser's own refusals are generic, with a line and a column from the source map; the preprocessing service's messages say what is wrong and most quote the standard. The VHDL parser's 9,350 corpus refusals are all generic with a byte offset. The preprocessor grammar's refusal rules name every one of its refusals when asked, and its plain message names none: the next improvement shows that name (new leaf `.8`).
