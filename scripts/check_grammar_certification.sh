@@ -132,13 +132,20 @@ declared_inputs() { # everything the table is a function of
 RECORD_HEADER=$'derived\tblock\tinputs'
 derivations()     { grep -v '^#' | grep -Fxv "$RECORD_HEADER" | grep -v '^[[:space:]]*$'; }   # stdin: a record's text
 last_derivation() { derivations | tail -1; }
-derivation_now()  { # the block and the inputs of the tree as it stands: fields 2 and 3 of a line
-  local f inputs=""
-  for f in $(declared_inputs); do inputs="$inputs${inputs:+ }$f=$(sha_of < "$f")"; done
-  printf '%s\t%s\n' "$(block_of < "$PAGE" | sha_of)" "$inputs"
+# derivation_now [index] — the block and the inputs: fields 2 and 3 of a line. With no argument, of the WORK TREE: --restamp
+# runs before anything is staged (the release ceremony's final phase), and its line is committed with the change that moved
+# the inputs. With `index`, of what the check reads (cat_idx): the self-test's record lines, which until
+# SV-CORPUS-GRAD.13c.2v.66 item 10 were written from the work tree and then read by a check that reads the index, so three
+# of its arms read rc 1 whenever a declared input was edited and not staged (the launch of svpp 1.0.25: 15 of 18).
+derivation_now()  {
+  local f inputs="" read=cat
+  [ "${1:-}" = index ] && read=cat_idx
+  for f in $(declared_inputs); do inputs="$inputs${inputs:+ }$f=$($read "$f" | sha_of)"; done
+  printf '%s\t%s\n' "$($read "$PAGE" | block_of | sha_of)" "$inputs"
 }
-write_attest() { # $1 = record path — APPEND one line. Called by --restamp AFTER tier 2 passed, and by the self-test.
-  local out="$1" now
+write_attest() { # $1 = record path — APPEND one line; $2 = `index` to digest what the check reads. Called by --restamp
+  # (the work tree) AFTER tier 2 passed, and by the self-test (the index).
+  local out="$1" from="${2:-}" now
   mkdir -p "$(dirname "$out")" || return 2
   if [ ! -s "$out" ]; then
     {
@@ -155,7 +162,7 @@ write_attest() { # $1 = record path — APPEND one line. Called by --restamp AFT
       printf '%s\n' "$RECORD_HEADER"
     } > "$out" || return 2
   fi
-  now=$(derivation_now)
+  now=$(derivation_now "$from")
   # nothing moved since the last recorded re-derivation: the record already says so, and a second line would say it twice
   [ "$(last_derivation < "$out" | cut -f2-)" = "$now" ] && return 0
   printf '%s\t%s\n' "$(date +%Y-%m-%d)" "$now" >> "$out"
@@ -432,9 +439,10 @@ STUB
 
   # --- A4 the record of re-derivations (GRAMMAR-CERT-STATUS.6; a record since PGEN-REPO-HYGIENE-0045). Each arm
   # measures the REAL page (the staged-page shortcut switched off, so the arm's verdict does not depend on what
-  # this commit stages) under a budget of ZERO.
+  # this commit stages) under a budget of ZERO. The record's lines are digests of the INDEX, what the check reads, so
+  # an input edited and not staged moves no arm (SV-CORPUS-GRAD.13c.2v.66 item 10; arm A4b drives that case).
   local zero="PGEN_GCC_MEASURE_STAGED_PAGE=1 PGEN_GRAMMAR_CERT_LEAD_BUDGET=0"
-  write_attest "$t/attest_current.tsv"
+  write_attest "$t/attest_current.tsv" index
   arm "inputs unmoved since the last line HOLD"       0 env PGEN_GCC_ATTEST="$t/attest_current.tsv" $zero bash "$0"
   sed -E '$ s/=[0-9a-f]{64}/=0000000000000000000000000000000000000000000000000000000000000000/' \
       "$t/attest_current.tsv" > "$t/attest_moved.tsv"
@@ -459,13 +467,41 @@ STUB
   arm "the LAST line is the one that counts"          0 env PGEN_GCC_ATTEST="$t/attest_two.tsv" $zero bash "$0"
   { cat "$t/attest_current.tsv"; printf 'not a line of the record\n'; } > "$t/attest_unreadable.tsv"
   arm "a last line that cannot be read REFUSES"       2 env PGEN_GCC_ATTEST="$t/attest_unreadable.tsv" $zero bash "$0"
-  appends_nothing() { local n; n=$(wc -l < "$1"); write_attest "$1" && [ "$(wc -l < "$1")" = "$n" ]; }
+  appends_nothing() { local n; n=$(wc -l < "$1"); write_attest "$1" index && [ "$(wc -l < "$1")" = "$n" ]; }
   arm "nothing moved: a re-derivation appends no line" 0 appends_nothing "$t/attest_current.tsv"
   # the record only grows
   arm "a record that GREW by one line holds"          0 env PGEN_GCC_ATTEST="$t/attest_two.tsv" \
       PGEN_GCC_ATTEST_BASE="$t/attest_moved.tsv" $zero bash "$0"
   arm "a record that LOST a past line BREACHES"       1 env PGEN_GCC_ATTEST="$t/attest_current.tsv" \
       PGEN_GCC_ATTEST_BASE="$t/attest_two.tsv" $zero bash "$0"
+  # A4b — an input edited and NOT staged (SV-CORPUS-GRAD.13c.2v.66 item 10). A scratch copy of the index holds an
+  # older blob of the producer, one history already has (nothing is written to the object store or to the real index),
+  # so to that index the working file reads as an edit nobody staged. A line written from the index holds; the same
+  # line written from the work tree, as the self-test wrote it before, is the breach this arm exists for.
+  local old_c old_blob
+  old_c=$(git log --format=%H -2 -- "$PRODUCER" 2>/dev/null | tail -1)
+  old_blob=$(git rev-parse -q --verify "$old_c:$PRODUCER" 2>/dev/null)
+  if [ -n "$old_blob" ] && [ "$old_blob" != "$(git rev-parse -q --verify ":$PRODUCER" 2>/dev/null)" ] \
+     && cp "$(git rev-parse --git-path index)" "$t/index" \
+     && GIT_INDEX_FILE="$t/index" git update-index --cacheinfo "100644,$old_blob,$PRODUCER"; then
+    GIT_INDEX_FILE="$t/index" write_attest "$t/attest_unstaged_index.tsv" index
+    # the old self-test's line differs from it in that one input: the producer's digest taken from the work tree. Only
+    # that field is changed, so the arm does not depend on whether anything else (the page) is staged.
+    local line idx_sha wt_sha
+    line=$(last_derivation < "$t/attest_unstaged_index.tsv")
+    idx_sha=$(GIT_INDEX_FILE="$t/index" cat_idx "$PRODUCER" | sha_of); wt_sha=$(sha_of < "$PRODUCER")
+    { sed '$d' "$t/attest_unstaged_index.tsv"; printf '%s\n' "${line/"$PRODUCER=$idx_sha"/"$PRODUCER=$wt_sha"}"; } \
+      > "$t/attest_unstaged_worktree.tsv"
+    arm "A4b an input edited, not staged: a line of the index HOLDS"     0 env GIT_INDEX_FILE="$t/index" \
+        PGEN_GCC_ATTEST="$t/attest_unstaged_index.tsv" $zero bash "$0"
+    arm "A4b its work-tree digest, as the old self-test wrote it, BREACHES" 1 env GIT_INDEX_FILE="$t/index" \
+        PGEN_GCC_ATTEST="$t/attest_unstaged_worktree.tsv" $zero bash "$0"
+    arm "A4b the two lines differ in that input alone (fixture)" 0 \
+        bash -c '[ "$(diff "$1" "$2" | grep -c "^[<>]")" = 2 ] && grep -qF "$3=$4" "$2"' _ \
+        "$t/attest_unstaged_index.tsv" "$t/attest_unstaged_worktree.tsv" "$PRODUCER" "$wt_sha"
+  else
+    arm "A4b the producer has an older blob to stage (fixture)" 0 false
+  fi
   arm "--restamp REFUSES an unknown extra argument"   2 bash "$0" --restamp-now
 
   printf '  (the DIFF arm — a drifted table — needs the 65 s derivation and is driven by --oracle,\n' >&2

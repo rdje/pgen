@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-11-20 - PGEN-SV-CORPUS-GRAD-0526 (leaf SV-CORPUS-GRAD.13c.2v.66, item 10 done: the certification check's self-test no longer depends on what is staged)
+
+- **What changes**: the self-test of the grammar-certification check wrote its test records from the files on disk and then read them with a check that reads what is staged for the next commit. With an edited grammar not yet staged, three of its arms failed, and a release had to be told the check may fail. Its records now come from what is staged, the reader the check uses, and a new arm drives exactly that case. The command that re-derives the published table (`--restamp`) is unchanged: it still records the files on disk, as the release chain needs.
+- **Status**: no release, no published number changes.
+
 ## 2026-11-20 - PGEN-SV-CORPUS-GRAD-0525 (leaf SV-CORPUS-GRAD.13c.2v.66, item 7 done: the earlier `tracked` spellings, read for one release, are refused; the conformance bank, rotted and leaning on one of them, true again)
 
 - **What changes for a caller**: the comparator's options `--tracked`, `--tracked-v2005`, `--assert-tracked` and `--assert-tracked-v2005` are unknown options now (exit 2); their `canonical` spellings have been the names since 2026-11-19. The done-bar register's field is `canonical_assertion_command` alone: the audit refuses a register that still declares `tracked_assertion_command`, rather than ignoring it, because an ignored field would have turned the declared assertion into "not evaluated" without a word.
