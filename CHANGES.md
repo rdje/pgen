@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-11-20 - PGEN-OPS-MEMSAFE-0041 (leaf OPS-MEMSAFE.5: the recurring artifact cleanup, the pass after svpp 1.0.25)
+
+- **What it did**: removed 25 leftover test directories under `rust/target` (empty or nearly), and let Cargo remove the build files untouched for a day: 1,425 MB freed. Nothing a record cites was touched, including both release scratch directories the next release reads.
+- **Status**: no release, no published number moved.
+
 ## 2026-11-20 - PGEN-SV-CORPUS-GRAD-0524 (leaf SV-CORPUS-GRAD.13c.2v.65 DONE — svpp release 1.0.25, AST-dump schema 14, preprocessing service 1.1.8: the preprocessor parser refuses, by itself and at the define, a macro whose text opens a string literal that nothing closes, and names the standard's clause; between two `""" tokens a quotation mark starts a string literal; ledger SVPP-0063 and SVPP-0064 released)
 
 - **What it fixes**: the SystemVerilog preprocessor parser, used without the preprocessing service, accepted `` `define first_half "start of string ``. That is the standard's own example of illegal syntax: "The text specified for macro text shall not be split across ... String literals" (IEEE 1364-2005 §19.3.1, 1800-2017 and 1800-2023 §22.5.1). The service refused it; the parser now refuses it too, at the define, and its refusal names that sentence (`macro_text_split_across_string`). The same holds for a `` `" `` or a `` `""" `` that nothing closes on the define's line.
