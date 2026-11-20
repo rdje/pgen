@@ -336,6 +336,7 @@
       "PARSE-FIDELITY": "cross-cutting",
       "PARSE-HARNESS": "cross-cutting",
       "PARSE-SOTA": "cross-cutting",
+      "PARSER-PUBLISH": "platform",
       "PARSE-TERMINATION": "cross-cutting",
       "PARSER-NEUTRALITY": "cross-cutting",
       "PNR-AUX-READERS": "future-family",

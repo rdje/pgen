@@ -179,6 +179,7 @@ These thin owning skeletons were created by `TASKTREE-GOV.2` (2026-05-31) so eve
 
 | Tree | Status | Roadmap lane | Proposed first leaf | File |
 | --- | --- | --- | --- | --- |
+| `PARSER-PUBLISH` | `proposed` (planned 2026-11-20 with the director, **not started**, nothing urgent; RGX waits on the regex crate) | every PGEN parser installable as a released package (generated parser + runtime + typed API), a consumer declaring a version instead of building PGEN; phase A installable (private registry), phase B crates.io; regex first | `.1` the crate's design (grammar-neutral; read `rtl_frontend` first) | [docs/tasks/PARSER-PUBLISH.md](tasks/PARSER-PUBLISH.md) |
 | `PNR-LIBERTY` | `proposed` | Phase S — PNR family: Liberty (.lib) timing-library reader | `.1` scoping (subset + closure bar) | [docs/tasks/PNR-LIBERTY.md](tasks/PNR-LIBERTY.md) |
 | `PNR-SDC` | `proposed` | Phase S — PNR family: SDC/Tcl-shaped timing-constraint reader | `.1` scoping (command subset + Tcl lexical model) | [docs/tasks/PNR-SDC.md](tasks/PNR-SDC.md) |
 | `PNR-AUX-READERS` | `proposed` | Phase S — PNR family: gate-level netlist / config / optional SDF readers | `.1` scoping (reader list + reuse decision) | [docs/tasks/PNR-AUX-READERS.md](tasks/PNR-AUX-READERS.md) |

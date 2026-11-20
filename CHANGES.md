@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-11-20 - PGEN-PARSER-PUBLISH-0001 (tree PARSER-PUBLISH proposed: every PGEN parser installable as a released package; planned with the director, not started; documents only)
+
+- **Why**: RGX embeds PGEN as a git submodule and rebuilds PGEN's generator and the regex parser on every fresh checkout; LINKEDSPEC inherits that. A released package per parser lets a consumer declare a version instead. It is also the only form that keeps generated code out of every Git repository.
+- **The plan**: a grammar-neutral packaging pipeline (one crate per parser), a publication gate per parser (settled verdicts, a standalone crate, hardening, release engineering, an approved public policy), phase A installable through a private registry, phase B crates.io. Regex first, behind `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`. Nothing starts before the director's go.
+
 ## 2026-11-20 - PGEN-REGEX-PCRE2-0052 (REGEX-PCRE2-FIDELITY ROUTED-IN-5: what Done needs for the regex parser, and its consumers; documents only)
 
 - **Done for regex**: the three-leg bar stands; what was missing is a named PCRE2 version, the scope (pattern syntax and compile-time errors), a rule per class of pathological pattern, and a pass that gives every oracle case one of three outcomes (matches, a decided divergence with its reason, not comparable). The decided divergences go to the director once as a dialect statement.

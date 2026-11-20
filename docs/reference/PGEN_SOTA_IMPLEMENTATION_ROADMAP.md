@@ -3933,6 +3933,15 @@ generates, with the input EBNF as the only source of truth. Owned by the task tr
 - Derived, never hand-kept: each parser book's chapter of refusal codes and `parseability_probe --explain CODE`.
 - Measurement first: a census per grammar of today's messages (named / located / bare) orders the rest.
 
+### Phase X (Planned): Installable Parsers
+Objective: every PGEN parser installable as a released package (its generated parser, the runtime it needs, a typed API),
+so a consumer declares a version instead of building PGEN from a submodule. Owned by the task tree `PARSER-PUBLISH`; not
+started, on the director's go.
+
+- PGEN stays the generator, run once per release; the generated code lives in the package, never in Git.
+- Phase A: installable (the crate, hardening, release engineering, a private registry). Phase B: crates.io and the public
+  contribution policy, when a consumer goes public. The regex parser is first; RGX waits on it.
+
 ## Current Sprint: Pillar 1
 
 ### Completed in this sprint
