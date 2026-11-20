@@ -972,6 +972,13 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
   - **The instrument** `readers_read` (`--ignored`; `PGEN_SVPP_READ_TEXTS` names a file with one text per line, `\n`
     for a line end and `\\` for a backslash; `PGEN_SVPP_READ_PROFILE`) prints one `SVPP-READING:` line per text and
     reader: what it expands to, or the code of its refusal.
+  - **The test** `the_two_readers_judge_an_ignored_block_alike` (since `PGEN-SV-CORPUS-GRAD-0528`, ledger `SVPP-0065`)
+    puts every short text of two alphabets (bytes up to four symbols, tokens up to three) in a block whose condition is
+    false, as a line of text and as a define's text, under `verilog_2005`, `sv_2017` and `sv_2023`, and counts the texts
+    the two readers judge apart (one accepts, the other refuses). It prints `SVPP-IGNORED-BLOCK: profile=… alphabet=…
+    texts=… <class>=<n>` and, per class, form and refusing code, a count with its first text (`by_code`). Nothing reads
+    an ignored line after the reader, so the reader's verdict there is the verdict. Its counts are pinned; on svpp
+    `1.0.25` the older reader passed 6,390 of 14,762 texts (bytes, `sv_2017`) that the default reader refuses.
 - **WHEN:** after any edit to a scanner of `preprocessor.rs` that reads a quotation mark, a backtick, a comment opener
   or a backslash, to a line loop of either reader, or to a rule of the grammar's macro text. Before writing a leaf
   about what a text "should" expand to: write the text and read it with `readers_read` first.

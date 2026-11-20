@@ -1864,6 +1864,99 @@ fn a_defines_lines_do_not_depend_on_the_lines_after_it() {
 /// `sv_2023`), `PGEN_SVPP_READERS_HEAD` (a text before every string, written like a symbol; default none) and
 /// `PGEN_SVPP_READERS_ROWS` (the texts printed per class, default 6). It prints one `SVPP-READERS:` line and the
 /// first texts of each class of difference.
+/// `SV-CORPUS-GRAD.13c.2v.67` (ledger `SVPP-0065`) — a block the compiler ignores, judged alike by both readers. What
+/// the compiler ignores "shall still follow the SystemVerilog lexical conventions" (1800-2017 / 1800-2023 §22.6; the
+/// Verilog HDL conventions, 1364-2005 §19.4), and nothing after the preprocessor reads an ignored line: the reader's
+/// verdict on it is the verdict. Each short text of two alphabets stands in a block whose condition is false, as a
+/// line of text and as a define's text, under the three editions. A text the readers judge apart is counted in a
+/// class; a class is open where a row pins it, and a count that moves fails the test until its texts are read.
+/// (Where both refuse with two codes, or both accept, the verdict is one and nothing is counted: the codes are the
+/// standing differential's business.)
+#[test]
+fn the_two_readers_judge_an_ignored_block_alike() {
+    const BYTES: [&str; 9] = ["\u{e9}", "\"", "`", "/", "*", "\\", "\n", "p", "("];
+    const TOKENS: [&str; 10] = ["`\"", "\"", "//", "/*", "*/", "p", " ", "\\\n", "`\\`\"", "``"];
+    // (alphabet, profile, class, texts), measured on svpp 1.0.25 with service 1.1.8 (2026-11-20), every count open:
+    // - `the_stage_accepts_and_the_tree_refuses` (ledger `SVPP-0065`): the older reader reads no lexical token on a line it
+    //   ignores, and passes an open string (§5.9), a grave accent that begins no directive and no usage (§5.6.4), a define
+    //   the default reader calls malformed. Its owner is `.13c.2v.67`; the older reader stays selectable (the expansion
+    //   contract: a build without the preprocessor parser uses it alone), so the class is fixed, not retired.
+    // - `the_tree_accepts_and_the_stage_refuses`: a define whose escaped name ends in a backslash before the line end, or
+    //   holds `\`"/*`, in an ignored block: the older reader joins its continuation, or reads a block comment, and the
+    //   `endif is lost; the default reader reads the line alone (the parser: `malformed_directive`). The standard names only
+    //   the lexical conventions for an ignored block (§22.6), and whether a define's continuation is read there is not
+    //   said: `.13c.2v.67` decides it, with the tools as witnesses, before either reader moves.
+    const OPEN: [(&str, &str, &str, usize); 10] = [
+        ("bytes", "verilog_2005", "the_stage_accepts_and_the_tree_refuses", 6506),
+        ("bytes", "verilog_2005", "the_tree_accepts_and_the_stage_refuses", 22),
+        ("bytes", "sv_2017", "the_stage_accepts_and_the_tree_refuses", 6390),
+        ("bytes", "sv_2017", "the_tree_accepts_and_the_stage_refuses", 21),
+        ("bytes", "sv_2023", "the_stage_accepts_and_the_tree_refuses", 6201),
+        ("bytes", "sv_2023", "the_tree_accepts_and_the_stage_refuses", 21),
+        ("tokens", "verilog_2005", "the_stage_accepts_and_the_tree_refuses", 1053),
+        ("tokens", "sv_2017", "the_stage_accepts_and_the_tree_refuses", 918),
+        ("tokens", "sv_2023", "the_stage_accepts_and_the_tree_refuses", 723),
+        ("tokens", "sv_2023", "the_tree_accepts_and_the_stage_refuses", 19),
+    ];
+    let forms = |filler: &str| -> [(&'static str, String); 2] {
+        [
+            ("ignored line of text", format!("`ifdef X\nx {filler} y\n`endif\n")),
+            ("ignored macro text", format!("`ifdef X\n`define M {filler}\n`endif\n")),
+        ]
+    };
+    let mut wrong = Vec::new();
+    for (name, alphabet, max_len) in [("bytes", &BYTES[..], 4), ("tokens", &TOKENS[..], 3)] {
+        for profile in ["verilog_2005", "sv_2017", "sv_2023"] {
+            let mut classes: BTreeMap<&str, (usize, Vec<String>)> = BTreeMap::new();
+            let mut by_code: BTreeMap<String, (usize, String)> = BTreeMap::new();
+            let mut texts = 0usize;
+            for filler in strings_over(alphabet, max_len) {
+                for (form, text) in forms(&filler) {
+                    texts += 1;
+                    let stage = service_reading(&text, Engine::Stage, profile);
+                    let tree = service_reading(&text, Engine::Tree, profile);
+                    let class = match (&stage, &tree) {
+                        (Reading::Panicked(_), _) | (_, Reading::Panicked(_)) => "a_reader_panics",
+                        (Reading::Accepted(_), Reading::Accepted(_)) | (Reading::Refused(_), Reading::Refused(_)) => continue,
+                        (Reading::Accepted(_), Reading::Refused(_)) => "the_stage_accepts_and_the_tree_refuses",
+                        (Reading::Refused(_), Reading::Accepted(_)) => "the_tree_accepts_and_the_stage_refuses",
+                    };
+                    let entry = classes.entry(class).or_default();
+                    entry.0 += 1;
+                    if entry.1.len() < 4 {
+                        entry.1.push(format!("{form} {text:?}: stage {stage:?}, tree {tree:?}"));
+                    }
+                    // the refusing reader's code, and the form, per class: what kind of breach each text holds
+                    let code = match (&stage, &tree) {
+                        (_, Reading::Refused(c)) | (Reading::Refused(c), _) => c.clone(),
+                        _ => String::new(),
+                    };
+                    let kind = by_code.entry(format!("{class} {form} {code}")).or_insert_with(|| (0, format!("{text:?}")));
+                    kind.0 += 1;
+                }
+            }
+            let line: Vec<String> = classes.iter().map(|(class, (n, _))| format!("{class}={n}")).collect();
+            println!("SVPP-IGNORED-BLOCK: profile={profile} alphabet={name} strings_up_to={max_len} texts={texts} {}", line.join(" "));
+            for (key, (n, first)) in std::mem::take(&mut by_code) {
+                println!("   by_code {key}: {n}, first {first}");
+            }
+            for (class, (_, first)) in &classes {
+                for row in first {
+                    println!("   {class}: {row}");
+                }
+            }
+            for class in ["a_reader_panics", "the_stage_accepts_and_the_tree_refuses", "the_tree_accepts_and_the_stage_refuses"] {
+                let read = classes.get(class).map_or(0, |(n, _)| *n);
+                let pinned = OPEN.iter().find(|(a, p, c, _)| *a == name && *p == profile && *c == class).map_or(0, |row| row.3);
+                if read != pinned {
+                    wrong.push(format!("{name}/{profile}/{class}: read {read}, pinned {pinned}"));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "a count moved; read its texts before a pin moves: {wrong:?}");
+}
+
 /// Every text of a population with what each reader makes of it, one `READING` line per text: the instrument for
 /// comparing two builds text by text (`SV-CORPUS-GRAD.13c.2v.56`). [`readers_census`] prints the texts on which the
 /// readers differ; a text that both accepted and both now refuse is in none of its classes, before or after. The
@@ -1960,8 +2053,12 @@ fn readers_read() {
 /// What is still open is counted and owned, and its counts are pinned here: a count that moves, up or down,
 /// fails the test until the texts have been read. `the_stage_accepts_and_the_tree_refuses` and
 /// `the_readers_refuse_with_two_codes`: the older reader passes on text the lexical conventions refuse, and names
-/// another code where both refuse; it is retired with `SVPP-EXPANSION.9.3`, and no text the default reader accepts
-/// is among them.
+/// another code where both refuse; no text the default reader accepts is among them. On the text it emits, the
+/// SystemVerilog parser refuses what the older reader passed, so the verdict of the whole front end is a refusal and
+/// these classes are the two readers' business. (Through `PGEN-SV-CORPUS-GRAD-0527` this comment said the older
+/// reader "is retired with `SVPP-EXPANSION.9.3`"; the expansion contract keeps it selectable, and a build without the
+/// preprocessor parser uses it alone.) In a block the compiler ignores, nothing reads the text after the reader, and
+/// the older reader's pass is the verdict: [`the_two_readers_judge_an_ignored_block_alike`], ledger `SVPP-0065`.
 ///
 /// Closed by release 1.0.22 (`SV-CORPUS-GRAD.13c.2v.54`), with their classes at 0 since. A string literal continued
 /// over a line in macro text is one literal in the tree (`SVPP-0049`: 112 and 114 texts of the tokens population

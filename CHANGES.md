@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-11-20 - PGEN-SV-CORPUS-GRAD-0528 (leaf SV-CORPUS-GRAD.13c.2v.67: a test that measures how the two readers judge a block the compiler ignores; pinned on release 1.0.25; no reader changed)
+
+- **What it measures**: thousands of short texts, each placed in a block whose condition is false. Nothing reads such a block after the preprocessor, so the preprocessor's verdict there is the final one.
+- **What it found on release 1.0.25**: the older reader passes about 6,400 of 14,762 such texts that the default reader refuses: unclosed strings, a stray grave accent, malformed defines. So entry `SVPP-0065` is wider than unclosed strings. In about twenty texts the readers disagree the other way, on a define that ends in a backslash; the standard does not settle that case, and it will be decided before either reader changes.
+- **Status**: no release; the label stays `Mostly Done`.
+
 ## 2026-11-20 - PGEN-SV-CORPUS-GRAD-0527 (leaf SV-CORPUS-GRAD.13c.2v.67 opened, ledger SVPP-0065: the preprocessing service's older reader accepts a block the compiler ignores that holds an open string; evidence first, no code; the preprocessor family's label back to Mostly Done)
 
 - **What was found**: a block the compiler ignores (its condition is false) must still follow the language's lexical rules, and a string literal must end on its line (IEEE 1800 §22.6 and §5.9; 1364-2005 §19.4 and §3.6). The service's older reader, an option and not the default, does not check the strings of an ignored block, so it accepts four such texts that the default reader refuses, under every profile.
