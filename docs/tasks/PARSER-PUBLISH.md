@@ -68,7 +68,8 @@ All five, per parser:
 3. **Hardening passed**: a fuzz campaign with no panic or abort, adversarial nesting refused with a clean error (never a stack
    overflow), memory and time bounds measured and documented.
 4. **Release engineering in CI**: semver checks, a package dry run with its size checked, a changelog per crate, the minimum
-   Rust version stated, documentation that renders on docs.rs.
+   Rust version stated, documentation that renders on docs.rs, and the parser's mdBook current for the release (its two book
+   doctrines green).
 5. **The public-facing documents and policy approved by the director**, before the first release.
 
 Full `Done` is not required (`Provisional` ships). The family's leg-1 debt is closed or stated in the crate's README. For regex,
@@ -97,7 +98,11 @@ release number recorded in its changelog, and reaches `1.0` after a consumer has
   the minimum Rust version, docs.rs. Tier: OPS.
 - ~~`.5` The registry for phase A~~ — **not needed** (the director, 2026-11-20: crates.io is the destination; RGX follows the
   regex crate there). The crates.io account and its publishing token are decision 1.
-- `.6` **The public-facing documents**: README per crate, CONTRIBUTING, SECURITY, issue templates, the policy above. Tier: process.
+- `.6` **The public-facing documents**: README per crate, CONTRIBUTING, SECURITY, issue templates, the policy above. Each
+  parser's own mdBook is its crate's user guide (the director, 2026-11-20: *"that is why all PGEN parsers have their own
+  mdbook"*): it already carries the Grammar Reference derived from the EBNF (`PARSER-BOOK-LOCKSTEP`) and names the release its
+  family ships (`PARSER-BOOK-CURRENCY`). The README points to it, the API reference is on docs.rs, and where the rendered book
+  is hosted for the public is decided here. Tier: process.
 - `.7` **The regex crate**, the first: behind gate 1 (`ROUTED-IN-5`). Its consumer, RGX, moves to it on its own side.
 - `.8` **Publication on crates.io**: the regex crate's first release once gates 1 to 5 hold; each later parser by the same path.
 
