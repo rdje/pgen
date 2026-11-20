@@ -93,9 +93,17 @@ release number recorded in its changelog, and reaches `1.0` after a consumer has
   `std` feature: read what it needs). Reads `rtl_frontend` first. Tier: ENGINE.
 - `.2` **The packaging pipeline**: grammar to crate, the generated code included in the package (never in Git), the size
   checked, `cargo package` run in CI. Tier: ENGINE / OPS.
-- `.3` **Hardening**: the fuzz campaign, the depth bound, the measured bounds, per crate. Tier: ENGINE.
+- `.3` **Hardening**: coverage-guided INPUT fuzzing of the crate's parse API (`cargo-fuzz` / libFuzzer, sanitizers on), seeded
+  with the grammar's own stimuli samples and the family's corpus (for regex the PCRE2 oracle; PCRE2 ships its own libFuzzer
+  harness under `testdata/fuzzing/`, prior art); the properties: no panic, no abort, no stack overflow on adversarial nesting
+  (a clean error instead), a time and memory bound per input measured and documented; for regex a differential target
+  against PCRE2's compile verdict, each divergence sorted by `ROUTED-IN-5`'s three outcomes. Not mutation testing (below).
+  Today nothing fuzzes input coverage-guided: the stimuli generator makes grammar-valid samples (a seed corpus), and the
+  stimuli spec deferred `libfuzzer-sys`. Tier: ENGINE.
 - `.4` **Release engineering**: versioning (`0.x`, the internal release in the changelog), semver checks, the changelog per crate,
-  the minimum Rust version, docs.rs. Tier: OPS.
+  the minimum Rust version, docs.rs. Mutation testing (`cargo-mutants`), which changes the CODE to check that the tests notice,
+  applies to the hand-written code a crate ships (its runtime and API layer), not to its generated parser; it is the diff-scoped
+  tier `CI-PARITY-GATE-ROT` already proposes (T5), reused, not duplicated. Tier: OPS.
 - ~~`.5` The registry for phase A~~ — **not needed** (the director, 2026-11-20: crates.io is the destination; RGX follows the
   regex crate there). The crates.io account and its publishing token are decision 1.
 - `.6` **The public-facing documents**: README per crate, CONTRIBUTING, SECURITY, issue templates, the policy above. Each
