@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-20 - PGEN-PARSE-DIAGNOSTICS-0001 (tree PARSE-DIAGNOSTICS opened: a refused input gets a message that says what is wrong, where, and how to fix it, for every grammar; documents only)
+
+- **Why**: the director asked whether PGEN's parsers could describe a parse error as precisely as the Rust compiler does and help the user fix it, for any grammar, with the input EBNF as the only source of truth, and left the decision to me. Decided: yes. Today most refusals read "did not consume full input at position N" with the furthest position reached; one grammar of 17 names its refusals.
+- **How it is split**: the engine gives what every grammar gets without an annotation (what was expected at the furthest failure, spans, rendering); each grammar gives its language's knowledge as annotations (refusal rules, which exist, and on them hints, labelled spans and explanations); the per-code explanations are derived from the grammar.
+- **What was there**: the research had ranked this in June (`PARSE-SOTA`'s A3, labelled failures and rustc-style diagnostics, and C2, recovery) without an owner; the new tree owns both. Recovery (`@recover`, `@sync`) is shipped and used by no grammar.
+- **Next**: leaf `.1`, a census per grammar of the messages its refusals give today (named, located, bare), before any message changes.
+
 ## 2026-11-20 - PGEN-SV-CORPUS-GRAD-0529 (leaf SV-CORPUS-GRAD.13c.2v.67 DONE — preprocessing service 1.1.9, no release of the preprocessor parser: the service's older reader holds a block the compiler ignores to the lexical rules; ledger SVPP-0065 released; the preprocessor family's label Provisional (corpus pending) again)
 
 - **What it fixes**: a block the compiler ignores must still follow the language's lexical rules, so a string literal there must end on its line (IEEE 1800 §22.6 and §5.9; 1364-2005 §19.4 and §3.6). The service's older reader, an option and the only reader of a build without the preprocessor parser, did not read an ignored block at all and passed thousands of such texts. It refuses them now, as the default reader does.

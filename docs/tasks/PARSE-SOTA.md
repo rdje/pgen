@@ -238,6 +238,7 @@
 | --- | --- | --- | --- |
 | — | `PARSE-SOTA.1`–`.6` | `done` (`-0002`, 2026-06-02) | 5 parallel literature sweeps + synthesis landed in docs/tasks/PARSE-SOTA-research-synthesis.md. KEY: the existing flow is a recognized published architecture (store-gates-rules = SPEG/Nez/data-dependent grammars; memo delta-replay = Laurent & Mens SLE 2016; RETURN = synthesized attributes; codegen = staged combinators) — VALIDATED, not idiosyncratic. Prioritized adoption backlog §1: Tier A (A1 well-formedness check, A2 ordered-choice shadowing lint ⭐, A3 labeled failures, A4 round-trip/golden-file testing, A5 ship `_meta`) all engine-untouched; Tier B (B1 memo-soundness audit ⭐, B2 cut operator, B3 parametric rules); Tier C (C1 scope graphs, C2 error recovery, C3 grammar modules); + an explicit do-NOT-adopt list (GLL/GLR/Earley engine swap, red-green trees, incremental parsing, runtime left-recursion). |
 | — | director review | `done` (2026-06-02) | Director greenlit Tier A (A1/A2/A4/A5) → now owned leaves `.8`–`.11`. |
+| — | A3 (labelled failures, rustc-style diagnostics) and C2 (recovery to several errors) | owned by `PARSE-DIAGNOSTICS` since 2026-11-20 | The director asked for parser messages as good as rustc's, for every grammar, and delegated the decision; the tree measures first (`.1`). |
 | — | `PARSE-SOTA.8` (A1 well-formedness) | `done` (analysis `-0005`/`-0007` + wiring `.8.1` `-0008`/`-0009`) | Static non-terminating-rule REJECT + left-recursion-info + shadowing landed and wired (`--lint-grammar` + grammar-load reject); the `SV-EXH-PROOF.7.4.3` gate it waited on is long committed. (Row was stale `pending (frontier)`; corrected 2026-06-30.) |
 | — | `PARSE-SOTA.9` (A2 ⭐ shadowing lint) | `analysis DONE` (`-0006`) | Sound shadowing detection (duplicate + fixed-terminal-prefix) landed, 581/581; wiring = `.9.1` (after `.7.4.3`). |
 | — | `PARSE-SOTA.8.1` (A1 wiring) | `done` (`-0008`) | Non-terminating REJECT wired into grammar load (pgen_error!); verified zero false-fires across all shipped grammars. |
@@ -249,6 +250,10 @@
 
 ## Decisions
 
+- `2026-11-20` (ownership, no leaf of this tree changes): backlog items **A3** and **C2** of
+  `PARSE-SOTA-research-synthesis.md`, without an owner since the review, are owned by the tree
+  `PARSE-DIAGNOSTICS` (`PGEN-PARSE-DIAGNOSTICS-0001`), opened from the director's idea of a parser's
+  messages as precise as rustc's, for every grammar, with the input EBNF as the only source of truth.
 - `2026-06-02` (creation): tree opened by director directive to back the
   parser-generator path with literature, in parallel with the stimuli-path grounding
   (`SV-EXH-PROOF.7.3`). Research-only tree; adoptions spin out as owned leaves and are

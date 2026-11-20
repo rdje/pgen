@@ -74,7 +74,8 @@ warnings. **Level 3.** Couples with our existing stimuli/replay coverage machine
 (ALL(*): high grammar coverage ↔ high code coverage) — *this is where the parser-generator
 and stimuli-generator groundings connect.*
 
-**A3. Labeled failures (`⇑l` / `[p]ˡ`) + rustc-style structured diagnostics.** A label is a
+**A3. Labeled failures (`⇑l` / `[p]ˡ`) + rustc-style structured diagnostics.** *(Owner since
+2026-11-20: the tree `PARSE-DIAGNOSTICS`.)* A label is a
 per-grammar-point annotation — native to our `@`-EBNF idiom. Codegen lowers `[p]ˡ` to "if
 `p` fails after this commit point, stop backtracking and emit `expected <label>` at the
 failure position." Turns our biggest diagnostic pain — deep, contextless `furthest_position`
@@ -145,7 +146,8 @@ hand-rolled — exactly the SV surfaces we keep fighting. Caveat: scope graphs a
 edges, OOPSLA 2020). **Big store-engine lift; parser-agnostic (Level 5).** Smaller stepping
 stone: adopt Nez's `<block>`/`<local>` scoping vocabulary into the annotation language.
 
-**C2. Error recovery → multi-error + partial AST.** After A3 (labels): recovery expressions
+**C2. Error recovery → multi-error + partial AST.** *(Owner since 2026-11-20: the tree
+`PARSE-DIAGNOSTICS`, leaf `.7`.)* After A3 (labels): recovery expressions
 `R(l)` emitting typed ERROR/MISSING nodes + FOLLOW-resync (Medeiros & Mascarenhas, SAC
 2018; tree-sitter's node contract), then continue-after-error for many errors per file
 (ANTLR cascade suppression; CPCT+ rank-by-cost *idea*), then automatic FIRST/FOLLOW

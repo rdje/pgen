@@ -3923,6 +3923,16 @@ Per-book Phase-V completion bar:
 - migration section if the parser has had pre-typed-shape consumers.
 - gate target green and wired into local CI surface.
 
+### Phase W (Planned): Parse Diagnostics For Every Grammar
+Objective: a refused input gets a message that says what is wrong, where, and how to fix it, as rustc's do, for every grammar PGEN
+generates, with the input EBNF as the only source of truth. Owned by the task tree `PARSE-DIAGNOSTICS`.
+
+- The engine gives what needs no annotation: the set of terminals and rules expected at the furthest failure, spans, rendering.
+- Each grammar gives its language's knowledge as annotations: refusal rules (`@refusal`, shipped), and on them fix hints with an
+  applicability level, labelled spans and explanations; recovery landmarks (`@recover` / `@sync`, shipped, used by no grammar yet).
+- Derived, never hand-kept: each parser book's chapter of refusal codes and `parseability_probe --explain CODE`.
+- Measurement first: a census per grammar of today's messages (named / located / bare) orders the rest.
+
 ## Current Sprint: Pillar 1
 
 ### Completed in this sprint
