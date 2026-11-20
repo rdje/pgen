@@ -1,5 +1,9 @@
 # CHANGES.md
 
+## 2026-11-20 - PGEN-PARSER-PUBLISH-0002 (tree PARSER-PUBLISH, still not started: the destination decided, crates.io; documents only)
+
+- **Decided by the director**: RGX will be published on crates.io after the PGEN regex crate, once RGX meets its own requirements. So each PGEN crate goes to crates.io directly; the private-registry step is dropped, and the public contribution policy is owed by the first release.
+
 ## 2026-11-20 - PGEN-PARSER-PUBLISH-0001 (tree PARSER-PUBLISH proposed: every PGEN parser installable as a released package; planned with the director, not started; documents only)
 
 - **Why**: RGX embeds PGEN as a git submodule and rebuilds PGEN's generator and the regex parser on every fresh checkout; LINKEDSPEC inherits that. A released package per parser lets a consumer declare a version instead. It is also the only form that keeps generated code out of every Git repository.

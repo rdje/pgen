@@ -3939,8 +3939,8 @@ so a consumer declares a version instead of building PGEN from a submodule. Owne
 started, on the director's go.
 
 - PGEN stays the generator, run once per release; the generated code lives in the package, never in Git.
-- Phase A: installable (the crate, hardening, release engineering, a private registry). Phase B: crates.io and the public
-  contribution policy, when a consumer goes public. The regex parser is first; RGX waits on it.
+- The destination is crates.io, with a public contribution policy from the first release. The regex parser is first; RGX
+  publishes after it, on its own requirements.
 
 ## Current Sprint: Pillar 1
 

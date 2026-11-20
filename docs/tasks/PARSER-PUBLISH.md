@@ -24,6 +24,9 @@
 > *"this publication proceed is applicable to all PGEN parsers not just the regex parser. [...] you can plan things but do not
 > start anything yet. RGX will wait on PGEN regex parser to be published to do anything on its side."*
 
+> *"RGX is aimed at being published after PGEN regex parser goes live, I mean is published, then I guess RGX will have met some
+> of its internal requirements first before deciding to go live too, I mean to publish to crates.io."*
+
 ## Why: install, do not submodule (measured 2026-11-20, read-only in the consumers)
 
 - RGX embeds PGEN as its submodule `subs/pgen` and calls `pgen::embedding_api::parse_grammar_profile_named("regex",
@@ -49,9 +52,10 @@
   generator. A registry package holds the generated code in a build product, which is what the rule allows.
 - **The packaging pipeline is grammar-neutral**: any grammar in, one crate out. Prior art to read first: `rtl_frontend`, a
   standalone crate in this repository wired to `rtl_const_expr`.
-- **Two phases.** A: *installable* (the crate, its hardening, its release pipeline, a private registry if the consumer stays
-  internal). B: *public* (crates.io, and the public-facing policy), when a consumer is headed there. Phase A's work is the same
-  whatever the venue.
+- **One destination: crates.io** (decided by the director, 2026-11-20). A private registry was planned for a consumer that
+  stays internal; RGX is headed for crates.io, so each crate goes there directly once it passes the gate. RGX then depends on
+  the published regex crate while it is still unpublished itself, and decides its own publication later, on its own
+  requirements. The public-facing documents and the contribution policy are therefore owed by the first release.
 
 ## The gate: when a parser is worthy of publication
 
@@ -65,13 +69,13 @@ All five, per parser:
    overflow), memory and time bounds measured and documented.
 4. **Release engineering in CI**: semver checks, a package dry run with its size checked, a changelog per crate, the minimum
    Rust version stated, documentation that renders on docs.rs.
-5. **The public-facing documents and policy approved by the director** (phase B only).
+5. **The public-facing documents and policy approved by the director**, before the first release.
 
 Full `Done` is not required (`Provisional` ships). The family's leg-1 debt is closed or stated in the crate's README. For regex,
 gate 1 is essentially its leg-3 table, so publication and `Done` arrive close together. A crate starts at `0.x`, its internal
 release number recorded in its changelog, and reaches `1.0` after a consumer has shipped on it.
 
-## The policy for outside contributions (to be approved, phase B)
+## The policy for outside contributions (to be approved before the first release)
 
 - **Issues welcome**, through a template: the input, the expected and the actual verdict, the reference version (PCRE2 for regex,
   the edition for SystemVerilog).
@@ -91,10 +95,11 @@ release number recorded in its changelog, and reaches `1.0` after a consumer has
 - `.3` **Hardening**: the fuzz campaign, the depth bound, the measured bounds, per crate. Tier: ENGINE.
 - `.4` **Release engineering**: versioning (`0.x`, the internal release in the changelog), semver checks, the changelog per crate,
   the minimum Rust version, docs.rs. Tier: OPS.
-- `.5` **The registry for phase A**: a private registry for internal consumers, its hosting and its tokens. Tier: OPS.
+- ~~`.5` The registry for phase A~~ — **not needed** (the director, 2026-11-20: crates.io is the destination; RGX follows the
+  regex crate there). The crates.io account and its publishing token are decision 1.
 - `.6` **The public-facing documents**: README per crate, CONTRIBUTING, SECURITY, issue templates, the policy above. Tier: process.
 - `.7` **The regex crate**, the first: behind gate 1 (`ROUTED-IN-5`). Its consumer, RGX, moves to it on its own side.
-- `.8` **Publication on crates.io** (phase B), when the director decides a consumer goes public.
+- `.8` **Publication on crates.io**: the regex crate's first release once gates 1 to 5 hold; each later parser by the same path.
 
 ## The director's decisions (asked when the tree starts)
 
@@ -102,7 +107,8 @@ release number recorded in its changelog, and reaches `1.0` after a consumer has
 2. The PR policy above.
 3. Who answers public issues.
 4. The license (MIT today; MIT or Apache-2.0 is the Rust norm).
-5. Whether RGX stays internal for now (a private registry first) or heads for crates.io.
+5. ~~Whether RGX stays internal~~ — **answered** (2026-11-20): crates.io, the regex crate first; RGX publishes later, on its own
+   requirements.
 
 ## Schedule
 
