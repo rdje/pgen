@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-11-20 - PGEN-REGEX-PCRE2-0052 (REGEX-PCRE2-FIDELITY ROUTED-IN-5: what Done needs for the regex parser, and its consumers; documents only)
+
+- **Done for regex**: the three-leg bar stands; what was missing is a named PCRE2 version, the scope (pattern syntax and compile-time errors), a rule per class of pathological pattern, and a pass that gives every oracle case one of three outcomes (matches, a decided divergence with its reason, not comparable). The decided divergences go to the director once as a dialect statement.
+- **The consumers**: RGX embeds the regex parser (pinned at a July commit, same verdicts as today) and LINKEDSPEC uses RGX. A change that makes the parser refuse what it accepted ships as a released slice with a note naming each moved class and the relaxed profile as the way to keep the old verdict.
+
 ## 2026-11-20 - PGEN-SV-CORPUS-GRAD-0530 (leaf SV-CORPUS-GRAD.13c.2v.68, owed item 1 decided: how far a define reaches inside a block the compiler ignores; documents only)
 
 - **The decision**: inside a block the compiler ignores, comments and string literals are read as the language reads them, so a directive written inside one is text; and a define reaches as far as it would if the block were compiled (a line that ends in a backslash continues it). The standard's sentence on where macro text ends decides one case against both reference tools, and the release that implements it will say so.

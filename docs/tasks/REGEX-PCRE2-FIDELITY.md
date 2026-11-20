@@ -3770,3 +3770,27 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   doctrine keeps its copies in step) and the gate's ceilings pinned to the cases by id, not only to counts, if they are counts
   only (read the gate first: from the lines read, it checks totals and prints one example case).
 - **Tier.** The instrument (OPS) for (1) and (3); FAMILY (the regex grammar and contract) for each decided divergence.
+- ➕ **What `Done` needs here, and who decides (agreed with the director, 2026-11-20, `PGEN-REGEX-PCRE2-0052`).** The three-leg bar
+  holds as written; regex lacks the decisions that make leg 3 decidable. (a) The reference and its version are named (the
+  corpus is frozen at `pcre2test` 10.47; a version bump is a re-adjudication, never silent). (b) The scope: the pattern's
+  syntax and its compile-time errors; matching, substitution and the test harness's memory or API failures are out; a
+  compile option that changes the syntax (extended mode, `alt_extended_class`) is modelled or its cases are declared not
+  comparable by name (1,521 of the 2,189 cases carry options). (c) A rule per class of pathological pattern, not per case:
+  limits that are part of the pattern language (a `{}` count, a group number, a lookbehind length) as PCRE2; resource
+  failures not comparable; a switchable PCRE2 policy as PCRE2's default, the switch being the relaxed profile; deliberate
+  non-support refused as PCRE2 does. (d) The pass: every case matches, or is a decided divergence with its reason in the
+  contract and the regex book, or is not comparable and held under a recorded ceiling (the mechanism `DONE-BAR.3f` gives
+  SystemVerilog); zero undecided, zero open defects; that table becomes the register's `leg3_surface` for regex (check first
+  whether `DONE-BAR` already owns declaring it). I classify the cases and propose the class rules; the list of decided
+  divergences amends the director's PCRE2-faithful-by-default directive, so it goes to the director once, as a short dialect
+  statement, and the per-case rulings follow from it.
+- ➕ **The consumers (the director, 2026-11-20: "PGEN regex is already integrated in RGX … And RGX is now integrated in
+  LINKEDSPEC project and used by its Rust backend").** Read in RGX, read-only: PGEN is its submodule `subs/pgen`, pinned at
+  `d9d41c28d` (2026-07-21), and it calls `pgen::embedding_api::parse_grammar_profile_named("regex", "regex_default", …)`;
+  regex has had one release since that pin (`1.1.106` to `1.1.107`, verdict-neutral), so both consumers run today's
+  verdicts. Each outcome of this leaf is therefore sorted by direction before it ships: a widening (PGEN accepts what it
+  refused) is compatible; a narrowing (PGEN refuses what it accepted, the likely bulk of the 154 compile errors it accepts)
+  is correct and breaking for any consumer pattern among them, so it ships as a released regex slice with a contract
+  version, a release note naming each moved class with an example, and the relaxed profile as the way to keep the old
+  verdict while patterns are fixed. PGEN writes the note; when RGX moves its pin is RGX's decision (no write crosses the
+  repository boundary).
