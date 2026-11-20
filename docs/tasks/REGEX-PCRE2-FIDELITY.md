@@ -3110,6 +3110,7 @@ unchanged; the `relaxed` profile is CLI-only (embedding-API exposure is a tracke
 
 ## Current Frontier
 
+- **(2026-11-20)** `ROUTED-IN-5` OPENED (`PGEN-PARSE-DIAGNOSTICS-0002`): the PCRE2 oracle records 110 later-stage failures as compile failures (PGEN accepts 108, all counted in the 262 false accepts), and PCRE2's limit and policy refusals of pathological patterns have no PGEN decision (the director, 2026-11-20). Scheduled after `SV-CORPUS-GRAD.13c.2v.68`.
 - **(2026-07-17, session #141)** `DOCSYNC.2` DONE (`PGEN-REGEX-PCRE2-0050`) — the DOCSYNC.1 follow-up built: `scripts/check_regex_oracle_anchor_sync.sh` registered as the `REGEX-ORACLE-ANCHOR-SYNC` doctrine (anchors mutual-consistency + tracked-ratchet sanity; mutation-matrix-verified). The oracle-tuple drift class is now MECHANICAL: a partial anchor update fails pre-commit/CI.
 - **(2026-07-17, session #141)** `DOCSYNC.1` DONE (`PGEN-REGEX-PCRE2-0048`, docs-only) — the deferred oracle-tuple DOC-DRIFT SWEEP executed: 174 stale-form occurrences censused + adjudicated (era-accurate dated records KEPT; 2 live stale claims FIXED; current-conformance anchors ADDED to the integration contract + validator chapter — no live surface had carried the real tuple `2189/1879/262/48` at all). The `.4.x` grammar-migration frontier itself is UNCHANGED (`.4.5.c` descending remainder / `.4.7.c` scs-numeric witnessing wall / `.4.9` lookbehind — parked during the RGX-0078 speed campaign).
 - **(2026-07-09, session #80)** `.4.5.b` LANDED (`PGEN-REGEX-PCRE2-0033`, RELEASED regex slice — release
@@ -3737,3 +3738,35 @@ regex_family_status_regex_primary_unmet_closure_criterion:
 - **Scope when taken up:** extract the 40 rejected samples from the family-status gate's state dir,
   shrink them, classify (a)/(b)/(c), then fix at the grammar or generator per the classification. This
   is the second half of what regex needs to re-earn leg 1 alongside `ROUTED-IN-2`'s 31 targets.
+
+### `ROUTED-IN-5` — the PCRE2 oracle records 110 failures as compile failures that are not, and PCRE2's limit and policy refusals have no PGEN decision (`todo`)
+
+- **Status: `todo`** — routed in 2026-11-20 from `PARSE-DIAGNOSTICS.1` (`PGEN-PARSE-DIAGNOSTICS-0002`), whose `ROUTING EVIDENCE`
+  section records that the defect reproduces only in this family's instrument.
+- **The director's remark (2026-11-20, verbatim)**: *"some PGEN regex parser rejection can be flagged as a gap or bug, but some
+  others shall be carefully analyzed because this might be due to a choice of PGEN regex parser decision. Because I heard the
+  PCRE2 made some explicit choice to accept or reject some input patterns. I mean it is not all black or white."* and *"I'm
+  talking about some pathological input pattern"*. This refines the tree's goal (PGEN accepts and rejects exactly what PCRE2
+  does): PCRE2 is the witness, and where its verdict on a pathological pattern is an implementation limit, a resource cap, an
+  option or a deliberate non-support, PGEN's verdict is a decision of its own, written down, not a copy.
+- **The defect (reproduced).** `regex_corpus_bundle/scripts/normalize_pcre2_compile_oracle.py` marks a case `fail` when any
+  output line after the pattern, before the next pattern, starts with `Failed:` (line 150), and sets `error_layer` to
+  `compile` for every failure (line 222). `pcre2test` also prints `Failed:` for a match-time or substitution error. Of the
+  oracle's 580 failures, 40 are substitution errors (`… in replacement: …`) and 70 carry a negative code (PCRE2's compile
+  errors are positive; negative codes come from later stages: `-48` no more memory, `-51`, `-34`, `-37`, `-75`, …). The
+  local `pcre2test` 10.48 compiles the oracle's case `abc`, recorded as "Failed: error -49 at offset 3 in replacement:
+  unknown substring". PGEN accepts 108 of the 110 (`scripts/parse_diagnostics_census.py all`, release probe `bcc36ba11892`),
+  so the contract's current tuple counts them among its 262 false accepts, which it calls "the open debt".
+- **The second half: PCRE2's own choices.** Among the oracle's positive-code refusals, some are limits or policies, not syntax:
+  `125` length of lookbehind not limited, `187` lookbehind too long, `161` subpattern number too big, `105` number too big in
+  `{}`, `207` extended class nesting too deep, `199` `\K` in a lookaround (an option since 10.38), `143` duplicate names without
+  `PCRE2_DUPNAMES`, `137` / `113` / `171` deliberate non-support. A first cut by error number (to be read case by case) finds
+  PGEN accepting some cases of a class and refusing others of the same class (unbounded lookbehind: 10 accepted, 6 refused),
+  which reads as no decision having been taken.
+- **Owed.** (1) The normalizer: a case fails to compile only on the compile result printed right after the pattern (a
+  positive code); a later stage's failure is recorded as such and leaves the compile comparison. (2) A disposition per
+  divergent case, three outcomes: a PGEN defect (fixed), a decided divergence (PGEN's own limit or policy, with its reason in
+  the contract and the regex book), not comparable (no compile verdict). (3) The tuple re-derived (the `REGEX-ORACLE-ANCHOR-SYNC`
+  doctrine keeps its copies in step) and the gate's ceilings pinned to the cases by id, not only to counts, if they are counts
+  only (read the gate first: from the lines read, it checks totals and prints one example case).
+- **Tier.** The instrument (OPS) for (1) and (3); FAMILY (the regex grammar and contract) for each decided divergence.

@@ -69,6 +69,7 @@ instrument's `--self-test` now refuses both mistakes by name.
 | `.3` | the `DATA-LOCALITY` doctrine: the live surface is held at 0, the frozen cohort counted | ✅ `done` 2026-09-15 |
 | `.4` | the FROZEN cohort's disposition — 67 sites in 46 probe artifacts, counted and left as the record | ✅ `done` 2026-09-15 (ruled, not edited) |
 | `.5` | scratch that stays on the volume and is never removed: `repo_scratch_dir()` hands out a bare path, six test call sites leak theirs | `todo` (opened 2026-11-19, `PGEN-OPS-MEMSAFE-0038`; scheduled after `REPO-HYGIENE.3`) |
+| `.6` | outputs written outside `rust/target` through a wrong base path: four `target` directories below `docs/`, `rust/rust/` and a root-less copy of the absolute path; the §8 census does not see them | `todo` (opened 2026-11-20, `PGEN-PARSE-DIAGNOSTICS-0002`; scheduled with `.5`) |
 
 ## Acceptance criteria (tree)
 
@@ -161,6 +162,38 @@ re-run today would still write off-volume, and the rule for new ones is the live
   that record left Git in `PGEN-REPO-HYGIENE-0008`, and how its readers behave without the tracked copy is the step
   `REPO-HYGIENE.3` is on now. Until this lands, the daily §8 pass removes the week-old directories as stray.
 - **Tier**: OPS / test hygiene. No engine behaviour, no grammar byte, no parser byte.
+
+## `.6` outputs written outside `rust/target` through a wrong base path — `todo` (opened 2026-11-20 while `PARSE-DIAGNOSTICS.1` took its inventory, `PGEN-PARSE-DIAGNOSTICS-0002`)
+
+- **Found by** `find . -path ./rust/target -prune -o -path ./.git -prune -o -type d -name target -print`. Two kinds of hit are
+  in their place and left alone: the `target` directories inside the submodules under `stimuli/` (read-only, not this
+  project's), and `rtl_frontend/target`, the cargo target of the `rtl_frontend` crate. Four are not, all ignored by `**/target/`
+  and none tracked (`git ls-files <dir> | wc -l` reads 0 for each):
+
+  | directory | files | bytes | written |
+  |---|---|---|---|
+  | `Volumes/SSD/Documents/github/pgen/rust/target/emission_0213/` | 168 | 40,239 | 2026-11-12 |
+  | `docs/tasks/rust/target/h1666c/` | 7,994 | 572,054 | 2026-08-23 |
+  | `docs/rust/target/` | 2 | 1,309,556 | 2026-08-16 to 2026-08-21 |
+  | `rust/rust/target/` | 4 | 380 | 2026-08-16 to 2026-08-30 |
+
+- **Root cause, the first one (read, WHY + WHERE)**: `scripts/svpp_release_ceremony.sh` takes `--scratch` as given (line 72)
+  and its dropped-text step passes `--work "$PWD/$S/dropped_text_$prof"`: an absolute `--scratch` doubles the root, and the
+  directory lands at a copy of the absolute path below the repository. `emission_0213` holds exactly the four
+  `dropped_text_<profile>` directories. Its run went through `scripts/emission_chain.sh`, which hands its own `--scratch`
+  to this driver (`DRIVER=scripts/svpp_release_ceremony.sh`); that command line is not recorded, and the four directories
+  are what an absolute `--scratch` produces. Live: a run given an absolute `--scratch` writes there again.
+- **The other three, not read yet**: their names are the scratch names of evidence scripts
+  (`docs/tasks/artifacts/engine_universal_services/derivation_twin/probe.sh`, `family_share_gate/probe.sh`,
+  `es31_label_hoist/probe.sh`, and the `h1666` probes of `ENGINE-UNIVERSAL-SERVICES`), which write `rust/target/<name>`
+  relative to the directory they run in. Read each writer before calling it the cause.
+- **Why nothing removed them**: `scripts/artifact_cleanup.py` classes the top-level entries of `rust/target` only (its
+  `TARGET = Path("rust/target")`), so a `target` directory elsewhere is never classed, never reported and never removed.
+- **The fix, decided**: (1) the ceremony makes `--scratch` repository-relative once, where it is read, or refuses an absolute
+  one; the same check for each evidence writer found in the reading above; (2) the §8 census reports every `target` directory
+  outside `rust/target` that is neither a declared cargo target nor inside a submodule, as stray; (3) the four are removed
+  after (1) and (2) land.
+- **Scheduled**: with `.5`. **Tier**: OPS. No engine behaviour, no grammar byte, no parser byte.
 
 ## Acceptance Checklist (enforced)
 

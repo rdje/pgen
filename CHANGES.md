@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-20 - PGEN-PARSE-DIAGNOSTICS-0002 (leaf PARSE-DIAGNOSTICS.1 DONE: the census of what each parser says when it refuses an input; two findings routed out; no parser byte)
+
+- **What it measured**: every refused input on disk, through the probe, sorted by what the message says (specific, in an engine mechanism's words, generic, a limit) and where it points. The SystemVerilog parser's own refusals are generic, with a line and a column from the source map; the preprocessing service's messages say what is wrong and most quote the standard. The VHDL parser's 9,350 corpus refusals are all generic with a byte offset. The preprocessor grammar's refusal rules name every one of its refusals when asked, and its plain message names none: the next improvement shows that name (new leaf `.8`).
+- **Where the mark lands**: on white space before the token for most VHDL refusals and a third of the SystemVerilog ones; at a `;` for half the SystemVerilog ones, where an "expected here" list would say what the statement lacked.
+- **Found on the way**: the PCRE2 oracle of the regex corpus records 110 failures of later stages (substitution, memory, API) as compile failures, and the regex parser's 262 "false accepts" include 108 of them; with the director's remark that PCRE2's verdicts on pathological patterns are partly PCRE2's own choices, each divergence now needs a written disposition (`REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`). Four output directories outside `rust/target`, written through a wrong base path, that the cleanup never sees (`DATA-LOCALITY.6`).
+- **Docs**: a book page, *What a Refusal Tells You*, defines every term; `TOOLBOX.md` §1.5q.
+
 ## 2026-11-20 - PGEN-PARSE-DIAGNOSTICS-0001 (tree PARSE-DIAGNOSTICS opened: a refused input gets a message that says what is wrong, where, and how to fix it, for every grammar; documents only)
 
 - **Why**: the director asked whether PGEN's parsers could describe a parse error as precisely as the Rust compiler does and help the user fix it, for any grammar, with the input EBNF as the only source of truth, and left the decision to me. Decided: yes. Today most refusals read "did not consume full input at position N" with the furthest position reached; one grammar of 17 names its refusals.

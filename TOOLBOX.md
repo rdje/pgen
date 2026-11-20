@@ -1092,6 +1092,16 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
   in. The comparison had been run and that last question not asked. It is a tracked tool that asks it since release
   `1.0.22` (§1.5p).
 
+### 1.5q The refusal-message census — what does each parser SAY when it refuses?
+
+- **`python3 scripts/parse_diagnostics_census.py all [--probe P] [--jobs N] [--only GRAMMAR]`** (`PARSE-DIAGNOSTICS.1`): every
+  refused input on disk (the SystemVerilog pipeline lanes run as the lane runs them, the preprocessor census and bank, the VHDL
+  corpus, the PCRE2 oracle) through the probe; one `DIAG-CENSUS:` line per population (what the message says: specific,
+  mechanism, generic, limit, other; where it points: line and column, line, byte offset, none; named on request; the distance
+  to a reference position) and `DIAG-STUCK:` lines (the ten most frequent stuck points). Outputs under
+  `rust/target/parse_diagnostics_census/`, one TSV per population with each message. `self-test` checks the classifier.
+- Use it before and after any change to a refusal message: a class that moves is the change's effect, printed.
+
 ### 1.6 The differential-equivalence gate — is the interpreter byte-identical to the generated parser?
 - **WHAT:** `make -C rust SHELL=/bin/bash parse_harness_equivalence_gate` (module `rust/src/parse_harness_equivalence.rs`) — the certifying oracle for the interpreter (1.5). For each registered grammar it runs the interpreter AND the shipped generated parser over ONE deterministic stimuli corpus (seeds 0/7/42, bounded generation, large-stack workers) and asserts **byte-identical** verdict + typed AST. Report-first API (`evaluate_grammar_equivalence` collects divergences, never panics) + 3 enforcing gate tests. PARSE-HARNESS.5.
 - **WHEN:** after ANY interpreter change (regression guard); to MEASURE whether the interpreter matches the generated parser on a grammar; to see WHICH input first diverges and WHERE the two ASTs differ (the divergence names the grammar + sample + byte offset). The scouting probes (`cargo test … parse_harness_equivalence::measurement -- --ignored --nocapture`) print the full per-grammar map + a regex-divergence minimizer.
