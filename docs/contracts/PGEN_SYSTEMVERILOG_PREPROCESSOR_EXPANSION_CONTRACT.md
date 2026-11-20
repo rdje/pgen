@@ -30,12 +30,17 @@ today and may PLAN against a CONTRACTED one; it must not assume a contracted sur
 - Contract (this document) version:
   - `1.1` (2026-11-11, `SVPP-EXPANSION.9.3`(d) part 3): the reader nobody names is the expander over the svpp AST. `1.0` (2026-10-20, `SVPP-EXPANSION.9.2`). The output schema stays `1`: the five outputs keep their shape; schema `2`, the expansion chain in the source map, is still `.9.3`'s.
 - Stability axes (the two lines below are the ones the currency gate reads; each is a constant in the code):
-  - Service release version: `1.1.8` — `PREPROCESSING_SERVICE_VERSION` in
+  - Service release version: `1.1.9` — `PREPROCESSING_SERVICE_VERSION` in
     `rust/src/families/systemverilog/preprocessing_service.rs`, declared to the engine as the stage's `service_version`
     (`pgen::preprocessing_stage::PreprocessingStage`) and written into the probe's `--emit-source-map` carrier. The
     runtime module's own line, independent of svpp's parser release and of the SystemVerilog parser's: any
     change a consumer could observe in the five outputs for an unchanged input and context moves it.
-    `1.1.8` (2026-11-20, `SV-CORPUS-GRAD.13c.2v.65`; ledger `SVPP-0064`, with svpp `1.0.25`): between the two tokens of a
+    `1.1.9` (`SV-CORPUS-GRAD.13c.2v.67`; ledger `SVPP-0065`; svpp stays `1.0.25`): the older reader (`stage`) holds a block
+    the compiler ignores to the lexical conventions it must still follow (1800 §22.6, 1364-2005 §19.4), as the default
+    reader does: an open string, a grave accent that begins no directive and no usage, a macro-string or paste token
+    outside macro text, a macro string an ignored define leaves open, a block comment a 1800-2017 or 1364-2005 define
+    leaves open; through `1.1.8` it read no token there, and its pass was the verdict. The default reader is unchanged.
+    `1.1.8` (`SV-CORPUS-GRAD.13c.2v.65`; ledger `SVPP-0064`, with svpp `1.0.25`): between the two tokens of a
     `` `""" `` macro string a quotation mark opens a string literal, and three a triple-quoted one, as between two `` `" ``
     (1800-2023 §22.5.1: "the use of \" or \"\"\" always starts a string literal and shall have a corresponding terminating
     delimiter"); a define whose `` `""" `` macro string holds one that nothing else closes is refused where it is read.

@@ -37,7 +37,11 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 <!-- BEGIN DERIVED: scripts/report_family_status.sh systemverilog_preprocessor --markdown -->
 <!-- END DERIVED -->
 
-## Why the label reads `Mostly Done` again, later on 2026-11-20
+## Why the label reads `Provisional (corpus pending)` once more, from service `1.1.9`
+
+The entry found earlier the same day (`SVPP-0065`) is closed by preprocessing service `1.1.9`; this parser's release `1.0.25` is unchanged. The service's older reader now holds a block the compiler ignores to the lexical rules, as the default reader does. No entry of this family's ledger is open, so leg 2 of the bar holds and the label returns to `Provisional (corpus pending)`; leg 3, the external corpus, is what keeps it from going higher.
+
+## Why the label read `Mostly Done` for part of 2026-11-20
 
 One entry was found the same day and logged (`SVPP-0065`). It is in the preprocessing service, in its older reader (`expander=stage`, not the default): a block the compiler ignores, because its condition is false, may still hold only text that follows the language's lexical rules, and a string literal must end on its line. The older reader does not look at the strings of an ignored block, so `` `ifdef X `` / `` `define first_half "start of string `` / `` `endif `` passes it when `X` is not defined. The default reader refuses it. Leg 2 of the bar counts open entries, so the label is one step down until the fix (leaf `SV-CORPUS-GRAD.13c.2v.67`, release `1.0.26` with service `1.1.9`).
 

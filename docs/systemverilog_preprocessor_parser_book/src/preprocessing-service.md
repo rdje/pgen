@@ -1,6 +1,9 @@
 # Preprocessing as a Service — the Expander over the svpp AST
 
-> **Status (2026-11-20): contract `1.1`, service release `1.1.8`.** `1.1.8` (`SV-CORPUS-GRAD.13c.2v.65`; with svpp `1.0.25`) reads a quotation mark between the two
+> **Status (2026-11-20): contract `1.1`, service release `1.1.9`.** `1.1.9` (`SV-CORPUS-GRAD.13c.2v.67`; no release of the parser) holds a block the compiler
+> ignores to the lexical conventions in the older reader too (1800 §22.6, 1364-2005 §19.4): through `1.1.8` that reader passed a string literal that nothing
+> closes in an ignored block, and nothing after it reads such a line (ledger `SVPP-0065`). Nothing of the service is open in the ledger.
+> Before it, `1.1.8` (`SV-CORPUS-GRAD.13c.2v.65`; with svpp `1.0.25`) reads a quotation mark between the two
 > tokens of a `` `""" `` macro string as the start of a string literal, as it reads one between two `` `" `` (1800-2023: "the use of \" or \"\"\" always starts a string
 > literal"), so a define whose `` `""" `` macro string holds one that nothing else closes is refused where it is read. Nothing of the service is open in the ledger.
 > Before it, `1.1.7` (`SV-CORPUS-GRAD.13c.2v.64`; no release of the parser) read a string literal inside a macro string as a string
@@ -50,6 +53,9 @@
 > without a step.
 >
 > **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-11-20, `PGEN-SV-CORPUS-GRAD-0529`, service `1.1.9`: one defect closed (`SVPP-0065`), decided by the standard's sentence on an ignored block.
+>   The older reader passed 6,390 of 14,762 short texts in an ignored block (one population, 1800-2017) that the default reader refuses; it passes none now.
+>   The default reader's output was not touched; both readers over every corpus file under three profiles: no file refused by the older reader alone.
 > - 2026-11-20, `PGEN-SV-CORPUS-GRAD-0524`, service `1.1.8` with svpp `1.0.25`: one defect closed (`SVPP-0064`), decided by 1800-2023's sentence.
 >   Between the two tokens of a `` `""" `` macro string a quotation mark was a character: `` `define T `"""5" disk`""" `` expanded `` `T `` to `"""5" disk"""`.
 >   The standard: "the use of \" or \"\"\" always starts a string literal and shall have a corresponding terminating delimiter". The define is refused.

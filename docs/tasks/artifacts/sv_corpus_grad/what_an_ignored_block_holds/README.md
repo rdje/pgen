@@ -25,6 +25,10 @@ default reader's four refusals, two name the lexical clause (a line of text, i1 
 define, i2 and i4): the parser's refusal pass names the define's clause, and the parser cannot know whether the block is
 compiled (`.13c.2v.67`'s second item).
 
+## The readings on service `1.1.9` (svpp `1.0.25`, release probe `bcc36ba11892`, 2026-11-20)
+
+12 of 12 verdicts as the standard reads them, and 8 of the 10 wanted refusals naming the clause that holds, under each of `verilog_2005`, `sv_2017` and `sv_2023` (`IGNORED-BLOCK-TOTAL: readings=12 verdicts_as_the_standard_reads=12 refusals_wanted=10 refusals_naming_the_clause_that_holds=8`; 8 of 12 verdicts on service `1.1.8`). The older reader refuses the four texts as the default reader does, and names the rule for an ignored block. The two refusals that do not name the clause that holds are the default reader's, for a define (i2, i4): it names the clause on macro text, which the parser's refusal gives and which holds only for a compiled block (`SV-CORPUS-GRAD.13c.2v.68`).
+
 ## The readings files are not in Git
 
 `readings_<release>_<profile>.txt` beside this file is what a run prints; the commit hook refuses it (generated artifacts stay

@@ -53,6 +53,8 @@ pub enum Rule {
     BacktickWithoutName,
     StringInActuals,
     StringOnOneLine,
+    /// `SV-CORPUS-GRAD.13c.2v.67` (ledger `SVPP-0065`): what the compiler ignores still follows the lexical conventions
+    IgnoredBlockLexical,
     PairInActuals,
     EscapedIdentifierEnds,
     EscapedIdentifierInActuals,
@@ -85,7 +87,7 @@ pub enum Rule {
 }
 
 impl Rule {
-    pub const ALL: [Rule; 40] = [
+    pub const ALL: [Rule; 41] = [
         Rule::EndKeywordsUnpaired,
         Rule::BeginKeywordsNotQuoted,
         Rule::BeginKeywordsUnknownSpecifier,
@@ -97,6 +99,7 @@ impl Rule {
         Rule::BacktickWithoutName,
         Rule::StringInActuals,
         Rule::StringOnOneLine,
+        Rule::IgnoredBlockLexical,
         Rule::PairInActuals,
         Rule::EscapedIdentifierEnds,
         Rule::EscapedIdentifierInActuals,
@@ -172,6 +175,9 @@ impl Rule {
             (Rule::StringInActuals, Sv2017) => "IEEE 1800-2017 §22.5.1: a `)` inside double quotes delimits nothing",
             (Rule::StringInActuals, Sv2023) => "IEEE 1800-2023 §22.5.1: a `)` inside double quotes delimits nothing",
 
+            (Rule::IgnoredBlockLexical, V2005) => "IEEE 1364-2005 §19.4: \"Any group of lines that the compiler ignores shall still follow the Verilog HDL lexical conventions for white space, comments, numbers, strings, identifiers, keywords, and operators\"",
+            (Rule::IgnoredBlockLexical, Sv2017) => "IEEE 1800-2017 §22.6: \"Any group of lines that the compiler ignores shall still follow the SystemVerilog lexical conventions for white space, comments, numbers, strings, identifiers, keywords, and operators\"",
+            (Rule::IgnoredBlockLexical, Sv2023) => "IEEE 1800-2023 §22.6: \"Any block_of_text that the compiler ignores shall still follow the SystemVerilog lexical conventions as specified in Clause 5\"",
             (Rule::StringOnOneLine, V2005) => "IEEE 1364-2005 §3.6: a string is \"contained on a single line\"",
             (Rule::StringOnOneLine, Sv2017) => "IEEE 1800-2017 §5.9: a string literal \"shall be contained in a single line unless the newline character is immediately preceded by a \\ (backslash)\"",
             (Rule::StringOnOneLine, Sv2023) => "IEEE 1800-2023 §5.9: a quoted string \"shall be contained in a single line unless the newline character is immediately preceded by a \\ (backslash)\"",

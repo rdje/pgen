@@ -109,7 +109,16 @@ use std::sync::Arc;
 /// else closes is refused where it is read: its text is split across a string literal. Through `1.1.7` a quotation
 /// mark there was a character, and `` `define T `"""5" disk`""" `` expanded `` `T `` to `"""5" disk"""`. The outputs'
 /// shape is unchanged.
-pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.8";
+///
+/// `1.1.9` (`SV-CORPUS-GRAD.13c.2v.67`; ledger `SVPP-0065`; svpp stays `1.0.25`). The older reader (`stage`) holds a
+/// block the compiler ignores to the lexical conventions it must still follow (IEEE 1800-2017 / 1800-2023 §22.6,
+/// 1364-2005 §19.4), as the default reader does: a string literal that meets its line end with no backslash, a grave
+/// accent that begins no directive and no usage, a macro-string or paste token outside macro text, a macro string an
+/// ignored define does not close, a block comment a 1800-2017 or 1364-2005 define leaves open. Nothing reads an
+/// ignored line after the reader, so through `1.1.8` the older reader's pass was the verdict, and it passed every
+/// one of these (6,390 of 14,762 short texts of one population under 1800-2017). A refusal names the clause on the
+/// ignored block. The default reader and the outputs' shape are unchanged.
+pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.9";
 
 /// The preprocessed-output schema (the contract's second stability axis): the shape of the five
 /// outputs. `1` is the serde form of [`PreprocessedOutput`] / `StageOutput` as it has been since
@@ -555,7 +564,7 @@ mod tests {
 
     #[test]
     fn the_stability_axes_are_the_contracts() {
-        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.8");
+        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.9");
         assert_eq!(PREPROCESSED_OUTPUT_SCHEMA_VERSION, 1);
         assert_eq!(PREPROCESSING.service_version, PREPROCESSING_SERVICE_VERSION);
         // every kind has a code, and no two kinds share one

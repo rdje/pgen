@@ -1685,6 +1685,8 @@ pub(super) fn preprocess_text_internal(
     // `SV-CORPUS-GRAD.13c.2v.50`: a 1800-2023 triple-quoted string opened on an earlier line is still open — its lines
     // are the string's (§5.9), emitted verbatim and never scanned for a directive or a usage.
     let mut in_triple_string = false;
+    // `SV-CORPUS-GRAD.13c.2v.67`: an ignored line ended inside a string literal it continued with a backslash
+    let mut ignored_string_open = false;
     // `SVPP-EXPANSION.6b.5`(d): the nesting depth of §34 protected envelopes being consumed.
     let mut protected_depth = 0usize;
     while line_index < lines.len() || pending_tail.is_some() {
@@ -1709,6 +1711,25 @@ pub(super) fn preprocess_text_internal(
             Some(tail) => tail,
             None => lines[line_index].clone(),
         };
+        // `SV-CORPUS-GRAD.13c.2v.67` (ledger `SVPP-0065`): an ignored line continued a string literal with a backslash, so
+        // this line is the literal's up to its closing quotation mark, a directive in it included: no `endif closes
+        // the block from inside a string literal (the default reader's grammar reads the literal over the line end).
+        if ignored_string_open && !from_pending {
+            let carry = IgnoredCarry { string_at: Some(0), ..IgnoredCarry::default() };
+            match ignored_line_breach(&raw_line, None, carry, lrm_2023, state.expansion.standard != Standard::V2005) {
+                Ok(left) => ignored_string_open = left.string_at.is_some(),
+                Err(breach) => refuse_ignored_breach(breach, false, file_path, line_no, state.expansion.standard)?,
+            }
+            state.push_event(
+                PreprocessorEventKind::SkippedLine,
+                file_path,
+                line_no,
+                false,
+                "inactive branch (a string literal continued)".to_string(),
+            );
+            line_index += 1;
+            continue;
+        }
         // `SV-CORPUS-GRAD.13c.2v.55` (ledger `SVPP-0051`): a pending tail is the rest of its physical line and
         // stands at its own column. A re-entered expansion (`line_base`) has no line of the file: it keeps the
         // column of the line that was expanded.
@@ -1878,6 +1899,7 @@ pub(super) fn preprocess_text_internal(
                 line_index = last;
             }
             if directive == "define" && !from_pending {
+                let define_first_line = line_index;
                 let mut continuation_index = line_index;
                 loop {
                     // `SVPP-EXPANSION.5`(a): a formal-argument list may span lines with no backslash —
@@ -1954,6 +1976,23 @@ pub(super) fn preprocess_text_internal(
                     break;
                 }
                 line_index = continuation_index;
+                if !active {
+                    // `SV-CORPUS-GRAD.13c.2v.67` (ledger `SVPP-0065`): an ignored define is not processed; its lines, as
+                    // written (each continuation's backslash kept), are held to the lexical conventions, its text from
+                    // after the directive's name, and a macro string must close on its logical line
+                    let mut carry = IgnoredCarry::default();
+                    for (k, physical) in lines[define_first_line..=continuation_index].iter().enumerate() {
+                        let from = if k == 0 { physical.find("define").map(|at| at + "define".len()) } else { Some(0) };
+                        match ignored_line_breach(physical, from, carry, lrm_2023, state.expansion.standard != Standard::V2005) {
+                            Ok(left) if left.left_open => break,
+                            Ok(left) => carry = left,
+                            Err(breach) => refuse_ignored_breach(breach, true, file_path, line_no + k, state.expansion.standard)?,
+                        }
+                    }
+                    if let Some((at, _)) = carry.macro_string_at.filter(|_| !carry.left_open) {
+                        refuse_ignored_breach(IgnoredBreach::UnclosedMacroString(at), true, file_path, line_no, state.expansion.standard)?;
+                    }
+                }
                 // …and under the 2017 reading the same text is refused: the newline ended the macro
                 // text INSIDE a comment, which §22.5.1 forbids ("shall not be split across … Comments").
                 // Before this the comment's tail was emitted as source text with its opener consumed.
@@ -2436,6 +2475,10 @@ pub(super) fn preprocess_text_internal(
                             raw_line.chars().count().max(1),
                         );
                     } else {
+                        // `SV-CORPUS-GRAD.13c.2v.67` (ledger `SVPP-0065`): an ignored directive's line keeps the lexical conventions
+                        if let Err(breach) = ignored_line_breach(&raw_line, None, IgnoredCarry::default(), lrm_2023, state.expansion.standard != Standard::V2005) {
+                            refuse_ignored_breach(breach, false, file_path, line_no, state.expansion.standard)?;
+                        }
                         state.push_event(
                             PreprocessorEventKind::SkippedLine,
                             file_path,
@@ -2514,6 +2557,10 @@ pub(super) fn preprocess_text_internal(
                             raw_line.chars().count().max(1),
                         );
                     } else {
+                        // `SV-CORPUS-GRAD.13c.2v.67` (ledger `SVPP-0065`): an ignored directive's line keeps the lexical conventions
+                        if let Err(breach) = ignored_line_breach(&raw_line, None, IgnoredCarry::default(), lrm_2023, state.expansion.standard != Standard::V2005) {
+                            refuse_ignored_breach(breach, false, file_path, line_no, state.expansion.standard)?;
+                        }
                         state.push_event(
                             PreprocessorEventKind::SkippedLine,
                             file_path,
@@ -2577,6 +2624,13 @@ pub(super) fn preprocess_text_internal(
             }
             line_index = last_line_index;
         } else {
+            // `SV-CORPUS-GRAD.13c.2v.67` (ledger `SVPP-0065`): the compiler ignores the line, and nothing after this
+            // reader reads it: it is held to the lexical conventions here (1800 §22.6, 1364-2005 §19.4)
+            let carry = IgnoredCarry { string_at: ignored_string_open.then_some(0), ..IgnoredCarry::default() };
+            match ignored_line_breach(&raw_line, None, carry, lrm_2023, state.expansion.standard != Standard::V2005) {
+                Ok(left) => ignored_string_open = left.string_at.is_some(),
+                Err(breach) => refuse_ignored_breach(breach, false, file_path, line_no, state.expansion.standard)?,
+            }
             state.push_event(
                 PreprocessorEventKind::SkippedLine,
                 file_path,
@@ -2875,6 +2929,189 @@ pub(super) enum LineCarry {
 /// joined: a `//` comment hides the rest of ITS line and no more (`SV-CORPUS-GRAD.13c.2v.53`; through 1.0.20 the
 /// answer for such a usage was the first physical line's, and a first line that ended inside a comment the second line
 /// closed left every following line read as comment text).
+/// `SV-CORPUS-GRAD.13c.2v.67` (ledger `SVPP-0065`): a lexical convention a line the compiler IGNORES breaks. What the
+/// compiler ignores "shall still follow the ... lexical conventions" (1800 §22.6, 1364-2005 §19.4), and nothing after
+/// this reader reads an ignored line, so this reader judges it. Through service 1.1.8 it read no token there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum IgnoredBreach {
+    /// a string literal opened at this byte meets a line end with no backslash before it (1800 §5.9, 1364-2005 §3.6)
+    OpenString(usize),
+    /// a macro string (`` `" ``, or under 1800-2023 `` `""" ``) opened at this byte that the define's logical line
+    /// does not close: its text is split across a string literal
+    UnclosedMacroString(usize),
+    /// a block comment opened at this byte in a define's text, under 1800-2017 / 1364-2005, that its line does not
+    /// close: lexically it runs on over the lines below, and those editions end the macro text at the line end
+    UnclosedBlockComment(usize),
+    /// a grave accent at this byte begins no compiler directive and no text-macro usage
+    LoneBacktick(usize),
+    /// a macro-string or paste token (`` `" ``, `` `\`" ``, ```` `` ````) at this byte outside a define's text
+    MacroTokenOutsideMacroText(usize),
+}
+
+/// What an ignored line leaves open for the next: a string literal it continued with a backslash, a macro string a
+/// define's text opened (a define's next physical line goes on with it only after a continuation), or a block comment
+/// or a 1800-2023 triple-quoted literal (`left_open`: [`line_carry`]'s business, as on a line this reader reads; the
+/// rest of an ignored define is not scanned after one).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct IgnoredCarry {
+    pub(super) string_at: Option<usize>,
+    /// a define's text opened a block comment and continued its line with a backslash before closing it
+    pub(super) comment_open: bool,
+    pub(super) macro_string_at: Option<(usize, bool)>,
+    pub(super) left_open: bool,
+}
+
+/// One physical line the compiler ignores, read for an [`IgnoredBreach`]. `macro_text_from`: where a define's text
+/// begins on it (from there `` `" ``, `` `\`" `` and ```` `` ```` are tokens and a macro string opens and closes);
+/// `macro_tokens`: the edition has those tokens (1800; 1364-2005 has them nowhere).
+pub(super) fn ignored_line_breach(line: &str, macro_text_from: Option<usize>, carry: IgnoredCarry, triple: bool, macro_tokens: bool) -> Result<IgnoredCarry, IgnoredBreach> {
+    let bytes = line.as_bytes();
+    let end = line.trim_end_matches(['\r', '\n']).len();
+    let mut i = 0usize;
+    let mut string_at = carry.string_at.map(|_| 0);
+    let mut macro_string_at = carry.macro_string_at.map(|(_, kind)| (0, kind));
+    let continued = line[..end].ends_with('\\');
+    if carry.comment_open {
+        match line[..end].find("*/") {
+            Some(close) => i = close + 2,
+            None if continued => return Ok(IgnoredCarry { comment_open: true, macro_string_at, ..IgnoredCarry::default() }),
+            None => return Err(IgnoredBreach::UnclosedBlockComment(0)),
+        }
+    }
+    while i < end {
+        let b = bytes[i];
+        if let Some(at) = string_at {
+            match b {
+                // a backslash takes the character after it; before the line end it continues the literal
+                b'\\' if i + 1 >= end => return Ok(IgnoredCarry { string_at: Some(at), macro_string_at, ..IgnoredCarry::default() }),
+                b'\\' => i += 2,
+                b'"' => {
+                    string_at = None;
+                    i += 1;
+                }
+                _ => i += 1,
+            }
+            continue;
+        }
+        let in_define_text = macro_text_from.is_some_and(|from| i >= from);
+        // 1364-2005 has the macro-string and paste tokens nowhere, so in its macro text they are no token either
+        let in_macro_text = macro_tokens && in_define_text;
+        match b {
+            b'\\' => i = escaped_identifier_end(bytes, i),
+            b'"' if opens_triple_quoted_string(line, i, triple) => {
+                let (close, closed) = triple_quoted_string_end(line, i);
+                if !closed {
+                    return Ok(IgnoredCarry { macro_string_at, left_open: true, ..IgnoredCarry::default() });
+                }
+                i = close;
+            }
+            b'"' => {
+                string_at = Some(i);
+                i += 1;
+            }
+            // inside a macro string a comment opener is text (the default reader's grammar reads it so)
+            b'/' if macro_string_at.is_none() && bytes.get(i + 1) == Some(&b'/') => i = end,
+            b'/' if macro_string_at.is_none() && bytes.get(i + 1) == Some(&b'*') => match line[i + 2..end].find("*/") {
+                Some(close) => i += 2 + close + 2,
+                // a continuation's backslash before the line end carries the comment to the define's next line
+                None if in_define_text && !triple && continued => return Ok(IgnoredCarry { comment_open: true, macro_string_at, ..IgnoredCarry::default() }),
+                None if in_define_text && !triple => return Err(IgnoredBreach::UnclosedBlockComment(i)),
+                None => return Ok(IgnoredCarry { macro_string_at, left_open: true, ..IgnoredCarry::default() }),
+            },
+            b'`' => {
+                let next = if i + 1 < end { Some(bytes[i + 1]) } else { None };
+                let escaped_quote = line[i + 1..end].starts_with("\\`\"");
+                let triple_token = triple && line[i + 1..end].starts_with("\"\"\"");
+                match next {
+                    // a compiler directive or a usage (an ignored usage is not expanded, so its macro need not exist)
+                    Some(c) if c.is_ascii_alphabetic() || c == b'_' => {
+                        i += 2;
+                        while i < end && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_' || bytes[i] == b'$') {
+                            i += 1;
+                        }
+                    }
+                    // a macro string opens and closes by its own kind of token
+                    Some(b'"') if in_macro_text => {
+                        let width = if triple_token { 4 } else { 2 };
+                        macro_string_at = match macro_string_at {
+                            Some((_, kind)) if kind == triple_token => None,
+                            Some(open) => Some(open),
+                            None => Some((i, triple_token)),
+                        };
+                        i += width;
+                    }
+                    Some(b'`') if in_macro_text => i += 2,
+                    // the escaped quote is a token inside a macro string; outside one, `\`"... is a grave accent and an
+                    // escaped name running to white space, a usage (below), as the default reader's grammar reads it
+                    Some(b'\\') if escaped_quote && in_macro_text && macro_string_at.is_some() => i += 4,
+                    Some(b'"') | Some(b'`') => return Err(IgnoredBreach::MacroTokenOutsideMacroText(i)),
+                    // a usage by an escaped name; the default reader takes a byte past ASCII there too
+                    Some(b'\\') if i + 2 < end && bytes[i + 2] > b' ' && bytes[i + 2] != 0x7f => i = escaped_identifier_end(bytes, i + 1),
+                    _ => return Err(IgnoredBreach::LoneBacktick(i)),
+                }
+            }
+            _ => i += 1,
+        }
+    }
+    match string_at {
+        Some(at) => Err(IgnoredBreach::OpenString(at)),
+        None => Ok(IgnoredCarry { macro_string_at, ..IgnoredCarry::default() }),
+    }
+}
+
+/// The refusal of an [`IgnoredBreach`], with the codes the default reader gives the same lines (an open string on a line
+/// of text `E_SVPP_REFUSED`, in a define `E_SVPP_DEFINE_MALFORMED`; a grave accent or a macro token
+/// `E_SVPP_UNRESOLVED_BACKTICK`). The clause is the one that holds in an ignored block: the lexical conventions it must
+/// still follow, never the clause on macro text, since an ignored define is not processed (`.13c.2v.67`, decision (2)).
+pub(super) fn refuse_ignored_breach(breach: IgnoredBreach, in_define: bool, file: &Path, line: usize, standard: Standard) -> Result<()> {
+    let place = format!("{}:{}", file.display(), line);
+    let ignored = Rule::IgnoredBlockLexical.cite(standard);
+    match breach {
+        IgnoredBreach::OpenString(_) if in_define => refuse!(
+            RefusalKind::DefineMalformed, Some(file), Some(line);
+            "invalid `define directive at {}: a string literal in a define the compiler ignores is not closed on its line — {}; {}",
+            place,
+            Rule::StringOnOneLine.cite(standard),
+            ignored
+        ),
+        IgnoredBreach::OpenString(_) => refuse!(
+            RefusalKind::Other, Some(file), Some(line);
+            "an unterminated string literal at {}, in a block the compiler ignores — {}; {}",
+            place,
+            Rule::StringOnOneLine.cite(standard),
+            ignored
+        ),
+        IgnoredBreach::UnclosedMacroString(_) => refuse!(
+            RefusalKind::DefineMalformed, Some(file), Some(line);
+            "invalid `define directive at {}: a macro string in a define the compiler ignores is not closed on the define's logical line, so a string literal is left open — {}; {}",
+            place,
+            Rule::StringOnOneLine.cite(standard),
+            ignored
+        ),
+        IgnoredBreach::UnclosedBlockComment(_) => refuse!(
+            RefusalKind::DefineMalformed, Some(file), Some(line);
+            "invalid `define directive at {}: a block comment in a define the compiler ignores is not closed on its line — {}; {}",
+            place,
+            Rule::BlockCommentInMacroText.cite(standard),
+            ignored
+        ),
+        IgnoredBreach::LoneBacktick(_) => refuse!(
+            RefusalKind::UnresolvedBacktick, Some(file), Some(line);
+            "a backtick that begins no compiler directive and no text-macro usage at {}, in a block the compiler ignores — {}; {}",
+            place,
+            Rule::BacktickWithoutName.cite(standard),
+            ignored
+        ),
+        IgnoredBreach::MacroTokenOutsideMacroText(_) => refuse!(
+            RefusalKind::UnresolvedBacktick, Some(file), Some(line);
+            "a macro-string or paste token outside macro text at {}, in a block the compiler ignores — {}; {}",
+            place,
+            Rule::MacroTokenOutsideMacroText.cite(standard),
+            ignored
+        ),
+    }
+}
+
 pub(super) fn line_carry(line: &str, triple: bool) -> LineCarry {
     let bytes = line.as_bytes();
     let mut i = 0usize;

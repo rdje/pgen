@@ -1876,26 +1876,24 @@ fn a_defines_lines_do_not_depend_on_the_lines_after_it() {
 fn the_two_readers_judge_an_ignored_block_alike() {
     const BYTES: [&str; 9] = ["\u{e9}", "\"", "`", "/", "*", "\\", "\n", "p", "("];
     const TOKENS: [&str; 10] = ["`\"", "\"", "//", "/*", "*/", "p", " ", "\\\n", "`\\`\"", "``"];
-    // (alphabet, profile, class, texts), measured on svpp 1.0.25 with service 1.1.8 (2026-11-20), every count open:
-    // - `the_stage_accepts_and_the_tree_refuses` (ledger `SVPP-0065`): the older reader reads no lexical token on a line it
-    //   ignores, and passes an open string (§5.9), a grave accent that begins no directive and no usage (§5.6.4), a define
-    //   the default reader calls malformed. Its owner is `.13c.2v.67`; the older reader stays selectable (the expansion
-    //   contract: a build without the preprocessor parser uses it alone), so the class is fixed, not retired.
+    // (alphabet, profile, class, texts), every count open. Service 1.1.9 (`.13c.2v.67`, ledger `SVPP-0065`): the older reader
+    // reads an ignored line by the lexical conventions, and of the texts it passed and the default reader refuses
+    // (svpp 1.0.25 with service 1.1.8: 6,506 / 6,390 / 6,201 bytes and 1,053 / 918 / 723 tokens) five are left:
+    // - `the_stage_accepts_and_the_tree_refuses`, tokens: three grave accents before an escaped name in an ignored define
+    //   (`` `define M ```\`"`" ``): read as a paste and a usage by the older reader, refused by the default reader.
     // - `the_tree_accepts_and_the_stage_refuses`: a define whose escaped name ends in a backslash before the line end, or
-    //   holds `\`"/*`, in an ignored block: the older reader joins its continuation, or reads a block comment, and the
-    //   `endif is lost; the default reader reads the line alone (the parser: `malformed_directive`). The standard names only
-    //   the lexical conventions for an ignored block (§22.6), and whether a define's continuation is read there is not
-    //   said: `.13c.2v.67` decides it, with the tools as witnesses, before either reader moves.
-    const OPEN: [(&str, &str, &str, usize); 10] = [
-        ("bytes", "verilog_2005", "the_stage_accepts_and_the_tree_refuses", 6506),
+    //   holds `\`"/*`, in an ignored block (the counts of 1.0.25); and under 1364-2005 an unclosed plain string after
+    //   `` `\`" `` in a define the default reader takes as a malformed directive (4, since this release: the older reader
+    //   refuses the open string, the default reader passes the line). The standard names only the lexical conventions for
+    //   an ignored block (§22.6) and does not say whether a define's own reading (its continuation, its macro text) holds
+    //   there: owed item 5 of `.13c.2v.67`, with the clause a refusal names (item 8), decided before either reader moves.
+    const OPEN: [(&str, &str, &str, usize); 7] = [
         ("bytes", "verilog_2005", "the_tree_accepts_and_the_stage_refuses", 22),
-        ("bytes", "sv_2017", "the_stage_accepts_and_the_tree_refuses", 6390),
         ("bytes", "sv_2017", "the_tree_accepts_and_the_stage_refuses", 21),
-        ("bytes", "sv_2023", "the_stage_accepts_and_the_tree_refuses", 6201),
         ("bytes", "sv_2023", "the_tree_accepts_and_the_stage_refuses", 21),
-        ("tokens", "verilog_2005", "the_stage_accepts_and_the_tree_refuses", 1053),
-        ("tokens", "sv_2017", "the_stage_accepts_and_the_tree_refuses", 918),
-        ("tokens", "sv_2023", "the_stage_accepts_and_the_tree_refuses", 723),
+        ("tokens", "verilog_2005", "the_tree_accepts_and_the_stage_refuses", 4),
+        ("tokens", "sv_2017", "the_stage_accepts_and_the_tree_refuses", 3),
+        ("tokens", "sv_2023", "the_stage_accepts_and_the_tree_refuses", 2),
         ("tokens", "sv_2023", "the_tree_accepts_and_the_stage_refuses", 19),
     ];
     let forms = |filler: &str| -> [(&'static str, String); 2] {

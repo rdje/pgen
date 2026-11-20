@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-20 - PGEN-SV-CORPUS-GRAD-0529 (leaf SV-CORPUS-GRAD.13c.2v.67 DONE — preprocessing service 1.1.9, no release of the preprocessor parser: the service's older reader holds a block the compiler ignores to the lexical rules; ledger SVPP-0065 released; the preprocessor family's label Provisional (corpus pending) again)
+
+- **What it fixes**: a block the compiler ignores must still follow the language's lexical rules, so a string literal there must end on its line (IEEE 1800 §22.6 and §5.9; 1364-2005 §19.4 and §3.6). The service's older reader, an option and the only reader of a build without the preprocessor parser, did not read an ignored block at all and passed thousands of such texts. It refuses them now, as the default reader does.
+- **What did not change**: the default reader, the preprocessor parser (release 1.0.25) and every output's shape. The release chain read every corpus lane as before.
+- **What is left**: how a define in an ignored block should be read, where the standard is silent and the reference tools disagree, is a new leaf (`SV-CORPUS-GRAD.13c.2v.68`).
+- **Status**: service `1.1.9`; `systemverilog_preprocessor`: `Provisional (corpus pending)`, back from `Mostly Done`. The chain took 4 h 53 min whole (build 55 min, tests 5 min, family 1 h 04 min, mirror 1 h 18 min, re-key 1 h 26 min, final 5 min; 134 steps, lane_jobs=3).
+
 ## 2026-11-20 - PGEN-SV-CORPUS-GRAD-0528 (leaf SV-CORPUS-GRAD.13c.2v.67: a test that measures how the two readers judge a block the compiler ignores; pinned on release 1.0.25; no reader changed)
 
 - **What it measures**: thousands of short texts, each placed in a block whose condition is false. Nothing reads such a block after the preprocessor, so the preprocessor's verdict there is the final one.

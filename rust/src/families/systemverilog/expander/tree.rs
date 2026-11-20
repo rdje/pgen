@@ -2696,14 +2696,18 @@ mod tests {
     #[test]
     fn an_ignored_group_is_still_lexed_by_the_grammar() {
         // `.5`(x): IEEE 1800-2017 §22.6 — an ignored group "shall still follow the SystemVerilog
-        // lexical conventions"; the stage skips without lexing, the grammar refuses an open string
+        // lexical conventions"; the grammar refuses an open string. Through service 1.1.8 the stage skipped the
+        // group without lexing it and passed the text; since 1.1.9 (`.13c.2v.67`, ledger `SVPP-0065`) it refuses it
+        // on the same line, with the same code, and names the same clause
         let text = "`ifdef DNE\ninitial $display(\"unterminated);\n`endif\nmodule m; endmodule\n";
-        assert!(preprocess_str("t.sv", text, &ctx(Engine::Stage, "sv_2017")).is_ok(), "the stage passes it");
         let refused = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2017")).expect_err("the grammar refuses it");
         // (d) part 2: the clause, on the line the grammar names (ispras `test_19_03_01_2.v:13`)
         assert!(refused.message.contains("an unterminated string literal at t.sv:2"), "{}", refused.message);
         assert!(refused.message.contains("§22.6"), "{}", refused.message);
         assert_eq!(refused.line, Some(2));
+        let stage = preprocess_str("t.sv", text, &ctx(Engine::Stage, "sv_2017")).expect_err("the stage refuses it");
+        assert!(stage.message.contains("an unterminated string literal at t.sv:2") && stage.message.contains("§22.6"), "{}", stage.message);
+        assert_eq!((stage.line, stage.code.as_str()), (Some(2), refused.code.as_str()));
     }
 
     #[test]

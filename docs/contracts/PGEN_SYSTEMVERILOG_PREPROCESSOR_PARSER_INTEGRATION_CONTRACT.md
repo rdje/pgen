@@ -1214,7 +1214,7 @@ those of [Contract Identity](#contract-identity). Where this prose and the inven
 
 ## Known Gaps
 
-**One is open** (`SVPP-0065`, found while release `1.0.25` was prepared, owned by `SV-CORPUS-GRAD.13c.2v.67`, release `1.0.26` with service `1.1.9`): the preprocessing service's older reader (`expander=stage`) accepts a block the compiler ignores that holds a string literal nothing closes on its line. 1800 §22.6 and 1364-2005 §19.4: what the compiler ignores "shall still follow the ... lexical conventions"; a string literal is contained in a single line (1800 §5.9, 1364-2005 §3.6). The default reader refuses it since `1.0.25`; the older reader reads no string literal on an ignored line. Evidence: `docs/tasks/artifacts/sv_corpus_grad/what_an_ignored_block_holds/`.
+**None is open.** Preprocessing service `1.1.9` closed `SVPP-0065`, found while release `1.0.25` was prepared (`SV-CORPUS-GRAD.13c.2v.67`): the service's older reader (`expander=stage`) holds a block the compiler ignores to the lexical conventions it must still follow (1800 §22.6, 1364-2005 §19.4), as the default reader does; through service `1.1.8` it read no token there and passed a string literal that nothing closes on its line. Evidence: `docs/tasks/artifacts/sv_corpus_grad/what_an_ignored_block_holds/`. How an ignored define is read, and the clause a refusal there names, is `SV-CORPUS-GRAD.13c.2v.68` (no entry: the verdicts are pinned and the standard is silent on the question).
 
 Release `1.0.25` closed `SVPP-0063` and one more found while it was prepared (`SVPP-0064`).
 
