@@ -17,18 +17,22 @@ out="$(python3 $CMP --self-test 2>&1)"; rc=$?; n=$(printf '%s\n' "$out" | grep -
 # 2 RED through the real CLI: a tracked match that stops matching -> exit 1, text names the regression
 printf 'suite\trelpath\tobserved\texpected\tadjudication\tbasis\ns\ta\tpass\tmust_accept\tmatch\tk\ns\tb\tfail\tchained_only\tdeferred:chained_only\tk\n' > "$W/t.tsv"
 printf 'suite\trelpath\tobserved\texpected\tadjudication\tbasis\ns\ta\tfail\tmust_accept\tdivergence:unexplained_rejects_valid\tk\ns\tb\tfail\tchained_only\tdeferred:chained_only\tk\n' > "$W/f.tsv"
-out="$(python3 $CMP --tracked "$W/t.tsv" --fresh "$W/f.tsv" --out "$W/c.json" 2>&1)"; rc=$?
+out="$(python3 $CMP --canonical "$W/t.tsv" --fresh "$W/f.tsv" --out "$W/c.json" 2>&1)"; rc=$?
 [ $rc -eq 1 ] && printf '%s' "$out" | grep -q '1 regression(s) against the recorded answer-key agreement' && ok "2  RED: a match that stops matching -> exit 1 naming the regression" || ko "2 rc=$rc" "$out"
 # 3 GREEN sibling: identical manifests -> exit 0, full_pass false (a deferred row remains), and the text says which bit is which
-out="$(python3 $CMP --tracked "$W/t.tsv" --fresh "$W/t.tsv" --out "$W/c2.json" 2>&1)"; rc=$?
-[ $rc -eq 0 ] && printf '%s' "$out" | grep -q 'OK — 0 regressions; full_pass=False (leg 3 reads this bit, not the exit code)' && ok "3  GREEN: identical -> exit 0 with full_pass=False named as leg 3's bit" || ko "3 rc=$rc" "$out"
+out="$(python3 $CMP --canonical "$W/t.tsv" --fresh "$W/t.tsv" --out "$W/c2.json" 2>&1)"; rc=$?
+[ $rc -eq 0 ] && printf '%s' "$out" | grep -q 'OK — 0 regressions; full_pass=False (leg 3 reads this bit, not the exit code' && ok "3  GREEN: identical -> exit 0 with full_pass=False named as leg 3's bit" || ko "3 rc=$rc" "$out"
 # 4 the register declares the surface and it is external-backed by the script's own text (the audit's grep)
 python3 -c "
 import json; s=json.load(open('$REG'))['families']['systemverilog']['leg3_surface']; assert s['gate']=='sv_external_corpus_conformance_gate' and s['pass_query']=='.full_pass == true'" 2>/dev/null && grep -q 'stimuli/sv/subs' $G && grep -q 'stimuli/sv/uvm' $G && ok "4  register: leg3_surface declared; the gate script names both corpus roots (external-backed)" || ko "4"
-# 5 the REAL artifact (the gate must have run on this machine): no regression, full_pass FALSE, counts equal the tracked tuple's
+# 5 the REAL artifact (the gate must have run on this machine): no regression, full_pass FALSE, and its sv_2017 counts equal
+#   the assertion the comparator derives from the canonical manifest NOW. Until SV-CORPUS-GRAD.13c.2v.66 this arm held the
+#   counts to literals of 2026-09 (match=5851 ...), which every corpus release moved: the bank read 6/8 and nothing ran it.
 if [ -s "$ART/summary.json" ]; then
   out="$(jq -r '[.no_regression, .full_pass, .regressions_total, .sv_2017.match, .sv_2017.unexplained, .sv_2017.routed, .sv_2017.no_verdict, .sv_2017.rows] | @tsv' "$ART/summary.json")"
-  [ "$out" = "$(printf 'true\tfalse\t0\t5851\t268\t2606\t6174\t16336')" ] && ok "5  REAL artifact: no_regression=true full_pass=false regressions=0 match=5851 unexplained=268 routed=2606 no_verdict=6174 rows=16336 (= the published tuple)" || ko "5" "$out"
+  want="$(python3 $CMP --assert-canonical stimuli/sv/characterization/adjudication_manifest.tsv 2>/dev/null | jq -r '["true", "false", "0", .match, .unexplained, .routed, .no_verdict, .rows] | map(tostring) | @tsv')"
+  [ -n "$want" ] && [ "$out" = "$want" ] && ok "5  REAL artifact: no_regression=true full_pass=false regressions=0, match/unexplained/routed/no_verdict/rows = the canonical manifest's assertion ($(printf '%s' "$want" | cut -f4- | tr '\t' '/'))" || ko "5" "artifact: $out
+canonical assertion: ${want:-(not evaluated: no canonical manifest on this checkout)}"
 else ko "5  no artifact at $ART/summary.json — run: make -C rust sv_external_corpus_conformance_gate"; fi
 # 6 the family-status evaluator on the tracked register: surface valid, reachable, artifact present, pass assertion FALSE -> UNMET, and says so
 out="$(bash -c "source $LIB; PGEN_FAMILY_STATUS_BAR_LIB_ROOT=\$PWD; mkdir -p $W/st; family_done_bar_leg3 systemverilog $W/st; echo MET=\$DONE_BAR_LEG3_MET; echo GATE=\$DONE_BAR_LEG3_SURFACE_GATE; echo DETAIL=\$DONE_BAR_LEG3_DETAIL" 2>&1)"

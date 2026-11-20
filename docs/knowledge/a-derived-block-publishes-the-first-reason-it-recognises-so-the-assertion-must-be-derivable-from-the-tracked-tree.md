@@ -40,7 +40,8 @@ which stopped being the reason the day the conformance gate landed.
 
 - **Declare the derivation, not a better fallback.** When the assertion is a function of tracked
   inputs — here `full_pass` over the adjudication manifest — the register names the command that
-  derives it (`leg3_surface.tracked_assertion_command`), and the audit evaluates the SAME
+  derives it (`leg3_surface.canonical_assertion_command`, spelled `tracked_assertion_command` until
+  2026-11-19), and the audit evaluates the SAME
   `pass_query` over its output. The book then states the assertion's own verdict with its counts;
   the artifact, when present, is read by the identical query. One question, two readers.
 - **A sibling gate's line is information once a stronger gate exists.** The reason table reads ⛔
@@ -57,7 +58,8 @@ which stopped being the reason the day the conformance gate landed.
   tracked tree.** The adjudication manifests are written whole by the corpus run, so they left Git (a
   generated file is never tracked) and are local outputs at their canonical path. The register's field
   is `canonical_assertion_command` and the comparator's options are `--assert-canonical` and
-  `--assert-canonical-v2005`; the spellings with `tracked` are read for one release. On a checkout
+  `--assert-canonical-v2005`; the spellings with `tracked` were read for one release and are refused
+  since (the audit refuses the old field name, the comparator the old options). On a checkout
   without the manifests the command prints `not_evaluated`, and the audit and the book's block say
   `NOT EVALUATED` for the family. The lesson above stands with one word changed: declare the
   assertion's derivation from what a reader of the block can have, and say `NOT EVALUATED` where a

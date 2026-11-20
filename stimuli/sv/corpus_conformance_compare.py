@@ -6,8 +6,8 @@ The CANONICAL adjudication is the answer-key manifest at its canonical path,
 `stimuli/sv/characterization/adjudication_manifest*.tsv`, which the raw lane's adjudicator writes whole on a release
 chain. Since REPO-HYGIENE.3 (2026-11-19) it is a local output and no longer a file Git holds, so this tool no longer
 calls it "tracked". The four option spellings of before that day (`--tracked`, `--tracked-v2005`, `--assert-tracked`,
-`--assert-tracked-v2005`) are accepted for one release, with a note on stderr; one option given in both spellings is
-refused (exit 2).
+`--assert-tracked-v2005`) were read for one release; since the commit after svpp 1.0.25 (SV-CORPUS-GRAD.13c.2v.66) each
+is an unknown option, refused (exit 2).
 
 Two different bits, deliberately kept apart:
 
@@ -309,42 +309,29 @@ def assert_canonical_both(canonical, canonical_v2005, readj=None, ceilings=None)
 
 
 # REPO-HYGIENE.3 (2026-11-19): the answer-key manifests left Git, and the options that named them "tracked" name them
-# "canonical". Each earlier spelling is accepted for ONE release: the release after svpp 1.0.25 removes this table.
-EARLIER_SPELLINGS = {"--tracked": "--canonical", "--tracked-v2005": "--canonical-v2005",
-                     "--assert-tracked": "--assert-canonical", "--assert-tracked-v2005": "--assert-canonical-v2005"}
-
-
-def earlier_spellings(argv):
-    """(used, clashes): the earlier option spellings on a command line, in order, and those whose option is ALSO given
-    in its new spelling. argparse would let the last one win in silence, and two spellings of one option are two
-    answers. The parser takes no abbreviation (`allow_abbrev=False`), so every option is on the line under one of
-    the spellings read here."""
-    words = [w.split("=", 1)[0] for w in argv]
-    used = [w for w in words if w in EARLIER_SPELLINGS]
-    clashes = sorted({w for w in used if EARLIER_SPELLINGS[w] in words})
-    return used, clashes
+# "canonical". The earlier spellings were read for one release and are unknown options since the commit after svpp
+# 1.0.25. The parser takes no abbreviation (`allow_abbrev=False`): an option is on the line under its one spelling.
+EARLIER_SPELLINGS_REFUSED = ("--tracked", "--tracked-v2005", "--assert-tracked", "--assert-tracked-v2005")
 
 
 def build_parser():
     ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     ap.add_argument("--self-test", action="store_true")
-    ap.add_argument("--canonical", "--tracked", dest="canonical", metavar="MANIFEST",
-                    help="the canonical sv_2017 answer-key manifest (earlier spelling: --tracked)")
+    ap.add_argument("--canonical", dest="canonical", metavar="MANIFEST",
+                    help="the canonical sv_2017 answer-key manifest")
     ap.add_argument("--fresh")
-    ap.add_argument("--canonical-v2005", "--tracked-v2005", dest="canonical_v2005", metavar="MANIFEST_V2005",
-                    help="the canonical verilog_2005 manifest (earlier spelling: --tracked-v2005)")
+    ap.add_argument("--canonical-v2005", dest="canonical_v2005", metavar="MANIFEST_V2005",
+                    help="the canonical verilog_2005 manifest")
     ap.add_argument("--fresh-v2005")
     ap.add_argument("--out")
-    ap.add_argument("--assert-canonical", "--assert-tracked", dest="assert_canonical", metavar="MANIFEST",
+    ap.add_argument("--assert-canonical", dest="assert_canonical", metavar="MANIFEST",
                     help="DONE-BAR.3c: print, as JSON on stdout, the leg-3 assertion (`full_pass` and its counts) "
                          "over the canonical manifest alone — the same `compare()` with the manifest as both sides, "
-                         "so the audit's reading without a gate artifact can evaluate the register's pass_query "
-                         "(earlier spelling: --assert-tracked)")
-    ap.add_argument("--assert-canonical-v2005", "--assert-tracked-v2005", dest="assert_canonical_v2005",
+                         "so the audit's reading without a gate artifact can evaluate the register's pass_query")
+    ap.add_argument("--assert-canonical-v2005", dest="assert_canonical_v2005",
                     metavar="MANIFEST_V2005",
                     help="DONE-BAR.3f: with --assert-canonical, the verilog_2005 manifest too; the JSON is then the "
-                         "artifact's top-level shape (`full_pass` = both lanes) (earlier spelling: "
-                         "--assert-tracked-v2005)")
+                         "artifact's top-level shape (`full_pass` = both lanes)")
     ap.add_argument("--lane", default="sv_2017")
     ap.add_argument("--readjudication", default=DEFAULT_READJUDICATION,
                     help="the pipeline re-adjudication table (DONE-BAR.3f; default: the canonical one; absent → the "
@@ -449,25 +436,8 @@ def self_test():
         and both_red["full_pass"] is False and both_red["burnable_no_verdict"] == 1 and both_red["sv_2017"]["full_pass"] is True)
     arm("3f a refusal in either lane is the combined assertion's refusal",
         "refused" in assert_canonical_both(perm_only, v5p, readj={}, ceilings=None))
-    # --- REPO-HYGIENE.3: the options are spelled `canonical`; each earlier spelling is accepted for one release ----
+    # --- REPO-HYGIENE.3: the options are spelled `canonical`; the earlier spellings, read for one release, are refused ----
     ap = build_parser()
-    new = ap.parse_args(["--canonical", "A", "--fresh", "B", "--canonical-v2005", "A5", "--fresh-v2005", "B5", "--out", "O"])
-    old = ap.parse_args(["--tracked", "A", "--fresh", "B", "--tracked-v2005", "A5", "--fresh-v2005", "B5", "--out", "O"])
-    arm("the comparison's two earlier spellings (--tracked, --tracked-v2005) parse to what the new ones parse to",
-        vars(new) == vars(old) and (new.canonical, new.canonical_v2005) == ("A", "A5"))
-    new = ap.parse_args(["--assert-canonical", "A", "--assert-canonical-v2005", "A5"])
-    old = ap.parse_args(["--assert-tracked", "A", "--assert-tracked-v2005", "A5"])
-    arm("the assertion's two earlier spellings (--assert-tracked, --assert-tracked-v2005) parse to what the new ones parse to",
-        vars(new) == vars(old) and (new.assert_canonical, new.assert_canonical_v2005) == ("A", "A5"))
-    arm("the four options that name a manifest each have one earlier spelling, the same word with `tracked` for `canonical`",
-        sorted(EARLIER_SPELLINGS.values()) == ["--assert-canonical", "--assert-canonical-v2005", "--canonical", "--canonical-v2005"]
-        and all(k.replace("tracked", "canonical") == v for k, v in EARLIER_SPELLINGS.items()))
-    arm("an earlier spelling on the line is named (the note on stderr), a new one is not; `--opt=value` is read too",
-        earlier_spellings(["--assert-tracked=A", "--assert-canonical-v2005", "A5"]) == (["--assert-tracked"], [])
-        and earlier_spellings(["--canonical", "A", "--fresh", "B", "--out", "O"]) == ([], []))
-    arm("RED: one option given in BOTH spellings is a clash, named (two answers, never the last one in silence)",
-        earlier_spellings(["--tracked", "A", "--canonical", "B", "--fresh", "C"]) == (["--tracked"], ["--tracked"])
-        and earlier_spellings(["--assert-canonical", "A", "--assert-tracked-v2005", "A5"]) == (["--assert-tracked-v2005"], []))
     def refused(argv):
         """Does the parser refuse this line? Its usage text is kept off the self-test's stderr."""
         try:
@@ -476,10 +446,19 @@ def self_test():
         except SystemExit:
             return True
         return False
-    arm("RED: an abbreviated option is refused (`--assert-tracked-v` would be an earlier spelling that neither the note "
-        "nor the clash check reads); the same line spelled out parses",
-        refused(["--assert-canonical", "A", "--assert-tracked-v", "A5"]) and refused(["--canonical-v", "A5"])
-        and not refused(["--assert-canonical", "A", "--assert-tracked-v2005", "A5"]))
+    new = ap.parse_args(["--canonical", "A", "--fresh", "B", "--canonical-v2005", "A5", "--fresh-v2005", "B5", "--out", "O"])
+    both = ap.parse_args(["--assert-canonical", "A", "--assert-canonical-v2005", "A5"])
+    arm("the four options that name a manifest parse under their `canonical` spelling",
+        (new.canonical, new.canonical_v2005, both.assert_canonical, both.assert_canonical_v2005) == ("A", "A5", "A", "A5"))
+    arm("RED: each earlier spelling (`--tracked`, `--tracked-v2005`, `--assert-tracked`, `--assert-tracked-v2005`) is an "
+        "unknown option, refused; `--opt=value` too; the same line in the `canonical` spelling parses",
+        all(refused([w, "A"]) and refused([f"{w}=A"]) for w in EARLIER_SPELLINGS_REFUSED)
+        and refused(["--canonical", "A", "--tracked", "B", "--fresh", "C"])
+        and not refused(["--canonical", "A", "--fresh", "C"]))
+    arm("RED: an abbreviated option is refused (`--assert-canonical-v` would name an option by a prefix); the same line "
+        "spelled out parses",
+        refused(["--assert-canonical", "A", "--assert-canonical-v", "A5"]) and refused(["--canonical-v", "A5"])
+        and not refused(["--assert-canonical", "A", "--assert-canonical-v2005", "A5"]))
     print(f"corpus_conformance_compare: self-test {'OK' if ok else 'FAILED'}")
     sys.exit(0 if ok else 1)
 
@@ -489,12 +468,6 @@ def main():
     a = ap.parse_args()
     if a.self_test:
         self_test()
-    used, clashes = earlier_spellings(sys.argv[1:])
-    if clashes:
-        ap.error("; ".join(f"{w} and {EARLIER_SPELLINGS[w]} are two spellings of one option: give one" for w in clashes))
-    for w in used:
-        print(f"corpus-conformance: note: {w} is the earlier spelling of {EARLIER_SPELLINGS[w]} "
-              f"(accepted for one release, REPO-HYGIENE.3)", file=sys.stderr)
     readj, ceilings = read_readjudication(a.readjudication), read_ceilings(a.ceilings)
     if a.assert_canonical:
         # REPO-HYGIENE.3 (2026-11-19): the manifests are written whole by the raw lane's adjudicator and leave Git, so a

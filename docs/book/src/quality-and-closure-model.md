@@ -341,8 +341,9 @@ one shared helper (`rust/scripts/lib/parser_family_status_bar.sh`):
   blocks, a reading made without any gate artifact, state the assertion's own verdict and counts instead
   of the next sentence the audit happens to print. The manifests are *canonical outputs* (see the
   [Glossary](glossary.md)): until 2026-11-19 they were in Git, and the field and the options were spelled
-  `tracked_assertion_command`, `--assert-tracked` and `--assert-tracked-v2005`; those spellings are read
-  for one more release. On a checkout without the manifests the command says `NOT EVALUATED`, and so do
+  `tracked_assertion_command`, `--assert-tracked` and `--assert-tracked-v2005`. Those spellings were read
+  for one release and are refused since: the audit refuses a register that declares the old field name,
+  and the comparator refuses the old options as unknown. On a checkout without the manifests the command says `NOT EVALUATED`, and so do
   the audit and the book's block. A triage gate beside a conformance gate is information, not a
   reason.
 - ⛔ **An assertion whose zero no work can reach is not a bar, it is a label** (`DONE-BAR.3f`,

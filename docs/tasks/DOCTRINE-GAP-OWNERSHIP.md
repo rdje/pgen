@@ -1949,8 +1949,15 @@ disclaimer. ⭐ The nine were written from the enforcers' own headers precisely 
   `DOCTRINE_ENFORCEMENT.md`, the book's derived doctrine chapter, this leaf, `TASK_TREE`, `CHANGES`.
 - [x] **NEUTRALITY TIER** — OPS: a corpus tool's self-test and the list of self-tests a doctrine runs. No engine byte,
   no grammar byte, no parser byte.
+- ➕ **2026-11-20, one more instance met by `SV-CORPUS-GRAD.13c.2v.66` item 7 (`PGEN-SV-CORPUS-GRAD-0525`), repaired.**
+  `docs/tasks/artifacts/done_bar/sv_external_corpus_conformance/probe.sh`, `DONE-BAR.3b`'s bank and the `reverify` of
+  the knowledge card `presence-is-not-a-pass-…`, read 6 of 8: arm 3 grepped a parenthesis the comparator's line lost on
+  2026-10-08, arm 5 held the gate's artifact to the counts of 2026-09-03, and the bank passed the comparator's `--tracked`
+  alias, which item 7 retired. Arm 5 now compares the artifact with the assertion derived from the canonical manifest, so
+  it does not go stale with the corpus; 8 of 8. Still run by nothing: it joins the inventory this leaf owes. Its arms 5, 6
+  and 8 read a local output (the gate's artifact), so its runner is the machine that ran the gate, not the commit hook.
 - **Still owed in this leaf.** The class: every cited probe or bank inventoried and given a runner; the done-bar
-  audit's probe driver (`docs/tasks/artifacts/done_bar/run_done_bar_probes.sh`, 18 of 18 by hand on 2026-11-19, two
+  audit's probe driver (`docs/tasks/artifacts/done_bar/run_done_bar_probes.sh`, 17 of 17 since `PGEN-SV-CORPUS-GRAD-0525`, 18 of 18 by hand on 2026-11-19, two
   arms added by `PGEN-REPO-HYGIENE-0061`); `v2005_punctuation_adjudication.py`, rotted and not repaired (above).
 
 ### ⛔ `.23` — **THE BOOK LABELS `bash scripts/check_doctrines.sh` AS `~1.0 s` WHILE THE DRIVER'S REAL SERIAL COST IS 20.52 s — THE NUMBER IS RIGHT AND THE COMMAND IT LABELS IS NOT** (`todo`, routed 2026-08-30 by `-0300`, low severity, PARKED behind `.22` and the SV lane)

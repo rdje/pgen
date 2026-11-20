@@ -169,26 +169,27 @@ if _stale:
         f"adjudication describes a tree that no longer exists; remove it or restore the grammar."
     )
 
-# Arm 4 (REPO-HYGIENE.3) — ONE ASSERTION PER SURFACE. `leg3_surface.canonical_assertion_command` was spelled
-# `tracked_assertion_command` while the manifests its command reads were in Git, and the earlier spelling is read
-# for one release. A surface that declares both with DIFFERENT commands declares two assertions; reading either
-# would be the audit choosing the answer.
-ASSERTION_FIELD, EARLIER_ASSERTION_FIELD = "canonical_assertion_command", "tracked_assertion_command"
+# Arm 4 (REPO-HYGIENE.3, SV-CORPUS-GRAD.13c.2v.66) — THE FIELD'S RETIRED SPELLING IS REFUSED.
+# `leg3_surface.canonical_assertion_command` was spelled `tracked_assertion_command` while the manifests its command
+# reads were in Git; the earlier spelling was read for one release and is not read since the commit after svpp
+# 1.0.25. Nothing else here refuses a field the audit does not read, so without this arm a surface still spelled the
+# old way would lose its assertion in silence: leg 3 would read "no canonical_assertion_command declared" and the
+# book would publish NOT EVALUATED where the register declares a derivation. The comparator refuses its four retired
+# option spellings the same way (unknown options).
+ASSERTION_FIELD, RETIRED_ASSERTION_FIELD = "canonical_assertion_command", "tracked_assertion_command"
 
 
-def leg3_assertion_command(surface):
-    """(command, clash): the surface's assertion command under either spelling of its field; `clash` when both are
-    declared and differ."""
-    new, old = surface.get(ASSERTION_FIELD) or "", surface.get(EARLIER_ASSERTION_FIELD) or ""
-    return (new or old), bool(new and old and new != old)
+def retired_spelling_families(reg):
+    """The families whose leg3_surface declares the assertion field under its retired spelling, sorted."""
+    return sorted(n for n in reg if RETIRED_ASSERTION_FIELD in ((reg[n] or {}).get("leg3_surface") or {}))
 
 
-_two = sorted(n for n in register if leg3_assertion_command(register[n].get("leg3_surface") or {})[1])
-if _two:
+_retired = retired_spelling_families(register)
+if _retired:
     refuse(
-        f"famil(y|ies) {', '.join(_two)} declare `{ASSERTION_FIELD}` and its earlier spelling "
-        f"`{EARLIER_ASSERTION_FIELD}` with different commands in rust/test_data/grammar_quality/"
-        f"done_bar_family_register_v0.json. Two assertions are not one: remove the earlier spelling."
+        f"famil(y|ies) {', '.join(_retired)} declare `{RETIRED_ASSERTION_FIELD}` in rust/test_data/grammar_quality/"
+        f"done_bar_family_register_v0.json: the field is `{ASSERTION_FIELD}` since REPO-HYGIENE.3, and its retired "
+        f"spelling is not read. Rename the field."
     )
 
 # The roster is the adjudicated families, and their status is the HAND-AUTHORED claim the register
@@ -444,14 +445,13 @@ def leg3_pass_from_canonical(entry, gate, runner=None):
     the leg's reason fell through to the next line — for SystemVerilog, the TRIAGE sentence, false since
     the conformance gate landed (2026-09-03) — while the assertion it should have published was derivable
     from the manifests all along. The manifests were in Git until REPO-HYGIENE.3; they are local outputs of
-    the corpus run now, and on a checkout without them the command says NOT EVALUATED (below). The field's
-    earlier spelling is read too (`leg3_assertion_command`; Arm 4 of the register's validation has already
-    refused a surface that declares two different commands). `runner` is the seam the controls use (a stub
-    returning literal JSON)."""
+    the corpus run now, and on a checkout without them the command says NOT EVALUATED (below). A surface
+    that spells the field the retired way never reaches this reader: Arm 4 of the register's validation has
+    refused the register. `runner` is the seam the controls use (a stub returning literal JSON)."""
     surface = entry.get("leg3_surface") or {}
     if surface.get("gate") != gate:
         return None, None
-    cmd, _clash = leg3_assertion_command(surface)
+    cmd = surface.get(ASSERTION_FIELD) or ""
     query = surface.get("pass_query") or ""
     if not cmd or not query:
         return None, None
@@ -575,18 +575,18 @@ control("C8 an assertion whose input is an absent local output -> not evaluated 
             leg3_pass_from_canonical(_c8_entry, "x_conformance_gate", runner=lambda c: '{"not_evaluated": "m.tsv is a local output this checkout does not have"}')), True)
 control("C8 no canonical_assertion_command declared -> not evaluated (None), never a verdict",
         leg3_pass_from_canonical(_c7_entry, "x_conformance_gate", runner=lambda c: '{"full_pass": true}')[0], None)
-# C8b (REPO-HYGIENE.3): the field's earlier spelling is read for one release, and its command is the one run. The
-# reader of the two spellings, on literals: either alone, both with one command (one assertion), both with different
-# commands (a clash: Arm 4 refuses the register; the probe driver's RED-1e drives that refusal for real), neither.
+# C8b (SV-CORPUS-GRAD.13c.2v.66): the field's retired spelling is refused, never read. On literals: the families Arm 4
+# names (the retired spelling alone, beside the field, a null surface, none), and the reader runs no retired command
+# (the probe driver's RED-1e drives Arm 4's refusal for real).
 _c8_ran = []
 _c8_run = lambda c: (_c8_ran.append(c), '{"full_pass": true, "rows": 4}')[1]
-control("C8b the earlier spelling tracked_assertion_command is read: its command is the one run, and a true assertion is a pass",
-        (leg3_pass_from_canonical({"leg3_surface": dict(_c8_surface, tracked_assertion_command="old-stub")}, "x_conformance_gate", runner=_c8_run)[0], _c8_ran), (True, ["old-stub"]))
-control("C8b the two spellings of the field: either alone, both equal, both different (the only clash), neither",
-        [leg3_assertion_command(s) for s in ({"canonical_assertion_command": "n"}, {"tracked_assertion_command": "o"},
-                                             {"canonical_assertion_command": "n", "tracked_assertion_command": "n"},
-                                             {"canonical_assertion_command": "n", "tracked_assertion_command": "o"}, {})],
-        [("n", False), ("o", False), ("n", False), ("n", True), ("", False)])
+control("C8b Arm 4 names each family whose surface declares tracked_assertion_command, alone or beside the field",
+        retired_spelling_families({"a": {"leg3_surface": {"tracked_assertion_command": "o"}},
+                                   "b": {"leg3_surface": {"canonical_assertion_command": "n", "tracked_assertion_command": "o"}},
+                                   "c": {"leg3_surface": {"canonical_assertion_command": "n"}}, "d": {"leg3_surface": None}, "e": {}}),
+        ["a", "b"])
+control("C8b the reader runs no command declared under the retired spelling (not evaluated, nothing run)",
+        (leg3_pass_from_canonical({"leg3_surface": dict(_c8_surface, tracked_assertion_command="old-stub")}, "x_conformance_gate", runner=_c8_run)[0], _c8_ran), (None, []))
 # C9 (DONE-BAR.3c): a TRIAGE gate is a ⛔ reason only when it is the ONLY corpus gate.
 control("C9 triage beside a conformance gate carries no ⛔", "⛔" in triage_line(True), False)
 control("C9 triage alone is the ⛔ reason", "⛔" in triage_line(False), True)

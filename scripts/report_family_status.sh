@@ -763,14 +763,14 @@ def derive(FAMILY):
     # evaluates `pass_query` over, so the book and the audit read one derivation — and the sv_2017
     # lane's reading is CROSS-CHECKED against the tuple under the pipeline the census gate prints:
     # two instruments, one reading, equal or refuse. A family declaring no canonical assertion renders
-    # NOT MEASURED with the owing leaf, never a blank. The field's earlier spelling,
-    # `tracked_assertion_command`, is read for one release (REPO-HYGIENE.3), exactly as the audit reads
-    # it. A surface that declares both spellings with different commands never reaches this line: the
-    # audit refuses such a register (its Arm 4, exit 2), and this producer stops on an audit refusal.
+    # NOT MEASURED with the owing leaf, never a blank. The field's spelling of before REPO-HYGIENE.3,
+    # `tracked_assertion_command`, is not read: a surface that still declares it never reaches this
+    # line, because the audit refuses such a register (its Arm 4, exit 2) and this producer stops on an
+    # audit refusal.
     # ---------------------------------------------------------------------------------------------
     declared = None
     surface = entry.get("leg3_surface") or {}
-    assertion_cmd = surface.get("canonical_assertion_command") or surface.get("tracked_assertion_command") or ""
+    assertion_cmd = surface.get("canonical_assertion_command") or ""
     if assertion_cmd:
         proc = subprocess.run(assertion_cmd, shell=True, capture_output=True, text=True, cwd=ROOT)
         try:

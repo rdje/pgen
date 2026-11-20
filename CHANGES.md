@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-11-20 - PGEN-SV-CORPUS-GRAD-0525 (leaf SV-CORPUS-GRAD.13c.2v.66, item 7 done: the earlier `tracked` spellings, read for one release, are refused; the conformance bank, rotted and leaning on one of them, true again)
+
+- **What changes for a caller**: the comparator's options `--tracked`, `--tracked-v2005`, `--assert-tracked` and `--assert-tracked-v2005` are unknown options now (exit 2); their `canonical` spellings have been the names since 2026-11-19. The done-bar register's field is `canonical_assertion_command` alone: the audit refuses a register that still declares `tracked_assertion_command`, rather than ignoring it, because an ignored field would have turned the declared assertion into "not evaluated" without a word.
+- **Found on the way**: the SystemVerilog conformance gate's probe bank passed `--tracked` itself, and read 6 of 8 before any change: one arm looked for a parenthesis the comparator's line lost in October, and one held the gate's artifact to corpus counts of September. The second now compares the artifact with what the comparator derives from the canonical manifest, so it cannot go stale with the corpus. 8 of 8. Nothing runs this bank; that is owned with the class of such probes.
+- **Status**: no family, release or published number changes.
+
 ## 2026-11-20 - PGEN-OPS-MEMSAFE-0041 (leaf OPS-MEMSAFE.5: the recurring artifact cleanup, the pass after svpp 1.0.25)
 
 - **What it did**: removed 25 leftover test directories under `rust/target` (empty or nearly), and let Cargo remove the build files untouched for a day: 1,425 MB freed. Nothing a record cites was touched, including both release scratch directories the next release reads.
