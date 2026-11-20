@@ -64,7 +64,7 @@ under honest conditions, never by being reclassified (SV-CORPUS-GRAD.13, .3.13, 
 
 GROUND TRUTH -- it refuses rather than guesses
 ----------------------------------------------
-File paths are resolved through the tracked corpus results file, so the suite layout is
+File paths are resolved through the canonical corpus results file, so the suite layout is
 never re-encoded here (a second copy of `resolve_path()` would drift silently).  Each
 manifest row must resolve to EXACTLY ONE results row, and that row's outcome must equal
 the manifest's `observed`; 0 matches, >1 match, or any disagreement aborts before a
@@ -772,7 +772,7 @@ def main():
                  "macro expansion, conditional resolution or `` `include `` inlining: "
                  "the preprocessed text is byte-identical to the raw text, so the parse "
                  f"fails identically after chaining. Measured over all {dark_scanned:,} "
-                 "DARK rows (path oracle: the tracked corpus results file; every "
+                 "DARK rows (path oracle: the canonical corpus results file; every "
                  f"manifest row resolved to exactly one results row, {total:,}/{total:,}, "
                  "with agreeing outcomes — the census aborts otherwise).\n")
         L.append("| class | DARK rows | of which NO `` ` `` anywhere | what that means |")

@@ -1079,7 +1079,13 @@ fn grammar_clause_refusal(
                     None => format!("{} at {file}:{line_no}", answer.clause),
                 },
             };
-            Err(refusal(RefusalKind::Other, Some(file_path), Some(line_no), located))
+            // a literal or a comment that a define's text opens is the define's refusal, as every other clause the
+            // grammar names on a define's line is (`.13c.2v.65`, release 1.0.25: the grammar names a triple-quoted
+            // literal that a define's text leaves open by its own clause, where it named `define_malformed`)
+            let line_begin = lines.line_start(start);
+            let on_a_define = matches!(parse_directive_line(after_inline_trivia(&content[line_begin..line_end])), Some(("define", _)));
+            let kind = if on_a_define { RefusalKind::DefineMalformed } else { RefusalKind::Other };
+            Err(refusal(kind, Some(file_path), Some(line_no), located))
         }
         _ => {
             if directive == "include" {
@@ -1507,8 +1513,10 @@ mod tests {
         let items = shaped_items("a `resetall\nb", "sv_2023");
         assert_eq!(items[0].1["end"], "", "{:?}", items[0]);
         assert_eq!(items[2].1["end"], "", "{:?}", items[2]);
-        // every fragment's body, the trivia before it included, so the renderer is exact
-        let text = "`define M(a) x /*c*/ ( a /*d*/ , \t) /*e*/ ? /*f*/ : /*g*/ `` /*h*/ `\" /*i*/ \\\n  y\n";
+        // every fragment's body, the trivia before it included, so the renderer is exact. Since release 1.0.25
+        // (`.13c.2v.65`) the `" is closed: one that nothing closes is no fragment (the text is split across a string
+        // literal), and inside the macro string `/*i*/` is text of the string, not layout
+        let text = "`define M(a) x /*c*/ ( a /*d*/ , \t) /*e*/ ? /*f*/ : /*g*/ `` /*h*/ `\" /*i*/ \\\n  y`\"\n";
         let items = shaped_items(text, "sv_2017");
         let fragments = items[0].1["body"]["fragments"].as_array().unwrap();
         let bodiless: Vec<&str> = fragments.iter().filter(|f| f["body"].is_null()).map(|f| f["kind"].as_str().unwrap()).collect();
@@ -1800,16 +1808,35 @@ mod tests {
             assert_eq!(items[0].kind, "define", "{text:?}");
             text[items[0].range.clone()].to_string()
         };
-        assert_eq!(first_define(text), "`define M `\" /*\"*/ \"\"\"G\"\"\"\n");
-        // `//` after a `" that closes nowhere on its line is a comment, and the define ends there; the second line
-        // is source text (refused on the first two builds: the macro string closed on the second line, and the
-        // three quotation marks after it opened a string that nothing closed)
-        assert_eq!(first_define("`define M `\" h://a \"\"\" x\ny \"\"\" b `\" \"\"\"\n"), "`define M `\" h://a \"\"\" x\n");
-        // where no comment hides it, the triple-quoted string is the macro text's and crosses the line (§22.5.1:
+        // Since svpp 1.0.25 (`.13c.2v.65`, ledger `SVPP-0063`) the GRAMMAR refuses the three defines below, each at its
+        // first line: in each a `" closes nowhere on the define's logical line, so the define's text is split across a
+        // string literal. Through 1.0.24 the grammar read that `" as one token and accepted the define, which ended at
+        // the line this test names. The refusal the grammar names reads that first line and no more, so the define
+        // still ends where it did; the lines after it are not taken into it.
+        let refused_at_its_first_line = |text: &str| {
+            let first_line_end = text.find('\n').expect("a line end") + 1;
+            let arena = NodeArena::new();
+            assert!(parse_items(text, &arena, svpp).is_err(), "{text:?}: the grammar refuses the define");
+            let answer = grammar_clause(text, svpp).expect("the grammar names a clause");
+            assert_eq!(
+                (answer.code.as_str(), answer.start, answer.end),
+                ("macro_text_split_across_string", 0, first_line_end),
+                "{text:?}"
+            );
+        };
+        refused_at_its_first_line(text);
+        // `//` after a `" that closes nowhere on its line is two characters of the macro string being built, which the
+        // three quotation marks after it leave open: a triple-quoted string inside a macro string closes on its line
+        // (refused on release 1.0.21's first two builds for another reason: the macro string closed on the second line,
+        // and the three quotation marks after it opened a string that nothing closed)
+        refused_at_its_first_line("`define M `\" h://a \"\"\" x\ny \"\"\" b `\" \"\"\"\n");
+        // where no `" opens a macro string, the triple-quoted string is the macro text's and crosses the line (§22.5.1:
         // "Newline characters within a triple-quoted sting literal used in a macro will not terminate the macro
-        // definition"): the define is its two lines, and its two `" are two tokens that open no macro string
-        let two_lines = "`define M `\" a \"\"\" x\ny \"\"\" b `\"\n";
+        // definition"): the define is its two lines. Through 1.0.24 the text below, with a `" before each triple-quoted
+        // string's line, was read so, the two `" as two tokens that opened no macro string; each now leaves one open.
+        let two_lines = "`define M a \"\"\" x\ny \"\"\" b\n";
         assert_eq!(first_define(two_lines), two_lines);
+        refused_at_its_first_line("`define M `\" a \"\"\" x\ny \"\"\" b `\"\n");
         // on one line the triple-quoted string stands in the macro string, and so it does where a backslash
         // continues the line inside it (§5.9): the two slashes are the string's
         for (define, holds) in [
@@ -1988,8 +2015,8 @@ mod tests {
 
     #[test]
     fn a_string_literal_inside_a_macro_string_keeps_its_formals_and_a_define_that_leaves_one_open_is_refused() {
-        // `.13c.2v.64` (service 1.1.7; ledger `SVPP-0060`, `SVPP-0061`). The texts of
-        // `docs/tasks/artifacts/sv_corpus_grad/what_a_macro_string_means/`, each under both readers.
+        // `.13c.2v.64` (service 1.1.7; ledger `SVPP-0060`, `SVPP-0061`) and `.13c.2v.65` (service 1.1.8; `SVPP-0064`).
+        // The texts of `docs/tasks/artifacts/sv_corpus_grad/what_a_macro_string_means/`, each under both readers.
         // IEEE 1800-2017 §22.5.1: "the use of \" always starts a string literal", and "Macro substitution and argument
         // substitution shall not occur within string literals": a formal named in a string literal that stands
         // inside a macro string is replaced as the option for a plain string literal reads it, not at all by default.
@@ -2030,6 +2057,13 @@ mod tests {
             ("`define first_half `\"start of string\n$display(`first_half end of string\");\n", "standard", Err(split)),
             ("`define U `\"never used\nx y\n", "standard", Err(split)),
             ("`define first_half \"start of string\nx y\n", "standard", Err(split)),
+            // `.13c.2v.65` (service 1.1.8; ledger `SVPP-0064`): between two `""" a quotation mark, or three, opens a
+            // literal that ends at the first quotation marks of the closing token (IEEE 1800-2023 §22.5.1: "the use of
+            // \" or \"\"\" always starts a string literal and shall have a corresponding terminating delimiter"), so
+            // nothing closes the macro string. Under 1800-2017 the same characters leave a `" open. Through service
+            // 1.1.7 both texts expanded under 1800-2023, to """5" disk""" and """a """b""".
+            ("`define T `\"\"\"5\" disk`\"\"\"\nx `T y\n", "standard", Err(split)),
+            ("`define T `\"\"\"a \"\"\"b`\"\"\"\nx `T y\n", "standard", Err(split)),
         ] {
             for profile in ["sv_2017", "sv_2023"] {
                 for engine in [Engine::Stage, Engine::Tree] {

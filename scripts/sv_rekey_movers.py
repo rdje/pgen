@@ -84,7 +84,10 @@ GROUPS = {
 ALL_DUMPS = [name for files in GROUPS.values() for name in files]
 
 # stem: (key columns, ignored columns, message columns). Ignored columns differ on every run and are no reading (a row's
-# wall seconds; the memo's binary digest, which names the bytes that measured it). The longest matching stem wins.
+# wall seconds; the memo's binary and instrument digests, which name the bytes that measured it). The longest matching
+# stem wins. The memo's columns: lane, suite, relpath (the key), file_sha256, binary_sha256 (4), instrument_sha256 (5),
+# verdict, names, forms. Column 5 was compared until SV-CORPUS-GRAD.13c.2v.65: svpp 1.0.25's chain edited the two
+# instruments and stopped on 108 memo rows whose verdict, names and forms were all identical.
 SPEC = {
     "results": ((0, 2), (), ()),
     "positions": ((0, 1), (), ()),
@@ -93,7 +96,7 @@ SPEC = {
     "pipeline_library_members": ((0, 1, 2), (), ()),
     "adjudication_manifest": ((0, 1), (), ()),
     "pipeline_readjudication": ((0, 1), (), (9,)),
-    "store_gate_cache": ((0, 1, 2), (4,), ()),
+    "store_gate_cache": ((0, 1, 2), (4, 5), ()),
 }
 
 
@@ -468,7 +471,8 @@ def self_test(tool_root):
                 body = (f"s\tpass\ta.sv\t{run_seconds}\t0\t\t\ns\tpp_fail\tb.sv\t{run_seconds}\t3\t\tIEEE 1800-2017 reason\n"
                         f"s\tfail\tc.sv\t{run_seconds}\t1\t500\tinc.svh:3:4\n")
             elif name.startswith("store_gate_cache"):
-                body = f"lane\tsuite\trelpath\tfile\tbinary\ninst\ts\ta.sv\tf\tbin{run_seconds}\tverdict\n"
+                body = ("lane\tsuite\trelpath\tfile_sha256\tbinary_sha256\tinstrument_sha256\tverdict\tnames\tforms\n"
+                        f"inst\ts\ta.sv\tf\tbin{run_seconds}\tinstr{run_seconds}\tverdict\tn\tfo\n")
             else:
                 body = "s\tpass\ta.sv\tc3\tc4\tc5\tc6\tc7\tc8\tc9\n"
             (root / CHAR / name).write_text(body)
@@ -605,6 +609,15 @@ def self_test(tool_root):
     path, kept = live("pipeline_results.tsv", "\t2\t", "\t99\t")
     check("a row's wall seconds are no reading", run("compare", str(new), "pipeline"), 0, "REKEY-MOVERS: IDENTICAL")
     path.write_text(kept)
+    # the memo's two digests name the bytes that measured a row; its verdict, names and forms are the reading
+    path, kept = live("store_gate_cache.tsv", "\tinstr", "\tinstrZ")
+    check("the memo's instrument digest is no reading", run("compare", str(new), "tables"), 0, "REKEY-MOVERS: IDENTICAL")
+    path.write_text(kept)
+    for column, old_text, new_text in (("verdict", "\tverdict\t", "\tother\t"), ("names", "\tn\tfo", "\tnx\tfo"),
+                                       ("forms", "\tfo\n", "\tfx\n")):
+        path, kept = live("store_gate_cache.tsv", old_text, new_text)
+        check(f"a memo row whose {column} moved is MOVED", run("compare", str(new), "tables"), 1, "MOVED")
+        path.write_text(kept)
 
     # a release that declares its movers (the reader switch)
     table = base / "movers.tsv"

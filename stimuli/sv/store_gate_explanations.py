@@ -73,10 +73,10 @@ THE PROOF, PER ROW, BY PARSING. Nothing here is relabelled by argument. A row ea
      (`declared_as:<kind>`).
 
 THE MEMO. Measuring costs a real parse per round per row (~3 min for 250 rows), so the verdicts
-are memoised in a TRACKED cache keyed by (lane, suite, relpath, file sha256, parser binary
+are memoised in a CANONICAL cache keyed by (lane, suite, relpath, file sha256, parser binary
 sha256). A row is re-measured only when its bytes or the parser changed; a row that is no longer
 a candidate is dropped, so the cache is always exactly the candidate population and doubles as
-the triage report. The binary sha in the key is the one the lane's TRACKED report names, and a
+the triage report. The binary sha in the key is the one the lane's CANONICAL report names, and a
 measurement is REFUSED when the binary on disk is not that one: a verdict measured against a
 different parser than the results would be a number about nothing.
 
@@ -84,7 +84,7 @@ CLI:
     python3 stimuli/sv/store_gate_explanations.py --self-test
     python3 stimuli/sv/store_gate_explanations.py --report          # the cache, summarised
     python3 stimuli/sv/store_gate_explanations.py --check-identity  # SV-CORPUS-GRAD.53: every memo row names the
-                                                                    # binary its lane's TRACKED report names (rc 1 on a split)
+                                                                    # binary its lane's CANONICAL report names (rc 1 on a split)
 """
 from __future__ import annotations
 
@@ -103,9 +103,9 @@ LEAF = "SV-CORPUS-GRAD.13w"
 DEFAULT_CACHE = ROOT / "stimuli/sv/characterization/store_gate_cache.tsv"
 CACHE_COLUMNS = ["lane", "suite", "relpath", "file_sha256", "binary_sha256", "instrument_sha256", "verdict", "names", "forms"]
 # SV-CORPUS-GRAD.53: the memo's `binary_sha256` is COPIED from the lane report's `parse binary` row at measurement
-# time, so the two can only disagree when a row was measured against a report other than the tracked one. That
+# time, so the two can only disagree when a row was measured against a report other than the canonical one. That
 # happened: `sv_external_corpus_conformance_gate.sh` re-measures the sv lane into a SCRATCH report (whatever binary
-# sits at the release path when it runs) and then ran the adjudicator, whose memo path defaulted to the TRACKED
+# sits at the release path when it runs) and then ran the adjudicator, whose memo path defaulted to the CANONICAL
 # cache — release 1.0.252 committed 54 sv_2017 rows naming `b7ce38c4…` beside a report naming `6af036ea…`.
 # `check_identity` holds the column to the report, lane by lane; the bank's A13 arm runs it on every commit.
 DEFAULT_CHARACTERIZATION_DIR = ROOT / "stimuli/sv/characterization"
@@ -296,7 +296,7 @@ def other_kind_explanation(m, raw: str, reserved):
 DECLARED_PREFIX = "declared_as:"
 # ⛔ ROUTE 1C CARRIES ITS OWN ROUND BUDGET, and the reason is the second half of the defect.
 # `drive`'s `MAX_ROUNDS` is 14 and is PUBLISHED STATE (it bounds every route-1 and route-1b verdict
-# in the tracked memo), so it cannot be raised. But the failure REGION is local, so the fixed point
+# in the canonical memo), so it cannot be raised. But the failure REGION is local, so the fixed point
 # admits roughly ONE name per round: `HierBitSlice/dut.sv` converges at round 15 and 14 cut it off
 # one name short of `local_thread_idx_t` — the row read `residual` because of the BOUND, not because
 # of the question. The loop self-terminates the moment a round admits nothing and `names` only
@@ -469,7 +469,7 @@ def report_parse_binary_sha(report: Path) -> str:
 
 def check_identity(cache_path: Path, char_dir: Path):
     """SV-CORPUS-GRAD.53. For every lane the memo holds rows for, the set of `binary_sha256` values is exactly
-    {the digest the lane's TRACKED report names}. Returns (rc, summary_line, detail_lines): rc 0 holds, 1 a
+    {the digest the lane's CANONICAL report names}. Returns (rc, summary_line, detail_lines): rc 0 holds, 1 a
     lane whose rows name another binary (or two) or a lane no report is defined for, 2 REFUSED — the cache or
     a report the memo needs is absent, so the subject cannot be inspected and the check says so."""
     cache_path, char_dir = Path(cache_path), Path(char_dir)
@@ -480,7 +480,7 @@ def check_identity(cache_path: Path, char_dir: Path):
     for lane in sorted(set(LANE_REPORTS) | {k[0] for k in cache}):
         rows = [r for k, r in cache.items() if k[0] == lane]
         if lane not in LANE_REPORTS:
-            rc = max(rc, 1); parts.append(f"{lane}: rows={len(rows)} UNKNOWN LANE (no tracked report is defined for it)")
+            rc = max(rc, 1); parts.append(f"{lane}: rows={len(rows)} UNKNOWN LANE (no canonical report is defined for it)")
             continue
         if not rows:
             parts.append(f"{lane}: rows=0")
@@ -634,7 +634,7 @@ def _self_test() -> int:
         except SystemExit as e:
             check("a binary that is not the report's REFUSES to measure", "REFUSED" in str(e))
     # SV-CORPUS-GRAD.53 — the identity check: GREEN on an agreeing pair, RED on a split lane, RED on an unknown
-    # lane, REFUSED on a report that names nothing; then the tracked pair itself must read OK.
+    # lane, REFUSED on a report that names nothing; then the canonical pair itself must read OK.
     with tempfile.TemporaryDirectory(dir=str(ROOT / "rust/target")) as td:
         d = Path(td); (d / "char").mkdir()
         a, b = "a" * 64, "b" * 64
@@ -654,7 +654,7 @@ def _self_test() -> int:
         rows[("sv_2017", "s", "y.sv")]["binary_sha256"] = a
         rows[("sv_2099", "s", "z.sv")] = dict(rows[("sv_2023", "s", "x.sv")], lane="sv_2099", relpath="z.sv"); save_cache(cp, rows)
         rc, summary, _ = check_identity(cp, d / "char")
-        check(".53 RED: a lane no tracked report is defined for is a breach, never silently skipped", rc == 1 and "sv_2099: rows=1 UNKNOWN LANE" in summary)
+        check(".53 RED: a lane no canonical report is defined for is a breach, never silently skipped", rc == 1 and "sv_2099: rows=1 UNKNOWN LANE" in summary)
         del rows[("sv_2099", "s", "z.sv")]; save_cache(cp, rows)
         (d / "char" / "characterization_sv2023.md").write_text("no identity table here\n")
         rc, summary, _ = check_identity(cp, d / "char")
@@ -662,7 +662,7 @@ def _self_test() -> int:
         rc, summary, _ = check_identity(d / "absent.tsv", d / "char")
         check(".53 REFUSED: an absent memo is rc 2", rc == 2 and "no memo" in summary)
     rc, summary, det = check_identity(DEFAULT_CACHE, DEFAULT_CHARACTERIZATION_DIR)
-    check(f".53 LIVE: the tracked memo names each lane report's binary ({summary})", rc == 0 and not det)
+    check(f".53 LIVE: the canonical memo names each lane report's binary ({summary})", rc == 0 and not det)
     # live: the parser itself, if built
     if m.PROBE.is_file():
         m.PROFILE = PROFILES["sv_2017"]
@@ -722,9 +722,9 @@ def _self_test() -> int:
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--self-test", action="store_true")
-    ap.add_argument("--report", action="store_true", help="summarise the tracked cache")
+    ap.add_argument("--report", action="store_true", help="summarise the canonical cache")
     ap.add_argument("--check-identity", action="store_true",
-                    help="SV-CORPUS-GRAD.53: every memo row's binary_sha256 is the digest its lane's tracked report "
+                    help="SV-CORPUS-GRAD.53: every memo row's binary_sha256 is the digest its lane's canonical report "
                          "names (rc 0 holds, 1 a split lane, 2 the subject cannot be inspected)")
     ap.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
     ap.add_argument("--characterization-dir", type=Path, default=DEFAULT_CHARACTERIZATION_DIR,

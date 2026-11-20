@@ -1,6 +1,6 @@
-# What a macro string means: fifteen texts, read by the service's two readers and by the parser alone
+# What a macro string means: seventeen texts, read by the service's two readers and by the parser alone
 
-Leaves `SV-CORPUS-GRAD.13c.2v.64` and `.13c.2v.65` (ledger `SVPP-0060`, `SVPP-0061`, `SVPP-0063`; `SVPP-0062` rejected).
+Leaves `SV-CORPUS-GRAD.13c.2v.64` and `.13c.2v.65` (ledger `SVPP-0060`, `SVPP-0061`, `SVPP-0063`, `SVPP-0064`; `SVPP-0062` rejected).
 
 The standard is the judge of each text; a reference tool is a witness
 (`docs/decisions/project_strict_compliance_is_a_north_star_the_standard_is_the_judge.md`).
@@ -22,6 +22,8 @@ The standard is the judge of each text; a reference tool is a witness
 
 The token `` `" `` is no token of IEEE 1364-2005.
 
+1800-2023 §22.5.1 says S2 of both tokens: "A mixture of `` `" `` and `"` or `` `""" `` and `"""` is allowed in the macro text, but the use of `"` or `"""` always starts a string literal and shall have a corresponding terminating delimiter. Any characters embedded inside this string literal, including `` ` ``, become part of the string in the replaced macro text. Thus, if `"` is followed by `` `" ``, the `"` starts a string literal whose last character is `` ` `` and is terminated by the `"` of `` `" ``."
+
 ## The texts and the standard's reading of each
 
 | text | the define | the standard's reading | by |
@@ -41,6 +43,8 @@ The token `` `" `` is no token of IEEE 1364-2005.
 | `b5` | the same with `` `" `` for the quotation mark | refused | S0 |
 | `b6` | `` `define U `"never used ``, never used | refused: the define itself is the illegal text | S0 |
 | `b7` | `` `define first_half "start of string ``, never used | refused | S0, S2 |
+| `b8` | `` `define T `"""5" disk`""" `` (1800-2023's token) | refused: the `"` opens a literal that the first quotation mark of the last token ends, and nothing closes the macro string | S0, S2 of 1800-2023 |
+| `b9` | `` `define T `"""a """b`""" `` | refused: the three quotation marks open a triple-quoted literal that the last token's three end | S0, S2 of 1800-2023 |
 
 **`a2`, which the standard does not decide.** Read on the macro's text, `` `G `` stands inside the string literal `` "`G" ``, and S3
 forbids substituting it. S4 says a usage in a macro's text is substituted after the outer macro is, and in the replaced text
@@ -57,7 +61,7 @@ readings are the same.
 Those readings are the option's, not the standard's: `paste_delimited` replaces a formal that a paste delimits on both
 sides (`a1`: `"a "p" b"`; `a6`: `"a "[1]" b"`), and `all` replaces every formal (`"a "1" b"`; `"a "[1]" b"`).
 
-Every `b` text is also read by the preprocessor parser alone. The standard's reading is a refusal there too.
+Every `b` text is also read by the preprocessor parser alone. The standard's reading is a refusal there too, at the define: the runner wants the parser to refuse the text (`--parse`, exit code 1) and its `--read-refusal` to name `macro_text_split_across_string` at byte 0, the define's first byte. Through `PGEN-SV-CORPUS-GRAD-0523` the runner counted any refusal of the parser alone, so `b4` and `b5`, refused at the source line whose quotation mark closes nothing, counted as the standard's reading.
 
 ## Run
 
@@ -101,6 +105,8 @@ Whether either tool documents its reading, and whether its tracker knows it, is 
 ## After the fix
 
 - On the probe of svpp `1.0.24` with preprocessing service `1.1.7` (`eeebdad524c9`, 2026-11-18), `readings_service_1_1_7_sv_2017.txt` and `readings_service_1_1_7_sv_2023.txt`: `MEANS-TOTAL: profile=sv_2017 texts=15 readings=28 readings_as_the_standard_reads=28 refusals=14 refusals_that_name_the_sentence=14 option_readings=8 option_readings_as_the_option_reads=8 parser_alone_readings=7 parser_alone_readings_as_the_standard_reads=2 decided_readings=2 decided_readings_as_decided=2`; `MEANS-TOTAL: profile=sv_2023 texts=15 readings=28 readings_as_the_standard_reads=28 refusals=14 refusals_that_name_the_sentence=14 option_readings=8 option_readings_as_the_option_reads=8 parser_alone_readings=7 parser_alone_readings_as_the_standard_reads=2 decided_readings=2 decided_readings_as_decided=2`. Every reading of the service is the standard's, every refusal is at the define and names S0, the option's readings are the option's. The parser alone reads 2 of 7: `SVPP-0063`, leaf `.13c.2v.65`.
+
+On the release probe of svpp `1.0.25` with preprocessing service `1.1.8` (`447cf517cc9c`, 2026-11-20), with the runner that wants the parser's refusal at the define: `MEANS-TOTAL: profile=sv_2017 texts=17 readings=32 readings_as_the_standard_reads=32 refusals=18 refusals_that_name_the_sentence=18 option_readings=8 option_readings_as_the_option_reads=8 parser_alone_readings=9 parser_alone_readings_as_the_standard_reads=9 decided_readings=2 decided_readings_as_decided=2`; `MEANS-TOTAL: profile=sv_2023 texts=17 readings=32 readings_as_the_standard_reads=32 refusals=18 refusals_that_name_the_sentence=18 option_readings=8 option_readings_as_the_option_reads=8 parser_alone_readings=9 parser_alone_readings_as_the_standard_reads=9 decided_readings=2 decided_readings_as_decided=2`. Every reading is the standard's, every refusal of the service is at the define and names S0, and the parser alone refuses each `b` text at the define with its clause.
 
 ## The readings files are not in Git
 

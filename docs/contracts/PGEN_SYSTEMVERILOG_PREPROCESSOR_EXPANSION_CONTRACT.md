@@ -30,11 +30,15 @@ today and may PLAN against a CONTRACTED one; it must not assume a contracted sur
 - Contract (this document) version:
   - `1.1` (2026-11-11, `SVPP-EXPANSION.9.3`(d) part 3): the reader nobody names is the expander over the svpp AST. `1.0` (2026-10-20, `SVPP-EXPANSION.9.2`). The output schema stays `1`: the five outputs keep their shape; schema `2`, the expansion chain in the source map, is still `.9.3`'s.
 - Stability axes (the two lines below are the ones the currency gate reads; each is a constant in the code):
-  - Service release version: `1.1.7` — `PREPROCESSING_SERVICE_VERSION` in
+  - Service release version: `1.1.8` — `PREPROCESSING_SERVICE_VERSION` in
     `rust/src/families/systemverilog/preprocessing_service.rs`, declared to the engine as the stage's `service_version`
     (`pgen::preprocessing_stage::PreprocessingStage`) and written into the probe's `--emit-source-map` carrier. The
     runtime module's own line, independent of svpp's parser release and of the SystemVerilog parser's: any
     change a consumer could observe in the five outputs for an unchanged input and context moves it.
+    `1.1.8` (2026-11-20, `SV-CORPUS-GRAD.13c.2v.65`; ledger `SVPP-0064`, with svpp `1.0.25`): between the two tokens of a
+    `` `""" `` macro string a quotation mark opens a string literal, and three a triple-quoted one, as between two `` `" ``
+    (1800-2023 §22.5.1: "the use of \" or \"\"\" always starts a string literal and shall have a corresponding terminating
+    delimiter"); a define whose `` `""" `` macro string holds one that nothing else closes is refused where it is read.
     `1.1.7` (2026-11-18, `SV-CORPUS-GRAD.13c.2v.64`; ledger `SVPP-0060`, `SVPP-0061`): a string literal inside a macro
     string is a string literal, so a formal named in it is replaced as `plain_string_substitution` reads a plain string
     literal, not at all by default; and a define whose text leaves a macro string open is refused where it is read (the

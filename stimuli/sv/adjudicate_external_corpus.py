@@ -7975,8 +7975,17 @@ PARITY_TSV = Path(__file__).resolve().parent.parent.parent / "docs/tasks/artifac
 _PARITY = None
 
 
+PARITY_ABSENT = ("adjudicate: {path} is absent, so no row of the 1800-2023 lane reads a production-parity verdict and no "
+                 "2017 ruling is carried over by it in this pass (a local output since REPO-HYGIENE.3): write it with "
+                 "`python3 docs/tasks/artifacts/sv_corpus_grad/sv2023_lane/production_parity.py --write`, then adjudicate "
+                 "again (the fixed point is adjudicate -> parity --write -> adjudicate)")
+
+
 def parity_verdicts() -> dict:
-    """(suite, relpath) -> (verdict, productions) from the .14b.3 production-parity artifact — empty when absent."""
+    """(suite, relpath) -> (verdict, productions) from the .14b.3 production-parity artifact — empty when absent.
+
+    SV-CORPUS-GRAD.13c.2v.65 item 6: the table is a local output (REPO-HYGIENE.3, `-0032`), and its absence is said on
+    stderr, once; through `-0032` an absent table read as no verdict at all, without a word."""
     global _PARITY
     if _PARITY is None:
         _PARITY = {}
@@ -7984,7 +7993,42 @@ def parity_verdicts() -> dict:
             for line in PARITY_TSV.read_text(encoding="utf-8").splitlines()[1:]:
                 s_, rel, verdict, prods = (line.split("\t") + ["", ""])[:4]
                 _PARITY[(s_, rel)] = (verdict, prods)
+        else:
+            print(PARITY_ABSENT.format(path=PARITY_TSV.relative_to(PARITY_TSV.parents[5])), file=sys.stderr)
     return _PARITY
+
+
+def _self_test_parity_absent() -> int:
+    """SV-CORPUS-GRAD.13c.2v.65 item 6, the control: an absent parity table is said on stderr and reads no verdict; a
+    present one is read and says nothing."""
+    import contextlib
+    import io
+    import tempfile
+    global PARITY_TSV, _PARITY
+    saved = (PARITY_TSV, _PARITY)
+    fails = []
+    try:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parent.parent.parent / "rust/target") as scratch:
+            base = Path(scratch) / "a/b/c/d/e"
+            base.mkdir(parents=True)
+            for present in (False, True):
+                PARITY_TSV, _PARITY = base / "parity.tsv", None
+                if present:
+                    PARITY_TSV.write_text("suite\trelpath\tverdict\tproductions\nsv2v\tt.sv\tcarried\tp\n", encoding="utf-8")
+                said = io.StringIO()
+                with contextlib.redirect_stderr(said):
+                    verdicts = parity_verdicts()
+                if present and (verdicts != {("sv2v", "t.sv"): ("carried", "p")} or said.getvalue()):
+                    fails.append(f"a present table: read {verdicts}, said {said.getvalue()!r}")
+                if not present and (verdicts or "is absent" not in said.getvalue()):
+                    fails.append(f"an absent table: read {verdicts}, said {said.getvalue()!r}")
+    finally:
+        PARITY_TSV, _PARITY = saved
+    if fails:
+        print(f"parity-absent self-test: FAIL ({len(fails)} failing): {fails}")
+        return 1
+    print("parity-absent self-test: PASS (0 failing)")
+    return 0
 
 
 # .14b.3, the FIVE rows whose cited 1800-2017 production reads differently in 1800-2023 (or was renamed), each
@@ -8300,6 +8344,7 @@ def main():
                 | _self_test_macro_definition_tell()
                 | _self_test_surelog_units()
                 | _self_test_verilator_owners()
+                | _self_test_parity_absent()
                 | _self_test_ivtest_lists(args.subs_root / "iverilog" / "ivtest"))
 
     args.store_gate_cache = resolve_store_gate_cache(

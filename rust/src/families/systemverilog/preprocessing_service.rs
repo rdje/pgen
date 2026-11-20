@@ -101,7 +101,15 @@ use std::sync::Arc;
 /// a text is split across a string literal (§22.5.1). Through `1.1.6` the define was accepted, its usage was refused
 /// where the token reached source text, and `` `define F(p) `"p `` expanded `` `F(q) `` to `"q"`, with a closing
 /// quotation mark the macro's text does not hold. The outputs' shape is unchanged.
-pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.7";
+/// `1.1.8` (`SV-CORPUS-GRAD.13c.2v.65`; ledger `SVPP-0064`, with svpp `1.0.25`). Between the two tokens of a
+/// `` `""" `` macro string a quotation mark opens a string literal, and three open a triple-quoted one, as between two
+/// `` `" `` (IEEE 1800-2023 §22.5.1: "the use of \" or \"\"\" always starts a string literal and shall have a
+/// corresponding terminating delimiter"). Such a literal ends at the first quotation mark that closes it, the first
+/// of the closing token's among them, so a define whose `` `""" `` macro string holds a quotation mark that nothing
+/// else closes is refused where it is read: its text is split across a string literal. Through `1.1.7` a quotation
+/// mark there was a character, and `` `define T `"""5" disk`""" `` expanded `` `T `` to `"""5" disk"""`. The outputs'
+/// shape is unchanged.
+pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.8";
 
 /// The preprocessed-output schema (the contract's second stability axis): the shape of the five
 /// outputs. `1` is the serde form of [`PreprocessedOutput`] / `StageOutput` as it has been since
@@ -547,7 +555,7 @@ mod tests {
 
     #[test]
     fn the_stability_axes_are_the_contracts() {
-        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.7");
+        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.8");
         assert_eq!(PREPROCESSED_OUTPUT_SCHEMA_VERSION, 1);
         assert_eq!(PREPROCESSING.service_version, PREPROCESSING_SERVICE_VERSION);
         // every kind has a code, and no two kinds share one

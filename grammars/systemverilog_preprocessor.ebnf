@@ -530,10 +530,14 @@ macro_body := macro_body_element+
 # Through 1.0.20 the fragments of a macro's text were read one by one with no memory of an open macro string, so
 # `define URL(x) `"http://x/y`" read `//x/y`"` as a one-line comment, the closing token with it, while the preprocessing
 # service expanded the usage to "http://h/y". The fragments are the ones they were, in one flat list: a region is its opening
-# token, the fragments between, and its closing token. A `" that no `" closes on the macro's text is read as before, one
-# token, and the text after it is ordinary macro text. A string literal inside a region is a string literal ("the use of " or
+# token, the fragments between, and its closing token. A string literal inside a region is a string literal ("the use of " or
 # """ always starts a string literal"), so in `"a "b`" the second quotation mark opens a literal that ends at the quotation
 # mark of the last token, and nothing closes the region: the standard's own reading of that text.
+# SV-CORPUS-GRAD.13c.2v.65 (release 1.0.25; ledger SVPP-0063) — a `" or a `""" that no token of its kind closes on the
+# macro's text is no fragment. It opens a string literal that the macro's text does not close, and the text "shall not be
+# split across" a string literal (IEEE 1800-2017 / 1800-2023 22.5.1, with the standard's own example of that illegal syntax).
+# Through 1.0.24 such a token was read as one fragment and the text after it as ordinary macro text; the service refused the
+# define. The grammar refuses it now, and its refusal names the clause (`macro_text_split_across_string`).
 macro_body_element := &macro_string_ahead macro_triple_string_region -> $2
                     | &macro_string_ahead macro_string_region -> $2
                     | macro_body_fragment -> $1
@@ -543,7 +547,7 @@ macro_body_element := &macro_string_ahead macro_triple_string_region -> $2
 macro_string_ahead := /(?:[ \t]+|\/\*([^*]|\*+[^*\/])*\*+\/)*`"/
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 macro_string_region := macro_trivia macro_string_quote macro_string_fragment* macro_string_trivia macro_string_quote
-                    -> [{kind: "stringize", body: [$1, $2]}, $3*, {kind: "stringize", body: [$4, $5]}]
+                    -> [{kind: "stringize", body: [$1, $2]}, $3**, {kind: "stringize", body: [$4, $5]}]
 # The token `" as a fragment reads it, by the edition. Under 1800-2023 `""" is one token, read before `" where three
 # quotation marks stand, so there a `" is never directly followed by two quotation marks. The parser holds that by the
 # lookahead; the restriction declares it for GENERATION, which otherwise wrote a `" and then a triple-quoted string as
@@ -561,10 +565,28 @@ macro_string_quote_2017 := macro_stringize_text -> $text
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 macro_string_trivia := space_or_tab*
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
-macro_string_fragment := macro_string_trivia macro_string_fragment_text -> {kind: $2.kind, body: [$1, $2.text]}
+macro_string_fragment := macro_string_continuation -> $1
+                       | macro_string_trivia macro_string_fragment_text -> {kind: $2.kind, body: [$1, $2.text]}
+# SV-CORPUS-GRAD.13c.2v.65 (release 1.0.25) — a backslash-newline inside a macro string, with the text after it on the next
+# line: the same fragments the macro string's text read through 1.0.24, a `line_continuation` and, where text follows, a
+# `text` (`**` in the two regions spreads them). It is a rule of its own for GENERATION, which writes its one sample: the
+# next line opens with `//`, two characters of the macro string, so the sample reads the same after a `//` comment on the
+# macro string's first line, where the parser reads the opening token as comment text and the line after the
+# backslash-newline as macro text. With the continuation one fragment among the others, the release's first screen
+# refused generated samples under the three 1800 profiles in which the closing token stood alone on that line, once a
+# `" or a `""" that nothing closes was no fragment (`macro_text_split_across_string`); through 1.0.24 it was one, and
+# the samples were accepted.
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
-macro_string_fragment_text := /\\\r?\n/ -> {kind: "line_continuation", text: $1}
-                            | macro_token_paste_text -> {kind: "token_paste", text: $1}
+@sample: "\\\n//"
+macro_string_continuation := macro_string_trivia /\\\r?\n/ macro_string_continued_text?
+                          -> [{kind: "line_continuation", body: [$1, $2]}, $3*]
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+macro_string_continued_text := macro_string_trivia macro_string_continued_run -> {kind: "text", body: [$1, $2]}
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+macro_string_continued_run := macro_string_text_run_2017 -> $1
+                            | macro_string_text_run_2023 -> $1
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+macro_string_fragment_text := macro_token_paste_text -> {kind: "token_paste", text: $1}
                             | macro_triple_stringize_text -> {kind: "triple_stringize", text: $1}
                             | macro_escaped_quote_text -> {kind: "escaped_quote", text: $1}
                             | macro_directive_word_text -> {kind: "directive", text: $1}
@@ -583,11 +605,15 @@ macro_string_fragment_text := /\\\r?\n/ -> {kind: "line_continuation", text: $1}
 macro_string_text_run_2017 := macro_string_piece_2017+ -> $text
 # SV-CORPUS-GRAD.13c.2v.54 (release 1.0.22; ledger SVPP-0049): the run is pieces, as the 1800-2023 run is. A string literal that a
 # backslash-newline continues is a piece of its own (macro_text_string_continued, below); the lexeme of the other text keeps a
-# string literal on its line and takes no quotation mark that opens none; such a mark is the third piece.
+# string literal on its line and takes no quotation mark that opens none.
+# SV-CORPUS-GRAD.13c.2v.65 (release 1.0.25; ledger SVPP-0063): nor does any piece. Through 1.0.24 such a mark was the third piece,
+# and no accepted text held one: the quotation mark of the token that would close the macro string closes the literal the
+# mark opens ("if " is followed by `", the " starts a string literal whose last character is ` and is terminated by the "
+# of `"", 1800-2023 22.5.1), so the macro string never closed. Generation, which read the piece, wrote macro strings that
+# the parser read otherwise.
 @profiles: ["sv_2017"]
 macro_string_piece_2017 := macro_text_string_continued
                          | macro_string_chunk_2017
-                         | macro_text_quote_line
 @profiles: ["sv_2017"]
 macro_string_chunk_2017 := /(?:"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\"])+/
 @profiles: ["sv_2023", "sv_2023_tolerant"]
@@ -597,7 +623,6 @@ macro_string_piece_2023 := macro_string_triple_string
                          | macro_text_string_continued_2023
                          | macro_text_string_2023
                          | macro_string_chunk
-                         | macro_text_quote_2023
 # SV-CORPUS-GRAD.13c.2v.52 (release 1.0.21) — a triple-quoted string inside a macro string closes on its line. A macro string
 # builds a string literal of one pair of quotation marks, and IEEE 1800-2023 §5.9 says of that literal: "A quoted string shall
 # be contained in a single line unless the newline character is immediately preceded by a \ (backslash)." §22.5.1 says it in
@@ -615,28 +640,33 @@ macro_string_triple_string := /"""(?:[^"\\\r\n]|\\(?:\r?\n|[\s\S])|"(?:[^"\\\r\n
 macro_string_chunk := /(?:\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\"])+/
 # SV-CORPUS-GRAD.13c.2v.50 — the same for `""" (1800-2023 §22.5.1: "Unlike triple-quoted string literals, the newline
 # characters within the expansion of a `""" will terminate the macro definition"; a backslash before the newline continues
-# it). Between its two tokens a quotation mark is a character of the triple-quoted string being built, and so are two.
+# it).
+# SV-CORPUS-GRAD.13c.2v.65 (release 1.0.25; ledger SVPP-0064) — between its two tokens a quotation mark starts a string literal,
+# as it does between two `": "A mixture of `" and " or `""" and """ is allowed in the macro text, but the use of " or """
+# always starts a string literal and shall have a corresponding terminating delimiter" (1800-2023 22.5.1). The text there is
+# the 1800-2023 macro string's run. Through 1.0.24 a quotation mark there was a character, so `"""5" disk`""" was one macro
+# string; the standard reads a literal from `"` to the first quotation mark of the last token, an empty literal after it,
+# and a `""" that nothing closes.
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_triple_string_region := macro_trivia macro_triple_stringize_text macro_triple_string_fragment* macro_string_trivia macro_triple_stringize_text
-                           -> [{kind: "triple_stringize", body: [$1, $2]}, $3*, {kind: "triple_stringize", body: [$4, $5]}]
+                           -> [{kind: "triple_stringize", body: [$1, $2]}, $3**, {kind: "triple_stringize", body: [$4, $5]}]
+# The backslash-newline is `macro_string_continuation` here too, for the same reason (release 1.0.25).
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-macro_triple_string_fragment := macro_string_trivia macro_triple_string_fragment_text -> {kind: $2.kind, body: [$1, $2.text]}
+macro_triple_string_fragment := macro_string_continuation -> $1
+                              | macro_string_trivia macro_triple_string_fragment_text -> {kind: $2.kind, body: [$1, $2.text]}
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-macro_triple_string_fragment_text := /\\\r?\n/ -> {kind: "line_continuation", text: $1}
-                                   | macro_token_paste_text -> {kind: "token_paste", text: $1}
+macro_triple_string_fragment_text := macro_token_paste_text -> {kind: "token_paste", text: $1}
                                    | macro_string_quote_2023 -> {kind: "stringize", text: $1}
                                    | macro_escaped_quote_text -> {kind: "escaped_quote", text: $1}
                                    | macro_directive_word_text -> {kind: "directive", text: $1}
                                    | /`[a-zA-Z_][a-zA-Z0-9_$]*/ -> {kind: "macro_reference", text: $1}
                                    | macro_reference_escaped_text -> {kind: "macro_reference", text: $1}
-                                   | macro_triple_string_chunk -> {kind: "text", text: $1}
+                                   | macro_string_text_run_2023 -> {kind: "text", text: $1}
                                    | /\(/ -> {kind: "lparen", text: $1}
                                    | /\)/ -> {kind: "rparen", text: $1}
                                    | /,/ -> {kind: "comma", text: $1}
                                    | /\?/ -> {kind: "question", text: $1}
                                    | /:/ -> {kind: "colon", text: $1}
-@profiles: ["sv_2023", "sv_2023_tolerant"]
-macro_triple_string_chunk := /(?:\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\])+/ -> $text
 # SV-CORPUS-GRAD.13c.2v.3 (SVPP-0006) — backslash-newline CONTINUATION: §22.5.1 (2017) "If more than one line
 # is necessary to specify the text, the newline shall be preceded by a backslash"; (2023) "immediately
 # preceded". The body formerly ended at the first newline, its tree holding `"a + \\"` and the continuation
@@ -653,8 +683,6 @@ macro_triple_string_chunk := /(?:\\(?:[^\r\n]|\z)|[^`(),?:\r\n\\])+/ -> $text
 macro_body_fragment := macro_trivia macro_fragment_text -> {kind: $2.kind, body: [$1, $2.text]}
 macro_fragment_text := /\\\r?\n/ -> {kind: "line_continuation", text: $1}
                      | macro_token_paste_text -> {kind: "token_paste", text: $1}
-                     | macro_triple_stringize_text -> {kind: "triple_stringize", text: $1}
-                     | macro_string_quote -> {kind: "stringize", text: $1}
                      | macro_escaped_quote_text -> {kind: "escaped_quote", text: $1}
                      | macro_directive_word_text -> {kind: "directive", text: $1}
                      | /`[a-zA-Z_][a-zA-Z0-9_$]*/ -> {kind: "macro_reference", text: $1}
@@ -686,20 +714,20 @@ macro_fragment_text := /\\\r?\n/ -> {kind: "line_continuation", text: $1}
 # read the forced comment as that comment's text, in about half the probes. On this release's first build seed 20 of the
 # certificate's 32 found no witness in its ten probes (docs/tasks/artifacts/sv_corpus_grad/cert_probe_misses/). A slash is
 # one character, and what follows it is this run's.
-macro_text_run_line := (macro_text_slash | macro_text_string_continued | macro_text_chunk_line | macro_text_backslash | macro_text_quote_line) (macro_text_string_continued | macro_text_chunk_line | macro_text_comment_continued | macro_text_slash | macro_text_backslash | macro_text_quote_line)* -> $text
+macro_text_run_line := (macro_text_slash | macro_text_string_continued | macro_text_chunk_line | macro_text_backslash) (macro_text_string_continued | macro_text_chunk_line | macro_text_comment_continued | macro_text_slash | macro_text_backslash)* -> $text
 # SV-CORPUS-GRAD.13c.2v.54 (release 1.0.22; ledger SVPP-0049, SVPP-0050). Three things changed in this lexeme.
 # The backslash outside a string literal and a comment is no alternative of it any more: it is `macro_text_backslash`, below.
 # A `//` comment no longer takes a backslash that stands before the line end as one of a pair: after `// c \\` the line is
 # continued (§22.5.1 speaks of the newline character and the backslash before it, and names no exception).
-# And it takes no quotation mark that opens no string literal on its line: that mark is `macro_text_quote_line`, or the
-# opening of `macro_text_string_continued`, each a piece of the run that is tried where this lexeme stops.
+# And it takes no quotation mark that opens no string literal on its line: that mark is the opening of
+# `macro_text_string_continued`, a piece of the run that is tried where this lexeme stops, or no piece at all.
+# SV-CORPUS-GRAD.13c.2v.65 (release 1.0.25; ledger SVPP-0063) — a quotation mark that no string literal closes on the define's
+# logical line is no piece of macro text: "The text specified for macro text shall not be split across the following lexical
+# tokens: ... String literals" (IEEE 1364-2005 19.3.1, 1800-2017 / 1800-2023 22.5.1), and the standard's own example of that
+# illegal syntax is `define first_half "start of string. From 1.0.22 through 1.0.24 such a mark was `macro_text_quote_line`,
+# a character, and the clause was left to the service. The grammar refuses the define now (`macro_text_split_across_string`).
 @profiles: ["verilog_2005", "sv_2017"]
 macro_text_chunk_line := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|\/\/(?:[^\r\n\\]|\\+[^\r\n\\])*|"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"|[^`(),?:\r\n\\\/"])+/
-# A quotation mark that opens no string literal (the lexeme above read it as a character through 1.0.21). The `.` is here for
-# generation only, as in macro_text_quote_2023: the lexeme above takes every `.` before this rule is tried.
-@profiles: ["verilog_2005", "sv_2017"]
-@sample: "."
-macro_text_quote_line := /[".]/
 # SV-CORPUS-GRAD.13c.2v.54 (release 1.0.22; ledger SVPP-0049) — a string literal that a backslash-newline continues (§5.9: "A
 # quoted string shall be contained in a single line unless the newline character is immediately preceded by a \ (backslash)").
 # One lexeme of its text run; through 1.0.21 the literal ended at the line end and its later lines were read as macro text.
@@ -708,8 +736,13 @@ macro_text_quote_line := /[".]/
 # its later lines into the macro's text (on the release's fourth and fifth candidates, the same 1 of 48,001 samples under
 # verilog_2005: a backtick of such a string, read as a token that edition does not have). The strings drawn at random stay
 # on their line.
+# SV-CORPUS-GRAD.13c.2v.65 (release 1.0.25) — the sample's second line is itself a `//` comment, so the sample reads the same
+# after a `//` comment as alone: there the parser reads `"a ` as comment text, the backslash-newline as a continuation, and
+# `// b"` as a comment. Through 1.0.24 the second line was `b"`, whose quotation mark the parser then read as a character of
+# macro text; once such a mark is no character (`macro_text_split_across_string`), the release's first screen refused 109 of
+# 48,109 generated samples under verilog_2005, each such a sample on the line of a `//` comment.
 [>! /"/]
-@sample: "\"a \\\nb\""
+@sample: "\"a \\\n// b\""
 macro_text_string_continued := /"(?:[^"\\\r\n]|\\+\r?\n|\\(?:[^\r\n]|\z))*"/
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_text_string_continued_2023 := !triple_quote_ahead macro_text_string_continued
@@ -758,9 +791,12 @@ line_continuation_ahead := /\\\r?\n/
 # quotes where three quotation marks do not stand. Through 1.0.20 the run was one pattern whose string alternative read a
 # quotation mark at a time: `"""a "` was an empty string and a string, and what stood after it — a usage, a comma, a
 # parenthesis — was read as macro text outside a string. The chunk below holds comments and the characters that open nothing.
-# A quotation mark that no string took stays a character, as it was (the service names the clause: the text is split across
-# a string literal); three of them that close nowhere are no character. The slash stands first in the head, as in
-# `macro_text_run_line` and for its reason: no piece opens on a slash that opens no comment.
+# The slash stands first in the head, as in `macro_text_run_line` and for its reason: no piece opens on a slash that opens no
+# comment.
+# SV-CORPUS-GRAD.13c.2v.65 (release 1.0.25; ledger SVPP-0063) — a quotation mark that no string takes is no piece, as three that
+# close nowhere were already: "the use of " or """ always starts a string literal and shall have a corresponding terminating
+# delimiter" (1800-2023 22.5.1), and the macro text "shall not be split across" one. Through 1.0.24 one quotation mark was
+# `macro_text_quote_2023`, a character, and the clause was left to the service.
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_text_run_2023 := (macro_text_slash | macro_text_piece_2023) (macro_text_piece_2023 | macro_text_comment_multiline | macro_text_slash)* -> $text
 @profiles: ["sv_2023", "sv_2023_tolerant"]
@@ -769,7 +805,6 @@ macro_text_piece_2023 := text_triple_string
                        | macro_text_string_2023
                        | macro_text_chunk_2023
                        | macro_text_backslash
-                       | macro_text_quote_2023
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_text_string_2023 := !triple_quote_ahead macro_text_string
 [>! /"/]
@@ -777,10 +812,6 @@ macro_text_string_2023 := !triple_quote_ahead macro_text_string
 macro_text_string := /"(?:[^"\\\r\n]|\\(?:[^\r\n]|\z))*"/
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_text_chunk_2023 := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|\/\/(?:[^\r\n\\]|\\+[^\r\n\\])*|[^`(),?:\r\n\\\/"])+/
-# The `.` is here for generation only: a chunk takes every `.` before this rule is tried, so the parser reads `"` here.
-@profiles: ["sv_2023", "sv_2023_tolerant"]
-@sample: "."
-macro_text_quote_2023 := !triple_quote_ahead /[".]/
 # SV-CORPUS-GRAD.13c.2v.18 — a block comment that crosses a line is its own rule, with a sample that reads the same on either side of a
 # `//` comment. Inside the chunk regexes generation could sample a `//` comment and then, one repetition later, such a block comment
 # holding any text: the parser's reading takes the `//` to the line's end, so the block comment's tail re-read as macro text or as
@@ -1407,6 +1438,8 @@ refused_top_level := refused_directive_empty
                    | refused_orphan_conditional
                    | refused_condition
                    | refused_define_list_unclosed
+                   | refused_define_triple_open
+                   | refused_define_split_string
                    | refused_define
                    | refused_undef
                    | refused_include_trailing
@@ -1446,6 +1479,45 @@ refused_condition := (kw_ifdef | kw_ifndef) /[^\r\n]*/
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 @refusal: { code: "define_list_unclosed", clause: "the formal argument list continues on the next line — IEEE 1800-2023 §22.2: \"Unless specified below as supporting multiple lines, compiler directives shall be all on one line\"; §22.5.1 lets the macro text alone continue, each newline immediately preceded by a backslash; IEEE 1800-2017 has no such sentence, and --profile sv_2017 reads the list to its closing parenthesis, as does --profile sv_2023_tolerant when the list derives (the SystemVerilog family's sixth tolerated spelling, svpp release 1.0.10)" }
 refused_define_list_unclosed := kw_define macro_simple_name formals_open /[^)\r\n]*/ newline
+
+# SV-CORPUS-GRAD.13c.2v.65 (release 1.0.25; ledger SVPP-0063, SVPP-0064) — a define whose text opens a string literal that
+# nothing closes on its logical line: a quotation mark, or under IEEE 1800 a `" or a `""" that no token of its kind closes,
+# or a quotation mark inside such a macro string. The define's head and every fragment that derives are read as the define
+# reads them, and the clause is named only where what stops them is such an opening with the rest of its logical line; a
+# define stopped by anything else (a grave accent that begins no token, inside a macro string or outside one) is
+# `define_malformed`, below.
+@refusal: { code: "macro_text_split_across_string", clause: "the macro text is split across a string literal: a quotation mark, a `\" or a `\"\"\" opens one that nothing closes on the define's logical line — IEEE 1800-2017 / 1800-2023 §22.5.1, IEEE 1364-2005 §19.3.1: \"The text specified for macro text shall not be split across the following lexical tokens\" (String literals; in 1364-2005, Strings)" }
+refused_define_split_string := refused_define_head refused_split_text
+# The head of a define as `pp_define` reads it: the name, and the formal arguments where a parenthesis follows it.
+refused_define_head := kw_define macro_simple_name formals_open macro_formal_list formal_rparen
+                     | kw_define macro_object_name !formals_open
+                     | refused_define_head_escaped
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+refused_define_head_escaped := kw_define macro_escaped_formals_name escaped_name_end formals_open macro_formal_list formal_rparen
+refused_split_text := macro_body_element* macro_trivia refused_split_opening
+refused_split_opening := refused_open_quote
+                       | refused_open_macro_string
+                       | refused_open_triple_macro_string
+# A string literal that meets a line end no backslash precedes, or the end of the text.
+refused_open_quote := /"(?:[^"\\\r\n]|\\(?:\r?\n|[^\r\n]))*\\?/ line_end
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+refused_open_macro_string := macro_string_quote macro_string_fragment* macro_string_trivia refused_open_end
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+refused_open_triple_macro_string := macro_triple_stringize_text macro_triple_string_fragment* macro_string_trivia refused_open_end
+refused_open_end := refused_open_quote
+                  | refused_open_triple_quote
+                  | line_end
+# Under IEEE 1800-2023 three quotation marks inside a macro string start a triple-quoted string literal, which a macro string
+# holds only where it closes on the line: one that does not leaves the macro string open.
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+refused_open_triple_quote := /"""(?:[^\\\r\n]|\\(?:\r?\n|[^\r\n]))*\\?/ line_end
+# Under IEEE 1800-2023 a triple-quoted string literal in a macro's text may cross lines ("Newline characters within a
+# triple-quoted sting literal used in a macro will not terminate the macro definition", 22.5.1), so one that nothing closes
+# runs to the end of the file. The clause it breaks is the literal's own (`triple_string_unterminated`, 5.9): the rule that
+# ends this one carries it, and the refusal pass reports the first `@refusal` rule that completes. Through 1.0.24, and on
+# this release's first candidate, the define was named `define_malformed`.
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+refused_define_triple_open := refused_define_head macro_body_element* macro_trivia refused_triple_string_open
 
 @refusal: { code: "define_malformed", clause: "the directive's production (IEEE 1800-2017 / 1800-2023 §22.5.1 (`define), IEEE 1364-2005 §19.3.1 (`define)) does not derive this line" }
 refused_define := kw_define /[^\r\n]*/
@@ -1510,13 +1582,17 @@ refused_backtick_text := text_lexeme* /`/
 @refusal: { code: "lone_carriage_return", clause: "a lone carriage return ends no line: this grammar's line end is a newline, optionally after a carriage return" }
 refused_lone_carriage_return := text_lexeme* /\r/ !/\n/
 
-# Inside a conditional: where its closing `endif was due.
+# Inside a conditional: where its closing `endif was due. A define whose text opens a string literal that nothing closes
+# names that clause here too (SV-CORPUS-GRAD.13c.2v.65, release 1.0.25): the define refusals complete first, and the pass
+# reports the first `@refusal` rule that completes.
 @refusal: { code: "conditional_end_expected", clause: "a conditional's block of text ends at `elsif, `else or `endif (IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5, IEEE 1364-2005 §19.4 Syntax 19-5)" }
 refused_conditional_end := !kw_endif refused_conditional_reason
 refused_conditional_reason := refused_conditional_eof
                             | refused_parenthesized_condition
                             | refused_second_else
                             | refused_elsif_condition
+                            | refused_define_triple_open
+                            | refused_define_split_string
                             | refused_lexical
                             | /[^\r\n]+/
 

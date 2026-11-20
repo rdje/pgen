@@ -3319,8 +3319,10 @@ pub(super) const MARK_TRIPLE: u8 = 0b1000;
 /// and a quotation mark.
 pub(super) const MARK_SEAM: u8 = 0b1_0000;
 /// Set on a quotation mark that opens no string literal: none closes it before a line end that no backslash precedes
-/// ([`Joins::hard_nls`]), so it is a character, as the grammar reads it, and what follows it on its line is macro
-/// text (a `/*` there opens a comment, which may be what carried the line).
+/// ([`Joins::hard_nls`]), so to the scanners that read past it it is a character, and what follows it on its line is
+/// macro text (a `/*` there opens a comment, which may be what carried the line). A define whose text holds one is
+/// refused where it is read: its text is split across a string literal. The grammar read such a mark as a character
+/// through release 1.0.24, and refuses the define since 1.0.25 (`.13c.2v.65`, ledger `SVPP-0063`).
 pub(super) const MARK_PLAIN_QUOTE: u8 = 0b10_0000;
 /// Set on every byte of a string literal that stands inside a macro string, its quotation marks included
 /// (`SV-CORPUS-GRAD.13c.2v.64`, ledger `SVPP-0060`). IEEE 1800-2017 §22.5.1: "A mixture of `\" and \" is allowed in the
@@ -3410,10 +3412,6 @@ pub(super) fn stringize_marks(text: &str, triple: bool, joins: &Joins) -> Vec<u8
                 Some(close) => {
                     marks[i] |= MARK_OPENS | MARK_TRIPLE;
                     marks[close] |= MARK_CLOSES | MARK_TRIPLE;
-                    // between two `""" a quotation mark that nothing closes is a character; a pair of them, or two
-                    // triples, is a string literal (1800-2023 §22.5.1: "the use of \" or \"\"\" always starts a string
-                    // literal")
-                    literals_between(text, i + 4, close, triple, joins, &mut nested);
                     for &(from, to) in &nested {
                         marks[from..to].iter_mut().for_each(|mark| *mark |= MARK_NESTED);
                     }
@@ -3473,17 +3471,23 @@ pub(super) fn stringize_marks(text: &str, triple: bool, joins: &Joins) -> Vec<u8
 }
 
 /// The byte of the token that closes the macro string whose text starts at `from`, `None` where the macro string's
-/// logical line ends first. `triple_token`: the macro string was opened by `` `""" `` and is closed by one; between
-/// two of them a quotation mark is a character. Between two `` `" `` a quotation mark opens a string literal
-/// (§22.5.1: "the use of \" or \"\"\" always starts a string literal"), which ends on its logical line, so in
-/// `` `"a "b`" `` nothing closes the macro string: the standard's own reading of that text.
+/// logical line ends first. `triple_token`: the macro string was opened by `` `""" `` and is closed by one. Between
+/// the two tokens of either kind a quotation mark opens a string literal, and three open a triple-quoted one
+/// (§22.5.1: "the use of \" or \"\"\" always starts a string literal and shall have a corresponding terminating
+/// delimiter"), which ends on its logical line, so in `` `"a "b`" `` nothing closes the macro string: "if \" is
+/// followed by `\", the \" starts a string literal whose last character is ` and is terminated by the \" of `\"", the
+/// standard's own reading of that text. In `` `"""5" disk`""" `` the literal ends at the first quotation mark of the
+/// last token, two quotation marks are an empty literal, and nothing closes the macro string either.
+///
+/// `SV-CORPUS-GRAD.13c.2v.65` (ledger `SVPP-0064`, service `1.1.8`): through `1.1.7` a quotation mark between two
+/// `` `""" `` was a character, so `` `"""5" disk`""" `` was one macro string and expanded to `"""5" disk"""`.
 ///
 /// `SV-CORPUS-GRAD.13c.2v.56` (ledger `SVPP-0052`): the logical line. Through service `1.1.5` a bare `\n` was passed
 /// over, so a macro string ran to a `` `" `` on a line that a block comment or a triple-quoted string had carried;
 /// and the string literal inside one stopped at a continuation's `\n`, where the grammar reads one literal continued
 /// over the line (`macro_text_string_continued`).
 ///
-/// `nested` receives the string literals the walk passed between two `` `" ``, each from its opening quotation mark to
+/// `nested` receives the string literals the walk passed between the two tokens, each from its opening quotation mark to
 /// the byte after its closing one (`SVPP-0060`); it is the caller's to read only where the macro string closed.
 fn macro_string_close(
     text: &str,
@@ -3518,7 +3522,7 @@ fn macro_string_close(
         } else if bytes[i] == b'\\' {
             // a backslash takes the character after it, a line end included (the macro's text continues)
             i += if holds_at(text, i + 1, "\r\n") { 3 } else { 2 };
-        } else if !triple_token && opens_triple_quoted_string(text, i, triple) && !joins.splits(i, 3) {
+        } else if opens_triple_quoted_string(text, i, triple) && !joins.splits(i, 3) {
             let (end, closed) = triple_quoted_string_end(text, i);
             // a triple-quoted string that holds a line end no backslash preceded stands in no macro string
             if !closed || (i..end).any(hard_line_end) {
@@ -3526,7 +3530,7 @@ fn macro_string_close(
             }
             nested.push((i, end));
             i = end;
-        } else if !triple_token && bytes[i] == b'"' {
+        } else if bytes[i] == b'"' {
             // a string literal that closes on its logical line; a quotation mark that none closes is a character
             let mut k = i + 1;
             while k < bytes.len() && bytes[k] != b'"' && !hard_line_end(k) {
@@ -3543,47 +3547,6 @@ fn macro_string_close(
         }
     }
     None
-}
-
-/// The string literals between the two tokens of a `` `""" `` macro string, whose text is `text[from..to]`: a
-/// triple-quoted string, or a pair of quotation marks, that closes before the macro string does and holds no line end
-/// that no backslash preceded. A quotation mark that nothing closes there stays a character, as [`macro_string_close`]
-/// reads it between two `` `""" ``, so this changes no pairing: it says where a formal is not replaced (`SVPP-0060`).
-fn literals_between(text: &str, from: usize, to: usize, triple: bool, joins: &Joins, nested: &mut Vec<(usize, usize)>) {
-    let bytes = text.as_bytes();
-    let token = |at: usize, pattern: &str| holds_before(text, at, to, pattern) && !joins.splits(at, pattern.len());
-    let hard_line_end = |at: usize| bytes[at] == b'\n' && joins.is_hard(at);
-    let mut i = from;
-    while i < to {
-        if token(i, "`\\`\"") {
-            i += 4;
-        } else if token(i, "``") {
-            i += 2;
-        } else if bytes[i] == b'\\' {
-            i += if holds_at(text, i + 1, "\r\n") { 3 } else { 2 };
-        } else if opens_triple_quoted_string(text, i, triple) && !joins.splits(i, 3) {
-            let (end, closed) = triple_quoted_string_end(text, i);
-            if closed && end <= to && !(i..end).any(hard_line_end) {
-                nested.push((i, end));
-                i = end;
-            } else {
-                i += 3;
-            }
-        } else if bytes[i] == b'"' {
-            let mut k = i + 1;
-            while k < to && bytes[k] != b'"' && !hard_line_end(k) {
-                k += if bytes[k] == b'\\' && k + 1 < to && !matches!(bytes[k + 1], b'\n' | b'\r') { 2 } else { 1 };
-            }
-            if k < to && bytes[k] == b'"' {
-                nested.push((i, k + 1));
-                i = k + 1;
-            } else {
-                i += 1;
-            }
-        } else {
-            i += 1;
-        }
-    }
 }
 
 /// Where the macro string that opens at `at` ends, when one does ([`macro_string_regions_of`]).

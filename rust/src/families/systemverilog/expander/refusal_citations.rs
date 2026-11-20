@@ -315,10 +315,12 @@ fn a_clause_live_under_verilog_2005_cites_1364_2005() {
 /// The answer a consumer reads under `verilog_2005`, one row per clause.
 #[test]
 fn verilog_2005_reads_its_own_section_in_each_refusal() {
-    let rows: [(&str, &str, &str); 25] = [
+    let rows: [(&str, &str, &str); 26] = [
         ("`ifdef (A)\n`endif\n", "parenthesized_condition", "IEEE 1364-2005 §19.4 Syntax 19-5"),
         ("`ifdef 9\n`endif\n", "condition_malformed", "IEEE 1364-2005 §19.4 Syntax 19-5"),
         ("`define 9\n", "define_malformed", "IEEE 1364-2005 §19.3.1"),
+        // the standard's own example of a macro text split across a string (`.13c.2v.65`, release 1.0.25)
+        ("`define first_half \"start of string\n", "macro_text_split_across_string", "IEEE 1364-2005 §19.3.1"),
         ("`undef 9\n", "undef_malformed", "IEEE 1364-2005 §19.3.2 Syntax 19-4"),
         ("`include \"a.v\" x\n", "include_trailing_text", "IEEE 1364-2005 §19.5"),
         ("`include a.v\n", "include_malformed", "IEEE 1364-2005 §19.5 Syntax 19-6"),
@@ -351,6 +353,70 @@ fn verilog_2005_reads_its_own_section_in_each_refusal() {
         assert_eq!(answer.code, code, "{text:?}");
         assert!(answer.clause.contains(citation), "{code}: {:?} does not name {citation:?}", answer.clause);
     }
+}
+
+/// `.13c.2v.65` (release 1.0.25; ledger `SVPP-0063`, `SVPP-0064`): the parser ALONE refuses a define whose text opens a
+/// string literal that nothing closes on its logical line, at the define, and names the clause. IEEE 1364-2005 §19.3.1 and
+/// 1800-2017 / 1800-2023 §22.5.1: "The text specified for macro text shall not be split across the following lexical
+/// tokens: ... String literals". Through 1.0.24 the grammar read a quotation mark that no string took, and a `" or a
+/// `""" that nothing closed, as a character or one token of the macro's text, and left the clause to the service. The
+/// texts are those of `docs/tasks/artifacts/sv_corpus_grad/what_a_macro_string_means/` and their controls.
+#[test]
+fn the_parser_alone_refuses_a_define_split_across_a_string_literal_at_the_define() {
+    const SPLIT: &str = "macro_text_split_across_string";
+    const EVERY: &[&str] = &["verilog_2005", "sv_2017", "sv_2023", "sv_2023_tolerant"];
+    const SV: &[&str] = &["sv_2017", "sv_2023", "sv_2023_tolerant"];
+    const SV2023: &[&str] = &["sv_2023", "sv_2023_tolerant"];
+    // (text, profiles, the clause and the byte it names; `None`: the text is accepted)
+    let rows: [(&str, &[&str], Option<(&str, usize)>); 19] = [
+        // a quotation mark: the standard's own example of illegal syntax, used and not used, and a literal that a
+        // backslash-newline continues and nothing closes
+        ("`define first_half \"start of string\n$display(`first_half end of string\");\n", EVERY, Some((SPLIT, 0))),
+        ("`define first_half \"start of string\nx y\n", EVERY, Some((SPLIT, 0))),
+        ("`define S \"a \\\nb\nx `S y\n", EVERY, Some((SPLIT, 0))),
+        // a `" that nothing closes, with a formal, a word, alone, the example's form, never used
+        ("`define F(p) `\"p\nx `F(q) y\n", SV, Some((SPLIT, 0))),
+        ("`define F(p) `\"p x\nx `F(q) y\n", SV, Some((SPLIT, 0))),
+        ("`define Q `\"\nx `Q hello `Q y\n", SV, Some((SPLIT, 0))),
+        ("`define first_half `\"start of string\n$display(`first_half end of string\");\n", SV, Some((SPLIT, 0))),
+        ("`define U `\"never used\nx y\n", SV, Some((SPLIT, 0))),
+        // a literal inside a macro string that the closing token's quotation mark ends ("if \" is followed by `\", the \"
+        // starts a string literal whose last character is ` and is terminated by the \" of `\"", 1800-2023)
+        ("`define S `\"a \"b`\"\nx `S y\n", SV, Some((SPLIT, 0))),
+        // between two `""" (1800-2023; under 1800-2017 the same characters leave a `" open)
+        ("`define T `\"\"\"5\" disk`\"\"\"\nx `T y\n", SV, Some((SPLIT, 0))),
+        ("`define T `\"\"\"a \"\"\"b`\"\"\"\nx `T y\n", SV, Some((SPLIT, 0))),
+        // inside a conditional's block the define names its clause, at its own line
+        ("`ifdef X\n`define first_half \"start of string\n`endif\n", EVERY, Some((SPLIT, 9))),
+        // a triple-quoted literal in macro text that reaches the end of the file: the literal's own clause (1800-2023
+        // §5.9); under 1800-2017 the three marks are an empty literal and a quotation mark that opens one
+        ("`define T \"\"\"abc\nx y\n", SV2023, Some(("triple_string_unterminated", 10))),
+        ("`define T \"\"\"abc\nx y\n", &["sv_2017"], Some((SPLIT, 0))),
+        // controls. A grave accent that begins no token inside a macro string is another clause; under 1364-2005 a `"
+        // is no token at all; balanced literals, and a triple-quoted literal that a later line closes, are accepted
+        ("`define S `\"a ` b`\"\nx `S y\n", SV, Some(("define_malformed", 0))),
+        ("`define F(p) `\"p\nx `F(q) y\n", &["verilog_2005"], Some(("define_malformed", 0))),
+        ("`define T `\"\"\"say \"hi\" now`\"\"\"\nx `T y\n", SV, None),
+        ("`define S `\"a \"b\" c`\"\nx `S y\n", SV, None),
+        ("`define T \"\"\"abc\ndef\"\"\" z\nx `T y\n", SV2023, None),
+    ];
+    let mut breaches = Vec::new();
+    for (text, profiles, wanted) in rows {
+        for &profile in profiles {
+            let verdict = crate::parser_registry::parse_sample_with_profile("systemverilog_preprocessor", text, Some(profile));
+            let named = crate::parser_registry::read_grammar_refusal("systemverilog_preprocessor", Some(profile), text)
+                .map(|answer| (answer.code, answer.start));
+            match wanted {
+                None if verdict != Some(true) => breaches.push(format!("{profile} {text:?}: refused, wanted accepted ({named:?})")),
+                Some(_) if verdict != Some(false) => breaches.push(format!("{profile} {text:?}: accepted, wanted refused")),
+                Some((code, start)) if named.as_ref().map(|(c, s)| (c.as_str(), *s)) != Some((code, start)) => {
+                    breaches.push(format!("{profile} {text:?}: names {named:?}, wanted {code}@{start}"))
+                }
+                _ => {}
+            }
+        }
+    }
+    assert!(breaches.is_empty(), "{} breaches:\n{}", breaches.len(), breaches.join("\n"));
 }
 
 // ── The preprocessor's own messages (`.13c.2v.26`): the table in `standard_citations` ───────────────────────────────
@@ -568,7 +634,9 @@ fn a_refusal_reads_the_standard_it_was_asked_for() {
         ("`define A(x) x\nlogic a = `A(\"open\n", Rule::StringOnOneLine, false, EVERY),
         ("`define A(x) x\nlogic a = `A((1\n", Rule::PairInActuals, false, EVERY),
         ("`define include 1\n", Rule::DirectiveAsMacroName, false, EVERY),
-        ("`define A \"open\n", Rule::MacroTextSplitAcrossString, false, EVERY),
+        // since svpp 1.0.25 the grammar refuses this define too, and the tree reader reads its line with the stage's
+        // define reader, so both readers give the stage's sentence (`.13c.2v.65`)
+        ("`define A \"open\n", Rule::MacroTextSplitAcrossString, true, EVERY),
         ("`define A() x\n", Rule::EmptyFormalList, true, EVERY),
         ("`define A(x /*c*/) x\n", Rule::CommentInFormalList, true, EVERY),
         ("`include frump\n", Rule::IncludeOperand, true, EVERY),

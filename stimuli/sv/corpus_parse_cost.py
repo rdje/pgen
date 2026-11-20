@@ -61,7 +61,7 @@ and subtracted, and the advisory sample is restricted to files where the remaini
 dominates.
 
 MODES
-  (default)                measure the pinned sample -> the tracked baseline artifacts
+  (default)                measure the pinned sample -> the canonical baseline artifacts
   --census                 full-corpus entry census; the input to --select
   --select                 derive the pinned sample manifest FROM a census, deterministically
   --verify-families        run the LR-family predicate over EVERY generated parser's declared
@@ -69,7 +69,7 @@ MODES
                            Reads the artifacts, not a parse: no probe, ~0.1 s.
   --verify-family-share    re-hash every input the carried corpus family share is a function of
                            and fail when one moved (`.21` (f)). ~0.8 s — the every-run tier.
-  --rederive-family-share  DERIVE that share from a full-corpus census (~70 s) into the tracked
+  --rederive-family-share  DERIVE that share from a full-corpus census (~70 s) into the canonical
                            artifact. Reports disagreement with the carried constant; never
                            edits it.
   --verify-probe-fingerprint
@@ -151,7 +151,7 @@ INSTRUMENT_FILE = "stimuli/sv/corpus_parse_cost.py"
 # ⇒ IT IS NOW GATED (`docs/CLAIM_VERIFICATION.md` §5B — derived or gated, never carried):
 #
 #   `--rederive-family-share`  re-derives it from a full-corpus census (~70 s) and writes the
-#                              TRACKED artifact below, naming every input the number depends on.
+#                              CANONICAL artifact below, naming every input the number depends on.
 #   `--verify-family-share`    re-hashes those inputs (~0.8 s) and fails when any of them moved,
 #                              so the carried figure cannot outlive the tree it describes. Wired
 #                              into `PARSE-COST-RATCHET`'s every-run tier, not left on demand.
@@ -198,7 +198,7 @@ FAMILY_SHARE_ARTIFACT = (
 # `wall_clock_regression_pct`. The schema is BUMPED rather than silently shrunk so a v1 artifact
 # meets the reader's explicit refusal instead of being read for keys it happens not to have.
 FAMILY_SHARE_SCHEMA = "pgen.parse_cost.family_share/v2"
-# ENGINE-UNIVERSAL-SERVICES.110 (SV-CORPUS-GRAD.27): the tracked BASELINE per-rule table. A rule the
+# ENGINE-UNIVERSAL-SERVICES.110 (SV-CORPUS-GRAD.27): the canonical BASELINE per-rule table. A rule the
 # new measurement has and this table lacks is a rule the pending change INTRODUCED, so a file in
 # which such a rule COMMITTED is a file the change REACHED — the per-file column `new_rule_commits`
 # below is that count, derived here from the run's own dump with no scope declared anywhere. The
@@ -233,7 +233,7 @@ def reach_marker_names() -> set[str]:
 
 
 def baseline_rule_names() -> set[str] | None:
-    """The rule names of the tracked baseline per-rule table, or None when the tree has none yet
+    """The rule names of the canonical baseline per-rule table, or None when the tree has none yet
     (a first baseline): then no rule is 'new' and the column reads 0 everywhere."""
     path = os.path.join(ROOT, BASELINE_RULE_COSTS)
     if not os.path.isfile(path):
@@ -259,7 +259,7 @@ def baseline_rule_names() -> set[str] | None:
 #     sensitive is this counter to that change" is answered by how much the counter MOVED, not by
 #     how large the family is. The bound reasoned that the flip's entry delta must be *"strictly
 #     smaller"* than the 2.741 % share because the rules it replaced were themselves entered —
-#     an INFERENCE, and a tracked artifact in this same leaf measures it: `guard_ab_entries.txt`
+#     an INFERENCE, and a canonical artifact in this same leaf measures it: `guard_ab_entries.txt`
 #     gives ARM 1 812 963 769 -> ARM 2 899 064 022, a delta of 86 100 253 = +10.59 %, which is
 #     3.49x LARGER than the family's own 24 644 435 entries. The counters SAW that change plainly.
 #
@@ -289,7 +289,7 @@ FLIP_ENTRY_DELTA_PROVENANCE = (
 
 
 def format_family_provenance(art: dict) -> str:
-    """The raw counts behind the carried share — READ from the tracked derivation, never carried.
+    """The raw counts behind the carried share — READ from the canonical derivation, never carried.
 
     ⛔ THIS WAS A CARRIED STRING AND IT WENT STALE EXACTLY AS THE REST OF THIS FILE PREDICTS. It
     read *"24 644 435 of 899 064 022 entries over 16 335 files"* while the artifact it claims to
@@ -651,7 +651,7 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 # STAMPED INTO `advisory.json`, so a measurement taken with a mismatched probe can never be
 # mistaken for a baseline-grade one after the fact. ⛔ The GATE does not honour it: a re-measure
 # or a rebaseline driven through `scripts/check_parse_cost_ratchet.sh` refuses regardless, because
-# that is the path whose output becomes the tracked reference.
+# that is the path whose output becomes the canonical reference.
 ALLOW_PROBE_MISMATCH_ENV = "PGEN_PARSE_COST_ALLOW_PROBE_MISMATCH"
 
 
@@ -1264,7 +1264,7 @@ def write_entries_tsv(path: str, rows: list[tuple], tiers: dict[str, str]) -> No
     R1/R3) — a stored copy is one more thing to drift out of agreement with its own inputs."""
     with open(path, "w", encoding="utf-8") as fh:
         # ENGINE-UNIVERSAL-SERVICES.110: `new_rule_commits` — commits, in this file, of rules the
-        # tracked baseline per-rule table does not know (the pending change's own); the gate's
+        # canonical baseline per-rule table does not know (the pending change's own); the gate's
         # `reached_files_and_contained_guards` partitions the sample on it.
         # `reach_marker_entries` — entries, in this file, of the pre-existing rules `reach_markers.tsv` names.
         fh.write("sub_corpus\ttier\tpath\taccepted\tentries\tcommitted\tmemo_hits"
@@ -1313,7 +1313,7 @@ def write_rule_graph(path: str) -> None:
     gate's invariant and the arm toolkit call. A local copy would be the fourth spelling of a
     definition three doctrines already share (`ENGINE-UNIVERSAL-SERVICES.38`).
 
-    ⚠️ NOT PROMOTED INTO THE TRACKED BASELINE, deliberately: it is an exact function of a tracked
+    ⚠️ NOT PROMOTED INTO THE CANONICAL BASELINE, deliberately: it is an exact function of a tracked
     grammar, and a field a command answers exactly is looked up, never stored
     (`docs/DERIVED_STATE_CONTAINMENT.md` R1/R3). It lives beside the run that needs it.
     """
@@ -1361,7 +1361,7 @@ def pct(numerator: float, denominator: float, digits: int = 1) -> str:
 
 def write_report(path: str, rows: list[tuple], ident: dict, nodump: list[str],
                  tiers: dict[str, str]) -> None:
-    # ⛔ The corpus-wide family figures are PROJECTED from the tracked derivation, not restated.
+    # ⛔ The corpus-wide family figures are PROJECTED from the canonical derivation, not restated.
     # This report measures the 192-file SAMPLE and cannot derive a corpus number; before `.26` it
     # carried one as a string, and that string was stale (see `format_family_provenance`). The
     # reader refuses on a missing or wrong-schema artifact rather than writing a report that
@@ -1540,14 +1540,14 @@ def write_report(path: str, rows: list[tuple], ident: dict, nodump: list[str],
     A("data of the runs that produced it (`.20` slice 5). The denominator was the wrong quantity")
     A("independently of that: sensitivity is how much the counter MOVED, not how large the family")
     A("is, and the bound's *\"the flip's entry delta is strictly smaller\"* was an INFERENCE that a")
-    A("tracked artifact in its own leaf had already refuted. ⇒ **the factor is retired, not")
+    A("canonical artifact in its own leaf had already refuted. ⇒ **the factor is retired, not")
     A("re-computed**: it fails under every available reading (0.41× on the point estimate, 1.82× on")
     A("the most adversarial pairing), and no admissible wall-clock figure exists to rebuild it")
     A("from. `.20` acceptance (a)'s profile is what attributes fused-graph cost; this ratchet stops")
     A("structural work growing unwatched meanwhile.")
     A("")
     # ⛔ THE CO-PUBLICATION ANCHOR (`.21` acceptance (f)). `PARSE-COST-RATCHET` holds every
-    # designated live surface equal to the tracked derivation, so this bound cannot be quoted
+    # designated live surface equal to the canonical derivation, so this bound cannot be quoted
     # anywhere in the repository after it has gone stale. The marker is what separates a LIVE
     # claim from the era-dated citation in the very next paragraph.
     A(f"**Live LR-family share `{CORPUS_FAMILY_SHARE_PCT}`** (corpus-entry share %), derived by")
@@ -1588,7 +1588,7 @@ def write_report(path: str, rows: list[tuple], ident: dict, nodump: list[str],
     A("_Per-file rows: `entries.tsv` — 12 columns (sub-corpus, tier, path, accepted, entries,")
     A("committed, memo_hits, lr_entries, lr_committed, furthest — the rejected parse's furthest position,")
     A("`-` when accepted; SV-CORPUS-GRAD.3.34 — and new_rule_commits — commits, in the file, of rules the")
-    A("tracked baseline per-rule table does not know, i.e. the pending change's own — and reach_marker_entries — entries")
+    A("canonical baseline per-rule table does not know, i.e. the pending change's own — and reach_marker_entries — entries")
     A("of the pre-existing rules `reach_markers.tsv` names; ENGINE-UNIVERSAL-SERVICES.110),")
     A("sorted by (sub-corpus, path) so two runs")
     A("diff directly. Failed speculation is deliberately NOT a column: it is exactly")
@@ -1599,7 +1599,7 @@ def write_report(path: str, rows: list[tuple], ident: dict, nodump: list[str],
     A("instrument discarded it, so three totals were all a rise could ever be judged on — and")
     A("three totals cannot distinguish an alternative that speculates inside its own sub-graph")
     A("from a parser that now speculates everywhere. The measured grammar's reference graph is")
-    A("frozen beside it as `rule_graph.json` (NOT promoted into the tracked baseline — it is an")
+    A("frozen beside it as `rule_graph.json` (NOT promoted into the canonical baseline — it is an")
     A("exact function of a tracked grammar, so it is looked up, never stored)._")
     with open(path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(L) + "\n")
@@ -1801,7 +1801,7 @@ def corpus_files() -> tuple[list[str], int]:
 # ⛔ WHY TWO MODES AND NOT ONE. Re-deriving costs a full-corpus census (~70 s measured), which is
 # too slow to run on every commit and therefore exactly the kind of check that gets scheduled and
 # then never runs — `GATE-REACHABILITY`'s founding sentence. So the expensive derivation writes a
-# TRACKED artifact naming every input it consumed, and a cheap tier re-hashes those inputs. If
+# CANONICAL artifact naming every input it consumed, and a cheap tier re-hashes those inputs. If
 # none of them moved, the recorded share CANNOT have moved: that tier is a proof, not a sample.
 # It is the same two-tier argument `PARSE-COST-RATCHET` already makes for the binding counters,
 # reused deliberately rather than invented again.
@@ -1864,7 +1864,7 @@ def family_share_identity() -> tuple[dict, list[str]]:
 def read_family_share_artifact(rel: str) -> dict:
     path = rel if os.path.isabs(rel) else os.path.join(ROOT, rel)
     if not os.path.isfile(path):
-        die(f"{rel} is missing — the corpus family share has no tracked derivation to be checked "
+        die(f"{rel} is missing — the corpus family share has no canonical derivation to be checked "
             f"against. Re-derive it:\n"
             f"    make -C rust SHELL=/bin/bash sv_parse_cost_family_share")
     try:
@@ -1934,7 +1934,7 @@ def run_verify_family_share(artifact: str = FAMILY_SHARE_ARTIFACT) -> int:
 
     `artifact` is a parameter so every refusal below can be driven RED against a mutated COPY
     (`docs/tasks/artifacts/engine_universal_services/family_share_gate/probe.sh`) without ever
-    touching the tracked one. A control never observed failing is not known to work.
+    touching the canonical one. A control never observed failing is not known to work.
     """
     _self_check_family_share()
     art = read_family_share_artifact(artifact)
@@ -2174,7 +2174,7 @@ def main() -> int:
                          "0 = matches, 1 = differs, 3 = NOT EVALUATED (no probe built)")
     ap.add_argument("--rederive-family-share", action="store_true",
                     help="derive the corpus family share from a full-corpus census (~70 s) into "
-                         "the tracked artifact (`.21` (f))")
+                         "the canonical artifact (`.21` (f))")
     ap.add_argument("--family-share-artifact", default=FAMILY_SHARE_ARTIFACT,
                     help="which family-share artifact --verify-family-share checks; a parameter "
                          "so every refusal can be driven RED against a mutated COPY")

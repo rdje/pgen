@@ -1,8 +1,11 @@
 # Preprocessing as a Service — the Expander over the svpp AST
 
-> **Status (2026-11-18): contract `1.1`, service release `1.1.7`.** `1.1.7` (`SV-CORPUS-GRAD.13c.2v.64`; no release of the parser) reads a string literal inside a macro string as a string
+> **Status (2026-11-20): contract `1.1`, service release `1.1.8`.** `1.1.8` (`SV-CORPUS-GRAD.13c.2v.65`; with svpp `1.0.25`) reads a quotation mark between the two
+> tokens of a `` `""" `` macro string as the start of a string literal, as it reads one between two `` `" `` (1800-2023: "the use of \" or \"\"\" always starts a string
+> literal"), so a define whose `` `""" `` macro string holds one that nothing else closes is refused where it is read. Nothing of the service is open in the ledger.
+> Before it, `1.1.7` (`SV-CORPUS-GRAD.13c.2v.64`; no release of the parser) read a string literal inside a macro string as a string
 > literal: a macro argument named in it stays as written unless the option `plain_string_substitution` asks otherwise. And it refuses a define whose text opens a macro
-> string that nothing closes. Nothing of the service is open in the ledger. Before it, `1.1.6` (`SV-CORPUS-GRAD.13c.2v.56`, `.13c.2v.62`; with svpp `1.0.24`) closed a macro string on its logical line:
+> string that nothing closes. Before it, `1.1.6` (`SV-CORPUS-GRAD.13c.2v.56`, `.13c.2v.62`; with svpp `1.0.24`) closed a macro string on its logical line:
 > it reads the macro strings of a define once, with what the joiner of the define's lines knows, and each `` `" `` carries what it is into every expansion. Under the
 > 2005 and 2017 editions its default reader refuses a define whose line ends inside a block comment, as its older reader does.
 > Before it, `1.1.5` (`SV-CORPUS-GRAD.13c.2v.55`, `.13c.2v.60`, `.13c.2v.61`; with svpp `1.0.23`) expanded a macro with an
@@ -47,6 +50,11 @@
 > without a step.
 >
 > **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-11-20, `PGEN-SV-CORPUS-GRAD-0524`, service `1.1.8` with svpp `1.0.25`: one defect closed (`SVPP-0064`), decided by 1800-2023's sentence.
+>   Between the two tokens of a `` `""" `` macro string a quotation mark was a character: `` `define T `"""5" disk`""" `` expanded `` `T `` to `"""5" disk"""`.
+>   The standard: "the use of \" or \"\"\" always starts a string literal and shall have a corresponding terminating delimiter". The define is refused.
+>   The service's output was compared for every corpus file under three profiles: the same text or the same refusal on every file, and the same
+>   source map; one refusal's message moves (a define inside a conditional block, refused at its own line now).
 > - 2026-11-18, `PGEN-SV-CORPUS-GRAD-0523`, service `1.1.7`: two defects closed (`SVPP-0060`, `SVPP-0061`), both decided by the standard's sentences.
 >   A macro argument named in a string literal that stands inside a macro string was replaced: `` `define F(p) `"a "p" b`" `` gave `"a "1" b"` for `` `F(1) ``.
 >   The standard: "the use of \" always starts a string literal", and no argument is substituted within one. It gives `"a "p" b"` now.

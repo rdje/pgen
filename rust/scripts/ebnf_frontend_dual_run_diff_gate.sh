@@ -274,7 +274,18 @@ envelope_divergence_ceiling() {
         # release's one new rule, macro_text_escaped_name (generation writes white space after an escaped name in a
         # macro's text), read as a character class (rows 38 -> 39). `@profiles` 99, `@sample` 9, `@refusal` 28,
         # `@quantified_separator` 1 and `regex_flags` 2 as before. No row of any other class.
-        systemverilog_preprocessor) echo 178 ;;
+        # 178 -> 186 by SV-CORPUS-GRAD.13c.2v.65 (svpp release 1.0.25, 2026-11-20), attributed the same way after the
+        # pre-flight's gate read 186 (the 1.0.24 grammar and the release's, one tool build, PGEN_ENVELOPE_DUMP_ALL=1, every
+        # row of both full dumps classed and compared by both arms; rust/target/svpp_1025g/dual/). `@profiles` 99 -> 104:
+        # the release's new profile-gated rules (macro_string_continuation, macro_string_continued_text,
+        # macro_string_continued_run, and the refusal rules refused_define_head_escaped, refused_open_macro_string,
+        # refused_open_triple_macro_string, refused_define_triple_open, refused_open_triple_quote), less the three it
+        # removed (macro_text_quote_line, macro_text_quote_2023, macro_triple_string_chunk). `@refusal` 28 -> 29: the new
+        # macro_text_split_across_string. `@sample` 9 -> 10: macro_text_string_continued's sample rewritten, and the new
+        # sample of macro_string_continuation. `regex_flags` 2 -> 3: `/\\\r?\n/ macro_string_continued_text?`, whose `m`
+        # the second arm reads as a regex flag. `[> …]` 39 and `@quantified_separator` 1 as before; unmapped 45 as before.
+        # No row of any other class.
+        systemverilog_preprocessor) echo 186 ;;
         # ⚠️ NOT a defect count — arm 1 RESOLVES `include(…)` and splices in 1398 rules while
         # arm 2 stops at the directive, so the two arms describe different rule sets. This is
         # the one grammar where the token counts cannot be read as parity, and the report's

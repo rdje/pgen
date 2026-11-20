@@ -185,7 +185,7 @@ def parse_cert(blob: str) -> tuple[set[str], set[str], dict[str, int]]:
     # is NON-EMPTY (rust/src/main.rs `if !report.unknown.is_empty()`), so on a FULLY CERTIFIED grammar
     # (`UNKNOWN=0 fully_certified=true` — the SV grammar's state since `SV-CORPUS-GRAD.13p`) the list is
     # absent and this instrument refused its own best case: `make sv_rule_fire_partition` had been
-    # unrunnable, and the tracked partition dated 2026-08-19. The headline's `UNKNOWN=0` IS the list.
+    # unrunnable, and the canonical partition (then tracked) dated 2026-08-19. The headline's `UNKNOWN=0` IS the list.
     pm = re.search(r"PROOF-COVERED rules \(\d+ of \d+ shown\): \[(.*?)\]", blob, re.S)
     if not pm:
         refuse("rule_fire_partition: the certificate report carries no PROOF-COVERED rule list. "

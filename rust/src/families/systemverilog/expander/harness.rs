@@ -1363,10 +1363,12 @@ fn differential_texts(filler: &str) -> [(&'static str, String); 4] {
 }
 
 /// Where the macro string opened before `from` closes: the byte of the next token `close` that stands in no
-/// string literal and after no backslash, `None` where the text ends first. `one_pair`: the region is a `` `" ``
-/// one, in which a quotation mark opens a string literal (§22.5.1: "the use of \" or \"\"\" always starts a
-/// string literal"); between two `` `""" `` a quotation mark is a character.
-fn reference_region_close(body: &str, from: usize, close: &str, one_pair: bool, triple: bool) -> Option<usize> {
+/// string literal and after no backslash, `None` where the text ends first. Between the two tokens of either kind a
+/// quotation mark opens a string literal (§22.5.1: "the use of \" or \"\"\" always starts a string literal and shall
+/// have a corresponding terminating delimiter"). Through `SV-CORPUS-GRAD.13c.2v.64` this reference read a quotation
+/// mark between two `` `""" `` as a character, as the service and the grammar did (`.13c.2v.65`, ledger `SVPP-0064`,
+/// svpp 1.0.25 with service 1.1.8).
+fn reference_region_close(body: &str, from: usize, close: &str, triple: bool) -> Option<usize> {
     // read as bytes: every token asked for is ASCII, and a step may land inside a character of more than one byte
     let bytes = body.as_bytes();
     let mut i = from;
@@ -1395,7 +1397,7 @@ fn reference_region_close(body: &str, from: usize, close: &str, one_pair: bool, 
             i += 2;
         } else if bytes[i] == b'\\' {
             i += if rest.starts_with(b"\\\r\n") { 3 } else { 2 };
-        } else if one_pair && bytes[i] == b'"' {
+        } else if bytes[i] == b'"' {
             let end = reference_string_end(body, i, triple);
             // "the use of \" or \"\"\" always starts a string literal": three quotation marks that nothing closes
             // leave the macro string open to the text's end
@@ -1452,14 +1454,15 @@ fn reference_string_end(body: &str, at: usize, triple: bool) -> usize {
 fn reference_macro_tokens(body: &str, marks: Option<&[u8]>, triple: bool, formal: &str) -> (Vec<String>, usize) {
     let bytes = body.as_bytes();
     let (mut tokens, mut sites, mut i) = (Vec::new(), 0usize, 0usize);
-    // the open macro string: where it closes, its closing token, and whether a quotation mark opens a literal in it
-    let mut region: Option<(usize, &str, bool)> = None;
+    // the open macro string: where it closes, and its closing token. A quotation mark opens a literal in it, of either
+    // kind (since `.13c.2v.65`; through `.13c.2v.64` between two `""" it was a character)
+    let mut region: Option<(usize, &str)> = None;
     // inside an escaped name: from a backslash to white space or a backtick
     let mut name = false;
     let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'$';
     while i < bytes.len() {
         let rest = &body[i..];
-        if let Some((close, token, _)) = region
+        if let Some((close, token)) = region
             && i == close
         {
             tokens.push(if token.len() == 4 { "triple_stringize" } else { "stringize" }.to_string());
@@ -1477,7 +1480,7 @@ fn reference_macro_tokens(body: &str, marks: Option<&[u8]>, triple: bool, formal
             i += 1;
             continue;
         }
-        let literal_opens = !name && region.is_none_or(|(_, _, one_pair)| one_pair);
+        let literal_opens = !name;
         // §5.9: "A quoted string shall be contained in a single line unless the newline character is immediately
         // preceded by a \ (backslash)". A quotation mark whose string would cross a line end that no backslash precedes
         // opens none: it is a character. In the kept text the service marked such a quotation mark; in the text as
@@ -1525,20 +1528,20 @@ fn reference_macro_tokens(body: &str, marks: Option<&[u8]>, triple: bool, formal
                 let triple_token = mark_token_len(mark) == 4;
                 tokens.push(if triple_token { "triple_stringize" } else { "stringize" }.to_string());
                 if region.is_none() && mark_role(mark) == MARK_OPENS {
-                    region = closing_mark(marks, i).map(|close| (close, if triple_token { "`\"\"\"" } else { "`\"" }, !triple_token));
+                    region = closing_mark(marks, i).map(|close| (close, if triple_token { "`\"\"\"" } else { "`\"" }));
                 }
                 i += mark_token_len(mark);
             }
         } else if triple && rest.starts_with("`\"\"\"") {
             tokens.push("triple_stringize".to_string());
             if region.is_none() {
-                region = reference_region_close(body, i + 4, "`\"\"\"", false, triple).map(|close| (close, "`\"\"\"", false));
+                region = reference_region_close(body, i + 4, "`\"\"\"", triple).map(|close| (close, "`\"\"\""));
             }
             i += 4;
         } else if rest.starts_with("`\"") {
             tokens.push("stringize".to_string());
             if region.is_none() {
-                region = reference_region_close(body, i + 2, "`\"", true, triple).map(|close| (close, "`\"", true));
+                region = reference_region_close(body, i + 2, "`\"", triple).map(|close| (close, "`\""));
             }
             i += 2;
         } else if rest.starts_with("``") {
@@ -1785,8 +1788,17 @@ fn defines_that_read_on(profile: &str, head: &str, alphabet: &[&str], max_len: u
     // Each line is a define, and each holds what closes something a define above it may have left open under some
     // reading: three quotation marks and then a `"; a `"; a `"""; the end of a block comment inside a string
     // literal. A line is used under the profiles where it is a define alone (1364-2005 has no `").
-    const AFTER: [&str; 4] =
-        ["`define K \"\"\" `\" \"\"\" `\"\n", "`define K `\" a `\"\n", "`define K `\"\"\" a `\"\"\"\n", "`define K \"*/\" \"\"\"\"\"\"\n"];
+    // Since release 1.0.25 (`.13c.2v.65`) the first line is a define alone under 1800-2017 only: under 1800-2023 its
+    // three quotation marks open a triple-quoted literal that takes its first `", and its last `" closes nothing
+    // (`macro_text_split_across_string`). The fifth line holds the same closers and is a define alone under 1800-2023
+    // only, where the two last `" are one macro string; under 1800-2017 its last `" closes nothing.
+    const AFTER: [&str; 5] = [
+        "`define K \"\"\" `\" \"\"\" `\"\n",
+        "`define K `\" a `\"\n",
+        "`define K `\"\"\" a `\"\"\"\n",
+        "`define K \"*/\" \"\"\"\"\"\"\n",
+        "`define K \"\"\" `\" \"\"\" `\" `\"\n",
+    ];
     let svpp = svpp_profile(Some(profile)).expect("a svpp profile");
     let first_item = |text: &str| -> Option<(String, std::ops::Range<usize>)> {
         let arena = NodeArena::new();
@@ -1795,7 +1807,8 @@ fn defines_that_read_on(profile: &str, head: &str, alphabet: &[&str], max_len: u
     };
     let after: Vec<&str> =
         AFTER.into_iter().filter(|line| matches!(first_item(line), Some((kind, range)) if kind == "define" && range.end == line.len())).collect();
-    assert!(after.len() >= if profile == "verilog_2005" { 1 } else { 4 }, "{} of the lines are defines alone under {profile}", after.len());
+    // under 1364-2005 the first line is one too: each of its backticks stands inside a string literal there
+    assert_eq!(after.len(), if profile == "verilog_2005" { 2 } else { 4 }, "the lines that are defines alone under {profile}: {after:?}");
     let (mut defines, mut read_on, mut first) = (0usize, 0usize, Vec::new());
     for filler in strings_over(alphabet, max_len) {
         let alone = format!("`define M {head}{filler}\n");
@@ -2052,13 +2065,17 @@ fn the_two_readers_and_the_tree_read_every_short_text_alike() {
         ("lines", "sv_2017", false, "the_readers_refuse_with_two_codes", 4),
         ("lines", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 1254),
         ("lines", "sv_2023", false, "the_readers_refuse_with_two_codes", 1586),
-        ("lines", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 1870),
+        // 1870 through service 1.1.7: release 1.0.25 with service 1.1.8 (`.13c.2v.65`, ledger `SVPP-0064`) moved 11 texts
+        // out, each a quotation mark between two `""" that the stage read as a character and the tree refused; both readers
+        // now refuse it with one code. None moved in; every text of the four populations compared on both builds.
+        ("lines", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 1859),
         // `the_actual_is_substituted_elsewhere` read 80 and 79 here through service 1.1.6, one shape: a formal named in a
         // string literal that stands inside a macro string was replaced (ledger `SVPP-0060`, closed by service 1.1.7)
         ("continued", "sv_2017", false, "the_readers_refuse_with_two_codes", 4295),
         ("continued", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 6328),
         ("continued", "sv_2023", false, "the_readers_refuse_with_two_codes", 4355),
-        ("continued", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 6456),
+        // 6456 through service 1.1.7: one text out by the same reading (`SVPP-0064`)
+        ("continued", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 6455),
     ];
     let pinned = |name: &str, profile: &str, after: bool, class: &str| -> Option<usize> {
         OPEN.iter().find(|row| row.0 == name && row.1 == profile && row.2 == after && row.3 == class).map(|row| row.4)

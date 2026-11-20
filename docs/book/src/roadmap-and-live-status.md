@@ -69,7 +69,7 @@ are not restated here, so there is no second copy to drift.
 | Family | Claimed status | Language owner | Leg-3 corpus surface |
 |---|---|---|---|
 | `systemverilog` | Provisional (corpus pending) | external-standard | `sv_external_corpus_conformance_gate` |
-| `systemverilog_preprocessor` | Mostly Done | external-standard | *(none declared)* |
+| `systemverilog_preprocessor` | Provisional (corpus pending) | external-standard | *(none declared)* |
 | `vhdl` | Provisional (corpus pending) | external-standard | *(none declared)* |
 | `regex` | Provisional (corpus pending) | external-standard | *(none declared)* |
 | `return_annotation` | Mostly Done | pgen | *(none declared)* |

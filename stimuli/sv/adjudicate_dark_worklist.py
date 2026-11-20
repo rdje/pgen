@@ -419,6 +419,12 @@ def main() -> int:
                          "--bin parseability_probe)")
     scratch_dir()
 
+    # SV-CORPUS-GRAD.13c.2v.65 item 7: the worklist is a local output since REPO-HYGIENE.3 (`-0033`); through `-0033` a
+    # checkout without it stopped here on a traceback
+    if not WORKLIST.is_file():
+        raise SystemExit(f"⛔ REFUSING: {WORKLIST.relative_to(ROOT)} is missing. It is a local output: write it with\n"
+                         "   python3 stimuli/sv/audit_dark_chained_only.py\n"
+                         "then run this again.")
     with WORKLIST.open(encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh, delimiter="\t"))
     if args.only:

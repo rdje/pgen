@@ -171,13 +171,19 @@ def main() -> int:
     ap.add_argument("--seeds", default="1,2,3,4")
     ap.add_argument("--profile")
     ap.add_argument("--bin", default="rust/target/debug/ast_pipeline")
-    ap.add_argument("--probe", default="rust/target/debug/parseability_probe")
+    # SV-CORPUS-GRAD.13c.2v.65 (svpp 1.0.25): a refused sample's position comes from the parser that refused it. With --bin a
+    # candidate's pipeline (the mini tree), the fixed default re-parsed with the main tree's probe, which held the released parser:
+    # it accepted every one of 140 refused samples and the tool printed furthest=-1 for each. The default is the probe beside --bin.
+    ap.add_argument("--probe", help="the parseability_probe that gives a refused sample's position (default: the one beside --bin, else rust/target/debug/parseability_probe)")
     ap.add_argument("--out")
     ap.add_argument("--max-depth")
     ap.add_argument("--require-no-dead-branch", action="store_true")
     ap.add_argument("--reread", action="store_true")
     a = ap.parse_args()
     os.chdir(ROOT)
+    if a.probe is None:
+        beside = os.path.join(os.path.dirname(a.bin), "parseability_probe")
+        a.probe = beside if os.path.isfile(beside) else "rust/target/debug/parseability_probe"
     if a.reread and not a.out:
         print("--reread needs --out, the directory a previous run wrote", file=sys.stderr)
         return 2
@@ -216,6 +222,8 @@ def main() -> int:
         samples += d["summary"]["accepted"] + d["summary"]["parser_rejections"]
         refused += d["summary"]["parser_rejections"]
         for c in ([] if a.reread else d.get("counterexamples", [])):
+            if shown == 0:
+                print(f"positions from {a.probe}")
             f = os.path.join(out, f"refused{shown}.sv")
             shown += 1
             open(f, "w", newline="").write(c["sample"])

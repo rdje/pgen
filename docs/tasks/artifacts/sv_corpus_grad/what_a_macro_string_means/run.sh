@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# SV-CORPUS-GRAD.13c.2v.64 (ledger SVPP-0060, SVPP-0061; SVPP-0062 rejected) — what a macro string means, as each reader
-# of the preprocessing service reads it, and as the preprocessor parser reads it alone. Fifteen texts; the last line of
-# each is source text, which uses the macro in all but b6 and b7.
+# SV-CORPUS-GRAD.13c.2v.64 (ledger SVPP-0060, SVPP-0061; SVPP-0062 rejected) and .13c.2v.65 (SVPP-0063, SVPP-0064) — what a
+# macro string means, as each reader of the preprocessing service reads it, and as the preprocessor parser reads it alone.
+# Seventeen texts; the last line of each is source text, which uses the macro in all but b6 and b7.
 #   a1..a8  what stands INSIDE a macro string: a string literal in it is a string literal (IEEE 1800-2017 22.5.1: "the use
 #           of " always starts a string literal"; "Macro substitution and argument substitution shall not occur within
 #           string literals"), so a FORMAL named in it is not replaced. a3, a4 and a5 are controls. a7 and a8 are the
@@ -15,8 +15,14 @@
 #   b1..b7  a macro text that OPENS a string literal and does not close it (22.5.1: "The text specified for macro text
 #           shall not be split across the following lexical tokens: ... String literals"). b4 is the standard's own
 #           example of that illegal syntax, a control. In b6 and b7 the macro is never used: the define alone is the text.
+#           b8 and b9 are the forms of 1800-2023: between two `""" a quotation mark, or three, "always starts a string
+#           literal and shall have a corresponding terminating delimiter", and the literal they open ends at the first
+#           quotation marks of the last token, so nothing closes the macro string (ledger SVPP-0064).
 #           Each b text is also read by the PARSER ALONE (--parse systemverilog_preprocessor, no service): the
-#           standard's reading is a refusal there too (ledger SVPP-0063).
+#           standard's reading is a refusal there too (ledger SVPP-0063), AT THE DEFINE, and the parser's
+#           --read-refusal names the clause (code macro_text_split_across_string, start 0). Through
+#           PGEN-SV-CORPUS-GRAD-0523 this runner counted any refusal of the parser alone, so a refusal at the
+#           source line that closes the string counted as the standard's reading (b4, b5).
 # One line per text, reader and policy: the probe's exit code, whether the reading is the standard's, what was wanted and
 # what was read (a line end written `~`). The standard's reading is either a text the expanded output holds, or a refusal
 # by the preprocessor (exit code 3). For a refusal the line also says whether its message names the sentence.
@@ -39,6 +45,8 @@ mkdir -p "$OUT"
 [ -x "$PROBE" ] || { echo "no probe at $PROBE"; exit 2; }
 echo "# probe sha256 $(shasum -a 256 "$PROBE" | cut -c1-12) profile $PROFILE"
 SENTENCE='split across a string literal'
+# the parser's own refusal code for the same sentence (svpp 1.0.25, `macro_text_split_across_string`)
+PARSER_CLAUSE='macro_text_split_across_string'
 # what is wanted of a text under a policy: `text:` and what the expanded text holds, or `refused`
 wanted() {
   case "$1:$2" in
@@ -63,9 +71,13 @@ for text in "$HERE"/texts/*.sv; do
   case "$name" in b*)
     "$PROBE" --parse systemverilog_preprocessor "$rel" --profile "$PROFILE" >"$OUT/$name.parser.$(date +%s).$$.log" 2>&1
     rc=$?
-    holds=no; [ "$rc" = 1 ] && holds=yes
+    # where the parser refuses, and the clause it names (`--read-refusal`): every b text's define is its first line
+    refusal_log="$OUT/$name.refusal.$(date +%s).$$.log"
+    "$PROBE" --read-refusal systemverilog_preprocessor "$rel" --profile "$PROFILE" >"$refusal_log" 2>&1
+    code="$(sed -n "s/.* code='\([a-z0-9_]*\)'.* start=\([0-9]*\) .*/\1@\2/p" "$refusal_log" | head -n 1)"
+    holds=no; [ "$rc" = 1 ] && [ "$code" = "$PARSER_CLAUSE@0" ] && holds=yes
     parser_n=$((parser_n + 1)); [ "$holds" = yes ] && parser_ok=$((parser_ok + 1))
-    printf 'MEANS: text=%s reader=parser_alone rc=%s as_the_standard_reads=%s wanted=refused\n' "${name%%_*}" "$rc" "$holds" ;;
+    printf 'MEANS: text=%s reader=parser_alone rc=%s refusal=%s as_the_standard_reads=%s wanted=refused_at_the_define:%s\n' "${name%%_*}" "$rc" "${code:-none}" "$holds" "$PARSER_CLAUSE" ;;
   esac
   for policy in $policies; do
     want="$(wanted "$name" "$policy")"
