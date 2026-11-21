@@ -114,7 +114,10 @@ mistaken for a passing one.
 from __future__ import annotations
 
 import argparse
+import atexit
+import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -123,6 +126,21 @@ ROOT = Path(__file__).resolve().parents[5]
 GRAMMAR = ROOT / "grammars/systemverilog.ebnf"
 PIPELINE = ROOT / "rust/target/debug/ast_pipeline"
 HERE = Path(__file__).resolve().parent
+# REPO-HYGIENE.7: the probe input and the variant grammars are scratch; they are written under rust/target/, in a
+# directory of this process's own (removed at exit), never beside this script: a gate killed mid-sweep left a
+# 671 KB grammar in a tracked directory and `git status` was no longer empty.
+SCRATCH_ROOT = ROOT / "rust" / "target" / "scope_prefix_rendering_drift"
+_SCRATCH: list[Path] = []
+
+
+def scratch(name: str) -> Path:
+    """A path for one scratch file of this run, in rust/target/scope_prefix_rendering_drift/<pid>/."""
+    if not _SCRATCH:
+        here = SCRATCH_ROOT / str(os.getpid())
+        here.mkdir(parents=True, exist_ok=True)
+        atexit.register(shutil.rmtree, here, True)
+        _SCRATCH.append(here)
+    return _SCRATCH[0] / name
 REPROS = ROOT / "stimuli/sv/adjudication_repros"
 
 CANONICAL_RULE = "primary_hier_scope_prefix"
@@ -467,7 +485,7 @@ def run(grammar: Path, fast: bool) -> int:
         return 2
 
     # ---- control 4: the mechanism is demonstrated live, both ways ---------------------------
-    probe = HERE / ".probe_input.txt"
+    probe = scratch("probe_input.txt")
     probe.write_text("p::b::m", encoding="utf-8")
     try:
         with_alt = interpret(HERE / "inline_alt_giveback.ebnf", probe)
@@ -545,7 +563,7 @@ def run(grammar: Path, fast: bool) -> int:
         for entry in ATTRIBUTION:
             member = entry["member"]
             targets = [REPROS / n for n in entry["inputs"]]
-            stripped = HERE / f".attr_{member}_stripped.ebnf"
+            stripped = scratch(f"attr_{member}_stripped.ebnf")
             stripped.write_text(rewrite_variant(raw, text, renderings, member, set()),
                                 encoding="utf-8")
             try:
@@ -560,7 +578,7 @@ def run(grammar: Path, fast: bool) -> int:
                 print(f"  attribution control [{member}]: with `{member}` at NO site, all "
                       f"{len(targets)} reproducer(s) REJECT on every profile")
                 for owner, should_flip in entry["flips"].items():
-                    variant = HERE / f".attr_{member}_{owner}.ebnf"
+                    variant = scratch(f"attr_{member}_{owner}.ebnf")
                     variant.write_text(rewrite_variant(raw, text, renderings, member, {owner}),
                                        encoding="utf-8")
                     try:
@@ -606,13 +624,13 @@ def red_control(grammar: Path) -> int:
         print("RED CONTROL FAILED: split_callable_receiver_scope is not a found rendering carrying "
               "`class_scope` — nothing to strip", file=sys.stderr)
         return 2
-    scratch = HERE / ".red_control.ebnf"
-    scratch.write_text(rewrite_variant(raw, text, [target], "class_scope", set()), encoding="utf-8")
+    red = scratch("red_control.ebnf")
+    red.write_text(rewrite_variant(raw, text, [target], "class_scope", set()), encoding="utf-8")
     try:
-        proc = subprocess.run([sys.executable, str(Path(__file__)), "--grammar", str(scratch),
+        proc = subprocess.run([sys.executable, str(Path(__file__)), "--grammar", str(red),
                                "--fast"], capture_output=True, text=True, cwd=ROOT)
     finally:
-        scratch.unlink(missing_ok=True)
+        red.unlink(missing_ok=True)
     drifted = proc.returncode == 1 and "DRIFT split_callable_receiver_scope" in proc.stdout
     print(f"SCOPE-PREFIX-RENDERING-DRIFT-RED-CONTROL: stripped=class_scope@split_callable_receiver_scope "
           f"rc={proc.returncode} drift_reported={'yes' if drifted else 'no'}")

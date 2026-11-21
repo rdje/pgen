@@ -3734,7 +3734,7 @@ run refused my claim that nothing runs the probe driver, written without its cen
 - [x] **LOCKSTEP** — the main book's *Documentation model* (how a marker is found, and prep's check), this leaf, `docs/TASK_TREE.md`, `CHANGES.md`, `MEMORY.md`.
 - [x] **NEUTRALITY TIER** — N/A: tooling for the books and the release ceremony; no engine byte, no grammar byte.
 
-### `REPO-HYGIENE.7` `todo` (opened 2026-11-21, `PGEN-SV-CORPUS-GRAD-0532`; after `.6`) — the scope-prefix sweep writes its scratch grammars into a tracked directory
+### ✅ `REPO-HYGIENE.7` DONE 2026-11-21 (`PGEN-REPO-HYGIENE-0076`; opened 2026-11-21, `PGEN-SV-CORPUS-GRAD-0532`; after `.6`) — the scope-prefix sweep writes its scratch grammars into a tracked directory
 
 - **Found** on 2026-11-20 while `SV-CORPUS-GRAD.13c.2v.68`'s gates ran:
   `docs/tasks/artifacts/sv_corpus_grad/scope_prefix_rendering_drift/sweep_scope_prefix_renderings.py`, run by
@@ -3744,7 +3744,20 @@ run refused my claim that nothing runs the probe driver, written without its cen
 - **Owed.** The scratch goes under `rust/target/` (a directory of the sweep's own), and the sweep's output is unchanged:
   its report byte for byte before and after, on the grammar in the tree, and no file written below `docs/` (a stamp and
   `find -newer` around the run).
+- **Done.** The four scratch files (`probe_input.txt`, the two forms of `attr_<member>_*.ebnf`, `red_control.ebnf`) are written
+  through one helper, `scratch(name)`, into `rust/target/scope_prefix_rendering_drift/<pid>/`: a directory of the process's own,
+  made at the first use and removed at exit (`atexit`), so the sweep and the child its red control starts never share a file.
+  A killed run cannot clean up; what it leaves is under `rust/target/`, ignored, and the §8 pass removes it when it ages.
 - **Tier.** Tooling. No parser byte.
+
+###### Acceptance Checklist (enforced) — `REPO-HYGIENE.7` (`PGEN-REPO-HYGIENE-0076`)
+
+- [x] **REPRODUCE / ISSUE** — found 2026-11-20: a gate killed mid-sweep left a variant grammar of about 671 KB untracked in the sweep's tracked directory. The committed script names its four scratch files beside itself: `git show eb0d9ca39:docs/tasks/artifacts/sv_corpus_grad/scope_prefix_rendering_drift/sweep_scope_prefix_renderings.py | grep -c 'HERE / "\.\|HERE / f"\.'` prints 4 (lines 470, 548, 563, 609). I did not kill the committed script again: a copy of it in a scratch layout stopped at its own control before the sweep, and the write sites are read from the source.
+- [x] **ROOT CAUSE (WHY + WHERE)** — WHERE: `HERE = Path(__file__).resolve().parent` and the four paths built on it, each removed in a `finally`, which a `SIGKILL` never runs (`git ls-files docs/tasks/artifacts/sv_corpus_grad/scope_prefix_rendering_drift/sweep_scope_prefix_renderings.py` names the one file). WHY: the sweep was written as a one-off measurement beside its report, then became a step of `sv_syntax_closure_gate.sh`, which a release chain runs under a guard that kills on a budget or a timeout.
+- [x] **ADDRESSED (verified)** — after the edit the same `grep -c` prints 0 and the helper is used at its four sites. A run killed with `SIGKILL` once its first variant grammar existed left `attr_class_scope_stripped.ebnf` under `rust/target/scope_prefix_rendering_drift/<pid>/` and nothing below `docs/` (a stamp and `find docs -newer`: 0 files); `git status` of the sweep's directory showed the edit alone.
+- [x] **NO REGRESSION** — the sweep's report is byte-identical before and after, in both of the gate's modes, on the grammar in the tree and one `ast_pipeline` (sha256 `27f8a4681274`): the full run (5,106 bytes, `SCOPE-PREFIX-RENDERING-DRIFT: sites=4 drift=0 pinned=2 members=2 attribution_broken=0 attribution_rederived=yes`, exit 0) and `--red-control` (`stripped=class_scope@split_callable_receiver_scope rc=1 drift_reported=yes`, exit 0). No file below `docs/` is newer than the stamp after either run. No identity or instrument list names the script; `rust/scripts/sv_syntax_closure_gate.sh` runs exactly these two commands.
+- [x] **LOCKSTEP** — the script's own comment at `SCRATCH_ROOT`, this leaf, `docs/TASK_TREE.md`, `CHANGES.md`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — N/A: a measurement tool of the SystemVerilog family's gate; no engine byte, no grammar byte.
 
 ## Acceptance Criteria (tree)
 - Each leaf removes only artifacts proven unreferenced by CI, scripts, hooks,

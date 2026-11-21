@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-21 - PGEN-REPO-HYGIENE-0076 (leaf REPO-HYGIENE.7 DONE: the scope-prefix sweep's scratch grammars leave the tracked directory; the §8 artifact pass recorded; no parser byte)
+
+- **The defect**: `sweep_scope_prefix_renderings.py`, a step of the SystemVerilog syntax-closure gate, wrote its probe input and its variant grammars beside itself under `docs/` and removed them in a `finally`. A gate killed mid-sweep left an untracked 671 KB grammar in a tracked directory, against the rule that `git status` is empty at every handoff.
+- **The change**: the four scratch files go through one helper into `rust/target/scope_prefix_rendering_drift/<pid>/`, removed at exit.
+- **Measured**: the report byte-identical before and after in both modes the gate runs (full: `sites=4 drift=0 pinned=2`; red control: `drift_reported=yes`); a run killed mid-sweep leaves one file under `rust/target/` and none below `docs/`.
+- **Beside it**: the §8 artifact pass after svpp `1.0.27` (6 stray entries, 2,406 MB swept), recorded in `docs/ARTIFACT_CLEANUP.md`.
+
 ## 2026-11-21 - PGEN-SV-CORPUS-GRAD-0534 (leaves SV-CORPUS-GRAD.13c.2v.70 and .13c.2v.69 DONE: svpp 1.0.27, AST-dump schema 15 kept, preprocessing service 1.1.11; where a string literal and the escaped quote end, read by the edition in the parser and both readers; ledger SVPP-0067 to SVPP-0071 released, none open; the preprocessor family's label Provisional (corpus pending) again)
 
 - **What changed**: a string literal continues over a line end only where the edition lets it. Under the 1800 editions an odd run of backslashes before the line end continues it and two are one escaped backslash (1800-2023 §5.9.1), so `` `define M "a\\ `` with `b"` on the next line is refused; under 1364-2005 nothing continues one (§3.6). The escaped quote `` `\`" `` is a token of a define's text wherever it stands under the 1800 editions, in a conditional's group as outside one, and no token under 1364-2005.
