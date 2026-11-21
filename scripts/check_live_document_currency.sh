@@ -83,7 +83,9 @@ def refuse(msg):
 # One implementation, used for BOTH the real scan and the ground-truth controls. If the controls
 # and the scan could diverge, the controls would prove nothing about the scan.
 DATE = re.compile(r"20\d{2}-\d{2}-\d{2}")
-FENCE = re.compile(r"^[ \t]*(?:```|~~~)")
+# A backtick fence's rest holds no backtick (CommonMark 0.31.2 §4.5, as mdBook renders it): a line that opens with a
+# code span of three or more backticks is prose, not a fence (REPO-HYGIENE.6). Pinned by `prose-opening-with-a-long-code-span`.
+FENCE = re.compile(r"^[ \t]*(?:`{3,}(?=[^`]*$)|~{3,})")
 # ⛔ COLUMN 0, deliberately — NOT `^[ \t]*`. Measured over all 61 declaring files: every real
 # declaration sits at column 0, bare or behind a column-0 bullet. Allowing leading whitespace made
 # the check REFUSE on its OWN task leaf, where a wrapped quotation of its OK line put
@@ -186,6 +188,9 @@ CONTROLS = [
      ["# Doc", "      the gate printed `61/913 tracked .md declare",
       "      Last updated:, 18 self-refuting` and exited 0", "body 2026-04-04"],
      {"decl": None, "shape": None, "newest": "2026-04-04", "unclassified": 0}),
+    ("prose-opening-with-a-long-code-span",
+     ["# Doc", "  ```` `define M ```\\`\"`\" ```` in a group", "Last updated: 2026-01-01", "body 2026-02-02"],
+     {"decl": "2026-01-01", "shape": "bare", "newest": "2026-02-02", "unclassified": 0}),
     ("refusal-path-live",
      ["# Doc", "Last updated: sometime in the spring", "body 2026-04-04"],
      {"decl": None, "shape": None, "newest": "2026-04-04", "unclassified": 1}),
@@ -408,7 +413,7 @@ if fail == 0:
     # empty by construction. "0/914 declare, 0 self-refuting" read as an ordinary OK line is
     # indistinguishable from an instrument that has silently stopped seeing its subject — which
     # is precisely the failure mode this whole doctrine was built to catch. So say DORMANT, say
-    # WHY, and say the tripwire is still armed. The 9 ground-truth controls above ran before
+    # WHY, and say the tripwire is still armed. The ground-truth controls above (len(CONTROLS)) ran before
     # this line printed, so the instrument is proven live even with nothing to measure.
     if declaring == 0:
         b_report = ("instrument B: DORMANT — 0/%d tracked .md declare `Last updated:` (deleted "

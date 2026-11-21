@@ -261,10 +261,17 @@ the built page is a fresh derivation of the tree it was built from, on a laptop,
   `host` writer needs a local output only a release host has (a corpus run's tables): a notice wherever it is absent.
 - **Reading a section before a build.** `python3 scripts/mdbook_derived_blocks.py expand PAGE` prints the page as the
   book builds it. Every check that reads a derived section's content reads it this way, never from the tracked page.
+- **How a marker is found.** A marker line counts only at the start of a line and outside a fenced code block, so a
+  page can show a marker in an example. Fences are read the way mdBook renders them (CommonMark 0.31.2 §4.5). A
+  backtick fence's info string holds no backtick, so a line that opens with a code span of three or more backticks is
+  prose. A closing fence holds nothing but spaces after its backticks. Until `REPO-HYGIENE.6` the reader took such a
+  span for a fence, and seven blocks of the svpp contract's page went unseen. The docs gate caught it at the end of
+  svpp release `1.0.26`'s chain.
 - **What is checked.** On every commit, the commit hook refuses a staged page whose registered block has a body (a
   rendering pasted back into Git). The docs gate (`make -C rust SHELL=/bin/bash mdbook_docs_gate`) checks, before it
   builds anything, that every registered block is empty in its page, that every book registers the preprocessor, and
-  that every block renders.
+  that every block renders. The svpp release ceremony's `prep` runs the same block check
+  (`python3 -I scripts/mdbook_derived_blocks.py check --render`, about 33 seconds) before its chain starts.
 
 **Where the move stands.** The writers are moved one at a time, each with proof that the built book is byte-identical
 before and after (`REPO-HYGIENE.3` item 9). Moved so far (2026-11-19): the doctrine roster, the svpp book's table of

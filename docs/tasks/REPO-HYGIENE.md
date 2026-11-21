@@ -3686,7 +3686,7 @@ run refused my claim that nothing runs the probe driver, written without its cen
   removal to the director with the list of what the Rust tests do not cover. Authored work: nothing is deleted
   without that list.
 
-### ⚠️ `REPO-HYGIENE.6` `todo` (opened 2026-11-21, `PGEN-SV-CORPUS-GRAD-0532`; reopens the tree under §24: a release step a block stopped) — the derived-block reader takes a line that opens with a code span of three or more backticks for a fence
+### ✅ `REPO-HYGIENE.6` DONE 2026-11-21 (`PGEN-REPO-HYGIENE-0075`; opened 2026-11-21, `PGEN-SV-CORPUS-GRAD-0532`; reopens the tree under §24: a release step a block stopped) — the derived-block reader takes a line that opens with a code span of three or more backticks for a fence
 
 - **Found** by `SV-CORPUS-GRAD.13c.2v.68`'s chain (`rust/target/svpp_1026gr`), stopped at its last step on 2026-11-21 06:16
   after 5 h 50 min: `derived-blocks: FAIL: docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md:
@@ -3710,6 +3710,29 @@ run refused my claim that nothing runs the probe driver, written without its cen
   `mdbook_derived_blocks.py check --render`, so a page edit that hides a block stops before the chain. (3) Any other
   reader of fences in the repository's Markdown is read for the same rule.
 - **Tier.** Tooling: the books' build reader and the release ceremony. No parser byte.
+- ➕ **Done (`PGEN-REPO-HYGIENE-0075`).** Five readers of Markdown fences were read against CommonMark 0.31.2 §4.5.
+  (a) `scripts/mdbook_derived_blocks.py`, the books' build reader that every check of a derived section shares
+  (`report_family_status.sh`, `svpp_contract_reference.py`, `check_generated_artifacts.py`, `tracked_inventory.py` and
+  `svpp_ceremony_durations.py` import it): a backtick fence opens only when its rest holds no backtick (`FENCE`), and closes
+  only on a line of backticks followed by spaces or tabs (`FENCE_CLOSE`). (b) `scripts/check_live_document_currency.sh`
+  toggled on any line that starts with three backticks, so a span line hid what came after it from instrument B. Its
+  instrument A, the ceiling, counts fenced dates too, so the ceiling was never blind. Instrument B is dormant: no tracked
+  file declares `Last updated:`. The same rule now, with a ground-truth control. (c) `scripts/svpp_contract_reference.py`'s
+  section scan toggled on a column-0 line that starts with three backticks, so a span line inverted its "inside a fence" flag,
+  and a hand-typed `rust` block after it went unflagged (a miss in the passing direction). The same rule now, with a
+  self-test arm. Its regex `FENCE`, unused since `-0492` moved the example replay out, is removed. (d)
+  `scripts/replay_book_examples.py` already opened a fence by the rule (a language word, then nothing). Its closer took any
+  line that starts with three backticks; it now takes a closing line only, with a self-test case. (e)
+  `svpp_release_ceremony.sh prep` runs `mdbook_derived_blocks.py check --render` after the doctrines and stops on a failure.
+
+###### Acceptance Checklist (enforced) — `REPO-HYGIENE.6` (`PGEN-REPO-HYGIENE-0075`)
+
+- [x] **REPRODUCE / ISSUE** — the chain's stop line (`rust/target/svpp_1026gr/step_mdbook_docs_gate.log`: `holds no block of svpp_contract_reference`, `rendered=83` where the pages hold 90). On the contract with its line as it was (`rust/target/rh6/contract_old_line.md`), the reader at `7d5d6a1b4` finds 0 of the page's 7 blocks and fences 1,354 lines, where CommonMark fences 79. Over the 1,380 tracked Markdown files today, the old rule fences 14,301 lines that CommonMark does not, in three files that each hold such a span line (`docs/tasks/SV-CORPUS-GRAD.md:14157`, `docs/tasks/SVPP-EXPANSION.md:4267`, a knowledge card's line 18). It leaves out 306 lines of real code blocks that its misread put out of phase (`rust/target/rh6/fence_population.py`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — WHERE: `` FENCE = ^\s{0,3}(`{3,}|~{3,}) `` in `scripts/mdbook_derived_blocks.py` (and the bare ```` startswith("```") ```` tests of (b), (c), (d) above) opened a fence on the backticks alone. Located over the tracked population: `git ls-files '*.md'` (1,380 files) read by the old rule and by CommonMark's line by line (`rust/target/rh6/fence_population.py`), and every reader of fences found by `grep` over `scripts/`. WHY: CommonMark 0.31.2 §4.5, which mdBook (pulldown-cmark) follows: "If the info string comes after a backtick fence, it may not contain any backtick characters", and a closing fence "may be followed only by spaces or tabs". The readers had been written to the common case.
+- [x] **ADDRESSED (verified)** — each new arm goes red on the old rule and green on the new. The reader's self-test reads `DERIVED-BLOCKS-SELF-TEST: pass=48 fail=0` (45 before): "a line that opens with a code span of three or more backticks is no fence" and "a line of backticks followed by text does not close a fence" are false on the old module, true on the new; the tilde arm holds on both (a control). The currency check with its old pattern refuses: `ground-truth control 'prose-opening-with-a-long-code-span' MISSED` (a copy under `rust/target/rh6/scripts/`, no file written: `find -newer` empty). The contract reference with its old test fails the new arm (`AssertionError: []`), and reads `self-test OK (44 cases)` with the new one. The replayer's new case is false on the old closer, and it reads `self-test OK (24 cases)`. On the contract line as it was, the reader finds 7 of 7 blocks. Prep's fragment on the tree: `DERIVED-BLOCKS: … rendered=90 … failures=0`, rc 0.
+- [x] **NO REGRESSION** — `find_blocks` on every tracked Markdown file is byte-identical, old and new (`BLOCKS-POPULATION: files=1380 same=1380 differ=0 files_with_blocks=39`). The replayer's `blocks` on every tracked Markdown file is byte-identical (`REPLAY-BLOCKS: files=1380 differ=0 blocks=6519`). No line of the 208 book pages lies inside a fence and starts with three backticks without closing it. `check --render`: `pages=38 registered_blocks=90 rendered=90 not_rendered=0 failures=0`. `svpp-contract-reference: OK` on the tree; `live-doc-currency: OK`; the ceremony's self-test `pass=29 fail=0`; the 51 doctrines at commit.
+- [x] **LOCKSTEP** — the main book's *Documentation model* (how a marker is found, and prep's check), this leaf, `docs/TASK_TREE.md`, `CHANGES.md`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — N/A: tooling for the books and the release ceremony; no engine byte, no grammar byte.
 
 ### `REPO-HYGIENE.7` `todo` (opened 2026-11-21, `PGEN-SV-CORPUS-GRAD-0532`; after `.6`) — the scope-prefix sweep writes its scratch grammars into a tracked directory
 

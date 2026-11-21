@@ -36,6 +36,9 @@ SECTION_INPUT = {"systemverilog_preprocessor": ("systemverilog", ["sv_2017", "sv
 ELISION = ("...", "…")
 SCRATCH = ROOT / "rust" / "target" / "parser_book_lockstep" / "replay"
 FENCE = re.compile(r"^```([A-Za-z0-9_+-]*)\s*$")
+# A closing fence holds nothing but spaces or tabs after its backticks (CommonMark 0.31.2 §4.5, as mdBook renders it;
+# REPO-HYGIENE.6): a line of the block that starts with three backticks and goes on is the block's text.
+FENCE_CLOSE = re.compile(r"^`{3,}[ \t]*$")
 
 
 def blocks(text):
@@ -50,7 +53,7 @@ def blocks(text):
         m = FENCE.match(l)
         if m:
             j = i + 1
-            while j < len(lines) and not lines[j].startswith("```"):
+            while j < len(lines) and not FENCE_CLOSE.match(lines[j]):
                 j += 1
             out.append((i + 1, m.group(1), "\n".join(lines[i + 1:j]), h2, hany))
             i = j
@@ -324,6 +327,7 @@ def self_test():
         (printf_text("`define A 1\\n"), "`define A 1\n", "printf decodes a newline"),
         (printf_text("100%%\\t"), "100%\t", "printf decodes a percent sign and a tab"),
         (printf_text("%s"), None, "printf with a conversion is refused"),
+        (blocks("```sv\n```x\n```\n")[0][2], "```x", "a line of a block that starts with three backticks and goes on is text"),
     ]
     bad = [(label, got, want) for got, want, label in cases if got != want]
     for label, got, want in bad:

@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-11-21 - PGEN-REPO-HYGIENE-0075 (leaf REPO-HYGIENE.6 DONE: Markdown fences read as mdBook reads them, in five readers; the svpp release ceremony's prep reads every page's derived blocks; no parser byte)
+
+- **What was wrong**: the reader that renders a book's derived blocks took a line that opens with a code span of three or more backticks for the start of a code block. On the parser contract's page it then missed the seven blocks below such a line, and svpp 1.0.26's chain stopped at its last step. CommonMark, which mdBook follows, says a backtick fence's info string holds no backtick.
+- **What changed**: that reader, the live-document currency check, the svpp contract reference and the book-example replayer apply the rule, and each has a test that fails on the old rule. Over all 1,380 tracked Markdown files, every block and every replayed example found is the same as before. The release ceremony's `prep` now runs the block check (33 s) before a chain.
+
 ## 2026-11-21 - PGEN-SV-CORPUS-GRAD-0532 (two defects of the preprocessor parser found on release 1.0.26, ledger SVPP-0068 and SVPP-0069, both owed to the next release; two tooling leaves opened, REPO-HYGIENE.6 and .7; documents only)
 
 - **Under 1800-2023** (`SVPP-0068`, leaf `.13c.2v.70`): in a macro's text, a string literal whose line ends in two backslashes is carried onto the next line. The edition reads the two as one escaped backslash, so the string has no end there: "a line continuation sequence requires a third backslash" (§5.9.1). The parser and both readers of the service accept `` `define M "a\\ `` with `b"` on the next line; the same string outside a define is refused.

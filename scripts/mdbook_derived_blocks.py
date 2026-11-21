@@ -60,7 +60,13 @@ BEGIN_PREFIX = "<!-- BEGIN DERIVED"
 END_LINE = "<!-- END DERIVED -->"
 # A writer may name itself in its END line (`<!-- END DERIVED svpp_contract_reference.py -->`); either form closes a block.
 END_RE = re.compile(r"^<!-- END DERIVED(?: [^ >][^>]*)? -->$")
-FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
+# A fenced code block as CommonMark 0.31.2 §4.5 reads one, which is how mdBook renders it: three or more backticks or tildes
+# after at most three spaces. "If the info string comes after a backtick fence, it may not contain any backtick characters",
+# so a line that opens with a code span of three or more backticks is a paragraph, not a fence (REPO-HYGIENE.6: such a line
+# hid the seven blocks below it on the svpp parser contract's page). A closing fence is at least as long as the opening one,
+# of the same character, "and may be followed only by spaces or tabs".
+FENCE = re.compile(r"^\s{0,3}(`{3,}(?=[^`]*$)|~{3,})")
+FENCE_CLOSE = re.compile(r"^\s{0,3}(`{3,}|~{3,})[ \t]*$")
 PREPROCESSOR_TABLE = "[preprocessor.derived-blocks]"
 PREPROCESSOR_COMMAND = 'command = "python3 -I ../../scripts/mdbook_derived_blocks.py"'
 # mdBook runs a custom preprocessor before its own `links` preprocessor unless told otherwise, and then a block inside a
@@ -218,12 +224,13 @@ def find_blocks(text, where="page"):
     blocks, fence, i = [], None, 0
     while i < len(lines):
         line = lines[i]
-        opened = FENCE.match(line)
         if fence is not None:
-            if opened and opened.group(1)[0] == fence[0] and len(opened.group(1)) >= len(fence):
+            closed = FENCE_CLOSE.match(line)
+            if closed and closed.group(1)[0] == fence[0] and len(closed.group(1)) >= len(fence):
                 fence = None
             i += 1
             continue
+        opened = FENCE.match(line)
         if opened:
             fence = opened.group(1)
             i += 1
@@ -571,6 +578,13 @@ def self_test():
     arm("a marker in prose (not at a line start) is not a block", find_blocks(f"see `{good}` here\n", "p") == [])
     arm("a body may hold fences of its own",
         len(find_blocks(f"{unregistered}\n```rust\nfn x() {{}}\n```\n{END_LINE}\n", "p")) == 1)
+    span_line = "  ```` `define M ```\\`\"`\" ```` in a group is accepted"
+    arm("a line that opens with a code span of three or more backticks is no fence (the contract's line, REPO-HYGIENE.6)",
+        len(find_blocks(f"{span_line}\n\n{good}\n{END_LINE}\n", "p")) == 1)
+    arm("a line of backticks followed by text does not close a fence",
+        find_blocks(f"```text\n```rust\n{good}\n{END_LINE}\n```\n", "p") == [])
+    arm("a tilde fence holds a marker, and a backtick line inside it closes nothing",
+        find_blocks(f"~~~\n```\n{good}\n{END_LINE}\n~~~\n", "p") == [])
     named_end = "<!-- END DERIVED some_writer.py -->"
     named = find_blocks(f"{unregistered}\nbody\n{named_end}\n", "p")
     arm("an END line that names its writer closes a block", len(named) == 1 and named[0].end_line == named_end)

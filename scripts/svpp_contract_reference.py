@@ -132,7 +132,6 @@ SITES = [
     ("rules-top-level.md", r"beside (\d+) samples", ("samples",)),
 ]
 ANY_RELEASE = re.compile(r"currently `(\d+\.\d+\.\d+)`")
-FENCE = re.compile(r"^```(\w*)\n(.*?)^```", re.S | re.M)
 BANK_SENTENCE = re.compile(r"the reproducer bank \((\d+) cases, ACCEPT and REJECT, each with its clause and, for (\d+), the profile")
 
 
@@ -322,7 +321,9 @@ def check_document(label, text, rules, inv, past, snippets=None, rust_derived=Fa
         if line.startswith("## "):
             h2 = line[3:]
         current = not (past and past.search(h2))
-        if line.startswith("```"):
+        # A backtick line opens or closes a fence only when nothing after its backticks is a backtick (CommonMark 0.31.2 §4.5,
+        # as mdBook renders it): a line that opens with a long code span is prose (REPO-HYGIENE.6).
+        if line.startswith("```") and "`" not in line.lstrip("`"):
             if rust_derived and not fenced and line.startswith("```rust") and i not in covered:
                 typed.append(str(i + 1))
             fenced = not fenced
@@ -627,6 +628,11 @@ def self_test():
     assert [f[0] for f in fails] == ["B"] and "derived snippet block carries its body" in fails[0], fails
     fails, _ = check(good, grammar, manifest, ledger, dict(rusty, **{"quickstart.md": rusty["quickstart.md"] + "\n```rust\nlet typed = 0;\n```\n"}),
                      snippets_text=source)
+    assert [f[0] for f in fails] == ["B"] and "hand-typed rust block" in fails[0], fails
+    # REPO-HYGIENE.6: a line that opens with a code span of three or more backticks is prose, so the hand-typed block after
+    # it is still read as one (read as a fence, the line hid it).
+    spanned = rusty["quickstart.md"] + "\n```` `x ```y` ```` is prose\n\n```rust\nlet typed = 0;\n```\n"
+    fails, _ = check(good, grammar, manifest, ledger, dict(rusty, **{"quickstart.md": spanned}), snippets_text=source)
     assert [f[0] for f in fails] == ["B"] and "hand-typed rust block" in fails[0], fails
     fails, _ = check(good, grammar, manifest, ledger, rusty, snippets_text=source.replace("u32 = 3;", "u32 = 2;"))
     assert [f[0] for f in fails] == ["F"] and "pin schema 2" in fails[0], fails

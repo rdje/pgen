@@ -461,6 +461,12 @@ cmd_prep() {
     esac
   done
   [ "$breach" = 0 ] || stop "a doctrine is RED before the chain: read $report. Name one that can only pass after the chain with --doctrine-may-fail ID; a source doctrine is fixed now, not after the re-key"
+  # Every page's derived blocks, as the chain's last step (mdbook_docs_gate) reads them (REPO-HYGIENE.6): in svpp 1.0.26 a
+  # contract line read as a fence hid seven blocks, every doctrine passed, and the chain stopped at its end after 5 h 50 min.
+  echo "== $(date '+%F %T') prep: every page's derived blocks, as the chain's last step reads them"
+  python3 -I scripts/mdbook_derived_blocks.py check --render > "$S/prep_derived_blocks.log" 2>&1 \
+    || stop "a page's derived blocks are not as the books build them: read $S/prep_derived_blocks.log (mdbook_docs_gate, the chain's last step, stops on it)"
+  tail -n 1 "$S/prep_derived_blocks.log"
   git diff --quiet -- "$CHAR" || stop "a tracked file under $CHAR moved: take the before-copies from a committed tree"
   python3 scripts/sv_rekey_movers.py snapshot "$S" || exit $?
   cp "$RELEASE_PROBE" "$S/before_release_probe" && cp "$DEBUG_PROBE" "$S/before_debug_probe" || stop "the before-probes could not be copied"
