@@ -1924,6 +1924,21 @@ fails to reproduce.
 - **Routed**: the third push-only-gate instance of one push (`SV-CORPUS-GRAD.13c.2v.20`, `SVPP-EXPANSION.6i`, this) —
   deriving the mirror-only gate set and running it per release is `CI-PARITY-GATE-ROT.119`.
 
+##### `.5k` — the audit's control on the SystemVerilog claim held its ground truth as a literal, so no label of that family could move without an edit of the audit (✅ done 2026-11-21, `PGEN-SV-CORPUS-GRAD-0535`; TOOLING tier)
+
+- **How it was met.** Ledger `SV-0139` was opened (a form feed between tokens, `ENGINE-UNIVERSAL-SERVICES.129`), and the register's claim for `systemverilog` went one step down, as the bar's `.5b` computes it. Every status block of the eleven books then failed to render: `⛔ C1 systemverilog claimed status: derived 'Mostly Done', ground truth 'Provisional (corpus pending)'` (`scripts/audit_done_bar.sh`, control C1).
+- **Root cause.** C1 proves that the claim reader reads the register's field, by comparing it with a value known another way. That value was the literal `Provisional (corpus pending)`, moved by hand once before (2026-10-01, `.5e`). A literal is a second place to forget, and the next forgetting would have been at the last steps of the release that closes `SV-0139`.
+- **Fix.** The ground truth is read from the ledger, which the claim reader does not read: `Mostly Done` while a row of the family is open, `Provisional (corpus pending)` when none is. An open row is defined as in `family_open_ledger_entries` (`rust/scripts/lib/parser_family_status_bar.sh`): the states of the ledger's own *State Meanings*, closed at `Released` and `Rejected`, the family being the first code span of the family cell.
+- **Its limit, said in the script.** Should another of the family's criteria fail, the claim reads `Mostly Done` with no row open and the control goes red: that is a moment to read it again, not a defect of the control.
+
+###### Acceptance Checklist (enforced) — `.5k`
+
+- [x] **REPRODUCE / ISSUE** — with `SV-0139` in the ledger and the register's claim lowered: `python3 scripts/mdbook_derived_blocks.py check --render` reads `rendered=79 not_rendered=3 failures=8`, each line `C1 systemverilog claimed status: derived 'Mostly Done', ground truth 'Provisional (corpus pending)'`.
+- [x] **ROOT CAUSE (WHY + WHERE)** — WHERE: `control("C1 systemverilog claimed status", …, "Provisional (corpus pending)")` in `scripts/audit_done_bar.sh` (`git ls-files scripts/audit_done_bar.sh`; `git grep -n 'C1 systemverilog claimed status' -- scripts` names the one line). WHY: the ground truth of a control was typed where it could be read.
+- [x] **ADDRESSED (verified)** — the same command reads `rendered=90 not_rendered=0 failures=0`; `check_family_status.sh` and `check_published_version_currency.sh` read OK. The new reader and the gates' own function agree on two ledgers: with the three rows of this commit `systemverilog=1 systemverilog_preprocessor=1 vhdl=1 regex=0` (ids `SV-0139`, `SVPP-0072`, `VHDL-0008`), and on the ledger of the commit before `0 0 0 0`.
+- [x] **NO REGRESSION** — on the commit before (no open row) the derived ground truth is the literal it replaces, so every block renders byte-identical there; the doctrines pass at the commit.
+- [x] **NEUTRALITY TIER** — N/A: the done-bar audit, tooling. No engine byte, no grammar byte.
+
 ##### `.5j` — the open-entries criterion could not see a ledger row whose family cell names a component of the family: one was open while the criterion read zero (✅ done 2026-11-13 with svpp release `1.0.19`, `PGEN-SV-CORPUS-GRAD-0512`; opened the same night by that release's chain)
 
 - **How it was met.** The svpp `1.0.19` chain stopped at `mirror_sv_parser_family_status_gate`, 61 min into that step: `error: live tracker systemverilog_preprocessor status mismatch: tracker='Mostly Done' computed='Provisional (corpus pending)'`, with `systemverilog_preprocessor_ledger_open_entries_zero: true` and `…_open_entry_count: 0` (`rust/target/svpp_1019/step_mirror_sv_parser_family_status_gate.log`). The ledger held one open row for the family, `SVPP-0038` (`Root Caused`), opened by that release.

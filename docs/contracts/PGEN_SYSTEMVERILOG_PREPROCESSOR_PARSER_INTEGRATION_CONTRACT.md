@@ -1305,13 +1305,20 @@ those of [Contract Identity](#contract-identity). Where this prose and the inven
 
 ## Known Gaps
 
-**None is open.** Release `1.0.27` closed the four entries open since release `1.0.26`, and one found while it was prepared
+**One is open (`SVPP-0072`, read on release `1.0.27`): a form feed is white space, and this parser does not read it so.**
+1800-2017 §5.3 and 1364-2005 §3.2: "White space shall contain the characters for spaces, tabs, newlines, and formfeeds." The
+layout inside a directive holds a space and a tab, so `` `define ``, `` `ifdef `` and `` `timescale `` followed by a form feed are
+refused by this parser and by the service's default reader, under every profile; the older reader passes them. An escaped name
+runs through a form feed, so in a block the compiler ignores `` `\ ``, a form feed and `x` is accepted where the same text with a
+space is refused. No corpus file holds the byte. Reproducers: `docs/tasks/artifacts/sv_corpus_grad/a_form_feed_is_white_space/`;
+leaf `SV-CORPUS-GRAD.13c.2v.71`, the next release. The SystemVerilog parser refuses a form feed between tokens too (`SV-0139`,
+leaf `ENGINE-UNIVERSAL-SERVICES.129`).
+
+Release `1.0.27` closed the four entries open since release `1.0.26`, and one found while it was prepared
 (highlights above): under 1364-2005 the service read IEEE 1800's macro-text tokens (`SVPP-0067`); a string literal in macro
 text continued over a double backslash (`SVPP-0068`); under 1364-2005 a string literal continued over a line (`SVPP-0069`);
 in a conditional's group under IEEE 1800 the escaped quote was a grave accent and an escaped name (`SVPP-0070`); and under
-1800-2023 the older reader took a define whose block comment never closes as the rest of the file (`SVPP-0071`). A form feed,
-which the standard counts as white space and no reader of the family does, is a leaf of its own (`SV-CORPUS-GRAD.13c.2v.71`,
-no ledger entry yet).
+1800-2023 the older reader took a define whose block comment never closes as the rest of the file (`SVPP-0071`).
 
 Release `1.0.26` closed one entry found while it was prepared (`SVPP-0066`, the service's older reader: inside a macro string
 a backslash takes the character after it, and a backslash that ends a define's line continues the define and is no

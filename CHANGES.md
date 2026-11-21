@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-21 - PGEN-SV-CORPUS-GRAD-0535 (a form feed is white space and three parsers do not read it so: ledger SVPP-0072, SV-0139 and VHDL-0008 opened, read on the releases; leaf ENGINE-UNIVERSAL-SERVICES.129 opened; three labels Mostly Done; documents and a reproducer bundle, no parser byte)
+
+- **The standards**: 1800-2017 §5.3 and 1364-2005 §3.2, "White space shall contain the characters for spaces, tabs, newlines, and formfeeds"; IEEE 1076-2019 §15.3, a separator is a space, a no-break space, a format effector or the end of a line.
+- **Read on the releases** (`docs/tasks/artifacts/sv_corpus_grad/a_form_feed_is_white_space/run.sh`, release probe `8e14affe776e`: 34 of 76 readings as wanted): the preprocessor parser and the default reader refuse `` `define ``, `` `ifdef `` and `` `timescale `` followed by a form feed, and accept `` `\ `` before one in an ignored block (27 of 54); the SystemVerilog parser refuses a form feed between any two tokens under every profile (6 of 18); the VHDL parser refuses a form feed, a vertical tab and a no-break space (1 of 4). Verilator and Icarus accept the form feed. No corpus file holds one, so no lane could show it.
+- **Where**: the preprocessor grammar's layout inside a directive (`space_or_tab`); for the two others the engine's generated layout skipper, whose white space is four bytes for every grammar.
+- **Beside it** (`DONE-BAR.5k`): the done-bar audit's control on the SystemVerilog claim compared it with a typed literal, so lowering the label stopped every status block from rendering; its ground truth is now read from the ledger.
+- **Owned**: `SVPP-0072` by `SV-CORPUS-GRAD.13c.2v.71`, the next svpp release; `SV-0139` and `VHDL-0008` by `ENGINE-UNIVERSAL-SERVICES.129` (the white-space set becomes the grammar's to declare), then a release of each parser. The labels of `systemverilog`, `systemverilog_preprocessor` and `vhdl` read `Mostly Done` until then.
+
 ## 2026-11-21 - PGEN-REPO-HYGIENE-0076 (leaf REPO-HYGIENE.7 DONE: the scope-prefix sweep's scratch grammars leave the tracked directory; the §8 artifact pass recorded; no parser byte)
 
 - **The defect**: `sweep_scope_prefix_renderings.py`, a step of the SystemVerilog syntax-closure gate, wrote its probe input and its variant grammars beside itself under `docs/` and removed them in a `finally`. A gate killed mid-sweep left an untracked 671 KB grammar in a tracked directory, against the rule that `git status` is empty at every handoff.

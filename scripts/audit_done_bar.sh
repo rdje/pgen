@@ -514,8 +514,39 @@ def control(label, got, want):
 #      `Mostly Done` -> `Provisional (corpus pending)`, the status `sv_parser_family_status_gate`
 #      computes once nine of the family's ten criteria hold and the tenth is leg 3 itself. Still a
 #      family that is not `Done`, which is what this control needs.
+#      ⛔ AND IS DERIVED SINCE 2026-11-21 (`PGEN-SV-CORPUS-GRAD-0535`, ledger `SV-0139` opened): the literal moved by hand each
+#      time a ledger entry of the family opened or closed, which is a second place to forget, found at a release's last
+#      steps. The status the gate computes is `Mostly Done` while an entry of the family is open (DONE-BAR.5b) and
+#      `Provisional (corpus pending)` when none is, so the ground truth is read from the LEDGER, a file the claim reader
+#      does not read: the same definition of an open row as `family_open_ledger_entries`
+#      (rust/scripts/lib/parser_family_status_bar.sh). Should another criterion of the family fail, this control goes
+#      red with no entry open, and that is the moment to read it again.
+def open_ledger_rows(family):
+    """The open rows of the released-parser bug ledger that name `family`."""
+    text = open(os.path.join(ROOT, "docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md"), encoding="utf-8").read()
+    section = text.split("## State Meanings", 1)[1].split("## ", 1)[0]
+    states = re.findall(r"^- `([^`]+)`", section, re.MULTILINE)
+    if not states:
+        sys.exit("⛔ audit_done_bar: the ledger's State Meanings section yields no state; control C1 has no ground truth")
+    found = 0
+    for line in text.splitlines():
+        if not line.startswith("| `"):
+            continue
+        cells = [c.strip().strip("`") for c in line.split("|")]
+        if len(cells) < 9:
+            continue
+        state = next((c for c in cells if c in states), None)
+        if state is None or state in ("Released", "Rejected"):
+            continue
+        span = re.match(r"`([^`]+)`", line.split("|")[2].strip())
+        row_family = span.group(1) if span else cells[2].split("/")[0].strip().strip("`")
+        found += row_family == family
+    return found
+
+
 control("C1 systemverilog claimed status",
-        families.get("systemverilog", {}).get("status"), "Provisional (corpus pending)")
+        families.get("systemverilog", {}).get("status"),
+        "Mostly Done" if open_ledger_rows("systemverilog") else "Provisional (corpus pending)")
 
 # C2 — a grammar carrying an explicit non-family DISPOSITION must NOT be admitted as a family.
 #      The disposition arm is what keeps the new refusal satisfiable rather than punitive, so it is

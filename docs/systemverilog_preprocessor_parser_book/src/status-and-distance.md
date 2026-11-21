@@ -37,7 +37,24 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 <!-- BEGIN DERIVED: scripts/report_family_status.sh systemverilog_preprocessor --markdown -->
 <!-- END DERIVED -->
 
-## Why the label reads `Provisional (corpus pending)` from release `1.0.27`
+## Why the label reads `Mostly Done` since 2026-11-21
+
+One entry was opened on 2026-11-21, read on release `1.0.27` (`SVPP-0072`). A form feed is white space: "White space shall contain
+the characters for spaces, tabs, newlines, and formfeeds" (1800-2017 §5.3; 1364-2005 §3.2 the same). This parser takes a space and a
+tab between a directive's word and what follows it, and no form feed:
+
+- `` `define ``, a form feed, then `M 1` is refused by this parser and by the service's default reader, under every edition. So are
+  `` `ifdef `` and `` `timescale `` with a form feed inside. The service's older reader passes them.
+- In a block the compiler ignores, `` `\ `` followed by a form feed and `x` is accepted as an escaped name. With a space in the
+  form feed's place it is refused, as it should be: an escaped name ends with white space and holds a character before it.
+
+No file of the corpus holds a form feed, which is why no measurement showed it. The reproducers are
+`docs/tasks/artifacts/sv_corpus_grad/a_form_feed_is_white_space/`; the leaf is `SV-CORPUS-GRAD.13c.2v.71`, the next release.
+The SystemVerilog parser refuses a form feed between tokens too (`SV-0139`, the engine's layout skipper, leaf
+`ENGINE-UNIVERSAL-SERVICES.129`), so a source that holds one passes the pipeline only when both are released.
+Leg 2 of the bar counts open entries, so the label is one step down until then.
+
+## Why the label read `Provisional (corpus pending)` at release `1.0.27`
 
 Release `1.0.27`, with preprocessing service `1.1.11`, closes the four entries open since release `1.0.26` and one more found
 while it was prepared (`SVPP-0067` to `SVPP-0071`; [the changelog](changelog-index.md) says what each was). A string literal
