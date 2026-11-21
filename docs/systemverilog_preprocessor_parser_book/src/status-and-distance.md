@@ -47,6 +47,18 @@ grave accent, then a backslash, then every character up to the white space. Both
 define right since `1.0.26`. Leg 2 of the bar counts open entries, so the label is one step down until the service's fix (leaf
 `SV-CORPUS-GRAD.13c.2v.69`, the next release).
 
+Two more entries were found on 2026-11-21, in this parser itself, while the release's chain ran. Both were read on the release
+(`SVPP-0068`, `SVPP-0069`). Each is a string literal that this parser carries onto the next line where the edition ends it:
+
+- Under the 2023 edition, `` `define M "a\\ `` with `b"` on the next line is accepted. The edition reads the two backslashes
+  as one escaped backslash, so the line end is bare and the string has no end: "a line continuation sequence requires a third
+  backslash" (1800-2023 §5.9.1). Both readers of the service accept it too (leaf `SV-CORPUS-GRAD.13c.2v.70`).
+- Under 1364-2005, a string continued by a backslash before the line end is accepted. That edition's string is "contained on
+  a single line", with no continuation at all (1364-2005 §3.6). Through the service the SystemVerilog parser refuses the text
+  (leaf `SV-CORPUS-GRAD.13c.2v.69`).
+
+The label stays one step down until those two leaves are released, together, in the next release.
+
 - **What `1.0.26` settled.** How a define is read in a block the compiler ignores, because its condition is false. Such a block
   need only follow the language's lexical rules, and the standard does not say whether a define's own rules count there. The
   decision, from the standard's sentences: a define extends as it would compiled, so a backslash at the end of its line still

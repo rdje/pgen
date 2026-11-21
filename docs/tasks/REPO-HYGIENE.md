@@ -3686,6 +3686,43 @@ run refused my claim that nothing runs the probe driver, written without its cen
   removal to the director with the list of what the Rust tests do not cover. Authored work: nothing is deleted
   without that list.
 
+### ⚠️ `REPO-HYGIENE.6` `todo` (opened 2026-11-21, `PGEN-SV-CORPUS-GRAD-0532`; reopens the tree under §24: a release step a block stopped) — the derived-block reader takes a line that opens with a code span of three or more backticks for a fence
+
+- **Found** by `SV-CORPUS-GRAD.13c.2v.68`'s chain (`rust/target/svpp_1026gr`), stopped at its last step on 2026-11-21 06:16
+  after 5 h 50 min: `derived-blocks: FAIL: docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md:
+  holds no block of svpp_contract_reference` (`mdbook_docs_gate`, 83 blocks rendered where the pages hold 90). The page
+  held its seven blocks. Its line 234 opened, after two spaces, with the code span ```` `define M ```\`"`" ````,
+  delimited by four backticks because it holds a run of three.
+- **Root cause.** `find_blocks` (`scripts/mdbook_derived_blocks.py`) opens a fence on its pattern
+  `` FENCE = ^\s{0,3}(`{3,}|~{3,}) `` alone. CommonMark 0.31.2 §4.5: "If the info string comes after a backtick fence, it may not
+  contain any backtick characters." So that line is a paragraph holding a code span, and mdBook (pulldown-cmark) renders
+  it that way. The reader took the rest of the page for fenced code: with the line as it was, it finds 0 of the page's 7
+  blocks, and 7 with the line reflowed (measured on both texts with `find_blocks`). The svpp book builds through the same
+  reader, so its *Integration Contract* chapter rendered without those seven blocks, and the svpp book's own gate passed on
+  that render.
+- **Why nothing stopped it before the chain.** The 51 doctrines passed on the line at `prep` and again at commit;
+  `<meta:book-content>` expands one page, and no pre-chain check reads every page's blocks. The docs gate's
+  `check --render` (33 s, measured) runs only as the chain's last step.
+- **Interim.** The line was reflowed so no line opens with the span (`PGEN-SV-CORPUS-GRAD-0531`), and the chain resumed
+  from `svpp_book_html`.
+- **Owed.** (1) The reader follows the CommonMark rule (a backtick fence's info string holds no backtick), with a self-test
+  arm built from the contract's line, and a tilde fence unchanged. (2) `svpp_release_ceremony.sh prep` runs
+  `mdbook_derived_blocks.py check --render`, so a page edit that hides a block stops before the chain. (3) Any other
+  reader of fences in the repository's Markdown is read for the same rule.
+- **Tier.** Tooling: the books' build reader and the release ceremony. No parser byte.
+
+### `REPO-HYGIENE.7` `todo` (opened 2026-11-21, `PGEN-SV-CORPUS-GRAD-0532`; after `.6`) — the scope-prefix sweep writes its scratch grammars into a tracked directory
+
+- **Found** on 2026-11-20 while `SV-CORPUS-GRAD.13c.2v.68`'s gates ran:
+  `docs/tasks/artifacts/sv_corpus_grad/scope_prefix_rendering_drift/sweep_scope_prefix_renderings.py`, run by
+  `sv_syntax_closure_gate.sh`, writes `.probe_input.txt` and its variant grammars `.attr_<member>_*.ebnf` beside itself
+  (`HERE`) and unlinks them in `finally`. A gate killed mid-sweep leaves an untracked file of about 671 KB in a tracked
+  directory, and `git status` is no longer empty.
+- **Owed.** The scratch goes under `rust/target/` (a directory of the sweep's own), and the sweep's output is unchanged:
+  its report byte for byte before and after, on the grammar in the tree, and no file written below `docs/` (a stamp and
+  `find -newer` around the run).
+- **Tier.** Tooling. No parser byte.
+
 ## Acceptance Criteria (tree)
 - Each leaf removes only artifacts proven unreferenced by CI, scripts, hooks,
   workspace config, and live docs; the real build + gates are verified

@@ -330,7 +330,7 @@ A string literal form of the 2023 edition (1800-2023 §5.9). It opens with three
 
 ## Bare line end
 
-A line end with no backslash right before it. A string literal written with one pair of quotation marks cannot cross one (1364-2005 §3.6; 1800-2017 and 1800-2023 §5.9): `"a` at the end of a line is no string, and no later line closes it. A backslash right before the line end continues the string onto the next line. Through preprocessing service `1.1.0` the code that finds the end of a macro's argument list ignored this, and a string that crossed a bare line end closed its list on the next line (ledger `SVPP-0038`).
+A line end with no backslash right before it. A string literal written with one pair of quotation marks cannot cross one (1364-2005 §3.6; 1800-2017 and 1800-2023 §5.9): `"a` at the end of a line is no string, and no later line closes it. Under the 1800 editions a backslash right before the line end continues the string onto the next line; under 1800-2023 two backslashes there are an escaped backslash and the line end is bare (§5.9.1: "a line continuation sequence requires a third backslash"). 1364-2005 has no continuation: its string is "contained on a single line". This parser reads both of those wrongly through `1.0.26` (ledger `SVPP-0068`, `SVPP-0069`). Through preprocessing service `1.1.0` the code that finds the end of a macro's argument list ignored this, and a string that crossed a bare line end closed its list on the next line (ledger `SVPP-0038`).
 
 ## Reader's copies (of the grammar)
 

@@ -329,7 +329,7 @@ AST-dump schema `11`. Preprocessing service `1.1.3`. Eight ledger entries are cl
 
 AST-dump schema `10`, unchanged. Two defects are closed. Two more were found while the release was prepared and are open: under the 1800-2023 profiles a triple-quoted string is still read one quotation mark at a time in macro text and around macro usages (*Known Gaps*, ledger `SVPP-0040` and `SVPP-0041`, release `1.0.21`). No corpus verdict and no corpus tree moves.
 
-- **Why.** A string literal stays on its line unless a backslash precedes the line end (1364-2005 §3.6; 1800-2017 and 1800-2023 §5.9). 1800-2023 adds the *triple-quoted string*: it opens with three quotation marks, runs to the next three, and may hold a newline and a quotation mark of its own. So what three quotation marks mean depends on the edition: a triple-quoted string's opening under 1800-2023, an empty string followed by a quotation mark under the older ones.
+- **Why.** A string literal stays on its line unless a backslash precedes the line end (1800-2017 and 1800-2023 §5.9; 1364-2005 §3.6 holds a string to a single line with no such exception, which this parser does not read yet: ledger `SVPP-0069`). 1800-2023 adds the *triple-quoted string*: it opens with three quotation marks, runs to the next three, and may hold a newline and a quotation mark of its own. So what three quotation marks mean depends on the edition: a triple-quoted string's opening under 1800-2023, an empty string followed by a quotation mark under the older ones.
 - **What was wrong in the preprocessing service** (`SVPP-0038`). Its scanner, the code that finds where a macro's argument list ends, knew no edition. Its string ran from one quotation mark to the next, whatever lay between, a line end included. Under the older reader (`expander=stage`) a usage whose string crossed a bare line end was expanded. The scanner now takes the edition. The service's release is `1.1.1`.
 - **What was wrong in this parser** (`SVPP-0039`). Under the 1800-2023 profiles, `x = """3";` was accepted as an empty string and a string. It is refused now: three quotation marks open a triple-quoted string, and nothing closes this one.
 - **What else moves under the 1800-2023 profiles.** In a directive's parameter and in a default value, three quotation marks open a triple-quoted string too. `` `define M(a = """") a `` and `` `timescale `T("""") `` are refused (they read as two empty strings). `` `define M(a = """x `` followed by `` y""") a `` is accepted (it was refused): 1800-2023 §22.5.1 says a newline inside a triple-quoted string does not end a macro definition.
@@ -1269,8 +1269,24 @@ those of [Contract Identity](#contract-identity). Where this prose and the inven
 
 ## Known Gaps
 
-**One is open** (ledger `SVPP-0067`, leaf `SV-CORPUS-GRAD.13c.2v.69`), found while release `1.0.26` was prepared. It is in
-the preprocessing service, under the 1364-2005 profile only, and this parser's tree reads the text right since `1.0.26`.
+**Three are open.** One (ledger `SVPP-0067`, leaf `SV-CORPUS-GRAD.13c.2v.69`) was found while release `1.0.26` was
+prepared. It is in the preprocessing service, under the 1364-2005 profile only, and this parser's tree reads the text right
+since `1.0.26`. Two (`SVPP-0068`, `SVPP-0069`) were found in this parser while release `1.0.26`'s chain ran, and read on its
+release probe. Both are string literals continued over a line end that the edition does not continue. All three
+are fixed in the next release.
+
+- **Under 1800-2023 a string literal in macro text continues past a double backslash** (ledger `SVPP-0068`; this parser and
+  both readers; `sv_2023`, `sv_2023_tolerant`; leaf `SV-CORPUS-GRAD.13c.2v.70`). 1800-2023 §5.9.1: "If a newline character is
+  immediately preceded by `\\` (double backslash), the double backslash is interpreted as an escape sequence ... not as the
+  first part of a line continuation sequence. Therefore, a line continuation sequence requires a third backslash." The grammar's
+  `macro_text_string_continued` (since `1.0.22`) reads any run of backslashes before the line end as a continuation. So
+  `` `define M "a\\ `` with `b"` on the next line is accepted. The same string in passthrough text is refused. Under
+  `sv_2017` the edition has no such sentence, and the leaf decides that edition's reading from its §5.9 and §22.5.1.
+- **Under 1364-2005 a string literal continues over a backslash and a line end** (ledger `SVPP-0069`; this parser alone;
+  `verilog_2005`; leaf `SV-CORPUS-GRAD.13c.2v.69`). 1364-2005 §3.6: "A string is a sequence of characters enclosed by double
+  quotes ("") and contained on a single line". Its escapes (Table 3-1) hold no backslash-newline. The grammar continues a
+  string over one under every profile (`text_string`, `macro_text_string_continued`). Through the service the text reaches
+  the SystemVerilog parser, which refuses it.
 
 - **Under 1364-2005 the service reads IEEE 1800's macro-text tokens** (ledger `SVPP-0067`; both readers; `verilog_2005`).
   1364-2005 has no `` `\`" ``, `` `" `` or ```` `` ```` (they are IEEE 1800's, §22.5.1), so there `` `define M `\`"abc" `` is
@@ -1282,9 +1298,9 @@ the preprocessing service, under the 1364-2005 profile only, and this parser's t
 Release `1.0.26` closed one entry found while it was prepared (`SVPP-0066`, the service's older reader: inside a macro string
 a backslash takes the character after it, and a backslash that ends a define's line continues the define and is no
 character of a name), and settled how a define in a block the compiler ignores is read (the conditional tree's section).
-Two questions it found are leaves of their own, neither a ledger entry yet: a macro string whose line ends in two
-backslashes, which the two readers read apart in compiled text too (`SV-CORPUS-GRAD.13c.2v.70`), and a form feed, which the
-standard counts as white space and no reader of the family does (`SV-CORPUS-GRAD.13c.2v.71`).
+Two questions it found are leaves of their own: a macro string whose line ends in two backslashes, which the two readers
+read apart in compiled text too (`SV-CORPUS-GRAD.13c.2v.70`, which holds `SVPP-0068` beside it), and a form feed, which the
+standard counts as white space and no reader of the family does (`SV-CORPUS-GRAD.13c.2v.71`, no ledger entry yet).
 
 Before it, none was open. Preprocessing service `1.1.9` closed `SVPP-0065`, found while release `1.0.25` was prepared (`SV-CORPUS-GRAD.13c.2v.67`): the service's older reader (`expander=stage`) holds a block the compiler ignores to the lexical conventions it must still follow (1800 §22.6, 1364-2005 §19.4), as the default reader does; through service `1.1.8` it read no token there and passed a string literal that nothing closes on its line. Evidence: `docs/tasks/artifacts/sv_corpus_grad/what_an_ignored_block_holds/`. How an ignored define is read, and the clause a refusal there names, is `SV-CORPUS-GRAD.13c.2v.68` (no entry: the verdicts are pinned and the standard is silent on the question).
 
