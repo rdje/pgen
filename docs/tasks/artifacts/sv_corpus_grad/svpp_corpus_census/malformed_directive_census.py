@@ -31,12 +31,19 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..",
 FAMILY = "systemverilog_preprocessor"
 
 def directive_words(grammar_text):
-    """The keyword each alternative of `group_directive_word` reads, from the grammar: `kw_x := ... /`word\\b/`."""
+    """The keyword each alternative of `group_directive_word` reads, and the one `group_define_line` opens with, from the
+    grammar: `kw_x := ... /`word\\b/`. Since svpp 1.0.26 (SV-CORPUS-GRAD.13c.2v.68) a define in a group that the define's
+    production does not derive is `group_define_line`, read to the end of its logical line, and `define` left
+    `group_directive_word`; it is still a word a malformed directive holds, so it is still counted."""
     rule = re.search(r"(?m)^group_directive_word\s*:=((?:.*\n)(?:[ \t]+\|.*\n)*)", grammar_text)
     if not rule:
         return []
+    names = re.findall(r"\bkw_[a-z_0-9]+", rule.group(1))
+    define_line = re.search(r"(?m)^group_define_line\s*:=\s*(kw_[a-z_0-9]+)", grammar_text)
+    if define_line and define_line.group(1) not in names:
+        names = [define_line.group(1)] + names
     words = []
-    for name in re.findall(r"\bkw_[a-z_0-9]+", rule.group(1)):
+    for name in names:
         keyword = re.search(rf"(?m)^{name}\s*:=.*/`([A-Za-z_0-9]+)\\b/", grammar_text)
         if not keyword:
             return []
@@ -90,6 +97,9 @@ def self_test() -> int:
                "kw_line_word := inline_trivia /`line\\b/\nkw_other := inline_trivia /`other\\b/\n")
     arm("the words are the grammar's: every alternative of the rule, its continuation lines, and no rule after it",
         directive_words(grammar) == ["define", "undef", "line"])
+    arm("the word a group's define line opens with is counted, first, beside the rule's (svpp 1.0.26)",
+        directive_words(grammar.replace("group_directive_word := kw_define | kw_undef", "group_directive_word := kw_undef")
+                        + "group_define_line := kw_define group_define_piece* group_define_end\n") == ["define", "undef", "line"])
     arm("a keyword rule that cannot be read gives no list, not a short one",
         directive_words(grammar.replace("kw_undef := inline_trivia /`undef\\b/\n", "")) == [])
     item = lambda *body: {"kind": "malformed_directive", "body": list(body)}

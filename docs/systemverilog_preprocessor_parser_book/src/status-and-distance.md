@@ -37,7 +37,36 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 <!-- BEGIN DERIVED: scripts/report_family_status.sh systemverilog_preprocessor --markdown -->
 <!-- END DERIVED -->
 
-## Why the label reads `Provisional (corpus pending)` once more, from service `1.1.9`
+## Why the label reads `Mostly Done` from release `1.0.26`
+
+One entry was found while release `1.0.26` was prepared and logged (`SVPP-0067`). It is in the preprocessing service, under the
+1364-2005 edition only. That edition has none of the three special tokens IEEE 1800 gives a macro's text (`` `" ``, `` `\`" ``
+and ```` `` ````). So under it `` `define M `\`"abc" `` defines `M` as a use of a macro whose escaped name is `` \`"abc" ``: a
+grave accent, then a backslash, then every character up to the white space. Both readers of the service read the four bytes
+`` `\`" `` as IEEE 1800's escaped quote, find a string literal that nothing closes, and refuse the define. This parser reads the
+define right since `1.0.26`. Leg 2 of the bar counts open entries, so the label is one step down until the service's fix (leaf
+`SV-CORPUS-GRAD.13c.2v.69`, the next release).
+
+- **What `1.0.26` settled.** How a define is read in a block the compiler ignores, because its condition is false. Such a block
+  need only follow the language's lexical rules, and the standard does not say whether a define's own rules count there. The
+  decision, from the standard's sentences: a define extends as it would compiled, so a backslash at the end of its line still
+  carries it onto the next line; and its text is read by the lexical rules and by the edition's macro tokens. The example that
+  moves: `` `ifdef X `` / `` `define M `\\ `` / `` `endif ``, `X` undefined. The last backslash carries the define onto the
+  `` `endif `` line, the grave accent before it begins nothing, and the block has no end. Through `1.0.25` this parser and the
+  default reader accepted it; both refuse it now, as the older reader did. Three texts move the other way: a define holding
+  `` `\`"/* `` under the 2023 edition (one escaped name, which holds the comment opener), a 2017 define whose comment closes on a
+  later line (`` `define M a /* b `` / `` `endif */ `` / `` `endif ``: the comment is an ordinary comment there), and a define
+  with three grave accents in a row before an escaped name. Of the 29,524 short texts the readers' test reads in such a block
+  under each edition, both readers now judge every one alike, but eleven under each IEEE 1800 edition: a macro string whose line
+  ends in two backslashes, which the two readers read apart in a compiled block too (leaf `SV-CORPUS-GRAD.13c.2v.70`).
+- **Two entries found and closed in the same release** (`SVPP-0066`), both in the older reader's reading of an ignored define:
+  inside a macro string a backslash takes the character after it (`` `define M `"\p`" `` was refused), and a backslash that
+  ends a define's line continues it and is no part of a name.
+- **What the parser names in a conditional.** It cannot know whether a group is compiled, so a refusal there names a rule
+  that holds either way, or both rules: a define split across a string literal (`macro_text_split_across_string_in_a_conditional`)
+  and a grave accent that begins nothing (`backtick_outside_macro_in_a_conditional`). See [Top-Level Rules](rules-top-level.md).
+
+## Why the label read `Provisional (corpus pending)` once more, from service `1.1.9` to release `1.0.26`
 
 The entry found earlier the same day (`SVPP-0065`) is closed by preprocessing service `1.1.9`; this parser's release `1.0.25` is unchanged. The service's older reader now holds a block the compiler ignores to the lexical rules, as the default reader does. No entry of this family's ledger is open, so leg 2 of the bar holds and the label returns to `Provisional (corpus pending)`; leg 3, the external corpus, is what keeps it from going higher.
 

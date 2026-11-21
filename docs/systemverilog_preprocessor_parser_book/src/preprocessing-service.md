@@ -1,6 +1,12 @@
 # Preprocessing as a Service — the Expander over the svpp AST
 
-> **Status (2026-11-20): contract `1.1`, service release `1.1.9`.** `1.1.9` (`SV-CORPUS-GRAD.13c.2v.67`; no release of the parser) holds a block the compiler
+> **Status (2026-11-21): contract `1.1`, service release `1.1.10`.** `1.1.10` (`SV-CORPUS-GRAD.13c.2v.68`; with svpp `1.0.26`) reads a define in a block
+> the compiler ignores as it would extend compiled, by the lexical conventions and the edition's macro-text tokens, in both readers: `` `define M `\\ `` before
+> an `` `endif `` is refused by both (the backslash carries the define onto the `` `endif `` line), `` `define M `\`"/* `` is accepted under every edition (one
+> escaped name), and a 1800-2017 define whose comment closes on a later line is accepted. Inside a macro string a backslash takes the character after it
+> (ledger `SVPP-0066`, the older reader). The default reader names a stray grave accent in a conditional's group as such. One entry of the service is open:
+> under the 1364-2005 profile both readers read IEEE 1800's `` `\`" `` token (ledger `SVPP-0067`, the next release).
+> Before it, `1.1.9` (`SV-CORPUS-GRAD.13c.2v.67`; no release of the parser) holds a block the compiler
 > ignores to the lexical conventions in the older reader too (1800 §22.6, 1364-2005 §19.4): through `1.1.8` that reader passed a string literal that nothing
 > closes in an ignored block, and nothing after it reads such a line (ledger `SVPP-0065`). Nothing of the service is open in the ledger.
 > Before it, `1.1.8` (`SV-CORPUS-GRAD.13c.2v.65`; with svpp `1.0.25`) reads a quotation mark between the two
@@ -53,6 +59,10 @@
 > without a step.
 >
 > **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-11-21, `PGEN-SV-CORPUS-GRAD-0531`, service `1.1.10` with svpp `1.0.26`: how a define in an ignored block is read, decided from the standard's
+>   sentences (an item's extent does not depend on whether its block is compiled); one defect found and closed (`SVPP-0066`), one found and left open (`SVPP-0067`).
+>   The readers' test of an ignored block, two forms more (29,524 short texts per edition): both readers judge every text alike but eleven under each 1800
+>   edition, a macro string whose line ends in two backslashes (leaf `SV-CORPUS-GRAD.13c.2v.70`).
 > - 2026-11-20, `PGEN-SV-CORPUS-GRAD-0529`, service `1.1.9`: one defect closed (`SVPP-0065`), decided by the standard's sentence on an ignored block.
 >   The older reader passed 6,390 of 14,762 short texts in an ignored block (one population, 1800-2017) that the default reader refuses; it passes none now.
 >   The default reader's output was not touched; both readers over every corpus file under three profiles: no file refused by the older reader alone.

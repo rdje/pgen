@@ -118,7 +118,17 @@ use std::sync::Arc;
 /// ignored line after the reader, so through `1.1.8` the older reader's pass was the verdict, and it passed every
 /// one of these (6,390 of 14,762 short texts of one population under 1800-2017). A refusal names the clause on the
 /// ignored block. The default reader and the outputs' shape are unchanged.
-pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.9";
+///
+/// `1.1.10` (`SV-CORPUS-GRAD.13c.2v.68`; ledger `SVPP-0066`; with svpp `1.0.26`). A define in a block the compiler
+/// ignores extends as it would compiled, and is read by the lexical conventions and the edition's macro-text tokens, by
+/// both readers alike: a backslash immediately before a line end continues it and is no character of an escaped name; a
+/// block comment carries it under 1800-2023 only where the comment opens outside an escaped name (`` `\`"/* `` is a grave
+/// accent and one escaped name); under 1800-2017 and 1364-2005 a block comment its text leaves open is an ordinary
+/// comment, which the lines below may close, where through `1.1.9` the older reader refused it; and inside a macro string
+/// a backslash takes the character after it. A grave accent that begins nothing in a conditional's group is refused as
+/// the grave accent by the default reader too, which through `1.1.9` named an undefined macro of the same line. The
+/// outputs' shape is unchanged.
+pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.10";
 
 /// The preprocessed-output schema (the contract's second stability axis): the shape of the five
 /// outputs. `1` is the serde form of [`PreprocessedOutput`] / `StageOutput` as it has been since
@@ -564,7 +574,7 @@ mod tests {
 
     #[test]
     fn the_stability_axes_are_the_contracts() {
-        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.9");
+        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.10");
         assert_eq!(PREPROCESSED_OUTPUT_SCHEMA_VERSION, 1);
         assert_eq!(PREPROCESSING.service_version, PREPROCESSING_SERVICE_VERSION);
         // every kind has a code, and no two kinds share one

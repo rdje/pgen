@@ -315,7 +315,7 @@ fn a_clause_live_under_verilog_2005_cites_1364_2005() {
 /// The answer a consumer reads under `verilog_2005`, one row per clause.
 #[test]
 fn verilog_2005_reads_its_own_section_in_each_refusal() {
-    let rows: [(&str, &str, &str); 26] = [
+    let rows: [(&str, &str, &str); 28] = [
         ("`ifdef (A)\n`endif\n", "parenthesized_condition", "IEEE 1364-2005 §19.4 Syntax 19-5"),
         ("`ifdef 9\n`endif\n", "condition_malformed", "IEEE 1364-2005 §19.4 Syntax 19-5"),
         ("`define 9\n", "define_malformed", "IEEE 1364-2005 §19.3.1"),
@@ -339,7 +339,11 @@ fn verilog_2005_reads_its_own_section_in_each_refusal() {
         ("x ` y\n", "backtick_outside_macro", "IEEE 1364-2005 clause 19"),
         ("`ifdef A\n`else\n`else\n`endif\n", "conditional_second_else", "IEEE 1364-2005 §19.4 Syntax 19-5"),
         ("`ifdef A\n`elsif 9\n`endif\n", "elsif_malformed", "IEEE 1364-2005 §19.4 Syntax 19-5"),
-        ("`ifdef A\n` \n`endif\n", "conditional_end_expected", "IEEE 1364-2005 §19.4 Syntax 19-5"),
+        // a group line that no rule reads (a carriage return alone ends no line), and, since `.13c.2v.68`, a grave accent
+        // and a split define in a group, named by a clause that holds whether the group is compiled or ignored
+        ("`ifdef A\nx\ry\n`endif\n", "conditional_end_expected", "IEEE 1364-2005 §19.4 Syntax 19-5"),
+        ("`ifdef A\n` \n`endif\n", "backtick_outside_macro_in_a_conditional", "IEEE 1364-2005 §19.4"),
+        ("`ifdef A\n`define first_half \"start of string\n`endif\n", "macro_text_split_across_string_in_a_conditional", "IEEE 1364-2005 §3.6 with §19.4"),
         // A string that continues past a backslash and never closes (`t_display_qqq.v`, `.13c.2v.27`).
         ("x \"a\\\nb\n", "string_unterminated", "IEEE 1364-2005 §3.6"),
         ("`endif\n", "conditional_orphan", "IEEE 1364-2005 §19.4 Syntax 19-5"),
@@ -386,8 +390,9 @@ fn the_parser_alone_refuses_a_define_split_across_a_string_literal_at_the_define
         // between two `""" (1800-2023; under 1800-2017 the same characters leave a `" open)
         ("`define T `\"\"\"5\" disk`\"\"\"\nx `T y\n", SV, Some((SPLIT, 0))),
         ("`define T `\"\"\"a \"\"\"b`\"\"\"\nx `T y\n", SV, Some((SPLIT, 0))),
-        // inside a conditional's block the define names its clause, at its own line
-        ("`ifdef X\n`define first_half \"start of string\n`endif\n", EVERY, Some((SPLIT, 9))),
+        // inside a conditional's block the define is named at its own line, by a clause that names both readings: the parser
+        // cannot know whether the group is compiled (`.13c.2v.68`)
+        ("`ifdef X\n`define first_half \"start of string\n`endif\n", EVERY, Some(("macro_text_split_across_string_in_a_conditional", 9))),
         // a triple-quoted literal in macro text that reaches the end of the file: the literal's own clause (1800-2023
         // §5.9); under 1800-2017 the three marks are an empty literal and a quotation mark that opens one
         ("`define T \"\"\"abc\nx y\n", SV2023, Some(("triple_string_unterminated", 10))),

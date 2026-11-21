@@ -285,7 +285,19 @@ envelope_divergence_ceiling() {
         # sample of macro_string_continuation. `regex_flags` 2 -> 3: `/\\\r?\n/ macro_string_continued_text?`, whose `m`
         # the second arm reads as a regex flag. `[> …]` 39 and `@quantified_separator` 1 as before; unmapped 45 as before.
         # No row of any other class.
-        systemverilog_preprocessor) echo 186 ;;
+        # 186 -> 201 by SV-CORPUS-GRAD.13c.2v.68, release 1.0.26 (2026-11-20), attributed the same way after the pre-flight's gate read 201 (the 1.0.25
+        # grammar and the release's, one tool build, PGEN_ENVELOPE_DUMP_ALL=1, every row of both full dumps classed and
+        # compared by rule, token and both arms: 17 new and 2 gone; rust/target/svpp_1026g/dual/). `@profiles` lines
+        # 105 -> 114, rows 104 -> 113: the edition-gated rules of the reading of a define in an ignored group
+        # (group_define_comment_ahead, group_define_paste, group_define_macro_string, group_define_triple_macro_string,
+        # group_define_macro_string_piece, group_define_triple_macro_string_piece, group_define_string_piece,
+        # group_define_string_chars) and macro_reference_escaped_quote_name_2005. `@refusal` lines 30 -> 32, rows
+        # 29 -> 32: the new refused_group_define_split_string and refused_group_backtick (4 rows new and 1 gone: the
+        # row binding conditional_unterminated's line to the rule before it moved to refused_lone_backtick). `[> …]` rows 39 -> 42:
+        # the lines of group_define_line, group_define_line_comment and group_define_escaped_usage (one more row on
+        # macro_reference_escaped_text changed its second arm, the rule's new first alternative). `@sample` 10,
+        # `@quantified_separator` 1 and `regex_flags` 3 as before. No row of any other class.
+        systemverilog_preprocessor) echo 201 ;;
         # ⚠️ NOT a defect count — arm 1 RESOLVES `include(…)` and splices in 1398 rules while
         # arm 2 stops at the directive, so the two arms describe different rule sets. This is
         # the one grammar where the token counts cannot be read as parity, and the report's
@@ -319,7 +331,11 @@ envelope_unmapped_ceiling() {
         # 44 -> 45 by svpp release 1.0.24: the grammar's 45 `[> …]` lines, the new one on macro_text_escaped_name
         # (white space after an escaped name in a macro's text: the lexeme was an alternative with no name, and a
         # generated sample could write a string literal directly after it, ledger SVPP-0059).
-        systemverilog_preprocessor) echo 45 ;;
+        # 45 -> 48 by svpp release 1.0.26: the grammar's 48 `[> …]` lines, the three new ones on group_define_line
+        # (generation writes nothing after a define in an ignored group but its line end), group_define_line_comment
+        # (nothing after a line comment there but the line end) and group_define_escaped_usage (white space after an
+        # escaped macro usage in such a define).
+        systemverilog_preprocessor) echo 48 ;;
         *) echo 0 ;;
     esac
 }

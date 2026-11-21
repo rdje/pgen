@@ -327,6 +327,7 @@ phase_family() {
   # What no generated sample holds, the bank holds, counted: a malformed directive inside a conditional group, under each of the
   # directive words the profile has (fifteen; fourteen under verilog_2005, where `undefineall is no keyword). The bank held 3 of
   # 15 before SV-CORPUS-GRAD.13c.2v.44. A case removed, or a word added to `group_directive_word`, stops the release here.
+  # Since svpp 1.0.26 `define is the word `group_define_line` opens with, counted beside the rule's fourteen.
   [ "$DRY" = 1 ] || ls docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/bank/*.sv > "$S/list_bank_malformed.txt"
   for prof in sv_2017 sv_2023 verilog_2005 sv_2023_tolerant; do
     words=15; [ "$prof" = verilog_2005 ] && words=14

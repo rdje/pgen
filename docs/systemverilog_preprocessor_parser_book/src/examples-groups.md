@@ -82,6 +82,14 @@ A group line must still be LEXICALLY valid, because §22.6's lexical conventions
 | `initial $display("open);` | **refused** | a string left open (§5.9) |
 | `/* open` with no `*/` before the `` `endif `` | **refused** | the comment hides the `` `endif ``, and the conditional never closes |
 | a malformed `` `ifdef `` / `` `else `` / `` `endif `` | **refused** | the conditional keywords delimit the groups; they are never recorded |
+| `` x `p` y `` (a grave accent that begins nothing) | **refused** | a lexical breach whether the group is compiled or not (`backtick_outside_macro_in_a_conditional`, since `1.0.26`) |
+| `` `define 9 \ `` and `y` on the next line | recorded, one `malformed_directive` holding both lines | a define reaches as far as it would compiled: the backslash carries it on (since `1.0.26`; through `1.0.25` two items) |
+| `` `define M `\\ `` and then the `` `endif `` | **refused** | the last backslash carries the define onto the `` `endif `` line, so the group never closes; the grave accent before it begins nothing (since `1.0.26`) |
+| `` `define M a \ `` and then two `` `endif `` | accepted | the first `` `endif `` is the define's text, the second ends the group |
+| `` `define M a /* b ``, then `` `endif */ ``, then `` `endif `` | accepted | under 1364-2005 and 1800-2017 the comment the define leaves open is an ordinary comment here, so the first `` `endif `` is comment text (since `1.0.26`) |
+
+A define inside a group is read as it would extend compiled, by its edition, and its text by the lexical rules and the
+edition's macro-text tokens: an item's extent does not depend on whether its group is compiled ([Ignored define](glossary.md#ignored-define)).
 
 ## A walker for these kinds
 

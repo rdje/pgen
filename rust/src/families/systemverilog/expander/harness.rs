@@ -1868,7 +1868,8 @@ fn a_defines_lines_do_not_depend_on_the_lines_after_it() {
 /// the compiler ignores "shall still follow the SystemVerilog lexical conventions" (1800-2017 / 1800-2023 §22.6; the
 /// Verilog HDL conventions, 1364-2005 §19.4), and nothing after the preprocessor reads an ignored line: the reader's
 /// verdict on it is the verdict. Each short text of two alphabets stands in a block whose condition is false, as a
-/// line of text and as a define's text, under the three editions. A text the readers judge apart is counted in a
+/// line of text, as a define's text, inside a define's macro string and on the line a define's continuation carries
+/// (the last two since `.13c.2v.68`), under the three editions. A text the readers judge apart is counted in a
 /// class; a class is open where a row pins it, and a count that moves fails the test until its texts are read.
 /// (Where both refuse with two codes, or both accept, the verdict is one and nothing is counted: the codes are the
 /// standing differential's business.)
@@ -1876,30 +1877,29 @@ fn a_defines_lines_do_not_depend_on_the_lines_after_it() {
 fn the_two_readers_judge_an_ignored_block_alike() {
     const BYTES: [&str; 9] = ["\u{e9}", "\"", "`", "/", "*", "\\", "\n", "p", "("];
     const TOKENS: [&str; 10] = ["`\"", "\"", "//", "/*", "*/", "p", " ", "\\\n", "`\\`\"", "``"];
-    // (alphabet, profile, class, texts), every count open. Service 1.1.9 (`.13c.2v.67`, ledger `SVPP-0065`): the older reader
-    // reads an ignored line by the lexical conventions, and of the texts it passed and the default reader refuses
-    // (svpp 1.0.25 with service 1.1.8: 6,506 / 6,390 / 6,201 bytes and 1,053 / 918 / 723 tokens) five are left:
-    // - `the_stage_accepts_and_the_tree_refuses`, tokens: three grave accents before an escaped name in an ignored define
-    //   (`` `define M ```\`"`" ``): read as a paste and a usage by the older reader, refused by the default reader.
-    // - `the_tree_accepts_and_the_stage_refuses`: a define whose escaped name ends in a backslash before the line end, or
-    //   holds `\`"/*`, in an ignored block (the counts of 1.0.25); and under 1364-2005 an unclosed plain string after
-    //   `` `\`" `` in a define the default reader takes as a malformed directive (4, since this release: the older reader
-    //   refuses the open string, the default reader passes the line). The standard names only the lexical conventions for
-    //   an ignored block (§22.6) and does not say whether a define's own reading (its continuation, its macro text) holds
-    //   there: owed item 5 of `.13c.2v.67`, with the clause a refusal names (item 8), decided before either reader moves.
-    const OPEN: [(&str, &str, &str, usize); 7] = [
-        ("bytes", "verilog_2005", "the_tree_accepts_and_the_stage_refuses", 22),
-        ("bytes", "sv_2017", "the_tree_accepts_and_the_stage_refuses", 21),
-        ("bytes", "sv_2023", "the_tree_accepts_and_the_stage_refuses", 21),
-        ("tokens", "verilog_2005", "the_tree_accepts_and_the_stage_refuses", 4),
-        ("tokens", "sv_2017", "the_stage_accepts_and_the_tree_refuses", 3),
-        ("tokens", "sv_2023", "the_stage_accepts_and_the_tree_refuses", 2),
-        ("tokens", "sv_2023", "the_tree_accepts_and_the_stage_refuses", 19),
+    // (alphabet, profile, class, texts), every count open. Service 1.1.9 (`.13c.2v.67`, ledger `SVPP-0065`) brought the texts
+    // the older reader passed and the default reader refused from 6,506 / 6,390 / 6,201 bytes and 1,053 / 918 / 723 tokens
+    // (svpp 1.0.25 with service 1.1.8) to 0 / 0 / 0 and 0 / 3 / 2, and left 22 / 21 / 21 bytes and 4 / 0 / 19 tokens the
+    // other way. Svpp 1.0.26 with service 1.1.10 (`.13c.2v.68`) reads a define the compiler ignores as it would extend
+    // compiled, by the lexical conventions and the edition's macro-text tokens, in both readers: every one of those counts
+    // is 0, and the instrument reads two forms more (inside a macro string; on a define's continued line), 29,524 bytes and
+    // 4,444 tokens per edition. One class is open, under the two 1800 editions only:
+    // - `the_stage_accepts_and_the_tree_refuses`, bytes: a macro string whose line ends in two backslashes
+    //   (`` `define M `"\ `` and `` `" `` on the next line). The default reader's grammar reads an escaped backslash and a
+    //   line end no backslash precedes, and the macro string unclosed; the older reader continues the line (release 1.0.22's
+    //   reading: a backslash immediately before a line end continues it). The two readers judge the same define apart in a
+    //   compiled block too, so this is no question of the ignored block: `.13c.2v.70` owns it.
+    const OPEN: [(&str, &str, &str, usize); 2] = [
+        ("bytes", "sv_2017", "the_stage_accepts_and_the_tree_refuses", 11),
+        ("bytes", "sv_2023", "the_stage_accepts_and_the_tree_refuses", 11),
     ];
-    let forms = |filler: &str| -> [(&'static str, String); 2] {
+    let forms = |filler: &str| -> [(&'static str, String); 4] {
         [
             ("ignored line of text", format!("`ifdef X\nx {filler} y\n`endif\n")),
             ("ignored macro text", format!("`ifdef X\n`define M {filler}\n`endif\n")),
+            // `.13c.2v.68`: inside a macro string, and on the second line of a define a continuation carries
+            ("ignored macro string", format!("`ifdef X\n`define M `\"{filler}`\"\n`endif\n")),
+            ("ignored continued define", format!("`ifdef X\n`define M a \\\n{filler}\n`endif\n")),
         ]
     };
     let mut wrong = Vec::new();

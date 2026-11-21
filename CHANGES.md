@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-21 - PGEN-SV-CORPUS-GRAD-0531 (leaf SV-CORPUS-GRAD.13c.2v.68 DONE: svpp 1.0.26, AST-dump schema 15, preprocessing service 1.1.10; a define in a block the compiler ignores is read as it would reach compiled, by both readers; ledger SVPP-0066 released, SVPP-0067 opened)
+
+- **What changed**: inside a block whose condition is false, a define now reaches as far as it would if the block were compiled (a backslash at the end of its line carries it on), and its text is read by the language's lexical rules and the edition's macro tokens. `` `define M `\\ `` before an `` `endif `` is refused (the define takes the `` `endif `` line); a define holding `` `\`"/* ``, a 2017 define whose comment closes on a later line, and a paste followed by an escaped usage are accepted. The parser, the default reader and the older reader agree on all of it.
+- **The parser**: a define a group holds that does not parse is one item to the end of its logical line (schema 15); under 1364-2005 `` `\`"abc" `` is one escaped name; two refusals inside a conditional name a rule that holds whether the block is compiled or not.
+- **The service (1.1.10)**: the older reader's reading of an ignored define corrected in four places (two were defects of 1.1.9, `SVPP-0066`); the default reader names a stray grave accent in a conditional as such, not as an undefined macro.
+- **Measured**: the readers' test of an ignored block, widened to 29,524 short texts per edition, reads every text alike in both readers but eleven under each 1800 edition (a macro string whose line ends in two backslashes, leaf `.13c.2v.70`). Over the corpus no verdict, tree, expanded text or refusal position moves; one refusal message does (the standard's own split-string example inside an `` `ifdef ``, which now names both readings).
+- **Found and opened**: under 1364-2005 both readers read IEEE 1800's escaped quote token (`SVPP-0067`, leaf `.13c.2v.69`, the next release; the family's label is `Mostly Done` until then); a form feed is white space and no reader treats it so (leaf `.13c.2v.71`).
+
 ## 2026-11-20 - PGEN-PARSER-PUBLISH-0002 (tree PARSER-PUBLISH, still not started: the destination decided, crates.io; documents only)
 
 - **Decided by the director**: RGX will be published on crates.io after the PGEN regex crate, once RGX meets its own requirements. So each PGEN crate goes to crates.io directly; the private-registry step is dropped, and the public contribution policy is owed by the first release.

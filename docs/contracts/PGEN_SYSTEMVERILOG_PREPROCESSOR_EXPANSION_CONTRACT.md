@@ -30,11 +30,19 @@ today and may PLAN against a CONTRACTED one; it must not assume a contracted sur
 - Contract (this document) version:
   - `1.1` (2026-11-11, `SVPP-EXPANSION.9.3`(d) part 3): the reader nobody names is the expander over the svpp AST. `1.0` (2026-10-20, `SVPP-EXPANSION.9.2`). The output schema stays `1`: the five outputs keep their shape; schema `2`, the expansion chain in the source map, is still `.9.3`'s.
 - Stability axes (the two lines below are the ones the currency gate reads; each is a constant in the code):
-  - Service release version: `1.1.9` — `PREPROCESSING_SERVICE_VERSION` in
+  - Service release version: `1.1.10` — `PREPROCESSING_SERVICE_VERSION` in
     `rust/src/families/systemverilog/preprocessing_service.rs`, declared to the engine as the stage's `service_version`
     (`pgen::preprocessing_stage::PreprocessingStage`) and written into the probe's `--emit-source-map` carrier. The
     runtime module's own line, independent of svpp's parser release and of the SystemVerilog parser's: any
     change a consumer could observe in the five outputs for an unchanged input and context moves it.
+    `1.1.10` (`SV-CORPUS-GRAD.13c.2v.68`; ledger `SVPP-0066`; with svpp `1.0.26`): a define in a block the compiler ignores
+    extends as it would compiled and is read by the lexical conventions and the edition's macro-text tokens, in both
+    readers alike: a backslash immediately before its line end continues it and is no character of an escaped name; under
+    1800-2023 a block comment carries it only where the comment opens outside an escaped name (`` `\`"/* `` is a grave
+    accent and one escaped name); under 1800-2017 and 1364-2005 a block comment its text leaves open is an ordinary comment
+    the lines below may close (the older reader refused it); inside a macro string a backslash takes the character after
+    it (the older reader read an escaped name there, `SVPP-0066`). In a conditional's group the default reader refuses a
+    grave accent that begins nothing as the grave accent, where it named an undefined macro of the same line.
     `1.1.9` (`SV-CORPUS-GRAD.13c.2v.67`; ledger `SVPP-0065`; svpp stays `1.0.25`): the older reader (`stage`) holds a block
     the compiler ignores to the lexical conventions it must still follow (1800 §22.6, 1364-2005 §19.4), as the default
     reader does: an open string, a grave accent that begins no directive and no usage, a macro-string or paste token

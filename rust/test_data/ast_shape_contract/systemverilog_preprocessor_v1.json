@@ -698,6 +698,18 @@
         "annotation_type": "return_scalar",
         "branch_index": 0,
         "normalized_text": "$text",
+        "rule": "group_define_escaped_usage"
+      },
+      {
+        "annotation_type": "return_scalar",
+        "branch_index": 1,
+        "normalized_text": "$text",
+        "rule": "group_define_escaped_usage"
+      },
+      {
+        "annotation_type": "return_scalar",
+        "branch_index": 0,
+        "normalized_text": "$text",
         "rule": "group_lexical_line"
       },
       {
@@ -1075,6 +1087,12 @@
       {
         "annotation_type": "return_scalar",
         "branch_index": 1,
+        "normalized_text": "$text",
+        "rule": "macro_reference_escaped_text"
+      },
+      {
+        "annotation_type": "return_scalar",
+        "branch_index": 2,
         "normalized_text": "$text",
         "rule": "macro_reference_escaped_text"
       },

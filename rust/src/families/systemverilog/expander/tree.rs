@@ -20,8 +20,8 @@ use super::super::preprocessor::{
     include_directive_remainder, line_carry, macro_text_open_string_joined, open_triple_quoted_string_close,
     line_has_continuation, parse_define_directive_joined, parse_directive_line, parse_include_directive,
     parse_line_directive, parse_macro_name_token, preprocess_file_internal, protect_pragma_has_keyword,
-    reads_1800_2023, resolve_include_path, split_lines_preserve_terminator, strip_line_continuation, without_last_line_end,
-    block_comment_in_macro_text_message, unterminated_protected_envelope_message,
+    reads_1800_2023, refuse_lone_backtick, resolve_include_path, split_lines_preserve_terminator, strip_line_continuation,
+    without_last_line_end, block_comment_in_macro_text_message, unterminated_protected_envelope_message,
 };
 use super::fragments::{as_str, field};
 use super::refusal;
@@ -999,14 +999,31 @@ fn clause_bearing_refusal(
     let named_end = content[named_start..].find('\n').map(|k| named_start + k + 1).unwrap_or(content.len());
     let named = &content[named_start..named_end];
     let named_line = line_base.unwrap_or_else(|| lines.line_of(named_start));
+    // `SV-CORPUS-GRAD.13c.2v.68`: a grave accent the grammar finds inside a conditional's group may stand in a group the
+    // compiler ignores, which expands no usage: the post-pass then names the breach that holds in both readings (the grave
+    // accent, or the stray macro-string or paste token) and asks no usage on the line whether its macro is defined
+    // (through service 1.1.9 `` x `p` y `` there was refused as an undefined macro)
+    let mut grave_accent_in_a_group = None;
     if let Some(answer) = grammar_clause(content, profile) {
         grammar_clause_refusal(state, content, &answer, lines, file_path, line_base)?;
+        if answer.code == "backtick_outside_macro_in_a_conditional" {
+            grave_accent_in_a_group = Some(answer.end.saturating_sub(1));
+        }
     }
     state.append_output_chunk(first, file_path, line_no, 1, first.chars().count().max(1));
     if named_start != at {
         state.append_output_chunk(named, file_path, named_line, 1, named.chars().count().max(1));
     }
-    state.refuse_unresolved_backticks()
+    match grave_accent_in_a_group {
+        None => state.refuse_unresolved_backticks(),
+        Some(accent) => {
+            state.refuse_stray_backticks()?;
+            // the post-pass reads a backslash before the line end as a character of an escaped name; in a define it
+            // continues the define, and the grammar found the grave accent before it beginning nothing
+            let accent_line = line_base.unwrap_or_else(|| lines.line_of(accent));
+            refuse_lone_backtick(file_path, accent_line, content.as_bytes().get(accent + 1).copied(), state.expansion.standard)
+        }
+    }
 }
 
 /// What the grammar names for `content`: its `@refusal` rules, live in a second parser over the same
@@ -1032,7 +1049,10 @@ fn grammar_clause_refusal(
     line_base: Option<usize>,
 ) -> Result<()> {
     let code = answer.code.as_str();
-    if matches!(code, "line_not_derived" | "conditional_end_expected" | "backtick_outside_macro" | "lone_carriage_return") {
+    if matches!(
+        code,
+        "line_not_derived" | "conditional_end_expected" | "backtick_outside_macro" | "backtick_outside_macro_in_a_conditional" | "lone_carriage_return"
+    ) {
         return Ok(());
     }
     let start = answer.start + (content[answer.start..].len() - after_inline_trivia(&content[answer.start..]).len());

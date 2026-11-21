@@ -84,7 +84,7 @@ run closed_loop_stress CLOSED-LOOP-STRESS-SELF-TEST 21 python3 docs/tasks/artifa
 # holds in a malformed directive (no generated sample holds one). Both steps are new; their judges are tested here before
 # their first release.
 run svpp_target_drive SVPP-TARGET-DRIVE-SELF-TEST 11 python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/target_drive.py --self-test
-run svpp_malformed_directive_census SVPP-MALFORMED-DIRECTIVE-CENSUS-SELF-TEST 11 python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/malformed_directive_census.py --self-test
+run svpp_malformed_directive_census SVPP-MALFORMED-DIRECTIVE-CENSUS-SELF-TEST 12 python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/malformed_directive_census.py --self-test
 # Since SV-CORPUS-GRAD.13c.2v.52 (svpp 1.0.21): the two tools a stopped chain is read with. One finds the generated sample that
 # makes a joined file a refused text; the other says whether the text the service writes for a moved lane row moved. A
 # diagnosis made with a tool that broke at the last commit costs the hours the chain had run before it stopped.

@@ -29,6 +29,10 @@ compiled (`.13c.2v.67`'s second item).
 
 12 of 12 verdicts as the standard reads them, and 8 of the 10 wanted refusals naming the clause that holds, under each of `verilog_2005`, `sv_2017` and `sv_2023` (`IGNORED-BLOCK-TOTAL: readings=12 verdicts_as_the_standard_reads=12 refusals_wanted=10 refusals_naming_the_clause_that_holds=8`; 8 of 12 verdicts on service `1.1.8`). The older reader refuses the four texts as the default reader does, and names the rule for an ignored block. The two refusals that do not name the clause that holds are the default reader's, for a define (i2, i4): it names the clause on macro text, which the parser's refusal gives and which holds only for a compiled block (`SV-CORPUS-GRAD.13c.2v.68`).
 
+## The readings on svpp `1.0.26` with service `1.1.10` (release probe 33be8ff57b36)
+
+12 of 12 verdicts as the standard reads them, and 10 of the 10 wanted refusals naming the clause that holds, under each of `verilog_2005`, `sv_2017` and `sv_2023` (`IGNORED-BLOCK-TOTAL: readings=12 verdicts_as_the_standard_reads=12 refusals_wanted=10 refusals_naming_the_clause_that_holds=10`). The two left on `1.1.9` were the default reader's, for a define (i2, i4): inside a conditional the parser now names both readings (`macro_text_split_across_string_in_a_conditional`), the one that holds among them (`SV-CORPUS-GRAD.13c.2v.68`).
+
 ## The readings files are not in Git
 
 `readings_<release>_<profile>.txt` beside this file is what a run prints; the commit hook refuses it (generated artifacts stay

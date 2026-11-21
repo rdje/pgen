@@ -844,8 +844,15 @@ macro_reference_escaped := macro_trivia /`(?:\\[^ \t\r\n`][^ \t\r\n]*|\\`(?:[^ \
 # One token to generation (`$text`); the pieces carry no restriction of their own, the white space after the name is this
 # rule's. The engine's regular expressions have no lookahead, so the lexeme alone cannot stop before such a backslash.
 [>! /\S/]
-macro_reference_escaped_text := /`\\(?:[^ \t\r\n`\\][^ \t\r\n\\]*|`(?:[^ \t\r\n"\\][^ \t\r\n\\]*)?)/ escaped_name_piece* -> $text
+macro_reference_escaped_text := macro_reference_escaped_quote_name_2005 -> $text
+                              | /`\\(?:[^ \t\r\n`\\][^ \t\r\n\\]*|`(?:[^ \t\r\n"\\][^ \t\r\n\\]*)?)/ escaped_name_piece* -> $text
                               | /`\\/ escaped_name_piece+ -> $text
+# SV-CORPUS-GRAD.13c.2v.68 (release 1.0.26) — IEEE 1364-2005 has no `\`" token (it is IEEE 1800's, §22.5.1), so there a
+# grave accent, a backslash, a grave accent and a quotation mark begin an escaped name that runs to white space (1364-2005
+# §3.7.1), as every other escaped name does. Through 1.0.25 the name stopped before the quotation mark under every edition,
+# and `define M `\`"abc" read a usage of `\` and a string literal under verilog_2005, where it is a usage of `\`"abc".
+@profiles: ["verilog_2005"]
+macro_reference_escaped_quote_name_2005 := /`\\`"[^ \t\r\n\\]*/ escaped_name_piece*
 # A backslash of an escaped name in a define, where no line end follows it, and the characters after it up to the next
 # backslash or white space.
 escaped_name_piece := !line_continuation_ahead /\\[^ \t\r\n\\]*/
@@ -1097,16 +1104,101 @@ pp_group_item := pp_item
 pp_malformed_directive := !conditional_keyword group_lexical_line text_run_end
                        -> {text: $2, end: $3}
 group_lexical_line := group_lexeme+ -> $text
-group_lexeme := text_lexeme
+group_lexeme := group_define_line
+              | text_lexeme
               | group_directive_word
 # SV-CORPUS-GRAD.13c.2v.16 — the word that makes a group line malformed is a DIRECTIVE's: any other backtick word is
 # a macro usage, which `text_lexeme` already reads (`text_macro_usage`), so the line's accepted set is unchanged; the
 # conditional keywords delimit the groups and are never in a line. Through the first 1.0.9 build this was any
 # backtick word, so generation drew macro usages — valid lines `pp_item` takes — and never witnessed this rule.
-group_directive_word := kw_define | kw_undef | kw_undefineall | kw_include
+# SV-CORPUS-GRAD.13c.2v.68 (release 1.0.26) — `define is not among them: a define that `pp_define` does not derive is
+# `group_define_line`, which reads it to the end of its logical line.
+group_directive_word := kw_undef | kw_undefineall | kw_include
                       | kw_timescale | kw_default_nettype | kw_celldefine | kw_endcelldefine
                       | kw_resetall | kw_unconnected_drive | kw_nounconnected_drive
                       | kw_pragma | kw_line_word | kw_begin_keywords | kw_end_keywords
+
+# SV-CORPUS-GRAD.13c.2v.68 (release 1.0.26) — a define in a conditional group that the define's production does not derive.
+# The group may be compiled, and then the define is malformed and the expansion stage refuses it; or ignored, and then it
+# need only follow the lexical conventions (1800-2017 / 1800-2023 §22.6, 1364-2005 §19.4). Either way it EXTENDS as it would
+# compiled: a newline immediately preceded by a backslash does not end it (1800-2017 §22.5.1: "The first newline character
+# not preceded by a backslash shall end the macro text"; 1800-2023 §22.5.1 adds a newline in a triple-quoted string literal or
+# in a block comment), and that backslash is no character of an escaped name (release 1.0.22's reading). An item's extent
+# does not depend on whether its block is compiled. Through 1.0.25 such a define was read as one physical line, so
+# `define M `\\ took the line below it, an `endif, for the group's end: the expansion stage, which joins the lines first,
+# found the group unterminated, and this parser did not.
+# Its text is read by the lexical conventions and by the edition's macro-text tokens, as the expansion stage reads a define
+# it ignores: under IEEE 1800 `` (a paste) and a macro string, `" to `" or, under 1800-2023, `""" to `""" (the other kind is
+# a token inside it, and so is `\`"), which closes on the define's logical line; inside a macro string a comment opener is
+# text and a backslash takes the character after it. Outside a macro string `\`" is a grave accent and an escaped name, a
+# usage. IEEE 1364-2005 has none of these tokens. What makes a compiled define malformed and is no lexical convention is not
+# refused here: under 1364-2005 and 1800-2017 a block comment that the text leaves open ends this reading, and the comment is
+# then an ordinary comment, which may cross lines (`text_block_comment` in the line's lexemes after it).
+# The reading ends at the line end (`group_define_end`) or, under the older editions, before such a comment, and nowhere else:
+# the line's other lexemes would read a backslash before the line end as a character of an escaped name, and so end the
+# define where it goes on. The restriction declares for GENERATION what the parser holds: a line end follows the reading, never
+# a directive on the same line, which would be its text (the certificate's first probes wrote `` `define `endif `` on one line,
+# so the group had no end, and witnessed none of these rules). The comment opener the older editions allow there is the
+# rule's own lookahead.
+[>! /\S/, / /, /\t/]
+group_define_line := kw_define group_define_piece* group_define_end
+group_define_end := &group_define_line_end
+                  | &group_define_comment_ahead
+group_define_line_end := /\r?\n/
+                       | end_of_input
+# The comment the older editions end the reading before: a whole block comment, which the reading's own one-line comment
+# could not take. Named as the comment rule it is, never as its opener alone: a rule whose token is `/*` would claim the
+# introducer as a non-comment token, and the generated parser would drop its block-comment arm from the layout it skips
+# (the candidate that wrote `/\/\*/` here did; `comment_arm_suppression_matrix_is_pinned` read it).
+@profiles: ["verilog_2005", "sv_2017"]
+group_define_comment_ahead := text_block_comment
+group_define_piece := group_define_continuation
+                    | group_define_macro_string
+                    | group_define_paste
+                    | macro_block_comment
+                    | group_define_line_comment
+                    | text_triple_string
+                    | text_quoted
+                    | escaped_name_piece
+                    | group_define_usage
+                    | text_chars
+                    | text_slash
+group_define_continuation := /\\\r?\n/
+# A `//` comment ends before a backslash that a line end follows: the define goes on (release 1.0.22's reading).
+[>! /\S/, / /, /\t/]
+group_define_line_comment := /\/\/(?:[^\r\n\\]|\\+[^\r\n\\])*/
+group_define_usage := /`[a-zA-Z_][a-zA-Z0-9_$]*/
+                    | group_define_escaped_usage
+# A grave accent and an escaped name: the name's first character is no white space and no backslash before a line end.
+[>! /\S/]
+group_define_escaped_usage := /`\\[^ \t\r\n\\]+/ escaped_name_piece* -> $text
+                            | /`\\/ escaped_name_piece+ -> $text
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+group_define_paste := macro_token_paste_text
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+group_define_macro_string := group_define_triple_macro_string
+                           | macro_string_quote group_define_macro_string_piece* macro_string_quote
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+group_define_triple_macro_string := macro_triple_stringize_text group_define_triple_macro_string_piece* macro_triple_stringize_text
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+group_define_macro_string_piece := macro_triple_stringize_text
+                                 | group_define_string_piece
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+group_define_triple_macro_string_piece := macro_string_quote_2023
+                                        | group_define_string_piece
+# Inside a macro string `\`" is the escaped quote, never the start of an escaped usage that would run over the closing `":
+# the first alternative that reads wins here, where the longest would (a usage of `\`"`" swallowed `define M `"`\`"`"'s end).
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+@branch_policy: ordered
+group_define_string_piece := group_define_continuation
+                           | macro_escaped_quote_text
+                           | macro_token_paste_text
+                           | group_define_usage
+                           | macro_string_triple_string
+                           | text_quoted
+                           | group_define_string_chars
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+group_define_string_chars := /(?:\\[^\r\n]|[^`"\\\r\n])+/
 conditional_keyword := kw_ifdef | kw_ifndef | kw_elsif | kw_else | kw_endif
 
 # A conditional directive keeps a trailing COMMENT as its `tail` (`endif // FOO); any other text that follows it on
@@ -1592,9 +1684,28 @@ refused_conditional_reason := refused_conditional_eof
                             | refused_second_else
                             | refused_elsif_condition
                             | refused_define_triple_open
-                            | refused_define_split_string
+                            | refused_group_define_split_string
                             | refused_lexical
+                            | refused_group_backtick
                             | /[^\r\n]+/
+
+# SV-CORPUS-GRAD.13c.2v.68 (release 1.0.26) — inside a conditional this parser cannot know whether the group is compiled, so a
+# refusal names a clause that holds in both readings, or both clauses. A define whose text opens a string literal that nothing
+# closes on its logical line breaks the clause on macro text where the group is compiled and the lexical conventions where it
+# is ignored (an ignored define is not processed). Through 1.0.25 the rule here was the top-level one, which names the first
+# reading alone; the expansion stage, which evaluates the condition, names the one that holds.
+@refusal: { code: "macro_text_split_across_string_in_a_conditional", clause: "a define inside a conditional opens a string literal that nothing closes on its logical line: where the group is compiled, the macro text is split across a string literal — IEEE 1800-2017 / 1800-2023 §22.5.1, IEEE 1364-2005 §19.3.1: \"The text specified for macro text shall not be split across the following lexical tokens\" (String literals; in 1364-2005, Strings); where it is ignored, the string literal breaks the lexical conventions the group must still follow — IEEE 1800-2017 / 1800-2023 §5.9 with §22.6, IEEE 1364-2005 §3.6 with §19.4" }
+refused_group_define_split_string := refused_define_head refused_split_text
+
+# A grave accent that begins no directive and no usage, on a group's line or in a define's text there, is a lexical breach in
+# both readings (IEEE 1800 §5.6.4 says a grave accent introduces a compiler directive; §22.2, 1364-2005 clause 19), so it is
+# named here, before any macro of the line would be expanded: an ignored group expands none. Through 1.0.25 the line fell to
+# the last alternative, and the expansion stage named an undefined macro before the grave accent.
+@refusal: { code: "backtick_outside_macro_in_a_conditional", clause: "a grave accent introduces a compiler directive or a text macro usage (IEEE 1800-2017 / 1800-2023 §22.2 and §5.6.4, IEEE 1364-2005 clause 19), and in IEEE 1800 `\" and `` belong to macro text (§22.5.1); in a group the compiler ignores, the lexical conventions still hold (IEEE 1800-2017 / 1800-2023 §22.6, IEEE 1364-2005 §19.4)" }
+refused_group_backtick := group_lexeme* refused_group_define_text? refused_lone_backtick
+refused_group_define_text := kw_define group_define_piece*
+# A grave accent before a backslash that a line end follows begins no usage in a define: the backslash continues the define.
+refused_lone_backtick := !group_define_usage /`/
 
 @refusal: { code: "conditional_unterminated", clause: "unterminated conditional block — IEEE 1800-2017 / 1800-2023 §22.6 Syntax 22-5; IEEE 1364-2005 §19.4 Syntax 19-5" }
 refused_conditional_eof := inline_trivia end_of_input
