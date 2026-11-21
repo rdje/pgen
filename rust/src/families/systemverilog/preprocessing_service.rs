@@ -128,7 +128,19 @@ use std::sync::Arc;
 /// a backslash takes the character after it. A grave accent that begins nothing in a conditional's group is refused as
 /// the grave accent by the default reader too, which through `1.1.9` named an undefined macro of the same line. The
 /// outputs' shape is unchanged.
-pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.10";
+///
+/// `1.1.11` (`SV-CORPUS-GRAD.13c.2v.70`, `.13c.2v.69`; ledgers `SVPP-0067` to `SVPP-0071`; with svpp `1.0.27`). Both readers read
+/// a string literal, a macro string and the escaped quote by the edition. Inside a string literal or a macro string a backslash
+/// takes the character after it, so of a run of backslashes before a define's line end only an odd one continues it
+/// (1800-2023 §5.9.1: "a line continuation sequence requires a third backslash"); under 1364-2005 no backslash continues a
+/// string literal, which "is contained on a single line" (§3.6). The scanners of macro text read IEEE 1800's tokens `` `" ``,
+/// `` `\`" `` and ```` `` ```` under IEEE 1800 only (`Lex`): under 1364-2005 `` `define M `\`"abc" `` defines a usage of an escaped
+/// name, which both readers refused through `1.1.10` as split across a string literal. Under IEEE 1800 the escaped quote is a
+/// token wherever it stands in a define's text, in a block the compiler ignores too, where `1.1.10` read `` `\`"/* `` as a grave
+/// accent and one escaped name (above). The older reader refuses a grave accent that begins no token at the define, as the
+/// default reader does, where through `1.1.10` it refused one only at a usage; and, under 1800-2023, a define whose block
+/// comment reaches the end of the file, which it took as the define's text. The outputs' shape is unchanged.
+pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.11";
 
 /// The preprocessed-output schema (the contract's second stability axis): the shape of the five
 /// outputs. `1` is the serde form of [`PreprocessedOutput`] / `StageOutput` as it has been since
@@ -574,7 +586,7 @@ mod tests {
 
     #[test]
     fn the_stability_axes_are_the_contracts() {
-        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.10");
+        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.11");
         assert_eq!(PREPROCESSED_OUTPUT_SCHEMA_VERSION, 1);
         assert_eq!(PREPROCESSING.service_version, PREPROCESSING_SERVICE_VERSION);
         // every kind has a code, and no two kinds share one

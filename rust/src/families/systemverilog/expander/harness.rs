@@ -43,6 +43,7 @@ use super::super::keyword_versions::version_for_profile;
 use super::super::preprocessing_service::{Engine, MemoryFileProvider, PreprocessContext, preprocess, preprocess_str};
 use super::super::standard_citations::Standard;
 use super::super::preprocessor::{
+    Lex,
     MARK_OPENS, MARK_PLAIN_QUOTE, MARK_SEAM, closing_mark, macro_text_for_edition, macro_text_kept, mark_role, mark_token_len,
     normalize_macro_body_for_directives, parse_define_directive_joined,
     arg_list_end_with_strings_crossing_lines, parse_directive_line, parse_macro_invocation_arg_ranges,
@@ -191,8 +192,11 @@ fn measure_corpus() {
                         rendered_text.push_str(end.trim_end_matches(['\r', '\n']));
                     }
                     let rendered = normalize_macro_body_for_directives(
-                        &strip_line_comments_from_macro_text(&macro_text_for_edition(rendered_text.trim_start(), lrm_2023), lrm_2023),
-                        lrm_2023,
+                        &strip_line_comments_from_macro_text(
+                            &macro_text_for_edition(rendered_text.trim_start(), lrm_2023),
+                            Lex::of(lrm_2023, Standard::of_profile(Some(&profile))),
+                        ),
+                        Lex::of(lrm_2023, Standard::of_profile(Some(&profile))),
                     );
                     if rendered == scanned {
                         f_eq += 1;
@@ -1744,7 +1748,11 @@ fn readers_differential(profile: &str, head: &str, alphabet: &[&str], max_len: u
             }
             let (rendered_text, rendered_joins) = join_physical_lines_marked(&written, lrm_2023, Standard::of_profile(Some(profile)));
             // the define reader drops the line ends that close its text (the last of them a continuation's)
-            let rendered = macro_text_kept(rendered_text.trim_end_matches(['\r', '\n']), &rendered_joins, lrm_2023);
+            let rendered = macro_text_kept(
+                rendered_text.trim_end_matches(['\r', '\n']),
+                &rendered_joins,
+                Lex::of(lrm_2023, Standard::of_profile(Some(&profile))),
+            );
             if rendered != definition.body {
                 count.differs("the_rendered_text_is_not_the_kept_text", || format!("{form} {text:?}: kept {:?}, rendered {rendered:?}", definition.body));
             }
@@ -1883,16 +1891,13 @@ fn the_two_readers_judge_an_ignored_block_alike() {
     // other way. Svpp 1.0.26 with service 1.1.10 (`.13c.2v.68`) reads a define the compiler ignores as it would extend
     // compiled, by the lexical conventions and the edition's macro-text tokens, in both readers: every one of those counts
     // is 0, and the instrument reads two forms more (inside a macro string; on a define's continued line), 29,524 bytes and
-    // 4,444 tokens per edition. One class is open, under the two 1800 editions only:
-    // - `the_stage_accepts_and_the_tree_refuses`, bytes: a macro string whose line ends in two backslashes
-    //   (`` `define M `"\ `` and `` `" `` on the next line). The default reader's grammar reads an escaped backslash and a
-    //   line end no backslash precedes, and the macro string unclosed; the older reader continues the line (release 1.0.22's
-    //   reading: a backslash immediately before a line end continues it). The two readers judge the same define apart in a
-    //   compiled block too, so this is no question of the ignored block: `.13c.2v.70` owns it.
-    const OPEN: [(&str, &str, &str, usize); 2] = [
-        ("bytes", "sv_2017", "the_stage_accepts_and_the_tree_refuses", 11),
-        ("bytes", "sv_2023", "the_stage_accepts_and_the_tree_refuses", 11),
-    ];
+    // 4,444 tokens per edition. One class stayed open, under the two 1800 editions only, 11 bytes each: a macro string whose
+    // line ends in two backslashes (`` `define M `"\\ `` and `` `" `` on the next line), where the grammar reads an escaped
+    // backslash and a bare line end and the older reader continued the define. Svpp 1.0.27 with service 1.1.11
+    // (`.13c.2v.70`, ledger `SVPP-0068`) reads the run as the grammar does in both readers: inside a string literal or a
+    // macro string only an odd run of backslashes continues the line (1800-2023 §5.9.1), and that class is 0. Every count
+    // is 0 under the three editions, and none is open.
+    const OPEN: [(&str, &str, &str, usize); 0] = [];
     let forms = |filler: &str| -> [(&'static str, String); 4] {
         [
             ("ignored line of text", format!("`ifdef X\nx {filler} y\n`endif\n")),
@@ -2144,26 +2149,34 @@ fn the_two_readers_and_the_tree_read_every_short_text_alike() {
     // Service 1.1.7 (`.13c.2v.64`) moved 17 of these, each down: a define that leaves a macro string open is refused where it
     // is read, by both readers with one code, where its usage was refused with two or by one reader alone. Every text of
     // the four populations was compared on both builds before a pin was touched.
+    // Service 1.1.11 (`.13c.2v.69`, `.13c.2v.70`) moved ten of these, each down, and no reading of the default reader:
+    // `readers_dump` on both builds, every text of the four populations under both editions, 10,542 readings apart, each
+    // the older reader's moving to the default reader's. A grave accent in a define's text that begins no token is
+    // refused at the define as a malformed define, the grammar's code, where the older reader refused it at the usage
+    // with another code (1,765 texts per edition, and 19 where it named an undefined macro) or accepted it before a
+    // continuation (186 texts under 1800-2017, 528 under 1800-2023); and under 1800-2023 a define whose block comment
+    // reaches the end of the text is refused (ledger `SVPP-0071`), which the older reader accepted (4,110 tokens, 2,150
+    // lines). The class counts move by the test's own counting of those texts.
     const OPEN: [(&str, &str, bool, &str, usize); 20] = [
-        ("bytes", "sv_2017", false, "the_readers_refuse_with_two_codes", 3260),
-        ("bytes", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 2032),
-        ("bytes", "sv_2017", true, "the_readers_refuse_with_two_codes", 464),
-        ("bytes", "sv_2017", true, "the_stage_accepts_and_the_tree_refuses", 636),
-        ("bytes", "sv_2023", false, "the_readers_refuse_with_two_codes", 3262),
-        ("bytes", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 2331),
-        ("bytes", "sv_2023", true, "the_readers_refuse_with_two_codes", 464),
-        ("bytes", "sv_2023", true, "the_stage_accepts_and_the_tree_refuses", 680),
+        ("bytes", "sv_2017", false, "the_readers_refuse_with_two_codes", 1586),
+        ("bytes", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 2030),
+        ("bytes", "sv_2017", true, "the_readers_refuse_with_two_codes", 354),
+        ("bytes", "sv_2017", true, "the_stage_accepts_and_the_tree_refuses", 452),
+        ("bytes", "sv_2023", false, "the_readers_refuse_with_two_codes", 1588),
+        ("bytes", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 2031),
+        ("bytes", "sv_2023", true, "the_readers_refuse_with_two_codes", 354),
+        ("bytes", "sv_2023", true, "the_stage_accepts_and_the_tree_refuses", 452),
         ("tokens", "sv_2017", false, "the_readers_refuse_with_two_codes", 2904),
         ("tokens", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 3271),
         ("tokens", "sv_2023", false, "the_readers_refuse_with_two_codes", 2850),
-        ("tokens", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 7382),
+        ("tokens", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 3272),
         ("lines", "sv_2017", false, "the_readers_refuse_with_two_codes", 4),
         ("lines", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 1254),
         ("lines", "sv_2023", false, "the_readers_refuse_with_two_codes", 1586),
         // 1870 through service 1.1.7: release 1.0.25 with service 1.1.8 (`.13c.2v.65`, ledger `SVPP-0064`) moved 11 texts
         // out, each a quotation mark between two `""" that the stage read as a character and the tree refused; both readers
         // now refuse it with one code. None moved in; every text of the four populations compared on both builds.
-        ("lines", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 1859),
+        ("lines", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 1065),
         // `the_actual_is_substituted_elsewhere` read 80 and 79 here through service 1.1.6, one shape: a formal named in a
         // string literal that stands inside a macro string was replaced (ledger `SVPP-0060`, closed by service 1.1.7)
         ("continued", "sv_2017", false, "the_readers_refuse_with_two_codes", 4295),

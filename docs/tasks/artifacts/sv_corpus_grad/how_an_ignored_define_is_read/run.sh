@@ -15,12 +15,17 @@
 # Each text holds a block whose condition is false (`X` is not defined), then a line the compiler reads.
 #   w01  `define M `\\ before an `endif: the last backslash continues the define onto the `endif line; refused everywhere.
 #   w02  the same define before a line of text: the grave accent before the continuation begins nothing; refused everywhere.
-#   w03  `define M `\`"/* : outside a macro string `\`" is a grave accent and an escaped name holding the comment opener; accepted.
+#   w03  `define M `\`"/* : under IEEE 1800 the escaped quote is a token wherever it stands in a define's text (22.5.1: "The
+#        `define macro text can also include `", `\`", and ``"), and the block comment after it takes the `endif: refused
+#        (svpp 1.0.27, ledger SVPP-0070; release 1.0.26 read a grave accent and an escaped name, accepted). Under 1364-2005,
+#        which has no such token, an escaped name holding the comment opener: accepted.
 #   w04  `define BAR(x) \ and its next line: the common continued define; accepted.
 #   w05  `define M a \ before two `endif: the first is the define's text; accepted.
 #   w06  `define M a /* b, then `endif */, then `endif: the first `endif is comment text; accepted (1364-2005 and 1800-2017
 #        end the define inside the comment, which in an ignored block is an ordinary comment).
-#   w07  `define M ```\`"`" : a paste and an escaped usage under IEEE 1800, accepted; 1364-2005 has no paste token, refused.
+#   w07  `define M ```\`"`" : under IEEE 1800 a paste, the escaped quote, and a macro string that nothing closes: refused (svpp
+#        1.0.27, ledger SVPP-0070; release 1.0.26 read a paste and an escaped usage, accepted); 1364-2005 has no paste token,
+#        refused.
 #   w08  `define M `\`" " : an escaped name, then a string literal that nothing closes; refused everywhere.
 #   w09  `define M `"\p`" : inside a macro string a backslash takes the character after it, accepted under IEEE 1800; 1364-2005
 #        has no macro string, refused.
@@ -43,8 +48,9 @@ mkdir -p "$OUT"
 echo "# probe sha256 $(shasum -a 256 "$PROBE" | cut -c1-12) profile $PROFILE"
 wanted() {
   case "$1" in
-    w01|w02|w08|w10) echo refused ;;
-    w07|w09) if [ "$PROFILE" = verilog_2005 ]; then echo refused; else echo accepted; fi ;;
+    w01|w02|w07|w08|w10) echo refused ;;
+    w03) if [ "$PROFILE" = verilog_2005 ]; then echo accepted; else echo refused; fi ;;
+    w09) if [ "$PROFILE" = verilog_2005 ]; then echo refused; else echo accepted; fi ;;
     *) echo accepted ;;
   esac
 }

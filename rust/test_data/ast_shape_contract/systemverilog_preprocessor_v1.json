@@ -668,7 +668,7 @@
   "declared_annotation_inventory": {
     "pipeline_inventory_artifact": "generated/systemverilog_preprocessor_return_annotations.json",
     "optional_grammar_json_crosscheck": "generated/systemverilog_preprocessor.json",
-    "extracted_at": "2026-11-20",
+    "extracted_at": "2026-11-21",
     "annotations": [
       {
         "annotation_type": "return_scalar",
@@ -703,6 +703,12 @@
       {
         "annotation_type": "return_scalar",
         "branch_index": 1,
+        "normalized_text": "$text",
+        "rule": "group_define_escaped_usage"
+      },
+      {
+        "annotation_type": "return_scalar",
+        "branch_index": 2,
         "normalized_text": "$text",
         "rule": "group_define_escaped_usage"
       },

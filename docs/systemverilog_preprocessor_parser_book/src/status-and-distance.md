@@ -37,7 +37,18 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 <!-- BEGIN DERIVED: scripts/report_family_status.sh systemverilog_preprocessor --markdown -->
 <!-- END DERIVED -->
 
-## Why the label reads `Mostly Done` from release `1.0.26`
+## Why the label reads `Provisional (corpus pending)` from release `1.0.27`
+
+Release `1.0.27`, with preprocessing service `1.1.11`, closes the four entries open since release `1.0.26` and one more found
+while it was prepared (`SVPP-0067` to `SVPP-0071`; [the changelog](changelog-index.md) says what each was). A string literal
+now continues over a line end only where the edition lets it: under the 1800 editions an odd run of backslashes before the
+line end continues it, two are one escaped backslash; under 1364-2005 nothing does, since there a string "is contained on a
+single line". The escaped quote `` `\`" `` is a token of a define's text wherever it stands under the 1800 editions, in a
+conditional's group as outside one, and no token at all under 1364-2005. This parser and both readers of the service read
+all of it alike, by the edition. No entry of this family's ledger is open, so leg 2 of the bar holds and the label returns to
+`Provisional (corpus pending)`; leg 3, the external corpus with every refusal adjudicated, is what remains.
+
+## Why the label read `Mostly Done` from release `1.0.26` to release `1.0.27`
 
 One entry was found while release `1.0.26` was prepared and logged (`SVPP-0067`). It is in the preprocessing service, under the
 1364-2005 edition only. That edition has none of the three special tokens IEEE 1800 gives a macro's text (`` `" ``, `` `\`" ``

@@ -1,6 +1,13 @@
 # Preprocessing as a Service — the Expander over the svpp AST
 
-> **Status (2026-11-21): contract `1.1`, service release `1.1.10`.** `1.1.10` (`SV-CORPUS-GRAD.13c.2v.68`; with svpp `1.0.26`) reads a define in a block
+> **Status (2026-11-21): contract `1.1`, service release `1.1.11`.** `1.1.11` (`SV-CORPUS-GRAD.13c.2v.70`, `.13c.2v.69`; with svpp `1.0.27`) reads a
+> string literal, a macro string and the escaped quote by the edition, in both readers. Inside a string literal or a macro string a backslash takes the
+> character after it, so of a run of backslashes before a define's line end only an odd one continues it: `` `define M "a\\ `` with `b"` on the next line
+> is refused (1800-2023 §5.9.1, ledger `SVPP-0068`). Under 1364-2005 no backslash continues a string literal (§3.6, `SVPP-0069`), and IEEE 1800's tokens
+> `` `" ``, `` `\`" `` and ```` `` ```` are none: `` `define M `\`"abc" `` is a usage of an escaped name, accepted (`SVPP-0067`). Under IEEE 1800 the escaped quote
+> is a token wherever it stands in a define's text, in a block the compiler ignores too (`SVPP-0070`). The older reader refuses a grave accent that begins
+> no token at the define, and under 1800-2023 a define whose block comment never closes (`SVPP-0071`). Nothing of the service is open in the ledger.
+> Before it, `1.1.10` (`SV-CORPUS-GRAD.13c.2v.68`; with svpp `1.0.26`) reads a define in a block
 > the compiler ignores as it would extend compiled, by the lexical conventions and the edition's macro-text tokens, in both readers: `` `define M `\\ `` before
 > an `` `endif `` is refused by both (the backslash carries the define onto the `` `endif `` line), `` `define M `\`"/* `` is accepted under every edition (one
 > escaped name), and a 1800-2017 define whose comment closes on a later line is accepted. Inside a macro string a backslash takes the character after it
@@ -59,6 +66,9 @@
 > without a step.
 >
 > **Measured so far, newest first** (each line is one commit; its leaf in `docs/tasks/SVPP-EXPANSION.md` holds every number):
+> - 2026-11-21, `PGEN-SV-CORPUS-GRAD-0534`, service `1.1.11` with svpp `1.0.27`: a string literal, a macro string and the escaped quote read by the
+>   edition, in both readers; five entries closed (`SVPP-0067` to `SVPP-0071`). The readers' standing differential compared on both builds, every text: 10,542
+>   readings of the older reader move to the default reader's, none the other way; the readers' test of an ignored block 0 in every class. Both readers over the 16,336 corpus files, against service `1.1.10`: under the 1800 profiles no verdict and no message moves. Under `verilog_2005` the older reader refuses 585 files it passed and the default reader already refused (IEEE 1800's macro tokens in a define, a grave accent that begins nothing under 1364-2005; the default reader's message unchanged), and the default reader refuses 7 files both readers passed, whose string literal a backslash carries over a line (one in the 2005 lane, iverilog `string12.v`; the older reader does not refuse them: it hands an open string literal in compiled text to the parser after it, under every edition). In 86 files both builds refuse, a message moves: the older reader's in 84 (it now refuses at the define), the default reader's in 3 (two refused at the continued literal before the file's other defect, one define no longer read as split across a string). No file moves to accepted.
 > - 2026-11-21, `PGEN-SV-CORPUS-GRAD-0531`, service `1.1.10` with svpp `1.0.26`: how a define in an ignored block is read, decided from the standard's
 >   sentences (an item's extent does not depend on whether its block is compiled); one defect found and closed (`SVPP-0066`), one found and left open (`SVPP-0067`).
 >   The readers' test of an ignored block, two forms more (29,524 short texts per edition): both readers judge every text alike but eleven under each 1800

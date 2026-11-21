@@ -572,8 +572,8 @@ pub(super) struct MacroDefinition {
 impl MacroDefinition {
     /// A macro whose text nobody joined (a predefined macro, a text a test builds): its macro strings are read from
     /// the text as it stands. `triple`: the edition has `` `""" ``.
-    pub(super) fn of_text(params: Option<Vec<MacroParameter>>, body: String, triple: bool) -> Self {
-        let marks = stringize_marks(&body, triple, &Joins::default());
+    pub(super) fn of_text(params: Option<Vec<MacroParameter>>, body: String, lex: Lex) -> Self {
+        let marks = stringize_marks(&body, lex, &Joins::default());
         Self { params, body, marks }
     }
 }
@@ -653,7 +653,8 @@ impl PreprocessorState {
         // no source position to report a redefinition at.
         let mut macros = HashMap::new();
         // `SVPP-0052`: a predefined macro's text is read for its macro strings as a define's is
-        let triple = Standard::of_profile(config.parse_profile.as_deref()) == Standard::Sv2023;
+        let standard = Standard::of_profile(config.parse_profile.as_deref());
+        let lex = Lex::of(standard == Standard::Sv2023, standard);
         // `SVPP-EXPANSION.6b.5`(c): IEEE 1800-2017 §40.3.1 — "The following predefined `define macros
         // represent basic real-time coverage capabilities accessible directly from SystemVerilog"
         // (section-40-code-coverage-control-and-api.md:96-140): the TOOL defines them, no include
@@ -661,13 +662,13 @@ impl PreprocessorState {
         for (name, value) in SV_COV_PREDEFINED_MACROS {
             macros.insert(
                 name.to_string(),
-                MacroDefinition::of_text(None, value.to_string(), triple),
+                MacroDefinition::of_text(None, value.to_string(), lex),
             );
         }
         for predefined in &config.defines {
             macros.insert(
                 predefined.name.clone(),
-                MacroDefinition::of_text(None, predefined.text.clone(), triple),
+                MacroDefinition::of_text(None, predefined.text.clone(), lex),
             );
         }
         let expansion = ExpansionSettings {
@@ -1712,7 +1713,7 @@ pub(super) fn preprocess_text_internal(
         // the block from inside a string literal (the default reader's grammar reads the literal over the line end).
         if ignored_string_open && !from_pending {
             let carry = IgnoredCarry { string_at: Some(0), ..IgnoredCarry::default() };
-            match ignored_line_breach(&raw_line, None, carry, lrm_2023, state.expansion.standard != Standard::V2005) {
+            match ignored_line_breach(&raw_line, None, carry, lrm_2023, state.expansion.standard) {
                 Ok(left) => ignored_string_open = left.string_at.is_some(),
                 Err(breach) => refuse_ignored_breach(breach, false, file_path, line_no, state.expansion.standard)?,
             }
@@ -1921,7 +1922,7 @@ pub(super) fn preprocess_text_internal(
                         && continuation_index + 1 < lines.len()
                         && raw_line.contains("\"\"\"")
                         && let Some(OpenString::Triple { escaped_line_end }) =
-                            macro_text_open_string_joined(&raw_line, true, &define_joins)
+                            macro_text_open_string_joined(&raw_line, Lex::SV2023, &define_joins)
                     {
                         raw_line = if escaped_line_end {
                             define_joins.seams.push(strip_line_continuation(&raw_line).len());
@@ -1937,14 +1938,17 @@ pub(super) fn preprocess_text_internal(
                         continuation_index += 1;
                         continue;
                     }
-                    if line_has_continuation(&raw_line) && continuation_index + 1 < lines.len() {
+                    if line_has_continuation(&raw_line)
+                        && continuation_index + 1 < lines.len()
+                        && define_line_continues(&raw_line, &define_joins, Lex::of(lrm_2023, state.expansion.standard))
+                    {
                         // `SVPP-EXPANSION.5`(u): IEEE 1800-2023 §22.5.1 — "if the backslash-newline character
                         // sequence occurs in the middle of a string literal, both the backslash and the newline
                         // characters are omitted in the expanded macro" (docs/systemverilog/2023/md/
                         // section-22-compiler-directives.md:182-184). 1800-2017 has no such sentence: the
                         // continuation is replaced by a newline there, inside a string as anywhere else.
                         let stripped = strip_line_continuation(&raw_line);
-                        let joiner = if lrm_2023 && macro_text_open_string_joined(stripped, true, &define_joins).is_some() {
+                        let joiner = if lrm_2023 && macro_text_open_string_joined(stripped, Lex::SV2023, &define_joins).is_some() {
                             // nothing is left of the continuation: the two bytes it stood between are no token
                             define_joins.seams.push(stripped.len());
                             ""
@@ -1965,12 +1969,12 @@ pub(super) fn preprocess_text_internal(
                     if lrm_2023
                         && continuation_index + 1 < lines.len()
                         && if active {
-                            define_leaves_block_comment_open_joined(&raw_line, true, &define_joins)
+                            define_leaves_block_comment_open_joined(&raw_line, Lex::SV2023, &define_joins)
                         } else {
                             ignored_define_ends_in_block_comment(
                                 &lines[define_first_line..=continuation_index],
                                 lrm_2023,
-                                state.expansion.standard != Standard::V2005,
+                                state.expansion.standard,
                             )
                         }
                     {
@@ -1992,7 +1996,7 @@ pub(super) fn preprocess_text_internal(
                     let mut stopped_at = define_lines.len();
                     for (k, physical) in define_lines.iter().enumerate() {
                         let from = if k == 0 { physical.find("define").map(|at| at + "define".len()) } else { Some(0) };
-                        match ignored_line_breach(physical, from, carry, lrm_2023, state.expansion.standard != Standard::V2005) {
+                        match ignored_line_breach(physical, from, carry, lrm_2023, state.expansion.standard) {
                             Ok(left) if left.left_open != LineCarry::Nothing => {
                                 carry = left;
                                 stopped_at = k;
@@ -2019,12 +2023,36 @@ pub(super) fn preprocess_text_internal(
                 // …and under the 2017 reading the same text is refused: the newline ended the macro
                 // text INSIDE a comment, which §22.5.1 forbids ("shall not be split across … Comments").
                 // Before this the comment's tail was emitted as source text with its opener consumed.
-                if active && !lrm_2023 && define_leaves_block_comment_open_joined(&raw_line, false, &define_joins) {
+                // `SV-CORPUS-GRAD.13c.2v.69` (ledger `SVPP-0071`): under 1800-2023 the comment carries the define across its
+                // line ends, and where it is still open here the join reached the end of the file: the comment never closes.
+                // Through service 1.1.10 such a define took the rest of the file as its text.
+                if active && define_leaves_block_comment_open_joined(&raw_line, Lex::of(lrm_2023, state.expansion.standard), &define_joins) {
                     refuse!(
                         RefusalKind::DefineMalformed, Some(file_path), Some(line_no);
                         "{}",
                         block_comment_in_macro_text_message(file_path, line_no, state.expansion.standard)
                     );
+                }
+                // `SV-CORPUS-GRAD.13c.2v.69` (service 1.1.11): a grave accent in a compiled define's text that begins no
+                // token of the edition (no directive, no usage, and under IEEE 1800 no `", `\`", `` or, under 1800-2023,
+                // `"""), refused at the define as the default reader's grammar refuses it, read by the same tokens as an
+                // ignored define is. Through service 1.1.10 this reader refused it only where the macro was used, so an
+                // unused `` `define M a ` b `` passed, and under 1364-2005, which has none of IEEE 1800's tokens, so did
+                // `` `define M `"a`" ``. A string literal or a macro string the text leaves open is the define's own clause,
+                // refused where its text is read.
+                if active {
+                    let mut carry = IgnoredCarry::default();
+                    for (k, physical) in lines[define_first_line..=continuation_index].iter().enumerate() {
+                        let from = if k == 0 { physical.find("define").map(|at| at + "define".len()) } else { Some(0) };
+                        match ignored_line_breach(physical, from, carry, lrm_2023, state.expansion.standard) {
+                            Ok(left) if left.left_open != LineCarry::Nothing => break,
+                            Ok(left) => carry = left,
+                            Err(IgnoredBreach::LoneBacktick(at) | IgnoredBreach::MacroTokenOutsideMacroText(at)) => {
+                                refuse_lone_backtick_in_define(file_path, line_no + k, physical.as_bytes().get(at + 1).copied(), state.expansion.standard)?;
+                            }
+                            Err(_) => break,
+                        }
+                    }
                 }
             }
         }
@@ -2499,7 +2527,7 @@ pub(super) fn preprocess_text_internal(
                         );
                     } else {
                         // `SV-CORPUS-GRAD.13c.2v.67` (ledger `SVPP-0065`): an ignored directive's line keeps the lexical conventions
-                        if let Err(breach) = ignored_line_breach(&raw_line, None, IgnoredCarry::default(), lrm_2023, state.expansion.standard != Standard::V2005) {
+                        if let Err(breach) = ignored_line_breach(&raw_line, None, IgnoredCarry::default(), lrm_2023, state.expansion.standard) {
                             refuse_ignored_breach(breach, false, file_path, line_no, state.expansion.standard)?;
                         }
                         state.push_event(
@@ -2581,7 +2609,7 @@ pub(super) fn preprocess_text_internal(
                         );
                     } else {
                         // `SV-CORPUS-GRAD.13c.2v.67` (ledger `SVPP-0065`): an ignored directive's line keeps the lexical conventions
-                        if let Err(breach) = ignored_line_breach(&raw_line, None, IgnoredCarry::default(), lrm_2023, state.expansion.standard != Standard::V2005) {
+                        if let Err(breach) = ignored_line_breach(&raw_line, None, IgnoredCarry::default(), lrm_2023, state.expansion.standard) {
                             refuse_ignored_breach(breach, false, file_path, line_no, state.expansion.standard)?;
                         }
                         state.push_event(
@@ -2650,7 +2678,7 @@ pub(super) fn preprocess_text_internal(
             // `SV-CORPUS-GRAD.13c.2v.67` (ledger `SVPP-0065`): the compiler ignores the line, and nothing after this
             // reader reads it: it is held to the lexical conventions here (1800 §22.6, 1364-2005 §19.4)
             let carry = IgnoredCarry { string_at: ignored_string_open.then_some(0), ..IgnoredCarry::default() };
-            match ignored_line_breach(&raw_line, None, carry, lrm_2023, state.expansion.standard != Standard::V2005) {
+            match ignored_line_breach(&raw_line, None, carry, lrm_2023, state.expansion.standard) {
                 Ok(left) => ignored_string_open = left.string_at.is_some(),
                 Err(breach) => refuse_ignored_breach(breach, false, file_path, line_no, state.expansion.standard)?,
             }
@@ -2995,7 +3023,9 @@ pub(super) struct IgnoredCarry {
 /// through service 1.1.9 `` `define M `\\ `` read an escaped usage of `\\` here while the joiner continued the define;
 /// and inside a macro string a backslash takes the character after it, as in the string the macro builds (through 1.1.9
 /// it began an escaped name there, which ran over the closing `` `" `` of `` `define M `"\p`" ``).
-pub(super) fn ignored_line_breach(line: &str, macro_text_from: Option<usize>, carry: IgnoredCarry, triple: bool, macro_tokens: bool) -> Result<IgnoredCarry, IgnoredBreach> {
+pub(super) fn ignored_line_breach(line: &str, macro_text_from: Option<usize>, carry: IgnoredCarry, triple: bool, standard: Standard) -> Result<IgnoredCarry, IgnoredBreach> {
+    // 1364-2005 has the macro-string and paste tokens nowhere, and no string literal a backslash continues (§3.6)
+    let macro_tokens = standard != Standard::V2005;
     let bytes = line.as_bytes();
     let end = line.trim_end_matches(['\r', '\n']).len();
     let mut i = 0usize;
@@ -3015,8 +3045,11 @@ pub(super) fn ignored_line_breach(line: &str, macro_text_from: Option<usize>, ca
         let b = bytes[i];
         if let Some(at) = string_at {
             match b {
-                // a backslash takes the character after it; before the line end it continues the literal
-                b'\\' if i + 1 >= end => return Ok(IgnoredCarry { string_at: Some(at), macro_string_at, ..IgnoredCarry::default() }),
+                // a backslash takes the character after it; before the line end it continues the literal (IEEE 1800 §5.9).
+                // Under 1364-2005 a string "is contained on a single line" (§3.6): the literal is open there, `SVPP-0069`
+                b'\\' if i + 1 >= end && macro_tokens => {
+                    return Ok(IgnoredCarry { string_at: Some(at), macro_string_at, ..IgnoredCarry::default() });
+                }
                 b'\\' => i += 2,
                 b'"' => {
                     string_at = None;
@@ -3078,9 +3111,12 @@ pub(super) fn ignored_line_breach(line: &str, macro_text_from: Option<usize>, ca
                         i += width;
                     }
                     Some(b'`') if in_macro_text => i += 2,
-                    // the escaped quote is a token inside a macro string; outside one, `\`"... is a grave accent and an
-                    // escaped name running to white space, a usage (below), as the default reader's grammar reads it
-                    Some(b'\\') if escaped_quote && in_macro_text && macro_string_at.is_some() => i += 4,
+                    // the escaped quote is a token of a define's text wherever it stands: "The `define macro text can also
+                    // include `", `\`", and ``" (1800-2017 / 1800-2023 §22.5.1), as a define outside a conditional reads it.
+                    // Under 1364-2005, which has no such token, `\`"... is a grave accent and an escaped name, a usage
+                    // (below). `SV-CORPUS-GRAD.13c.2v.69` (ledger `SVPP-0070`): through service 1.1.10 the token was read only
+                    // inside a macro string, and `` `define M `\`"/* `` in an ignored block held no comment opener.
+                    Some(b'\\') if escaped_quote && in_macro_text => i += 4,
                     Some(b'"') | Some(b'`') => return Err(IgnoredBreach::MacroTokenOutsideMacroText(i)),
                     // a usage by an escaped name; the default reader takes a byte past ASCII there too
                     Some(b'\\') if i + 2 < names.len() && bytes[i + 2] > b' ' && bytes[i + 2] != 0x7f => i = escaped_identifier_end(names, i + 1),
@@ -3112,6 +3148,28 @@ pub(super) fn refuse_lone_backtick(file: &Path, line: usize, next: Option<u8>, s
         RefusalKind::UnresolvedBacktick, Some(file), Some(line);
         "a backtick that begins no compiler directive and no text-macro usage at {}:{} — {}; before {} it \
          is no token of the language",
+        file.display(),
+        line,
+        Rule::BacktickWithoutName.cite(standard),
+        what
+    );
+}
+
+/// A grave accent in a compiled define's text that begins no token of the edition, refused at the define as a malformed
+/// define, the code the default reader's grammar gives it (`SV-CORPUS-GRAD.13c.2v.69`, service 1.1.11), in the words of
+/// [`refuse_lone_backtick`].
+pub(super) fn refuse_lone_backtick_in_define(file: &Path, line: usize, next: Option<u8>, standard: Standard) -> Result<()> {
+    let what = match next {
+        None => "the end of the text".to_string(),
+        Some(b'\n') | Some(b'\r') => "a line end".to_string(),
+        Some(b' ') | Some(b'\t') => "white space".to_string(),
+        Some(b'\\') => "a backslash that begins no escaped identifier".to_string(),
+        Some(c) => format!("`{}`", c as char),
+    };
+    refuse!(
+        RefusalKind::DefineMalformed, Some(file), Some(line);
+        "invalid `define directive at {}:{}: a backtick in the macro text begins no compiler directive and no text-macro \
+         usage — {}; before {} it is no token of the language",
         file.display(),
         line,
         Rule::BacktickWithoutName.cite(standard),
@@ -3176,11 +3234,11 @@ fn carry_from_inside_block_comment(text: &str, triple: bool) -> LineCarry {
 /// `SV-CORPUS-GRAD.13c.2v.68`: whether an ignored define's physical lines so far, read by their tokens as
 /// [`ignored_line_breach`] reads them, end inside a block comment that carries the define into its next line (1800-2023
 /// §22.5.1). A breach is not this function's to report: the define's own scan, after its lines are joined, reports it.
-fn ignored_define_ends_in_block_comment(define_lines: &[String], triple: bool, macro_tokens: bool) -> bool {
+fn ignored_define_ends_in_block_comment(define_lines: &[String], triple: bool, standard: Standard) -> bool {
     let mut carry = IgnoredCarry::default();
     for (k, physical) in define_lines.iter().enumerate() {
         let from = if k == 0 { physical.find("define").map(|at| at + "define".len()) } else { Some(0) };
-        match ignored_line_breach(physical, from, carry, triple, macro_tokens) {
+        match ignored_line_breach(physical, from, carry, triple, standard) {
             Ok(left) if left.left_open != LineCarry::Nothing => return false,
             Ok(left) => carry = left,
             Err(_) => return false,
@@ -3562,6 +3620,14 @@ pub(super) fn escaped_name_end(bytes: &[u8], at: usize) -> usize {
     end
 }
 
+/// [`escaped_name_end`] as an edition reads it (`SVPP-0067`, service 1.1.11). IEEE 1364-2005 has none of IEEE 1800's macro
+/// tokens, so no backtick delimits an escaped name there, which runs to white space (1364-2005 §3.7.1): `` `\`"abc" `` is a
+/// usage of the macro `` \`"abc" ``, as the grammar reads it (`macro_reference_escaped_quote_name_2005`, and in a group
+/// `escaped_name_piece`). A backslash directly before a line end still begins no name.
+pub(super) fn escaped_name_end_in(bytes: &[u8], at: usize, lex: Lex) -> usize {
+    if lex.tokens { escaped_name_end(bytes, at) } else { escaped_identifier_end(bytes, at) }
+}
+
 /// Does the backtick at `at` begin a token of macro text: a paste, a `` `" `` (or `` `""" ``), a `` `\`" ``, or a
 /// usage, whose name starts with a letter, an underscore or (an escaped name) a backslash? Any other backtick is a
 /// character: of an escaped name where it stands in one (`` \` `` is the identifier whose one character is a backtick).
@@ -3621,6 +3687,30 @@ impl Joins {
 /// `` `""" `` and say what that token is: it opens a macro string, it closes one, or it stands alone (nothing
 /// closes it on its logical line; §22.5.1 gives it no meaning then and the expansion refuses it). `MARK_TRIPLE`:
 /// the token is `` `""" ``, four bytes. A `` `" `` with no mark where an expansion reads one pairs with nothing.
+/// `SV-CORPUS-GRAD.13c.2v.69` (service 1.1.11; ledger `SVPP-0067`): the forms of a macro's text an edition has, as the scanners
+/// of that text read them. `triple`: IEEE 1800-2023's triple-quoted string literal and `` `""" ``. `tokens`: IEEE 1800's
+/// macro tokens `` `" ``, `` `\`" `` and ```` `` ```` (§22.5.1). IEEE 1364-2005 has none of them, so there a grave accent
+/// before a backslash begins an escaped name: `` `\`"abc" `` is a usage of the macro `` \`"abc" `` (1364-2005 §3.7.1), and
+/// no string literal opens in it. Through service 1.1.10 every scanner read IEEE 1800's tokens under every edition, and
+/// both readers refused `` `define M `\`"abc" `` under `verilog_2005` as split across a string literal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Lex {
+    pub(super) triple: bool,
+    pub(super) tokens: bool,
+}
+
+impl Lex {
+    pub(super) const V2005: Lex = Lex { triple: false, tokens: false };
+    pub(super) const SV2017: Lex = Lex { triple: false, tokens: true };
+    pub(super) const SV2023: Lex = Lex { triple: true, tokens: true };
+
+    /// The forms a reader reads: the triple-quoted ones where the profile reads 1800-2023 (`lrm_2023`, as every scanner's
+    /// `triple` was given before), the macro tokens where the edition is IEEE 1800.
+    pub(super) fn of(lrm_2023: bool, standard: Standard) -> Lex {
+        Lex { triple: lrm_2023, tokens: standard != Standard::V2005 }
+    }
+}
+
 pub(super) const MARK_USER: u8 = 0b0001;
 pub(super) const MARK_OPENS: u8 = 0b0010;
 pub(super) const MARK_CLOSES: u8 = 0b0100;
@@ -3662,9 +3752,9 @@ fn seam_within(marks: &[u8], start: usize, len: usize) -> bool {
 /// The marks of a text its caller wrote where a line end is a line end and no backslash joins two lines: an actual
 /// on a source line, a formal's default value. Every byte is the caller's, and the macro strings are read from the
 /// text as it stands, none across a line end ([`stringize_marks`]).
-fn caller_text_marks(text: &str, triple: bool) -> Vec<u8> {
+fn caller_text_marks(text: &str, lex: Lex) -> Vec<u8> {
     let hard_nls = text.bytes().enumerate().filter(|&(_, byte)| byte == b'\n').map(|(at, _)| at).collect();
-    stringize_marks(text, triple, &Joins { hard_nls, seams: Vec::new() }).into_iter().map(|mark| mark | MARK_USER).collect()
+    stringize_marks(text, lex, &Joins { hard_nls, seams: Vec::new() }).into_iter().map(|mark| mark | MARK_USER).collect()
 }
 
 /// The token that closes the macro string whose opening token stands at `open`: the next token of the same kind
@@ -3703,7 +3793,7 @@ pub(super) fn macro_string_regions_of(marks: &[u8]) -> Vec<(usize, usize)> {
 /// that pairs them. A macro string closes on its logical line: the physical lines a backslash joined, and no line
 /// end that a block comment or a triple-quoted string carried ([`Joins::hard_nls`]). The grammar reads it so
 /// (`macro_string_region`, whose fragments cross a line through `line_continuation` alone).
-pub(super) fn stringize_marks(text: &str, triple: bool, joins: &Joins) -> Vec<u8> {
+pub(super) fn stringize_marks(text: &str, lex: Lex, joins: &Joins) -> Vec<u8> {
     let bytes = text.as_bytes();
     let mut marks = vec![0u8; bytes.len()];
     for &seam in &joins.seams {
@@ -3716,13 +3806,13 @@ pub(super) fn stringize_marks(text: &str, triple: bool, joins: &Joins) -> Vec<u8
     let mut nested: Vec<(usize, usize)> = Vec::new();
     let mut i = 0usize;
     while i < bytes.len() {
-        if token(i, "`\\`\"") {
+        if lex.tokens && token(i, "`\\`\"") {
             i += 4;
-        } else if token(i, "``") {
+        } else if lex.tokens && token(i, "``") {
             i += 2;
-        } else if triple && token(i, "`\"\"\"") {
+        } else if lex.triple && token(i, "`\"\"\"") {
             nested.clear();
-            match macro_string_close(text, i + 4, true, triple, joins, &mut nested) {
+            match macro_string_close(text, i + 4, true, lex, joins, &mut nested) {
                 Some(close) => {
                     marks[i] |= MARK_OPENS | MARK_TRIPLE;
                     marks[close] |= MARK_CLOSES | MARK_TRIPLE;
@@ -3736,9 +3826,9 @@ pub(super) fn stringize_marks(text: &str, triple: bool, joins: &Joins) -> Vec<u8
                     i += 4;
                 }
             }
-        } else if token(i, "`\"") {
+        } else if lex.tokens && token(i, "`\"") {
             nested.clear();
-            match macro_string_close(text, i + 2, false, triple, joins, &mut nested) {
+            match macro_string_close(text, i + 2, false, lex, joins, &mut nested) {
                 Some(close) => {
                     marks[i] |= MARK_OPENS;
                     marks[close] |= MARK_CLOSES;
@@ -3754,8 +3844,8 @@ pub(super) fn stringize_marks(text: &str, triple: bool, joins: &Joins) -> Vec<u8
             }
         } else if bytes[i] == b'\\' {
             // an escaped name: its quotation marks and comment openers are characters (`SVPP-0050`)
-            i = escaped_name_end(bytes, i);
-        } else if opens_triple_quoted_string(text, i, triple) && !joins.splits(i, 3) {
+            i = escaped_name_end_in(bytes, i, lex);
+        } else if opens_triple_quoted_string(text, i, lex.triple) && !joins.splits(i, 3) {
             i = triple_quoted_string_end(text, i).0;
         } else if bytes[i] == b'"' {
             // a string literal: to its closing quotation mark, or to the text's end. One that meets a line end no
@@ -3807,7 +3897,7 @@ fn macro_string_close(
     text: &str,
     from: usize,
     triple_token: bool,
-    triple: bool,
+    lex: Lex,
     joins: &Joins,
     nested: &mut Vec<(usize, usize)>,
 ) -> Option<usize> {
@@ -3819,16 +3909,16 @@ fn macro_string_close(
         if hard_line_end(i) {
             return None;
         }
-        if token(i, "`\\`\"") {
+        if lex.tokens && token(i, "`\\`\"") {
             i += 4;
-        } else if token(i, "``") {
+        } else if lex.tokens && token(i, "``") {
             i += 2;
-        } else if triple && token(i, "`\"\"\"") {
+        } else if lex.triple && token(i, "`\"\"\"") {
             if triple_token {
                 return Some(i);
             }
             i += 4;
-        } else if token(i, "`\"") {
+        } else if lex.tokens && token(i, "`\"") {
             if !triple_token {
                 return Some(i);
             }
@@ -3836,7 +3926,7 @@ fn macro_string_close(
         } else if bytes[i] == b'\\' {
             // a backslash takes the character after it, a line end included (the macro's text continues)
             i += if holds_at(text, i + 1, "\r\n") { 3 } else { 2 };
-        } else if opens_triple_quoted_string(text, i, triple) && !joins.splits(i, 3) {
+        } else if opens_triple_quoted_string(text, i, lex.triple) && !joins.splits(i, 3) {
             let (end, closed) = triple_quoted_string_end(text, i);
             // a triple-quoted string that holds a line end no backslash preceded stands in no macro string
             if !closed || (i..end).any(hard_line_end) {
@@ -3872,11 +3962,11 @@ fn macro_string_end(regions: &[(usize, usize)], at: usize) -> Option<usize> {
 /// `\n` — end inside a block comment? As in [`line_carry`], a `//` comment hides only
 /// the rest of ITS physical line.
 /// `joins`: what the joiner of the lines knows of the text (`SVPP-0052`); the macro strings are read with it.
-pub(super) fn define_leaves_block_comment_open_joined(text: &str, triple: bool, joins: &Joins) -> bool {
+pub(super) fn define_leaves_block_comment_open_joined(text: &str, lex: Lex, joins: &Joins) -> bool {
     let bytes = text.as_bytes();
     let mut i = 0usize;
     let (mut in_string, mut escaped, mut open) = (false, false, false);
-    let marks = stringize_marks(text, triple, joins);
+    let marks = stringize_marks(text, lex, joins);
     let regions = macro_string_regions_of(&marks);
     while i < bytes.len() {
         let b = bytes[i];
@@ -3909,11 +3999,11 @@ pub(super) fn define_leaves_block_comment_open_joined(text: &str, triple: bool, 
             i = end;
             continue;
         }
-        if holds_at(text, i, "`\\`\"") {
+        if lex.tokens && holds_at(text, i, "`\\`\"") {
             i += 4;
             continue;
         }
-        if holds_at(text, i, "``") {
+        if lex.tokens && holds_at(text, i, "``") {
             // a paste: one token
             i += 2;
             continue;
@@ -3925,10 +4015,10 @@ pub(super) fn define_leaves_block_comment_open_joined(text: &str, triple: bool, 
         }
         if b == b'\\' {
             // `SVPP-0050`: a `/*` inside an escaped name opens no comment
-            i = escaped_name_end(bytes, i);
+            i = escaped_name_end_in(bytes, i, lex);
             continue;
         }
-        if opens_triple_quoted_string(text, i, triple) && !seam_within(&marks, i, 3) {
+        if opens_triple_quoted_string(text, i, lex.triple) && !seam_within(&marks, i, 3) {
             // `SV-CORPUS-GRAD.13c.2v.50`: a `/*` inside a triple-quoted string opens no comment
             i = triple_quoted_string_end(text, i).0;
             continue;
@@ -4121,17 +4211,17 @@ pub(super) fn is_compiler_directive_name(name: &str, version: KeywordVersion) ->
 /// string is not a delimiter, `\"` inside a string is an escape, and a backslash-newline inside a string continues
 /// it (1800-2023 :176-177 names that exception). Macro strings (`` `" ``) have their own rules (`.5`(i)) and are
 /// not judged here.
-pub(super) fn macro_text_open_string(text: &str, triple: bool) -> Option<OpenString> {
-    macro_text_open_string_joined(text, triple, &Joins::default())
+pub(super) fn macro_text_open_string(text: &str, lex: Lex) -> Option<OpenString> {
+    macro_text_open_string_joined(text, lex, &Joins::default())
 }
 
 /// [`macro_text_open_string`] for a text whose joiner is known (`SVPP-0052`).
-pub(super) fn macro_text_open_string_joined(text: &str, triple: bool, joins: &Joins) -> Option<OpenString> {
-    macro_text_open_string_marked(text, &stringize_marks(text, triple, joins), triple)
+pub(super) fn macro_text_open_string_joined(text: &str, lex: Lex, joins: &Joins) -> Option<OpenString> {
+    macro_text_open_string_marked(text, &stringize_marks(text, lex, joins), lex)
 }
 
 /// [`macro_text_open_string`] with the macro strings already read ([`stringize_marks`]).
-fn macro_text_open_string_marked(text: &str, marks: &[u8], triple: bool) -> Option<OpenString> {
+fn macro_text_open_string_marked(text: &str, marks: &[u8], lex: Lex) -> Option<OpenString> {
     let bytes = text.as_bytes();
     let mut i = 0usize;
     let (mut in_string, mut escaped) = (false, false);
@@ -4153,12 +4243,12 @@ fn macro_text_open_string_marked(text: &str, marks: &[u8], triple: bool) -> Opti
             i = end;
             continue;
         }
-        if holds_at(text, i, "`\\`\"") {
+        if lex.tokens && holds_at(text, i, "`\\`\"") {
             i += 4;
             continue;
         }
         // a paste is one token, read before a `" token (`SVPP-0046`)
-        if holds_at(text, i, "``") {
+        if lex.tokens && holds_at(text, i, "``") {
             i += 2;
             continue;
         }
@@ -4169,10 +4259,10 @@ fn macro_text_open_string_marked(text: &str, marks: &[u8], triple: bool) -> Opti
         }
         if b == b'\\' {
             // `SVPP-0050`: a quotation mark inside an escaped name opens no string literal
-            i = escaped_name_end(bytes, i);
+            i = escaped_name_end_in(bytes, i, lex);
             continue;
         }
-        if opens_triple_quoted_string(text, i, triple) && !seam_within(marks, i, 3) {
+        if opens_triple_quoted_string(text, i, lex.triple) && !seam_within(marks, i, 3) {
             let (end, closed) = triple_quoted_string_end(text, i);
             if !closed {
                 // open at the text's end. Is the line end that follows escaped? A backslash the string does not
@@ -4228,14 +4318,14 @@ pub(super) enum OpenString {
 }
 
 /// Does the macro text leave a string literal open at its end? `triple`: the edition has the triple-quoted form.
-pub(super) fn macro_text_leaves_string_open(text: &str, triple: bool) -> bool {
-    macro_text_open_string(text, triple).is_some()
+pub(super) fn macro_text_leaves_string_open(text: &str, lex: Lex) -> bool {
+    macro_text_open_string(text, lex).is_some()
 }
 
 #[cfg(test)]
 pub(super) fn macro_text_for_edition(text: &str, lrm_2023: bool) -> String {
     if lrm_2023 {
-        drop_block_comments_from_macro_text(text, &stringize_marks(text, true, &Joins::default())).0
+        drop_block_comments_from_macro_text(text, &stringize_marks(text, Lex::SV2023, &Joins::default())).0
     } else {
         text.to_string()
     }
@@ -4271,8 +4361,9 @@ pub(super) fn parse_define_directive_joined(
     };
     // `text` is a part of `input`: what the joiner knows of `input` is known of it, that many bytes further on
     let joins = joins.shifted(text.as_ptr() as usize - input.as_ptr() as usize);
-    let marks = stringize_marks(text, lrm_2023, &joins);
-    if macro_text_open_string_marked(text, &marks, lrm_2023).is_some() {
+    let lex = Lex::of(lrm_2023, standard);
+    let marks = stringize_marks(text, lex, &joins);
+    if macro_text_open_string_marked(text, &marks, lex).is_some() {
         refuse!(RefusalKind::DefineMalformed, None, None; 
             "the macro text is split across a string literal — {}",
             Rule::MacroTextSplitAcrossString.cite(standard)
@@ -4290,30 +4381,30 @@ pub(super) fn parse_define_directive_joined(
             Rule::MacroTextSplitAcrossString.cite(standard)
         );
     }
-    let (body, marks) = macro_text_kept_marked(text, &marks, lrm_2023);
+    let (body, marks) = macro_text_kept_marked(text, &marks, lex);
     Ok((name.to_string(), MacroDefinition { params, body, marks }))
 }
 
 /// What the define's reader keeps of a macro's text, with its marks: the text without the white space before it,
 /// without its block comments under 1800-2023, without its `//` comments, a conditional directive on a line of its
 /// own. The macro strings are the ones `marks` holds; none is looked for in what a cut leaves.
-fn macro_text_kept_marked(text: &str, marks: &[u8], lrm_2023: bool) -> (String, Vec<u8>) {
+fn macro_text_kept_marked(text: &str, marks: &[u8], lex: Lex) -> (String, Vec<u8>) {
     let kept = text.trim_start();
     let kept_marks = &marks[text.len() - kept.len()..];
-    let (text, marks) = if lrm_2023 {
+    let (text, marks) = if lex.triple {
         drop_block_comments_from_macro_text(kept, kept_marks)
     } else {
         (kept.to_string(), kept_marks.to_vec())
     };
-    let (text, marks) = strip_line_comments_marked(&text, &marks, lrm_2023);
-    normalize_macro_body_marked(&text, &marks, lrm_2023)
+    let (text, marks) = strip_line_comments_marked(&text, &marks, lex);
+    normalize_macro_body_marked(&text, &marks, lex)
 }
 
 /// [`macro_text_kept_marked`] for a text as a joiner left it: what the readers' differential renders from the
 /// grammar's fragments is kept by the code that keeps a define's text.
 #[cfg(test)]
-pub(super) fn macro_text_kept(text: &str, joins: &Joins, lrm_2023: bool) -> String {
-    macro_text_kept_marked(text, &stringize_marks(text, lrm_2023, joins), lrm_2023).0
+pub(super) fn macro_text_kept(text: &str, joins: &Joins, lex: Lex) -> String {
+    macro_text_kept_marked(text, &stringize_marks(text, lex, joins), lex).0
 }
 
 /// `SVPP-EXPANSION.6b.2`(iii): IEEE 1800-2017 §22.5.1 — "If a one-line comment (that is, a comment
@@ -4325,13 +4416,13 @@ pub(super) fn macro_text_kept(text: &str, joins: &Joins, lrm_2023: bool) -> Stri
 /// parser. Before this, sv2v `macro.sv`'s `` `define NUMBER_12 21 */* foo */2//foo `` expanded with
 /// its comment and the `)` of every use was commented out.
 #[cfg(test)]
-pub(super) fn strip_line_comments_from_macro_text(text: &str, triple: bool) -> String {
-    strip_line_comments_marked(text, &stringize_marks(text, triple, &Joins::default()), triple).0
+pub(super) fn strip_line_comments_from_macro_text(text: &str, lex: Lex) -> String {
+    strip_line_comments_marked(text, &stringize_marks(text, lex, &Joins::default()), lex).0
 }
 
 /// [`strip_line_comments_from_macro_text`] with the macro strings already read; the marks of what is kept come back
 /// with it (`SVPP-0052`).
-fn strip_line_comments_marked(text: &str, marks: &[u8], triple: bool) -> (String, Vec<u8>) {
+fn strip_line_comments_marked(text: &str, marks: &[u8], lex: Lex) -> (String, Vec<u8>) {
     let mut out = String::with_capacity(text.len());
     let mut kept: Vec<u8> = Vec::with_capacity(text.len());
     let mut in_block = false;
@@ -4397,12 +4488,12 @@ fn strip_line_comments_marked(text: &str, marks: &[u8], triple: bool) -> (String
                 continue;
             }
             // `\`" — an escaped quote (§22.5.1): four bytes
-            if b == b'`' && holds_at(line, i, "`\\`\"") {
+            if lex.tokens && b == b'`' && holds_at(line, i, "`\\`\"") {
                 i += 4;
                 continue;
             }
             // a paste is one token, read before a `" token (`SVPP-0046`)
-            if b == b'`' && holds_at(line, i, "``") {
+            if lex.tokens && b == b'`' && holds_at(line, i, "``") {
                 i += 2;
                 continue;
             }
@@ -4413,10 +4504,10 @@ fn strip_line_comments_marked(text: &str, marks: &[u8], triple: bool) -> (String
             }
             if b == b'\\' {
                 // `SVPP-0050`: a `//` inside an escaped name is two characters of the name
-                i = escaped_name_end(bytes, i);
+                i = escaped_name_end_in(bytes, i, lex);
                 continue;
             }
-            if opens_triple_quoted_string(line, i, triple) && !seam_within(marks, this_line + i, 3) {
+            if opens_triple_quoted_string(line, i, lex.triple) && !seam_within(marks, this_line + i, 3) {
                 in_triple_string = true;
                 i += 3;
                 continue;
@@ -4462,17 +4553,17 @@ fn strip_line_comments_marked(text: &str, marks: &[u8], triple: bool) -> (String
 }
 
 #[cfg(test)]
-pub(super) fn normalize_macro_body_for_directives(body: &str, triple: bool) -> String {
-    normalize_macro_body_marked(body, &stringize_marks(body, triple, &Joins::default()), triple).0
+pub(super) fn normalize_macro_body_for_directives(body: &str, lex: Lex) -> String {
+    normalize_macro_body_marked(body, &stringize_marks(body, lex, &Joins::default()), lex).0
 }
 
 /// [`normalize_macro_body_for_directives`] with the marks of the body: a line that is kept keeps its marks, and of
 /// a line that is laid out again the text that was the macro's keeps them (`SVPP-0052`).
-fn normalize_macro_body_marked(body: &str, marks: &[u8], triple: bool) -> (String, Vec<u8>) {
+fn normalize_macro_body_marked(body: &str, marks: &[u8], lex: Lex) -> (String, Vec<u8>) {
     // each line of the result, with its marks
     let mut normalized: Vec<MarkedLine> = Vec::new();
     // `SV-CORPUS-GRAD.13c.2v.50`: a line of a triple-quoted string is the string's, whatever it begins with
-    let follow_strings = triple && body.contains("\"\"\"");
+    let follow_strings = lex.triple && body.contains("\"\"\"");
     let mut in_triple_string = false;
     // where the line being read begins in `body`
     let mut line_start = 0usize;
@@ -4496,7 +4587,7 @@ fn normalize_macro_body_marked(body: &str, marks: &[u8], triple: bool) -> (Strin
             let rest = if in_triple_string { open_triple_quoted_string_close(line).map(|close| &line[close..]) } else { Some(line) };
             let started_inside = in_triple_string;
             in_triple_string = match rest {
-                Some(rest) => matches!(macro_text_open_string(rest, true), Some(OpenString::Triple { .. })),
+                Some(rest) => matches!(macro_text_open_string(rest, Lex::SV2023), Some(OpenString::Triple { .. })),
                 None => true,
             };
             if started_inside {
@@ -4752,6 +4843,32 @@ pub(super) fn without_last_line_end(text: &str) -> &str {
 /// the line after the empty one into the define.
 pub(super) fn line_has_continuation(raw_line: &str) -> bool {
     without_last_line_end(raw_line).ends_with('\\')
+}
+
+/// `SV-CORPUS-GRAD.13c.2v.70` / `.13c.2v.69` (service 1.1.11; ledger `SVPP-0068`, `SVPP-0069`): does the backslash before the
+/// last line end of a define's text, joined so far, continue the define? Outside a string literal and a macro string it does,
+/// whatever stands before it (release 1.0.22's reading). Inside one a backslash takes the character after it, so of a run of
+/// backslashes before the line end only an odd one leaves a backslash to the line end: 1800-2023 §5.9.1, "a line continuation
+/// sequence requires a third backslash"; 1800-2017's escape `\\` (Table 5-1) reads the same, and so does the grammar
+/// (`macro_text_string_continued`, the passthrough `text_string`). Under IEEE 1364-2005 no backslash continues a string,
+/// which "is contained on a single line" (§3.6). Where the line end is not continued the define ends at it with its string
+/// open: split across a string literal (§22.5.1; 1364-2005 §19.3.1). Through service 1.1.10 the trailing backslash always
+/// continued the define, and `` `define M "a\\ `` with `b"` on the next line read the closed literal `"a\ b"`.
+pub(super) fn define_line_continues(raw: &str, joins: &Joins, lex: Lex) -> bool {
+    let line = without_last_line_end(raw);
+    let text = line.trim_end_matches('\\');
+    let run = line.len() - text.len();
+    if run == 0 {
+        return false;
+    }
+    let in_literal = macro_text_open_string_joined(text, lex, joins).is_some();
+    // a macro string opened in the text and not closed in it runs to the text's end (1364-2005 has no macro string)
+    let in_macro_string =
+        lex.tokens && stringize_marks(text, lex, joins).iter().any(|&mark| mark_role(mark) == MARK_ALONE);
+    if !(in_literal || in_macro_string) {
+        return true;
+    }
+    lex.tokens && run % 2 == 1
 }
 
 pub(super) fn strip_line_continuation(raw_line: &str) -> &str {
@@ -5104,7 +5221,7 @@ pub(super) fn expand_macros_in_text(
             let arg_masks: Vec<Vec<u8>> = arg_ranges
                 .iter()
                 .map(|&(s, e)| match user_mask {
-                    None => caller_text_marks(&text[s..e], settings.standard == Standard::Sv2023),
+                    None => caller_text_marks(&text[s..e], Lex::of(settings.standard == Standard::Sv2023, settings.standard)),
                     Some(m) => (s..e).map(|k| m.get(k).copied().unwrap_or(0)).collect(),
                 })
                 .collect();
@@ -5113,7 +5230,7 @@ pub(super) fn expand_macros_in_text(
             let (args, arg_masks): (Vec<String>, Vec<Vec<u8>>) = args
                 .into_iter()
                 .zip(arg_masks)
-                .map(|(arg, mask)| strip_line_comments_from_actual(&arg, &mask, settings.standard == Standard::Sv2023))
+                .map(|(arg, mask)| strip_line_comments_from_actual(&arg, &mask, Lex::of(settings.standard == Standard::Sv2023, settings.standard)))
                 .unzip();
             let mut fresh: Vec<String> = Vec::new();
             let stack: &mut Vec<String> = if user_written {
@@ -5599,7 +5716,7 @@ pub(super) fn has_unclosed_function_macro_invocation(
 /// agree on what a comment is: a `//` outside a string literal and outside a block comment runs to
 /// the line feed, which stays (it separates what the caller wrote after it). Block comments stay —
 /// they are white space to the parser — and a `//` inside a string literal is the string's.
-fn strip_line_comments_from_actual(actual: &str, mask: &[u8], triple: bool) -> (String, Vec<u8>) {
+fn strip_line_comments_from_actual(actual: &str, mask: &[u8], lex: Lex) -> (String, Vec<u8>) {
     if !actual.contains("//") {
         return (actual.to_string(), mask.to_vec());
     }
@@ -5639,7 +5756,7 @@ fn strip_line_comments_from_actual(actual: &str, mask: &[u8], triple: bool) -> (
             i += 1;
             continue;
         }
-        if !in_double_quote && opens_triple_quoted_string(actual, i, triple) {
+        if !in_double_quote && opens_triple_quoted_string(actual, i, lex.triple) {
             // `SV-CORPUS-GRAD.13c.2v.50`: a `//` inside a triple-quoted string is the string's
             let end = triple_quoted_string_end(actual, i).0;
             for k in i..end {
@@ -6082,7 +6199,7 @@ fn expand_function_macro(
             _ => {
                 let default = param.default.as_deref().unwrap_or("");
                 // a default is the caller's text, and its macro strings are read from it as it stands (`SVPP-0052`)
-                (default, caller_text_marks(default, settings.standard == Standard::Sv2023))
+                (default, caller_text_marks(default, Lex::of(settings.standard == Standard::Sv2023, settings.standard)))
             }
         };
         bindings.insert(param.name.as_str(), arg);
@@ -6095,7 +6212,7 @@ fn expand_function_macro(
             &bindings,
             &binding_masks,
             settings.plain_strings,
-            settings.standard == Standard::Sv2023,
+            Lex::of(settings.standard == Standard::Sv2023, settings.standard),
         );
     expand_macros_in_text(
         &substituted,
@@ -6134,7 +6251,7 @@ fn substitute_function_macro_body(
     bindings: &HashMap<&str, &str>,
     binding_masks: &HashMap<&str, Vec<u8>>,
     plain_strings: PlainStringSubstitutionPolicy,
-    triple: bool,
+    lex: Lex,
 ) -> (String, Vec<u8>) {
     let bytes = body.as_bytes();
     let mut i = 0usize;
@@ -6297,13 +6414,15 @@ fn substitute_function_macro_body(
                         }
                         continue;
                     }
-                    // an escaped quote and a paste are the renderer's to read: copied as written
-                    if holds_at(content, k, "`\\`\"") {
+                    // an escaped quote and a paste are the renderer's to read: copied as written. Under 1364-2005 they are
+                    // no tokens, and a grave accent before a backslash begins an escaped name (`SVPP-0067`)
+                    if lex.tokens && holds_at(content, k, "`\\`\"") {
                         push_body(&mut out, &mut mask, "`\\`\"");
                         k += 4;
                         continue;
                     }
-                    if k + 2 <= content_bytes.len()
+                    if lex.tokens
+                        && k + 2 <= content_bytes.len()
                         && content_bytes[k] == b'`'
                         && content_bytes[k + 1] == b'`'
                     {
@@ -6386,7 +6505,7 @@ fn substitute_function_macro_body(
             } else if ch == '"' && !in_escaped_name {
                 // `SVPP-0052`: three quotation marks open no triple-quoted string where a continuation stood between
                 // two of them as the text was written (`MARK_SEAM`)
-                if opens_triple_quoted_string(body, i, triple) && !seam_within(body_marks, i, 3) {
+                if opens_triple_quoted_string(body, i, lex.triple) && !seam_within(body_marks, i, 3) {
                     in_plain_string = true;
                     in_triple_string = true;
                     push_body(&mut out, &mut mask, "\"\"\"");
@@ -6512,6 +6631,7 @@ mod tests {
     }
 
     use super::{
+        Lex,
         ConditionalSymbolPolicy, Expander, IncludePathPolicy, MacroDefinition, MacroParameter,
         MacroRedefinitionPolicy, PlainStringSubstitutionPolicy, PredefinedMacro,
         PreprocessedOutput, PreprocessorDiagnosticSeverity, PreprocessorEventKind,
@@ -6853,11 +6973,11 @@ mod tests {
         let input = dir.join("top.sv");
         let warn_body = normalize_macro_body_for_directives(
             "begin \n    string behavior; \n    `ifdef UVM_LEGACY_FIELD_MACRO_SEMANTICS behavior = \"legacy\"; \n    `else behavior = \"modern\"; \n    `endif \n  end",
-            false,
+            Lex::SV2017,
         );
         let field_begin_body = normalize_macro_body_for_directives(
             "`WARN(ARG,FLAG) \n  begin \n    if ( \n       `ifndef UVM_LEGACY_FIELD_MACRO_SEMANTICS (((FLAG)&UVM_SET)) && `endif \n       (!((FLAG)&UVM_NOSET)) \n       ) begin \n      logic enabled; \n    end \n  end",
-            false,
+            Lex::SV2017,
         );
         let mut macros = HashMap::new();
         macros.insert(
@@ -6874,7 +6994,7 @@ mod tests {
                     },
                 ]),
                 warn_body,
-                false,
+                Lex::SV2017,
             ),
         );
         let field_begin = MacroDefinition::of_text(
@@ -6889,7 +7009,7 @@ mod tests {
                 },
             ]),
             field_begin_body,
-            false,
+            Lex::SV2017,
         );
         let expanded = expand_function_macro(
             &field_begin,

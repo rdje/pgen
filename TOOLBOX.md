@@ -983,7 +983,13 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
     `1.0.26` with service `1.1.10`, of 29,524, the readers judge 11 apart under each 1800 edition and none under
     `verilog_2005` (a macro string whose line ends in two backslashes, leaf `.13c.2v.70`). The bundle
     `docs/tasks/artifacts/sv_corpus_grad/how_an_ignored_define_is_read/run.sh [probe] [profile]` reads its eleven
-    witnesses with the parser alone and both readers.
+    witnesses with the parser alone and both readers. On svpp `1.0.27` with service `1.1.11` the readers judge every text
+    alike under the three editions (`PGEN-SV-CORPUS-GRAD-0534`). The bundle
+    `docs/tasks/artifacts/sv_corpus_grad/how_a_string_crosses_a_line_end/run.sh [probe] [profile]` reads fifteen texts on
+    where a string literal, a macro string and the escaped quote end, by the edition, each a verdict of the preprocessor's
+    own. To compare two builds text by text, run `readers_dump` (`--ignored`, `PGEN_SVPP_READERS_ALPHABET` / `_LEN` /
+    `_PROFILE`) on each and diff the `READING` lines: the counts of `the_two_readers_and_the_tree_read_every_short_text_alike`
+    are a projection of those lines, and a moved count is attributed by them before its pin moves.
 - **WHEN:** after any edit to a scanner of `preprocessor.rs` that reads a quotation mark, a backtick, a comment opener
   or a backslash, to a line loop of either reader, or to a rule of the grammar's macro text. Before writing a leaf
   about what a text "should" expand to: write the text and read it with `readers_read` first.

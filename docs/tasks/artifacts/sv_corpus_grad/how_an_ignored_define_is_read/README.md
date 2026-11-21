@@ -30,7 +30,7 @@ ignored block: under 1364-2005 and 1800-2017 a block comment the text leaves ope
 | text | Verilator 5.054 | Icarus 13.0 | the decision |
 |---|---|---|---|
 | w01 `` `define M `\\ `` then `` `endif `` | 0 | 0 | refused: both tools read the backslash as a name's last character; §22.5.1's sentence decides against both |
-| w03 `` `define M `\`"/* `` then `` `endif `` | 1 ("Unterminated string") | 1 (the `` `ifdef `` lacks an `` `endif ``) | accepted: outside a macro string `` `\`" `` is a grave accent and an escaped name, which holds `/*` |
+| w03 `` `define M `\`"/* `` then `` `endif `` | 1 ("Unterminated string") | 1 (the `` `ifdef `` lacks an `` `endif ``) | refused under IEEE 1800: the escaped quote is a token wherever it stands in a define's text (§22.5.1: "The `` `define `` macro text can also include `` `" ``, `` `\`" ``, and ```` `` ````."), and the block comment after it takes the `` `endif `` (svpp `1.0.27`, ledger `SVPP-0070`; through `1.0.26` accepted, read as a grave accent and an escaped name). Under 1364-2005, which has no such token: accepted, an escaped name that holds `/*` |
 | w04 `` `define BAR(x) \ `` then `x` | 0 | 0 | accepted |
 | w05 `` `define M a \ `` then two `` `endif `` | 0 (joins) | 1 (does not join) | accepted: the first `` `endif `` is macro text |
 | w06 `` `define M a /* b `` then `` `endif */ `` then `` `endif `` | 0 | 0 | accepted: the first `` `endif `` is comment text |
@@ -46,6 +46,14 @@ reader refused w10 as an undefined macro, `p`, which an ignored block never expa
 ## The readings on svpp `1.0.26` with service `1.1.10`
 
 `IGNORED-DEFINE-TOTAL: readings=33 as_wanted=33` under each of `verilog_2005`, `sv_2017` and `sv_2023` (release probe `33be8ff57b36`, 2026-11-21). The parser alone and both readers agree on every text: they refuse w01, w02, w08 and w10 under every edition, and w07 and w09 under 1364-2005 (that edition has no paste and no macro string, so their grave accents begin nothing); they accept c1 and w03 to w06 under every edition, and w07 and w09 under the 1800 editions. Both readers refuse w10 by the clause of a grave accent in a block the compiler ignores, not as an undefined macro.
+
+Read against the verdicts wanted since svpp `1.0.27` (w03 and w07 refused under IEEE 1800, `SVPP-0070`), the same probe reads
+`IGNORED-DEFINE-TOTAL: readings=33 as_wanted=33` under `verilog_2005` and `as_wanted=27` under `sv_2017` and `sv_2023`: the
+parser alone and both readers accepted w03 and w07 under the 1800 editions.
+
+## The readings on svpp `1.0.27` with service `1.1.11`
+
+`IGNORED-DEFINE-TOTAL: readings=33 as_wanted=33` under each of `verilog_2005`, `sv_2017` and `sv_2023` (release probe `8e14affe776e`, 2026-11-21). The parser alone and both readers agree on every text: they refuse w01, w02, w07, w08 and w10 under every edition, w03 under the 1800 editions (`SVPP-0070`) and w09 under 1364-2005; they accept c1 and w04 to w06 under every edition, w03 under 1364-2005 and w09 under the 1800 editions.
 
 ## The readings files are not in Git
 

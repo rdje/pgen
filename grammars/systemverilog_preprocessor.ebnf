@@ -741,9 +741,17 @@ macro_text_chunk_line := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|\/\/(?:[^\r\n\
 # `// b"` as a comment. Through 1.0.24 the second line was `b"`, whose quotation mark the parser then read as a character of
 # macro text; once such a mark is no character (`macro_text_split_across_string`), the release's first screen refused 109 of
 # 48,109 generated samples under verilog_2005, each such a sample on the line of a `//` comment.
+# SV-CORPUS-GRAD.13c.2v.70 / .13c.2v.69 (release 1.0.27; ledgers SVPP-0068, SVPP-0069) — inside the literal a backslash takes the
+# character after it, so of a run of backslashes before the line end only an odd one continues it: 1800-2023 §5.9.1, "If a
+# newline character is immediately preceded by \\ (double backslash), the double backslash is interpreted as an escape
+# sequence ... Therefore, a line continuation sequence requires a third backslash"; 1800-2017's escape \\ (Table 5-1) reads
+# the same, and so does `text_string`, the literal of a line of text. Through 1.0.26 any run continued it, and
+# `define M "a\\ with b" on the next line was one literal. IEEE 1364-2005 has no such literal: a string there "is contained
+# on a single line" (§3.6), so the rule is not loaded under verilog_2005 and such a define is split across a string literal.
 [>! /"/]
 @sample: "\"a \\\n// b\""
-macro_text_string_continued := /"(?:[^"\\\r\n]|\\+\r?\n|\\(?:[^\r\n]|\z))*"/
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+macro_text_string_continued := /"(?:[^"\\\r\n]|\\\r?\n|\\(?:[^\r\n]|\z))*"/
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_text_string_continued_2023 := !triple_quote_ahead macro_text_string_continued
 # SV-CORPUS-GRAD.13c.2v.54 (release 1.0.22; ledger SVPP-0050) — a backslash in macro text, outside a string literal, a comment
@@ -1130,8 +1138,11 @@ group_directive_word := kw_undef | kw_undefineall | kw_include
 # Its text is read by the lexical conventions and by the edition's macro-text tokens, as the expansion stage reads a define
 # it ignores: under IEEE 1800 `` (a paste) and a macro string, `" to `" or, under 1800-2023, `""" to `""" (the other kind is
 # a token inside it, and so is `\`"), which closes on the define's logical line; inside a macro string a comment opener is
-# text and a backslash takes the character after it. Outside a macro string `\`" is a grave accent and an escaped name, a
-# usage. IEEE 1364-2005 has none of these tokens. What makes a compiled define malformed and is no lexical convention is not
+# text and a backslash takes the character after it. The escaped quote `\`" is a token wherever it stands in the text: "The
+# `define macro text can also include `", `\`", and ``" (1800-2017 / 1800-2023 §22.5.1), as a define outside a conditional
+# reads it (`macro_escaped_quote_text`, and `group_define_escaped_usage` begins no name with it). Release 1.0.26 read it,
+# outside a macro string, as a grave accent and an escaped name, against that sentence (release 1.0.27, ledger SVPP-0070).
+# IEEE 1364-2005 has none of these tokens: there `\`"abc" is a usage of the macro whose escaped name is \`"abc". What makes a compiled define malformed and is no lexical convention is not
 # refused here: under 1364-2005 and 1800-2017 a block comment that the text leaves open ends this reading, and the comment is
 # then an ordinary comment, which may cross lines (`text_block_comment` in the line's lexemes after it).
 # The reading ends at the line end (`group_define_end`) or, under the older editions, before such a comment, and nowhere else:
@@ -1154,6 +1165,7 @@ group_define_line_end := /\r?\n/
 group_define_comment_ahead := text_block_comment
 group_define_piece := group_define_continuation
                     | group_define_macro_string
+                    | macro_escaped_quote_text
                     | group_define_paste
                     | macro_block_comment
                     | group_define_line_comment
@@ -1171,8 +1183,9 @@ group_define_usage := /`[a-zA-Z_][a-zA-Z0-9_$]*/
                     | group_define_escaped_usage
 # A grave accent and an escaped name: the name's first character is no white space and no backslash before a line end.
 [>! /\S/]
-group_define_escaped_usage := /`\\[^ \t\r\n\\]+/ escaped_name_piece* -> $text
+group_define_escaped_usage := /`\\(?:[^ \t\r\n\\`][^ \t\r\n\\]*|`(?:[^ \t\r\n\\"][^ \t\r\n\\]*)?)/ escaped_name_piece* -> $text
                             | /`\\/ escaped_name_piece+ -> $text
+                            | macro_reference_escaped_quote_name_2005 -> $text
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 group_define_paste := macro_token_paste_text
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
@@ -1263,12 +1276,19 @@ text_string := /"(?:[^"\\\r\n]|\\(?:\r?\n|[^\r\n]))*"/
 # quotes as an empty string, and through 1.0.19 `x = """3";` was accepted under the 1800-2023 profiles. Under those profiles a
 # string of one pair of quotes is now read only where three quotation marks do not stand; the older editions have no
 # triple-quoted string and read as before.
+# SV-CORPUS-GRAD.13c.2v.69 (release 1.0.27; ledger SVPP-0069) — under 1364-2005 a string literal "is contained on a single line"
+# (§3.6), and its escapes (Table 3-1) hold no backslash-newline: `text_string_2005` ends at the line end. Through 1.0.26
+# `text_string` continued it there under every profile, so `"a\` and ` b"` on the next line was one literal under verilog_2005.
 text_quoted := text_string_2023
              | text_string_older
+             | text_string_2005
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 text_string_2023 := !triple_quote_ahead text_string
-@profiles: ["verilog_2005", "sv_2017"]
+@profiles: ["sv_2017"]
 text_string_older := text_string
+[>! /"/]
+@profiles: ["verilog_2005"]
+text_string_2005 := /"(?:[^"\\\r\n]|\\[^\r\n])*"/
 # SV-CORPUS-GRAD.13c.2v.16 — an escaped identifier is TERMINATED by white space: escaped_identifier ::= \ { any
 # printable ASCII character except white space } white_space (A.9.3, all three editions; §5.6.1). The regex takes
 # every non-white-space character, so the parser already holds it; the restriction declares it for GENERATION,
@@ -1591,7 +1611,7 @@ refused_split_opening := refused_open_quote
                        | refused_open_macro_string
                        | refused_open_triple_macro_string
 # A string literal that meets a line end no backslash precedes, or the end of the text.
-refused_open_quote := /"(?:[^"\\\r\n]|\\(?:\r?\n|[^\r\n]))*\\?/ line_end
+refused_open_quote := open_string_text line_end
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 refused_open_macro_string := macro_string_quote macro_string_fragment* macro_string_trivia refused_open_end
 @profiles: ["sv_2023", "sv_2023_tolerant"]
@@ -1660,7 +1680,16 @@ refused_block_comment_open := /[^\r\n\/"]*/ /\/\*(?:[^*]|\*+[^*\/])*\**\z/
 refused_triple_string_open := /[^\r\n\/"]*/ /"""(?:[^"]|"[^"]|""[^"])*"?"?\z/
 
 @refusal: { code: "string_unterminated", clause: "an unterminated string literal — IEEE 1800-2017 / 1800-2023 §5.9: a string \"shall be contained in a single line unless the newline character is immediately preceded by a \\ (backslash)\"; §22.6: what the compiler ignores \"shall still follow the SystemVerilog lexical conventions\"; IEEE 1364-2005 §3.6: a string is \"contained on a single line\"; §19.4: what the compiler ignores \"shall still follow the Verilog HDL lexical conventions\"" }
-refused_string_open := text_lexeme* /"(?:[^"\\\r\n]|\\(?:\r?\n|[^\r\n]))*\\?/ line_end
+refused_string_open := text_lexeme* open_string_text line_end
+# A string literal that meets a line end it does not cross, or the end of the text, read by the edition: under IEEE 1800 a
+# backslash takes the character after it, the line end included (§5.9), and under IEEE 1364-2005 a string is "contained on a
+# single line" (§3.6), so a backslash before the line end ends it there too (svpp 1.0.27, ledger SVPP-0069).
+open_string_text := open_string_text_1800
+                  | open_string_text_2005
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+open_string_text_1800 := /"(?:[^"\\\r\n]|\\(?:\r?\n|[^\r\n]))*\\?/
+@profiles: ["verilog_2005"]
+open_string_text_2005 := /"(?:[^"\\\r\n]|\\[^\r\n])*\\?/
 
 @refusal: { code: "include_mid_line", clause: "IEEE 1800-2017 / 1800-2023 §22.4, IEEE 1364-2005 §19.5: \"Only white space or a comment may appear on the same line as the `include compiler directive\"" }
 refused_mid_line_include := text_run kw_include

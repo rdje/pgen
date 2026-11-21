@@ -18,7 +18,7 @@ use super::super::preprocessor::{
     contains_line_start_backtick, define_formal_list_unclosed, define_leaves_block_comment_open_joined, expand_builtin_macro,
     expand_directive_argument, expand_macros_in_text, has_unclosed_function_macro_invocation,
     include_directive_remainder, line_carry, macro_text_open_string_joined, open_triple_quoted_string_close,
-    line_has_continuation, parse_define_directive_joined, parse_directive_line, parse_include_directive,
+    define_line_continues, line_has_continuation, parse_define_directive_joined, Lex, parse_directive_line, parse_include_directive,
     parse_line_directive, parse_macro_name_token, preprocess_file_internal, protect_pragma_has_keyword,
     reads_1800_2023, refuse_lone_backtick, resolve_include_path, split_lines_preserve_terminator, strip_line_continuation,
     without_last_line_end, block_comment_in_macro_text_message, unterminated_protected_envelope_message,
@@ -213,7 +213,7 @@ pub(super) fn join_physical_lines_marked(text: &str, lrm_2023: bool, standard: S
         if lrm_2023 && (line.contains("\"\"\"") || joined.contains("\"\"\"")) {
             let before = joined.len();
             joined.push_str(line);
-            match macro_text_open_string_joined(&joined, true, &joins) {
+            match macro_text_open_string_joined(&joined, Lex::SV2023, &joins) {
                 Some(OpenString::Triple { escaped_line_end: false }) => {
                     joined.truncate(before);
                     joined.push_str(line.trim_end_matches(['\r', '\n']));
@@ -232,7 +232,7 @@ pub(super) fn join_physical_lines_marked(text: &str, lrm_2023: bool, standard: S
         }
         if line_has_continuation(line) {
             joined.push_str(strip_line_continuation(line));
-            if lrm_2023 && macro_text_open_string_joined(&joined, true, &joins).is_some() {
+            if lrm_2023 && macro_text_open_string_joined(&joined, Lex::SV2023, &joins).is_some() {
                 // nothing is left of the continuation: the two bytes it stood between are no token
                 joins.seams.push(joined.len());
             } else {
@@ -326,7 +326,7 @@ fn define_item(
     lrm_2023: bool,
 ) -> Result<()> {
     // the stage's 2017 refusal, before the arm: the newline ended the macro text inside a comment
-    if !lrm_2023 && define_leaves_block_comment_open_joined(joined, false, joins) {
+    if !lrm_2023 && define_leaves_block_comment_open_joined(joined, Lex::of(false, state.expansion.standard), joins) {
         return Err(refusal(
             RefusalKind::DefineMalformed,
             Some(file_path),
@@ -890,7 +890,7 @@ fn collect_define(content: &str, at: usize, lrm_2023: bool, standard: Standard) 
         if lrm_2023
             && index + 1 < lines.len()
             && raw.contains("\"\"\"")
-            && let Some(OpenString::Triple { escaped_line_end }) = macro_text_open_string_joined(&raw, true, &joins)
+            && let Some(OpenString::Triple { escaped_line_end }) = macro_text_open_string_joined(&raw, Lex::SV2023, &joins)
         {
             raw = if escaped_line_end {
                 joins.seams.push(strip_line_continuation(&raw).len());
@@ -902,9 +902,9 @@ fn collect_define(content: &str, at: usize, lrm_2023: bool, standard: Standard) 
             index += 1;
             continue;
         }
-        if line_has_continuation(&raw) && index + 1 < lines.len() {
+        if line_has_continuation(&raw) && index + 1 < lines.len() && define_line_continues(&raw, &joins, Lex::of(lrm_2023, standard)) {
             let stripped = strip_line_continuation(&raw).to_string();
-            let joiner = if lrm_2023 && macro_text_open_string_joined(&stripped, true, &joins).is_some() {
+            let joiner = if lrm_2023 && macro_text_open_string_joined(&stripped, Lex::SV2023, &joins).is_some() {
                 joins.seams.push(stripped.len());
                 ""
             } else {
@@ -914,7 +914,7 @@ fn collect_define(content: &str, at: usize, lrm_2023: bool, standard: Standard) 
             index += 1;
             continue;
         }
-        if lrm_2023 && define_leaves_block_comment_open_joined(&raw, true, &joins) && index + 1 < lines.len() {
+        if lrm_2023 && define_leaves_block_comment_open_joined(&raw, Lex::SV2023, &joins) && index + 1 < lines.len() {
             joins.hard_nls.push(without_last_line_end(&raw).len());
             raw = format!("{}\n{}", without_last_line_end(&raw), lines[index + 1]);
             index += 1;
@@ -966,7 +966,7 @@ fn clause_bearing_refusal(
     let trimmed = after_inline_trivia(first);
     if let Some(("define", _)) = parse_directive_line(trimmed) {
         let (joined, joins) = collect_define(content, at, lrm_2023, state.expansion.standard);
-        if !lrm_2023 && define_leaves_block_comment_open_joined(&joined, false, &joins) {
+        if !lrm_2023 && define_leaves_block_comment_open_joined(&joined, Lex::of(false, state.expansion.standard), &joins) {
             return Err(refusal(
                 RefusalKind::DefineMalformed,
                 Some(file_path),
@@ -1903,12 +1903,23 @@ mod tests {
         }
         // inside a string literal too (§5.9: "unless the newline character is immediately preceded by a \"): one
         // literal, which the tree reader refused through 1.0.21. 1800-2023 omits the backslash and the line end in
-        // the middle of a string literal; 1800-2017 replaces them by a line end.
-        let text = "`define R \"s \\\\\nt\"\nx `R y\n";
-        for (profile, expanded) in [("sv_2017", "x \"s \\\nt\" y\n"), ("sv_2023", "x \"s \\t\" y\n")] {
+        // the middle of a string literal; 1800-2017 replaces them by a line end. There a backslash takes the character
+        // after it, so of a run before the line end only an odd one continues the literal (svpp 1.0.27, service 1.1.11,
+        // ledger `SVPP-0068`; 1800-2023 §5.9.1: "a line continuation sequence requires a third backslash"). Through
+        // 1.0.26 two backslashes continued it too, and this test pinned `` `define R "s \\ `` continued.
+        let text = "`define R \"s \\\\\\\nt\"\nx `R y\n";
+        for (profile, expanded) in [("sv_2017", "x \"s \\\\\nt\" y\n"), ("sv_2023", "x \"s \\\\t\" y\n")] {
             let (stage, tree) = both(text, profile);
             assert_eq!(stage["text"], tree["text"], "{profile}");
             assert_eq!(tree["text"].as_str().unwrap(), expanded, "{profile}");
+        }
+        // two backslashes are one escaped backslash and the line end is bare: the literal is open, the text split across it
+        let even = "`define R \"s \\\\\nt\"\nx `R y\n";
+        for profile in ["sv_2017", "sv_2023"] {
+            for engine in [Engine::Stage, Engine::Tree] {
+                let refused = preprocess_str("t.sv", even, &ctx(engine, profile)).expect_err("an even run of backslashes ends the line");
+                assert!(refused.message.contains("split across a string literal"), "{profile} {engine:?}: {}", refused.message);
+            }
         }
     }
 
@@ -2248,7 +2259,14 @@ mod tests {
         // and the text `BAR "`, and a parenthesis or a comma on the later line was a fragment of its kind.
         use super::super::fragments::{as_array, as_str, field};
         let text = "`define S \"FOO \\\n  BAR (a, b) \"\nx `S y\n";
-        for profile in ["verilog_2005", "sv_2017", "sv_2023"] {
+        // Under IEEE 1364-2005 a string "is contained on a single line" (§3.6): no backslash continues it, and the define
+        // is split across a string literal (svpp 1.0.27, service 1.1.11, ledger `SVPP-0069`; through 1.0.26 it was one
+        // fragment under that profile too).
+        for engine in [Engine::Stage, Engine::Tree] {
+            let refused = preprocess_str("t.sv", text, &ctx(engine, "verilog_2005")).expect_err("1364-2005 continues no string");
+            assert!(refused.message.contains("split across a string literal"), "{engine:?}: {}", refused.message);
+        }
+        for profile in ["sv_2017", "sv_2023"] {
             let svpp = svpp_profile(Some(profile)).unwrap();
             let arena = NodeArena::new();
             let items = parse_items(text, &arena, svpp).ok().expect("the text parses");
@@ -3423,5 +3441,96 @@ mod tests {
         // (d) part 2: with the clause (sv2v `error/line_level.sv`, sv-tests `22.12--line-illegal-3.sv`)
         assert!(refused.message.contains("invalid `line directive at t.sv:1: IEEE 1800-2017 / 1800-2023 §22.12 Syntax 22-9"), "{}", refused.message);
         assert_eq!(refused.line, Some(1));
+    }
+
+    #[test]
+    fn a_macro_string_whose_line_ends_in_two_backslashes_is_left_open_in_either_block() {
+        // `.13c.2v.70` (svpp 1.0.27, service 1.1.11, ledger `SVPP-0068`): inside a macro string a backslash takes the character
+        // after it, so two before the line end are an escaped backslash and the line end is bare; the macro string closes on
+        // its logical line, and nothing closes this one. Through service 1.1.10 the older reader continued the define and the
+        // `" on the next line closed it, compiled or ignored. Three backslashes continue it under both readers.
+        for profile in ["sv_2017", "sv_2023"] {
+            for text in ["`define M `\"a\\\\\n`\"\nx `M y\n", "`ifdef X\n`define M `\"a\\\\\n`\"\n`endif\nx\n"] {
+                for engine in [Engine::Stage, Engine::Tree] {
+                    preprocess_str("t.sv", text, &ctx(engine, profile)).expect_err("an even run before the line end");
+                }
+            }
+            let (stage, tree) = both("`define M `\"a\\\\\\\n`\"\nx `M y\n", profile);
+            assert_eq!(stage["text"], tree["text"], "{profile}");
+        }
+    }
+
+    #[test]
+    fn under_1364_2005_a_string_literal_is_on_one_line() {
+        // `.13c.2v.69` (svpp 1.0.27, service 1.1.11, ledger `SVPP-0069`). 1364-2005 §3.6: "A string is a sequence of
+        // characters enclosed by double quotes ("") and contained on a single line"; its escapes hold no backslash-newline.
+        // In a block the compiler ignores the lexical conventions hold too (§19.4). Through 1.0.26 a backslash before the
+        // line end continued the literal under every profile.
+        for text in ["`ifdef X\n`define M \"a\\\n b\"\n`endif\nx\n", "`ifdef X\nx = \"a\\\n b\";\n`endif\nx\n"] {
+            for engine in [Engine::Stage, Engine::Tree] {
+                let refused = preprocess_str("t.sv", text, &ctx(engine, "verilog_2005")).expect_err("1364-2005 continues no string");
+                assert!(refused.message.contains("1364-2005 §3.6"), "{engine:?}: {}", refused.message);
+            }
+            let (stage, tree) = both(text, "sv_2017");
+            assert_eq!(stage["text"], tree["text"]);
+        }
+        // a line of text the compiler reads: the default reader refuses it, as the grammar does; the older reader leaves a
+        // string left open on a compiled line to the parser after it, as it does with any (its design, unchanged)
+        let refused = preprocess_str("t.sv", "x = \"a\\\n b\";\n", &ctx(Engine::Tree, "verilog_2005")).expect_err("open string");
+        assert!(refused.message.contains("t.sv:1"), "{}", refused.message);
+    }
+
+    #[test]
+    fn the_escaped_quote_is_a_token_of_a_defines_text_under_ieee_1800_and_none_under_1364_2005() {
+        // `.13c.2v.69` (svpp 1.0.27, service 1.1.11, ledgers `SVPP-0070` and `SVPP-0067`). 1800-2017 / 1800-2023 §22.5.1:
+        // "The `define macro text can also include `", `\`", and ``." So `\`" is a token wherever it stands in a define's
+        // text, in a conditional's group as outside one: `/*` after it opens a block comment that nothing closes, and a `"`
+        // after it opens a string literal. 1364-2005 has none of these tokens: there `\`"abc" is a usage of the macro
+        // `\`"abc"` (§3.7.1), and the define is legal. Through 1.0.26 a group read `\`"` as a grave accent and an escaped name
+        // under IEEE 1800 (`.13c.2v.68`'s w03), and both readers refused the 1364-2005 define as split across a string.
+        let ignored = ["`ifdef X\n`define M `\\`\"/*\n`endif\nx\n", "`ifdef X\n`define M `\\`\"abc\"\n`endif\nx\n"];
+        let compiled = ["`define M `\\`\"abc\"\nx\n", "`define X\n`ifdef X\n`define M `\\`\"abc\"\n`endif\nx\n"];
+        for profile in ["sv_2017", "sv_2023"] {
+            for text in ignored.iter().chain(compiled.iter()) {
+                for engine in [Engine::Stage, Engine::Tree] {
+                    preprocess_str("t.sv", text, &ctx(engine, profile)).expect_err("the escaped quote, then what it leaves open");
+                }
+            }
+        }
+        for text in ignored.iter().chain(compiled.iter()).chain(["`define M `\\`\"\nx\n", "`define M x `\\`\" y\nx\n"].iter()) {
+            let (stage, tree) = both(text, "verilog_2005");
+            assert_eq!(stage["text"], tree["text"], "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_grave_accent_that_begins_nothing_in_a_defines_text_is_refused_at_the_define() {
+        // `.13c.2v.69` (service 1.1.11): a grave accent "introduces a compiler directive or a text macro usage" (1800 §22.2,
+        // 1364-2005 clause 19), and in IEEE 1800 a macro-text token; one that begins none makes the define malformed, as the
+        // default reader's grammar reads it, whether the macro is used or not. Through service 1.1.10 the older reader refused
+        // it only at a usage, so an unused define passed; and under 1364-2005, which has no `" token, `define M `"a`" passed
+        // under it too.
+        for profile in ["verilog_2005", "sv_2017", "sv_2023"] {
+            for engine in [Engine::Stage, Engine::Tree] {
+                let refused = preprocess_str("t.sv", "`define M a ` b\nx\n", &ctx(engine, profile)).expect_err("a lone grave accent");
+                assert_eq!(refused.code, "E_SVPP_DEFINE_MALFORMED", "{profile} {engine:?}: {}", refused.message);
+            }
+        }
+        for engine in [Engine::Stage, Engine::Tree] {
+            preprocess_str("t.sv", "`define M `\"a`\"\nx\n", &ctx(engine, "verilog_2005")).expect_err("1364-2005 has no `\"");
+        }
+    }
+
+    #[test]
+    fn under_1800_2023_a_defines_block_comment_that_never_closes_is_refused() {
+        // `.13c.2v.69` (service 1.1.11, ledger `SVPP-0071`). 1800-2023 §22.5.1: a newline "in a block comment" does not end
+        // the macro text, so the comment carries the define; one that the text never closes reaches the end of the file
+        // (§5.4: "A block comment shall start with /* and end with */"). Through service 1.1.10 the older reader took the
+        // rest of the file as the define's text.
+        for engine in [Engine::Stage, Engine::Tree] {
+            preprocess_str("t.sv", "`define M a /*\nmodule m; endmodule\n", &ctx(engine, "sv_2023")).expect_err("a comment to the end");
+        }
+        let (stage, tree) = both("`define M a /*\nmodule m; endmodule */\nx\n", "sv_2023");
+        assert_eq!(stage["text"], tree["text"]);
     }
 }

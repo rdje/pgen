@@ -8,7 +8,7 @@
 //! scanner substitutes (or nothing inside a string literal under IEEE 1800-2023 §22.5.1 — the same
 //! `macro_text_leaves_string_open` test the stage applies), after its trivia.
 
-use super::super::preprocessor::macro_text_leaves_string_open;
+use super::super::preprocessor::{macro_text_leaves_string_open, Lex};
 use crate::ast_pipeline::PgenValue;
 
 /// Render `fragments` (the shaped array under `body.fragments`) into macro text. `lrm_2023`
@@ -32,7 +32,7 @@ pub(crate) fn render_fragments(fragments: &[PgenValue<'_>], lrm_2023: bool) -> S
                 if let Some(trivia) = field(fragment, "body").and_then(as_array).and_then(|parts| parts.first()) {
                     render_value(trivia, &mut out);
                 }
-                let joiner = if lrm_2023 && macro_text_leaves_string_open(&out, true) { "" } else { "\n" };
+                let joiner = if lrm_2023 && macro_text_leaves_string_open(&out, Lex::SV2023) { "" } else { "\n" };
                 out.push_str(joiner);
             }
             // every other kind carries `[trivia, spelling]` (schema 8); an unknown kind is rendered too

@@ -30,11 +30,23 @@ today and may PLAN against a CONTRACTED one; it must not assume a contracted sur
 - Contract (this document) version:
   - `1.1` (2026-11-11, `SVPP-EXPANSION.9.3`(d) part 3): the reader nobody names is the expander over the svpp AST. `1.0` (2026-10-20, `SVPP-EXPANSION.9.2`). The output schema stays `1`: the five outputs keep their shape; schema `2`, the expansion chain in the source map, is still `.9.3`'s.
 - Stability axes (the two lines below are the ones the currency gate reads; each is a constant in the code):
-  - Service release version: `1.1.10` — `PREPROCESSING_SERVICE_VERSION` in
+  - Service release version: `1.1.11` — `PREPROCESSING_SERVICE_VERSION` in
     `rust/src/families/systemverilog/preprocessing_service.rs`, declared to the engine as the stage's `service_version`
     (`pgen::preprocessing_stage::PreprocessingStage`) and written into the probe's `--emit-source-map` carrier. The
     runtime module's own line, independent of svpp's parser release and of the SystemVerilog parser's: any
     change a consumer could observe in the five outputs for an unchanged input and context moves it.
+    `1.1.11` (`SV-CORPUS-GRAD.13c.2v.70`, `.13c.2v.69`; ledgers `SVPP-0067` to `SVPP-0071`; with svpp `1.0.27`): both readers
+    read a string literal, a macro string and the escaped quote by the edition. Inside a string literal or a macro string a
+    backslash takes the character after it, so of a run of backslashes before a define's line end only an odd one continues
+    it (1800-2023 §5.9.1: "a line continuation sequence requires a third backslash"); under 1364-2005 no backslash continues a
+    string literal, which "is contained on a single line" (§3.6). The scanners of macro text read IEEE 1800's tokens
+    `` `" ``, `` `\`" `` and ```` `` ```` under IEEE 1800 only: under 1364-2005 `` `define M `\`"abc" `` defines a usage of an
+    escaped name, which both readers refused through `1.1.10` as split across a string literal (`SVPP-0067`). Under IEEE 1800
+    the escaped quote is a token wherever it stands in a define's text, in a block the compiler ignores too, where through
+    `1.1.10` `` `\`"/* `` was a grave accent and an escaped name (`SVPP-0070`). The older reader refuses a grave accent that
+    begins no token at the define, as the default reader does, where through `1.1.10` it refused one only at a usage; and,
+    under 1800-2023, a define whose block comment reaches the end of the file, which it took as the define's text
+    (`SVPP-0071`).
     `1.1.10` (`SV-CORPUS-GRAD.13c.2v.68`; ledger `SVPP-0066`; with svpp `1.0.26`): a define in a block the compiler ignores
     extends as it would compiled and is read by the lexical conventions and the edition's macro-text tokens, in both
     readers alike: a backslash immediately before its line end continues it and is no character of an escaped name; under
