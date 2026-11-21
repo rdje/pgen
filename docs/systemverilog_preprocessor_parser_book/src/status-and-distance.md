@@ -57,6 +57,13 @@ Two more entries were found on 2026-11-21, in this parser itself, while the rele
   a single line", with no continuation at all (1364-2005 §3.6). Through the service the SystemVerilog parser refuses the text
   (leaf `SV-CORPUS-GRAD.13c.2v.69`).
 
+A fourth was found while the next release was prepared (`SVPP-0070`). Under the 1800 editions a define's text may hold
+the token `` `\`" ``, the escaped quote, wherever it stands (1800 §22.5.1: "The `` `define `` macro text can also include
+`` `" ``, `` `\`" ``, and ```` `` ````."). Outside a conditional this parser reads the token. Inside a conditional's group,
+since `1.0.26`, it reads a grave accent and an escaped name instead, so `` `define M `\`"/* `` is refused outside a group and
+accepted inside one. Both readers of the service accept it in a block the compiler ignores. Under 1364-2005, which has no
+such token, the escaped name is right.
+
 The label stays one step down until those two leaves are released, together, in the next release.
 
 - **What `1.0.26` settled.** How a define is read in a block the compiler ignores, because its condition is false. Such a block

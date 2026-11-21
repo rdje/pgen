@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-11-21 - PGEN-SV-CORPUS-GRAD-0533 (ledger SVPP-0070 opened in leaf .13c.2v.69: under IEEE 1800 a conditional's group reads the escaped quote as a grave accent and an escaped name; it reverses two readings of release 1.0.26 under 1800; documents only)
+
+- **What is wrong**: the 1800 editions let a define's text hold the token `` `\`" `` (the escaped quote) wherever it stands (§22.5.1: "The `` `define `` macro text can also include `` `" ``, `` `\`" ``, and ```` `` ````."). Outside a conditional the parser reads the token, so `` `define M `\`"/* `` is refused: the token is followed by a block comment that nothing closes. Inside a conditional's group, release 1.0.26 reads a grave accent and an escaped name instead, and accepts the define, whether the block is compiled or ignored; both readers of the service accept it in an ignored block.
+- **What it reverses**: two texts of the release's test of an ignored define (w03, and w07, ```` `define M ```\`"`" ````) were decided accepted under the 1800 editions; they are refused there from the next release. Both tools refuse the first. Under 1364-2005, which has no such token, the escaped-name reading is right and stays.
+
 ## 2026-11-21 - PGEN-REPO-HYGIENE-0075 (leaf REPO-HYGIENE.6 DONE: Markdown fences read as mdBook reads them, in five readers; the svpp release ceremony's prep reads every page's derived blocks; no parser byte)
 
 - **What was wrong**: the reader that renders a book's derived blocks took a line that opens with a code span of three or more backticks for the start of a code block. On the parser contract's page it then missed the seven blocks below such a line, and svpp 1.0.26's chain stopped at its last step. CommonMark, which mdBook follows, says a backtick fence's info string holds no backtick.

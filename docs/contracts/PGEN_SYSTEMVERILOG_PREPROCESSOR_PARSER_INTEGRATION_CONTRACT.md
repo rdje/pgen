@@ -1269,11 +1269,11 @@ those of [Contract Identity](#contract-identity). Where this prose and the inven
 
 ## Known Gaps
 
-**Three are open.** One (ledger `SVPP-0067`, leaf `SV-CORPUS-GRAD.13c.2v.69`) was found while release `1.0.26` was
+**Four are open.** One (ledger `SVPP-0067`, leaf `SV-CORPUS-GRAD.13c.2v.69`) was found while release `1.0.26` was
 prepared. It is in the preprocessing service, under the 1364-2005 profile only, and this parser's tree reads the text right
 since `1.0.26`. Two (`SVPP-0068`, `SVPP-0069`) were found in this parser while release `1.0.26`'s chain ran, and read on its
-release probe. Both are string literals continued over a line end that the edition does not continue. All three
-are fixed in the next release.
+release probe. Both are string literals continued over a line end that the edition does not continue. The fourth
+(`SVPP-0070`) is the escaped quote in a conditional's group under IEEE 1800. All four are fixed in the next release.
 
 - **Under 1800-2023 a string literal in macro text continues past a double backslash** (ledger `SVPP-0068`; this parser and
   both readers; `sv_2023`, `sv_2023_tolerant`; leaf `SV-CORPUS-GRAD.13c.2v.70`). 1800-2023 §5.9.1: "If a newline character is
@@ -1282,6 +1282,13 @@ are fixed in the next release.
   `macro_text_string_continued` (since `1.0.22`) reads any run of backslashes before the line end as a continuation. So
   `` `define M "a\\ `` with `b"` on the next line is accepted. The same string in passthrough text is refused. Under
   `sv_2017` the edition has no such sentence, and the leaf decides that edition's reading from its §5.9 and §22.5.1.
+- **Under IEEE 1800 a conditional's group reads the escaped quote as a grave accent and an escaped name** (ledger
+  `SVPP-0070`; this parser in a group, both readers in a block the compiler ignores; the 1800 profiles; leaf
+  `SV-CORPUS-GRAD.13c.2v.69`). 1800-2017 / 1800-2023 §22.5.1: "The `` `define `` macro text can also include `` `" ``,
+  `` `\`" ``, and ```` `` ````." Outside a conditional this parser reads the token and refuses `` `define M `\`"/* `` (the
+  token, then a block comment the text leaves open). Inside a group, since `1.0.26`, it reads a grave accent and an escaped
+  name that holds the `/*`, and accepts the define, ignored or not. So does a paste before the token,
+  ```` `define M ```\`"`" ````. Under 1364-2005, which has no such token, the escaped name is the right reading.
 - **Under 1364-2005 a string literal continues over a backslash and a line end** (ledger `SVPP-0069`; this parser alone;
   `verilog_2005`; leaf `SV-CORPUS-GRAD.13c.2v.69`). 1364-2005 §3.6: "A string is a sequence of characters enclosed by double
   quotes ("") and contained on a single line". Its escapes (Table 3-1) hold no backslash-newline. The grammar continues a
