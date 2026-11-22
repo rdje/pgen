@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-11-22 - PGEN-OPS-MEMSAFE-0042 (leaf OPS-MEMSAFE.5: the recurring artifact cleanup, the pass after the white-space release)
+
+- **What it did**: let Cargo remove the build files untouched for a day under `rust/target`: 6,080 MB freed; no leftover directory was old enough to remove. Nothing a record cites was touched, and the release's measured binaries (`rust/target/eus129r`, which the next svpp release reads) verify after it.
+- **Beside it**: the SystemVerilog grammar revision register's row for `1.0.254` names its commit, `1abfad39`, where it read `PENDING`.
+- **Status**: no release, no published number moved.
+
 ## 2026-11-22 - PGEN-SV-CORPUS-GRAD-0536 (leaves SV-CORPUS-GRAD.13c.2v.71 and ENGINE-UNIVERSAL-SERVICES.129 DONE: a form feed is white space; SystemVerilog 1.0.254, VHDL 1.0.9, svpp 1.0.28 with preprocessing service 1.1.12, one chain; ledger SVPP-0072, SV-0139 and VHDL-0008 released; SVPP-0073 to SVPP-0075 opened in .13c.2v.72)
 
 - **The standards**: 1800-2017 §5.3 and 1364-2005 §3.2, "White space shall contain the characters for spaces, tabs, newlines, and formfeeds"; IEEE 1076-2019 §15.3, a separator is a space, a no-break space, a format effector or the end of a line.
