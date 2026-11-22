@@ -1383,7 +1383,8 @@ impl PreprocessorState {
 fn read_version_specifier(text: &str, after_directive: usize) -> (Option<&str>, usize) {
     let bytes = text.as_bytes();
     let mut idx = after_directive;
-    while matches!(bytes.get(idx), Some(b' ') | Some(b'\t')) {
+    // IEEE 1800 §5.3: a form feed is white space, as a space and a tab are (`SV-CORPUS-GRAD.13c.2v.71`, service 1.1.12).
+    while matches!(bytes.get(idx), Some(b' ') | Some(b'\t') | Some(0x0C)) {
         idx += 1;
     }
     if bytes.get(idx) != Some(&b'"') {
@@ -1740,7 +1741,7 @@ pub(super) fn preprocess_text_internal(
         // decrypt. Before this the base64 payload reached the parser as source.
         if protected_depth > 0 {
             if let Some(("pragma", rest)) =
-                parse_directive_line(raw_line.trim_start_matches([' ', '\t']))
+                parse_directive_line(raw_line.trim_start_matches(WHITE_SPACE_IN_A_LINE))
             {
                 if protect_pragma_has_keyword(rest, "end_protected") {
                     protected_depth -= 1;
@@ -1786,7 +1787,7 @@ pub(super) fn preprocess_text_internal(
                 }
                 Some(close) => {
                     in_triple_string = false;
-                    if raw_line[close..].trim().is_empty() {
+                    if raw_line[close..].trim_white_space().is_empty() {
                         if active {
                             state.append_output_chunk(&raw_line, file_path, line_no, 1, raw_line.chars().count().max(1));
                         }
@@ -1837,7 +1838,7 @@ pub(super) fn preprocess_text_internal(
                 Some(close) => {
                     in_block_comment = false;
                     let tail = &raw_line[close + 2..];
-                    if tail.trim().is_empty() {
+                    if tail.trim_white_space().is_empty() {
                         // the close ends the line: emit it whole, terminator included (the first cut
                         // dropped the newline here and `*/` fused with the next line's text)
                         if active {
@@ -1872,7 +1873,7 @@ pub(super) fn preprocess_text_internal(
                 }
             }
         }
-        let initial_trimmed = raw_line.trim_start_matches([' ', '\t']).to_string();
+        let initial_trimmed = raw_line.trim_start_matches(WHITE_SPACE_IN_A_LINE).to_string();
         // `SV-CORPUS-GRAD.13c.2v.56` (ledger `SVPP-0052`): what the join of a `define's lines knows and the joined
         // text cannot say ([`Joins`]), as offsets into `raw_line`
         let mut define_joins = Joins::default();
@@ -2108,7 +2109,7 @@ pub(super) fn preprocess_text_internal(
             continue;
         }
 
-        let trimmed = raw_line.trim_start_matches([' ', '\t']).to_string();
+        let trimmed = raw_line.trim_start_matches(WHITE_SPACE_IN_A_LINE).to_string();
         let directive_parse = parse_directive_line(&trimmed).filter(|(directive, _)| {
             !state.macros.contains_key(*directive)
                 && expand_builtin_macro(directive, file_path, line_no).is_none()
@@ -2204,7 +2205,7 @@ pub(super) fn preprocess_text_internal(
                     );
                     if active {
                         // `SVPP-EXPANSION.5`(p)(iii): 1800-2023 §22.2 — a macro usage as the argument
-                        let argument = if lrm_2023 && rest.trim_start().starts_with('`') {
+                        let argument = if lrm_2023 && rest.trim_white_space_start().starts_with('`') {
                             Some(expand_directive_argument(
                                 rest,
                                 state,
@@ -2215,14 +2216,14 @@ pub(super) fn preprocess_text_internal(
                             None
                         };
                         let rest: &str = argument.as_deref().unwrap_or(rest);
-                        match parse_macro_name_token(rest.trim_start()) {
+                        match parse_macro_name_token(rest.trim_white_space_start()) {
                             Some((name, remainder)) => {
                                 state.macros.remove(name);
                                 // `SV-CORPUS-GRAD.13c.2v.51`: §22.2 lets a language element follow a directive on
                                 // its line. Through 1.0.20 this reader dropped it: `` `undef A wire w; `` lost
                                 // `wire w;`, which the tree reader keeps. The white space between the name and
                                 // the element is the directive's, as the tree reads it.
-                                pending_tail = remainder_as_pending(remainder.trim_start());
+                                pending_tail = remainder_as_pending(remainder.trim_white_space_start());
                             }
                             // The same leaf: Syntax 22-4 is `` `undef text_macro_identifier ``. An argument that
                             // is no identifier (`` `undef 9 ``, `` `undef é ``, none on the line) names no macro.
@@ -2250,7 +2251,7 @@ pub(super) fn preprocess_text_internal(
                         // followed by a macro, instead of a string literal" (its example: `` `define
                         // home(filename) `"/home/mydir/filename`" `` then `` `include `home(myfile) ``). The
                         // macro is expanded first; what it yields is then read as Syntax 22-1's filename.
-                        let expanded_rest: Option<String> = if rest.trim_start().starts_with('`') {
+                        let expanded_rest: Option<String> = if rest.trim_white_space_start().starts_with('`') {
                             Some(expand_macros_in_text(
                                 rest,
                                 &state.macros,
@@ -2311,7 +2312,7 @@ pub(super) fn preprocess_text_internal(
                         // block comment the directive line then swallowed, orphaning its close) —
                         // the same rule as `.5`(b)'s remainder for a conditional.
                         let remainder = include_directive_remainder(rest);
-                        if !remainder.trim().is_empty() {
+                        if !remainder.trim_white_space().is_empty() {
                             pending_tail = Some(remainder.to_string());
                         }
                     }
@@ -2321,7 +2322,7 @@ pub(super) fn preprocess_text_internal(
                     // within a compiler directive": an argument written as a macro USAGE is expanded
                     // first (verilator t_preproc.v:423, :426). 1800-2017 has no such sentence and its
                     // Syntax 22-6 takes a text_macro_identifier: there the argument is read as written.
-                    let argument = if lrm_2023 && active && rest.trim_start().starts_with('`') {
+                    let argument = if lrm_2023 && active && rest.trim_white_space_start().starts_with('`') {
                         Some(expand_directive_argument(
                             rest,
                             state,
@@ -2364,7 +2365,7 @@ pub(super) fn preprocess_text_internal(
                     // within a compiler directive": an argument written as a macro USAGE is expanded
                     // first (verilator t_preproc.v:423, :426). 1800-2017 has no such sentence and its
                     // Syntax 22-6 takes a text_macro_identifier: there the argument is read as written.
-                    let argument = if lrm_2023 && active && rest.trim_start().starts_with('`') {
+                    let argument = if lrm_2023 && active && rest.trim_white_space_start().starts_with('`') {
                         Some(expand_directive_argument(
                             rest,
                             state,
@@ -2417,7 +2418,7 @@ pub(super) fn preprocess_text_internal(
                         .last()
                         .map(|frame| frame.parent_active && !frame.branch_taken)
                         .unwrap_or(false);
-                    let argument = if lrm_2023 && evaluated && rest.trim_start().starts_with('`') {
+                    let argument = if lrm_2023 && evaluated && rest.trim_white_space_start().starts_with('`') {
                         Some(expand_directive_argument(
                             rest,
                             state,
@@ -2805,7 +2806,7 @@ fn first_midline_conditional(line: &str, triple: bool) -> Option<usize> {
 /// as `X // a trailing comment`, found it undefined, and took the `` `else `` branch with `X`
 /// defined — silently, under the default policy. Returns `(symbol, remainder)`.
 pub(super) fn split_conditional_argument(rest: &str) -> (&str, &str) {
-    let trimmed = rest.trim_start();
+    let trimmed = rest.trim_white_space_start();
     match parse_macro_name_token(trimmed) {
         Some((name, remainder)) => (name, remainder),
         None => (trimmed.trim_end_matches(['\r', '\n']), ""),
@@ -2815,7 +2816,7 @@ pub(super) fn split_conditional_argument(rest: &str) -> (&str, &str) {
 /// `SVPP-EXPANSION.5`(b): an `` `elsif `` expression is a symbol, `defined(SYM)` or `!defined(SYM)`;
 /// what follows it on the line is text (or a comment). Returns `(expression, remainder)`.
 pub(super) fn split_conditional_expression(rest: &str) -> (&str, &str) {
-    let trimmed = rest.trim_start();
+    let trimmed = rest.trim_white_space_start();
     for prefix in ["!defined(", "defined("] {
         if let Some(after) = trimmed.strip_prefix(prefix)
             && let Some(close) = after.find(')')
@@ -2841,14 +2842,14 @@ fn column_base_of(physical: Option<&String>, logical: &str) -> usize {
 /// What follows a conditional directive on its line: nothing (consumed), a comment (consumed — the
 /// `` `endif // NAME `` idiom), or TEXT that becomes the next logical line.
 fn remainder_as_pending(remainder: &str) -> Option<String> {
-    let body = remainder.trim();
+    let body = remainder.trim_white_space();
     if body.is_empty() || body.starts_with("//") {
         return None;
     }
     if let Some(after) = body.strip_prefix("/*")
         && let Some(end) = after.find("*/")
     {
-        let rest = after[end + 2..].trim();
+        let rest = after[end + 2..].trim_white_space();
         if rest.is_empty() || rest.starts_with("//") {
             return None;
         }
@@ -2860,11 +2861,11 @@ fn remainder_as_pending(remainder: &str) -> Option<String> {
 /// (`.5`(ac): answered by the one scanner that delimits every list — a `)` inside a string, a comment, an
 /// open `[ ]` / `{ }` pair or an escaped identifier does not close it.)
 pub(super) fn define_formal_list_unclosed(line: &str, standard: Standard) -> bool {
-    let trimmed = line.trim_start_matches([' ', '\t']);
+    let trimmed = line.trim_start_matches(WHITE_SPACE_IN_A_LINE);
     let Some(rest) = trimmed.strip_prefix("`define") else {
         return false;
     };
-    let Some((_, after_name)) = parse_macro_name_token(rest.trim_start()) else {
+    let Some((_, after_name)) = parse_macro_name_token(rest.trim_white_space_start()) else {
         return false;
     };
     if !after_name.starts_with('(') {
@@ -3140,7 +3141,7 @@ pub(super) fn refuse_lone_backtick(file: &Path, line: usize, next: Option<u8>, s
     let what = match next {
         None => "the end of the text".to_string(),
         Some(b'\n') | Some(b'\r') => "a line end".to_string(),
-        Some(b' ') | Some(b'\t') => "white space".to_string(),
+        Some(b' ') | Some(b'\t') | Some(0x0C) => "white space".to_string(),
         Some(b'\\') => "a backslash that begins no escaped identifier".to_string(),
         Some(c) => format!("`{}`", c as char),
     };
@@ -3162,7 +3163,7 @@ pub(super) fn refuse_lone_backtick_in_define(file: &Path, line: usize, next: Opt
     let what = match next {
         None => "the end of the text".to_string(),
         Some(b'\n') | Some(b'\r') => "a line end".to_string(),
-        Some(b' ') | Some(b'\t') => "white space".to_string(),
+        Some(b' ') | Some(b'\t') | Some(0x0C) => "white space".to_string(),
         Some(b'\\') => "a backslash that begins no escaped identifier".to_string(),
         Some(c) => format!("`{}`", c as char),
     };
@@ -3312,7 +3313,7 @@ pub(super) fn line_carry(line: &str, triple: bool) -> LineCarry {
 
 /// `SVPP-EXPANSION.6b.5`(b): the text of an `` `include `` line after its `"filename"` / `<filename>`.
 pub(super) fn include_directive_remainder(rest: &str) -> &str {
-    let trimmed = rest.trim_start();
+    let trimmed = rest.trim_white_space_start();
     let close = if trimmed.starts_with('"') {
         '"'
     } else if trimmed.starts_with('<') {
@@ -3330,14 +3331,14 @@ pub(super) fn include_directive_remainder(rest: &str) -> &str {
 /// `SVPP-EXPANSION.6b.5`(d): does a `` `pragma protect `` line carry the envelope keyword (§34.3.1: a
 /// pragma expression's items are comma-separated; `begin_protected` / `end_protected` stand alone)?
 pub(super) fn protect_pragma_has_keyword(rest: &str, keyword: &str) -> bool {
-    let text = rest.trim();
+    let text = rest.trim_white_space();
     let Some(after) = text.strip_prefix("protect") else {
         return false;
     };
-    if !after.is_empty() && !after.starts_with(char::is_whitespace) {
+    if !after.is_empty() && !after.starts_with(is_white_space) {
         return false;
     }
-    after.split(',').any(|item| item.trim() == keyword)
+    after.split(',').any(|item| item.trim_white_space() == keyword)
 }
 
 /// `SVPP-EXPANSION.6b.2`(ii): the three required parameters of a `` `line `` directive — IEEE
@@ -3345,7 +3346,7 @@ pub(super) fn protect_pragma_has_keyword(rest: &str, keyword: &str) -> bool {
 /// only white space after — or None when the line is malformed (then it is not this stage's to
 /// consume: it passes through and the parser refuses it).
 pub(super) fn parse_line_directive(rest: &str) -> Option<(usize, String)> {
-    let text = rest.trim();
+    let text = rest.trim_white_space();
     let digits_end = text
         .find(|c: char| !c.is_ascii_digit())
         .unwrap_or(text.len());
@@ -3353,10 +3354,10 @@ pub(super) fn parse_line_directive(rest: &str) -> Option<(usize, String)> {
         return None;
     }
     let number: usize = text[..digits_end].parse().ok()?;
-    let quoted = text[digits_end..].trim_start().strip_prefix('"')?;
+    let quoted = text[digits_end..].trim_white_space_start().strip_prefix('"')?;
     let close = quoted.find('"')?;
     let filename = &quoted[..close];
-    if !matches!(quoted[close + 1..].trim(), "0" | "1" | "2") {
+    if !matches!(quoted[close + 1..].trim_white_space(), "0" | "1" | "2") {
         return None;
     }
     Some((number, filename.to_string()))
@@ -3378,7 +3379,7 @@ pub(super) fn parse_directive_line(input: &str) -> Option<(&str, &str)> {
         return None;
     }
     let name = &input[1..end];
-    let rest = input[end..].trim_start();
+    let rest = input[end..].trim_white_space_start();
     Some((name, rest))
 }
 
@@ -3394,7 +3395,7 @@ enum ParsedConditionalExpr {
 /// `esc*ape`'s spelling), so an escaped name is judged by what follows the backslash: A.9.3 admits any printable
 /// character, where [`is_valid_macro_symbol`] holds the simple form.
 pub(super) fn is_conditional_symbol_as_written(rest: &str, name: &str) -> bool {
-    let escaped = !name.is_empty() && rest.trim_start().strip_prefix('\\').is_some_and(|after| after.starts_with(name));
+    let escaped = !name.is_empty() && rest.trim_white_space_start().strip_prefix('\\').is_some_and(|after| after.starts_with(name));
     escaped || is_valid_macro_symbol(name)
 }
 
@@ -3445,7 +3446,7 @@ fn parse_elsif_expression(
     expr: &str,
     policy: ConditionalExprPolicy,
 ) -> Result<Option<ParsedConditionalExpr>> {
-    let trimmed = expr.trim();
+    let trimmed = expr.trim_white_space();
     if trimmed.is_empty() {
         return Ok(None);
     }
@@ -3469,13 +3470,13 @@ fn parse_elsif_expression(
 }
 
 fn parse_defined_call(expr: &str, negated: bool) -> Option<&str> {
-    let trimmed = expr.trim();
+    let trimmed = expr.trim_white_space();
     let prefix = if negated { "!defined(" } else { "defined(" };
     if !trimmed.starts_with(prefix) || !trimmed.ends_with(')') {
         return None;
     }
     let inner = &trimmed[prefix.len()..trimmed.len() - 1];
-    let symbol = inner.trim();
+    let symbol = inner.trim_white_space();
     if is_valid_macro_symbol(symbol) {
         Some(symbol)
     } else {
@@ -3614,7 +3615,7 @@ pub(super) fn reads_1800_2023(config: &SvPreprocessorConfig) -> bool {
 /// string literal, and under 1800-2023 `` `define C(n) \n/**/_x `` lost the comment from inside the name.
 pub(super) fn escaped_name_end(bytes: &[u8], at: usize) -> usize {
     let mut end = at + 1;
-    while end < bytes.len() && !matches!(bytes[end], b' ' | b'\t' | b'\r' | b'\n') && !begins_backtick_token(bytes, end) {
+    while end < bytes.len() && !matches!(bytes[end], b' ' | b'\t' | b'\r' | b'\n' | 0x0C) && !begins_backtick_token(bytes, end) {
         end += 1;
     }
     end
@@ -3624,6 +3625,37 @@ pub(super) fn escaped_name_end(bytes: &[u8], at: usize) -> usize {
 /// tokens, so no backtick delimits an escaped name there, which runs to white space (1364-2005 §3.7.1): `` `\`"abc" `` is a
 /// usage of the macro `` \`"abc" ``, as the grammar reads it (`macro_reference_escaped_quote_name_2005`, and in a group
 /// `escaped_name_piece`). A backslash directly before a line end still begins no name.
+/// IEEE 1800-2017 §5.3 and IEEE 1364-2005 §3.2: "White space shall contain the characters for spaces, tabs, newlines,
+/// and formfeeds" (1800-2023 §5.3 adds the end of file). The service reads white space as that list, in both readers.
+/// `SV-CORPUS-GRAD.13c.2v.71` (ledger `SVPP-0072`): through service `1.1.11` the older reader trimmed with `str::trim`,
+/// which takes every Unicode `White_Space` character, so a vertical tab or a no-break space after a directive's word was
+/// white space there, and both readers skipped a space and a tab alone before a directive, so a form feed was not.
+pub(super) fn is_white_space(character: char) -> bool {
+    matches!(character, ' ' | '\t' | '\n' | '\r' | '\u{000C}')
+}
+
+/// The characters of [`is_white_space`] that do not end a line: what may stand between the tokens of one line.
+pub(super) const WHITE_SPACE_IN_A_LINE: [char; 3] = [' ', '\t', '\u{000C}'];
+
+/// `str`'s trimming by the standard's white space ([`is_white_space`]), in place of `trim` / `trim_start` / `trim_end`.
+pub(super) trait WhiteSpace {
+    fn trim_white_space(&self) -> &str;
+    fn trim_white_space_start(&self) -> &str;
+    fn trim_white_space_end(&self) -> &str;
+}
+
+impl WhiteSpace for str {
+    fn trim_white_space(&self) -> &str {
+        self.trim_matches(is_white_space)
+    }
+    fn trim_white_space_start(&self) -> &str {
+        self.trim_start_matches(is_white_space)
+    }
+    fn trim_white_space_end(&self) -> &str {
+        self.trim_end_matches(is_white_space)
+    }
+}
+
 pub(super) fn escaped_name_end_in(bytes: &[u8], at: usize, lex: Lex) -> usize {
     if lex.tokens { escaped_name_end(bytes, at) } else { escaped_identifier_end(bytes, at) }
 }
@@ -3643,7 +3675,7 @@ pub(super) fn begins_backtick_token(bytes: &[u8], at: usize) -> bool {
 /// following lines as comment text.
 pub(super) fn escaped_identifier_end(bytes: &[u8], at: usize) -> usize {
     let mut end = at + 1;
-    while end < bytes.len() && !matches!(bytes[end], b' ' | b'\t' | b'\r' | b'\n') {
+    while end < bytes.len() && !matches!(bytes[end], b' ' | b'\t' | b'\r' | b'\n' | 0x0C) {
         end += 1;
     }
     end
@@ -4343,7 +4375,7 @@ pub(super) fn parse_define_directive_joined(
 ) -> Result<(String, MacroDefinition)> {
     let standard = Standard::of_version(version);
     let trimmed = input.trim_end_matches(['\r', '\n']);
-    let (name, rest_after_name) = parse_macro_name_token(trimmed.trim_start())
+    let (name, rest_after_name) = parse_macro_name_token(trimmed.trim_white_space_start())
         .with_context(|| "missing macro name in `define")?;
     if is_compiler_directive_name(name, version) {
         refuse!(RefusalKind::DefineMalformed, None, None; 
@@ -4389,7 +4421,7 @@ pub(super) fn parse_define_directive_joined(
 /// without its block comments under 1800-2023, without its `//` comments, a conditional directive on a line of its
 /// own. The macro strings are the ones `marks` holds; none is looked for in what a cut leaves.
 fn macro_text_kept_marked(text: &str, marks: &[u8], lex: Lex) -> (String, Vec<u8>) {
-    let kept = text.trim_start();
+    let kept = text.trim_white_space_start();
     let kept_marks = &marks[text.len() - kept.len()..];
     let (text, marks) = if lex.triple {
         drop_block_comments_from_macro_text(kept, kept_marks)
@@ -4540,7 +4572,7 @@ fn strip_line_comments_marked(text: &str, marks: &[u8], lex: Lex) -> (String, Ve
             // comment that ends in a backslash FOLLOWED by white space, where nothing is continued
             // ("immediately preceded", §22.5.1): `a // c \\ ` kept `a \\`. One corpus define has that shape
             // (Surelog `tests/TestMacros/macros.v`), the one corpus text service `1.1.4` changes.
-            Some(at) => line[..at].trim_end().len(),
+            Some(at) => line[..at].trim_white_space_end().len(),
             None => line.len(),
         };
         out.push_str(&line[..kept_len]);
@@ -4595,29 +4627,29 @@ fn normalize_macro_body_marked(body: &str, marks: &[u8], lex: Lex) -> (String, V
                 continue;
             }
         }
-        let trimmed = line.trim_start_matches([' ', '\t']);
+        let trimmed = line.trim_start_matches(WHITE_SPACE_IN_A_LINE);
         let indent = &line[..line.len().saturating_sub(trimmed.len())];
 
         if let Some((directive, rest)) = parse_directive_line(trimmed) {
             match directive {
                 "ifdef" | "ifndef" => {
-                    if let Some((symbol, trailing)) = parse_identifier_token(rest.trim_start()) {
+                    if let Some((symbol, trailing)) = parse_identifier_token(rest.trim_white_space_start()) {
                         let head = format!("{indent}`{directive} {symbol}");
                         normalized.push((head.clone(), vec![0u8; head.len()]));
-                        append_inline_conditional_payload(indent, trailing.trim_start(), &laid, &mut normalized);
+                        append_inline_conditional_payload(indent, trailing.trim_white_space_start(), &laid, &mut normalized);
                         continue;
                     }
                 }
                 "else" => {
                     let head = format!("{indent}`else");
                     normalized.push((head.clone(), vec![0u8; head.len()]));
-                    append_inline_conditional_payload(indent, rest.trim_start(), &laid, &mut normalized);
+                    append_inline_conditional_payload(indent, rest.trim_white_space_start(), &laid, &mut normalized);
                     continue;
                 }
                 "endif" => {
                     let head = format!("{indent}`endif");
                     normalized.push((head.clone(), vec![0u8; head.len()]));
-                    let trailing = rest.trim_start();
+                    let trailing = rest.trim_white_space_start();
                     if !trailing.is_empty() {
                         normalized.push(laid(indent.to_string(), trailing));
                     }
@@ -4652,13 +4684,13 @@ fn append_inline_conditional_payload(
     laid: &dyn Fn(String, &str) -> MarkedLine,
     out: &mut Vec<MarkedLine>,
 ) {
-    let trimmed = payload.trim();
+    let trimmed = payload.trim_white_space();
     if trimmed.is_empty() {
         return;
     }
 
     if let Some(prefix) = trimmed.strip_suffix("`endif") {
-        let payload_prefix = prefix.trim_end();
+        let payload_prefix = prefix.trim_white_space_end();
         if !payload_prefix.is_empty() {
             out.push(laid(indent.to_string(), payload_prefix));
         }
@@ -4690,7 +4722,7 @@ fn parse_macro_parameter_list(input: &str, standard: Standard) -> Result<(Vec<Ma
     // production (`macro_formal_list := macro_formal macro_formal_next*`, which `pp_define` requires between its
     // parentheses; the rule was `macro_formals` until 1.0.17), and the clause is named HERE so both readers
     // refuse it alike (`.9.3`(d) part 2: the tree's clause pass runs this reader over the line the grammar rejects).
-    if param_segment.trim().is_empty() {
+    if param_segment.trim_white_space().is_empty() {
         refuse!(RefusalKind::DefineMalformed, None, None;
             "an empty formal argument list `()` — {}; a macro without formals is defined without the parentheses",
             Rule::EmptyFormalList.cite(standard)
@@ -4698,7 +4730,7 @@ fn parse_macro_parameter_list(input: &str, standard: Standard) -> Result<(Vec<Ma
     }
     let mut params = Vec::new();
     for &(s, e) in &ranges {
-        let t = input[s..e].trim();
+        let t = input[s..e].trim_white_space();
         if t.is_empty() {
             continue;
         }
@@ -4713,11 +4745,11 @@ fn parse_macro_parameter_list(input: &str, standard: Standard) -> Result<(Vec<Ma
         }
         let (name, trailing) = parse_identifier_token(t)
             .with_context(|| format!("invalid macro parameter token '{}'", t))?;
-        let trailing = trailing.trim();
+        let trailing = trailing.trim_white_space();
         let default = if trailing.is_empty() {
             None
         } else if let Some(rest) = trailing.strip_prefix('=') {
-            Some(rest.trim().to_string())
+            Some(rest.trim_white_space().to_string())
         } else if trailing.starts_with("//") || trailing.starts_with("/*") {
             refuse!(RefusalKind::DefineMalformed, None, None; "{}", formal_list_comment_refusal(trailing, standard));
         } else {
@@ -4736,12 +4768,12 @@ fn formal_list_comment_refusal(at: &str, standard: Standard) -> String {
     format!(
         "a comment inside a macro formal argument list is not admitted ({}); got '{}'",
         Rule::CommentInFormalList.cite(standard),
-        at.lines().next().unwrap_or(at).trim_end()
+        at.lines().next().unwrap_or(at).trim_white_space_end()
     )
 }
 
 pub(super) fn parse_include_directive(input: &str, standard: Standard) -> Result<(&str, bool)> {
-    let trimmed = input.trim();
+    let trimmed = input.trim_white_space();
     if let Some(rest) = trimmed.strip_prefix('"') {
         let quote_end = rest
             .find('"')
@@ -4878,7 +4910,7 @@ pub(super) fn strip_line_continuation(raw_line: &str) -> &str {
 pub(super) fn contains_line_start_backtick(text: &str) -> bool {
     split_lines_preserve_terminator(text)
         .iter()
-        .map(|line| line.trim_start_matches([' ', '\t']))
+        .map(|line| line.trim_start_matches(WHITE_SPACE_IN_A_LINE))
         .any(|trimmed| trimmed.starts_with('`'))
 }
 
@@ -5815,8 +5847,8 @@ fn strip_line_comments_from_actual(actual: &str, mask: &[u8], lex: Lex) -> (Stri
 /// the segment is blank), so an actual's bytes can be located in the text they were written in.
 fn trimmed_range(input: &str, start: usize, end: usize) -> (usize, usize) {
     let segment = &input[start..end];
-    let lead = segment.len() - segment.trim_start().len();
-    let trail = segment.len() - segment.trim_end().len();
+    let lead = segment.len() - segment.trim_white_space_start().len();
+    let trail = segment.len() - segment.trim_white_space_end().len();
     let s = start + lead;
     (s, (end - trail).max(s))
 }
@@ -6189,7 +6221,7 @@ fn expand_function_macro(
         // `` `MK(t1, 0, , sqr) `` lost `seq_t_`'s default. A formal with NO default binds to "".
         let actual = args.get(idx).map(|s| s.as_str());
         let (arg, mask) = match actual {
-            Some(text) if !text.trim().is_empty() => (
+            Some(text) if !text.trim_white_space().is_empty() => (
                 text,
                 arg_masks
                     .get(idx)
@@ -6283,8 +6315,8 @@ fn substitute_function_macro_body(
         actual_mask: &[u8],
         strip_paste: bool,
     ) {
-        let lead = actual.len() - actual.trim_start().len();
-        let trimmed = actual.trim().as_bytes();
+        let lead = actual.len() - actual.trim_white_space_start().len();
+        let trimmed = actual.trim_white_space().as_bytes();
         let mut buf: Vec<u8> = Vec::with_capacity(trimmed.len());
         let mut k = 0usize;
         while k < trimmed.len() {
@@ -6318,7 +6350,7 @@ fn substitute_function_macro_body(
         |token: &str| -> &[u8] { binding_masks.get(token).map(Vec::as_slice).unwrap_or(&[]) };
 
     while i < bytes.len() {
-        if in_escaped_name && (matches!(bytes[i], b' ' | b'\t' | b'\r' | b'\n') || begins_backtick_token(bytes, i)) {
+        if in_escaped_name && (matches!(bytes[i], b' ' | b'\t' | b'\r' | b'\n' | 0x0C) || begins_backtick_token(bytes, i)) {
             in_escaped_name = false;
         }
         if i + 2 <= bytes.len() && bytes[i] == b'`' && bytes[i + 1] == b'`' {

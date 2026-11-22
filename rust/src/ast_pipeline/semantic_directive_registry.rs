@@ -389,6 +389,13 @@ const DIRECTIVES: &[SemanticDirectiveSpec] = &[
         name: "whitespace_sensitive",
         capability: SemanticDirectiveCapability::ParserSteering,
     },
+    // `ENGINE-UNIVERSAL-SERVICES.129`: grammar-level white space: which characters the layout skipper takes
+    // between tokens, by name, as the language's standard lists them. Compiled by
+    // `semantic_runtime::compile_layout_whitespace`; steers parser codegen and the parse-harness interpreter.
+    SemanticDirectiveSpec {
+        name: "whitespace_characters",
+        capability: SemanticDirectiveCapability::ParserSteering,
+    },
     // `DEFAULT-PROFILE.2`: grammar-level default dialect profile — the
     // profile an UNSPECIFIED requested profile resolves to (e.g. regex →
     // `pcre2`). Compiled by `semantic_runtime::compile_default_profile`;

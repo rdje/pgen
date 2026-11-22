@@ -27,6 +27,12 @@ vertical tab (0x0B), `\302\240` the no-break space in UTF-8. In the table `<FF>`
 | p04 in a block the compiler ignores, `` `\<FF>x `` | refused, as p06: the escaped name would hold no character |
 | p05 control: p01 with a space | accepted |
 | p06 control: p04 with a space | refused |
+| p07 a form feed before `` `define ``, the macro then used | accepted: the directive is read |
+| p08 a form feed in a macro's formal list and in its actual list | accepted |
+| p09 `` `undef<FF>M `` and `` `line<FF>3 "f.v" 0 `` | accepted |
+| p10 `` `define ``, a vertical tab, `M 1` | refused: a vertical tab is no white space |
+| p11 `` `define ``, a no-break space, `M 1` | refused |
+| p12 `` `undef ``, a vertical tab, `M` | refused |
 | s01 a form feed between a module's items | accepted |
 | s02 a form feed between the tokens of a declaration and of an assignment | accepted |
 | s03 `wire \abc<FF>;` | accepted: the escaped name ends at the form feed |
@@ -44,11 +50,15 @@ under the same three profiles. The `v` texts are read by the VHDL parser.
 
 ## The readings on svpp `1.0.27` with service `1.1.11`, SystemVerilog `1.0.253`, VHDL `1.0.8` (release probe `8e14affe776e`, 2026-11-21)
 
-`WHITE-SPACE-ALL: readings=76 as_wanted=34`.
+`WHITE-SPACE-ALL: readings=130 as_wanted=61` (the bundle held 76 readings when the entries were opened, and read 34 of them as
+wanted; p07 to p12 were added at the release).
 
-- `family=systemverilog_preprocessor readings=54 as_wanted=27`, the same under each profile. The parser alone and the default
-  reader refuse p01, p02 and p03, and accept p04. The older reader passes p01 and p02; it passes p03 too, and the SystemVerilog
-  parser after it refuses the directive. The older reader refuses p04. The two controls read as wanted.
+- `family=systemverilog_preprocessor readings=108 as_wanted=54`, the same under each profile. The parser alone and the default
+  reader refuse p01, p02, p03, p08 and p09, and accept p04. The older reader passes p01, p02, p08 and p09; it passes p03 too,
+  and the SystemVerilog parser after it refuses the directive. The older reader refuses p04. Neither reader reads the define of
+  p07: the default reader hands the line on and the SystemVerilog parser refuses it, the older reader refuses the usage as
+  undefined. The older reader accepts p10, p11 and p12, a vertical tab or a no-break space after the directive's word. The two
+  controls read as wanted.
 - `family=systemverilog readings=18 as_wanted=6`, the same under each profile: s01 to s04 are refused where the form feed
   stands (s01: `furthest_position=9`). The two controls read as wanted.
 - `family=vhdl readings=4 as_wanted=1`: v01, v02 and v03 are refused.
@@ -56,7 +66,17 @@ under the same three profiles. The `v` texts are read by the VHDL parser.
 Witnesses, not judges: Verilator 5.054 and Icarus 13.0 accept s02 and a `` `define `` followed by a form feed. No VHDL tool is
 installed on the host.
 
-## Where
+## The readings on svpp `1.0.28` with service `1.1.12`, SystemVerilog `1.0.254`, VHDL `1.0.9`
+
+`WHITE-SPACE-ALL: readings=130 as_wanted=130` (release probe `da7cac08a643`, 2026-11-22).
+
+- `family=systemverilog_preprocessor readings=108 as_wanted=108`, the same under each profile. The parser alone and both
+  readers agree on every text: they accept p01, p02, p03, p05, p07, p08 and p09, and refuse p04, p06, p10, p11 and p12.
+- `family=systemverilog readings=18 as_wanted=18`, the same under each profile: s01 to s04 and s06 are accepted, and s05, the
+  vertical tab, is refused.
+- `family=vhdl readings=4 as_wanted=4`: v01 to v04 are accepted.
+
+## Where, through those releases
 
 - The preprocessor grammar's layout inside a directive holds a space and a tab: `space_or_tab := /[ \t]+/`, `inline_trivia_run`,
   `directive_ahead`, `macro_string_ahead`. Its escaped names end at a space, a tab or a line end (`[^ \t\r\n]`), and so does the

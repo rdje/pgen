@@ -568,6 +568,23 @@ impl AnnotationValidator {
                     });
                 }
             }
+            // `ENGINE-UNIVERSAL-SERVICES.129`: the grammar-level white-space set, linted through the SAME parser
+            // codegen compiles it with (`semantic_runtime::parse_layout_whitespace_payload`).
+            "whitespace_characters" => {
+                if let Err(err) = crate::ast_pipeline::semantic_runtime::parse_layout_whitespace_payload(
+                    semantic_annotation.ast(),
+                ) {
+                    report.diagnostics.push(AnnotationDiagnostic {
+                        code: "W_SEM_INVALID_WHITESPACE_CHARACTERS_PAYLOAD",
+                        severity: AnnotationSeverity::Warning,
+                        kind: AnnotationKind::Semantic,
+                        rule_name: rule_name.to_string(),
+                        annotation_index: Some(annotation_index),
+                        message: err,
+                        annotation: Some(raw_annotation),
+                    });
+                }
+            }
             // `GLUED-DIRECTIVE`: lint the rule-level `@glued` payload through the
             // SAME parser codegen compiles it with
             // (`semantic_runtime::parse_glued_payload`), so the lint and the

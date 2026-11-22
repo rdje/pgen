@@ -7,9 +7,10 @@ This is the document downstream projects embedding the PGEN VHDL parser should r
 
 ## Contract Identity
 - Contract version:
-  - `1.0.6`
+  - `1.0.7`
 - Parser release version:
-  - `1.0.8` (`ENGINE-UNIVERSAL-SERVICES.112` slice 3, 2026-09-28: **the dialect this grammar implements is grammar-declared** — `grammars/vhdl.ebnf` carries `@default_profile: vhdl_1076_2019` and `@profiles: ["vhdl_1076_2019"]` on its entry rule, so the generated parser carries `GRAMMAR_PROFILES` / `DEFAULT_GRAMMAR_PROFILE` and the embedding API derives the profile it has published as `vhdl_1076_2019` since 1.0 instead of typing it. Every parse runs under that profile by default, exactly as before; a request for it resolves to it; a request for any OTHER profile is now refused at the entry rule (before, an unknown requested profile was silently ignored). No rule, no verdict on any input that names no profile, no AST byte moved; AST-dump schema stays `3`.)
+  - `1.0.9` (`ENGINE-UNIVERSAL-SERVICES.129`, 2026-11-22, ledger `VHDL-0008`: **the separators between lexical elements are the standard's** — `grammars/vhdl.ebnf` declares `@whitespace_characters:` with the space, the no-break space and the five format effectors of IEEE 1076-2019 §15.3 and §15.2, and the layout skipper is written from it; through `1.0.8` a vertical tab, a form feed or a no-break space between two lexical elements was refused. See the release's section below.)
+  - previously `1.0.8` (`ENGINE-UNIVERSAL-SERVICES.112` slice 3, 2026-09-28: **the dialect this grammar implements is grammar-declared** — `grammars/vhdl.ebnf` carries `@default_profile: vhdl_1076_2019` and `@profiles: ["vhdl_1076_2019"]` on its entry rule, so the generated parser carries `GRAMMAR_PROFILES` / `DEFAULT_GRAMMAR_PROFILE` and the embedding API derives the profile it has published as `vhdl_1076_2019` since 1.0 instead of typing it. Every parse runs under that profile by default, exactly as before; a request for it resolves to it; a request for any OTHER profile is now refused at the entry rule (before, an unknown requested profile was silently ignored). No rule, no verdict on any input that names no profile, no AST byte moved; AST-dump schema stays `3`.)
   - previously `1.0.7` (`ENGINE-UNIVERSAL-SERVICES.65`, 2026-08-28: engine-level, grammar-agnostic, ledger
     `VHDL-0006` — **the 4096-frame recursion ceiling is replaced by a bound the parse thread's own
     stack supplies.** `4096` survives only as the depth at which the guard first measures its stack
@@ -67,6 +68,24 @@ This is the document downstream projects embedding the PGEN VHDL parser should r
 - Per-family gate:
   - `make -C rust SHELL=/opt/homebrew/bin/bash vhdl_parser_book_gate`
 
+## Release 1.0.9 / Contract 1.0.7 — ENGINE-UNIVERSAL-SERVICES.129 (2026-11-22): the separators are the standard's (ledger `VHDL-0008`)
+
+- **The standard.** IEEE 1076-2019 §15.3: "A separator is either a space character (SPACE or NBSP), a format effector, or the end of a
+  line." §15.2: "Format effectors are the ISO/IEC (and ASCII) characters called horizontal tabulation, vertical tabulation, carriage
+  return, line feed, and form feed."
+- **The defect.** Through `1.0.8` the generated layout skipper took a space, a horizontal tab, a line feed and a carriage return, the
+  same four for every grammar. `entity e is`, a form feed, `end entity;` was refused, and so was the same text with a vertical tab or a
+  no-break space as the separator.
+- **The change.** `grammars/vhdl.ebnf` declares `@whitespace_characters: ["space", "no_break_space", "horizontal_tab",
+  "vertical_tab", "carriage_return", "line_feed", "form_feed"]`, a grammar-level directive of the engine
+  (`docs/book/src/annotation-system.md`). The no-break space is two bytes in UTF-8 and is matched whole. AST-dump schema `3` is
+  unchanged: no tree's shape moves.
+- **Behaviour.** The accept set widens by the three separators. An em space, which the standard does not name, separates nothing.
+- **Verification.** `docs/tasks/artifacts/sv_corpus_grad/a_form_feed_is_white_space/run.sh` (4 of 4 readings of this family); the library test
+  `the_declared_white_space_separates_tokens_and_no_other_character_does`; the family's gates on the regenerated parser. The
+  generated parser moved by one function, `consume_optional_whitespace` (181 bytes).
+- **Over the corpus.** No verdict moves: the external corpus (13,720 files, `stimuli/run_external_corpus.sh vhdl 60 8 0` on the release probe) reads 4,370 accepted and 9,350 refused, the same files as on `1.0.8`. Seven files hold a newly admitted separator (five a no-break space, two a vertical tab; none a form feed); both releases refuse all seven, and one is read further: GHDL `testsuite/gna/issue2233/to_string_real-2.vhdl`, whose no-break space stands between `architecture h of` and `tb is`, was refused there (`furthest_position=269`) and is now refused at a real literal (`furthest_position=452`). The grammar's decimal literal reads digits alone, no fraction and no exponent: a class of the VHDL campaign's worklist (`CORPUS-GRAD-ALL.2`), on `1.0.8` as on `1.0.9`.
+
 ## Release 1.0.8 / Contract 1.0.6 — ENGINE-UNIVERSAL-SERVICES.112 slice 3 (2026-09-28): the dialect is grammar-declared (surface-neutral)
 
 - `grammars/vhdl.ebnf`: `@default_profile: vhdl_1076_2019` and `@profiles: ["vhdl_1076_2019"]` on `vhdl_file` — the only gated rule. The generated parser starts on that profile, restores it for `set_grammar_profile(None)`, and carries `GRAMMAR_PROFILES = ["vhdl_1076_2019"]`.
@@ -78,7 +97,7 @@ This is the document downstream projects embedding the PGEN VHDL parser should r
 
 The VHDL parser carries two version axes:
 
-1. **Parser release version** (`1.0.8`). Tracks the parser library's release identity. Bumped on every functional change, including bug fixes, perf work, and grammar changes.
+1. **Parser release version** (`1.0.9`). Tracks the parser library's release identity. Bumped on every functional change, including bug fixes, perf work, and grammar changes.
 2. **AST-dump schema version** (`3`). Tracks the AST output shape. Bumped only when the output shape changes in a way consumers may need to adapt to.
 
 A single parser release can carry the same schema version as the previous release (no shape change) or a bumped schema version (shape changed). The two version numbers move independently.

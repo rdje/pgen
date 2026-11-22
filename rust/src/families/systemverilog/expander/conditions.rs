@@ -23,7 +23,7 @@ use super::super::preprocessor::{
     PreprocessorEventKind, PreprocessorState, RefusalKind, eval_symbol_condition,
     evaluate_elsif_expression, expand_directive_argument, is_compiler_directive_name,
     is_conditional_symbol_as_written, reads_1800_2023, split_conditional_argument,
-    split_conditional_expression,
+    split_conditional_expression, WhiteSpace,
 };
 use super::super::standard_citations::Rule;
 use super::fragments::{as_str, field, render_value};
@@ -604,7 +604,7 @@ fn eval_expression(
                 text.push_str(arguments);
             }
             let (exp_file, exp_line) = walk.expansion_site(line_no);
-            let expanded = expand_directive_argument(text.trim_start(), state, exp_file.as_path(), exp_line)?;
+            let expanded = expand_directive_argument(text.trim_white_space_start(), state, exp_file.as_path(), exp_line)?;
             let (name, _) = split_conditional_argument(&expanded);
             eval_symbol_condition(name, state, walk.file_path, line_no, "ifdef")
         }
@@ -669,7 +669,7 @@ pub(super) fn conditional_item(
     for branch in &conditional.branches {
         let line_no = walk.line_base.unwrap_or_else(|| walk.lines.line_of(branch.head.start));
         // the stage's `rest`: everything after the keyword, leading white space trimmed
-        let rest: &str = walk.content[branch.kw_end..branch.head.end].trim_start();
+        let rest: &str = walk.content[branch.kw_end..branch.head.end].trim_white_space_start();
         match branch.keyword {
             Keyword::Ifdef | Keyword::Ifndef => {
                 let is_ifdef = branch.keyword == Keyword::Ifdef;
@@ -679,7 +679,7 @@ pub(super) fn conditional_item(
                     (if is_ifdef { value } else { !value }, name.to_string())
                 } else {
                     // `SVPP-EXPANSION.5`(p)(iii): the 1800-2023 macro-usage argument, expanded when live
-                    let argument = if lrm_2023 && active && rest.trim_start().starts_with('`') {
+                    let argument = if lrm_2023 && active && rest.trim_white_space_start().starts_with('`') {
                         let (exp_file, exp_line) = walk.expansion_site(line_no);
                         Some(expand_directive_argument(rest, state, exp_file.as_path(), exp_line)?)
                     } else {
@@ -721,7 +721,7 @@ pub(super) fn conditional_item(
                     let value = eval_expression(expression_of(&branch.condition), state, walk, line_no)?;
                     (value, expr.to_string())
                 } else {
-                    let argument = if lrm_2023 && evaluated && rest.trim_start().starts_with('`') {
+                    let argument = if lrm_2023 && evaluated && rest.trim_white_space_start().starts_with('`') {
                         let (exp_file, exp_line) = walk.expansion_site(line_no);
                         Some(expand_directive_argument(rest, state, exp_file.as_path(), exp_line)?)
                     } else {

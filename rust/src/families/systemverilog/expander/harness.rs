@@ -1334,6 +1334,142 @@ fn copies_census() {
     }
 }
 
+/// The places where the standard allows or requires white space in a directive or a usage, each with `{}` where it
+/// stands: the population of [`a_form_feed_reads_as_a_space_and_the_readers_agree_on_every_other_character`].
+const WHITE_SPACE_PLACES: [(&str, &str); 22] = [
+    ("after `define", "`define{}M 1\nx `M\n"),
+    ("before a define's text", "`define M{}1\nx `M\n"),
+    ("after a define's text", "`define M 1{}\nx `M\n"),
+    ("before a directive", "{}`define M 1\nx `M\n"),
+    ("after `undef", "`define M 1\n`undef{}M\nx\n"),
+    ("after `ifdef", "`define X\n`ifdef{}X\na\n`endif\n"),
+    ("after `ifndef", "`ifndef{}X\na\n`endif\n"),
+    ("after `elsif", "`define Y\n`ifdef X\n`elsif{}Y\na\n`endif\n"),
+    ("after a condition's name", "`ifdef X{}\na\n`endif\n"),
+    ("before `endif", "`ifdef X\na\n{}`endif\n"),
+    ("after `include", "`include{}\"x.vh\"\n"),
+    ("inside `timescale", "`timescale 1ns{}/{}1ps\n"),
+    ("after `line", "`line{}3 \"f.v\" 0\n"),
+    ("inside `line", "`line 3{}\"f.v\"{}0\n"),
+    ("after `default_nettype", "`default_nettype{}wire\n"),
+    ("after `begin_keywords", "`begin_keywords{}\"1364-2005\"\n`end_keywords\n"),
+    ("after `pragma", "`pragma{}foo\n"),
+    ("in a formal list", "`define M(a,{}b) a b\nx `M(1,2)\n"),
+    ("in an actual list", "`define M(a,b) a b\nx `M(1,{}2)\n"),
+    ("between a usage's name and its list", "`define M(a) a\nx `M{}(1)\n"),
+    ("after an escaped name", "`define \\M{}1\nx `\\M \n"),
+    ("after `\\ in an ignored block", "`ifdef X\n`\\{}x\n`endif\n"),
+];
+
+/// Where the two readers part on a character that is no white space, by place, with why and who owns it. Found by
+/// [`a_form_feed_reads_as_a_space_and_the_readers_agree_on_every_other_character`] on its first run; in each the character
+/// is ordinary text, and the parting is the readers' on that text. The last entry parts on a vertical tab alone.
+const WHITE_SPACE_PARTINGS: [(&str, &str); 10] = [
+    // the default reader refuses with the parser; the older reader warns and reads the argument as an undefined name
+    ("after `ifdef", "SVPP-0073: the older reader takes a condition that is no name as an undefined name"),
+    ("after `ifndef", "SVPP-0073"),
+    ("after `elsif", "SVPP-0073"),
+    // the default reader reads the define; the older reader reads a directive only at the start of its line
+    ("before a directive", "SVPP-0075: the older reader reads no `define that follows other text on its line"),
+    // the default reader refuses with the parser; the older reader hands the line to the parser after it, unread
+    ("inside `timescale", "the older reader hands the directive's line to the SystemVerilog parser, which refuses it"),
+    ("after `line", "as `timescale"),
+    ("inside `line", "as `timescale"),
+    ("after `default_nettype", "as `timescale"),
+    ("after `pragma", "as `timescale"),
+    // the parser and the default reader take a control character into an escaped name; the older reader refuses
+    ("after `\\ in an ignored block", "SVPP-0074: a control character is no character of an escaped name (5.6.1), a vertical tab alone here"),
+];
+
+/// `SV-CORPUS-GRAD.13c.2v.71` (release 1.0.28 with service 1.1.12, ledger `SVPP-0072`) — white space is what the standard
+/// lists: "White space shall contain the characters for spaces, tabs, newlines, and formfeeds" (IEEE 1800-2017 §5.3, IEEE
+/// 1364-2005 §3.2). Three sentences are held over every place of [`WHITE_SPACE_PLACES`], under three editions:
+///
+/// - **a form feed reads as a space**, by the parser alone and by each reader: the same verdict, the same refusal code,
+///   and the same expansion once the form feed is written as a space. A tab is held to the same sentence, as the
+///   control: it has read so in every release.
+/// - **the two readers agree on every other character**: a vertical tab, a no-break space, an em space and a next-line
+///   character are no white space, and whatever each place makes of one, both readers make the same of it, but where
+///   [`WHITE_SPACE_PARTINGS`] names the place: partings this test found, none of them about white space, each pinned
+///   by name with its owner. The set is held exactly, so a fix that closes one must take its line out.
+/// - **the default reader refuses what the parser refuses.**
+///
+/// Through service `1.1.11` the parser and the default reader refused a form feed after a directive's word, neither reader
+/// read a directive a form feed precedes, and the older reader took every Unicode white-space character for white space
+/// (Rust's `str::trim`), so `` `define `` followed by a vertical tab defined a macro there.
+#[test]
+fn a_form_feed_reads_as_a_space_and_the_readers_agree_on_every_other_character() {
+    const FORM_FEED: &str = "\u{000C}";
+    const OTHERS: [(&str, &str); 4] =
+        [("a vertical tab", "\u{000B}"), ("a no-break space", "\u{00A0}"), ("an em space", "\u{2003}"), ("a next-line character", "\u{0085}")];
+    let same = |with_space: &Reading, with_other: &Reading, other: &str| match (with_space, with_other) {
+        (Reading::Accepted(a), Reading::Accepted(b)) => *a == b.replace(other, " "),
+        (Reading::Refused(a), Reading::Refused(b)) => a == b,
+        _ => false,
+    };
+    let accepted = |reading: &Reading| matches!(reading, Reading::Accepted(_));
+    let mut failures: Vec<String> = Vec::new();
+    for profile in ["verilog_2005", "sv_2017", "sv_2023"] {
+        let (mut as_a_space, mut readers_agree, mut readers_part_as_pinned, mut refused_with_the_parser) = (0usize, 0usize, 0usize, 0usize);
+        for (place, template) in WHITE_SPACE_PLACES {
+            let parser = |text: &str| {
+                crate::parser_registry::parse_sample_with_profile("systemverilog_preprocessor", text, Some(profile))
+                    .expect("the preprocessor parser is registered")
+            };
+            let with_space = template.replace("{}", " ");
+            for (name, character) in [("a form feed", FORM_FEED), ("a tab", "\t")] {
+                let text = template.replace("{}", character);
+                if parser(&with_space) != parser(&text) {
+                    failures.push(format!("{profile}: {place}: the parser reads {name} and a space apart"));
+                }
+                for engine in [Engine::Tree, Engine::Stage] {
+                    let (space, other) = (service_reading(&with_space, engine, profile), service_reading(&text, engine, profile));
+                    if same(&space, &other, character) {
+                        as_a_space += 1;
+                    } else {
+                        failures.push(format!("{profile}: {place}: {engine:?} reads {name} and a space apart: {space:?} / {other:?}"));
+                    }
+                }
+            }
+            for (name, character) in OTHERS {
+                let text = template.replace("{}", character);
+                let (tree, stage) = (service_reading(&text, Engine::Tree, profile), service_reading(&text, Engine::Stage, profile));
+                let panicked = matches!(tree, Reading::Panicked(_)) || matches!(stage, Reading::Panicked(_));
+                let known = WHITE_SPACE_PARTINGS.iter().any(|(known_place, _)| *known_place == place)
+                    && (place != "after `\\ in an ignored block" || name == "a vertical tab");
+                if panicked {
+                    failures.push(format!("{profile}: {place}: a reader panics on {name}: tree {tree:?} / stage {stage:?}"));
+                } else if (accepted(&tree) == accepted(&stage)) == known {
+                    // a parting nobody owns, or an owned one that no longer parts: the set is held exactly
+                    failures.push(format!(
+                        "{profile}: {place}: on {name} the readers {}: tree {tree:?} / stage {stage:?}",
+                        if known { "agree where a parting is pinned" } else { "part" }
+                    ));
+                } else if known {
+                    readers_part_as_pinned += 1;
+                } else {
+                    readers_agree += 1;
+                }
+                if !parser(&text) {
+                    if accepted(&tree) {
+                        failures.push(format!("{profile}: {place}: the parser refuses {name} and the default reader accepts it"));
+                    } else {
+                        refused_with_the_parser += 1;
+                    }
+                }
+            }
+        }
+        println!(
+            "SVPP-WHITE-SPACE: profile={profile} places={} read_as_a_space={as_a_space} readers_agree={readers_agree} readers_part_as_pinned={readers_part_as_pinned} refused_with_the_parser={refused_with_the_parser}",
+            WHITE_SPACE_PLACES.len()
+        );
+    }
+    for failure in &failures {
+        println!("   {failure}");
+    }
+    assert!(failures.is_empty(), "{} reading(s) apart, listed above", failures.len());
+}
+
 /// One reader's answer to a text: the text it expands to, the code of its refusal, or a panic's message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Reading {

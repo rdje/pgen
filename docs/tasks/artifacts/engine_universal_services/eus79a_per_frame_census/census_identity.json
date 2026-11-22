@@ -3,12 +3,12 @@
     "_verifier": "bash scripts/check_baseline_identity.sh --verify docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_identity.json (doctrine BASELINE-IDENTITY, SV-CORPUS-GRAD.13c.2x.2). DERIVED — re-stamp with --stamp, never hand-edit.",
     "_what_this_proves": "the expectations in this file were RE-DERIVED against the inputs below, at the commit below, by the run named in `confirmed_by`. The enforcer re-hashes those inputs on every run: if one differs, this baseline no longer describes your tree and the honest act is to re-derive, not to quote.",
     "expectations": "confirmed",
-    "confirmed_by": "PGEN-ENGINE-UNIVERSAL-SERVICES-0178 (2026-09-30): derive_margins.sh re-derived every published margin from both census files against the engine's live constants and the four anchors were published from that run",
-    "verified_at_commit": "96537b3bda6d6b8a69773864924f7e2bbb32b058",
+    "confirmed_by": "PGEN-SV-CORPUS-GRAD-0536 pre-flight, 2026-11-21: derive_margins.sh re-run on both census files (separation 5.55x debug, 7.32x release), every published anchor held by check_per_frame_census_currency.sh; rust/src/ast_pipeline/mod.rs moved by two exports of the white-space directive, no frame-shaping code",
+    "verified_at_commit": "abeb24b4c9325fbd5e79030cff2652512e0810fb",
     "inputs": {
       "docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_debug_96MiB.txt": "c59db06daa8f67559c0c1145790d4b69de7d45f0d666bb80ddc2db1bd6d9689b",
       "docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_release_96MiB.txt": "9e0af14d880a68a704e59e50f55db16ee494c43996a51faa56243d094b926713",
-      "rust/src/ast_pipeline/mod.rs": "2c214fa9e87b6ce59bdd2e03e3ca32bf4a397f9f992adb2be58034ab9714410c",
+      "rust/src/ast_pipeline/mod.rs": "d26dce383dd384f4561b84c120a4df88f8c14042773c5e4be177c40b007ead86",
       "rust/src/dedicated_parse_stack.rs": "29b0bb47045f7badf08c308b8d4f28336c421c09d34a83bcdef35eefd2df9b70"
     }
   },

@@ -611,6 +611,9 @@ struct LayoutPolicy {
     /// Consume trailing layout after the entry rule before the end-of-input check. `false` ⇒ trailing
     /// whitespace is significant (regex).
     allow_trailing_layout: bool,
+    /// `ENGINE-UNIVERSAL-SERVICES.129`: the white space the skipper takes, the grammar's `@whitespace_characters:`
+    /// declaration (the engine's four when it declares none): the same value codegen writes its skipper from.
+    whitespace: crate::ast_pipeline::LayoutWhitespace,
 }
 
 /// Compute a grammar's [`LayoutPolicy`] from its compiled semantic-runtime annotations — the SAME
@@ -624,6 +627,7 @@ fn grammar_layout_policy(
         skip_layout_for_terminals: !sensitivity.terminals,
         skip_layout_for_regexes: !sensitivity.regex_tokens,
         allow_trailing_layout: !sensitivity.trailing,
+        whitespace: compiled.layout_whitespace(),
     }
 }
 
@@ -3241,11 +3245,10 @@ impl<'g, 'i> Interp<'g, 'i> {
 
     fn consume_optional_whitespace(&mut self) {
         while self.position < self.input.len() {
-            let b = self.input.as_bytes()[self.position];
-            if matches!(b, b' ' | b'\t' | b'\n' | b'\r') {
-                self.position += 1;
-            } else {
-                break;
+            // The grammar's declared white space (`@whitespace_characters:`), one character at a time.
+            match self.layout.whitespace.leading_length(&self.input.as_bytes()[self.position..]) {
+                Some(length) => self.position += length,
+                None => break,
             }
         }
     }

@@ -186,6 +186,12 @@
 # The active grammar is flattened into one file because the legacy Perl EBNF
 # frontend used in the current HDL pipeline does not expand `include(...)`.
 
+# ENGINE-UNIVERSAL-SERVICES.129 (release 1.0.254, ledger SV-0139): the white space between tokens is DECLARED here, as the
+# standard lists it. IEEE 1800-2017 5.3 and IEEE 1364-2005 3.2: "White space shall contain the characters for spaces, tabs,
+# newlines, and formfeeds" (1800-2023 5.3 adds the end of file). Through 1.0.253 the engine's layout skipper took a space, a
+# tab, a line feed and a carriage return for every grammar, so a form feed between two tokens was refused under every
+# profile. No vertical tab: 5.3 does not name it, and it stays refused.
+@whitespace_characters: ["space", "horizontal_tab", "line_feed", "carriage_return", "form_feed"]
 # PROFILE-ALIAS.2: the request-spelling alias map for this grammar's three
 # canonical dialect profiles (sv_2017 / sv_2023 / verilog_2005). These are the
 # spellings a caller may pass as the requested profile (CLI --profile /

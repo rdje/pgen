@@ -22,6 +22,7 @@ use super::super::preprocessor::{
     parse_line_directive, parse_macro_name_token, preprocess_file_internal, protect_pragma_has_keyword,
     reads_1800_2023, refuse_lone_backtick, resolve_include_path, split_lines_preserve_terminator, strip_line_continuation,
     without_last_line_end, block_comment_in_macro_text_message, unterminated_protected_envelope_message,
+    WhiteSpace, WHITE_SPACE_IN_A_LINE,
 };
 use super::fragments::{as_str, field};
 use super::refusal;
@@ -385,13 +386,13 @@ fn undef_item(
 ) -> Result<()> {
     state.push_event(PreprocessorEventKind::Undef, file_path, line_no, true, rest.to_string());
     let (exp_file, exp_line) = walk.expansion_site(line_no);
-    let argument = if lrm_2023 && rest.trim_start().starts_with('`') {
+    let argument = if lrm_2023 && rest.trim_white_space_start().starts_with('`') {
         Some(expand_directive_argument(rest, state, exp_file.as_path(), exp_line)?)
     } else {
         None
     };
     let rest: &str = argument.as_deref().unwrap_or(rest);
-    if let Some((name, _)) = parse_macro_name_token(rest.trim_start()) {
+    if let Some((name, _)) = parse_macro_name_token(rest.trim_white_space_start()) {
         state.macros.remove(name);
     }
     Ok(())
@@ -412,7 +413,7 @@ fn include_item(
     depth: usize,
 ) -> Result<()> {
     let (exp_file, exp_line) = walk.expansion_site(line_no);
-    let expanded_rest: Option<String> = if rest.trim_start().starts_with('`') {
+    let expanded_rest: Option<String> = if rest.trim_white_space_start().starts_with('`') {
         Some(expand_macros_in_text(
             rest,
             &state.macros,
@@ -570,7 +571,7 @@ fn plain_text_item(
                 }
                 Some(close) => {
                     in_triple_string = false;
-                    if logical[close..].trim().is_empty() {
+                    if logical[close..].trim_white_space().is_empty() {
                         state.append_output_chunk(&logical, file_path, physical, 1, logical.chars().count().max(1));
                         continue;
                     }
@@ -592,7 +593,7 @@ fn plain_text_item(
                 }
                 Some(close) => {
                     in_block_comment = false;
-                    if logical[close + 2..].trim().is_empty() {
+                    if logical[close + 2..].trim_white_space().is_empty() {
                         state.append_output_chunk(&logical, file_path, physical, 1, logical.chars().count().max(1));
                         continue;
                     }
@@ -653,7 +654,7 @@ fn skipped_lines_item(state: &mut PreprocessorState, walk: &Walk<'_, '_>, raw: &
                 Some(close) => {
                     in_triple_string = false;
                     let tail = &line[close..];
-                    if tail.trim().is_empty() {
+                    if tail.trim_white_space().is_empty() {
                         continue;
                     }
                     skipped(state, physical);
@@ -673,7 +674,7 @@ fn skipped_lines_item(state: &mut PreprocessorState, walk: &Walk<'_, '_>, raw: &
                 Some(close) => {
                     in_block_comment = false;
                     let tail = &line[close + 2..];
-                    if tail.trim().is_empty() {
+                    if tail.trim_white_space().is_empty() {
                         continue;
                     }
                     skipped(state, physical);
@@ -804,10 +805,10 @@ fn reline_expanded_includes(text: &str) -> Cow<'_, str> {
     for line in split_lines_preserve_terminator(text) {
         let mut rest_line: &str = &line;
         loop {
-            let trimmed = rest_line.trim_start_matches([' ', '\t']);
+            let trimmed = rest_line.trim_start_matches(WHITE_SPACE_IN_A_LINE);
             if let Some(("include", rest)) = parse_directive_line(trimmed) {
                 let remainder = include_directive_remainder(rest);
-                let tail = remainder.trim();
+                let tail = remainder.trim_white_space();
                 if !tail.is_empty() && !tail.starts_with("//") && !tail.starts_with("/*") {
                     let head_len = rest_line.len() - remainder.len();
                     out.push_str(&rest_line[..head_len]);
@@ -933,7 +934,7 @@ fn collect_define(content: &str, at: usize, lrm_2023: bool, standard: Standard) 
 pub(super) fn after_inline_trivia(line: &str) -> &str {
     let mut rest = line;
     loop {
-        let stripped = rest.trim_start_matches([' ', '\t']);
+        let stripped = rest.trim_start_matches(WHITE_SPACE_IN_A_LINE);
         match stripped.strip_prefix("/*").and_then(|after| after.find("*/").map(|close| &after[close + 2..])) {
             Some(after_comment) => rest = after_comment,
             None => return stripped,
@@ -1135,7 +1136,7 @@ fn include_clause(state: &mut PreprocessorState, line_text: &str, file_path: &Pa
     let Some(("include", rest)) = parse_directive_line(line_text) else {
         return Ok(());
     };
-    let expanded: Option<String> = if rest.trim_start().starts_with('`') {
+    let expanded: Option<String> = if rest.trim_white_space_start().starts_with('`') {
         Some(expand_macros_in_text(
             rest,
             &state.macros,
@@ -1222,7 +1223,7 @@ pub(super) fn walk_items(
         let item = &items[index];
         let line_no = walk.line_base.unwrap_or_else(|| walk.lines.line_of(item.range.start));
         let raw = &content[item.range.clone()];
-        let trimmed = raw.trim_start_matches([' ', '\t']);
+        let trimmed = raw.trim_start_matches(WHITE_SPACE_IN_A_LINE);
         // `.13c.2v.55` (ledger `SVPP-0051`): an item's chunks are mapped to the columns the item stands at
         if walk.line_base.is_none() {
             state.column_base = item_column_base(walk, item);

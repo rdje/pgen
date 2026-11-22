@@ -3227,4 +3227,58 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
             }
         }
     }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.129` (ledger `SV-0139`, `VHDL-0008`): the white space between tokens is the grammar's
+    /// own declaration (`@whitespace_characters:`), read from its standard. IEEE 1800 5.3 and 1364-2005 3.2: "White space
+    /// shall contain the characters for spaces, tabs, newlines, and formfeeds", so a form feed separates tokens under
+    /// every profile and a vertical tab does not. IEEE 1076-2019 15.3: "A separator is either a space character (SPACE or
+    /// NBSP), a format effector, or the end of a line." Through SystemVerilog `1.0.253` and VHDL `1.0.8` the layout skipper
+    /// took four bytes for every grammar. The texts are built here from explicit characters, so no editor and no text
+    /// filter can turn a form feed into a space while the test goes on passing.
+    #[cfg(feature = "generated_parsers")]
+    #[test]
+    fn the_declared_white_space_separates_tokens_and_no_other_character_does() {
+        const FORM_FEED: char = '\u{000C}';
+        const VERTICAL_TAB: char = '\u{000B}';
+        const NO_BREAK_SPACE: char = '\u{00A0}';
+        const EM_SPACE: char = '\u{2003}';
+        let systemverilog = |separator: char| {
+            format!(
+                "module m;{separator}wire{separator}a;{separator}assign{separator}a{separator}={separator}1;{separator}\nendmodule\n"
+            )
+        };
+        for profile in ["verilog_2005", "sv_2017", "sv_2023"] {
+            let read = |text: &str| super::parse_sample_with_profile("systemverilog", text, Some(profile));
+            assert_eq!(read(&systemverilog(' ')), Some(true), "{profile}: spaces");
+            assert_eq!(read(&systemverilog(FORM_FEED)), Some(true), "{profile}: a form feed is white space (5.3)");
+            assert_eq!(read(&systemverilog(VERTICAL_TAB)), Some(false), "{profile}: 5.3 names no vertical tab");
+            assert_eq!(read(&systemverilog(NO_BREAK_SPACE)), Some(false), "{profile}: 5.3 names no no-break space");
+            // An escaped identifier ends with white space (5.6.1), so the form feed ends it.
+            let escaped = format!("module m;\nwire \\abc{FORM_FEED}, d;\nendmodule\n");
+            assert_eq!(read(&escaped), Some(true), "{profile}: an escaped identifier ends at a form feed");
+        }
+        let vhdl = |separator: char| format!("entity{separator}e{separator}is{separator}\nend{separator}entity;\n");
+        for (separator, name) in [
+            (' ', "space"),
+            (FORM_FEED, "form feed"),
+            (VERTICAL_TAB, "vertical tab"),
+            (NO_BREAK_SPACE, "no-break space"),
+        ] {
+            assert_eq!(parse_sample("vhdl", &vhdl(separator)), Some(true), "vhdl: a {name} is a separator (15.3)");
+        }
+        // A character neither standard names separates nothing in either language.
+        assert_eq!(parse_sample("vhdl", &vhdl(EM_SPACE)), Some(false), "vhdl: an em space is no separator");
+        assert_eq!(
+            super::parse_sample_with_profile("systemverilog", &systemverilog(EM_SPACE), Some("sv_2017")),
+            Some(false),
+            "systemverilog: an em space is no white space"
+        );
+        // A grammar that declares nothing keeps the engine's four characters.
+        assert_eq!(parse_sample("rtl_const_expr", "1 + 2"), Some(true), "rtl_const_expr: the control");
+        assert_eq!(
+            parse_sample("rtl_const_expr", &format!("1{FORM_FEED}+ 2")),
+            Some(false),
+            "rtl_const_expr declares no white space, so a form feed separates nothing there"
+        );
+    }
 }

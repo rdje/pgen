@@ -216,6 +216,172 @@ impl LayoutSensitivity {
     };
 }
 
+/// `ENGINE-UNIVERSAL-SERVICES.129`: the characters the layout skipper takes as white space, declared by the
+/// grammar-level `@whitespace_characters:` directive.
+///
+/// Which characters separate tokens is the LANGUAGE's to say: IEEE 1800 §5.3 counts the form feed, IEEE 1076 §15.3
+/// the vertical tab, the form feed and the no-break space, RFC 8259 none of them. Through this leaf the skipper took
+/// a space, a horizontal tab, a line feed and a carriage return for every grammar, so a SystemVerilog source with a
+/// form feed between two tokens was refused (ledger `SV-0139`, `VHDL-0008`).
+///
+/// Surface syntax (parsed by [`compile_layout_whitespace`]): the COMPLETE set, by name, as the standard lists it:
+///
+/// ```text
+/// @whitespace_characters: ["space", "horizontal_tab", "line_feed", "carriage_return", "form_feed"]
+/// ```
+///
+/// The names are a closed vocabulary ([`WHITESPACE_CHARACTER_NAMES`]); a grammar file holds no invisible byte.
+/// The set must hold the engine's four: the comment arms end a line at a line feed or a carriage return, and
+/// the horizontal skipper is a space and a tab, so a set without one of them is refused rather than half honoured.
+/// A grammar that declares nothing keeps the four, and its emitted parser is byte-identical to the one before.
+///
+/// Like `@whitespace_sensitive:` the directive is **compile-time only**: it never enters `directives_by_rule`.
+/// The value is a set over the closed vocabulary, so it is `Copy` and the interpreter's policy stays `Copy`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LayoutWhitespace {
+    /// One bit per entry of [`WHITESPACE_CHARACTER_NAMES`] beyond the engine's four.
+    extra_mask: u8,
+}
+
+/// The normalized directive name recognized by [`compile_layout_whitespace`].
+pub const WHITESPACE_CHARACTERS_DIRECTIVE_NAME: &str = "whitespace_characters";
+
+/// The closed vocabulary of `@whitespace_characters:`: a name and its character. The first
+/// [`BASE_WHITESPACE_CHARACTER_COUNT`] are the engine's own four, which every declaration holds.
+pub const WHITESPACE_CHARACTER_NAMES: [(&str, char); 7] = [
+    ("space", ' '),
+    ("horizontal_tab", '\t'),
+    ("line_feed", '\n'),
+    ("carriage_return", '\r'),
+    ("vertical_tab", '\u{000B}'),
+    ("form_feed", '\u{000C}'),
+    ("no_break_space", '\u{00A0}'),
+];
+
+/// How many entries of [`WHITESPACE_CHARACTER_NAMES`] are the engine's own.
+pub const BASE_WHITESPACE_CHARACTER_COUNT: usize = 4;
+
+impl LayoutWhitespace {
+    /// The declared characters beyond the engine's four, in the vocabulary's order.
+    pub fn extra_characters(&self) -> Vec<char> {
+        WHITESPACE_CHARACTER_NAMES[BASE_WHITESPACE_CHARACTER_COUNT..]
+            .iter()
+            .enumerate()
+            .filter(|(bit, _)| self.extra_mask & (1 << bit) != 0)
+            .map(|(_, (_, character))| *character)
+            .collect()
+    }
+
+    /// The length in bytes of the white-space character `rest` begins with, if it begins with one: the single
+    /// definition the parse-harness interpreter reads, and the one the emitted skipper is written from.
+    pub fn leading_length(&self, rest: &[u8]) -> Option<usize> {
+        let first = *rest.first()?;
+        if matches!(first, b' ' | b'\t' | b'\n' | b'\r') {
+            return Some(1);
+        }
+        if self.extra_mask == 0 {
+            return None;
+        }
+        let mut buffer = [0u8; 4];
+        self.extra_characters().into_iter().find_map(|character| {
+            let encoded = character.encode_utf8(&mut buffer).as_bytes();
+            rest.starts_with(encoded).then_some(encoded.len())
+        })
+    }
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.129`: scan a grammar's semantic annotations for the grammar-level
+/// `@whitespace_characters:` directive and compile it into a [`LayoutWhitespace`]. `Ok(None)` when the grammar
+/// declares none (the engine's four). Identical duplicates are allowed, conflicting ones a hard error, exactly as
+/// [`compile_layout_sensitivity`].
+pub fn compile_layout_whitespace(annotations: &Annotations) -> Result<Option<LayoutWhitespace>, String> {
+    let mut declared: Option<LayoutWhitespace> = None;
+    let rule_level = annotations
+        .semantic_annotations
+        .iter()
+        .flat_map(|(_, list)| list.iter());
+    let branch_level = annotations
+        .branch_semantic_annotations
+        .iter()
+        .flat_map(|(_, branches)| branches.iter().flat_map(|list| list.iter()));
+    for annotation in rule_level.chain(branch_level) {
+        let Some(name) = annotation.name() else {
+            continue;
+        };
+        if name.trim().to_ascii_lowercase() != WHITESPACE_CHARACTERS_DIRECTIVE_NAME {
+            continue;
+        }
+        let parsed = parse_layout_whitespace_payload(annotation.ast())?;
+        match declared {
+            Some(prior) if prior != parsed => {
+                return Err(format!(
+                    "@{WHITESPACE_CHARACTERS_DIRECTIVE_NAME}: declared more than once with conflicting payloads (first: {:?}; second: {:?}). Declare the grammar's white space exactly once.",
+                    prior.extra_characters(),
+                    parsed.extra_characters()
+                ));
+            }
+            _ => declared = Some(parsed),
+        }
+    }
+    Ok(declared)
+}
+
+/// Parses one `@whitespace_characters:` payload (see [`LayoutWhitespace`] for the form). `pub(crate)` so the
+/// annotation validator lints the payload through the SAME parser that codegen compiles it with.
+pub(crate) fn parse_layout_whitespace_payload(ast: &UnifiedSemanticAST) -> Result<LayoutWhitespace, String> {
+    let vocabulary = || {
+        WHITESPACE_CHARACTER_NAMES
+            .iter()
+            .map(|(name, _)| *name)
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let usage = || {
+        format!(
+            "Directive '@whitespace_characters' expects the list of the grammar's white-space characters, by name, drawn from {{{}}}.",
+            vocabulary()
+        )
+    };
+    let payload = ast
+        .structured_value()
+        .ok_or_else(|| format!("{} (payload is not a structured value)", usage()))?;
+    let UnifiedSemanticValue::Array(items) = payload else {
+        return Err(format!("{} (got a payload that is not a list: {payload:?})", usage()));
+    };
+    let mut seen = [false; WHITESPACE_CHARACTER_NAMES.len()];
+    for item in items {
+        let text = scalar_text(item)
+            .ok_or_else(|| format!("@whitespace_characters: an element is not a name; got {item:?}."))?;
+        let wanted = text.trim().to_ascii_lowercase();
+        let index = WHITESPACE_CHARACTER_NAMES
+            .iter()
+            .position(|(name, _)| *name == wanted)
+            .ok_or_else(|| {
+                format!(
+                    "@whitespace_characters: unknown character name '{wanted}'. Known names: {}.",
+                    vocabulary()
+                )
+            })?;
+        if seen[index] {
+            return Err(format!("@whitespace_characters: '{wanted}' is named twice."));
+        }
+        seen[index] = true;
+    }
+    if let Some(missing) = (0..BASE_WHITESPACE_CHARACTER_COUNT).find(|index| !seen[*index]) {
+        return Err(format!(
+            "@whitespace_characters: the set must hold '{}': the layout skipper's line and comment handling reads the engine's four (space, horizontal_tab, line_feed, carriage_return), so a set without one of them is not supported.",
+            WHITESPACE_CHARACTER_NAMES[missing].0
+        ));
+    }
+    let mut extra_mask = 0u8;
+    for (bit, index) in (BASE_WHITESPACE_CHARACTER_COUNT..WHITESPACE_CHARACTER_NAMES.len()).enumerate() {
+        if seen[index] {
+            extra_mask |= 1 << bit;
+        }
+    }
+    Ok(LayoutWhitespace { extra_mask })
+}
+
 /// The normalized directive name recognized by [`compile_layout_sensitivity`].
 pub const WHITESPACE_SENSITIVE_DIRECTIVE_NAME: &str = "whitespace_sensitive";
 
@@ -1578,6 +1744,9 @@ pub struct CompiledSemanticRuntimeAnnotations {
     /// never serialized into generated parsers (the policy is burned into
     /// the emitted code) — `from_rule_directives` / `from_parts` seed `None`.
     layout_sensitivity: Option<LayoutSensitivity>,
+    /// `ENGINE-UNIVERSAL-SERVICES.129`: the grammar-level `@whitespace_characters:` declaration, compiled by
+    /// [`compile_layout_whitespace`]. `None` = absent (the engine's four). Compile-time only, as the field above.
+    layout_whitespace: Option<LayoutWhitespace>,
     /// `DEFAULT-PROFILE.2`: the grammar-level `@default_profile:` directive,
     /// compiled by [`compile_default_profile`]. `None` = the directive is
     /// absent (an unspecified requested profile stays unset — the permissive
@@ -1630,6 +1799,7 @@ impl CompiledSemanticRuntimeAnnotations {
             fact_kinds: HashMap::new(),
             predicate_defs: HashMap::new(),
             layout_sensitivity: None,
+            layout_whitespace: None,
             default_profile: None,
             profile_aliases: None,
             rule_id_has: Vec::new(),
@@ -1650,6 +1820,7 @@ impl CompiledSemanticRuntimeAnnotations {
             fact_kinds: HashMap::new(),
             predicate_defs: HashMap::new(),
             layout_sensitivity: None,
+            layout_whitespace: None,
             default_profile: None,
             profile_aliases: None,
             rule_id_has: Vec::new(),
@@ -1663,6 +1834,12 @@ impl CompiledSemanticRuntimeAnnotations {
     /// declares none. See [`LayoutSensitivity`].
     pub fn layout_sensitivity(&self) -> LayoutSensitivity {
         self.layout_sensitivity.unwrap_or_default()
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.129`: the grammar's declared white space; the engine's four when the grammar
+    /// declares none. See [`LayoutWhitespace`].
+    pub fn layout_whitespace(&self) -> LayoutWhitespace {
+        self.layout_whitespace.unwrap_or_default()
     }
 
     /// `DEFAULT-PROFILE.2`: the grammar's declared `@default_profile:` — the
@@ -5547,6 +5724,8 @@ pub fn compile_semantic_runtime_annotations(
         // `WS-DIRECTIVE.2`: the grammar-level layout policy (its own scan —
         // the directive never enters the per-rule directive lists).
         layout_sensitivity: compile_layout_sensitivity(annotations)?,
+        // `ENGINE-UNIVERSAL-SERVICES.129`: the grammar-level white-space set (the same grammar-wide scan).
+        layout_whitespace: compile_layout_whitespace(annotations)?,
         // `DEFAULT-PROFILE.2`: the grammar-level default dialect profile
         // (same grammar-wide-scan pattern; never enters the per-rule lists).
         default_profile: compile_default_profile(annotations)?,
@@ -6122,7 +6301,8 @@ mod tests {
         SemanticLibraryExportSpec, SemanticLibraryImportSpec, SemanticPredicateContentView,
         SemanticPredicatePhase, SemanticPredicateSpec, SemanticRuntimeDirective,
         SemanticRuntimeState, SemanticRuntimeValue, SemanticScopeKind,
-        compile_default_profile, compile_layout_sensitivity, compile_profile_aliases,
+        compile_default_profile, compile_layout_sensitivity, compile_layout_whitespace, compile_profile_aliases,
+        LayoutWhitespace,
         compile_quantified_separators, compile_rule_semantic_runtime_directives,
         compile_semantic_runtime_annotations, compare_codepoints,
         decode_char_literal_to_codepoint, parse_semantic_runtime_directive,
@@ -10345,6 +10525,112 @@ mod tests {
                 .collect(),
         );
         annotations
+    }
+
+    // ── ENGINE-UNIVERSAL-SERVICES.129: the grammar-level `@whitespace_characters:` directive ──
+
+    fn whitespace_characters_annotations(payloads: Vec<UnifiedSemanticValue>) -> Annotations {
+        let mut annotations = Annotations::default();
+        annotations.semantic_annotations.insert(
+            "entry_rule".to_string(),
+            payloads
+                .into_iter()
+                .map(|payload| SemanticAnnotation::Named {
+                    name: "whitespace_characters".to_string(),
+                    ast: UnifiedSemanticAST::Structured {
+                        canonical: String::new(),
+                        value: payload,
+                    },
+                })
+                .collect(),
+        );
+        annotations
+    }
+
+    fn names(list: &[&str]) -> UnifiedSemanticValue {
+        UnifiedSemanticValue::Array(
+            list.iter()
+                .map(|name| UnifiedSemanticValue::String((*name).to_string()))
+                .collect(),
+        )
+    }
+
+    const ENGINE_FOUR: [&str; 4] = ["space", "horizontal_tab", "line_feed", "carriage_return"];
+
+    #[test]
+    fn layout_whitespace_absent_directive_is_the_engines_four() {
+        let annotations = Annotations::default();
+        assert_eq!(compile_layout_whitespace(&annotations), Ok(None));
+        let compiled = compile_semantic_runtime_annotations(&annotations).expect("compile");
+        let whitespace = compiled.layout_whitespace();
+        assert_eq!(whitespace, LayoutWhitespace::default());
+        assert!(whitespace.extra_characters().is_empty());
+        for byte in [b' ', b'\t', b'\n', b'\r'] {
+            assert_eq!(whitespace.leading_length(&[byte, b'x']), Some(1));
+        }
+        // A form feed, a vertical tab and a no-break space are no white space unless the grammar says so.
+        assert_eq!(whitespace.leading_length(b"\x0cx"), None);
+        assert_eq!(whitespace.leading_length(b"\x0bx"), None);
+        assert_eq!(whitespace.leading_length("\u{a0}x".as_bytes()), None);
+        assert_eq!(whitespace.leading_length(b""), None);
+    }
+
+    #[test]
+    fn layout_whitespace_declares_the_named_characters_and_no_other() {
+        // IEEE 1800 5.3: spaces, tabs, newlines and formfeeds.
+        let mut sv = ENGINE_FOUR.to_vec();
+        sv.push("form_feed");
+        let compiled =
+            compile_semantic_runtime_annotations(&whitespace_characters_annotations(vec![names(&sv)])).expect("compile");
+        let whitespace = compiled.layout_whitespace();
+        assert_eq!(whitespace.extra_characters(), vec!['\u{000C}']);
+        assert_eq!(whitespace.leading_length(b"\x0cx"), Some(1));
+        assert_eq!(whitespace.leading_length(b"\x0bx"), None, "5.3 names no vertical tab");
+        assert_eq!(whitespace.leading_length("\u{a0}x".as_bytes()), None);
+
+        // IEEE 1076 15.3: SPACE or NBSP, a format effector, or the end of a line. The no-break space is two bytes.
+        let mut vhdl = ENGINE_FOUR.to_vec();
+        vhdl.extend(["no_break_space", "form_feed", "vertical_tab"]);
+        let compiled =
+            compile_semantic_runtime_annotations(&whitespace_characters_annotations(vec![names(&vhdl)])).expect("compile");
+        let whitespace = compiled.layout_whitespace();
+        assert_eq!(whitespace.extra_characters(), vec!['\u{000B}', '\u{000C}', '\u{00A0}'], "the vocabulary's order");
+        assert_eq!(whitespace.leading_length("\u{a0}x".as_bytes()), Some(2));
+        assert_eq!(whitespace.leading_length(b"\x0bx"), Some(1));
+        assert_eq!(whitespace.leading_length(&[0xC2]), None, "half a no-break space is no character");
+        assert_eq!(whitespace.leading_length("\u{a1}".as_bytes()), None, "the neighbouring character is not it");
+    }
+
+    #[test]
+    fn layout_whitespace_identical_duplicates_are_allowed_and_conflicts_refused() {
+        let mut sv = ENGINE_FOUR.to_vec();
+        sv.push("form_feed");
+        let same = whitespace_characters_annotations(vec![names(&sv), names(&sv)]);
+        assert_eq!(
+            compile_layout_whitespace(&same).expect("identical duplicates").map(|w| w.extra_characters()),
+            Some(vec!['\u{000C}'])
+        );
+        let conflict = whitespace_characters_annotations(vec![names(&sv), names(&ENGINE_FOUR)]);
+        let err = compile_layout_whitespace(&conflict).expect_err("conflict must error");
+        assert!(err.contains("declared more than once with conflicting payloads"), "{err}");
+    }
+
+    #[test]
+    fn layout_whitespace_refuses_what_it_cannot_honour() {
+        let cases: Vec<(UnifiedSemanticValue, &str)> = vec![
+            (names(&["space", "horizontal_tab", "line_feed", "carriage_return", "tabulator"]), "unknown character name 'tabulator'"),
+            (names(&["space", "horizontal_tab", "line_feed", "carriage_return", "form_feed", "form_feed"]), "'form_feed' is named twice"),
+            (names(&["space", "horizontal_tab", "line_feed", "form_feed"]), "the set must hold 'carriage_return'"),
+            (names(&[]), "the set must hold 'space'"),
+            (UnifiedSemanticValue::String("form_feed".to_string()), "is not a list"),
+        ];
+        for (payload, wanted) in cases {
+            let err = compile_layout_whitespace(&whitespace_characters_annotations(vec![payload.clone()]))
+                .expect_err("must be refused");
+            assert!(err.contains(wanted), "payload {payload:?}: {err}");
+            // The whole compile refuses too: codegen never runs on a declaration it cannot honour.
+            assert!(compile_semantic_runtime_annotations(&whitespace_characters_annotations(vec![payload])).is_err());
+        }
     }
 
     #[test]

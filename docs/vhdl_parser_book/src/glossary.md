@@ -32,7 +32,7 @@ The CLI wrapper around `pgen::embedding_api` used for terminal-side verification
 
 ## Parser release version
 
-The parser library's release identity, currently `1.0.8`. Bumped on every functional change to the parser, including bug fixes, performance work, and grammar changes. It moves independently of the schema version: a release can carry the same schema version as the previous one (no shape change) or a bumped one (shape changed) — the `1.0.4` `VHDL-0002` based-literal acceptance fix keeps schema `3`, and so do `1.0.5` – `1.0.8` (among them the engine's iteration-cap and stack-bound fixes, `1.0.6` / `1.0.7`, and in `1.0.8` the grammar declaring its dialect, `vhdl_1076_2019`). Recorded in `docs/contracts/PGEN_VHDL_PARSER_INTEGRATION_CONTRACT.md` § "Contract Identity". See [Schema Versioning](schema-versioning.md).
+The parser library's release identity, currently `1.0.9`. Bumped on every functional change to the parser, including bug fixes, performance work, and grammar changes. It moves independently of the schema version: a release can carry the same schema version as the previous one (no shape change) or a bumped one (shape changed) — the `1.0.4` `VHDL-0002` based-literal acceptance fix keeps schema `3`, and so do `1.0.5` – `1.0.8` (among them the engine's iteration-cap and stack-bound fixes, `1.0.6` / `1.0.7`, and in `1.0.8` the grammar declaring its dialect, `vhdl_1076_2019`). Recorded in `docs/contracts/PGEN_VHDL_PARSER_INTEGRATION_CONTRACT.md` § "Contract Identity". See [Schema Versioning](schema-versioning.md).
 
 ## Profile
 

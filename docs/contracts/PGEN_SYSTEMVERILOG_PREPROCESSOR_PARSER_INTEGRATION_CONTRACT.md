@@ -5,9 +5,9 @@ Define the current downstream integration contract for PGEN's `systemverilog_pre
 
 ## Contract Identity
 - Contract version:
-  - `1.0.27`
+  - `1.0.28`
 - Parser release version:
-  - `1.0.27`
+  - `1.0.28`
 - systemverilog_preprocessor AST-dump schema version:
   - `15` (first release `1.0.26`; **in a conditional's group a define that does not parse is one `malformed_directive` to the end of its logical line, as the define would extend compiled: `` `define 9 \ `` and the line after it are one item, where schema `14` held a `malformed_directive` and a `non_directive_line`; and under `verilog_2005` `` `define M `\`"abc" `` holds one `macro_reference` `` `\`"abc" `` (1364-2005 has no `` `\`" ``), where schema `14` held `` `\` `` and a text** — `SV-CORPUS-GRAD.13c.2v.68`, ledger `SVPP-0067`; breaking for those two shapes. Schema `14` (first release `1.0.25`; **between two `` `""" `` a string literal is one `text` fragment, as it is between two `` `" `` since `1.0.21`: `` `define T `"""a "(b)" c`""" `` holds `triple_stringize`, one text `a "(b)" c`, `triple_stringize`, where schema `13` held the texts `a "` and `b` and `" c` with an `lparen` and an `rparen` between them** — `SV-CORPUS-GRAD.13c.2v.65`, ledger `SVPP-0064`; breaking for that one shape under the 1800-2023 profiles. No corpus file holds `` `""" ``, so no corpus tree moves. Release `1.0.25` also refuses a define whose text is split across a string literal, which changes no tree of an accepted text.) Schema `13`: first release `1.0.23`, kept by `1.0.24`; **an escaped name in a define ends before a backslash that stands immediately before a line end: the macro's own name, and the name of a usage in its text** — `SV-CORPUS-GRAD.13c.2v.58`, ledger `SVPP-0055`; breaking for a define that writes such a name directly before a backslash-newline (the name held the backslash and the define ended at that line; the name is without it and the define continues). No corpus define holds the shape, so no corpus tree moves. Schema `12`: first release `1.0.22`; **a string literal of macro text that a backslash-newline continues is one lexeme of its `text` fragment, and a backslash immediately before a line end is a `line_continuation` wherever it stands, after another backslash too** — `SV-CORPUS-GRAD.13c.2v.54`, ledger `SVPP-0049` and `SVPP-0050`; breaking for a define that continues a string literal over a line (its later lines were fragments of their own) and for one whose line ends in two backslashes (it ended at that line). One corpus define holds the first shape, in a file the parser refuses earlier, for a macro string outside macro text, so no corpus tree moves; none holds the second. Schema `11`: first release `1.0.21`; **a macro string is read as the string it builds: between a `` `" `` and the `` `" `` that closes it, `//` and `/*` are text of the fragments there and open no comment, and the layout before a fragment there is white space alone; under the 1800-2023 profiles `` `""" `` is one fragment of a new kind, `"triple_stringize"`, and a triple-quoted string in macro text is one lexeme of its text fragment** — `SV-CORPUS-GRAD.13c.2v.50` and `.13c.2v.52`, ledger `SVPP-0040` and `SVPP-0044`; breaking for a text that writes `//` or `/*` inside a macro string, and for `` `""" `` under the 1800-2023 profiles; no corpus define holds either. Schema `10` was first release `1.0.19`, kept by `1.0.20`, which moved no tree of an accepted text; **in a macro's default value, a parenthesis inside brackets or braces opens a nested group, as it does outside every pair: `x[f(1)]` holds a `square_group` whose atoms are the text `f` and a `paren_group`, where schema `9` held the text atoms `f`, `(`, `1`, `)`** — `SV-CORPUS-GRAD.13c.2v.46`, ledger `SVPP-0036`; breaking for that one shape, which no corpus default holds. Schema `9` was first release `1.0.17`; **the tree holds every byte of an accepted file**: each position an annotation did not name is a named field now, added beside the existing ones, and a file's text rebuilds from its tree — `SV-CORPUS-GRAD.13c.2v.35`, ledger `SVPP-0032`. Schema `8` was first release `1.0.11`; **the carrier holds the bytes it dropped, the file's end belongs to the grammar, a macro default closes where §22.5.1 says** — `SV-CORPUS-GRAD.13c.2v.22`, ledger `SVPP-0017` – `SVPP-0021`; see the Release 1.0.11 highlights). Previous: `7` (first release `1.0.9`; **per-edition profiles, lexed passthrough text, directives anywhere on a line, a conditional group's unparsable line recorded, and five corrected trees** — `SV-CORPUS-GRAD.13c.2v.8` – `.14`, ledger `SVPP-0010` – `SVPP-0014`; see [Editions and Profiles](#editions-and-profiles-release-109) and the schema-`7` row). Schema `6` (first release `1.0.8`) derived every IEEE 1800 clause-22 directive.
 - Annotation count:
@@ -31,7 +31,7 @@ Define the current downstream integration contract for PGEN's `systemverilog_pre
 
 The systemverilog_preprocessor parser carries two version axes:
 
-1. **Parser release version** (`1.0.26`). Tracks the parser library's release identity.
+1. **Parser release version** (`1.0.28`). Tracks the parser library's release identity.
 2. **AST-dump schema version** (`15`). Tracks the AST output shape. Schema `15` (first release `1.0.26`) reads a define in a conditional's group that does not parse to the end of its logical line, and a 1364-2005 `` `\`"... `` as one escaped name (see the schema-`15` row). Schema `14` (first release `1.0.25`) reads a string literal between two `` `""" `` as one text fragment (see the schema-`14` row). Schema `13` (first release `1.0.23`) ends an escaped name before a backslash-newline (see the schema-`13` row). Schema `12` (first release `1.0.22`) reads a string literal continued over a line in macro text as one lexeme, and a backslash before a line end as a continuation wherever it stands (see the schema-`12` row). Schema `11` (first release `1.0.21`) reads a macro string as the string it builds and adds the fragment kind `triple_stringize` (see the schema-`11` row). Release `1.0.20` kept schema `10`: it changes which texts are accepted under the 1800-2023 profiles and the tree of none that was accepted before. Schema `10` (first release `1.0.19`) nests a parenthesis inside brackets or braces in a default value (see the schema-`10` row). Schema `9` (first release `1.0.17`) holds every byte of an accepted file in a field, by added fields only (see the schema-`9` row). Schema `8` (first release `1.0.11`) carries what the tree dropped and adds the default groups (see the schema-`8` row). Schema `7` (first release `1.0.9`) adds the per-edition profiles and corrects five trees (see the schema-`7` row). Schema `6` (first release `1.0.8`) derives every clause-22 directive and corrects three trees (see the schema-`6` row). Schema `5` (first release `1.0.7`) is the `SVPP-0004` macro-default balanced-parentheses correction. Schema `4` (first release `1.0.5`) annotated `condition_text -> $text`; release `1.0.6` kept schema `4`. Schema `3` spanned releases `1.0.3`–`1.0.4`.
 
 | Schema version | First parser release | Notable changes |
@@ -214,6 +214,34 @@ The systemverilog_preprocessor parser carries two version axes:
 - **Consumer impact:** breaking ONLY for consumers that relied on the two buggy shapes (empty-formals
   body-text for default-on-last-formal; flat `lparen`/`rparen` atoms in paren-bearing defaults) —
   hence schema `4 → 5`. All other inputs are byte-identical.
+
+## Release 1.0.28 / Contract 1.0.28 Highlights — white space is the standard's list, and a form feed is in it (`SV-CORPUS-GRAD.13c.2v.71`)
+
+AST-dump schema `15`, unchanged. Preprocessing service `1.1.12`. One ledger entry is closed, `SVPP-0072` (this parser and both
+readers of the service). Three are open, found by the release's own test and none of them about white space: `SVPP-0073` and
+`SVPP-0075` (the service's older reader) and `SVPP-0074` (this parser).
+
+- **The standard.** IEEE 1800-2017 §5.3 and IEEE 1364-2005 §3.2: "White space shall contain the characters for spaces, tabs, newlines, and formfeeds"; 1800-2023 §5.3 adds the end
+  of file. §5.6.1: an escaped identifier shall "end with white space".
+- **What changed.** Every class of the grammar that names the white space inside a line holds the form feed: the layout
+  between a directive's tokens and before a directive (`space_or_tab`, `inline_trivia_run`, `directive_ahead`,
+  `macro_string_ahead`, `pp_unterminated_layout`, `pragma_number`), and the escaped names, which end at it. So
+  `` `define ``, `` `ifdef ``, `` `undef ``, `` `timescale `` and `` `line `` followed by a form feed are read, a formal list and
+  an actual list may hold one, and a directive that a form feed precedes on its line is a directive. In a block the compiler
+  ignores, `` `\ `` before a form feed is a grave accent that begins nothing, as before a space; through `1.0.27` it was an
+  escaped usage.
+- **What did not change.** A vertical tab and a no-break space are no white space: §5.3 does not name them, and
+  `` `define `` followed by one is refused, as before. No annotation and no shape moved: 189 annotations, schema `15`.
+- **The parser after this one.** A form feed between two tokens of the expanded text is read by SystemVerilog `1.0.254`,
+  released with this release (`SV-0139`): through `1.0.253` it refused one, so a source that held a form feed did not pass
+  the pipeline whatever this parser read.
+- **What keeps it true.** `docs/tasks/artifacts/sv_corpus_grad/a_form_feed_is_white_space/` (`run.sh` writes each text with `printf`): 108 readings of this family, the parser alone and
+  both readers under three editions, all as the standard reads. The readers' test
+  `a_form_feed_reads_as_a_space_and_the_readers_agree_on_every_other_character` over 22 places where white space may stand.
+  Ten bank cases added (267 in all, 88 read under a named profile): a form feed after `` `define `` under two editions, after `` `ifdef ``, inside `` `timescale ``, before a directive, in a formal and an actual list, after `` `undef `` and `` `line ``; the three refused: `` `\ `` before a form feed in an ignored block, and `` `define `` followed by a vertical tab or by a no-break space; 157 accepted, 110 refused.
+- **What moves in the corpus.** Nothing. The parser alone over the SystemVerilog corpus, against release `1.0.27`: the same 90 / 96 files are refused under `sv_2017` / `sv_2023` (91 under `sv_2023_tolerant`) and the same 57 of 2,943 under `verilog_2005`, and every file both releases accept has a byte-identical tree (16,246 / 16,240 / 2,886; 16,245). Through the preprocessing service, under the pipeline's three profiles, no verdict, refusal position or refusal message moves over 16,336 files (the chain's re-key: every row of its twenty tables identical), and no expanded text or source map (the pre-flight's comparison of the two service builds). No file of that corpus holds a form feed, a vertical tab or a no-break space.
+- **What a consumer does.** Pin release `1.0.28`; schema `15` is unchanged. Texts `1.0.27` refused are accepted (a form feed
+  where white space may stand); one shape it accepted is refused (`` `\ `` before a form feed in an ignored block).
 
 ## Release 1.0.27 / Contract 1.0.27 Highlights — where a string literal and the escaped quote end, by the edition (`SV-CORPUS-GRAD.13c.2v.70`, `.13c.2v.69`)
 
@@ -905,7 +933,7 @@ Since `1.0.15` the sixteen directive kinds are the alternatives of `pp_directive
 lookahead: a line whose first character after its white space and block comments is not a backtick enters none of
 them. `pp_item` rebuilds the directive's object, so the value a consumer reads is the one it read before:
 
-<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_item pp_directive directive_ahead | prose-read-at: adbca619113d -->
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_item pp_directive directive_ahead | prose-read-at: b8e1eaef0e60 -->
 <!-- END DERIVED svpp_contract_reference.py -->
 
 | `kind` | `body` shape (fields) | Underlying rule (`grammars/systemverilog_preprocessor.ebnf`) |
@@ -1276,7 +1304,7 @@ those of [Contract Identity](#contract-identity). Where this prose and the inven
 - A build without the generated parser does not register the family: `GrammarFamily::from_str("systemverilog_preprocessor")` then returns a diagnostic, and so does every named entry point.
 
 ## Validation / Release Gates
-- `python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census.py --bank --probe rust/target/release/parseability_probe` — the reproducer bank (257 cases, ACCEPT and REJECT, each with its clause and, for 87, the profile it is read under); needs no corpus.
+- `python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census.py --bank --probe rust/target/release/parseability_probe` — the reproducer bank (267 cases, ACCEPT and REJECT, each with its clause and, for 88, the profile it is read under); needs no corpus.
 - the same census under each edition: `--profile sv_2023`, and `--profile verilog_2005` over the v2005 lane's own population — each with its own disposition table, `--check-dispositions --profile P`; every reading prints `SVPP-CORPUS-CENSUS-ERROR-TESTS:` and refuses an accepted suite error test without a written reason.
 - `python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census.py --probe rust/target/release/parseability_probe --before <the previous release's probe>` then `--check-dispositions` — the generated parser over the 16,336-file SystemVerilog corpus, transitions and AST identity against the previous release, every rejection adjudicated (run at every release of this family; it reads the SV raw lane's dump).
 - `make -C rust SHELL=/bin/bash sv_preprocessor_quality_gate`
@@ -1305,16 +1333,23 @@ those of [Contract Identity](#contract-identity). Where this prose and the inven
 
 ## Known Gaps
 
-**One is open (`SVPP-0072`, read on release `1.0.27`): a form feed is white space, and this parser does not read it so.**
-1800-2017 §5.3 and 1364-2005 §3.2: "White space shall contain the characters for spaces, tabs, newlines, and formfeeds." The
-layout inside a directive holds a space and a tab, so `` `define ``, `` `ifdef `` and `` `timescale `` followed by a form feed are
-refused by this parser and by the service's default reader, under every profile; the older reader passes them. An escaped name
-runs through a form feed, so in a block the compiler ignores `` `\ ``, a form feed and `x` is accepted where the same text with a
-space is refused. No corpus file holds the byte. Reproducers: `docs/tasks/artifacts/sv_corpus_grad/a_form_feed_is_white_space/`;
-leaf `SV-CORPUS-GRAD.13c.2v.71`, the next release. The SystemVerilog parser refuses a form feed between tokens too (`SV-0139`,
-leaf `ENGINE-UNIVERSAL-SERVICES.129`).
+**Three are open, found by the test release `1.0.28` wrote for white space; leaf `SV-CORPUS-GRAD.13c.2v.72`, the next release.**
+Reproducers: `docs/tasks/artifacts/sv_corpus_grad/what_the_readers_read_apart/` (`run.sh`).
 
-Release `1.0.27` closed the four entries open since release `1.0.26`, and one found while it was prepared
+- **`SVPP-0074`, this parser and the service's default reader: a control character in an escaped name.** An escaped identifier
+  holds "any of the printable ASCII characters … (the decimal values 33 through 126)" (1800 §5.6.1, 1364-2005 §3.7.1). The
+  grammar's escaped names take every character that is no white space, so in a block the compiler ignores `` `\ `` before a
+  vertical tab, or before the byte 0x01, is read as an escaped usage where the older reader refuses it.
+- **`SVPP-0073`, the service's older reader: a condition that is no name.** `` `ifdef +X `` is accepted by it with a warning
+  (`W_SVPP_INVALID_CONDITIONAL_SYMBOL`) and read as a name that is not defined; this parser and the default reader refuse
+  it. Under the 1800-2023 profiles the same path never evaluates a legal `` `ifdef ( ZERO ) ``, so the older reader drops a
+  group the default reader keeps.
+- **`SVPP-0075`, the service's older reader: a `` `define `` after other text on its line.** `wire w;` then `` `define M 1 ``
+  on one line defines `M` for this parser, the default reader, Verilator and Icarus; the older reader reads no directive
+  there and refuses the later usage as undefined.
+
+Release `1.0.28` closed `SVPP-0072`: a form feed is white space (highlights above). Release `1.0.27` closed the four
+entries open since release `1.0.26`, and one found while it was prepared
 (highlights above): under 1364-2005 the service read IEEE 1800's macro-text tokens (`SVPP-0067`); a string literal in macro
 text continued over a double backslash (`SVPP-0068`); under 1364-2005 a string literal continued over a line (`SVPP-0069`);
 in a conditional's group under IEEE 1800 the escaped quote was a grave accent and an escaped name (`SVPP-0070`); and under

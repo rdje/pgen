@@ -8022,14 +8022,15 @@ pub use semantic_directive_registry::{
     parse_semantic_string_list, parse_semantic_token_class, semantic_directive_spec,
 };
 pub use semantic_runtime::{
-    CompiledSemanticRuntimeAnnotations, FactFilter, FactKindDecl, FactVisibility, LayoutSensitivity, QueryExplain,
+    CompiledSemanticRuntimeAnnotations, FactFilter, FactKindDecl, FactVisibility, LayoutSensitivity, LayoutWhitespace,
+    QueryExplain,
     ResolveResult, RollbackLabel, ScopeId, ScopeNode, SemanticCloseScopeSpec, SemanticFactRecord,
     SemanticFactSpec, SemanticLibraryExportSpec, SemanticLibraryImportSpec,
     SemanticPredicateContentView, SemanticPredicatePhase, SemanticPredicateSpec,
     SemanticRuntimeCheckpoint, SemanticRuntimeDelta, SemanticRuntimeDirective,
     SemanticRuntimeState, SemanticRuntimeTransaction, SemanticRuntimeValue, SemanticScopeFrame,
     SemanticScopeKind, SemanticScopeSpec, SemanticStoreCounters, compile_default_profile, compile_profile_universe,
-    compile_layout_sensitivity, compile_profile_aliases,
+    compile_layout_sensitivity, compile_layout_whitespace, compile_profile_aliases,
     compile_rule_semantic_runtime_directives, compile_semantic_runtime_annotations,
     parse_semantic_runtime_directive, parse_semantic_runtime_directives,
 };

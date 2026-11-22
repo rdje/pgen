@@ -30,11 +30,17 @@ today and may PLAN against a CONTRACTED one; it must not assume a contracted sur
 - Contract (this document) version:
   - `1.1` (2026-11-11, `SVPP-EXPANSION.9.3`(d) part 3): the reader nobody names is the expander over the svpp AST. `1.0` (2026-10-20, `SVPP-EXPANSION.9.2`). The output schema stays `1`: the five outputs keep their shape; schema `2`, the expansion chain in the source map, is still `.9.3`'s.
 - Stability axes (the two lines below are the ones the currency gate reads; each is a constant in the code):
-  - Service release version: `1.1.11` — `PREPROCESSING_SERVICE_VERSION` in
+  - Service release version: `1.1.12` — `PREPROCESSING_SERVICE_VERSION` in
     `rust/src/families/systemverilog/preprocessing_service.rs`, declared to the engine as the stage's `service_version`
     (`pgen::preprocessing_stage::PreprocessingStage`) and written into the probe's `--emit-source-map` carrier. The
     runtime module's own line, independent of svpp's parser release and of the SystemVerilog parser's: any
     change a consumer could observe in the five outputs for an unchanged input and context moves it.
+    `1.1.12` (`SV-CORPUS-GRAD.13c.2v.71`; ledger `SVPP-0072`; with svpp `1.0.28`): both readers read white space as the standard
+    lists it ("White space shall contain the characters for spaces, tabs, newlines, and formfeeds", IEEE 1800-2017 §5.3, IEEE 1364-2005 §3.2). A form feed
+    separates a directive's word from what follows it, stands before a directive on its line, stands in a formal and an actual
+    list and ends an escaped name; the older reader no longer takes a vertical tab, a no-break space or another character of
+    Unicode's white space for white space (it trimmed with Rust's `str::trim`). The outputs' shape is unchanged. Three entries
+    found by the release's test are open: `SVPP-0073` and `SVPP-0075` (the older reader), `SVPP-0074` (the parser). Before it,
     `1.1.11` (`SV-CORPUS-GRAD.13c.2v.70`, `.13c.2v.69`; ledgers `SVPP-0067` to `SVPP-0071`; with svpp `1.0.27`): both readers
     read a string literal, a macro string and the escaped quote by the edition. Inside a string literal or a macro string a
     backslash takes the character after it, so of a run of backslashes before a define's line end only an odd one continues

@@ -21,6 +21,14 @@ The SystemVerilog parser's changelog index is long because its return-annotation
 
 This book is **live** and tracks current main HEAD. The entries below mirror the "Schema Versioning" table and the Resolved-Defects sections in `docs/contracts/PGEN_VHDL_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state.
 
+### 1.0.9 / Contract 1.0.7 — ENGINE-UNIVERSAL-SERVICES.129 (`PGEN-SV-CORPUS-GRAD-0536`, 2026-11-22), ledger `VHDL-0008` — the separators are the standard's
+
+IEEE 1076-2019 §15.3: "A separator is either a space character (SPACE or NBSP), a format effector, or the end of a line", the format effectors of §15.2 being the horizontal tabulation, the vertical tabulation, the carriage return, the line feed and the form feed. Through `1.0.8` a vertical tab, a form feed or a no-break space between two lexical elements was refused: the layout skipper of every generated parser took a space, a horizontal tab, a line feed and a carriage return, whatever the language. The grammar now declares its separators (`@whitespace_characters:`, a grammar-level directive of the engine), and the skipper is written from the declaration; the no-break space, two bytes in UTF-8, is matched whole.
+
+**Consumers.** Nothing to change. The accept set widens by the three separators; AST-dump schema `3` is unchanged.
+
+**Over the corpus.** No verdict moves: the external corpus (13,720 files, `stimuli/run_external_corpus.sh vhdl 60 8 0` on the release probe) reads 4,370 accepted and 9,350 refused, the same files as on `1.0.8`. Seven files hold a newly admitted separator (five a no-break space, two a vertical tab; none a form feed); both releases refuse all seven, and one is read further: GHDL `testsuite/gna/issue2233/to_string_real-2.vhdl`, whose no-break space stands between `architecture h of` and `tb is`, was refused there (`furthest_position=269`) and is now refused at a real literal (`furthest_position=452`). The grammar's decimal literal reads digits alone, no fraction and no exponent: a class of the VHDL campaign's worklist (`CORPUS-GRAD-ALL.2`), on `1.0.8` as on `1.0.9`.
+
 ### 1.0.8 / Contract 1.0.6 — ENGINE-UNIVERSAL-SERVICES.112 slice 3 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0168`, 2026-09-28) — the dialect is grammar-declared
 
 `grammars/vhdl.ebnf` now declares `@default_profile: vhdl_1076_2019` and `@profiles: ["vhdl_1076_2019"]` on its entry rule, so the generated parser carries the profile the embedding API has published as `vhdl_1076_2019` since 1.0 and the API derives it instead of typing it. Every parse runs under that profile by default, exactly as before; a request for an undeclared profile is now refused at the entry rule instead of being ignored. No rule, verdict or AST byte moved; AST-dump schema stays `3`.

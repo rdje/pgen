@@ -18,6 +18,12 @@
 #        least one character before it, so the grave accent begins nothing).
 #   p05  control, p01 with a space: accepted.
 #   p06  control, p04 with a space: refused.
+#   p07  a form feed before `define, the macro then used: accepted (the directive is read, the macro defined).
+#   p08  a form feed inside a macro's formal list and its actual list: accepted.
+#   p09  `undef<FF>M and `line<FF>3 "f.v" 0: accepted.
+#   p10  `define<VT>M 1: refused (a vertical tab is no white space, 5.3 does not name it).
+#   p11  `define<NBSP>M 1: refused (nor is a no-break space).
+#   p12  `undef<VT>M: refused (the vertical tab is no white space, so the directive has no name after it).
 #   s01  a form feed between a module's items: accepted.
 #   s02  a form feed between the tokens of a declaration and of an assignment: accepted.
 #   s03  wire \abc<FF>; : accepted (the escaped name ends at the form feed).
@@ -45,6 +51,12 @@ printf '`timescale 1ns\f/\f1ps\nmodule m; endmodule\n' > "$T/p03.sv"
 printf '`ifdef X\n`\\\fx\n`endif\nmodule m; endmodule\n' > "$T/p04.sv"
 printf '`define M 1\nmodule m; wire [`M:0] a; endmodule\n' > "$T/p05.sv"
 printf '`ifdef X\n`\\ x\n`endif\nmodule m; endmodule\n' > "$T/p06.sv"
+printf '\f`define M 1\nmodule m; wire [`M:0] a; endmodule\n' > "$T/p07.sv"
+printf '`define M(a,\fb) a+b\nmodule m; wire x, y, z; assign z = `M(x\f,\fy); endmodule\n' > "$T/p08.sv"
+printf '`define M 1\n`undef\fM\n`line\f3 "f.v" 0\nmodule m; endmodule\n' > "$T/p09.sv"
+printf '`define\vM 1\nmodule m; wire [`M:0] a; endmodule\n' > "$T/p10.sv"
+printf '`define\302\240M 1\nmodule m; wire [`M:0] a; endmodule\n' > "$T/p11.sv"
+printf '`define M 1\n`undef\vM\nmodule m; endmodule\n' > "$T/p12.sv"
 printf 'module m;\fwire a;\f\nendmodule\n' > "$T/s01.sv"
 printf 'module m;\nwire\fa;\nassign\fa\f=\f1;\nendmodule\n' > "$T/s02.sv"
 printf 'module m;\nwire \\abc\f;\nendmodule\n' > "$T/s03.sv"
@@ -57,7 +69,7 @@ printf 'entity\302\240e is\nend entity;\n' > "$T/v03.vhd"
 printf 'entity e is\nend entity;\n' > "$T/v04.vhd"
 wanted() {
   case "$1" in
-    p04|p06|s05) echo refused ;;
+    p04|p06|p10|p11|p12|s05) echo refused ;;
     *) echo accepted ;;
   esac
 }
@@ -78,7 +90,7 @@ total() {  # family
 }
 all_readings=0; all_as_wanted=0
 for profile in verilog_2005 sv_2017 sv_2023; do
-  for id in p01 p02 p03 p04 p05 p06; do
+  for id in p01 p02 p03 p04 p05 p06 p07 p08 p09 p10 p11 p12; do
     "$PROBE" --parse systemverilog_preprocessor "$T/$id.sv" --profile "$profile" >"$OUT/$id.$profile.parser.log" 2>&1
     one systemverilog_preprocessor "$id" parser "$profile" "$?"
     for reader in tree stage; do

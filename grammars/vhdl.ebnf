@@ -13,6 +13,13 @@
 # (`GRAMMAR_PROFILES` / `DEFAULT_GRAMMAR_PROFILE`) and the API derives it instead of typing it. One profile, the
 # default: every parse runs under it, a request for it resolves to it, a request for anything else is refused at
 # the entry (the guard below is the only gated rule; no verdict on any input that names no profile moves).
+# ENGINE-UNIVERSAL-SERVICES.129 (release 1.0.9, ledger VHDL-0008): the separators between lexical elements are DECLARED here,
+# as the standard lists them. IEEE 1076-2019 15.3: "A separator is either a space character (SPACE or NBSP), a format
+# effector, or the end of a line"; 15.2: "Format effectors are the ISO/IEC (and ASCII) characters called horizontal
+# tabulation, vertical tabulation, carriage return, line feed, and form feed." Through 1.0.8 the engine's layout skipper
+# took a space, a horizontal tab, a line feed and a carriage return for every grammar, so a vertical tab, a form feed or a
+# no-break space between two lexical elements was refused.
+@whitespace_characters: ["space", "no_break_space", "horizontal_tab", "vertical_tab", "carriage_return", "line_feed", "form_feed"]
 @default_profile: vhdl_1076_2019
 @profiles: ["vhdl_1076_2019"]
 @entry: true

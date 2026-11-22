@@ -2313,6 +2313,21 @@ impl AstBasedGenerator {
             .unwrap_or_default()
     }
 
+    /// `ENGINE-UNIVERSAL-SERVICES.129`: the grammar's declared white space, the grammar-level
+    /// `@whitespace_characters:` directive compiled from `self.annotations`; the engine's four when absent. A
+    /// malformed payload is not swallowed by the `.ok()` here: the same compile aborts generation with its
+    /// error in `compile_semantic_runtime_annotations`, as for the layout policy above.
+    fn layout_whitespace(&self) -> super::semantic_runtime::LayoutWhitespace {
+        self.annotations
+            .as_ref()
+            .and_then(|annotations| {
+                super::semantic_runtime::compile_layout_whitespace(annotations)
+                    .ok()
+                    .flatten()
+            })
+            .unwrap_or_default()
+    }
+
     /// `DEFAULT-PROFILE.2`: the grammar's declared default dialect profile —
     /// the grammar-level `@default_profile:` directive compiled from
     /// `self.annotations` (`None` when absent: an unspecified requested
@@ -8160,6 +8175,59 @@ impl AstBasedGenerator {
         // degenerate guard for a `dead_code` warning.
         let emit_consume_layout_for_terminal =
             allow_layout_skip_for_terminals || !layout_sensitivity.trailing;
+        // `ENGINE-UNIVERSAL-SERVICES.129`: the white space the skipper takes is the grammar's declaration
+        // (`@whitespace_characters:`). A grammar that declares none gets the tokens emitted before this leaf,
+        // so its parser is byte-identical. A declared one-byte character joins the byte test; a character of
+        // several bytes (the no-break space) is matched whole, never by its first byte.
+        let extra_whitespace = self.layout_whitespace().extra_characters();
+        let consume_optional_whitespace_fn = if extra_whitespace.is_empty() {
+            quote! {
+            fn consume_optional_whitespace(&mut self) {
+                while self.position < self.input.len() {
+                    let b = self.input.as_bytes()[self.position];
+                    if matches!(b, b' ' | b'\t' | b'\n' | b'\r') {
+                        self.position += 1;
+                    } else {
+                        break;
+                    }
+                }
+            }
+            }
+        } else {
+            let extra_bytes: Vec<u8> = extra_whitespace
+                .iter()
+                .filter(|character| character.is_ascii())
+                .map(|character| *character as u8)
+                .collect();
+            let extra_sequences: Vec<proc_macro2::TokenStream> = extra_whitespace
+                .iter()
+                .filter(|character| !character.is_ascii())
+                .map(|character| {
+                    let mut buffer = [0u8; 4];
+                    let encoded = character.encode_utf8(&mut buffer).as_bytes().to_vec();
+                    let length = encoded.len();
+                    quote! {
+                        if self.input.as_bytes()[self.position..].starts_with(&[#(#encoded),*]) {
+                            self.position += #length;
+                            continue;
+                        }
+                    }
+                })
+                .collect();
+            quote! {
+            fn consume_optional_whitespace(&mut self) {
+                while self.position < self.input.len() {
+                    let b = self.input.as_bytes()[self.position];
+                    if matches!(b, b' ' | b'\t' | b'\n' | b'\r' #(| #extra_bytes)*) {
+                        self.position += 1;
+                        continue;
+                    }
+                    #(#extra_sequences)*
+                    break;
+                }
+            }
+            }
+        };
         let consume_layout_for_terminal_fn = if !emit_consume_layout_for_terminal {
             quote! {}
         } else if any_comment_arm {
@@ -9790,16 +9858,7 @@ impl AstBasedGenerator {
                     "" | "false" | "0" | "no" | "off" | "none" | "null"
                 )
             }
-            fn consume_optional_whitespace(&mut self) {
-                while self.position < self.input.len() {
-                    let b = self.input.as_bytes()[self.position];
-                    if matches!(b, b' ' | b'\t' | b'\n' | b'\r') {
-                        self.position += 1;
-                    } else {
-                        break;
-                    }
-                }
-            }
+            #consume_optional_whitespace_fn
             fn consume_horizontal_whitespace(&mut self) {
                 while self.position < self.input.len() {
                     let b = self.input.as_bytes()[self.position];

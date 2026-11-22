@@ -100,7 +100,7 @@ run sv_corpus_text_same SV-CORPUS-TEXT-SAME-SELF-TEST 23 python3 scripts/sv_corp
 # instrument has said what the change did to every generated artifact. The first such chain (PGEN-ENGINE-UNIVERSAL-SERVICES-0213)
 # ran from scratch scripts whose checks stopped nothing, with an emission check whose control was a separate act by hand.
 run emission_delta EMISSION-DELTA-SELF-TEST 34 python3 -I scripts/emission_delta.py --self-test
-run emission_chain EMISSION-CHAIN-SELF-TEST 59 bash scripts/emission_chain.sh --self-test
+run emission_chain EMISSION-CHAIN-SELF-TEST 61 bash scripts/emission_chain.sh --self-test
 # Since REPO-HYGIENE.3 (2026-11-19): the parse-cost baseline's files are local, and Git holds one line per adoption. The
 # emission chain asks that record whether the binding table moved, and the ratchet holds the tree and the local files
 # to its last line. Its reader refuses a malformed line and never rewrites an earlier one; both are tested here.

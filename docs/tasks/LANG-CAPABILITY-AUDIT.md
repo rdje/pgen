@@ -3618,6 +3618,16 @@ than by an exclusion added in a hurry.
   the shape this repo treats most seriously. ⭐ Measured to reproduce **outside** the file that
   surfaced it (the published contract, 3 hits, in-scope, invisible) ⇒ it is a pattern defect,
   not a `tests/` defect.
+- **2026-11-22, one of the class was behaviour, not appearance** (found by the pre-flight of
+  `PGEN-SV-CORPUS-GRAD-0536`, fixed in that commit): the VHDL combined-telemetry gate's policy file
+  (`rust/test_data/grammar_quality/vhdl_combined_telemetry_lightweight_v0.env`) named its two state
+  directories by an absolute path into a home-directory checkout, so
+  `make -C rust vhdl_combined_telemetry_contract_gate`, the recipe the VHDL contract and the VHDL book publish,
+  stopped in its first stage on every other checkout. CI never read the two lines: it hands the gate the aggregate's
+  state directory. The file now finds `rust/` from its own place. So the sentence above, "no gate is blocked", held
+  for CI alone. Of the files a command runs or reads, one more names such a path and is left to this leaf:
+  `tools/lrm_optional_audit.py` sets its repository root to the other checkout, so on this one it would read that
+  checkout's files and not fail (no gate calls it).
 - **Scope when taken up:** widen the pattern to any `/Users/<user>/` or `/home/<user>/`
   repo-internal path, decide the vendor-provenance question explicitly (a documented carve-out
   is fine; silence is not), extend the pathspec, then fix the 18. ⛔ Do not widen the pattern

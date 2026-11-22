@@ -71,7 +71,7 @@ The sv_preprocessor grammar root is `systemverilog_preprocessor_file`:
 
 `pp_item` is the primary top-level dispatcher. It is an 18-kind `kind`-tagged shape covering every preprocessor line form (10 kinds through `1.0.7`; release `1.0.8` added the eight kinds of the seven clause-22 directives the grammar had not derived). Since `1.0.15` the sixteen directive kinds are the alternatives of `pp_directive`, which `pp_item` enters behind one look-ahead:
 
-<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_item pp_directive directive_ahead | prose-read-at: adbca619113d -->
+<!-- BEGIN DERIVED svpp_contract_reference.py rules: pp_item pp_directive directive_ahead | prose-read-at: b8e1eaef0e60 -->
 <!-- END DERIVED svpp_contract_reference.py -->
 
 Each branch produces an object with:

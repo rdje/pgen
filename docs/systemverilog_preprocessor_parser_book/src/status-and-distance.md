@@ -37,7 +37,22 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 <!-- BEGIN DERIVED: scripts/report_family_status.sh systemverilog_preprocessor --markdown -->
 <!-- END DERIVED -->
 
-## Why the label reads `Mostly Done` since 2026-11-21
+## Why the label reads `Mostly Done` after release `1.0.28`
+
+Release `1.0.28`, with preprocessing service `1.1.12`, closes the entry on white space (`SVPP-0072`): a form feed is read as a space
+wherever white space may stand inside a line, by this parser and both readers of the service, and the service's older reader no
+longer takes a vertical tab or a no-break space for white space. The release's own test found three more entries, none about
+white space, and they are open (leaf `SV-CORPUS-GRAD.13c.2v.72`, the next release):
+
+- the service's older reader accepts a condition that is no name, `` `ifdef +X ``, with a warning, and under the 2023 edition never
+  evaluates a legal `` `ifdef ( ZERO ) ``, so it drops a group the default reader keeps (`SVPP-0073`);
+- this parser takes a control character into an escaped name, where the standard admits the printable characters alone (`SVPP-0074`);
+- the service's older reader reads no `` `define `` that follows other text on its line (`SVPP-0075`).
+
+The reproducers are `docs/tasks/artifacts/sv_corpus_grad/what_the_readers_read_apart/`. Leg 2 of the bar counts open entries, so
+the label stays one step down.
+
+## Why the label read `Mostly Done` from 2026-11-21 to release `1.0.28`
 
 One entry was opened on 2026-11-21, read on release `1.0.27` (`SVPP-0072`). A form feed is white space: "White space shall contain
 the characters for spaces, tabs, newlines, and formfeeds" (1800-2017 §5.3; 1364-2005 §3.2 the same). This parser takes a space and a

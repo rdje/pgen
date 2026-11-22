@@ -2,5 +2,5 @@
 # (scripts/artifact_cleanup.py, leaf OPS-MEMSAFE.11). One repository-relative path per line, a tab, the reason.
 # A path here is a promise a later step depends on; a cited path that is merely evidence does not belong here.
 # A release that moves the svpp ceremony's `--previous` moves the first line in its own commit.
-rust/target/svpp_1027r	the measured binaries of svpp 1.0.27 with preprocessing service 1.1.11 (release probe 8e14affe776e); the next svpp release's --previous
+rust/target/eus129r	the measured binaries of svpp 1.0.28 with preprocessing service 1.1.12, SystemVerilog 1.0.254 and VHDL 1.0.9 (release probe da7cac08a643); the next svpp release's --previous
 rust/target/svpp_1025r/rederived_tracked	the verified copy of the 15 files PGEN-SV-CORPUS-GRAD-0523's chain re-derived (REPO-HYGIENE.3, deferred)

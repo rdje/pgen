@@ -38,6 +38,35 @@ That widened the annotation system from "token-shape nudges" into a real narrow 
 
 By default a generated parser is whitespace-INSENSITIVE — it auto-skips layout (whitespace + unclaimed comment introducers) before terminals and regex tokens and consumes trailing layout. A whitespace-sensitive language (regex is the canonical case: a space is a literal atom) declares its policy **in the grammar** with the grammar-level `@whitespace_sensitive: true` directive, or granularly with `{ terminals: …, regex_tokens: …, trailing: … }` (`grammars/systemverilog_preprocessor.ebnf` declares `{ regex_tokens: true }`). The directive is compile-time only (the policy is burned into the emitted parser; the parse-harness interpreter derives its layout policy from the same compiled declaration), conflicting duplicate declarations are hard errors, and malformed payloads are linted (`W_SEM_INVALID_WHITESPACE_SENSITIVE_PAYLOAD`) and rejected at generation. This replaced the historical engine-internal gate that keyed layout on the grammar's *file name* — any grammar, including a scratch/probe grammar, can now be whitespace-sensitive. Grammar-author reference: the ebnf parser book's *Semantic Annotations* chapter (Layout policy section); proof cases: the structural combinator suite's three `layout_*` cases.
 
+#### Grammar-level white space: `@whitespace_characters` (`ENGINE-UNIVERSAL-SERVICES.129`)
+
+Which characters separate tokens is the language's to say, and the standards disagree. IEEE 1800 §5.3 lists "spaces, tabs,
+newlines, and formfeeds". IEEE 1076 §15.3 lists the space, the no-break space, the format effectors (the horizontal and the
+vertical tabulation, the carriage return, the line feed, the form feed) and the end of a line. RFC 8259 lists four characters and
+no form feed. Until this directive the layout skipper of every generated parser took the same four: a space, a horizontal tab,
+a line feed and a carriage return. A SystemVerilog source with a form feed between two tokens was refused, and so was a VHDL
+source with a vertical tab (ledger `SV-0139`, `VHDL-0008`).
+
+A grammar now declares its white space, once, as its standard's sentence reads:
+
+```text
+@whitespace_characters: ["space", "horizontal_tab", "line_feed", "carriage_return", "form_feed"]
+```
+
+- **The payload is the complete set, by name.** The names are a closed vocabulary: `space`, `horizontal_tab`, `line_feed`,
+  `carriage_return`, `vertical_tab`, `form_feed`, `no_break_space`. A name outside it, a name given twice, or a payload that
+  is not a list refuses generation. A grammar file holds no invisible byte.
+- **The set holds the engine's four.** The skipper's comment arms end a line at a line feed or a carriage return, and the form
+  that must not cross a line takes a space and a tab. A set without one of the four is refused, not half honoured.
+- **A grammar that declares nothing keeps the four**, and its generated parser is byte-identical to the one before the
+  directive existed.
+- **A character of several bytes is matched whole.** The no-break space is two bytes in UTF-8; the skipper never takes its
+  first byte alone.
+- **One definition, two readers.** The generated parser's skipper is written from the declaration, and the parse-harness
+  interpreter reads the same compiled value, so the two cannot drift.
+- **What it does not change.** `@whitespace_sensitive` still decides *where* layout is skipped; this directive decides *what*
+  layout is. A white-space-sensitive grammar that reads its own layout in its rules names the characters there.
+
 #### Rule-level adjacency: `@glued` (GLUED-DIRECTIVE, `ENGINE-UNIVERSAL-SERVICES.103`)
 
 A whitespace-INSENSITIVE grammar cannot say "no layout between these two tokens": the engine skips

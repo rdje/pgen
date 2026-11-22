@@ -21,6 +21,19 @@ The main SystemVerilog parser's changelog index is long because its return-annot
 
 This book is **live** and tracks current main HEAD. The schema entries below mirror the "Schema Versioning" table in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state. The newest release is the first entry below. A release that does not change the AST-dump schema shares its schema row with the release before it.
 
+### Release 1.0.28 — a form feed is white space (schema `15`, kept)
+
+Landed 2026-11-22 (leaf `SV-CORPUS-GRAD.13c.2v.71`; ledger `SVPP-0072` released; `SVPP-0073` to `SVPP-0075` opened).
+
+- **Release:** parser release `1.0.28`, contract `1.0.28`, AST-dump schema `15`, unchanged. [Preprocessing service](preprocessing-service.md) `1.1.12`. Released in one chain with SystemVerilog `1.0.254`, which reads a form feed between tokens of the expanded text.
+- **The sentence.** 1800-2017 §5.3 and 1364-2005 §3.2: "White space shall contain the characters for spaces, tabs, newlines, and formfeeds". An escaped identifier ends with white space (§5.6.1).
+- **What moved.** A form feed is read wherever a space or a tab is, inside a line: after a directive's word (`` `define ``, `` `ifdef ``, `` `undef ``, `` `timescale ``, `` `line ``), before a directive, in a formal and an actual list, and at the end of an escaped name. Through `1.0.27` those were refused, and `` `\ `` before a form feed in an ignored block was read as an escaped usage; it is refused now, as before a space.
+- **The service's older reader** (`1.1.12`): it took every Unicode white-space character for white space, so `` `define `` followed by a vertical tab or a no-break space defined a macro there. It reads the standard's list now, as the default reader does.
+- **What did not move.** No tree's shape, no annotation (189), no schema.
+- **Found by the release's test and left open** (leaf `SV-CORPUS-GRAD.13c.2v.72`): the older reader reads a condition that is no name as an undefined name (`SVPP-0073`) and reads no `` `define `` after other text on its line (`SVPP-0075`); this parser takes a control character into an escaped name (`SVPP-0074`).
+- **What keeps it true.** The bundle `a_form_feed_is_white_space`: 108 readings of this family, the parser alone and both readers, three editions. Ten bank cases added (267 in all, 88 read under a named profile): a form feed after `` `define `` under two editions, after `` `ifdef ``, inside `` `timescale ``, before a directive, in a formal and an actual list, after `` `undef `` and `` `line ``; the three refused: `` `\ `` before a form feed in an ignored block, and `` `define `` followed by a vertical tab or by a no-break space; 157 accepted, 110 refused.
+- **What moved in the corpus.** Nothing. The parser alone over the SystemVerilog corpus, against release `1.0.27`: the same 90 / 96 files are refused under `sv_2017` / `sv_2023` (91 under `sv_2023_tolerant`) and the same 57 of 2,943 under `verilog_2005`, and every file both releases accept has a byte-identical tree (16,246 / 16,240 / 2,886; 16,245). Through the preprocessing service, under the pipeline's three profiles, no verdict, refusal position or refusal message moves over 16,336 files (the chain's re-key: every row of its twenty tables identical), and no expanded text or source map (the pre-flight's comparison of the two service builds). No file of that corpus holds a form feed, a vertical tab or a no-break space.
+
 ### Release 1.0.27 — where a string literal and the escaped quote end, by the edition (schema `15`, kept)
 
 Landed 2026-11-21 (leaves `SV-CORPUS-GRAD.13c.2v.70` and `.13c.2v.69`; ledger `SVPP-0067` to `SVPP-0071` released).

@@ -140,7 +140,16 @@ use std::sync::Arc;
 /// accent and one escaped name (above). The older reader refuses a grave accent that begins no token at the define, as the
 /// default reader does, where through `1.1.10` it refused one only at a usage; and, under 1800-2023, a define whose block
 /// comment reaches the end of the file, which it took as the define's text. The outputs' shape is unchanged.
-pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.11";
+///
+/// `1.1.12` (`SV-CORPUS-GRAD.13c.2v.71`; ledger `SVPP-0072`; with svpp `1.0.28`). Both readers read white space as the standard
+/// lists it: "White space shall contain the characters for spaces, tabs, newlines, and formfeeds" (IEEE 1800-2017 §5.3, IEEE
+/// 1364-2005 §3.2). A form feed separates a directive's word from what follows it, stands before a directive on its line and
+/// ends an escaped name, where through `1.1.11` the default reader refused `` `define ``, `` `ifdef `` and `` `timescale `` followed
+/// by one and neither reader read a directive that a form feed precedes. The older reader no longer takes a vertical tab, a
+/// no-break space or any other character of Unicode's white space for white space: through `1.1.11` it trimmed with Rust's
+/// `str::trim`, so `` `define `` followed by a vertical tab defined a macro there and was refused by the default reader. The
+/// outputs' shape is unchanged.
+pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.12";
 
 /// The preprocessed-output schema (the contract's second stability axis): the shape of the five
 /// outputs. `1` is the serde form of [`PreprocessedOutput`] / `StageOutput` as it has been since
@@ -586,7 +595,7 @@ mod tests {
 
     #[test]
     fn the_stability_axes_are_the_contracts() {
-        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.11");
+        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.12");
         assert_eq!(PREPROCESSED_OUTPUT_SCHEMA_VERSION, 1);
         assert_eq!(PREPROCESSING.service_version, PREPROCESSING_SERVICE_VERSION);
         // every kind has a code, and no two kinds share one
