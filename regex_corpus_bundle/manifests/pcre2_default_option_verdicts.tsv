@@ -1,0 +1,178 @@
+# PCRE2's compile verdict on a pattern of testdata/testinput2 under its DEFAULT options, for each pattern where that is not
+# the verdict the expected output (testoutput2) holds under the pattern's own modifiers. A pattern with no row here has the
+# expected output's verdict under default options too.
+#
+# AN ADOPTED RECORD, not a generated file: no gate and no build writes it. It is written by hand with
+#   python3 regex_corpus_bundle/scripts/normalize_pcre2_compile_oracle.py --adopt-default-options [--pcre2test PATH]
+# which runs a pcre2test that first reproduces the expected output on every pattern (the qualification below), then asks each
+# pattern alone with no modifier and no command line. `--verify-default-options` measures again and compares, wherever such a
+# tool is installed. The normalizer applies the rows; it refuses a record adopted for another test file (the digests below).
+# REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 2. The `#@` lines are the record's facts, a tab between name and value.
+#@ upstream_ref	pcre2-10.47
+#@ testinput2_sha256	3ae3bc03e0613fca8538b3cedb80f1eb68f144c33e52cc76cc21e7c8c39b94c7
+#@ testoutput2_sha256	abef0d86085f749bb49934108524a20e69caafd051c95a14536ba50cc2b48cf8
+#@ tool_version	PCRE2 version 10.48 2026-08-31
+#@ qualification	2311 of 2311 patterns: under each pattern's own modifiers the tool's verdict, error code and offset are the expected output's
+#@ adopted	2026-11-22
+#@ patterns	2311
+#@ without_modifier	694
+#@ without_modifier_rows	0
+#@ with_modifier	1617
+#@ rows	156
+line	own_parse	own_code	own_offset	default_parse	default_code	default_offset	default_message
+1484	ok	-	-	fail	143	18	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+1489	ok	-	-	fail	143	20	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+1491	ok	-	-	fail	143	15	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+1494	ok	-	-	fail	143	15	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+1498	ok	-	-	fail	143	15	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+1501	ok	-	-	fail	143	18	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+1506	ok	-	-	fail	143	15	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+1509	ok	-	-	fail	143	15	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+1513	ok	-	-	fail	143	15	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+1583	none	-	-	ok	-	-	
+1880	ok	-	-	fail	143	18	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+1886	ok	-	-	fail	143	18	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+2499	ok	-	-	fail	106	5	missing terminating ] for character class
+2540	ok	-	-	fail	106	4	missing terminating ] for character class
+2544	ok	-	-	fail	106	5	missing terminating ] for character class
+2548	ok	-	-	fail	106	6	missing terminating ] for character class
+2551	ok	-	-	fail	106	5	missing terminating ] for character class
+2557	ok	-	-	fail	106	6	missing terminating ] for character class
+2953	ok	-	-	fail	143	64	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+2962	ok	-	-	fail	143	30	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+2969	ok	-	-	fail	143	26	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+2976	ok	-	-	fail	143	21	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+3509	ok	-	-	fail	137	4	PCRE2 does not support \F, \L, \l, \N{name}, \U, or \u
+3514	ok	-	-	fail	137	6	PCRE2 does not support \F, \L, \l, \N{name}, \U, or \u
+3517	ok	-	-	fail	137	4	PCRE2 does not support \F, \L, \l, \N{name}, \U, or \u
+3522	ok	-	-	fail	137	4	PCRE2 does not support \F, \L, \l, \N{name}, \U, or \u
+3527	ok	-	-	fail	137	3	PCRE2 does not support \F, \L, \l, \N{name}, \U, or \u
+3532	ok	-	-	fail	137	3	PCRE2 does not support \F, \L, \l, \N{name}, \U, or \u
+3537	ok	-	-	fail	137	2	PCRE2 does not support \F, \L, \l, \N{name}, \U, or \u
+3540	ok	-	-	fail	137	2	PCRE2 does not support \F, \L, \l, \N{name}, \U, or \u
+3543	ok	-	-	fail	137	2	PCRE2 does not support \F, \L, \l, \N{name}, \U, or \u
+3546	ok	-	-	fail	137	2	PCRE2 does not support \F, \L, \l, \N{name}, \U, or \u
+3876	ok	-	-	fail	143	14	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+4074	ok	-	-	fail	199	8	\K is not allowed in lookarounds (but see PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK)
+4083	fail	133	0	ok	-	-	
+4085	fail	133	0	ok	-	-	
+4200	ok	-	-	fail	143	19	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+4203	fail	119	3	ok	-	-	
+4448	ok	-	-	fail	199	9	\K is not allowed in lookarounds (but see PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK)
+4453	ok	-	-	fail	143	13	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+4500	ok	-	-	fail	143	17	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+4505	ok	-	-	fail	143	23	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+4622	ok	-	-	fail	199	8	\K is not allowed in lookarounds (but see PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK)
+4625	ok	-	-	fail	199	8	\K is not allowed in lookarounds (but see PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK)
+4629	ok	-	-	fail	199	29	\K is not allowed in lookarounds (but see PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK)
+4633	ok	-	-	fail	199	28	\K is not allowed in lookarounds (but see PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK)
+4638	ok	-	-	fail	199	19	\K is not allowed in lookarounds (but see PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK)
+4641	ok	-	-	fail	199	19	\K is not allowed in lookarounds (but see PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK)
+4644	ok	-	-	fail	199	19	\K is not allowed in lookarounds (but see PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK)
+4647	ok	-	-	fail	199	19	\K is not allowed in lookarounds (but see PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK)
+4686	ok	-	-	fail	143	30	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+4701	ok	-	-	fail	143	33	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+4703	ok	-	-	fail	143	33	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+4760	ok	-	-	fail	143	26	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+4832	fail	140	10	ok	-	-	
+4836	ok	-	-	fail	122	13	unmatched closing parenthesis
+4839	ok	-	-	fail	122	14	unmatched closing parenthesis
+4865	fail	160	12	ok	-	-	
+5054	ok	-	-	fail	199	7	\K is not allowed in lookarounds (but see PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK)
+5057	ok	-	-	fail	199	8	\K is not allowed in lookarounds (but see PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK)
+5065	fail	188	0	ok	-	-	
+5070	fail	188	0	ok	-	-	
+5075	fail	201	0	ok	-	-	
+5188	fail	162	49	fail	107	39	escape sequence is invalid in character class
+5239	none	-	-	ok	-	-	
+5241	none	-	-	ok	-	-	
+5243	none	-	-	ok	-	-	
+5256	none	-	-	fail	105	28	number too big in {} quantifier
+5261	fail	160	3	fail	160	4	(*VERB) not recognized or malformed
+5263	fail	109	2	fail	160	3	(*VERB) not recognized or malformed
+5265	fail	114	1	fail	114	3	missing closing parenthesis
+5291	fail	125	13	fail	143	28	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+5347	ok	-	-	fail	109	75	quantifier does not follow a repeatable item
+5400	ok	-	-	fail	143	44	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+5722	none	-	-	fail	103	2	unrecognized character follows \
+5724	ok	-	-	fail	137	3	PCRE2 does not support \F, \L, \l, \N{name}, \U, or \u
+5726	ok	-	-	fail	103	3	unrecognized character follows \
+5744	ok	-	-	fail	114	5	missing closing parenthesis
+5747	ok	-	-	fail	114	5	missing closing parenthesis
+5751	ok	-	-	fail	114	5	missing closing parenthesis
+5756	ok	-	-	fail	109	4	quantifier does not follow a repeatable item
+5761	ok	-	-	fail	114	5	missing closing parenthesis
+5768	fail	192	0	ok	-	-	
+5770	ok	-	-	fail	114	5	missing closing parenthesis
+5773	ok	-	-	fail	114	5	missing closing parenthesis
+5812	fail	192	0	ok	-	-	
+5814	fail	192	0	ok	-	-	
+6071	fail	197	131071	ok	-	-	
+6073	fail	197	131075	ok	-	-	
+6099	ok	-	-	fail	143	39	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+6101	ok	-	-	fail	143	39	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+6366	none	-	-	ok	-	-	
+6392	ok	-	-	fail	199	10	\K is not allowed in lookarounds (but see PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK)
+6397	ok	-	-	fail	199	10	\K is not allowed in lookarounds (but see PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK)
+6402	ok	-	-	fail	199	14	\K is not allowed in lookarounds (but see PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK)
+6407	ok	-	-	fail	199	14	\K is not allowed in lookarounds (but see PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK)
+6500	fail	116	0	ok	-	-	
+6502	fail	116	0	ok	-	-	
+6504	fail	116	0	ok	-	-	
+6509	ok	-	-	fail	200	0	branch too long in variable-length lookbehind assertion
+6512	fail	200	5	ok	-	-	
+6559	ok	-	-	fail	143	37	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+6637	none	-	-	fail	160	8	(*VERB) not recognized or malformed
+6639	none	-	-	ok	-	-	
+6735	ok	-	-	fail	143	26	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+6792	ok	-	-	fail	143	49	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+6855	ok	-	-	fail	143	16	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+6887	ok	-	-	fail	143	20	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+6919	ok	-	-	fail	143	12	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+6921	ok	-	-	fail	143	12	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+6923	ok	-	-	fail	143	12	two named subpatterns have the same name (PCRE2_DUPNAMES not set)
+6964	fail	198	3	ok	-	-	
+6998	fail	115	3	ok	-	-	
+7013	fail	203	4	ok	-	-	
+7022	fail	106	4	ok	-	-	
+7024	fail	212	5	ok	-	-	
+7181	ok	-	-	fail	108	4	range out of order in character class
+7243	ok	-	-	fail	108	4	range out of order in character class
+7248	ok	-	-	fail	108	4	range out of order in character class
+7253	ok	-	-	fail	108	5	range out of order in character class
+7258	ok	-	-	fail	108	4	range out of order in character class
+7263	ok	-	-	fail	108	4	range out of order in character class
+7297	ok	-	-	fail	150	4	invalid range in character class
+7302	ok	-	-	fail	150	4	invalid range in character class
+7327	fail	106	4	fail	108	4	range out of order in character class
+7329	fail	106	5	fail	108	4	range out of order in character class
+7331	fail	106	6	fail	108	4	range out of order in character class
+7333	fail	212	7	fail	108	4	range out of order in character class
+7335	fail	212	9	fail	108	4	range out of order in character class
+7337	fail	210	5	fail	108	4	range out of order in character class
+7339	fail	209	3	ok	-	-	
+7341	fail	209	4	ok	-	-	
+7343	fail	209	3	ok	-	-	
+7345	fail	208	5	fail	108	4	range out of order in character class
+7347	fail	208	6	fail	108	4	range out of order in character class
+7349	fail	208	5	ok	-	-	
+7351	fail	208	5	ok	-	-	
+7353	fail	208	5	ok	-	-	
+7355	fail	208	6	ok	-	-	
+7359	fail	208	5	fail	106	5	missing terminating ] for character class
+7361	fail	208	6	fail	106	6	missing terminating ] for character class
+7363	fail	211	7	ok	-	-	
+7365	fail	211	7	ok	-	-	
+7367	fail	211	7	ok	-	-	
+7369	fail	211	7	fail	108	4	range out of order in character class
+7371	fail	211	7	fail	108	4	range out of order in character class
+7373	fail	211	7	fail	108	7	range out of order in character class
+7375	ok	-	-	fail	108	8	range out of order in character class
+7393	fail	207	114	ok	-	-	
+7395	fail	207	117	ok	-	-	
+7423	ok	-	-	fail	103	4	unrecognized character follows \
+7428	fail	106	3	fail	101	3	\ at end of pattern
+7520	fail	150	14	ok	-	-	
+7522	fail	150	7	ok	-	-	
+7623	ok	-	-	fail	137	3	PCRE2 does not support \F, \L, \l, \N{name}, \U, or \u
+8105	ok	-	-	fail	143	39	two named subpatterns have the same name (PCRE2_DUPNAMES not set)

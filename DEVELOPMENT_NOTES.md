@@ -1,5 +1,12 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-22 — the PCRE2 oracle's question (`PGEN-REGEX-PCRE2-0054`): a right answer to another question
+
+- **Every verdict in the key was PCRE2's, and many were not about the parser.** A test turns an option on to exercise it. The key then says what PCRE2 does with that option; the default profile answers for the default syntax. Thirty-six patterns with two groups of one name were matches for that reason alone.
+- **The missing verdicts are measured, and the measurement is a record.** Where the expected output cannot answer, a tool that first reproduces that output on every pattern does. Its answers are kept with the tool's version and the digests of the files they were measured on, written by a verb no gate runs, and measured again by a verb the gate does run.
+- **The tool on the host is one release ahead of the pin.** It reproduces the pinned release's output on all 2,311 patterns, and the record says which tool wrote it. The same measurement by the pinned release is owed; its build was refused by the session's permission check, and I left it there.
+- **A count cannot say which case.** The gate held four totals. It holds 166 rows now, and a fixed case has to take its row out in the same commit.
+
 ## 2026-11-22 — the PCRE2 oracle's reader (`PGEN-REGEX-PCRE2-0053`): an answer key is read by an instrument, and the instrument had never been tested
 
 - **The key was right and its reader was not.** PCRE2's test file and its expected output are the reference. The script between them and the gate decided what a pattern is, and it decided by a rule nobody had read against the tool's manual: a line that begins with `/`. The manual lists fifteen delimiters and lets a pattern run over lines.

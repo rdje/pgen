@@ -3741,8 +3741,10 @@ regex_family_status_regex_primary_unmet_closure_criterion:
 
 ### `ROUTED-IN-5` — the PCRE2 oracle records 110 failures as compile failures that are not, and PCRE2's limit and policy refusals have no PGEN decision (`in progress`)
 
-- **Status: `in progress`** — part 1 (the oracle's reader, item (1) of *Owed*) DONE 2026-11-22, `PGEN-REGEX-PCRE2-0053`,
-  recorded at the end of this leaf; parts 2 and 3 are listed there. Routed in 2026-11-20 from `PARSE-DIAGNOSTICS.1` (`PGEN-PARSE-DIAGNOSTICS-0002`), whose `ROUTING EVIDENCE`
+- **Status: `in progress`** — part 1 (the oracle's reader, item (1) of *Owed*) DONE 2026-11-22, `PGEN-REGEX-PCRE2-0053`;
+  part 2 (the default-option question, the gate by case and the disposition table, items (2) and (3)) DONE 2026-11-22,
+  `PGEN-REGEX-PCRE2-0054`; both recorded at the end of this leaf. Part 3, the parser, is open and listed there. Routed in
+  2026-11-20 from `PARSE-DIAGNOSTICS.1` (`PGEN-PARSE-DIAGNOSTICS-0002`), whose `ROUTING EVIDENCE`
   section records that the defect reproduces only in this family's instrument.
 - **The director's remark (2026-11-20, verbatim)**: *"some PGEN regex parser rejection can be flagged as a gap or bug, but some
   others shall be carefully analyzed because this might be due to a choice of PGEN regex parser decision. Because I heard the
@@ -3875,3 +3877,86 @@ regex_family_status_regex_primary_unmet_closure_criterion:
     build reads the published `2189/1879/262/48` on the old oracle; among the 2,184 cases both oracles hold no verdict moved
     from ok to fail; `python3 scripts/parse_diagnostics_census.py self-test` 26 of 26; `bash scripts/check_doctrines.sh` on
     the staged set.
+
+#### `ROUTED-IN-5`, part 2 — each pattern is asked under PCRE2's default options, and the gate holds every divergence by case (DONE 2026-11-22, `PGEN-REGEX-PCRE2-0054`)
+
+- **The question was not the parser's.** A cell held PCRE2's verdict under the modifiers the test file gives the pattern, and
+  1,617 of the 2,311 patterns carry some. `dupnames`, `alt_extended_class`, `allow_empty_class`, `extended` and others change
+  the syntax PCRE2 reads; `stackguard`, `parens_nest_limit` and `max_pattern_length` set a limit the test wants to hit. PGEN's
+  default profile reads PCRE2's default syntax. So 47 of part 1's 50 false rejects were patterns asked under a modifier, and
+  36 patterns with two groups of one name counted as matches, because the file compiles them under `dupnames`.
+- **The cell now.** `expected` is PCRE2's verdict on the pattern text under default options; `expected.verdict_source` says
+  where it comes from: `expected_output` (the pattern has no modifier, 694 cells), `expected_output_same_under_default_options`
+  (it has some and reads the same without them, 1,459), `default_options_record` (156). `expected.own_options` keeps what the
+  expected output holds. A modifier is no reason to decline a pattern under this question, so the 53 cases part 1 declined
+  for one are cells: 2,309 cells, 2 declined (not UTF-8).
+- **The record.** `regex_corpus_bundle/manifests/pcre2_default_option_verdicts.tsv`: 156 rows, one per pattern whose verdict,
+  code or offset under default options is not the expected output's, with the tool's version, the digests of the two test
+  files and the qualification. It is an *adopted record* (`docs/decisions/project_generated_artifacts_stay_out_of_git.md`: a
+  command a person runs only to adopt a value acts as that person's hand): `--adopt-default-options` writes it and no gate
+  runs that verb. The verb runs the tool twice: on `testinput2` as it is, where it must give the expected output's verdict,
+  code and offset on every pattern (the qualification: 2,311 of 2,311), then on every pattern alone with no modifier and no
+  command line. `--verify-default-options` measures again and prints `VERIFIED`, `DIFFERS` or `NOT VERIFIED HERE` (no tool, or
+  a tool that does not reproduce the expected output); the oracle gate runs it, and only `DIFFERS` stops the gate. The
+  normalizer refuses a record adopted for another test file (the digests) and a row adopted against another verdict of the
+  expected output. None of the 694 patterns with no modifier reads differently once the file's command lines (`#forbid_utf`,
+  `#newline_default`) are dropped: for them the expected output of 10.47 is the answer, with no tool.
+- **Whose word the 156 rows are: 10.48's, not 10.47's.** The host has `pcre2test` 10.48 (`PCRE2 version 10.48 2026-08-31`). It
+  reproduces 10.47's expected output on all 2,311 patterns under their own modifiers, and the record says so in its header.
+  The reference is pinned at 10.47, and rule (a) above says a version bump is never silent: **owed, the same measurement by a
+  10.47 build.** I downloaded the release's source (`pcre2-10.47.tar.bz2`, sha256 `47fe8c99461250d42f89e6e8fdaeba9da057855d06eb7fc08d9ca03fd08d7bc7`;
+  its `testinput2`, `testoutput2` and manual are byte-identical to the vendored copies) and the session's permission
+  classifier refused the build. I did not work around it. With the director's go: build it under `rust/target`, run
+  `--verify-default-options --pcre2test <that build>`, and adopt again from it if a row differs.
+- **The gate holds each divergence by case.** `rust/test_data/grammar_quality/regex_pcre2_compile_oracle_divergences_v0.tsv`:
+  one row per mismatching cell (the pattern's line, the kind, PCRE2's code, a class, a disposition, a note).
+  `scripts/check_regex_oracle_divergences.py check` holds the run's mismatches equal to the rows: a mismatch with no row
+  stops the gate, and so does a row whose divergence was closed, which leaves in the commit that closed it. Its self-test:
+  10 checks. `scripts/check_regex_oracle_anchor_sync.sh` holds the table's counts equal to the published tuple on every
+  commit, with no run of the parser.
+- **The tuple, one probe build:** `2256/2053/153/50` on part 1's oracle, `2309/2143/162/4` on this one. Of the 50 false rejects
+  46 left and none came. Of the 153 false accepts 30 left (an error only a modifier caused: a nesting or length limit, a null
+  pattern, an operator of `alt_extended_class`, a verb name under `alt_verbnames`) and 39 came (the file compiles them under a
+  modifier and PCRE2 refuses them by default: `143` two groups of one name 36, and one each of `137`, `103`, `200`). The 53
+  new cells all match.
+- **The disposition table: 166 rows, each a defect.** The three outcomes of *Owed* (2): a defect (the row, disposition
+  `defect`), a decided divergence (disposition `decided_divergence`, with its reason; none today), not comparable (the 2
+  declined patterns). By the rules of (c), every false accept is a compile error of PCRE2 under default options, so each is
+  refused as PCRE2 refuses it:
+
+  | class | rows | PCRE2 codes (rows) | rule of (c) |
+  |---|---|---|---|
+  | `references_and_names` | 85 | `143` two groups of one name (41), `115` reference to a group that does not exist (36), `161` number too big (4), `126` relative zero (2), `154` DEFINE with two branches (1), `165` two names for one number under <code>(?&#124;</code> (1) | `143`: a switchable policy, as PCRE2's default, the relaxed profile being the switch; the others: the pattern language |
+  | `extended_class` | 25 | `213` (12), `216` (4), `207` nesting deeper than 15 (3), `114` (2), `214` (2), `122` (1), `209` (1) | the pattern language of `(?[…])`; `207` a limit that is part of it |
+  | `escapes` | 19 | `103` (6), `137` (6), `178` (3), `155` (2), `102` (1), `168` (1) | `137` deliberate non-support, refused as PCRE2 does; the others: the pattern language |
+  | `lookbehind_length` | 18 | `125` not limited (10), `187` too long (5), `200` branch too long (2), `135` too complicated (1) | limits that are part of the pattern language, as PCRE2 |
+  | `g_and_name_syntax` | 11 | `219` (8), `142` (2), `157` (1) | the pattern language |
+  | `other_syntax` | 4 | `194` (2), `111` (1), `112` (1) | the pattern language |
+  | `refused_valid` | 4 | lines 3444, 4736, 5387, 7411 | PCRE2 compiles them: widenings |
+
+  One row may yet become a decided divergence: `135` (lookbehind too complicated) is PCRE2's own give-up on a pattern its
+  length analysis cannot follow; if PGEN's analysis cannot decide the same patterns, that is the one line of the dialect
+  statement. It stays `defect` until part 3 measures it.
+- **What part 3 is.** The parser, class by class, cheapest sound mechanism first (the grammar's facts and final predicates
+  where it already owns names; the validator for lengths). Each class is a narrowing for RGX and LINKEDSPEC except
+  `refused_valid`: a released regex slice with a contract version, a note naming the class with an example, and the relaxed
+  profile keeping the old verdict. The rows leave the table in the commit that closes them.
+- **TOOLBOX acceptance checklist** (instruments and a policy table; no grammar, Rust or generated byte):
+  - [x] **REPRODUCE / ISSUE** — at `51a3cfc66`: the oracle's row for line 1484, `^((?P<A>a1)|(?P<A>a2)b)` with the modifiers
+    `I,dupnames`, says `"parse": "ok"`; `printf '/^((?P<A>a1)|(?P<A>a2)b)/\n' | pcre2test` prints `Failed: error 143 at offset
+    18: two named subpatterns have the same name (PCRE2_DUPNAMES not set)`; PGEN accepts the pattern, and the cell counted as
+    a match. The gate's summary held four counts and no case.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — `git ls-files regex_corpus_bundle/scripts/normalize_pcre2_compile_oracle.py` at
+    `51a3cfc66`: `build_case` writes `expected.parse` from the verdict `read_verdicts` reads in `testoutput2`, which is
+    PCRE2's under the pattern's own modifier list (`compile.options`), and `normalize` declines a pattern for a modifier.
+    `rust/scripts/regex_pcre2_compile_oracle_gate.sh` compared four totals of `summary.json` with the policy file's bounds.
+  - [x] **ADDRESSED (verified)** — the normalizer's self-test, 31 of 31 (eight checks and three controls on the question and
+    the record); `--adopt-default-options` then `--verify-default-options`: `PCRE2-DEFAULT-OPTIONS: VERIFIED rows=156
+    patterns=2311`; `make -C rust regex_pcre2_compile_oracle_gate` passes on v14 with `2309/2143/162/4`, its stages
+    `divergences_by_case` (`REGEX-ORACLE-DIVERGENCES: OK rows=166 false_accept=162 false_reject=4`) and
+    `verify_default_options` included; `python3 scripts/check_regex_oracle_divergences.py self-test`, 10 of 10; the anchor
+    and census checks pass on the same tuple.
+  - [x] **NO REGRESSION** — the parser is byte-identical (no grammar, Rust or generated byte in the commit): one probe build
+    reads `2256/2053/153/50` on part 1's oracle and `2309/2143/162/4` on this one; the 53 cells that are new all match;
+    `python3 scripts/tracked_inventory.py`: `unclassified=0` with the two new data files classed; `python3
+    scripts/parse_diagnostics_census.py self-test` 26 of 26; `bash scripts/check_doctrines.sh` on the staged set.

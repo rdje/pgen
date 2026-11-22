@@ -11,6 +11,9 @@ answers:
   - "how do I check an oracle's reader without trusting the reader"
   - "my oracle says the reference refuses a pattern the reference tool accepts — where do I look first"
   - "what happens to the neighbour of a case an oracle's reader does not see"
+  - "under which options does the regex oracle ask PCRE2 about each pattern"
+  - "a reference test compiles a pattern with an option turned on — is its verdict my parser's answer key"
+  - "what is the adopted record of default-option verdicts and who writes it"
 tags: [oracles, instruments, pcre2, regex, expected-output, pairing, self-test, witnesses, answer-key]
 date: 2026-11-22
 status: current
@@ -45,6 +48,14 @@ are believed.
 3. **Check the reader with a number that does not pass through it.** Run the tool on every case alone and count
    its error lines with a plain search. The count must equal the reader's count of failures. A second run of the
    tool on the whole file, read by the same reader, proves less: both readings share the pairing.
+
+4. **Ask the reference the question the parser answers.** A test file compiles each pattern under the options the
+   test wants to exercise. A parser of the default syntax is held to the verdict under default options. Here 1,617
+   of 2,311 patterns carry a modifier; asked without it, 156 change verdict, code or offset. Where the expected
+   output cannot answer, a qualified run of the tool does, and its answers are an adopted record with the tool's
+   version in it (`regex_corpus_bundle/manifests/pcre2_default_option_verdicts.tsv`, part 2 of the same leaf,
+   `PGEN-REGEX-PCRE2-0054`: the tuple read `2256/2053/153/50` under the tests' options and `2309/2143/162/4` under
+   default options, on one build of the parser).
 
 **What a later stage's failure is.** A tool prints the same word for errors of different stages. PCRE2's compile
 errors are positive; a negative code, or a failure `in replacement`, means the pattern compiled. An oracle of

@@ -92,7 +92,23 @@ if [ "$((matches + fa + fr))" -ne "$cells" ]; then
   fail=1
 fi
 
+# (6) The table of divergences, case by case (ROUTED-IN-5, part 2): its rows are the tuple's false accepts and false
+# rejects, one each. Read on every commit, with no run of the parser: a tuple bumped without its rows, or a row removed
+# without the tuple, stops here.
+TABLE_CHECK=scripts/check_regex_oracle_divergences.py
+if [ ! -f "$TABLE_CHECK" ]; then
+  echo "oracle-anchor-sync: FAIL — required file missing: $TABLE_CHECK" >&2
+  fail=1
+else
+  table_line="$(python3 "$TABLE_CHECK" counts 2>&1 | grep -E '^REGEX-ORACLE-DIVERGENCES-TABLE: ' | tail -n 1 || true)"
+  case "$table_line" in
+    "REGEX-ORACLE-DIVERGENCES-TABLE: OK "*" false_accept=${fa} false_reject=${fr} "*) ;;
+    *) echo "oracle-anchor-sync: FAIL — the divergence table does not hold the tuple's $fa false accepts and $fr false rejects: ${table_line:-no line printed}" >&2
+       fail=1 ;;
+  esac
+fi
+
 if [ "$fail" -ne 0 ]; then
   exit 1
 fi
-echo "oracle-anchor-sync: OK (tuple $ref consistent across live anchors + tracked bounds)"
+echo "oracle-anchor-sync: OK (tuple $ref consistent across live anchors + tracked bounds + the divergence table's rows)"

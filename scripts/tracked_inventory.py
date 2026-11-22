@@ -193,6 +193,12 @@ RULES = (
     ("bundle-manifest", "input",
      ("regex_corpus_bundle/manifests/upstreams.lock.json",),
      "the upstream lock fetch_regex_corpora.py reads"),
+    ("adopted-record", "authored",
+     ("regex_corpus_bundle/manifests/pcre2_default_option_verdicts.tsv",),
+     "PCRE2's compile verdict under default options, for the patterns of the pinned test file where it is not the expected "
+     "output's: written whole by normalize_pcre2_compile_oracle.py --adopt-default-options, a command a person runs to adopt "
+     "a measurement (it needs a pcre2test that reproduces the expected output) and that no gate or chain runs; the oracle "
+     "gate's stage is --verify-default-options, which compares and writes nothing"),
     ("vendored-third-party", "input",
      ("json_corpus_bundle/third_party/*", "regex_corpus_bundle/third_party/*", "stimuli/sv/uvm/*"),
      "a third-party corpus or library, vendored as published"),
@@ -262,9 +268,10 @@ RULES = (
     ("contract", "authored",
      ("rust/test_data/ast_shape_contract/*.json", "rust/test_data/differential_baseline/*.json",
       "rust/test_data/grammar_quality/*.json", "rust/test_data/grammar_quality/*.env",
-      "rust/test_data/parse_harness/*.json"),
+      "rust/test_data/grammar_quality/*.tsv", "rust/test_data/parse_harness/*.json"),
      "a contract, register or policy file a gate reads, edited by hand: budgets, ceilings, dispositions, expected totals "
-     "with the note of each change. Three have an adoption command, which writes a decision and runs in no gate: "
+     "with the note of each change (the one table, the regex oracle's divergences case by case, loses a row by hand in the "
+     "commit that closes it). Three have an adoption command, which writes a decision and runs in no gate: "
      "check_engine_neutrality.sh --rebaseline (ceilings that fell), make differential_refresh_baseline (the allow-list), "
      "and the AST-shape manifests' inventory, pasted from dump_declared_annotation_inventory"),
 )
@@ -434,6 +441,9 @@ def self_test():
         ("some/unknown.bin", b"\x00\x01", "unclassified", "-"),
         ("regex_corpus_bundle/corpus/pcre2/canonical/cases.jsonl", b"{}", "generated", "generated-artifacts"),
         ("regex_corpus_bundle/manifests/upstreams.lock.json", b"{}", "input", "bundle-manifest"),
+        # an adopted measurement and a hand-kept table of dispositions are authored, whatever tool printed them first
+        ("regex_corpus_bundle/manifests/pcre2_default_option_verdicts.tsv", b"# adopted\n", "authored", "adopted-record"),
+        ("rust/test_data/grammar_quality/regex_pcre2_compile_oracle_divergences_v0.tsv", b"line\tkind\n", "authored", "contract"),
         ("tests/experimental/x.pl", b"#!/usr/bin/perl\n", "authored", "code"),
         # a grammar a test script writes into its output directory is an output, whatever its extension says
         ("stability_test_results/arithmetic.ebnf", b"expr := term\n", "generated", "generated-artifacts"),

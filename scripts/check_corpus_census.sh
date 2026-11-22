@@ -115,11 +115,12 @@
 #       could ever have passed.
 #   (b) DENOMINATOR ARITHMETIC — cells + skipped = pattern specs detected, both sides of the oracle
 #       detect the same population, and the answer key partitions exactly the emitted cells. ⛔ A
-#       DECLINED case is counted, never dropped: 55 of the 2 311 specs are cases the census refused
-#       to ask (44 carry a suffix modifier under which the raw pattern text is not what
-#       `pcre2_compile` sees, 9 are lines pcre2test itself refuses, 2 fail UTF-8 decoding), and a
-#       case nobody asked is not a case that passed. (50 of 2 239 until ROUTED-IN-5, 2026-11-22:
-#       the reader found a pattern only on a line that begins with `/` and closes on that line.)
+#       DECLINED case is counted, never dropped: 2 of the 2 311 specs are cases the census refused
+#       to ask (they fail UTF-8 decoding), and a case nobody asked is not a case that passed.
+#       (50 of 2 239 until ROUTED-IN-5, 2026-11-22: the reader found a pattern only on a line that
+#       begins with `/` and closes on that line, and a cell asked PCRE2's verdict under the
+#       pattern's own modifiers, so a modifier that changes what is compiled declined its case.
+#       Each pattern text is asked under PCRE2's default options now.)
 #   (b2) THE READER'S OWN SELF-TEST runs first (`--self-test`, 23 checks on texts it writes): the
 #       forms the arithmetic above cannot see, a pattern given to the wrong `Failed:` line among them.
 #   (c) THE VERDICT ANCHOR HELD AGAINST A RE-DERIVED DENOMINATOR — and this is the whole reason
@@ -136,7 +137,7 @@
 # re-executed. Producing it needs a cargo build of the corpus probe and a run over every case —
 # measured 80 s and 5.5 GB peak — which is not a per-commit cost. It was re-measured on HEAD for
 # `.3c` and read `2189/1879/262/48`, EXACTLY the published anchor; unlike the VHDL census, this one
-# was current. (`2256/2053/153/50` since ROUTED-IN-5 corrected the reader, 2026-11-22.)
+# was current. (`2309/2143/162/4` since ROUTED-IN-5 corrected the reader and the question, 2026-11-22.)
 #
 # ⛔ WHY THERE IS NO SECOND ARTIFACT. The obvious design — a machine-readable census JSON beside
 # the report — was rejected: two files holding the same counts is a second thing to drift,

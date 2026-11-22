@@ -113,12 +113,45 @@ run_logged "run_regex_corpus_probe" \
     "$SUMMARY_JSON" \
     "$OBSERVATIONS_JSONL"
 
+# The mismatches CASE BY CASE (ROUTED-IN-5, part 2): the observed set must equal the tracked table of divergences. The
+# counts below cannot see one case fixed and another broken in the same change.
+DIVERGENCES_CHECK="$ROOT_DIR/scripts/check_regex_oracle_divergences.py"
+require_file "$DIVERGENCES_CHECK"
+run_logged "divergences_self_test" \
+    python3 "$DIVERGENCES_CHECK" self-test
+run_logged "divergences_by_case" \
+    python3 "$DIVERGENCES_CHECK" check --cases "$NORMALIZED_JSONL" --observations "$OBSERVATIONS_JSONL"
+divergences_line="$(grep -E '^REGEX-ORACLE-DIVERGENCES: OK ' "$LOG_DIR/divergences_by_case.log" | tail -n 1)"
+[[ -n "$divergences_line" ]] || {
+    echo "error: the divergence check printed no OK line (log: $LOG_DIR/divergences_by_case.log)" >&2
+    exit 1
+}
+
+# The default-option record, measured again where a pcre2test that reproduces the expected output is installed
+# (PGEN_PCRE2TEST names it; `pcre2test` in PATH otherwise). Without one the stage says so and the record stands as
+# adopted; a measurement that differs from the record stops the gate.
+echo "==> verify_default_options"
+verify_log="$LOG_DIR/verify_default_options.log"
+if python3 "$NORMALIZER" --verify-default-options --pcre2test "${PGEN_PCRE2TEST:-pcre2test}" >"$verify_log" 2>&1; then
+    default_options_line="$(grep -E '^PCRE2-DEFAULT-OPTIONS: (VERIFIED|NOT VERIFIED HERE)' "$verify_log" | tail -n 1)"
+    [[ -n "$default_options_line" ]] || {
+        echo "error: the default-option verification printed no verdict line (log: $verify_log)" >&2
+        exit 1
+    }
+    echo "    ${default_options_line}"
+else
+    echo "error: the default-option record is not what a qualified pcre2test measures (log: $verify_log)" >&2
+    tail -n 20 "$verify_log" >&2 || true
+    exit 1
+fi
+
 normalize_cases_emitted="$(jq -er '.cases_emitted | numbers' "$NORMALIZED_SUMMARY_JSON")"
 expected_parse_ok_total="$(jq -er '.expected_parse_counts.ok // 0' "$NORMALIZED_SUMMARY_JSON")"
 expected_parse_fail_total="$(jq -er '.expected_parse_counts.fail // 0' "$NORMALIZED_SUMMARY_JSON")"
 normalize_utf8_skips="$(jq -er '.skip_reason_counts.utf8_decode_failure // 0' "$NORMALIZED_SUMMARY_JSON")"
-normalize_unsupported_skips="$(jq -er '.skip_reason_counts.unsupported_suffix_token // 0' "$NORMALIZED_SUMMARY_JSON")"
-normalize_no_verdict_skips="$(jq -er '.skip_reason_counts.no_compile_verdict // 0' "$NORMALIZED_SUMMARY_JSON")"
+normalize_no_pattern_skips="$(jq -er '.skip_reason_counts.no_pattern // 0' "$NORMALIZED_SUMMARY_JSON")"
+default_options_record_rows="$(jq -er '.default_options_record.rows | numbers' "$NORMALIZED_SUMMARY_JSON")"
+default_options_record_tool="$(jq -er '.default_options_record.tool_version | strings' "$NORMALIZED_SUMMARY_JSON")"
 normalize_later_stage="$(jq -er '.compiled_with_later_stage_failure // 0' "$NORMALIZED_SUMMARY_JSON")"
 
 cases_executed="$(jq -er '.cases_executed | numbers' "$SUMMARY_JSON")"
@@ -181,8 +214,11 @@ pcre2_ref: $pcre2_ref
 baseline_env: $BASELINE_ENV
 normalized_cases_emitted: $normalize_cases_emitted
 normalized_utf8_decode_skips: $normalize_utf8_skips
-normalized_unsupported_suffix_skips: $normalize_unsupported_skips
-normalized_no_compile_verdict_skips: $normalize_no_verdict_skips
+normalized_no_pattern_skips: $normalize_no_pattern_skips
+default_options_record_rows: $default_options_record_rows
+default_options_record_tool: $default_options_record_tool
+default_options_verification: $default_options_line
+divergences_by_case: $divergences_line
 normalized_compiled_with_later_stage_failure: $normalize_later_stage
 expected_parse_ok_total: $expected_parse_ok_total
 expected_parse_fail_total: $expected_parse_fail_total

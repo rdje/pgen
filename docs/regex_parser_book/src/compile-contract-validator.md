@@ -53,31 +53,40 @@ one instance is the only one and it can only ever shrink.
 ## The current conformance snapshot
 
 The oracle gate (`regex_pcre2_compile_oracle_gate`, `pcre2test` 10.47) executes a frozen
-2256-cell corpus: the patterns of PCRE2's own `testdata/testinput2`, each with the compile
-verdict PCRE2's expected output records for it. The gate asserts the case counts exactly and
-holds the match/mismatch split to the measured values (a gain passes, a loss stops it). The
-real tuple (cells / oracle **matches** / **false-accepts** / **false-rejects**; mismatches =
-false-accepts + false-rejects) has evolved `2189/1858/285/46` → `2189/1867/274/48` →
-`2189/1871/270/48` → `2189/1879/262/48` →
-**`2256/2053/153/50`** (current since 2026-11-22, release `1.1.107`).
+2309-cell corpus: the patterns of PCRE2's own `testdata/testinput2`, each with PCRE2's compile
+verdict on the pattern text **under PCRE2's default options**, the syntax the default profile
+reads. The gate asserts the case counts exactly, holds the match/mismatch split to the measured
+values (a gain passes, a loss stops it), and holds every mismatch by case against a tracked
+table. The real tuple (cells / oracle **matches** / **false-accepts** / **false-rejects**;
+mismatches = false-accepts + false-rejects) has evolved `2189/1858/285/46` → `2189/1867/274/48` →
+`2189/1871/270/48` → `2189/1879/262/48` → `2256/2053/153/50` →
+**`2309/2143/162/4`** (current since 2026-11-22, release `1.1.107`).
 
-The last step changed the oracle, not the parser (`REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`, part 1).
-The oracle's reader took a pattern only on a line that begins with `/` and closes on that line,
-so it found 2,239 of the file's 2,311 patterns: `pcre2test` also takes fourteen other delimiters
-and lets a pattern run over several lines. It also took any `Failed:` line before the next such
-line for a compile error, where `pcre2test` prints the same word for a match-time or a
-substitution error (a negative code, or `in replacement`): 110 patterns that compiled were
-recorded as refused. Read as the `pcre2test` manual describes, with input and expected output
-walked in step, the file gives 2,256 cells and 55 declined cases, each named: 44 carry a
-modifier under which the raw text is not what is compiled, 9 are lines `pcre2test` itself
-refuses, 2 are not UTF-8. On one build of the parser the old oracle reads `2189/1879/262/48`
-and the corrected one `2256/2053/153/50`.
+The last two steps changed the oracle, not the parser (`REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`); one
+build of the parser reads all three tuples, each on its oracle.
 
-Of the 50 false-rejects, 47 carry a modifier under which `pcre2test` reads another syntax than
-PCRE2's default (for example `alt_extended_class` or `allow_empty_class`), so the cell does not
-ask the question the default profile answers; 3 carry none and are defects. The 153
-false-accepts are compile errors of PCRE2 that the parser accepts: the open debt, listed by
-PCRE2's error code in the same leaf. The per-release notes
+- **The reader.** The oracle's reader took a pattern only on a line that begins with `/` and
+  closes on that line, so it found 2,239 of the file's 2,311 patterns: `pcre2test` also takes
+  fourteen other delimiters and lets a pattern run over several lines. It also took any `Failed:`
+  line before the next such line for a compile error, where `pcre2test` prints the same word for
+  a match-time or a substitution error (a negative code, or `in replacement`): 110 patterns that
+  compiled were recorded as refused.
+- **The question.** PCRE2's expected output holds each pattern's verdict under the modifiers the
+  test gives it, and 1,617 of the patterns carry some: `dupnames`, `alt_extended_class`,
+  `allow_empty_class` and others change the syntax PCRE2 reads. Each cell now asks the verdict
+  under PCRE2's default options. Where the pattern has no modifier, or reads the same without
+  them, that is the expected output's verdict (2,153 cells). Where it does not (156), it is the
+  verdict of an *adopted record*: a table written once by a deliberate command, from a `pcre2test`
+  that first reproduces the expected output on all 2,311 patterns, and which no gate writes. It was
+  measured with `pcre2test` 10.48; the same measurement with a 10.47 build is owed. The 2
+  patterns that are not UTF-8 are declined and counted.
+
+The 4 false-rejects are defects: PCRE2 compiles the pattern and the parser refuses it. The 162
+false-accepts are compile errors of PCRE2 that the parser accepts, each with a row in the table:
+references and names 85 (41 of them two groups of one name, 36 a reference to a group that does
+not exist), the extended class `(?[…])` 25, escapes 19, lookbehind length 18, `\g` and name
+syntax 11, other syntax 4. Each is to be refused as PCRE2 refuses it, in released slices; the
+relaxed profile keeps the old verdict for a consumer that needs time. The per-release notes
 further down this chapter cite the tuple **at their own era**: that is historical accuracy, not
 drift; only the value in this section is maintained as current
 (`REGEX-PCRE2-FIDELITY.DOCSYNC.1`, 2026-07-17).

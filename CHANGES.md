@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-11-22 - PGEN-REGEX-PCRE2-0054 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 2: each pattern of the PCRE2 oracle is asked under PCRE2's default options, and the gate holds every divergence case by case; no parser byte)
+
+- **What was wrong**: the oracle held PCRE2's verdict under the options each test gives its pattern, and 1,617 of the 2,311 patterns carry some. The regex parser's default profile reads PCRE2's default syntax. So a pattern PCRE2 refuses by default counted as correctly accepted when its test turns an option on (36 patterns with two groups of one name, under `dupnames`), and 46 patterns counted as wrongly refused that PCRE2 refuses by default too.
+- **What changed**: each pattern text is asked under PCRE2's default options. For 2,153 cells that is the verdict PCRE2's own expected output records. For 156 it is a measured verdict, kept in an adopted record in Git (`regex_corpus_bundle/manifests/pcre2_default_option_verdicts.tsv`): a deliberate command writes it from a `pcre2test` that first reproduces the expected output on every pattern, no gate writes it, and the gate measures it again where such a tool is installed.
+- **The gate holds cases, not only counts**: a tracked table lists the 166 cells where the parser's verdict is not PCRE2's, each with PCRE2's error code, a class and a disposition. A new mismatch stops the gate; so does a row whose divergence was closed.
+- **The published number moves, the parser does not**: cells / matches / false accepts / false rejects read `2309/2143/162/4`, where they read `2256/2053/153/50`. The 4 false rejects are defects. The 162 false accepts are compile errors of PCRE2 that the parser accepts: references and names 85, the extended class 25, escapes 19, lookbehind length 18, `\g` and name syntax 11, other syntax 4.
+- **Owed, needs the director's go**: the 156 rows were measured with `pcre2test` 10.48, the only one on the host; the reference is pinned at 10.47. Building 10.47 from its release source was refused by the session's permission check and not worked around.
+- **Status**: the leaf stays open for part 3, the parser: each class refused as PCRE2 refuses it, in regex releases with a note for the consumers and the relaxed profile.
+
 ## 2026-11-22 - PGEN-REGEX-PCRE2-0053 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 1: the PCRE2 oracle's reader reads the test input as pcre2test does; no parser byte)
 
 - **What was wrong**: the regex parser is measured against PCRE2's own test file, and the script that reads that file took a pattern only on a line that begins with `/` and closes on that line. It found 2,239 of the file's 2,311 patterns, gave a missed pattern's error to the pattern before it, and counted 110 patterns that compiled and failed later (while matching or substituting) as refused by the compiler.
