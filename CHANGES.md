@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-22 - PGEN-REGEX-PCRE2-0053 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 1: the PCRE2 oracle's reader reads the test input as pcre2test does; no parser byte)
+
+- **What was wrong**: the regex parser is measured against PCRE2's own test file, and the script that reads that file took a pattern only on a line that begins with `/` and closes on that line. It found 2,239 of the file's 2,311 patterns, gave a missed pattern's error to the pattern before it, and counted 110 patterns that compiled and failed later (while matching or substituting) as refused by the compiler.
+- **What changed**: the reader follows the `pcre2test` manual of the pinned release and walks the input and the expected output in step. It has a self-test (23 checks), which the oracle gate and the per-commit census check run. Two independent runs of the local `pcre2test` 10.48 give the same verdict on all 2,311 patterns.
+- **The published number moves, the parser does not**: cells / matches / false accepts / false rejects read `2256/2053/153/50`, where they read `2189/1879/262/48`; on one build of the parser both oracles give exactly these. The gate now holds the split to the measured values. Of the 50 false rejects, 47 are asked under a PCRE2 option the default profile does not read, and 3 are defects; the 153 false accepts are listed by PCRE2 error code in the leaf.
+- **Status**: the leaf stays open. Next: every pattern asked under PCRE2's default options (the comparable question), then the parser's narrowings, class by class, as regex releases with a note for the consumers.
+
 ## 2026-11-22 - PGEN-OPS-MEMSAFE-0042 (leaf OPS-MEMSAFE.5: the recurring artifact cleanup, the pass after the white-space release)
 
 - **What it did**: let Cargo remove the build files untouched for a day under `rust/target`: 6,080 MB freed; no leftover directory was old enough to remove. Nothing a record cites was touched, and the release's measured binaries (`rust/target/eus129r`, which the next svpp release reads) verify after it.

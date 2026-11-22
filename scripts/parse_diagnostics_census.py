@@ -291,9 +291,9 @@ def pcre2_oracle(out):
         f = work / f"{i:05d}.re"
         f.write_bytes(d["pattern"].encode("utf-8"))
         e = d["expected"]
-        m = PCRE2_OFFSET.search(e.get("error_message") or "") if e["parse"] != "ok" else None
-        items.append({"id": d["id"], "path": str(f.relative_to(ROOT)), "reference": int(m.group(1)) if m else None,
-                      "lane": e["parse"]})
+        # the compile error's offset is a field of the oracle since ROUTED-IN-5 (it was searched in the message)
+        items.append({"id": d["id"], "path": str(f.relative_to(ROOT)),
+                      "reference": e.get("error_offset") if e["parse"] != "ok" else None, "lane": e["parse"]})
     return items, {"timeout": 30}
 
 

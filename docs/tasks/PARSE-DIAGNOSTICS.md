@@ -124,6 +124,9 @@ this tree builds on both; the other hits use the words about something else (a g
   (`builtin_return_annotation`, `builtin_semantic_annotation`, `ebnf`, `json`, `return_annotation`, `rtl_const_expr`,
   `rtl_frontend`, `semantic_annotation`) have no refused input on disk: their messages cannot be measured yet. The five
   grammars extracted from the standards have no parser.
+  The `regex` row since the oracle's reader was corrected (2026-11-22, `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5` part 1, release
+  probe `da7cac08a643`, `python3 scripts/parse_diagnostics_census.py all --only regex`): 2,256 patterns, 370 refused,
+  specific 7 (0), mechanism 15, generic 348, byte offset 359, none 11.
 - **What it says, and what each finding gets** (closed here, or owned by a named leaf):
   1. **The preprocessor grammar names every refusal it is asked about, and its plain message names none**: 93 of 93 bank
      rejects and 90 / 96 / 56 of the corpus refusals are named by a `@refusal` rule on request, and `--parse` prints "Parser

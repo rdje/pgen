@@ -115,10 +115,13 @@
 #       could ever have passed.
 #   (b) DENOMINATOR ARITHMETIC — cells + skipped = pattern specs detected, both sides of the oracle
 #       detect the same population, and the answer key partitions exactly the emitted cells. ⛔ A
-#       DECLINED case is counted, never dropped: 50 of the 2 239 specs are cases the census refused
-#       to ask (48 carry a suffix modifier under which the raw pattern text is not what
-#       `pcre2_compile` sees, 2 fail UTF-8 decoding), and a case nobody asked is not a case that
-#       passed.
+#       DECLINED case is counted, never dropped: 55 of the 2 311 specs are cases the census refused
+#       to ask (44 carry a suffix modifier under which the raw pattern text is not what
+#       `pcre2_compile` sees, 9 are lines pcre2test itself refuses, 2 fail UTF-8 decoding), and a
+#       case nobody asked is not a case that passed. (50 of 2 239 until ROUTED-IN-5, 2026-11-22:
+#       the reader found a pattern only on a line that begins with `/` and closes on that line.)
+#   (b2) THE READER'S OWN SELF-TEST runs first (`--self-test`, 23 checks on texts it writes): the
+#       forms the arithmetic above cannot see, a pattern given to the wrong `Failed:` line among them.
 #   (c) THE VERDICT ANCHOR HELD AGAINST A RE-DERIVED DENOMINATOR — and this is the whole reason
 #       this arm exists rather than deferring to `REGEX-ORACLE-ANCHOR-SYNC`. That doctrine holds the
 #       anchor's `cells` field equal to a TRACKED CONSTANT in the ratchet env, and every live anchor
@@ -133,7 +136,7 @@
 # re-executed. Producing it needs a cargo build of the corpus probe and a run over every case —
 # measured 80 s and 5.5 GB peak — which is not a per-commit cost. It was re-measured on HEAD for
 # `.3c` and read `2189/1879/262/48`, EXACTLY the published anchor; unlike the VHDL census, this one
-# was current.
+# was current. (`2256/2053/153/50` since ROUTED-IN-5 corrected the reader, 2026-11-22.)
 #
 # ⛔ WHY THERE IS NO SECOND ARTIFACT. The obvious design — a machine-readable census JSON beside
 # the report — was rejected: two files holding the same counts is a second thing to drift,
@@ -856,6 +859,13 @@ def check_oracle_expectation(family, decl):
         if report_is_tracked(path):
             failures.append(f"{family}: the tracked census artifact `{name}` is missing: {path}")
             return None
+
+    # --- THE READER'S SELF-TEST (ROUTED-IN-5): its forms on texts it writes itself ----------------
+    proc = subprocess.run([sys.executable, decl["normalizer"], "--self-test"], capture_output=True, text=True, cwd=ROOT)
+    if proc.returncode != 0 or "failed=0" not in proc.stdout:
+        failures.append(f"{family}: the census normalizer's self-test did not pass "
+                        f"(exit {proc.returncode}): {(proc.stdout or proc.stderr).strip()[-300:]}")
+        return None
 
     # --- FRESHNESS: re-run the normalizer into a SCRATCH directory ------------------------------
     # ⛔ SCRATCH, never in place: a check that regenerates the file it then compares always passes.

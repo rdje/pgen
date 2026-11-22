@@ -1,5 +1,13 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-11-22 — the PCRE2 oracle's reader (`PGEN-REGEX-PCRE2-0053`): an answer key is read by an instrument, and the instrument had never been tested
+
+- **The key was right and its reader was not.** PCRE2's test file and its expected output are the reference. The script between them and the gate decided what a pattern is, and it decided by a rule nobody had read against the tool's manual: a line that begins with `/`. The manual lists fifteen delimiters and lets a pattern run over lines.
+- **A missed row does not stay missing: it moves its neighbour.** The output of a pattern the reader did not see was read as the output of the pattern before it. Five verdicts were another pattern's.
+- **Two checks that do not go through the reader.** The tool run on the same file, and the tool run on every pattern alone, where a plain count of its error lines must equal the reader's count of failures (482). The second holds whatever the pairing does with subjects.
+- **A literal in a check is a second copy.** The anchor check held the cell count 2189 in its own regular expression; it reads the policy file's line now.
+- **I wrote the first reader from memory of an older manual** (any non-alphanumeric delimiter, bracket pairs). The vendored manual of the pinned release says otherwise; the upstream file uses five of the fifteen, so no count moved, and the rule in the code is the manual's.
+
 ## 2026-11-22 — white space (`PGEN-SV-CORPUS-GRAD-0536`; SystemVerilog `1.0.254`, VHDL `1.0.9`, svpp `1.0.28`): a leaf that says "no reader of the family" has not asked the other families
 
 - **The leaf was scoped to the family that found it.** `.13c.2v.71` said a form feed is white space and "no reader of the family treats it so". It sat a day with that scope. One probe call on the parser after the preprocessor showed the SystemVerilog parser refusing the byte between any two tokens, and one more showed VHDL refusing three of its standard's separators. When a defect is a character class, run the character through every parser the same hour.

@@ -92,6 +92,10 @@ source "$BASELINE_ENV"
 pcre2_ref="$(jq -er '.upstreams[] | select(.name == "pcre2") | .ref' "$LOCKFILE")"
 require_dir "$UPSTREAM_ROOT/$pcre2_ref"
 
+# The reader's own forms first (delimiters, patterns over lines, the three `Failed:` forms, a line pcre2test refuses).
+run_logged "normalize_pcre2_compile_oracle_self_test" \
+    python3 "$NORMALIZER" --self-test
+
 run_logged "normalize_pcre2_compile_oracle" \
     python3 "$NORMALIZER" \
         --output-jsonl "$NORMALIZED_JSONL" \
@@ -114,6 +118,8 @@ expected_parse_ok_total="$(jq -er '.expected_parse_counts.ok // 0' "$NORMALIZED_
 expected_parse_fail_total="$(jq -er '.expected_parse_counts.fail // 0' "$NORMALIZED_SUMMARY_JSON")"
 normalize_utf8_skips="$(jq -er '.skip_reason_counts.utf8_decode_failure // 0' "$NORMALIZED_SUMMARY_JSON")"
 normalize_unsupported_skips="$(jq -er '.skip_reason_counts.unsupported_suffix_token // 0' "$NORMALIZED_SUMMARY_JSON")"
+normalize_no_verdict_skips="$(jq -er '.skip_reason_counts.no_compile_verdict // 0' "$NORMALIZED_SUMMARY_JSON")"
+normalize_later_stage="$(jq -er '.compiled_with_later_stage_failure // 0' "$NORMALIZED_SUMMARY_JSON")"
 
 cases_executed="$(jq -er '.cases_executed | numbers' "$SUMMARY_JSON")"
 parse_pass_total="$(jq -er '.parse_pass_total | numbers' "$SUMMARY_JSON")"
@@ -176,6 +182,8 @@ baseline_env: $BASELINE_ENV
 normalized_cases_emitted: $normalize_cases_emitted
 normalized_utf8_decode_skips: $normalize_utf8_skips
 normalized_unsupported_suffix_skips: $normalize_unsupported_skips
+normalized_no_compile_verdict_skips: $normalize_no_verdict_skips
+normalized_compiled_with_later_stage_failure: $normalize_later_stage
 expected_parse_ok_total: $expected_parse_ok_total
 expected_parse_fail_total: $expected_parse_fail_total
 cases_executed: $cases_executed

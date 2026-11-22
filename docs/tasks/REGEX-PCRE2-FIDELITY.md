@@ -3739,9 +3739,10 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   shrink them, classify (a)/(b)/(c), then fix at the grammar or generator per the classification. This
   is the second half of what regex needs to re-earn leg 1 alongside `ROUTED-IN-2`'s 31 targets.
 
-### `ROUTED-IN-5` — the PCRE2 oracle records 110 failures as compile failures that are not, and PCRE2's limit and policy refusals have no PGEN decision (`todo`)
+### `ROUTED-IN-5` — the PCRE2 oracle records 110 failures as compile failures that are not, and PCRE2's limit and policy refusals have no PGEN decision (`in progress`)
 
-- **Status: `todo`** — routed in 2026-11-20 from `PARSE-DIAGNOSTICS.1` (`PGEN-PARSE-DIAGNOSTICS-0002`), whose `ROUTING EVIDENCE`
+- **Status: `in progress`** — part 1 (the oracle's reader, item (1) of *Owed*) DONE 2026-11-22, `PGEN-REGEX-PCRE2-0053`,
+  recorded at the end of this leaf; parts 2 and 3 are listed there. Routed in 2026-11-20 from `PARSE-DIAGNOSTICS.1` (`PGEN-PARSE-DIAGNOSTICS-0002`), whose `ROUTING EVIDENCE`
   section records that the defect reproduces only in this family's instrument.
 - **The director's remark (2026-11-20, verbatim)**: *"some PGEN regex parser rejection can be flagged as a gap or bug, but some
   others shall be carefully analyzed because this might be due to a choice of PGEN regex parser decision. Because I heard the
@@ -3794,3 +3795,83 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   version, a release note naming each moved class with an example, and the relaxed profile as the way to keep the old
   verdict while patterns are fixed. PGEN writes the note; when RGX moves its pin is RGX's decision (no write crosses the
   repository boundary).
+
+#### `ROUTED-IN-5`, part 1 — the oracle's reader reads the input as `pcre2test` does (DONE 2026-11-22, `PGEN-REGEX-PCRE2-0053`)
+
+- **What was wrong, beyond what the leaf named.** The leaf named one defect: a later stage's `Failed:` line read as a compile
+  error. Reading the vendored manual of the pinned release (`regex_corpus_bundle/third_party/upstream/pcre2/pcre2-10.47/doc/html/pcre2test.html`,
+  PATTERN SYNTAX) showed a second, upstream of it: "A pattern line must start with one of the following characters" (fifteen
+  delimiters) and "A regular expression may be continued over several input lines". The normalizer took a pattern only on a
+  line that begins with `/` and closes on that line. In `testinput2` it found 2,239 of the 2,311 patterns (52 use `"`, `'`,
+  `%` or `-`; 20 written with `/` run over several lines), and it gave the `Failed:` line of a pattern it missed to the pattern
+  before it. A third: `FAILED_RE` never matched `error N at offset M`, so no row carried its error code.
+- **The reader now.** `regex_corpus_bundle/scripts/normalize_pcre2_compile_oracle.py` reads the input by the manual's rules
+  (its header quotes each sentence) and reads the verdict by walking input and expected output in step: `pcre2test` echoes
+  every input line, so the lines between the echo of a pattern's last line and the echo of the next input line are what
+  compiling it printed. A positive code there is the compile error (code, offset and message are fields of the row); a
+  negative code or a failure `in replacement` is a later stage's, recorded as `expected.later_stage`, and the pattern compiled;
+  a `** ` line there means `pcre2test` refused the line and compiled nothing, and the case is declined as
+  `no_compile_verdict`. `--self-test`: 23 checks on texts the test writes (each delimiter rule, a pattern over two lines, the
+  backslash after the closing delimiter, the three `Failed:` forms, a refused line, subjects after `#pop`, three controls). The
+  oracle gate runs it as its first stage, and `scripts/check_corpus_census.sh regex` on every commit.
+- **The population.** 2,311 patterns, both files; 2,256 cells (1,783 compile, 473 fail, each failure with a positive code); 55
+  declined and named: 44 by a modifier under which the raw text is not what is compiled (`hex` 24, `literal` 15, `expand` 5),
+  9 lines `pcre2test` refuses, 2 not UTF-8. 110 cells compiled and failed at a later stage. Before: 2,239 detected, 2,189
+  cells (1,609 / 580), 50 declined.
+- **Two witnesses, neither the reader itself.** (1) The local `pcre2test` 10.48 run on `testinput2`: the reader gives the
+  same verdict, code, offset and message on all 2,311 cases as on the frozen 10.47 `testoutput2`. (2) Every pattern alone,
+  no subject, one block each, run by the same tool: 2,311 of 2,311 verdicts equal, and its output holds 482 lines `Failed:
+  error` with a positive code, the count of `fail` verdicts before the declined cases are taken out (473 cells + 9 declined
+  by a modifier). The second does not depend on how a subject's lines are paired.
+- **The tuple, on one probe build** (`rust/target/debug/regex_corpus_probe`, both oracles): the old oracle reads
+  `2189/1879/262/48`, the published tuple; the corrected one `2256/2053/153/50`. Case by case: of the 262 false accepts 113
+  left (107 compiled with a later-stage failure, 4 carried a missed pattern's failure, 2 lacked the backslash that follows
+  their closing delimiter and are refused with it) and 4 came with newly found patterns (lines 4617, 4709, 5095, 6352); of the
+  48 false rejects 2 left (lines 5722 and 6637: `pcre2test` refuses their modifier list) and 4 came (4736, whose recorded
+  failure was another pattern's; 5054 and 5057, `\K` in a lookaround under `allow_lookaround_bsk`, whose failure was the
+  substitution's; 5347, a new pattern). Among the 2,184 cases both oracles hold, 114 verdicts moved from fail to ok and none
+  from ok to fail.
+- **The gate.** `regex_pcre2_compile_oracle_lightweight_v0.env` v13: cases 2256, ok 1783, fail 473, and the four bounds at the
+  measured values (2053 / 203 / 153 / 50): a ratchet, where v12 kept a margin of 22 matches and 25 false accepts.
+  `scripts/check_regex_oracle_anchor_sync.sh` reads the cell count from that file, where it held the literal 2189.
+  `scripts/parse_diagnostics_census.py` reads the offset as the row's field (`regex`: 2,256 inputs, 370 refused).
+- **The 50 false rejects.** 47 carry a modifier under which `pcre2test` reads another syntax than PCRE2's default
+  (`allow_lookaround_bsk` 16, `allow_empty_class` 11, `alt_extended_class` 9, `extra_alt_bsux` or `alt_bsux` 7,
+  `alt_verbnames` 3, `bad_escape_is_literal` 1): the cell does not ask the default profile's question. 3 carry none and are
+  defects of the parser: `[:a[:abc]b:]` (line 3444), `[[:\\](?'abc')[a:]` (4736) and the pattern at line 5387.
+- **The 153 false accepts, by PCRE2's error code** (the gate's `observations.jsonl` joined with the oracle's rows; in
+  brackets, the cells of that code PGEN refuses as PCRE2 does): `115` reference to a non-existent group 37 [18]; `213` 12
+  [0], `209` 4 [0], `208` 4 [4], `216` 4 [1], `207` 5 [0], `211` 3 [3], `214` 2 [1], `212` 1 [2] of the extended class;
+  `125` lookbehind length not limited 11 [6], `187` lookbehind too long 5 [0], `200` 2 [0], `135` 1 [0]; `219` 8 [0], `142`
+  2 [8], `157` 1 [0] of `\g` and names; `103` 5 [1], `137` 5 [5], `178` 3 [3], `155` 2 [0], `102`, `168`, `198` one each of
+  escapes; `143` duplicate names 4 [0], `165` 1 [0], `154` 1 [0], `161` number too big 4 [5], `126` 2 [0]; `116` 3, `133` 2,
+  `119`, `188`, `201`, `203` one each, set by the test's own modifiers (a length limit, a nesting limit, a null pattern);
+  and `114` 2 [12], `150` 2 [25], `194` 2 [1], `106`, `111`, `112`, `122`, `140`, `160` one each.
+- **What part 1 does not do.** 1,521 of the old cells carried modifiers, and a cell's verdict is PCRE2's under those
+  modifiers while PGEN's default profile reads the default syntax. The comparable question is each pattern under PCRE2's
+  default options. Measured in scratch with the local 10.48 (not yet a tracked instrument): 133 of 2,263 patterns change
+  verdict or code without their modifiers.
+- **Next, in this leaf.** Part 2: the default-option surface as a tracked record (the cases whose verdict or code under
+  default options differs from the one under their modifiers, adopted by a verb no gate runs, with the tool's version and
+  its qualification: it reproduces the frozen output's 2,311 verdicts; verified where such a tool is installed), the gate
+  held to cases by id, and the three-outcome disposition table. Part 3: the parser. Every remaining false accept is a
+  compile error of PCRE2 under default options, so by rule (c) each class is refused as PCRE2 refuses it: narrowings, shipped
+  as released regex slices with a note for the consumers and the relaxed profile; the three false rejects above are
+  widenings.
+- **TOOLBOX acceptance checklist** (the instrument is the change; no grammar, Rust or generated byte):
+  - [x] **REPRODUCE / ISSUE** — at `ab590a176`: `python3 regex_corpus_bundle/scripts/normalize_pcre2_compile_oracle.py`
+    prints `"cases_emitted": 2189` with 1,609 ok and 580 fail; `grep -c '^"' regex_corpus_bundle/third_party/upstream/pcre2/pcre2-10.47/testdata/testinput2`
+    counts 40 lines that begin a pattern with a quotation mark, none of them a row; row `line_5335` (the pattern `//`) holds
+    error 128 of the next pattern, `"(?(?C))"`.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — `git ls-files regex_corpus_bundle/scripts/normalize_pcre2_compile_oracle.py` at
+    `ab590a176`: `parse_spec_bytes` (line 77) returns a pattern only when the line starts with `/` and its closing `/` is on
+    that line; `extract_output_specs` (line 150) marks `fail` on the first `Failed:` line before the next such line,
+    whatever its code; `FAILED_RE` (line 36) has no `at offset` form. The manual of the pinned release gives the input's
+    rules (quoted in the reader's header).
+  - [x] **ADDRESSED (verified)** — the self-test, 23 of 23; the two witnesses above (2,311 of 2,311 twice, and the count 482);
+    `make -C rust regex_pcre2_compile_oracle_gate` passes on v13 with `2256/2053/153/50`; `bash scripts/check_corpus_census.sh
+    regex` and `bash scripts/check_regex_oracle_anchor_sync.sh` pass on the same tuple.
+  - [x] **NO REGRESSION** — the parser is byte-identical (no grammar, Rust or generated byte in the commit): the same probe
+    build reads the published `2189/1879/262/48` on the old oracle; among the 2,184 cases both oracles hold no verdict moved
+    from ok to fail; `python3 scripts/parse_diagnostics_census.py self-test` 26 of 26; `bash scripts/check_doctrines.sh` on
+    the staged set.

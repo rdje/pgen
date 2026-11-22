@@ -22,13 +22,18 @@
 set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"; cd "$ROOT"
 fail=0
-TUPLE_RE='2189/[0-9]+/[0-9]+/[0-9]+'
+ENV_FILE=rust/test_data/grammar_quality/regex_pcre2_compile_oracle_lightweight_v0.env
+# The tuple's first field is the oracle's cell count. It is read from the tracked policy file: until 2026-11-22 it was
+# the literal 2189 here, a second copy that the reader's correction (ROUTED-IN-5: 2256 cells) had to find by hand.
+[ -f "$ENV_FILE" ] || { echo "oracle-anchor-sync: FAIL — required file missing: $ENV_FILE" >&2; exit 1; }
+CELLS="$(grep -E '^PGEN_REGEX_PCRE2_COMPILE_ORACLE_EXPECTED_CASES=[0-9]+$' "$ENV_FILE" | head -1 | cut -d= -f2)"
+[ -n "$CELLS" ] || { echo "oracle-anchor-sync: FAIL — $ENV_FILE holds no EXPECTED_CASES line" >&2; exit 1; }
+TUPLE_RE="${CELLS}/[0-9]+/[0-9]+/[0-9]+"
 
 CONTRACT=docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md
 CHAPTER=docs/regex_parser_book/src/compile-contract-validator.md
 HOWTO=docs/book/src/diagnosing-unknowns.md
 MEMORY=MEMORY.md
-ENV_FILE=rust/test_data/grammar_quality/regex_pcre2_compile_oracle_lightweight_v0.env
 
 for f in "$CONTRACT" "$CHAPTER" "$HOWTO" "$MEMORY" "$ENV_FILE"; do
   [ -f "$f" ] || { echo "oracle-anchor-sync: FAIL — required file missing: $f" >&2; exit 1; }

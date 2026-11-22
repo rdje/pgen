@@ -271,7 +271,7 @@
       "denominator": "every pattern spec pcre2test 10.47 declares in testdata/testinput2 that the normalizer can pair soundly with its recorded verdict",
       "instrument": "regex_corpus_bundle/scripts/normalize_pcre2_compile_oracle.py",
       "regenerate": "scripts/run_with_memory_guard.sh --budget-mb 16384 --timeout-s 3600 -- bash rust/scripts/regex_pcre2_compile_oracle_gate.sh",
-      "answer_key": "PCRE2 10.47's own recorded compile verdict for each pattern -- a REAL answer key, so unlike the VHDL census this pass share IS a conformance share. 50 of the 2 239 detected pattern specs are DECLINED rather than answered (48 carry a suffix modifier under which the raw pattern text is not what pcre2_compile sees, 2 fail UTF-8 decoding); they are counted in the denominator and named, never dropped."
+      "answer_key": "PCRE2 10.47's own recorded compile verdict for each pattern -- a REAL answer key, so unlike the VHDL census this pass share IS a conformance share. 55 of the 2 311 detected pattern specs are DECLINED rather than answered (44 carry a suffix modifier under which the raw pattern text is not what pcre2_compile sees, 9 are lines pcre2test itself refuses and compiles nothing for, 2 fail UTF-8 decoding); they are counted in the denominator and named, never dropped. The specs are found as pcre2test finds them (fifteen delimiters, patterns over several lines), and a failure of a later stage than the compile leaves its pattern compiled (REGEX-PCRE2-FIDELITY ROUTED-IN-5, 2026-11-22: 2 239 specs and 2 189 cells before)."
     }
   },
   "tree_attribution": {
@@ -427,7 +427,7 @@
         "class": "census_wired",
         "owed_by": null,
         "last_measured_in": "DONE-BAR-VISIBILITY.3c",
-        "note": "\u2b50 The one family whose corpus has a REAL answer key that is re-derivable from tracked inputs: PCRE2 10.47's own recorded compile verdicts. DONE-BAR-VISIBILITY.3c made the normalizer's output reproducible (its `outputs` block recorded ABSOLUTE paths into a foreign checkout, so the tracked summary was a function of whose machine ran it) and wired CORPUS-CENSUS-CURRENCY over it, which re-runs the normalizer into a scratch directory in 0.11 s and compares byte-for-byte. \u26a0\ufe0f HONEST LIMIT: the VERDICT half is anchor-held, not re-executed per commit -- producing it needs a cargo build plus a run over every case (80 s, 5.5 GB peak). It was re-measured on HEAD for this leaf and read 2189/1879/262/48, EXACTLY the published anchor."
+        "note": "\u2b50 The one family whose corpus has a REAL answer key that is re-derivable from tracked inputs: PCRE2 10.47's own recorded compile verdicts. DONE-BAR-VISIBILITY.3c made the normalizer's output reproducible (its `outputs` block recorded ABSOLUTE paths into a foreign checkout, so the tracked summary was a function of whose machine ran it) and wired CORPUS-CENSUS-CURRENCY over it, which re-runs the normalizer into a scratch directory in 0.11 s and compares byte-for-byte. \u26a0\ufe0f HONEST LIMIT: the VERDICT half is anchor-held, not re-executed per commit -- producing it needs a cargo build plus a run over every case (80 s, 5.5 GB peak). It was re-measured on HEAD for this leaf and read 2189/1879/262/48, EXACTLY the published anchor. Since REGEX-PCRE2-FIDELITY ROUTED-IN-5 (2026-11-22) the normalizer reads the input as pcre2test does, and the tuple, re-measured on one probe build before and after, reads 2256/2053/153/50."
       },
       "systemverilog_preprocessor": {
         "class": "no_corpus_wired",
