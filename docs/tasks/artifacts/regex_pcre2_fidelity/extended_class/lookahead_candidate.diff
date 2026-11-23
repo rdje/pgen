@@ -1,0 +1,41 @@
+--- grammars/regex.ebnf (release 1.1.108)
++++ the lookahead candidate
+@@ -2190,3 +2190,37 @@
+ # (the recursive set-operation structure) is a separate concern.
+-extended_class = "(?[" extended_class_content "])"                  -> {type: "atom", kind: "extended_class", body: $2}
++extended_class = "(?[" extended_class_guard extended_class_content "])"   -> {type: "atom", kind: "extended_class", body: $3}
++               | "(?[" &extended_class_valid !( extended_class_content "])" ) ( "[" ( " " | "\t" | "\\E" | "\\Q\\E" )* ( "^" ( " " | "\t" | "\\E" | "\\Q\\E" )* )? "]"? ( "[:" ( !":]" extended_class_regular )* ":]" | "\\Q" ( !"\\E" builtin_any_char )* "\\E" | "\\E" | escape | extended_class_backspace_escape | class_escape | extended_class_regular | "[" )* "]" | "\\Q\\E" | "\\E" | escape | extended_class_backspace_escape | class_escape | extended_class_regular )* "])"   -> {type: "atom", kind: "extended_class", body: $4}
++extended_class_guard = &extended_class_valid -> true
++                     | !extended_class_valid &extended_class_unchecked -> true
++@profiles: ["relaxed"]
++extended_class_unchecked = builtin_any_char -> true
++@predicate: { name: value_compare_codepoint, args: [$1, gt, $5], phase: post }
++ec_descending_range = class_range_endpoint ec_zw* "-" ec_zw* class_range_endpoint
++# PCRE2's expression grammar of (?[ … ]), read in lookaheads only.
++extended_class_valid = ec_skip ec_expr ec_skip "])"
++ec_skip    = ( " " | "\t" | "\\Q\\E" | "\\E" )*
++ec_blank   = " " | "\t"
++ec_expr    = ec_operand ( ec_skip ec_binary ec_skip ec_operand )*
++ec_operand = ( "!" ec_skip )* ec_atom
++ec_binary  = "+" | "|" | "-" | "&" | "^"
++ec_atom    = "(" ec_skip ec_expr ec_skip ")"
++           | posix_class
++           | ec_leaf
++           | class_escape
++ec_leaf    = !( "[" class_posix_token_tail ) !class_bracket_token "[" ec_skip ( "^" ec_skip )? "]"? ( ec_blank | ec_item )* "]"
++ec_item    = !ec_invalid_range ec_item_core
++ec_item_core = posix_class
++             | stray_class_end_quote
++             | ec_range
++             | quoted_class_literal
++             | class_member_literal
++             | class_escape
++ec_zw      = class_zero_width | ec_blank
++ec_range   = class_atom ec_zw* "-" ec_zw* class_atom
++ec_invalid_range = class_range_nonliteral_atom ec_zw* "-" ec_zw* ( class_range_nonliteral_atom | class_atom )
++                 | class_atom ec_zw* "-" ec_zw* class_range_nonliteral_atom
++                 | ec_descending_range
++                 | posix_class ec_zw* "-" ec_zw* class_atom
++                 | class_atom ec_zw* "-" ec_zw* posix_class
++                 | class_atom ec_zw* "-" ec_zw* class_bracket_token
+ extended_class_content = extended_class_element*

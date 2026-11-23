@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-23 - PGEN-REGEX-PCRE2-0057 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, second slice in progress: the extended class `(?[…])` measured, a first candidate set aside, the form to build; an instrument and a knowledge card; no parser byte)
+
+- **Nothing changes for a consumer**: release `1.1.108` reads `(?[…])` as before. It gives PCRE2's verdict on 11 of the oracle's 40 patterns that hold one.
+- **A new instrument**, `docs/tasks/artifacts/regex_pcre2_fidelity/extended_class/shape_harness.py`: for a list of patterns it gives PCRE2's verdict, the verdict of two grammars, and whether the trees are identical where both accept, with no compile.
+- **A first candidate was exact and is not released.** It refused by a lookahead in front of today's rules, so no tree could move. The stimuli generator does not read lookaheads: it wrote `(?[])`, the parser refused its own sample, and the grammar's certificate read one sample failure at two seeds.
+- **The form to build** puts PCRE2's expression grammar on the parsing path and still returns today's flat body. That rests on what the return annotations can splice, measured and written as a knowledge card. Unrolled by depth it also gives PCRE2's limit of 15 nested levels.
+- **Status**: in progress; 162 rows are left in the divergence table.
+
 ## 2026-11-23 - PGEN-REGEX-PCRE2-0056 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 2's owed check: the default-option record is adopted under the pinned release's own pcre2test 10.47, and the verbs run a tool given by a relative path; no parser byte)
 
 - **The record is the pinned release's own.** The 156 default-option verdicts of the PCRE2 oracle were measured on 2026-11-22 with the host's `pcre2test` 10.48, and the same measurement by the pinned 10.47 was owed. A `pcre2test` 10.47 built from the release's source gives the same 156 rows; the record now names it, and the host's 10.48 verifies it on every gate run.

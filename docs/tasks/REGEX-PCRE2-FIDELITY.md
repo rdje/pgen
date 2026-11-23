@@ -4121,3 +4121,59 @@ regex_family_status_regex_primary_unmet_closure_criterion:
     (`git status` shows the record and the script alone); `make -C rust regex_pcre2_compile_oracle_gate`: the tuple
     `2309/2147/161/1`, `REGEX-ORACLE-DIVERGENCES: OK rows=162`, `REGEX-ORACLE-RELAXED: OK`, the record `VERIFIED`;
     `bash scripts/check_doctrines.sh` on the staged set.
+
+#### `ROUTED-IN-5`, part 3, second slice — the extended class `(?[…])`: measured, a first candidate set aside, the form to build (IN PROGRESS since 2026-11-23, `PGEN-REGEX-PCRE2-0057`; no parser byte)
+
+- **What is open.** 25 false accepts of the class `extended_class` and the false reject at line 7411. Release `1.1.108`
+  reads the body as a free run (`extended_class_content = extended_class_element*`). PCRE2 reads an expression (the
+  vendored `pcre2pattern`, PERL EXTENDED CHARACTER CLASSES; the state machine read in `src/pcre2_compile.c` of 10.47,
+  the class loop at lines 3960 to 4712): space and tab skipped everywhere, also inside a nested class; operands are
+  escapes, POSIX tokens, nested ordinary classes and parenthesised expressions; `+ | - & ^` need an operand before
+  them (error 209), `!` must not follow one (213), two operands need an operator (213), a literal is refused (216),
+  an empty expression is refused (214), parentheses balance (114, 122), `)` follows the last `]` at once (215), and
+  no more than 15 levels nest (207; `ECLASS_NEST_LIMIT`, which the manual does not document).
+- **The instrument** (`docs/tasks/artifacts/regex_pcre2_fidelity/extended_class/`): `shape_harness.py` gives, for each
+  pattern, `pcre2test`'s verdict, the grammar interpreter's verdict on two grammars, and whether the typed trees are
+  identical where both accept. No compile. The interpreter's tree of `(?[ [a] + \n ])` under the released grammar is
+  the release probe's tree, the whole tree. Baseline, release `1.1.108`: 11 of the oracle's 40 one-line patterns with
+  `(?[`, and 43 of 76 edge cases written by hand, have PCRE2's verdict.
+- **Who reads the tree.** RGX rebuilds the class's text from the body: strings in order, arrays walked in order,
+  `escape` objects rendered by kind (`rgx-core/src/parsing.rs`, `reconstruct_typed_class_text`, read at RGX
+  `f6e5acd`; nothing was written there). The director's rule of 2026-11-23 applies
+  (`docs/decisions/project_regex_tree_change_needs_a_valid_reason_and_a_documented_handoff.md`): the tree is kept
+  unless there is an objective reason and no other choice.
+- **First candidate, set aside.** The old tree builder untouched, PCRE2's expression grammar in a lookahead before it,
+  and a second alternative for what the old builder refuses and PCRE2 accepts (the bundle's
+  `lookahead_candidate.diff`). On the interpreter it was exact: 76 of 76 edge cases, 34 of the oracle's 40 (the six
+  others are an unknown escape, class `escapes`, and the 15-level limit), every tree accepted before and after
+  identical under both profiles, nothing newly refused under `relaxed`. Built: `UNKNOWN=0` under both profiles, the
+  duality gate passed, and `sample_parse_failures=1` at seeds 0 and 7 under `pcre2` (`(?[i\b[]])`, `(?[])`). The
+  stimuli generator writes from the rules on the parsing path and does not read lookaheads; a grammar is certified
+  with `sample_parse_failures=0`. Releasing it would take the regex grammar's certification away. It is not released.
+- **What the annotation language splices** (knowledge card
+  `a-flat-array-from-structured-rules-what-the-spread-operators-splice`): a repetition of a child rule that returns a
+  flat array is spliced flat by one `**`, also an exact-count `X{1}`; a direct reference, a group or an optional is
+  nested; one `**` per array. Read on ten scratch variants. The code generator accepted the working forms (the new
+  rules get value-only builds) and the stimuli generator drew from them: of 150 extended classes it generated, the
+  test variant and `pcre2test` gave the same verdict on 144. The six others had two causes, both in the test variant
+  and both answered in the form below: an escape drawn from the pattern-level rule that PCRE2 refuses in a class
+  (three), and a draw from the kept alternative, which the variant itself refuses under the default profile (three).
+- **The form to build** keeps the flat body and puts PCRE2's grammar on the parsing path, so the generator is valid
+  by construction:
+  - rules indexed by depth, 0 to 14: an operand at depth `d` followed by everything up to the end of the body, and
+    the continuation after an operand at depth `d` (an operator and an operand, or `)` and the continuation at
+    `d - 1`); each returns a flat array and splices its one continuation with `X{1}`. The 15-level limit is then the
+    grammar's own, and the three rows of code 207 close with the others;
+  - escapes through `class_escape`: over 75 escapes asked where an operand may stand and inside a nested class, 103
+    patterns are accepted before and after and all 103 trees are identical;
+  - the reading of `1.1.108` kept under `relaxed` by a rule gated to `relaxed` (an alternative gated only by a
+    lookahead is still drawn by the generator under the default profile);
+  - still to write and measure: the nested class with PCRE2's blank skipping, a first `]`, no leading `^` member and
+    ranges the generator cannot draw descending; the POSIX token as an operand, in the shape of today; `\E` and
+    `\Q\E` between items.
+- **Found on the way, not this slice's:** `\_` is refused in an extended class by `1.1.108` and by every variant
+  (`(?[\_])`, `(?[[\_]])`), and PCRE2 compiles both. To read against the ordinary class and the pattern level, and to
+  log with the class `escapes` if it is one defect.
+- **Next:** the depth-indexed rules on the interpreter until the three lists are exact and no tree moves; then one
+  build for the certificate (`sample_parse_failures=0` is the bar) and the timing against a probe of `1.1.108`
+  before the long battery.
