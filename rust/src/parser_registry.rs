@@ -1774,6 +1774,76 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         );
     }
 
+    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3 (ledger `REGEX-0117`, release 1.1.108): the boundary of a `[:…:]`, `[.….]`
+    /// or `[=…=]` token is PCRE2's own scan (`check_posix_syntax`, `src/pcre2_compile.c` of 10.47, line 2506): a backslash
+    /// before `]` or before a backslash skips both, and an unescaped `]` or a nested opener with the same terminator means
+    /// the `[` begins no token. The honest bound the test above records is closed. Every verdict below is `pcre2test`'s under
+    /// default options; the first two accepted patterns are the oracle's lines 3444 and 4736, refused through 1.1.107.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_posix_token_boundary_is_pcre2s_own_scan() {
+        for pattern in [
+            "[:a[:abc]b:]", r"[[:\\](?'abc')[a:]", // the two oracle cells
+            "[x[:foo]bar:]y]",    // an unescaped `]` ends the scan: the class is `[x[:foo]`
+            r"[[:a\\]b:]]",       // `\\` is skipped as a pair, then `]` ends the scan
+            "[[:al[:alpha:]]",    // a nested `[:` supersedes the outer one
+            "[a[:]b:]",           // `]` right after `[:`
+            r"[[.a\\].]]", r"[[=a\\]=]]", // the same scan for the collating and equivalence tokens
+            "[:a[:digit:]b:]",    // the function's own example
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 compiles this pattern: {pattern}");
+            assert!(
+                super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok(),
+                "a widening holds under relaxed too: {pattern}"
+            );
+        }
+        for pattern in [
+            "[[:foo:]]", r"[[:a\]b:]]", r"[[:a\\b:]]", "[[:al[:pha:]]", // error 130: the scan finds `:]`, the name is unknown
+            "[[.a.]]", r"[[.a\].]]", "[[.a[.b.]]", "[[=a=]]", "[.a.]",    // error 113
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(false), "PCRE2 refuses this pattern: {pattern}");
+        }
+    }
+
+    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3 (ledger `REGEX-0118`, release 1.1.108): PCRE2 error 112, "POSIX named
+    /// classes are supported only within a class". Where a class would open, a `[` followed at once by a `:…:]` token is no
+    /// class. The default profile refuses it (the oracle's line 913, accepted through 1.1.107); the `relaxed` profile keeps
+    /// the reading of 1.1.107, a class of the members `:`, `x`, `:`. This is a narrowing with its opt-out, and the oracle
+    /// gate holds the opt-out (`rust/test_data/grammar_quality/regex_pcre2_relaxed_optouts_v0.tsv`).
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_posix_token_where_a_class_would_open_is_refused_by_default_and_kept_under_relaxed() {
+        for pattern in ["[:x:]", "[:alpha:]", "[:a-z:]", "a[:x:]b"] {
+            assert_eq!(parse_sample("regex", pattern), Some(false), "PCRE2 error 112 under the default profile: {pattern}");
+            assert!(
+                super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok(),
+                "relaxed keeps the reading of 1.1.107: {pattern}"
+            );
+        }
+        // no token: an ordinary class under both profiles
+        for pattern in ["[:x]", "[x:]", "[^:x:]", "[:a[:abc]b:]", "[]:x:]"] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "an ordinary class: {pattern}");
+        }
+    }
+
+    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3 (ledger `REGEX-0119`, release 1.1.108): PCRE2 skips an empty quote `\Q\E`
+    /// and a stray `\E` between a condition's callout and the assertion that must follow it. The first pattern is the
+    /// oracle's line 5387, refused through 1.1.107. A quote that holds a character, or a second callout, is error 128.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_condition_reads_invisible_items_between_its_callout_and_its_assertion() {
+        for pattern in [
+            r"((?(?C'')\Q\E(?!((?(?C'')(?!X=X));=)r*X=X));=)",
+            r"(?(?C)\Q\E(?=a)b)", r"(?(?C1)\Q\E(?=a)b)", r"(?(?C'')\E(?=a)b)", r"(?(?C1)\E\Q\E\E(?=a)b)",
+            r"(?(?C1)(?=a)b)", // as before
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 compiles this pattern: {pattern}");
+        }
+        for pattern in [r"(?(?C1)\Qa\E(?=a)b)", r"(?(?C1)(?C2)(?=a)b)", r"(?(?C1)a)"] {
+            assert_eq!(parse_sample("regex", pattern), Some(false), "PCRE2 error 128: {pattern}");
+        }
+    }
+
     /// REGEX-PCRE2-FIDELITY.4.4 (ledger `REGEX-0102`, release 1.1.92): the escape letters PCRE2
     /// forbids as a class member — `\A \B \C \G \K \R \X \Z \z` (unconditional) and `\N` UNLESS
     /// braced (`\N{…}` stays a valid member) — now hard-REJECT at the grammar layer. Encoded three

@@ -19,7 +19,6 @@ line	kind	pcre2_code	class	disposition	note
 359	false_accept	115	references_and_names	defect	
 389	false_accept	111	other_syntax	defect	
 721	false_accept	115	references_and_names	defect	
-913	false_accept	112	other_syntax	defect	
 921	false_accept	137	escapes	defect	
 930	false_accept	137	escapes	defect	
 932	false_accept	137	escapes	defect	
@@ -76,7 +75,6 @@ line	kind	pcre2_code	class	disposition	note
 2976	false_accept	143	references_and_names	defect	
 3212	false_accept	168	escapes	defect	
 3216	false_accept	102	escapes	defect	
-3444	false_reject	-	refused_valid	defect	
 3876	false_accept	143	references_and_names	defect	
 3982	false_accept	155	escapes	defect	
 4035	false_accept	219	g_and_name_syntax	defect	
@@ -102,7 +100,6 @@ line	kind	pcre2_code	class	disposition	note
 4703	false_accept	143	references_and_names	defect	
 4709	false_accept	125	lookbehind_length	defect	
 4715	false_accept	161	references_and_names	defect	
-4736	false_reject	-	refused_valid	defect	
 4760	false_accept	143	references_and_names	defect	
 4795	false_accept	161	references_and_names	defect	
 5050	false_accept	187	lookbehind_length	defect	
@@ -113,7 +110,6 @@ line	kind	pcre2_code	class	disposition	note
 5321	false_accept	125	lookbehind_length	defect	
 5329	false_accept	219	g_and_name_syntax	defect	
 5331	false_accept	219	g_and_name_syntax	defect	
-5387	false_reject	-	refused_valid	defect	
 5392	false_accept	161	references_and_names	defect	
 5394	false_accept	115	references_and_names	defect	
 5400	false_accept	143	references_and_names	defect	

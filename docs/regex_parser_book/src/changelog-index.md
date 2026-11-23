@@ -28,19 +28,34 @@ This book is **live** and tracks current main HEAD. Versioning summary:
 
 Below are the shape-change highlights of recent slices, with pointers to the contract sections (where applicable).
 
-## Known deferred divergences (accepts-invalid, not yet fixed)
+## Known divergences from PCRE2 (kept current by a gate)
 
-These are PCRE2-differential cases the RELEASED parser currently ACCEPTS but PCRE2 10.47 REJECTS. They are oracle-verified and intentionally deferred (each with a documented reason) rather than fixed in the current release — track them against the bug ledger and the owning `REGEX-PCRE2-FIDELITY` leaf.
+The patterns the released parser reads differently from PCRE2 are no longer a hand-kept list. The
+oracle gate holds them case by case in a tracked table,
+`rust/test_data/grammar_quality/regex_pcre2_compile_oracle_divergences_v0.tsv`: one row per cell of
+the PCRE2 oracle (the patterns of PCRE2's own `testinput2`, each asked under PCRE2's default
+options), with PCRE2's error code and a class. A row leaves in the release that closes it. At
+release `1.1.108` the tuple is `2309/2147/161/1` (see
+[The Compile-Contract Validator](compile-contract-validator.md)):
 
-| Divergence | Examples (all PGEN-ACCEPT / PCRE2-REJECT) | Why deferred | Ledger / leaf |
-|---|---|---|---|
-| **Standalone collating / equivalence class members** — err 113 | `[[.a.]]` `[[=a=]]` as class members | Surfaced by the `REGEX-0105` range work; a narrow bracket-token family, queued behind the deferred class-range endpoint migration. | `.4.12` |
-| **Numeric scan-substring capture references** — err 115 for out-of-range `(*scs:(N))` | `(*scs:(9)x)` with <9 groups | The numeric half of the scs reference gate (the NAMED half is grammar-owned since `.4.7.a`); stays validator-owned pending the numeric-fact design. | `.4.7.b`/`.4.7.c` |
+| Class | Rows | Examples (PGEN accepts, PCRE2 refuses) |
+|---|---|---|
+| References and names | 85 | two groups of one name `(?<n>a)(?<n>b)` (41); a reference to a group that does not exist `(a)\2`, `(?1)`, `(?(10)a)` (36) |
+| The extended class `(?[…])` | 25 | `(?[a])`, `(?[])`, two operands with no operator |
+| Escapes | 19 | `\N{name}`, `\xthing` |
+| Lookbehind length | 18 | `(?<=a(?1))b` with a group of no fixed length |
+| `\g` and name syntax | 11 | `\g{3`, `\g<5fg>` |
+| Other syntax | 3 | `(?^-i)`, a `(?{` block |
+| PCRE2 compiles, PGEN refuses | 1 | `(?[ []] ])` |
 
-The corpus-level remainder of the accepts-invalid surface is the **262 false-accepts**
-in the oracle tuple `2189/1879/262/48` (see
-[The Compile-Contract Validator](compile-contract-validator.md)) — the burn-down
-continues under the `REGEX-PCRE2-FIDELITY` capstone.
+Each is a defect to close, class by class. Where closing one narrows what the default profile
+accepts, the `relaxed` profile keeps the old verdict and a second tracked table lists the cell.
+
+> The table this section held until release `1.1.108` named two "deferred" families: collating members
+> (`[[.a.]]`) and out-of-range numeric scan-substring references (`(*scs:(9)x)`). Both were
+> already refused by the released parser (ledger `REGEX-0110`, release `1.1.100`; the validator's
+> capture-list check), and its count, "262 false-accepts in `2189/1879/262/48`", was the tuple of
+> the oracle before its reader and its question were corrected.
 
 **CLOSED (2026-07-11, release `1.1.103`): the named-reference UNKNOWN-name family** —
 `\k<zzz>` `\k'zzz'` `\k{zzz}` `(?P=zzz)` `\g{zzz}` `(?&zzz)` `(?P>zzz)` `\g<zzz>`
@@ -49,6 +64,10 @@ continues under the `REGEX-PCRE2-FIDELITY` capstone.
 references stay legal.
 
 **Not on this list (distinct, pre-existing):** the NUMERIC single-digit `\1`…`\9` / `\g1` N<10 Non-Goal (`numeric_backreference_single` is ungated by design — REGEX-0083/0086). PCRE2 rejects `\g1`@0-groups err 115, but that is the numeric family, not the named-reference family above.
+
+### 1.1.108 / Contract 1.1.111 — REGEX-0117, REGEX-0118, REGEX-0119 (`PGEN-REGEX-PCRE2-0055`, 2026-11-23): a POSIX token's boundary is PCRE2's; `[:x:]` where a class would open is refused by default; invisible items in a condition
+
+> **For RGX maintainers**: BEHAVIOR-CHANGING (release bump 1.1.107→1.1.108 / contract 1.1.110→1.1.111; **schema stays `1`**), PCRE2-convergent (`pcre2test` under default options). **One narrowing to check your patterns for**: a `[` that would open a class and is followed at once by a `:…:]` token (`[:x:]`, `[:alpha:]`, `a[:x:]b`) is now **REFUSED** under `regex_default`, as PCRE2 refuses it (error 112, "POSIX named classes are supported only within a class"). It was read as a class of the literal members. Write `[[:alpha:]]` for the POSIX class or `[x:]` for the members; a consumer that needs time asks for the `relaxed` profile, which reads the pattern as before with the same tree. Two widenings need nothing from you: a POSIX bracket token ends where PCRE2 ends it (`[:a[:abc]b:]`, `[x[:foo]bar:]y]`, `[[.a\\].]]` now ACCEPT), and an empty quote `\Q\E` or a stray `\E` may stand between a condition's callout and its assertion (`(?(?C1)\Q\E(?=a)b)` now ACCEPTS). No tree of a pattern accepted before and after moves. **Parse time**: +0.28 % against release `1.1.107` (geomean over the PCRE2 oracle's 2,309 patterns; +0.74 % on the patterns that hold a class). Contract section: *Release 1.1.108 / Contract 1.1.111 Highlights*; book: [Character Class Subtree](rules-char-class.md).
 
 ### 1.1.107 / Contract 1.1.110 — ENGINE-UNIVERSAL-SERVICES.112 slice 3 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0168`, 2026-09-28): the stable host profile spelling `regex_default` is GRAMMAR-DECLARED (surface-neutral)
 

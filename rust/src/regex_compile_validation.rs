@@ -669,16 +669,21 @@ fn scan_class_bracket_token(bytes: &[u8], index: usize) -> Option<usize> {
 /// `scan_char_class` can mark it a NON-LITERAL range endpoint — the `[[:alpha:]-z]` / `[a-[:alpha:]]`
 /// invalid-range check, owned by `.4.5`. It never rejects a name; an unknown name is caught earlier
 /// at the grammar layer, so by the time this pass runs every accepted `[:...:]` span has a valid name.
+///
+/// `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`, part 3 (release 1.1.108, ledger `REGEX-0117`): the span is PCRE2's own
+/// (`check_posix_syntax`, `src/pcre2_compile.c` of 10.47, line 2506), as the grammar's `class_posix_token_tail` reads it.
+/// From the character after `[:`, while two bytes are left: a backslash before `]` or before a backslash skips both; a
+/// `]`, or a `[` followed by `:`, means this `[` begins no POSIX token; `:]` ends the token. Through 1.1.107 the scan ran
+/// to the first `:]` across anything, so in `[[:\\](?'abc')[a:]` it took the token to end in the next class.
 fn scan_posix_class(bytes: &[u8], start: usize) -> Option<usize> {
     let mut index = start + 2;
-    if index < bytes.len() && bytes[index] == b'^' {
-        index += 1;
-    }
     while index + 1 < bytes.len() {
-        if bytes[index] == b':' && bytes[index + 1] == b']' {
-            return Some(index + 2);
+        match (bytes[index], bytes[index + 1]) {
+            (b'\\', b']') | (b'\\', b'\\') => index += 2,
+            (b']', _) | (b'[', b':') => return None,
+            (b':', b']') => return Some(index + 2),
+            _ => index += 1,
         }
-        index += 1;
     }
     None
 }

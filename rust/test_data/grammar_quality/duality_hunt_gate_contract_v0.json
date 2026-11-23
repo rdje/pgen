@@ -90,14 +90,7 @@
       "rounds": 200,
       "samples_per_round": 10,
       "seed": 7,
-      "expected_signatures": [
-        {
-          "signature": "Parser did not consume full input at position #",
-          "owner": "REGEX-PCRE2-FIDELITY.4.8.1",
-          "owner_note": "REGEX-PCRE2-FIDELITY.4.8 (grammar design A\") STRUCTURALLY closed the start-option position class (start options now reachable only off the whole-pattern entry chain \u2014 no derivation off the prefix), so the former \"start option must appear at the start-option prefix\" break VANISHED and the directed hunter re-targeted the NEXT-easiest frontier: the stimuli generator emits some PCRE2-INVALID patterns (quantifier-on-comment (?#)?+ err 109, unbalanced parens err 114, conditional / nested \\Q\\Q forms) that the parser CORRECTLY rejects (PCRE2 10.47 rejects them too; verdict+furthest-pos identical on the pre-.4.8 grammar, so PRE-EXISTING generator over-approximation, NOT a .4.8 regression and NOT a parser rejects-valid bug). Tracked by REGEX-PCRE2-FIDELITY.4.8.1 for future stimuli-generator tightening (cross-ref STIMULI-SIGNOFF).",
-          "example_reproducer": "\\"
-        }
-      ]
+      "expected_signatures": []
     },
     {
       "lane_id": "regex_scaled_seed42",

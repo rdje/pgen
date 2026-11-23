@@ -1,0 +1,12 @@
+# The narrowings of the regex parser's default profile that the `relaxed` profile keeps open (REGEX-PCRE2-FIDELITY
+# ROUTED-IN-5, part 3). One row per cell of the PCRE2 oracle that a release moved from accepted to refused under the
+# default profile because PCRE2 refuses it, and that a consumer can still have accepted by asking for `relaxed`:
+#   line           the pattern's first line in testdata/testinput2 of the pinned release
+#   pcre2_code     PCRE2's compile error under default options
+#   since_release  the regex parser release that narrowed the default profile
+#   note           the shape, in a few words
+# The oracle gate holds each row (scripts/check_regex_oracle_divergences.py relaxed): PCRE2 refuses the pattern with
+# that code, the default profile refuses it, and `relaxed` accepts it. A row is a promise to the consumers: it is
+# removed only with a release note that says so.
+line	pcre2_code	since_release	note
+913	112	1.1.108	a POSIX class token where a class would open: `[:x:]`

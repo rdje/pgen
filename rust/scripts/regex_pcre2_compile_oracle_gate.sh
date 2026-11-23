@@ -127,6 +127,25 @@ divergences_line="$(grep -E '^REGEX-ORACLE-DIVERGENCES: OK ' "$LOG_DIR/divergenc
     exit 1
 }
 
+# The relaxed profile, the consumers' opt-out (ROUTED-IN-5, part 3): the same cells parsed under `relaxed`. It refuses
+# nothing the default profile accepts, and it accepts every pattern of the tracked table of opt-outs.
+RELAXED_SUMMARY_JSON="$STATE_DIR/relaxed_summary.json"
+RELAXED_OBSERVATIONS_JSONL="$STATE_DIR/relaxed_observations.jsonl"
+run_logged "run_regex_corpus_probe_relaxed" \
+    "$PROBE_BIN" \
+    "$NORMALIZED_JSONL" \
+    "$RELAXED_SUMMARY_JSON" \
+    "$RELAXED_OBSERVATIONS_JSONL" \
+    --profile relaxed
+run_logged "relaxed_superset_and_optouts" \
+    python3 "$DIVERGENCES_CHECK" relaxed --cases "$NORMALIZED_JSONL" --observations "$OBSERVATIONS_JSONL" \
+        --relaxed-observations "$RELAXED_OBSERVATIONS_JSONL"
+relaxed_line="$(grep -E '^REGEX-ORACLE-RELAXED: OK ' "$LOG_DIR/relaxed_superset_and_optouts.log" | tail -n 1)"
+[[ -n "$relaxed_line" ]] || {
+    echo "error: the relaxed-profile check printed no OK line (log: $LOG_DIR/relaxed_superset_and_optouts.log)" >&2
+    exit 1
+}
+
 # The default-option record, measured again where a pcre2test that reproduces the expected output is installed
 # (PGEN_PCRE2TEST names it; `pcre2test` in PATH otherwise). Without one the stage says so and the record stands as
 # adopted; a measurement that differs from the record stops the gate.
@@ -219,6 +238,7 @@ default_options_record_rows: $default_options_record_rows
 default_options_record_tool: $default_options_record_tool
 default_options_verification: $default_options_line
 divergences_by_case: $divergences_line
+relaxed_profile: $relaxed_line
 normalized_compiled_with_later_stage_failure: $normalize_later_stage
 expected_parse_ok_total: $expected_parse_ok_total
 expected_parse_fail_total: $expected_parse_fail_total

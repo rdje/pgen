@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "integration_contract_version": "1.1.110",
-  "parser_release_version": "1.1.107",
+  "integration_contract_version": "1.1.111",
+  "parser_release_version": "1.1.108",
   "grammar": "regex",
   "profile": "regex_default",
   "required_generated_backend_flag": "generated_backends[\"regex\"]",

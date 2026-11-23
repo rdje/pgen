@@ -772,8 +772,33 @@ posix_word_boundary_alias = "[[:<:]]" -> {type: "anchor", kind: "posix_word_star
 # class_range zero-width precedent).
 char_class     = "[" class_negated_open? class_zero_width* class_initial_close class_body "]"    -> {type: "atom", kind: "char_class", negated: $2, initial_close: $4, body: $5}
                | "[" class_negated_open class_body_nonempty "]"              -> {type: "atom", kind: "char_class", negated: $2, initial_close: [], body: $3}
-               | "[" !class_bracket_token_tail class_body_nonempty_nocaret "]"  -> {type: "atom", kind: "char_class", negated: [], initial_close: [], body: $3}
+               | "[" !class_bracket_token_tail !class_posix_token_tail class_body_nonempty_nocaret "]"  -> {type: "atom", kind: "char_class", negated: [], initial_close: [], body: $4}
+               | "[" &class_posix_token_tail &class_open_posix_kept class_body_nonempty_nocaret "]"  -> {type: "atom", kind: "char_class", negated: [], initial_close: [], body: $4}
 class_initial_close = "]"                                            -> true
+# ROUTED-IN-5, part 3 (release 1.1.108, ledger REGEX-0118): PCRE2 error 112, "POSIX named classes are supported only within
+# a class". Where a class would open, a `[` followed at once by `:` whose scan (`class_posix_token_tail`) says YES is no
+# class: `[:x:]`, `[:alpha:]` (`src/pcre2_compile.c` of 10.47, line 3934; `[.a.]` and `[=a=]` are error 113 by the guard
+# before it). Through 1.1.107 the `[` opened a class of the members `:`, `x`, `:`. This NARROWS the default profile, so
+# the `relaxed` profile keeps the reading of 1.1.107 with the same tree: `char_class`'s fourth alternative reads the
+# class exactly where the third refuses it, and it passes under `relaxed` alone, through `&class_open_posix_kept`.
+# WHY THIS FORM. It is the fifth; each earlier one failed on a measurement (the leaf's record has them).
+# (1) The engine does not apply a profile gate inside a negative lookahead (ENGINE-UNIVERSAL-SERVICES.46 (c)): `!rule`
+#     with `rule` gated to `pcre2` stays enforced under `relaxed`. The profile choice is a POSITIVE lookahead of a gated
+#     rule, which keeps the gate.
+# (2) A rule gated to a profile is outside the generator's fused graph, and so is each rule it references: such a rule
+#     is entered through its full-frame method from then on and loses its value-only build. So the gated rule
+#     references NOTHING. It reads the `:` the scan before it has just proved; the scan and the class body are
+#     referenced from `char_class` alone. (Measured on the PCRE2 oracle's 506 patterns that hold a class: a gated rule
+#     that parsed the class body cost 12.8 %; one that referenced the scan, 6.5 %.)
+# (3) The gated rule is read inside `&` only, so the certificate proves it. A rule that is on the parsing path under one
+#     profile alone and consumes nothing cannot be witnessed.
+# (4) In the fourth alternative the scan stands BEFORE the gated rule: where no token follows the `[`, which is nearly
+#     every class, the alternative fails on the scan, inside the fused graph, and the gated rule's method is not entered.
+# (The gated rule stands right after `class_initial_close`, a rule that ends in `->`: the meta-parser generated from
+# ebnf.ebnf binds a leading `@` line to the rule before it when that rule's last alternative has no `->`,
+# LANG-CAPABILITY-AUDIT.10.14, and each such line is a pair of rows in the dual-run envelope differential.)
+@profiles: ["relaxed"]
+class_open_posix_kept = ":" -> true
 
 # REGEX-PCRE2-FIDELITY.3.15: the PCRE2 class-open negation — the FIRST non-invisible char
 # after `[` is the negation caret; invisible items may precede AND follow it (`[\E^...]`,
@@ -957,9 +982,22 @@ class_range_nonliteral_shorthand = 'd' | 'D' | 'h' | 'H' | 's' | 'S' | 'v' | 'V'
 # `\]` is crossed as content, the `.]` terminator found). `\` escapes ONLY `]`, not the terminator
 # dot (`[.a\.]` REJECT — the `.]` still terminates). A lone `.`/`=` is a literal (`[.]`/`[=]`
 # ACCEPT); the token needs a real `.]`/`=]` terminator (empty `[..]` REJECT).
+#
+# REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3 (release 1.1.108, ledger REGEX-0117): THE BOUNDARY OF THE THREE TOKENS IS
+# PCRE2'S OWN SCAN. A `[` followed by `:`, `.` or `=` is a POSIX-syntax item only where PCRE2's `check_posix_syntax` says
+# so (`src/pcre2_compile.c` of 10.47, line 2506). From the character after that terminator, at each position that has two
+# characters left: a backslash before `]` or before a backslash skips both; a `]`, or a `[` followed by the terminator,
+# ends the scan with NO ("PCRE does not allow closing square brackets in POSIX class names"; "the appearance of a nested
+# POSIX class supersedes an apparent external class", the function's own comment); the terminator followed by `]` ends it
+# with YES. Through release 1.1.107 the `:` scan (in `class_member_literal` below) ran to the first `:]` across anything,
+# and the `.` / `=` scans crossed a `]` that follows `\\` and a nested opener. Refused then, compiled by PCRE2:
+# `[:a[:abc]b:]` and `[[:\\](?'abc')[a:]` (the oracle's lines 3444 and 4736), `[x[:foo]bar:]y]`, `[[:al[:alpha:]]`,
+# `[a[:]b:]`, `[[.a\\].]]`, `[[=a\\]=]]`. A widening, under both profiles. `class_posix_token_tail` is read in lookaheads
+# only, as `class_bracket_token_tail` is.
 class_bracket_token = "[" class_bracket_token_tail
-class_bracket_token_tail = "." ( "\\" "]" | !".]" !"]" builtin_any_char )* ".]"
-                         | "=" ( "\\" "]" | !"=]" !"]" builtin_any_char )* "=]"
+class_bracket_token_tail = "." ( "\\" "]" | "\\" "\\" | !".]" !"]" !"[." builtin_any_char )* ".]"
+                         | "=" ( "\\" "]" | "\\" "\\" | !"=]" !"]" !"[=" builtin_any_char )* "=]"
+class_posix_token_tail   = ":" ( "\\" "]" | "\\" "\\" | !":]" !"]" !"[:" builtin_any_char )* ":]"
 # REGEX-PCRE2-FIDELITY.4.5.c: a DESCENDING class range — two LITERAL endpoints whose left code point
 # exceeds the right (`[z-a]`, `[9-0]`, `[\x39-\x30]`, `[\x{100}-a]`) — is PCRE2 err 108 "range out of
 # order in character class" (oracle `pcre2test` 10.47). The grammar ACCEPTS these today (the
@@ -1046,8 +1084,11 @@ class_literal  = letter | digit | whitespace | class_safe_special | unicode_char
 # `:]` across BOTH escaped and unescaped `]`, whereas PCRE2's posix-name boundary stops at an UNESCAPED `]`
 # (`[x[:foo]bar:]y]` ACCEPT in PCRE2). That validator↔PCRE2 divergence pre-dates this slice and is left
 # for a dedicated PCRE2-exact-boundary follow-up (a name-`]`-boundary primitive), not this migration.
-class_member_literal         = !( "[:" "^"? ( !":]" builtin_any_char )* ":]" ) !class_bracket_token class_literal         -> $3
-class_member_literal_nocaret = !( "[:" "^"? ( !":]" builtin_any_char )* ":]" ) !class_bracket_token class_literal_nocaret -> $3
+# ROUTED-IN-5, part 3 (release 1.1.108): the honest bound above is closed. The guard reads `class_posix_token_tail`, PCRE2's
+# own scan (defined beside `class_bracket_token`): it stops at an unescaped `]` and at a nested `[:`, so `[x[:foo]bar:]y]`
+# is the class `[x[:foo]` followed by literals, as in PCRE2. The `^` of `[:^name:]` needs no word of its own in the scan.
+class_member_literal         = !( "[" class_posix_token_tail ) !class_bracket_token class_literal         -> $3
+class_member_literal_nocaret = !( "[" class_posix_token_tail ) !class_bracket_token class_literal_nocaret -> $3
 
 # REGEX-SELF-HOSTING.5c: `class_safe_special` = the in-class ASCII punctuation literal ordered-choice
 # (`'"'`=double-quote, `"'"`=single-quote; NO backslash inside a class).
@@ -1918,7 +1959,12 @@ version_number    = digits "." digits                                       -> {
 # `condition_callout_assertion` typed `{kind:"callout_assertion", callout, assertion}`.
 # `callout` and `assertion` carry the typed sub-shapes from
 # `condition_callout` and `condition_assertion`.
-condition_callout_assertion = condition_callout "(" condition_assertion   -> {kind: "callout_assertion", callout: $1, assertion: $3}
+# ROUTED-IN-5, part 3 (release 1.1.108, ledger REGEX-0119): PCRE2 skips an empty quote `\Q\E` and a stray `\E` wherever it
+# reads the next item, between a condition's callout and the assertion that must follow it too: `(?(?C1)\Q\E(?=a)b)`
+# compiles (the oracle's line 5387 has the shape), and a quote that holds a character there is error 128. Through 1.1.107
+# the `(` had to follow the callout at once. `zero_width*` reads the invisible items; they are not kept in the tree, and
+# `assertion` is the assertion, as before.
+condition_callout_assertion = condition_callout zero_width* "(" condition_assertion   -> {kind: "callout_assertion", callout: $1, assertion: $4}
 # `condition_callout` is the inside-condition variant of the
 # atom-level `callout` (without the leading `(?` since the
 # surrounding `(?(...)` already consumed it). Same `{kind, arg}`

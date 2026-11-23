@@ -48,6 +48,9 @@ struct ObservationRow<'a> {
 struct Summary {
     version: u32,
     grammar_name: &'static str,
+    /// The grammar profile every case was parsed under: `<default>` (the grammar's own default, `pcre2`) or the name
+    /// given with `--profile` (REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3: the oracle gate also runs under `relaxed`).
+    grammar_profile: String,
     input_jsonl: String,
     cases_declared: u64,
     cases_executed: u64,
@@ -82,7 +85,7 @@ struct Summary {
 }
 
 fn usage() -> &'static str {
-    "Usage: regex_corpus_probe <input_jsonl> <summary_json> <failures_jsonl>"
+    "Usage: regex_corpus_probe <input_jsonl> <summary_json> <failures_jsonl> [--profile NAME]"
 }
 
 fn preview_pattern(pattern: &str, max_chars: usize) -> String {
@@ -106,9 +109,11 @@ fn preview_pattern(pattern: &str, max_chars: usize) -> String {
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
-    if args.len() != 4 {
-        bail!("{}", usage());
-    }
+    let grammar_profile: Option<String> = match args.len() {
+        4 => None,
+        6 if args[4] == "--profile" && !args[5].is_empty() => Some(args[5].clone()),
+        _ => bail!("{}", usage()),
+    };
 
     let input_jsonl = PathBuf::from(&args[1]);
     let summary_json = PathBuf::from(&args[2]);
@@ -188,7 +193,7 @@ fn main() -> Result<()> {
             max_pattern_bytes = pattern_bytes;
         }
 
-        match parser_registry::parse_sample_detail("regex", &case.pattern) {
+        match parser_registry::parse_sample_detail_with_profile("regex", &case.pattern, grammar_profile.as_deref()) {
             Some(Ok(())) => {
                 parse_pass_total += 1;
 
@@ -294,6 +299,7 @@ fn main() -> Result<()> {
     let summary = Summary {
         version: 1,
         grammar_name: "regex",
+        grammar_profile: grammar_profile.clone().unwrap_or_else(|| "<default>".to_string()),
         input_jsonl: input_jsonl.display().to_string(),
         cases_declared,
         cases_executed,

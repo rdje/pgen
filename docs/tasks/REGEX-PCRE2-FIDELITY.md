@@ -3743,8 +3743,9 @@ regex_family_status_regex_primary_unmet_closure_criterion:
 
 - **Status: `in progress`** — part 1 (the oracle's reader, item (1) of *Owed*) DONE 2026-11-22, `PGEN-REGEX-PCRE2-0053`;
   part 2 (the default-option question, the gate by case and the disposition table, items (2) and (3)) DONE 2026-11-22,
-  `PGEN-REGEX-PCRE2-0054`; both recorded at the end of this leaf. Part 3, the parser, is open and listed there. Routed in
-  2026-11-20 from `PARSE-DIAGNOSTICS.1` (`PGEN-PARSE-DIAGNOSTICS-0002`), whose `ROUTING EVIDENCE`
+  `PGEN-REGEX-PCRE2-0054`; part 3's first slice (four cells, regex release `1.1.108`) DONE 2026-11-23,
+  `PGEN-REGEX-PCRE2-0055`; all recorded at the end of this leaf. Part 3 stays open: 162 rows are left in the table.
+  Routed in 2026-11-20 from `PARSE-DIAGNOSTICS.1` (`PGEN-PARSE-DIAGNOSTICS-0002`), whose `ROUTING EVIDENCE`
   section records that the defect reproduces only in this family's instrument.
 - **The director's remark (2026-11-20, verbatim)**: *"some PGEN regex parser rejection can be flagged as a gap or bug, but some
   others shall be carefully analyzed because this might be due to a choice of PGEN regex parser decision. Because I heard the
@@ -3960,3 +3961,130 @@ regex_family_status_regex_primary_unmet_closure_criterion:
     reads `2256/2053/153/50` on part 1's oracle and `2309/2143/162/4` on this one; the 53 cells that are new all match;
     `python3 scripts/tracked_inventory.py`: `unclassified=0` with the two new data files classed; `python3
     scripts/parse_diagnostics_census.py self-test` 26 of 26; `bash scripts/check_doctrines.sh` on the staged set.
+
+#### `ROUTED-IN-5`, part 3, first slice — a POSIX token's boundary, `[:x:]` where a class would open, a condition's invisible items (DONE 2026-11-23, `PGEN-REGEX-PCRE2-0055`, regex release `1.1.108` / contract `1.1.111`, ledger `REGEX-0117` to `REGEX-0119`)
+
+- **What closed.** Four rows left the divergence table: the false rejects at lines 3444, 4736 and 5387 of `testinput2`, and
+  the false accept at line 913. The tuple reads `2309/2147/161/1` where it read `2309/2143/162/4`. The fourth false
+  reject, `(?[ []] ])` at line 7411, stays: inside `(?[…])` a nested class that begins with `]` is refused, and the
+  extended class has no grammar of its own yet (`extended_class_content = extended_class_element*`), which is also the 25
+  false accepts of the class `extended_class`. They go together, next.
+- **The four refusals were the grammar's.** `rust/target/debug/ast_pipeline grammars/regex.ebnf --interpret-parse <file>`
+  (the interpreter: the grammar alone, no validator) gave each pattern the released probe's verdict and position:
+  `furthest_position=5`, `3`, `7`, `6`. A scratch harness then put lists of patterns through three readers: `pcre2test`
+  under default options, the interpreter on a grammar file, and a probe. On the released grammar 21 of 31 POSIX-token
+  patterns and 16 of 21 condition patterns agreed with `pcre2test`.
+- **`REGEX-0117`, the token's boundary (a widening, both profiles).** PCRE2 decides whether a `[` followed by `:`, `.` or
+  `=` begins a POSIX-syntax item with one scan, `check_posix_syntax` (`src/pcre2_compile.c` of 10.47, line 2506, read in
+  the release's source): from the character after the terminator, while two characters are left, a backslash before `]`
+  or before a backslash skips both; a `]`, or a `[` followed by the terminator, ends the scan with NO; the terminator
+  followed by `]` ends it with YES. The grammar's `:` scan ran to the first `:]` across anything (the bound its own
+  comment recorded since `REGEX-0101`); the `.` / `=` scans crossed a `]` that follows `\\`. One scan now serves the
+  three: `class_posix_token_tail` beside `class_bracket_token_tail`. `rust/src/regex_compile_validation.rs`'s
+  `scan_posix_class` is the same function. Accepted now, as PCRE2: `[:a[:abc]b:]`, `[[:\\](?'abc')[a:]`,
+  `[x[:foo]bar:]y]`, `[[:al[:alpha:]]`, `[a[:]b:]`, `[[.a\\].]]`, `[[=a\\]=]]`.
+- **`REGEX-0118`, error 112 (a NARROWING of the default profile, with its opt-out).** Where a class would open, a `[`
+  followed at once by a `:…:]` token is no class (`src/pcre2_compile.c`, line 3934). `[:x:]`, `[:alpha:]`, `[:a-z:]`
+  and `a[:x:]b` are refused under `pcre2` and read as before under `relaxed`, with the tree of `1.1.107`. The grammar's
+  form is the fifth one tried. Each of the first four failed on a measurement, and each failure is a rule for the next
+  profile-gated rule (knowledge card
+  `a-narrowing-with-an-opt-out-profile-gate-a-positive-alternative-and-give-the-gate-the-other-profile`):
+  1. **The guard's rule gated to `pcre2`** (`!rule`, `rule` with `@profiles: ["pcre2"]`): `[:x:]` stayed refused under
+     `relaxed`. The engine evaluates a negative lookahead with profile gates off, by design
+     (`ENGINE-UNIVERSAL-SERVICES.46` (c): a narrower profile must not accept more).
+  2. **A fourth alternative of `char_class` that was a `relaxed`-only rule parsing the class body.** Right verdicts; the
+     certificate under `relaxed` read `UNKNOWN=1` (the generator does not steer a body towards a lookahead, and a rule's
+     own `@sample` stands down when the reach plan descends through that rule, `rust/src/ast_pipeline/stimuli_generator.rs`);
+     a child rule for the body with `@sample: ":x:"` gave `UNKNOWN=0`, and every gate passed. Then the performance run:
+     +3.04 % pooled geomean against a probe of this commit's parent, +12.76 % on the 506 patterns that hold a `[`. Read
+     in the generated parser: a rule gated to a profile is outside the generator's fused graph, and each rule it
+     references loses its value-only build. Thirteen `cascade_build_value_class_*` functions, the class-body chain from
+     `class_body_nonempty_nocaret` down to `class_literal`, had become node-building `cascade_build_class_*`.
+  3. **A guard rule `!class_posix_token_tail | class_open_posix_kept`, the second a `relaxed`-only rule
+     `&class_posix_token_tail`.** No generated function of `1.1.107` changed its form; the certificate under `relaxed` read
+     `UNKNOWN=1` again: a rule that consumes nothing and is on the parsing path under one profile cannot be witnessed.
+  4. **The same guard with the gated rule read inside a positive lookahead** (`class_open_posix_kept =
+     class_posix_token_tail`, the guard's second alternative `&class_open_posix_kept`). A positive lookahead keeps the
+     profile gate, and a rule read in lookaheads only is certified by proof: `UNKNOWN=0` under both profiles, every gate
+     passed. Performance: +1.14 % pooled, +6.55 % on the 506 patterns with a `[`. Read in the generated parser: the
+     guard entered the scan through `parse_class_posix_token_tail()`, the full-frame method (recursion guard, call
+     counter, semantic transaction, memo), at every class open. The gated rule references the scan, so the scan had
+     become an entry point of the fused graph and is entered by its method from inside the graph too.
+  5. **The released form.** `char_class` has a fourth alternative, `"[" &class_posix_token_tail &class_open_posix_kept
+     class_body_nonempty_nocaret "]"`, and the gated rule is `class_open_posix_kept = ":" -> true`: it references
+     nothing and reads the `:` the scan before it has just proved. The scan is internal to the fused graph with a
+     value-only build; where no token follows the `[`, the fourth alternative fails on the scan and no method is
+     entered. Generated functions against `1.1.107`'s: none gone, four new.
+- **`REGEX-0119`, the condition's invisible items (a widening, both profiles).** PCRE2 skips an empty quote `\Q\E` and a
+  stray `\E` between a condition's callout and the assertion that must follow. `condition_callout_assertion` reads
+  `zero_width*` there; the tree keeps `callout` and `assertion` as before.
+- **No gate script asked for the `relaxed` profile.** At `0a14f331c`, `git grep -n -e '--grammar-profile relaxed' -e
+  '--profile relaxed' 0a14f331c -- rust/scripts rust/Makefile scripts .github | wc -l` prints 0: the profile was
+  exercised by a few unit tests of `rust/src/parser_registry.rs` alone, and no oracle, certificate or corpus ran under
+  it. Part 3 leans on that profile, so the oracle gate has it now: `regex_corpus_probe` takes
+  `--profile NAME`; the gate runs the cells a second time under `relaxed`; `scripts/check_regex_oracle_divergences.py
+  relaxed` holds that `relaxed` refuses nothing the default profile accepts, and that every row of
+  `rust/test_data/grammar_quality/regex_pcre2_relaxed_optouts_v0.tsv` (a cell a release narrowed; one row, line 913) is
+  refused by PCRE2 with the row's code, refused by default, and accepted under `relaxed`. Its self-test has 17 checks, 7 of
+  them on this verb.
+- **The dual-run envelope held without a new ceiling.** Twice a placement of the gated rule read 40 against the ceiling 38: the meta-parser
+  generated from `ebnf.ebnf` binds a leading `@` line to the rule before it when that rule's last alternative has no `->`
+  (`LANG-CAPABILITY-AUDIT.10.14`), and each such line is a pair of rows. Attributed by content each time
+  (`ebnf_dual_run_diff --envelope-differential` under `PGEN_ENVELOPE_DUMP_ALL=1`, the grammar before and after, one tool
+  build: one new pair, one row's carrier renamed). The gated rule stands right after `class_initial_close = "]" -> true`,
+  and the envelope reads 38.
+- **The duality gate's contract: one lane's pin removed, and the break it names is not closed.** Lane
+  `regex_scaled_seed7` held one pinned signature (`Parser did not consume full input at position #`, owner `.4.8.1`:
+  the generator writes a sample the parser refuses). Under the released form the lane rejects 0 of 2,000 samples and
+  the gate asks for the entry to be removed with the change: done, in this commit. Lanes `regex_scaled_seed0` and
+  `regex_scaled_seed42` still show the signature (3 and 4 of 2,000) and `.4.8.1` stays `pending`. The entry follows the
+  generator's draws, not a fix: the second form emptied the lane, the fourth showed the signature again (5 of 2,000),
+  the fifth emptied it. The gate was read again on the form that ships before its contract was touched.
+- **Performance, read against two bases** (`docs/tasks/artifacts/regex_pcre2_fidelity/perf_ab/`: `run_ab.sh` and
+  `adjudicate.py`, the RGX-0078 protocol with its base, candidate and output directory as arguments; four interleaved
+  sweeps, pooled per-cell minima, fat LTO and mimalloc). The numbers are the released form's:
+  - against a probe built from this commit's parent (`preserved_probes/regex_perf_probe_head0a14f331c_cc3523d2`, built from an export of `0a14f331c`), the slice alone: pooled geomean 1100.44 → 1103.56 ns (+0.28 %), the two base sweeps -0.34 % apart; the 506 patterns that hold a `[`: +0.74 %, the 1,803 others: +0.16 %; verdicts moved on lines 913, 3444, 4736 and 5387 alone. This is the fifth run: the host is shared with another repository's test jobs, and the adjudicator refused four runs whose two base sweeps parted by 2.9 % to 14.4 % (the two nearest its 2.5 % limit read +0.03 % and -0.32 % pooled). On the same three readings the second form gave +3.04 %, +12.76 % and +0.47 %, and the fourth +1.14 %, +6.55 % and -0.33 %.
+  - against the probe preserved at release `1.1.106` (`regex_perf_probe_ecbackspace_fa3127e7`, 2026-07-21):
+    pooled geomean 1054.99 → 1102.79 ns (+4.53 %), the two base sweeps +0.13 % apart; the same four verdicts moved. This move is declared to the adjudicator (`--max-delta-pct`), because most of it is not this release's: see the last line.
+  - **The slowest cell is one the speed campaign never measured.** Line 1653 of `testinput2`, 200 nested groups written over eight lines (420 bytes), takes 814,416 ns on the July probe, 843,833 ns on the parent's and 835,500 ns on this release. `RGX-0078` settled 425,000 ns for the slowest cell on the 2,189 cells the oracle held then; its reader took a pattern on one line alone (part 1), so this cell was in no sweep. On every other cell the bound holds (slowest: line 725, 387,750 ns). `adjudicate.py` now holds the bound cell by cell (a cell under it on the base stays under it; a cell over it on the base may be at most 10 % slower) and refuses a geomean move over a declared ceiling, +1.0 % by default; its self-test has 16 arms. `REGEX-PERF-AB-ADJUDICATION: GREEN cells=2309 flips=4 over_bound=1 inherited=1 cand_max_other_ns=387750 pooled_delta_pct=+0.283`. The cell is owned by `RGX-0078.9`.
+  - **A move that is not this release's.** The parent's probe reads +4.31 % above the July probe on the same cells (1054.99 against 1100.44 ns, two runs of one session; +4.24 % through the one candidate both were measured against). Release `1.1.107` and the engine work since July ran no sweep of this guardrail. Owned by `RGX-0078.9`: the direct comparison of the two probes, then a bisect.
+- **TOOLBOX acceptance checklist:**
+  - [x] **REPRODUCE / ISSUE** — on release `1.1.107` (`rust/target/eus129r/bin/release/parseability_probe`):
+    `--parse regex` on a file holding `[:a[:abc]b:]` prints `Parser did not consume full input at position 0
+    [furthest_position=5, …]`, and `pcre2test` compiles the pattern; the same probe accepts `[:x:]`, and `pcre2test` prints
+    `Failed: error 112 at offset 5: POSIX named classes are supported only within a class`; `(?(?C1)\Q\E(?=a)b)` is
+    refused at `furthest_position=6` and compiled by `pcre2test`.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — `ast_pipeline grammars/regex.ebnf --interpret-parse` on each pattern reproduces the
+    verdict and the `furthest_position=` of the probe, so the grammar refuses, not the validator: `class_member_literal`'s
+    guard `!( "[:" "^"? ( !":]" builtin_any_char )* ":]" )` (the scan to the first `:]`), `char_class`'s third
+    alternative (guards for `.` and `=`, none for `:`), and `condition_callout_assertion = condition_callout "("
+    condition_assertion`. PCRE2's rule for each is quoted above from its source.
+  - [x] **ADDRESSED (verified)** — the interpreter and the rebuilt probe agree with `pcre2test` on 31 of 31 token patterns, 21
+    of 21 condition patterns and 9 more used by the lock tests; `make -C rust regex_pcre2_compile_oracle_gate`:
+    `2309/2147/161/1`, `REGEX-ORACLE-DIVERGENCES: OK rows=162 false_accept=161 false_reject=1`, `REGEX-ORACLE-RELAXED: OK
+    cells=2309 default_refused=381 relaxed_refused=362 refused_by_relaxed_alone=0 optouts=1`; three lock tests in
+    `rust/src/parser_registry.rs`; certificate coverage at seeds 0, 7, 42: `total=270 proof=10 witness=260 UNKNOWN=0 fully_certified=true` under `pcre2` and
+    `total=278 proof=11 witness=267 UNKNOWN=0 fully_certified=true` under `relaxed`.
+  - [x] **NO REGRESSION** — over the oracle's 2,309 patterns, old release probe against the rebuilt one: under `pcre2`
+    1,925 patterns accepted by both, every tree byte-identical, verdicts moved on lines 913, 3444, 4736, 5387 alone; under
+    `relaxed` 1,944 accepted by both, every tree byte-identical, no pattern newly refused. `--lint-grammar`: 270 rules, 0
+    errors. `regex_ast_shape_contract_gate` (manifest 240 → 242 entries), `regex_parser_integration_contract_gate`,
+    `parse_harness_equivalence_gate`, `duality_hunt_gate`, `regex_parser_family_status_gate` (the dual-run envelope at its
+    ceiling, 38) and `regex_parser_book_gate` passed; the library suite `1511 passed; 0 failed; 38 ignored`;
+    `clippy_on_rust_change` completed; `bash scripts/check_doctrines.sh` on the staged set.
+- **Closed from part 2: the default-option record is verified by the pinned release's own `pcre2test`.** Built on
+  2026-11-23 from the release distribution (sha256 `47fe8c99…7bc7`; 111 files it shares with the vendored tag archive
+  byte-identical, none differing; 8 vendored files are in the tag's tree alone, named nowhere in the distribution's
+  `Makefile.am`), out of tree under `rust/target`, with the director's go.
+  `normalize_pcre2_compile_oracle.py --verify-default-options --pcre2test <that build>` prints
+  `PCRE2-DEFAULT-OPTIONS: VERIFIED rows=156 patterns=2311 tool="PCRE2 version 10.47 2025-10-21" recorded_with="PCRE2
+  version 10.48 2026-08-31"`. Two things follow in the next commit, not this one: the record adopted again under the
+  pinned tool (its rows are the same; its header names the tool), and a defect this run found in the verb (a relative
+  `--pcre2test` path ends in a traceback, because the tool is run from the test data's directory). Who refused the
+  build twice, what cleared it, and what an agent does with such a refusal: knowledge card
+  `a-command-refused-by-the-sessions-permission-layer-name-it-do-not-work-around-it`.
+- **Next in part 3.** The extended class `(?[…])` as a grammar of its own (25 false accepts and line 7411), from the
+  section PERL EXTENDED CHARACTER CLASSES of the vendored `pcre2pattern.html`; then code `115`, a numbered reference to a
+  group that does not exist (36 rows, ten spellings: the whole-input count as a `phase: final` gate, the relative forms
+  needing the count at the reference); then `143`, two groups of one name (41 rows; `(?J)` and the branch-reset group are
+  the two exemptions to read first).

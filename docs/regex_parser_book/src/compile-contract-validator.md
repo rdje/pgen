@@ -59,11 +59,13 @@ reads. The gate asserts the case counts exactly, holds the match/mismatch split 
 values (a gain passes, a loss stops it), and holds every mismatch by case against a tracked
 table. The real tuple (cells / oracle **matches** / **false-accepts** / **false-rejects**;
 mismatches = false-accepts + false-rejects) has evolved `2189/1858/285/46` → `2189/1867/274/48` →
-`2189/1871/270/48` → `2189/1879/262/48` → `2256/2053/153/50` →
-**`2309/2143/162/4`** (current since 2026-11-22, release `1.1.107`).
+`2189/1871/270/48` → `2189/1879/262/48` → `2256/2053/153/50` → `2309/2143/162/4` →
+**`2309/2147/161/1`** (current since release `1.1.108`, 2026-11-23).
 
-The last two steps changed the oracle, not the parser (`REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`); one
-build of the parser reads all three tuples, each on its oracle.
+The steps to `2256/…` and to `2309/2143/…` changed the oracle, not the parser (`REGEX-PCRE2-FIDELITY`
+`ROUTED-IN-5`); one build of release `1.1.107` reads those three tuples, each on its oracle. The
+last step is the parser's: release `1.1.108` closed four cells (a POSIX token's boundary, `[:x:]`
+where a class would open, the invisible items of a condition).
 
 - **The reader.** The oracle's reader took a pattern only on a line that begins with `/` and
   closes on that line, so it found 2,239 of the file's 2,311 patterns: `pcre2test` also takes
@@ -81,12 +83,14 @@ build of the parser reads all three tuples, each on its oracle.
   measured with `pcre2test` 10.48; the same measurement with a 10.47 build is owed. The 2
   patterns that are not UTF-8 are declined and counted.
 
-The 4 false-rejects are defects: PCRE2 compiles the pattern and the parser refuses it. The 162
+The 1 false-reject is a defect: PCRE2 compiles `(?[ []] ])` and the parser refuses it. The 161
 false-accepts are compile errors of PCRE2 that the parser accepts, each with a row in the table:
 references and names 85 (41 of them two groups of one name, 36 a reference to a group that does
 not exist), the extended class `(?[…])` 25, escapes 19, lookbehind length 18, `\g` and name
-syntax 11, other syntax 4. Each is to be refused as PCRE2 refuses it, in released slices; the
-relaxed profile keeps the old verdict for a consumer that needs time. The per-release notes
+syntax 11, other syntax 3. Each is to be refused as PCRE2 refuses it, in released slices; the
+`relaxed` profile keeps the old verdict for a consumer that needs time, and the gate holds that:
+every cell a release narrowed is listed in a second tracked table and must stay accepted under
+`relaxed`, which must also refuse nothing the default profile accepts. The per-release notes
 further down this chapter cite the tuple **at their own era**: that is historical accuracy, not
 drift; only the value in this section is maintained as current
 (`REGEX-PCRE2-FIDELITY.DOCSYNC.1`, 2026-07-17).

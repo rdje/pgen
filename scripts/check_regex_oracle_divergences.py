@@ -17,8 +17,17 @@ kind, PCRE2's error code, a class, a disposition), and this check holds the gate
   - a disposition is `defect` (the parser will read the pattern as PCRE2 does; owned by the leaf) or
     `decided_divergence` (PGEN's own limit or policy), and the second needs its reason in the `note` column.
 
+THE RELAXED PROFILE IS THE CONSUMERS' OPT-OUT, AND IT IS HELD TOO (part 3, 2026-11-23). When the default profile is
+narrowed to PCRE2's verdict, a consumer whose pattern was accepted keeps the old reading by asking for `relaxed`. Until
+part 3 no gate ran the grammar under that profile. Two things are held, on the oracle's cells:
+  - `relaxed` refuses nothing the default profile accepts (it is a superset);
+  - every row of rust/test_data/grammar_quality/regex_pcre2_relaxed_optouts_v0.tsv (a pattern's line, PCRE2's error code,
+    the release that narrowed it, a note) is a pattern PCRE2 refuses, the default profile refuses, and `relaxed` accepts.
+
 Verbs:
   check --cases JSONL --observations JSONL [--table TSV]   the comparison; prints REGEX-ORACLE-DIVERGENCES: OK|FAIL …
+  relaxed --cases JSONL --observations JSONL --relaxed-observations JSONL [--optouts TSV]
+                                                           the two holds above; prints REGEX-ORACLE-RELAXED: OK|FAIL …
   counts [--table TSV]                                     the table's own counts, one line (no run needed)
   self-test                                                each refusal on files written under rust/target
 EXIT 0 ok; 1 a refusal; 2 a file that cannot be read.
@@ -32,6 +41,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLE = ROOT / "rust/test_data/grammar_quality/regex_pcre2_compile_oracle_divergences_v0.tsv"
+OPTOUTS = ROOT / "rust/test_data/grammar_quality/regex_pcre2_relaxed_optouts_v0.tsv"
+OPTOUT_COLUMNS = ["line", "pcre2_code", "since_release", "note"]
 COLUMNS = ["line", "kind", "pcre2_code", "class", "disposition", "note"]
 KINDS = ("false_accept", "false_reject")
 DISPOSITIONS = ("defect", "decided_divergence")
@@ -136,6 +147,87 @@ def compare(table_path, cases_path, observations_path):
     return rows, problems
 
 
+def refused_lines(cases, observations_path):
+    """The first lines of the patterns a probe run refused (its observations hold every parser failure)."""
+    refused = set()
+    for line in Path(observations_path).read_text(encoding="utf-8").split("\n"):
+        if line:
+            row = json.loads(line)
+            if row["actual_parse"] != "ok" and row["id"] in cases:
+                refused.add(cases[row["id"]]["source"]["line_start"])
+    return refused
+
+
+def read_optouts(path):
+    rows, problems = {}, []
+    columns = None
+    for number, line in enumerate(Path(path).read_text(encoding="utf-8").split("\n"), start=1):
+        if not line or line.startswith("#"):
+            continue
+        if columns is None:
+            columns = line.split("\t")
+            if columns != OPTOUT_COLUMNS:
+                problems.append(f"the column line is {columns}, expected {OPTOUT_COLUMNS}")
+                return rows, problems
+            continue
+        cells = line.split("\t")
+        if len(cells) != len(OPTOUT_COLUMNS) or not cells[0].isdigit() or not cells[1].isdigit():
+            problems.append(f"line {number}: {len(cells)} cells, or `line` / `pcre2_code` not a number")
+            continue
+        if int(cells[0]) in rows:
+            problems.append(f"two rows for the pattern at line {cells[0]}")
+        if not cells[2].strip():
+            problems.append(f"pattern at line {cells[0]}: no release in `since_release`")
+        rows[int(cells[0])] = {"pcre2_code": int(cells[1]), "since_release": cells[2], "note": cells[3]}
+    if columns is None:
+        problems.append("no column line")
+    return rows, problems
+
+
+def compare_relaxed(cases_path, default_observations, relaxed_observations, optouts_path):
+    cases = {}
+    for line in Path(cases_path).read_text(encoding="utf-8").split("\n"):
+        if line:
+            case = json.loads(line)
+            cases[case["id"]] = case
+    by_line = {case["source"]["line_start"]: case for case in cases.values()}
+    default_refused = refused_lines(cases, default_observations)
+    relaxed_refused = refused_lines(cases, relaxed_observations)
+    optouts, problems = read_optouts(optouts_path)
+    for line_number in sorted(relaxed_refused - default_refused):
+        problems.append(f"RELAXED REFUSES WHAT THE DEFAULT PROFILE ACCEPTS: the pattern at line {line_number}")
+    for line_number, row in sorted(optouts.items()):
+        case = by_line.get(line_number)
+        if case is None:
+            problems.append(f"opt-out row for line {line_number}: no cell of the oracle begins there")
+            continue
+        expected = case["expected"]
+        if expected["parse"] != "fail" or expected.get("error_code") != row["pcre2_code"]:
+            problems.append(f"opt-out row for line {line_number}: PCRE2's verdict is {expected['parse']} "
+                            f"{expected.get('error_code')}, the row says error {row['pcre2_code']}")
+        if line_number not in default_refused:
+            problems.append(f"opt-out row for line {line_number}: the default profile accepts the pattern (the row belongs "
+                            "to the divergence table, or the narrowing was lost)")
+        if line_number in relaxed_refused:
+            problems.append(f"OPT-OUT LOST: `relaxed` refuses the pattern at line {line_number}, which release "
+                            f"{row['since_release']} promised it keeps")
+    summary = (f"cells={len(cases)} default_refused={len(default_refused)} relaxed_refused={len(relaxed_refused)} "
+               f"refused_by_relaxed_alone={len(relaxed_refused - default_refused)} optouts={len(optouts)}")
+    return summary, problems
+
+
+def cmd_relaxed(args):
+    try:
+        summary, problems = compare_relaxed(args.cases, args.observations, args.relaxed_observations, args.optouts)
+    except OSError as error:
+        print(f"REGEX-ORACLE-RELAXED: cannot read {error.filename}", file=sys.stderr)
+        return 2
+    for problem in problems:
+        print(f"  ✗ {problem}")
+    print(f"REGEX-ORACLE-RELAXED: {'FAIL' if problems else 'OK'} {summary}" + (f" problems={len(problems)}" if problems else ""))
+    return 1 if problems else 0
+
+
 def cmd_check(args):
     try:
         rows, problems = compare(args.table, args.cases, args.observations)
@@ -199,6 +291,37 @@ def cmd_self_test(_args):
     run("an unknown disposition", False, good_table[:2] + ["10\tfalse_accept\t143\treferences_and_names\twaived\t"] + good_table[3:], good_seen, "disposition")
     run("two rows for one pattern", False, good_table + [good_table[2]], good_seen, "two rows")
     run("a row of the wrong width", False, good_table + ["60\tfalse_accept\t143"], good_seen, "cells")
+
+    # ---- the relaxed profile: a superset of the default one, and every opt-out kept
+    good_optouts = ["# a comment", "\t".join(OPTOUT_COLUMNS), "50\t115\t9.9.9\ta reference to a group that does not exist"]
+    default_seen = [seen(20, "fail"), seen(50, "fail", mismatch=False)]
+    relaxed_seen = [seen(20, "fail")]
+
+    def run_relaxed(label, want_ok, optout_lines, default_rows, relaxed_rows, words=""):
+        nonlocal passed, failed
+        (scratch / "cases.jsonl").write_text("".join(json.dumps(c) + "\n" for c in cases), encoding="utf-8")
+        (scratch / "default.jsonl").write_text("".join(json.dumps(o) + "\n" for o in default_rows), encoding="utf-8")
+        (scratch / "relaxed.jsonl").write_text("".join(json.dumps(o) + "\n" for o in relaxed_rows), encoding="utf-8")
+        (scratch / "optouts.tsv").write_text("\n".join(optout_lines) + "\n", encoding="utf-8")
+        _, problems = compare_relaxed(scratch / "cases.jsonl", scratch / "default.jsonl", scratch / "relaxed.jsonl",
+                                      scratch / "optouts.tsv")
+        ok = (not problems) if want_ok else (bool(problems) and any(words in problem for problem in problems))
+        passed, failed = passed + (1 if ok else 0), failed + (0 if ok else 1)
+        print(f"  {'PASS' if ok else 'FAIL'}  {label}" + ("" if ok else f"  (problems: {problems})"))
+
+    run_relaxed("relaxed is a superset and keeps its opt-out", True, good_optouts, default_seen, relaxed_seen)
+    run_relaxed("relaxed refusing what the default accepts", False, good_optouts, default_seen, relaxed_seen + [seen(40, "fail")],
+                "RELAXED REFUSES")
+    run_relaxed("an opt-out that relaxed lost", False, good_optouts, default_seen, relaxed_seen + [seen(50, "fail", mismatch=False)],
+                "OPT-OUT LOST")
+    run_relaxed("an opt-out row whose pattern the default profile accepts", False, good_optouts, default_seen[:1], relaxed_seen,
+                "the default profile accepts")
+    run_relaxed("an opt-out row with another PCRE2 code", False, good_optouts[:2] + ["50\t143\t9.9.9\t"], default_seen, relaxed_seen,
+                "PCRE2's verdict is fail 115")
+    run_relaxed("an opt-out row for a line that begins no cell", False, good_optouts + ["77\t115\t9.9.9\t"], default_seen, relaxed_seen,
+                "no cell of the oracle")
+    run_relaxed("an opt-out row with no release", False, good_optouts[:2] + ["50\t115\t\t"], default_seen, relaxed_seen,
+                "no release")
     shutil.rmtree(scratch, ignore_errors=True)
     print(f"REGEX-ORACLE-DIVERGENCES-SELF-TEST: checks={passed + failed} passed={passed} failed={failed}")
     return 0 if failed == 0 else 1
@@ -211,11 +334,16 @@ def main():
     check.add_argument("--cases", required=True)
     check.add_argument("--observations", required=True)
     check.add_argument("--table", default=str(TABLE))
+    relaxed = sub.add_parser("relaxed")
+    relaxed.add_argument("--cases", required=True)
+    relaxed.add_argument("--observations", required=True)
+    relaxed.add_argument("--relaxed-observations", required=True)
+    relaxed.add_argument("--optouts", default=str(OPTOUTS))
     counts = sub.add_parser("counts")
     counts.add_argument("--table", default=str(TABLE))
     sub.add_parser("self-test")
     args = parser.parse_args()
-    return {"check": cmd_check, "counts": cmd_counts, "self-test": cmd_self_test}[args.verb](args)
+    return {"check": cmd_check, "relaxed": cmd_relaxed, "counts": cmd_counts, "self-test": cmd_self_test}[args.verb](args)
 
 
 if __name__ == "__main__":

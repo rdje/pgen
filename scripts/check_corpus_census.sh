@@ -137,7 +137,8 @@
 # re-executed. Producing it needs a cargo build of the corpus probe and a run over every case —
 # measured 80 s and 5.5 GB peak — which is not a per-commit cost. It was re-measured on HEAD for
 # `.3c` and read `2189/1879/262/48`, EXACTLY the published anchor; unlike the VHDL census, this one
-# was current. (`2309/2143/162/4` since ROUTED-IN-5 corrected the reader and the question, 2026-11-22.)
+# was current. (`2309/2143/162/4` since ROUTED-IN-5 corrected the reader and the question, 2026-11-22;
+# `2309/2147/161/1` since regex release 1.1.108, the first to close cells of that oracle.)
 #
 # ⛔ WHY THERE IS NO SECOND ARTIFACT. The obvious design — a machine-readable census JSON beside
 # the report — was rejected: two files holding the same counts is a second thing to drift,

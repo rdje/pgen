@@ -41,10 +41,12 @@ PCRE2 reads a class opening like this, and so does this grammar:
 ```ebnf
 char_class     = "[" class_negated_open? class_zero_width* class_initial_close class_body "]"    -> {type: "atom", kind: "char_class", negated: $2, initial_close: $4, body: $5}
                | "[" class_negated_open class_body_nonempty "]"              -> {type: "atom", kind: "char_class", negated: $2, initial_close: [], body: $3}
-               | "[" class_body_nonempty_nocaret "]"                         -> {type: "atom", kind: "char_class", negated: [], initial_close: [], body: $2}
+               | "[" !class_bracket_token_tail !class_posix_token_tail class_body_nonempty_nocaret "]"  -> {type: "atom", kind: "char_class", negated: [], initial_close: [], body: $4}
+               | "[" &class_posix_token_tail &class_open_posix_kept class_body_nonempty_nocaret "]"  -> {type: "atom", kind: "char_class", negated: [], initial_close: [], body: $4}
 ```
 
-Three alternatives, one typed shape:
+Four alternatives, one typed shape. The fourth passes under the `relaxed` profile only; it is described under
+[A POSIX token where a class would open](#a-posix-token-where-a-class-would-open--error-112).
 
 - **Alt 1 — the initial-`]`-literal form**: optional negation opening, optional invisibles,
   then a literal `]` member, then any items (`[]]`, `[^]a]`, `[\E]x]`).
@@ -52,7 +54,12 @@ Three alternatives, one typed shape:
   invisibles), then a body with ≥1 *visible* member (`[^a]`, `[^^]`, `[\E^a]`).
 - **Alt 3 — non-negated, ordinary body**: a body with ≥1 visible member whose *first* visible
   member is structurally caret-free — a leading bare `^` would have been the negation
-  (`[abc]`, `[\Ea]`, `[a^]` — the caret is fine after the first member).
+  (`[abc]`, `[\Ea]`, `[a^]` — the caret is fine after the first member). Its two guards refuse a
+  bracket token formed by the opening `[` itself: `[.a.]` and `[=a=]` (error 113) and, since
+  release `1.1.108`, `[:x:]` (error 112).
+- **Alt 4 — the same body where a POSIX token follows the `[`, under `relaxed` only**: the reading
+  of `1.1.107` for `[:x:]`, kept for consumers that need time. Under the default profile this
+  alternative never passes.
 
 ### Shape
 
@@ -316,9 +323,17 @@ recognizer matches the shape from its leading `[` and a `.]` / `=]` terminator:
 
 ```ebnf
 class_bracket_token      = "[" class_bracket_token_tail
-class_bracket_token_tail = "." ( "\\" "]" | !".]" !"]" builtin_any_char )* ".]"
-                         | "=" ( "\\" "]" | !"=]" !"]" builtin_any_char )* "=]"
+class_bracket_token_tail = "." ( "\\" "]" | "\\" "\\" | !".]" !"]" !"[." builtin_any_char )* ".]"
+                         | "=" ( "\\" "]" | "\\" "\\" | !"=]" !"]" !"[=" builtin_any_char )* "=]"
+class_posix_token_tail   = ":" ( "\\" "]" | "\\" "\\" | !":]" !"]" !"[:" builtin_any_char )* ":]"
 ```
+
+Since release `1.1.108` the three scans are one, and it is PCRE2's own (`check_posix_syntax` in
+`src/pcre2_compile.c`): a backslash before `]` or before another backslash skips both characters;
+an unescaped `]`, or a nested opener with the same terminator, means the `[` begins no token; the
+terminator followed by `]` ends the token. Until then the `.` and `=` scans crossed a `]` that
+follows `\\`, so `[[.a\\].]]` was refused where PCRE2 compiles it. The third line is the `[:…:]`
+form, used by the [POSIX name validity](#posix-name-validity-the-class_member_literal-guard) guard.
 
 It is referenced only inside `!(…)` lookaheads (and inside the lookahead-only `invalid_class_range`),
 so both rules are lookahead-only / positively-unreachable → certified by PROOF. The recognizer blocks
@@ -344,6 +359,7 @@ The tokenization is PCRE2-exact (every case oracle-verified against `pcre2test` 
 | `[.]` `[=]` | ACCEPT | a lone `.`/`=` is a literal — no `.]`/`=]` terminator |
 | `[[.]` `[.ab]` | ACCEPT | opener with no terminator before the class closes |
 | `[.].]` `[.a].]` | ACCEPT | the class closes at the first unescaped `]`; the scan stops there |
+| `[[.a\\].]]` `[[=a\\]=]]` | ACCEPT (since `1.1.108`) | `\\` is skipped as a pair, so the `]` after it is unescaped and ends the scan |
 | `[^.a.]` `[\E.a.]` | ACCEPT | a `^` negation or an invisible `\E`/`\Q\E` breaks the class-open opener |
 | `[a.b]` `[x.a.]` `[\.a.]` `[\[.a.]` | ACCEPT | no `[.`/`[=` opener (the `.` is not immediately after a `[`, or the `[`/`.` is escaped) |
 
@@ -403,11 +419,12 @@ accepted `[[:foo:]]` (as the literals `[`, `:`, `f`, `o`, `o`, `:`).
 The mechanism is a guard on the class-member `[` literal:
 
 ```ebnf
-class_member_literal         = !( "[:" "^"? ( !":]" builtin_any_char )* ":]" ) class_literal         -> $2
-class_member_literal_nocaret = !( "[:" "^"? ( !":]" builtin_any_char )* ":]" ) class_literal_nocaret -> $2
+class_member_literal         = !( "[" class_posix_token_tail ) !class_bracket_token class_literal         -> $3
+class_member_literal_nocaret = !( "[" class_posix_token_tail ) !class_bracket_token class_literal_nocaret -> $3
 ```
 
-A `[` that opens a `:]`-terminated `[:…:]` token can no longer be a literal. For a **valid** name
+A `[` that opens a `[:…:]` token can no longer be a literal. What a token is, is decided by
+`class_posix_token_tail` (shown with the collating tokens above): PCRE2's own scan. For a **valid** name
 `posix_class` wins the longest-match tournament (so the guard is inert); for an **invalid** name
 `posix_class` fails *and* the `[` literal is blocked, so the class cannot close and the pattern is
 rejected at the grammar layer (`E_PARSE_FAILURE` — match on the code, never the message). The value
@@ -421,10 +438,75 @@ is the same bare-string char as `class_literal`, so accepted-class ASTs are byte
 | `[\Q[:foo:]\E]` | ACCEPT | quoted inside `\Q…\E` → literal |
 | `[[:<:]]`, `[[:>:]]` | ACCEPT | word-boundary anchor aliases (matched before `char_class`) |
 
-> **Honest bound (pre-existing).** The guard scans to the first `:]` across both escaped and
-> unescaped `]`, exactly replicating the validator it replaced. PCRE2's posix-name boundary stops at
-> an *unescaped* `]`, so `[x[:foo]bar:]y]` accepts in PCRE2 but rejects in PGEN (both before and after
-> this release). A PCRE2-exact `]`-boundary is a tracked follow-up.
+#### The token's boundary is PCRE2's (release `1.1.108`, ledger `REGEX-0117`)
+
+Through release `1.1.107` the guard scanned to the first `:]` across anything. PCRE2 stops
+earlier: its scan ends with "no token" at an unescaped `]` and at a nested `[:`. So PCRE2 compiled
+patterns that this parser refused. Since `1.1.108` the guard uses PCRE2's scan, under both
+profiles:
+
+| Input | Verdict (PGEN = PCRE2) | How PCRE2 reads it |
+|---|---|---|
+| `[x[:foo]bar:]y]` | ACCEPT (refused through `1.1.107`) | the scan stops at the `]` after `foo`: the class is `[x[:foo]`, then literals |
+| `[:a[:abc]b:]` | ACCEPT (refused through `1.1.107`) | the class `[:a[:abc]`, then the literals `b:]` |
+| `[[:\\](?'abc')[a:]` | ACCEPT (refused through `1.1.107`) | `\\` is skipped as a pair, the `]` ends the scan: the class `[[:\\]`, a group, a class |
+| `[[:al[:alpha:]]` | ACCEPT (refused through `1.1.107`) | a nested `[:` supersedes the outer one: `[`, `:`, `a`, `l` and the class `alpha` |
+| `[a[:]b:]` | ACCEPT (refused through `1.1.107`) | `]` right after `[:`: no token |
+| `[[:a\]b:]]` | REJECT | `\]` is skipped, `:]` is found: a token named `a\]b`, error 130 |
+| `[[:al[:pha:]]` | REJECT | the outer `[:` is no token, the inner one is, and `pha` is no class name: error 130 |
+
+### A POSIX token where a class would open — error 112
+
+`[:x:]` with nothing around it looks like a POSIX class and is not inside a class. PCRE2 refuses
+it: error 112, "POSIX named classes are supported only within a class". Through release `1.1.107`
+this parser read it as a class with the members `:`, `x`, `:`. Since `1.1.108` (ledger
+`REGEX-0118`) the **default profile refuses it**, as PCRE2 does: `[:x:]`, `[:alpha:]`, `[:a-z:]`,
+`a[:x:]b`. The rule is the same scan: the opening `[` followed at once by a `:…:]` token.
+
+This narrows what the default profile accepts, so the **`relaxed` profile keeps the old reading**,
+with the same tree as before. The third alternative of `char_class` refuses a `[` that a token
+follows; the fourth reads the class exactly there, and passes under `relaxed` alone:
+
+```ebnf
+               | "[" &class_posix_token_tail &class_open_posix_kept class_body_nonempty_nocaret "]"  -> {type: "atom", kind: "char_class", negated: [], initial_close: [], body: $4}
+
+@profiles: ["relaxed"]
+class_open_posix_kept = ":" -> true
+```
+
+`&class_posix_token_tail` asks "does a token follow?"; `&class_open_posix_kept` asks "is this the
+`relaxed` profile?" (it reads the `:` the scan has just proved, and it exists under `relaxed`
+alone). Neither consumes anything. The class body is then read as in the third alternative, so the
+tree is the one of `1.1.107`.
+
+| Input | Default profile (= PCRE2) | `relaxed` |
+|---|---|---|
+| `[:x:]`, `[:alpha:]`, `[:a-z:]`, `a[:x:]b` | REJECT (error 112) | ACCEPT, a class of the literal members |
+| `[:x]`, `[x:]`, `[^:x:]`, `[]:x:]` | ACCEPT | ACCEPT: no token right after the opening `[` |
+| `[:a[:abc]b:]` | ACCEPT | ACCEPT: the scan says "no token" (a nested `[:`) |
+
+Four details of the grammar are worth knowing if you write a profile-gated rule yourself. Each
+was learned from a form of this rule that failed a measurement.
+
+- **The profile choice cannot sit inside a negative lookahead.** The engine evaluates `!rule` with
+  profile gates off, so that a narrower profile never accepts more; a guard whose rule is gated to
+  one profile stays in force under the other. A positive lookahead keeps the gate: `&rule` fails
+  where `rule` is gated away.
+- **A gated rule should reference nothing it does not own.** A rule gated to a profile is outside
+  the generator's fast path, and it takes each rule it references with it. A form whose gated rule
+  parsed the class body made every pattern that holds a class 12.8 % slower; a form whose gated
+  rule referenced only the token scan, 6.5 %. Here the gated rule reads one character.
+- **A rule read in lookaheads only is certified by proof.** The generator cannot aim a class body at
+  a lookahead, so a `relaxed`-only rule on the parsing path stayed unknown to the certificate.
+  `class_open_posix_kept` is read inside `&` only, as `class_posix_token_tail` and
+  `class_bracket_token` are, and the certificate proves it.
+- **Order the lookaheads by cost.** In the fourth alternative the scan stands before the gated
+  rule. Nearly every class has no token after its `[`, so the alternative fails on the scan and the
+  gated rule is not entered.
+
+The oracle gate holds this opt-out: the pattern's cell is listed in
+`rust/test_data/grammar_quality/regex_pcre2_relaxed_optouts_v0.tsv`, and the gate checks on every
+run that PCRE2 refuses it, the default profile refuses it, and `relaxed` accepts it.
 
 ### Escape validity inside a class — the escape-in-class guards
 

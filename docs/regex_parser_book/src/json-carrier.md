@@ -197,7 +197,7 @@ The codegen emits `ParseContent::Shaped(...)` (serialized as `"Json"`) whenever 
 | `condition_assertion` (branch 3, `?<!`) | `-> {kind:"lookbehind", positive:false, body:$2}` | Object. |
 | `alpha_condition_assertion` | `-> {kind:"alpha_lookaround", name:$2, body:$4}` | Object. Parallels slice 23's atom-level `alpha_lookaround`. |
 | `condition_callout` | `-> {kind:"callout", arg:$2}` | Object. Inside-condition variant of atom-level callout (without `(?` prefix); same `{kind, arg}` shape. |
-| `condition_callout_assertion` | `-> {kind:"callout_assertion", callout:$1, assertion:$3}` | Object. Wraps the typed callout + assertion sub-shapes. |
+| `condition_callout_assertion` | `-> {kind:"callout_assertion", callout:$1, assertion:$4}` | Object. Wraps the typed callout + assertion sub-shapes. Since release `1.1.108` an empty quote `\Q\E` or a stray `\E` may stand between the callout and the assertion, as in PCRE2 (`(?(?C1)\Q\E(?=a)b)`); it is read and not kept in the tree. |
 | `version_number` (branch 0, `digits "." digits`) | `-> {major:$1, minor:$3}` | Object. Both fields are typed ints (digits @transform). |
 | `version_number` (branch 1, `digits`) | `-> {major:$1, minor:null}` | Object. `minor:null` for absent-minor case. |
 | `returned_capture_subroutine` | `-> {subroutine:$1, captures:$2}` | Object. `subroutine` is the typed `subroutine_target` (slice 30); `captures` is the raw `returned_capture_group_list` shape pending follow-up flattening. Inner field named `subroutine` (not `target`) to avoid `target.target.kind` collision with the outer `subroutine_call.target`. |
