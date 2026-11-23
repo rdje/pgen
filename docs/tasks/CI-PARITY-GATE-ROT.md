@@ -6726,3 +6726,29 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
 - **When.** With the next activation of `.125`, because (d) costs a full mirror (5 h 55 min on run 14). Until then
   the rule above removes the exposure this session met, and consequence 1 is the mirror's standing difference from
   the runner, listed beside `.119`(c) and `.120`(b).
+
+### `.127` — no gate runs the tests of the `ast_pipeline` binary: two of them failed for 120 days (`todo`, opened 2026-11-23 by `ENGINE-UNIVERSAL-SERVICES.132`, `PGEN-REGEX-PCRE2-0058`; governance, parked: it blocks no release)
+
+- **Found by.** `ENGINE-UNIVERSAL-SERVICES.132` changed a function of `rust/src/main.rs` and added a test beside it. A
+  test of that file is a test of the binary, so the release's battery ran `cargo test --offline --features
+  "generated_parsers ebnf_dual_run" --bin ast_pipeline` for the first time: `test result: FAILED. 43 passed; 2 failed`.
+- **The two.** `generation_ast_dump_round_trips_via_loader` and `legacy_generation_ast_dump_shape_is_still_loadable`,
+  both with `no entry rule is declared`. Their fixtures declared no `@entry: true`, which the loader has required since
+  `7219547c7` (`PGEN-QUANT-PLUS-ITER-0004`, 2026-07-26). Neither test nor loader changed in between: the tests had
+  failed since that commit.
+- **Repaired in the same commit** (`PGEN-REGEX-PCRE2-0058`): both fixtures declare the entry, and both tests now also
+  hold that the declaration survives the reload. `test result: ok. 45 passed; 0 failed`. A first repair of the second
+  test asserted that the older dump shape is refused; running it showed the shape loads once an entry is declared, so
+  the test keeps its name and its meaning.
+- **Why nothing saw it.** `grep -rn "cargo test" .github/workflows rust/Makefile scripts rust/scripts` holds no run of
+  a binary's tests: the hosted gate is `lib-unit-test-gate` (`cargo test --lib`), and the release batteries run the
+  library suite. No test executable of the binary older than this session's was on disk under
+  `rust/target/debug/deps`.
+- **What it costs to run.** With the library already built, the binary's test executable built in 15 s at 541 MB here,
+  and its 45 tests ran in under a second.
+- **Owed.** (a) One gate that runs the binary's tests where the library's run: the hosted `lib-unit-test-gate` and
+  its local mirror, with the feature set those use. (b) A census of the other binaries' test modules
+  (`grep -c "#\[test\]" rust/src/bin/*.rs`), run once, with any failure repaired or owned. (c) RED before the gate is
+  wired: one test of the binary made to fail on purpose, the gate run, the failure read, the test put back.
+- **When.** With the next activation of `.125` (the deferred-verification register), which already owns a full pass
+  over the hosted workflows. Until then a change to `rust/src/main.rs` runs the command above by hand, as this one did.

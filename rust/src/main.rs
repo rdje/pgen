@@ -1309,7 +1309,16 @@ fn pipeline_main() -> Result<()> {
         // `apply_grammar_profile_filter` consumes its argument, so the canonical profile filter runs on
         // a clone of the bundle. The clone yields the SAME filtered grammar (output-identical) — only a
         // per-run allocation — so the canonical `CERTIFICATE-COVERAGE:` output stays byte-identical.
-        let grammar = apply_grammar_profile_filter(
+        //
+        // `ENGINE-UNIVERSAL-SERVICES.132`: the certificate is ASKED UNDER THE PROFILE ITS GRAMMAR WAS
+        // FILTERED BY. With no `--grammar-profile` the filter reads the grammar's declared
+        // `@default_profile`, and the generated parser reads it too; the certificate passed `None` to
+        // its proof pass, which gathers the per-profile proofs only for a named profile. A rule
+        // stranded by the default profile's own pruning was then neither witnessed (the parser never
+        // reaches it) nor proved: UNKNOWN in the run that names no profile, proved in the run that
+        // names the default (the regex grammar's kept free run of `(?[…])`: 5 rules, UNKNOWN=5
+        // against UNKNOWN=0). A grammar that declares no default is asked as before.
+        let (grammar, certificate_profile) = apply_grammar_profile_filter_resolved(
             unfiltered_grammar.clone(),
             args.grammar_profile.as_deref(),
         )?;
@@ -1320,13 +1329,13 @@ fn pipeline_main() -> Result<()> {
             args.entry_rule.as_deref(),
             args.count,
             args.seed.unwrap_or(0),
-            args.grammar_profile.as_deref(),
+            certificate_profile.as_deref(),
             args.max_depth,
             &args.cert_union_config,
         );
         #[cfg(not(feature = "generated_parsers"))]
         {
-            let _ = (&grammar, &unfiltered_grammar);
+            let _ = (&grammar, &unfiltered_grammar, &certificate_profile);
             anyhow::bail!(
                 "--report-certificate-coverage requires building with --features generated_parsers \
                  (the witness side parses generated samples through the grammar's real parser)"
@@ -2704,6 +2713,18 @@ fn apply_grammar_profile_filter(
     grammar: LoadedGrammar,
     grammar_profile: Option<&str>,
 ) -> Result<LoadedGrammar> {
+    Ok(apply_grammar_profile_filter_resolved(grammar, grammar_profile)?.0)
+}
+
+/// [`apply_grammar_profile_filter`], and beside the grammar the profile it was filtered by, as it
+/// was asked or declared (before alias resolution): `None` when none was asked and the grammar
+/// declares no `@default_profile`. A caller that then asks the generated parser, or a proof pass,
+/// about this grammar passes that profile on, so that the three read one configuration
+/// (`ENGINE-UNIVERSAL-SERVICES.132`).
+fn apply_grammar_profile_filter_resolved(
+    grammar: LoadedGrammar,
+    grammar_profile: Option<&str>,
+) -> Result<(LoadedGrammar, Option<String>)> {
     let grammar = strip_refusal_surface(grammar);
     // REGEX-PCRE2-FIDELITY.3.1 / DEFAULT-PROFILE.2: an unspecified profile resolves to the
     // grammar's DECLARED `@default_profile` (e.g. regex → strict `pcre2`) on the GENERATION side
@@ -2736,8 +2757,9 @@ fn apply_grammar_profile_filter(
         (None, declared) => declared,
     };
     let Some(profile) = grammar_profile else {
-        return Ok(grammar);
+        return Ok((grammar, None));
     };
+    let resolved_profile = Some(profile.to_string());
     // PROFILE-ALIAS.2: resolve the requested spelling through the grammar's OWN
     // declared `@profile_alias` map (case-insensitive; unmatched spellings pass
     // through), then compare lowercased — the generation twin of the alias
@@ -2768,7 +2790,7 @@ fn apply_grammar_profile_filter(
         .unwrap_or(requested_profile)
         .to_ascii_lowercase();
     let Some(annotations) = grammar.annotations.as_ref() else {
-        return Ok(grammar);
+        return Ok((grammar, resolved_profile));
     };
 
     let retained_rule_order = grammar
@@ -2795,15 +2817,18 @@ fn apply_grammar_profile_filter(
         .annotations
         .map(|entries| filter_annotations_by_profile(entries, &retained_rules));
 
-    Ok(LoadedGrammar {
-        grammar_name: grammar.grammar_name,
-        grammar_tree: retained_grammar_tree,
-        rule_order: retained_rule_order,
-        annotations: retained_annotations,
-        // A2.6 — the profile filter drops rule DEFINITIONS; it does not re-run (or undo) the
-        // elimination pass, so the outcome recorded when this grammar was built still describes it.
-        left_recursion_elimination: grammar.left_recursion_elimination,
-    })
+    Ok((
+        LoadedGrammar {
+            grammar_name: grammar.grammar_name,
+            grammar_tree: retained_grammar_tree,
+            rule_order: retained_rule_order,
+            annotations: retained_annotations,
+            // A2.6 — the profile filter drops rule DEFINITIONS; it does not re-run (or undo) the
+            // elimination pass, so the outcome recorded when this grammar was built still describes it.
+            left_recursion_elimination: grammar.left_recursion_elimination,
+        },
+        resolved_profile,
+    ))
 }
 
 /// PARSE-SOTA.9.1 (adoption A2): run the static grammar well-formedness lint and print a
@@ -6992,6 +7017,75 @@ mod tests {
         path
     }
 
+    /// `ENGINE-UNIVERSAL-SERVICES.132`: the filter says which profile it filtered by, so that the
+    /// certificate asks its proof pass and the generated parser under that profile. No profile asked
+    /// and a declared `@default_profile`: the default, and the rule gated to another profile is gone.
+    /// A profile asked: that profile. No directive and none asked: no profile, the grammar untouched.
+    #[test]
+    fn the_profile_filter_returns_the_profile_it_filtered_by() {
+        use pgen::ast_pipeline::{Annotations, SemanticAnnotation, UnifiedSemanticAST};
+        let named = |name: &str, payload: &str| SemanticAnnotation::Named {
+            name: name.to_string(),
+            ast: UnifiedSemanticAST::from_named_payload(name, payload),
+        };
+        let fixture = |with_default: bool| {
+            let mut grammar_tree = HashMap::new();
+            for rule in ["root", "loose_only"] {
+                grammar_tree.insert(
+                    rule.to_string(),
+                    ASTNode::Atom {
+                        value: ASTValue::Token(vec![TokenValue::String(rule.to_string())]),
+                    },
+                );
+            }
+            let mut annotations = Annotations::default();
+            if with_default {
+                annotations
+                    .semantic_annotations
+                    .insert("root".to_string(), vec![named("default_profile", "strict")]);
+            }
+            annotations
+                .semantic_annotations
+                .insert("loose_only".to_string(), vec![named("profiles", "[\"loose\"]")]);
+            LoadedGrammar {
+                grammar_name: "profile_demo".to_string(),
+                grammar_tree,
+                rule_order: vec!["root".to_string(), "loose_only".to_string()],
+                annotations: Some(annotations),
+                left_recursion_elimination: Default::default(),
+            }
+        };
+
+        let (grammar, profile) =
+            super::apply_grammar_profile_filter_resolved(fixture(true), None).expect("default resolves");
+        assert_eq!(profile.as_deref(), Some("strict"), "no profile asked: the declared default");
+        assert_eq!(grammar.rule_order, vec!["root".to_string()], "the rule of another profile is filtered out");
+
+        let (grammar, profile) =
+            super::apply_grammar_profile_filter_resolved(fixture(true), Some("loose")).expect("asked resolves");
+        assert_eq!(profile.as_deref(), Some("loose"), "a profile asked is the profile returned");
+        assert_eq!(grammar.rule_order.len(), 2, "its rule is kept");
+
+        let (grammar, profile) =
+            super::apply_grammar_profile_filter_resolved(fixture(false), None).expect("no directive");
+        assert_eq!(profile, None, "no directive and none asked: no profile");
+        assert_eq!(grammar.rule_order.len(), 2, "and the grammar is untouched");
+    }
+
+    /// A fixture's annotations with `@entry: true` on `rule`: what every grammar must declare.
+    fn annotations_declaring_entry(rule: &str) -> pgen::ast_pipeline::Annotations {
+        use pgen::ast_pipeline::{Annotations, SemanticAnnotation, UnifiedSemanticAST};
+        let mut annotations = Annotations::default();
+        annotations.semantic_annotations.insert(
+            rule.to_string(),
+            vec![SemanticAnnotation::Named {
+                name: "entry".to_string(),
+                ast: UnifiedSemanticAST::from_named_payload("entry", "true"),
+            }],
+        );
+        annotations
+    }
+
     #[test]
     fn supports_known_generated_parseability_grammars() {
         let supported = supported_generated_parseability_grammars();
@@ -7502,7 +7596,11 @@ mod tests {
             grammar_name: "demo_roundtrip".to_string(),
             grammar_tree,
             rule_order: vec!["root".to_string()],
-            annotations: None,
+            // The entry is mandatory since `QUANT-PLUS-ITER.2` (2026-07-26). This fixture declared none
+            // and the test failed from that day on, unseen: no gate runs this binary's tests
+            // (`CI-PARITY-GATE-ROT.127`). The dump carries the annotations, so the declaration
+            // makes the round trip whole.
+            annotations: Some(annotations_declaring_entry("root")),
             // A2.6 — a hand-built fixture: no elimination pass ran over it.
             left_recursion_elimination: Default::default(),
         };
@@ -7518,10 +7616,20 @@ mod tests {
         assert_eq!(loaded.grammar_name, "demo_roundtrip");
         assert_eq!(loaded.rule_order, vec!["root".to_string()]);
         assert!(loaded.grammar_tree.contains_key("root"));
+        let reloaded = loaded.annotations.as_ref().expect("the dump carries the annotations");
+        assert_eq!(
+            pgen::ast_pipeline::semantic_runtime::compile_entry_rule(reloaded),
+            Ok(Some("root".to_string())),
+            "the entry declaration survives the round trip"
+        );
 
         let _ = std::fs::remove_file(dump_path);
     }
 
+    /// The dump's older shape, without the `metadata` object, still loads: the loader finds the
+    /// annotations where that shape kept them, the entry declaration among them. (The fixture
+    /// declared no entry and the test failed from 2026-07-26 to 2026-11-23, unseen:
+    /// `CI-PARITY-GATE-ROT.127`.)
     #[test]
     fn legacy_generation_ast_dump_shape_is_still_loadable() {
         let mut grammar_tree = HashMap::new();
@@ -7535,7 +7643,7 @@ mod tests {
             grammar_name: "legacy_demo".to_string(),
             grammar_tree,
             rule_order: vec!["root".to_string()],
-            annotations: None,
+            annotations: Some(annotations_declaring_entry("root")),
             // A2.6 — a hand-built fixture: no elimination pass ran over it.
             left_recursion_elimination: Default::default(),
         };
@@ -7556,6 +7664,12 @@ mod tests {
         assert_eq!(loaded.grammar_name, "legacy_demo");
         assert_eq!(loaded.rule_order, vec!["root".to_string()]);
         assert!(loaded.grammar_tree.contains_key("root"));
+        let reloaded = loaded.annotations.as_ref().expect("the older shape carries the annotations too");
+        assert_eq!(
+            pgen::ast_pipeline::semantic_runtime::compile_entry_rule(reloaded),
+            Ok(Some("root".to_string())),
+            "the entry declaration is read from the older shape"
+        );
 
         let _ = std::fs::remove_file(dump_path);
     }

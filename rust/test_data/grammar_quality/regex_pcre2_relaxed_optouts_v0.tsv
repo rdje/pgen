@@ -10,3 +10,25 @@
 # removed only with a release note that says so.
 line	pcre2_code	since_release	note
 913	112	1.1.108	a POSIX class token where a class would open: `[:x:]`
+7440	214	1.1.109	an empty expression in an extended class
+7460	214	1.1.109	an empty expression in an extended class
+7462	216	1.1.109	a literal outside a nested class in an extended class
+7464	216	1.1.109	a literal outside a nested class in an extended class
+7466	216	1.1.109	a literal outside a nested class in an extended class
+7468	114	1.1.109	an unclosed parenthesis in an extended class
+7470	114	1.1.109	an unclosed parenthesis in an extended class
+7472	122	1.1.109	an unmatched closing parenthesis in an extended class
+7474	209	1.1.109	an operator with no operand before it in an extended class
+7476	213	1.1.109	two operands with no operator in an extended class
+7478	213	1.1.109	two operands with no operator in an extended class
+7480	213	1.1.109	two operands with no operator in an extended class
+7482	213	1.1.109	two operands with no operator in an extended class
+7484	213	1.1.109	two operands with no operator in an extended class
+7486	213	1.1.109	two operands with no operator in an extended class
+7488	213	1.1.109	two operands with no operator in an extended class
+7490	213	1.1.109	two operands with no operator in an extended class
+7492	213	1.1.109	two operands with no operator in an extended class
+7494	213	1.1.109	two operands with no operator in an extended class
+7496	213	1.1.109	two operands with no operator in an extended class
+7498	213	1.1.109	two operands with no operator in an extended class
+7500	216	1.1.109	a literal outside a nested class in an extended class

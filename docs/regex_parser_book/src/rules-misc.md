@@ -351,22 +351,100 @@ For `(*LIMIT_HEAP=500)` the payload is `{"separator": "=", "value": "500"}`; for
 ## `extended_class`
 
 ```ebnf
-extended_class = "(?[" extended_class_content "])"
+extended_class = "(?[" ecx_body "])"                  -> {type: "atom", kind: "extended_class", body: $2}
+               | extended_class_kept_open !( ecx_body "])" ) extended_class_content "])"   -> {type: "atom", kind: "extended_class", body: $3}
 ```
 
-PCRE2 `(?[ ... ])` extended class. **Typed** at the atom level:
+PCRE2's Perl extended class, `(?[ … ])`. **Typed** at the atom level:
 
 ```json
-{ "type": "atom", "kind": "extended_class", "body": [<elements>] }
+{ "type": "atom", "kind": "extended_class", "body": [<items>] }
 ```
 
-`body` is the element array. Each element is the matched `extended_class_element`
-shape: a typed escape object where the element is an escape (`(?[\p{L}])` →
-`body: [{"type":"escape","kind":"property","name":"L","negated":false}]`), a bare
-char string for regular chars, or — for a NESTED `[...]` — the nested bracket triple
-in its raw form (`(?[[a][b]])` → `body: [["[",["a"],"]"], ["[",["b"],"]"]]`; the
-nested content list holds the inner elements). The inner element rules are otherwise
-un-annotated (their raw shapes appear inside the nested triples).
+`body` is a **flat array** of the class's items in source order: a string for each blank,
+operator, parenthesis and `!`; a typed escape object for each escape (`(?[\p{L}])` →
+`body: [{"type":"escape","kind":"property","name":"L","negated":false}]`); and one bracket triple
+`["[", [members…], "]"]` for each nested class or POSIX token (`(?[[a][b]])` is refused, see
+below; `(?[[a]+[b]])` → `body: [["[",["a"],"]"], "+", ["[",["b"],"]"]]`). Read in order, with
+every array walked in order and every escape rendered, the strings are the text between `(?[` and
+`])`.
+
+### What it accepts — PCRE2's expression (since release `1.1.109`)
+
+Inside `(?[ … ])` PCRE2 reads an expression, not a class (`pcre2pattern`, PERL EXTENDED CHARACTER
+CLASSES):
+
+- **Operands**: an escape (`\n`, `\d`, `\p{L}`, `\x{41}`), a POSIX token (`[:alpha:]`,
+  `[:^alpha:]`), a nested ordinary class (`[a-z]`), a parenthesised expression.
+- **Operators**: `&`, `|`, `+`, `-`, `^` between two operands; `!` before one.
+- **Space and tab** are skipped everywhere, also inside a nested class. An empty quote `\Q\E` and
+  a stray `\E` are skipped between items.
+- PCRE2 nests **no more than 15 levels** (its error 207). **The grammar does not count them**: a
+  deeper class is accepted, where PCRE2 refuses it. The oracle's three such patterns are rows of
+  the divergence table.
+
+| Input | Verdict (PGEN = PCRE2) | PCRE2's error |
+|---|---|---|
+| `(?[\n])`, `(?[ [a] + \n ])`, `(?[ (\n) & !\d ])`, `(?[ [:alpha:] - [QW] ])` | ACCEPT | |
+| `(?[])`, `(?[ \n + () ])` | REJECT | 214, an empty expression |
+| `(?[a])`, `(?[a-c])`, `(?[:graph:])` | REJECT | 216, a literal outside a nested class |
+| `(?[ \n \t ])`, `(?[[a][b]])`, `(?[ \n !\t ])` | REJECT | 213, two operands with no operator |
+| `(?[^\n])`, `(?[ + \n ])` | REJECT | 209, an operator with no operand before it |
+| `(?[(\n])`, `(?[\n)])` | REJECT | 114 and 122, parentheses that do not balance |
+
+Through release `1.1.108` the body was a free run of characters, escapes and bracket pairs, and
+every row of this table was accepted. **The `relaxed` profile still reads each as before**, with
+the same tree: that is the second alternative of the rule above, which opens with a rule that
+exists under `relaxed` alone.
+
+### A nested class
+
+A nested class is an ordinary class with PCRE2's blank skipping:
+
+| Input | Verdict | How PCRE2 reads it |
+|---|---|---|
+| `(?[ []] ])`, `(?[ [^]a] ])` | ACCEPT (refused through `1.1.108`) | a `]` right after the opening, or after `^`, is a member |
+| `(?[ [a[] ])` | ACCEPT (refused through `1.1.108`) | a `[` inside a nested class is a literal |
+| `(?[ [\Qa\E] ])` | ACCEPT (refused through `1.1.108`) | a quoted run holds members |
+| `(?[ [^ ] ] ])` | ACCEPT (refused through `1.1.108`) | the blank is skipped, so the `]` after it is the first member |
+| `(?[ [] ])`, `(?[ [ ] ])` | REJECT (error 122) | the class is `[] ]` or `[ ] ]`, a class of `]`; the `)` that follows matches nothing |
+| `(?[ [z - a] ])` | REJECT (error 108) | the blanks are skipped: a descending range |
+| `(?[ [[:foo:]] ])` | REJECT (error 130) | no POSIX class of that name |
+
+The members stay in the array as they are written: `(?[ [^ ] ] ])` has the members
+`["^", " ", "]", " "]`. A consumer that classes them must know that PCRE2 skips the blanks and
+that a `^` in the first place negates.
+
+### How the grammar keeps the body flat
+
+The expression is on the parsing path, and `body` is still a flat array. Two rules read it:
+
+```ebnf
+ecx_body = ecx_pre* ecx_simple ecx_tail* ecx_skip*                       -> [$1*, $2, $3**, $4*]
+         | ecx_pre* "(" ecx_body{1,1} ")" ecx_tail* ecx_skip*            -> [$1*, $2, $3**, $4, $5**, $6*]
+ecx_tail = ecx_skip* ecx_binary ecx_pre* ecx_simple                    -> [$1*, $2, $3*, $4]
+         | ecx_skip* ecx_binary ecx_pre* "(" ecx_body{1,1} ")"           -> [$1*, $2, $3*, $4, $5**, $6]
+```
+
+`ecx_body` is an operand followed by any number of `ecx_tail`, each an operator and its operand.
+Both return flat arrays. An operand in parentheses is `ecx_body` again, written `ecx_body{1,1}`:
+the return annotations splice (`**`) a *repetition* of a rule that returns an array, and exactly
+one is wanted. `$3**` in the first line splices every tail; the second line splices twice, the
+inner expression and the tails after it. Three things follow, and each is visible in the
+grammar or measured:
+
+- **The parentheses balance by construction.**
+- **The stimuli generator draws only classes PCRE2 compiles**, because it writes from the rules
+  on the parsing path. (A first candidate refused by a lookahead in front of the free run; the
+  generator drew `(?[])` and the parser refused its own sample.)
+- **The time to read a class grows with its length.** (A second candidate had one splice per
+  array and passed the rest of the class down a chain of rules; every operand copied what
+  followed it, and 800 operands took 5.4 ms.)
+
+### The free run, kept for `relaxed`
+
+The rules below are the reading of `1.1.108`. Under the default profile they are unreachable (the
+certificate proves it); under `relaxed` they read an extended class that is not PCRE2's expression.
 
 ### `extended_class_content`
 
@@ -397,10 +475,10 @@ The class-context meaning of the dual-meaning escape `\b` (release `1.1.106`,
 `PGEN-RGX-0089` / ledger `REGEX-0115`): in the pattern BODY `\b` is a
 word-boundary **anchor** (and `\b*` rejects, PCRE2 err 109), but inside a
 character class it means **backspace** (U+0008). Ordinary classes get that
-meaning from the class escape family; the extended class routes other escapes
+meaning from the class escape family; the free run routes other escapes
 through the generic `escape` rule (whose shorthand set deliberately excludes
 the anchor letters), so this dedicated branch carries the backspace meaning
-for `(?[...])` — bare or nested:
+for `(?[...])` — bare or nested. Since `1.1.109` the expression reads `\b` through this rule too:
 
 ```text
 (?[\b])    → body: [{"char":"b","kind":"shorthand","type":"escape"}]

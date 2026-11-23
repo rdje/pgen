@@ -350,6 +350,15 @@ compound-tail rule is therefore not applied at all; the character-class rule and
 are unchanged in every grammar. To know which side your grammar is on, look for
 `@whitespace_sensitive` in it.
 
+**The blank between two word-shaped tokens is written only where the parser skips it**
+(`ENGINE-UNIVERSAL-SERVICES.131`, 2026-11-23). The generator separates two adjacent word-shaped tokens with a
+blank, so that `module` and `automatic` are read as two tokens. In a grammar that declares
+`@whitespace_sensitive: true` no terminal skips layout, and that blank is a character the grammar did not
+derive: the regex grammar's modifier group was drawn `(?x a:)`, which its own parser and PCRE2 refuse. There the
+generator now writes `(?xa:)`. A grammar that declares some facets and not others keeps the blank (the
+SystemVerilog preprocessor: a literal of it still skips layout). Measured on the regex grammar: of 2,000 samples
+per seed its parser refused 21, 24 and 22 before and 14, 14 and 17 after, and none was newly refused.
+
 Enforcement is part of the **lexical-faithfulness mode**, which is **on by default**. Negative-test
 generation — which deliberately produces malformed lexical surface — opts out, and then follow
 restrictions (and all other faithfulness guards) are not applied. The certificate-coverage gate

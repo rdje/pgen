@@ -89,7 +89,7 @@ directive.
 
 #### Grammar-level default dialect profile: `@default_profile` (DEFAULT-PROFILE)
 
-A grammar that gates rules by dialect profile (`@profiles`) can declare what an **unspecified** requested profile resolves to, with the grammar-level `@default_profile: <name>` directive. `grammars/regex.ebnf` declares `@default_profile: pcre2`, making regex PCRE2-faithful by default: the `@profiles: ["relaxed"]`-gated constructs (`\u`, …) are excluded unless the `relaxed` profile is requested explicitly. The declared default is carried by the artifact itself — the generated parser embeds a `DEFAULT_GRAMMAR_PROFILE` constant, its constructor starts on it, and `set_grammar_profile(None)` *restores* it rather than falling back to a permissive unset state — and the generation-side profile filter and the parse-harness interpreter resolve from the same compiled declaration. An explicit requested profile always wins; without the directive, an unspecified profile keeps today's permissive guard (all rules active). Conflicting duplicates and malformed payloads are hard errors, linted early as `W_SEM_INVALID_DEFAULT_PROFILE_PAYLOAD`. This replaced the historical engine-internal gates that keyed the regex→`pcre2` default on the grammar's *name* — any grammar can now declare its own default. Grammar-author reference: the ebnf parser book's *Semantic Annotations* chapter (Default profile section); proof cases: the structural combinator suite's `profile_unspecified_permissive` / `profile_default_gate` pair.
+A grammar that gates rules by dialect profile (`@profiles`) can declare what an **unspecified** requested profile resolves to, with the grammar-level `@default_profile: <name>` directive. `grammars/regex.ebnf` declares `@default_profile: pcre2`, making regex PCRE2-faithful by default: the `@profiles: ["relaxed"]`-gated constructs (`\u`, …) are excluded unless the `relaxed` profile is requested explicitly. The declared default is carried by the artifact itself — the generated parser embeds a `DEFAULT_GRAMMAR_PROFILE` constant, its constructor starts on it, and `set_grammar_profile(None)` *restores* it rather than falling back to a permissive unset state — and the generation-side profile filter and the parse-harness interpreter resolve from the same compiled declaration. The certificate does too: `--report-certificate-coverage` with no `--grammar-profile` is asked under the declared default, proofs included, so it gives the answer of the run that names that profile (`ENGINE-UNIVERSAL-SERVICES.132`, 2026-11-23). An explicit requested profile always wins; without the directive, an unspecified profile keeps today's permissive guard (all rules active). Conflicting duplicates and malformed payloads are hard errors, linted early as `W_SEM_INVALID_DEFAULT_PROFILE_PAYLOAD`. This replaced the historical engine-internal gates that keyed the regex→`pcre2` default on the grammar's *name* — any grammar can now declare its own default. Grammar-author reference: the ebnf parser book's *Semantic Annotations* chapter (Default profile section); proof cases: the structural combinator suite's `profile_unspecified_permissive` / `profile_default_gate` pair.
 
 #### Grammar-level profile request aliases: `@profile_alias` (PROFILE-ALIAS)
 
@@ -452,6 +452,23 @@ The `regex.ebnf` example above is the canonical motivating case (PGEN-RGX-0074):
 
 - **Use `*`** when the spread base's iterations are themselves your final array elements (the typical case — e.g. `(',' item)*` extracted-and-spread).
 - **Use `**`** only when one of the iterations may itself wrap another array of items that need to flatten. Don't reach for it preemptively — `*` is the correct default and covers most patterns.
+
+### More than one `**` in one array
+
+An array may hold several flatten-spreads (`ENGINE-UNIVERSAL-SERVICES.130`, 2026-11-23). That is how one rule joins
+two parts of variable length into one flat array:
+
+```ebnf
+ecx_body = ecx_pre* ecx_simple ecx_tail* ecx_skip*                       -> [$1*, $2, $3**, $4*]
+         | ecx_pre* "(" ecx_body{1,1} ")" ecx_tail* ecx_skip*            -> [$1*, $2, $3**, $4, $5**, $6*]
+```
+
+The second line of this rule of `grammars/regex.ebnf` splices the expression inside the parentheses (`$3**`) and
+the operators and operands after them (`$5**`). What a `**` splices is a *repetition* of a rule that returns an
+array: `X*`, `X+`, or `X{1,1}` for exactly one. A direct reference, a group or an optional is pushed as one
+nested element. Until this change a second `**` in one array generated a parser that did not compile, and a rule
+that needed two was written as a chain of rules, each splicing its one continuation; such a chain copies the
+rest of the array at every step, so its time grows with the square of the length.
 
 ### Bootstrap caveat
 

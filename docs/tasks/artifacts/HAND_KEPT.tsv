@@ -114,6 +114,7 @@ parser_scratch_recycle/band_analysis.txt	note	the regression of PGEN-RGX-0078-02
 parser_scratch_recycle/refused_change.diff	patch	the refused change of PGEN-RGX-0078-0209: the fail sets, the guard and the semantic state recycled across parses
 quant_plus_iter/entry_rule_flip_capture.txt	note	the behavioural flip of QUANT-PLUS-ITER.1 written up, with an addendum that removes a confound
 raw_sampler_qualification/attempt.txt	note	the record of one attempt to qualify a raw sampler (PGEN-RGX-0078-0180): what was tried, what the tool refused, the outcome
+regex_pcre2_fidelity/extended_class/depth_cases.txt	input	48 patterns around PCRE2's limit of 15 nested levels inside an extended class, one per line; shape_harness.py asks pcre2test for each on every run
 regex_pcre2_fidelity/extended_class/edge_cases.txt	input	76 patterns with a Perl extended class `(?[ … ])` written by hand, one per line; shape_harness.py asks pcre2test for each on every run
 regex_pcre2_fidelity/extended_class/escapes.txt	input	75 escapes, one per line, that shape_harness.py asks where an operand may stand in an extended class and inside a nested class
 regex_pcre2_fidelity/extended_class/lookahead_candidate.diff	patch	the first candidate grammar for the extended class (PGEN-REGEX-PCRE2-0057), a diff against release 1.1.108's grammar: measured exact, built, and set aside because the generator drew what its lookahead refused

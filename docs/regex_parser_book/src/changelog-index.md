@@ -35,18 +35,18 @@ oracle gate holds them case by case in a tracked table,
 `rust/test_data/grammar_quality/regex_pcre2_compile_oracle_divergences_v0.tsv`: one row per cell of
 the PCRE2 oracle (the patterns of PCRE2's own `testinput2`, each asked under PCRE2's default
 options), with PCRE2's error code and a class. A row leaves in the release that closes it. At
-release `1.1.108` the tuple is `2309/2147/161/1` (see
+release `1.1.109` the tuple is `2309/2170/139/0` (see
 [The Compile-Contract Validator](compile-contract-validator.md)):
 
 | Class | Rows | Examples (PGEN accepts, PCRE2 refuses) |
 |---|---|---|
 | References and names | 85 | two groups of one name `(?<n>a)(?<n>b)` (41); a reference to a group that does not exist `(a)\2`, `(?1)`, `(?(10)a)` (36) |
-| The extended class `(?[…])` | 25 | `(?[a])`, `(?[])`, two operands with no operator |
+| The extended class `(?[…])`: PCRE2's limit of 15 nested levels | 3 | 15 parentheses open around an operand |
 | Escapes | 19 | `\N{name}`, `\xthing` |
 | Lookbehind length | 18 | `(?<=a(?1))b` with a group of no fixed length |
 | `\g` and name syntax | 11 | `\g{3`, `\g<5fg>` |
 | Other syntax | 3 | `(?^-i)`, a `(?{` block |
-| PCRE2 compiles, PGEN refuses | 1 | `(?[ []] ])` |
+| PCRE2 compiles, PGEN refuses | 0 | none since release `1.1.109` |
 
 Each is a defect to close, class by class. Where closing one narrows what the default profile
 accepts, the `relaxed` profile keeps the old verdict and a second tracked table lists the cell.
@@ -64,6 +64,10 @@ accepts, the `relaxed` profile keeps the old verdict and a second tracked table 
 references stay legal.
 
 **Not on this list (distinct, pre-existing):** the NUMERIC single-digit `\1`…`\9` / `\g1` N<10 Non-Goal (`numeric_backreference_single` is ungated by design — REGEX-0083/0086). PCRE2 rejects `\g1`@0-groups err 115, but that is the numeric family, not the named-reference family above.
+
+### 1.1.109 / Contract 1.1.112 — REGEX-0120, REGEX-0121 (`PGEN-REGEX-PCRE2-0058`, 2026-11-23): the extended class `(?[…])` is PCRE2's expression; a nested class is read as PCRE2 reads it; the body's shape does not move
+
+> **For RGX maintainers**: BEHAVIOR-CHANGING (release bump 1.1.108→1.1.109 / contract 1.1.111→1.1.112; **schema stays `1`**), PCRE2-convergent (`pcre2test` under default options). **One narrowing to check your patterns for**: an extended class `(?[ … ])` that PCRE2 refuses is now **REFUSED** under `regex_default`: an empty one `(?[])`, a literal outside a nested class `(?[a])`, two operands with no operator `(?[ \n \t ])`, an operator with no operand before it `(?[^\n])`, parentheses that do not balance. Each was read as a free run of characters. (PCRE2's limit of 15 nested levels is not modelled: a deeper class is accepted, as before.) A consumer that needs time asks for the `relaxed` profile, which reads each as before with the same tree. One widening needs nothing from you: a nested class is read as PCRE2 reads it, so `(?[ []] ])`, `(?[ [a[] ])` and `(?[ [\Qa\E] ])` now ACCEPT. **No tree of a pattern accepted before and after moves**: `body` is the flat array it was, and its strings and escapes read in order are still the class's text, which is all your reader uses. The newly accepted patterns have one new element, a quoted run as a nested array `["\\Q", "a", "\\E"]`. **Parse time**: no measurable change against release `1.1.108`: -0.65 % on the geomean over the PCRE2 oracle's 2,309 patterns, with the two base sweeps 1.90 % apart. An extended class itself costs more than the free run did, and grows with its length: +133.46 % on the oracle's 8 such patterns accepted before and after. Its time grows in proportion to its length (800 operands: 0.10 ms), except with a nesting depth beyond what PCRE2 allows, which this release still accepts (800 levels: 2.4 ms). **Build**: the generated parser grew from 38.8 MB to 46.6 MB of Rust. Contract section: *Release 1.1.109 / Contract 1.1.112 Highlights*, with the trees of the newly accepted patterns; book: [Anchors, Backreferences, and Misc](rules-misc.md#extended_class).
 
 ### 1.1.108 / Contract 1.1.111 — REGEX-0117, REGEX-0118, REGEX-0119 (`PGEN-REGEX-PCRE2-0055`, 2026-11-23): a POSIX token's boundary is PCRE2's; `[:x:]` where a class would open is refused by default; invisible items in a condition
 

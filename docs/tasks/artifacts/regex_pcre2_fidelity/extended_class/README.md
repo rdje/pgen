@@ -1,7 +1,8 @@
-# The Perl extended class `(?[ … ])`: the instrument and the candidate that was measured and set aside
+# The Perl extended class `(?[ … ])`: the instrument, and the two candidates that were measured and set aside
 
-Leaf `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`, part 3, second slice (in progress since 2026-11-23). Nothing here changes
-the parser: release `1.1.108` reads the extended class as before.
+Leaf `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`, part 3, second slice (DONE 2026-11-23, `PGEN-REGEX-PCRE2-0058`, regex
+release `1.1.109`). The released grammar reads PCRE2's expression; the leaf's record says how. This directory is
+the instrument it was measured with, and what was tried before it.
 
 ## The standard
 
@@ -21,6 +22,7 @@ patterns that hold `(?[` it gives PCRE2's verdict on 11.
 | `shape_harness.py` | for each pattern: PCRE2's verdict, the interpreter's verdict on two grammars, and whether the trees are identical where both accept; no compile |
 | `edge_cases.txt` | 76 patterns written by hand |
 | `escapes.txt` | 75 escapes, asked where an operand may stand and inside a nested class |
+| `depth_cases.txt` | 48 patterns around PCRE2's limit of 15 nested levels: k parentheses around an escape, a nested class, a POSIX token |
 | `lookahead_candidate.diff` | the first candidate grammar, as a diff against release `1.1.108`'s grammar |
 
 No file here is written by a command. The harness stores no verdict: it asks `pcre2test` on every run. Its scratch
@@ -35,6 +37,10 @@ python3 $A/shape_harness.py OLD.ebnf NEW.ebnf - --from-oracle '(?['
 python3 $A/shape_harness.py OLD.ebnf NEW.ebnf $A/escapes.txt --template '(?[{}])' --template '(?[[{}]])'
 python3 $A/shape_harness.py OLD.ebnf NEW.ebnf $A/edge_cases.txt --profile relaxed
 ```
+
+`depth_cases.txt` is a list like the others: `python3 $A/shape_harness.py OLD.ebnf NEW.ebnf $A/depth_cases.txt`. Release
+`1.1.109` has PCRE2's verdict on 35 of its 48 patterns; the 13 others nest deeper than PCRE2 allows and are accepted
+(`ENGINE-UNIVERSAL-SERVICES.133`, the part's next slice).
 
 To read the first candidate again: `git show 7d05c0a36:grammars/regex.ebnf > old.ebnf`, apply
 `lookahead_candidate.diff` to a copy, and give both files to the harness.
@@ -71,3 +77,29 @@ would take the regex grammar's certification away at seed 0. It is not released.
 
 The leaf records what the return-annotation language can splice, which is what lets PCRE2's grammar stand on the
 parsing path and still return the flat body of today.
+
+## The second candidate, and why it is set aside
+
+It is the form the paragraph above announces: PCRE2's expression on the parsing path, written with one flatten-spread
+per array. Two parts of variable length (an expression in parentheses, and the operators after it) were joined by
+passing the rest of the class to a next rule, depth by depth: 54 rules more than release `1.1.108`, thirty of them one
+pair per nesting level.
+
+It was generated, built and certified under both profiles; it had PCRE2's verdict on every list here, the three depth
+cells included; every tree of the 1,903 oracle patterns accepted before and after was byte-identical. Then it was timed
+(`../perf_ab/`):
+
+| reading | release `1.1.108` | the second candidate | the released form |
+|---|---|---|---|
+| the oracle's 2,309 patterns, pooled | base | `pooled_delta_pct=+1.066` (ceiling 1.0) | `pooled_delta_pct=-0.649` |
+| an extended class of 800 operands | 0.045 ms | 5.4 ms | 0.10 ms |
+| a nested class of 800 members | 0.020 ms | 1.47 ms | 0.10 ms |
+
+The 1 % was uniform, on patterns with no class at all: structures sized by the rule count are built for each parse.
+The 5.4 ms is the chain: each rule copies what follows it. It is not released.
+
+## The released form
+
+Plain recursion, with two flatten-spreads in one array (`ENGINE-UNIVERSAL-SERVICES.130` made the code generator emit
+them): 24 rules more than `1.1.108`. It does not count the nesting depth. The grammar's comment above `extended_class`
+and the regex book's page *Anchors, Backreferences, and Misc* describe it.

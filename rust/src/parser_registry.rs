@@ -1844,6 +1844,71 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         }
     }
 
+    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, second slice (ledger `REGEX-0120`, release 1.1.109): the Perl extended
+    /// class `(?[ … ])` is PCRE2's expression (pcre2pattern, PERL EXTENDED CHARACTER CLASSES): operands are escapes, POSIX
+    /// tokens, nested classes and parenthesised expressions; `+ | - & ^` stand between two operands and `!` before one;
+    /// space and tab are skipped. Through 1.1.108 the body was a free run and each refused pattern below was accepted.
+    /// A NARROWING of the default profile: `relaxed` reads every one of them as 1.1.108 did.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_extended_class_is_pcre2s_expression_by_default_and_the_free_run_under_relaxed() {
+        for (pattern, code) in [
+            (r"(?[])", 214), (r"(?[ \n + () ])", 214), // an empty expression
+            (r"(?[a])", 216), (r"(?[1])", 216), (r"(?[a-c])", 216), (r"(?[:graph:])", 216), // a literal outside a nested class
+            (r"(?[ \n \t ])", 213), (r"(?[ [\n] \t ])", 213), (r"(?[ \n !\t ])", 213), (r"(?[ \n (\t) ])", 213), // no operator
+            (r"(?[^\n])", 209), (r"(?[ + \n ])", 209), // an operator with no operand before it
+            (r"(?[(])", 114), (r"(?[(\n])", 114), (r"(?[\n)])", 122), // parentheses
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(false), "PCRE2 error {code} under the default profile: {pattern}");
+            assert!(
+                super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok(),
+                "relaxed keeps the reading of 1.1.108: {pattern}"
+            );
+        }
+        for pattern in [
+            r"(?[\n])", r"(?[ [a] + \n ])", r"(?[ (\n) & !\d ])", r"(?[ !! \n ])", r"(?[ [:alpha:] - [QW] ])",
+            r"(?[ \p{L} ^ [[:digit:]] ])", r"(?[ \b | [\b] ])", r"(?[	\n	])", r"x(?[ \d ])+y",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 compiles this pattern: {pattern}");
+        }
+    }
+
+    /// The same slice (ledger `REGEX-0121`, a widening under both profiles): what PCRE2 compiles and 1.1.108 refused. A
+    /// nested class is an ordinary class, so a `]` right after its opening is a member (the oracle's line 7411) and a `[`
+    /// inside it is a literal; PCRE2 skips space and tab inside it too; an empty quote and a stray `\E` are skipped.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_extended_class_reads_a_nested_class_as_pcre2_reads_it() {
+        for pattern in [
+            r"(?[ []] ])", r"(?[[]]])", r"(?[ []a] ])", r"(?[ [^]] ])", r"(?[ [^]a] ])", r"(?[ []] + [a] ])",
+            r"(?[ [a[] ])", r"(?[ [[a] ])", r"(?[ [^ ] ] ])", r"(?[ [\Qa\E] ])", r"(?[ \E \n ])", r"(?[ \Q\E \n ])",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 compiles this pattern: {pattern}");
+            assert!(
+                super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok(),
+                "relaxed accepts what the default profile accepts: {pattern}"
+            );
+        }
+        // the blank PCRE2 skips makes these two what they are: a class of `]` and then an unmatched parenthesis
+        for pattern in [r"(?[ [] ])", r"(?[ [ ] ])", r"(?[ [z - a] ])", r"(?[ [[:foo:]] ])"] {
+            assert_eq!(parse_sample("regex", pattern), Some(false), "PCRE2 refuses this pattern: {pattern}");
+        }
+    }
+
+    /// The same slice: the expression is read in one pass. A first form passed the rest of the class down a chain of
+    /// continuations and copied it at every step; 800 operands took 5.4 ms. This holds the two long shapes as accepted
+    /// (their time is the performance guardrail's matter, not this test's).
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_extended_class_reads_a_long_expression_and_a_long_nested_class() {
+        let chain = format!("(?[{}\\n])", "\\n+".repeat(799));
+        let leaf = format!("(?[[{}]])", "a".repeat(800));
+        let nest = format!("(?[{}\\n{}])", "(".repeat(12), ")".repeat(12));
+        for pattern in [&chain, &leaf, &nest] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 compiles this pattern ({} bytes)", pattern.len());
+        }
+    }
+
     /// REGEX-PCRE2-FIDELITY.4.4 (ledger `REGEX-0102`, release 1.1.92): the escape letters PCRE2
     /// forbids as a class member — `\A \B \C \G \K \R \X \Z \z` (unconditional) and `\N` UNLESS
     /// braced (`\N{…}` stays a valid member) — now hard-REJECT at the grammar layer. Encoded three

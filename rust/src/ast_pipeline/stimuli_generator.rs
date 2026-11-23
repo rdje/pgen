@@ -2120,6 +2120,10 @@ pub struct StimuliGenerator<'a> {
     // `ENGINE-UNIVERSAL-SERVICES.119`: whether the grammar declares `@whitespace_sensitive` (any
     // facet), derived once on demand (see `grammar_declares_layout_sensitivity`).
     layout_sensitive: std::sync::OnceLock<bool>,
+    // `ENGINE-UNIVERSAL-SERVICES.131`: whether NO terminal of this grammar skips layout before it
+    // (`@whitespace_sensitive` with both the `terminals` and the `regex_tokens` facet), derived once
+    // on demand (see `no_terminal_skips_leading_layout`).
+    no_terminal_skips_layout: std::sync::OnceLock<bool>,
     // LEXICAL-ANNOTATIONS.6: >0 while generating the body of an ATOMIC lexical-token rule (return is
     // `$text`/`$0` = `MatchedText`, or the rule carries a `@transform` directive). Such a rule is ONE
     // flat token by construction, so every internal word-boundary join is suppressed while it is on the
@@ -2460,6 +2464,7 @@ impl<'a> StimuliGenerator<'a> {
             last_terminal_word_shaped: false,
             comment_introducer_guard: std::sync::OnceLock::new(),
             layout_sensitive: std::sync::OnceLock::new(),
+            no_terminal_skips_layout: std::sync::OnceLock::new(),
             atomic_token_depth: 0,
             last_terminal_from_atomic_rule: false,
             gen_semantic_state,
@@ -16424,6 +16429,12 @@ impl<'a> StimuliGenerator<'a> {
             && !segment.is_empty()
             && Self::ends_with_lexical_word_char(output.as_str())
             && Self::starts_with_lexical_word_char(segment)
+            // `ENGINE-UNIVERSAL-SERVICES.131`: the separator is input the PARSER must skip. Where no
+            // terminal skips layout before it, nothing skips this blank: it is a character the
+            // grammar did not derive (the regex family's `(?x a:)`, refused by its own parser and by
+            // PCRE2; 8 of the 21 refused samples in 2,000 at seed 0). Asked last: the join's other
+            // conditions decide almost every call.
+            && !self.no_terminal_skips_leading_layout()
         {
             output.push(' ');
         } else if self.config.enforce_word_boundary_spacing
@@ -16470,6 +16481,29 @@ impl<'a> StimuliGenerator<'a> {
                 })
                 .unwrap_or_default();
             layout != super::semantic_runtime::LayoutSensitivity::default()
+        })
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.131` — does NO terminal of this grammar skip layout before it?
+    /// True when `@whitespace_sensitive` holds both the `terminals` facet (a literal skips nothing)
+    /// and the `regex_tokens` facet (a pattern skips nothing): `@whitespace_sensitive: true`. The
+    /// word-shape join writes a blank between two word-shaped tokens so that the parser reads two
+    /// tokens; that is right only where the parser skips the blank. A grammar with one facet alone
+    /// (the SystemVerilog preprocessor: `regex_tokens` and `trailing`) still skips layout before a
+    /// literal, and the join does not know which kind of terminal opens the next segment: it keeps
+    /// its blank there. The `trailing` facet is about the end of the input, not about this place.
+    /// Computed once.
+    fn no_terminal_skips_leading_layout(&self) -> bool {
+        *self.no_terminal_skips_layout.get_or_init(|| {
+            let layout = self
+                .annotations
+                .and_then(|annotations| {
+                    super::semantic_runtime::compile_layout_sensitivity(annotations)
+                        .ok()
+                        .flatten()
+                })
+                .unwrap_or_default();
+            layout.terminals && layout.regex_tokens
         })
     }
 
@@ -26923,6 +26957,75 @@ mod tests {
             "a layout-sensitive grammar must not be handed a newline it would read as a token: {:?}",
             value[0]
         );
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.131` — the word-shape join writes its blank only where the parser
+    /// skips it. Two one-letter keywords in a row: a grammar that skips layout gets `x a` (two
+    /// tokens, as before); a grammar that declares `@whitespace_sensitive: true` gets `xa`, because
+    /// no terminal of it skips a blank (the regex family's modifier group: `(?x a:)` was refused by
+    /// the family's own parser, `(?xa:)` is what its rule `modifier_item+` derives); a grammar that
+    /// declares the `regex_tokens` and `trailing` facets alone (the SystemVerilog preprocessor's
+    /// declaration) still skips layout before a literal and keeps `x a`.
+    /// RED before the fix: the fully sensitive arm renders `x a`.
+    #[test]
+    fn eus131_the_word_shape_join_writes_no_blank_where_no_terminal_skips_layout() {
+        let mut grammar_tree = HashMap::new();
+        grammar_tree.insert(
+            "s".to_string(),
+            ASTNode::Sequence {
+                elements: vec![token("quoted_string", "x"), token("quoted_string", "a")],
+            },
+        );
+        let rule_order = vec!["s".to_string()];
+        let config = || StimuliConfig {
+            seed: Some(7),
+            max_depth: 8,
+            enforce_word_boundary_spacing: true,
+            ..StimuliConfig::default()
+        };
+        let declared = |ast: crate::ast_pipeline::UnifiedSemanticAST| {
+            let mut annotations = Annotations::default();
+            annotations.semantic_annotations.insert(
+                "s".to_string(),
+                vec![crate::ast_pipeline::SemanticAnnotation::Named {
+                    name: "whitespace_sensitive".to_string(),
+                    ast,
+                }],
+            );
+            annotations
+        };
+        let render = |annotations: Option<&Annotations>| {
+            let mut generator =
+                StimuliGenerator::new("test".to_string(), &grammar_tree, &rule_order, annotations, config());
+            generator.generate_many(1, None).expect("the grammar generates").remove(0)
+        };
+
+        assert_eq!(render(None), "x a", "a layout-skipping grammar keeps the separating blank");
+
+        let full = declared(crate::ast_pipeline::UnifiedSemanticAST::Structured {
+            canonical: String::new(),
+            value: crate::ast_pipeline::UnifiedSemanticValue::Boolean(true),
+        });
+        assert_eq!(
+            crate::ast_pipeline::semantic_runtime::compile_layout_sensitivity(&full),
+            Ok(Some(crate::ast_pipeline::semantic_runtime::LayoutSensitivity::FULL))
+        );
+        assert_eq!(render(Some(&full)), "xa", "no terminal skips layout: the blank is a character the grammar did not derive");
+
+        let partial = declared(crate::ast_pipeline::UnifiedSemanticAST::from_named_payload(
+            "whitespace_sensitive",
+            "{ regex_tokens: true, trailing: true }",
+        ));
+        assert_eq!(
+            crate::ast_pipeline::semantic_runtime::compile_layout_sensitivity(&partial),
+            Ok(Some(crate::ast_pipeline::semantic_runtime::LayoutSensitivity {
+                terminals: false,
+                regex_tokens: true,
+                trailing: true,
+            })),
+            "the control must hold the preprocessor's declaration, not an unparsed payload"
+        );
+        assert_eq!(render(Some(&partial)), "x a", "a literal still skips layout under these two facets: the blank stays");
     }
 
     #[test]

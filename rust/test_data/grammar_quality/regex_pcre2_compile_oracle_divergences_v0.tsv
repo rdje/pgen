@@ -137,38 +137,15 @@ line	kind	pcre2_code	class	disposition	note
 6923	false_accept	143	references_and_names	defect	
 6983	false_accept	115	references_and_names	defect	
 6996	false_accept	115	references_and_names	defect	
-7411	false_reject	-	refused_valid	defect	
 7415	false_accept	103	escapes	defect	
 7419	false_accept	103	escapes	defect	
 7423	false_accept	103	escapes	defect	
 7430	false_accept	103	escapes	defect	
 7434	false_accept	103	escapes	defect	
 7436	false_accept	103	escapes	defect	
-7440	false_accept	214	extended_class	defect	
-7460	false_accept	214	extended_class	defect	
-7462	false_accept	216	extended_class	defect	
-7464	false_accept	216	extended_class	defect	
-7466	false_accept	216	extended_class	defect	
-7468	false_accept	114	extended_class	defect	
-7470	false_accept	114	extended_class	defect	
-7472	false_accept	122	extended_class	defect	
-7474	false_accept	209	extended_class	defect	
-7476	false_accept	213	extended_class	defect	
-7478	false_accept	213	extended_class	defect	
-7480	false_accept	213	extended_class	defect	
-7482	false_accept	213	extended_class	defect	
-7484	false_accept	213	extended_class	defect	
-7486	false_accept	213	extended_class	defect	
-7488	false_accept	213	extended_class	defect	
-7490	false_accept	213	extended_class	defect	
-7492	false_accept	213	extended_class	defect	
-7494	false_accept	213	extended_class	defect	
-7496	false_accept	213	extended_class	defect	
-7498	false_accept	213	extended_class	defect	
-7500	false_accept	216	extended_class	defect	
-7512	false_accept	207	extended_class	defect	
-7514	false_accept	207	extended_class	defect	
-7516	false_accept	207	extended_class	defect	
+7512	false_accept	207	extended_class	defect	PCRE2's limit of 15 nested levels in an extended class (ECLASS_NEST_LIMIT, a constant its manual does not document); release 1.1.109 reads the expression and does not count its depth: a rule family per depth was measured and cost every pattern about 1 %; it needs a depth predicate
+7514	false_accept	207	extended_class	defect	PCRE2's limit of 15 nested levels in an extended class (ECLASS_NEST_LIMIT, a constant its manual does not document); release 1.1.109 reads the expression and does not count its depth: a rule family per depth was measured and cost every pattern about 1 %; it needs a depth predicate
+7516	false_accept	207	extended_class	defect	PCRE2's limit of 15 nested levels in an extended class (ECLASS_NEST_LIMIT, a constant its manual does not document); release 1.1.109 reads the expression and does not count its depth: a rule family per depth was measured and cost every pattern about 1 %; it needs a depth predicate
 8059	false_accept	115	references_and_names	defect	
 8061	false_accept	115	references_and_names	defect	
 8105	false_accept	143	references_and_names	defect	

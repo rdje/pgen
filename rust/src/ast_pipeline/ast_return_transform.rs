@@ -245,6 +245,8 @@ impl AstReturnTransformer {
         captured_vars: &[String],
     ) -> Result<TokenStream> {
         let mut element_codes = Vec::new();
+        // `ENGINE-UNIVERSAL-SERVICES.130`: how many flatten-spreads this array has emitted so far.
+        let mut flatten_spreads_emitted = 0usize;
 
         for (idx, element) in elements.iter().enumerate() {
             match element {
@@ -301,7 +303,7 @@ impl AstReturnTransformer {
                     //     the retired `Json` variant nowhere, so its `-0106`
                     //     lib-side retirement never touched artifacts.)
                     let base_code = Self::generate_transform(base, captured_vars, "")?;
-                    element_codes.push(quote! {
+                    let flatten_spread_code = quote! {
                         // Inner helper: peel `Alternative` one level recursively
                         // until the underlying content is reached. The codegen
                         // wraps Or-rule and rule-reference branch results in
@@ -376,6 +378,20 @@ impl AstReturnTransformer {
                                 }));
                             }
                         }
+                    };
+                    // `ENGINE-UNIVERSAL-SERVICES.130` — an array may hold MORE THAN ONE flatten-spread
+                    // (`[$1*, $2, $3**, $4, $5**, $6*]`: two spliced children, which is how a rule
+                    // concatenates two variable-length parts in linear time). The helper above is an
+                    // ITEM, and two items of one name in one block do not compile (E0428): through
+                    // regex release 1.1.108 a second `**` in an array was a generated parser that did
+                    // not build. The FIRST flatten-spread of an array is emitted exactly as it always
+                    // was, so every parser generated before this change keeps its bytes; each later one
+                    // stands in a block of its own, where its helper is a separate item.
+                    flatten_spreads_emitted += 1;
+                    element_codes.push(if flatten_spreads_emitted == 1 {
+                        flatten_spread_code
+                    } else {
+                        quote! { { #flatten_spread_code } }
                     });
                 }
                 _ => {
@@ -828,6 +844,33 @@ mod tests {
                 "{src:?} matched-text codegen must not use Rust regex, got: {rendered}"
             );
         }
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.130`: an array with ONE flatten-spread emits its helper bare, as it
+    /// always did (the bytes of every parser generated before the change); an array with TWO emits the
+    /// second in a block of its own, so the two helper items do not share a scope (E0428 otherwise).
+    #[test]
+    fn a_second_flatten_spread_in_one_array_stands_in_its_own_block() {
+        let logger = crate::ast_pipeline::NoOpLogger;
+        let vars = |n: usize| (1..=n).map(|i| format!("v{i}")).collect::<Vec<_>>();
+        let helper = "fn __pgen_peel_alternative";
+        let one = UnifiedReturnAST::parse_bootstrap("[$1*, $2, $3**, $4*]", &logger).expect("one flatten-spread parses");
+        let one = render(AstReturnTransformer::generate_transform(&one, &vars(4), "r").expect("one generates"));
+        assert_eq!(one.matches(helper).count(), 1, "one flatten-spread, one helper: {one}");
+        assert!(!one.contains("{ fn __pgen_peel_alternative"), "the first helper is not wrapped: {one}");
+
+        let two = UnifiedReturnAST::parse_bootstrap("[$1*, $2, $3**, $4, $5**, $6*]", &logger).expect("two flatten-spreads parse");
+        let two = render(AstReturnTransformer::generate_transform(&two, &vars(6), "r").expect("two generate"));
+        assert_eq!(two.matches(helper).count(), 2, "two flatten-spreads, two helpers: {two}");
+        assert_eq!(two.matches("{ fn __pgen_peel_alternative").count(), 1, "the second helper stands in a block of its own: {two}");
+        let first = two.find(helper).expect("first helper");
+        let wrapped = two.find("{ fn __pgen_peel_alternative").expect("wrapped helper");
+        assert!(first < wrapped, "the FIRST is the bare one, so existing emission is untouched: {two}");
+        // the emitted text of the single-spread prefix is the same token run in both arrays
+        let upto = one.find("ParseContent :: Sequence (array_elements)").expect("array end");
+        let shared = &one[one.find(helper).expect("helper")..upto];
+        let head = &shared[..shared.len().min(400)];
+        assert!(two.contains(head), "an array's first flatten-spread is emitted the same with or without a second one");
     }
 
     /// Typed-carrier contract (`-0105` REPRESENTATION vintage): object literal

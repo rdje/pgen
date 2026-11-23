@@ -2239,6 +2239,7 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
     --grammar-profile sv_2017 --entry-rule systemverilog_file --count 40 --seed 0
   ```
 - **OUTPUT:** `CERTIFICATE-COVERAGE: … total=1300 witness=1244 UNKNOWN=55 (sample_parse_failures=0, proof_reverify_failures=0)`.
+- **PROFILE:** with no `--grammar-profile`, a grammar that declares `@default_profile` is asked under that profile: the filter, the generated parser and the proof pass read the same one, and the answer is the one of the run that names it (`ENGINE-UNIVERSAL-SERVICES.132`). A grammar that declares none is asked with no profile.
 
 ### 4.2 `PGEN_CERT_COVERAGE_DUMP_ALL`
 - **WHAT:** prints the **full** `UNKNOWN` rule list (the default truncates to "25 of N") plus the `WARNING … NO reach path from the entry` dead-rule-candidate list.

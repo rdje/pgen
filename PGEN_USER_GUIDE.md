@@ -3854,9 +3854,9 @@ Public contract identity:
 - stable profile:
   - `regex_default`
 - parser release version:
-  - `1.1.108`
+  - `1.1.109`
 - integration contract version:
-  - `1.1.111`
+  - `1.1.112`
 - embedding API baseline:
   - `1.2.0`
 - AST-dump schema version:

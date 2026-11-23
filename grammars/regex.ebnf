@@ -77,8 +77,10 @@ entry_alternative = entry_concatenation?
 # shallow-spreads the leading start-option run (each `start_option_piece` is
 # a flat object, never a nested Sequence, so single-level spread suffices)
 # and prepends it. (A single mixed run keeps `**` in the one array position
-# it flattens cleanly — a two-spread `[$1**, $2**]` collides two peel-helpers
-# in one scope, codegen E0428, tool-proven in the scratch slot.)
+# it flattens cleanly. When this was written a two-spread `[$1**, $2**]` did not
+# compile: two helper items of one name in one block, E0428. Since
+# ENGINE-UNIVERSAL-SERVICES.130 a second `**` stands in a block of its own; the
+# extended class's `ecx_body` uses two.)
 entry_concatenation = start_option_piece+ piece*
 -> [$1*, $2**]
                     | piece+
@@ -2188,7 +2190,54 @@ directive_name_relaxed = letter ( letter | digit | '_' | '-' )* -> $text
 # raw `extended_class_content` shape (Quantified-* of
 # extended_class_element). Sub-rule typing of content/element/nested
 # (the recursive set-operation structure) is a separate concern.
-extended_class = "(?[" extended_class_content "])"                  -> {type: "atom", kind: "extended_class", body: $2}
+# The Perl extended class `(?[ … ])` (ROUTED-IN-5, part 3, second slice; release 1.1.109, ledger REGEX-0120 and REGEX-0121).
+# PCRE2 reads an EXPRESSION here (pcre2pattern, PERL EXTENDED CHARACTER CLASSES; the class loop of src/pcre2_compile.c in
+# 10.47, lines 3960 to 4712): operands are escapes, POSIX tokens, nested ordinary classes and parenthesised expressions;
+# `+ | - & ^` stand between two operands, `!` before one; space and tab are skipped everywhere, also inside a nested class;
+# a literal outside a nested class is refused. Through 1.1.108 the body was a free run of characters, escapes and
+# bracket pairs.
+#
+# THE BODY'S SHAPE DOES NOT MOVE. A consumer reads `body` as a FLAT array (strings, escape objects, and one
+# `["[", [...], "]"]` per nested class), and RGX rebuilds the class's text from it. So `ecx_body` and `ecx_tail` return
+# flat arrays, and a parenthesised expression is SPLICED between its two parentheses. What the return annotations can
+# splice decides the form (docs/knowledge/a-flat-array-from-structured-rules-what-the-spread-operators-splice.md):
+#   - a repetition of a rule that returns a flat array is spliced by `**`; a direct reference, a group or an optional
+#     is nested. So the one inner expression is written `ecx_body{1,1}`: exactly one, and a repetition.
+#     (`{1,1}`, not `{1,1}`: the dual-run envelope projects the range form of a bounded quantifier alone.)
+#   - an array may hold two `**` since ENGINE-UNIVERSAL-SERVICES.130 (the generator emitted two helper items of one name
+#     in one block before it). That is what lets a rule concatenate two variable-length parts, the inner expression
+#     and the tails after it, in one pass. The form tried before it had one `**` per array and passed the rest of the
+#     class down a chain of continuations: every step copied what followed, and an extended class of 800 operands took
+#     5.4 ms where an ordinary class of 800 members takes 0.12 ms.
+#   - no spread stands on an optional: that demotes the rule from the value-only build and node-locks every rule it
+#     references (measured: `class_escape` lost its value build). The alternatives are split by the caret's presence.
+#   - no nested array holds a spread (the generated meta-parser refuses it): an inner array is a helper rule's value.
+#
+# THE EXPRESSION IS ON THE PARSING PATH, NOT IN A LOOKAHEAD. A first candidate kept the free run behind a lookahead that
+# held this grammar; it was exact and it moved no tree. The stimuli generator writes from the rules on the parsing path
+# and does not read lookaheads: it drew `(?[])`, the parser refused its own sample, and the certificate read
+# sample_parse_failures=1. With the expression on the path the generator's draws are valid by construction.
+#
+# NOT MODELLED YET: PCRE2 nests no more than 15 levels here (its error 207; ECLASS_NEST_LIMIT, a constant its manual does
+# not document). A family of rules per depth holds it and was built: with 15 depths written out (54 rules where this
+# form has 24) every pattern of every kind read about 1 % slower, because structures sized by the rule count are built
+# for each parse. The three cells stay in the divergence table until a grammar can state a nesting bound
+# (ENGINE-UNIVERSAL-SERVICES.133). The same bound ends the one growth here that is not linear: `ecx_body{1,1}` copies
+# the inner array once per level, so n levels cost n copies (46 µs at 100 levels, 2.4 ms at 800; PCRE2's 15: 3 µs).
+#
+# THE READING OF 1.1.108 IS KEPT UNDER `relaxed`: the second alternative of `extended_class` reads the free run where the
+# expression does not match. It is an UNGATED alternative that OPENS with a gated rule, `extended_class_kept_open`, which
+# consumes the opening literal and references nothing. A gated rule that referenced the free run would take `escape` out
+# of the generator's fused graph (measured: it lost its value-only build); an alternative gated by a lookahead alone is
+# still drawn by the generator under the default profile. Under `pcre2` the free run's rules are unreachable and the
+# certificate proves it. (The gated rule stands right after a rule that ends in `->`, LANG-CAPABILITY-AUDIT.10.14; so does
+# the rule that carries a `@predicate`.)
+@profiles: ["relaxed"]
+extended_class_kept_open = "(?[" -> $1
+@predicate: { name: value_compare_codepoint, args: [$1, gt, $5], phase: post }
+ec_descending_range = class_range_endpoint ec_zw* "-" ec_zw* class_range_endpoint
+extended_class = "(?[" ecx_body "])"                  -> {type: "atom", kind: "extended_class", body: $2}
+               | extended_class_kept_open !( ecx_body "])" ) extended_class_content "])"   -> {type: "atom", kind: "extended_class", body: $3}
 extended_class_content = extended_class_element*
 extended_class_element = extended_class_nested
                        | escape
@@ -2212,6 +2261,63 @@ extended_class_nested = "[" extended_class_content "]"
 extended_class_backspace_escape = "\\b" -> {type: "escape", kind: "shorthand", char: "b"}
 extended_class_regular = letter | digit | whitespace | extended_class_special | unicode_char
 extended_class_special = '!' | '"' | '#' | '$' | '%' | '&' | '\'' | '(' | ')' | '*' | '+' | ',' | '-' | '.' | '/' | ':' | ';' | '<' | '=' | '>' | '?' | '@' | '^' | '_' | '`' | '{' | '|' | '}' | '~'
+ecx_pre = ecx_skip | "!"
+ecx_skip = " " | "\t" | "\\Q\\E" | "\\E"
+ecx_binary = "+" | "|" | "-" | "&" | "^"
+# An expression: an operand, then operators and operands. A parenthesised operand is spliced between its parentheses.
+ecx_body = ecx_pre* ecx_simple ecx_tail* ecx_skip*                       -> [$1*, $2, $3**, $4*]
+         | ecx_pre* "(" ecx_body{1,1} ")" ecx_tail* ecx_skip*            -> [$1*, $2, $3**, $4, $5**, $6*]
+ecx_tail = ecx_skip* ecx_binary ecx_pre* ecx_simple                    -> [$1*, $2, $3*, $4]
+         | ecx_skip* ecx_binary ecx_pre* "(" ecx_body{1,1} ")"           -> [$1*, $2, $3*, $4, $5**, $6]
+# An operand that is no parenthesised expression. `\b` is read by the rule the kept alternative reads it by (its value is
+# the one `class_escape` gives), so that rule is witnessed on the valid path. A POSIX name is ONE literal whose value is
+# its letters: the generator writes a blank between two adjacent word-like literals.
+ecx_simple = ecx_leaf | ecx_posix | extended_class_backspace_escape | class_escape
+ecx_posix = "[" ecx_posix_inner "]"                      -> [$1, $2, $3]
+ecx_posix_inner = ":" "^" ecx_posix_name{1,1} ":"          -> [$1, $2, $3**, $4]
+                | ":" ecx_posix_name{1,1} ":"              -> [$1, $2**, $3]
+ecx_posix_name = "alnum"   -> ["a", "l", "n", "u", "m"]
+               | "alpha"   -> ["a", "l", "p", "h", "a"]
+               | "ascii"   -> ["a", "s", "c", "i", "i"]
+               | "blank"   -> ["b", "l", "a", "n", "k"]
+               | "cntrl"   -> ["c", "n", "t", "r", "l"]
+               | "digit"   -> ["d", "i", "g", "i", "t"]
+               | "graph"   -> ["g", "r", "a", "p", "h"]
+               | "lower"   -> ["l", "o", "w", "e", "r"]
+               | "print"   -> ["p", "r", "i", "n", "t"]
+               | "punct"   -> ["p", "u", "n", "c", "t"]
+               | "space"   -> ["s", "p", "a", "c", "e"]
+               | "upper"   -> ["u", "p", "p", "e", "r"]
+               | "word"   -> ["w", "o", "r", "d"]
+               | "xdigit"   -> ["x", "d", "i", "g", "i", "t"]
+# A nested ordinary class. PCRE2 skips space and tab inside it too, a `]` right after the opening (and an optional `^`) is a
+# member, and a `^` in the first place negates: so the first member is not a caret (`ecx_litem_first`). Its ranges are held
+# as the ordinary class holds them, with the blanks PCRE2 skips allowed around the hyphen (`ec_invalid_range`).
+ecx_leaf = !( "[" class_posix_token_tail ) !class_bracket_token "[" ecx_leaf_inner "]"                       -> [$3, $4, $5]
+ecx_leaf_inner = ecx_skip* "^" ecx_skip* "]" ecx_litems{1,1}   -> [$1*, $2, $3*, $4, $5**]
+               | ecx_skip* "^" ecx_skip* "]"                  -> [$1*, $2, $3*, $4]
+               | ecx_skip* "]" ecx_litems{1,1}                  -> [$1*, $2, $3**]
+               | ecx_skip* "]"                                -> [$1*, $2]
+               | ecx_skip* "^" ecx_skip* ecx_litems{1,1}        -> [$1*, $2, $3*, $4**]
+               | ecx_skip* ecx_litem_first ecx_litems{1,1}      -> [$1*, $2, $3**]
+               | ecx_skip* ecx_litem_first                    -> [$1*, $2]
+ecx_litems = ecx_litem+
+ecx_litem = !ec_invalid_range !class_bracket_token ecx_litem_core        -> $3
+ecx_litem_first = !ec_invalid_range !class_bracket_token ecx_litem_first_core   -> $3
+ecx_litem_core = ecx_posix | ecx_lquoted | class_escape | ecx_lchar | "^"
+ecx_litem_first_core = ecx_posix | ecx_lquoted | class_escape | ecx_lchar
+ecx_lquoted = "\\Q" quoted_class_literal_char* "\\E"            -> [$1, $2*, $3]
+            | "\\E"                                    -> [$1]
+ecx_lchar = letter | digit | whitespace | ecx_lspecial | unicode_char
+ecx_lspecial = '[' | '!' | '"' | '#' | '$' | '%' | '&' | '\'' | '(' | ')' | '*' | '+' | ',' | '-' | '.' | '/' | ':' | ';' | '<' | '=' | '>' | '?' | '@' | '_' | '`' | '{' | '|' | '}' | '~'
+ec_blank = " " | "\t"
+ec_zw = class_zero_width | ec_blank
+ec_invalid_range = class_range_nonliteral_atom ec_zw* "-" ec_zw* ( class_range_nonliteral_atom | class_atom )
+                 | class_atom ec_zw* "-" ec_zw* class_range_nonliteral_atom
+                 | ec_descending_range
+                 | posix_class ec_zw* "-" ec_zw* class_atom
+                 | class_atom ec_zw* "-" ec_zw* posix_class
+                 | class_atom ec_zw* "-" ec_zw* class_bracket_token
 
 # Embedded code blocks for rgx hooks
 # Parser-layer contract:

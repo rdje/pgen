@@ -1,5 +1,16 @@
 # CHANGES.md
 
+## 2026-11-23 - PGEN-REGEX-PCRE2-0058 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, second slice: regex parser release 1.1.109 / contract 1.1.112; the extended class `(?[…])` is PCRE2's expression; a nested class is read as PCRE2 reads it; the body's shape does not move; ledger REGEX-0120 and REGEX-0121; three engine leaves, ENGINE-UNIVERSAL-SERVICES.130 to .132)
+
+- **Refused now by default, as PCRE2 refuses it**: an extended class that is not PCRE2's expression. `(?[])`, a literal outside a nested class `(?[a])`, two operands with no operator `(?[ \n \t ])`, an operator with no operand before it `(?[^\n])`, parentheses that do not balance. Each was read as a free run of characters. **A consumer with such a pattern gets a refusal from 1.1.109 on**; the `relaxed` profile reads it as before, with the same tree.
+- **Accepted now, as PCRE2 accepts it** (both profiles): a nested class that begins with `]`, as in `(?[ []] ])`, or holds a `[` or a quoted run. This was the oracle's last pattern that PCRE2 compiles and the parser refused.
+- **No tree moves.** The class's `body` is the flat array it was. Two candidates were built and set aside on measurements before this one: the first failed the grammar's certificate, the second read an extended class of 800 operands in 5.4 ms and every other pattern 1 % slower.
+- **Still accepted where PCRE2 refuses**: more than 15 nested levels inside an extended class (three cells of the oracle). It is the next slice.
+- **Measured**: the oracle tuple reads `2309/2170/139/0` (it read `2309/2147/161/1`): 23 cells closed, no false reject left. Over the oracle's 2,309 patterns every tree of the 1,906 accepted before and after is byte-identical; under `relaxed` nothing is newly refused. The certificate is full under both profiles with no sample failure.
+- **Performance**: no measurable change against release `1.1.108`: -0.65 % on the geomean over the PCRE2 oracle's 2,309 patterns, with the two base sweeps 1.90 % apart. An extended class itself costs more than the free run did, and grows with its length: +133.46 % on the oracle's 8 such patterns accepted before and after. The generated parser grew from 38.8 MB to 46.6 MB of Rust.
+- **Engine, for every grammar**: an array of a return annotation may hold more than one flatten-spread `**` (`.130`); the sample generator writes no blank between two tokens of a grammar in which no terminal skips layout (`.131`); the certificate asked with no profile is asked under the grammar's declared default profile (`.132`). No other family's generated parser moves.
+- **Status**: the leaf stays open: 139 rows are left in the divergence table, all patterns PGEN accepts and PCRE2 refuses. Next: the nesting limit of the extended class, then a numbered reference to a group that does not exist.
+
 ## 2026-11-23 - PGEN-REGEX-PCRE2-0057 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, second slice in progress: the extended class `(?[…])` measured, a first candidate set aside, the form to build; an instrument and a knowledge card; no parser byte)
 
 - **Nothing changes for a consumer**: release `1.1.108` reads `(?[…])` as before. It gives PCRE2's verdict on 11 of the oracle's 40 patterns that hold one.
