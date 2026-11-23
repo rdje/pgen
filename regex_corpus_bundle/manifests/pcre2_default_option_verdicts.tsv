@@ -11,9 +11,9 @@
 #@ upstream_ref	pcre2-10.47
 #@ testinput2_sha256	3ae3bc03e0613fca8538b3cedb80f1eb68f144c33e52cc76cc21e7c8c39b94c7
 #@ testoutput2_sha256	abef0d86085f749bb49934108524a20e69caafd051c95a14536ba50cc2b48cf8
-#@ tool_version	PCRE2 version 10.48 2026-08-31
+#@ tool_version	PCRE2 version 10.47 2025-10-21
 #@ qualification	2311 of 2311 patterns: under each pattern's own modifiers the tool's verdict, error code and offset are the expected output's
-#@ adopted	2026-11-22
+#@ adopted	2026-11-23
 #@ patterns	2311
 #@ without_modifier	694
 #@ without_modifier_rows	0

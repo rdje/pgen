@@ -79,8 +79,9 @@ where a class would open, the invisible items of a condition).
   under PCRE2's default options. Where the pattern has no modifier, or reads the same without
   them, that is the expected output's verdict (2,153 cells). Where it does not (156), it is the
   verdict of an *adopted record*: a table written once by a deliberate command, from a `pcre2test`
-  that first reproduces the expected output on all 2,311 patterns, and which no gate writes. It was
-  measured with `pcre2test` 10.48; the same measurement with a 10.47 build is owed. The 2
+  that first reproduces the expected output on all 2,311 patterns, and which no gate writes. It is
+  the pinned release's own measurement: adopted under a `pcre2test` 10.47 built from the release's
+  source; the host's 10.48 gives the same 156 rows. The 2
   patterns that are not UTF-8 are declined and counted.
 
 The 1 false-reject is a defect: PCRE2 compiles `(?[ []] ])` and the parser refuses it. The 161

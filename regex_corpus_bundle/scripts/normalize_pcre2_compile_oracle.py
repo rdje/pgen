@@ -55,6 +55,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import os
 import re
 import subprocess
 from collections import Counter
@@ -390,10 +391,20 @@ def sha256_of(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def resolve_tool(tool: str) -> str:
+    """The tool as it will be run. `measure_default_options` runs it from the test data's directory (pcre2test resolves
+    the files a test names against its working directory), so a tool given by a path (`rust/target/…/pcre2test`,
+    `./pcre2test`) is made absolute first; a bare name is left to the search path. Found on 2026-11-23, verifying the
+    record with a pcre2test built in scratch: a relative path answered `-version` from the caller's directory, then
+    the first run from the other directory ended in a FileNotFoundError traceback."""
+    return str(Path(tool).resolve()) if os.sep in tool else tool
+
+
 def measure_default_options(tool: str, input_bytes: bytes, output_bytes: bytes, testdata_dir: Path) -> Dict[str, Any]:
     """Run `tool` twice: on the input as it is (does it reproduce the expected output? the qualification), then on every
     pattern alone under default options. Scratch files go under rust/target. Returns `tool_version`, `available`,
     `qualified`, `disagreements` (the lines where the tool and the expected output part), `rows` and `counts`."""
+    tool = resolve_tool(tool)
     result: Dict[str, Any] = {"tool": tool, "available": False, "qualified": False, "tool_version": None,
                               "disagreements": [], "rows": [], "counts": {}}
     try:
@@ -411,7 +422,10 @@ def measure_default_options(tool: str, input_bytes: bytes, output_bytes: bytes, 
         source.write_bytes(data)
         if target.exists():
             target.unlink()
-        subprocess.run([tool, str(source), str(target)], cwd=str(cwd), capture_output=True, timeout=1800)
+        try:
+            subprocess.run([tool, str(source), str(target)], cwd=str(cwd), capture_output=True, timeout=1800)
+        except (OSError, subprocess.TimeoutExpired):
+            return b""  # no output: the qualification below fails and the verb says NOT VERIFIED HERE
         return target.read_bytes() if target.is_file() else b""
 
     input_lines = input_bytes.split(b"\n")
@@ -840,6 +854,11 @@ def self_test() -> int:
     check("a record written is the record read", read_meta == meta and read_rows == {row["line"]: row for row in measured}
           and all(read_rows[line]["default_parse"] == record[line]["default_parse"] for line in record))
     scratch.unlink()
+
+    check("a tool named without a directory is left to the search path", resolve_tool("pcre2test") == "pcre2test")
+    by_path = resolve_tool(os.path.join("some", "dir", "pcre2test"))
+    check("a tool given by a relative path is run by its absolute path",
+          os.path.isabs(by_path) and by_path.endswith(os.path.join(os.sep + "some", "dir", "pcre2test")))
 
     # ---- controls
     cut = [line for line in output_lines if line != b"`ab`"]

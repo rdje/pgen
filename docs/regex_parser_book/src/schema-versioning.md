@@ -91,7 +91,9 @@ Each rule listed in [The Json Carrier](json-carrier.md)'s annotated-rule table i
 
 1. A schema version bump.
 2. A contract document update with a "before/after" entry.
-3. A `MIGRATION.md` entry for affected consumers.
+3. A migration entry for affected consumers: the "Tree changes" entry of that release's section in the
+   integration contract (`docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md`), which says what a walker must
+   change. There is no separate migration file.
 
 We commit to NOT silently changing typed shapes. Consumers can rely on a given annotation's output shape across all releases that share the schema version.
 
@@ -104,6 +106,10 @@ Rules NOT in the annotated list emit raw `Sequence` / `Alternative` / `Quantifie
 - Slice campaign annotation (the rule moves from Tier 3 to Tier 2).
 
 The expected lifecycle of a Tier 3 rule is to be annotated and promoted to Tier 2, after which its shape is locked.
+
+A Tier 3 shape that a consumer is known to read is not moved silently either (the director, 2026-11-23): it changes
+only for an objectively valid reason and when no shape-preserving form exists, and the release's contract section
+then carries the same before/after entry as a Tier 2 change.
 
 If you walk a Tier 3 rule today, your walker may need to adapt when that rule is annotated. The recommended approach is to centralize Tier 3 walking in one place per rule and update it slice-by-slice.
 

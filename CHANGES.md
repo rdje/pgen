@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-11-23 - PGEN-REGEX-PCRE2-0056 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 2's owed check: the default-option record is adopted under the pinned release's own pcre2test 10.47, and the verbs run a tool given by a relative path; no parser byte)
+
+- **The record is the pinned release's own.** The 156 default-option verdicts of the PCRE2 oracle were measured on 2026-11-22 with the host's `pcre2test` 10.48, and the same measurement by the pinned 10.47 was owed. A `pcre2test` 10.47 built from the release's source gives the same 156 rows; the record now names it, and the host's 10.48 verifies it on every gate run.
+- **A defect of the tool found on the way**: the verify and adopt commands ended in a traceback when the tool was given by a relative path (they run it from two directories). They now make such a path absolute, and a tool that cannot start gives the `NOT VERIFIED HERE` line. Self-test 33 checks.
+- **A rule from the director, recorded** (`docs/decisions/project_regex_tree_change_needs_a_valid_reason_and_a_documented_handoff.md`): the tree the regex parser returns for a pattern changes only for an objectively valid reason and when no form keeps it; the change is then documented thoroughly (before and after, the reason, what a consumer's walker must change) in the release section of the regex contract, which is the document RGX integrates from. The regex book's schema-versioning page says where that entry lives; it named a migration file that does not exist.
+- **Status**: part 2 has nothing owed. Part 3 stays open: 162 rows are left in the divergence table; next the extended class `(?[…])`.
+
 ## 2026-11-23 - PGEN-REGEX-PCRE2-0055 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, first slice: regex parser release 1.1.108 / contract 1.1.111; a POSIX token's boundary is PCRE2's, `[:x:]` where a class would open is refused by default, invisible items in a condition; ledger REGEX-0117 to REGEX-0119)
 
 - **Accepted now, as PCRE2 accepts them** (both profiles): `[:a[:abc]b:]`, `[x[:foo]bar:]y]` and other patterns where a `[:` is followed by a `]` before any `:]`. PCRE2 ends its scan for a POSIX token at an unescaped `]` and at a nested `[:`; the parser scanned to the first `:]` across anything. Also an empty quote `\Q\E` or a stray `\E` between a condition's callout and its assertion: `(?(?C1)\Q\E(?=a)b)`.

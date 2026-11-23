@@ -4088,3 +4088,36 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   group that does not exist (36 rows, ten spellings: the whole-input count as a `phase: final` gate, the relative forms
   needing the count at the reference); then `143`, two groups of one name (41 rows; `(?J)` and the branch-reset group are
   the two exemptions to read first).
+
+#### `ROUTED-IN-5`, part 2, the owed check — the default-option record is the pinned release's own, and the verbs run a tool given by a relative path (DONE 2026-11-23, `PGEN-REGEX-PCRE2-0056`; no parser byte)
+
+- **The record.** `regex_corpus_bundle/manifests/pcre2_default_option_verdicts.tsv` was adopted on 2026-11-22 under the
+  host's `pcre2test` 10.48, with the pinned tool's run owed. It is adopted again under a `pcre2test` 10.47 built from
+  the release's source (scratch, under `rust/target`; the first slice's record says how the source is tied to the
+  vendored copy): `PCRE2-DEFAULT-OPTIONS: ADOPTED rows=156 patterns=2311 without_modifier=694 with_modifier=1617
+  tool="PCRE2 version 10.47 2025-10-21"`. Two header lines change (`tool_version`, `adopted`); the 156 rows are the same
+  bytes. The host's tool verifies it: `PCRE2-DEFAULT-OPTIONS: VERIFIED rows=156 patterns=2311 tool="PCRE2 version 10.48
+  2026-08-31" recorded_with="PCRE2 version 10.47 2025-10-21"`.
+- **The defect the check found.** `--verify-default-options --pcre2test rust/target/…/pcre2test` ended in a
+  `FileNotFoundError` traceback. The verbs run the tool twice: `-version` from the caller's directory, then each
+  measurement from the test data's directory (pcre2test resolves the files a test names against its working
+  directory). A relative path answered the first and was not found by the second, and that call caught no error.
+- **The fix.** `resolve_tool` makes a tool given by a path absolute before either run and leaves a bare name to the
+  search path; a run that cannot start returns no output, so the qualification fails and the verb prints its `NOT
+  VERIFIED HERE` line. Self-test: 33 checks (two new).
+- **TOOLBOX acceptance checklist:**
+  - [x] **REPRODUCE / ISSUE** — on `7d05c0a36`: `python3 regex_corpus_bundle/scripts/normalize_pcre2_compile_oracle.py
+    --verify-default-options --pcre2test rust/target/routed_in_5/pcre2_1047_build/pcre2test` → `FileNotFoundError: [Errno
+    2] No such file or directory: 'rust/target/routed_in_5/pcre2_1047_build/pcre2test'`; the same command with the
+    absolute path → `PCRE2-DEFAULT-OPTIONS: VERIFIED rows=156 patterns=2311`.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — `measure_default_options` in the one tracked reader (`git ls-files
+    regex_corpus_bundle/scripts/normalize_pcre2_compile_oracle.py`): `subprocess.run([tool, "-version"], …)` runs in the
+    caller's directory, `subprocess.run([tool, source, target], cwd=str(cwd), …)` in the test data's, with `tool` passed
+    as given and no `except` around the second call.
+  - [x] **ADDRESSED (verified)** — the relative path now prints `PCRE2-DEFAULT-OPTIONS: VERIFIED rows=156 patterns=2311
+    tool="PCRE2 version 10.47 2025-10-21"`; a path that does not exist prints `PCRE2-DEFAULT-OPTIONS: NOT VERIFIED HERE
+    (no pcre2test answers …)`; `--self-test`: `checks=33 passed=33 failed=0`.
+  - [x] **NO REGRESSION** — the normalizer's output on the re-adopted record is byte-identical to the tracked corpus
+    (`git status` shows the record and the script alone); `make -C rust regex_pcre2_compile_oracle_gate`: the tuple
+    `2309/2147/161/1`, `REGEX-ORACLE-DIVERGENCES: OK rows=162`, `REGEX-ORACLE-RELAXED: OK`, the record `VERIFIED`;
+    `bash scripts/check_doctrines.sh` on the staged set.
