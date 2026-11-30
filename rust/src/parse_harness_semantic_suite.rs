@@ -100,6 +100,23 @@ pub enum SemanticConstruct {
     /// closed sibling at the same depth no longer answers it (the depth-keyed reading is the
     /// `store` kind's).
     LexicalScopeVisibility,
+    /// ENGINE-UNIVERSAL-SERVICES.133: a NESTING BOUND stated with a count of lexical facts behind
+    /// a composed predicate. The opener opens a scope and emits one fact of a
+    /// `visibility: lexical` kind into it; the closer closes the scope; a `@predicate_def` that
+    /// negates `fact_count_at_least` gates the opener at `phase: pre`. This is the case that
+    /// found the generated parser carrying no `@predicate_def` at all. (The cheap way to state
+    /// the same bound is [`SemanticConstruct::ScopeKindDepth`].)
+    NestingBound,
+    /// ENGINE-UNIVERSAL-SERVICES.133: the counting pair over the open scopes,
+    /// `scope_kind_depth_at_least` / `scope_kind_depth_below` — how many scopes of one kind are
+    /// open. A nesting bound is the second on the construct's opener; scopes side by side do not
+    /// count, because a closed scope is not on the chain.
+    ScopeKindDepth,
+    /// ENGINE-UNIVERSAL-SERVICES.133: a COMPOSED PREDICATE with arguments — a `@predicate_def`
+    /// whose body joins two primitive calls with `&&` and `!` and reads its two arguments
+    /// (`$low`, `$high`), attached as a `post` gate. The generated parser must carry the
+    /// definition and bind the call's arguments as the interpreter does.
+    ComposedPredicate,
     /// `current_scope_is` — the open-scope kind/name is verdict-observable at rule entry.
     ScopeIs,
     /// C3-B: a successful-but-losing tournament branch's nested `@emit_fact` must NOT persist; the
@@ -272,6 +289,9 @@ impl SemanticConstruct {
         SemanticConstruct::CountGate,
         SemanticConstruct::ScopeVisibility,
         SemanticConstruct::LexicalScopeVisibility,
+        SemanticConstruct::NestingBound,
+        SemanticConstruct::ScopeKindDepth,
+        SemanticConstruct::ComposedPredicate,
         SemanticConstruct::ScopeIs,
         SemanticConstruct::RollbackLoserBranch,
         SemanticConstruct::ZeroLengthEmit,
@@ -583,6 +603,91 @@ pub const SEMANTIC_CASES: &[SemanticCase] = &[
         note: "visibility: lexical — `has_fact_in_current_scope` is the innermost OPEN scope by identity: \
                a closed sibling region at the same depth no longer answers it (the depth-keyed `store` \
                reading would accept `{let a;}{use a;}`), and a root-level fact is not in the region",
+    },
+    // ── ENGINE-UNIVERSAL-SERVICES.133: a nesting bound, stated with a lexical count ─────────────────
+    SemanticCase {
+        name: "sem_nesting_bound",
+        construct: SemanticConstruct::NestingBound,
+        grammar_body: "@entry: true\n@fact_kind: { name: level, attributes: [what], visibility: lexical, description: \"One per open group.\" }\n\
+                       @predicate_def: { name: may_open, args: [], body: \"!fact_count_at_least(level, 3)\" }\n\
+                       program := item+\n\
+                       item := \"a\" | opener item+ closer\n\
+                       @predicate: { name: may_open, args: [], phase: pre }\n\
+                       @open_scope: { kind: group }\n\
+                       @emit_fact: { kind: level, name: open, what: group }\n\
+                       opener := \"(\"\n\
+                       @close_scope: { kind: group }\n\
+                       closer := \")\"\n",
+        inputs: &[
+            ("a", true),
+            ("(((a)))", true),
+            ("((((a))))", false),
+            ("(a)(a)(a)(a)(a)", true),
+            ("((a))((a))((a))((a))", true),
+            ("(((a)(a)(a)))", true),
+            ("(((a)((a))))", false),
+        ],
+        entry_rule: None,
+        note: "a nesting bound — the opener is a `pre` gate on a composed predicate that negates \
+               `fact_count_at_least` over a `visibility: lexical` kind; it opens a scope and emits one fact \
+               into it, the closer closes the scope: three levels nest, a fourth is refused at its opener, \
+               and groups side by side never count (their facts left with their scopes)",
+    },
+    // ── ENGINE-UNIVERSAL-SERVICES.133: the counting pair over the open scopes of one kind ───────────
+    SemanticCase {
+        name: "sem_scope_kind_depth",
+        construct: SemanticConstruct::ScopeKindDepth,
+        grammar_body: "@entry: true\n\
+                       program := item+\n\
+                       item := \"a\" | deep | opener item+ closer\n\
+                       @predicate: { name: scope_kind_depth_at_least, args: [group, 2], phase: pre }\n\
+                       deep := \"!\"\n\
+                       @predicate: { name: scope_kind_depth_below, args: [group, 3], phase: pre }\n\
+                       @open_scope: { kind: group }\n\
+                       opener := \"(\"\n\
+                       @close_scope: { kind: group }\n\
+                       closer := \")\"\n",
+        inputs: &[
+            ("a", true),
+            ("!", false),
+            ("(!)", false),
+            ("((!))", true),
+            ("(((!)))", true),
+            ("(((a)))", true),
+            ("((((a))))", false),
+            ("(a)(a)(a)(a)", true),
+            ("((a))(!)", false),
+            ("((a))((!))", true),
+        ],
+        entry_rule: None,
+        note: "scope_kind_depth_at_least / scope_kind_depth_below — `!` is read only with two groups \
+               open around it, and a group opens only while fewer than three are open: three levels \
+               nest, a fourth is refused at its opener, and groups side by side never add up (a closed \
+               scope is not on the chain)",
+    },
+    // ── ENGINE-UNIVERSAL-SERVICES.133: a composed predicate with arguments, as a post gate ──────────
+    SemanticCase {
+        name: "sem_composed_predicate",
+        construct: SemanticConstruct::ComposedPredicate,
+        grammar_body: "@entry: true\n@fact_kind: { name: item, attributes: [family], description: \"Item.\" }\n\
+                       @predicate_def: { name: between, args: [low, high], body: \"fact_count_at_least(item, $low) && !fact_count_at_least(item, $high)\" }\n\
+                       program := decl+ gated\n\
+                       @emit_fact: { kind: item, name: $body, family: i }\n\
+                       decl := \"item \" word \";\" -> { body: $2.body }\n\
+                       @predicate: { name: between, args: [2, 4], phase: post }\n\
+                       gated := \"go\"\n\
+                       word := /[a-z]+/ -> { body: $1 }\n",
+        inputs: &[
+            ("item a;go", false),
+            ("item a;item b;go", true),
+            ("item a;item b;item c;go", true),
+            ("item a;item b;item c;item d;go", false),
+        ],
+        entry_rule: None,
+        note: "a composed predicate with arguments — `between(2, 4)` is `fact_count_at_least(item, $low) && \
+               !fact_count_at_least(item, $high)` as a `post` gate: two and three items pass, one and four \
+               do not; a generated parser that lost the definition, or did not bind `$low` and `$high`, \
+               would accept all four",
     },
     // ── Scope kind/name observable at rule entry ────────────────────────────────────────────────────
     SemanticCase {

@@ -1978,6 +1978,16 @@ impl CompiledSemanticRuntimeAnnotations {
         self.fact_kinds = fact_kinds;
     }
 
+    /// `ENGINE-UNIVERSAL-SERVICES.133`: install the `@predicate_def:` registry, the sibling of
+    /// [`Self::set_fact_kinds`]. `from_parts` (used by codegen) seeds an empty one; the generated
+    /// parser's `generate_compiled_semantic_runtime_annotations_tokens` emits the definitions and
+    /// calls this. Until that leaf a generated parser carried none: a `@predicate` that named a
+    /// composed predicate was unknown at parse time, read as undetermined, and never blocked,
+    /// while the interpreter, which compiles the grammar itself, evaluated it.
+    pub fn set_predicate_defs(&mut self, predicate_defs: HashMap<String, PredicateDef>) {
+        self.predicate_defs = predicate_defs;
+    }
+
     pub fn is_empty(&self) -> bool {
         self.directives_by_rule.is_empty() && self.branch_directives_by_rule.is_empty()
     }
@@ -3546,6 +3556,20 @@ impl SemanticRuntimeState {
             .any(|node| &node.kind == kind)
     }
 
+    /// `ENGINE-UNIVERSAL-SERVICES.133`: HOW MANY currently-open scopes have this kind — the
+    /// count behind `scope_kind_depth_at_least` / `scope_kind_depth_below`, of which
+    /// [`Self::active_scope_chain_has_kind`] asks whether it is at least one. The same walk of
+    /// the LIVE `active_chain`: a scope that has closed is not on it, so scopes side by side
+    /// never add up, and a rollback that re-opens a scope restores the count. O(active depth),
+    /// no allocation.
+    fn active_scope_chain_count_of_kind(&self, kind: &SemanticScopeKind) -> usize {
+        self.active_chain
+            .iter()
+            .filter_map(|id| self.scope_node(*id))
+            .filter(|node| &node.kind == kind)
+            .count()
+    }
+
     // -------------------------------------------------------------------------
     // `.3.3.4.b.5.1.4` resolve_path — multi-segment dotted lookup through
     // the scope tree.
@@ -4620,6 +4644,55 @@ impl SemanticRuntimeState {
                     "🔎 not_in_scope_kind(kind={}) → {} caller={}",
                     expected_kind.label(),
                     result,
+                    self.rule_context_path(),
+                );
+                Some(result)
+            }
+            // `ENGINE-UNIVERSAL-SERVICES.133`: the COUNTING pair over the same live chain —
+            // are at least / fewer than N scopes of this kind open? `in_scope_kind` is the
+            // `>= 1` case. It is how a grammar states a NESTING BOUND: the opener of a
+            // construct opens a scope of a kind and is gated `scope_kind_depth_below(kind, N)`
+            // at `phase: pre`; the closer closes the scope. The count unwinds with the chain,
+            // so constructs side by side do not add up, and it costs a walk of the open
+            // scopes: no fact, no registry, no allocation. (A count of lexically visible facts
+            // behind a composed predicate states the same bound, and costs every parse of the
+            // grammar a copy of its predicate registry: measured on the regex grammar, and
+            // not released.) Parser-agnostic: the grammar names the kind and the bound.
+            // Paired like `in_scope_kind` / `not_in_scope_kind`, so neither direction needs a
+            // `@predicate_def` negation wrapper. A malformed kind or bound is `None`, the
+            // family's convention: undetermined, not a silent gate.
+            "scope_kind_depth_at_least" => {
+                let expected_kind = predicate.args.first().and_then(SemanticScopeKind::parse)?;
+                let bound = scalar_text(predicate.args.get(1)?)?
+                    .trim()
+                    .parse::<usize>()
+                    .ok()?;
+                let open = self.active_scope_chain_count_of_kind(&expected_kind);
+                let result = open >= bound;
+                crate::pgen_trace_high!(
+                    "🔎 scope_kind_depth_at_least(kind={}, bound={}) → {} (open={}) caller={}",
+                    expected_kind.label(),
+                    bound,
+                    result,
+                    open,
+                    self.rule_context_path(),
+                );
+                Some(result)
+            }
+            "scope_kind_depth_below" => {
+                let expected_kind = predicate.args.first().and_then(SemanticScopeKind::parse)?;
+                let bound = scalar_text(predicate.args.get(1)?)?
+                    .trim()
+                    .parse::<usize>()
+                    .ok()?;
+                let open = self.active_scope_chain_count_of_kind(&expected_kind);
+                let result = open < bound;
+                crate::pgen_trace_high!(
+                    "🔎 scope_kind_depth_below(kind={}, bound={}) → {} (open={}) caller={}",
+                    expected_kind.label(),
+                    bound,
+                    result,
+                    open,
                     self.rule_context_path(),
                 );
                 Some(result)
@@ -5772,6 +5845,11 @@ const ENGINE_BUILTIN_PREDICATE_NAMES: &[&str] = &[
     // `.4.10` `\K`-in-lookaround enabler; general "reject X inside Y" gate.
     "in_scope_kind",
     "not_in_scope_kind",
+    // ENGINE-UNIVERSAL-SERVICES.133: the counting pair over the same live chain — how many
+    // scopes of a kind are open. A nesting bound is `scope_kind_depth_below(kind, N)` on the
+    // construct's opener.
+    "scope_kind_depth_at_least",
+    "scope_kind_depth_below",
 ];
 
 /// `SV-EXH-PROOF.3.3.4.b.5.1.2` + `.b.5.1.5`: scan a list of directives,
@@ -7102,6 +7180,83 @@ mod tests {
             }),
             Some(true)
         );
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.133`: the counting pair. The count is of the OPEN scopes of
+    /// one kind: a scope of another kind between them does not count, a closed scope does not
+    /// count (scopes side by side never add up), and the two predicates are complements. A
+    /// missing bound or a bound that is no number is `None`, undetermined.
+    #[test]
+    fn scope_kind_depth_predicates_count_the_open_scopes_of_a_kind() {
+        fn probe(state: &SemanticRuntimeState, name: &str, kind: &str, bound: &str) -> Option<bool> {
+            state.evaluate_predicate(&SemanticPredicateSpec {
+                name: name.to_string(),
+                args: vec![
+                    UnifiedSemanticValue::Identifier(kind.to_string()),
+                    UnifiedSemanticValue::Number(bound.to_string()),
+                ],
+                phase: SemanticPredicatePhase::Pre,
+                view: SemanticPredicateContentView::Raw,
+            })
+        }
+        let group = || SemanticScopeSpec {
+            kind: SemanticScopeKind::Custom("group".to_string()),
+            name: None,
+        };
+        let close_group = SemanticCloseScopeSpec {
+            kind: Some(SemanticScopeKind::Custom("group".to_string())),
+            name: None,
+        };
+        let mut state = SemanticRuntimeState::new();
+
+        // No group open.
+        assert_eq!(probe(&state, "scope_kind_depth_at_least", "group", "0"), Some(true));
+        assert_eq!(probe(&state, "scope_kind_depth_at_least", "group", "1"), Some(false));
+        assert_eq!(probe(&state, "scope_kind_depth_below", "group", "1"), Some(true));
+
+        // Two groups open, with a scope of another kind between them: it does not count.
+        state.open_scope(group());
+        state.open_scope(SemanticScopeSpec {
+            kind: SemanticScopeKind::Block,
+            name: None,
+        });
+        state.open_scope(group());
+        assert_eq!(probe(&state, "scope_kind_depth_at_least", "group", "2"), Some(true));
+        assert_eq!(probe(&state, "scope_kind_depth_at_least", "group", "3"), Some(false));
+        assert_eq!(probe(&state, "scope_kind_depth_below", "group", "2"), Some(false));
+        assert_eq!(probe(&state, "scope_kind_depth_below", "group", "3"), Some(true));
+        assert_eq!(probe(&state, "scope_kind_depth_at_least", "block", "1"), Some(true));
+        assert_eq!(probe(&state, "scope_kind_depth_at_least", "block", "2"), Some(false));
+
+        // The inner group closes and another opens beside it: still two, never three.
+        assert!(state.close_scope(&close_group));
+        assert_eq!(probe(&state, "scope_kind_depth_below", "group", "2"), Some(true));
+        state.open_scope(group());
+        assert_eq!(probe(&state, "scope_kind_depth_at_least", "group", "2"), Some(true));
+        assert_eq!(probe(&state, "scope_kind_depth_at_least", "group", "3"), Some(false));
+
+        // Everything closed: back to none.
+        assert!(state.close_scope(&close_group));
+        assert!(state.close_scope(&SemanticCloseScopeSpec {
+            kind: Some(SemanticScopeKind::Block),
+            name: None,
+        }));
+        assert!(state.close_scope(&close_group));
+        assert_eq!(probe(&state, "scope_kind_depth_below", "group", "1"), Some(true));
+
+        // Malformed: no bound, or a bound that is no number.
+        for name in ["scope_kind_depth_at_least", "scope_kind_depth_below"] {
+            assert_eq!(
+                state.evaluate_predicate(&SemanticPredicateSpec {
+                    name: name.to_string(),
+                    args: vec![UnifiedSemanticValue::Identifier("group".to_string())],
+                    phase: SemanticPredicatePhase::Pre,
+                    view: SemanticPredicateContentView::Raw,
+                }),
+                None
+            );
+            assert_eq!(probe(&state, name, "group", "many"), None);
+        }
     }
 
     #[test]

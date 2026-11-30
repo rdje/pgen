@@ -32,3 +32,6 @@ line	pcre2_code	since_release	note
 7496	213	1.1.109	two operands with no operator in an extended class
 7498	213	1.1.109	two operands with no operator in an extended class
 7500	216	1.1.109	a literal outside a nested class in an extended class
+7512	207	1.1.110	more than 15 nested levels in an extended class
+7514	207	1.1.110	more than 15 nested levels in an extended class
+7516	207	1.1.110	more than 15 nested levels in an extended class

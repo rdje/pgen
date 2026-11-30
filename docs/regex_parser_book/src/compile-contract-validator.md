@@ -60,13 +60,14 @@ values (a gain passes, a loss stops it), and holds every mismatch by case agains
 table. The real tuple (cells / oracle **matches** / **false-accepts** / **false-rejects**;
 mismatches = false-accepts + false-rejects) has evolved `2189/1858/285/46` → `2189/1867/274/48` →
 `2189/1871/270/48` → `2189/1879/262/48` → `2256/2053/153/50` → `2309/2143/162/4` →
-`2309/2147/161/1` → **`2309/2170/139/0`** (current since release `1.1.109`, 2026-11-23).
+`2309/2147/161/1` → `2309/2170/139/0` → **`2309/2173/136/0`** (current since release `1.1.110`, 2026-11-30).
 
 The steps to `2256/…` and to `2309/2143/…` changed the oracle, not the parser (`REGEX-PCRE2-FIDELITY`
 `ROUTED-IN-5`); one build of release `1.1.107` reads those three tuples, each on its oracle. The
-last two steps are the parser's: release `1.1.108` closed four cells (a POSIX token's boundary, `[:x:]`
-where a class would open, the invisible items of a condition), and release `1.1.109` closed 23 (the
-extended class `(?[…])` read as PCRE2's expression, and a nested class that begins with `]`).
+last three steps are the parser's: release `1.1.108` closed four cells (a POSIX token's boundary, `[:x:]`
+where a class would open, the invisible items of a condition), release `1.1.109` closed 23 (the
+extended class `(?[…])` read as PCRE2's expression, and a nested class that begins with `]`), and release
+`1.1.110` closed 3 (that class nests no deeper than PCRE2's 15 levels).
 
 - **The reader.** The oracle's reader took a pattern only on a line that begins with `/` and
   closes on that line, so it found 2,239 of the file's 2,311 patterns: `pcre2test` also takes
@@ -85,11 +86,10 @@ extended class `(?[…])` read as PCRE2's expression, and a nested class that be
   source; the host's 10.48 gives the same 156 rows. The 2
   patterns that are not UTF-8 are declined and counted.
 
-No false-reject is left: the parser accepts every pattern of the oracle that PCRE2 compiles. The 139
+No false-reject is left: the parser accepts every pattern of the oracle that PCRE2 compiles. The 136
 false-accepts are compile errors of PCRE2 that the parser accepts, each with a row in the table:
 references and names 85 (41 of them two groups of one name, 36 a reference to a group that does
-not exist), escapes 19, lookbehind length 18, `\g` and name syntax 11, other syntax 3, the extended class's
-nesting limit 3 (PCRE2 nests no more than 15 levels there; the grammar does not count them). Each is to be refused as PCRE2 refuses it, in released slices; the
+not exist), escapes 19, lookbehind length 18, `\g` and name syntax 11, other syntax 3. Each is to be refused as PCRE2 refuses it, in released slices; the
 `relaxed` profile keeps the old verdict for a consumer that needs time, and the gate holds that:
 every cell a release narrowed is listed in a second tracked table and must stay accepted under
 `relaxed`, which must also refuse nothing the default profile accepts. The per-release notes

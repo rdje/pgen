@@ -43,6 +43,7 @@ pattern. That cost is owned by `RGX-0078.9`.
 **When to time.** Time a form on the oracle and on the table before its battery and its documents. The candidate
 above was timed last: its gates had passed and its release notes were drafted when the two numbers arrived.
 
-**What stays quadratic in this parser, measured, and who owns it.** Parentheses nested inside an extended class
-beyond PCRE2's 15 levels (`ENGINE-UNIVERSAL-SERVICES.133`, the next slice of `ROUTED-IN-5` part 3), and ordinary
-groups nested deeply (the oracle's line 1653, 200 groups in 0.84 ms; `RGX-0078.9`).
+**What stays quadratic in this parser, measured, and who owns it.** Ordinary groups nested deeply (the oracle's
+line 1653, 200 groups in 0.84 ms; `RGX-0078.9`). The parentheses of an extended class were the other case until
+release `1.1.110`, which refuses more than PCRE2's 15 levels
+(`docs/knowledge/a-nesting-bound-is-a-count-of-open-scopes-no-rule-per-depth.md`).

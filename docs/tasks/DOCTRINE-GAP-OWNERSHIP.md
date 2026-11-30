@@ -1960,6 +1960,25 @@ disclaimer. ⭐ The nine were written from the enforcers' own headers precisely 
   audit's probe driver (`docs/tasks/artifacts/done_bar/run_done_bar_probes.sh`, 17 of 17 since `PGEN-SV-CORPUS-GRAD-0525`, 18 of 18 by hand on 2026-11-19, two
   arms added by `PGEN-REPO-HYGIENE-0061`); `v2005_punctuation_adjudication.py`, rotted and not repaired (above).
 
+### ⛔ `.27` — **`DESIGN-PRIOR-ART` READS A DIRECTIVE THE ENGINE HAS READ SINCE MAY 2026 AS A NEW SURFACE** (`todo`, PARKED; opened 2026-11-30 by `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`, part 3, third slice, `PGEN-REGEX-PCRE2-0059`)
+
+- **Measured.** The first commit attempt of regex release `1.1.110` was refused: `DESIGN-PRIOR-ART: docs/tasks/REGEX-PCRE2-FIDELITY.md proposes a
+  NEW annotation surface with no recorded prior-art search.` with `novel directive name(s): predicate_def`, and the same two lines for
+  `docs/tasks/SV-EXH-PROOF.md`. Neither file proposes a directive: the composed-predicate directive is `SV-EXH-PROOF.3.3.4.b.5.1.5`'s.
+- **WHERE.** The check knows a name from three sources: the `name:` entries of `rust/src/ast_pipeline/semantic_directive_registry.rs`, every
+  directive a tracked grammar uses, and the names an annotation grammar declares (`.11`). The loader of grammar directives
+  (`rust/src/ast_pipeline/semantic_runtime.rs`, the `match` that holds `"predicate_def" => parse_predicate_def`) reads eight names:
+  `close_scope`, `emit_fact`, `export_to_library`, `fact_kind`, `import_from_library`, `open_scope`, `predicate`, `predicate_def`. Four are in
+  the registry, three more are used by a tracked grammar, and `predicate_def` is in neither source: no grammar under `grammars/` holds a
+  composed predicate (the regex candidate that did was set aside on its timing, `ENGINE-UNIVERSAL-SERVICES.133`).
+- **The same class as `.11`**: a name the project has, in a place the check does not read.
+- **What that commit did.** The regex record gained the prior-art paragraph the slice owed in substance, and it points to the search recorded
+  in `ENGINE-UNIVERSAL-SERVICES.133`. In `SV-EXH-PROOF.md` the one added line names the thing by the book's term, a composed predicate: a
+  prior-art section there would have recorded a search for a name the project has had since May.
+- **To do.** A fourth source of known names, derived from the source on every run: the names that loader's `match` reads. Red, green and
+  control arms beside `docs/tasks/artifacts/doctrine_gap_ownership/design_prior_art_declared_names_arms.sh`.
+- **Parked**: it stops no work once the search is recorded (the director's order of 2026-11-20: product lanes first).
+
 ### ⛔ `.23` — **THE BOOK LABELS `bash scripts/check_doctrines.sh` AS `~1.0 s` WHILE THE DRIVER'S REAL SERIAL COST IS 20.52 s — THE NUMBER IS RIGHT AND THE COMMAND IT LABELS IS NOT** (`todo`, routed 2026-08-30 by `-0300`, low severity, PARKED behind `.22` and the SV lane)
 
 - **WHY + WHERE.** `docs/book/src/gate-flow.md:343` reads

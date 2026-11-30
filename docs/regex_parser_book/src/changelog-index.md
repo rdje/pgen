@@ -35,13 +35,12 @@ oracle gate holds them case by case in a tracked table,
 `rust/test_data/grammar_quality/regex_pcre2_compile_oracle_divergences_v0.tsv`: one row per cell of
 the PCRE2 oracle (the patterns of PCRE2's own `testinput2`, each asked under PCRE2's default
 options), with PCRE2's error code and a class. A row leaves in the release that closes it. At
-release `1.1.109` the tuple is `2309/2170/139/0` (see
+release `1.1.110` the tuple is `2309/2173/136/0` (see
 [The Compile-Contract Validator](compile-contract-validator.md)):
 
 | Class | Rows | Examples (PGEN accepts, PCRE2 refuses) |
 |---|---|---|
 | References and names | 85 | two groups of one name `(?<n>a)(?<n>b)` (41); a reference to a group that does not exist `(a)\2`, `(?1)`, `(?(10)a)` (36) |
-| The extended class `(?[…])`: PCRE2's limit of 15 nested levels | 3 | 15 parentheses open around an operand |
 | Escapes | 19 | `\N{name}`, `\xthing` |
 | Lookbehind length | 18 | `(?<=a(?1))b` with a group of no fixed length |
 | `\g` and name syntax | 11 | `\g{3`, `\g<5fg>` |
@@ -64,6 +63,10 @@ accepts, the `relaxed` profile keeps the old verdict and a second tracked table 
 references stay legal.
 
 **Not on this list (distinct, pre-existing):** the NUMERIC single-digit `\1`…`\9` / `\g1` N<10 Non-Goal (`numeric_backreference_single` is ungated by design — REGEX-0083/0086). PCRE2 rejects `\g1`@0-groups err 115, but that is the numeric family, not the named-reference family above.
+
+### 1.1.110 / Contract 1.1.113 — REGEX-0122 (`PGEN-REGEX-PCRE2-0059`, 2026-11-30): an extended class `(?[…])` nests no deeper than PCRE2 allows
+
+> **For RGX maintainers**: BEHAVIOR-CHANGING (release bump 1.1.109→1.1.110 / contract 1.1.112→1.1.113; **schema stays `1`**), PCRE2-convergent (`pcre2test` under default options). **One narrowing, which you are unlikely to meet**: an extended class `(?[ … ])` nested deeper than PCRE2's 15 levels is now **REFUSED** under `regex_default`, as PCRE2 refuses it (error 207): 15 parentheses open around an escape or a POSIX token, or 14 around a nested class. The `relaxed` profile reads it as before with the same tree. Groups side by side inside the class do not count, nor do the groups and lookarounds the class stands in. **No tree moves.** **Parse time**: +0.15 % against release `1.1.109` on the geomean over the PCRE2 oracle's 2,309 patterns, with the two base sweeps 0.26 % apart: no measurable change. The oracle's deepest valid extended class reads in 24,125 ns (17,125 before). Contract section: *Release 1.1.110 / Contract 1.1.113 Highlights*; book: [Anchors, Backreferences, and Misc](rules-misc.md#extended_class).
 
 ### 1.1.109 / Contract 1.1.112 — REGEX-0120, REGEX-0121 (`PGEN-REGEX-PCRE2-0058`, 2026-11-23): the extended class `(?[…])` is PCRE2's expression; a nested class is read as PCRE2 reads it; the body's shape does not move
 

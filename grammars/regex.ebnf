@@ -2218,12 +2218,18 @@ directive_name_relaxed = letter ( letter | digit | '_' | '-' )* -> $text
 # and does not read lookaheads: it drew `(?[])`, the parser refused its own sample, and the certificate read
 # sample_parse_failures=1. With the expression on the path the generator's draws are valid by construction.
 #
-# NOT MODELLED YET: PCRE2 nests no more than 15 levels here (its error 207; ECLASS_NEST_LIMIT, a constant its manual does
-# not document). A family of rules per depth holds it and was built: with 15 depths written out (54 rules where this
-# form has 24) every pattern of every kind read about 1 % slower, because structures sized by the rule count are built
-# for each parse. The three cells stay in the divergence table until a grammar can state a nesting bound
-# (ENGINE-UNIVERSAL-SERVICES.133). The same bound ends the one growth here that is not linear: `ecx_body{1,1}` copies
-# the inner array once per level, so n levels cost n copies (46 µs at 100 levels, 2.4 ms at 800; PCRE2's 15: 3 µs).
+# THE NESTING BOUND (release 1.1.110, ledger REGEX-0122). PCRE2 nests no more than 15 levels here (its error 207;
+# ECLASS_NEST_LIMIT, a constant its manual does not document): 14 parentheses may be open around an escape or a POSIX
+# token, 13 around a nested class. The grammar states it with scopes, which the engine serves to every grammar:
+# `ecx_open` opens a scope of the kind `regex_ec_group` and `ecx_close` closes it; a parenthesis or a nested class may
+# open only while fewer than 14 such scopes are open (`scope_kind_depth_below`, ENGINE-UNIVERSAL-SERVICES.133). Groups
+# side by side do not count: their scopes are closed. Nothing outside the class counts: the kind is this class's own.
+# The three markers return their own text, so `body` is the flat array it was. Two other forms hold the bound and were
+# built and timed. A family of rules per depth (for 1.1.109): 54 rules where this form has 27, and every pattern of
+# every kind read about 1 % slower, because structures sized by the rule count are built for each parse. A count of
+# lexically visible facts behind a composed predicate: every pattern of every kind read 23 % slower, because the
+# predicate's definition was copied for each parse. The bound also ends the one growth here that was not linear:
+# `ecx_body{1,1}` copies the inner array once per level, and there are 14 levels at most.
 #
 # THE READING OF 1.1.108 IS KEPT UNDER `relaxed`: the second alternative of `extended_class` reads the free run where the
 # expression does not match. It is an UNGATED alternative that OPENS with a gated rule, `extended_class_kept_open`, which
@@ -2266,9 +2272,22 @@ ecx_skip = " " | "\t" | "\\Q\\E" | "\\E"
 ecx_binary = "+" | "|" | "-" | "&" | "^"
 # An expression: an operand, then operators and operands. A parenthesised operand is spliced between its parentheses.
 ecx_body = ecx_pre* ecx_simple ecx_tail* ecx_skip*                       -> [$1*, $2, $3**, $4*]
-         | ecx_pre* "(" ecx_body{1,1} ")" ecx_tail* ecx_skip*            -> [$1*, $2, $3**, $4, $5**, $6*]
+         | ecx_pre* &"(" ecx_open ecx_body{1,1} ecx_close ecx_tail* ecx_skip*   -> [$1*, $3, $4**, $5, $6**, $7*]
 ecx_tail = ecx_skip* ecx_binary ecx_pre* ecx_simple                    -> [$1*, $2, $3*, $4]
-         | ecx_skip* ecx_binary ecx_pre* "(" ecx_body{1,1} ")"           -> [$1*, $2, $3*, $4, $5**, $6]
+         | ecx_skip* ecx_binary ecx_pre* &"(" ecx_open ecx_body{1,1} ecx_close   -> [$1*, $2, $3*, $5, $6**, $7]
+# The three markers of the nesting bound (the paragraph above). Each directive binds to the rule that follows it. The
+# gate is asked before the marker's text is read (`phase: pre`), so the count is of the scopes open around it.
+# (They stand after a rule that ends in `->`, LANG-CAPABILITY-AUDIT.10.14.) In the two rules above a `&"("` stands
+# before `ecx_open`: a rule with a gate and a scope is entered as a whole, and without the guard it was entered after
+# every operator to fail on its first byte (measured: an extended class with no parenthesis at all read 60 % slower,
+# 160 µs for 800 operands where release 1.1.109 took 100).
+@predicate: { name: scope_kind_depth_below, args: [regex_ec_group, 14], phase: pre }
+@open_scope: { kind: regex_ec_group }
+ecx_open = "("                                                         -> $1
+@close_scope: { kind: regex_ec_group }
+ecx_close = ")"                                                        -> $1
+@predicate: { name: scope_kind_depth_below, args: [regex_ec_group, 14], phase: pre }
+ecx_leaf_open = "["                                                    -> $1
 # An operand that is no parenthesised expression. `\b` is read by the rule the kept alternative reads it by (its value is
 # the one `class_escape` gives), so that rule is witnessed on the valid path. A POSIX name is ONE literal whose value is
 # its letters: the generator writes a blank between two adjacent word-like literals.
@@ -2293,7 +2312,7 @@ ecx_posix_name = "alnum"   -> ["a", "l", "n", "u", "m"]
 # A nested ordinary class. PCRE2 skips space and tab inside it too, a `]` right after the opening (and an optional `^`) is a
 # member, and a `^` in the first place negates: so the first member is not a caret (`ecx_litem_first`). Its ranges are held
 # as the ordinary class holds them, with the blanks PCRE2 skips allowed around the hyphen (`ec_invalid_range`).
-ecx_leaf = !( "[" class_posix_token_tail ) !class_bracket_token "[" ecx_leaf_inner "]"                       -> [$3, $4, $5]
+ecx_leaf = !( "[" class_posix_token_tail ) !class_bracket_token ecx_leaf_open ecx_leaf_inner "]"             -> [$3, $4, $5]
 ecx_leaf_inner = ecx_skip* "^" ecx_skip* "]" ecx_litems{1,1}   -> [$1*, $2, $3*, $4, $5**]
                | ecx_skip* "^" ecx_skip* "]"                  -> [$1*, $2, $3*, $4]
                | ecx_skip* "]" ecx_litems{1,1}                  -> [$1*, $2, $3**]

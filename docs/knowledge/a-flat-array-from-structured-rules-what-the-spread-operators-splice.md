@@ -58,7 +58,7 @@ empty string is refused, so a rule spliced with `{1,1}` must consume something.
 
 ```ebnf
 ecx_body = ecx_pre* ecx_simple ecx_tail* ecx_skip*                       -> [$1*, $2, $3**, $4*]
-         | ecx_pre* "(" ecx_body{1,1} ")" ecx_tail* ecx_skip*            -> [$1*, $2, $3**, $4, $5**, $6*]
+         | ecx_pre* &"(" ecx_open ecx_body{1,1} ecx_close ecx_tail* ecx_skip*   -> [$1*, $3, $4**, $5, $6**, $7*]
 ```
 
 **Do not join them with a chain.** With one `**` per array the second part can only be reached by passing "the
@@ -68,7 +68,8 @@ operands in 5.4 ms with the chain, 0.10 ms with the rule above.
 
 **A rule that splices itself copies once per level.** `ecx_body{1,1}` inside parentheses copies the inner array
 into the outer one, so n nested levels cost n copies of what they hold. Where the language bounds the depth
-(PCRE2: 15 levels) that is a constant; where it does not, it is the square again.
+(PCRE2: 15 levels) that is a constant; where it does not, it is the square again. State the language's bound in
+the grammar: `docs/knowledge/a-nesting-bound-is-a-count-of-open-scopes-no-rule-per-depth.md`.
 
 **Why not refuse with a lookahead and keep the old rules.** That form keeps every tree by construction, and it was
 exact against PCRE2. It fails on the generator. The stimuli generator writes a sample from the rules on the parsing

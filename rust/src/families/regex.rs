@@ -27,8 +27,8 @@ pub const INLINE_DEPTH_THRESHOLD: usize = 4;
 
 /// This family's downstream contract identity (`docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md`
 /// carries the same pair; the ledger drift test holds them equal).
-pub const INTEGRATION_CONTRACT_VERSION: &str = "1.1.112";
-pub const PARSER_RELEASE_VERSION: &str = "1.1.109";
+pub const INTEGRATION_CONTRACT_VERSION: &str = "1.1.113";
+pub const PARSER_RELEASE_VERSION: &str = "1.1.110";
 pub const AST_DUMP_SCHEMA_VERSION: u32 = 1;
 
 pub fn contract() -> Option<FamilyContract> {

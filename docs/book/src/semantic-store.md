@@ -215,6 +215,43 @@ interpreter and the generated parser. The stimuli generator's generation-time
 store reads the same declaration, so a witness it plans for a lexical gate is
 one the parser accepts.
 
+⭐ **A nesting bound is a count of open scopes** (`ENGINE-UNIVERSAL-SERVICES.133`,
+2026-11-30). To say that a construct nests no deeper than N, open a scope on its opener,
+close it on its closer, and let the opener open only while fewer than N are open:
+
+```ebnf
+program := item+
+item := "a" | opener item+ closer
+@predicate: { name: scope_kind_depth_below, args: [group, 3], phase: pre }
+@open_scope: { kind: group }
+opener := "("
+@close_scope: { kind: group }
+closer := ")"
+```
+
+| input | verdict | why |
+|---|---|---|
+| `(((a)))` | ACCEPT | three levels |
+| `((((a))))` | **REJECT** | the fourth opener finds three scopes open |
+| `(a)(a)(a)(a)` | ACCEPT | groups side by side: a closed scope is not counted |
+
+The gate is asked before the opener's text is read (`phase: pre`), so it counts the scopes
+open *around* the opener. No rule is written per depth, no fact is emitted and nothing is
+copied per parse: the bound costs nothing outside the construct. The suite case
+`sem_scope_kind_depth` pins it on the interpreter and on the generated parser.
+`grammars/regex.ebnf` uses it for PCRE2's limit of 15 levels inside an extended class
+`(?[…])`, with the same gate on a second rule that takes a level too.
+
+`scope_depth_at_least(N)` is a different count, the open scopes of every kind: a bound stated
+with it would also count the scopes of other kinds the construct stands in (in the regex
+grammar, a lookaround around the class).
+
+The same bound can be stated with a fact: emit one lexical fact per opener and gate the
+opener with a composed predicate, `!fact_count_at_least(level, N)` (the suite's
+`sem_nesting_bound`). It is exact, and it was measured on the regex grammar: a grammar that
+declares a composed predicate pays for its registry on every parse (`.134`), which there was
+23 % of the parse time of every pattern. Prefer the scope count.
+
 ### Validation cookbook
 
 The engine enforces eight validation rules (V-DECL-1 through V-DECL-8) at
@@ -333,10 +370,11 @@ compose primitives into a named predicate.
 
 ### Built-in primitives
 
-The engine provides fifteen — `has_fact`, `lacks_fact`, `has_fact_attribute`,
+The engine provides seventeen — `has_fact`, `lacks_fact`, `has_fact_attribute`,
 `fact_attribute_equals`, `lacks_fact_attribute_equals`, `latest_fact_attribute_equals`,
 `fact_count_at_least`, `has_fact_in_current_scope`, `current_scope_is`, `scope_depth_at_least`,
-`in_scope_kind`, `not_in_scope_kind`, `resolve_path`, `value_compare` and
+`in_scope_kind`, `not_in_scope_kind`, `scope_kind_depth_at_least`, `scope_kind_depth_below`,
+`resolve_path`, `value_compare` and
 `value_compare_codepoint` (the roster is the `match` in
 `SemanticRuntimeState::evaluate_predicate`, `rust/src/ast_pipeline/semantic_runtime.rs`).
 The four most grammars start with:
@@ -461,6 +499,13 @@ primitives:
 
 Then use it like a primitive — in any phase, including `phase: branch`:
 
+> **A generated parser carries composed predicates since `ENGINE-UNIVERSAL-SERVICES.133`
+> (2026-11-30).** Until then the code generator wrote no `@predicate_def` into a generated parser.
+> The interpreter evaluated the body; a generated parser found no definition, read the gate as
+> undetermined, and an undetermined gate does not block. No shipped grammar used one, so no
+> released parser was wrong; the first grammar that did (a candidate of regex `1.1.110`) found it on its
+> first build. The semantic suite's `sem_nesting_bound` now holds both sides to each other.
+
 ```ebnf
 @predicate receiver_is_array args:[$receiver] phase: branch
 ```
@@ -561,6 +606,10 @@ currently inside an open scope of that kind:
 keep_out_anchor := "\\K" -> {type: "anchor", kind: "keep_out"}
 ```
 
+- `scope_kind_depth_at_least(kind, N)` holds iff **at least N** currently-open scopes have that
+  kind, and `scope_kind_depth_below(kind, N)` is its complement (`ENGINE-UNIVERSAL-SERVICES.133`).
+  `in_scope_kind(kind)` is `scope_kind_depth_at_least(kind, 1)`. A nesting bound is the second on
+  the construct's opener (§4, *A nesting bound*).
 - `in_scope_kind(kind)` holds iff **any** currently-open scope — the innermost
   frame *or any enclosing ancestor up to and including the global scope* — has
   that kind. `not_in_scope_kind(kind)` is its boolean complement (the

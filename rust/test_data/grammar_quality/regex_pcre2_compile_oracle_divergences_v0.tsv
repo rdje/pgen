@@ -143,9 +143,6 @@ line	kind	pcre2_code	class	disposition	note
 7430	false_accept	103	escapes	defect	
 7434	false_accept	103	escapes	defect	
 7436	false_accept	103	escapes	defect	
-7512	false_accept	207	extended_class	defect	PCRE2's limit of 15 nested levels in an extended class (ECLASS_NEST_LIMIT, a constant its manual does not document); release 1.1.109 reads the expression and does not count its depth: a rule family per depth was measured and cost every pattern about 1 %; it needs a depth predicate
-7514	false_accept	207	extended_class	defect	PCRE2's limit of 15 nested levels in an extended class (ECLASS_NEST_LIMIT, a constant its manual does not document); release 1.1.109 reads the expression and does not count its depth: a rule family per depth was measured and cost every pattern about 1 %; it needs a depth predicate
-7516	false_accept	207	extended_class	defect	PCRE2's limit of 15 nested levels in an extended class (ECLASS_NEST_LIMIT, a constant its manual does not document); release 1.1.109 reads the expression and does not count its depth: a rule family per depth was measured and cost every pattern about 1 %; it needs a depth predicate
 8059	false_accept	115	references_and_names	defect	
 8061	false_accept	115	references_and_names	defect	
 8105	false_accept	143	references_and_names	defect	

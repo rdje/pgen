@@ -379,9 +379,9 @@ CLASSES):
 - **Operators**: `&`, `|`, `+`, `-`, `^` between two operands; `!` before one.
 - **Space and tab** are skipped everywhere, also inside a nested class. An empty quote `\Q\E` and
   a stray `\E` are skipped between items.
-- PCRE2 nests **no more than 15 levels** (its error 207). **The grammar does not count them**: a
-  deeper class is accepted, where PCRE2 refuses it. The oracle's three such patterns are rows of
-  the divergence table.
+- **No more than 15 levels nest** (PCRE2's error 207; since release `1.1.110`): 14 parentheses may
+  be open around an escape or a POSIX token, 13 around a nested class. Groups side by side do not
+  count, and neither do the groups and lookarounds the class stands in.
 
 | Input | Verdict (PGEN = PCRE2) | PCRE2's error |
 |---|---|---|
@@ -391,9 +391,10 @@ CLASSES):
 | `(?[ \n \t ])`, `(?[[a][b]])`, `(?[ \n !\t ])` | REJECT | 213, two operands with no operator |
 | `(?[^\n])`, `(?[ + \n ])` | REJECT | 209, an operator with no operand before it |
 | `(?[(\n])`, `(?[\n)])` | REJECT | 114 and 122, parentheses that do not balance |
+| 15 parentheses open around `\n`, 14 around `[a]` | REJECT | 207, nesting too deep |
 
 Through release `1.1.108` the body was a free run of characters, escapes and bracket pairs, and
-every row of this table was accepted. **The `relaxed` profile still reads each as before**, with
+every row of this table was accepted (the last row through `1.1.109`). **The `relaxed` profile still reads each as before**, with
 the same tree: that is the second alternative of the rule above, which opens with a rule that
 exists under `relaxed` alone.
 
@@ -421,16 +422,18 @@ The expression is on the parsing path, and `body` is still a flat array. Two rul
 
 ```ebnf
 ecx_body = ecx_pre* ecx_simple ecx_tail* ecx_skip*                       -> [$1*, $2, $3**, $4*]
-         | ecx_pre* "(" ecx_body{1,1} ")" ecx_tail* ecx_skip*            -> [$1*, $2, $3**, $4, $5**, $6*]
+         | ecx_pre* &"(" ecx_open ecx_body{1,1} ecx_close ecx_tail* ecx_skip*   -> [$1*, $3, $4**, $5, $6**, $7*]
 ecx_tail = ecx_skip* ecx_binary ecx_pre* ecx_simple                    -> [$1*, $2, $3*, $4]
-         | ecx_skip* ecx_binary ecx_pre* "(" ecx_body{1,1} ")"           -> [$1*, $2, $3*, $4, $5**, $6]
+         | ecx_skip* ecx_binary ecx_pre* &"(" ecx_open ecx_body{1,1} ecx_close   -> [$1*, $2, $3*, $5, $6**, $7]
 ```
 
 `ecx_body` is an operand followed by any number of `ecx_tail`, each an operator and its operand.
 Both return flat arrays. An operand in parentheses is `ecx_body` again, written `ecx_body{1,1}`:
 the return annotations splice (`**`) a *repetition* of a rule that returns an array, and exactly
 one is wanted. `$3**` in the first line splices every tail; the second line splices twice, the
-inner expression and the tails after it. Three things follow, and each is visible in the
+inner expression and the tails after it. The two parentheses are the marker rules `ecx_open` and
+`ecx_close`, which carry the nesting bound (below); the lookahead `&"("` in front counts as an
+element, so the opening parenthesis is `$3`. Three things follow, and each is visible in the
 grammar or measured:
 
 - **The parentheses balance by construction.**
@@ -440,6 +443,37 @@ grammar or measured:
 - **The time to read a class grows with its length.** (A second candidate had one splice per
   array and passed the rest of the class down a chain of rules; every operand copied what
   followed it, and 800 operands took 5.4 ms.)
+
+### The nesting bound
+
+```ebnf
+@predicate: { name: scope_kind_depth_below, args: [regex_ec_group, 14], phase: pre }
+@open_scope: { kind: regex_ec_group }
+ecx_open = "("                                                         -> $1
+@close_scope: { kind: regex_ec_group }
+ecx_close = ")"                                                        -> $1
+@predicate: { name: scope_kind_depth_below, args: [regex_ec_group, 14], phase: pre }
+ecx_leaf_open = "["                                                    -> $1
+```
+
+PCRE2's limit is not written as one rule per depth. `ecx_open`, the opening parenthesis, opens a
+scope of the kind `regex_ec_group`, and `ecx_close` closes it. A parenthesis, or the `[` of a
+nested class, may open only while fewer than 14 scopes of that kind are open. So the count at any
+point is the number of parentheses open *around* it: groups side by side never add up, because a
+closed scope is gone, and nothing outside the class enters the count, because the kind is this
+class's own. The three markers return their own text, so `body` holds the same strings as before.
+
+In `ecx_body` and `ecx_tail` a `&"("` stands before `ecx_open`. A rule that carries a gate and a
+scope is entered as a whole; without the guard it was entered after every operator, to fail on
+its first byte, and an extended class with no parenthesis at all read 60 % slower.
+
+`scope_kind_depth_below` is a built-in of the engine's semantic store, usable by any grammar (the
+platform book, *The semantic store*, *A nesting bound*). Two other forms held the same bound and
+were built and timed. One pair of rules per depth cost every pattern, of every kind, about 1 % of
+its parse time, because the generated parser builds structures sized by the rule count for each
+parse. A count of facts behind a composed predicate cost every pattern 23 %, because the
+predicate's definition was copied for each parse. This form costs a pattern with no extended
+class nothing.
 
 ### The free run, kept for `relaxed`
 

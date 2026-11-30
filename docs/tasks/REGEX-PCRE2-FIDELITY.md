@@ -3754,7 +3754,8 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   part 2 (the default-option question, the gate by case and the disposition table, items (2) and (3)) DONE 2026-11-22,
   `PGEN-REGEX-PCRE2-0054`; part 3's first slice (four cells, regex release `1.1.108`) DONE 2026-11-23,
   `PGEN-REGEX-PCRE2-0055`; its second slice (23 cells, regex release `1.1.109`) DONE 2026-11-23,
-  `PGEN-REGEX-PCRE2-0058`; all recorded at the end of this leaf. Part 3 stays open: 139 rows are left in the table,
+  `PGEN-REGEX-PCRE2-0058`; its third slice (3 cells, regex release `1.1.110`) DONE 2026-11-30,
+  `PGEN-REGEX-PCRE2-0059`; all recorded at the end of this leaf. Part 3 stays open: 136 rows are left in the table,
   all false accepts.
   Routed in 2026-11-20 from `PARSE-DIAGNOSTICS.1` (`PGEN-PARSE-DIAGNOSTICS-0002`), whose `ROUTING EVIDENCE`
   section records that the defect reproduces only in this family's instrument.
@@ -4273,3 +4274,98 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   reference to a group that does not exist (36 rows, ten spellings); then `143`, two groups of one name (41 rows; `(?J)`
   and the branch-reset group are the exemptions to read first); then the class `escapes` (19 rows, with `\j` and `\_`
   in an extended class), lookbehind length (18), `\g` and name syntax (11), other syntax (3).
+
+#### `ROUTED-IN-5`, part 3, third slice — an extended class nests no deeper than PCRE2 allows (DONE 2026-11-30, `PGEN-REGEX-PCRE2-0059`, regex release `1.1.110` / contract `1.1.113`, ledger `REGEX-0122`)
+
+- **Dates.** Built, measured and run through its battery on 2026-11-23: every figure of this section is of that day.
+  The session stopped after the battery and before the commit, which is of 2026-11-30. No tracked file changed
+  between the battery's end (2026-11-23 15:35) and the documents of the commit, the built probe still holds the
+  parser the battery read (`cc7e425e5d8c6e9a`), and the certification page, the knowledge map, both books and the
+  gates that read the documents (the regex tests, the integration contract, the shape contract, the book gate) ran on
+  2026-11-30.
+- **PRIOR ART (`DESIGN-PRIOR-ART`).** This slice adds no directive to the language. `@open_scope`, `@close_scope` and `@predicate` are the
+  directives the grammar already used for its lookarounds, and `@predicate_def`, named below for the form that was set aside, is the
+  composed-predicate directive of `SV-EXH-PROOF.3.3.4.b.5.1.5` (May 2026; the platform book, *The semantic store*, *Composed
+  predicates*). The doctrine's check read that name as new, because no grammar under `grammars/` uses it and the directive registry
+  does not list it: `DOCTRINE-GAP-OWNERSHIP.27`. The search for the bound itself, over what a grammar could already write, the
+  built-in predicates (`scope_depth_at_least` among them), the decisions, the task trees and the book, is recorded in
+  `ENGINE-UNIVERSAL-SERVICES.133` (*PRIOR ART*): what is new is two built-in predicate names.
+- **What closed.** The three rows the second slice left: lines 7512, 7514 and 7516 of `testinput2`, PCRE2's error 207.
+  The tuple reads `2309/2173/136/0` where it read `2309/2170/139/0`. No row of the class `extended_class` is left; 136
+  false accepts are (references and names 85, escapes 19, lookbehind length 18, `\g` and name syntax 11, other syntax
+  3).
+- **The bound, as PCRE2 holds it** (`ECLASS_NEST_LIMIT`, 15, in `src/pcre2_compile.c` of 10.47; not in its manual): 14
+  parentheses may be open around an escape or a POSIX token, 13 around a nested class. Groups side by side do not
+  count; the groups and lookarounds the class stands in do not count; a class that has ended counts for nothing.
+  `docs/tasks/artifacts/regex_pcre2_fidelity/extended_class/depth_cases.txt` reads 48 of 48 where release `1.1.109`
+  read 35, and fifteen more patterns written for those three sentences agree with `pcre2test` (the lock test holds
+  fourteen of them).
+- **The form: three markers and a count of open scopes.** `ecx_open` (`(`) opens a scope of the kind
+  `regex_ec_group` and `ecx_close` (`)`) closes it; `ecx_open` and `ecx_leaf_open` (the `[` of a nested class) are
+  gated at `phase: pre` by `scope_kind_depth_below(regex_ec_group, 14)`, a built-in the engine gained for this
+  (`ENGINE-UNIVERSAL-SERVICES.133`). Each marker returns its own text, so `body` holds the strings it held. No rule
+  per depth: 27 rules more than `1.1.108` where the form that wrote the depths out had 54.
+- **What I had wrong in the slice before this one.** Its record, its contract section and the grammar's comment said
+  the bound needed a condition the engine did not have, and I opened `ENGINE-UNIVERSAL-SERVICES.133` for it without
+  reading the predicate vocabulary. The directives to state it existed.
+- **Three forms of the bound; the first two set aside on measurements** (the first was built for `1.1.109`):
+  1. *One pair of rules per depth*: exact; every pattern of every kind about 1 % slower.
+  2. *A count of lexical facts behind a composed predicate* (`@fact_kind … visibility: lexical`, `@emit_fact` on the
+     opener, `@predicate_def … "!fact_count_at_least(regex_ec_level, 14)"`): existing directives, read first on the
+     interpreter, 48 of 48 depth cases and every tree unchanged. **Its first build enforced nothing** (35 of 48
+     through the generated parser): the code generator had never written a `@predicate_def` into a generated parser,
+     a gap its own comment recorded since May, and an undefined gate does not block. Repaired in `.133`; then 48 of
+     48. **Its timing was refused**: `pooled_delta_pct=+23.434`, on every pattern of every kind, because the engine
+     copies a non-empty predicate registry for each parse (`.134`), and an extended class's operands read twice as
+     slowly, the gate being asked twice per operand.
+  3. *The released form*: the count is of open scopes, which needs no fact and no registry.
+- **A guard before the gated marker.** Timed without it, the released form read an extended class with no
+  parenthesis 60 % slower than `1.1.109`: `ecx_open`, a rule with a gate and a scope, was entered after every
+  operator to fail on its first byte. A `&"("` stands in front of it in `ecx_body` and `ecx_tail`; the lookahead counts
+  as an element, so the two rules' captures move by one. With it: an extended class of 800 operands and no parenthesis reads in 107.0 µs (103.7 µs in release `1.1.109`; 160.2 µs before a literal guard was put in front of the gated marker, which was otherwise entered after every operator), and a nested class of 800 members in 106.2 µs (108.2 µs before).
+- **What my instrument hid.** My scratch harness printed the generated parser's verdict on each row and counted the
+  interpreter alone in its summary line; my scripts printed the summary. The oracle sweep, which reads the generated
+  parser only, showed that no cell had moved. The summary counts both since. I read the claim of the slice before
+  this one again with another instrument (the preserved probe of `1.1.109`, its verdict per pattern): 76 of 76, 13 of
+  13 and 35 of 48 through the generated parser, as recorded.
+- **What was checked on the released form**: through the generated parser and on the interpreter, each with its own
+  count, the 48 depth cases, the 76 edge cases, the oracle's 13 one-line classes and 35 patterns written for the
+  bound (parentheses after an operator, classes inside groups and lookarounds, two classes in a row): PCRE2's verdict
+  on every one, and the two readers agree. Every tree identical where `1.1.109` and this release accept; under
+  `relaxed` nothing newly refused. The dual-run envelope (38, its ceiling); the fusibility census (the 259 fused
+  rules of `1.1.109` keep their classes; the three markers stand outside the fused graph and reference nothing).
+- **Performance** (`docs/tasks/artifacts/regex_pcre2_fidelity/perf_ab/`, against the probe of `1.1.109` preserved as
+  `preserved_probes/regex_perf_probe_r1109_90f83cbd`): pooled geomean over the oracle's 2,309 patterns 1096.56 → 1098.24 ns (+0.15 %), the two base sweeps 0.26 % apart: no measurable change; the 463 patterns that hold an ordinary class -0.42 %, the 1,803 without a class +0.13 %; the oracle's deepest extended class that PCRE2 compiles (line 7506, 14 levels in 178 bytes) 17,125 → 24,125 ns, with a scope opened and closed per parenthesis; the three now refused 17,555 → 13,847 ns; the slowest pattern (line 1653, 200 nested groups) 839,167 → 846,167 ns; verdicts moved on the 3 lines alone. It is the run that passed custody after 1 refused (a run whose two base sweeps part by more than 2.5 % is refused). `REGEX-PERF-AB-ADJUDICATION: GREEN cells=2309 flips=3 over_bound=1 inherited=1 cand_max_other_ns=385791 pooled_delta_pct=+0.154`.
+- **The nesting, which was the one growth that was not linear** (`perf_ab/scale.py`): parentheses nested n deep around one operand: accepted at n=10 in 5.5 µs (1.8 µs in release `1.1.109`: a scope is opened and closed per parenthesis) and refused from n=20 on, at n=800 refused in 5.6 µs where `1.1.109` accepted it in 2616.1 µs; with an operand at each level, n=800 refused in 8.6 µs where `1.1.109` took 10039.0 µs.
+  Three comparisons of the form before the guard read `pooled_delta_pct` +0.788, +0.295 and -0.284: the oracle's
+  geomean does not see a construct this rare, which is what the table is for.
+- **The generated parser**: 46.7 MB of Rust where release `1.1.109` had 46.6 MB.
+- **TOOLBOX acceptance checklist:**
+  - [x] **REPRODUCE / ISSUE** — on release `1.1.109` (`preserved_probes/regex_perf_probe_r1109_90f83cbd`'s build; the
+    interpreter on `git show 01af444c0:grammars/regex.ebnf`): 15 parentheses open around `\n` inside `(?[ … ])`, and
+    14 around `[a]`, are accepted, and `pcre2test` prints error 207 for each.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — `ast_pipeline grammars/regex.ebnf --interpret-parse` gives the same verdicts as
+    the probe, so the grammar decides: `ecx_body` reads an operand in parentheses by calling itself, and nothing
+    counted the calls. With the markers the same command refuses the first pattern at `furthest_position=17`, its
+    fifteenth parenthesis, and the second at 18, the `[`.
+  - [x] **ADDRESSED (verified)** — through the generated parser: `depth_cases.txt` 48 of 48, the edge cases 76 of 76,
+    the fifteen nesting patterns 15 of 15; `make -C rust regex_pcre2_compile_oracle_gate`: `2309/2173/136/0`,
+    `REGEX-ORACLE-DIVERGENCES: OK rows=136 false_accept=136 false_reject=0`, `REGEX-ORACLE-RELAXED: OK …
+    refused_by_relaxed_alone=0 optouts=26`; lock test `regex_extended_class_nests_no_deeper_than_pcre2_allows`;
+    certificate coverage at seeds 0, 7, 42, with no profile named and with each named: `total=296 proof=19 witness=277 UNKNOWN=0 fully_certified=true` under `pcre2` and `total=305 proof=15 witness=290 UNKNOWN=0 fully_certified=true` under `relaxed`, `sample_parse_failures=0` (spf=0) in each.
+  - [x] **NO REGRESSION** — over the oracle's 2,309 patterns, the generated parser of `1.1.109` against this one: under
+    `pcre2` 1,904 patterns accepted by both, every tree byte-identical, verdicts moved on the 3 lines alone; under `relaxed`
+    1,948 accepted by both, every tree byte-identical, no pattern newly refused. `--lint-grammar`: 296 rules, 0 errors.
+    `regex_ast_shape_contract_gate` (the manifest 277 → 280 entries: the three markers are new, and the second
+    alternatives of `ecx_body` and `ecx_tail` build the same array with their captures renumbered, a lookahead
+    standing before the opening marker),
+    `regex_parser_integration_contract_gate`, `parse_harness_equivalence_gate`, `parse_harness_semantic_gate`
+    (`sem_scope_kind_depth CLEAN samples=10 diverge=0 anchor_miss=0`, `sem_nesting_bound CLEAN samples=7 diverge=0 anchor_miss=0`, `sem_composed_predicate CLEAN samples=4 diverge=0 anchor_miss=0`), `duality_hunt_gate` (no new signature), `regex_parser_family_status_gate` (the dual-run envelope at its ceiling, 38) and
+    `regex_parser_book_gate` passed; `check_generated_reproducibility.sh`: eleven of eleven, the regex file alone
+    moved; the regex tests `test result: ok. 132 passed; 0 failed; 19 ignored; 0 measured; 1330 filtered out; finished in 0.06s`; the library suite `test result: ok. 1519 passed; 0 failed; 38 ignored; 0 measured; 0 filtered out; finished in 454.41s`; the binary's tests `test result: ok. 45 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s`;
+    `clippy_on_rust_change` completed; `bash scripts/check_doctrines.sh` on the staged set.
+- **Next in part 3.** Code `115`, a numbered reference to a group that does not exist (36 rows, ten spellings); then
+  `143`, two groups of one name (41 rows; `(?J)` and the branch-reset group are the exemptions to read first); then the
+  class `escapes` (19 rows, with `\j` and `\_` in an extended class), lookbehind length (18), `\g` and name syntax (11),
+  other syntax (3). Before each: read the predicate vocabulary and the semantic suite's table for what the engine
+  already serves.

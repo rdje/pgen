@@ -1909,6 +1909,42 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         }
     }
 
+    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, third slice (ledger `REGEX-0122`, release 1.1.110): PCRE2 nests no
+    /// more than 15 levels inside an extended class (its error 207): 14 parentheses may be open around an escape or a
+    /// POSIX token, 13 around a nested class. Groups side by side do not count, and neither do the groups and
+    /// lookarounds the class stands in. A NARROWING of the default profile: `relaxed` reads a deeper class as 1.1.109 did.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_extended_class_nests_no_deeper_than_pcre2_allows() {
+        let around = |open: usize, operand: &str| format!("(?[{}{}{}])", "(".repeat(open), operand, ")".repeat(open));
+        for (pattern, what) in [
+            (around(14, r"\n"), "14 parentheses around an escape"),
+            (around(14, "[:alpha:]"), "14 parentheses around a POSIX token"),
+            (around(13, "[a]"), "13 parentheses around a nested class"),
+            (around(13, r"\n+[a]"), "13 parentheses around an escape and a nested class"),
+            (format!("(?[{}\\n])", "(\\n)+".repeat(40)), "40 groups side by side"),
+            (format!("(?=(?={}))", around(14, r"\n")), "the bound's count starts inside the class, not at the lookarounds around it"),
+            (format!("{}{}{}", "(".repeat(16), around(14, r"\n"), ")".repeat(16)), "nor at the groups around it"),
+            (format!("{}{}", around(14, r"\n"), around(14, r"\n")), "a class that has ended counts for nothing"),
+        ] {
+            assert_eq!(parse_sample("regex", &pattern), Some(true), "PCRE2 compiles {what}: {pattern}");
+        }
+        for (pattern, what) in [
+            (around(15, r"\n"), "15 parentheses around an escape"),
+            (around(15, "[:alpha:]"), "15 parentheses around a POSIX token"),
+            (around(14, "[a]"), "14 parentheses around a nested class"),
+            (around(14, r"\n+[a]"), "14 parentheses around an escape and a nested class"),
+            (around(40, r"\n"), "40 parentheses"),
+            (format!("(?={})", around(15, r"\n")), "15 parentheses in a class inside a lookaround"),
+        ] {
+            assert_eq!(parse_sample("regex", &pattern), Some(false), "PCRE2 error 207 under the default profile, {what}: {pattern}");
+            assert!(
+                super::parse_sample_detail_with_profile("regex", &pattern, Some("relaxed")).expect("regex registered").is_ok(),
+                "relaxed keeps the reading of 1.1.109, {what}: {pattern}"
+            );
+        }
+    }
+
     /// REGEX-PCRE2-FIDELITY.4.4 (ledger `REGEX-0102`, release 1.1.92): the escape letters PCRE2
     /// forbids as a class member — `\A \B \C \G \K \R \X \Z \z` (unconditional) and `\N` UNLESS
     /// braced (`\N{…}` stays a valid member) — now hard-REJECT at the grammar layer. Encoded three

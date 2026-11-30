@@ -10747,6 +10747,29 @@ impl AstBasedGenerator {
             }
         });
 
+        // `ENGINE-UNIVERSAL-SERVICES.133`: emit the `@predicate_def:` registry too. `from_parts`
+        // seeds an empty one, and until this leaf nothing filled it: a generated parser evaluated
+        // a `@predicate` that names a composed predicate as an unknown name, which is undetermined
+        // and never blocks, while the interpreter evaluated its body. A grammar with no
+        // `@predicate_def` emits nothing here, so its generated parser keeps every byte.
+        let mut predicate_def_pairs: Vec<_> = compiled.predicate_defs_map().iter().collect();
+        predicate_def_pairs.sort_by(|a, b| a.0.cmp(b.0));
+        let predicate_def_install = if predicate_def_pairs.is_empty() {
+            quote! {}
+        } else {
+            let entries = predicate_def_pairs.into_iter().map(|(name, def)| {
+                let def_tokens = Self::generate_predicate_def_tokens(def);
+                quote! {
+                    predicate_defs.insert(#name.to_string(), #def_tokens);
+                }
+            });
+            quote! {
+                let mut predicate_defs = std::collections::HashMap::new();
+                #(#entries)*
+                compiled.set_predicate_defs(predicate_defs);
+            }
+        };
+
         Ok(quote! {
             {
                 let mut directives_by_rule = std::collections::HashMap::new();
@@ -10761,9 +10784,113 @@ impl AstBasedGenerator {
                         branch_directives_by_rule,
                     );
                 compiled.set_fact_kinds(fact_kinds);
+                #predicate_def_install
                 compiled
             }
         })
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.133`: a `PredicateDef` struct literal for the generated parser's
+    /// `@predicate_def:` registry. The body is a small recursive expression; each node is written
+    /// as the constructor that builds it, so the generated parser holds the tree the grammar
+    /// compiled to and no text is parsed again at run time.
+    fn generate_predicate_def_tokens(def: &crate::ast_pipeline::PredicateDef) -> TokenStream {
+        let name = def.name.as_str();
+        let args = def.args.iter().map(|a| a.as_str());
+        let body = Self::generate_predicate_expr_tokens(&def.body);
+        quote! {
+            crate::ast_pipeline::PredicateDef {
+                name: #name.to_string(),
+                args: vec![#(#args.to_string()),*],
+                body: #body,
+            }
+        }
+    }
+
+    fn generate_predicate_expr_tokens(expr: &crate::ast_pipeline::PredicateExpr) -> TokenStream {
+        use crate::ast_pipeline::PredicateExpr;
+        match expr {
+            PredicateExpr::Call(call) => {
+                let call = Self::generate_primitive_call_tokens(call);
+                quote! { crate::ast_pipeline::PredicateExpr::Call(#call) }
+            }
+            PredicateExpr::Not(inner) => {
+                let inner = Self::generate_predicate_expr_tokens(inner);
+                quote! { crate::ast_pipeline::PredicateExpr::Not(Box::new(#inner)) }
+            }
+            PredicateExpr::And(lhs, rhs) => {
+                let lhs = Self::generate_predicate_expr_tokens(lhs);
+                let rhs = Self::generate_predicate_expr_tokens(rhs);
+                quote! { crate::ast_pipeline::PredicateExpr::And(Box::new(#lhs), Box::new(#rhs)) }
+            }
+            PredicateExpr::Or(lhs, rhs) => {
+                let lhs = Self::generate_predicate_expr_tokens(lhs);
+                let rhs = Self::generate_predicate_expr_tokens(rhs);
+                quote! { crate::ast_pipeline::PredicateExpr::Or(Box::new(#lhs), Box::new(#rhs)) }
+            }
+            PredicateExpr::Compare { lhs, op, rhs } => {
+                let lhs = Self::generate_predicate_value_tokens(lhs);
+                let rhs = Self::generate_predicate_value_tokens(rhs);
+                let op = match op {
+                    crate::ast_pipeline::CompareOp::Eq => quote! { crate::ast_pipeline::CompareOp::Eq },
+                    crate::ast_pipeline::CompareOp::Ne => quote! { crate::ast_pipeline::CompareOp::Ne },
+                    crate::ast_pipeline::CompareOp::Lt => quote! { crate::ast_pipeline::CompareOp::Lt },
+                    crate::ast_pipeline::CompareOp::Le => quote! { crate::ast_pipeline::CompareOp::Le },
+                    crate::ast_pipeline::CompareOp::Gt => quote! { crate::ast_pipeline::CompareOp::Gt },
+                    crate::ast_pipeline::CompareOp::Ge => quote! { crate::ast_pipeline::CompareOp::Ge },
+                };
+                quote! {
+                    crate::ast_pipeline::PredicateExpr::Compare { lhs: #lhs, op: #op, rhs: #rhs }
+                }
+            }
+            PredicateExpr::In { lhs, set } => {
+                let lhs = Self::generate_predicate_value_tokens(lhs);
+                let set = set.iter().map(Self::generate_predicate_value_tokens);
+                quote! {
+                    crate::ast_pipeline::PredicateExpr::In { lhs: #lhs, set: vec![#(#set),*] }
+                }
+            }
+        }
+    }
+
+    fn generate_primitive_call_tokens(call: &crate::ast_pipeline::PrimitiveCall) -> TokenStream {
+        let name = call.name.as_str();
+        let args = call.args.iter().map(Self::generate_predicate_value_tokens);
+        quote! {
+            crate::ast_pipeline::PrimitiveCall {
+                name: #name.to_string(),
+                args: vec![#(#args),*],
+            }
+        }
+    }
+
+    fn generate_predicate_value_tokens(value: &crate::ast_pipeline::PredicateValue) -> TokenStream {
+        use crate::ast_pipeline::PredicateValue;
+        match value {
+            PredicateValue::AttributeOf { call, key } => {
+                let call = Self::generate_primitive_call_tokens(call);
+                let key = key.as_str();
+                quote! {
+                    crate::ast_pipeline::PredicateValue::AttributeOf { call: #call, key: #key.to_string() }
+                }
+            }
+            PredicateValue::ArgRef(name) => {
+                let name = name.as_str();
+                quote! { crate::ast_pipeline::PredicateValue::ArgRef(#name.to_string()) }
+            }
+            PredicateValue::StringLit(text) => {
+                let text = text.as_str();
+                quote! { crate::ast_pipeline::PredicateValue::StringLit(#text.to_string()) }
+            }
+            PredicateValue::IntLit(number) => {
+                let number = *number;
+                quote! { crate::ast_pipeline::PredicateValue::IntLit(#number) }
+            }
+            PredicateValue::IdentLit(text) => {
+                let text = text.as_str();
+                quote! { crate::ast_pipeline::PredicateValue::IdentLit(#text.to_string()) }
+            }
+        }
     }
 
     /// `SV-EXH-PROOF.3.3.4.b.6.1.1`: reconstruct a `FactKindDecl` struct literal
@@ -10936,15 +11063,14 @@ impl AstBasedGenerator {
             // not a per-rule runtime action; this per-rule directive is a no-op
             // marker (element-count preservation).
             //
-            // KNOWN GAP (owned by `.b.6.2`): unlike `fact_kinds` above, the
-            // `predicate_defs` registry is NOT yet emitted into the generated
-            // parser — `generate_compiled_semantic_runtime_annotations_tokens`
-            // does not serialise it (the `PredicateDef.body` is a recursive
-            // `PredicateExpr` AST that needs its own token serialiser). So a
-            // generated parser's `predicate_defs` is currently always empty;
-            // `.b.5.1.5.c`'s composed-predicate dispatch only works on the
-            // direct-construction path exercised by unit tests. `.b.6.2` (which
-            // introduces `@predicate_def:` in a real grammar) must close this.
+            // The definition itself is emitted into the generated parser's
+            // `predicate_defs` registry by
+            // `generate_compiled_semantic_runtime_annotations_tokens`, as the fact
+            // kinds are (`ENGINE-UNIVERSAL-SERVICES.133`, 2026-11-23). From
+            // `.b.5.1.5` until that leaf this comment recorded a KNOWN GAP: the
+            // registry was not serialised, a generated parser's was always
+            // empty, and a composed predicate worked on the interpreter and in
+            // unit tests alone. The first grammar to use one met it.
             SemanticRuntimeDirective::DefinePredicate(_) => {
                 quote! {
                     crate::ast_pipeline::SemanticRuntimeDirective::DefinePredicate(
@@ -17222,6 +17348,40 @@ mod layout_owning_terminal_tests {
     /// remaining hand-spelled copies at zero: the two string-content rule
     /// names may appear only inside `regex_atom_skips_leading_layout` itself
     /// and in the fusibility census's declared mirror.
+    /// `ENGINE-UNIVERSAL-SERVICES.133`: a composed predicate's definition is written into the
+    /// generated parser node for node. Every form of the body language stands in this one body, so
+    /// a form the serialiser dropped would be missing from the text. (The behaviour, a generated
+    /// parser that evaluates the predicate as the interpreter does, is held by the semantic suite's
+    /// `sem_nesting_bound`.)
+    #[test]
+    fn eus133_a_composed_predicate_is_serialised_node_for_node() {
+        let body = crate::ast_pipeline::predicate_expr::parse_predicate_expression(
+            "!fact_count_at_least(level, 14) && (resolve_path($p).attribute('k') in ['a', b] || $p != 3)",
+        )
+        .expect("the body parses");
+        let def = crate::ast_pipeline::PredicateDef {
+            name: "may_open".to_string(),
+            args: vec!["p".to_string()],
+            body,
+        };
+        let text: String = AstBasedGenerator::generate_predicate_def_tokens(&def)
+            .to_string()
+            .split_whitespace()
+            .collect();
+        for needle in [
+            "crate::ast_pipeline::PredicateDef{name:\"may_open\".to_string(),args:vec![\"p\".to_string()],body:",
+            "PredicateExpr::And(Box::new(crate::ast_pipeline::PredicateExpr::Not(Box::new(crate::ast_pipeline::PredicateExpr::Call(",
+            "PrimitiveCall{name:\"fact_count_at_least\".to_string(),args:vec![crate::ast_pipeline::PredicateValue::IdentLit(\"level\".to_string()),crate::ast_pipeline::PredicateValue::IntLit(14i64)]",
+            "PredicateExpr::Or(Box::new(crate::ast_pipeline::PredicateExpr::In{lhs:crate::ast_pipeline::PredicateValue::AttributeOf{call:",
+            "PrimitiveCall{name:\"resolve_path\".to_string(),args:vec![crate::ast_pipeline::PredicateValue::ArgRef(\"p\".to_string())]",
+            "key:\"k\".to_string()",
+            "set:vec![crate::ast_pipeline::PredicateValue::StringLit(\"a\".to_string()),crate::ast_pipeline::PredicateValue::IdentLit(\"b\".to_string())]",
+            "PredicateExpr::Compare{lhs:crate::ast_pipeline::PredicateValue::ArgRef(\"p\".to_string()),op:crate::ast_pipeline::CompareOp::Ne,rhs:crate::ast_pipeline::PredicateValue::IntLit(3i64)}",
+        ] {
+            assert!(text.contains(needle), "the serialised definition lacks `{needle}`: {text}");
+        }
+    }
+
     /// GLUED-DIRECTIVE (`ENGINE-UNIVERSAL-SERVICES.103`): a `@glued: true` rule's regex atoms skip
     /// no leading layout; an undeclared rule keeps the skip; a conflicting declaration and a literal
     /// atom inside a glued rule are refused.

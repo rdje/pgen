@@ -460,11 +460,12 @@ two parts of variable length into one flat array:
 
 ```ebnf
 ecx_body = ecx_pre* ecx_simple ecx_tail* ecx_skip*                       -> [$1*, $2, $3**, $4*]
-         | ecx_pre* "(" ecx_body{1,1} ")" ecx_tail* ecx_skip*            -> [$1*, $2, $3**, $4, $5**, $6*]
+         | ecx_pre* &"(" ecx_open ecx_body{1,1} ecx_close ecx_tail* ecx_skip*   -> [$1*, $3, $4**, $5, $6**, $7*]
 ```
 
-The second line of this rule of `grammars/regex.ebnf` splices the expression inside the parentheses (`$3**`) and
-the operators and operands after them (`$5**`). What a `**` splices is a *repetition* of a rule that returns an
+The second line of this rule of `grammars/regex.ebnf` splices the expression inside the parentheses (`$4**`) and
+the operators and operands after them (`$6**`); `ecx_open` and `ecx_close` are the two parentheses, and the
+lookahead `&"("` counts as an element. What a `**` splices is a *repetition* of a rule that returns an
 array: `X*`, `X+`, or `X{1,1}` for exactly one. A direct reference, a group or an optional is pushed as one
 nested element. Until this change a second `**` in one array generated a parser that did not compile, and a rule
 that needed two was written as a chain of rules, each splicing its one continuation; such a chain copies the

@@ -39,8 +39,8 @@ python3 $A/shape_harness.py OLD.ebnf NEW.ebnf $A/edge_cases.txt --profile relaxe
 ```
 
 `depth_cases.txt` is a list like the others: `python3 $A/shape_harness.py OLD.ebnf NEW.ebnf $A/depth_cases.txt`. Release
-`1.1.109` has PCRE2's verdict on 35 of its 48 patterns; the 13 others nest deeper than PCRE2 allows and are accepted
-(`ENGINE-UNIVERSAL-SERVICES.133`, the part's next slice).
+`1.1.109` has PCRE2's verdict on 35 of its 48 patterns; the 13 others nest deeper than PCRE2 allows and were accepted.
+Release `1.1.110` (`PGEN-REGEX-PCRE2-0059`) has it on all 48.
 
 To read the first candidate again: `git show 7d05c0a36:grammars/regex.ebnf > old.ebnf`, apply
 `lookahead_candidate.diff` to a copy, and give both files to the harness.
@@ -101,5 +101,6 @@ The 5.4 ms is the chain: each rule copies what follows it. It is not released.
 ## The released form
 
 Plain recursion, with two flatten-spreads in one array (`ENGINE-UNIVERSAL-SERVICES.130` made the code generator emit
-them): 24 rules more than `1.1.108`. It does not count the nesting depth. The grammar's comment above `extended_class`
-and the regex book's page *Anchors, Backreferences, and Misc* describe it.
+them): 24 rules more than `1.1.108`. Release `1.1.109` did not count the nesting depth; `1.1.110` does, with three
+marker rules and a count of open scopes. The grammar's comment above `extended_class` and the regex book's page
+*Anchors, Backreferences, and Misc* describe it.
