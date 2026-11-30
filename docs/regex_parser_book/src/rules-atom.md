@@ -235,6 +235,8 @@ reference. It waits for an engine capability that asks it for the price of one n
 
 `backreference_digits` is itself annotated (`@transform: str::parse::<usize>`), so branch 0's `index` is a typed integer directly. Named-ref branches (1, 2, 3, 5, 7) carry a clean `name` string. Numeric-ref branches (4, 6, 8, 9) carry a `{sign, value}` object from the typed `signed_digits` rule.
 
+**A known wrong tree, open since 2026-11-30 (ledger `REGEX-0125`).** Whether a two-digit `\N` is a backreference or an octal escape depends on how many groups stand before it. The grammar counts every capturing parenthesis written; PCRE2 numbers fewer groups where a branch reset's alternatives share their numbers and where the option `n` is in effect. There this parser returns a `backreference` node and PCRE2 compiles an octal escape (`(?n)(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\10`: index 10 here, `\x08` in PCRE2). The pattern is accepted either way, a one-digit `\N` is not affected, and the fix waits for the engine to give a group its number as PCRE2 counts it (`ENGINE-UNIVERSAL-SERVICES.135`).
+
 ### Consumer extraction
 
 ```rust

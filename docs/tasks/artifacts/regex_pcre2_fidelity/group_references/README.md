@@ -69,3 +69,18 @@ of facts cannot say at any price:
   `\3`; `(?|(a)|(b)(c))` followed by `(d)\4`; and the oracle's line 2607: the alternatives of a branch reset share
   their numbers in PCRE2.
 - `(?n)(a)\1` and `(?n:(a))\1`: under the option `n` a plain parenthesis does not capture in PCRE2.
+
+## An eighth list, read for the tree: `two_digits_after_shared_numbers.txt` (ledger `REGEX-0125`, open)
+
+Seven patterns that PCRE2 and the parser both accept (`PGEN-REGEX-PCRE2-0061`, 2026-11-30). What is compared is the
+node of the two-digit `\N` at the end of each.
+
+- PCRE2's side: `pcre2test` with the pattern modifier `B` prints the compiled form. Its last item is `\x08` or `\x09`
+  (an octal escape) for the first five patterns and for the seventh, and `\g{10}` (a backreference) for the sixth.
+- The parser's side: `ast_pipeline grammars/regex.ebnf --interpret-parse FILE --interpret-parse-ast-json OUT`. Release
+  `1.1.111` returns `{"type":"backreference","kind":"numeric","index":N}` for the first six and an escape of kind
+  `octal` for the seventh.
+
+So the first five are read apart: four hold a branch reset, whose alternatives share their numbers in PCRE2, and one
+holds the option `n`, under which a plain parenthesis takes no number. The grammar counts every capturing parenthesis
+written. The sixth and seventh are controls, ten plain groups and nine: both sides agree on each.

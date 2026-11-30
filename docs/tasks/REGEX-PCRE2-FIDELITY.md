@@ -4523,3 +4523,30 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   `(?J)` and the branch reset are the exemptions to read first); the class `escapes` (19 rows, with `\j` and `\_` in
   an extended class); lookbehind length (18); codes 154 and 165; other syntax (3). The 29 rows of numbered
   references wait for `.135`. Before each: what the check costs a parse, timed on a probe before its documents.
+
+#### `ROUTED-IN-5`, part 3 — ledger `REGEX-0125` logged: a two-digit `\N` after a branch reset or under the option `n` has the wrong tree (OPEN, `Root Caused`; 2026-11-30, `PGEN-REGEX-PCRE2-0061`; no parser byte)
+
+- **What is wrong.** PCRE2 reads a two-digit `\N` as a backreference when at least N groups stand before it, and as
+  an octal escape otherwise. The grammar decides with `fact_count_at_least(regex_capture_group, N)` (since
+  `PGEN-RGX-0084`), and a fact is emitted for every capturing parenthesis written. PCRE2 numbers fewer groups in two
+  places: the alternatives of a branch reset share their numbers, and under the option `n` a plain parenthesis
+  takes none. There the parser returns a `backreference` node where PCRE2 compiles an octal escape. Both accept
+  the pattern; the tree is wrong.
+- **Measured** on seven texts (`docs/tasks/artifacts/regex_pcre2_fidelity/group_references/two_digits_after_shared_numbers.txt`;
+  the README says how each side is read): five read apart (four with a branch reset, one with `n`; PCRE2 `\x08` or
+  `\x09`, the parser `index` 10 or 11), two controls agree (ten plain groups: a backreference on both sides; nine:
+  an octal escape on both). Release `1.1.111`, both profiles; the interpreter on the grammar file.
+- **Decided.** It is a ledger entry of its own, open, in state `Root Caused`: the mechanism is known and the fix is
+  not landed. The fix needs the number a group has as PCRE2 counts it, which is `ENGINE-UNIVERSAL-SERVICES.135`
+  (its cases 3 and 4, and its `Done when` already names this entry's text). A grammar-only patch was not looked
+  for: the same count decides the 29 rows of numbered references, and one service answers both.
+- **What follows from an open entry.** The family-status gate reads `Mostly Done` and above only when the ledger
+  holds no open entry of the family (`ledger_open_entries_zero`). The register's claimed status for `regex` moves
+  from `Provisional (corpus pending)` to `In Progress`, with its published lines (the roadmap page's table, the
+  platform book's family page, the user guide); the status blocks of the books are derived when a book is built.
+  The contract tells a consumer how to recognise the case, and the regex book says it beside `backreference`.
+- **Verified.** `make -C rust regex_parser_family_status_gate` passed with `regex_status: In Progress`,
+  `regex_tracker_status: In Progress`, `regex_ledger_open_entry_count: 1` (`REGEX-0125`) and two unmet closure
+  criteria (the open entry, and leg 3); `regex_parser_book_gate` passed. `bash scripts/check_doctrines.sh` on the
+  staged set: every doctrine passes. No file under `rust/src` or `grammars` is touched.
+- **Next.** Code `143`, two groups of one name (41 rows). This entry closes with the release that follows `.135`.

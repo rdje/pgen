@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-11-30 - PGEN-REGEX-PCRE2-0061 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3: ledger REGEX-0125 logged, open: a two-digit `\N` after a branch reset or under the option `n` has the wrong tree; the regex family's status reads In Progress while the entry is open; no parser byte)
+
+- **A known wrong tree, now in the ledger** (`REGEX-0125`, `Root Caused`): a two-digit `\N` after a branch reset or under the option `n` is read as a backreference where PCRE2 compiles an octal escape. Both accept the pattern; one node of the tree is wrong, under both profiles, in every release since `PGEN-RGX-0084`. Measured on seven texts (five read apart, two controls agree).
+- **Why**: the grammar counts every capturing parenthesis written; PCRE2 numbers fewer groups where a branch reset's alternatives share their numbers and where a plain parenthesis does not capture.
+- **Status**: the regex family reads `In Progress` where it read `Provisional (corpus pending)`: the status gate reads `Mostly Done` and above only with no open ledger entry of the family. It returns when the entry is released.
+- **For a consumer**: verdicts do not change and a one-digit `\N` is not affected. The contract says how to recognise the case.
+- **The fix** needs a group's number as PCRE2 counts it: `ENGINE-UNIVERSAL-SERVICES.135`, which also owns the 29 rows of numbered references.
+
 ## 2026-11-30 - PGEN-REGEX-PCRE2-0060 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, fourth slice: regex parser release 1.1.111 / contract 1.1.114; a group number is written as PCRE2 writes one, a name in a condition names a group that exists, and `\g` is no escape of its own; ledger REGEX-0123 and REGEX-0124; ENGINE-UNIVERSAL-SERVICES.135 and .136 opened; the tuple reads 2309/2196/113/0 where it read 2309/2173/136/0)
 
 - **Refused now by default, as PCRE2 refuses it**: zero where it names no group (`\g{0}`, `(?(0)a)`; error 115), a signed zero (`(?-0)`; 126), a group number of six significant digits or more (`\g6666666666`; 161), a condition on a group name that no group has (`(?(n)a)`, `(?(R&n)a)`; 115), and a `\g` that is no reference (`\g`, `\g{3`, `\g<5fg>`; 157, 219, 142). **A consumer with such a pattern gets a refusal from 1.1.111 on**; the `relaxed` profile reads it as before, with the same tree.

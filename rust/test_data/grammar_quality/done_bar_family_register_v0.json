@@ -54,7 +54,7 @@
       "leg3_surface": null
     },
     "regex": {
-      "claimed_status": "Provisional (corpus pending)",
+      "claimed_status": "In Progress",
       "gate_prefixes": [
         "regex_"
       ],
