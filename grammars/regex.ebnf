@@ -59,7 +59,17 @@ regex          = entry_alternation
 # counterpart's shape EXACTLY (structural passthrough / optional), so the
 # emitted AST is unchanged; only the FIRST alternative differs by admitting
 # a leading start-option run.
-entry_alternation = entry_alternative ("|" alternative)*
+# Since release 1.1.111 the top level differs in a second way: it alone reads an UNTERMINATED `\Q`. Such a quote runs
+# to the end of the pattern, so inside a group the group could never close (PCRE2's error 114): as a branch of the one
+# `piece` rule it was a text the parser refused further on and the generator drew (`(?(DEFINE)\Q)\Q||`). The entry
+# chain keeps `piece`; every nested pattern reads `inner_piece`, the same rule without that branch (`concatenation`,
+# `conditional_branch`). `top_alternative` and `top_concatenation` mirror `alternative` and `concatenation` over
+# `piece`. No call is added on any path, and no verdict and no tree moves. Measured by writing 40 samples at each of
+# fifty seeds and reading them back: the parser refused 16 of 2,000 on release 1.1.110, 4 of 2,000 with this chain;
+# what is left is a top-level `\Q` that a later `\E` ends (REGEX-PCRE2-FIDELITY.4.8.1). A form that took the quote as
+# the LAST piece of an alternative only left 1 of 2,000 and cost every pattern a rule attempted and refused (+42 ns
+# on `a`, 6.7 % on the oracle's geomean): it was timed and set aside.
+entry_alternation = entry_alternative ("|" top_alternative)*
 entry_alternative = entry_concatenation?
 # `entry_concatenation` = the top-level-first-alternative concatenation. It
 # is the ONLY concatenation whose leading pieces may be start options.
@@ -85,6 +95,9 @@ entry_concatenation = start_option_piece+ piece*
 -> [$1*, $2**]
                     | piece+
 -> [$1**]
+top_alternative   = top_concatenation?
+top_concatenation = piece+
+-> [$1**]
 
 # Alternation and concatenation (the SHARED chain — every nested pattern and
 # every non-first alternative; NO start-option branch, so start options are
@@ -100,7 +113,7 @@ alternative    = concatenation?
 # unwraps that Sequence so all pieces appear inline under
 # `concatenation`'s output, matching the shape of any other multi-piece
 # pattern (e.g. `ab\*{2,}`).
-concatenation  = piece+
+concatenation  = inner_piece+
 -> [$1**]
 
 # `\Q...\E quantifier` is matched here BEFORE the normal `atom
@@ -168,6 +181,14 @@ piece          = piece_quoted_run_quantified -> $1
                | anchor !quantifier -> {type: "piece", atom: $1, quantifier: []}
                | zero_width !quantifier -> {type: "piece", atom: $1, quantifier: []}
                | unterminated_quoted_literal -> {type: "piece", atom: $1, quantifier: []}
+               | directive_verb_nonquant !quantifier -> {type: "piece", atom: $1, quantifier: []}
+               | atom piece_tail? -> {type: "piece", atom: $1, quantifier: $2}
+# `inner_piece` IS `piece` WITHOUT THE UNTERMINATED QUOTE (release 1.1.111): the piece of every nested pattern. Its five
+# alternatives are `piece`'s own, in `piece`'s order, with `piece`'s annotations. The test
+# `regex_inner_piece_is_piece_without_the_unterminated_quote` reads both rules from this file and holds them to that.
+inner_piece    = piece_quoted_run_quantified -> $1
+               | anchor !quantifier -> {type: "piece", atom: $1, quantifier: []}
+               | zero_width !quantifier -> {type: "piece", atom: $1, quantifier: []}
                | directive_verb_nonquant !quantifier -> {type: "piece", atom: $1, quantifier: []}
                | atom piece_tail? -> {type: "piece", atom: $1, quantifier: $2}
 
@@ -461,7 +482,8 @@ whitespace_literal = whitespace
 #     `atom`, `char+`); the trailing quantifier binds the LAST char via
 #     `piece_quoted_run_quantified` (unchanged).
 #   - UNTERMINATED `\Q…` (no closing `\E`) → `unterminated_quoted_literal`, a
-#     STANDALONE non-quantifiable `piece` (NOT an `atom`): PCRE2 quotes
+#     non-quantifiable branch of `piece` (NOT an `atom`), which the TOP LEVEL
+#     alone reads since release 1.1.111 (a nested pattern reads `inner_piece`): PCRE2 quotes
 #     everything from `\Q` to END-OF-PATTERN as literal, so the tail (incl.
 #     structural metachars `( ) [ | ^ $ * …`) is one greedy literal run. A run
 #     that stops at an `\E` is shorter than the TERMINATED form, so longest-
@@ -481,8 +503,8 @@ whitespace_literal = whitespace
 # / `\Q[` / `\Q^` / `\Q|` REJECTED-VALID (metachar tail mis-parsed as regex)
 # and `\Q\E*` / `\Q\E{2}` ACCEPTED-INVALID (empty-quote quantified).
 quoted_literal = "\\Q" quoted_literal_char+ "\\E"      -> {type: "atom", kind: "quoted_literal", body: $2}
-# UNTERMINATED `\Q…` quote-to-end (consumed only by the `piece` STANDALONE
-# branch below — never a quantifiable `atom`). Emits the SAME `{atom,
+# UNTERMINATED `\Q…` quote-to-end (consumed only by the `piece` STANDALONE branch,
+# at the top level since release 1.1.111 — never a quantifiable `atom`). Emits the SAME `{atom,
 # quoted_literal, body}` carrier so consumers see a uniform quoted-literal
 # shape; the empty tail (`char*` = 0) is bare `\Q` at end-of-pattern.
 unterminated_quoted_literal = "\\Q" quoted_literal_char*   -> {type: "atom", kind: "quoted_literal", body: $2}
@@ -550,10 +572,10 @@ keep_out       = "\\K" -> {type: "anchor", kind: "keep_out"}
 backreference  = numeric_backreference                                  -> $1
                | numeric_backreference_single                            -> $1
                | named_backreference                                     -> $1
-               | "\\g" "<" signed_digits ">"                             -> {type: "backreference", kind: "subroutine_numeric",     ref:   $3}
-               | "\\g" "'" signed_digits "'"                             -> {type: "backreference", kind: "subroutine_numeric",     ref:   $3}
-               | "\\g" "{" brace_ws? signed_digits brace_ws? "}"         -> {type: "backreference", kind: "numeric_backreference",  ref:   $4}
-               | "\\g" signed_digits                                     -> {type: "backreference", kind: "numeric_backreference",  ref:   $2}
+               | "\\g" "<" group_ref_or_whole ">"                        -> {type: "backreference", kind: "subroutine_numeric",     ref:   $3}
+               | "\\g" "'" group_ref_or_whole "'"                        -> {type: "backreference", kind: "subroutine_numeric",     ref:   $3}
+               | "\\g" "{" brace_ws? group_ref brace_ws? "}"             -> {type: "backreference", kind: "numeric_backreference",  ref:   $4}
+               | "\\g" group_ref                                         -> {type: "backreference", kind: "numeric_backreference",  ref:   $2}
 
 # REGEX-PCRE2-FIDELITY.4.11: the NAMED reference forms peeled out of the mixed
 # `backreference` rule (above) into this HOMOGENEOUS rule so the whole-input
@@ -686,7 +708,8 @@ backreference_digits = nonzero_digit digit+
 backreference_digits_single = nonzero_digit
 # Named-reference forms — surface the matched name string directly so
 # consumers don't walk the raw `["<", <name>, ">"]` Sequence wrapping.
-# `name_ref` stays for the OUT-OF-SCOPE `condition` site (`(?(<name>)…)`); the
+# `name_ref` is read by the relaxed profile's `condition` alone since release 1.1.111
+# (`existing_group_name_ref_unchecked`; the default profile asks that the group exists); the
 # named `\k…`/`\g…` backreference forms no longer use it (peeled + inlined into
 # `named_backreference` via `reference_name`, REGEX-PCRE2-FIDELITY.4.11). The
 # former `braced_name_ref` helper (only user was `\k{name}`) was removed with that
@@ -705,6 +728,64 @@ name_ref       = "<" name ">"  -> $2
 # convention as `quantifier.greediness`). `value` is the typed
 # integer surfaced by the slice-1 `digits` annotation.
 signed_digits = sign? digits -> {sign: $1, value: $2}
+# A GROUP NUMBER, AS PCRE2 WRITES ONE (release 1.1.111, ledger REGEX-0123). The SYNTAX of a reference by number, each
+# point asked of pcre2test (docs/tasks/artifacts/regex_pcre2_fidelity/group_references/):
+#   - `-0` and `+0` are refused (PCRE2's error 126);
+#   - zero is the whole pattern in a call (`(?0)`, `\g<0>`, `\g'0'`) and in `(?(R0)` (`group_number_whole`); it names no
+#     group in `\g{0}`, `\g0`, `(?(0)` or a list of groups to return (error 115);
+#   - no more than five significant digits (65535 is PCRE2's highest group; error 161). Leading zeros are read.
+# These are forms, and they cost a parse nothing: no rule here carries a gate, and the strict rules carry no
+# `@profiles` either (a rule with any directive is entered through the semantic transaction while it is active; a
+# rule tagged for `relaxed` returns at its first line under the default profile). `relaxed` keeps the reading of
+# 1.1.110 through `group_number_unchecked` and `group_digits_unchecked`, which read exactly the texts the strict rules
+# refuse (zeros, a signed zero, six significant digits and more). Strict and relaxed forms match disjoint texts: no
+# choice rests on a tie, and every rule is witnessed under its profile. Each returns the object `signed_digits`
+# returns, with `[]` written for an absent sign: no tree moves. The guard after the digits is written `!"0" … !"9"`,
+# the form the generator's follow restriction reads. A literal lookahead opens each alternative of the composites, so
+# `(?:` and `(?=` fail on one byte.
+# NOT ASKED HERE: that the group a number names EXISTS (PCRE2's error 115 on `\1`, `(a)\2`, `(?1)`, `(?(1)a)`). It
+# was built and measured: a `phase: final` gate on every reference cost 400 to 750 ns per reference, 8.4 % on the
+# oracle's geomean, because an obligation is an effect and every tournament around it captures and replays it.
+# ENGINE-UNIVERSAL-SERVICES.135 owns a way that costs one number per kind, checked once at the end.
+@transform: str::parse::<usize>().unwrap_or(0)
+group_number_value = "0"* nonzero_digit digit{0,4}
+group_number       = group_number_value !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"          -> {sign: [], value: $1}
+@transform: str::parse::<usize>().unwrap_or(0)
+group_number_zeros = "0"+
+group_number_whole = group_number_zeros !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"          -> {sign: [], value: $1}
+group_number_back  = "-" group_number_value !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"      -> {sign: $1, value: $2}
+group_number_ahead = "+" group_number_value !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"      -> {sign: $1, value: $2}
+@profiles: ["relaxed"]
+group_number_unchecked = sign? group_number_zeros !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"   -> {sign: $1, value: $2}
+                       | sign? group_number_long !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"    -> {sign: $1, value: $2}
+@profiles: ["relaxed"]
+group_digits_unchecked = group_number_long !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"          -> {sign: [], value: $1}
+# `group_number_long` stands BELOW the two rules that read it. Written above them, with `@profiles` on the line after
+# it, the parser generated from the meta-grammar read that `@profiles` line as part of `group_number_long`
+# (LANG-CAPABILITY-AUDIT.10.14), and the dual-run gate counted 40 envelope divergences where its ceiling is 38.
+@transform: str::parse::<usize>().unwrap_or(0)
+group_number_long  = "0"* nonzero_digit digit digit digit digit digit digit*
+group_ref             = &digit group_number -> $2 | &( "-" digit ) group_number_back -> $2 | &( "+" digit ) group_number_ahead -> $2 | group_number_unchecked -> $1
+group_ref_or_whole    = &"0" group_number_whole -> $2 | &digit group_number -> $2 | &( "-" digit ) group_number_back -> $2 | &( "+" digit ) group_number_ahead -> $2 | group_number_unchecked -> $1
+group_number_or_whole = &"0" group_number_whole -> $2 | &digit group_number -> $2 | group_digits_unchecked -> $1
+# A GROUP NAMED IN A CONDITION (`(?(<n>)…)`, `(?('n')…)`, `(?(n)…)`, `(?(R&n)…)`) must exist, before or after it
+# (PCRE2's error 115; release 1.1.111, ledger REGEX-0123): the rule `\k<n>` and `(?&n)` have followed since 1.1.98.
+# The default profile reads the name through `scs_capture_name`, which carries the `phase: final` gate and the
+# generator's draw; `relaxed` reads `name` and `name_ref` as before. The two `_checked` rules are the only ones here
+# tagged for the default profile: only a condition that names a group pays for them, and literal guards stand before
+# them. `DEFINE`, `R`, `R` with digits, `R&` and `VERSION` with an operator are the condition's own words, read by the
+# alternatives that stand earlier; `(?(Rx)`, `(?(R1x)` and `(?(VERSION)` are names (pcre2test: error 115 without the
+# group, compiled with it).
+@profiles: ["pcre2"]
+existing_group_name_ref_checked = scs_capture_name_ref                                   -> $1
+@profiles: ["relaxed"]
+existing_group_name_ref_unchecked = name_ref                                             -> $1
+existing_group_name_ref = &( "<" | "'" ) existing_group_name_ref_checked -> $2 | existing_group_name_ref_unchecked -> $1
+@profiles: ["pcre2"]
+existing_group_name_checked = scs_capture_name                                           -> $1.name
+@profiles: ["relaxed"]
+existing_group_name_unchecked = name                                                     -> $1
+existing_group_name = !( "DEFINE" ")" ) !( "R" digit* ")" ) !"R&" !( "VERSION" ( ">" | "=" ) ) existing_group_name_checked -> $5 | existing_group_name_unchecked -> $1
 sign           = "+" | "-"
 # `name` rewritten as a single regex literal — emits the matched name
 # string as a Terminal directly. Pre-rewrite the rule was `name_start
@@ -1394,10 +1475,12 @@ simple_escape_letter = simple_escape_letter_strict | simple_escape_letter_relaxe
 # `quoted_literal` / `unterminated_quoted_literal` / `empty_quoted_literal`;
 # the LOWERCASE `\q` stays a shorthand). Uppercase-anchor letters, `E`, and
 # `Q` are the piece-level zero-width / quoting forms owned outside `simple_escape`.
+# Release 1.1.111 (ledger REGEX-0124): `g` is no shorthand under the default profile. PCRE2 refuses a `\g` that is
+# no reference (its errors 157, 219 and 142: `\g`, `\g{3`, `\g{4df}`, `\g<5fg>`, `\g{A`); `relaxed` keeps the letter.
 simple_escape_letter_strict = 'C' | 'D' | 'H' | 'I' | 'J' | 'M' | 'N' | 'O' | 'R' | 'S' | 'T' | 'V' | 'W' | 'X' | 'Y'
-                            | 'a' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'j' | 'm' | 'n' | 'o' | 'q' | 'r' | 's' | 't' | 'v' | 'w' | 'x' | 'y'
+                            | 'a' | 'c' | 'd' | 'e' | 'f' | 'h' | 'j' | 'm' | 'n' | 'o' | 'q' | 'r' | 's' | 't' | 'v' | 'w' | 'x' | 'y'
 @profiles: ["relaxed"]
-simple_escape_letter_relaxed = 'F' | 'L' | 'U' | 'i' | 'l' | 'u'
+simple_escape_letter_relaxed = 'F' | 'L' | 'U' | 'g' | 'i' | 'l' | 'u'
 
 @type: "hexadecimal_escape"
 @description: "Hex escape sequences \xFF or \x{FFFF}"
@@ -1734,9 +1817,11 @@ returned_capture_group_list = "(" returned_capture_group ("," returned_capture_g
 #     name as it renders).
 # Zero prior captures ⇒ both branches backtrack (the count-prune), so the
 # generator only emits scs groups after a capture group exists.
+# Since release 1.1.111 the number is read by `group_ref`, the default profile's syntax of a group number (no zero, no
+# signed zero, five significant digits at most). That the group exists is still the validator's question here.
 returned_capture_group = scs_capture_number | scs_capture_name_ref
 @gen_predicate: { name: fact_count_at_least, args: [regex_capture_group, $value], phase: post }
-scs_capture_number = signed_digits -> $1
+scs_capture_number = group_ref -> $1
 # Mirrors `name_ref`'s two syntactic forms. Surfaces the name via `$2.name` (was
 # `$2`) because REGEX-PCRE2-FIDELITY.4.7 reshaped `scs_capture_name` to a `{name}`
 # object so the whole-input `phase: final` gate can resolve `$name` (see below);
@@ -1788,7 +1873,7 @@ named_subroutine_target = "&" reference_name                       -> {kind: "na
                         | "P>" reference_name                      -> {kind: "python_named", name: $2}
 subroutine_target    = named_subroutine_target                     -> $1
                     | "R"                                          -> {kind: "recursion"}
-                    | signed_digits                                -> {kind: "numeric", value: $1.value, sign: $1.sign}
+                    | &( "+" | "-" | digit ) group_ref_or_whole    -> {kind: "numeric", value: $2.value, sign: $2.sign}
 # Annotated to surface the same `{type:"backreference", kind:<form>, ref:<string>}`
 # shape used by the regular backreference family (slices 10-12). `kind` is a
 # distinct value `"python_named"` so consumers can dispatch on Python-specific
@@ -1935,8 +2020,12 @@ modifier_char              = "i" | "m" | "s" | "U" | "J" | "n" | "r"
 conditional       = "(?(" condition ")" yes_branch ("|" no_branch)? ")"   -> {type: "atom", kind: "conditional", condition: $2, yes_branch: $4, no_branch: $5}
 yes_branch        = conditional_branch
 no_branch         = conditional_branch
-conditional_branch = piece*                                                -> [$1**]
-condition         = define_condition | version_condition | condition_callout_assertion | condition_assertion | name_ref | recursion_condition | name | signed_digits | digits
+conditional_branch = inner_piece*                                          -> [$1**]
+# Since release 1.1.111 a name in a condition names a group that must exist under the default profile, and a number
+# follows the default profile's syntax (`existing_group_name_ref`, `existing_group_name`, `group_ref`). The alternative
+# `digits` that stood last here was shadowed by `signed_digits` (an equal match, standing earlier) and is gone: no
+# tree came from it.
+condition         = define_condition | version_condition | condition_callout_assertion | condition_assertion | existing_group_name_ref | recursion_condition | existing_group_name | group_ref
 # `define_condition` typed to disambiguate from a `name`/`name_ref`
 # string condition that happens to be `"DEFINE"` (rare, but
 # semantically distinct).
@@ -1990,11 +2079,15 @@ condition_assertion = "?=" pattern                                        -> {ki
 # (`"pla"`/`"positive_lookahead"`/etc.).
 alpha_condition_assertion = "*" atomic_alpha_lookaround_name ":" pattern? -> {kind: "alpha_lookaround", name: $2, body: $4}
 # `recursion_condition` per-branch typed `{kind:"recursion", ...}`.
-# `(?(R)...)` matches branch 0 with `group:[]` (un-matched optional).
-# `(?(R3)...)` matches branch 0 with `group:3` (typed int). `(?(R&name)...)`
-# matches branch 1 with `name:"name"` (clean string from slice 11).
-recursion_condition = "R" digits?                                             -> {kind: "recursion", group: $2}
-                    | "R&" name                                               -> {kind: "recursion_named", name: $2}
+# `(?(R)...)` matches branch 0 with `group:[]`, written in the annotation.
+# `(?(R3)...)` matches branch 1 with `group:3` (typed int). `(?(R&name)...)`
+# matches branch 2 with `name:"name"` (clean string from slice 11).
+# Three branches since release 1.1.111: a bare `R` and `R` with a number are apart so that the generator writes each
+# as it stands; the number follows the default profile's syntax (`(?(R0)` is the whole pattern), and the name of
+# `R&name` must exist.
+recursion_condition = "R"                                                     -> {kind: "recursion", group: []}
+                    | "R" group_number_or_whole                               -> {kind: "recursion", group: $2.value}
+                    | "R&" existing_group_name                                -> {kind: "recursion_named", name: $2}
 
 # PCRE2 verbs and start-of-pattern directives
 # REGEX-PCRE2-FIDELITY.3.20: `directive_verb` is split into two atom-producing

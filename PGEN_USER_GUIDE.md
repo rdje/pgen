@@ -3854,9 +3854,9 @@ Public contract identity:
 - stable profile:
   - `regex_default`
 - parser release version:
-  - `1.1.110`
+  - `1.1.111`
 - integration contract version:
-  - `1.1.113`
+  - `1.1.114`
 - embedding API baseline:
   - `1.2.0`
 - AST-dump schema version:
@@ -4047,7 +4047,7 @@ Representative accepted examples:
 - `(?(VERSION=10)cat|dog)`
 - `(?(R)a|b)`
 - `(a)(?(R1)b|c)`
-- `(?(R&word)a|b)`
+- `(?<word>a)(?(R&word)b|c)`
 - `\Kword`
 - `ab\Cde`
 - `\xA`

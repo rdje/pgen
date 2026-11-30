@@ -76,7 +76,7 @@ The codegen emits `ParseContent::Shaped(...)` (serialized as `"Json"`) whenever 
 | `braced_name_ref` | `-> $3` | Whatever `name` produced (typed name string) |
 | `name` | regex literal `/(...)/` | Terminal of the matched name string (clean, no chain) |
 | `capture_name` | `-> $1` | Whatever `name` produced (typed name string) — the shared capture-NAME carrier of the three named-open markers (generation-side `@gen_emit_fact`; STIMULI-SIGNOFF.13.4). Shape-transparent: the markers' `-> $2` surface is unchanged. |
-| `scs_capture_number` | `-> $1` | Whatever `signed_digits` produced (typed `{sign, value}` object) — the scs list's numeric item (generation-side `@gen_predicate`; parse language identical to bare `signed_digits`). |
+| `scs_capture_number` | `-> $1` | Whatever `group_ref` produced (the typed `{sign, value}` object `signed_digits` produces; since `1.1.111` the default profile's syntax of a group number) — the scs list's numeric item (generation-side `@gen_predicate`; parse language identical to bare `signed_digits`). |
 | `scs_capture_name_ref` (branch 0, angle) | `-> $2` | Whatever `scs_capture_name` produced (typed name string) — mirrors `name_ref` branch 0 exactly. |
 | `scs_capture_name_ref` (branch 1, quote) | `-> $2` | Whatever `scs_capture_name` produced (typed name string) — mirrors `name_ref` branch 1 exactly. |
 | `scs_capture_name` | `-> $1` | Whatever `name` produced (typed name string) — the scs list's name item (generation-side `@gen_predicate` name draw). |
@@ -165,8 +165,9 @@ The codegen emits `ParseContent::Shaped(...)` (serialized as `"Json"`) whenever 
 | `modifier_spec` (branch 1, plain) | `-> {reset:false, seq:$1}` | Object. `reset:false` for the plain form. |
 | `define_condition` | `-> {kind:"define"}` | Object. Disambiguates `(?(DEFINE)...)` from a name-condition string `"DEFINE"`. |
 | `version_condition` | `-> {kind:"version", operator:$2, number:$3}` | Object. `operator` is `">="`/`"="` literal; `number` is raw `version_number` shape (`digits ("." digits)?`). |
-| `recursion_condition` (branch 0, `R`/`R<digits>`) | `-> {kind:"recursion", group:$2}` | Object. `group` is `[]` (no number) or typed int (numbered ref). |
-| `recursion_condition` (branch 1, `R&name`) | `-> {kind:"recursion_named", name:$2}` | Object. `name` is the named-recursion reference. |
+| `recursion_condition` (branch 0, `R`) | `-> {kind:"recursion", group:[]}` | Object. `group` is `[]` (no number). |
+| `recursion_condition` (branch 1, `R<digits>`) | `-> {kind:"recursion", group:$2.value}` | Object. `group` is a typed int (numbered ref). |
+| `recursion_condition` (branch 2, `R&name`) | `-> {kind:"recursion_named", name:$2}` | Object. `name` is the named-recursion reference. |
 | `callout_backtick_string` | `-> {quote:"backtick", payload:$2}` | Object. `quote` is text-label discriminator; `payload` is inner string. |
 | `callout_single_string` | `-> {quote:"single", payload:$2}` | Same shape; `quote:"single"`. |
 | `callout_double_string` | `-> {quote:"double", payload:$2}` | Same shape; `quote:"double"`. Text-label used because bootstrap annotation parser rejects `"\""` escape. |

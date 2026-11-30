@@ -70,7 +70,7 @@
       "entry": "regex_pcre2_compile_oracle_lightweight_v0.env",
       "disposition": "deferred",
       "owner_leaf": "SV-CORPUS-GRAD.13c.2x.2",
-      "reason": "⛔ THE ROW THAT PROVES THE .13c.2x CENSUS UNDERCOUNTED: it sized the population over *.json only, and this .env holds SEVEN derived expectations (EXPECTED_CASES=2309, PARSE_OK=1768, PARSE_FAIL=541, MIN_MATCH=2173, MAX_MISMATCH=136, MAX_FALSE_ACCEPT=136, MAX_FALSE_REJECT=0 since its v17) over the regex grammar, its generated parser and the pcre2-10.47 case corpus. Its own header records a prior +1 of PRE-EXISTING drift found by hand. ⚠️ BLOCKED ON A CARRIER: the identity block has a JSON carrier only, so this row cannot be adopted until SV-CORPUS-GRAD.13c.2x.2 designs the .env form. Registered deferred rather than quietly excluded."
+      "reason": "⛔ THE ROW THAT PROVES THE .13c.2x CENSUS UNDERCOUNTED: it sized the population over *.json only, and this .env holds SEVEN derived expectations (EXPECTED_CASES=2309, PARSE_OK=1768, PARSE_FAIL=541, MIN_MATCH=2196, MAX_MISMATCH=113, MAX_FALSE_ACCEPT=113, MAX_FALSE_REJECT=0 since its v18) over the regex grammar, its generated parser and the pcre2-10.47 case corpus. Its own header records a prior +1 of PRE-EXISTING drift found by hand. ⚠️ BLOCKED ON A CARRIER: the identity block has a JSON carrier only, so this row cannot be adopted until SV-CORPUS-GRAD.13c.2x.2 designs the .env form. Registered deferred rather than quietly excluded."
     },
     {
       "entry": "regex_pcre2_compile_oracle_divergences_v0.tsv",

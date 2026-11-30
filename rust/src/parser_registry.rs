@@ -1909,6 +1909,113 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         }
     }
 
+    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, fourth slice (ledger `REGEX-0123` and `REGEX-0124`, release 1.1.111):
+    /// the syntax of a group number (no signed zero; zero is the whole pattern in a call and in `(?(R0)` and no group
+    /// elsewhere; five significant digits at most), a name in a condition names a group that exists, and `\g` is no
+    /// escape of its own. Each refused text is PCRE2's error 115, 126, 161, 157, 219, 142 or 162. A NARROWING of the
+    /// default profile: `relaxed` reads each as release 1.1.110 did. That a NUMBERED group exists is not asked yet
+    /// (`ENGINE-UNIVERSAL-SERVICES.135`): no text here depends on it.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_group_numbers_and_condition_names_read_as_pcre2_reads_them() {
+        for pattern in [
+            r"(a)\g{1}", r"\g{1}(a)", r"(a)\g{-1}", r"(a)(\g{-2})", r"\g{+1}(a)", r"\g{01}(a)", r"(a)\g{ 1 }", r"(a)\g1", r"(?0)", r"\g<0>",
+            r"\g'0'", r"(?1)(a)", r"(a)(?-1)", r"(?+1)(a)", r"\g<1>(a)", r"(?(1)a)(b)", r"(a)(?(-1)b)", r"(?(+1)a)(b)", r"(?(R)a)", r"(?(R0)b)",
+            r"(?(R1)b)(a)", r"(?(DEFINE)a)", r"(?(VERSION>=10.4)a)", r"(?<n>b)(?(n)a)", r"(?(n)a)(?<n>b)", r"(?(<n>)a)(?<n>b)", r"(?<n>b)(?('n')a)",
+            r"(?<n>b)(?(R&n)a)", r"(?<R>b)(?(R)a)", r"(?<R1x>b)(?(R1x)a)", r"(?<DEFINE>b)(?(DEFINE)a)", r"(?<VERSION>b)(?(VERSION)a)", r"(?1(1))()",
+            r"(a)(?1(-1))", r"[\g]", r"\Qa\g\E", r"(?<n>a)\g{n}", r"(?<n>a)\g<n>",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 compiles it: {pattern}");
+        }
+        for (pattern, what) in [
+            (r"\g{0}", "zero names no group in `\\g{…}`"),
+            (r"\g0", "nor in `\\g0`"),
+            (r"(a)\g{0}", "nor beside a group"),
+            (r"(?(0)a)", "zero names no group in a condition"),
+            (r"(?1(1,0))()", "zero in a list of groups to return"),
+            (r"(a)\g{-0}", "a relative zero"),
+            (r"(a)\g{+0}(b)", "a relative zero"),
+            (r"x(?-0)y", "a relative zero"),
+            (r"x(?+0)y", "a relative zero"),
+            (r"(a)(?(-0)b)", "a relative zero"),
+            (r"(a)\g<-0>", "a relative zero"),
+            (r"(a)(?1(-0))", "a relative zero in a list"),
+            (r"\g6666666666", "above 65535"),
+            (r"(?73591620449005828816)", "above 65535"),
+            (r"((?(R8000000000)))", "above 65535"),
+            (r"(a)\g{123456}", "six significant digits"),
+            (r"(?(n)a)", "no group of that name"),
+            (r"(?(<n>)a)", "no group of that name"),
+            (r"(?('n')a)", "no group of that name"),
+            (r"(?(R&n)a)", "no group of that name"),
+            (r"(?<n>b)(?(m)a)", "another name"),
+            (r"(?<abc>b)(?(ab)a)", "a prefix of a name"),
+            (r"(?(Rx)a)", "`Rx` is a name, and no group has it"),
+            (r"(?(R1x)a)", "`R1x` is a name"),
+            (r"(?(VERSION)a)", "`VERSION` with no operator is a name"),
+            (r"^(a)\g", "`\\g` alone"),
+            (r"a\gb", "`\\g` before a letter"),
+            (r"\g{3", "no closing brace"),
+            (r"\g{4df}", "digits, then letters"),
+            (r"\g<5fg>", "digits, then letters"),
+            (r"\g{A", "no closing brace"),
+            (r"\g{}", "nothing in the braces"),
+            (r"(a)\g{- 1}", "a blank after the sign"),
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(false), "PCRE2 refuses it, {what}: {pattern}");
+            assert!(
+                super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok(),
+                "relaxed keeps the reading of 1.1.110, {what}: {pattern}"
+            );
+        }
+    }
+
+    /// Release 1.1.111: `inner_piece`, the piece of every nested pattern, is `piece` without the unterminated quote
+    /// (which runs to the end of the pattern and is a piece of the top level alone). The two rules are written out
+    /// in `grammars/regex.ebnf`; this test reads them there and holds them in step, alternative by alternative.
+    #[test]
+    fn regex_inner_piece_is_piece_without_the_unterminated_quote() {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../grammars/regex.ebnf");
+        let grammar = std::fs::read_to_string(&path).expect("grammars/regex.ebnf is readable");
+        let alternatives = |rule: &str| -> Vec<String> {
+            let mut lines = grammar.lines().skip_while(|line| {
+                !(line.starts_with(rule) && line[rule.len()..].trim_start().starts_with('='))
+            });
+            let head = lines.next().unwrap_or_else(|| panic!("the grammar holds no rule `{rule}`"));
+            let first = head.split_once('=').expect("a rule line holds `=`").1.trim().to_string();
+            std::iter::once(first)
+                .chain(lines.take_while(|line| line.trim_start().starts_with('|')).map(|line| line.trim_start()[1..].trim().to_string()))
+                .collect()
+        };
+        let piece = alternatives("piece");
+        let inner = alternatives("inner_piece");
+        let expected: Vec<String> = piece.iter().filter(|alternative| !alternative.starts_with("unterminated_quoted_literal")).cloned().collect();
+        assert_eq!(piece.len(), 6, "`piece` has six alternatives: {piece:?}");
+        assert_eq!(expected.len(), 5, "one alternative of `piece` is the unterminated quote: {piece:?}");
+        assert_eq!(inner, expected, "`inner_piece` is `piece` without the unterminated quote, in the same order");
+    }
+
+    /// The same, by what is read: an unterminated `\Q` is accepted at the top level and refused in a group (PCRE2's
+    /// error 114), and each other kind of piece reads alike in both places.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_an_unterminated_quote_is_a_piece_of_the_top_level_alone() {
+        for pattern in [r"\Q", r"\Qab", r"a\Qb", r"a\Qb|c", r"a|\Qb|c", r"(*UTF)a\Qb", r"\Q(", r"\Qab\E", r"(\Qab\E)", r"(?:\Qa\E+)", r"(?(1)\Qa\E|b)(c)"] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 compiles it: {pattern}");
+        }
+        for pattern in [r"(\Qab", r"(\Qab)", r"(a\Q)", r"(?:\Q)b", r"(?=\Q)", r"(?(DEFINE)\Q)\Q||", r"(a|\Qb)"] {
+            assert_eq!(parse_sample("regex", pattern), Some(false), "PCRE2 refuses it (the group never closes): {pattern}");
+        }
+        for (top, nested) in [(r"\Qab\E+", r"(?:\Qab\E+)"), ("^", "(?:^)"), (r"\Q\E", r"(?:\Q\E)"), ("(*COMMIT)", "(?:(*COMMIT))"), ("a*", "(?:a*)")] {
+            assert_eq!(parse_sample("regex", top), Some(true), "a piece at the top level: {top}");
+            assert_eq!(parse_sample("regex", nested), Some(true), "the same piece in a group: {nested}");
+        }
+        for (top, nested) in [("^*", "(?:^*)"), ("(*COMMIT)+", "(?:(*COMMIT)+)"), (r"\Q\E*", r"(?:\Q\E*)")] {
+            assert_eq!(parse_sample("regex", top), Some(false), "refused at the top level: {top}");
+            assert_eq!(parse_sample("regex", nested), Some(false), "and in a group: {nested}");
+        }
+    }
+
     /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, third slice (ledger `REGEX-0122`, release 1.1.110): PCRE2 nests no
     /// more than 15 levels inside an extended class (its error 207): 14 parentheses may be open around an escape or a
     /// POSIX token, 13 around a nested class. Groups side by side do not count, and neither do the groups and

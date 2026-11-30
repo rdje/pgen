@@ -118,6 +118,13 @@ regex_pcre2_fidelity/extended_class/depth_cases.txt	input	48 patterns around PCR
 regex_pcre2_fidelity/extended_class/edge_cases.txt	input	76 patterns with a Perl extended class `(?[ … ])` written by hand, one per line; shape_harness.py asks pcre2test for each on every run
 regex_pcre2_fidelity/extended_class/escapes.txt	input	75 escapes, one per line, that shape_harness.py asks where an operand may stand in an extended class and inside a nested class
 regex_pcre2_fidelity/extended_class/lookahead_candidate.diff	patch	the first candidate grammar for the extended class (PGEN-REGEX-PCRE2-0057), a diff against release 1.1.108's grammar: measured exact, built, and set aside because the generator drew what its lookahead refused
+regex_pcre2_fidelity/group_references/condition_names.txt	input	24 patterns, one per line: a name in a condition beside the words a condition reads for itself (DEFINE, R, VERSION); shape_harness.py asks pcre2test for each on every run
+regex_pcre2_fidelity/group_references/g_syntax.txt	input	36 patterns, one per line: the oracle's rows of the class g_and_name_syntax and texts around them (a \g that is no reference); shape_harness.py asks pcre2test for each on every run
+regex_pcre2_fidelity/group_references/groups_counted.txt	input	59 patterns, one per line: every form that opens a numbered group, with a reference to it, and the forms that open none; shape_harness.py asks pcre2test for each on every run
+regex_pcre2_fidelity/group_references/numbers.txt	input	116 patterns, one per line: a reference to a group by number in each form, with the group before it, after it, missing, or inside a branch reset; shape_harness.py asks pcre2test for each on every run
+regex_pcre2_fidelity/group_references/octal.txt	input	32 patterns, one per line: the short octal escape beside a reference by one digit; shape_harness.py asks pcre2test for each on every run
+regex_pcre2_fidelity/group_references/quote_to_end.txt	input	31 patterns, one per line: an unterminated \Q at the top level, inside a group, beside a terminated one; shape_harness.py asks pcre2test for each on every run
+regex_pcre2_fidelity/group_references/zero_and_lists.txt	input	33 patterns, one per line: a relative zero, zero as a group, leading zeros, lists of groups to return; shape_harness.py asks pcre2test for each on every run
 repr_step0/census_report.txt	note	the report of the construction and allocation census of RGX-0078.5.j.1: build, instruments, findings
 repr_step0/join_census.txt	note	the tables join_census.py printed, with a person's lines on how to read the two bounds and a cross-check
 reprofile12/decomposition13.txt	note	the compute decomposition of re-profile 13 after MTB-B: the instrument, its caveats and the shares per category

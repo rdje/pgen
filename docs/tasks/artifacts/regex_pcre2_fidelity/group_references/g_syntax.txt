@@ -1,0 +1,38 @@
+# the eleven rows of the class g_and_name_syntax
+^(a)\g
+^(a)\g{3
+\g{A
+(^(a|b\g<-1'c))
+\g{4df}
+\g'3gh'
+\g<5fg>
+.>*?\g'0
+\g{3
+(?(DEFINE)(?<fn>(?<ret>Sat)urday))\g<fn('ret')>,\k<ret>
+# around them
+\g
+a\gb
+\g{}
+\g{ }
+\g<>
+\g''
+(a)\g{1
+(a)\g1x
+(a)\g{1}x
+(a)\g<1
+(a)\g'1
+(a)\g<1'
+(?<n>a)\g{n}
+(?<n>a)\g{n
+(?<n>a)\g<n>
+(?<n>a)\g<n
+(?<n>a)\gn
+[\g]
+[a\g]
+(a)\g{+1}(b)
+(a)\g+1(b)
+(a)\g{ +1 }(b)
+(a)\g{- 1}
+(a)\g{1 }
+\Qa\g\E
+(?x) \g{1} (a)

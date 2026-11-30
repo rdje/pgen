@@ -11,14 +11,8 @@
       "rounds": 20,
       "samples_per_round": 5,
       "seed": 0,
-      "expected_signatures": [
-        {
-          "signature": "Parser did not consume full input at position #",
-          "owner": "REGEX-PCRE2-FIDELITY.4.8.1",
-          "owner_note": "REGEX-PCRE2-FIDELITY.4.8 (grammar design A\") STRUCTURALLY closed the start-option position class (start options now reachable only off the whole-pattern entry chain \u2014 no derivation off the prefix), so the former \"start option must appear at the start-option prefix\" break VANISHED and the directed hunter re-targeted the NEXT-easiest frontier: the stimuli generator emits some PCRE2-INVALID patterns (quantifier-on-comment (?#)?+ err 109, unbalanced parens err 114, conditional / nested \\Q\\Q forms) that the parser CORRECTLY rejects (PCRE2 10.47 rejects them too; verdict+furthest-pos identical on the pre-.4.8 grammar, so PRE-EXISTING generator over-approximation, NOT a .4.8 regression and NOT a parser rejects-valid bug). Tracked by REGEX-PCRE2-FIDELITY.4.8.1 for future stimuli-generator tightening (cross-ref STIMULI-SIGNOFF).",
-          "example_reproducer": "*"
-        }
-      ]
+      "expected_signatures": [],
+      "rebaseline_note": "2026-11-30 REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, fourth slice (PGEN-REGEX-PCRE2-0060, regex release 1.1.111): the pinned 'Parser did not consume full input at position #' signature VANISHED at this seed (rejected 0/100). Since this release the top level alone reads an unterminated `\\Q` (a nested pattern reads `inner_piece`), so the generator no longer writes one inside a group; the release also adds rules, so the samples drawn at a seed are not those of the release before. Measured apart from this lane, by writing 40 samples at each of fifty seeds and reading them back with the interpreter: 16 of 2,000 refused on release 1.1.110, 4 on this one. REGEX-PCRE2-FIDELITY.4.8.1 keeps what is left (a top-level `\\Q` that a later `\\E` ends)."
     },
     {
       "lane_id": "regex_canonical_seed7",
@@ -99,14 +93,8 @@
       "rounds": 200,
       "samples_per_round": 10,
       "seed": 42,
-      "expected_signatures": [
-        {
-          "signature": "Parser did not consume full input at position #",
-          "owner": "REGEX-PCRE2-FIDELITY.4.8.1",
-          "owner_note": "REGEX-PCRE2-FIDELITY.4.8 (grammar design A\") STRUCTURALLY closed the start-option position class (start options now reachable only off the whole-pattern entry chain \u2014 no derivation off the prefix), so the former \"start option must appear at the start-option prefix\" break VANISHED and the directed hunter re-targeted the NEXT-easiest frontier: the stimuli generator emits some PCRE2-INVALID patterns (quantifier-on-comment (?#)?+ err 109, unbalanced parens err 114, conditional / nested \\Q\\Q forms) that the parser CORRECTLY rejects (PCRE2 10.47 rejects them too; verdict+furthest-pos identical on the pre-.4.8 grammar, so PRE-EXISTING generator over-approximation, NOT a .4.8 regression and NOT a parser rejects-valid bug). Tracked by REGEX-PCRE2-FIDELITY.4.8.1 for future stimuli-generator tightening (cross-ref STIMULI-SIGNOFF).",
-          "example_reproducer": "\\"
-        }
-      ]
+      "expected_signatures": [],
+      "rebaseline_note": "2026-11-30 REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, fourth slice (PGEN-REGEX-PCRE2-0060, regex release 1.1.111): the pinned 'Parser did not consume full input at position #' signature VANISHED at this seed (rejected 0/2000). Since this release the top level alone reads an unterminated `\\Q` (a nested pattern reads `inner_piece`), so the generator no longer writes one inside a group; the release also adds rules, so the samples drawn at a seed are not those of the release before. Measured apart from this lane, by writing 40 samples at each of fifty seeds and reading them back with the interpreter: 16 of 2,000 refused on release 1.1.110, 4 on this one. REGEX-PCRE2-FIDELITY.4.8.1 keeps what is left (a top-level `\\Q` that a later `\\E` ends)."
     }
   ]
 }

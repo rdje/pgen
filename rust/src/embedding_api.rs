@@ -4726,21 +4726,23 @@ mod tests {
     #[test]
     #[ignore = "trace-of-parse-path test: walks post-parse JSON for inner rule_names (e.g. backreference, octal_escape) which are erased by the codegen-fix's ParseContent::to_json_value() flattening. Reformulate onto typed-AST shape or enrich the grammar with annotations on those rules; tracked separately from the auto-gate generator."]
     fn regex_parser_integration_contract_accepts_named_recursion_conditionals() {
-        let input = "(?(R&word)a|b)";
+        // Since regex release 1.1.111 the group the condition names must exist (PCRE2's error 115): the text was
+        // `(?(R&word)a|b)` until then. The spans below are counted on the new text; the test is ignored (see above).
+        let input = "(?<word>a)(?(R&word)b|c)";
         let parsed = regex_ast_dump_json(input);
 
-        assert_eq!(regex_rule_spans(&parsed, "conditional"), vec![(0, 14)]);
+        assert_eq!(regex_rule_spans(&parsed, "conditional"), vec![(10, 24)]);
         assert_eq!(
             regex_rule_spans(&parsed, "recursion_condition"),
-            vec![(3, 9)]
+            vec![(13, 19)]
         );
         assert_eq!(
             regex_rule_texts(input, &parsed, "recursion_condition"),
             vec!["R&word"]
         );
-        assert_eq!(regex_rule_texts(input, &parsed, "name"), vec!["word"]);
-        assert_eq!(regex_rule_spans(&parsed, "yes_branch"), vec![(10, 11)]);
-        assert_eq!(regex_rule_spans(&parsed, "no_branch"), vec![(12, 13)]);
+        assert_eq!(regex_rule_texts(input, &parsed, "name"), vec!["word", "word"]);
+        assert_eq!(regex_rule_spans(&parsed, "yes_branch"), vec![(20, 21)]);
+        assert_eq!(regex_rule_spans(&parsed, "no_branch"), vec![(22, 23)]);
     }
 
     #[cfg(all(feature = "generated_parsers", has_generated_regex_parser))]

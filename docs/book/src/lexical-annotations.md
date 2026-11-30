@@ -170,7 +170,7 @@ name = ( letter | '_' )( letter | digit | '_' )*  -> $text   # one token → "ab
 @transform: str::parse::<usize>().unwrap_or(0)
 digits = digit+                                              # one token → "12", never "1 2"
 
-recursion_condition = "R" digits?  -> { kind: "recursion" }  #          → "R12", never "R 1"
+hex_escape = "x" hex_escape_short_payload  -> { kind: "hex" }  #        → "x41", never "x 41"
 ```
 
 This is what makes the regex stimuli generator emit PCRE2-faithful constructs like `(?P=name)`,

@@ -1277,7 +1277,12 @@ recognized PCRE2 verb + start-option list (from `pcre2_verb_argument_rule` / `is
   which the parser CORRECTLY rejects (verdict+furthest-pos identical on the pre-`.4.8` grammar, so pre-existing;
   NOT a parser rejects-valid bug). Currently PINNED in `duality_hunt_gate_contract_v0.json` (all 6 regex lanes,
   owner `.4.8.1`) so the gate stays honest while tracked. Cross-ref `STIMULI-SIGNOFF` (the generator-signoff
-  vision + the 13.3 duality gate). Fix = constrain generation of quantifier-after-zero-width / conditional /
+  vision + the 13.3 duality gate). ➕ 2026-11-30 (`PGEN-REGEX-PCRE2-0060`), ONE SUB-CLASS CLOSED: an UNTERMINATED
+  `\Q` WRITTEN INSIDE A GROUP (`(?(DEFINE)\Q)\Q||`). `unterminated_quoted_literal` was a branch of the one `piece`
+  rule, so the generator drew it anywhere; it is valid at the top level alone, and since regex release `1.1.111`
+  the grammar says so (the entry chain reads `piece`, a nested pattern `inner_piece`; no verdict, no tree moves).
+  `--report-certificate-coverage --count 40` at seeds 0 7 42 1 2 3 5 11 13 100: release `1.1.110` has one refused sample at seeds 1, 2 and 100, release `1.1.111` at none. Written and read back with no build (`--generate-stimuli`, then `--interpret-parse` on the same grammar file), 40 samples at each of fifty seeds: 16 of 2,000 refused on `1.1.110`, 4 on `1.1.111` (1 under `relaxed`). What is left is this leaf's still: a top-level `\Q` that a later `\E` ends, with the text after it read out of its context (seeds 16, 25, 31, 32; PCRE2 refuses each of the four as well, with error 122, 122, 112 and 109). A form that took the quote as the last piece of an alternative only left 1 of 2,000 and cost every pattern 6.7 % (a rule attempted and refused per alternative); it was not released.
+  Fix = constrain generation of quantifier-after-zero-width / conditional /
   nested-quoted-run so the generator never emits an invalid pattern; MEASURE the pinned-signature set shrinks.
   ➕ **Counted, and one class closed (2026-11-23, `PGEN-REGEX-PCRE2-0058`, `ENGINE-UNIVERSAL-SERVICES.131`).** Of
   2,000 generated samples per seed (0, 7, 42) the parser refused 21, 24 and 22. A third of them were not this
@@ -3755,7 +3760,8 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   `PGEN-REGEX-PCRE2-0054`; part 3's first slice (four cells, regex release `1.1.108`) DONE 2026-11-23,
   `PGEN-REGEX-PCRE2-0055`; its second slice (23 cells, regex release `1.1.109`) DONE 2026-11-23,
   `PGEN-REGEX-PCRE2-0058`; its third slice (3 cells, regex release `1.1.110`) DONE 2026-11-30,
-  `PGEN-REGEX-PCRE2-0059`; all recorded at the end of this leaf. Part 3 stays open: 136 rows are left in the table,
+  `PGEN-REGEX-PCRE2-0059`; its fourth slice (23 cells, regex release `1.1.111`) DONE 2026-11-30,
+  `PGEN-REGEX-PCRE2-0060`; all recorded at the end of this leaf. Part 3 stays open: 113 rows are left in the table,
   all false accepts.
   Routed in 2026-11-20 from `PARSE-DIAGNOSTICS.1` (`PGEN-PARSE-DIAGNOSTICS-0002`), whose `ROUTING EVIDENCE`
   section records that the defect reproduces only in this family's instrument.
@@ -4369,3 +4375,151 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   class `escapes` (19 rows, with `\j` and `\_` in an extended class), lookbehind length (18), `\g` and name syntax (11),
   other syntax (3). Before each: read the predicate vocabulary and the semantic suite's table for what the engine
   already serves.
+
+#### `ROUTED-IN-5`, part 3, fourth slice — a group number as PCRE2 writes one, a name in a condition, `\g` as no escape; and a check that was built, measured and set aside (DONE 2026-11-30, `PGEN-REGEX-PCRE2-0060`, regex release `1.1.111` / contract `1.1.114`, ledger `REGEX-0123` and `REGEX-0124`)
+
+- **PRIOR ART (`DESIGN-PRIOR-ART`; read before the first rule was written).** No directive and no predicate is new, and the
+  engine is unchanged. What the grammar already had: one `regex_capture_group` fact per group opened, and
+  `fact_count_at_least(regex_capture_group, $index)` at `phase: post` on the two-digit `\NN` (`PGEN-RGX-0084`); one
+  `regex_defined_capture_name` fact per name, and `has_fact(…)` at `phase: final` on `\k<n>`, `(?&n)`, `(?P>n)` and a
+  list of `(*scs:…)` (`.4.7`, `.4.11`); the generation-side duals `@gen_predicate` and `@gen_emit_fact`
+  (`STIMULI-SIGNOFF.13.4`). The decision record of the final phase is
+  `docs/decisions/project_final_phase_deferred_predicate_primitive.md`.
+- **What closed.** 23 rows of the divergence table: the class `g_and_name_syntax`, a `\g` that is no reference (11:
+  PCRE2's errors 157, 219, 142); a relative zero (126: 2); a number above 65535 written with six significant digits
+  or more (161: 3 of 4); zero where it names no group (115: lines 721, 2090, 8059); a name in a condition that no
+  group has (115: lines 226, 1540, 1896, 1904). The tuple reads `2309/2196/113/0` where it read `2309/2173/136/0`.
+  113 false accepts are left (references and names 73: 41 two groups of one name, 29 a numbered reference to a
+  group that does not exist, line 5392 and the codes 154 and 165; escapes 19; lookbehind length 18; other syntax 3).
+- **PCRE2's rules, measured.** 331 texts in `docs/tasks/artifacts/regex_pcre2_fidelity/group_references/`, each asked
+  of `pcre2test` (its README quotes the manual's sentences and says where the manual is silent). A number N ≥ 1 names
+  a group that may stand anywhere in the pattern (`\1(a)` compiles); `-N` names the Nth group opened before the
+  reference, and a group counts from its opening parenthesis (`(\g{-1})` compiles); `+N` names the Nth group opened
+  after it; zero is the whole pattern in a call and in `(?(R0)` and no group elsewhere; `-0` and `+0` are error 126;
+  a number above 65535 is error 161; a name in a condition must exist, and `(?(Rx)`, `(?(R1x)`, `(?(VERSION)` are
+  names; a `\g` that matches no form is an error, never the escape of a letter.
+- **Two candidates were built. The first asked everything, and the timing refused it.** Candidate 6 put a
+  `phase: final` question on every reference by number ("at least N groups in the whole pattern"; `phase: post` for
+  `-N`). Through the generated parser it closed 52 rows with no tree moved and certified (`UNKNOWN=0` under both
+  profiles). Timed against the preserved probe of `1.1.110`: `pooled_delta_pct=+9.047`, refused at the ceiling of
+  1.0. By kind of pattern: the 1,661 patterns that hold no reference at all read +2.4 % (inside that run's drift of
+  2.2 %), the 142 that hold `\N` +44 %, the 214 that hold a call +31 %, the 188 that hold a condition +26 %. One
+  `\1` cost 849 ns where it had cost 158.
+- **WHY, read in the profile and in the generated code** (`sample` on the release probe parsing `(a)` and forty
+  `\1`; inclusive counts): 51 % of the parse was in `with_semantic_runtime_rule_transaction`, 37 % in the gated rule
+  itself, 19 % on the escape path beside it, 10 % in `extract_delta_since_slow`.
+  1. *Any directive on a rule wraps it.* A rule that carries a directive of any kind (`@predicate`, `@transform`,
+     `@profiles`, even `@description` or `@sample`) is entered through the transaction and `memoized_call` while it
+     is active: 85 rule functions of that parser. A helper tagged `@profiles: ["pcre2"]` therefore pays on every entry
+     under the default profile, where a rule tagged for `relaxed` returns at its first line. A rule with
+     `@gen_predicate` alone is not wrapped.
+  2. *A `phase: final` obligation is an effect.* Every tournament around the rule that enqueues it captures a delta
+     and replays the winner's. A reference sits under three of them.
+  3. *It was always this dear.* On release `1.1.110` a second `\k<n>` costs 542 ns, and `(a)` costs 600 ns more than
+     `a`. The check on numbered references would have put that price on the commonest reference.
+- **DECISION: a check per numbered reference does not ship at that price.** `PGEN-RGX-0078`, the consumer's open issue,
+  is this parser's speed. The release holds what costs a parse nothing, and the 29 rows of numbered references stay
+  in the divergence table with their owner, `ENGINE-UNIVERSAL-SERVICES.135`: a requirement on the final count of a
+  kind kept as one number per kind and checked once at the end, so that a reference enqueues nothing.
+  `ENGINE-UNIVERSAL-SERVICES.136` owns the price of an effect itself.
+- **The released form (candidate 8).** A number is one of four plain rules, none with a gate or a profile tag:
+  `group_number` (1 to 99999, leading zeros read), `group_number_back` (`-N`), `group_number_ahead` (`+N`) and
+  `group_number_whole` (zero). The composites `group_ref`, `group_ref_or_whole` and `group_number_or_whole` say
+  where zero may stand, and replace `signed_digits` in the four `\g` forms, in a call, in a condition, after `R`
+  and in a list of groups. `relaxed` keeps the reading of `1.1.110` through `group_number_unchecked` and
+  `group_digits_unchecked`, which read exactly what the strict rules refuse (zeros, a signed zero, six significant
+  digits and more): strict and relaxed forms match disjoint texts, so no choice rests on a tie and every rule is
+  witnessed under its profile. A name in a condition is read through `scs_capture_name`, which already carried the
+  `phase: final` question, behind literal guards against the condition's own words. `g` moves from
+  `simple_escape_letter_strict` to `simple_escape_letter_relaxed`. Each rule returns the object `signed_digits`
+  returned (`[]` written in the annotation): no tree moves. The alternative `digits` that stood last in `condition`
+  is gone: it was shadowed.
+- **The top level alone reads an unterminated `\Q`, and `.4.8.1`'s commonest sample is gone.** The one sample the
+  certificate refused, at five seeds of ten, was `(?(DEFINE)\Q)\Q||`: an unterminated `\Q` written inside a group.
+  The form quotes to the end of the pattern, so inside a group the group never closes (PCRE2's error 114); as a
+  branch of the one `piece` rule the generator drew it anywhere. Now the entry chain keeps `piece`
+  (`top_alternative`, `top_concatenation`) and every nested pattern reads `inner_piece`, the same five alternatives
+  without that branch; the test `regex_inner_piece_is_piece_without_the_unterminated_quote` reads both rules from
+  the grammar and holds them in step. No verdict and no tree moves (`quote_to_end.txt`, 31 texts: PCRE2's verdict
+  on each, before and after; the sweeps are the same). Written and read back with no build (40 samples at each of
+  fifty seeds, the interpreter on the grammar file): the parser refused 16 of 2,000 on release `1.1.110` and 4 of 2,000 on this one under the default profile (1 under `relaxed`); what is left is a top-level `\Q` that a later `\E` ends, with the text after it read out of its context.
+- **The timing refused a second candidate, for a rule attempted and refused.** The first form of that change took the
+  quote as an optional LAST piece of a top-level alternative (`quote_to_end?`, and a third branch of
+  `entry_concatenation`). It left 1 refused sample of 2,000, certified with no refused sample at ten seeds, and read
+  `pooled_delta_pct=+6.682`: every pattern, `a` included (291 ns to 333). A plain rule that is entered and fails on
+  its first byte costs about 40 ns here, and that form entered one or two per alternative. The released form adds
+  no call: the top level reads the rule it read, a nested pattern a rule with one branch fewer.
+- **The released form reads 3.4 % UNDER release `1.1.110` on the oracle, and I did not measure why.** The gain is
+  largest on the patterns that hold neither a backslash nor `(?` (4.3 %), smallest on those that hold `(?` (1.0 %);
+  the build before the rule move read 3.7 % under. On the path of the first, one thing changed: `piece` is no
+  longer entered from inside a group, so the rule no longer calls itself. That is a lead and no more. A compiler
+  that lays the code out differently is another: the same release reads an extended class of 800 operands 6.8 %
+  SLOWER when that case is parsed alone (twelve processes each: 105.3 µs against 98.6), and no rule on that path
+  changed. `ENGINE-UNIVERSAL-SERVICES.136` owns both measurements. The timing guardrail is the oracle's pooled
+  reading with a ceiling of +1.0 %; the scaling table is read for its growth, which is linear in both releases.
+- **What the first battery found, and what I had not read before it.** Three things, none in the parser's reading.
+  (1) The contract's own success sample `named_recursion_conditional` was `(?(R&word)a|b)`, kept since release
+  `1.1.6` (`REGEX-0010`): a condition naming a group the pattern does not hold. PCRE2 refuses it (error 115) and so
+  does this release. The sample is `(?<word>a)(?(R&word)b|c)` now; the old text also stood in two lists of accepted
+  examples (the contract, the user guide) and in an ignored test, all corrected, and the contract says so to its
+  consumers. (2) Two lanes of the duality-hunt contract pinned a refused sample that the generator no longer
+  writes; they are re-baselined with the count beside them. (3) The dual-run gate counted 40 envelope divergences
+  where its ceiling is 38: I had written `group_number_long` above a rule that opens with `@profiles`, and the
+  parser generated from the meta-grammar reads such a line as part of the rule above
+  (`LANG-CAPABILITY-AUDIT.10.14`). The ceiling is never raised to land a change: the rule stands three lines lower,
+  the count is 38, and a comment in the grammar says why. That move changed the generated parser's bytes, so the
+  readings, the release build, the timing and the battery were all run again on it; every number in this record is
+  from that second pass. **My slip:** before the battery I had read the oracle, the lists and the certificate on
+  the candidate, and not the contract's samples, the dual-run count or the duality-hunt lanes. Each takes seconds
+  on a debug build. It cost a second pass of about seventy minutes on a host three sessions share.
+  313 rules under `pcre2` where there were 296, 324 under `relaxed` where there were 305.
+- **What the first candidate taught about the sample generator** (the certificate refused its first two builds; none of
+  this is in the released grammar, and the knowledge card keeps it): a `@gen_predicate` with a `$` reference replaces
+  the whole render of its rule; the generator solves no lookahead; a rule gated by a count with a `$` reference is
+  witnessed in two phases and a drawn child starves the first; and a check on one reading turns another rule's text
+  into an invalid sample (a lone `\5` written as an octal escape, read as a backreference).
+- **Still accepted where PCRE2 refuses, owned.** A NUMBERED reference to a group that does not exist: 40 texts of
+  `numbers.txt`, 5 of `zero_and_lists.txt`, 12 of `groups_counted.txt`; in the oracle, 29 rows of error 115 and line
+  5392 (`\g+65534` beside two groups: error 161 by its sum). `.135` owns them, with three cases a count of facts
+  cannot state at any price: `+N` as the Nth group after the reference, the shared numbers of a branch reset's
+  alternatives (line 2607), and the option `n`.
+- **Found beside it, a wrong TREE on a pattern PCRE2 compiles, to be logged in the next commit.** After a branch
+  reset the count of group facts decides whether `\10` is a backreference: `(?|(a)|(b))(c)(d)(e)(f)(g)(h)(i)(j)\10`
+  has nine groups in PCRE2 (`pcre2test -B` prints `\x08`, an octal escape) and ten facts here (the tree says
+  `{"type":"backreference","kind":"numeric","index":10}`). Released parsers have read it so since `PGEN-RGX-0084`.
+  It is a ledger entry of its own (`REGEX-0125`, `Root Caused`), with its text and the family's status, in
+  `PGEN-REGEX-PCRE2-0061`; the fix is `.135`'s.
+- **The certificate.** At seeds 0, 7 and 42, with no profile named and with each named: `total=313 proof=23 witness=290 UNKNOWN=0 fully_certified=true` under `pcre2` and `total=324 proof=16 witness=308 UNKNOWN=0 fully_certified=true` under `relaxed`. `sample_parse_failures=0` (spf=0) in each of the nine runs.
+- **Consumers.** The contract's section of the release (a table of what is refused now and what is still accepted,
+  the rules, the opt-out), the regex book's changelog entry for RGX maintainers, and the pages `rules-atom.md` (*A
+  group number*), `rules-misc.md` (`condition`, `recursion_condition`), `rules-escape.md` (`\g`).
+- **Performance.** pooled geomean over the oracle's 2,309 patterns 1110.96 → 1072.96 ns (-3.42 %), the two base sweeps 0.05 % apart; of the patterns whose verdict does not move, the 782 that hold a backslash -3.43 %, the 873 that hold `(?` -1.02 %, the 863 that hold neither -4.32 %; the 24 now refused 1,137 → 773 ns; the slowest pattern (line 1653) 855,625 → 831,250 ns; verdicts moved on the 24 lines alone. `REGEX-PERF-AB-ADJUDICATION: GREEN cells=2309 flips=24 over_bound=1 inherited=1 cand_max_other_ns=381542 pooled_delta_pct=-3.420`. The scaling table: an extended class of 800 operands 105.8 µs (107.6 µs in release `1.1.110`), an ordinary class of 800 members 118.4 µs (117.6 µs), 400 nested groups 3080.7 µs (3093.9 µs), a blank run of 800 10.0 µs (10.7 µs); that table was read four times, and the case of 800 operands twelve more times alone, a process each: alone it takes 105.3 µs (median; 104.3 to 106.8) against 98.6 (97.6 to 99.5) in release `1.1.110`, 6.8 % more, and 14.1 against 13.5 µs at 100 operands, with the same linear growth; in two of the four readings of the whole table one process read the family a quarter slower (130.0 and 130.1 µs, and release `1.1.110`'s own 108.0 to 111.2 in three of four), a variation from process to process that I did not explain.
+- **The generated parser**: 49.3 MB of Rust where release `1.1.110` had 46.7 MB.
+- **TOOLBOX acceptance checklist:**
+  - [x] **REPRODUCE / ISSUE** — on release `1.1.110` (the generated parser of `b87c8feaf`; the interpreter on
+    `git show b87c8feaf:grammars/regex.ebnf`): `\g{0}`, `(?(0)a)`, `x(?-0)y`, `\g6666666666`, `(?(n)a)`, `(?(R&n)a)`
+    and `\g{3` are accepted, and `pcre2test` prints error 115, 126, 161 or 219 for each; 23 rows of the divergence
+    table say so on the oracle.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — `ast_pipeline grammars/regex.ebnf --interpret-parse` gives each text the same
+    verdict as the generated parser (0 rows apart on eight lists), so the grammar decides: `signed_digits` read any
+    `sign? digits`, the `name` of a condition asked nothing of the store, and `g` stood in
+    `simple_escape_letter_strict` (`git ls-files grammars/regex.ebnf`). With the released rules the same command
+    refuses `\g{0}` with `furthest_position=4` and `(?(n)a)` with `furthest_position=7` (the question is asked at
+    the end of the parse).
+  - [x] **ADDRESSED (verified)** — through the generated parser: `g_syntax.txt` 36 of 36, `condition_names.txt` 24 of 24, `numbers.txt` 76 of 116, `zero_and_lists.txt` 28 of 33, `octal.txt` 28 of 32, `groups_counted.txt` 47 of 59, `quote_to_end.txt` 31 of 31 read as PCRE2 reads them (the others are a numbered reference to a group that does not exist, and two texts of PCRE2's error 151), and of the oracle's 36 rows of error 115 7 of 36; the interpreter and the generated parser are apart on no row of the eight lists; `make -C rust
+    regex_pcre2_compile_oracle_gate`: `2309/2196/113/0`, `REGEX-ORACLE-DIVERGENCES: OK rows=113 false_accept=113 false_reject=0 defect=113 decided_divergence=0`, `REGEX-ORACLE-RELAXED: OK cells=2309 default_refused=428 relaxed_refused=361 refused_by_relaxed_alone=0 optouts=49`; lock test
+    `regex_group_numbers_and_condition_names_read_as_pcre2_reads_them` (38 texts accepted, 33 refused by default
+    and accepted under `relaxed`); the certificate above.
+  - [x] **NO REGRESSION** — over the oracle's 2,309 patterns, the generated parser of `1.1.110` against this one: under
+    `pcre2` 1,881 patterns accepted by both, every tree byte-identical, verdicts moved on the 23 lines alone; under `relaxed`
+    1,948 accepted by both, every tree byte-identical, no verdict moved; every list read under `relaxed` by the two grammars:
+    trees identical, nothing newly refused. `--lint-grammar`: 313 rules, 0 errors.
+    `regex_ast_shape_contract_gate` (the manifest 280 → 314 entries: 37 new or changed, 3 of `1.1.110` gone or changed, each named in the manifest's note), `regex_parser_integration_contract_gate`,
+    `parse_harness_equivalence_gate`, `duality_hunt_gate`, `regex_parser_family_status_gate` and
+    `regex_parser_book_gate` passed; `check_generated_reproducibility.sh`: eleven of eleven generated files re-derive byte-identical, and against the baseline recorded for release `1.1.110` the regex file alone moved (by its grammar); the regex tests
+    `test result: ok. 135 passed; 0 failed; 19 ignored; 0 measured; 1330 filtered out; finished in 0.07s`; the library suite `test result: ok. 1522 passed; 0 failed; 38 ignored; 0 measured; 0 filtered out; finished in 534.38s`; `clippy_on_rust_change` completed;
+    `bash scripts/check_doctrines.sh` on the staged set.
+- **Next in part 3.** `REGEX-0125` (the commit after this one). Then code `143`, two groups of one name (41 rows;
+  `(?J)` and the branch reset are the exemptions to read first); the class `escapes` (19 rows, with `\j` and `\_` in
+  an extended class); lookbehind length (18); codes 154 and 165; other syntax (3). The 29 rows of numbered
+  references wait for `.135`. Before each: what the check costs a parse, timed on a probe before its documents.

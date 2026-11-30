@@ -35,15 +35,14 @@ oracle gate holds them case by case in a tracked table,
 `rust/test_data/grammar_quality/regex_pcre2_compile_oracle_divergences_v0.tsv`: one row per cell of
 the PCRE2 oracle (the patterns of PCRE2's own `testinput2`, each asked under PCRE2's default
 options), with PCRE2's error code and a class. A row leaves in the release that closes it. At
-release `1.1.110` the tuple is `2309/2173/136/0` (see
+release `1.1.111` the tuple is `2309/2196/113/0` (see
 [The Compile-Contract Validator](compile-contract-validator.md)):
 
 | Class | Rows | Examples (PGEN accepts, PCRE2 refuses) |
 |---|---|---|
-| References and names | 85 | two groups of one name `(?<n>a)(?<n>b)` (41); a reference to a group that does not exist `(a)\2`, `(?1)`, `(?(10)a)` (36) |
+| References and names | 73 | two groups of one name `(?<n>a)(?<n>b)` (41); a numbered reference to a group that does not exist `(a)\2`, `(?1)`, `(?(10)a)` (29) |
 | Escapes | 19 | `\N{name}`, `\xthing` |
 | Lookbehind length | 18 | `(?<=a(?1))b` with a group of no fixed length |
-| `\g` and name syntax | 11 | `\g{3`, `\g<5fg>` |
 | Other syntax | 3 | `(?^-i)`, a `(?{` block |
 | PCRE2 compiles, PGEN refuses | 0 | none since release `1.1.109` |
 
@@ -63,6 +62,10 @@ accepts, the `relaxed` profile keeps the old verdict and a second tracked table 
 references stay legal.
 
 **Not on this list (distinct, pre-existing):** the NUMERIC single-digit `\1`…`\9` / `\g1` N<10 Non-Goal (`numeric_backreference_single` is ungated by design — REGEX-0083/0086). PCRE2 rejects `\g1`@0-groups err 115, but that is the numeric family, not the named-reference family above.
+
+### 1.1.111 / Contract 1.1.114 — REGEX-0123, REGEX-0124 (`PGEN-REGEX-PCRE2-0060`, 2026-11-30): a group number is written as PCRE2 writes one, a name in a condition names a group that exists, `\g` is no escape of its own
+
+> **For RGX maintainers**: BEHAVIOR-CHANGING (release bump 1.1.110→1.1.111 / contract 1.1.113→1.1.114; **schema stays `1`**), PCRE2-convergent (`pcre2test` under default options). **Narrowings of `regex_default`, each one PCRE2's own refusal**: (1) the syntax of a group number: `\g{0}`, `\g0`, `(?(0)a)` (zero names no group there; `(?0)`, `\g<0>` and `(?(R0)` are the whole pattern as before), a signed zero (`(?-0)`, `\g{+0}`), six significant digits or more (`\g6666666666`); (2) a condition on a group name that no group has (`(?(n)a)`, `(?(<n>)a)`, `(?(R&n)a)`), the rule `\k<n>` has had since `1.1.98`; (3) a `\g` that is no reference (`\g`, `\g{3`, `\g<5fg>`). Under `relaxed` each is read as before, with the same tree. **No tree of an accepted pattern moves.** **Not in this release**: a NUMBERED reference to a group that does not exist (`\1`, `(a)\2`, `(?1)`) is still accepted; the check was measured at 400 to 750 ns per reference and waits for a cheaper engine path. The contract's section of this release has the table.
 
 ### 1.1.110 / Contract 1.1.113 — REGEX-0122 (`PGEN-REGEX-PCRE2-0059`, 2026-11-30): an extended class `(?[…])` nests no deeper than PCRE2 allows
 

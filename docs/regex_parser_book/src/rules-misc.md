@@ -113,14 +113,21 @@ condition = define_condition
           | version_condition
           | condition_callout_assertion
           | condition_assertion
-          | name_ref
+          | existing_group_name_ref
           | recursion_condition
-          | name
-          | signed_digits
-          | digits
+          | existing_group_name
+          | group_ref
 ```
 
-9-way Or covering the PCRE2 condition forms. Every branch folds to a typed value in
+8-way Or covering the PCRE2 condition forms (through release `1.1.110` a ninth alternative,
+`digits`, stood last; `signed_digits` matched the same text before it, so no tree came from it).
+**Since release `1.1.111` a name in a condition names a group that exists** under the default
+profile, as PCRE2 asks (error 115): `(?(n)a)`, `(?(<n>)a)`, `(?('n')a)` and `(?(R&n)a)` are refused
+where no group of that name stands anywhere in the pattern. `DEFINE`, `R`, `R` with digits and
+`VERSION` with an operator are the condition's own words; `(?(Rx)…)` and `(?(VERSION)…)` are
+names. A number follows the syntax of a group number
+([`backreference`](rules-atom.md#backreference)): `(?(0)a)` and `(?(-0)a)` are refused. That a
+NUMBERED group exists is not asked yet. `relaxed` reads all of it as before. Every branch folds to a typed value in
 the parent's `condition` field — consumers dispatch on the value's SHAPE: a
 signed-number object, a plain name string, or an object with its own `kind`. The
 complete live-verified table:
@@ -187,9 +194,13 @@ with `name`) — one shape family for both positions.
 ### `recursion_condition`
 
 ```ebnf
-recursion_condition = "R" digits?
-                    | "R&" name
+recursion_condition = "R"                                                     -> {kind: "recursion", group: []}
+                    | "R" group_number_or_whole                               -> {kind: "recursion", group: $2.value}
+                    | "R&" existing_group_name                                -> {kind: "recursion_named", name: $2}
 ```
+
+Three branches since release `1.1.111`: a bare `R`, `R` with a group number (`(?(R0)` is the
+whole pattern), and `R&` with a group's name, which must exist under the default profile.
 
 Emits `{"kind": "recursion", "group": <int or []>}` or
 `{"kind": "recursion_named", "name": <string>}`.

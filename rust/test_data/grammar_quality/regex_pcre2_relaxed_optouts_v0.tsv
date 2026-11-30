@@ -35,3 +35,26 @@ line	pcre2_code	since_release	note
 7512	207	1.1.110	more than 15 nested levels in an extended class
 7514	207	1.1.110	more than 15 nested levels in an extended class
 7516	207	1.1.110	more than 15 nested levels in an extended class
+226	115	1.1.111	a name in a condition that no group has
+721	115	1.1.111	zero where it names no group
+1540	115	1.1.111	a name in a condition that no group has
+1896	115	1.1.111	a name in a condition that no group has
+1904	115	1.1.111	a name in a condition that no group has
+2088	157	1.1.111	a \g that is no reference
+2090	115	1.1.111	zero where it names no group
+2092	219	1.1.111	a \g that is no reference
+2155	126	1.1.111	a relative reference of zero
+2159	126	1.1.111	a relative reference of zero
+2190	142	1.1.111	a \g that is no reference
+2290	161	1.1.111	a group number above 65535
+2487	219	1.1.111	a \g that is no reference
+4035	219	1.1.111	a \g that is no reference
+4041	219	1.1.111	a \g that is no reference
+4043	219	1.1.111	a \g that is no reference
+4715	161	1.1.111	a group number above 65535
+4795	161	1.1.111	a group number above 65535
+5329	219	1.1.111	a \g that is no reference
+5331	219	1.1.111	a \g that is no reference
+5441	219	1.1.111	a \g that is no reference
+8059	115	1.1.111	zero where it names no group
+8160	142	1.1.111	a \g that is no reference

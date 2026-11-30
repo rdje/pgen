@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "integration_contract_version": "1.1.113",
-  "parser_release_version": "1.1.110",
+  "integration_contract_version": "1.1.114",
+  "parser_release_version": "1.1.111",
   "grammar": "regex",
   "profile": "regex_default",
   "required_generated_backend_flag": "generated_backends[\"regex\"]",
@@ -594,11 +594,11 @@
     },
     {
       "name": "named_recursion_conditional",
-      "input": "(?(R&word)a|b)",
+      "input": "(?<word>a)(?(R&word)b|c)",
       "required_rule_names": ["recursion_condition", "name"],
       "expected_rule_texts": {
         "recursion_condition": ["R&word"],
-        "name": ["word"]
+        "name": ["word", "word"]
       }
     },
     {

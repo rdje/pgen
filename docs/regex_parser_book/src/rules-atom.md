@@ -203,6 +203,36 @@ backreference = "\\" backreference_digits                              -> {type:
 
 The `kind` discriminator preserves this distinction — consumers can dispatch on `kind` to choose the right semantic. Pre-PGEN-RGX-0081 (parser releases 1.1.43 through 1.1.74) all `\g`-prefixed forms collapsed to `kind:"subroutine"`, losing this distinction.
 
+### A group number (release `1.1.111`)
+
+Since release `1.1.111` the default profile reads a group number as PCRE2 writes one. The shapes
+above are unchanged, and `relaxed` reads every row as release `1.1.110` did.
+
+| Text | PCRE2 | Default profile |
+|---|---|---|
+| `\g{1}`, `\g1`, `\g{01}`, `\g{-1}`, `\g{+1}`, `\g<1>`, `\g'1'` | a reference | ACCEPT |
+| `\g<0>`, `\g'0'` | a call of the whole pattern | ACCEPT |
+| `\g{0}`, `\g0` | error 115: zero names no group | REJECT |
+| `\g{-0}`, `\g{+0}`, `\g<-0>` | error 126: a relative zero | REJECT |
+| `\g6666666666`, `\g{123456}` | error 161: above 65535 | REJECT (six significant digits or more) |
+| `\g`, `\g{3`, `\g{4df}`, `\g<5fg>`, `\g{A` | errors 157, 219, 142 | REJECT: `\g` is no escape of its own |
+
+```ebnf
+@transform: str::parse::<usize>().unwrap_or(0)
+group_number_value = "0"* nonzero_digit digit{0,4}
+group_number       = group_number_value !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"          -> {sign: [], value: $1}
+group_number_back  = "-" group_number_value !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"      -> {sign: $1, value: $2}
+```
+
+The same rules read the number of a call `(?N)`, of a condition `(?(N)…)` and `(?(RN)…)`, and of
+a list of groups. They are forms: no rule here asks anything of the semantic store, so a number
+costs a parse what it cost before.
+
+**Not asked yet: that the group exists.** PCRE2 refuses `\1` with no group, `(a)\2`, `(?1)` and
+`(a)\g{-2}` (error 115); this release accepts them, as every release before it. The check was
+built and measured: asked once per reference at the end of the parse it cost 400 to 750 ns per
+reference. It waits for an engine capability that asks it for the price of one number.
+
 `backreference_digits` is itself annotated (`@transform: str::parse::<usize>`), so branch 0's `index` is a typed integer directly. Named-ref branches (1, 2, 3, 5, 7) carry a clean `name` string. Numeric-ref branches (4, 6, 8, 9) carry a `{sign, value}` object from the typed `signed_digits` rule.
 
 ### Consumer extraction
