@@ -103,3 +103,31 @@ was two crates for other platforms. **Rules from it:**
    entries, the deepest eight levels down, and the sweep of 2026-11-19 changed directories inside six of those nested targets.
    It removes only the hashed artifacts Cargo's fingerprints show unused for a day; every binary a tracked file names inside
    them was present afterwards. The tool now takes the sweep's reach from that listing and gates every directory of it.
+
+## Addendum 2026-12-01 — nine days without a pass, and the director asked again (`PGEN-OPS-MEMSAFE-0043`)
+
+The pass before this one was 2026-11-22. On 2026-12-01 the director measured the repository folder at 234.9 GB, 220.1 GB of it
+under `rust/`, and asked for the clean-up. `python3 scripts/artifact_cleanup.py census` had read `due=yes` at every resume since
+2026-11-23 and I did not run it. The pass then took `rust/target` from 312.5 GB to 38.0 GB; `rust/target/debug` alone held
+213,480 MB. **Rules from it:**
+
+1. `census` is the first command of a resume and the last before a handoff. When it reads `due=yes`, the pass (`apply --stray`,
+   `sweep`, `record --summary`) runs in the same turn as the next commit of a slice, right after it. It does not wait for a quiet
+   day: it needs a clean tree and no build of this project, which is what the minute after a commit is.
+2. The one-day sweep does not hold the debug cache. Measured twice: 3 GiB of 103 GB on 2026-11-13, 9,752 MB of a 248,261 MB
+   reach here. A slice that builds many candidates (thirteen in the regex release of this day) leaves a set of test binaries per
+   candidate, all younger than a day. At the commit of such a slice, or when `census` shows `rust/target/debug` above 60 GB, its
+   Cargo caches are removed whole (`deps`, `incremental`, `.fingerprint`, `build`, `examples`), under the gates of the tool. The
+   price is one build from nothing. The binaries at the top of `debug/` stay, and the ceremony's pinned binaries are verified
+   after it (`scripts/sv_ceremony_binaries.sh restore`).
+3. A slice deletes its own copies at its commit: binaries, copies of a generated parser, logs of a regeneration. Its scripts,
+   facts files and result tables stay.
+4. The safe inventory gains one class, measured in this pass (37,876 MB, 342 paths, nothing a tracked file names): inside a
+   scratch entry whose newest file is older than three days, a nested Cargo target, a Mach-O binary, archive or object of 1 MB or
+   more, a `.rs` file of 20 MB or more, a `.log` or `.bin` file of 20 MB or more. Not `generated_logs`, not the KEEP list, not
+   `engine_mini`, `lowmem` or `lr_ab_arms` (a tracked procedure or card reads them), and not a path a tracked file names exactly.
+5. A gate is never a check piped into `grep -q` under `pipefail`: `grep` closes the pipe at the first match and the check's
+   broken pipe reads as a refusal. The hand-written script of this pass refused twice with the check green. Capture the check's
+   output, then read its exit code and its text (addendum 2026-11-05 said what a gate must stop; this is how one must be read).
+
+The tool has no step for rules 2 and 4 yet: leaf `OPS-MEMSAFE.13`.

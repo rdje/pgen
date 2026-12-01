@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-01 - PGEN-OPS-MEMSAFE-0043 (leaf OPS-MEMSAFE.5: the artifact cleanup the director asked for, nine days after the previous pass; leaf OPS-MEMSAFE.13 opened)
+
+- **What it did**: `rust/target` went from 312.5 GB to 38.0 GB, and the volume gained 272.9 GB of free space. The build cache of `rust/target/debug` alone held 213 GB and is removed whole; beside it, 211 leftover directories, the build files Cargo had not touched for a day, the build caches of the three parse-harness gates, and, in 60 old scratch directories, the copies of binaries and of generated parsers, nested build caches and logs of 20 MB or more.
+- **Kept**: every scratch directory a record cites, with its scripts, tables and small logs; every path a tracked file names exactly; the release's measured binaries (`rust/target/eus129r`, which verify after the pass); the preserved timing probes.
+- **What it costs**: the next debug build, and the next run of the three parse-harness gates, compile from nothing.
+- **Why it was this large**: the previous pass was nine days old. The daily check read "due" at every resume since and I did not run it; the director had to ask. The decision record on disk hygiene gains the rules that follow from it: the check opens a resume and closes a handoff, the pass follows a slice's commit in the same turn, and the debug cache is removed whole at the commit of a slice that built many candidates.
+- **Opened**: `OPS-MEMSAFE.13`. The clean-up tool has no step for the two removals that freed most of the space; both were scripts written for this pass, and the gate of the first refused twice while the check it read was green. The leaf folds both into the tool, with tests.
+- **Status**: no release, no published number moved, no parser byte.
+
 ## 2026-12-01 - PGEN-REGEX-PCRE2-0063 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, sixth slice: regex parser release 1.1.112 / contract 1.1.115; the escapes PCRE2 refuses and a `-` after `(?^`; ledger REGEX-0126 and REGEX-0127; the tuple reads 2309/2217/92/0 where it read 2309/2196/113/0)
 
 - **Refused now by default, as PCRE2 refuses it**, in a pattern, a class and an extended class: the letters `j m q y I J M O T Y` after a backslash (error 103); `\o` not followed by `{` (155); `\x` with no hex digit (178); `\c` at the end or before a character outside ASCII (102, 168); `\N{` that opens no quantifier (137). And a `-` after `(?^` (194). The `relaxed` profile reads each as release 1.1.111 did.

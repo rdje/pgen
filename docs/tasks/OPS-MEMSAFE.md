@@ -83,12 +83,13 @@ and gates any heavy job.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
+| 1 | `OPS-MEMSAFE.13` | `todo` (opened 2026-12-01 by the pass of that day, `PGEN-OPS-MEMSAFE-0043`) | The §8 tool has no step for the two things that held 248 GB of this pass: the Cargo caches of `rust/target/debug` whole, and the heavy files inside old cited entries. Both were hand-written scripts, and the gate of the first refused with the check green. |
 | — | `OPS-MEMSAFE.11` | `done` 2026-11-19 (`PGEN-OPS-MEMSAFE-0038`; corrected `-0039`: the sweep's reach is its own dry run's, 42 profile directories) | `scripts/artifact_cleanup.py`: the §8 pass's census, gated removals, sweep and record, with a self-test that twelve mutants turn RED. The next `.5` pass runs through it. |
 | — | `OPS-MEMSAFE.9` | `done` 2026-11-06 (`PGEN-OPS-MEMSAFE-0033`) | The director's order: watch the trend. The guard's one stop is Memory Used over 90 % and still rising; a launch at 86 % is still refused. |
 | — | `OPS-MEMSAFE.8` | `done` 2026-11-05 (`PGEN-OPS-MEMSAFE-0032`) | The director's RAM policy, session directive §23: a launch refused at 86 %, a stop after 5 min at 86 % or 2 min at 88 %, one sample at 90 %, a restart at 80 %. |
 | — | `OPS-MEMSAFE.7` | `done` 2026-11-05 (`PGEN-OPS-MEMSAFE-0031`) | The director's order: Memory Used under 88 %, 90 % only briefly, never for hours. A seconds account per level, exit 93 `used-ceiling`, and a launch at 88 % exit 96. |
 | — | `OPS-MEMSAFE.6` | `done` 2026-10-20 (`PGEN-OPS-MEMSAFE-0022`) | The 2026-10-20 host incident: host-hazard + host-pressure pre-flight, in-flight observation (never a kill), the over-half-RAM warning, the mirror's derived budget pinned, parse-before-run after run 10's guard died under an outside in-place rewrite. Owed: the kill rule (exit 94) once the markers' `tree_mb_at_peak_swapout` say what rule is right. |
-| — | `OPS-MEMSAFE.5` | `done` (recurring — `python3 scripts/artifact_cleanup.py census` says `due=yes`; last pass 2026-11-22 20:11, `-0042`) | The §8 artifact cleanup of 2026-09-29: 54.0 GB freed under the decision record's safe inventory; `debug/incremental` kept as the active lane's hot cache. |
+| — | `OPS-MEMSAFE.5` | `done` (recurring — `python3 scripts/artifact_cleanup.py census` says `due=yes`; last pass 2026-12-01 14:18, `-0043`) | The §8 artifact cleanup of 2026-09-29: 54.0 GB freed under the decision record's safe inventory; `debug/incremental` kept as the active lane's hot cache. |
 | — | `OPS-MEMSAFE.2` | `done` | Disk-floor axis delivered (T10/T11 + regression green); tree complete again. |
 | — | `OPS-MEMSAFE.1` | `done` | Wrapper delivered + fratricide defect fixed; heavy jobs are unblocked (run them UNDER the guard). |
 
@@ -226,6 +227,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 | `2026-11-19` | `OPS-MEMSAFE.11` correction | `cargo sweep --time 1 --dry-run -v` · the mtime window of the sweep · `--self-test` · four new mutants and the twelve earlier ones · `sweep_reach` on this tree | **PASS**: 42 profile directories in 21 entries, eight levels deep; `54 cases, 0 failed`; 16 of 16 mutants `rc=1`; `PGEN-OPS-MEMSAFE-0039` |
 | `2026-11-20` | `OPS-MEMSAFE.5` (recurring) | `census` (`due=yes record_age_h=30.8`, `stray=25 stray_mb=0`, `cited=354`, `young=102`) · `apply --stray` · `sweep --dry-run`, `sweep` · `du -sm rust/target` after · `sv_ceremony_binaries.sh verify rust/target/svpp_1025gr` (one note: the commit hook's doctrine run had re-uplifted `debug/ast_pipeline`; `restore`, then `notes=0`) · `record --summary` | **PASS**: `ARTIFACT-CLEANUP-APPLY: removed=25 freed_mb=0`; `cargo sweep: [INFO] Cleaned 1.90 GiB`, `ARTIFACT-CLEANUP-SWEEP: reach=42 182474 -> 181049 MB, freed 1425 MB`; `rust/target` 228,842 MB after; disk 34 % used, 2,423 GiB free; `PGEN-OPS-MEMSAFE-0041` |
 | `2026-11-22` | `OPS-MEMSAFE.5` (recurring) | `census` (`due=yes record_age_h=26.6`, `stray=0 stray_mb=0`, `cited=367`, `young=152`, `keep=2`) · `apply --stray` · `sweep --dry-run`, `sweep` · `du -sm rust/target` after · `sv_ceremony_binaries.sh verify rust/target/eus129r` · `record --summary` | **PASS**: `ARTIFACT-CLEANUP-APPLY: removed=0 freed_mb=0 (no stray entry)`; `cargo sweep: [INFO] Cleaned 13.50 GiB`, `ARTIFACT-CLEANUP-SWEEP: reach=45 214938 -> 208858 MB, freed 6080 MB`; `rust/target` 265,378 MB after; `SV-CEREMONY-BINARIES: OK verify copies=3 published=3 reports=6 memo=OK recorded=2 notes=0`; `PGEN-OPS-MEMSAFE-0042` |
+| `2026-12-01` | `OPS-MEMSAFE.5` (recurring, the director's request) | `census` (`due=yes record_age_h=209.6`, `stray=211 stray_mb=1019`, `cited=373`, `young=37`, `keep=2`) · `apply --stray` · `sweep --dry-run`, `sweep` · the gated removal of the Cargo caches of `rust/target/debug` · the gated pruning of old cited entries, dry run then `--apply` · `apply --allow-cited` on the four nested targets of the parse-harness gates · `du -sk rust/target`, `df -k` before and after · `sv_ceremony_binaries.sh restore rust/target/eus129r` · `record --summary` | **PASS**: `ARTIFACT-CLEANUP-APPLY: removed=211 freed_mb=1019`; `ARTIFACT-CLEANUP-SWEEP: reach=46 248261 -> 238509 MB, freed 9752 MB`; `CLEAN-DEBUG-CACHES: rust/target/debug 213480 MB -> 2629 MB, freed 210850 MB`; `PRUNE-OLD-SCRATCH: removed 342 paths, freed 37876 MB`; `ARTIFACT-CLEANUP-APPLY: removed=4 freed_mb=56490`; `rust/target` 312.5 GB before and 38.0 GB after by `du`; the volume's free space 2,345.2 GB before and 2,618.1 GB after by `df`; `SV-CEREMONY-BINARIES: OK restore restored=0 unchanged=3`; `git status` empty before each removal; `PGEN-OPS-MEMSAFE-0043` |
 
 ## Commit Log
 
@@ -238,6 +240,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 | `OPS-MEMSAFE.5`, `.11` | `PGEN-OPS-MEMSAFE-0039 (leaf OPS-MEMSAFE.5 pass, OPS-MEMSAFE.11 correction)` | the first pass through the tool (710 stray removed, the sweep, the record); the sweep's reach taken from its own dry run, gated and measured over it |
 | `OPS-MEMSAFE.5` | `PGEN-OPS-MEMSAFE-0041 (leaf OPS-MEMSAFE.5, the pass of 2026-11-20)` | 25 stray entries removed (0 MB), the one-day sweep (1,425 MB), the record; nothing cited touched (both svpp release scratch directories, `svpp_1025r` and `svpp_1025gr`, are cited) |
 | `OPS-MEMSAFE.5` | `PGEN-OPS-MEMSAFE-0042 (leaf OPS-MEMSAFE.5, the pass of 2026-11-22)` | no stray entry, the one-day sweep (6,080 MB), the record; nothing cited touched; the keep file names `rust/target/eus129r`, the next svpp release's `--previous`. The same commit back-fills the SystemVerilog grammar revision register's `1.0.254` row with `1abfad39` |
+| `OPS-MEMSAFE.5` | `PGEN-OPS-MEMSAFE-0043 (leaf OPS-MEMSAFE.5, the pass of 2026-12-01)` | the pass the director asked for, nine days after the previous one: `rust/target` 312.5 GB → 38.0 GB; the record; the decision record's addendum (the lapse, and four rules from it); leaf `.13` opened |
 | `OPS-MEMSAFE.11` | `PGEN-OPS-MEMSAFE-0038 (leaf OPS-MEMSAFE.11)` | the §8 pass's tool `scripts/artifact_cleanup.py` and its KEEP list; the first census; the test leak logged as `DATA-LOCALITY.5` |
 | `OPS-MEMSAFE.9` | `PGEN-OPS-MEMSAFE-0033 (leaf OPS-MEMSAFE.9)` | the guard's one Memory Used stop, over 90 % and still rising; the timed levels removed; `--used-stop-pct`, `--used-rise-points`, `--used-rise-s` |
 | `OPS-MEMSAFE.8` | `PGEN-OPS-MEMSAFE-0032 (leaf OPS-MEMSAFE.8)` | the guard's Memory Used levels moved to the director's §23 policy, `--used-launch-pct` |
@@ -249,6 +252,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 - `2026-11-19` (02:50): the `.5` pass, the first through `.11`'s tool (`PGEN-OPS-MEMSAFE-0039`): 710 stray entries removed, the one-day sweep, `rust/target` 225,349 → 217,377 MB. It showed the sweep reaching 42 Cargo profile directories in 21 entries, where the tool gated two; corrected in `.11`.
 - `2026-11-20` (09:40): the `.5` pass (`PGEN-OPS-MEMSAFE-0041`), run after svpp `1.0.25`'s commit and never beside its chain: 25 stray entries (0 MB), the one-day sweep 1,425 MB, `rust/target` 228,842 MB after.
 - `2026-11-22` (20:11): the `.5` pass (`PGEN-OPS-MEMSAFE-0042`), run after the white-space release's commit (`PGEN-SV-CORPUS-GRAD-0536`) and never beside its chain: no stray entry, the one-day sweep 6,080 MB, `rust/target` 265,378 MB after. The pass of 2026-11-21 17:30, after svpp `1.0.27`, is recorded in `PGEN-REPO-HYGIENE-0076`.
+- `2026-12-01` (14:18): the `.5` pass (`PGEN-OPS-MEMSAFE-0043`), which the director had to ask for: the previous pass was nine days old and `census` had read `due=yes` at every resume since. Run after the regex release's commit (`PGEN-REGEX-PCRE2-0063`), with no build of this project running: `rust/target` 312.5 GB → 38.0 GB. The debug cache alone held 213 GB (103 GB on 2026-11-13): thirteen candidate builds in one slice, and a one-day sweep that took 9,752 MB of it. Leaf `.13` opened.
 - `2026-11-19` (02:30): leaf `.11` done (`PGEN-OPS-MEMSAFE-0038`): `scripts/artifact_cleanup.py`. Its first census classes all 1,177 entries of `rust/target`: 710 stray (1,156 MB), among them a live test leak (`DATA-LOCALITY.5`).
 - `2026-11-13` (05:49): the sweep `.11` scheduled as the svpp `1.0.19` chain's last step ran after the release's commit (`PGEN-OPS-MEMSAFE-0037`): 3,172 MB. The measurement corrects the record of five passes: the debug cache is the working set of a chain a day, and a one-day sweep holds 3 GiB of its 103 GB.
 - `2026-11-12` (21:35): the `.5` recurring cleanup (`PGEN-OPS-MEMSAFE-0036`) — 29,896 MB: four gate-local build caches and six duplicated package-facts libraries; the record gains a census date, because a pass that removed nothing left it showing 2026-11-10 for two days; leaf `.11` opened and parked (the pass has no tracked tool; this pass's hand-written gates stopped twice, both times before deleting anything). Mirror run 14's marker routed into `.4`.
@@ -968,3 +972,34 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 - [x] **LOCKSTEP** — the book (*Operations and Governance*: what the handoff check reads, with this case), this leaf,
   `TASK_TREE`, `CHANGES`, `MEMORY.md`.
 - [x] **NEUTRALITY TIER** — OPS: one host-governance script. No engine byte, no grammar byte, no parser byte.
+
+## Leaf `.13` — the §8 tool has no step for what held most of the space (`todo`, opened 2026-12-01 by `PGEN-OPS-MEMSAFE-0043`)
+
+- **Found.** The pass of 2026-12-01 freed 274.5 GB of `rust/target` (312.5 GB → 38.0 GB by `du`). The tool's own steps took
+  1,019 MB (`apply --stray`) and 9,752 MB (`sweep`). The rest came from two scripts written for the pass, in the scratch directory
+  `rust/target/routed_in_5/g10/` (`clean_debug_caches.sh`, `prune_old_scratch.py`), and from `apply --allow-cited` on four
+  nested targets. Leaf `.11` exists because each pass hand-wrote its gates and two of them stopped on the wrong gate; it happened
+  again: the first script's gate was `check_no_background_jobs.sh` piped into `grep -q` under `pipefail`, `grep` closed the pipe at
+  the first match, and the check's broken pipe read as a refusal while the check printed `handoff: OK`. It refused twice and
+  removed nothing; the fix captures the check's output and reads its exit code and its text.
+- **What the two scripts do** (the specification of the steps the tool lacks):
+  1. *The Cargo caches of `rust/target/debug`, whole*: `deps`, `incremental`, `.fingerprint`, `build`, `examples`. Removed
+     together, so that Cargo rebuilds from nothing and no fingerprint names a file that is gone. The binaries at the top of
+     `debug/` stay (the ceremony's pinned binaries verify after it). Gates: `git status` empty, the handoff check, no push-mirror
+     run directory, no `cargo` or `rustc` whose working directory is in this repository, no open file under `rust/target/debug`
+     from one `lsof` listing that lists the script itself, each path a plain directory that resolves to itself.
+     Measured: 213,480 MB → 2,629 MB.
+  2. *The heavy files inside old cited entries*: in a top-level entry whose newest file is older than three days, a nested Cargo
+     target (a directory that holds `CACHEDIR.TAG`), a Mach-O binary, archive or object of 1 MB or more, a `.rs` file of 20 MB or
+     more (a copy of a generated parser), a `.log` or `.bin` file of 20 MB or more. The entry, its scripts, tables and small logs
+     stay. Never touched: Cargo's own entries, the KEEP list, `generated_logs`, `ebnf_frontend_build`, `regex_perf_build`,
+     `generated_reproducibility`, `engine_mini`, `lowmem`, `lr_ab_arms`, and every path a tracked file names exactly (one
+     `git grep -o -F -f` over the planned paths: 20 strings, 14 planned paths kept). A dry run prints the plan by kind and by
+     entry; the same repository gates before a removal. Measured: 342 paths in 60 entries, 37,876 MB.
+- **Owed by this leaf.** Both steps as subcommands of `scripts/artifact_cleanup.py`, each with self-test arms and a mutant per
+  gate, as `.11` did for the others. `census` prints the size of `rust/target/debug` and reads `due=yes` when it passes the
+  decision record's threshold, whatever the record's age. And one reading to settle: for the four nested targets the tool
+  printed `freed_mb=56490` where `du` of `rust/target` moved by about 9.7 GB (`cargo sweep` printed `Cleaned 33.05 GiB` where
+  the tool's own `du` read 9,752 MB); which count is right for a nested target is not established.
+- **Not blocking.** The recurring pass runs through the tool as before; the two scratch scripts remain in place for a pass that
+  needs them before this leaf is done.
