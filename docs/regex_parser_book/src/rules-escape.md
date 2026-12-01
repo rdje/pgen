@@ -20,10 +20,11 @@ escape_unit = single_byte_escape
             | octal_escape
             | control_escape
             | property_escape
+            | codepoint_escape
             | simple_escape
 ```
 
-7-way Or; the Or itself carries no annotation — each branch emits its own typed object.
+8-way Or; the Or itself carries no annotation — each branch emits its own typed object.
 
 ### Branches and shapes (all live-verified)
 
@@ -35,7 +36,8 @@ escape_unit = single_byte_escape
 | 3 (`octal_escape`) | `\o{777}`, `\377` | `\o{101}` | `{"type":"escape","kind":"octal","digits":"101"}` |
 | 4 (`control_escape`) | `\cA` | `\cA` | `{"type":"escape","kind":"control","char":"A"}` |
 | 5 (`property_escape`) | `\p{Lu}`, `\P{Lu}`, `\pL`, `\PL` | `\pL` | `{"type":"escape","kind":"property","name":"L","negated":false}` |
-| 6 (`simple_escape`) | `\<char>` (catch-all) | `\d`, `\.`, `\\` | `{"type":"escape","kind":"shorthand","char":"d"}` |
+| 6 (`codepoint_escape`, default profile only, since `1.1.113`) | `\N{U+hex}` | `\N{U+41}` | `{"type":"escape","kind":"codepoint","digits":"41"}` |
+| 7 (`simple_escape`) | `\<char>` (catch-all) | `\d`, `\.`, `\\` | `{"type":"escape","kind":"shorthand","char":"d"}` |
 
 The branches are tried in order; `simple_escape` is the catch-all that matches any unrecognized `\<char>` escape. **Profile note (REGEX-PCRE2-FIDELITY.3.1):** branch 2 (`unicode_escape`, `\u{…}`) is `@profiles: ["relaxed"]` — active only under the `relaxed` profile; branch 6 (`simple_escape`)'s letter component carries the strict/relaxed split. In the default (`pcre2`) profile the six PCRE2-unsupported escape letters `\i \F \l \L \u \U` are rejected. See [Profiles — strict default vs `relaxed`](#profiles--strict-default-vs-relaxed). **Anchor note (REGEX-PCRE2-FIDELITY.3.13, release 1.1.82):** the 7 escape-anchor spellings `\A \Z \z \b \B \G \K` are NOT reachable through `simple_escape` at the pattern level in either profile — they are anchors, owned by the `anchor` rule (their own non-quantifiable `piece` branch), which is how `\b*`-style quantified escape-anchors reject PCRE2-faithfully (err 109).
 
@@ -145,6 +147,26 @@ unicode_escape = "u{" hex_digits "}"
 Typed object `{type: "escape", kind: "unicode", digits: <hex_digits>}`.
 
 **Profile-gated (REGEX-PCRE2-FIDELITY.3.1):** `\u{…}` is PCRE2-unsupported in the default (`pcre2`) profile (`pcre2test` 10.47 → error 137; only `PCRE2_ALT_BSUX` gives it meaning), so `unicode_escape` is tagged `@profiles: ["relaxed"]` and is **only active under the `relaxed` profile**. In the default profile it backtracks, and `\u{41}` is rejected (the strict `simple_escape` excludes `\u`, so the whole pattern fails to parse). Under `relaxed`, `\u{1F600}` yields `{type:"escape",kind:"unicode",digits:"1F600"}`.
+
+## `codepoint_escape`
+
+```ebnf
+codepoint_escape_form = "N{" brace_ws? "U+" codepoint_scalar brace_ws? "}"
+@profiles: ["pcre2"]
+codepoint_escape      = codepoint_escape_form
+```
+
+Typed object `{type: "escape", kind: "codepoint", digits: <codepoint_scalar>}`: the character whose code point is the hex number `digits`. Since release `1.1.113` (ledger `REGEX-0128`).
+
+PCRE2 reads `\N{U+hex}` in UTF mode alone and refuses it outside (its error 193). The grammar does not know the mode, so it reads the form; a host that compiles outside UTF mode refuses the node. A blank or a tab may stand after `{` and before `}`, never after `U+`. `digits` is the hex text as written, leading zeros kept, blanks left out.
+
+`codepoint_scalar` holds the value by the form of its digits, as `quant_bound_number` holds a quantifier's bound: at most `10FFFF`, and no surrogate (`D800` to `DFFF` have no alternative, so no text the rule can write is one). `\N{U+110000}` and `\N{U+D800}` are refused, as every PCRE2 library refuses them.
+
+The same rule is read as a class member (`class_escape_unit`), as an endpoint of a range (`class_range_escape_unit`; the range is ordered by the code points, so `[\N{U+5A}-\N{U+41}]` is refused) and, through `class_escape`, in an extended class.
+
+The shorthand `\N` is a different thing and keeps its rules (`simple_escape_letter_n`): any character but a newline, alone or with a quantifier (`\N{3}`). It no longer stands before `{U+`.
+
+**Profile note.** The rule is tagged for the default profile. `relaxed` reads `\N{U+41}` as every release up to `1.1.112` did: the shorthand `\N`, then the braces' text as literal characters (and `U+` as `U` under a quantifier). That reading is kept for a consumer that needs time, and for nothing else.
 
 ## `octal_escape`
 

@@ -1134,6 +1134,7 @@ class_range_decodable_atom = class_range_decodable_escape | letter | digit | cla
 class_range_decodable_escape = "\\" hex_escape
                              | "\\" octal_escape
                              | "\\" control_escape
+                             | "\\" codepoint_escape
                              | "\\" class_range_simple_escape
 
 @generate: "ch == '" + escape_char($1) + "'"
@@ -1214,6 +1215,7 @@ class_escape_unit = hex_escape
                   | octal_escape
                   | control_escape
                   | property_escape
+                  | codepoint_escape
                   | class_simple_escape
 # PGEN-RGX-0088: the `PGEN-RGX-0087-FIX2.3` octal-digit guards here
 # were REVERTED. They stopped a class-context octal-overflow
@@ -1252,10 +1254,10 @@ class_simple_escape = class_simple_escape_strict | class_simple_escape_relaxed
 # Release 1.1.112 (ledger REGEX-0126): 33 lookaheads, `any_char` = `$34`. `!"o"` and `!"x"` where `!"o{"` and `!"x{"`
 # stood (a bare `\o` or `\x` is no member: errors 155 and 178; the braced and the hex forms are read by the
 # alternatives above), `!"c"` (a `\c` that `control_escape` does not read is no member), and the ten letters of
-# error 103. `N` is let through before `{U+hex}` alone, where any `{` let it through: `[\N{4}]` and `[\N{name}]` are
-# PCRE2's error 137 with or without UTF mode, and `[\N{U+00E9}]` is valid in UTF mode (193 outside it), so it is
-# kept, read as it was. A first form of this guard was `!"N"` and refused `(*UTF)[\N{U+00E9}]`.
-class_simple_escape_strict = !"o" !"x" !"p" !"P" !"i" !"F" !"l" !"L" !"u" !"U" !"Q" !"E" !"A" !"B" !"C" !"G" !"K" !"R" !"X" !"Z" !"z" !( "N" !( "{U+" hex_digit+ "}" ) ) !"c" !"j" !"m" !"q" !"y" !"I" !"J" !"M" !"O" !"T" !"Y" any_char -> {type: "escape", kind: "shorthand", char: $34}
+# error 103. `N` is no member: `[\N]` is PCRE2's error 171, `[\N{4}]` and `[\N{name}]` its error 137. `[\N{U+00E9}]`,
+# valid in UTF mode, is read by `codepoint_escape` above since release 1.1.113 (ledger REGEX-0128); in 1.1.112 this
+# guard let `N` through before `{U+hex}` and the braces' text was read as literal members.
+class_simple_escape_strict = !"o" !"x" !"p" !"P" !"i" !"F" !"l" !"L" !"u" !"U" !"Q" !"E" !"A" !"B" !"C" !"G" !"K" !"R" !"X" !"Z" !"z" !"N" !"c" !"j" !"m" !"q" !"y" !"I" !"J" !"M" !"O" !"T" !"Y" any_char -> {type: "escape", kind: "shorthand", char: $34}
 # Relaxed opt-out: the `.3.1` catch-all + the `.3.15` `Q`/`E` + the `.4.1` `\p`/`\P` + the `.4.4`
 # escape-in-class guards (`\A \B \C \G \K \R \X \Z \z` + braced-only `\N`) — 16 lookaheads,
 # `any_char` = `$17`. The `.4.4` rejects are PCRE2-invalid in BOTH profiles, not a relaxed opt-out.
@@ -1294,6 +1296,7 @@ class_range_escape_unit = hex_escape
                         | unicode_escape
                         | octal_escape
                         | control_escape
+                        | codepoint_escape
                         | class_range_simple_escape
 class_range_simple_escape = class_range_any_char_no_orphan_quote_end
 class_range_any_char_no_orphan_quote_end = class_range_literal_escape_letter | digit | whitespace | special_char | unicode_char
@@ -1368,6 +1371,7 @@ escape_unit    = single_byte_escape
                | octal_escape
                | control_escape
                | property_escape
+               | codepoint_escape
                | simple_escape
 
 @type: "single_byte_escape"
@@ -1501,17 +1505,26 @@ simple_escape_letter_strict = 'C' | 'D' | 'H' | 'R' | 'S' | 'V' | 'W' | 'X'
 simple_escape_letter_relaxed = 'F' | 'L' | 'U' | 'g' | 'i' | 'l' | 'u'
                              | 'I' | 'J' | 'M' | 'O' | 'T' | 'Y' | 'c' | 'j' | 'm' | 'o' | 'q' | 'x' | 'y'
 # Release 1.1.112 (ledger REGEX-0126): `\N` is the non-newline shorthand unless a `{` follows that opens no quantifier
-# (`\N{name}`, `\N{,}`: PCRE2's error 137); `\N{U+hex}` is kept, as it was read: PCRE2 accepts it in UTF mode and
-# refuses it outside (193), and the grammar does not know the mode. `relaxed` reads `N` whatever follows. The
+# (`\N{name}`, `\N{,}`: PCRE2's error 137). Until release 1.1.112 it also stood before `{U+hex}`, and the braces'
+# text was then read as literal characters; since 1.1.113 `codepoint_escape` reads `\N{U+hex}` whole (ledger
+# REGEX-0128), and the shorthand no longer stands there. `relaxed` reads `N` whatever follows. The
 # lookahead stands in a rule with NO profile tag, and the tagged form reads that rule: a tagged rule that itself
 # named `counted_quantifier` or `hex_digit` makes the generated parser enter those two from outside its fused region
 # and build them as nodes wherever they are read (read in the generator's census of a candidate).
-simple_escape_n_checked = 'N' !( &"{" !counted_quantifier !( "{U+" hex_digit+ "}" ) ) -> $1
+simple_escape_n_checked = 'N' !( &"{" !counted_quantifier ) -> $1
 @profiles: ["pcre2"]
 simple_escape_letter_n_strict = simple_escape_n_checked -> $1
 @profiles: ["relaxed"]
 simple_escape_letter_n_relaxed = 'N' -> $1
 simple_escape_letter_n = simple_escape_letter_n_strict -> $1 | simple_escape_letter_n_relaxed -> $1
+# Release 1.1.113 (ledger REGEX-0128): `\N{U+hex}` is the character with that code point, ONE node. PCRE2 reads it
+# in UTF mode alone (its error 193 outside), in a pattern, a class, a range and an extended class; the grammar does
+# not know the mode and reads it. A blank or a tab may stand after `{` and before `}`, never after `U+` (pcre2test
+# 10.47). The default profile alone has the rule: `relaxed` reads `\N` and then the braces' text, as every release
+# before did. The tagged rule reads one rule with no tag, for the reason given at `simple_escape_n_checked`.
+codepoint_escape_form = "N{" brace_ws? "U+" codepoint_scalar brace_ws? "}" -> {type: "escape", kind: "codepoint", digits: $4}
+@profiles: ["pcre2"]
+codepoint_escape = codepoint_escape_form -> $1
 
 @type: "hexadecimal_escape"
 @description: "Hex escape sequences \xFF or \x{FFFF}"
@@ -2593,4 +2606,17 @@ hex_digits     = hex_digit+ -> $text
 # capture — WITHOUT re-introducing the `[first_digit, [rest_digits]]`
 # structure a bare `octal_digit+` would produce. Used by `octal_escape`.
 octal_digits   = octal_digit+ -> $text
+# Ledger REGEX-0128 and REGEX-0129: the value of `\N{U+...}`, which exists in UTF mode alone, is held by the FORM of
+# its digits, as `quant_bound_number` holds a bound: at most 10FFFF and no surrogate; leading zeros are free.
+codepoint_scalar      = codepoint_scalar_body                     -> $text
+codepoint_scalar_body = "0"+ codepoint_scalar_core? | codepoint_scalar_core
+# 100000-10FFFF / 10000-FFFFF / four digits that do not begin with D / D000-D7FF / one to three digits. The surrogates
+# D800-DFFF have no alternative: every text an alternative can write is a valid value (no lookahead to draw around).
+codepoint_scalar_core = "10" hex_digit hex_digit hex_digit hex_digit
+                      | nonzero_hex_digit hex_digit hex_digit hex_digit hex_digit
+                      | codepoint_lead_not_d hex_digit hex_digit hex_digit
+                      | ("D" | "d") octal_digit hex_digit hex_digit
+                      | nonzero_hex_digit hex_digit? hex_digit?
+codepoint_lead_not_d  = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | 'A' | 'B' | 'C' | 'E' | 'F' | 'a' | 'b' | 'c' | 'e' | 'f'
+nonzero_hex_digit     = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'a' | 'b' | 'c' | 'd' | 'e' | 'f'
 ws             = whitespace+

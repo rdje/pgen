@@ -1909,6 +1909,47 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         }
     }
 
+    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3 (ledger `REGEX-0128`, and `REGEX-0129` in part; release 1.1.113):
+    /// `\N{U+hex}` is read whole, in a pattern, a class, a range and an extended class, with a blank allowed after `{`
+    /// and before `}`; its value is at most 10FFFF and no surrogate. Each accepted text compiles in some mode of some
+    /// PCRE2 library (`\N{U+…}` in UTF mode; `\x{110000}` in the 32-bit library without it); each refused text
+    /// compiles in none, and `relaxed` reads it as release 1.1.112 did. The third list is what no library compiles
+    /// and this release still accepts (`REGEX-0129`, open: a braced hex or octal value wider than 32 bits): the day
+    /// one is refused, this test says so.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_code_point_escape_is_read_whole_and_its_value_is_bounded() {
+        for pattern in [
+            r"\N{U+41}", r"(*UTF)\N{U+41}", r"\N{ U+41 }", r"\N{U+41 }", "\\N{\tU+41\t}", r"\N{U+0}", r"\N{U+0041}", r"\N{U+10FFFF}", r"\N{U+D7FF}",
+            r"\N{U+E000}", r"\N{U+D8000}", r"\N{U+41}+", r"\N{U+41}{2}", r"a\N{U+41}b", r"[\N{U+41}]", r"[\N{ U+41 }]", r"[a\N{U+41}b]",
+            r"[^\N{U+41}]", r"[\N{U+41}-\N{U+5A}]", r"[a-\N{U+7A}]", r"[\N{U+41}-z]", r"(?[\N{U+41}])", r"(?[ \N{U+41} | [b] ])",
+            r"(?[ [\N{U+41}] + [b] ])", r"\N", r"\N{3}", r"\N{3,}", r"\x{110000}", r"\x{D800}", r"\x{FFFFFFFF}", r"\o{37777777777}", r"[\N{U+41}-A]",
+            r"[A-\N{U+5A}]",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "a PCRE2 library compiles it: {pattern}");
+        }
+        for pattern in [
+            r"\N{U+110000}", r"\N{U+20FFFF}", r"\N{U+D800}", r"\N{U+DFFF}", r"\N{U+0000D800}", r"[\N{U+110000}]", r"[\N{U+D800}]",
+            r"[\N{U+5A}-\N{U+41}]", r"\N{U+}", r"\N{U+zz}", r"\N{U+ 41}", r"\N{U+4 1}", r"\N{u+41}", r"\N{U+41", r"\N{U+41,}", r"\N{name}",
+            r"[\N{name}]", r"[\N{4}]",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(false), "no PCRE2 library compiles it: {pattern}");
+            assert!(
+                super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok(),
+                "relaxed keeps the reading of 1.1.112: {pattern}"
+            );
+        }
+        for pattern in [r"\x{100000000}", r"\o{40000000000}"] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "no PCRE2 library compiles it and this release does not refuse it yet: {pattern}");
+        }
+        // The range check after the parse read `\N{U+7A}` as the letter N and refused these as descending, under both
+        // profiles. It no longer judges a range by such an endpoint (the grammar does), so `relaxed` reads them as well.
+        for pattern in [r"[a-\N{U+7A}]", r"[z-\N{U+7A}]"] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 compiles it in UTF mode: {pattern}");
+            assert!(super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok(), "relaxed reads it too: {pattern}");
+        }
+    }
+
     /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, sixth slice (ledger `REGEX-0126` and `REGEX-0127`, release 1.1.112):
     /// the escapes PCRE2 refuses (ten letters after a backslash; a bare `\o` and `\x`; `\c` at the end or before a
     /// character outside ASCII; `\N{` that opens no quantifier), in an atom and in a class, and a `-` after `(?^`.

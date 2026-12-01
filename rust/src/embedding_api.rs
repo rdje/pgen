@@ -4300,6 +4300,29 @@ mod tests {
         }
     }
 
+    /// Ledger REGEX-0128 (release 1.1.113): `\N{U+hex}` is ONE node, `{type: "escape", kind: "codepoint", digits}`,
+    /// where every release before gave the shorthand `\N` followed by the braces' text as literal characters. `digits`
+    /// is the hex text as written, without the blanks PCRE2 allows inside the braces' edges.
+    #[cfg(all(feature = "generated_parsers", has_generated_regex_parser))]
+    #[test]
+    fn regex_parser_code_point_escape_is_one_node() {
+        let cases: &[(&str, &str)] = &[
+            (r"\N{U+41}", r#"{"digits":"41","kind":"codepoint","type":"escape"}"#),
+            (r"\N{ U+0041 }", r#"{"digits":"0041","kind":"codepoint","type":"escape"}"#),
+            (r"[\N{U+41}]", r#"{"digits":"41","kind":"codepoint","type":"escape"}"#),
+            (r"[\N{U+41}-\N{U+5A}]", r#"{"digits":"5A","kind":"codepoint","type":"escape"}"#),
+            (r"(?[\N{U+41}])", r#"{"digits":"41","kind":"codepoint","type":"escape"}"#),
+            (r"\N{U+10FFFF}+", r#"{"digits":"10FFFF","kind":"codepoint","type":"escape"}"#),
+        ];
+        for (pattern, expected_node) in cases {
+            let outcome = parse_grammar_profile_ast_dump_named("regex", "regex_default", pattern, &AstDumpOptions::default());
+            assert!(matches!(outcome.status, ParseStatus::Success), "REGEX-0128: {pattern:?} must be read: {:?}", outcome.diagnostic);
+            let dump = outcome.ast_dump.as_ref().expect("ast_dump on Success outcome");
+            assert!(dump.dump_json.contains(expected_node), "REGEX-0128: {pattern:?} expected {expected_node} in: {}", dump.dump_json);
+            assert!(!dump.dump_json.contains(r#""char":"N""#), "REGEX-0128: {pattern:?} still holds a shorthand N: {}", dump.dump_json);
+        }
+    }
+
     /// PGEN-RGX-0089 (ledger REGEX-0115): the backspace escape `\b` inside the
     /// Perl extended class `(?[...])` lost its derivation at release 1.1.82 —
     /// `.3.13` dropped `b` from `simple_escape_letter_strict` (sound at body

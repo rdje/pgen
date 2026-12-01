@@ -285,6 +285,12 @@ enum ClassAtomKind {
     Literal(u32),
     NonLiteral,
     ZeroWidth,
+    /// `\N{…}` (ledger REGEX-0128, release 1.1.113): an atom this validator does not judge. Under the default profile
+    /// `\N{U+hex}` is a code point and the GRAMMAR orders a range by it (`descending_class_range`, through the engine's
+    /// reader of a character literal); `relaxed` reads the shorthand `\N` and the braces' text. This validator sees
+    /// bytes and no profile. It used to read such an endpoint as the LETTER `N` (0x4E), so `[a-\N{U+7A}]` was
+    /// "descending" and `[\N{U+41}-A]` too. A range with such an endpoint is the grammar's to accept or refuse.
+    GrammarOwned,
 }
 
 impl ClassAtomKind {
@@ -462,6 +468,9 @@ fn read_class_atom(
         // that lived here are dead post-migration and were removed. The EBNF is the single source
         // of truth ([[project_ebnf_is_single_source_of_truth]]).
         let after_escape = skip_regex_escape(bytes, index);
+        if next == b'N' && bytes.get(index + 2) == Some(&b'{') {
+            return Ok((ClassAtomKind::GrammarOwned, after_escape));
+        }
         if is_nonliteral_class_escape(bytes, index, after_escape) {
             return Ok((ClassAtomKind::NonLiteral, after_escape));
         }
@@ -1249,6 +1258,17 @@ mod tests {
                 panic!("{input:?} should compare bare octal endpoints by codepoint: {err:?}")
             });
         }
+    }
+
+    /// Ledger REGEX-0128: a range with a `\N{…}` endpoint is the grammar's to judge, never read here as the letter N.
+    #[test]
+    fn judges_no_class_range_by_a_code_point_notation_endpoint() {
+        for input in [r"[a-\N{U+7A}]", r"[\N{U+41}-A]", r"[\N{U+5A}-\N{U+41}]", r"[\N{U+41}-\N{U+5A}]", r"[\N{U+41}]"] {
+            validate_regex_compile_contract(input).unwrap_or_else(|error| panic!("{input:?}: {error:?}"));
+        }
+        // every other endpoint is ordered as before
+        assert!(validate_regex_compile_contract(r"[\x{5A}-\x{41}]").expect_err("descending").message.contains("descending"));
+        assert!(validate_regex_compile_contract(r"[z-a]").expect_err("descending").message.contains("descending"));
     }
 
     #[test]

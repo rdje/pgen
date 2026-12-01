@@ -6456,6 +6456,7 @@ fn compare_codepoints(lhs: &str, op: super::predicate_expr::CompareOp, rhs: &str
 /// - `\x{H..}` braced hex, `\xH` / `\xHH` (1–2) hex;
 /// - `\o{O..}` braced octal, `\NNN` (1–3 octal digits);
 /// - `\cX` control (`X & 0x1f`);
+/// - `\N{U+H..}` Perl's code point notation (blanks allowed after `{` and before `}`, as PCRE2 reads it);
 /// - the named escapes `\a`(0x07) `\b`(0x08) `\e`(0x1b) `\f`(0x0c) `\n`(0x0a)
 ///   `\r`(0x0d) `\t`(0x09);
 /// - a backslash-escaped literal `\X` → `X`'s code point.
@@ -6501,6 +6502,19 @@ fn decode_char_literal_to_codepoint(spelling: &str) -> Option<u32> {
                 .strip_prefix('{')
                 .and_then(|s| s.strip_suffix('}'))?;
             decode_char_literal_digits(inner.trim(), 8)
+        }
+        b'N' if payload.as_bytes().get(1) == Some(&b'{') => {
+            // `\N{U+H..}`: the character with that code point. Blanks may stand after `{` and before `}`,
+            // never between `U+` and the digits (PCRE2 10.47: `\N{ U+41 }` compiles, `\N{U+ 41}` does not).
+            // `\N{name}` and `\N{3}` are no character literal (`None`, as before this arm); a bare `\N` is not
+            // read here and stays what the last arm makes of it.
+            let inner = payload[1..]
+                .strip_prefix('{')
+                .and_then(|s| s.strip_suffix('}'))?;
+            let digits = inner
+                .trim_matches(|c| c == ' ' || c == '\t')
+                .strip_prefix("U+")?;
+            decode_char_literal_digits(digits, 16)
         }
         b'c' => {
             // `\cX` control: exactly one following scalar → `X & 0x1f`.
@@ -6612,6 +6626,16 @@ mod tests {
         assert_eq!(decode_char_literal_to_codepoint("\\101"), Some(65)); // 'A'
         assert_eq!(decode_char_literal_to_codepoint("\\7"), Some(7));
         assert_eq!(decode_char_literal_to_codepoint("\\o{132}"), Some(90)); // 'Z'
+        // Perl's code point notation (ledger REGEX-0128): blanks inside the braces' edges only.
+        assert_eq!(decode_char_literal_to_codepoint("\\N{U+41}"), Some(0x41));
+        assert_eq!(decode_char_literal_to_codepoint("\\N{ U+0041\t}"), Some(0x41));
+        assert_eq!(decode_char_literal_to_codepoint("\\N{U+10FFFF}"), Some(0x10FFFF));
+        assert_eq!(decode_char_literal_to_codepoint("\\N{U+ 41}"), None);
+        assert_eq!(decode_char_literal_to_codepoint("\\N{U+}"), None);
+        assert_eq!(decode_char_literal_to_codepoint("\\N{u+41}"), None);
+        assert_eq!(decode_char_literal_to_codepoint("\\N{name}"), None);
+        assert_eq!(decode_char_literal_to_codepoint("\\N{3}"), None);
+        assert_eq!(decode_char_literal_to_codepoint("\\N"), Some(78)); // as before the arm: an escaped letter
         // Control: `\cX` → X & 0x1f.
         assert_eq!(decode_char_literal_to_codepoint("\\cA"), Some(1));
         assert_eq!(decode_char_literal_to_codepoint("\\cZ"), Some(26));

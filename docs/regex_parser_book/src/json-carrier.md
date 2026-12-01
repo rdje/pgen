@@ -94,6 +94,8 @@ The codegen emits `ParseContent::Shaped(...)` (serialized as `"Json"`) whenever 
 | `hex_escape` (branch 1, braced `\x{...}`) | `-> {type:"escape", kind:"hex", digits:$3}` | Object `{type:"escape", kind:"hex", digits:<hex-string>}` |
 | `unicode_escape` | `-> {type:"escape", kind:"unicode", digits:$2}` | Object `{type:"escape", kind:"unicode", digits:<hex-string>}` |
 | `hex_digits` | regex literal `/([0-9A-Fa-f]+)/` | Terminal of the matched hex string (was `hex_digit+` chain) |
+| `codepoint_escape_form` (read through `codepoint_escape`, default profile, since `1.1.113`) | `-> {type:"escape", kind:"codepoint", digits:$4}` | Object `{type:"escape", kind:"codepoint", digits:<hex-string>}`: `\N{U+hex}`. `digits` is at most `10FFFF` and no surrogate |
+| `codepoint_scalar` | `-> $text` | Terminal of the matched hex string, leading zeros kept |
 | `hex_escape_short_payload` | regex literal `/([0-9A-Fa-f]{1,2})/` | Terminal of the matched 1-2 hex digits |
 | `octal_escape` (branch 0, braced `\o{...}`) | `-> {type:"escape", kind:"octal", digits:$3}` | Object `{type:"escape", kind:"octal", digits:<octal-string>}` |
 | `octal_escape` (branch 1, bare `\NNN` in classes) | `-> {type:"escape", kind:"octal", digits:$1}` | Object `{type:"escape", kind:"octal", digits:<octal-string>}`. Note: at atom-level, bare `\NNN` is shadowed by the `backreference` numeric branch under PEG ordering — pre-existing. |

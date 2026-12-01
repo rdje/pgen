@@ -4736,3 +4736,71 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   `(?<=a{65535})` and refuses `(?<=a{65535}a)` (187): each asks how long a text a group, a recursion or a
   backreference can match. Leaf `.4.9` of this tree (the length of a lookbehind, a measure over a sub-tree) owns
   them since this slice.
+
+#### `ROUTED-IN-5`, part 3, seventh slice — `\N{U+hex}` is one node, and its value is a code point (DONE 2026-12-01, `PGEN-REGEX-PCRE2-0065`; regex release `1.1.113` / contract `1.1.116`; ledger `REGEX-0128`, and `REGEX-0129` in part)
+
+- **What PCRE2 does** is in the reading of `PGEN-REGEX-PCRE2-0064` above (43 texts for the form, sixteen for the value, the
+  pinned 10.47 beside the host's 10.48 in its three libraries).
+- **What the release reads.** Under the default profile `\N{U+hex}` is ONE node, `{type: "escape", kind: "codepoint",
+  digits}`, in a pattern, a class, a range and an extended class, with a blank allowed after `{` and before `}`. Its
+  value is at most `10FFFF` and no surrogate. `relaxed` reads every such text as `1.1.112` did, verdict and tree, but
+  for the ranges of the next point.
+- **Found by the first build of the release: a check outside the grammar read the endpoint as the letter `N`.** The
+  lock test refused `[a-\N{U+7A}]` on the generated parser where the interpreter read it. After an accepted parse
+  `rust/src/regex_compile_validation.rs` orders the endpoints of a class range from the pattern's bytes; it knows no
+  profile, and for `\N{…}` it returned the code of `N` (0x4E), so `a` to `\N{U+7A}` was "descending", under both
+  profiles and in release `1.1.112` too (and `[\N{U+41}-A]`). It now judges no range by such an endpoint: the grammar
+  does, by code points under the default profile. Under `relaxed` the two texts are read now, a verdict that moves
+  towards acceptance. The engine's reader got the same care: its new arm reads `\N{…}` alone, and a bare `\N` stays
+  the escaped letter it was, which `relaxed`'s ranges rely on.
+- **The tree changes, and why it had to.** Release `1.1.112` read `\N{U+41}` as the shorthand `\N`, a literal `{`, the
+  letter `U` under the quantifier `+`, then `4`, `1` and `}`: a pattern that matches `x{UUU41}` and not `A`. No reading
+  of that tree gives the code point. The contract's section of the release shows four patterns before and after.
+- **How the grammar states it: forms, no check.** `codepoint_escape` (tagged for the default profile) reads one rule with
+  no tag, `codepoint_escape_form = "N{" brace_ws? "U+" codepoint_scalar brace_ws? "}"`. `codepoint_scalar` holds the
+  value as `quant_bound_number` holds a bound: leading zeros, then `10` and four digits, or five digits, or four that do
+  not begin with `D`, or `D` and a digit below 8 and two more, or one to three. The surrogates have no alternative, so
+  the generator cannot draw one (a first form left them out by a lookahead: a text it could draw and the parser
+  refuse). The two guards of the shorthand `\N` lose their exception for `{U+hex}`.
+- **Five candidates, four of them read without a build.** The first (the rule alone) refused a range with such an
+  endpoint: the engine's reader of a character literal did not know the notation (`ENGINE-UNIVERSAL-SERVICES.137`, in
+  this commit). The second and third added the value forms, with a strict and a relaxed twin inside `hex_escape` and
+  `octal_escape` for the 32-bit bound of `REGEX-0129`. The generator's census (`ast_pipeline --report-fusibility-census`)
+  said what that costs before any build: the two rules lose their encodable form, and `escape_unit` goes from 4
+  encodable alternatives to 2, `class_escape_unit` from 3 to 1, `class_range_escape_unit` from 2 to 0. The fourth gave
+  each tagged form one untagged rule of its own and read the same. The fifth, released, leaves `hex_escape` and
+  `octal_escape` as they were (their emitted functions are byte-identical to `1.1.112`'s, every encodable count is
+  unchanged, no rule of the release becomes a cascade root) and `simple_escape_n_checked` is read inline. So the 32-bit
+  part of `REGEX-0129` stays OPEN, with that reason in the ledger; its `\N{U+…}` part is released.
+- **Measured.** At seeds 0, 7 and 42, with no profile named and with each named: `total=330 proof=24 witness=306 UNKNOWN=0 fully_certified=true` under `pcre2` and `total=340 proof=25 witness=315 UNKNOWN=0 fully_certified=true` under `relaxed`; `sample_parse_failures=0` (spf=0) in each of the nine runs. Timing against the preserved probe of `1.1.112`: pooled geomean 1047.81 → 1046.48 ns (-0.13 %), the two base sweeps 0.30 % apart: no measurable change; the patterns that hold a backslash -0.18 %, those that hold `(?` -0.09 %, those that hold neither -0.11 %; `REGEX-PERF-AB-ADJUDICATION: GREEN cells=2309 flips=0 over_bound=1 inherited=1 cand_max_other_ns=386542 pooled_delta_pct=-0.126`. Instructions retired (`perf_ab/instructions.py`, the lowest of three runs, largest spread between runs of one probe 0.148 %) against the same probe: the oracle's patterns without a backslash -0.013 %, those with one -0.009 %. Per construct, instructions per parse against `1.1.112` (the tree of `\N{U+41}` and `[\N{U+41}]` differs, so those two compare two readings): `a` +0.3, `\d` +9.7, `\N` -719.6, `\N{3}` -915.6, `\n` +9.2, `\x41` +15.2, `\x{41}` +16.4, `\101` +16.2, `\o{101}` +16.7, `\cA` -12.9, `\p{L}` +16.8, `\N{U+41}` -7,776.0, `[\d]` +32.3, `[\x41]` +50.5, `[\x41-\x5A]` +85.4, `[\N{U+41}]` -15,447.7, `[a-z]` -15.6, `(a)` +0.0, `(?[\d])` -4.9.
+- **TOOLBOX acceptance checklist:**
+  - [x] **REPRODUCE / ISSUE** — on release `1.1.112` (`parseability_probe --parse regex FILE`, and the interpreter on
+    `git show fecf23461:grammars/regex.ebnf`): `(?[\N{U+41}])` and `\N{ U+41 }` are refused where `pcre2test` 10.47 compiles
+    them in UTF mode; `\N{U+41}` is accepted with a shorthand `N` and five more pieces; `\N{U+110000}` is accepted where
+    no PCRE2 library compiles it.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — `ast_pipeline grammars/regex.ebnf --interpret-parse FILE --interpret-parse-ast-json`
+    gives the generated parser's verdict and tree, so the grammar decides (`git ls-files grammars/regex.ebnf`): no rule
+    read the form; `simple_escape_n_checked` let `N` stand before `{U+hex}` and the pieces after it read the braces'
+    text. With the released rules the same command refuses `\N{U+110000}` with `furthest_position=10` and reads
+    `\N{U+41}` as one piece.
+  - [x] **ADDRESSED (verified)** — through the generated parser: the lock test's texts through the debug probe (`probe_check.py`: accepted=33 refused=18 still_accepted=2 failures=0); the six lists, read as PCRE2 reads them UNDER DEFAULT OPTIONS (where it refuses every `\N{U+…}`, which the release reads on purpose): `escapes.txt` 101 of 102, `class_letters.txt` 124 of 124, `atom_letters.txt` 18 of 20, `options_and_define.txt` 19 of 23, `code_point_escape.txt` 13 of 21, `code_point_value.txt` 5 of 16; the interpreter and the generated parser are apart on one row, `[\x{100000000}]`, which the grammar reads (ledger `REGEX-0129`, open) and the range check after the parse refuses; the lock test
+    `regex_code_point_escape_is_read_whole_and_its_value_is_bounded` (33 texts accepted, 18 refused by default and accepted under `relaxed`, 2 that no PCRE2 library compiles and the release still accepts, 2 ranges ending in `\N{U+…}` that both profiles read now) and the node test
+    `regex_parser_code_point_escape_is_one_node` (six patterns); the certificate above.
+  - [x] **NO REGRESSION** — over the oracle's 2,309 patterns, the generated parser of `1.1.112` against this one: under
+    `pcre2` 1,860 patterns accepted by both, every tree byte-identical, no verdict moved; under `relaxed`
+    1,948 patterns accepted by both, every tree byte-identical, no verdict moved. `--lint-grammar`: 330 rules, 0 errors.
+    `regex_ast_shape_contract_gate` (the manifest 330 → 333 entries: 3 new or changed, 0 of `1.1.112` gone or changed), `regex_parser_integration_contract_gate`, `parse_harness_equivalence_gate`, `duality_hunt_gate`, `regex_parser_family_status_gate` and `regex_parser_book_gate` passed; the oracle gate holds `2309/2217/92/0`. `check_generated_reproducibility.sh`: 11 of 11 generated files re-derive byte-identical from the tree, and against the baseline recorded for release `1.1.112` the regex file alone moved (by its grammar); the regex tests
+    `test result: ok. 139 passed; 0 failed; 19 ignored; 0 measured; 1333 filtered out; finished in 0.07s`; the library suite `test result: ok. 1529 passed; 0 failed; 38 ignored; 0 measured; 0 filtered out; finished in 339.46s`; `clippy_on_rust_change` completed;
+    `bash scripts/check_doctrines.sh` on the staged set.
+  - [x] **LOCKSTEP** — the regex contract (identity, the tuple's sentence, the release section with the trees before and
+    after), the ledger (two rows), the regex book (changelog, `rules-escape.md` with the rule's own section,
+    `json-carrier.md`), the platform book (parser families: the handoff and the status sentence), the user guide, the
+    shape manifest, the bundle `docs/tasks/artifacts/regex_pcre2_fidelity/escapes/` (its README), `CHANGES.md`, `docs/TASK_TREE.md`, `MEMORY.md`;
+    `ENGINE-UNIVERSAL-SERVICES.137` (the reader's arm, with its boxes) and `.136` (the build slot's readings).
+  - [x] **NEUTRALITY TIER** — the grammar: forms, no directive added. One family component, the regex compile validator,
+    which stops judging what the grammar now owns. One engine change, in the same commit under its own
+    leaf (`ENGINE-UNIVERSAL-SERVICES.137`, ENGINE tier): the reader of a character literal learns a notation; it names no
+    grammar, rule or kind.
+- **Left open in part 3.** 92 rows, unchanged (this release closes no row of the oracle, which holds no `\N{U+`):
+  `ENGINE-UNIVERSAL-SERVICES.136` 38, `.135` 33, `.4.9` 18, and 165, 161, 111. Ledger: `REGEX-0125`, and `REGEX-0129` for
+  `\x{…}` and `\o{…}` wider than 32 bits.

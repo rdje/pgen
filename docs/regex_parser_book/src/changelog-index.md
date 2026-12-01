@@ -35,7 +35,7 @@ oracle gate holds them case by case in a tracked table,
 `rust/test_data/grammar_quality/regex_pcre2_compile_oracle_divergences_v0.tsv`: one row per cell of
 the PCRE2 oracle (the patterns of PCRE2's own `testinput2`, each asked under PCRE2's default
 options), with PCRE2's error code and a class. A row leaves in the release that closes it. At
-release `1.1.112` the tuple is `2309/2217/92/0` (see
+release `1.1.112` the tuple is `2309/2217/92/0`, and release `1.1.113` does not move it (see
 [The Compile-Contract Validator](compile-contract-validator.md)):
 
 | Class | Rows | Examples (PGEN accepts, PCRE2 refuses) |
@@ -61,6 +61,12 @@ accepts, the `relaxed` profile keeps the old verdict and a second tracked table 
 references stay legal.
 
 **Not on this list (distinct, pre-existing):** the NUMERIC single-digit `\1`…`\9` / `\g1` N<10 Non-Goal (`numeric_backreference_single` is ungated by design — REGEX-0083/0086). PCRE2 rejects `\g1`@0-groups err 115, but that is the numeric family, not the named-reference family above.
+
+### 1.1.113 / Contract 1.1.116 — REGEX-0128, REGEX-0129 in part (`PGEN-REGEX-PCRE2-0065`, 2026-12-01): `\N{U+hex}` is one node, and its value is a code point
+
+> **For RGX maintainers**: BEHAVIOR-CHANGING and **TREE-CHANGING** under `regex_default` (release bump 1.1.112→1.1.113 / contract 1.1.115→1.1.116; **schema stays `1`**), PCRE2-convergent (`pcre2test` 10.47 in UTF mode).
+
+**`\N{U+hex}` is one node.** Until `1.1.112` the parser had no rule for PCRE2's code point escape: `\N{U+41}` was read as the shorthand `\N`, a literal `{`, the letter `U` under the quantifier `+`, and `4`, `1`, `}` as literals. It is now `{"type":"escape","kind":"codepoint","digits":"41"}`, in a pattern, a class, a range and an extended class. `digits` is the hex text as written; its value is at most `10FFFF` and no surrogate. Read now where `1.1.112` refused: a blank inside the braces' edges (`\N{ U+41 }`), the form in an extended class, a range such as `[\N{U+41}-z]`. Refused now where `1.1.112` read a wrong tree: `\N{U+110000}`, `\N{U+D800}`, a descending range. Under `relaxed` every verdict and every tree is `1.1.112`'s, but for a range that ends in `\N{U+…}` and that the range check after the parse used to refuse as descending (it read the endpoint as the letter `N`): it is read now. **No other tree moves**, and no verdict of the oracle. **Not in this release**: `\x{…}` and `\o{…}` with a value wider than 32 bits are still accepted (`REGEX-0129`, open for that part): holding them inside those two rules made the generated parser build every hex and octal escape the slow way, so that part waits for a form that costs the others nothing. The contract's section of this release shows the trees before and after.
 
 ### 1.1.112 / Contract 1.1.115 — REGEX-0126, REGEX-0127 (`PGEN-REGEX-PCRE2-0063`, 2026-12-01): the escapes PCRE2 refuses and a `-` after `(?^`
 

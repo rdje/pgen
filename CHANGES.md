@@ -1,5 +1,17 @@
 # CHANGES.md
 
+## 2026-12-01 - PGEN-REGEX-PCRE2-0065 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, seventh slice: regex parser release 1.1.113 / contract 1.1.116; `\N{U+hex}` is one node whose value is a code point; ledger REGEX-0128 released, REGEX-0129 in part; ENGINE-UNIVERSAL-SERVICES.137)
+
+- **The tree of `\N{U+41}` changes under the default profile.** It is one escape node, `kind: "codepoint"`, with the hex digits. Every release before read the shorthand `\N`, a literal `{`, the letter `U` under the quantifier `+`, and `4`, `1`, `}`: a pattern that matches `x{UUU41}` and not `A`. The regex contract shows four patterns before and after; `relaxed` keeps the old reading for a consumer that needs time.
+- **Read now, as PCRE2 reads it in UTF mode**: a blank inside the braces' edges (`\N{ U+41 }`), the form in an extended class, a range with such an endpoint.
+- **Refused now, as every PCRE2 library refuses it**: a value above U+10FFFF or a surrogate written with `\N{U+…}`, and a range that descends.
+- **Left open**: `\x{…}` and `\o{…}` with a value wider than 32 bits (ledger `REGEX-0129`, that part). Holding them inside those two rules would have made every hex and octal escape slower; the generator's census said so before any build.
+- **Engine**: the reader of a character literal learns `\N{U+H..}` (`ENGINE-UNIVERSAL-SERVICES.137`), or a range with such an endpoint was refused as descending.
+- **Found by the release's first build**: a range check outside the grammar read `\N{U+7A}` as the letter `N` and refused `[a-\N{U+7A}]`, in release `1.1.112` too and under both profiles. It now leaves such a range to the grammar; under `relaxed` that text is read where it was refused.
+- **Measured**: no verdict and no other tree moves over the oracle's 2,309 patterns under either profile; the certificate has no unknown rule. Performance: -0.13 % against release `1.1.112` on the geomean over the PCRE2 oracle's 2,309 patterns, with the two base sweeps 0.30 % apart: no measurable change.
+- **Also recorded, from one build slot**: the candidate for two groups of one name (37 oracle rows) still costs 13 % per named group, and a runtime change meant to remove three allocations per rule transaction cost every parse more than it saved; neither is in this release (`ENGINE-UNIVERSAL-SERVICES.136`).
+- **Status**: the regex family stays `In Progress` (ledger `REGEX-0125`, and `REGEX-0129` for its open part); the oracle tuple stays `2309/2217/92/0`.
+
 ## 2026-12-01 - PGEN-REGEX-PCRE2-0064 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3: ledger REGEX-0129 logged, open; what the fix of REGEX-0128 must build; no parser byte)
 
 - **Logged, open: ledger `REGEX-0129`.** The regex parser accepts five texts that no PCRE2 library compiles, in any mode: `\x{…}` and `\o{…}` with a value wider than 32 bits, and `\N{U+…}` above U+10FFFF or on a surrogate. The oracle holds no such pattern, so its gate never showed it.
