@@ -1702,6 +1702,117 @@ impl SemanticRuntimeDirective {
     }
 }
 
+/// `ENGINE-UNIVERSAL-SERVICES.134`: a grammar's `@predicate_def:` registry behind one pointer.
+///
+/// A generated parser is constructed for each parse, and it used to copy every definition three times per parse:
+/// the compiled annotations cloned their map, the state collected it again, and `reset_for_new_parse` cleared it
+/// and copied it back. A grammar with one composed predicate paid 0.3 to 0.4 µs for that on every pattern,
+/// whatever the pattern held. The registry is constant for a grammar, so it is built once and every state holds
+/// a pointer to it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SharedPredicateDefs(std::sync::Arc<FxHashMap<String, PredicateDef>>);
+
+impl SharedPredicateDefs {
+    /// Do the two handles point at one registry? No content is compared.
+    pub fn same_registry(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::ops::Deref for SharedPredicateDefs {
+    type Target = FxHashMap<String, PredicateDef>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl From<HashMap<String, PredicateDef>> for SharedPredicateDefs {
+    fn from(defs: HashMap<String, PredicateDef>) -> Self {
+        Self(std::sync::Arc::new(defs.into_iter().collect()))
+    }
+}
+
+impl From<FxHashMap<String, PredicateDef>> for SharedPredicateDefs {
+    fn from(defs: FxHashMap<String, PredicateDef>) -> Self {
+        Self(std::sync::Arc::new(defs))
+    }
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.134`: what [`SemanticRuntimeState::reset_for_new_parse`] is handed. The compiled
+/// annotations hand their shared registry and the state keeps its pointer when it is the same one; a plain map
+/// (a test, a caller that built its own) is copied in, as every reset did before.
+pub trait PredicateDefsSource {
+    fn install_into(&self, registry: &mut SharedPredicateDefs);
+}
+
+impl PredicateDefsSource for SharedPredicateDefs {
+    fn install_into(&self, registry: &mut SharedPredicateDefs) {
+        if !registry.same_registry(self) {
+            *registry = self.clone();
+        }
+    }
+}
+
+impl PredicateDefsSource for HashMap<String, PredicateDef> {
+    fn install_into(&self, registry: &mut SharedPredicateDefs) {
+        *registry = SharedPredicateDefs::from(self.clone());
+    }
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.134`: the kinds a grammar declares `visibility: lexical`, lower-cased, behind one
+/// pointer. The set was built again at each construction of a parser and lower-cased a second time by the state.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SharedLexicalFactKinds(std::sync::Arc<FxHashSet<String>>);
+
+impl SharedLexicalFactKinds {
+    /// Do the two handles point at one set? No content is compared.
+    pub fn same_set(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::ops::Deref for SharedLexicalFactKinds {
+    type Target = FxHashSet<String>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.134`: what [`SemanticRuntimeState::set_lexical_fact_kinds`] takes: the shared set of
+/// the compiled annotations, kept as it is, or any list of declared spellings, lower-cased into a new set.
+pub trait LexicalFactKindsSource {
+    fn into_shared(self) -> SharedLexicalFactKinds;
+}
+
+impl LexicalFactKindsSource for SharedLexicalFactKinds {
+    fn into_shared(self) -> SharedLexicalFactKinds {
+        self
+    }
+}
+
+impl<I, K> LexicalFactKindsSource for I
+where
+    I: IntoIterator<Item = K>,
+    K: AsRef<str>,
+{
+    fn into_shared(self) -> SharedLexicalFactKinds {
+        SharedLexicalFactKinds(std::sync::Arc::new(
+            self.into_iter().map(|kind| kind.as_ref().to_ascii_lowercase()).collect(),
+        ))
+    }
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.134`: a value derived from the fields beside it, built on first use. It is a cache
+/// and no part of what two sets of annotations are compared on.
+#[derive(Debug, Clone, Default)]
+struct DerivedOnce<T>(std::sync::OnceLock<T>);
+
+impl<T> PartialEq for DerivedOnce<T> {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CompiledSemanticRuntimeAnnotations {
     // `RGX-0078.5.a` (speed): the two per-rule-entry lookup maps use `FxHashMap`
@@ -1737,6 +1848,12 @@ pub struct CompiledSemanticRuntimeAnnotations {
     /// this map is populated. A `@predicate <user-name>` call site resolves
     /// against this registry.
     predicate_defs: HashMap<String, PredicateDef>,
+    /// `ENGINE-UNIVERSAL-SERVICES.134`: `predicate_defs` behind one pointer, built on first use and dropped by
+    /// [`Self::set_predicate_defs`]. Every state of the grammar holds this pointer.
+    shared_predicate_defs: DerivedOnce<SharedPredicateDefs>,
+    /// `ENGINE-UNIVERSAL-SERVICES.134`: the lexical kinds of `fact_kinds`, lower-cased, behind one pointer; built
+    /// on first use and dropped by [`Self::set_fact_kinds`].
+    shared_lexical_fact_kinds: DerivedOnce<SharedLexicalFactKinds>,
     /// `WS-DIRECTIVE.2`: the grammar-level `@whitespace_sensitive:` layout
     /// policy, compiled by [`compile_layout_sensitivity`]. `None` = the
     /// directive is absent (whitespace-insensitive default). Compile-time
@@ -1798,6 +1915,8 @@ impl CompiledSemanticRuntimeAnnotations {
             branch_directives_by_rule: FxHashMap::default(),
             fact_kinds: HashMap::new(),
             predicate_defs: HashMap::new(),
+            shared_predicate_defs: DerivedOnce::default(),
+            shared_lexical_fact_kinds: DerivedOnce::default(),
             layout_sensitivity: None,
             layout_whitespace: None,
             default_profile: None,
@@ -1819,6 +1938,8 @@ impl CompiledSemanticRuntimeAnnotations {
             branch_directives_by_rule: branch_directives_by_rule.into_iter().collect(),
             fact_kinds: HashMap::new(),
             predicate_defs: HashMap::new(),
+            shared_predicate_defs: DerivedOnce::default(),
+            shared_lexical_fact_kinds: DerivedOnce::default(),
             layout_sensitivity: None,
             layout_whitespace: None,
             default_profile: None,
@@ -1891,16 +2012,24 @@ impl CompiledSemanticRuntimeAnnotations {
     /// once at generated-parser construction (and after each `parse()`
     /// reset). The registry is bounded by the grammar's `@predicate_def:`
     /// count — tiny — so the clone is cheap.
-    pub fn clone_predicate_defs(&self) -> HashMap<String, PredicateDef> {
-        self.predicate_defs.clone()
+    ///
+    /// `ENGINE-UNIVERSAL-SERVICES.134`: since that leaf this hands out a pointer to the one shared registry; no
+    /// definition is copied. The name is kept because generated parsers call it.
+    pub fn clone_predicate_defs(&self) -> SharedPredicateDefs {
+        self.predicate_defs_map().clone()
     }
 
     /// `PGEN-RGX-0078-0198`: borrow the predicate-def registry for the
     /// in-place per-parse reset ([`SemanticRuntimeState::reset_for_new_parse`]),
     /// which `clone_from`s it into the state instead of the historical
     /// per-parse fresh clone + drop.
-    pub fn predicate_defs_map(&self) -> &HashMap<String, PredicateDef> {
-        &self.predicate_defs
+    ///
+    /// `ENGINE-UNIVERSAL-SERVICES.134`: the shared registry, built on first use. The reset keeps the state's
+    /// pointer when it is this one, so a parse copies no definition.
+    pub fn predicate_defs_map(&self) -> &SharedPredicateDefs {
+        self.shared_predicate_defs
+            .0
+            .get_or_init(|| SharedPredicateDefs::from(self.predicate_defs.clone()))
     }
 
     /// `SV-EXH-PROOF.3.3.4.b.5.1.2`: accessor for the fact-kind registry.
@@ -1958,12 +2087,19 @@ impl CompiledSemanticRuntimeAnnotations {
     /// every existence query on such a kind reads only the open scopes.
     /// Empty for a grammar with no `@fact_kind:` schema or none lexical, which
     /// keeps the store-wide default byte-for-byte.
-    pub fn lexical_fact_kinds(&self) -> FxHashSet<String> {
-        self.fact_kinds
-            .values()
-            .filter(|decl| decl.visibility == FactVisibility::Lexical)
-            .map(|decl| decl.name.to_ascii_lowercase())
-            .collect()
+    ///
+    /// `ENGINE-UNIVERSAL-SERVICES.134`: the set is built once and shared; this hands out a pointer to it.
+    pub fn lexical_fact_kinds(&self) -> SharedLexicalFactKinds {
+        self.shared_lexical_fact_kinds
+            .0
+            .get_or_init(|| {
+                self.fact_kinds
+                    .values()
+                    .filter(|decl| decl.visibility == FactVisibility::Lexical)
+                    .map(|decl| decl.name.as_str())
+                    .into_shared()
+            })
+            .clone()
     }
 
     /// `SV-EXH-PROOF.3.3.4.b.6.1.1`: replace the `@fact_kind:` registry.
@@ -1976,6 +2112,7 @@ impl CompiledSemanticRuntimeAnnotations {
     /// `.b.6.1` (the first grammar to use `@fact_kind:`).
     pub fn set_fact_kinds(&mut self, fact_kinds: HashMap<String, FactKindDecl>) {
         self.fact_kinds = fact_kinds;
+        self.shared_lexical_fact_kinds = DerivedOnce::default();
     }
 
     /// `ENGINE-UNIVERSAL-SERVICES.133`: install the `@predicate_def:` registry, the sibling of
@@ -1986,6 +2123,7 @@ impl CompiledSemanticRuntimeAnnotations {
     /// while the interpreter, which compiles the grammar itself, evaluated it.
     pub fn set_predicate_defs(&mut self, predicate_defs: HashMap<String, PredicateDef>) {
         self.predicate_defs = predicate_defs;
+        self.shared_predicate_defs = DerivedOnce::default();
     }
 
     pub fn is_empty(&self) -> bool {
@@ -2994,7 +3132,7 @@ pub struct SemanticRuntimeState {
     /// (`set_lexical_fact_kinds`), never touched by checkpoint / rollback /
     /// `reset_for_new_parse`. Empty ⇒ every existence query is store-wide,
     /// the pre-`.89` behaviour, at the cost of one `is_empty` per query.
-    lexical_fact_kinds: FxHashSet<String>,
+    lexical_fact_kinds: SharedLexicalFactKinds,
     /// `RGX-0078.5.j.4` (K4a): the chain UNDO TRAIL — one entry per
     /// `active_chain` mutation (see [`ChainTrailOp`]). Checkpoints record its
     /// length instead of cloning chain content; rollbacks unwind the entries
@@ -3013,7 +3151,7 @@ pub struct SemanticRuntimeState {
     /// `@predicate_def:` body. Empty in a freshly-`new`'d state.
     /// (`-0207`: FxHash; the public `set_predicate_defs` /
     /// `reset_for_new_parse` signatures keep std maps and convert here.)
-    predicate_defs: FxHashMap<String, PredicateDef>,
+    predicate_defs: SharedPredicateDefs,
     /// `.3.3.4.b.5.1.6`: cumulative operation counters (observability).
     counters: SemanticStoreCounters,
     /// MEMO-STORE-SOUNDNESS.2 — the store WRITE epoch: an IDENTITY OF THE
@@ -3183,9 +3321,9 @@ impl SemanticRuntimeState {
             fact_index: FactIndex::default(),
             scope_arena: vec![root_node],
             active_chain: smallvec![ScopeId::ROOT],
-            lexical_fact_kinds: FxHashSet::default(),
+            lexical_fact_kinds: SharedLexicalFactKinds::default(),
             chain_trail: Vec::new(),
-            predicate_defs: FxHashMap::default(),
+            predicate_defs: SharedPredicateDefs::default(),
             counters: SemanticStoreCounters::default(),
             write_epoch: 0,
             next_epoch: 0,
@@ -3364,8 +3502,16 @@ impl SemanticRuntimeState {
     /// so a runtime `@predicate <user-defined-name>` call can resolve its
     /// `@predicate_def:` body. Built-in predicate names never reach this
     /// registry — they are handled directly by `evaluate_predicate`.
-    pub fn set_predicate_defs(&mut self, defs: HashMap<String, PredicateDef>) {
-        self.predicate_defs = defs.into_iter().collect();
+    ///
+    /// `ENGINE-UNIVERSAL-SERVICES.134`: takes the compiled annotations' shared registry as a pointer, or a map,
+    /// which becomes a registry of its own.
+    pub fn set_predicate_defs(&mut self, defs: impl Into<SharedPredicateDefs>) {
+        self.predicate_defs = defs.into();
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.134`: the registry this state resolves a composed predicate against.
+    pub fn predicate_defs(&self) -> &SharedPredicateDefs {
+        &self.predicate_defs
     }
 
     /// `ENGINE-UNIVERSAL-SERVICES.89`: install the kinds declared
@@ -3375,15 +3521,10 @@ impl SemanticRuntimeState {
     /// interpreter and the stimuli generator's generation-time store — and
     /// survives `reset_for_new_parse`. Keys are lower-cased here so a caller
     /// may pass the declared spelling.
-    pub fn set_lexical_fact_kinds<I, K>(&mut self, kinds: I)
-    where
-        I: IntoIterator<Item = K>,
-        K: AsRef<str>,
-    {
-        self.lexical_fact_kinds = kinds
-            .into_iter()
-            .map(|kind| kind.as_ref().to_ascii_lowercase())
-            .collect();
+    ///
+    /// `ENGINE-UNIVERSAL-SERVICES.134`: the compiled annotations' shared set is kept as the pointer it is.
+    pub fn set_lexical_fact_kinds<S: LexicalFactKindsSource>(&mut self, kinds: S) {
+        self.lexical_fact_kinds = kinds.into_shared();
     }
 
     /// `ENGINE-UNIVERSAL-SERVICES.89`: the kinds installed by
@@ -3395,9 +3536,18 @@ impl SemanticRuntimeState {
     /// `ENGINE-UNIVERSAL-SERVICES.89`: is `kind` declared `visibility: lexical`?
     /// The empty-set fast path costs one branch and no allocation, which is
     /// what keeps a grammar without lexical kinds at the pre-`.89` cost.
+    ///
+    /// `ENGINE-UNIVERSAL-SERVICES.134`: a kind that is already lower-case, which is how a grammar writes one, is
+    /// looked up as it is; only a spelling with a capital is lower-cased into a new string.
     fn kind_is_lexical(&self, kind: &str) -> bool {
-        !self.lexical_fact_kinds.is_empty()
-            && self.lexical_fact_kinds.contains(&kind.to_ascii_lowercase())
+        if self.lexical_fact_kinds.is_empty() {
+            return false;
+        }
+        if kind.bytes().any(|byte| byte.is_ascii_uppercase()) {
+            self.lexical_fact_kinds.contains(&kind.to_ascii_lowercase())
+        } else {
+            self.lexical_fact_kinds.contains(kind)
+        }
     }
 
     /// `ENGINE-UNIVERSAL-SERVICES.89`: is the fact at `position` visible under
@@ -3465,7 +3615,7 @@ impl SemanticRuntimeState {
     ///   `semantic_runtime_state_mut()` surface, so preserving it in place
     ///   would be a behavior change — which is also why a first-parse reset
     ///   bypass is unsound and no such bypass exists here.
-    pub fn reset_for_new_parse(&mut self, predicate_defs: &HashMap<String, PredicateDef>) {
+    pub fn reset_for_new_parse<D: PredicateDefsSource + ?Sized>(&mut self, predicate_defs: &D) {
         self.scopes.clear();
         self.scopes.push(SemanticScopeFrame {
             kind: SemanticScopeKind::Global,
@@ -3498,9 +3648,9 @@ impl SemanticRuntimeState {
             record.scope_id = ScopeId::ROOT;
             fact_index.insert(&record.kind, 0, &record.name, position);
         }
-        self.predicate_defs.clear();
-        self.predicate_defs
-            .extend(predicate_defs.iter().map(|(name, def)| (name.clone(), def.clone())));
+        // `ENGINE-UNIVERSAL-SERVICES.134`: the compiled annotations' registry is one pointer; it is kept when the
+        // state already holds it. A drifted or foreign registry is replaced, as the copy did.
+        predicate_defs.install_into(&mut self.predicate_defs);
     }
 
     // -------------------------------------------------------------------------
@@ -5794,6 +5944,8 @@ pub fn compile_semantic_runtime_annotations(
         branch_directives_by_rule,
         fact_kinds,
         predicate_defs,
+        shared_predicate_defs: DerivedOnce::default(),
+        shared_lexical_fact_kinds: DerivedOnce::default(),
         // `WS-DIRECTIVE.2`: the grammar-level layout policy (its own scan —
         // the directive never enters the per-rule directive lists).
         layout_sensitivity: compile_layout_sensitivity(annotations)?,
@@ -11376,6 +11528,70 @@ mod tests {
         state.set_predicate_defs(defs.clone());
     }
 
+    /// `ENGINE-UNIVERSAL-SERVICES.134`: a grammar's composed predicates and its lexical kinds are built once and
+    /// shared. A parser is constructed for each parse and resets its state for each parse; neither copies a
+    /// definition or rebuilds the set. A registry that drifted is still replaced, and a plain map is still copied.
+    #[test]
+    fn the_predicate_registry_and_the_lexical_kinds_are_shared_between_parses() {
+        use super::{
+            CompiledSemanticRuntimeAnnotations, FactKindDecl, FactVisibility, PredicateDef, SemanticRuntimeState,
+        };
+        let mut compiled = CompiledSemanticRuntimeAnnotations::default();
+        compiled.set_predicate_defs(std::collections::HashMap::from([(
+            "composed".to_string(),
+            PredicateDef { name: "composed".to_string(), ..Default::default() },
+        )]));
+        compiled.set_fact_kinds(std::collections::HashMap::from([(
+            "Region_Name".to_string(),
+            FactKindDecl { name: "Region_Name".to_string(), visibility: FactVisibility::Lexical, ..Default::default() },
+        )]));
+        // The annotations hand out one registry and one set, however often they are asked.
+        assert!(compiled.clone_predicate_defs().same_registry(&compiled.clone_predicate_defs()));
+        assert!(compiled.clone_predicate_defs().same_registry(compiled.predicate_defs_map()));
+        assert!(compiled.lexical_fact_kinds().same_set(&compiled.lexical_fact_kinds()));
+        assert!(compiled.lexical_fact_kinds().contains("region_name"), "lower-cased once, when the set is built");
+
+        // What a generated parser does for each parse: construct, seed, reset.
+        let mut state = SemanticRuntimeState::new();
+        state.set_predicate_defs(compiled.clone_predicate_defs());
+        state.set_lexical_fact_kinds(compiled.lexical_fact_kinds());
+        state.reset_for_new_parse(compiled.predicate_defs_map());
+        assert!(state.predicate_defs().same_registry(compiled.predicate_defs_map()), "the reset kept the pointer");
+        assert!(state.predicate_defs().contains_key("composed"));
+        assert!(state.kind_is_lexical("region_name"));
+        assert!(state.kind_is_lexical("REGION_NAME"), "a spelling with capitals is still found");
+        assert!(!state.kind_is_lexical("type_name"));
+
+        // A registry that drifted through the public setter is replaced by the reset.
+        state.set_predicate_defs(std::collections::HashMap::from([(
+            "drifted".to_string(),
+            PredicateDef { name: "drifted".to_string(), ..Default::default() },
+        )]));
+        assert!(!state.predicate_defs().same_registry(compiled.predicate_defs_map()));
+        state.reset_for_new_parse(compiled.predicate_defs_map());
+        assert!(state.predicate_defs().same_registry(compiled.predicate_defs_map()));
+        assert!(!state.predicate_defs().contains_key("drifted"));
+
+        // A plain map is copied in, as before: the result is a registry of its own with the map's content.
+        let plain = std::collections::HashMap::from([(
+            "plain".to_string(),
+            PredicateDef { name: "plain".to_string(), ..Default::default() },
+        )]);
+        state.reset_for_new_parse(&plain);
+        assert!(state.predicate_defs().contains_key("plain") && state.predicate_defs().len() == 1);
+
+        // Setting the definitions again drops the shared registry; the next one asked for is a new pointer.
+        let before = compiled.clone_predicate_defs();
+        compiled.set_predicate_defs(std::collections::HashMap::new());
+        assert!(!compiled.clone_predicate_defs().same_registry(&before));
+        assert!(compiled.clone_predicate_defs().is_empty());
+        // Two sets of annotations with equal content are equal whether or not either has built its shared copy.
+        let fresh = CompiledSemanticRuntimeAnnotations::default();
+        let asked = CompiledSemanticRuntimeAnnotations::default();
+        let _ = asked.clone_predicate_defs();
+        assert_eq!(fresh, asked);
+    }
+
     /// `PGEN-RGX-0078-0198`: drive every state category reachable through
     /// PUBLIC operations into a non-`new()` value — the correctness boundary
     /// for the reset is that generated parsers expose
@@ -11557,6 +11773,9 @@ mod tests {
         assert_eq!(st.write_epoch(), e_after, "the inner checkpoint's epoch is restored");
     }
 
+    // `ENGINE-UNIVERSAL-SERVICES.134`: this test had lost its `#[test]` line (the test above it was written between
+    // the attribute and the function) and did not run; the compiler said so in a warning nobody read. Restored.
+    #[test]
     fn reset_for_new_parse_matches_legacy_on_empty_and_repeated_resets() {
         use super::PredicateDef;
         // Empty fast path: a virgin state resets to exactly a fresh state.

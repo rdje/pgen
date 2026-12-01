@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-01 - PGEN-ENGINE-UNIVERSAL-SERVICES-0215 (leaf ENGINE-UNIVERSAL-SERVICES.134 DONE: a grammar's composed predicates and lexical kinds are built once and shared between parses; a grammar that declared one paid +25.9 % on every parse; no generated parser moves)
+
+- **For a grammar author**: declaring a `@predicate_def:` or a `visibility: lexical` kind no longer costs every parse. Measured on the regex grammar with one of each added and used by no rule: +25.9 % before, -0.45 % after, against the released probe.
+- **Why it cost**: a parser is constructed for each parse, and three registries that are constant for a grammar were copied at each construction and each reset.
+- **What changed**: the runtime alone (`rust/src/ast_pipeline/semantic_runtime.rs`). The calls a generated parser makes keep their text; eleven of eleven generated files re-derive byte-identical from the tree with the repaired runtime (`TIER 2 OK — every checked artifact is what HEAD produces`): no generated parser moved.
+- **Found beside it**: a test of the per-parse reset had lost its `#[test]` line and did not run. It runs again and passes.
+- **Why now**: the regex grammar needs a composed predicate to refuse two groups of one name as PCRE2 does (37 of 42 oracle rows on the interpreter); that slice is next.
+
 ## 2026-11-30 - PGEN-REGEX-PCRE2-0061 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3: ledger REGEX-0125 logged, open: a two-digit `\N` after a branch reset or under the option `n` has the wrong tree; the regex family's status reads In Progress while the entry is open; no parser byte)
 
 - **A known wrong tree, now in the ledger** (`REGEX-0125`, `Root Caused`): a two-digit `\N` after a branch reset or under the option `n` is read as a backreference where PCRE2 compiles an octal escape. Both accept the pattern; one node of the tree is wrong, under both profiles, in every release since `PGEN-RGX-0084`. Measured on seven texts (five read apart, two controls agree).

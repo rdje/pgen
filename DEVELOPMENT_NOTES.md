@@ -1,5 +1,13 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-12-01 — `ENGINE-UNIVERSAL-SERVICES.134`: what is constant for a grammar is built once; a parser built for each parse must not copy it
+
+- **The cost hid behind an empty registry.** Three copies per parse of a map that was empty for every shipped grammar cost nothing, so nothing measured them. The first grammar that declared one composed predicate paid 23 % on every pattern. A per-parse path is priced with the registry NOT empty.
+- **Keep the call, change what it returns.** `clone_predicate_defs()` still reads as a clone in every generated parser and now hands out a pointer. The emitted text did not move, so no generated parser and no family's readings moved.
+- **A cache is not part of a value.** The shared copy lives beside the map it is derived from; two sets of annotations with equal content compare equal whether or not either has built it.
+- **Read the warnings of a test build.** A test of the very function under repair had no `#[test]` line and had not run since another test was written between the attribute and the function. The compiler had said "function is never used" each build.
+- Knowledge card: `docs/knowledge/a-registry-that-is-constant-for-a-grammar-is-shared-by-pointer-not-copied-per-parse.md`.
+
 ## 2026-11-30 — regex `1.1.111` (`PGEN-REGEX-PCRE2-0060`): the candidate that closed 52 rows was exact, certified, and too slow; the release is the 23 rows that cost nothing
 
 - **Three instruments, three verdicts, in the order they are cheap.** The oracle sweep was exact on the first candidate. The certificate refused it twice: the generator could not write what the grammar read. The timing refused the third build (+8.4 %: a question per reference) and, two candidates later, the fifth (+6.7 %: a rule attempted and refused per alternative). Each was right, and each cost more to ask than the one before; I wrote the release's documents before the first timing and rewrote them twice.

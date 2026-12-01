@@ -483,7 +483,8 @@ platform book, *The semantic store*, *A nesting bound*). Two other forms held th
 were built and timed. One pair of rules per depth cost every pattern, of every kind, about 1 % of
 its parse time, because the generated parser builds structures sized by the rule count for each
 parse. A count of facts behind a composed predicate cost every pattern 23 %, because the
-predicate's definition was copied for each parse. This form costs a pattern with no extended
+predicate's definition was copied for each parse (the engine shares it between parses since
+`ENGINE-UNIVERSAL-SERVICES.134`). This form costs a pattern with no extended
 class nothing.
 
 ### The free run, kept for `relaxed`
