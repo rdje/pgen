@@ -19,7 +19,7 @@ This is the document downstream projects such as RGX should read first when deci
 - Current stable host profile:
   - `regex_default`
 - Current live status:
-  - `In Progress` in the done-bar register since 2026-11-30: the released-parser bug ledger holds open entries of the family (`REGEX-0125`, and `REGEX-0128` since release `1.1.112`). The platform book's roadmap page publishes the status and how it is derived. (This line read `Done` until release `1.1.112`; the register had not said so since 2026-07-29.)
+  - `In Progress` in the done-bar register since 2026-11-30: the released-parser bug ledger holds open entries of the family (`REGEX-0125`, and `REGEX-0128` and `REGEX-0129`, both found on release `1.1.112`). The platform book's roadmap page publishes the status and how it is derived. (This line read `Done` until release `1.1.112`; the register had not said so since 2026-07-29.)
 
 ## Current Trust Statement
 - PGEN currently treats the published regex flavor, when consumed through the stable `pgen::embedding_api` host surface, as closure-grade and fit for downstream parser consumption.

@@ -4,3 +4,5 @@
 # A release that moves the svpp ceremony's `--previous` moves the first line in its own commit.
 rust/target/eus129r	the measured binaries of svpp 1.0.28 with preprocessing service 1.1.12, SystemVerilog 1.0.254 and VHDL 1.0.9 (release probe da7cac08a643); the next svpp release's --previous
 rust/target/svpp_1025r/rederived_tracked	the verified copy of the 15 files PGEN-SV-CORPUS-GRAD-0523's chain re-derived (REPO-HYGIENE.3, deferred)
+rust/target/routed_in_5/pcre2_1047_build	the pinned PCRE2 10.47 tester (pcre2test), the release the regex oracle records; the host's pcre2test is 10.48, and rebuilding this one needs a download
+rust/target/routed_in_5/pcre2_1047_src	the source of that build (PCRE2 10.47)

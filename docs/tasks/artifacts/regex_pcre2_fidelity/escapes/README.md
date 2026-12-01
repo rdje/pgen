@@ -12,6 +12,14 @@ Five lists, one pattern per line; each pattern was asked of `pcre2test` 10.48 un
   list was asked twice, without and with UTF mode (`/…/utf`): PCRE2 compiles `\N{U+41}` in UTF mode alone, in all
   three places. The release accepts it in a pattern and in a class, as `1.1.111` did, and refuses it in an extended
   class (ledger `REGEX-0128`, open).
+- `code_point_value.txt` (16, added by `PGEN-REGEX-PCRE2-0064`): values at and beyond the limits in `\x{…}`, `\o{…}` and
+  `\N{U+…}`. This list was asked eight times: of the pinned 10.47 build (8-bit) and of the host's 10.48 in its 8-bit,
+  16-bit and 32-bit libraries (`pcre2test -8`, `-16`, `-32`), each without and with UTF mode. Six texts are valid in
+  no library and no mode; release `1.1.112` accepts five of them (ledger `REGEX-0129`, open).
+
+The five lists above were asked of 10.48 because that is the host's `pcre2test`; the oracle's record is 10.47's. Asked
+again of the pinned 10.47 build (`rust/target/routed_in_5/pcre2_1047_build/pcre2test`) on 2026-12-01: 311 questions
+(the last list twice), and no verdict differs.
 
 Release `1.1.111` reads 72, 100, 5 and 15 of them as PCRE2 does. Release `1.1.112` reads 101, 124, 18 and 19, and
 refuses no pattern PCRE2 accepts. What it still accepts where PCRE2 refuses: `\N{U+41}` outside UTF mode, `\8` and

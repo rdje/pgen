@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-01 - PGEN-REGEX-PCRE2-0064 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3: ledger REGEX-0129 logged, open; what the fix of REGEX-0128 must build; no parser byte)
+
+- **Logged, open: ledger `REGEX-0129`.** The regex parser accepts five texts that no PCRE2 library compiles, in any mode: `\x{…}` and `\o{…}` with a value wider than 32 bits, and `\N{U+…}` above U+10FFFF or on a surrogate. The oracle holds no such pattern, so its gate never showed it.
+- **Not a defect, and nearly logged as one**: `\x{110000}` and `\x{D800}`. The 8-bit library refuses them; the 32-bit library compiles them, and the parser keeps what one library accepts.
+- **`REGEX-0128`, read further**: the same missing rule also refuses `\N{ U+41 }` (PCRE2 allows a blank inside the braces' edges) and four more texts that PCRE2 compiles in UTF mode. A first form of the rule reads them all on the interpreter, with the relaxed profile unchanged; ranges with such an endpoint still need the engine's code point reader to learn the notation.
+- **Which PCRE2 was asked**: this host's `pcre2test` is 10.48 and the oracle's record is 10.47's. The lists of release `1.1.112` were asked of 10.48; asked again of 10.47, none of 311 verdicts differs. The 10.47 build is now on the clean-up's keep list.
+- **Status**: the regex family stays `In Progress`, now with three open ledger entries; the fix of the last two is one slice.
+
 ## 2026-12-01 - PGEN-RGX-0078-0220 (leaf RGX-0078.9, item 2: the July regex parser and release 1.1.112 compared directly; no parser byte)
 
 - **The question**: is today's regex parser slower than the one the speed campaign closed on in July (release `1.1.106`)? In November a reading through a third parser said 4.3 % slower, and the direct comparison was owed.
