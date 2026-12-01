@@ -75,7 +75,7 @@
   ],
   "declared_annotation_inventory": {
     "pipeline_inventory_artifact": "generated/regex_return_annotations.json",
-    "extracted_at": "2026-11-30 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, fourth slice, PGEN-REGEX-PCRE2-0060, release 1.1.111 -- 280 -> 314 entries: the rules of a group number return the object `signed_digits` returns (`{sign, value}`, with `[]` written for an absent sign) or pass it on; the `\\g` forms, a call, a condition and a list of groups name the new composites in place of `signed_digits`; `recursion_condition` has three branches where it had two (a bare `R` apart); the alternative `digits` of `condition` is gone (it was shadowed). Every tree of the oracle patterns accepted before and after is byte-identical. Before it: 2026-11-23 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, third slice, PGEN-REGEX-PCRE2-0059, release 1.1.110 -- 277 -> 280 entries: the three markers of the extended class's nesting bound, `ecx_open`, `ecx_close` and `ecx_leaf_open`, each returning its own text (`$1`); the second alternatives of `ecx_body` and `ecx_tail` build the array they built, with their captures renumbered because a lookahead `&\"(\"` stands before the opening marker (`[$1*, $3, $4**, $5, $6**, $7*]` and `[$1*, $2, $3*, $5, $6**, $7]`); the body a consumer reads is the flat array it was. Before it: 2026-11-23 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, second slice, PGEN-REGEX-PCRE2-0058, release 1.1.109 -- 242 -> 277 entries: the extended class `(?[ ... ])` is read by `ecx_body` and `ecx_tail`, each returning a flat array of the body's items (a parenthesised expression is spliced between its parentheses), with the nested class (`ecx_leaf`, `ecx_leaf_inner`), the POSIX token (`ecx_posix`, `ecx_posix_inner`, `ecx_posix_name`) and the quoted run (`ecx_lquoted`); `extended_class` gains the alternative that keeps the free run under `relaxed` (`body: $3`). The body a consumer reads stays the flat array of 1.1.108: every tree of the oracle patterns accepted before and after is byte-identical. Before it: 2026-11-23 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, PGEN-REGEX-PCRE2-0055, release 1.1.108 -- 240 -> 242 entries: `char_class`'s third alternative reads its body at $4 (a second guard, `!class_posix_token_tail`, stands before it); `char_class` gains a fourth alternative of the same shape, which passes under the `relaxed` profile alone; the gated rule `class_open_posix_kept` returns `true`, a value no rule reads; `condition_callout_assertion` reads its assertion at $4 (`zero_width*` stands before the parenthesis). No shape a consumer reads moves: every tree of the 1,925 oracle patterns accepted before and after is byte-identical. Before it: 2026-07-18 (RGX-0078.5.j.4 K1c, PGEN-RGX-0078-0139 -- piece left-factored: the sibling branches `atom quantifier?` and `atom zero_width+ quantifier` merged into `atom piece_tail?` with the new `piece_tail = quantifier -> $1 | zero_width+ quantifier -> $2` rule (the byte-unprunable absorption branch re-ran after every plain win -- the corpus-max depth quadratic). Language and every accepted-AST byte UNCHANGED (cross-build A/B: 0 mismatches over the full 2,189-cell PCRE2 corpus + probes). Return-annotation inventory 238->239.)))))",
+    "extracted_at": "2026-12-01 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, sixth slice, PGEN-REGEX-PCRE2-0063, release 1.1.112 -- 314 -> 330 entries: `control_escape` reads its character through `control_escape_char` and its two forms; `N` has rules of its own (`simple_escape_letter_n`, its two forms and `simple_escape_n_checked`); `class_simple_escape_strict` reads its character at `$34`; the option reset reads `modifier_reset_seq`, its two forms and the two rules they read. Every tree of the oracle patterns accepted before and after is byte-identical. Before it: 2026-11-30 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, fourth slice, PGEN-REGEX-PCRE2-0060, release 1.1.111 -- 280 -> 314 entries: the rules of a group number return the object `signed_digits` returns (`{sign, value}`, with `[]` written for an absent sign) or pass it on; the `\\g` forms, a call, a condition and a list of groups name the new composites in place of `signed_digits`; `recursion_condition` has three branches where it had two (a bare `R` apart); the alternative `digits` of `condition` is gone (it was shadowed). Every tree of the oracle patterns accepted before and after is byte-identical. Before it: 2026-11-23 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, third slice, PGEN-REGEX-PCRE2-0059, release 1.1.110 -- 277 -> 280 entries: the three markers of the extended class's nesting bound, `ecx_open`, `ecx_close` and `ecx_leaf_open`, each returning its own text (`$1`); the second alternatives of `ecx_body` and `ecx_tail` build the array they built, with their captures renumbered because a lookahead `&\"(\"` stands before the opening marker (`[$1*, $3, $4**, $5, $6**, $7*]` and `[$1*, $2, $3*, $5, $6**, $7]`); the body a consumer reads is the flat array it was. Before it: 2026-11-23 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, second slice, PGEN-REGEX-PCRE2-0058, release 1.1.109 -- 242 -> 277 entries: the extended class `(?[ ... ])` is read by `ecx_body` and `ecx_tail`, each returning a flat array of the body's items (a parenthesised expression is spliced between its parentheses), with the nested class (`ecx_leaf`, `ecx_leaf_inner`), the POSIX token (`ecx_posix`, `ecx_posix_inner`, `ecx_posix_name`) and the quoted run (`ecx_lquoted`); `extended_class` gains the alternative that keeps the free run under `relaxed` (`body: $3`). The body a consumer reads stays the flat array of 1.1.108: every tree of the oracle patterns accepted before and after is byte-identical. Before it: 2026-11-23 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, PGEN-REGEX-PCRE2-0055, release 1.1.108 -- 240 -> 242 entries: `char_class`'s third alternative reads its body at $4 (a second guard, `!class_posix_token_tail`, stands before it); `char_class` gains a fourth alternative of the same shape, which passes under the `relaxed` profile alone; the gated rule `class_open_posix_kept` returns `true`, a value no rule reads; `condition_callout_assertion` reads its assertion at $4 (`zero_width*` stands before the parenthesis). No shape a consumer reads moves: every tree of the 1,925 oracle patterns accepted before and after is byte-identical. Before it: 2026-07-18 (RGX-0078.5.j.4 K1c, PGEN-RGX-0078-0139 -- piece left-factored: the sibling branches `atom quantifier?` and `atom zero_width+ quantifier` merged into `atom piece_tail?` with the new `piece_tail = quantifier -> $1 | zero_width+ quantifier -> $2` rule (the byte-unprunable absorption branch re-ran after every plain win -- the corpus-max depth quadratic). Language and every accepted-AST byte UNCHANGED (cross-build A/B: 0 mismatches over the full 2,189-cell PCRE2 corpus + probes). Return-annotation inventory 238->239.))))))",
     "optional_grammar_json_crosscheck": "generated/regex.json",
     "annotations": [
       {
@@ -472,7 +472,7 @@
         "rule": "class_simple_escape_strict",
         "branch_index": 0,
         "annotation_type": "return_object",
-        "normalized_text": "{type: \"escape\", kind: \"shorthand\", char: $23}"
+        "normalized_text": "{type: \"escape\", kind: \"shorthand\", char: $34}"
       },
       {
         "rule": "code_block_lang",
@@ -553,10 +553,40 @@
         "normalized_text": "[$1**]"
       },
       {
+        "rule": "control_char_ascii",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
+      },
+      {
         "rule": "control_escape",
         "branch_index": 0,
         "annotation_type": "return_object",
         "normalized_text": "{type: \"escape\", kind: \"control\", char: $2}"
+      },
+      {
+        "rule": "control_escape_char",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "control_escape_char",
+        "branch_index": 1,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "control_escape_char_relaxed",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "control_escape_char_strict",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
       },
       {
         "rule": "counted_quantifier",
@@ -1297,6 +1327,42 @@
         "normalized_text": "\"x\""
       },
       {
+        "rule": "modifier_reset_any",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "modifier_reset_seq",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "modifier_reset_seq",
+        "branch_index": 1,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "modifier_reset_seq_relaxed",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "modifier_reset_seq_strict",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "modifier_reset_set_only",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{set: $1, unset: []}"
+      },
+      {
         "rule": "modifier_seq",
         "branch_index": 0,
         "annotation_type": "return_object",
@@ -1865,6 +1931,36 @@
         "branch_index": 0,
         "annotation_type": "return_object",
         "normalized_text": "{type: \"escape\", kind: \"shorthand\", char: $6}"
+      },
+      {
+        "rule": "simple_escape_letter_n",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "simple_escape_letter_n",
+        "branch_index": 1,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "simple_escape_letter_n_relaxed",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "simple_escape_letter_n_strict",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "simple_escape_n_checked",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
       },
       {
         "rule": "single_byte_escape",

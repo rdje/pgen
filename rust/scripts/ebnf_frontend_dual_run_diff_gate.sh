@@ -76,7 +76,12 @@ envelope_divergence_ceiling() {
         # ceiling since the frontend fix landed and nobody lowered it; measured red on the 1.0.245
         # ceremony (s377) beside the systemverilog row.
         return_annotation) echo 5 ;;
-        regex) echo 38 ;;
+        # REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3 (PGEN-REGEX-PCRE2-0063, regex 1.1.112) — 38 -> 37, LOWERED. The entry at
+        # `hex_escape` left: its `@type` line followed `simple_escape_letter_relaxed`, a rule with no return annotation,
+        # and was read as part of that rule (a .10.14 site). The rules of `N` stand between the two now, and the last of
+        # them ends in a return annotation. `ebnf.ebnf` is not repaired by this: the count went down by the grammar's
+        # shape.
+        regex) echo 37 ;;
         # SV-CORPUS-GRAD.13c.2i — 150 -> 151, and the extra divergence is NAMED rather than bumped.
         # The ceiling was set at 150/13 880 tokens on 2026-07-31; `019e1739` (2026-08-09,
         # SV-CORPUS-GRAD.3.20) then added `use_clause_param_override_sv_only` carrying an INLINE

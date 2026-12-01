@@ -1249,7 +1249,13 @@ class_simple_escape = class_simple_escape_strict | class_simple_escape_relaxed
 # `[\B]`/`[\K]`/`a[\NB]c`/`[\C]` hard-REJECT at the grammar layer instead of matching `any_char`
 # as a shorthand. `!( "N" !"{" )` rejects a bare `\N` while a following `{` keeps `\N{…}` valid.
 # This migrates the escape-in-class half of `find_invalid_char_class_construct` into the EBNF.
-class_simple_escape_strict = !"o{" !"x{" !"p" !"P" !"i" !"F" !"l" !"L" !"u" !"U" !"Q" !"E" !"A" !"B" !"C" !"G" !"K" !"R" !"X" !"Z" !"z" !( "N" !"{" ) any_char -> {type: "escape", kind: "shorthand", char: $23}
+# Release 1.1.112 (ledger REGEX-0126): 33 lookaheads, `any_char` = `$34`. `!"o"` and `!"x"` where `!"o{"` and `!"x{"`
+# stood (a bare `\o` or `\x` is no member: errors 155 and 178; the braced and the hex forms are read by the
+# alternatives above), `!"c"` (a `\c` that `control_escape` does not read is no member), and the ten letters of
+# error 103. `N` is let through before `{U+hex}` alone, where any `{` let it through: `[\N{4}]` and `[\N{name}]` are
+# PCRE2's error 137 with or without UTF mode, and `[\N{U+00E9}]` is valid in UTF mode (193 outside it), so it is
+# kept, read as it was. A first form of this guard was `!"N"` and refused `(*UTF)[\N{U+00E9}]`.
+class_simple_escape_strict = !"o" !"x" !"p" !"P" !"i" !"F" !"l" !"L" !"u" !"U" !"Q" !"E" !"A" !"B" !"C" !"G" !"K" !"R" !"X" !"Z" !"z" !( "N" !( "{U+" hex_digit+ "}" ) ) !"c" !"j" !"m" !"q" !"y" !"I" !"J" !"M" !"O" !"T" !"Y" any_char -> {type: "escape", kind: "shorthand", char: $34}
 # Relaxed opt-out: the `.3.1` catch-all + the `.3.15` `Q`/`E` + the `.4.1` `\p`/`\P` + the `.4.4`
 # escape-in-class guards (`\A \B \C \G \K \R \X \Z \z` + braced-only `\N`) — 16 lookaheads,
 # `any_char` = `$17`. The `.4.4` rejects are PCRE2-invalid in BOTH profiles, not a relaxed opt-out.
@@ -1313,10 +1319,12 @@ class_range_literal_escape_letter = class_range_literal_escape_letter_strict | c
 # byte-identically to `\h`/`\H`, and the paired `is_nonliteral_class_escape` fix (validator) supplies the
 # err-150 reject. Removing the range endpoint also stops the store-aware generator from emitting `\v`-ranges
 # (duality-safe). `\013`/`\x0b` (codepoint 11 via octal/hex) stay LITERAL, valid range endpoints — untouched.
-class_range_literal_escape_letter_strict = 'I' | 'J' | 'M' | 'O' | 'T' | 'Y'
-                                         | 'a' | 'b' | 'e' | 'f' | 'g' | 'j' | 'k' | 'm' | 'n' | 'o' | 'q' | 'r' | 't' | 'x' | 'y'
+# Release 1.1.112 (ledger REGEX-0126; `.3.11`'s broader divergence): the six capitals `I J M O T Y` and `j m o q x y`
+# are no escape PCRE2 knows, so they are no range endpoint under the default profile; `relaxed` keeps them.
+class_range_literal_escape_letter_strict = 'a' | 'b' | 'e' | 'f' | 'g' | 'k' | 'n' | 'r' | 't'
 @profiles: ["relaxed"]
 class_range_literal_escape_letter_relaxed = 'F' | 'L' | 'U' | 'i' | 'l' | 'u'
+                                          | 'I' | 'J' | 'M' | 'O' | 'T' | 'Y' | 'j' | 'm' | 'o' | 'q' | 'x' | 'y'
 letter_no_upper_e = 'A' | 'B' | 'C' | 'D' | 'F' | 'G' | 'H' | 'I' | 'J' | 'K' | 'L' | 'M' | 'N' | 'O' | 'P' | 'Q' | 'R' | 'S' | 'T' | 'U' | 'V' | 'W' | 'X' | 'Y' | 'Z'
                   | 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' | 'k' | 'l' | 'm' | 'n' | 'o' | 'p' | 'q' | 'r' | 's' | 't' | 'u' | 'v' | 'w' | 'x' | 'y' | 'z'
 
@@ -1454,8 +1462,8 @@ single_byte_escape = "C" -> {type: "escape", kind: "single_byte"}
 # exact `.4.1` `\p`/`\P` precedent. Guard count 4→5 ⇒ tail is now `$6`.
 simple_escape  = !"o{" !"x{" !"p" !"P" !"k" simple_escape_tail -> {type: "escape", kind: "shorthand", char: $6}
 simple_escape_tail = simple_escape_letter | whitespace | special_char | unicode_char
-simple_escape_letter = simple_escape_letter_strict | simple_escape_letter_relaxed
-# 34 letters = 52 minus the 7 escape-anchors (`A B G K Z b z`) minus the 6
+simple_escape_letter = simple_escape_letter_strict | simple_escape_letter_relaxed | simple_escape_letter_n
+# Until release 1.1.112, 34 letters = 52 minus the 7 escape-anchors (`A B G K Z b z`) minus the 6
 # PCRE2-unsupported fidelity letters (`F L U i l u`) minus `E` and `Q` minus the
 # 2 Unicode-property introducers (`P p`) minus lowercase `k`
 # (REGEX-PCRE2-FIDELITY.4.2: `\k` is ALWAYS a named-backreference introducer, never a bare
@@ -1477,10 +1485,33 @@ simple_escape_letter = simple_escape_letter_strict | simple_escape_letter_relaxe
 # `Q` are the piece-level zero-width / quoting forms owned outside `simple_escape`.
 # Release 1.1.111 (ledger REGEX-0124): `g` is no shorthand under the default profile. PCRE2 refuses a `\g` that is
 # no reference (its errors 157, 219 and 142: `\g`, `\g{3`, `\g{4df}`, `\g<5fg>`, `\g{A`); `relaxed` keeps the letter.
-simple_escape_letter_strict = 'C' | 'D' | 'H' | 'I' | 'J' | 'M' | 'N' | 'O' | 'R' | 'S' | 'T' | 'V' | 'W' | 'X' | 'Y'
-                            | 'a' | 'c' | 'd' | 'e' | 'f' | 'h' | 'j' | 'm' | 'n' | 'o' | 'q' | 'r' | 's' | 't' | 'v' | 'w' | 'x' | 'y'
+# Release 1.1.112 (ledger REGEX-0126): the letters PCRE2 refuses after a backslash leave the default profile, here and
+# in a class (`class_simple_escape_strict`, `class_range_literal_escape_letter_strict`): `\j \m \q \y \I \J \M \O \T \Y`
+# are its error 103 (62 letters and digits asked of pcre2test in an atom, a class and an extended class); `\o` is an
+# escape only as `\o{…}` (error 155), `\x` only before a hex digit or `{` (178), `\c` only before a character of
+# ASCII (102 at the end of the pattern, 168 before another character: `control_escape`). Nineteen letters are left
+# here; `relaxed` keeps every letter. `N` has rules of its own below (`simple_escape_letter_n`).
+# WHERE A CHOICE STANDS. The two lists begin with different letters, so the generated parser chooses between them on
+# the first byte. One letter in both lists makes every shorthand go through a tournament of the two (read in the
+# emitted parser of a candidate). A letter with one form under each profile therefore gets a rule of its own, a
+# third alternative of `simple_escape_letter` that begins with that letter alone. No rule here carries a directive.
+simple_escape_letter_strict = 'C' | 'D' | 'H' | 'R' | 'S' | 'V' | 'W' | 'X'
+                            | 'a' | 'd' | 'e' | 'f' | 'h' | 'n' | 'r' | 's' | 't' | 'v' | 'w'
 @profiles: ["relaxed"]
 simple_escape_letter_relaxed = 'F' | 'L' | 'U' | 'g' | 'i' | 'l' | 'u'
+                             | 'I' | 'J' | 'M' | 'O' | 'T' | 'Y' | 'c' | 'j' | 'm' | 'o' | 'q' | 'x' | 'y'
+# Release 1.1.112 (ledger REGEX-0126): `\N` is the non-newline shorthand unless a `{` follows that opens no quantifier
+# (`\N{name}`, `\N{,}`: PCRE2's error 137); `\N{U+hex}` is kept, as it was read: PCRE2 accepts it in UTF mode and
+# refuses it outside (193), and the grammar does not know the mode. `relaxed` reads `N` whatever follows. The
+# lookahead stands in a rule with NO profile tag, and the tagged form reads that rule: a tagged rule that itself
+# named `counted_quantifier` or `hex_digit` makes the generated parser enter those two from outside its fused region
+# and build them as nodes wherever they are read (read in the generator's census of a candidate).
+simple_escape_n_checked = 'N' !( &"{" !counted_quantifier !( "{U+" hex_digit+ "}" ) ) -> $1
+@profiles: ["pcre2"]
+simple_escape_letter_n_strict = simple_escape_n_checked -> $1
+@profiles: ["relaxed"]
+simple_escape_letter_n_relaxed = 'N' -> $1
+simple_escape_letter_n = simple_escape_letter_n_strict -> $1 | simple_escape_letter_n_relaxed -> $1
 
 @type: "hexadecimal_escape"
 @description: "Hex escape sequences \xFF or \x{FFFF}"
@@ -1551,7 +1582,18 @@ octal_escape_short_payload = octal_digit octal_digit? octal_digit? -> $text
 @type: "control_escape"
 @description: "Control character escape \cA"
 @constraint: "produces control character"
-control_escape = "c" any_char -> {type: "escape", kind: "control", char: $2}
+# Release 1.1.112 (ledger REGEX-0126): under the default profile `\c` is followed by a character of ASCII. PCRE2
+# refuses `\c` at the end of the pattern (error 102) and before a character outside ASCII (168). The choice between
+# that form and `relaxed`'s (any character, as release 1.1.111 read it) stands BELOW the literal `c`, in
+# `control_escape_char`: the two unit rules that list `control_escape` are as they were, and an escape that is not
+# `\c` meets one literal there, as before.
+control_escape = "c" control_escape_char -> {type: "escape", kind: "control", char: $2}
+control_char_ascii = !unicode_char any_char -> $2
+@profiles: ["pcre2"]
+control_escape_char_strict = control_char_ascii -> $1
+@profiles: ["relaxed"]
+control_escape_char_relaxed = any_char -> $1
+control_escape_char = control_escape_char_strict -> $1 | control_escape_char_relaxed -> $1
 
 @type: "property_escape"
 @description: "Unicode property escape \p{Property} or \P{Property}"
@@ -1970,7 +2012,24 @@ callout_brace_payload      = ( "}}" | !"}" builtin_any_char )* -> $text
 # `reset:false` for the plain form. `seq` carries the raw
 # modifier_seq shape; per-rule typing of modifier_seq /
 # modifier_group / modifier_item is a separate concern.
-modifier_spec              = "^" modifier_seq?                     -> {reset: true, seq: $2}
+# Release 1.1.112 (ledger REGEX-0127): after `(?^` PCRE2 reads options to set and refuses a `-` (its error 194:
+# `(?^-i)`, `(?^x-i)`). The default profile reads a group of options that no `-` follows; `relaxed` reads a whole
+# sequence, as release 1.1.111 did. The choice stands BELOW the literal `^`, in `modifier_reset_seq`, which only an
+# option reset enters: `modifier_spec` keeps two alternatives that begin with different bytes, and the generated
+# parser still chooses between them on the first byte (a third alternative there was built first and made every
+# option group go through a tournament). `modifier_reset_seq` is tagged for both profiles: it has a form under each
+# and none otherwise, and a tagged rule stays a call, so `modifier_spec` weighs what it did and `inline_modifiers`
+# is still read inline in `atom`. The two tagged forms read rules with no tag, for the reason given at
+# `simple_escape_n_checked`.
+modifier_reset_set_only    = modifier_group !"-"                   -> {set: $1, unset: []}
+modifier_reset_any         = modifier_seq                          -> $1
+@profiles: ["pcre2"]
+modifier_reset_seq_strict  = modifier_reset_set_only               -> $1
+@profiles: ["relaxed"]
+modifier_reset_seq_relaxed = modifier_reset_any                    -> $1
+@profiles: ["pcre2", "relaxed"]
+modifier_reset_seq         = modifier_reset_seq_strict -> $1 | modifier_reset_seq_relaxed -> $1
+modifier_spec              = "^" modifier_reset_seq?               -> {reset: true, seq: $2}
                            | modifier_seq                          -> {reset: false, seq: $1}
 # `modifier_seq` split from 2 branches `modifier_group
 # ("-" modifier_group)? | "-" modifier_group` into 3 explicit

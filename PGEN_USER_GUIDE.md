@@ -3854,9 +3854,9 @@ Public contract identity:
 - stable profile:
   - `regex_default`
 - parser release version:
-  - `1.1.111`
+  - `1.1.112`
 - integration contract version:
-  - `1.1.114`
+  - `1.1.115`
 - embedding API baseline:
   - `1.2.0`
 - AST-dump schema version:
@@ -3871,7 +3871,7 @@ the regex parser mdBook changelog index.
 Current measured operational baseline:
 - family status:
   - `In Progress`
-  - since 2026-11-30 (`PGEN-REGEX-PCRE2-0061`) the released-parser bug ledger holds one open entry of the family, `REGEX-0125`: a two-digit `\N` after a branch reset or under the option `n` is read as a backreference where PCRE2 compiles an octal escape, a wrong tree on a pattern both accept. The family-status gate reads `Mostly Done` and above only with no open entry, so it computes `In Progress` until the entry is released (`ENGINE-UNIVERSAL-SERVICES.135` builds what the fix needs). Before that entry the status was `Provisional (corpus pending)`, raised from `In Progress` on 2026-09-30 (`DONE-BAR.5e` tier move, `PGEN-DONE-BAR-0027`): the formal exhaustive closure surface is green and the other closure criteria hold now that the silent-success sentinel gate is calibrated and green (`DONE-BAR.5c` correction, `ENGINE-UNIVERSAL-SERVICES.118`); unmet beside the open entry is leg 3, external-corpus conformance (`leg3_surface` is null — the vendored PCRE2 oracle corpus, 2,309 cells, is not yet wired into an invoked conformance lane, the SystemVerilog precedent being `DONE-BAR.3b`). The published status line above is held equal to the live tracker row by the same doctrine check.
+  - since 2026-11-30 (`PGEN-REGEX-PCRE2-0061`) the released-parser bug ledger holds open entries of the family. `REGEX-0125`: a two-digit `\N` after a branch reset or under the option `n` is read as a backreference where PCRE2 compiles an octal escape, a wrong tree on a pattern both accept. And since 2026-12-01 (`PGEN-REGEX-PCRE2-0063`) `REGEX-0128`: `\N{U+hex}` is read as the shorthand `\N` followed by the text `{U+hex}`, with no code point in the tree, and an extended class refuses it where PCRE2 compiles it in UTF mode. The family-status gate reads `Mostly Done` and above only with no open entry, so it computes `In Progress` until both are released (`ENGINE-UNIVERSAL-SERVICES.135` builds what the first fix needs; the second needs a rule for the code point escape, a tree change). Before that entry the status was `Provisional (corpus pending)`, raised from `In Progress` on 2026-09-30 (`DONE-BAR.5e` tier move, `PGEN-DONE-BAR-0027`): the formal exhaustive closure surface is green and the other closure criteria hold now that the silent-success sentinel gate is calibrated and green (`DONE-BAR.5c` correction, `ENGINE-UNIVERSAL-SERVICES.118`); unmet beside the open entry is leg 3, external-corpus conformance (`leg3_surface` is null — the vendored PCRE2 oracle corpus, 2,309 cells, is not yet wired into an invoked conformance lane, the SystemVerilog precedent being `DONE-BAR.3b`). The published status line above is held equal to the live tracker row by the same doctrine check.
   - history: demoted off `Done` on 2026-07-29 (`DONE-BAR.2b`) when the stimuli surface recorded
     `final_targets=31` against the grown 276-production grammar; that closure has since been
     re-earned (the closure gate reads its surface green).

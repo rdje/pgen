@@ -60,15 +60,16 @@ values (a gain passes, a loss stops it), and holds every mismatch by case agains
 table. The real tuple (cells / oracle **matches** / **false-accepts** / **false-rejects**;
 mismatches = false-accepts + false-rejects) has evolved `2189/1858/285/46` → `2189/1867/274/48` →
 `2189/1871/270/48` → `2189/1879/262/48` → `2256/2053/153/50` → `2309/2143/162/4` →
-`2309/2147/161/1` → `2309/2170/139/0` → `2309/2173/136/0` → **`2309/2196/113/0`** (current since release `1.1.111`, 2026-11-30).
+`2309/2147/161/1` → `2309/2170/139/0` → `2309/2173/136/0` → `2309/2196/113/0` → **`2309/2217/92/0`** (current since release `1.1.112`, 2026-12-01).
 
 The steps to `2256/…` and to `2309/2143/…` changed the oracle, not the parser (`REGEX-PCRE2-FIDELITY`
 `ROUTED-IN-5`); one build of release `1.1.107` reads those three tuples, each on its oracle. The
-last four steps are the parser's: release `1.1.108` closed four cells (a POSIX token's boundary, `[:x:]`
+last five steps are the parser's: release `1.1.108` closed four cells (a POSIX token's boundary, `[:x:]`
 where a class would open, the invisible items of a condition), release `1.1.109` closed 23 (the
 extended class `(?[…])` read as PCRE2's expression, and a nested class that begins with `]`), and release
-`1.1.110` closed 3 (that class nests no deeper than PCRE2's 15 levels), and release `1.1.111` closed 23 (the syntax
-of a group number, a name in a condition, and `\g` as no escape of its own).
+`1.1.110` closed 3 (that class nests no deeper than PCRE2's 15 levels), release `1.1.111` closed 23 (the syntax
+of a group number, a name in a condition, and `\g` as no escape of its own), and release `1.1.112` closed 21 (the escapes
+PCRE2 refuses and a `-` after `(?^`).
 
 - **The reader.** The oracle's reader took a pattern only on a line that begins with `/` and
   closes on that line, so it found 2,239 of the file's 2,311 patterns: `pcre2test` also takes
@@ -87,10 +88,10 @@ of a group number, a name in a condition, and `\g` as no escape of its own).
   source; the host's 10.48 gives the same 156 rows. The 2
   patterns that are not UTF-8 are declined and counted.
 
-No false-reject is left: the parser accepts every pattern of the oracle that PCRE2 compiles. The 113
+No false-reject is left: the parser accepts every pattern of the oracle that PCRE2 compiles. The 92
 false-accepts are compile errors of PCRE2 that the parser accepts, each with a row in the table:
 references and names 73 (41 of them two groups of one name, 29 a numbered reference to a group that
-does not exist), escapes 19, lookbehind length 18, other syntax 3. Each is to be refused as PCRE2 refuses it, in released slices; the
+does not exist), lookbehind length 18, other syntax 1. Each is to be refused as PCRE2 refuses it, in released slices; the
 `relaxed` profile keeps the old verdict for a consumer that needs time, and the gate holds that:
 every cell a release narrowed is listed in a second tracked table and must stay accepted under
 `relaxed`, which must also refuse nothing the default profile accepts. The per-release notes

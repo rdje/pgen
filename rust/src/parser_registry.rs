@@ -1909,6 +1909,39 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         }
     }
 
+    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, sixth slice (ledger `REGEX-0126` and `REGEX-0127`, release 1.1.112):
+    /// the escapes PCRE2 refuses (ten letters after a backslash; a bare `\o` and `\x`; `\c` at the end or before a
+    /// character outside ASCII; `\N{` that opens no quantifier), in an atom and in a class, and a `-` after `(?^`.
+    /// Each refused text is PCRE2's error 103, 155, 178, 102, 168, 137 or 194. A NARROWING of the default profile:
+    /// `relaxed` reads each as release 1.1.111 did. The third list is what PCRE2 refuses and this release still
+    /// accepts: `\N{U+41}` (valid in UTF mode) and a `DEFINE` group with two branches (measured and set aside): the
+    /// day one is refused, this test says so.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_escapes_and_option_reset_pcre2_refuses_are_refused_and_kept_under_relaxed() {
+        for pattern in [
+            r"\cA", r"\c[", r"\x41", r"\x4", r"\x{41}", r"\o{101}", r"\N", r"\N{4}", r"\N{2,3}", r"\N{,3}", r"(*UTF)\N{U+41}", r"[\x41]", r"[\cA]",
+            r"[\o{101}]", r"(?[\x41])", r"(?^)a", r"(?^i)a", r"(?^x:a)", r"(?i-x)a", r"(?(DEFINE)a)", r"(?(DEFINE)(?<n>a))(?&n)",
+            r"(?(DEFINE)a(b|c))", r"(a)(?(1)b|c)", r"\d", r"[\d]", r"\e", r"(?[\d])", r"(*UTF)[\N{U+00E9}]", r"(*UTF)[\N{U+41}-\N{U+5A}]",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 compiles it: {pattern}");
+        }
+        for pattern in [
+            r"\j", r"\m", r"\q", r"\y", r"\I", r"\J", r"\M", r"\O", r"\T", r"\Y", r"[\j]", r"[\I]", r"[ \j ]", r"\o", r"\oB", r"[\oB]", r"\x",
+            r"\xZ", r"[\x]", r"\c", r"a\c", r"\cģ", r"\N{name}", r"\N{,}", r"[\N{4}]", r"(?^-i)a", r"(?^x-i)a", r"[\N{name}]", r"[\N{U+}]",
+            r"\N{U+zz}",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(false), "PCRE2 refuses it: {pattern}");
+            assert!(
+                super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok(),
+                "relaxed keeps the reading of 1.1.111: {pattern}"
+            );
+        }
+        for pattern in [r"\N{U+41}", r"[\N{U+00E9}]", r"(?(DEFINE)a|b)"] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 refuses it and this release does not yet: {pattern}");
+        }
+    }
+
     /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, fourth slice (ledger `REGEX-0123` and `REGEX-0124`, release 1.1.111):
     /// the syntax of a group number (no signed zero; zero is the whole pattern in a call and in `(?(R0)` and no group
     /// elsewhere; five significant digits at most), a name in a condition names a group that exists, and `\g` is no
@@ -2087,15 +2120,27 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         // lowercase / non-reject letters kept as literal transport, and ascending literal ranges.
         for pattern in [
             r"[\b]", r"[\d]", r"[\D]", r"[\w]", r"[\s]", r"[\n]", r"[\t]", r"[\a]", r"[\e]",
-            r"[\g]", r"[\j]", r"[\k]", r"[\r]", r"[\x41]", // lowercase non-reject letters + hex escape
-            r"[\N{U+00E9}]",                               // braced \N{…} stays valid
-            r"[\pL]",                                      // property escape
-            r"[\I-x]", r"[\a-x]", r"[\g-x]", r"[abc]",     // ascending ranges + a plain class
+            r"[\g]", r"[\k]", r"[\r]", r"[\x41]", // lowercase non-reject letters + hex escape
+            r"[\N{U+00E9}]",                      // `\N{U+hex}` stays valid (PCRE2 compiles it in UTF mode)
+            r"(*UTF)[\N{U+00E9}]",
+            r"[\pL]",                             // property escape
+            r"[\a-x]", r"[\g-x]", r"[abc]",       // ascending ranges + a plain class
         ] {
             assert_eq!(
                 parse_sample("regex", pattern),
                 Some(true),
                 "a valid class member / range must accept: {pattern}"
+            );
+        }
+        // Release 1.1.112 (ledger `REGEX-0126`): this list of controls held `[\j]` and `[\I-x]` as valid. PCRE2
+        // refuses both (its error 103: `j` and `I` are no escape), and so does the default profile now; `relaxed`
+        // reads them as before. The same list held `[\N{U+00E9}]`, which is what caught a candidate of that
+        // release refusing `\N{U+hex}` in a class.
+        for pattern in [r"[\j]", r"[\I-x]"] {
+            assert_eq!(parse_sample("regex", pattern), Some(false), "PCRE2 refuses it (error 103): {pattern}");
+            assert!(
+                super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok(),
+                "relaxed keeps the reading of 1.1.111: {pattern}"
             );
         }
         // Pattern-BODY context is untouched — these escapes are valid OUTSIDE a class and must
@@ -3087,7 +3132,10 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         assert_eq!(parse_sample("regex", "(?s)a.b"), Some(true));
         assert_eq!(parse_sample("regex", "a(?-i)b"), Some(true));
         assert_eq!(parse_sample("regex", "(?^)AB"), Some(true));
-        assert_eq!(parse_sample("regex", "(?^-i)AB"), Some(true));
+        // Release 1.1.112 (ledger `REGEX-0127`): PCRE2 refuses a `-` after `(?^` (its error 194), and so does the default
+        // profile; this test held the text as valid. `relaxed` reads it as before.
+        assert_eq!(parse_sample("regex", "(?^-i)AB"), Some(false));
+        assert!(super::parse_sample_detail_with_profile("regex", "(?^-i)AB", Some("relaxed")).expect("regex registered").is_ok());
         assert_eq!(parse_sample("regex", "(?^x:C D)"), Some(true));
         assert_eq!(parse_sample("regex", "(?:(?-i)a)b"), Some(true));
         assert_eq!(

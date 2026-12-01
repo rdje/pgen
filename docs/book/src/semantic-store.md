@@ -252,7 +252,10 @@ opener with a composed predicate, `!fact_count_at_least(level, N)` (the suite's
 declared a composed predicate paid for its registry on every parse: 23 % of the parse time of
 every pattern. Since `ENGINE-UNIVERSAL-SERVICES.134` a grammar's composed predicates and its
 lexical kinds are built once and shared between parses, and declaring one costs a parse
-nothing (-0.45 % where it read +25.9 %). The scope count is still the shorter way to state a bound.
+nothing (-0.45 % where it read +25.9 %). The first form of that sharing cost every grammar,
+declaring or not, two allocations for each rule that carries a directive (a regex capture
+group read +270 instructions); it was repaired the same day: a registry with nothing declared
+holds no pointer. The scope count is still the shorter way to state a bound.
 
 ### Validation cookbook
 

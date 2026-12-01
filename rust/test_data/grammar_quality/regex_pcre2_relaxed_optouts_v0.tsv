@@ -58,3 +58,24 @@ line	pcre2_code	since_release	note
 5441	219	1.1.111	a \g that is no reference
 8059	115	1.1.111	zero where it names no group
 8160	142	1.1.111	a \g that is no reference
+921	137	1.1.112	\N{ that opens no quantifier
+930	137	1.1.112	\N{ that opens no quantifier
+932	137	1.1.112	\N{ that opens no quantifier
+936	137	1.1.112	\N{ that opens no quantifier
+938	137	1.1.112	\N{ that opens no quantifier
+3212	168	1.1.112	\c before a character outside ASCII
+3216	102	1.1.112	\c at the end of the pattern
+3982	155	1.1.112	\o not followed by {
+4095	155	1.1.112	\o not followed by {
+4101	178	1.1.112	\x with no hex digit
+4103	178	1.1.112	\x with no hex digit
+4105	178	1.1.112	\x with no hex digit
+5724	137	1.1.112	\N{ that opens no quantifier
+5909	194	1.1.112	a - after (?^
+5911	194	1.1.112	a - after (?^
+7415	103	1.1.112	a letter after a backslash that is no escape
+7419	103	1.1.112	a letter after a backslash that is no escape
+7423	103	1.1.112	a letter after a backslash that is no escape
+7430	103	1.1.112	a letter after a backslash that is no escape
+7434	103	1.1.112	a letter after a backslash that is no escape
+7436	103	1.1.112	a letter after a backslash that is no escape

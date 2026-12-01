@@ -68,14 +68,8 @@
       "rounds": 200,
       "samples_per_round": 10,
       "seed": 0,
-      "expected_signatures": [
-        {
-          "signature": "Parser did not consume full input at position #",
-          "owner": "REGEX-PCRE2-FIDELITY.4.8.1",
-          "owner_note": "REGEX-PCRE2-FIDELITY.4.8 (grammar design A\") STRUCTURALLY closed the start-option position class (start options now reachable only off the whole-pattern entry chain \u2014 no derivation off the prefix), so the former \"start option must appear at the start-option prefix\" break VANISHED and the directed hunter re-targeted the NEXT-easiest frontier: the stimuli generator emits some PCRE2-INVALID patterns (quantifier-on-comment (?#)?+ err 109, unbalanced parens err 114, conditional / nested \\Q\\Q forms) that the parser CORRECTLY rejects (PCRE2 10.47 rejects them too; verdict+furthest-pos identical on the pre-.4.8 grammar, so PRE-EXISTING generator over-approximation, NOT a .4.8 regression and NOT a parser rejects-valid bug). Tracked by REGEX-PCRE2-FIDELITY.4.8.1 for future stimuli-generator tightening (cross-ref STIMULI-SIGNOFF).",
-          "example_reproducer": "*"
-        }
-      ]
+      "expected_signatures": [],
+      "rebaseline_note": "2026-12-01 REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, sixth slice (PGEN-REGEX-PCRE2-0063, regex release 1.1.112): the pinned 'Parser did not consume full input at position #' signature VANISHED at this seed (rejected 0/2000). The release changes which letters a rule draws after a backslash, so the samples drawn at a seed are not those of the release before; the six lanes read regex_canonical_seed0 0/100, regex_canonical_seed42 0/100, regex_canonical_seed7 0/100, regex_scaled_seed0 0/2000, regex_scaled_seed42 0/2000, regex_scaled_seed7 0/2000. Measured apart from the lanes, by writing 40 samples at each of fifty seeds and reading them back with the interpreter: 4 of 2,000 refused on release 1.1.111, 4 on this one, each a top-level `\\Q` that a later `\\E` ends. REGEX-PCRE2-FIDELITY.4.8.1 keeps that class: it is still written, at other seeds."
     },
     {
       "lane_id": "regex_scaled_seed7",

@@ -161,7 +161,8 @@ The codegen emits `ParseContent::Shaped(...)` (serialized as `"Json"`) whenever 
 | `subroutine_target` (branch 1, `P>name`) | `-> {kind:"python_named", name:$2}` | Distinct kind preserves Python syntax origin (paralleling `python_named_backreference` slice 19). |
 | `subroutine_target` (branch 2, `R`) | `-> {kind:"recursion"}` | Bare object; no fields. |
 | `subroutine_target` (branch 3, signed_digits) | `-> {kind:"numeric", value:$1.value, sign:$1.sign}` | Inlines signed_digits' typed `{sign, value}` shape via field-access (slice 13). |
-| `modifier_spec` (branch 0, `(?^...)`) | `-> {reset:true, seq:$2}` | Object. `reset:true` distinguishes the reset-all-flags form. `seq` is raw modifier_seq shape. |
+| `modifier_spec` (branch 0, `(?^...)`) | `-> {reset:true, seq:$2}` | Object. `reset:true` distinguishes the reset-all-flags form. `seq` is raw modifier_seq shape; since release `1.1.112` it is read by `modifier_reset_seq`. |
+| `modifier_reset_set_only` (the default profile's form after `(?^`) | `-> {set:$1, unset:[]}` | Object, the shape of `modifier_seq`'s set-only branch: a reset is followed by options to set and by no `-` (PCRE2's error 194). Under `relaxed`, `modifier_reset_any` passes `modifier_seq` on. |
 | `modifier_spec` (branch 1, plain) | `-> {reset:false, seq:$1}` | Object. `reset:false` for the plain form. |
 | `define_condition` | `-> {kind:"define"}` | Object. Disambiguates `(?(DEFINE)...)` from a name-condition string `"DEFINE"`. |
 | `version_condition` | `-> {kind:"version", operator:$2, number:$3}` | Object. `operator` is `">="`/`"="` literal; `number` is raw `version_number` shape (`digits ("." digits)?`). |

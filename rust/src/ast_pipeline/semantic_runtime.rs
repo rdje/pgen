@@ -1709,32 +1709,58 @@ impl SemanticRuntimeDirective {
 /// and copied it back. A grammar with one composed predicate paid 0.3 to 0.4 µs for that on every pattern,
 /// whatever the pattern held. The registry is constant for a grammar, so it is built once and every state holds
 /// a pointer to it.
+///
+/// A registry with no definition holds no pointer (`None`): a default one allocates nothing and a copy of it
+/// counts nothing. That matters because a semantic transaction takes the state and leaves a default one in its
+/// place until it puts the state back. The first form of this type held an `Arc` always, so each default state
+/// allocated an empty map for this registry and another for the lexical kinds, and freed both a moment later, for
+/// each rule entered that carries a directive, on a grammar that declares neither (the leaf's record has the counts).
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct SharedPredicateDefs(std::sync::Arc<FxHashMap<String, PredicateDef>>);
+pub struct SharedPredicateDefs(Option<std::sync::Arc<FxHashMap<String, PredicateDef>>>);
 
 impl SharedPredicateDefs {
-    /// Do the two handles point at one registry? No content is compared.
+    /// Do the two handles point at one registry? No content is compared. Two registries without a definition are
+    /// one registry.
     pub fn same_registry(&self, other: &Self) -> bool {
-        std::sync::Arc::ptr_eq(&self.0, &other.0)
+        match (&self.0, &other.0) {
+            (None, None) => true,
+            (Some(mine), Some(theirs)) => std::sync::Arc::ptr_eq(mine, theirs),
+            _ => false,
+        }
+    }
+
+    /// Does this handle hold a pointer? `false` for a registry without a definition, which is never allocated.
+    pub fn is_allocated(&self) -> bool {
+        self.0.is_some()
     }
 }
 
 impl std::ops::Deref for SharedPredicateDefs {
     type Target = FxHashMap<String, PredicateDef>;
     fn deref(&self) -> &Self::Target {
-        &self.0
+        static NO_DEFINITION: std::sync::OnceLock<FxHashMap<String, PredicateDef>> = std::sync::OnceLock::new();
+        match &self.0 {
+            Some(defs) => defs,
+            None => NO_DEFINITION.get_or_init(FxHashMap::default),
+        }
     }
 }
 
 impl From<HashMap<String, PredicateDef>> for SharedPredicateDefs {
     fn from(defs: HashMap<String, PredicateDef>) -> Self {
-        Self(std::sync::Arc::new(defs.into_iter().collect()))
+        if defs.is_empty() {
+            return Self(None);
+        }
+        Self(Some(std::sync::Arc::new(defs.into_iter().collect())))
     }
 }
 
 impl From<FxHashMap<String, PredicateDef>> for SharedPredicateDefs {
     fn from(defs: FxHashMap<String, PredicateDef>) -> Self {
-        Self(std::sync::Arc::new(defs))
+        if defs.is_empty() {
+            return Self(None);
+        }
+        Self(Some(std::sync::Arc::new(defs)))
     }
 }
 
@@ -1761,20 +1787,39 @@ impl PredicateDefsSource for HashMap<String, PredicateDef> {
 
 /// `ENGINE-UNIVERSAL-SERVICES.134`: the kinds a grammar declares `visibility: lexical`, lower-cased, behind one
 /// pointer. The set was built again at each construction of a parser and lower-cased a second time by the state.
+/// An empty set holds no pointer, for the reason [`SharedPredicateDefs`] gives.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct SharedLexicalFactKinds(std::sync::Arc<FxHashSet<String>>);
+pub struct SharedLexicalFactKinds(Option<std::sync::Arc<FxHashSet<String>>>);
 
 impl SharedLexicalFactKinds {
-    /// Do the two handles point at one set? No content is compared.
+    /// Do the two handles point at one set? No content is compared. Two empty sets are one set.
     pub fn same_set(&self, other: &Self) -> bool {
-        std::sync::Arc::ptr_eq(&self.0, &other.0)
+        match (&self.0, &other.0) {
+            (None, None) => true,
+            (Some(mine), Some(theirs)) => std::sync::Arc::ptr_eq(mine, theirs),
+            _ => false,
+        }
+    }
+
+    /// Does this handle hold a pointer? `false` for the empty set, which is never allocated.
+    pub fn is_allocated(&self) -> bool {
+        self.0.is_some()
+    }
+
+    /// Is no kind lexical? One test of the handle, no pointer followed: the question every fact asks first.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_none()
     }
 }
 
 impl std::ops::Deref for SharedLexicalFactKinds {
     type Target = FxHashSet<String>;
     fn deref(&self) -> &Self::Target {
-        &self.0
+        static NO_KIND: std::sync::OnceLock<FxHashSet<String>> = std::sync::OnceLock::new();
+        match &self.0 {
+            Some(kinds) => kinds,
+            None => NO_KIND.get_or_init(FxHashSet::default),
+        }
     }
 }
 
@@ -1796,9 +1841,11 @@ where
     K: AsRef<str>,
 {
     fn into_shared(self) -> SharedLexicalFactKinds {
-        SharedLexicalFactKinds(std::sync::Arc::new(
-            self.into_iter().map(|kind| kind.as_ref().to_ascii_lowercase()).collect(),
-        ))
+        let kinds: FxHashSet<String> = self.into_iter().map(|kind| kind.as_ref().to_ascii_lowercase()).collect();
+        if kinds.is_empty() {
+            return SharedLexicalFactKinds(None);
+        }
+        SharedLexicalFactKinds(Some(std::sync::Arc::new(kinds)))
     }
 }
 
@@ -11590,6 +11637,48 @@ mod tests {
         let asked = CompiledSemanticRuntimeAnnotations::default();
         let _ = asked.clone_predicate_defs();
         assert_eq!(fresh, asked);
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.134`, reopened: a state that declares nothing allocates neither registry. A
+    /// semantic transaction takes the state and leaves a default one in its place (`std::mem::take`), once for each
+    /// rule that carries a directive: a default that allocated cost every capture group of a regex two allocations
+    /// and two frees. A grammar without a definition and without a lexical kind hands out the same nothing, so the
+    /// construction, the seeding and the reset of a parser allocate nothing either.
+    #[test]
+    fn a_state_that_declares_nothing_allocates_no_registry() {
+        use super::{CompiledSemanticRuntimeAnnotations, FactKindDecl, PredicateDef, SemanticRuntimeState};
+        let state = SemanticRuntimeState::default();
+        assert!(!state.predicate_defs().is_allocated() && !state.lexical_fact_kinds.is_allocated());
+        assert!(state.predicate_defs().is_empty() && state.lexical_fact_kinds().is_empty());
+        assert!(!state.kind_is_lexical("type_name"));
+
+        // What is left behind by a transaction is such a state.
+        let mut live = SemanticRuntimeState::new();
+        let taken = std::mem::take(&mut live);
+        assert!(!live.predicate_defs().is_allocated() && !live.lexical_fact_kinds.is_allocated());
+        drop(taken);
+
+        // A grammar that declares a kind, none of them lexical, and no composed predicate: nothing to point at.
+        let mut compiled = CompiledSemanticRuntimeAnnotations::default();
+        compiled.set_fact_kinds(std::collections::HashMap::from([(
+            "capture_group".to_string(),
+            FactKindDecl { name: "capture_group".to_string(), ..Default::default() },
+        )]));
+        assert!(!compiled.clone_predicate_defs().is_allocated() && !compiled.lexical_fact_kinds().is_allocated());
+        let mut parser_state = SemanticRuntimeState::new();
+        parser_state.set_predicate_defs(compiled.clone_predicate_defs());
+        parser_state.set_lexical_fact_kinds(compiled.lexical_fact_kinds());
+        parser_state.reset_for_new_parse(compiled.predicate_defs_map());
+        assert!(!parser_state.predicate_defs().is_allocated() && !parser_state.lexical_fact_kinds.is_allocated());
+        assert!(parser_state.predicate_defs().same_registry(compiled.predicate_defs_map()));
+
+        // An empty map and an empty list are that same nothing; a declaration is a pointer, as before.
+        parser_state.set_predicate_defs(std::collections::HashMap::<String, PredicateDef>::new());
+        parser_state.set_lexical_fact_kinds(Vec::<String>::new());
+        assert!(!parser_state.predicate_defs().is_allocated() && !parser_state.lexical_fact_kinds.is_allocated());
+        parser_state.set_lexical_fact_kinds(["Region_Name"]);
+        assert!(parser_state.lexical_fact_kinds.is_allocated() && parser_state.kind_is_lexical("region_name"));
+        assert!(!parser_state.lexical_fact_kinds.same_set(&SemanticRuntimeState::new().lexical_fact_kinds));
     }
 
     /// `PGEN-RGX-0078-0198`: drive every state category reachable through

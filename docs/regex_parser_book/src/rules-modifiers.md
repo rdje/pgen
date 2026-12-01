@@ -64,8 +64,10 @@ Produced by `modifier_spec` and folded into the parent atom — consumers never 
 `modifier_spec`/`modifier_seq`/`modifier_group`/`modifier_item` sub-rules raw:
 
 ```ebnf
-modifier_spec = "^" modifier_seq?
+modifier_spec = "^" modifier_reset_seq?
               | modifier_seq
+modifier_reset_seq = modifier_group !"-"      # the default profile
+                   | modifier_seq             # relaxed
 modifier_seq  = modifier_group ("-" modifier_group)?
               | "-" modifier_group
 modifier_group = modifier_item+
@@ -80,6 +82,7 @@ modifier_char = "i" | "m" | "s" | "U" | "J" | "n" | "r"
 |---|---|---|
 | `reset` | `true` / `false` | `true` iff the `^` reset form was used (`(?^...)` — PCRE2 "unset everything, then set") |
 | `seq` | `{set, unset}` object, or `[]` | the modifier items; `[]` when the reset form has no trailing seq (`(?^)`) |
+| `seq.set` after a reset | array of items | since release `1.1.112` (`REGEX-0127`) the default profile reads after `(?^` the options to set and refuses a `-` (`(?^-i)`, `(?^x-i)`: PCRE2's error 194), so `seq.unset` is `[]` there; `relaxed` reads a whole sequence as before |
 | `seq.set` | array of items | items before the `-` |
 | `seq.unset` | array of items | items after the `-` (empty when there is no `-` part) |
 

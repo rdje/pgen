@@ -35,15 +35,14 @@ oracle gate holds them case by case in a tracked table,
 `rust/test_data/grammar_quality/regex_pcre2_compile_oracle_divergences_v0.tsv`: one row per cell of
 the PCRE2 oracle (the patterns of PCRE2's own `testinput2`, each asked under PCRE2's default
 options), with PCRE2's error code and a class. A row leaves in the release that closes it. At
-release `1.1.111` the tuple is `2309/2196/113/0` (see
+release `1.1.112` the tuple is `2309/2217/92/0` (see
 [The Compile-Contract Validator](compile-contract-validator.md)):
 
 | Class | Rows | Examples (PGEN accepts, PCRE2 refuses) |
 |---|---|---|
 | References and names | 73 | two groups of one name `(?<n>a)(?<n>b)` (41); a numbered reference to a group that does not exist `(a)\2`, `(?1)`, `(?(10)a)` (29) |
-| Escapes | 19 | `\N{name}`, `\xthing` |
 | Lookbehind length | 18 | `(?<=a(?1))b` with a group of no fixed length |
-| Other syntax | 3 | `(?^-i)`, a `(?{` block |
+| Other syntax | 1 | a `(?{` block |
 | PCRE2 compiles, PGEN refuses | 0 | none since release `1.1.109` |
 
 Each is a defect to close, class by class. Where closing one narrows what the default profile
@@ -62,6 +61,10 @@ accepts, the `relaxed` profile keeps the old verdict and a second tracked table 
 references stay legal.
 
 **Not on this list (distinct, pre-existing):** the NUMERIC single-digit `\1`…`\9` / `\g1` N<10 Non-Goal (`numeric_backreference_single` is ungated by design — REGEX-0083/0086). PCRE2 rejects `\g1`@0-groups err 115, but that is the numeric family, not the named-reference family above.
+
+### 1.1.112 / Contract 1.1.115 — REGEX-0126, REGEX-0127 (`PGEN-REGEX-PCRE2-0063`, 2026-12-01): the escapes PCRE2 refuses and a `-` after `(?^`
+
+> **For RGX maintainers**: BEHAVIOR-CHANGING (release bump 1.1.111→1.1.112 / contract 1.1.114→1.1.115; **schema stays `1`**), PCRE2-convergent (`pcre2test` under default options). **Narrowings of `regex_default`, each one PCRE2's own refusal**, the first three in a pattern, a class and an extended class: (1) the letters `j m q y I J M O T Y` after a backslash (error 103); (2) `\o` not followed by `{` (155), `\x` with no hex digit (178), `\c` at the end or before a character outside ASCII (102, 168); (3) `\N{` that opens no quantifier, and in a class every `\N{…}` but `\N{U+hex}` (137); (4) a `-` after `(?^` (194). Under `relaxed` each is read as before, with the same tree. **No tree of an accepted pattern moves.** **Not in this release**: `\N{U+41}` outside UTF mode is still accepted, in a pattern and in a class (PCRE2's error 193): it is valid in UTF mode, and the grammar does not know the mode. A `DEFINE` group with two branches (`(?(DEFINE)a|b)`, error 154) is still accepted too: refusing it was built and measured, and it made every conditional slower (123 ns each over forty), so that cell stays in the divergence table. The contract's section of this release has the list.
 
 ### 1.1.111 / Contract 1.1.114 — REGEX-0123, REGEX-0124 (`PGEN-REGEX-PCRE2-0060`, 2026-11-30): a group number is written as PCRE2 writes one, a name in a condition names a group that exists, `\g` is no escape of its own
 

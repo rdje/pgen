@@ -1296,7 +1296,10 @@ recognized PCRE2 verb + start-option list (from `pcre2_verb_argument_rule` / `is
 - ID: `.4.9` Status: `pending` Goal: encode unbounded-lookbehind — a variable-length lookbehind body must
   be bounded (`(?<=a+)b`/`(?<=a*)b`/`(?<=a{2,})b`/`(?<=…(c+)…)` reject; fixed `(?<=a{2})b` accept). Owns
   `find_unbounded_quantified_lookbehind`. **LOOKBEHIND-LENGTH ANALYSIS** (hard — the body's max match
-  length must be finite; needs a new parser-agnostic primitive).
+  length must be finite; needs a new parser-agnostic primitive). **Owns since 2026-12-01 (`PGEN-REGEX-PCRE2-0063`)** the 18 rows of the
+  class `lookbehind_length` in the oracle's divergence table (PCRE2's errors 125, 187, 200 and 135): the longest
+  text a branch of a lookbehind can match, through a group called by `(?1)`, a backreference and a counted
+  quantifier, compared with 255 for a branch of variable length and 65,535 for any.
 - ID: `.4.10` Status: **`done`** (`PGEN-REGEX-PCRE2-0038`, session #84; release `1.1.100`→`1.1.101`, contract
   `1.1.102`→`1.1.103`, schema `1`, ledger `REGEX-0111`; see the `.4.10` implementation section + Acceptance
   Checklist below) Goal: encode `\K`-in-lookaround — `\K` inside any lookaround body rejects
@@ -4596,3 +4599,133 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   the price per named group first.
 - **Next in part 3.** The class `escapes` (19 rows) and lookbehind length (18), each priced on tiny patterns before
   anything else is built. Duplicate names, the 29 numbered references and `REGEX-0125` wait for the engine.
+
+#### `ROUTED-IN-5`, part 3, sixth slice — the escapes PCRE2 refuses and a `-` after `(?^` (DONE 2026-12-01, `PGEN-REGEX-PCRE2-0063`; regex release `1.1.112` / contract `1.1.115`; ledger `REGEX-0126`, `REGEX-0127`)
+
+- **PCRE2's rules, measured** (`docs/tasks/artifacts/regex_pcre2_fidelity/escapes/`, four lists, 269 texts asked of `pcre2test` 10.48). After a backslash the
+  letters `j m q y I J M O T Y` are error 103, in a pattern, in a class and in an extended class (all 62 letters and
+  digits asked in each place); `\o` is an escape as `\o{…}` alone (155) and `\x` before a hex digit or `{` (178);
+  `\c` needs a character of ASCII after it (102 at the end of the pattern, 168 before another character); `\N{`
+  must open a quantifier, and in a class no `\N{…}` stands but `\N{U+hex}` (137). `\N{U+41}` is accepted in UTF mode,
+  in a pattern, a class and an extended class, and is error 193 outside it (21 more texts asked with and without
+  UTF mode, `code_point_escape.txt`). Beside them: after `(?^` a `-` is error 194, and a `DEFINE` group has one
+  branch (154).
+- **What the release refuses.** The escapes, under the default profile, except `\N{U+hex}` (the grammar does not
+  know the mode, and a consumer may compile in UTF mode), and a `-` after `(?^`. 21 rows of the oracle close: the
+  whole class `escapes` (19) and two of `other_syntax`. `relaxed` reads each as `1.1.111` did.
+- **How the grammar states it: forms, no check.** Fourteen letters leave `simple_escape_letter_strict` (the ten,
+  `c`, `o`, `x`, and `N`) and twelve leave `class_range_literal_escape_letter_strict` (they join the lists tagged
+  `relaxed`); `class_simple_escape_strict` gains its guards. Three constructs have one form under each profile, and
+  each has its choice BELOW the letter or the literal that tells the case: `N` in `simple_escape_letter_n`, a third
+  alternative of the letter rule; the character after `\c` in `control_escape_char`; the options after `(?^` in
+  `modifier_reset_seq`. No rule carries a directive it did not carry. 323 rules under `pcre2` where there were 313,
+  334 under `relaxed` where there were 324.
+- **Where a choice stands decides what it costs: four findings, each read before a build.** The generator's census
+  (`ast_pipeline G.ebnf --report-fusibility-census`) and the parser generated from a candidate into a scratch
+  directory (half a minute, no build) say what a form does to the rules around it.
+  1. *Two alternatives that can begin alike cost their rule a tournament.* With `N` in both lists of letters (the fifth candidate), `parse_simple_escape_letter` is 713 lines with no choice on the first byte, a tournament of the two lists for every shorthand (8 checkpoints); in this release it chooses on the first byte again and the arm of `N` alone holds a tournament. With a third alternative in `modifier_spec` (the fourth candidate), `parse_modifier_spec` is 1,456 lines with no choice on the first byte; in this release it is the function of `1.1.111` (376 lines, no checkpoint), and its arm of `^` calls the reset's rule.
+  2. *A rule read inline counts in its caller's weight.* With the two forms of the reset read inline in
+     `modifier_spec`, `inline_modifiers` weighed 14 nodes where the generator inlines up to 12, and `atom` called it
+     where it had read it inline, for every option group. `modifier_reset_seq` is tagged for both profiles (it has a
+     form under each and none otherwise): a tagged rule stays a call, and the census reads the same inline decisions
+     as for release `1.1.111` on every rule but four of the class ranges (two no longer read inline, two newly).
+  3. *A tagged rule that names a rule makes that rule an entry point.* With `counted_quantifier` and `hex_digit`
+     named in the lookahead of a tagged rule, and `modifier_group` in another, the parser of that candidate lost the
+     value builders of six rules (`counted_quantifier` and its body, `hex_digit`, `modifier_char`, `modifier_group`,
+     `modifier_item`) and built them as nodes wherever they are read (the census: 37 rules built as nodes became
+     43): every counted quantifier, every hex digit, every option letter. Each tagged form of this release reads one rule with no tag
+     (`simple_escape_n_checked`, `control_char_ascii`, `modifier_reset_set_only`, `modifier_reset_any`): the plan of
+     every rule of `1.1.111` is unchanged but `modifier_spec`'s, which names the reset's rule.
+  4. *A negative lookahead over a tagged rule does not follow the profile.* The engine reads it with the gate
+     open, by design (`ENGINE-UNIVERSAL-SERVICES.46`), and emits the bypass into `memoized_call` for the whole
+     parser. A candidate that switched a guard off with a tagged marker accepted `\N{name}` under the default
+     profile. A profile is told by which tagged alternative is read, never by a lookahead.
+  Of the 1,051 functions of the parser of `1.1.111`, 39 differ in this release's and none is gone: 31 are those of the escape and class rules this release narrowed; four differ by one line (`modifier_spec`, and `atom`, `inline_modifiers` and `scoped_inline_modifiers`, which read it inline: the arm of `^` calls the reset's rule); the last four are the fused twins of `modifier_spec` and `inline_modifiers`, for the same call, and the table of rule names. 30 functions are new.
+- **The candidates before this one.** The first did not keep `\N{U+hex}`: it would have refused a pattern that is
+  valid in UTF mode. The second, third and fourth also refused a `DEFINE` group with two branches, and put that and
+  the option reset into the rules every conditional and every option group enters. The second kept `DEFINE` out of
+  the general conditional with a lookahead, and the sample generator, which reads no lookahead, wrote
+  `(?(DEFINE)|)` twice in 2,000 samples. The third and fourth did it by the rules themselves: `conditional` became
+  a choice of three and `modifier_spec` gained a third alternative. Forty conditionals after one group read 20.8 µs
+  on the release probe and 25.7 on the fourth candidate's (123 ns each), forty `(?i)` 9.5 µs and 12.4 (72 ns each);
+  literal guards before the new alternatives changed neither; its A/B read `pooled_delta_pct=+0.810`, green, with
+  +4.1 % on the patterns that hold a reference or a condition (`ENGINE-UNIVERSAL-SERVICES.136`, its third need, has
+  the profile). The fifth was the escapes alone, and its A/B was refused: `pooled_delta_pct=+1.145`, every
+  population between +1.1 % and +2.0 %, the patterns the grammar cannot touch among them. Instructions retired
+  said what the seconds could not: the semantic runtime had cost every capture group two allocations since
+  `PGEN-ENGINE-UNIVERSAL-SERVICES-0215` (`ENGINE-UNIVERSAL-SERVICES.134`, reopened and repaired in this commit), and the letter `N`
+  in both twins had cost every shorthand a tournament. Candidate 5 on the runtime before the engine repair: +1.016 % and +1.223 % on the same two populations; `\d` +187 instructions per parse where the grammar of `1.1.111` on that runtime read +40: 147 instructions for each shorthand, the tournament of the two letter twins.
+  Six more forms were then read by the census and the emitted parser alone, with no build: the findings above. The
+  twelfth was built, exact on the oracle, green in time (`pooled_delta_pct=-1.587`), and WRONG: its first battery
+  stopped on two unit tests. One held `(?^-i)AB`, and the other `[\j]` and `[\I-x]`, as valid texts: PCRE2 refuses
+  the three, and the tests are corrected. The second also held `[\N{U+00E9}]`, and there the test was right: every
+  candidate since the first guarded a class member with `!"N"` and refused `(*UTF)[\N{U+00E9}]`, which PCRE2
+  compiles and `1.1.111` accepts. The oracle asks under default options, where that text is refused either way, and
+  my lists asked the class forms without UTF mode. The thirteenth lets `N` through before `{U+hex}` and is this
+  release. `DEFINE` with two branches (1 row) is not in it: `conditional` has no literal of its own to stand a
+  choice below, and waits for `.136`.
+- **Found beside it, logged and open: ledger `REGEX-0128`.** `\N{U+hex}` is accepted as the shorthand `\N` followed
+  by the text `{U+hex}`: a tree without the code point, for a consumer that compiles in UTF mode. And an extended
+  class refuses it (`(*UTF)(?[\N{U+41}])`, which PCRE2 compiles), in `1.1.111` as in this release. It needs a rule
+  for the code point escape, a tree change to be told in the contract: a slice of its own. The family's status
+  already reads `In Progress` (`REGEX-0125`).
+- **The price, read before the A/B.** Twenty tiny patterns on the release probe of `1.1.111` and on this release's (three interleaved runs of 4,000 parses each, the minimum, in ns; the timer's tick is 41.67 ns): 7 read the same, 9 one tick apart (`a` 291 → 250, `\w+` 333 → 291, `[\d]` 541 → 500, `[a-z]` 958 → 916, `[\n-\r]` 1,125 → 1,083, `(?i)a` 541 → 500, `(a)(?(1)b|c)` 1,375 → 1,416, `\x41` 291 → 333, `\o{101}` 333 → 291), 4 more than a tick apart (`(?^i)a` 500 → 666, `\cA` 292 → 375, `\N` 291 → 375, `\N{3}` 459 → 666). Among them `a` 291 → 250, `\d` 291 → 291, `(a)(?(1)b|c)` 1,375 → 1,416, `(?i)a` 541 → 500, `[\d]` 541 → 500.
+  The patterns that pay are those of the three constructs that have a choice below their letter or literal: `\N`,
+  `\c` and `(?^` go through a tournament of two tagged forms and the rules those read, and `\N{3}` also reads its
+  quantifier twice (once in the lookahead that decides whether `{` opens one). Every other pattern reads within a
+  tick of `1.1.111`.
+  Beside the timing (`perf_ab/instructions.py`, instructions retired per parse, the lowest of three runs of each probe on each corpus (the largest spread between runs of one probe: 0.139 %)), this release's probe against the probe of `1.1.111`: the oracle's 1,513 patterns without a backslash -0.448 %, its 796 with one -0.659 %; of the tiny patterns, in instructions per parse, `a` -205, `abcdef` -187, `\d` -172, `[a-z]` -258, `(a)` -251, `(a)(b)(c)` -262, `(a)(b)(c)(d)(e)(f)` -466, `(?<n>a)` -94, `(?i)a` -177, `(a)(?(1)b|c)` -225 (`a` is 8,659 with the harness, `(a)` 22,097).
+- **The dual-run count.** 37 where the ceiling was 38: the entry at `hex_escape` left (its `@type` line followed
+  `simple_escape_letter_relaxed`, a rule with no return annotation, and was read as part of it; the rules of `N`
+  stand between the two now). The gate fails below its ceiling too; the ceiling is lowered to 37 in
+  `rust/scripts/ebnf_frontend_dual_run_diff_gate.sh`, with the reason.
+- **The duality-hunt contract.** The lane `regex_scaled_seed0` pinned a refused sample that the generator no longer writes at that seed (the release changes which letters a rule draws after a backslash); it is re-baselined, with the counts beside it. The six lanes read `regex_canonical_seed0` 0/100, `regex_canonical_seed42` 0/100, `regex_canonical_seed7` 0/100, `regex_scaled_seed0` 0/2000, `regex_scaled_seed42` 0/2000, `regex_scaled_seed7` 0/2000.
+- **The generator.** Of 2,000 samples written at fifty seeds and read back by the interpreter, the parser refuses 4 on this release where it refused 4 on `1.1.111` (1 under `relaxed`): each is a top-level `\Q` that a later `\E` ends, which PCRE2 refuses too; no sample holds a narrowed form.
+- **The certificate.** At seeds 0, 7 and 42, with no profile named and with each named: `total=323 proof=24 witness=299 UNKNOWN=0 fully_certified=true` under `pcre2` and `total=334 proof=19 witness=315 UNKNOWN=0 fully_certified=true` under `relaxed`. `sample_parse_failures=0` (spf=0) in each of the nine runs.
+- **Performance.** pooled geomean over the oracle's 2,309 patterns 1070.65 → 1046.88 ns (-2.22 %), the two base sweeps 1.15 % apart; of the patterns whose verdict does not move, the 777 that hold a backslash -2.11 %, the 878 that hold `(?` -0.56 %, the 864 that hold neither -2.08 %; the 21 now refused 655 → 351 ns; the slowest pattern (line 1653) 850,416 → 876,708 ns; verdicts moved on the 21 lines alone. `REGEX-PERF-AB-ADJUDICATION: GREEN cells=2309 flips=21 over_bound=1 inherited=1 cand_max_other_ns=385417 pooled_delta_pct=-2.220`. Seven runs were made, with other repositories' jobs on the host: 3 passed custody (-4.60 %, -2.22 %, -2.11 %) and 4 were refused for custody alone, their base sweeps 4.2 to 5.4 % apart (-1.78 %, -1.44 %, -1.42 %, -0.45 %); every run reads below zero. The figures here are the median of the runs that passed custody (run 5); the build before this one, one class guard apart, read -1.59 % on a quieter host with its base sweeps 0.27 % apart. The scaling table: an extended class of 800 operands 99.6 µs (104.5 µs in release `1.1.111`), an ordinary class of 800 members 116.8 µs (117.8 µs in release `1.1.111`), 400 nested groups 3,197.3 µs (3,061.4 µs in release `1.1.111`), a blank run of 800 10.3 µs (10.2 µs in release `1.1.111`). The table was read five times and each cell is the lowest of the five. The nested groups read +4.4 % there, and each of the five readings is above `1.1.111` (+2.8 % to +7.2 %); 200 nested groups read +5.3 % and 100 read +4.2 %. The two probes retire the same instructions on those patterns (-0.135 % at 50 levels, -0.057 % at 200, -0.001 % at 400), so no work was added: time that the count does not explain, logged in `ENGINE-UNIVERSAL-SERVICES.136` beside two readings of its kind.
+- **The generated parser**: 50.4 MB of Rust where release `1.1.111` had 49.3 MB.
+- **Left out, and why.** `^(?(DEFINE) abc | xyz ) ` (PCRE2's error 154): built, measured and set aside on its price,
+  above; the row stays in the table. `a(?{"{"})b` (error 111): an embedded code block is a declared feature of this
+  parser (`REGEX-CODE-HOOKS`); whether the default profile keeps it is a decision, not a defect to fix here.
+  `()(\g+65534)` (161) needs a sum. `\8` and `\9` (115) are `.135`'s.
+- **TOOLBOX acceptance checklist:**
+  - [x] **REPRODUCE / ISSUE** — on release `1.1.111` (the interpreter on `git show a3ceaf63b:grammars/regex.ebnf`, and its
+    generated parser): `\j`, `[\j]`, `\o`, `\xZ`, `\c`, `\N{name}` and `(?^-i)a` are accepted, and `pcre2test` prints
+    error 103, 103, 155, 178, 102, 137 and 194; 21 rows of the divergence table say so.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — `ast_pipeline grammars/regex.ebnf --interpret-parse` gives each text the verdict of
+    the generated parser, so the grammar decides: the letter lists held the ten letters and `c`, `o`, `x`, `N` as
+    shorthands, `control_escape` read `any_char`, and `modifier_spec` read a whole sequence after `^`
+    (`git ls-files grammars/regex.ebnf`). With the released rules the same command refuses `\j` with
+    `furthest_position=1` and `(?^-i)a` with `furthest_position=3`.
+  - [x] **ADDRESSED (verified)** — through the generated parser: `escapes.txt` 101 of 102, `class_letters.txt` 124 of 124, `atom_letters.txt` 18 of 20, `options_and_define.txt` 19 of 23 and of the oracle's 24 rows asked 21 of 24 read as PCRE2 reads them (what is left: `\N{U+41}` outside UTF mode, `\8` and `\9`, a DEFINE group with two branches, a code block, a relative number above the limit); the interpreter and the generated parser are apart on no row; `make -C rust
+    regex_pcre2_compile_oracle_gate`: `2309/2217/92/0`, `REGEX-ORACLE-DIVERGENCES: OK rows=92 false_accept=92 false_reject=0 defect=92 decided_divergence=0`, `REGEX-ORACLE-RELAXED: OK cells=2309 default_refused=449 relaxed_refused=361 refused_by_relaxed_alone=0 optouts=70`; lock test
+    `regex_escapes_and_option_reset_pcre2_refuses_are_refused_and_kept_under_relaxed` (29 texts accepted, 30 refused by default and accepted under `relaxed`, 3 that PCRE2 refuses under default options and the release still accepts); the
+    certificate above. Every text the release newly refuses among the oracle's 21 patterns, the lock test's refused texts and the five lists (72 of 235 distinct texts) was asked of `pcre2test` once more with `(*UTF)` in front: it compiles none of them.
+  - [x] **NO REGRESSION** — over the oracle's 2,309 patterns, the generated parser of `1.1.111` against this one: under
+    `pcre2` 1,860 patterns accepted by both, every tree byte-identical, verdicts moved on the 21 lines alone; under `relaxed`
+    1,948 accepted by both, every tree byte-identical, no verdict moved. `--lint-grammar`: 323 rules, 0 errors.
+    `regex_ast_shape_contract_gate` (the manifest 314 → 330 entries: 17 new or changed, 1 of `1.1.111` gone or changed, each named in the manifest's note), `regex_parser_integration_contract_gate`,
+    `parse_harness_equivalence_gate`, `duality_hunt_gate`, `regex_parser_family_status_gate` (the dual-run count at
+    its new ceiling of 37) and `regex_parser_book_gate` passed; `check_generated_reproducibility.sh`: eleven of eleven generated files re-derive byte-identical, and against the baseline recorded for release `1.1.111` the regex file alone moved (by its grammar); the regex tests
+    `test result: ok. 136 passed; 0 failed; 19 ignored; 0 measured; 1333 filtered out; finished in 0.06s`; the library suite `test result: ok. 1526 passed; 0 failed; 38 ignored; 0 measured; 0 filtered out; finished in 810.75s`; `clippy_on_rust_change` completed;
+    `bash scripts/check_doctrines.sh` on the staged set.
+  - [x] **LOCKSTEP** — the regex contract (identity, the live paragraphs, the release section, the status line of its
+    identity block, which still read `Done`), the ledger, the regex book (changelog, the validator page,
+    `rules-escape.md`, `rules-modifiers.md`, `json-carrier.md`), the platform book, the user guide, the status
+    block, the gate's tables and bounds, the dual-run ceiling, the duality-hunt contract, the shape manifest, the bundle
+    `docs/tasks/artifacts/regex_pcre2_fidelity/escapes/`, `CHANGES.md`, `docs/TASK_TREE.md`, `MEMORY.md`, `DEVELOPMENT_NOTES.md` with two knowledge cards;
+    `ENGINE-UNIVERSAL-SERVICES.134` has the repair's record (and the platform book's page on the semantic store its
+    sentence), `.136` gains its third measured need and `.4.9` the 18 rows it owns; the instrument
+    `perf_ab/instructions.py` is new; the decision record on correctness before speed gains the director's
+    restatement of the day (a speed campaign for every parser, later).
+  - [x] **NEUTRALITY TIER** — the grammar alone: no directive added, no family component. The engine repair this
+    release's timing needed is in the same commit under its own leaf (`ENGINE-UNIVERSAL-SERVICES.134`, ENGINE tier,
+    for every grammar).
+- **Next in part 3: the engine.** Every row left waits on it, but three (165, 161 and 111). `ENGINE-UNIVERSAL-SERVICES.136`
+  first: two groups of one name (37 rows) and `DEFINE` (1) have their grammar written and wait for the price of a
+  directive and of a choice to fall. Then `.135` (the 29 numbered references, four names under a branch reset,
+  `REGEX-0125`). The 18 rows of lookbehind length are no grammar slice: `pcre2test` reads `(?<=(?1))(ab)` and
+  refuses `(?<=(?1))(a+)` (125), reads `(?<=a{1,255})` and `(?<=a{256})` and refuses `(?<=a{1,256})` (200), reads
+  `(?<=a{65535})` and refuses `(?<=a{65535}a)` (187): each asks how long a text a group, a recursion or a
+  backreference can match. Leaf `.4.9` of this tree (the length of a lookbehind, a measure over a sub-tree) owns
+  them since this slice.
