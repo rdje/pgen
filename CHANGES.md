@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-01 - PGEN-REGEX-PCRE2-0062 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, fifth slice in progress: two groups of one name measured; a candidate that is exact and costs a named group a quarter of its parse time is set aside; no parser byte)
+
+- **Measured**: PCRE2's rule for two groups of one name (error 143), on 41 texts: refused unless the option `J` is in effect at the second or both have one number under a branch reset. The released parser accepts all 41.
+- **A candidate was built and read**: it refuses a second group of a name unless `J` was written or a branch reset is open. 37 of the oracle's 42 rows of errors 143 and 165 close, no tree moves, nothing PCRE2 accepts is refused, the certificate is clean.
+- **Not released**: one named group costs 333 ns more than it did (`(?<n>a)` 1,292 ns to 1,625, +26 %), a branch reset 916 ns more (`(?|(a)|(b))` 2,584 to 3,500), `(?J)(?<n>a)(?<n>b)` twice its time (2,500 to 5,208), and every inline option 42 ns more (`(?i)a` 583 to 625). Four timing runs read +0.6 % to +1.5 % against the ceiling of +1.0 %.
+- **What it waits for**: the engine's price of a rule that carries a check (`ENGINE-UNIVERSAL-SERVICES.136`), which now has two measured needs.
+- **Nothing changes for a consumer**: release 1.1.111 stands, tuple `2309/2196/113/0`.
+
 ## 2026-12-01 - PGEN-ENGINE-UNIVERSAL-SERVICES-0215 (leaf ENGINE-UNIVERSAL-SERVICES.134 DONE: a grammar's composed predicates and lexical kinds are built once and shared between parses; a grammar that declared one paid +25.9 % on every parse; no generated parser moves)
 
 - **For a grammar author**: declaring a `@predicate_def:` or a `visibility: lexical` kind no longer costs every parse. Measured on the regex grammar with one of each added and used by no rule: +25.9 % before, -0.45 % after, against the released probe.

@@ -4550,3 +4550,49 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   criteria (the open entry, and leg 3); `regex_parser_book_gate` passed. `bash scripts/check_doctrines.sh` on the
   staged set: every doctrine passes. No file under `rust/src` or `grammars` is touched.
 - **Next.** Code `143`, two groups of one name (41 rows). This entry closes with the release that follows `.135`.
+
+#### `ROUTED-IN-5`, part 3, fifth slice in progress — two groups of one name: PCRE2's rule measured, a candidate that is exact and too slow, set aside (2026-12-01, `PGEN-REGEX-PCRE2-0062`; no parser byte)
+
+- **PCRE2's rule, measured** (`docs/tasks/artifacts/regex_pcre2_fidelity/duplicate_names/dupnames.txt`, 41 texts asked of `pcre2test` 10.48). A second group of a name is
+  error 143 unless (1) the option `J` is in effect where the second is written, `J` being scoped like every inline
+  option (to the end of its group, through the alternatives that follow, undone by `(?-J)`), or (2) both groups have
+  one number, which a branch reset gives. Two names for one number are error 165, with `J` or without. Names are
+  compared as written. Release `1.1.111` reads 22 of the 41 as PCRE2 does: it refuses none.
+- **The candidate** (six on the interpreter; the sixth built). A second group of a name is refused unless `J` was
+  written anywhere before it or a branch reset is open around it: a subset of what PCRE2 refuses, so nothing PCRE2
+  accepts is refused. A rule read before the group's open marker carries one composed predicate (no fact of that
+  name, or the lexical fact a branch reset emits into its own scope, or the fact `J` leaves); the open marker
+  records the name; `relaxed` reads the name unchecked.
+- **Its readings, through the generated parser** (debug cycle, 2026-12-01): of the oracle's 2,309 patterns, 37 become
+  refused, every one a row of error 143; no other verdict moves; no tree of a pattern accepted before and after
+  moves; under `relaxed` nothing moves. `dupnames.txt` 32 of 41 and the oracle's 41 one-line rows of errors 143 and
+  165 36 of 41, the interpreter and the generated parser apart on no row. The certificate has no unknown rule and no
+  refused sample at ten seeds (317 rules under `pcre2`, 328 under `relaxed`); the duality-hunt lanes are unchanged;
+  the integration contract's 118 samples read as declared; the dual-run count is at its ceiling of 38; the formal
+  closure gate passed. It would read `2309/2233/76/0`. Still accepted: lines 1489, 1520, 2969, 4686 and the row of
+  error 165 (line 2951), which need the scope of `J` or a group's number (`ENGINE-UNIVERSAL-SERVICES.135`).
+- **Its timing, and why it is set aside.** Four A/B runs against the preserved probe of `1.1.111`, 37 verdict flips
+  as expected in each: `pooled_delta_pct` +0.756 (the two base sweeps 3.43 % apart, refused for custody), +0.974
+  (2.14 %, green), +0.603 (0.68 %, green), +1.476 (2.37 %, refused: the ceiling is +1.0). By population the 269
+  patterns that hold a named group read 9.7 % slower and the others the same. On tiny patterns (minimum of three
+  runs of 4,000): one named group costs 333 ns more than it did (`(?<n>a)` 1,292 ns to 1,625, +26 %), a branch reset 916 ns more (`(?|(a)|(b))` 2,584 to 3,500), `(?J)(?<n>a)(?<n>b)` twice its time (2,500 to 5,208), and every inline option 42 ns more (`(?i)a` 583 to 625). A check that takes a quarter of the time of the construct it
+  checks is not released on one green run of four.
+- **Where the price is** (not profiled; from the forms): the name's check is a rule of its own, and a rule with a
+  directive is entered through the semantic transaction (`ENGINE-UNIVERSAL-SERVICES.136`); the marker returns an
+  object where it returned a string; `J` as a rule of its own is entered and refused for every other option letter;
+  a branch reset opens a scope and emits a fact. The check cannot stand on the marker, which is already entered
+  that way: a rule that emits a name and asks whether the name exists sees its own fact.
+- **What it waits for.** `.136`, with this as its second measured need: a rule whose directives only ASK should not
+  pay for a transaction, or the record of a name should be able to refuse a name already recorded. The candidate's
+  scripts and its patch are kept in scratch (`rust/target/routed_in_5/g6/`: `make_c6.py`, `tree_candidate6.patch`).
+- **What each candidate taught.** A composed body may hold `has_fact`, `fact_attribute_equals`,
+  `fact_count_at_least` and `resolve_path` alone: `lacks_fact` is written `!has_fact`, and `in_scope_kind` becomes a
+  lexical fact. On a rule that passes another rule's value on, `$text` does not resolve at `phase: post` and an
+  argument that does not resolve blocks: `$1` resolves. An `@` line after a rule with no return annotation adds a
+  pair to the dual-run count: the rule moved. `ENGINE-UNIVERSAL-SERVICES.134` was repaired for this candidate
+  (`PGEN-ENGINE-UNIVERSAL-SERVICES-0215`): declaring a composed predicate cost every pattern a quarter of its time.
+- **My slip.** I timed last. The cycle, the pre-flight and a release build (about 50 minutes of a host three
+  sessions share) ran before the one reading that decided. A debug probe and three tiny patterns would have shown
+  the price per named group first.
+- **Next in part 3.** The class `escapes` (19 rows) and lookbehind length (18), each priced on tiny patterns before
+  anything else is built. Duplicate names, the 29 numbered references and `REGEX-0125` wait for the engine.

@@ -1,5 +1,13 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-12-01 — regex, two groups of one name (`PGEN-REGEX-PCRE2-0062`): the check was exact on the first build and cost a quarter of the construct it checks
+
+- **Order is the whole design.** The rule that records a name sees its own fact, so a check on it refuses every name. The check stands on a rule read just before, and the name is recorded where the construct OPENS: recorded when it closes, a construct nested in one of its own name sees nothing.
+- **Refuse a subset, and say which.** A second group of a name is refused unless `J` was written or a branch reset is open. PCRE2 refuses more. A subset of what the reference refuses refuses nothing valid, and each row left has its reason.
+- **An argument that does not resolve blocks, silently.** `$text` did not resolve at `phase: post` on a rule that passes another rule's value on; `$1` did. Five one-line variants on three tiny texts found it in a minute.
+- **Price a check on tiny patterns before the cycle.** The candidate went through a cycle, a pre-flight and a release build before the timing said +26 % per named group. A debug probe would not have given the number, but the form would: a new rule with a directive per named group is a transaction per named group, and that price was already written down.
+- Knowledge card: `docs/knowledge/refusing-a-second-declaration-of-a-name-the-check-stands-before-the-rule-that-records-it.md`.
+
 ## 2026-12-01 — `ENGINE-UNIVERSAL-SERVICES.134`: what is constant for a grammar is built once; a parser built for each parse must not copy it
 
 - **The cost hid behind an empty registry.** Three copies per parse of a map that was empty for every shipped grammar cost nothing, so nothing measured them. The first grammar that declared one composed predicate paid 23 % on every pattern. A per-parse path is priced with the registry NOT empty.
