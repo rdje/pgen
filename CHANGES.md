@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-01 - PGEN-RGX-0078-0220 (leaf RGX-0078.9, item 2: the July regex parser and release 1.1.112 compared directly; no parser byte)
+
+- **The question**: is today's regex parser slower than the one the speed campaign closed on in July (release `1.1.106`)? In November a reading through a third parser said 4.3 % slower, and the direct comparison was owed.
+- **Measured**: no. Three runs on the PCRE2 oracle's 2,309 patterns read release `1.1.112` 0.8 % to 1.1 % under the July parser; on the 2,234 patterns where both give the same verdict the two read the same, within 0.3 %.
+- **What differs**: plain patterns are 2.0 % faster than in July; the 839 patterns that hold `(?` are 2.5 % slower in each run, and the pattern of 200 nested groups 4 % to 6 % slower. In instructions today's parser does 2.7 % more work on patterns without a backslash; a capture group costs about 300 instructions more than in July, a named group about 700.
+- **Where it goes next**: the groups' share is read by `ENGINE-UNIVERSAL-SERVICES.136` (what a directive costs a parse), with what the code shows today: three allocations per transaction that no effect needs. Nothing is claimed as a cause yet.
+- **New tool**: `docs/tasks/artifacts/regex_pcre2_fidelity/perf_ab/read_releases.py` reads the guardrail's sweeps for two releases whose verdicts differ by design (the adjudicator judges a candidate against its parent only).
+- **Status**: no release, no parser byte. The platform book's performance page carries the reading.
+
 ## 2026-12-01 - PGEN-OPS-MEMSAFE-0043 (leaf OPS-MEMSAFE.5: the artifact cleanup the director asked for, nine days after the previous pass; leaf OPS-MEMSAFE.13 opened)
 
 - **What it did**: `rust/target` went from 312.5 GB to 38.0 GB, and the volume gained 272.9 GB of free space. The build cache of `rust/target/debug` alone held 213 GB and is removed whole; beside it, 211 leftover directories, the build files Cargo had not touched for a day, the build caches of the three parse-harness gates, and, in 60 old scratch directories, the copies of binaries and of generated parsers, nested build caches and logs of 20 MB or more.
