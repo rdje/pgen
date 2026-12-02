@@ -4923,3 +4923,51 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   part 3), ahead of the numbered references and whatever their timing reads: the grammar, a lock test on the six
   patterns and their controls, the release chain. Until then the ledger row is `Root Caused`, and the contract, the
   regex book (`rules-misc.md`), the platform book and the user guide name the defect and the way around it.
+
+#### `ROUTED-IN-5`, part 3 — a group named `R`, or `R` with digits, tested by its bare name: one more refusal and a wrong tree (LOGGED 2026-12-02, `PGEN-REGEX-PCRE2-0068`; ledger `REGEX-0132` and `REGEX-0133`, `Root Caused`, open; documents only)
+
+- **Found** while the cause of `REGEX-0131` was read against PCRE2's manual. The fourth slice's record, the grammar's
+  comment and the regex book all say that `R` and `R` with digits are "the condition's own words". The manual says
+  otherwise (vendored: `regex_corpus_bundle/third_party/upstream/pcre2/pcre2-10.47/doc/html/pcre2pattern.html`,
+  *Checking for pattern recursion*): "If a condition is the string (R), and there is no capture group with the name R, the condition is true if matching is currently in a recursion or subroutine call to the whole pattern or any capture group. If digits follow the letter R, and there is no group with that name, the condition is true if the most recent call is into a group with the given number, which must exist somewhere in the overall pattern." "However, in both cases, if there is a capture group with a matching name, the condition tests for its being set, as described in the section above, instead of testing for recursion. For example, creating a group with the name R1 by adding (?<R1>) to the above pattern completely changes its meaning."
+- **The manual's own example, run** (the pinned `pcre2test` 10.47 with the modifier `B`; release `1.1.114`,
+  `parseability_probe --parse-dump-ast regex FILE OUT`): `((?(R1)a+|(?1)b))` compiles `Cond rec 1` and carries
+  `{"kind":"recursion","group":1}`: alike. With the group added, `((?(R1)a+|(?1)b))(?<R1>)` compiles `Capture ref` 2
+  (a test that group 2, the one named `R1`, is set) and still carries `{"kind":"recursion","group":1}`: apart.
+- **`REGEX-0133`, a wrong tree, every release.** `(?<R>b)(?(R)a)`, `(?(R)a)(?<R>b)`, `(?<R1>b)(?(R1)a)`,
+  `(?(R1)a)(?<R1>b)`, `(?<R2>b)(?(R2)a)` and six more of the new list `r_as_a_name.txt` (11 of its 48 texts) carry a
+  `recursion` value where PCRE2 tests a group; both profiles. Where no group has the name the two sides agree
+  (`(b)(?(R)a)`: `Cond rec any`; `(b)(?(R1)a)`: `Cond rec 1`). Root cause (WHY + WHERE): `grammars/regex.ebnf`,
+  `recursion_condition`, first and second alternative, read `R` and `R` with digits without asking the pattern's
+  names. The group may stand after the condition, so the right node depends on a fact written LATER in the text.
+  The grammar can ask such a fact once the text is read (`phase: final`), and that gate refuses or accepts a pattern;
+  nothing lets a rule choose its node by it. PCRE2 itself keeps the item undecided until every name is known
+  (its `pcre2_compile.c`: "The case of (?(Rdigits) is ambiguous because it could be a numerical check on recursion, or
+  a name check on a group's being set … We first try for a name; if not found, process the number").
+- **`REGEX-0132`, a refusal of valid patterns, releases `1.1.111` to `1.1.114`.** `(?<R100000>b)(?(R100000)a)`,
+  `(?(R100000)a)(?<R100000>b)`, `(?<R0100000>b)(?(R0100000)a)`, `(?<R4294967296>b)(?(R4294967296)a)` and
+  `(?<R99999999999999999999>b)(?(R99999999999999999999)a)` are refused under the default profile; PCRE2 compiles each
+  (`Capture ref`). The kept timing probes of `1.1.108` to `1.1.110` accept the five, those of `1.1.111` to `1.1.114`
+  refuse them, and each release reads the controls `(?<R65535>b)(?(R65535)a)`, `(?<R>b)(?(R)a)` and
+  `(?<R1>b)(?(R1)a)`. Root cause (WHY + WHERE): `existing_group_name`, the lookahead `!( "R" digit* ")" )`. Release
+  `1.1.111` gave a number the default profile's syntax (five significant digits at most), so the recursion
+  alternative refuses a longer one, and the lookahead keeps the name alternative out of every `R` with digits: no
+  alternative is left. Measured on the interpreter: with the lookahead narrowed to what the recursion alternative
+  reads, `!( "R" ( group_number_value | group_number_zeros )? ")" )`, the five are accepted with the name string as the
+  condition's value, `(b)(?(R100000)a)` stays refused (PCRE2's error 161), and the list reads 45 of 48 as PCRE2 does
+  (33 before; the three left are PCRE2's error 115 on a numbered recursion test, `ENGINE-UNIVERSAL-SERVICES.135`).
+- **The same miss as `REGEX-0131`, one step earlier.** On 2026-11-30 I asked `pcre2test` for `(?(R1)a)` and
+  `(?(R1x)a)` without a group of the name and concluded that `R1` is the condition's word. I did not run the manual's
+  own example of the clause, which is written with the group added. The three defects come from that reading.
+- **Decided.** (1) The next regex release (the ninth slice) carries the two refusals' fixes together, `REGEX-0131`
+  and `REGEX-0132`: one rule added, one lookahead narrowed, a lock test on the list, the grammar's comment and the
+  book's sentence corrected. No tree of a pattern accepted today moves by it. (2) The wrong tree is NOT repaired by
+  halves. The half the grammar could do today (a group that stands BEFORE the condition, asked at the condition)
+  would move the tree twice for a consumer and leave `(?(R)a)(?<R>b)` wrong; the repair waits for
+  `ENGINE-UNIVERSAL-SERVICES.139`, opened by this commit, and ships as one tree change with its before and after in
+  the contract. (3) The check that a numbered group exists (`ENGINE-UNIVERSAL-SERVICES.135`) leaves `(?(R` digits
+  `)…)` unasked until then: asked today it would refuse `(?<R2>b)(?(R2)a)`, which PCRE2 compiles. The oracle's 29
+  rows of error 115 hold no such condition, so its count does not move by that.
+- **Logged, owned, tracked, scheduled.** Ledger rows `REGEX-0132` and `REGEX-0133`; the contract, the regex book
+  (`rules-misc.md`, `rules-groups.md`), the platform book and the user guide name both, with the way a consumer can
+  tell the wrong tree by its own names until the fix; the list and its README hold the texts and how they were read.

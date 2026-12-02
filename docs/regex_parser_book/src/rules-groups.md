@@ -289,6 +289,10 @@ conditional = "(?(" condition ")" yes_branch ("|" no_branch)? ")"
 | `(?(?=x)…)` (assertion) | the assertion's own typed lookaround object, e.g. `{"kind":"lookahead","positive":true,"body":<pattern>}` |
 | `(?(?C1)(?=x)…)` (callout-prefixed assertion) | `{"kind":"callout_assertion","callout":{"kind":"callout","arg":1},"assertion":<lookaround object>}` |
 
+**A known wrong tree, open since 2026-12-02 (ledger `REGEX-0133`).** The two `recursion` rows hold when no group of
+the pattern is named `R` or `R2`. Where one is, PCRE2 tests that group and this parser still returns the recursion
+value: see [`condition`](rules-misc.md#condition).
+
 ## `python_named_backreference`
 
 ```ebnf

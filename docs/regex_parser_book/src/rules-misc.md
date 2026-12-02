@@ -132,6 +132,20 @@ NUMBERED group exists is not asked yet. `relaxed` reads all of it as before.
 for PCRE2, and since release `1.1.111` the default profile refuses three of them there: `R`, `R` followed by digits,
 and `DEFINE` (`(?<R>b)(?(R&R)a)` is refused; `(?<Rx>b)(?(R&Rx)a)` is read). Releases `1.1.110` and before read
 them, `relaxed` reads them with the node of the table below, and the next release carries the fix.
+**A second known refusal, open since 2026-12-02 (ledger `REGEX-0132`).** Since release `1.1.111` the default
+profile cannot test, by its bare name, a group named `R` followed by six or more significant digits:
+`(?<R100000>b)(?(R100000)a)` is refused, and PCRE2 reads a test of that group. `relaxed` accepts it; the next
+release carries the fix.
+**A known wrong tree, open since 2026-12-02 (ledger `REGEX-0133`).** The sentence above calls `R` and `R` with
+digits the condition's own words. For PCRE2 they are so only when no group of the pattern has that name: "if
+there is a capture group with a matching name, the condition tests for its being set … instead of testing for
+recursion" (`pcre2pattern`, *Checking for pattern recursion*). This parser returns the recursion value of the
+table below whatever the groups are named, under both profiles and in every release: `(?<R>b)(?(R)a)` carries
+`{"kind":"recursion","group":[]}` where PCRE2 tests that group 1 is set, and the group may stand after the
+condition. The pattern is accepted either way. Until the fix a consumer can tell the case by its own table of
+names: a `recursion` value written `R` or `R` with digits, in a pattern that has a group of that very name, is
+PCRE2's test of that group. The fix needs the engine to choose a node by a fact written later in the text
+(`ENGINE-UNIVERSAL-SERVICES.139`).
 Every branch folds to a typed value in
 the parent's `condition` field — consumers dispatch on the value's SHAPE: a
 signed-number object, a plain name string, or an object with its own `kind`. The

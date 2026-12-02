@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-02 - PGEN-REGEX-PCRE2-0068 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3: a group named `R` or `R` with digits, tested by its bare name; a second refusal of valid patterns (REGEX-0132) and a wrong tree (REGEX-0133) are logged; engine leaf .139 opened; documents only, no parser byte)
+
+- **What was found**: PCRE2 reads the condition `(?(R)…)` or `(?(R1)…)` as a recursion test only when no group of the pattern is named `R` or `R1`; where one is, it tests that group (its manual says so, and its compiled form shows it). The regex parser returns a recursion node in both cases, in every release and under both profiles (`REGEX-0133`). And since release `1.1.111` the default profile refuses the condition when the name is `R` with six or more significant digits, `(?<R100000>b)(?(R100000)a)` (`REGEX-0132`).
+- **Who is affected**: a consumer whose patterns name a group `R` or `R` with digits and test it by that bare name in a condition. The pattern is accepted and its tree says "recursion test" where PCRE2 tests the group. Until the fix a consumer can tell the case by its own table of names; the contract says how.
+- **What happens next**: the next regex release repairs the two refusals (`REGEX-0131`, `REGEX-0132`). The wrong tree needs the engine to choose a node by a fact written later in the text: `ENGINE-UNIVERSAL-SERVICES.139`, opened here with three candidates and none chosen. It will ship as one tree change with its before and after in the contract.
+- **A new reference list**: `docs/tasks/artifacts/regex_pcre2_fidelity/group_references/r_as_a_name.txt`, 48 texts, each asked of `pcre2test` 10.47. The released parser agrees with PCRE2's verdict on 33; a candidate with both refusals repaired on 45.
+- **A count corrected**: 58 of the 331 reference texts wait for the check that a numbered group exists, where the engine leaf `.135` said 57 of 300.
+
 ## 2026-12-02 - PGEN-REGEX-PCRE2-0067 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3: a refusal of valid patterns found in regex releases 1.1.111 to 1.1.114, logged as REGEX-0131 with its cause; documents only, no parser byte)
 
 - **What was found**: since release `1.1.111` the regex parser's default profile refuses a condition that tests recursion by name into a group called `R`, `R` followed by digits, or `DEFINE`: `(?<R>b)(?(R&R)a)`, `(?<R1>b)(?(R&R1)a)`, `(?<DEFINE>b)(?(R&DEFINE)a)`. PCRE2 10.47 compiles each, and releases `1.1.110` and before read them.

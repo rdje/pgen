@@ -85,3 +85,36 @@ node of the two-digit `\N` at the end of each.
 So the first five are read apart: four hold a branch reset, whose alternatives share their numbers in PCRE2, and one
 holds the option `n`, under which a plain parenthesis takes no number. The grammar counts every capturing parenthesis
 written. The sixth and seventh are controls, ten plain groups and nine: both sides agree on each.
+
+## A ninth list, read for the verdict and for the tree: `r_as_a_name.txt` (ledger `REGEX-0131`, `REGEX-0132`, `REGEX-0133`, open)
+
+48 patterns (`PGEN-REGEX-PCRE2-0067` and `-0068`, 2026-12-02): a group named like a word a condition reads for itself
+(`R`, `R` with digits, `DEFINE`, `VERSION`), tested by a condition in each form.
+
+**The standard** (the same manual, *Checking for pattern recursion*): "If a condition is the string (R), and there is no capture group with the name R, the condition is true if matching is currently in a recursion or subroutine call to the whole pattern or any capture group. If digits follow the letter R, and there is no group with that name, the condition is true if the most recent call is into a group with the given number, which must exist somewhere in the overall pattern." "However, in both cases, if there is a capture group with a matching name, the condition tests for its being set, as described in the section above, instead of testing for recursion. For example, creating a group with the name R1 by adding (?<R1>) to the above pattern completely changes its meaning." And: "If a name preceded by
+ampersand follows the letter R, for example: (?(R&name)...) the condition is true if the most recent recursion is into a
+group of that name (which must exist within the pattern)."
+
+**The verdicts** (the pinned `pcre2test` 10.47 under default options; the grammar of release `1.1.114` on the
+interpreter and the release's generated parser, which read alike): 33 of 48 agree. Of the 15 apart,
+
+- 7 are refused here and compiled by PCRE2 because the name after `R&` is `R`, `R` with digits or `DEFINE`
+  (`REGEX-0131`; lines 2 to 7 and line 10);
+- 5 are refused here and compiled by PCRE2 because the bare name is `R` with six or more significant digits
+  (`REGEX-0132`; lines 28, 29 and 31 to 33);
+- 3 are accepted here and refused by PCRE2 with its error 115, a recursion test into a numbered group that does not
+  exist (`(?(R1)a)`, `(b)(?(R2)a)`, `(b)(?(R65535)a)`): the check that a numbered group exists,
+  `ENGINE-UNIVERSAL-SERVICES.135`.
+
+A candidate with both refusals repaired reads 45 of 48 on the interpreter (the three of error 115 are left).
+
+**The trees.** PCRE2's side: `pcre2test` with the pattern modifier `B`; the condition's item is `Capture ref` (a test
+that a group is set), `Cond rec` (a recursion test), `Cond false` (`DEFINE`) or `Cond true` (`VERSION`). The parser's
+side: `parseability_probe --parse-dump-ast regex FILE OUT`, the `condition` field. Release `1.1.114` returns a
+`recursion` value where PCRE2 compiles `Capture ref` for 11 patterns (`REGEX-0133`): `(?<R>b)(?(R)a)`,
+`(?(R)a)(?<R>b)`, `(?<R1>b)(?(R1)a)`, `(?(R1)a)(?<R1>b)`, `(?<R2>b)(?(R2)a)`, `(?<R00>b)(?(R00)a)`,
+`(?<R65535>b)(?(R65535)a)`, `(?<R065535>b)(?(R065535)a)`, `((?(R1)a+|(?1)b))(?<R1>)` (the manual's example with its
+group added; PCRE2 tests group 2), `(?J)(?<R>a)(?<R>b)(?(R)c)` and `(?|(?<R>a)|(?<R>b))(?(R)c)`. Where no group has the
+name the two sides agree: `(b)(?(R)a)`, `(b)(?(R1)a)`, `((?(R1)a+|(?1)b))`.
+
+Line numbers count the file's lines, its comment line included.
