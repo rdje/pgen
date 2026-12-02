@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-12-02 - PGEN-OPS-MEMSAFE-0044 (leaf OPS-MEMSAFE.5: the recurring artifact cleanup, the pass after the regex release 1.1.114's commit; no parser byte)
+
+- **What it did**: the build cache of `rust/target/debug` (51.7 GB) is removed whole, and Cargo's one-day sweep took 174 MB; no leftover directory was found. `rust/target` holds 45.0 GiB after the pass, and the volume gained 47.8 GiB of free space.
+- **Kept**: every scratch directory a record cites, the release's measured binaries (`rust/target/eus129r`, which verify after the pass), the pinned PCRE2 10.47 tester.
+- **What it costs**: the next debug build compiles from nothing.
+
 ## 2026-12-02 - PGEN-REGEX-PCRE2-0066 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, eighth slice: regex parser release 1.1.114 / contract 1.1.117; two groups of one name are refused as PCRE2 refuses them; ledger REGEX-0130)
 
 - **Refused now under the default profile, as PCRE2 refuses it (error 143)**: a second group with a name already used, in each spelling and wherever it stands: `(?<a>x)(?<a>y)`, `(?<a>(?<a>x))`, `(?<a>x)(?P<a>y)`. Two things lift the refusal, as in PCRE2: the option `J` set before the second group, and a branch reset `(?|…)` open around it.
