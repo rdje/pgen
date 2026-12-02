@@ -868,7 +868,8 @@ replays the delta at the end if that alternative still holds. A fact written by 
 alternative that is tried costs none of this. A fact written by an earlier one costs it at each
 use. Measured on 2026-12-02 on a candidate of the regex grammar (`ENGINE-UNIVERSAL-SERVICES.136`,
 sixth reading): its `atom` rule has 24 alternatives; a mark written by the tenth costs about 11,900
-instructions a use, and a quarter of the parse of `(?J)a` goes to taking the delta out, rolling
+instructions a use (machine instructions retired per parse: the
+[Glossary](glossary.md#measurement-vocabulary) says how they are counted and what they are not), and a quarter of the parse of `(?J)a` goes to taking the delta out, rolling
 back and replaying. A named group, read by the last alternative, pays about 1,700 instructions
 for the question that candidate asks. The released regex parser pays the first price on every lookaround, which opens a
 scope and is the fifteenth alternative: 16.9 % of the parse of `(?=a)`, which costs 26,428

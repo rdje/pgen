@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-02 - PGEN-ENGINE-UNIVERSAL-SERVICES-0220 (leaf ENGINE-UNIVERSAL-SERVICES.136: the book defines the measures its records use; documents only)
+
+- **Why**: the director asked what the "instructions" in "`(?=a)` costs 26,428 instructions" are. The book used the word, and the timed measures beside it, without a definition.
+- **What changed**: the Glossary's *Measurement vocabulary* defines *instructions retired per parse* (machine instructions the processor completed, from its own counter, divided by the parses made; what it answers; why it is not a time), the *timed A/B*, the *pooled delta* with its formula, *custody* and the *timing ceiling*. The page on the semantic store points at it.
+- **One pair in both measures**: the released regex parser reads `(?>a)` in 18,465 instructions and about 670 ns, `(?=a)` in 26,428 and about 1,040 ns.
+- **Status**: no source, grammar or generated file moved.
+
 ## 2026-12-02 - PGEN-ENGINE-UNIVERSAL-SERVICES-0219 (leaf ENGINE-UNIVERSAL-SERVICES.136, the sixth reading corrected and sharpened: one later alternative is tried, `group`, guarded by its first byte alone; no source, grammar or generated file moves)
 
 - **Corrected**: `-0218` said that several alternatives of `atom` are guarded by the two bytes `(?` alone or by no byte. Reading each guard whole shows otherwise: every alternative has one, and most read three or four bytes. My first reading of the emitted guards had missed their nested form.
