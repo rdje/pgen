@@ -64,8 +64,11 @@ Produced by `modifier_spec` and folded into the parent atom — consumers never 
 `modifier_spec`/`modifier_seq`/`modifier_group`/`modifier_item` sub-rules raw:
 
 ```ebnf
-modifier_spec = "^" modifier_reset_seq?
-              | modifier_seq
+modifier_spec = "^" ( &dupnames_option_ahead dupnames_option_mark )? modifier_reset_seq?
+              | ( &dupnames_option_ahead dupnames_option_mark )? modifier_seq
+dupnames_option_mark   = ""                      # emits the fact that `J` was set; builds nothing
+dupnames_option_ahead  = dupnames_option_before* "J"
+dupnames_option_before = "i" | "m" | "s" | "U" | "n" | "r" | "x" | "a" ascii_restrict_modifier?
 modifier_reset_seq = modifier_group !"-"      # the default profile
                    | modifier_seq             # relaxed
 modifier_seq  = modifier_group ("-" modifier_group)?
@@ -75,8 +78,11 @@ modifier_item  = "a" ascii_restrict_modifier?
                | "x" "x"?
                | modifier_char
 ascii_restrict_modifier = "D" | "S" | "W" | "P" | "T"
-modifier_char = "i" | "m" | "s" | "U" | "J" | "n" | "r"
+modifier_char = "i" | "m" | "s" | "U" | modifier_dupnames_letter | "n" | "r"
+modifier_dupnames_letter = "J"
 ```
+
+**The option `J` leaves a fact (release `1.1.114`, ledger `REGEX-0130`).** Before it reads the options, `modifier_spec` looks ahead for a `J` among the options to set (before any `-`). If there is one it enters the empty rule `dupnames_option_mark`, which records that `J` was set; a later named group may then take a name already used, as PCRE2 allows (see [Atom](rules-atom.md), *Two groups of one name*). The options are then read as before: `spec` and its items are what release `1.1.113` built, `J` among them as the string `"J"`. The record is not undone by `(?-J)` or by the end of the group the option was set in (PCRE2 ends it there; `ENGINE-UNIVERSAL-SERVICES.135`). `J` is a rule of its own (`modifier_dupnames_letter`) so that the grammar's certificate has a sample that sets it.
 
 | Field | Value | Meaning |
 |---|---|---|

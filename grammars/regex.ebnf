@@ -54,6 +54,14 @@
 @entry: true
 regex          = entry_alternation
 -> {type: "regex", pattern: $1}
+# TWO GROUPS OF ONE NAME, the `relaxed` side (release 1.1.114, ledger REGEX-0130; see `capture_name`). `relaxed` reads a group's
+# name unchecked, and the question learns the profile from a fact: this rule is tagged for `relaxed` alone, reads the
+# empty text and emits it. It is tried inside each open marker of a named group, before the name: a pattern with no
+# named group never enters it, and under `pcre2` the rule does not exist. Tried once at the top of `regex`, every
+# pattern of either profile would attempt it.
+@profiles: ["relaxed"]
+@emit_fact: { kind: regex_profile, name: relaxed }
+relaxed_profile_mark = ""   -> {type: "atom", kind: "relaxed_profile_mark"}
 
 # The distinguished entry chain (A″). Each rule mirrors its shared
 # counterpart's shape EXACTLY (structural passthrough / optional), so the
@@ -1678,10 +1686,13 @@ noncapturing_group   = "(?:" pattern? ")"             -> {type: "atom", kind: "n
 # proven `capture_open` idiom: `@emit_fact` binds to the FOLLOWING
 # rule; bind it to an open-marker whose body is just the opening
 # `(?<name>` / `(?'name'` so the fact emits the instant the group
-# opens, before its body / any inner self-ref). The marker surfaces
-# the name via `-> $2` so the parent's `name:$1` is shape-preserving
-# (was `name:$2` over `"(?<" name ">" …`). `body:$2` = `pattern?`
-# (was `body:$4`). `@emit_fact` args are literal scalars (no `$ref`).
+# opens, before its body / any inner self-ref). Since release 1.1.114
+# the marker returns `{name: …}` and the parent reads `name: $1.name`
+# (the tree is the one release 1.1.113 built): the marker also emits
+# the group's NAME (`regex_defined_capture_name`, `name: $name`, which
+# resolves against the marker's shaped value), so that a group nested
+# in a group of its own name finds the name there. `body:$2` =
+# `pattern?`. The `regex_capture_group` emit's args are literal scalars.
 #
 # `capture_name` (STIMULI-SIGNOFF.13.4 / REGEX-PCRE2-FIDELITY.3.17):
 # the shared capture-NAME carrier of the three named-open markers.
@@ -1695,26 +1706,41 @@ noncapturing_group   = "(?:" pattern? ")"             -> {type: "atom", kind: "n
 # inventory (forward references stay parseable; the generator simply
 # never emits them). `name: $name` is an undotted `$ref`, so the
 # generator registers the marker's WHOLE render — exactly the name.
+#
+# TWO GROUPS OF ONE NAME (PCRE2's error 143; release 1.1.114, ledger REGEX-0130). `capture_name` asks
+# `regex_group_name_is_free` when the name is read, BEFORE the open marker emits it: no group has that name yet, or a
+# branch reset is open around this point, or the option `J` was written before it, or the profile is `relaxed`.
+# PCRE2 refuses a superset of what this refuses: it also ends `J` with its group and with `(?-J)`, and inside a
+# branch reset it compares the groups' numbers. Lines 1489, 1520, 2969 and 4686 of the oracle and its one row of
+# error 165 (two names for one number) are still accepted: ENGINE-UNIVERSAL-SERVICES.135 owns a group's number.
+# The question stands HERE and not on the marker: a rule's effects are applied before its own `phase: post`
+# question, so a question on the marker would find the name the marker has just emitted. Its argument is `$1`:
+# `$text` does not resolve on this rule at `phase: post`, and an argument that does not resolve blocks.
 @gen_emit_fact: { kind: regex_capture_name, name: $name }
+@predicate: { name: regex_group_name_is_free, args: [$1], phase: post }
 capture_name         = name                            -> $1
 @emit_fact: { kind: regex_capture_group, name: capture }
-named_group_open_angle = "(?<" capture_name ">"        -> $2
+@emit_fact: { kind: regex_defined_capture_name, name: $name }
+named_group_open_angle = "(?<" relaxed_profile_mark? capture_name ">"        -> {name: $3}
 @emit_fact: { kind: regex_capture_group, name: capture }
-named_group_open_quote = "(?'" capture_name "'"        -> $2
+@emit_fact: { kind: regex_defined_capture_name, name: $name }
+named_group_open_quote = "(?'" relaxed_profile_mark? capture_name "'"        -> {name: $3}
 # REGEX-PCRE2-FIDELITY.4.11: parse-side capture-NAME inventory. Emits a
 # `regex_defined_capture_name` fact carrying the group's declared name, checked at
-# whole-input completion by the named-reference `phase: final` gates. Rides the
-# FULL group rule (whose shaped `{…, name}` output lets `@emit_fact` resolve
-# `$name` — emit resolves against the rule's SHAPED content), NOT the bare
-# `capture_name` carrier. DISTINCT kind from the gen-draw source
+# whole-input completion by the named-reference `phase: final` gates. Rode the
+# FULL group rule through release 1.1.113 and rides the OPEN MARKER since (a rule
+# whose shaped `{name: …}` output lets `@emit_fact` resolve `$name` — emit
+# resolves against the rule's SHAPED content), NOT the bare `capture_name`
+# carrier. On the full rule the name was known only when the group was complete,
+# so a group nested in a group of its own name saw no name yet. DISTINCT kind from the gen-draw source
 # `regex_capture_name` on purpose (see `reference_name`): a parse `@emit_fact` is
 # also folded into the generator's fact-draw pool keyed on the PRODUCER'S WHOLE
-# RENDER, so a producer whose render is the whole `(?<name>…)` group must not feed
+# RENDER, so a producer whose render is more than the name (the whole
+# `(?<name>…)` group then, the open marker `(?<name>` now) must not feed
 # a name draw. Nothing draws `regex_defined_capture_name` on the generation side,
 # so this producer is inert there.
-@emit_fact: { kind: regex_defined_capture_name, name: $name }
-named_group          = named_group_open_angle pattern? ")"    -> {type: "atom", kind: "named_group", name: $1, body: $2}
-                     | named_group_open_quote pattern? ")"    -> {type: "atom", kind: "named_group", name: $1, body: $2}
+named_group          = named_group_open_angle pattern? ")"    -> {type: "atom", kind: "named_group", name: $1.name, body: $2}
+                     | named_group_open_quote pattern? ")"    -> {type: "atom", kind: "named_group", name: $1.name, body: $2}
 # Python-style `(?P<name>...)`. Distinct `kind:"python_named_group"`
 # preserves the syntactic origin (paralleling
 # `python_named_backreference` in slice 19, which used
@@ -1723,12 +1749,12 @@ named_group          = named_group_open_angle pattern? ")"    -> {type: "atom", 
 # `kind in {"named_group", "python_named_group"}` → name-based group.
 # Python-style `(?P<name>…)` is also a numbered capturing group in
 # PCRE2 — same emit-at-OPEN marker idiom. Shape preserved
-# (`name:$1` via the marker's `-> $2`; `body:$2` = `pattern?`).
+# (`name: $1.name` via the marker's `{name: …}`; `body:$2` = `pattern?`).
 @emit_fact: { kind: regex_capture_group, name: capture }
-python_named_group_open = "(?P<" capture_name ">"     -> $2
-# REGEX-PCRE2-FIDELITY.4.11: parse-side capture-NAME inventory (see `named_group`).
 @emit_fact: { kind: regex_defined_capture_name, name: $name }
-python_named_group   = python_named_group_open pattern? ")"   -> {type: "atom", kind: "python_named_group", name: $1, body: $2}
+python_named_group_open = "(?P<" relaxed_profile_mark? capture_name ">"     -> {name: $3}
+# REGEX-PCRE2-FIDELITY.4.11: parse-side capture-NAME inventory (see `named_group`).
+python_named_group   = python_named_group_open pattern? ")"   -> {type: "atom", kind: "python_named_group", name: $1.name, body: $2}
 
 atomic_group         = "(?>" pattern? ")"             -> {type: "atom", kind: "atomic_group", body: $2}
                      | "(*atomic:" pattern? ")"       -> {type: "atom", kind: "atomic_group", body: $2}
@@ -1951,7 +1977,24 @@ python_named_backreference = "(?P=" reference_name ")"   -> {type: "backreferenc
 # separate concern.
 inline_modifiers           = "(?" modifier_spec? ")"                 -> {type: "atom", kind: "inline_modifiers", spec: $2}
 scoped_inline_modifiers    = "(?" modifier_spec ":" pattern? ")"     -> {type: "atom", kind: "scoped_inline_modifiers", spec: $2, body: $4}
-branch_reset_group         = "(?|" pattern? ")"                     -> {type: "atom", kind: "branch_reset_group", body: $2}
+# `regex_group_name_is_free(n)`, the question `capture_name` asks (see TWO GROUPS OF ONE NAME there). A composed body
+# holds questions about facts and nothing else, so each condition is a fact: the option `J` (`modifier_spec`), the profile
+# `relaxed` (`relaxed_profile_mark`), and "a branch reset is open". For the last, the open marker of a branch reset
+# is a rule of its own: it opens a scope of its own kind and emits `regex_branch_reset_open` into it, the kind is
+# LEXICAL (visible while its scope is open), and `branch_reset_group` closes the scope. The marker's value is not
+# kept, so the tree is unchanged. Declaring a composed predicate or a lexical kind costs a parse nothing since
+# ENGINE-UNIVERSAL-SERVICES.134, and a question builds no string of its own since ENGINE-UNIVERSAL-SERVICES.136.
+@predicate_def: {
+  name: regex_group_name_is_free,
+  args: [n],
+  body: "!has_fact(regex_defined_capture_name, $n) || has_fact(regex_branch_reset_open, open) || has_fact(regex_option_seen, dupnames) || has_fact(regex_profile, relaxed)"
+}
+@fact_kind: { name: regex_branch_reset_open, attributes: [state], visibility: lexical, description: "A branch reset is open around this point." }
+@open_scope: { kind: regex_branch_reset }
+@emit_fact: { kind: regex_branch_reset_open, name: open }
+branch_reset_open          = "(?|"                                  -> {type: "atom", kind: "branch_reset_open"}
+@close_scope: { kind: regex_branch_reset }
+branch_reset_group         = branch_reset_open pattern? ")"         -> {type: "atom", kind: "branch_reset_group", body: $2}
 # `arg` carries the raw callout_arg shape (Or of callout_number | callout_string).
 # Consumer dispatches on inner shape: integer → numeric callout-arg;
 # string-shaped → string callout-arg.
@@ -2042,8 +2085,33 @@ modifier_reset_seq_strict  = modifier_reset_set_only               -> $1
 modifier_reset_seq_relaxed = modifier_reset_any                    -> $1
 @profiles: ["pcre2", "relaxed"]
 modifier_reset_seq         = modifier_reset_seq_strict -> $1 | modifier_reset_seq_relaxed -> $1
-modifier_spec              = "^" modifier_reset_seq?               -> {reset: true, seq: $2}
-                           | modifier_seq                          -> {reset: false, seq: $1}
+# THE OPTION `J` (release 1.1.114, ledger REGEX-0130): a group's name may be used again once the option was written
+# (`regex_group_name_is_free`), so an option group that sets `J` leaves a fact. Before the options of each of its two
+# forms, `modifier_spec` looks for a `J` among the options to set (`dupnames_option_ahead`: before any `-`) and, if
+# there is one, enters the empty rule `dupnames_option_mark`, which emits the fact. The options are then read as
+# they always were, so the tree is the one release 1.1.113 built. The fact is store-wide: it ends neither with the
+# group the option was set in nor with `(?-J)`, which is why `(?J:(?<a>x))(?<a>y)` is still accepted (see
+# `capture_name`). Four things about the shape, each read in the generated parser or in the certificate's samples:
+#  - The mark stands OUTSIDE `modifier_seq`: an effect below its three alternatives is captured and replayed by each
+#    of them (ENGINE-UNIVERSAL-SERVICES.136).
+#  - It stands INSIDE `modifier_spec` and not before it in the two option groups. Those read `modifier_spec` as one
+#    optional reference, which the generated parser tests on its first byte before it tries it; an inline group is
+#    not tested (RGX-0078.5.i.7), and the two option groups are tried before every group, lookaround and conditional:
+#    with the guard there, 38 % of the oracle's patterns ran it twice where 3 % hold an option group.
+#  - No choice is added: `modifier_spec` still chooses between its two forms on the first byte. A choice between a
+#    marked reading and a plain one begins alike on both sides and is a tournament for every option group.
+#    `dupnames_option_before` ends `"a" ascii_restrict_modifier?` so that `D`, `S`, `W`, `P` and `T` begin nothing.
+#  - No rule is added between an option group and its options: the sample generator stops at a depth, and one more
+#    level took every `modifier_seq` out of its samples.
+# The two rules that only the lookahead reads stand after `modifier_spec`: a directive line after a rule without a
+# return annotation is read as part of that rule by the parser generated from the meta-grammar
+# (LANG-CAPABILITY-AUDIT.10.14).
+@emit_fact: { kind: regex_option_seen, name: dupnames }
+dupnames_option_mark       = ""    -> {type: "atom", kind: "dupnames_option_mark"}
+modifier_spec              = "^" ( &dupnames_option_ahead dupnames_option_mark )? modifier_reset_seq?   -> {reset: true, seq: $3}
+                           | ( &dupnames_option_ahead dupnames_option_mark )? modifier_seq               -> {reset: false, seq: $2}
+dupnames_option_ahead      = dupnames_option_before* "J"
+dupnames_option_before     = "i" | "m" | "s" | "U" | "n" | "r" | "x" | "a" ascii_restrict_modifier?
 # `modifier_seq` split from 2 branches `modifier_group
 # ("-" modifier_group)? | "-" modifier_group` into 3 explicit
 # branches so each carries a clean `{set, unset}` typed shape.
@@ -2076,7 +2144,12 @@ modifier_item              = "a" ascii_restrict_modifier              -> {char: 
 # the preceding `a` in generation (`aD`, never `a D`); single-char
 # branches keep the parse shape byte-identical.
 ascii_restrict_modifier    = ( "D" | "S" | "W" | "P" | "T" ) -> $text
-modifier_char              = "i" | "m" | "s" | "U" | "J" | "n" | "r"
+# `J` is a rule of its own since release 1.1.114, with no directive: it is what gives `dupnames_option_mark` a
+# witness. The sample generator writes nothing for a lookahead, so a text generated to reach the mark holds a `J`
+# only by chance; a text generated to reach THIS rule holds one (`(?J)`), and the parser that reads it enters the
+# mark. `modifier_char` still chooses on the first byte.
+modifier_char              = "i" | "m" | "s" | "U" | modifier_dupnames_letter | "n" | "r"
+modifier_dupnames_letter   = "J"
 
 # Conditionals: (?(cond)yes|no)
 # `conditional` annotated to surface

@@ -253,7 +253,7 @@ thing that distinguishes the two layers.
    `regex_pcre2_compile_oracle_gate` tuple staying byte-identical **against your own
    pre-change run** — the corpus-wide tuple evolves as fidelity fixes land (the gate
    asserts bounds, so it stays green while the tuple improves; it is
-   `2309/2217/92/0` since regex release `1.1.112`, 2026-12-01), so the
+   `2309/2254/55/0` since regex release `1.1.114`, 2026-12-02), so the
    proof is before→after equality, never equality to a constant from this book — and
    you have proven the accept/reject **set** is unchanged — only the reject's source
    (and its message) moved from the validator into the grammar.

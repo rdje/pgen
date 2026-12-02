@@ -144,8 +144,11 @@ Both spellings collapse to one kind:
 ## `branch_reset_group`
 
 ```ebnf
-branch_reset_group = "(?|" pattern? ")"
+branch_reset_open  = "(?|"
+branch_reset_group = branch_reset_open pattern? ")"
 ```
+
+Since release `1.1.114` the opening `(?|` is a rule of its own. It builds nothing a consumer sees (the group's object is unchanged): it opens a scope that the group's `)` closes, and records in it that a branch reset is open, which is one of the things that let a second group take a name already used (see [Atom](rules-atom.md), *Two groups of one name*).
 
 ```json
 { "type": "atom", "kind": "branch_reset_group", "body": <pattern> }

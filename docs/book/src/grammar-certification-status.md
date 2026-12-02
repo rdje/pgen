@@ -41,7 +41,7 @@ Measured at seed 0, `--count 40`, against the generated parsers in the tree.
 | grammar | certified | coverage | notes |
 |---|---|---|---|
 | `json` | ✅ **yes** | 9 rules · 9 witness · 0 proof · 0 unknown | every rule proven or witnessed |
-| `regex` | ✅ **yes** | 330 rules · 306 witness · 24 proof · 0 unknown | every rule proven or witnessed |
+| `regex` | ✅ **yes** | 335 rules · 309 witness · 26 proof · 0 unknown | every rule proven or witnessed |
 | `return_annotation` | ⛔ **no** | 35 rules · 33 witness · 0 proof · 2 unknown | **2 rule(s) UNKNOWN** — no generated sample reaches them and no proof covers them |
 | `rtl_const_expr` | ✅ **yes** | 48 rules · 48 witness · 0 proof · 0 unknown | every rule proven or witnessed |
 | `rtl_frontend` | ✅ **yes** | 169 rules · 168 witness · 1 proof · 0 unknown | every rule proven or witnessed |

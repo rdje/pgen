@@ -455,6 +455,8 @@ object ⇒ read `type` then `kind`.** The complete live-verified signature table
 | `scan_substring_group` | `{"type":"atom","kind":"scan_substring_group","name":<str>,"captures":[…],"body":<pattern>}` | `(*scs:(1)ab)` |
 | `script_run_group` | `{"type":"atom","kind":"script_run_group","name":<str>,"body":<pattern>}` | `(*sr:ab)` |
 
+**Two groups of one name (release `1.1.114`, ledger `REGEX-0130`).** Under the default profile a named group whose name another group already has is refused, as PCRE2 refuses it (error 143): `(?<a>x)(?<a>y)`, `(?<a>(?<a>x))`, `(?<a>x)(?P<a>y)`. Two things lift the refusal, as in PCRE2: the option `J` set before the second group, and a branch reset open around it (the alternatives of `(?|…)` share their numbers, so `(?|(?<a>x)|(?<a>y))` names one group). The grammar states it at the name: `capture_name` asks the composed predicate `regex_group_name_is_free` before the group's open marker records the name. PCRE2 also ends `J` with the group it was set in and with `(?-J)`, compares the groups' numbers inside a branch reset, and refuses two names for one number (its error 165); this release asks none of the three, so `(?J:(?<a>x))(?<a>y)`, `(?J)(?<a>x)(?-J)(?<a>y)`, `(?|(?<a>x)|(b)(?<a>y))` and `(?|(?<a>x)|(?<b>y))` are still accepted (five cells of the oracle, kept in the table as defects; a group's number as PCRE2 counts it is `ENGINE-UNIVERSAL-SERVICES.135`). `relaxed` reads a group's name unchecked, as release `1.1.113` did. The tree of a named group is what it was.
+
 A robust consumer-side discriminator is now a `kind` lookup:
 
 ```rust

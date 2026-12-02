@@ -35,12 +35,12 @@ oracle gate holds them case by case in a tracked table,
 `rust/test_data/grammar_quality/regex_pcre2_compile_oracle_divergences_v0.tsv`: one row per cell of
 the PCRE2 oracle (the patterns of PCRE2's own `testinput2`, each asked under PCRE2's default
 options), with PCRE2's error code and a class. A row leaves in the release that closes it. At
-release `1.1.112` the tuple is `2309/2217/92/0`, and release `1.1.113` does not move it (see
+release `1.1.114` the tuple is `2309/2254/55/0` (see
 [The Compile-Contract Validator](compile-contract-validator.md)):
 
 | Class | Rows | Examples (PGEN accepts, PCRE2 refuses) |
 |---|---|---|
-| References and names | 73 | two groups of one name `(?<n>a)(?<n>b)` (41); a numbered reference to a group that does not exist `(a)\2`, `(?1)`, `(?(10)a)` (29) |
+| References and names | 36 | a numbered reference to a group that does not exist `(a)\2`, `(?1)`, `(?(10)a)` (29); two groups of one name where the scope of `J` or a group's number decides `(?J:(?<n>a))(?<n>b)` (4); two names for one number (1) |
 | Lookbehind length | 18 | `(?<=a(?1))b` with a group of no fixed length |
 | Other syntax | 1 | a `(?{` block |
 | PCRE2 compiles, PGEN refuses | 0 | none since release `1.1.109` |
@@ -61,6 +61,10 @@ accepts, the `relaxed` profile keeps the old verdict and a second tracked table 
 references stay legal.
 
 **Not on this list (distinct, pre-existing):** the NUMERIC single-digit `\1`…`\9` / `\g1` N<10 Non-Goal (`numeric_backreference_single` is ungated by design — REGEX-0083/0086). PCRE2 rejects `\g1`@0-groups err 115, but that is the numeric family, not the named-reference family above.
+
+### 1.1.114 / Contract 1.1.117 — REGEX-0130 (`PGEN-REGEX-PCRE2-0066`, 2026-12-02): two groups of one name are refused as PCRE2 refuses them
+
+> **For RGX maintainers**: BEHAVIOR-CHANGING (release bump 1.1.113→1.1.114 / contract 1.1.116→1.1.117; **schema stays `1`**), PCRE2-convergent (`pcre2test` 10.47 under default options). **A narrowing of `regex_default`, PCRE2's own refusal (error 143)**: a second group of a name already used is refused, in each spelling of a named group and wherever it stands (`(?<a>x)(?<a>y)`, `(?<a>(?<a>x))`, `(?<a>x)(?P<a>y)`), unless `J` was set before it or a branch reset is open around it. Under `relaxed` each is read as before, with the same tree. **No tree of an accepted pattern moves.** **Not in this release**: PCRE2 also ends `J` with the group it was set in and with `(?-J)`, compares the groups' numbers inside a branch reset, and refuses two names for one number (its error 165); this release asks none of the three, so `(?J:(?<a>x))(?<a>y)`, `(?J)(?<a>x)(?-J)(?<a>y)`, `(?|(?<a>x)|(b)(?<a>y))` and `(?|(?<a>x)|(?<b>y))` are still accepted (five cells of the oracle, kept in the table as defects; a group's number as PCRE2 counts it is `ENGINE-UNIVERSAL-SERVICES.135`). The contract's section of this release has the lists.
 
 ### 1.1.113 / Contract 1.1.116 — REGEX-0128, REGEX-0129 in part (`PGEN-REGEX-PCRE2-0065`, 2026-12-01): `\N{U+hex}` is one node, and its value is a code point
 

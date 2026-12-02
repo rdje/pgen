@@ -1909,6 +1909,47 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         }
     }
 
+    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, eighth slice (ledger `REGEX-0130`, release 1.1.114): two groups of one
+    /// name are refused as PCRE2 refuses them (its error 143), unless a branch reset is open around the second or the
+    /// option `J` was written before it. A NARROWING of the default profile: `relaxed` reads each as release 1.1.113
+    /// did. The third list is what PCRE2 refuses and this release still accepts (the scope of `J`, a group's number
+    /// under a branch reset, two names for one number): held here so that the day one is refused this test says so.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_two_groups_of_one_name_are_refused_as_pcre2_refuses_them() {
+        for pattern in [
+            r"(?<a>x)(?<A>y)", r"(?J)(?<a>x)(?<a>y)", r"(?<a>x)(?J)(?<a>y)", r"(?<a>x)(?J:(?<a>y))", r"(?J:(?<a>x)(?<a>y))", r"((?J)(?<a>x)(?<a>y))",
+            r"(?iJ)(?<a>x)(?<a>y)", r"(?J-i)(?<a>x)(?<a>y)", r"(?:(?J)(?<a>x)|(?<a>y))", r"(?|(?<a>x)|(?<a>y))",
+            r"(?|(?<a>x)(?<b>y)|(?<a>z)(?<b>w))", r"(?|(?<a>x)|(y))", r"(?|(?<a>x)|(?<a>y)|(?<a>z))", r"(?|(?|(?<a>x)|(?<a>y))|(?<a>z))",
+            r"(?|((?<a>x))|((?<a>y)))", r"(?<a>x)(*scs:(<a>)y)", r"(?<a>x)\k<a>", r"(?^J)(?<a>x)(?<a>y)", r"(?xJ)(?<a>x)(?<a>y)",
+            r"(?aDJ)(?<a>x)(?<a>y)", r"(?xxJi)(?<a>x)(?<a>y)", r"(?Ji-x:(?<a>x)(?<a>y))", r"(?P<a>x)(?J)(?P<a>y)", r"(?J)(?<a>x)(?-J)(?<b>y)",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 compiles it: {pattern}");
+            assert!(
+                super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok(),
+                "relaxed reads it too: {pattern}"
+            );
+        }
+        for pattern in [
+            r"(?<a>x)(?<a>y)", r"(?<a>x)(?P<a>y)", r"(?<a>x)(?'a'y)", r"(?<a>x)(?(DEFINE)(?<a>y))", r"(?<a>(?<a>x))", r"(?<a>x)|(?<a>y)",
+            r"(?<a>x)(?<b>y)(?<a>z)", r"(?<n0>)(?<n1>)(?<n0>)", r"(?n)(?<a>x)(?<a>y)", r"(?|(?<a>x)|(?<a>y))(?<a>z)", r"(?P<x>eks)(?P<x>eccs)",
+            r"^(?P<A>a)(?P<A>b)|cd", r"(?<a>abc)(?<a>z)\k<a>()", r"(?|(?'a'aaa)|(?'a'b))(?'a'cccc)\k'a'", r"(?-J)(?<a>x)(?<a>y)",
+            r"(?i-J)(?<a>x)(?<a>y)", r"(?i-xJ)(?<a>x)(?<a>y)", r"(?^)(?<a>x)(?<a>y)", r"(?i)(?<a>x)(?<a>y)", r"(?i:(?<a>x)(?<a>y))",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(false), "PCRE2 refuses it (error 143): {pattern}");
+            assert!(
+                super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok(),
+                "relaxed keeps the reading of 1.1.113: {pattern}"
+            );
+        }
+        for pattern in [
+            r"(?J:(?<a>x))(?<a>y)", r"((?J)(?<a>x))(?<a>y)", r"(?J)(?<a>x)(?-J)(?<a>y)", r"(?=(?J))(?<a>x)(?<a>y)", r"(?|(?<a>x)|(b)(?<a>y))",
+            r"(?|(?<a>x)(?<a>y)|z)", r"(?|(?<a>x)|(?<b>y))",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 refuses it and this release does not yet: {pattern}");
+        }
+    }
+
     /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3 (ledger `REGEX-0128`, and `REGEX-0129` in part; release 1.1.113):
     /// `\N{U+hex}` is read whole, in a pattern, a class, a range and an extended class, with a blank allowed after `{`
     /// and before `}`; its value is at most 10FFFF and no surrogate. Each accepted text compiles in some mode of some

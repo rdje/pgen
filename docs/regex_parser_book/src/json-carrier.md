@@ -75,7 +75,7 @@ The codegen emits `ParseContent::Shaped(...)` (serialized as `"Json"`) whenever 
 | `name_ref` (branch 1, quote) | `-> $2` | Whatever `name` produced (typed name string) |
 | `braced_name_ref` | `-> $3` | Whatever `name` produced (typed name string) |
 | `name` | regex literal `/(...)/` | Terminal of the matched name string (clean, no chain) |
-| `capture_name` | `-> $1` | Whatever `name` produced (typed name string) — the shared capture-NAME carrier of the three named-open markers (generation-side `@gen_emit_fact`; STIMULI-SIGNOFF.13.4). Shape-transparent: the markers' `-> $2` surface is unchanged. |
+| `capture_name` | `-> $1` | Whatever `name` produced (typed name string) — the shared capture-NAME carrier of the three named-open markers (generation-side `@gen_emit_fact`; STIMULI-SIGNOFF.13.4). Since release `1.1.114` the three markers return `{name: <capture_name>}` and the group reads `$1.name`; the group's object is unchanged. |
 | `scs_capture_number` | `-> $1` | Whatever `group_ref` produced (the typed `{sign, value}` object `signed_digits` produces; since `1.1.111` the default profile's syntax of a group number) — the scs list's numeric item (generation-side `@gen_predicate`; parse language identical to bare `signed_digits`). |
 | `scs_capture_name_ref` (branch 0, angle) | `-> $2` | Whatever `scs_capture_name` produced (typed name string) — mirrors `name_ref` branch 0 exactly. |
 | `scs_capture_name_ref` (branch 1, quote) | `-> $2` | Whatever `scs_capture_name` produced (typed name string) — mirrors `name_ref` branch 1 exactly. |
@@ -122,12 +122,12 @@ The codegen emits `ParseContent::Shaped(...)` (serialized as `"Json"`) whenever 
 | `comment_text` | regex literal `/([^)]*)/` | Terminal of the comment body — any chars except `)` (was `comment_char*` chain). |
 | `capturing_group` | `-> {type:"atom", kind:"capturing_group", body:$2}` | Object `{type:"atom", kind:"capturing_group", body:<pattern>}`. `body` is `[[], []]` for `()`. |
 | `noncapturing_group` | `-> {type:"atom", kind:"noncapturing_group", body:$2}` | Object `{type:"atom", kind:"noncapturing_group", body:<pattern>}`. |
-| `branch_reset_group` | `-> {type:"atom", kind:"branch_reset_group", body:$2}` | Object `{type:"atom", kind:"branch_reset_group", body:<pattern>}`. |
+| `branch_reset_group` (after `branch_reset_open`, since `1.1.114`) | `-> {type:"atom", kind:"branch_reset_group", body:$2}` | Object `{type:"atom", kind:"branch_reset_group", body:<pattern>}`. |
 | `atomic_group` (branch 0, `(?>...)`) | `-> {type:"atom", kind:"atomic_group", body:$2}` | Object `{type:"atom", kind:"atomic_group", body:<pattern>}`. |
 | `atomic_group` (branch 1, `(*atomic:...)`) | `-> {type:"atom", kind:"atomic_group", body:$2}` | Same kind as branch 0 — PCRE2-equivalent semantics. |
-| `named_group` (branch 0, `(?<n>...)`) | `-> {type:"atom", kind:"named_group", name:$2, body:$4}` | Object `{type:"atom", kind:"named_group", name:<str>, body:<pattern>}`. |
-| `named_group` (branch 1, `(?'n'...)`) | `-> {type:"atom", kind:"named_group", name:$2, body:$4}` | Same kind as branch 0 — PCRE2-equivalent. |
-| `python_named_group` | `-> {type:"atom", kind:"python_named_group", name:$2, body:$4}` | Distinct kind preserves Python-style syntax origin. PCRE2-equivalent to `named_group`. |
+| `named_group` (branch 0, `(?<n>...)`) | `-> {type:"atom", kind:"named_group", name:$1.name, body:$2}` | Object `{type:"atom", kind:"named_group", name:<str>, body:<pattern>}`. |
+| `named_group` (branch 1, `(?'n'...)`) | `-> {type:"atom", kind:"named_group", name:$1.name, body:$2}` | Same kind as branch 0 — PCRE2-equivalent. |
+| `python_named_group` | `-> {type:"atom", kind:"python_named_group", name:$1.name, body:$2}` | Distinct kind preserves Python-style syntax origin. PCRE2-equivalent to `named_group`. |
 | `lookahead_pos` | `-> {type:"atom", kind:"lookahead", positive:true, body:$2}` | Object `{type:"atom", kind:"lookahead", positive:true, body:<pattern>}`. |
 | `lookahead_neg` | `-> {type:"atom", kind:"lookahead", positive:false, body:$2}` | Same kind as `_pos`; `positive:false` for negation. |
 | `lookbehind_pos` | `-> {type:"atom", kind:"lookbehind", positive:true, body:$2}` | Object `{type:"atom", kind:"lookbehind", positive:true, body:<pattern>}`. |
@@ -163,9 +163,9 @@ The codegen emits `ParseContent::Shaped(...)` (serialized as `"Json"`) whenever 
 | `subroutine_target` (branch 1, `P>name`) | `-> {kind:"python_named", name:$2}` | Distinct kind preserves Python syntax origin (paralleling `python_named_backreference` slice 19). |
 | `subroutine_target` (branch 2, `R`) | `-> {kind:"recursion"}` | Bare object; no fields. |
 | `subroutine_target` (branch 3, signed_digits) | `-> {kind:"numeric", value:$1.value, sign:$1.sign}` | Inlines signed_digits' typed `{sign, value}` shape via field-access (slice 13). |
-| `modifier_spec` (branch 0, `(?^...)`) | `-> {reset:true, seq:$2}` | Object. `reset:true` distinguishes the reset-all-flags form. `seq` is raw modifier_seq shape; since release `1.1.112` it is read by `modifier_reset_seq`. |
+| `modifier_spec` (branch 0, `(?^...)`) | `-> {reset:true, seq:$3}` (`$2` is the optional mark of `J`, since `1.1.114`) | Object. `reset:true` distinguishes the reset-all-flags form. `seq` is raw modifier_seq shape; since release `1.1.112` it is read by `modifier_reset_seq`. |
 | `modifier_reset_set_only` (the default profile's form after `(?^`) | `-> {set:$1, unset:[]}` | Object, the shape of `modifier_seq`'s set-only branch: a reset is followed by options to set and by no `-` (PCRE2's error 194). Under `relaxed`, `modifier_reset_any` passes `modifier_seq` on. |
-| `modifier_spec` (branch 1, plain) | `-> {reset:false, seq:$1}` | Object. `reset:false` for the plain form. |
+| `modifier_spec` (branch 1, plain) | `-> {reset:false, seq:$2}` (`$1` is the optional mark of `J`, since `1.1.114`) | Object. `reset:false` for the plain form. |
 | `define_condition` | `-> {kind:"define"}` | Object. Disambiguates `(?(DEFINE)...)` from a name-condition string `"DEFINE"`. |
 | `version_condition` | `-> {kind:"version", operator:$2, number:$3}` | Object. `operator` is `">="`/`"="` literal; `number` is raw `version_number` shape (`digits ("." digits)?`). |
 | `recursion_condition` (branch 0, `R`) | `-> {kind:"recursion", group:[]}` | Object. `group` is `[]` (no number). |

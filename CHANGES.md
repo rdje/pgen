@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-02 - PGEN-REGEX-PCRE2-0066 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, eighth slice: regex parser release 1.1.114 / contract 1.1.117; two groups of one name are refused as PCRE2 refuses them; ledger REGEX-0130)
+
+- **Refused now under the default profile, as PCRE2 refuses it (error 143)**: a second group with a name already used, in each spelling and wherever it stands: `(?<a>x)(?<a>y)`, `(?<a>(?<a>x))`, `(?<a>x)(?P<a>y)`. Two things lift the refusal, as in PCRE2: the option `J` set before the second group, and a branch reset `(?|…)` open around it.
+- **`relaxed` reads each such pattern as before**, with the same tree; 37 opt-out rows name the cells.
+- **No tree moves**: over the oracle's 2,309 patterns, every tree of a pattern accepted before and after is byte-identical under both profiles.
+- **Still accepted where PCRE2 refuses** (five rows of the oracle, kept as defects): `J` ends neither with the group it was set in nor with `(?-J)`; a group's number under a branch reset is not compared; two names for one number are not refused.
+- **Measured**: the oracle tuple reads `2309/2254/55/0` where it read `2309/2217/92/0`; the certificate has no unknown rule. Performance: +0.37 % against release `1.1.113` on the same runtime, on the geomean over the PCRE2 oracle's 2,309 patterns, with the two base sweeps 0.40 % apart: no measurable change. In instructions retired per parse: +0.035 % on the oracle's patterns without a backslash and +0.214 % on those with one.
+- **Status**: the regex family stays `In Progress` (ledger `REGEX-0125`, and `REGEX-0129` for its open part).
+
 ## 2026-12-02 - PGEN-ENGINE-UNIVERSAL-SERVICES-0220 (leaf ENGINE-UNIVERSAL-SERVICES.136: the book defines the measures its records use; documents only)
 
 - **Why**: the director asked what the "instructions" in "`(?=a)` costs 26,428 instructions" are. The book used the word, and the timed measures beside it, without a definition.

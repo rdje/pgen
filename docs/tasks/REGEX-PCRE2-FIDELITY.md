@@ -1281,7 +1281,7 @@ recognized PCRE2 verb + start-option list (from `pcre2_verb_argument_rule` / `is
   `\Q` WRITTEN INSIDE A GROUP (`(?(DEFINE)\Q)\Q||`). `unterminated_quoted_literal` was a branch of the one `piece`
   rule, so the generator drew it anywhere; it is valid at the top level alone, and since regex release `1.1.111`
   the grammar says so (the entry chain reads `piece`, a nested pattern `inner_piece`; no verdict, no tree moves).
-  `--report-certificate-coverage --count 40` at seeds 0 7 42 1 2 3 5 11 13 100: release `1.1.110` has one refused sample at seeds 1, 2 and 100, release `1.1.111` at none. Written and read back with no build (`--generate-stimuli`, then `--interpret-parse` on the same grammar file), 40 samples at each of fifty seeds: 16 of 2,000 refused on `1.1.110`, 4 on `1.1.111` (1 under `relaxed`). What is left is this leaf's still: a top-level `\Q` that a later `\E` ends, with the text after it read out of its context (seeds 16, 25, 31, 32; PCRE2 refuses each of the four as well, with error 122, 122, 112 and 109). A form that took the quote as the last piece of an alternative only left 1 of 2,000 and cost every pattern 6.7 % (a rule attempted and refused per alternative); it was not released.
+  `--report-certificate-coverage --count 40` at seeds 0 7 42 1 2 3 5 11 13 100: release `1.1.110` has one refused sample at seeds 1, 2 and 100, release `1.1.111` at none. Written and read back with no build (`--generate-stimuli`, then `--interpret-parse` on the same grammar file), 40 samples at each of fifty seeds: 16 of 2,000 refused on `1.1.110`, 4 on `1.1.111` (1 under `relaxed`). What is left is this leaf's still: a top-level `\Q` that a later `\E` ends, with the text after it read out of its context (seeds 16, 25, 31, 32; PCRE2 refuses each of the four as well, with error 122, 122, 112 and 109). A form that took the quote as the last piece of an alternative only left 1 of 2,000 and cost every pattern 6.7 % (a rule attempted and refused per alternative); it was not released. ➕ 2026-12-02 (`PGEN-REGEX-PCRE2-0066`, regex `1.1.114`): the gate's lane `regex_scaled_seed42` draws one such sample again (1 of 2,000; PCRE2's error 122; release `1.1.113` refuses the same text at the same offset), so the signature is pinned on that lane again, with this leaf as its owner. The release changes no rule of a quoted literal; it adds rules, and the samples drawn at a seed moved.
   Fix = constrain generation of quantifier-after-zero-width / conditional /
   nested-quoted-run so the generator never emits an invalid pattern; MEASURE the pinned-signature set shrinks.
   ➕ **Counted, and one class closed (2026-11-23, `PGEN-REGEX-PCRE2-0058`, `ENGINE-UNIVERSAL-SERVICES.131`).** Of
@@ -4803,4 +4803,86 @@ regex_family_status_regex_primary_unmet_closure_criterion:
     grammar, rule or kind.
 - **Left open in part 3.** 92 rows, unchanged (this release closes no row of the oracle, which holds no `\N{U+`):
   `ENGINE-UNIVERSAL-SERVICES.136` 38, `.135` 33, `.4.9` 18, and 165, 161, 111. Ledger: `REGEX-0125`, and `REGEX-0129` for
+  `\x{…}` and `\o{…}` wider than 32 bits.
+
+#### `ROUTED-IN-5`, part 3, eighth slice — two groups of one name are refused as PCRE2 refuses them (DONE 2026-12-02, `PGEN-REGEX-PCRE2-0066`; regex release `1.1.114` / contract `1.1.117`; ledger `REGEX-0130`)
+
+- **What PCRE2 does** is in the reading of `PGEN-REGEX-PCRE2-0062` above (41 texts, `duplicate_names/dupnames.txt`). The
+  candidate measured there (the sixth) was exact and cost a quarter of the time of a named group; it waited for
+  `ENGINE-UNIVERSAL-SERVICES.136`, whose two slices made a rule's transaction allocate nothing and a question build no
+  string.
+- **What the release reads.** Under the default profile a named group whose name another group already has is refused
+  (PCRE2's error 143), in each spelling and wherever it stands, unless the option `J` was set before it or a branch
+  reset is open around it. `relaxed` reads every such pattern as `1.1.113` did, with the same tree. 37 rows of the
+  oracle close: `2309/2217/92/0` becomes `2309/2254/55/0`. No tree of an accepted pattern moves.
+- **How the grammar states it.** The name asks, the marker records: `capture_name` carries
+  `@predicate: regex_group_name_is_free` (phase `post`), and each of the three open markers emits
+  `regex_defined_capture_name` after it (a rule that emits a name and asks whether the name exists would see its own
+  fact). Until `1.1.113` the group emitted that fact when it CLOSED; it is emitted when the group opens now, so that
+  `(?<a>(?<a>x))` is refused at the inner name. The references by name ask the fact at the end of the parse and read
+  what they read. The composed predicate is four facts: no group has the name, or a branch reset is open (`branch_reset_open`, a
+  lexical fact in a scope the group's `)` closes), or `J` was set (`dupnames_option_mark`), or the profile is `relaxed`
+  (`relaxed_profile_mark`, tagged, tried inside each marker before the name).
+- **The option `J`: five forms read in the generated parser before any build.** Each was generated from a scratch
+  grammar (`ast_pipeline G --generate-parser`, three minutes, no cargo) and its emitted functions were read and counted.
+  (1) The guard and the mark inline before `modifier_spec?` in the two option groups: exact, and the certificate had no
+  sample for the mark, because the sample generator writes nothing for a lookahead. (2) A rule that holds a sample
+  directive `"J"`, entered behind the guard: witnessed, but an inline optional group is not tested on its first byte
+  (`RGX-0078.5.i.7`, the known Mixed case), so the guard ran twice for each of the 38 % of the oracle's patterns that
+  hold `(?`, where 3 % hold an option group. (3) The choice between a marked reading and a plain one as a rule read by
+  one optional reference: guarded on the first byte again, but the two sides begin alike, so every option group went
+  through a tournament with a semantic checkpoint; its sample directive made half of the generated option groups `J`,
+  and its rule level took `modifier_seq` out of the generator's reach. (4) With that directive after a rule that has no
+  return annotation, the dual-run envelope count read 39 where the ceiling is 37 (`LANG-CAPABILITY-AUDIT.10.14`).
+  (5) Released: the guard and the mark INSIDE `modifier_spec`, before the options of each of its two forms. No rule
+  level, no choice, no sample directive; the two option groups keep their first-byte test and `modifier_spec` its
+  first-byte choice. The mark's witness comes from `J` being a rule of its own with no directive
+  (`modifier_dupnames_letter`): a sample generated to reach it holds a `J`, and the parser that reads it enters the mark.
+- **Measured.** At seeds 0, 7 and 42, with no profile named and with each named: `total=335 proof=26 witness=309 UNKNOWN=0 fully_certified=true` under `pcre2` and `total=346 proof=27 witness=319 UNKNOWN=0 fully_certified=true` under `relaxed`; `sample_parse_failures=0` (spf=0) in each of the nine runs. Timing against the probe of `1.1.113` built on the committed runtime: pooled geomean 1029.17 → 1033.00 ns (+0.37 %), the two base sweeps 0.40 % apart: no measurable change; the patterns that hold a backslash +0.56 %, those that hold `(?` +2.89 %, those that hold neither -0.01 %; `REGEX-PERF-AB-ADJUDICATION: GREEN cells=2309 flips=37 over_bound=1 inherited=1 cand_max_other_ns=378875 pooled_delta_pct=+0.372`. Instructions retired (`perf_ab/instructions.py`, the lowest of three runs, largest spread between runs of one probe 0.051 %) against the same probe: the oracle's patterns without a backslash +0.035 %, those with one +0.214 %. Per construct, instructions per parse against `1.1.113` on the same runtime: `a` -48.1 (-0.569 %), `(?:a)` -266.1 (-1.463 %), `(a)` -80.3 (-0.379 %), `(a)(b)(c)(d)(e)(f)` +13.8 (+0.016 %), `(?<n>a)` +1,669.2 (+5.593 %), `(?<n>a)(?<m>b)` +3,633.1 (+7.215 %), `(?P<n>a)` +2,127.6 (+7.027 %), `(?'n'a)` +1,726.2 (+5.789 %), `(?J)(?<n>a)(?<n>b)` +16,625.1 (+29.470 %), `(?|(a)|(b))` +12,938.9 (+24.121 %), `(?i)a` +328.7 (+2.256 %), `(a)\1` -123.5 (-0.493 %), `(?<n>a)\k<n>` +1,806.7 (+4.481 %), `(a)(?(1)b|c)` -129.3 (-0.380 %), `(?J)a` +11,928.4 (+81.754 %), `(?i:a)` +196.5 (+0.971 %), `(?<n>a)|(?<m>b)` +3,469.7 (+6.688 %), `[a-z]` +105.1 (+0.468 %).
+- **Where the price of `(?J)` and of `(?|` goes** (`ENGINE-UNIVERSAL-SERVICES.136`, sixth reading, `PGEN-ENGINE-UNIVERSAL-SERVICES-0218` and `-0219`): the mark and the branch reset are written by the tenth to twelfth of `atom`'s 24 alternatives, and a tournament takes what an early alternative wrote out of the store, rolls back and replays it, at each use (a quarter of the parse of `(?J)a`), because a later alternative is still tried: `group`, the last, guarded by the one byte `(`. A named group is read by that last alternative and pays its question alone. Release `1.1.113` already paid the same price on every lookaround. The engine change is that leaf's next slice; this release changes no order in `atom`.
+- **Not in this release** (five rows of the oracle, kept as defects): `J` ends neither with the group it was set in nor
+  with `(?-J)`; a group's number under a branch reset is not compared; two names for one number are not refused
+  (error 165). Each needs a group's number as PCRE2 counts it, or a scoped option: `ENGINE-UNIVERSAL-SERVICES.135`.
+- **The duality hunt reads one refused sample again, of the class `.4.8.1` keeps.** Lane `regex_scaled_seed42`: 1 of
+  2,000 generated samples is refused, with the signature `Parser did not consume full input at position #`; the other
+  eight lanes read none. The sample holds a `\Q` that the generator wrote at the top level as the form that runs to
+  the end of the pattern, and went on writing; the parser ends the quote at the next `\E` and reads the rest out of
+  its context. PCRE2 10.47 refuses the text (error 122); the interpreter and the generated parser refuse it at offset
+  105, and so do the grammar and the generated parser of `1.1.113`, at the same offset. No rule of a quoted literal
+  changes in this release: it adds rules, so the samples drawn at a seed are not those of the release before. The
+  signature is pinned on that lane in `duality_hunt_gate_contract_v0.json` with `.4.8.1` as its owner, as it was
+  before release `1.1.111`; the leaf's entry says so.
+- **Read beside it: the pinned PCRE2 has an internal error of its own.** The same sample without that `\Q` is
+  accepted by the parser, and PCRE2 10.47 answers `error 170 at offset 0: internal error: unknown meta code in
+  check_lookbehinds()`. Shrunk with `pcre2test` alone to `[[:>:]](?[![]]])`. 10.47 reports it for a pattern that holds
+  a lookbehind and an extended class with an operator (`!`, `+`, `-`, `&`, `^`), in either order: `(?<=a)(?[![a]])`,
+  `(?[![a]])(?<=a)` (`[[:>:]]` is a lookbehind to PCRE2). A lookahead beside the class, or a class with no operator,
+  does not show it; an extended class inside a lookbehind gets error 125 (`(?<=(?[[a]]))`). PCRE2 10.48, the system's
+  `pcre2test`, compiles each of the 28 texts tried. It is the pinned tester's defect, fixed upstream: not comparable,
+  and no report is owed. No cell of the oracle has code 170 (`regex_pcre2_compile_oracle_divergences_v0.tsv`), so the
+  tuple is untouched; a 170 from the pinned tester on a generated text is not a verdict on the text.
+- **TOOLBOX acceptance checklist:**
+  - [x] **REPRODUCE / ISSUE** — on release `1.1.113` (`parseability_probe --parse regex FILE`): `(?<a>x)(?<a>y)`,
+    `(?<a>(?<a>x))` and `(?<a>x)(?P<a>y)` are accepted where `pcre2test` 10.47 prints error 143; 41 rows of the oracle.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — `ast_pipeline grammars/regex.ebnf --interpret-parse FILE` gives the generated
+    parser's verdict, so the grammar decides (`git ls-files grammars/regex.ebnf`): a named group recorded its name when
+    it closed (the fact `regex_defined_capture_name`, which a reference by name asks) and nothing asked whether the
+    name was taken. With the released rules the same command refuses `(?<a>x)(?<a>y)` at the second name.
+  - [x] **ADDRESSED (verified)** — through the generated parser: the lock test's texts through the debug probe (`probe_check_143.py`: accepted=24 refused=20 still_accepted=7 not_as_declared=0); `dupnames.txt` 32 of 41 as PCRE2 reads them, with none refused that PCRE2 accepts, and of the oracle's one-line rows of errors 143 and 165 36 of 41; the lists of the releases before read as they did (`escapes.txt` 101 of 102, `options_and_define.txt` 19 of 23, `code_point_escape.txt` 13 of 21); the interpreter and the generated parser are apart on no row; the lock test
+    `regex_two_groups_of_one_name_are_refused_as_pcre2_refuses_them` (24 texts accepted, 20 refused by default and accepted under `relaxed`, 7 that PCRE2 refuses and the release still accepts); the certificate above.
+  - [x] **NO REGRESSION** — over the oracle's 2,309 patterns, the generated parser of `1.1.113` against this one: under
+    `pcre2` 1,823 patterns accepted by both, every tree byte-identical, verdicts moved on the 37 lines and on no other;
+    under `relaxed` 1,948 patterns accepted by both, every tree byte-identical, no verdict moved.
+    `regex_ast_shape_contract_gate` (the manifest 333 → 336 entries: 11 new or changed, 8 of `1.1.113` gone or changed), `regex_parser_integration_contract_gate`, `parse_harness_equivalence_gate`, `duality_hunt_gate`, `regex_parser_family_status_gate` and `regex_parser_book_gate` passed; the oracle gate holds `2309/2254/55/0`, `REGEX-ORACLE-DIVERGENCES: OK rows=55 false_accept=55 false_reject=0 defect=55 decided_divergence=0`, `REGEX-ORACLE-RELAXED: OK cells=2309 default_refused=486 relaxed_refused=361 refused_by_relaxed_alone=0 optouts=107`. `check_generated_reproducibility.sh`: 11 of 11 generated files re-derive byte-identical from the tree, and against the baseline recorded for release `1.1.113` the regex file alone moved (by its grammar); the regex tests
+    `test result: ok. 140 passed; 0 failed; 19 ignored; 0 measured; 1335 filtered out; finished in 0.05s`; the library suite `test result: ok. 1532 passed; 0 failed; 38 ignored; 0 measured; 0 filtered out; finished in 313.87s`; `clippy_on_rust_change` completed;
+    `bash scripts/check_doctrines.sh` on the staged set.
+  - [x] **LOCKSTEP** — the regex contract (identity, the tuple's sentences, the release section), the ledger (one row),
+    the regex book (changelog, the validator chapter, `rules-atom.md`, `rules-groups.md`, `rules-modifiers.md`,
+    `json-carrier.md`; the grammar reference derives itself), the platform book (parser families, diagnosing unknowns),
+    the user guide, the status block, the two oracle tables and their baseline, the shape manifest, the list's README,
+    `CHANGES.md`, `docs/TASK_TREE.md`, `MEMORY.md`; `ENGINE-UNIVERSAL-SERVICES.136` (the price of the released form).
+  - [x] **NEUTRALITY TIER** — the grammar alone: directives the engine already offers (`@predicate`, `@emit_fact`,
+    `@fact_kind`, `@open_scope`, `@close_scope`, `@predicate_def`, `@profiles`). No engine byte, no family component.
+- **Left open in part 3.** 55 rows: `ENGINE-UNIVERSAL-SERVICES.135` 33 (29 of error 115, 4 of error 143), `.4.9` 18,
+  `.136` 1 (a `DEFINE` group with two branches, error 154), and 165, 161, 111. Ledger: `REGEX-0125`, and `REGEX-0129` for
   `\x{…}` and `\o{…}` wider than 32 bits.
