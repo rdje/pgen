@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-02 - PGEN-ENGINE-UNIVERSAL-SERVICES-0218 (leaf ENGINE-UNIVERSAL-SERVICES.136, a sixth reading: a fact or a scope written by an early alternative of a choice is taken out, rolled back and replayed at each use, and every lookaround of the released regex parser pays it; no source, grammar or generated file moves)
+
+- **What was read**: why the regex candidate for two groups of one name pays about 12,000 instructions for each `(?J)` and each `(?|`, when a named group pays 1,700. Counted on twenty one-construct patterns and profiled on the candidate's probe of the second slice's window; no build.
+- **What it is**: the `atom` rule is a choice of 24 alternatives read as a tournament. When the best alternative so far has written to the semantic store, the engine takes its effects out, rolls the store back and replays them at the end, because later alternatives are still tried. The option group and the branch reset are the tenth to twelfth alternatives; a named group is read by the last one and pays none of it. A quarter of the parse of `(?J)a` is that work.
+- **Who pays**: the released regex parser already does, on every lookaround (a lookaround opens a scope and is the fifteenth alternative): 16.9 % of the parse of `(?=a)`, and 249 of the oracle's 2,309 patterns hold one. The candidate of the next regex release adds 44 patterns and stays under the timing ceiling with it.
+- **Next**: an engine change for every grammar, to measure in the leaf's next slice: guard each alternative of a tournament by the bytes that tell it from the others.
+- **Book**: *The semantic store*, section 9, says what a written fact costs under a choice.
+- **Status**: no release, no verdict moved, the leaf stays open.
+
 ## 2026-12-02 - PGEN-ENGINE-UNIVERSAL-SERVICES-0217 (leaf ENGINE-UNIVERSAL-SERVICES.136, second slice: a question, an emitted fact and an applied delta build no string of their own; no generated parser moves)
 
 - **What changed**: each question asked of the semantic store, each recorded fact and each replayed effect built the path of the rules around it as a new string, for a trace line that is only printed when tracing is on. A composed predicate copied its arguments into a map and rebuilt each call of its body. All of that is gone, for every grammar.

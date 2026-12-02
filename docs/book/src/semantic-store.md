@@ -859,6 +859,23 @@ the discarded iteration's rule *succeeded*, so its `@emit_fact` persists
 legitimate idiom; if you want no-effect-when-empty, make the emitting rule
 consume at least one byte.
 
+**What a written fact costs under a choice.** A choice whose alternatives can begin alike is read
+as a tournament: each alternative that passes its byte guard is tried from the same point, the
+longest wins, and the earlier one wins a tie. The store must look the same to every alternative. So
+when the best alternative so far has written a fact or opened a scope, the engine takes its effects
+out of the store as a *delta* before it tries the next alternative, rolls the store back, and
+replays the delta at the end if that alternative still holds. A fact written by the last
+alternative that is tried costs none of this. A fact written by an earlier one costs it at each
+use. Measured on 2026-12-02 on a candidate of the regex grammar (`ENGINE-UNIVERSAL-SERVICES.136`,
+sixth reading): its `atom` rule has 24 alternatives; a mark written by the tenth costs about 11,900
+instructions a use, and a quarter of the parse of `(?J)a` goes to taking the delta out, rolling
+back and replaying. A named group, read by the last alternative, pays about 1,700 instructions
+for the question that candidate asks. The released regex parser pays the first price on every lookaround, which opens a
+scope and is the fifteenth alternative: 16.9 % of the parse of `(?=a)`, which costs 26,428
+instructions where an atomic group `(?>a)` costs 18,465. Guarding each alternative by the bytes
+that tell it from the others, so that an alternative that cannot match is not tried, is that
+leaf's next slice.
+
 ## 10. The multi-index performance story
 
 Behind the scenes, the store maintains multiple indexes per fact-kind. Each
