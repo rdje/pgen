@@ -127,7 +127,12 @@ where no group of that name stands anywhere in the pattern. `DEFINE`, `R`, `R` w
 `VERSION` with an operator are the condition's own words; `(?(Rx)…)` and `(?(VERSION)…)` are
 names. A number follows the syntax of a group number
 ([`backreference`](rules-atom.md#backreference)): `(?(0)a)` and `(?(-0)a)` are refused. That a
-NUMBERED group exists is not asked yet. `relaxed` reads all of it as before. Every branch folds to a typed value in
+NUMBERED group exists is not asked yet. `relaxed` reads all of it as before.
+**A known refusal of a valid pattern, open since 2026-12-02 (ledger `REGEX-0131`).** After `R&` every name is a name
+for PCRE2, and since release `1.1.111` the default profile refuses three of them there: `R`, `R` followed by digits,
+and `DEFINE` (`(?<R>b)(?(R&R)a)` is refused; `(?<Rx>b)(?(R&Rx)a)` is read). Releases `1.1.110` and before read
+them, `relaxed` reads them with the node of the table below, and the next release carries the fix.
+Every branch folds to a typed value in
 the parent's `condition` field — consumers dispatch on the value's SHAPE: a
 signed-number object, a plain name string, or an object with its own `kind`. The
 complete live-verified table:

@@ -4886,3 +4886,40 @@ regex_family_status_regex_primary_unmet_closure_criterion:
 - **Left open in part 3.** 55 rows: `ENGINE-UNIVERSAL-SERVICES.135` 33 (29 of error 115, 4 of error 143), `.4.9` 18,
   `.136` 1 (a `DEFINE` group with two branches, error 154), and 165, 161, 111. Ledger: `REGEX-0125`, and `REGEX-0129` for
   `\x{…}` and `\o{…}` wider than 32 bits.
+
+#### `ROUTED-IN-5`, part 3 — a refusal of valid patterns in releases `1.1.111` to `1.1.114` (LOGGED 2026-12-02, `PGEN-REGEX-PCRE2-0067`; ledger `REGEX-0131`, `Root Caused`, open; documents only)
+
+- **Found** while a candidate for the numbered references (`ENGINE-UNIVERSAL-SERVICES.135`) was read against the pinned
+  `pcre2test` 10.47 on the lists of `docs/tasks/artifacts/regex_pcre2_fidelity/group_references/`: one text stayed
+  apart that no reference by number explains, `(?(R&R)a)(?<R>b)` (`zero_and_lists.txt`, line 29). PCRE2 compiles it;
+  the released grammar and the released generated parser refuse it.
+- **Reproduced** (2026-12-02; the interpreter on the grammar of release `1.1.114`, and its `parseability_probe --parse regex FILE`):
+  `(?<R>b)(?(R&R)a)`, `(?(R&R)a)(?<R>b)`, `(?<R1>b)(?(R&R1)a)`, `(?(R&R1)a)(?<R1>b)`, `(?<R12>b)(?(R&R12)a)` and
+  `(?<DEFINE>b)(?(R&DEFINE)a)` are refused (`Parser did not consume full input`), and PCRE2 compiles each. Controls
+  that both read: `(?<Rx>b)(?(R&Rx)a)`, `(?<VERSION>b)(?(R&VERSION)a)`, `(?<R>b)(?(R)a)`, `(?<R1>b)(?(R1)a)`,
+  `(?<R>b)(?(<R>)a)`, `(?<R>b)(?&R)`, `(?<R>b)\k<R>`. `(?(R&)a)` is refused by both (PCRE2's error 162).
+- **Since when.** The kept timing probes of releases `1.1.108`, `1.1.109` and `1.1.110` accept the six texts tried on
+  them (five of the six above and the control `(?<Rx>b)(?(R&Rx)a)`); those of `1.1.111`, `1.1.112`, `1.1.113` and
+  `1.1.114` refuse the five. A regression of release `1.1.111` (`PGEN-REGEX-PCRE2-0060`).
+- **Root cause (WHY + WHERE).** WHERE: `grammars/regex.ebnf`, `recursion_condition`, third alternative,
+  `"R&" existing_group_name`. WHY: `existing_group_name` is the rule that reads a BARE name in a condition; since
+  `1.1.111` its checked alternative opens with four lookaheads that keep the condition's own words out of a bare name
+  (`DEFINE` before `)`, `R` with digits before `)`, `R&`, `VERSION` with an operator). After `R&` every name is a
+  name, and the lookaheads refuse `R`, `R1` and `DEFINE` there too. No other alternative of `condition` reads `R&…`,
+  so the pattern fails.
+- **The fix, measured on the interpreter** (no build; the grammar of `1.1.114` with one rule added and read after
+  `R&`, `recursion_group_name = existing_group_name_checked -> $1 | existing_group_name_unchecked -> $1`): the six
+  patterns are accepted, every control keeps its verdict, `condition_names.txt` reads 24 of 24 as PCRE2 does and
+  `zero_and_lists.txt` 29 of 33 (28 before). The node is the one any other name gets,
+  `{"kind":"recursion_named","name":"R"}`: `relaxed` returns it for these patterns today.
+- **Who meets it.** A pattern that names a group `R`, `R` followed by digits, or `DEFINE` and tests recursion into it
+  by name, read under the default profile by releases `1.1.111` to `1.1.114`. `relaxed` reads it. The PCRE2 oracle
+  holds no such pattern: its gate's `false_reject=0` is true of its 2,309 cells and says nothing here.
+- **How it was missed, and what that corrects.** The text has been in the tracked list since the fourth slice. That
+  slice's record counts "5 of `zero_and_lists.txt`" among the texts the release does not check for a numbered group:
+  four are (PCRE2's error 115), and the fifth is this one, which differs the other way. I counted the rows that
+  differ without reading each row's direction. The list's README is corrected in this commit.
+- **Owned and scheduled.** The fix is the first item of the next regex release of this tree (the ninth slice of
+  part 3), ahead of the numbered references and whatever their timing reads: the grammar, a lock test on the six
+  patterns and their controls, the release chain. Until then the ledger row is `Root Caused`, and the contract, the
+  regex book (`rules-misc.md`), the platform book and the user guide name the defect and the way around it.

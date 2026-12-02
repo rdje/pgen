@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-02 - PGEN-REGEX-PCRE2-0067 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3: a refusal of valid patterns found in regex releases 1.1.111 to 1.1.114, logged as REGEX-0131 with its cause; documents only, no parser byte)
+
+- **What was found**: since release `1.1.111` the regex parser's default profile refuses a condition that tests recursion by name into a group called `R`, `R` followed by digits, or `DEFINE`: `(?<R>b)(?(R&R)a)`, `(?<R1>b)(?(R&R1)a)`, `(?<DEFINE>b)(?(R&DEFINE)a)`. PCRE2 10.47 compiles each, and releases `1.1.110` and before read them.
+- **Who is affected**: a consumer of releases `1.1.111` to `1.1.114` whose patterns name a group that way and test recursion into it by name. The `relaxed` profile reads the patterns. No verdict of the PCRE2 oracle is concerned: it holds no such pattern.
+- **Cause**: release `1.1.111` read the name after `R&` through the rule that reads a bare name in a condition, whose lookaheads keep `DEFINE`, `R` and `R` with digits out of a bare name.
+- **Fix**: measured on the interpreter (the name after `R&` read by a rule of its own). It ships in the next regex release, ahead of the numbered references.
+- **How it was missed**: one tracked reference text (`zero_and_lists.txt`, line 29) has shown it since release `1.1.111`. I counted it with the references by number that the release did not check yet, without reading which way it differed. The list's README is corrected.
+
 ## 2026-12-02 - PGEN-OPS-MEMSAFE-0044 (leaf OPS-MEMSAFE.5: the recurring artifact cleanup, the pass after the regex release 1.1.114's commit; no parser byte)
 
 - **What it did**: the build cache of `rust/target/debug` (51.7 GB) is removed whole, and Cargo's one-day sweep took 174 MB; no leftover directory was found. `rust/target` holds 45.0 GiB after the pass, and the volume gained 47.8 GiB of free space.

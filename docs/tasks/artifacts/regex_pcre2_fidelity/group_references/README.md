@@ -57,8 +57,9 @@ digits at most), a name in a condition that must exist, and `\g` as no escape of
 `condition_names.txt` 24 of 24. `quote_to_end.txt` reads 31 of 31, as release `1.1.110` did.
 
 It does not ask that the group a NUMBER names exists. PCRE2 refuses `\1` with no group, `(a)\2`, `(?1)`, `(?(1)a)`,
-`(a)\g{-2}` (error 115); the release accepts them, as every release before it: 40 texts of `numbers.txt`, 5 of
-`zero_and_lists.txt`, 4 of `octal.txt` (two of them `\777` and `\400`, PCRE2's error 151 in its 8-bit mode) and 12 of
+`(a)\g{-2}` (error 115); the release accepts them, as every release before it: 40 texts of `numbers.txt`, 4 of
+`zero_and_lists.txt` (a fifth text of that list differs the other way: `(?(R&R)a)(?<R>b)`, which PCRE2 compiles and the
+release refuses; this page counted it with the four until 2026-12-02, ledger `REGEX-0131`), 4 of `octal.txt` (two of them `\777` and `\400`, PCRE2's error 151 in its 8-bit mode) and 12 of
 `groups_counted.txt`. The check was built and measured before it was set aside: asked once per reference at the end of
 the parse, it cost 400 to 750 ns per reference. Owner: `ENGINE-UNIVERSAL-SERVICES.135`, which also holds what a count
 of facts cannot say at any price:
