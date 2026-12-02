@@ -872,9 +872,10 @@ instructions a use, and a quarter of the parse of `(?J)a` goes to taking the del
 back and replaying. A named group, read by the last alternative, pays about 1,700 instructions
 for the question that candidate asks. The released regex parser pays the first price on every lookaround, which opens a
 scope and is the fifteenth alternative: 16.9 % of the parse of `(?=a)`, which costs 26,428
-instructions where an atomic group `(?>a)` costs 18,465. Guarding each alternative by the bytes
-that tell it from the others, so that an alternative that cannot match is not tried, is that
-leaf's next slice.
+instructions where an atomic group `(?>a)` costs 18,465. After a lookahead one later alternative is
+still tried: `group`, the last, whose guard is the single byte `(`, because its first form opens
+with `"(" !"?" !"*"` and the guard does not yet read a negative lookahead. A guard that can say
+"any byte but these", so that `group` is not tried on `(?=` or `(?|`, is that leaf's next slice.
 
 ## 10. The multi-index performance story
 

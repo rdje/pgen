@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-02 - PGEN-ENGINE-UNIVERSAL-SERVICES-0219 (leaf ENGINE-UNIVERSAL-SERVICES.136, the sixth reading corrected and sharpened: one later alternative is tried, `group`, guarded by its first byte alone; no source, grammar or generated file moves)
+
+- **Corrected**: `-0218` said that several alternatives of `atom` are guarded by the two bytes `(?` alone or by no byte. Reading each guard whole shows otherwise: every alternative has one, and most read three or four bytes. My first reading of the emitted guards had missed their nested form.
+- **What it is, now exact**: after a lookaround or a branch reset has won, one alternative is still tried, `group`, whose guard is the single byte `(`. That one attempt is what makes the engine take the winner's effects out, roll back and replay them. After an option group two are tried.
+- **Why `group`'s guard is one byte**: its first form opens with `"(" !"?" !"*"`, and the guard's prefix trie does not read a negative lookahead that names no rule, so the second byte is "anything".
+- **Next, narrower than `-0218` said**: a guard that can say "any byte but these". A lookahead and a branch reset would then pay nothing of this price, in the released parser too; a lookbehind needs one more step, because a named group also begins `(?<`.
+- **Status**: the counts and the profile of `-0218` stand; no release, no verdict moved, the leaf stays open.
+
 ## 2026-12-02 - PGEN-ENGINE-UNIVERSAL-SERVICES-0218 (leaf ENGINE-UNIVERSAL-SERVICES.136, a sixth reading: a fact or a scope written by an early alternative of a choice is taken out, rolled back and replayed at each use, and every lookaround of the released regex parser pays it; no source, grammar or generated file moves)
 
 - **What was read**: why the regex candidate for two groups of one name pays about 12,000 instructions for each `(?J)` and each `(?|`, when a named group pays 1,700. Counted on twenty one-construct patterns and profiled on the candidate's probe of the second slice's window; no build.
