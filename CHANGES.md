@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-12-02 - PGEN-ENGINE-UNIVERSAL-SERVICES-0217 (leaf ENGINE-UNIVERSAL-SERVICES.136, second slice: a question, an emitted fact and an applied delta build no string of their own; no generated parser moves)
+
+- **What changed**: each question asked of the semantic store, each recorded fact and each replayed effect built the path of the rules around it as a new string, for a trace line that is only printed when tracing is on. A composed predicate copied its arguments into a map and rebuilt each call of its body. All of that is gone, for every grammar.
+- **Measured on the regex parser, unchanged**: -2.223 % on the oracle's patterns without a backslash and -1.232 % on those with one in instructions; a capture group -115.3, a named group -152.3, a named group with a reference -940.7. Time: -1.83 % on the geomean over the PCRE2 oracle's 2,309 patterns (-1.96 % on those that hold `(?`), with the two base sweeps 0.26 % apart.
+- **Found beside it**: the generator rendered a whole generated parser to a string twice to print its length in a debug line, and the grammar loader serialised every rule twice. Generating the SystemVerilog parser takes 44 s where it took 45 and peaks at 2,171 MB where it peaked at 2,162 (the debug generator, one run on each side).
+- **Logged, not fixed**: a store-wide question about a name walks every name of its kind (new leaf `ENGINE-UNIVERSAL-SERVICES.138`, parked behind the regex functionality).
+- **Also logged** (`STIMULI-SIGNOFF.15`, pending): the sample generator's default depth of 24 reaches 228 of the regex grammar's 330 rules (280 at depth 32); an option group it writes holds `x` and `a` alone. The certificate reaches every rule by its own plan and is not concerned.
+- **Not measured**: SystemVerilog's parse cost (its pinned probe is rebuilt at a release only); the library suite and the equivalence gate pass.
+- **Status**: no release, no generated parser moved, no published verdict moved. The leaf stays open: the 37 duplicate-name rows of the regex oracle are the next slice.
+
 ## 2026-12-02 - PGEN-ENGINE-UNIVERSAL-SERVICES-0216 (leaf ENGINE-UNIVERSAL-SERVICES.136, first slice: a rule's transaction makes no allocation of its own; runtime only, no generated parser moves)
 
 - **What changed**: a rule that carries a directive is entered through a transaction, and each entry made three allocations that nothing needed: a copy of the rule's name, and a whole empty store left in the store's place for a moment. Both are gone, for every grammar.

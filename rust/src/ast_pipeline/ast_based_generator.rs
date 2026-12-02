@@ -690,10 +690,14 @@ impl AstBasedGenerator {
         let parser_tokens = self.generate_parser_tokens(grammar_tree, rule_order, filename)?;
 
         crate::pgen_trace_debug!();
-        crate::pgen_trace_debug!(
-            "✅  TokenStream generation complete ({} tokens)",
-            parser_tokens.to_string().len()
-        );
+        // `ENGINE-UNIVERSAL-SERVICES.136`: the arguments of a trace line are evaluated whether or not the line is
+        // rendered, and this one renders the whole parser to a string to print its length: only when it is asked.
+        if crate::ast_pipeline::trace_enabled(crate::ast_pipeline::TraceLevel::Debug) {
+            crate::pgen_trace_debug!(
+                "✅  TokenStream generation complete ({} tokens)",
+                parser_tokens.to_string().len()
+            );
+        }
         crate::pgen_trace_debug!("📂  File: {}:{}", file!(), line!());
 
         crate::pgen_trace_debug!();
@@ -892,10 +896,13 @@ impl AstBasedGenerator {
             #tests
         };
 
-        crate::pgen_trace_debug!(
-            "        Combined all components into final TokenStream ({} chars)",
-            result.to_string().len()
-        );
+        // `ENGINE-UNIVERSAL-SERVICES.136`: as above, the whole parser rendered for one number: only when asked.
+        if crate::ast_pipeline::trace_enabled(crate::ast_pipeline::TraceLevel::Debug) {
+            crate::pgen_trace_debug!(
+                "        Combined all components into final TokenStream ({} chars)",
+                result.to_string().len()
+            );
+        }
         crate::pgen_trace_debug!("        File: {}:{}", file!(), line!());
         Ok(result)
     }

@@ -4022,15 +4022,16 @@ impl RustASTPipeline {
 
         for (rule_idx, rule_data) in raw_ast_data.iter().enumerate() {
             crate::pgen_trace_debug!("   📋  Rule {}/{}", rule_idx + 1, raw_ast_data.len());
-            crate::pgen_trace_debug!(
-                "       Raw JSON: {}",
-                rule_data.to_string().chars().take(80).collect::<String>()
-                    + if rule_data.to_string().len() > 80 {
-                        "..."
-                    } else {
-                        ""
-                    }
-            );
+            // `ENGINE-UNIVERSAL-SERVICES.136`: the arguments of a trace line are evaluated whether or not the line is
+            // rendered; this one serialised each rule twice at every grammar load. Once, and only when it is asked.
+            if crate::ast_pipeline::trace_enabled(crate::ast_pipeline::TraceLevel::Debug) {
+                let raw_json = rule_data.to_string();
+                crate::pgen_trace_debug!(
+                    "       Raw JSON: {}{}",
+                    raw_json.chars().take(80).collect::<String>(),
+                    if raw_json.len() > 80 { "..." } else { "" }
+                );
+            }
             crate::pgen_trace_debug!("       File: {}:{}", file!(), line!());
 
             if let Some(rule_array) = rule_data.as_array() {

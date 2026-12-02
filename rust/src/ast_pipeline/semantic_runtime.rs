@@ -2913,6 +2913,113 @@ impl FactNameKey {
     }
 }
 
+/// `ENGINE-UNIVERSAL-SERVICES.136`: a fact NAME as a question holds it, borrowed from the question's argument. It
+/// compares with a stored [`FactNameKey`] exactly as two keys compare (the text-bearing variants by their text,
+/// `Boolean` and `Null` strictly), so a store-wide question builds no key of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FactNameRef<'a> {
+    Text(&'a str),
+    Boolean(bool),
+    Null,
+}
+
+impl<'a> FactNameRef<'a> {
+    fn from_runtime_value(value: &'a SemanticRuntimeValue) -> Self {
+        match value {
+            SemanticRuntimeValue::String(text)
+            | SemanticRuntimeValue::Identifier(text)
+            | SemanticRuntimeValue::RuleReference(text)
+            | SemanticRuntimeValue::Number(text) => Self::Text(text),
+            SemanticRuntimeValue::Boolean(value) => Self::Boolean(*value),
+            SemanticRuntimeValue::Null => Self::Null,
+        }
+    }
+
+    /// `None` for an array or an object, which name no fact: the convention of
+    /// `SemanticRuntimeValue::from_semantic_value`, whose place this takes in a question.
+    fn from_semantic_value(value: &'a UnifiedSemanticValue) -> Option<Self> {
+        match value {
+            UnifiedSemanticValue::String(text)
+            | UnifiedSemanticValue::Identifier(text)
+            | UnifiedSemanticValue::RuleReference(text)
+            | UnifiedSemanticValue::Number(text) => Some(Self::Text(text)),
+            UnifiedSemanticValue::Boolean(value) => Some(Self::Boolean(*value)),
+            UnifiedSemanticValue::Null => Some(Self::Null),
+            UnifiedSemanticValue::Array(_) | UnifiedSemanticValue::Object(_) => None,
+        }
+    }
+
+    /// The owned key, for the one lookup that hashes a `(scope depth, name)` pair.
+    fn to_key(self) -> FactNameKey {
+        match self {
+            Self::Text(text) => FactNameKey::Text(text.to_string()),
+            Self::Boolean(value) => FactNameKey::Boolean(value),
+            Self::Null => FactNameKey::Null,
+        }
+    }
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.136`: the value a question compares an attribute with: an argument of the grammar's
+/// `@predicate`, or the text a composed predicate bound, which is an identifier.
+#[derive(Clone, Copy)]
+enum AskedValue<'a> {
+    Value(&'a UnifiedSemanticValue),
+    Identifier(&'a str),
+}
+
+impl AskedValue<'_> {
+    /// `semantic_values_match(actual, asked)`.
+    fn matches(self, actual: &UnifiedSemanticValue) -> bool {
+        match self {
+            Self::Value(asked) => semantic_values_match(actual, asked),
+            // An identifier bears text: it matches a text-bearing value of the same text and no other value.
+            Self::Identifier(asked) => scalar_text(actual).is_some_and(|text| text == asked),
+        }
+    }
+}
+
+/// A trace line prints an asked value as it printed the argument: the grammar's value by its own form, a bound
+/// text as the identifier it stands for.
+impl std::fmt::Debug for AskedValue<'_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Value(value) => std::fmt::Debug::fmt(value, formatter),
+            Self::Identifier(text) => formatter.debug_tuple("Identifier").field(text).finish(),
+        }
+    }
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.136`: the arguments of one composed call, bound by position to the parameter names
+/// of the definition. A definition has a handful of parameters: a name is found by walking them, and nothing is
+/// copied.
+#[derive(Clone, Copy)]
+struct PredicateBindings<'a> {
+    names: &'a [String],
+    values: &'a [&'a str],
+}
+
+impl<'a> PredicateBindings<'a> {
+    /// The value bound to `name`. Were a definition to repeat a parameter name, the LAST one answers, as it did
+    /// when the bindings were collected into a map.
+    fn get(&self, name: &str) -> Option<&'a str> {
+        self.names
+            .iter()
+            .rposition(|parameter| parameter == name)
+            .and_then(|index| self.values.get(index).copied())
+    }
+}
+
+impl FactNameKey {
+    fn matches(&self, name: FactNameRef<'_>) -> bool {
+        match (self, name) {
+            (Self::Text(stored), FactNameRef::Text(asked)) => stored == asked,
+            (Self::Boolean(stored), FactNameRef::Boolean(asked)) => *stored == asked,
+            (Self::Null, FactNameRef::Null) => true,
+            _ => false,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 struct FactKindIndex {
     // `-0207`: the sole iteration over this map (`positions_for_name`) feeds
@@ -2921,25 +3028,39 @@ struct FactKindIndex {
     total_count: usize,
 }
 
+impl FactKindIndex {
+    fn push(&mut self, name_key: (usize, FactNameKey), position: usize) {
+        self.by_scope_and_name.entry(name_key).or_default().push(position);
+        self.total_count += 1;
+    }
+}
+
 impl FactIndex {
+    /// The index of a kind, looked up without building a key: kinds are keyed lower-case, and a kind written
+    /// without a capital is looked up as it is (`ENGINE-UNIVERSAL-SERVICES.136`).
+    fn kind_index(&self, kind: &str) -> Option<&FactKindIndex> {
+        self.by_kind.get(&*ascii_lowercase_cow(kind))
+    }
+
     /// Insert `position` (the master `facts` Vec index) for the given fact.
     /// Kind is normalised lowercase to match `eq_ignore_ascii_case` query
     /// semantics already in place; name is normalised via [`FactNameKey`].
     fn insert(&mut self, kind: &str, scope_depth: usize, name: &SemanticRuntimeValue, position: usize) {
-        let kind_index = self.by_kind.entry(kind.to_ascii_lowercase()).or_default();
-        kind_index
-            .by_scope_and_name
-            .entry((scope_depth, FactNameKey::from_value(name)))
-            .or_default()
-            .push(position);
-        kind_index.total_count += 1;
+        let name_key = (scope_depth, FactNameKey::from_value(name));
+        let kind_key = ascii_lowercase_cow(kind);
+        // Past its first fact a kind has its index: it is found by the borrowed spelling, and no key is built.
+        if let Some(kind_index) = self.by_kind.get_mut(&*kind_key) {
+            kind_index.push(name_key, position);
+            return;
+        }
+        self.by_kind.entry(kind_key.into_owned()).or_default().push(name_key, position);
     }
 
     /// Remove the index entry for a fact at `position`. Returns true if the
     /// entry was present. Used by `rollback_to` to undo emits.
     fn remove(&mut self, kind: &str, scope_depth: usize, name: &SemanticRuntimeValue, position: usize) -> bool {
-        let kind_normalised = kind.to_ascii_lowercase();
-        let Some(kind_index) = self.by_kind.get_mut(&kind_normalised) else {
+        let kind_normalised = ascii_lowercase_cow(kind);
+        let Some(kind_index) = self.by_kind.get_mut(&*kind_normalised) else {
             return false;
         };
         let key = (scope_depth, FactNameKey::from_value(name));
@@ -2955,24 +3076,25 @@ impl FactIndex {
         }
         kind_index.total_count -= 1;
         if kind_index.total_count == 0 && kind_index.by_scope_and_name.is_empty() {
-            self.by_kind.remove(&kind_normalised);
+            self.by_kind.remove(&*kind_normalised);
         }
         true
     }
 
-    /// O(1)-average existence check across the whole store: is there any fact
-    /// of `kind` with this `name` (in any scope_depth)? Name matching is
-    /// TEXTUAL via [`FactNameKey`].
-    fn any_with_name(&self, kind: &str, name: &SemanticRuntimeValue) -> bool {
-        let kind_normalised = kind.to_ascii_lowercase();
-        let Some(kind_index) = self.by_kind.get(&kind_normalised) else {
+    /// Existence check across the whole store: is there any fact of `kind` with
+    /// this `name` (in any scope_depth)? Name matching is TEXTUAL via
+    /// [`FactNameKey`]. It walks the kind's `(scope depth, name)` entries: LINEAR
+    /// in the names the kind holds, not constant as this comment said until
+    /// `ENGINE-UNIVERSAL-SERVICES.136` (the map is keyed for the lookup at one
+    /// depth). `ENGINE-UNIVERSAL-SERVICES.138` owns a lookup by name.
+    fn any_with_name(&self, kind: &str, name: FactNameRef<'_>) -> bool {
+        let Some(kind_index) = self.kind_index(kind) else {
             return false;
         };
-        let name_key = FactNameKey::from_value(name);
         kind_index
             .by_scope_and_name
             .iter()
-            .any(|((_, n), positions)| *n == name_key && !positions.is_empty())
+            .any(|((_, stored), positions)| stored.matches(name) && !positions.is_empty())
     }
 
     /// O(1) existence check at a specific scope depth.
@@ -2980,15 +3102,14 @@ impl FactIndex {
         &self,
         kind: &str,
         scope_depth: usize,
-        name: &SemanticRuntimeValue,
+        name: FactNameRef<'_>,
     ) -> bool {
-        let kind_normalised = kind.to_ascii_lowercase();
-        let Some(kind_index) = self.by_kind.get(&kind_normalised) else {
+        let Some(kind_index) = self.kind_index(kind) else {
             return false;
         };
         kind_index
             .by_scope_and_name
-            .get(&(scope_depth, FactNameKey::from_value(name)))
+            .get(&(scope_depth, name.to_key()))
             .is_some_and(|positions| !positions.is_empty())
     }
 
@@ -3000,15 +3121,12 @@ impl FactIndex {
     fn positions_for_name<'a>(
         &'a self,
         kind: &str,
-        name: &SemanticRuntimeValue,
+        name: FactNameRef<'a>,
     ) -> impl Iterator<Item = usize> + 'a {
-        let kind_normalised = kind.to_ascii_lowercase();
-        let name_key = FactNameKey::from_value(name);
-        self.by_kind
-            .get(&kind_normalised)
+        self.kind_index(kind)
             .into_iter()
             .flat_map(|kind_index| kind_index.by_scope_and_name.iter())
-            .filter(move |((_, n), _)| *n == name_key)
+            .filter(move |((_, stored), _)| stored.matches(name))
             .flat_map(|(_, positions)| positions.iter().copied())
     }
 
@@ -3019,9 +3137,7 @@ impl FactIndex {
     /// scopes are NOT excluded (the existence family's whole-store semantics; a
     /// closed scope's facts keep their depth). O(buckets of the kind).
     fn latest_position_for_kind(&self, kind: &str, max_depth: usize) -> Option<usize> {
-        let kind_normalised = kind.to_ascii_lowercase();
-        self.by_kind
-            .get(&kind_normalised)
+        self.kind_index(kind)
             .into_iter()
             .flat_map(|kind_index| kind_index.by_scope_and_name.iter())
             .filter(move |((depth, _), _)| *depth <= max_depth)
@@ -3034,9 +3150,7 @@ impl FactIndex {
     /// candidate set a lexical-visibility count or latest-fact query filters
     /// by the LIVE active chain. O(facts of the kind).
     fn positions_for_kind<'a>(&'a self, kind: &str) -> impl Iterator<Item = usize> + 'a {
-        let kind_normalised = kind.to_ascii_lowercase();
-        self.by_kind
-            .get(&kind_normalised)
+        self.kind_index(kind)
             .into_iter()
             .flat_map(|kind_index| kind_index.by_scope_and_name.values())
             .flat_map(|positions| positions.iter().copied())
@@ -3044,10 +3158,7 @@ impl FactIndex {
 
     /// O(1) total fact count for a given kind.
     fn count_for_kind(&self, kind: &str) -> usize {
-        let kind_normalised = kind.to_ascii_lowercase();
-        self.by_kind
-            .get(&kind_normalised)
-            .map_or(0, |k| k.total_count)
+        self.kind_index(kind).map_or(0, |k| k.total_count)
     }
 }
 
@@ -3458,11 +3569,15 @@ impl SemanticRuntimeState {
     /// per the user's 2026-05-25 clarification of
     /// [[feedback_why_and_where_before_solution]].
     pub fn rule_context_path(&self) -> String {
-        if self.current_rule_context_stack.is_empty() {
-            "<anonymous>".to_string()
-        } else {
-            self.current_rule_context_stack.join(" > ")
-        }
+        self.rule_context_path_shown().to_string()
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.136`: the same path as a value that writes itself. A trace line takes it as an
+    /// argument, and the arguments of a trace line are evaluated whether or not the line is rendered: with the
+    /// `String` form every question, every emitted fact and every applied delta joined the whole rule stack into a
+    /// new string while tracing was off. This form is two words until something formats it.
+    pub fn rule_context_path_shown(&self) -> RuleContextPath<'_> {
+        RuleContextPath(&self.current_rule_context_stack)
     }
 
     // -------------------------------------------------------------------------
@@ -3557,7 +3672,7 @@ impl SemanticRuntimeState {
         // across all scope depths (what `any_with_name` would scan).
         let candidate_count = self
             .fact_index
-            .positions_for_name(kind, name)
+            .positions_for_name(kind, FactNameRef::from_runtime_value(name))
             .count();
         QueryExplain {
             query: format!("has_fact({}, {:?})", kind, name),
@@ -3639,7 +3754,7 @@ impl SemanticRuntimeState {
     fn visible_positions_for_name<'a>(
         &'a self,
         kind: &str,
-        name: &SemanticRuntimeValue,
+        name: FactNameRef<'a>,
     ) -> impl Iterator<Item = usize> + 'a {
         let lexical = self.kind_is_lexical(kind);
         self.fact_index
@@ -3650,7 +3765,7 @@ impl SemanticRuntimeState {
     /// `ENGINE-UNIVERSAL-SERVICES.89`: `has_fact` / `lacks_fact` under the
     /// kind's declared visibility — the store-wide O(1)-average index probe
     /// for a store-visible kind, the visible-candidate scan for a lexical one.
-    fn any_fact_visible_with_name(&self, kind: &str, name: &SemanticRuntimeValue) -> bool {
+    fn any_fact_visible_with_name(&self, kind: &str, name: FactNameRef<'_>) -> bool {
         if self.kind_is_lexical(kind) {
             self.visible_positions_for_name(kind, name).next().is_some()
         } else {
@@ -4187,7 +4302,7 @@ impl SemanticRuntimeState {
             "🔁 apply_delta — facts now at {} (was lower), active_chain now {}, chain={}",
             self.facts.len(),
             self.active_chain.len(),
-            self.rule_context_path(),
+            self.rule_context_path_shown(),
         );
     }
 
@@ -4532,7 +4647,7 @@ impl SemanticRuntimeState {
             "⏳ enqueue phase:final obligation — predicate '{}' at position {} caller={}",
             spec.name,
             source_position,
-            self.rule_context_path(),
+            self.rule_context_path_shown(),
         );
         self.deferred_obligations
             .push(DeferredObligation { spec, source_position });
@@ -4709,7 +4824,6 @@ impl SemanticRuntimeState {
         // `class_declaration > class_item > function_declaration > ...`).
         // Closes the once-anonymous WHO gap per
         // [[feedback_why_and_where_before_solution]].
-        let emit_rule_ctx = self.rule_context_path();
         crate::pgen_trace_high!(
             "📥 @emit_fact kind={} name={:?} scope_depth={} scope_id={:?} attrs={} caller={}",
             fact.kind,
@@ -4717,7 +4831,7 @@ impl SemanticRuntimeState {
             scope_depth,
             scope_id,
             fact.attributes.len(),
-            emit_rule_ctx,
+            self.rule_context_path_shown(),
         );
         if !fact.attributes.is_empty() {
             crate::pgen_trace_debug!(
@@ -4815,11 +4929,10 @@ impl SemanticRuntimeState {
         // COMPLETE "the caller consulted the store" record. Composed-def bodies
         // re-enter through `eval_primitive_call_as_bool`; the extra bumps are
         // harmless (taint is a ≥1 threshold).
-        self.counters
-            .predicate_evaluations
-            .set(self.counters.predicate_evaluations.get() + 1);
-        let normalized_name = predicate.name.trim().to_ascii_lowercase();
-        match normalized_name.as_str() {
+        self.note_predicate_evaluation();
+        // `ENGINE-UNIVERSAL-SERVICES.136`: a name written lower-case, as a grammar writes one, is matched as it is.
+        let normalized_name = ascii_lowercase_cow(predicate.name.trim());
+        match &*normalized_name {
             "current_scope_is" => {
                 let expected_kind = predicate.args.first().and_then(SemanticScopeKind::parse)?;
                 let current_scope = self.current_scope();
@@ -4858,7 +4971,7 @@ impl SemanticRuntimeState {
                     "🔎 in_scope_kind(kind={}) → {} caller={}",
                     expected_kind.label(),
                     result,
-                    self.rule_context_path(),
+                    self.rule_context_path_shown(),
                 );
                 Some(result)
             }
@@ -4874,7 +4987,7 @@ impl SemanticRuntimeState {
                     "🔎 not_in_scope_kind(kind={}) → {} caller={}",
                     expected_kind.label(),
                     result,
-                    self.rule_context_path(),
+                    self.rule_context_path_shown(),
                 );
                 Some(result)
             }
@@ -4905,7 +5018,7 @@ impl SemanticRuntimeState {
                     bound,
                     result,
                     open,
-                    self.rule_context_path(),
+                    self.rule_context_path_shown(),
                 );
                 Some(result)
             }
@@ -4923,51 +5036,22 @@ impl SemanticRuntimeState {
                     bound,
                     result,
                     open,
-                    self.rule_context_path(),
+                    self.rule_context_path_shown(),
                 );
                 Some(result)
             }
             // `.3.3.4.b.5.1.1`: index-backed O(1)-avg existence check.
             "has_fact" => {
                 let expected_kind = scalar_text(predicate.args.first()?)?;
-                let expected_name =
-                    SemanticRuntimeValue::from_semantic_value(predicate.args.get(1)?)?;
-                // `ENGINE-UNIVERSAL-SERVICES.89`: store-wide unless the kind is
-                // declared `visibility: lexical`, then open scopes only.
-                let result = self.any_fact_visible_with_name(expected_kind, &expected_name);
-                // SV-EXH-PROOF.3.3.4.b.6.2.28 — self-explaining fact-query trace.
-                // HIGH = the query + verdict; DBG = additionally lists the
-                // facts found (or the count of all facts of that kind, when
-                // the query was negative — to help diagnose "fact never
-                // emitted" vs "fact emitted with wrong name").
-                // SV-EXH-PROOF.3.3.4.b.6.2.36.2 — include the rule context
-                // chain so the trace identifies WHO is querying. Closes
-                // the once-anonymous WHO gap per
-                // [[feedback_why_and_where_before_solution]].
-                crate::pgen_trace_high!(
-                    "🔍 has_fact(kind={}, name={:?}) → {} caller={}",
-                    expected_kind,
-                    expected_name,
-                    result,
-                    self.rule_context_path(),
-                );
-                if !result && crate::ast_pipeline::trace_enabled(crate::ast_pipeline::TraceLevel::Debug) {
-                    let total_of_kind = self.fact_index.count_for_kind(expected_kind);
-                    crate::pgen_trace_debug!(
-                        "   ↪ NEGATIVE: {} facts of kind '{}' exist (none matched name {:?})",
-                        total_of_kind,
-                        expected_kind,
-                        expected_name,
-                    );
-                }
-                Some(result)
+                let name_arg = predicate.args.get(1)?;
+                let expected_name = FactNameRef::from_semantic_value(name_arg)?;
+                Some(self.question_has_fact(expected_kind, expected_name, name_arg))
             }
             // `.3.3.4.b.5.1.1`: index-backed; complement of has_fact.
             "lacks_fact" => {
                 let expected_kind = scalar_text(predicate.args.first()?)?;
-                let expected_name =
-                    SemanticRuntimeValue::from_semantic_value(predicate.args.get(1)?)?;
-                Some(!self.any_fact_visible_with_name(expected_kind, &expected_name))
+                let expected_name = FactNameRef::from_semantic_value(predicate.args.get(1)?)?;
+                Some(!self.any_fact_visible_with_name(expected_kind, expected_name))
             }
             // `.3.3.4.b.5.1.1`: index-backed at exact scope depth via
             // `any_with_name_at_scope`. `ENGINE-UNIVERSAL-SERVICES.89`: for a
@@ -4976,13 +5060,12 @@ impl SemanticRuntimeState {
             // longer answers it.
             "has_fact_in_current_scope" => {
                 let expected_kind = scalar_text(predicate.args.first()?)?;
-                let expected_name =
-                    SemanticRuntimeValue::from_semantic_value(predicate.args.get(1)?)?;
+                let expected_name = FactNameRef::from_semantic_value(predicate.args.get(1)?)?;
                 if self.kind_is_lexical(expected_kind) {
                     let current_scope_id = self.current_scope_id();
                     return Some(
                         self.fact_index
-                            .positions_for_name(expected_kind, &expected_name)
+                            .positions_for_name(expected_kind, expected_name)
                             .any(|position| self.facts[position].scope_id == current_scope_id),
                     );
                 }
@@ -4990,7 +5073,7 @@ impl SemanticRuntimeState {
                 Some(self.fact_index.any_with_name_at_scope(
                     expected_kind,
                     current_depth,
-                    &expected_name,
+                    expected_name,
                 ))
             }
             // `.3.3.4.b.5.1.1`: index narrows to candidate positions; only
@@ -4999,11 +5082,10 @@ impl SemanticRuntimeState {
             // — which is normally O(1) for unique-name kinds.
             "has_fact_attribute" => {
                 let expected_kind = scalar_text(predicate.args.first()?)?;
-                let expected_name =
-                    SemanticRuntimeValue::from_semantic_value(predicate.args.get(1)?)?;
+                let expected_name = FactNameRef::from_semantic_value(predicate.args.get(1)?)?;
                 let expected_key = scalar_text(predicate.args.get(2)?)?;
                 Some(
-                    self.visible_positions_for_name(expected_kind, &expected_name)
+                    self.visible_positions_for_name(expected_kind, expected_name)
                         .any(|position| {
                             self.facts[position]
                                 .attributes
@@ -5016,19 +5098,15 @@ impl SemanticRuntimeState {
             // attribute scan as above.
             "fact_attribute_equals" => {
                 let expected_kind = scalar_text(predicate.args.first()?)?;
-                let expected_name =
-                    SemanticRuntimeValue::from_semantic_value(predicate.args.get(1)?)?;
+                let expected_name = FactNameRef::from_semantic_value(predicate.args.get(1)?)?;
                 let expected_key = scalar_text(predicate.args.get(2)?)?;
-                let expected_value = predicate.args.get(3)?;
-                Some(
-                    self.visible_positions_for_name(expected_kind, &expected_name)
-                        .any(|position| {
-                            self.facts[position].attributes.iter().any(|property| {
-                                property.key.eq_ignore_ascii_case(expected_key)
-                                    && semantic_values_match(&property.value, expected_value)
-                            })
-                        }),
-                )
+                let expected_value = AskedValue::Value(predicate.args.get(3)?);
+                Some(self.question_fact_attribute_equals(
+                    expected_kind,
+                    expected_name,
+                    expected_key,
+                    expected_value,
+                ))
             }
             // `ENGINE-UNIVERSAL-SERVICES.108`: the LATEST fact of a kind — args
             // `[kind, attribute, value]` — true iff the most recently emitted,
@@ -5039,45 +5117,22 @@ impl SemanticRuntimeState {
             "latest_fact_attribute_equals" => {
                 let expected_kind = scalar_text(predicate.args.first()?)?;
                 let expected_key = scalar_text(predicate.args.get(1)?)?;
-                let expected_value = predicate.args.get(2)?;
-                let current_depth = self.scopes.len().saturating_sub(1);
-                // `ENGINE-UNIVERSAL-SERVICES.89`: a lexical kind's latest fact is
-                // the latest one still visible — a header emitted in a scope that
-                // has since closed no longer governs.
-                let latest = if self.kind_is_lexical(expected_kind) {
-                    self.fact_index
-                        .positions_for_kind(expected_kind)
-                        .filter(|&position| self.fact_is_lexically_visible(position))
-                        .max()
-                } else {
-                    self.fact_index.latest_position_for_kind(expected_kind, current_depth)
-                };
-                let result = latest.is_some_and(|position| {
-                    self.facts[position].attributes.iter().any(|property| {
-                        property.key.eq_ignore_ascii_case(expected_key)
-                            && semantic_values_match(&property.value, expected_value)
-                    })
-                });
-                crate::pgen_trace_high!(
-                    "🔍 latest_fact_attribute_equals(kind={}, key={}, value={:?}) → {} latest_position={:?} caller={}",
+                let expected_value = AskedValue::Value(predicate.args.get(2)?);
+                Some(self.question_latest_fact_attribute_equals(
                     expected_kind,
                     expected_key,
                     expected_value,
-                    result,
-                    latest,
-                    self.rule_context_path(),
-                );
-                Some(result)
+                ))
             }
             // `.3.3.4.b.5.1.1`: index-backed; complement of fact_attribute_equals.
             "lacks_fact_attribute_equals" => {
                 let expected_kind = scalar_text(predicate.args.first()?)?;
-                let expected_name =
-                    SemanticRuntimeValue::from_semantic_value(predicate.args.get(1)?)?;
+                let name_arg = predicate.args.get(1)?;
+                let expected_name = FactNameRef::from_semantic_value(name_arg)?;
                 let expected_key = scalar_text(predicate.args.get(2)?)?;
                 let expected_value = predicate.args.get(3)?;
                 let any_match = self
-                    .visible_positions_for_name(expected_kind, &expected_name)
+                    .visible_positions_for_name(expected_kind, expected_name)
                     .any(|position| {
                         self.facts[position].attributes.iter().any(|property| {
                             property.key.eq_ignore_ascii_case(expected_key)
@@ -5090,17 +5145,17 @@ impl SemanticRuntimeState {
                 crate::pgen_trace_high!(
                     "🔍 lacks_fact_attribute_equals(kind={}, name={:?}, key={}, value={:?}) → {} caller={}",
                     expected_kind,
-                    expected_name,
+                    name_arg,
                     expected_key,
                     expected_value,
                     result,
-                    self.rule_context_path(),
+                    self.rule_context_path_shown(),
                 );
                 if !result && crate::ast_pipeline::trace_enabled(crate::ast_pipeline::TraceLevel::Debug) {
                     crate::pgen_trace_debug!(
                         "   ↪ NEGATIVE: at least one fact (kind={}, name={:?}) has attribute {}={:?}",
                         expected_kind,
-                        expected_name,
+                        name_arg,
                         expected_key,
                         expected_value,
                     );
@@ -5131,22 +5186,7 @@ impl SemanticRuntimeState {
             // (was O(N) linear scan).
             "fact_count_at_least" => {
                 let expected_kind = scalar_text(predicate.args.first()?)?;
-                let minimum = scalar_text(predicate.args.get(1)?)?
-                    .trim()
-                    .parse::<usize>()
-                    .ok()?;
-                // `ENGINE-UNIVERSAL-SERVICES.89`: a lexical kind counts only the
-                // facts whose scope is still open; the O(1) per-kind counter is
-                // the store-wide answer and stays the default.
-                if self.kind_is_lexical(expected_kind) {
-                    let visible = self
-                        .fact_index
-                        .positions_for_kind(expected_kind)
-                        .filter(|&position| self.fact_is_lexically_visible(position))
-                        .count();
-                    return Some(visible >= minimum);
-                }
-                Some(self.fact_index.count_for_kind(expected_kind) >= minimum)
+                self.question_fact_count_at_least(expected_kind, scalar_text(predicate.args.get(1)?)?)
             }
             // `SV-EXH-PROOF.3.3.4.b.5.1.4`: built-in `resolve_path` predicate.
             // Walks the supplied dotted path through the scope tree (per the
@@ -5193,7 +5233,7 @@ impl SemanticRuntimeState {
                     op,
                     rhs,
                     result,
-                    self.rule_context_path(),
+                    self.rule_context_path_shown(),
                 );
                 Some(result)
             }
@@ -5230,7 +5270,7 @@ impl SemanticRuntimeState {
                     op,
                     rhs,
                     result,
-                    self.rule_context_path(),
+                    self.rule_context_path_shown(),
                 );
                 result
             }
@@ -5244,12 +5284,10 @@ impl SemanticRuntimeState {
             // point; extract their text and bind positionally.
             _ => {
                 let def = self.predicate_defs.get(predicate.name.trim())?;
-                let call_args: Vec<String> = predicate
-                    .args
-                    .iter()
-                    .filter_map(|a| scalar_text(a).map(str::to_string))
-                    .collect();
-                self.evaluate_composed_predicate(def, &call_args)
+                // `ENGINE-UNIVERSAL-SERVICES.136`: the arguments are bound as they stand in the question.
+                let call_args: SmallVec<[&str; 4]> =
+                    predicate.args.iter().filter_map(scalar_text).collect();
+                self.evaluate_composed_predicate_bound(def, &call_args)
             }
         }
     }
@@ -5272,25 +5310,34 @@ impl SemanticRuntimeState {
         def: &PredicateDef,
         call_args: &[String],
     ) -> Option<bool> {
+        let call_args: SmallVec<[&str; 4]> = call_args.iter().map(String::as_str).collect();
+        self.evaluate_composed_predicate_bound(def, &call_args)
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.136`: the same evaluation on borrowed arguments. A composed question used to
+    /// copy each argument, build a hash map of the bindings, then, for each primitive call of its body, a
+    /// predicate spec with its own name and argument strings: about a dozen allocations for one `has_fact`.
+    /// The arguments are bound by position here and the body's primitives are answered on the borrowed text.
+    fn evaluate_composed_predicate_bound(&self, def: &PredicateDef, call_args: &[&str]) -> Option<bool> {
         if call_args.len() != def.args.len() {
             // Arity mismatch between the call site and the definition.
             return None;
         }
-        let bindings: HashMap<String, String> = def
-            .args
-            .iter()
-            .cloned()
-            .zip(call_args.iter().cloned())
-            .collect();
-        self.eval_predicate_expr(&def.body, &bindings)
+        self.eval_predicate_expr(
+            &def.body,
+            PredicateBindings {
+                names: &def.args,
+                values: call_args,
+            },
+        )
     }
 
     /// Evaluate a `PredicateExpr` boolean tree against this state, with
     /// `$arg` references resolved through `bindings`.
-    pub fn eval_predicate_expr(
+    fn eval_predicate_expr(
         &self,
         expr: &PredicateExpr,
-        bindings: &HashMap<String, String>,
+        bindings: PredicateBindings<'_>,
     ) -> Option<bool> {
         match expr {
             PredicateExpr::Call(call) => self.eval_primitive_call_as_bool(call, bindings),
@@ -5327,48 +5374,215 @@ impl SemanticRuntimeState {
         }
     }
 
-    /// Evaluate a value-bearing sub-expression to its textual content.
-    fn eval_predicate_value(
+    /// Evaluate a value-bearing sub-expression to its textual content: borrowed from the binding or from the
+    /// definition wherever the text already exists.
+    fn eval_predicate_value<'v>(
         &self,
-        value: &PredicateValue,
-        bindings: &HashMap<String, String>,
-    ) -> Option<String> {
+        value: &'v PredicateValue,
+        bindings: PredicateBindings<'v>,
+    ) -> Option<Cow<'v, str>> {
         match value {
-            PredicateValue::ArgRef(name) => bindings.get(name).cloned(),
-            PredicateValue::StringLit(s) => Some(s.clone()),
-            PredicateValue::IntLit(n) => Some(n.to_string()),
-            PredicateValue::IdentLit(s) => Some(s.clone()),
+            PredicateValue::ArgRef(name) => bindings.get(name).map(Cow::Borrowed),
+            PredicateValue::StringLit(s) => Some(Cow::Borrowed(s.as_str())),
+            PredicateValue::IntLit(n) => Some(Cow::Owned(n.to_string())),
+            PredicateValue::IdentLit(s) => Some(Cow::Borrowed(s.as_str())),
             PredicateValue::AttributeOf { call, key } => {
                 // Per V-QDEF-5 the call is always `resolve_path`.
                 let path = self
                     .eval_predicate_value(call.args.first()?, bindings)?;
                 self.resolve_path(&path)
                     .attribute(key)
-                    .and_then(|v| scalar_text(v).map(str::to_string))
+                    .and_then(|v| scalar_text(v).map(|text| Cow::Owned(text.to_string())))
             }
         }
     }
 
-    /// Evaluate a bare primitive call used as a boolean. Builds a
-    /// `SemanticPredicateSpec` and delegates to `evaluate_predicate` so the
-    /// composed-predicate path reuses the exact same primitive semantics.
+    /// Evaluate a bare primitive call used as a boolean. The five composable primitives are answered in place,
+    /// on the borrowed text of their arguments, by the functions the builtins themselves call: one
+    /// implementation of each primitive, reached two ways. An argument a body supplies is an identifier, as it
+    /// was when a spec was built for it, and a call is counted as an evaluation once its arguments resolve, as
+    /// it was. Any other name takes the general road: a `SemanticPredicateSpec` handed to `evaluate_predicate`,
+    /// so the answer never depends on a primitive having its short road here.
     fn eval_primitive_call_as_bool(
         &self,
         call: &PrimitiveCall,
-        bindings: &HashMap<String, String>,
+        bindings: PredicateBindings<'_>,
     ) -> Option<bool> {
-        let mut spec_args = Vec::with_capacity(call.args.len());
-        for arg in &call.args {
-            let text = self.eval_predicate_value(arg, bindings)?;
-            spec_args.push(UnifiedSemanticValue::Identifier(text));
+        match (call.name.as_str(), call.args.as_slice()) {
+            ("has_fact", [kind, name]) => {
+                let kind = self.eval_predicate_value(kind, bindings)?;
+                let name = self.eval_predicate_value(name, bindings)?;
+                self.note_predicate_evaluation();
+                Some(self.question_has_fact(&kind, FactNameRef::Text(&name), &AskedValue::Identifier(&name)))
+            }
+            ("fact_attribute_equals", [kind, name, key, value]) => {
+                let kind = self.eval_predicate_value(kind, bindings)?;
+                let name = self.eval_predicate_value(name, bindings)?;
+                let key = self.eval_predicate_value(key, bindings)?;
+                let value = self.eval_predicate_value(value, bindings)?;
+                self.note_predicate_evaluation();
+                Some(self.question_fact_attribute_equals(
+                    &kind,
+                    FactNameRef::Text(&name),
+                    &key,
+                    AskedValue::Identifier(&value),
+                ))
+            }
+            ("latest_fact_attribute_equals", [kind, key, value]) => {
+                let kind = self.eval_predicate_value(kind, bindings)?;
+                let key = self.eval_predicate_value(key, bindings)?;
+                let value = self.eval_predicate_value(value, bindings)?;
+                self.note_predicate_evaluation();
+                Some(self.question_latest_fact_attribute_equals(&kind, &key, AskedValue::Identifier(&value)))
+            }
+            ("fact_count_at_least", [kind, minimum]) => {
+                let kind = self.eval_predicate_value(kind, bindings)?;
+                let minimum = self.eval_predicate_value(minimum, bindings)?;
+                self.note_predicate_evaluation();
+                self.question_fact_count_at_least(&kind, &minimum)
+            }
+            ("resolve_path", [path]) => {
+                let path = self.eval_predicate_value(path, bindings)?;
+                self.note_predicate_evaluation();
+                Some(self.resolve_path(&path).is_resolved())
+            }
+            _ => {
+                let mut spec_args = Vec::with_capacity(call.args.len());
+                for arg in &call.args {
+                    let text = self.eval_predicate_value(arg, bindings)?;
+                    spec_args.push(UnifiedSemanticValue::Identifier(text.into_owned()));
+                }
+                let spec = SemanticPredicateSpec {
+                    name: call.name.clone(),
+                    args: spec_args,
+                    phase: SemanticPredicatePhase::Pre,
+                    view: SemanticPredicateContentView::Raw,
+                };
+                self.evaluate_predicate(&spec)
+            }
         }
-        let spec = SemanticPredicateSpec {
-            name: call.name.clone(),
-            args: spec_args,
-            phase: SemanticPredicatePhase::Pre,
-            view: SemanticPredicateContentView::Raw,
+    }
+
+    // -------------------------------------------------------------------------
+    // `ENGINE-UNIVERSAL-SERVICES.136`: the composable primitives on borrowed arguments. Each is the one
+    // implementation of its question: `evaluate_predicate`'s arm calls it with the arguments of a grammar's
+    // `@predicate`, a composed predicate's body with the text it bound.
+    // -------------------------------------------------------------------------
+
+    /// MEMO-STORE-SOUNDNESS.2: one more evaluation that consulted the store (the memo taint signal).
+    fn note_predicate_evaluation(&self) {
+        self.counters
+            .predicate_evaluations
+            .set(self.counters.predicate_evaluations.get() + 1);
+    }
+
+    /// `has_fact(kind, name)`. `name_shown` is the argument as a trace line prints it.
+    fn question_has_fact(
+        &self,
+        expected_kind: &str,
+        expected_name: FactNameRef<'_>,
+        name_shown: &dyn std::fmt::Debug,
+    ) -> bool {
+        // `ENGINE-UNIVERSAL-SERVICES.89`: store-wide unless the kind is
+        // declared `visibility: lexical`, then open scopes only.
+        let result = self.any_fact_visible_with_name(expected_kind, expected_name);
+        // SV-EXH-PROOF.3.3.4.b.6.2.28 — self-explaining fact-query trace.
+        // HIGH = the query + verdict; DBG = additionally lists the
+        // facts found (or the count of all facts of that kind, when
+        // the query was negative — to help diagnose "fact never
+        // emitted" vs "fact emitted with wrong name").
+        // SV-EXH-PROOF.3.3.4.b.6.2.36.2 — include the rule context
+        // chain so the trace identifies WHO is querying. Closes
+        // the once-anonymous WHO gap per
+        // [[feedback_why_and_where_before_solution]].
+        crate::pgen_trace_high!(
+            "🔍 has_fact(kind={}, name={:?}) → {} caller={}",
+            expected_kind,
+            name_shown,
+            result,
+            self.rule_context_path_shown(),
+        );
+        if !result && crate::ast_pipeline::trace_enabled(crate::ast_pipeline::TraceLevel::Debug) {
+            let total_of_kind = self.fact_index.count_for_kind(expected_kind);
+            crate::pgen_trace_debug!(
+                "   ↪ NEGATIVE: {} facts of kind '{}' exist (none matched name {:?})",
+                total_of_kind,
+                expected_kind,
+                name_shown,
+            );
+        }
+        result
+    }
+
+    /// `fact_attribute_equals(kind, name, attribute, value)`.
+    fn question_fact_attribute_equals(
+        &self,
+        expected_kind: &str,
+        expected_name: FactNameRef<'_>,
+        expected_key: &str,
+        expected_value: AskedValue<'_>,
+    ) -> bool {
+        self.visible_positions_for_name(expected_kind, expected_name)
+            .any(|position| {
+                self.facts[position].attributes.iter().any(|property| {
+                    property.key.eq_ignore_ascii_case(expected_key)
+                        && expected_value.matches(&property.value)
+                })
+            })
+    }
+
+    /// `latest_fact_attribute_equals(kind, attribute, value)` (`ENGINE-UNIVERSAL-SERVICES.108`).
+    fn question_latest_fact_attribute_equals(
+        &self,
+        expected_kind: &str,
+        expected_key: &str,
+        expected_value: AskedValue<'_>,
+    ) -> bool {
+        let current_depth = self.scopes.len().saturating_sub(1);
+        // `ENGINE-UNIVERSAL-SERVICES.89`: a lexical kind's latest fact is
+        // the latest one still visible — a header emitted in a scope that
+        // has since closed no longer governs.
+        let latest = if self.kind_is_lexical(expected_kind) {
+            self.fact_index
+                .positions_for_kind(expected_kind)
+                .filter(|&position| self.fact_is_lexically_visible(position))
+                .max()
+        } else {
+            self.fact_index.latest_position_for_kind(expected_kind, current_depth)
         };
-        self.evaluate_predicate(&spec)
+        let result = latest.is_some_and(|position| {
+            self.facts[position].attributes.iter().any(|property| {
+                property.key.eq_ignore_ascii_case(expected_key)
+                    && expected_value.matches(&property.value)
+            })
+        });
+        crate::pgen_trace_high!(
+            "🔍 latest_fact_attribute_equals(kind={}, key={}, value={:?}) → {} latest_position={:?} caller={}",
+            expected_kind,
+            expected_key,
+            expected_value,
+            result,
+            latest,
+            self.rule_context_path_shown(),
+        );
+        result
+    }
+
+    /// `fact_count_at_least(kind, minimum)`; `None` when the minimum is no number.
+    fn question_fact_count_at_least(&self, expected_kind: &str, minimum: &str) -> Option<bool> {
+        let minimum = minimum.trim().parse::<usize>().ok()?;
+        // `ENGINE-UNIVERSAL-SERVICES.89`: a lexical kind counts only the
+        // facts whose scope is still open; the O(1) per-kind counter is
+        // the store-wide answer and stays the default.
+        if self.kind_is_lexical(expected_kind) {
+            let visible = self
+                .fact_index
+                .positions_for_kind(expected_kind)
+                .filter(|&position| self.fact_is_lexically_visible(position))
+                .count();
+            return Some(visible >= minimum);
+        }
+        Some(self.fact_index.count_for_kind(expected_kind) >= minimum)
     }
 
     pub fn evaluate_content_aware_predicate<'input>(
@@ -5382,8 +5596,8 @@ impl SemanticRuntimeState {
             SemanticPredicateContentView::Shaped => shaped_content,
         };
 
-        let normalized_name = predicate.name.trim().to_ascii_lowercase();
-        match normalized_name.as_str() {
+        let normalized_name = ascii_lowercase_cow(predicate.name.trim());
+        match &*normalized_name {
             "content_kind_is" => {
                 let expected = scalar_text(predicate.args.first()?)?
                     .trim()
@@ -6316,6 +6530,36 @@ fn property<'a>(
         .iter()
         .find(|property| property.key.eq_ignore_ascii_case(key))
         .map(|property| &property.value)
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.136`: the lower-case form of a name the engine compares without regard to case (a
+/// predicate's name, a fact kind). A name that holds no capital, which is how a grammar writes one, is borrowed, so
+/// a question lower-cases nothing into a new string.
+fn ascii_lowercase_cow(text: &str) -> Cow<'_, str> {
+    if text.bytes().any(|byte| byte.is_ascii_uppercase()) {
+        Cow::Owned(text.to_ascii_lowercase())
+    } else {
+        Cow::Borrowed(text)
+    }
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.136`: the rule context path of a state, written on demand (`a > b > c`, or
+/// `<anonymous>` outside every rule). See [`SemanticRuntimeState::rule_context_path_shown`].
+pub struct RuleContextPath<'a>(&'a [Cow<'static, str>]);
+
+impl std::fmt::Display for RuleContextPath<'_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.0.is_empty() {
+            return formatter.write_str("<anonymous>");
+        }
+        for (index, rule) in self.0.iter().enumerate() {
+            if index > 0 {
+                formatter.write_str(" > ")?;
+            }
+            formatter.write_str(rule)?;
+        }
+        Ok(())
+    }
 }
 
 fn scalar_text(value: &UnifiedSemanticValue) -> Option<&str> {
@@ -11694,6 +11938,165 @@ mod tests {
         let asked = CompiledSemanticRuntimeAnnotations::default();
         let _ = asked.clone_predicate_defs();
         assert_eq!(fresh, asked);
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.136`, second slice: a question, an emitted fact and an applied delta build no string
+    /// of their own. An allocation is not something a test here can count (the instruction counts of the leaf do
+    /// that); what it holds is that each borrowed form is borrowed and answers exactly as the owned form did: a kind
+    /// or a builtin name written with a capital, a name as a string / an identifier / a rule reference / a number, a
+    /// boolean, null, and a composed predicate against its primitives, each counted once.
+    #[test]
+    fn a_question_builds_no_string_of_its_own() {
+        use super::{ascii_lowercase_cow, AskedValue, FactNameKey, FactNameRef, PredicateBindings, PredicateDef};
+        use std::borrow::Cow;
+
+        // A lower-case name is borrowed; one with a capital is lower-cased once.
+        assert!(matches!(ascii_lowercase_cow("has_fact"), Cow::Borrowed("has_fact")));
+        assert!(matches!(ascii_lowercase_cow("Has_Fact"), Cow::Owned(ref lowered) if lowered == "has_fact"));
+
+        // A borrowed name compares with a stored key as two keys compare.
+        let text_key = FactNameKey::from_value(&ident("n"));
+        assert!(text_key.matches(FactNameRef::Text("n")) && !text_key.matches(FactNameRef::Text("m")));
+        assert!(!text_key.matches(FactNameRef::Null) && !text_key.matches(FactNameRef::Boolean(true)));
+        for value in [
+            UnifiedSemanticValue::String("n".to_string()),
+            UnifiedSemanticValue::Identifier("n".to_string()),
+            UnifiedSemanticValue::RuleReference("n".to_string()),
+            UnifiedSemanticValue::Number("n".to_string()),
+        ] {
+            assert_eq!(FactNameRef::from_semantic_value(&value), Some(FactNameRef::Text("n")));
+        }
+        assert_eq!(
+            FactNameRef::from_semantic_value(&UnifiedSemanticValue::Boolean(true)),
+            Some(FactNameRef::Boolean(true))
+        );
+        assert_eq!(FactNameRef::from_semantic_value(&UnifiedSemanticValue::Null), Some(FactNameRef::Null));
+        assert_eq!(FactNameRef::from_semantic_value(&UnifiedSemanticValue::Array(vec![])), None);
+        assert_eq!(FactNameRef::Text("n").to_key(), text_key);
+        let no = SemanticRuntimeValue::Boolean(false);
+        assert_eq!(FactNameRef::from_runtime_value(&no).to_key(), FactNameKey::from_value(&no));
+        assert_eq!(
+            FactNameRef::from_runtime_value(&SemanticRuntimeValue::Null).to_key(),
+            FactNameKey::from_value(&SemanticRuntimeValue::Null)
+        );
+
+        // An asked value compares, and is printed by a trace line, as the argument it stands for.
+        let open = UnifiedSemanticValue::String("open".to_string());
+        assert!(AskedValue::Identifier("open").matches(&open) && AskedValue::Value(&open).matches(&open));
+        assert!(!AskedValue::Identifier("shut").matches(&open));
+        assert!(!AskedValue::Identifier("true").matches(&UnifiedSemanticValue::Boolean(true)));
+        let shown = UnifiedSemanticValue::Identifier("x".to_string());
+        assert_eq!(
+            format!("{:?} {:?}", AskedValue::Identifier("x"), AskedValue::Value(&shown)),
+            "Identifier(\"x\") Identifier(\"x\")"
+        );
+
+        // Bindings are positional; were a parameter name repeated, the last one answers, as in the map they were.
+        let names = ["a".to_string(), "b".to_string(), "a".to_string()];
+        let bindings = PredicateBindings {
+            names: &names,
+            values: &["first", "second", "third"],
+        };
+        assert_eq!(
+            (bindings.get("a"), bindings.get("b"), bindings.get("c")),
+            (Some("third"), Some("second"), None)
+        );
+
+        // The store answers a kind and a builtin name whatever their case, as it did.
+        let mut state = SemanticRuntimeState::new();
+        state.emit_fact(SemanticFactSpec {
+            kind: "Group_Name".to_string(),
+            name: ident("n"),
+            attributes: vec![UnifiedSemanticProperty {
+                key: "state".to_string(),
+                value: UnifiedSemanticValue::Identifier("open".to_string()),
+            }],
+        });
+        state.emit_fact(SemanticFactSpec {
+            kind: "group_name".to_string(),
+            name: SemanticRuntimeValue::String("m".to_string()),
+            attributes: vec![],
+        });
+        assert_eq!(state.fact_index.by_kind.len(), 1, "two spellings of one kind share one index");
+        let free = PredicateDef {
+            name: "name_is_free".to_string(),
+            args: vec!["n".to_string()],
+            body: crate::ast_pipeline::parse_predicate_expression(
+                "!has_fact(group_name, $n) || has_fact(group_name, never)",
+            )
+            .expect("parse"),
+        };
+        state.set_predicate_defs(HashMap::from([("name_is_free".to_string(), free.clone())]));
+        let ask = |name: &str, args: &[&str]| {
+            state.evaluate_predicate(&SemanticPredicateSpec {
+                name: name.to_string(),
+                args: args
+                    .iter()
+                    .map(|arg| UnifiedSemanticValue::Identifier((*arg).to_string()))
+                    .collect(),
+                phase: SemanticPredicatePhase::Post,
+                view: SemanticPredicateContentView::Raw,
+            })
+        };
+        assert_eq!(ask("has_fact", &["group_name", "n"]), Some(true));
+        assert_eq!(ask("HAS_FACT", &["GROUP_NAME", "m"]), Some(true));
+        assert_eq!(ask(" has_fact ", &["group_name", "x"]), Some(false));
+        assert_eq!(ask("lacks_fact", &["group_name", "x"]), Some(true));
+        assert_eq!(ask("has_fact_in_current_scope", &["group_name", "n"]), Some(true));
+        assert_eq!(ask("has_fact_attribute", &["group_name", "n", "STATE"]), Some(true));
+        assert_eq!(ask("fact_count_at_least", &["Group_Name", "2"]), Some(true));
+        assert_eq!(ask("fact_count_at_least", &["group_name", "3"]), Some(false));
+        assert_eq!(ask("fact_count_at_least", &["group_name", "many"]), None);
+        assert_eq!(ask("fact_attribute_equals", &["group_name", "n", "STATE", "open"]), Some(true));
+        assert_eq!(ask("lacks_fact_attribute_equals", &["group_name", "n", "state", "open"]), Some(false));
+        // The latest fact of the kind is `m`, which has no attribute.
+        assert_eq!(ask("latest_fact_attribute_equals", &["group_name", "state", "open"]), Some(false));
+
+        // A composed predicate binds by position and answers as its primitives do, on either road.
+        assert_eq!(ask("name_is_free", &["n"]), Some(false));
+        assert_eq!(ask("name_is_free", &["fresh"]), Some(true));
+        assert_eq!(state.evaluate_composed_predicate(&free, &["n".to_string()]), Some(false));
+        assert_eq!(state.evaluate_composed_predicate(&free, &[]), None, "an arity mismatch is undetermined");
+        let every = PredicateDef {
+            name: "every".to_string(),
+            args: vec!["k".to_string(), "n".to_string(), "v".to_string()],
+            body: crate::ast_pipeline::parse_predicate_expression(
+                "has_fact($k, $n) && fact_attribute_equals($k, $n, state, $v) && fact_count_at_least($k, 2) && !latest_fact_attribute_equals($k, state, $v)",
+            )
+            .expect("parse"),
+        };
+        let arguments = ["group_name".to_string(), "n".to_string(), "open".to_string()];
+        let before = state.predicate_evaluations();
+        assert_eq!(state.evaluate_composed_predicate(&every, &arguments), Some(true));
+        assert_eq!(state.predicate_evaluations() - before, 4, "each primitive call is one evaluation");
+        let before = state.predicate_evaluations();
+        assert_eq!(ask("name_is_free", &["n"]), Some(false));
+        assert_eq!(state.predicate_evaluations() - before, 3, "the question and its two primitive calls");
+        // A call whose argument does not resolve is undetermined, and is not counted: nothing was asked of the store.
+        let unbound = PredicateDef {
+            name: "unbound".to_string(),
+            args: vec![],
+            body: crate::ast_pipeline::parse_predicate_expression("has_fact(group_name, $missing)").expect("parse"),
+        };
+        let before = state.predicate_evaluations();
+        assert_eq!(state.evaluate_composed_predicate(&unbound, &[]), None);
+        assert_eq!(state.predicate_evaluations(), before);
+        // A primitive the short road does not know takes the general one, and answers the same.
+        let general = PredicateDef {
+            name: "general".to_string(),
+            args: vec!["n".to_string()],
+            body: crate::ast_pipeline::parse_predicate_expression("lacks_fact(group_name, $n)").expect("parse"),
+        };
+        assert_eq!(state.evaluate_composed_predicate(&general, &["n".to_string()]), Some(false));
+        assert_eq!(state.evaluate_composed_predicate(&general, &["fresh".to_string()]), Some(true));
+
+        // The rule context path writes itself as the joined string read.
+        let mut traced = SemanticRuntimeState::new();
+        assert_eq!(traced.rule_context_path_shown().to_string(), "<anonymous>");
+        traced.push_rule_context_static("outer");
+        traced.push_rule_context("inner");
+        assert_eq!(traced.rule_context_path_shown().to_string(), "outer > inner");
+        assert_eq!(traced.rule_context_path(), "outer > inner");
     }
 
     /// `ENGINE-UNIVERSAL-SERVICES.136`: a rule's transaction allocates nothing of its own. What it leaves in the

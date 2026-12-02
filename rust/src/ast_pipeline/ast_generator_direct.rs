@@ -100,22 +100,26 @@ pub fn generate_parser_ast_based(
         });
         let validation_report = validator.validate_annotations_with_grammar(annotations, grammar);
 
-        for diagnostic in &validation_report.diagnostics {
-            crate::pgen_trace_low!(
-                "[annotation-validator][{}][{}][{}][rule='{}'][annotation={}] {}",
-                diagnostic.severity.as_str(),
-                diagnostic.code,
-                diagnostic.kind.as_str(),
-                diagnostic.rule_name,
-                diagnostic
-                    .annotation_index
-                    .map(|i| i.to_string())
-                    .unwrap_or_else(|| "-".to_string()),
-                diagnostic.message
-            );
+        // `ENGINE-UNIVERSAL-SERVICES.136`: the lines below only trace; their arguments build a string for each
+        // diagnostic, so the loop runs when the trace is asked for.
+        if crate::ast_pipeline::trace_enabled(crate::ast_pipeline::TraceLevel::Low) {
+            for diagnostic in &validation_report.diagnostics {
+                crate::pgen_trace_low!(
+                    "[annotation-validator][{}][{}][{}][rule='{}'][annotation={}] {}",
+                    diagnostic.severity.as_str(),
+                    diagnostic.code,
+                    diagnostic.kind.as_str(),
+                    diagnostic.rule_name,
+                    diagnostic
+                        .annotation_index
+                        .map(|i| i.to_string())
+                        .unwrap_or_else(|| "-".to_string()),
+                    diagnostic.message
+                );
 
-            if let Some(annotation_text) = &diagnostic.annotation {
-                crate::pgen_trace_low!("  -> {}", annotation_text);
+                if let Some(annotation_text) = &diagnostic.annotation {
+                    crate::pgen_trace_low!("  -> {}", annotation_text);
+                }
             }
         }
 

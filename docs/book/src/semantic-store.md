@@ -266,6 +266,25 @@ gone, with no generated parser changed. On the regex parser a capture group read
 instructions fewer and a named group 1,125.9; over the PCRE2 oracle's patterns the parser does
 about one and a half percent less work, and its time reads -0.82 % on the geomean over the PCRE2 oracle's 2,309 patterns (-1.13 % on those that hold `(?`), with the two base sweeps 0.05 % apart.
 
+**What a question costs.** A question reads the store and builds nothing. The kind and the name are
+compared as the grammar wrote them, a composed predicate binds its arguments by position and asks
+its primitives directly, and the line a trace would print is written only when the trace is on.
+Until `ENGINE-UNIVERSAL-SERVICES.136`'s second slice (2026-12-02) it was otherwise: every question,
+every recorded fact and every replayed effect built the path of the rules around it as a new string
+for a trace line that nobody read, a name was lower-cased into a copy before it was compared, and a
+composed predicate copied its arguments into a map and rebuilt each call of its body as a predicate
+of its own. With no generated parser changed, the regex parser reads a capture group
+115.3 instructions fewer, a named group 152.3 and a named group with a reference to it
+940.7; over the PCRE2 oracle's patterns it does 2.2 % to 1.2 % less work, and its time reads
+-1.83 % on the geomean over the PCRE2 oracle's 2,309 patterns (-1.96 % on those that hold `(?`), with the two base sweeps 0.26 % apart.
+The same reading of the engine's trace lines found the generator rendering a whole parser to a
+string twice to print its length: generating the SystemVerilog parser takes 44 s where it took 45 and peaks at 2,171 MB where it peaked at 2,162 (the debug generator, one run on each side).
+
+One cost is known and left (`ENGINE-UNIVERSAL-SERVICES.138`): a store-wide question about a name
+(`has_fact`, `lacks_fact`, the attribute questions) walks every name its kind holds. A grammar
+whose kinds hold a handful of names does not see it; one that records thousands of names of one
+kind and asks about each identifier does.
+
 ### Validation cookbook
 
 The engine enforces eight validation rules (V-DECL-1 through V-DECL-8) at
