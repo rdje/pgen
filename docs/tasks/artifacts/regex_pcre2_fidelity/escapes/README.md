@@ -28,3 +28,37 @@ refuses no pattern PCRE2 accepts. What it still accepts where PCRE2 refuses: `\N
 and set aside on its price: the leaf's record).
 
 The interpreter reads a pattern with `ast_pipeline grammars/regex.ebnf --interpret-parse FILE`, one pattern per file.
+
+## One more list, read by the direction of each differing row: `punctuation_escapes.txt` (ledger `REGEX-0134`, `REGEX-0135`, open)
+
+51 patterns (`PGEN-REGEX-PCRE2-0069`, 2026-12-02): a backslash before an underscore in each position a pattern can
+hold one, and a class range with a backslash before a whitespace character. One line holds a tab character (a
+backslash before a tab, as the start of a range).
+
+**The standard** (the same manual, *Backslash*): "if it is followed by a character that is not a digit or a letter, it takes away any special meaning that character may have. This use of backslash as an escape character applies both inside and outside character classes." "… it is always safe to precede a non-alphanumeric with backslash to specify that it stands for itself." And, for a class: "Escaping any
+non-alphanumeric character in a class turns it into a literal, whether or not it would otherwise be a metacharacter."
+
+**The verdicts** (the pinned `pcre2test` 10.47 under default options; the grammar of release `1.1.114` on the
+interpreter): PCRE2 compiles 46 and refuses the last five with its error 108 (a range out of order). Release `1.1.114`
+reads 16 of 51 as PCRE2 does. Of the 35 apart,
+
+- 21 are refused here and compiled by PCRE2 because an underscore follows a backslash (`REGEX-0134`);
+- 13 are refused here and compiled by PCRE2 because a range starts or ends with a backslash before a whitespace
+  character and its other end is one the order check reads (`REGEX-0135`);
+- 1 is accepted here and refused by PCRE2: `[!- ]`, a range out of order whose end is a bare space
+  (`ENGINE-UNIVERSAL-SERVICES.140`).
+
+The released generated parser was asked for the texts the ledger rows name (the seven kept release probes, `1.1.108`
+to `1.1.114`, and the debug probe of `1.1.114` under both profiles): it reads them as the interpreter does.
+
+A candidate with both refusals repaired reads 46 of 51 on the interpreter. The five left are the five PCRE2 refuses:
+with the repair the order of a range with a whitespace endpoint is not checked, so `[a-\ ]`, `[!-\ ]`, `[\ -\t]` and
+`[\x21-\ ]`, which release `1.1.114` refuses with every range of that spelling, join `[!- ]`.
+
+**How the two were found.** The pre-flight of release `1.1.115` read every tracked list by the direction of each
+differing row. One row differed the wrong way: `\_`, line 47 of `../extended_class/escapes.txt`, there since
+2026-11-23. Two sweeps followed on the released parser and `pcre2test`: a backslash before each of the 33 ASCII
+punctuation characters (the space included) as an atom, in a class, as both ends of a range and in an extended class,
+with `\c` before each of the 95 printable ASCII characters outside and inside a class (322 patterns: the underscore's
+six are refused, and the range of the escaped space); then ranges with an escaped punctuation character at the start,
+at the end and at both ends (99 patterns: every range that starts with the escaped space is refused).

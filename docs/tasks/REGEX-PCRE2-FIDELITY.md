@@ -4971,3 +4971,63 @@ regex_family_status_regex_primary_unmet_closure_criterion:
 - **Logged, owned, tracked, scheduled.** Ledger rows `REGEX-0132` and `REGEX-0133`; the contract, the regex book
   (`rules-misc.md`, `rules-groups.md`), the platform book and the user guide name both, with the way a consumer can
   tell the wrong tree by its own names until the fix; the list and its README hold the texts and how they were read.
+
+#### `ROUTED-IN-5`, part 3 — the pre-flight of release `1.1.115` finds two more refusals and a wrong tree (LOGGED 2026-12-02, `PGEN-REGEX-PCRE2-0069`; ledger `REGEX-0134`, `REGEX-0135`, `REGEX-0136`, `Root Caused`, open; documents only)
+
+- **How they were found.** The pre-flight of the ninth slice read every tracked list on the released grammar and on
+  the candidate, and counted the rows that differ from PCRE2 by their direction. One row of
+  `extended_class/escapes.txt` differed the wrong way: `\_` (line 47, in the list since 2026-11-23), refused here and
+  compiled by PCRE2. Two sweeps on the released parser followed (the list's README has their counts): 322 patterns
+  of a backslash before each ASCII punctuation character and of `\c` before each printable character, then 99 class
+  ranges with an escaped punctuation endpoint.
+- **`REGEX-0134`, a refusal of valid patterns, every release measured.** `\_`, `a\_b`, `[\_]`, `[\_-a]`,
+  `(?[ [\_] ])` and `\c_` are refused; PCRE2 compiles each (its manual, *Backslash*: "it is always safe to precede a
+  non-alphanumeric with backslash to specify that it stands for itself"). The seven kept release probes, `1.1.108` to
+  `1.1.114`, all refuse them; `relaxed` refuses them too, but `\c_`, which it reads as the escape of `c` and an
+  underscore. Root cause (WHY + WHERE): `grammars/regex.ebnf`, `special_char`, the punctuation a backslash may
+  precede, holds 31 of the 32 ASCII punctuation characters and has lacked the underscore since the set was first
+  written (`960797af6`, 2025-09-07). A bare underscore is read by other rules, so only the escaped form found none.
+  Measured on the interpreter: with the underscore in the set the 21 texts of the new list are accepted, and a guard
+  on `control_escape_char_relaxed` keeps `relaxed`'s tree of `\c_` as it is.
+- **`REGEX-0135`, a refusal of valid patterns, every release measured.** `[\ -a]`, `[\ -\ ]`, `[\t-\ ]`,
+  `[\x20-\ ]`, `[a\ -z]` and `[\ -~]` are refused under both profiles; PCRE2 compiles each. Root cause (WHY +
+  WHERE), by the trace of the released debug parser on `[\ -a]`: `value_compare_codepoint("\\" > "a") → None`, then
+  `Rule 'descending_class_range' successfully parsed from 1 to 5`. The endpoint's text reaches the order predicate as
+  a lone backslash (the whitespace character is lost on the way, the finding of 2026-07-09 that
+  `docs/decisions/project_dollar_text_whitespace_empty_in_predicate_arg.md` records for a bare space), the comparison has no
+  answer, a predicate with no answer does not stop its rule, and the rule stands in the negative lookahead
+  `!invalid_class_range`: the item is refused. `.4.5.c` took the bare whitespace literal out of
+  `class_range_decodable_atom` for that reason and wrote that the escape spellings resolve; that holds for `\x20` and
+  `\t`, and it never held for a backslash before the character itself. Measured on the interpreter: `!whitespace` in
+  the last alternative of `class_range_decodable_escape` accepts the 13 texts of the new list, and `[\ -a]` returns
+  the range from a space to `a`.
+- **The price of that repair, stated.** The order of a range with such an endpoint is then not checked: `[a-\ ]`,
+  `[!-\ ]`, `[\ -\t]` and `[\x21-\ ]`, which PCRE2 refuses (error 108) and release `1.1.114` refuses with every
+  range of that spelling, are accepted, as `[!- ]` already is. A form that keeps the check was built and measured
+  (six more alternatives of `class_range_endpoint`, each returning the character's `\xHH` spelling): the interpreter
+  refused the 13 valid ranges again (the list read 37 of 51); why is not traced yet, and that trace is the first
+  step of the engine leaf. I chose the
+  repair that accepts every valid range and five invalid ones over the released state, which refuses thirteen kinds
+  of valid range: a consumer cannot write around a refusal of a pattern it was given, and the five are of a kind the
+  release accepts today. The order check for them is the engine's: `ENGINE-UNIVERSAL-SERVICES.140`, opened here.
+- **`REGEX-0136`, a wrong tree, measured on `1.1.114`, both profiles.** Read while the repaired range's tree was
+  checked: `[\t-z]` returns `{"type":"class_range","start":"t","end":"z"}`, the very tree of `[t-z]`; PCRE2 compiles
+  `[\x09-z]`. The same for `\a`, `\b`, `\e`, `\f`, `\n`, `\r` at either end. Root cause (WHY + WHERE):
+  `class_range_escape = "\\" class_range_escape_unit -> $2` drops the backslash and `class_range_simple_escape`
+  returns the bare character, which is the value of a punctuation escape and not of a letter escape. Outside a range
+  the same escape is a typed object, and a hex endpoint is one too. The verdict is right, since the order check
+  reads the raw spelling. The endpoint's typed form dates from release `1.1.59`; releases before `1.1.114` were not
+  replayed (no kept probe dumps a tree).
+- **Decided.** (1) The ninth slice, regex release `1.1.115` / contract `1.1.118`, carries FOUR refusal repairs:
+  `REGEX-0131`, `REGEX-0132`, `REGEX-0134` and `REGEX-0135`. This replaces "the two refusals' fixes" of the section
+  above: each of the four is a text PCRE2 compiles and the release refuses, each repair is a widening, and one chain
+  serves them. Six rule lines move; the release is accepted only if no tree of a pattern accepted today moves, under
+  either profile (`relaxed` keeps its reading of `\c_` by a guard, measured on the interpreter). (2) `REGEX-0136` is a TREE change and gets a release of its own right after, the
+  tenth slice: the endpoint of a letter escape becomes the typed object the member form returns, with the tree before
+  and after in the contract; whether `relaxed` moves with it is decided there, against the director's rule on tree
+  changes. It goes before `ENGINE-UNIVERSAL-SERVICES.135`'s first slice: a wrong range in a consumer's compiled
+  pattern outranks a missing refusal. (3) The pre-flight's direction rule now reads EVERY tracked list, not the
+  lists of the slice in hand.
+- **Logged, owned, tracked, scheduled.** Ledger rows `REGEX-0134`, `REGEX-0135`, `REGEX-0136`; the contract, the
+  regex book (`rules-escape.md`, `rules-char-class.md`), the platform book and the user guide name the three with
+  the way around each; the tenth list `escapes/punctuation_escapes.txt` and its README hold the texts and the sweeps.

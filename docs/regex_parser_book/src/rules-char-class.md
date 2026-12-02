@@ -681,6 +681,24 @@ strict variant already excludes `E`/`Q`, the six `.3.1` PCRE2-unsupported letter
 `relaxed` profile re-admits the six `.3.1` letters only). Consumers rarely walk these — the outer
 `class_range_escape` passthrough is the shape that surfaces.
 
+> **A known wrong tree, open since 2026-12-02 (ledger `REGEX-0136`).** For a punctuation escape the passthrough
+> returns the character, which is its value: `[\!-a]` starts at `"!"`. For the letter escapes `\a \b \e \f \n \r \t`
+> it returns the bare letter, which is not: `[\t-z]` returns `{"type":"class_range","start":"t","end":"z"}`,
+> the very tree of `[t-z]`, where PCRE2 compiles a range from the tab character (`[\x09-z]`). Both profiles;
+> measured on release `1.1.114`. The verdict is right; nothing in the tree tells the two patterns apart. Outside a
+> range the same escape is typed (`[\t]` returns `{"type":"escape","kind":"shorthand","char":"t"}`), and so
+> is a hex endpoint. Until the fix a pattern's author can write the endpoint in hex, `[\x09-\x0d]`. The fix is a
+> tree change in a release of its own, right after `1.1.115`.
+>
+> **A known refusal of valid patterns, open since 2026-12-02 (ledger `REGEX-0135`).** A range whose start or end is a
+> backslash before a whitespace character is refused when its other end is a character or an escape the order check
+> reads: `[\ -a]`, `[\ -\ ]`, `[\t-\ ]`, `[\ -~]`. PCRE2 compiles each. The order check
+> (`descending_class_range`) receives that endpoint as a lone backslash, cannot compare it, and a check with no
+> answer lets the refusing rule match. `[ -\ ]`, `[\ - ]` and `[\ ]` are accepted. Until the fix, write the space
+> without the backslash, or `\x20`. Release `1.1.115` carries the fix; the order of a range with a whitespace
+> endpoint is then not checked (`[a-\ ]` is accepted where PCRE2 answers its error 108), as it already is not for a
+> bare space (`[!- ]`).
+
 ## `posix_negation`, `posix_name`, `letter_no_upper_e`
 
 Inner POSIX sub-rules (`posix_negation -> true`; `posix_name` emits the matched name string).

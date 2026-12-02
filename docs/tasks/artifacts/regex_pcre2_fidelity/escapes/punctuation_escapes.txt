@@ -1,0 +1,52 @@
+# a backslash before an underscore, and a class range with a backslash before a space (PCRE2 10.47 compiles all but the last five)
+\_
+a\_b
+\_+
+\_{2}
+(\_)
+a|\_
+[\_]
+[a\_b]
+[^\_]
+[\_-a]
+[!-\_]
+[\_-\_]
+[[:alpha:]\_]
+(?[ [\_] ])
+(?[ \_ ])
+\c_
+[\c_]
+(?<=\_)a
+(?(?=\_)a)
+\p{L}\_
+(*scs:(1)\_)(a)
+\Q\_\E
+_
+[_]
+\-
+[\-]
+\~
+\x5f
+[\ -a]
+[\ -\ ]
+[\ -!]
+[\ -\x21]
+[\t-\ ]
+[\x20-\ ]
+[a\ -z]
+[\ -\ a]
+(?x)[\ -\ ]
+(?xx)[\ -a]
+[\ -~]
+[\ -\~]
+[\	-a]
+[ -\ ]
+[\ - ]
+[ - ]
+[\ ]
+[ -a]
+[a-\ ]
+[!-\ ]
+[\ -\t]
+[\x21-\ ]
+[!- ]

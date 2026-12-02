@@ -55,3 +55,11 @@ that would benefit every grammar — [[feedback_ast_pipeline_parser_agnostic]] /
 predicate on a TOP/ENTRY rule with a leading literal and no `->` mis-resolves its positional args (the
 `.4.5.c` direct-on-`class_range` attempt). Both are recorded here as pointers, not yet root-caused.
 Relates to [[project_rule_span_value_compare_primitive]] (the `value_compare_codepoint` consumer).
+
+**2026-12-02 (`PGEN-REGEX-PCRE2-0069`): a second spelling, and an owner.** A backslash before a whitespace character
+shares the failure: its text reaches the same predicate as a LONE BACKSLASH (`value_compare_codepoint("\\" > "a") →
+None`, traced on `[\ -a]` with the debug probe of regex release `1.1.114`). The sentence above, "escape spelling:
+correct", holds for `\x20`, `\t` and `\040`; it does not hold for that spelling, and every release measured refused a
+valid range by it (ledger `REGEX-0135`; repaired at the grammar layer in release `1.1.115` by keeping the spelling out
+of the rule, as the bare character is). A variant in which the endpoint rule returns a constant `\xHH` spelling for
+that form was refused the same way on the interpreter; why is not traced. The engine's side now has a leaf: `ENGINE-UNIVERSAL-SERVICES.140`.

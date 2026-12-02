@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-02 - PGEN-REGEX-PCRE2-0069 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3: the pre-flight of regex release 1.1.115 finds two more refusals of valid patterns (REGEX-0134, REGEX-0135) and a wrong tree (REGEX-0136); engine leaf .140 opened; documents only, no parser byte)
+
+- **What was found**: the regex parser refuses a backslash before an underscore (`\_`, `[\_]`), in every release measured and under both profiles; PCRE2 calls that escape always safe. It refuses a class range that starts or ends with a backslash before a space (`[\ -~]`). And a class range whose endpoint is a letter escape returns the bare letter: `[\t-z]` has the tree of `[t-z]`, where PCRE2 reads a range from the tab character.
+- **Who is affected**: any consumer whose patterns escape an underscore or a space in a range (the pattern is refused), and any consumer that compiles the tree of a range written with `\a \b \e \f \n \r \t` (the pattern is accepted and the range is wrong).
+- **Until the fixes**: write the underscore and the space without the backslash, or in hex (`\x5f`, `\x20`); write a control-character endpoint in hex (`[\x09-\x0d]`). The contract and the regex book say so.
+- **What happens next**: regex release `1.1.115` now repairs four refusals (`REGEX-0131`, `REGEX-0132`, `REGEX-0134`, `REGEX-0135`); its gate is that no tree of a pattern accepted today moves. The wrong tree of the range endpoint is a tree change and ships in a release of its own right after, with its before and after in the contract.
+- **A price stated**: with the range repair, five ranges out of order that have a whitespace endpoint (`[a-\ ]`) are accepted where PCRE2 refuses them; one of the five is accepted today. The order check for them needs the engine: `ENGINE-UNIVERSAL-SERVICES.140`, opened here.
+- **A new reference list**: `docs/tasks/artifacts/regex_pcre2_fidelity/escapes/punctuation_escapes.txt`, 51 texts, each asked of `pcre2test` 10.47. The released grammar agrees with PCRE2 on 16; the candidate of release `1.1.115` on 46.
+
 ## 2026-12-02 - PGEN-REGEX-PCRE2-0068 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3: a group named `R` or `R` with digits, tested by its bare name; a second refusal of valid patterns (REGEX-0132) and a wrong tree (REGEX-0133) are logged; engine leaf .139 opened; documents only, no parser byte)
 
 - **What was found**: PCRE2 reads the condition `(?(R)…)` or `(?(R1)…)` as a recursion test only when no group of the pattern is named `R` or `R1`; where one is, it tests that group (its manual says so, and its compiled form shows it). The regex parser returns a recursion node in both cases, in every release and under both profiles (`REGEX-0133`). And since release `1.1.111` the default profile refuses the condition when the name is `R` with six or more significant digits, `(?<R100000>b)(?(R100000)a)` (`REGEX-0132`).
