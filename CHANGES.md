@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-02 - PGEN-ENGINE-UNIVERSAL-SERVICES-0216 (leaf ENGINE-UNIVERSAL-SERVICES.136, first slice: a rule's transaction makes no allocation of its own; runtime only, no generated parser moves)
+
+- **What changed**: a rule that carries a directive is entered through a transaction, and each entry made three allocations that nothing needed: a copy of the rule's name, and a whole empty store left in the store's place for a moment. Both are gone, for every grammar.
+- **Measured on the regex parser, unchanged**: -1.463 % on the oracle's patterns without a backslash and -1.443 % on those with one in instructions; a capture group -534.8, a named group -1,125.9. Time: -0.82 % on the geomean over the PCRE2 oracle's 2,309 patterns (-1.13 % on those that hold `(?`), with the two base sweeps 0.05 % apart.
+- **How it was chosen**: three forms, each built alone and counted. Borrowing the name and a hollow default each only remove work. Inline vectors in the store, which I had tried first, cost every parse about 340 instructions and are rejected.
+- **Not measured**: SystemVerilog's parse cost (its pinned probe is rebuilt at a release only); the library suite and the equivalence gate pass.
+- **Status**: no release, no generated parser moved, no published verdict moved. The leaf stays open: the 37 duplicate-name rows of the regex oracle still wait on it.
+
 ## 2026-12-01 - PGEN-REGEX-PCRE2-0065 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, seventh slice: regex parser release 1.1.113 / contract 1.1.116; `\N{U+hex}` is one node whose value is a code point; ledger REGEX-0128 released, REGEX-0129 in part; ENGINE-UNIVERSAL-SERVICES.137)
 
 - **The tree of `\N{U+41}` changes under the default profile.** It is one escape node, `kind: "codepoint"`, with the hex digits. Every release before read the shorthand `\N`, a literal `{`, the letter `U` under the quantifier `+`, and `4`, `1`, `}`: a pattern that matches `x{UUU41}` and not `A`. The regex contract shows four patterns before and after; `relaxed` keeps the old reading for a consumer that needs time.

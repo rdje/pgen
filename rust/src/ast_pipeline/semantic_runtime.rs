@@ -3284,7 +3284,7 @@ pub struct SemanticRuntimeTransaction<'a> {
     /// rule transaction owned them. Per [[feedback_why_and_where_before_solution]]:
     /// every issue / unexpected behaviour needs WHY (cause) and WHERE
     /// (rule/function); rollback events without rule_name only gave us WHY.
-    rule_name: Option<String>,
+    rule_name: Option<std::borrow::Cow<'a, str>>,
 }
 
 /// RGX-0078.5.i.2 (P0) — a DEFERRED rollback label: the parts needed to name a
@@ -3341,8 +3341,30 @@ impl RollbackLabel<'_> {
 }
 
 impl Default for SemanticRuntimeState {
+    /// `ENGINE-UNIVERSAL-SERVICES.136`: a HOLLOW state, with no scope at all and no allocation. It is what
+    /// `std::mem::take` leaves in the place of a state while a transaction holds it: a generated parser's rule
+    /// transaction (and the interpreter's mirror of it) takes the state, works on it and puts it back, and nothing
+    /// reads the place in between (the helpers called there take the transaction, never the parser's state). When
+    /// this was `Self::new()`, each transaction built a whole state with its global scope (two vectors of one element)
+    /// and dropped it a moment later: two allocations and two frees for each rule entered through a transaction, on
+    /// every grammar. A state to USE is built by [`Self::new`]; every constructor in the engine calls that one.
     fn default() -> Self {
-        Self::new()
+        Self {
+            scopes: Vec::new(),
+            facts: Vec::new(),
+            fact_index: FactIndex::default(),
+            scope_arena: Vec::new(),
+            active_chain: SmallVec::new(),
+            lexical_fact_kinds: SharedLexicalFactKinds::default(),
+            chain_trail: Vec::new(),
+            predicate_defs: SharedPredicateDefs::default(),
+            counters: SemanticStoreCounters::default(),
+            write_epoch: 0,
+            next_epoch: 0,
+            current_rule_context_stack: Vec::new(),
+            deferred_obligations: Vec::new(),
+            memo_hit_counts: Vec::new(),
+        }
     }
 }
 
@@ -3919,13 +3941,17 @@ impl SemanticRuntimeState {
     /// owning rule. Use this from generated parsers' per-rule transaction
     /// wrappers; `transaction()` stays available for callers that don't have
     /// (or don't need) a rule identity (tests, library import path, etc.).
-    pub fn transaction_named(&mut self, rule_name: &str) -> SemanticRuntimeTransaction<'_> {
+    ///
+    /// `ENGINE-UNIVERSAL-SERVICES.136`: the name is BORROWED. A generated parser passes its rule-name literal, and
+    /// this function copied it into a `String` at every transaction: one allocation and one free per rule entered
+    /// through a transaction, for a label only a rollback's trace line reads.
+    pub fn transaction_named<'a>(&'a mut self, rule_name: &'a str) -> SemanticRuntimeTransaction<'a> {
         let checkpoint = self.checkpoint();
         SemanticRuntimeTransaction {
             state: self,
             checkpoint,
             committed: false,
-            rule_name: Some(rule_name.to_string()),
+            rule_name: Some(std::borrow::Cow::Borrowed(rule_name)),
         }
     }
 
@@ -3935,8 +3961,15 @@ impl SemanticRuntimeState {
         rule_name: &str,
     ) -> (SemanticRuntimeTransaction<'a>, usize) {
         // SV-EXH-PROOF.3.3.4.b.6.2.36.2 — use the rule-named transaction so
-        // any auto-rollback on Drop identifies the rule in the trace.
-        let mut transaction = self.transaction_named(rule_name);
+        // any auto-rollback on Drop identifies the rule in the trace. The name is owned here: this
+        // signature (which generated parsers call) does not tie the name's lifetime to the transaction's.
+        let checkpoint = self.checkpoint();
+        let mut transaction = SemanticRuntimeTransaction {
+            state: self,
+            checkpoint,
+            committed: false,
+            rule_name: Some(std::borrow::Cow::Owned(rule_name.to_string())),
+        };
         let applied = transaction.apply_compiled_rule(compiled, rule_name);
         (transaction, applied)
     }
@@ -11661,6 +11694,46 @@ mod tests {
         let asked = CompiledSemanticRuntimeAnnotations::default();
         let _ = asked.clone_predicate_defs();
         assert_eq!(fresh, asked);
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.136`: a rule's transaction allocates nothing of its own. What it leaves in the
+    /// state's place while it holds the state is hollow, and its label is the rule-name literal, borrowed. Before, each
+    /// rule entered through a transaction cost three allocations and three frees that no effect needed.
+    #[test]
+    fn a_transaction_allocates_nothing_of_its_own() {
+        use super::{CompiledSemanticRuntimeAnnotations, SemanticRuntimeState, SemanticScopeKind};
+        // The default is hollow: no scope, no capacity anywhere.
+        let hollow = SemanticRuntimeState::default();
+        assert!(hollow.scopes.is_empty() && hollow.scope_arena.is_empty() && hollow.active_chain.is_empty());
+        assert_eq!((hollow.scopes.capacity(), hollow.scope_arena.capacity(), hollow.facts.capacity()), (0, 0, 0));
+        assert!(!hollow.predicate_defs().is_allocated() && !hollow.lexical_fact_kinds.is_allocated());
+
+        // A state to use is `new()`'s, with its global scope, as before.
+        let mut state = SemanticRuntimeState::new();
+        assert_eq!((state.scopes.len(), state.scope_arena.len(), state.active_chain.len()), (1, 1, 1));
+        assert!(matches!(state.current_scope().kind, SemanticScopeKind::Global));
+
+        // Take and put back, as a generated parser's transaction does: the place is hollow meanwhile, the state whole after.
+        let taken = std::mem::take(&mut state);
+        assert!(state.scopes.is_empty() && state.scope_arena.is_empty());
+        state = taken;
+        assert_eq!((state.scopes.len(), state.scope_arena.len(), state.active_chain.len()), (1, 1, 1));
+
+        // The label of a generated parser's transaction is its rule-name literal, borrowed.
+        {
+            let transaction = state.transaction_named("some_rule");
+            assert!(matches!(transaction.rule_name, Some(std::borrow::Cow::Borrowed("some_rule"))));
+            let _ = transaction.commit();
+        }
+        // The by-table form keeps a copy: its signature does not tie the name to the transaction.
+        {
+            let compiled = CompiledSemanticRuntimeAnnotations::default();
+            let (transaction, applied) = state.transaction_for_rule(&compiled, "some_rule");
+            assert_eq!(applied, 0);
+            assert!(matches!(transaction.rule_name, Some(std::borrow::Cow::Owned(_))));
+            let _ = transaction.commit();
+        }
+        assert_eq!((state.scopes.len(), state.scope_arena.len()), (1, 1));
     }
 
     /// `ENGINE-UNIVERSAL-SERVICES.134`, reopened: a state that declares nothing allocates neither registry. A

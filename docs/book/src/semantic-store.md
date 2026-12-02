@@ -257,6 +257,15 @@ declaring or not, two allocations for each rule that carries a directive (a rege
 group read +270 instructions); it was repaired the same day: a registry with nothing declared
 holds no pointer. The scope count is still the shorter way to state a bound.
 
+**What a rule that carries a directive costs.** A rule whose directive asks or records is entered
+through a transaction: a checkpoint before its body, its effects and questions after, a rollback
+if it fails. Until `ENGINE-UNIVERSAL-SERVICES.136`'s first slice (2026-12-02) each such entry also made
+three allocations that no effect needed: a copy of the rule's name for a trace line, and a whole
+empty store put in the store's place for the few lines where the transaction holds it. Both are
+gone, with no generated parser changed. On the regex parser a capture group reads 534.8
+instructions fewer and a named group 1,125.9; over the PCRE2 oracle's patterns the parser does
+about one and a half percent less work, and its time reads -0.82 % on the geomean over the PCRE2 oracle's 2,309 patterns (-1.13 % on those that hold `(?`), with the two base sweeps 0.05 % apart.
+
 ### Validation cookbook
 
 The engine enforces eight validation rules (V-DECL-1 through V-DECL-8) at

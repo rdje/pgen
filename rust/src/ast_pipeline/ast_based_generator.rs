@@ -3406,14 +3406,15 @@ impl AstBasedGenerator {
                 // early return). Parser-agnostic; zero behaviour change on the
                 // success path; no `unsafe`.
                 //
-                // Note: `<SemanticRuntimeState as Default>::default()` delegates
-                // to `Self::new()` (Global scope, no facts) — a VALID state — so
-                // `std::mem::take` never leaves a *corrupt* state; a panic
-                // between the take and the restore leaves a valid (empty) state,
-                // and the parser never `catch_unwind`s mid-parse (a panic aborts
-                // the parse). The IIFE is thus also panic-ROBUST. No
-                // `mem::replace`-with-placeholder is needed (it would be a
-                // behavioural no-op since `take` already yields `new()`).
+                // Note (`ENGINE-UNIVERSAL-SERVICES.136`): `<SemanticRuntimeState as
+                // Default>::default()` is a HOLLOW state (no scope, no allocation),
+                // not `new()`. `std::mem::take` leaves it in the parser for the lines
+                // below, where no helper reads the parser's state (each takes the
+                // transaction). A panic between the take and the restore would leave
+                // the hollow state in place; the parser never `catch_unwind`s
+                // mid-parse (a panic aborts the parse), so nothing reads it. Until
+                // `.136` the default was `new()`: a valid state, at the price of two
+                // allocations and two frees for every take.
                 //
                 // RAII alternative (CONSIDERED, NOT USED): a Drop guard that
                 // restores self.semantic_runtime_state would be panic-SAFE by
@@ -3427,8 +3428,8 @@ impl AstBasedGenerator {
                 // conflicts with those whole-struct `&self` borrows (Rust has no
                 // partial borrows across method calls). The only true Drop-guard
                 // form needs a contained `*mut` + ~3 lines of `unsafe` in Drop;
-                // given `Default == new()` makes the IIFE already panic-robust
-                // (no corruption; panic aborts the parse anyway), the extra
+                // given that a panic aborts the parse anyway (nothing reads the
+                // state after it), the extra
                 // `unsafe` was judged not worth it. If a mid-parse
                 // `catch_unwind` is ever introduced, revisit the RAII guard.
                 // ============================================================
