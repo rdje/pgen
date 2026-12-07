@@ -2885,15 +2885,21 @@ audit_regex_pcre2_compile_oracle_surface() {
   # registry template to every accepted parse of that family — the embedding API dispatches through the
   # same template and carries no regex-specific call of its own. The invariant is unchanged: an accepted
   # regex parse is still held to the compile contract on every public path.
+  # Regex release 1.1.116 (PGEN-REGEX-PCRE2-0072): the hook receives the resolved profile, as pre_parse
+  # does, and the family hands the validator that profile's reading. The entry with one argument stays
+  # and reads as the default profile.
+  assert_file_contains \
+    "rust/src/regex_compile_validation.rs" \
+    'pub fn validate_regex_compile_contract_as('
   assert_file_contains \
     "rust/src/families/regex.rs" \
-    'validate_regex_compile_contract(sample).map_err(|err| err.message)'
+    'validate_regex_compile_contract_as(sample, compile_contract_reading(profile))'
   assert_file_contains \
     "rust/src/families/regex.rs" \
     '    post_parse,'
   assert_file_contains \
     "rust/src/parser_registry.rs" \
-    '(hooks.post_parse)(&owned_sample)'
+    '(hooks.post_parse)(&owned_sample, profile.as_deref())'
 
   assert_file_contains \
     "PGEN_USER_GUIDE.md" \

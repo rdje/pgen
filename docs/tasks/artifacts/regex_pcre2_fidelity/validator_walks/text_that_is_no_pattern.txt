@@ -1,0 +1,99 @@
+# brackets and parentheses where PCRE2 reads text and no pattern: a comment, a verb's name, a callout's string, a class that begins with its closing bracket, an escaped parenthesis, the grouping of an extended class
+(?#[z-a])b
+(?#[)b
+(?#[a)b
+(*MARK:[z-a])b
+(*MARK:[)b
+(*PRUNE:[z-a])b
+(*THEN:[)b
+(*SKIP:[)b
+(*COMMIT)[z-a]
+(?C"[z-a]")b
+(?C'[')b
+(?C{[z-a]})b
+(?C`[`)b
+(?C^[^)b
+(?C%[%)b
+(?C#[#)b
+(?C$[$)b
+(?C"a""[")b
+(?C1)[z-a]
+(?C)[z-a]
+(?C"x")[z-a]
+(?#a\)b
+(?#a[)b[z-a]
+(*MARK:a[)[a-z]
+(*:[)b
+(*:[z-a])b
+(*F:[)b
+(*ACCEPT:[)b
+(*COMMIT:[z-a])b
+(*UTF)[z-a]
+(*UTF)(?#[)a
+(*pla:[z-a])b
+(*pla:[a-z])b
+(*atomic:(?#[)a)b
+(*sr:(?C"[")a)b
+(?C"a""b")c
+(?C{a}}b})c
+(?C{[})c
+(?C{a}}[})c
+(?C'[''')c
+(?C"["")")c
+(?C255)[a-z]
+(?C"(?<=a*)""")b
+(?#(?<=a*))b
+(*MARK:(?<=a*)b
+(?C"(?<=a*)")b
+[(?<=a*)]b
+\Q(?<=a*)\Eb
+(?<=a*)b
+(?<=[*])b
+(?<=a(?#*))b
+(?<=a\Q*\E)b
+(?<=(*MARK:+)a)b
+(?<=(?C"*")a)b
+(?<=a{1,3})b
+(?<=a{1,})b
+(?<=[{1,}])b
+[](?<=a*)]b
+[]](?<=a{1,3})b
+[^](?<=a*)]b
+(?<=[]*]a)b
+(?<=[]]*)b
+(?<=a[]*])b
+(?<=[^]*]a)b
+\(?[a-\ ]
+\(?[\ -a]
+\(?[z-a]
+[(]?[a-\ ]
+\\(?[[a-\ ]])
+\\(?[[\ -a]])
+(?[ (?[ [a] ]) ])
+(?[ ( [a] ) + [b] ])
+(?[ ( [a] ) ])(*scs:(1)a)
+(?[ [a] ])(*scs:(1)a)
+(a)(?[ ( [b] ) ])(*scs:(2)a)
+(?[ \Q[z-a]\E ])
+(?[ [\Q]\E-z] ])
+(?[ [a] ]) [z-\ ]
+(?[ [a]])[\ -z]
+(?[[a] ] )
+(?#()(*scs:(1)a)
+(?C"(")(*scs:(1)a)
+[(](*scs:(1)a)
+\Q(\E(*scs:(1)a)
+(*MARK:x)(*scs:(1)a)
+(a)(*scs:(1)a)
+(?:a)(*scs:(1)a)
+(?<n>a)(*scs:(1)a)
+(?C"()")(a)(*scs:(1)b)
+(?C"()")(a)(*scs:(2)b)
+[]()](*scs:(1)a)
+[]()](a)(*scs:(1)b)
+(?#x)[a-z]
+(?C"x")[a-z]
+(?[[a- z]])(?<=a?+)b
+(?[ [a] ])(?<=b*)c
+(?[ [)] ])(a)(*scs:(1)b)
+(?[ [(] ])(*scs:(1)b)

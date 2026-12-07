@@ -29,7 +29,8 @@ pub use crate::embedding_api::FamilyContract;
 
 /// The hook points a family may fill. Every field defaults to a no-op; the template calls them in
 /// this order around a parse: `pre_check(sample)` → (`dedicated_stack(sample)` decides where the
-/// parse runs) → `pre_parse(&mut parser, resolved_profile)` → the parse → `post_parse(sample)`.
+/// parse runs) → `pre_parse(&mut parser, resolved_profile)` → the parse →
+/// `post_parse(sample, resolved_profile)`.
 #[derive(Clone, Copy)]
 pub struct FamilyHooks {
     /// Refuse an input BEFORE any parser is built (the regex nesting ceiling): `Err(message)` is
@@ -42,8 +43,10 @@ pub struct FamilyHooks {
     /// the template calls a family's hook only on that family's own rows.
     pub pre_parse: fn(&mut dyn ParseTarget, Option<&str>) -> Result<(), String>,
     /// Judge the input after a SUCCESSFUL parse (the PCRE2 compile contract): `Err(message)` turns
-    /// the accepted parse into a failure with the family's own message.
-    pub post_parse: fn(&str) -> Result<(), String>,
+    /// the accepted parse into a failure with the family's own message. It receives the profile the
+    /// parse ran under, resolved as for `pre_parse`: a family whose profiles read one text in two
+    /// ways judges it as the grammar read it.
+    pub post_parse: fn(&str, Option<&str>) -> Result<(), String>,
     /// The family's published downstream contract identity, when it ships one.
     pub contract: fn() -> Option<FamilyContract>,
     /// `.113`: the family's preprocessing stage, when it has one — reached by the operator CLIs
@@ -67,7 +70,7 @@ fn no_contract() -> Option<FamilyContract> {
 fn no_pre_parse(_: &mut dyn ParseTarget, _: Option<&str>) -> Result<(), String> {
     Ok(())
 }
-fn no_post_parse(_: &str) -> Result<(), String> {
+fn no_post_parse(_: &str, _: Option<&str>) -> Result<(), String> {
     Ok(())
 }
 

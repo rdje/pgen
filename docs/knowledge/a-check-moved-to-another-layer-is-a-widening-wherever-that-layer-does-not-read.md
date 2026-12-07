@@ -26,7 +26,7 @@ evidence: >-
   (`1.1.116`), over 2,956 patterns, the prototype validator refused 11 that the released validator accepts; four are
   of a family the `relaxed` profile has accepted since `1.1.109`, so the release's validator is to read a nested class
   as the active profile's grammar reads it.
-reverify: "printf '/\\\\(?[a-\\\\ ]/\\n\\n' | pcre2test   # PCRE2 10.47 prints 'Failed: error 108'; regex release 1.1.114 refuses the same text, 1.1.115 accepts it under both profiles, 1.1.116 is to refuse it again"
+reverify: "printf '/\\\\(?[a-\\\\ ]/\\n\\n' | pcre2test   # PCRE2 10.47 prints 'Failed: error 108'; regex release 1.1.114 refuses the same text, 1.1.115 accepts it under both profiles, 1.1.116 refuses it again"
 ---
 
 **Moving a check is two changes.** The layer that gives the check up now reads more; the layer that receives it

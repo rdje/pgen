@@ -677,7 +677,7 @@ macro_rules! generated_parser_row {
                     let result = result.map_err(|err| {
                         augment_error_with_furthest_position(err.to_string(), parser.furthest_position())
                     });
-                    result.and_then(|()| (hooks.post_parse)(&owned_sample))
+                    result.and_then(|()| (hooks.post_parse)(&owned_sample, profile.as_deref()))
                 })
             }
 
@@ -714,7 +714,7 @@ macro_rules! generated_parser_row {
                         parser.enable_coverage();
                     }
                     let parsed = parse_full_at(&mut parser, entry.as_deref()).map_err(|err| err.to_string())?;
-                    (hooks.post_parse)(&owned_sample)?;
+                    (hooks.post_parse)(&owned_sample, profile.as_deref())?;
                     if enable_coverage {
                         eprintln!(
                             "COVERAGE-DUMP-AST: enable_coverage=true exercised_rules={}",
@@ -945,10 +945,18 @@ pub fn parse_sample_with_profile(
 }
 
 /// The family's post-parse contract on an ACCEPTED sample (the regex family's PCRE2 compile
-/// contract); `Ok(())` for a family that declares none or an unregistered grammar.
-pub fn post_parse_semantic_contract(grammar_name: &str, sample: &str) -> Result<(), String> {
+/// contract), under the profile the request resolves to, as a parse hands it to the hook; `Ok(())`
+/// for a family that declares none or an unregistered grammar.
+pub fn post_parse_semantic_contract(
+    grammar_name: &str,
+    sample: &str,
+    grammar_profile: Option<&str>,
+) -> Result<(), String> {
     match find_entry(grammar_name) {
-        Some(entry) => (entry.hooks.post_parse)(sample),
+        Some(entry) => {
+            let profile = active_grammar_profile(grammar_name, grammar_profile);
+            (entry.hooks.post_parse)(sample, profile.as_deref())
+        }
         None => Ok(()),
     }
 }
@@ -1906,6 +1914,94 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         let nest = format!("(?[{}\\n{}])", "(".repeat(12), ")".repeat(12));
         for pattern in [&chain, &leaf, &nest] {
             assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 compiles this pattern ({} bytes)", pattern.len());
+        }
+    }
+
+    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, tenth slice (ledger `REGEX-0138`, `REGEX-0139`, `REGEX-0142`, release
+    /// 1.1.116): the compile-contract validator reads a pattern through one reader of items, as the active profile's
+    /// grammar read it. The first list is what release 1.1.115 refused under both profiles and PCRE2 compiles. The
+    /// third and the fourth are what PCRE2 refuses and release 1.1.115 accepted under both profiles: a range out of
+    /// order to an escaped space in a class after an escaped parenthesis and a question mark (accepted by 1.1.115
+    /// alone), and a scan-substring list that names a missing group in a pattern whose parentheses the walks
+    /// miscounted (accepted by 1.1.114 too). The fifth is refused under the default profile and accepted under
+    /// `relaxed`, which reads a blank in a class nested in an extended class as a member and has accepted these since
+    /// release 1.1.109; its first four texts are the second place of 1.1.115's window, closed here for the default
+    /// profile. The last list is what PCRE2 refuses and this release still accepts (`REGEX-0143`, three spellings of
+    /// an unbounded lookbehind; `REGEX-0137`, a bare whitespace end). The day one of them is refused, this test says so.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_the_compile_contract_reads_a_pattern_as_its_profile_read_it() {
+        fn verdict(pattern: &str, profile: Option<&str>) -> Result<(), String> {
+            super::parse_sample_detail_with_profile("regex", pattern, profile).expect("regex registered")
+        }
+        const DESCENDING: &str = "descending character class range is not accepted by the regex compile contract";
+        for pattern in [
+            r"(?[[a- z]])", "(?[[a-\tz]])", r"(?[ [a- z] + [b - d] ])", r"(?[ ( [a- z] ) ])", r"(?[ \w - [a- z] ])", r"(?#[z-a])b", r"(?#[)b",
+            r"(?#[a)b", r"(*MARK:[z-a])b", r"(*MARK:[)b", r"(*PRUNE:[z-a])b", r"(*THEN:[)b", r"(*SKIP:[)b", r#"(?C"[z-a]")b"#, r"(?C'[')b",
+            r"(?C{[z-a]})b", r"(?C`[`)b", r"(?C^[^)b", r"(?C%[%)b", r"(?C#[#)b", r"(?C$[$)b", r#"(?C"a""[")b"#, r"(*:[)b", r"(*:[z-a])b", r"(*F:[)b",
+            r"(*ACCEPT:[)b", r"(*COMMIT:[z-a])b", r"(*UTF)(?#[)a", r"(*atomic:(?#[)a)b", r#"(*sr:(?C"[")a)b"#, r"(?C{[})c", r"(?C{a}}[})c",
+            r"(?C'[''')c", r#"(?C"["")")c"#, r#"(?C"(?<=a*)""")b"#, r"(*MARK:(?<=a*)b", r#"(?C"(?<=a*)")b"#, r"[(?<=a*)]b", r"(?<=a(?#*))b",
+            r#"(?<=(?C"*")a)b"#, r"[](?<=a*)]b", r"[^](?<=a*)]b", r"(?<=[]*]a)b", r"(?<=a[]*])b", r"(?<=[^]*]a)b", r"(?[[a- z]])(?<=a?+)b",
+            r"(?<=a?+)b", r"(?<=a{1,3}+)b", r"(?<=a{2}+)b", r"(?<=a?+b)c", r"(?<!a?+)b", r"(?<=a(?=b*))c", r"(?<=a(?!b+))c", r"(?<=a(*pla:b*))c",
+            r"(?<=a(*nla:b+))c", r"(?<=a(?*b*))c", r"(?<=(?(?=b*)c|d))e", r"(?<=a(?#+))b", r"(?<=a?b?+c{0,2}+)d", r"(?<=(?:a|b){2}+c)d",
+            r"(?<=a{ 1 , 3 }+)b", r"(?<=a{,3}+)b", r"(?<=(a?+){2})b", r"(?<=a(?=b*)c?+)d",
+        ] {
+            for profile in [None, Some("pcre2"), Some("relaxed")] {
+                assert!(verdict(pattern, profile).is_ok(), "PCRE2 compiles it: {pattern} under {profile:?}: {:?}", verdict(pattern, profile));
+            }
+        }
+        for pattern in [
+            r"[a - z]", r"(?[[a - z]])", r"\(?[\ -a]", r"(?[[\ - a]])", r"(?<=a{1,3})b", r"(*plb:a{1,2})b", r"(a)(*scs:(1)b)",
+            r#"(?C"x")(a)(*scs:(1)b)"#, r"(?#x)(?<=a)b", r"[]a]b",
+        ] {
+            for profile in [None, Some("relaxed")] {
+                assert!(verdict(pattern, profile).is_ok(), "accepted before and now: {pattern} under {profile:?}: {:?}", verdict(pattern, profile));
+            }
+        }
+        for pattern in [
+            r"\(?[a-\ ]", r"\(?[!-\ ]", r"a\(?[a-\ ]",
+        ] {
+            for profile in [None, Some("relaxed")] {
+                let refusal = verdict(pattern, profile).expect_err("PCRE2 answers its error 108");
+                assert!(refusal.contains(DESCENDING), "the refusal of {pattern} under {profile:?} is the validator's: {refusal}");
+            }
+        }
+        for pattern in [
+            r#"(?C"(")(*scs:(1)a)"#, r#"(?C"()")(a)(*scs:(2)b)"#, r"[]()](*scs:(1)a)", r"(?[ ( [a] ) ])(*scs:(1)a)", r"(a)(?[ ( [b] ) ])(*scs:(2)a)",
+        ] {
+            for profile in [None, Some("relaxed")] {
+                let refusal = verdict(pattern, profile).expect_err("PCRE2 answers its error 115");
+                assert!(refusal.contains("scan_substring"), "the refusal of {pattern} under {profile:?} is the scan-substring check's: {refusal}");
+            }
+        }
+        for (place, pattern) in [
+            r"(?[[a - \ ]])", r"(?[[a -\ ]])", r"(?[[! - \ ]])", r"(?[ [a - \ ] ])", r"(?[ [z - a] ])", r"(?[[z - a]])", r"(?[[z -a]])",
+            r"(?[[a - !]])", r"(?[[a - \x21]])", r"(?[[a - \-]])", r"(?[[a - \_]])", r"(?[[z - a] + [b]])", r"(?[[^z - a]])", "(?[[z\t-\ta]])",
+            r"(?[[9 - 0]])", r"(?[[\x7a - \x61]])", r"(?[[z - \d]])", r"(?[[\d - a]])", r"(?[[# - !]])",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let refusal = verdict(pattern, None).expect_err("the default profile reads the range as PCRE2 does");
+            if place < 4 {
+                assert!(refusal.contains(DESCENDING), "the refusal of {pattern} is the validator's: {refusal}");
+            }
+            assert!(verdict(pattern, Some("relaxed")).is_ok(), "relaxed keeps its reading of {pattern}: {:?}", verdict(pattern, Some("relaxed")));
+        }
+        for pattern in [
+            r"[z-a]", r"(?[[z-a]])", r"(?[[a- \ ]])", r"(?[[a-\ ]])", r"\(?[z-a]", r"(?<=a*)b", r"(?<=a+)b", r"(*scs:(1)a)",
+            r"(?[ [a- z] & [z - b] ])",
+        ] {
+            for profile in [None, Some("relaxed")] {
+                assert!(verdict(pattern, profile).is_err(), "PCRE2 refuses it and so does every release: {pattern} under {profile:?}");
+            }
+        }
+        for pattern in [
+            r"(*plb:a*)b", r"(*nlb:a+)b", r"(?<*a*)b", r"[!- ]",
+        ] {
+            for profile in [None, Some("relaxed")] {
+                assert!(verdict(pattern, profile).is_ok(), "PCRE2 refuses it and this release does not yet: {pattern} under {profile:?}");
+            }
         }
     }
 

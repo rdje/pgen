@@ -377,7 +377,7 @@ pub fn evaluate_grammar_equivalence(
         // "grammar parse + registry contract" layer a downstream consumer sees (PARSE-HARNESS.5.1). For
         // grammars with no contract this is a no-op (`Ok`), so `interp_accepted == interp.accepted`.
         let interp_accepted = interp.accepted
-            && crate::parser_registry::post_parse_semantic_contract(grammar_name, sample).is_ok();
+            && crate::parser_registry::post_parse_semantic_contract(grammar_name, sample, profile).is_ok();
 
         if interp_accepted != oracle_accepted {
             record(
@@ -735,7 +735,7 @@ mod measurement {
             let interp_verdict = match interp {
                 Ok(o) => {
                     let effective = o.accepted
-                        && crate::parser_registry::post_parse_semantic_contract("regex", input).is_ok();
+                        && crate::parser_registry::post_parse_semantic_contract("regex", input, None).is_ok();
                     format!("{effective}")
                 }
                 Err(e) => format!("ERR({e})"),

@@ -397,8 +397,8 @@ For `[abc-z]`: `body` = `["a", "b", {"type": "class_range", "start": "c", "end":
 > range from a space to `z` where PCRE2 reads the range from `a` to `z`. A walker that needs PCRE2's
 > members drops the bare blanks of a class that stands under `xx`. An escaped space stays a member in
 > both. Inside a class nested in an extended class `(?[…])` PCRE2 ignores the blank with no option
-> set; the tree returns that nested class as its run of tokens, blanks included, and release `1.1.116`
-> stops refusing a range written with one (`REGEX-0138`, the [validator](compile-contract-validator.md)).
+> set; the tree returns that nested class as its run of tokens, blanks included, and since release `1.1.116`
+> a range written with one is no longer refused (`REGEX-0138`, the [validator](compile-contract-validator.md)).
 
 ## `posix_class`
 
@@ -713,10 +713,10 @@ strict variant already excludes `E`/`Q`, the six `.3.1` PCRE2-unsupported letter
 > refused, as PCRE2 refuses it: the grammar reads it since release `1.1.115` and the compile-contract validator,
 > which runs behind the generated parser, refuses it. For the bare spelling `start` and `end` hold the two
 > characters, so their order can be compared from the tree. `ENGINE-UNIVERSAL-SERVICES.140` owns the repair.
-> Until release `1.1.116` two places are an exception to the refusal of the escaped spelling: a class that follows an
-> escaped parenthesis and a question mark (`\(?[a-\ ]`), and a class nested in an extended class with a blank before
-> the hyphen (`(?[[a - \ ]])`). There the validator does not read the class, and the range out of order is accepted,
-> where `1.1.114` refused it.
+> In release `1.1.115` alone two places were an exception to the refusal of the escaped spelling: a class that follows
+> an escaped parenthesis and a question mark (`\(?[a-\ ]`), and a class nested in an extended class with a blank
+> before the hyphen (`(?[[a - \ ]])`). Release `1.1.116` refuses both again, as `1.1.114` did; under `relaxed` the
+> nested class is accepted, by that profile's own reading of a blank (the [validator](compile-contract-validator.md)).
 
 ## `posix_negation`, `posix_name`, `letter_no_upper_e`
 

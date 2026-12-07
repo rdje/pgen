@@ -6,14 +6,16 @@
 //! grammar's recursion depth on nested groups exceeds a default thread stack; (2) an ACCEPTED parse
 //! is then held to the PCRE2 compile contract (`regex_compile_validation`,
 //! `REGEX-PCRE2-FIDELITY`): a contract failure is an oracle disagreement reported with the
-//! family's own message and no invented byte offset (`CORPUS-GRAD-ALL.2.0`).
+//! family's own message and no invented byte offset (`CORPUS-GRAD-ALL.2.0`). Since release
+//! 1.1.116 the contract reads the pattern as the profile's grammar read it: the hook receives
+//! the resolved profile, and this module, which may name it, hands the validator its reading.
 //!
 //! Slice 3 moved the rest of the family's facts here from the embedding API: the nesting ceiling
 //! (`PGEN-RGX-0085`), the inline threshold below which a parse needs no dedicated stack, the
 //! downstream contract identity (`CONTRACT`) and the convenience entry points (`embed`).
 
 use super::{FamilyContract, FamilyHooks};
-use crate::regex_compile_validation::validate_regex_compile_contract;
+use crate::regex_compile_validation::{RegexProfileReading, validate_regex_compile_contract_as};
 
 /// The dedicated worker stack a deep regex parse runs on (the value the registry and the embedding
 /// API have always used).
@@ -27,8 +29,8 @@ pub const INLINE_DEPTH_THRESHOLD: usize = 4;
 
 /// This family's downstream contract identity (`docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md`
 /// carries the same pair; the ledger drift test holds them equal).
-pub const INTEGRATION_CONTRACT_VERSION: &str = "1.1.118";
-pub const PARSER_RELEASE_VERSION: &str = "1.1.115";
+pub const INTEGRATION_CONTRACT_VERSION: &str = "1.1.119";
+pub const PARSER_RELEASE_VERSION: &str = "1.1.116";
 pub const AST_DUMP_SCHEMA_VERSION: u32 = 1;
 
 pub fn contract() -> Option<FamilyContract> {
@@ -127,8 +129,19 @@ fn dedicated_stack(sample: &str) -> Option<usize> {
     if estimate_max_grouping_nesting(sample) <= INLINE_DEPTH_THRESHOLD { None } else { Some(STACK_BYTES) }
 }
 
-fn post_parse(sample: &str) -> Result<(), String> {
-    validate_regex_compile_contract(sample).map_err(|err| err.message)
+/// The compile contract's reading under the profile a parse ran under. `relaxed` reads a class
+/// nested in an extended class as its grammar does (a blank is a member). The default profile,
+/// and a call that resolves no profile, read as PCRE2 does.
+fn compile_contract_reading(profile: Option<&str>) -> RegexProfileReading {
+    match profile {
+        Some("relaxed") => RegexProfileReading::RELAXED,
+        _ => RegexProfileReading::PCRE2,
+    }
+}
+
+fn post_parse(sample: &str, profile: Option<&str>) -> Result<(), String> {
+    validate_regex_compile_contract_as(sample, compile_contract_reading(profile))
+        .map_err(|err| err.message)
 }
 
 /// This family's hooks: the dedicated stack for every parse, the PCRE2 compile contract after an

@@ -5218,3 +5218,110 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   `docs/regex_parser_book/src/compile-contract-validator.md`, `rules-modifiers.md` and `rules-char-class.md`,
   `docs/tasks/ENGINE-UNIVERSAL-SERVICES.md` (leaf `.142`), two knowledge cards, `docs/TASK_TREE.md`, `CHANGES.md`,
   `MEMORY.md`.
+
+#### `ROUTED-IN-5`, part 3, tenth slice — the compile-contract validator reads a pattern through one reader, as the profile's grammar read it (DONE 2026-12-07, `PGEN-REGEX-PCRE2-0072`; regex release `1.1.116` / contract `1.1.119`; ledger `REGEX-0138` and `REGEX-0139` released, `REGEX-0142` in part; the two places of `REGEX-0137` that `1.1.115` opened are closed)
+
+- **What the release reads.** The validator alone: no grammar byte, no byte of the generated parser, no tree. Accepted
+  now, as PCRE2 accepts it, and refused by `1.1.115` under both profiles: a blank after the hyphen of a range in a
+  class nested in an extended class (`(?[[a- z]])`, RGX's `PGEN-RGX-0094`); a bracket or a parenthesis in a comment, a
+  verb's name or a callout's string, and a class that begins with `]` (`(?#[z-a])b`, `(*MARK:[)b`, `(?C"[z-a]")b`,
+  `[](?<=a*)]b`); in a lookbehind, a possessive mark after a bounded quantifier and a nested lookahead (`(?<=a?+)b`,
+  `(?<=a(?=b*))c`). Refused now, as PCRE2 refuses it: a scan-substring list that names a missing group where a
+  parenthesis that opens no group was counted (`(?C"(")(*scs:(1)a)`; accepted by `1.1.114` and `1.1.115`; both
+  profiles), and a range out of order to an escaped space in the two places where `1.1.115` alone accepted it
+  (`\(?[a-\ ]` under both profiles, `(?[[a - \ ]])` under the default one). The tuple of the oracle stays
+  `2309/2254/55/0`: the oracle holds none of these patterns.
+- **How it is built, in three places.** (1) ENGINE, neutral: the family hook `post_parse` receives the profile the
+  parse resolved, as `pre_parse` does (`rust/src/families/mod.rs`, `fn(&str, Option<&str>)`); the registry passes it
+  on both of its paths, and `post_parse_semantic_contract` takes it as a third argument and resolves it as a parse
+  does (`rust/src/parser_registry.rs`; its caller `rust/src/parse_harness_equivalence.rs`). (2) The regex family's
+  component names the profile: `compile_contract_reading` in `rust/src/families/regex.rs` gives `relaxed` its reading
+  and every other call the default one. (3) The validator (`rust/src/regex_compile_validation.rs`) names no profile.
+  It holds the two readings as constants, takes one through `validate_regex_compile_contract_as`, and keeps
+  `validate_regex_compile_contract(input)` as the default reading. One reader, `PatternItems`, hands every check the
+  pattern's items (a byte, an escape, text that is no pattern, a class, a piece of an extended class's syntax); the
+  five walks' own lists are gone.
+- **The profile `relaxed`, and why one reading serves a whole pattern.** `relaxed` reads an extended class as the free
+  run of release `1.1.108`, where a blank in a nested class is a member, and has accepted `(?[[z - a]])` since
+  `1.1.109`. Read that way, `(?[[a- z]])` is a range from `a` down to a space, so a validator that only followed the
+  profile would refuse under `relaxed` a pattern the default profile accepts. The oracle gate's rule is that `relaxed`
+  refuses nothing the default profile accepts. So when the `relaxed` reading of a pattern's classes refuses, the
+  pattern is read once more as the default profile reads it (`class_reading_that_accepts`). A choice per class was
+  set aside: it accepts `(?[ [a- z] & [z - b] ])`, whose first class is in order only as PCRE2 reads it and whose
+  second only as `relaxed` reads it, and which PCRE2 refuses. The plan in the record of `-0071` did not have this
+  rule; RGX is told with the commit.
+- **Three things found before the build, each closed in this slice.**
+  1. *The CI mirror's audit named the old lines.* `audit_regex_pcre2_compile_oracle_surface`
+     (`rust/scripts/ci_workflow_local_gate.sh`) asserts the exact text of the hook's call and of the registry's two
+     calls; the release would have passed its own chain and been refused at the mirror. Found by a search of every
+     gate script for the lines the source step rewrites. The audit follows the new lines and asserts one more, the
+     entry that takes a reading; the battery reads all five in the tree and in the audit.
+  2. *The first form named the profile inside the validator*, and the neutrality check passed it
+     (`scripts/check_engine_neutrality.sh`, rc 0 on a scratch copy of the tree with `Some("relaxed")` in
+     `rust/src/regex_compile_validation.rs`). The check derives its forbidden profile names from the grammars its
+     register classes `language`, and the register classes `regex` `meta`, an example grammar: its census prints five
+     profiles, none of them regex's. The name went to the family's component by the ladder, not by the guard.
+     Logged: `ENGINE-UNIVERSAL-SERVICES.143`, opened here.
+  3. *The first form cost 3.75 times the released validator's instructions* on the oracle's 1,823 patterns that the
+     parser accepts (1,373 to 5,151 per validation, where a parse of an oracle pattern retires 56,000 to 66,000),
+     measured on a scratch binary that holds both validators, before any build. Cause: four walks over the items of every pattern, each judging every class,
+     a capture inventory built whether or not a list asks for it, and a reader the compiler had not inlined. Now a
+     first pass, `judged_constructs`, tells which of a bracket, a scan-substring list and a judged lookbehind the
+     pattern holds, and a walk runs only for a construct that is there; the reader is inlined. A split of the reader
+     into a fast and a slow path was built too, measured at -34.9 % against the released file, and set aside for the
+     single inlined reader, which is simpler and measured lower. The verdicts of every form were compared over the
+     3,531 lines of the population under both readings: none moved.
+- **Measured.** At seeds 0, 7 and 42, with no profile named and with each named: `total=336 proof=26 witness=310 UNKNOWN=0 fully_certified=true` under `pcre2` and `total=347 proof=27 witness=320 UNKNOWN=0 fully_certified=true` under `relaxed`, the lines of release `1.1.115`; `sample_parse_failures=0` (spf=0) in each of the nine runs. The release timing probe built from this tree is byte-identical to the kept probe of `1.1.115` (sha256 `07c20d0beac39fa5…`, 11,981,872 bytes): the validator's change does not reach that binary. The generated parser is the one of `1.1.115`, and the release timing probe, which times that parser alone, retires the same instructions per parse against the kept probe of `1.1.115` (`perf_ab/instructions.py`, the lowest of three runs): -0.009 % on the oracle's patterns without a backslash and +0.001 % on those with one, the largest spread between runs of one probe 0.049 %. No timed A/B was run: that probe never calls the validator, so it would have timed an unchanged path. The validator alone, the released file against this one in one binary (`rustc -O`, `/usr/bin/time -l`, the lowest of three runs, instructions retired per validation, the default reading): the oracle's patterns that the parser accepts 1,362.0 → 771.3 (-43.4 %); those of them that hold `(?<=` or `(?<!` 1,858.7 → 2,810.6 (+51.2 %); the eight patterns of `regex_validation_microbench` 1,427.3 → 593.5 (-58.4 %); `a` 140 → 96, `[a-z]` 378 → 416, `(?#a)b` 275 → 183, `(?[ [a-z] ])` 823 → 625, `(?<=a)b` 447 → 537, `(?<=(?=a)b)c` 793 → 1,023, `(a)(*scs:(1)b)` 902 → 1,477, `(?<n>a)\k<n>` 781 → 226. Under the `relaxed` reading the oracle's patterns retire 770.6.
+  A pattern that holds a judged lookbehind or a scan-substring list pays more than it did, because the reader knows
+  more than the old byte walk; the figures above have both. An engine-neutral speed campaign waits for functionality
+  (the director, 2026-12-01), and no regex-only fast path was built.
+- **Left as it is, on purpose.** The sign of a relative call in a lookbehind, `(?<=(?+1)a)(b)`: read as a sign it
+  would accept line 4615 of the oracle, `(?<=\bABQ(3(?+7)))`, which PCRE2 refuses (`REGEX-0142` stays open for it;
+  `ENGINE-UNIVERSAL-SERVICES.135`; way around, the absolute number `(?<=(?1)a)(b)`, read on the pinned `pcre2test` and
+  on both probes). RGX reported that case on 2026-12-07 as `PGEN-RGX-0095`, after the mail that told it of the
+  release; its repro (14 bytes) and its control (13 bytes) were read here the same hour through `1.1.115` and the
+  pinned `pcre2test`, and the report is acknowledged under `REGEX-0142`, with the same call spelled
+  `(?<=\g<+1>a)(b)`, refused alike. A call inside a lookbehind is not measured at all (`(?<=(?1)a)(b*)` and
+  `(?<=(?R)a)(b)` are accepted where PCRE2 answers 125): the rows of lookbehind length, leaf `.4.9`, as before.
+  The seven other spellings of an unbounded lookbehind (`REGEX-0143`): RGX reviews that refusal
+  first. No timed A/B was run: the timing probe times the generated parser, which did not move, and never calls the
+  validator; the instruction counts above are the reading.
+- **TOOLBOX acceptance checklist:**
+  - [x] **REPRODUCE / ISSUE** — on release `1.1.115` (`parseability_probe --parse regex FILE`, and `--profile relaxed`
+    after the file): `(?[[a- z]])`, `(?#[z-a])b` and `(?<=a?+)b` are refused where `pcre2test` 10.47 compiles each;
+    `(?C"(")(*scs:(1)a)` and `\(?[a-\ ]` are accepted where it answers errors 115 and 108. `check_145.py --predict`
+    asserts the verdict of `1.1.115` and PCRE2's answer for each of the lock list's texts.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — the message names its layer (`TOOLBOX.md`, the message-source probe): each
+    refusal ends `is not accepted by the regex compile contract`, and the kept release probes, which run the generated
+    parser without the validator, accept the same texts. WHERE: `rust/src/regex_compile_validation.rs`. WHY, per
+    entry: `find_invalid_char_class_construct` read a class nested in an extended class as an ordinary class, a blank
+    included (`REGEX-0138`); each of the five walks stepped through the bytes with its own list of what to step over,
+    so a bracket or a parenthesis in a comment, a verb's name or a callout's string was read as pattern, and three
+    walks ended a class at its first `]` (`REGEX-0139`); `contains_unbounded_quantifier` read every `*` and `+` in a
+    lookbehind's body as an unbounded quantifier (`REGEX-0142`).
+  - [x] **ADDRESSED (verified)** — through the generated parser: the lock test's texts through the debug probe (`check_145.py`: read through parseability_probe_r116: texts=114 accepted_now=64 refused_now=8 refused_now_default_only=4 relaxed_keeps=15 still_refused=9 controls=10 still_accepted_invalid=4 not_as_declared=0); every tracked list, 24 lists and 1223 texts, through `pcre2test` 10.47, the interpreter and the generated parser: no text is refused that PCRE2 compiles; the 20 lists of release `1.1.115` (983 texts) read row for row as that release read them; the four new lists: `validator_walks/extended_class_blanks.txt` 28 of 28 as PCRE2 reads them (22 in release `1.1.115`), `validator_walks/lookbehind.txt` 75 of 84 as PCRE2 reads them (57 in release `1.1.115`), `validator_walks/nested_class_by_profile.txt` 30 of 30 as PCRE2 reads them (25 in release `1.1.115`), `validator_walks/text_that_is_no_pattern.txt` 98 of 98 as PCRE2 reads them (51 in release `1.1.115`). The lock test
+    `regex_the_compile_contract_reads_a_pattern_as_its_profile_read_it` (64 texts that release `1.1.115` refused under both profiles and PCRE2 compiles, 10 controls accepted before and now, 3 ranges out of order after an escaped parenthesis and 5 scan-substring lists that PCRE2 refuses and release `1.1.115` accepted under both profiles, 4 nested ranges it accepted under the default profile and 15 more of that family, each refused under the default profile and accepted under `relaxed`, 9 that PCRE2 and every release refuse, and 4 that PCRE2 refuses and the release still accepts);
+    the validator's own unit tests; the certificate above. 2,974 distinct patterns (the oracle, the 24 tracked lists), each read under both profiles by the probe of `1.1.115` and by the built parser, and each moved one by the probe of `1.1.114` and by `pcre2test` 10.47: a verdict moves for 74, and each built verdict is the one predicted before the build. Under the default profile the release refuses 10 that `1.1.115` accepted (5 scan-substring lists, 5 ranges out of order that `1.1.115` alone accepted) and accepts 64 that it refused; under `relaxed` it refuses 6 (5 and 1) and accepts 64. Against `1.1.114` it refuses the 5 scan-substring lists under each profile and nothing else. PCRE2 compiles none of the texts refused and every text newly accepted.
+  - [x] **NO REGRESSION** — over the oracle's 2,309 patterns, the generated parser of `1.1.115` against this one: under
+    `pcre2` 1,823 patterns accepted by both, every tree byte-identical, no verdict moved; under `relaxed`
+    1,948 patterns accepted by both, every tree byte-identical, no verdict moved.
+    `regex_ast_shape_contract_gate` (the manifest keeps its 339 entries), `regex_parser_integration_contract_gate`, `parse_harness_equivalence_gate`, `duality_hunt_gate`, `regex_parser_family_status_gate` and `regex_parser_book_gate` passed; the oracle gate holds `2309/2254/55/0` as before, `REGEX-ORACLE-DIVERGENCES: OK rows=55 false_accept=55 false_reject=0 defect=55 decided_divergence=0`, `REGEX-ORACLE-RELAXED: OK cells=2309 default_refused=486 relaxed_refused=361 refused_by_relaxed_alone=0 optouts=107`. `check_generated_reproducibility.sh`: 11 of 11 generated files re-derive byte-identical from the tree, and none moved against the baseline recorded for release `1.1.115` (22 artifact hashes equal);
+    the semantic runtime's tests `test result: ok. 157 passed; 0 failed; 0 ignored; 0 measured; 1356 filtered out; finished in 0.04s`; the regex tests `test result: ok. 159 passed; 0 failed; 19 ignored; 0 measured; 1335 filtered out; finished in 0.06s`; the library suite
+    `test result: ok. 1551 passed; 0 failed; 38 ignored; 0 measured; 0 filtered out; finished in 409.43s`; `clippy_on_rust_change` completed; `bash scripts/check_doctrines.sh` on the staged set.
+  - [x] **LOCKSTEP** — the regex contract (identity, the open entries, the tuple's sentences, the release section, the
+    paragraphs of `REGEX-0137` and `REGEX-0142`, the plan of the Maintenance Update), the ledger (two rows released,
+    one in part, one amended), the regex book (changelog, `compile-contract-validator.md`, `rules-char-class.md`), the
+    platform book (parser families), the user guide, four reference lists with their README and register rows
+    (`docs/tasks/artifacts/regex_pcre2_fidelity/validator_walks/`), one knowledge card, the contract's version file,
+    `CHANGES.md`, `docs/TASK_TREE.md`, `MEMORY.md`; `ENGINE-UNIVERSAL-SERVICES.143` (opened).
+  - [x] **NEUTRALITY TIER** — ENGINE, a neutral hook service (the post-parse hook receives the resolved profile, as
+    the pre-parse hook does; no family's name in it), and the regex family's component (it names its own profile; the
+    validator names none). Why not the grammar: the three checks are the validator's until their migrations, each
+    owned (the order of a range with a whitespace end, `ENGINE-UNIVERSAL-SERVICES.140`; the groups a scan-substring
+    list names, `.4.7.c`; the length of a lookbehind, `.4.9`), and a repair of the layer that refuses valid patterns
+    today does not wait for them.
+- **Left open in part 3.** 55 rows of the oracle: `ENGINE-UNIVERSAL-SERVICES.135` 33, `.4.9` 18, `.136` 1, and 165, 161,
+  111. Ledger: `REGEX-0125`; `REGEX-0129` for `\x{…}` and `\o{…}` wider than 32 bits; `REGEX-0133` (a wrong tree,
+  `ENGINE-UNIVERSAL-SERVICES.139`); `REGEX-0136` (a wrong tree, a release of its own); `REGEX-0137`
+  (`ENGINE-UNIVERSAL-SERVICES.140`); `REGEX-0140` and `REGEX-0141` (the options `x` and `xx`, the next regex release,
+  a tree change agreed with RGX); `REGEX-0142` for the sign of a relative call; `REGEX-0143` (after RGX's review).
