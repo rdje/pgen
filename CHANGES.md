@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-12-07 - PGEN-REGEX-PCRE2-0071 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3: RGX's three reports of 2026-12-06 taken in; six defects logged as ledger REGEX-0138 to REGEX-0143 with their owners and releases; engine leaf ENGINE-UNIVERSAL-SERVICES.142 opened; documents only, no parser byte)
+
+- **RGX's reports**: `PGEN-RGX-0092` (a quoted run in a class nested in an extended class) was closed by release `1.1.109`; `PGEN-RGX-0093` (a backslash before an underscore) by `1.1.115`; `PGEN-RGX-0094` (a blank after the hyphen of a class range) is open and is two defects.
+- **Refused here, valid in PCRE2 (the compile-contract validator)**: `(?[[a- z]])` (`REGEX-0138`); `(?#[z-a])b`, `(*MARK:[z-a])b`, `(?C"[z-a]")b` (`REGEX-0139`); `(?<=a?+)b`, `(?<=a(?=b*))c` (`REGEX-0142`). The repair is regex release `1.1.116`, the validator alone, no tree moved.
+- **The options `x` and `xx` are not applied**: a `#` comment's text is parsed as pattern text (`REGEX-0140`); a blank in a class under `xx` is a member, so `(?xx)[a- z]` is refused and `(?xx)[a b]` has a wrong tree (`REGEX-0141`). The release after `1.1.116`; a tree change, entered in the contract with the tree before and after.
+- **Accepted here, refused by PCRE2**: an unbounded lookbehind in seven of its nine spellings, `(*plb:a*)b` (`REGEX-0143`). Held at RGX's request until it has reviewed the refusal.
+- **Who pays, and the way around**: a consumer that writes a blank in a class of an extended class, a bracket in a comment or a callout's string, or a possessive mark in a lookbehind is refused a valid pattern; the contract's snapshot gives a way around for each.
+- **Agreed with RGX** (the director, 2026-12-07: "please agree with RGX directly what is best"): one push after `1.1.116` passes the full CI mirror; RGX gets each local commit id as it lands.
+- **A consumer request**: a host call that returns the validated tree as a typed value, `ENGINE-UNIVERSAL-SERVICES.142`.
+
 ## 2026-12-07 - PGEN-OPS-MEMSAFE-0045 (leaf OPS-MEMSAFE.5: the recurring artifact cleanup, the pass after the regex release 1.1.115's commit; no parser byte)
 
 - **What it did**: the build cache of `rust/target/debug` (42.8 GB) is removed whole, and Cargo's one-day sweep took 1,933 MB; no leftover directory was found. `rust/target` holds 44.6 GiB after the pass, and the volume gained 40.1 GiB of free space.

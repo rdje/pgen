@@ -391,6 +391,15 @@ fn classify_class_item(item: &Value) -> ClassItemKind {
 
 For `[abc-z]`: `body` = `["a", "b", {"type": "class_range", "start": "c", "end": "z"}]`.
 
+> **A known wrong tree under the option `xx`, open since 2026-12-07 (ledger `REGEX-0141`).** PCRE2
+> ignores an unescaped space and tab inside a class when `xx` is in force. The parser does not apply
+> the option: `(?xx)[a b]` returns the members `"a", " ", "b"`, and `(?xx)[a -z]` returns `"a"` and a
+> range from a space to `z` where PCRE2 reads the range from `a` to `z`. A walker that needs PCRE2's
+> members drops the bare blanks of a class that stands under `xx`. An escaped space stays a member in
+> both. Inside a class nested in an extended class `(?[…])` PCRE2 ignores the blank with no option
+> set; the tree returns that nested class as its run of tokens, blanks included, and release `1.1.116`
+> stops refusing a range written with one (`REGEX-0138`, the [validator](compile-contract-validator.md)).
+
 ## `posix_class`
 
 ```ebnf

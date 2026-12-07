@@ -267,6 +267,39 @@ Downstream consumers should not depend on this distinction — it is exactly wha
 migration keeps shifting — but it is the authoritative way to scope and verify each
 behavior-neutral validator→grammar slice.
 
+## Open defects of the validator's walks (found 2026-12-06 and 2026-12-07)
+
+The validator judges three things on the pattern's bytes, after the parse: the order of a class
+range, the groups a scan-substring list names, the length of a lookbehind. Each check walks the
+bytes with its own list of what to step over. Measured against `pcre2test` 10.47 on 2026-12-07,
+no list is whole. The entries are open in the released-parser bug ledger; the repair of the first
+three is regex release `1.1.116`, which replaces the five walks by one reader of a pattern's items.
+
+| Ledger | What the walk misreads | Refused here, compiled by PCRE2 | Way around until the release |
+|---|---|---|---|
+| `REGEX-0138` (RGX's `PGEN-RGX-0094`) | a blank after the hyphen of a range in a class nested in an extended class, which PCRE2 ignores | `(?[[a- z]])`, and the same with a tab | no blank between the hyphen and the range's end |
+| `REGEX-0139` | text that is no pattern: a comment `(?#…)`, a verb's name, a callout's string; and a class that begins with `]` | `(?#[z-a])b`, `(*MARK:[z-a])b`, `(?C"[z-a]")b`, `(?#[)b`, `[](?<=a*)]b` | no bracket and no parenthesis in such text |
+| `REGEX-0142` | in a lookbehind: the possessive mark after a bounded quantifier, a lookahead nested in the lookbehind | `(?<=a?+)b`, `(?<=a{1,3}+)b`, `(?<=a(?=b*))c` | the lazy mark or no mark; the lookahead after the lookbehind |
+
+Three things the same misreading **accepts** and PCRE2 refuses; release `1.1.116` refuses them under the
+default profile (under `relaxed` the second stays accepted, as that profile's grammar reads a blank in a
+nested class as a member; the first and the third are refused under both):
+
+- a class range out of order whose end is a backslash and a space, when the class follows an escaped
+  parenthesis and a question mark: `\(?[a-\ ]` (PCRE2's error 108; accepted since `1.1.115`);
+- the same range in a class nested in an extended class, with a blank before the hyphen:
+  `(?[[a - \ ]])` (error 108; accepted since `1.1.115`, and by `relaxed` before);
+- a scan-substring list that names a group the pattern does not have, when the pattern also holds a
+  parenthesis in a callout's string, in a class that begins with `]`, or as grouping inside an
+  extended class: `(?C"(")(*scs:(1)a)`, `[]()](*scs:(1)a)`, `(?[ ( [a] ) ])(*scs:(1)a)` (error 115).
+
+One more entry is open and is **not** in release `1.1.116` (`REGEX-0143`): an unbounded quantifier in a
+lookbehind is refused in the spellings `(?<=` and `(?<!` only. PCRE2 refuses it in seven more, which
+are accepted here: `(*plb:a*)b`, `(*nlb:a+)b`, `(*positive_lookbehind:a*)b`,
+`(*negative_lookbehind:a{2,})b`, `(*naplb:a*)b`, `(*non_atomic_positive_lookbehind:a+)b`, `(?<*a*)b`.
+The bounded forms are valid in both: `(*plb:a{1,2})b`, `(?<*a{1,3})b`. RGX asked on 2026-12-07 to
+review that refusal first: on its pin the alphabetic forms compile and return results.
+
 ## Cross-references
 
 - Platform book — *Quality & Closure Model → THE EBNF IS THE SINGLE SOURCE OF TRUTH* —

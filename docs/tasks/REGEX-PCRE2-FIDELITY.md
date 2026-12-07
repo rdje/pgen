@@ -5147,3 +5147,74 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   111. Ledger: `REGEX-0125`; `REGEX-0129` for `\x{…}` and `\o{…}` wider than 32 bits; `REGEX-0133` (a wrong tree,
   `ENGINE-UNIVERSAL-SERVICES.139`); `REGEX-0136` (a wrong tree: a release of its own, a tree change entered
   in the contract with the tree before and after); `REGEX-0137` (`ENGINE-UNIVERSAL-SERVICES.140`).
+
+#### `ROUTED-IN-5`, part 3 — RGX's three reports of 2026-12-06 taken in; the validator's walks and the options `x` and `xx` measured against PCRE2 (LOGGED 2026-12-07, `PGEN-REGEX-PCRE2-0071`; ledger `REGEX-0138` to `REGEX-0143`, `Root Caused`, open; documents only, no parser byte)
+
+- **What RGX reported** (ReasonBraid mail of 2026-12-06, against its pin `1.1.106`; `pgen-issues/PGEN-RGX-0092.yaml`,
+  `-0093.yaml`, `-0094.yaml`, report commit `a5e3d2a1`; RGX's repository was read, never written). `PGEN-RGX-0092`, a
+  quoted run in a class nested in an extended class: refused by the kept probe of `1.1.108`, accepted by `1.1.109` to
+  `1.1.115`; it is `REGEX-0121`, released with `REGEX-0120`. `PGEN-RGX-0093`, a backslash before an underscore: it is
+  `REGEX-0134`, released in `1.1.115`. `PGEN-RGX-0094`, a blank after the hyphen of a class range: open, and two defects.
+- **`PGEN-RGX-0094` is two entries, split with RGX's agreement.** `REGEX-0138`: in a class nested in an extended class
+  the grammar reads the text and the compile-contract validator refuses it (`scan_char_class` takes the blank for the
+  range's end). `REGEX-0141`: in an ordinary class under `xx` the grammar itself reads the blank as a member or as a
+  range's end, a refusal (`(?xx)[a- z]`) and a wrong tree (`(?xx)[a b]`). The first is the validator's alone and moves
+  no tree. The second needs the grammar to know which option is in force and changes a tree.
+- **Found while scoping the repair.** For each construct the validator's walks do not name, I asked PCRE2 whether a
+  bracket or a parenthesis inside it is pattern. `REGEX-0139`: a comment `(?#…)`, a verb's name, a callout's string and a
+  class that begins with `]` are misread by the five walks, each of which has its own list of what to step over.
+  `REGEX-0142`: the lookbehind walk counts a possessive mark after a bounded quantifier and a lookahead nested in the
+  lookbehind as unbounded. `REGEX-0143`: it looks for `(?<=` and `(?<!` only, two of PCRE2's nine spellings.
+  `REGEX-0140`: under `x` or `xx` the text of a `#` comment is parsed as pattern text. The ledger rows hold the
+  reproducers, each asked of the pinned `pcre2test` 10.47 and of the debug probes of `1.1.114` and `1.1.115`.
+- **PCRE2 10.47 on the scope of `x` and `xx`, measured for the repair** (79 patterns in two sweeps; the probe is
+  `[a- z]`, which compiles exactly when `xx` is in force). `(?x)` alone clears `xx`, so `(?xx)(?x:…)` is `x` inside the
+  group and `xx` after it; `(?-x)`, `(?^)` and `(?xx-x)` clear both; `(?xxx)` reads as `xx`; `(?xix)` is NOT `xx`, and
+  `(?x)(?x)` is `x`. An option set inside ANY group ends at the group's close: a capture, a named group, an atomic
+  group, a lookaround in either spelling, a branch reset, `DEFINE`, a scan-substring, a scoped setting, the assertion of
+  a condition. A later alternative inherits it, at the top level and from the yes branch of a condition to the no
+  branch. Only a space and a tab are ignored in a class; a newline is a range's end. An escaped space stays a member.
+- **Decided.** (1) The tenth slice is regex release `1.1.116`, the validator alone: `REGEX-0138`, `REGEX-0139`, and
+  `REGEX-0142` for the mark and the nested lookaround. One reader of a pattern's items replaces the five walks' own
+  lists. Measured on a scratch copy against PCRE2: 188 corner patterns, 75 apart before and 3 after (the 3 belong to
+  other open entries); over the oracle and the tracked lists no verdict of the parser moves. Not a byte of it is in this
+  commit. (2) The release refuses three families that PCRE2 refuses: a range out of order to an escaped space in a class
+  after `\(?`, the same range in a class nested in an extended class with a blank before the hyphen (both accepted
+  since `1.1.115` alone: release `-0070`'s record), and a scan-substring list that names a missing group in a pattern
+  the walks miscounted (accepted by `1.1.114` too). RGX, asked on 2026-12-07 about each of the three, had no objection to its refusal under both profiles (its public command already rejects the nested range); told the same day that `relaxed` keeps the second, it adds the profile controls to its publication checks.
+  Under `relaxed`, measured on the prototype over 2,956 patterns (the oracle, the tracked lists, the release's lists):
+  it refuses 11 that the released validator accepts. Four are ranges out of order with a blank before the hyphen in a
+  nested class, which `relaxed` has accepted for every end since `1.1.109` (`(?[[z - a]])`; of 26 hand-written texts of
+  that family the prototype would take 15 from `relaxed`). Decided: the hook receives the resolved profile, as
+  `pre_parse` does (an engine service, no family name in it), and the validator reads a nested class as the active
+  profile's grammar reads it, so `relaxed` keeps that family. The five scan-substring texts are refused under both
+  profiles: that check is made under both in every release, what moves is its count of groups, and an opt-out would
+  keep a miscount. Owed before the freeze of `1.1.116`: the same measurement on the built candidate, with the gate
+  that `relaxed` loses the scan-substring family and nothing else. (3) `REGEX-0143` is held out of
+  `1.1.116` at RGX's request: on its pin the alphabetic lookbehinds compile and return results, so RGX reviews the
+  refusal first. When it ships it is a narrowing with a `relaxed` opt-out, through the profile that `1.1.116` hands the
+  validator's hook. (4) The sign of `(?+1)` in a lookbehind stays refused: read as a sign it accepts a pattern of the
+  oracle that PCRE2 refuses for its call of a missing group; `ENGINE-UNIVERSAL-SERVICES.135` owns that reading.
+  (5) The eleventh slice applies `x` and `xx` in the grammar: `REGEX-0140` and `REGEX-0141`. `(?xx)[a- z]` stays
+  refused until then: accepted with today's tree it would hand a consumer a range from `a` to a space. Design note,
+  not built: a scope per group form closed at `)`, a fact for the blank mode in force, and a guard on the class's
+  blank that reads the latest fact; the engine's built-in predicates are listed before the slice says what it lacks.
+  (6) `REGEX-0136` follows in a release of its own. A consumer's report goes first; `-0069` had it next.
+- **Publication, agreed with RGX** on the director's instruction of 2026-12-07 ("please agree with RGX directly what is
+  best"): one push after `1.1.116` passes the full CI mirror. RGX receives each local commit id with its release and
+  contract version as it lands, and the pushed id at the end. The repository stays under the 400-commit threshold.
+- **A consumer request, recorded and owned.** RGX asks for a host call that returns the validated tree as a typed value
+  with the limits and the structured diagnostics of the AST-dump call. `ENGINE-UNIVERSAL-SERVICES.142`, opened here.
+- **Not done here.** No parser byte. The two sweeps of `x` and `xx` are in scratch and enter the tree as a reference
+  list with the eleventh slice. The oracle's 18 open rows of the class `lookbehind_length` were not read one by one.
+  Releases before `1.1.114` were not replayed through the validator.
+- **Two findings of the ninth slice, recorded as knowledge cards here.** A check moved from one layer to another is a
+  widening wherever the receiving layer does not read, and a newly accepted text is stated against the last released
+  parser (`docs/knowledge/a-check-moved-to-another-layer-is-a-widening-wherever-that-layer-does-not-read.md`). The
+  probe's verdict is its exit code and a line anywhere in its output: a refusal with a rule stack does not end on the
+  verdict line (`docs/knowledge/the-probes-verdict-is-its-exit-code-and-a-line-anywhere-in-its-output-not-its-last-line.md`).
+- **Files.** The ledger (six rows, two notes), the regex contract (the status line, three paragraphs of the snapshot,
+  a maintenance update), `docs/book/src/parser-families.md` and `PGEN_USER_GUIDE.md` (one sentence, in lockstep),
+  `docs/regex_parser_book/src/compile-contract-validator.md`, `rules-modifiers.md` and `rules-char-class.md`,
+  `docs/tasks/ENGINE-UNIVERSAL-SERVICES.md` (leaf `.142`), two knowledge cards, `docs/TASK_TREE.md`, `CHANGES.md`,
+  `MEMORY.md`.

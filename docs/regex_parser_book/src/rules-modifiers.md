@@ -100,6 +100,18 @@ Each item in `set` / `unset` is one of:
   `a`-with-restriction forms (`(?aD)` → `{"char":"a","restrict":"D"}`; restrict ∈
   `D S W P T`). A bare `a` (no restriction letter) emits with `"restrict": []`.
 
+> **The options `x` and `xx` are returned and not applied (ledger `REGEX-0140` and `REGEX-0141`, open
+> since 2026-12-07).** The parser returns each option as an item and does not change how it reads the
+> text that follows. Under `x` or `xx` PCRE2 reads an unescaped `#` outside a class as a comment that
+> runs to the next newline; the parser reads the comment's text as pattern text, so a comment that
+> holds an unbalanced parenthesis or bracket, or a range out of order, is refused (`(?x)a # (b`, a
+> newline, ` c`). Under `xx` PCRE2 also ignores an unescaped space and tab inside a class; the parser
+> returns the blank as a member (`(?xx)[a b]` returns `"a", " ", "b"`, a wrong tree) or takes it for
+> the end of a range (`(?xx)[a- z]` is refused). Until the release that repairs both: keep the text of
+> a `#` comment free of parentheses and brackets, or write `(?#…)`; no blank inside a class under
+> `xx`. The repair changes the tree of a class that holds a blank under `xx`; the contract will carry
+> the tree before and after.
+
 Mixed example — `(?aDx-imr)`:
 
 ```json
