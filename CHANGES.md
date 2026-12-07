@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-07 - PGEN-OPS-MEMSAFE-0046 (leaf OPS-MEMSAFE.5: the recurring artifact cleanup, the pass after the regex release 1.1.116's commit; leaf OPS-MEMSAFE.4: a reading; no parser byte)
+
+- **What it did**: the build cache of `rust/target/debug` (42.1 GB, refilled by one release chain) is removed whole; twelve empty test directories a week old are removed; Cargo's one-day sweep found nothing. `rust/target` holds 47.0 GiB after the pass, and the volume gained 38 GiB of free space.
+- **Kept**: every scratch directory a record cites, the release's measured binaries (`rust/target/eus129r`: the chain's builds had replaced two of them, the pass put them back and they verify), the pinned PCRE2 10.47 tester.
+- **When**: 6 hours after the previous pass, in the turn of the release's commit.
+- **What it costs**: the next debug build compiles from nothing.
+- **A reading for the memory guard** (`OPS-MEMSAFE.4`, recorded, not worked): during the release build of the timing probe the guard read a resident peak of 9,012 MB while the system's `footprint` tool read 18 GB for the compiler at its peak. The system compresses the compiler's own pages, so the resident size is about half of what the build holds. The start level computed from the resident figure (48 %) could not be met on a host whose baseline read 59 to 68 %; the build waited ten minutes and was relaunched at 70 %. Owed in that leaf: the guard records the footprint, and levels and budgets are derived from it.
+
 ## 2026-12-07 - PGEN-REGEX-PCRE2-0072 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, tenth slice: regex parser release 1.1.116 / contract 1.1.119; the compile-contract validator reads a pattern through one reader, as the profile's grammar read it; ledger REGEX-0138 and REGEX-0139 released, REGEX-0142 in part)
 
 - **Accepted now, as PCRE2 accepts it** (refused by `1.1.115` under both profiles): a blank after the hyphen of a range in a class nested in an extended class (`(?[[a- z]])`, RGX's `PGEN-RGX-0094`); a bracket or a parenthesis in a comment, a verb's name or a callout's string, and a class that begins with `]` (`(?#[z-a])b`, `(*MARK:[)b`, `(?C"[z-a]")b`, `[](?<=a*)]b`); in a lookbehind, a possessive mark after a bounded quantifier and a nested lookahead (`(?<=a?+)b`, `(?<=a(?=b*))c`).
