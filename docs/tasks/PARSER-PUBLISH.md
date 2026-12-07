@@ -40,6 +40,10 @@
   `generated/` is 277 MB, of which the SystemVerilog parser is 145 MB and the regex parser 38 MB (1.7 MB under `gzip -9`).
   One package per parser fits a registry; the whole crate does not.
 - The repository is public on GitHub, so issues and PRs can already arrive; a registry multiplies the visibility.
+- Measured 2026-12-07 (`OPS-MEMSAFE.4`'s reading of that day): one optimized compile of the whole `pgen` crate, for the
+  regex timing probe, held 18 GB of compiler memory at its peak and took 18 minutes on this 24 GB host (`opt-level=3`, one
+  code-generation unit, every generated parser in the crate). A consumer that builds PGEN compiles that crate too; a
+  crate that holds one parser does not.
 
 ## The decided shape
 
@@ -122,8 +126,16 @@ release number recorded in its changelog, and reaches `1.0` after a consumer has
 4. The license (MIT today; MIT or Apache-2.0 is the Rust norm).
 5. ~~Whether RGX stays internal~~ — **answered** (2026-11-20): crates.io, the regex crate first; RGX publishes later, on its own
    requirements.
+6. **Speed and the gate** (logged by the agent, 2026-12-07, `PGEN-PARSER-PUBLISH-0005`: two records disagree). The row of `RGX-0078` in
+   `docs/TASK_TREE.md` names regex speed a publication blocker, its closure a geometric mean under 5 times PCRE2's compile
+   time. The gate above names no speed condition, and the director ordered on 2026-12-01 that the speed campaign waits for
+   functionality and is then the engine's, for every parser (`docs/decisions/feedback_correctness_before_speed.md`). Measured
+   that day on that tree's eight patterns: 5.46 times at release `1.1.106`, 5.15 times at `1.1.112`'s first build; RGX's own
+   instrument read 8.64 times at `1.1.106`. To decide: speed as a sixth condition of the gate, or a `0.x` crate that states
+   its measured ratio, with the engine-wide speed-up a condition of `1.0`. The agent recommends the second: a speed-up
+   arrives by a version bump with no change of API, and RGX cannot leave the submodule before a crate exists.
 
 ## Schedule
 
-Not started. After the current order (`SV-CORPUS-GRAD.13c.2v.68`, `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`, `PARSE-DIAGNOSTICS.2` and
+Not started (the director raised the regex crate again on 2026-12-07, in discussion: not urgent, nothing changes). After the current order (`SV-CORPUS-GRAD.13c.2v.68`, `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`, `PARSE-DIAGNOSTICS.2` and
 `.8`) and only on the director's go. RGX does nothing on its side until the regex crate exists.

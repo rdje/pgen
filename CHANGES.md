@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-07 - PGEN-PARSER-PUBLISH-0005 (tree PARSER-PUBLISH, proposed and not started: a sixth decision logged, speed and the gate; one measured reason for a crate per parser; documents only, no parser byte)
+
+- **Two records disagree, and the plan now says so**: the task tree's row for `RGX-0078` calls regex speed a publication blocker (under 5 times PCRE2's compile time), while the publication gate names no speed condition and the director ordered on 2026-12-01 that the speed campaign waits for functionality. Last measured: 5.15 to 5.46 times; RGX's own instrument 8.64 times.
+- **The decision is the director's**, asked when the tree starts with the five others: speed as a sixth condition, or a `0.x` crate that states its measured ratio with the engine-wide speed-up a condition of `1.0`. The agent recommends the second.
+- **A measured reason for one crate per parser**: an optimized compile of the whole `pgen` crate held 18 GB of compiler memory at its peak and took 18 minutes on this host. A consumer that builds PGEN compiles that crate too.
+- **Nothing is started.**
+
 ## 2026-12-07 - PGEN-LANG-CAPABILITY-AUDIT-0030 (leaf LANG-CAPABILITY-AUDIT.11 and .3c: the director names `javascript.ebnf` and a list of candidate languages, sequenced after the existing parsers' releases; documents only, no parser byte)
 
 - **What the director said**: a new grammar, `javascript.ebnf`, to become a reference that holds to the letter of the latest JavaScript standard, started only after the existing parsers have been released. It is not necessarily the first new language: C, C++, Java, Julia, Dart, Rust and Lua are named beside it, and the list can grow.
