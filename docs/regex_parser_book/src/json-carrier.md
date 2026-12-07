@@ -170,7 +170,7 @@ The codegen emits `ParseContent::Shaped(...)` (serialized as `"Json"`) whenever 
 | `version_condition` | `-> {kind:"version", operator:$2, number:$3}` | Object. `operator` is `">="`/`"="` literal; `number` is raw `version_number` shape (`digits ("." digits)?`). |
 | `recursion_condition` (branch 0, `R`) | `-> {kind:"recursion", group:[]}` | Object. `group` is `[]` (no number). |
 | `recursion_condition` (branch 1, `R<digits>`) | `-> {kind:"recursion", group:$2.value}` | Object. `group` is a typed int (numbered ref). |
-| `recursion_condition` (branch 2, `R&name`) | `-> {kind:"recursion_named", name:$2}` | Object. `name` is the named-recursion reference. |
+| `recursion_condition` (branches 2 and 3, `R&name`; one per profile since `1.1.115`) | `-> {kind:"recursion_named", name:$2}` | Object. `name` is the named-recursion reference, a string. Branch 2 reads a name a group has (the default profile), branch 3 any name (`relaxed`). |
 | `callout_backtick_string` | `-> {quote:"backtick", payload:$2}` | Object. `quote` is text-label discriminator; `payload` is inner string. |
 | `callout_single_string` | `-> {quote:"single", payload:$2}` | Same shape; `quote:"single"`. |
 | `callout_double_string` | `-> {quote:"double", payload:$2}` | Same shape; `quote:"double"`. Text-label used because bootstrap annotation parser rejects `"\""` escape. |

@@ -67,12 +67,14 @@ simple_escape_letter = simple_escape_letter_strict | simple_escape_letter_relaxe
 
 The catch-all single-char escape. Emits the typed shorthand object `{type: "escape", kind: "shorthand", char: <char>}` (positional ref `char: $6`) — the character that follows the backslash.
 
-> **A known refusal of valid patterns, open since 2026-12-02 (ledger `REGEX-0134`).** `special_char`, the punctuation
-> a backslash may precede, holds 31 of the 32 ASCII punctuation characters: the underscore is missing. So `\_`,
-> `[\_]`, `[\_-a]` and `\c_` are refused, under both profiles (`relaxed` reads `\c_` as the escape of `c` and an
-> underscore), in every release measured (`1.1.108` to `1.1.114`). PCRE2 compiles each: "it is always safe to precede
-> a non-alphanumeric with backslash to specify that it stands for itself" (`pcre2pattern`, *Backslash*). Until the
-> fix, write the underscore without the backslash, or `\x5f`. Release `1.1.115` carries the fix.
+> **A backslash before an underscore (release `1.1.115`, ledger `REGEX-0134`).** `special_char`, the punctuation a
+> backslash may precede, holds the 32 ASCII punctuation characters. Through release `1.1.114` it held 31: the
+> underscore was missing, so `\_`, `[\_]` and `[\_-a]` were refused under both profiles and `\c_` under the default
+> profile, where PCRE2 compiles each: "it is always safe to precede a non-alphanumeric with backslash to specify
+> that it stands for itself" (`pcre2pattern`, *Backslash*). `\_` returns
+> `{"type":"escape","kind":"shorthand","char":"_"}`, as every punctuation escape does. Under the default profile
+> `\c_` is a control escape; `relaxed` reads it as it did (the escape of `c`, then an underscore), by a guard on
+> `control_escape_char_relaxed`.
 
 > **`\k` note (REGEX-PCRE2-FIDELITY.4.2, release 1.1.93):** lowercase `k` is excluded from the
 > catch-all (the `!"k"` guard + its drop from `simple_escape_letter_strict`) — `\k` is ALWAYS a

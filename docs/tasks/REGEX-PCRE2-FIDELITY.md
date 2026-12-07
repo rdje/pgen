@@ -5031,3 +5031,119 @@ regex_family_status_regex_primary_unmet_closure_criterion:
 - **Logged, owned, tracked, scheduled.** Ledger rows `REGEX-0134`, `REGEX-0135`, `REGEX-0136`; the contract, the
   regex book (`rules-escape.md`, `rules-char-class.md`), the platform book and the user guide name the three with
   the way around each; the tenth list `escapes/punctuation_escapes.txt` and its README hold the texts and the sweeps.
+
+#### `ROUTED-IN-5`, part 3, ninth slice — four refusals of valid patterns are repaired (DONE 2026-12-07, `PGEN-REGEX-PCRE2-0070`; regex release `1.1.115` / contract `1.1.118`; ledger `REGEX-0131`, `REGEX-0132`, `REGEX-0134`, `REGEX-0135` released, `REGEX-0137` entered)
+
+- **What the release reads.** Four kinds of pattern that PCRE2 compiles and earlier releases refused (the records of
+  `PGEN-REGEX-PCRE2-0067`, `-0068` and `-0069` above hold the readings): a condition that tests recursion by name into a
+  group called `R`, `R` with digits or `DEFINE` (`(?<R>b)(?(R&R)a)`); a condition on the bare name of a group called `R`
+  with six or more significant digits (`(?<R100000>b)(?(R100000)a)`); a backslash before an underscore (`\_`, `[\_]`,
+  and `\c_` under the default profile); a class range that starts or ends with a backslash before a whitespace
+  character (`[\ -~]`). It refuses no pattern an earlier release accepted and moves no tree of one. The tuple of the
+  oracle stays `2309/2254/55/0`: the oracle holds none of these patterns.
+- **How the grammar states it: eight rule lines** of `grammars/regex.ebnf`. `recursion_condition` reads the name after
+  `R&` with `recursion_group_name_checked` in one alternative and `recursion_group_name_unchecked` in the next (two
+  lines, where one line read `existing_group_name`). The two rules are new, one line each: they are the two rules of
+  a bare name over again (`scs_capture_name -> $1.name` for the default profile, `name -> $1` for `relaxed`), each
+  bound to its profile, and neither carries the guards of a bare name. `existing_group_name` keeps `R` out of a bare name only before a group number or nothing
+  (`!( "R" ( group_number_value | group_number_zeros )? ")" )`, where it kept out `R` before any digits).
+  `special_char` holds the underscore. `control_escape_char_relaxed` refuses the underscore (`!"_" any_char -> $2`), so
+  that `relaxed` keeps its tree of `\c_`. The last alternative of `class_range_decodable_escape` is
+  `"\\" !whitespace class_range_simple_escape`.
+- **Four forms of the name after `R&`; three were set aside, the third by the built candidate.** (1) One rule holding the two names
+  (`recursion_group_name`, the form the record of `-0067` measured on the interpreter): right on every list, and the
+  certificate had no witness for it, `UNKNOWN=1` in each of nine runs. Its probe (`PGEN_CERT_COVERAGE_DEBUG_PROBES=1`)
+  built `(?<A>)(?(R&(?<A>))`: the declaration, written where the name goes. No sample made for the two name rules
+  passes through `R&`, so nothing else entered the new rule. (2) The choice in a group below the literal,
+  `"R&" ( existing_group_name_checked | existing_group_name_unchecked )`: certified at seed 0, and it MOVES THE TREE. `$2`
+  is then the group's value, an object, and `name` is no longer a string: 12 of 69 trees apart under `relaxed` on
+  `r_as_a_name.txt` and `condition_names.txt`. (3) One alternative per rule of a BARE name (`existing_group_name_checked`,
+  `existing_group_name_unchecked`): the pre-flight's certificate was whole, and the chain stopped on 2026-12-07 at the
+  certificate of the BUILT candidate, `UNKNOWN=1` (`existing_group_name`) in the six runs of the default profile. The
+  pre-flight ran on the released binary, and a certificate counts a sample's rules with the parser built into the
+  binary: there `(?(R&A))` still passed through `existing_group_name`. In the candidate only a bare name enters that
+  rule, and the generator cannot build a bare name's sample by force: its probe writes `(?<A>)(?((?<A>))`, in release
+  `1.1.114` as well, where the rule was witnessed only on the way to the checked rule through `R&`
+  (`ENGINE-UNIVERSAL-SERVICES.141`, opened here). (4) Released: one alternative per profile, each through a rule of
+  its own. The probe of `existing_group_name_checked` then has one way, through `existing_group_name`, and writes
+  `(?<A>)(?(A))`; the probes of the two new rules write `(?<A>)(?(R&A))` and `(?(R&A))`. The certificate is whole on
+  the built candidate, and the trees are those of release `1.1.114`. Before the build, on the interpreter, the grammar
+  of `1.1.114` against the candidate over 1,053 texts (the 983 of the tracked lists, the 51 of the punctuation list a
+  second time from its scratch copy, 19 more conditions): 644 accepted by both under the default profile and 888 under
+  `relaxed`, no tree apart, no text lost, 93 and 73 gained. A first comparison had compared verdict lines, which hold
+  no tree; a control that must differ (the bare name read before the recursion test: 31 trees apart under `relaxed`)
+  showed it. After the build: the oracle and every list. The rule's four alternatives all begin with `R`,
+  as its three did.
+- **The range repair, and the price I announced: the release pays it in two places (ledger `REGEX-0137`, entered here).** A
+  backslash before a whitespace character is no longer an endpoint the grammar's order check reads, as a bare
+  whitespace character has not been since 2026-07-09. On the interpreter the four ranges out of order of that
+  spelling, `[a-\ ]`, `[!-\ ]`, `[\ -\t]` and `[\x21-\ ]` (PCRE2's error 108), are therefore accepted, and `-0069`
+  published that as the price of the repair. The release's own cycle refused it: my lock test expected the four
+  accepted and the generated parser refused them. The trace shows the grammar reading each and the compile-contract
+  validator, which the registry and the embedding API run behind the generated parser, refusing each: `descending
+  character class range`. The interpreter runs no validator. So the parser's verdict on the four is PCRE2's, as it
+  was in `1.1.114`, and the list reads 50 of 51 through the parser (46 for the grammar alone). What stays accepted is
+  the bare spelling, `[!- ]`, `[~- ]` and `[a- ]`, in each of the seven kept release probes (`1.1.108` to `1.1.114`),
+  under both profiles of `1.1.114`, and in this release. Two readers miss it: the trace of `[!- ]` shows
+  `class_range_endpoint` failing at the space and `descending_class_range` giving up, and the validator takes the
+  dash for a trailing literal (`dash_is_trailing_literal` skips spaces and tabs before the bracket, the reading PCRE2
+  has under `xx` alone). That acceptance had an owner (`ENGINE-UNIVERSAL-SERVICES.140`) and no ledger row; it has one
+  now. A form that keeps
+  the check (the endpoint rule returning a constant `\xHH` spelling) read 37 of 51 on the interpreter, refusing the
+  13 valid ranges again; why is not traced, and that trace is `.140`'s first step.
+- **Two places where the release does pay it, found on 2026-12-07 before the build.** `1.1.114` refused every range
+  whose end is a backslash and a space, the valid with the invalid. This release leaves the order of that spelling to
+  the validator, and the validator does not read every class: its walk takes `?[` after an ESCAPED parenthesis for the
+  start of an extended class and steps over the class, and it reads a class nested in an extended class as an ordinary
+  one, where a blank before the hyphen is a member. So `\(?[a-\ ]`, `\(?[!-\ ]` and `a\(?[a-\ ]` (both profiles) and
+  `(?[[a - \ ]])`, `(?[[a -\ ]])`, `(?[[! - \ ]])` and `(?[ [a - \ ] ])` (the default profile; `relaxed` accepted them
+  before) are accepted by this release, refused by `1.1.114` and by PCRE2 (error 108): 7 of the 22 texts of
+  `window_check_144.py`, which reads both probes under both profiles and the pinned `pcre2test`, and which the battery
+  runs before it writes a document. The ends `\t` and `\x20` are not concerned (the grammar checks them), nor is any
+  ordinary class. The oracle holds no such pattern, which is why its sweep reads no verdict moved. I found it while
+  reading the lists prepared for the next release against the probe of `1.1.114`: two of their rows had been filed as
+  refusals that release would ADD, measured against this candidate alone. Decided: this release stays the grammar's
+  alone, the acceptance is stated in the ledger row, the contract and the books, and the next release, the validator's
+  (`1.1.116`), refuses both again; the two are published together. Set aside: the validator's repair in this release
+  (its lock test, its lists and its documents are not written, and the tier of this slice is the grammar alone), and
+  the validator's release first (it renumbers both).
+- **Measured.** At seeds 0, 7 and 42, with no profile named and with each named: `total=336 proof=26 witness=310 UNKNOWN=0 fully_certified=true` under `pcre2` and `total=347 proof=27 witness=320 UNKNOWN=0 fully_certified=true` under `relaxed`; `sample_parse_failures=0` (spf=0) in each of the nine runs. Timing against the kept probe of `1.1.114`: pooled geomean 1028.47 → 1027.28 ns (-0.12 %), the two base sweeps 0.84 % apart: no measurable change; the patterns that hold a backslash -0.20 %, those that hold `(?` +0.18 %, those that hold neither -0.28 %; `REGEX-PERF-AB-ADJUDICATION: GREEN cells=2309 flips=0 over_bound=1 inherited=1 cand_max_other_ns=376000 pooled_delta_pct=-0.116`. Instructions retired (`perf_ab/instructions.py`, the lowest of three runs, largest spread between runs of one probe 0.048 %) against the same probe: the oracle's patterns without a backslash +0.018 %, those with one -0.005 %. Per construct the release touches (a condition in each form, a punctuation escape, a range from a space, a control escape), instructions per parse against `1.1.114`: `a` -1.7 (-0.02 %), `(a)` -27.4 (-0.13 %), `(?<n>a)` -28.2 (-0.09 %), `(a)(?(1)b)` -26.2 (-0.08 %), `(?<n>a)(?(<n>)b)` -18.9 (-0.04 %), `(?<n>a)(?(n)b)` -19.8 (-0.04 %), `(?<n>a)(?(n)b)(?(n)c)` +2.6 (+0.00 %), `(?<Rx>a)(?(Rx)b)` +351.1 (+0.69 %), `(a)(?(R)b)` +312.8 (+1.01 %), `(a)(?(R1)b)` +609.0 (+1.88 %), `(?<n>a)(?(R&n)b)` +207.8 (+0.39 %), `(?<n>a)(?(R&n)b)(?(R&n)c)` +435.9 (+0.60 %), `(?(DEFINE)(?<n>a))` -37.6 (-0.09 %), `(?(VERSION>=10)a)` +32.1 (+0.18 %), `(?(?=a)b)` +3.0 (+0.01 %), `\-` -1.5 (-0.02 %), `[\-]` +40.3 (+0.26 %), `[ -a]` +0.3 (+0.00 %), `[\x20-a]` -26.3 (-0.10 %), `\cA` -42.0 (-0.39 %).
+- **A slip the build caught.** `-0069` stated what the PARSER accepts from a reading of the GRAMMAR (the interpreter).
+  A verdict of the parser needs the validator behind it; the cycle's lock test is what told me. The lists are now
+  counted through the parser, with the grammar's count beside it where the two differ.
+- **Slips of mine, each caught before a build.** Two runs of the comparison harness at once wrote their pattern to one
+  scratch file, and the readings of the first pre-flight's last lists were each other's (`[a-z_]` read as refused);
+  the harness names its file by its process now, and everything was read again. The first pre-flight asked the
+  certificate of a grammar under a scratch name, for which no generated parser is registered (0 of 9); under the name
+  `regex` it showed the unwitnessed rule of form (1).
+- **TOOLBOX acceptance checklist:**
+  - [x] **REPRODUCE / ISSUE** — on release `1.1.114` (`parseability_probe --parse regex FILE`): `(?<R>b)(?(R&R)a)`,
+    `(?<R100000>b)(?(R100000)a)`, `\_`, `[\_]`, `[\ -a]` and `[\ -~]` are refused where `pcre2test` 10.47 compiles
+    each; 12 texts of `group_references/r_as_a_name.txt` and 34 of `escapes/punctuation_escapes.txt`.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — `ast_pipeline grammars/regex.ebnf --interpret-parse FILE` gives the generated
+    parser's verdict on each text, so the grammar decides (`git ls-files grammars/regex.ebnf`). WHERE and WHY, one rule
+    each: `recursion_condition` read the name after `R&` with the guarded rule of a bare name; `existing_group_name`
+    kept `R` before any digits out of a bare name; `special_char` lacked the underscore; the order check received a
+    backslash before a whitespace character as a lone backslash (trace of `[\ -a]`:
+    `value_compare_codepoint("\\" > "a") → None`, then `descending_class_range` matched inside `!invalid_class_range`).
+  - [x] **ADDRESSED (verified)** — through the generated parser: the lock tests' texts through the debug probe (`probe_check_144.py`: accepted_now=12 accepted=27 refused=7 still_accepted=3 punctuation_checks=106 trees_read=18 not_as_declared=0); every tracked list, 20 lists and 983 texts, through `pcre2test` 10.47, the interpreter and the generated parser: no text is refused that PCRE2 compiles; `escapes/punctuation_escapes.txt` 50 of 51 as PCRE2 reads them (16 in release `1.1.114`), of which the grammar alone reads 46 and the compile validator refuses the other 4, ranges out of order, `extended_class/escapes.txt` 67 of 75 as PCRE2 reads them (66 in release `1.1.114`), `group_references/r_as_a_name.txt` 45 of 48 as PCRE2 reads them (33 in release `1.1.114`), `group_references/zero_and_lists.txt` 29 of 33 as PCRE2 reads them (28 in release `1.1.114`); the other 16 lists read as release `1.1.114` read them; the interpreter and the generated parser are apart on 5 rows (`escapes/code_point_value.txt` 1, `escapes/punctuation_escapes.txt` 4). The lock tests
+    `regex_a_condition_reads_a_group_named_like_its_own_words` (12 texts that releases `1.1.111` to `1.1.114` refused and PCRE2 compiles, 27 controls accepted before and now, 7 that PCRE2 and the release refuse, 3 that PCRE2 refuses and the release still accepts, the condition's value of 8 texts, and 4 values held wrong while `REGEX-0133` is open) and
+    `regex_a_backslash_before_an_underscore_or_a_space_is_that_character` (30 texts that release `1.1.114` refused under both profiles and PCRE2 compiles, 3 it refused under the default profile alone, 13 controls accepted before and now, 3 that PCRE2 and the release refuse, 4 ranges out of order with an escaped whitespace end that the grammar reads and the compile validator refuses, 3 with a bare whitespace end that PCRE2 refuses and the release accepts as `1.1.114` did (`REGEX-0137`), and the tree of 6 texts); the certificate above.
+  - [x] **NO REGRESSION** — over the oracle's 2,309 patterns, the generated parser of `1.1.114` against this one: under
+    `pcre2` 1,823 patterns accepted by both, every tree byte-identical, no verdict moved; under `relaxed`
+    1,948 patterns accepted by both, every tree byte-identical, no verdict moved.
+    Outside the oracle, 7 measured texts that PCRE2 refuses are accepted here and were refused by `1.1.114` (the
+    bullet *Two places where the release does pay it*; ledger `REGEX-0137`; refused again by `1.1.116`).
+    `regex_ast_shape_contract_gate` (the manifest 336 → 339 entries: 4 new, 1 of `1.1.114` gone or changed), `regex_parser_integration_contract_gate`, `parse_harness_equivalence_gate`, `duality_hunt_gate`, `regex_parser_family_status_gate` and `regex_parser_book_gate` passed; the oracle gate holds `2309/2254/55/0` as before, `REGEX-ORACLE-DIVERGENCES: OK rows=55 false_accept=55 false_reject=0 defect=55 decided_divergence=0`, `REGEX-ORACLE-RELAXED: OK cells=2309 default_refused=486 relaxed_refused=361 refused_by_relaxed_alone=0 optouts=107`. `check_generated_reproducibility.sh`: 11 of 11 generated files re-derive byte-identical from the tree, and against the baseline recorded for release `1.1.114` the regex file alone moved (by its grammar); the regex tests
+    `test result: ok. 142 passed; 0 failed; 19 ignored; 0 measured; 1335 filtered out; finished in 0.05s`; the library suite `test result: ok. 1534 passed; 0 failed; 38 ignored; 0 measured; 0 filtered out; finished in 341.85s`; `clippy_on_rust_change` completed;
+    `bash scripts/check_doctrines.sh` on the staged set.
+  - [x] **LOCKSTEP** — the regex contract (identity, the open entries, the tuple's sentences, the release section, the
+    paragraph of `REGEX-0137`), the ledger (four rows released, one entered), the regex book (changelog,
+    `rules-misc.md`, `rules-escape.md`, `rules-char-class.md`, `json-carrier.md`; the grammar reference derives itself),
+    the platform book (parser families), the user guide, the shape manifest, the two lists' READMEs, `CHANGES.md`,
+    `docs/TASK_TREE.md`, `MEMORY.md`; `ENGINE-UNIVERSAL-SERVICES.140` (the ledger row it owns).
+  - [x] **NEUTRALITY TIER** — the grammar alone: rules, lookaheads and `@profiles`. No engine byte, no family component.
+- **Left open in part 3.** 55 rows of the oracle: `ENGINE-UNIVERSAL-SERVICES.135` 33, `.4.9` 18, `.136` 1, and 165, 161,
+  111. Ledger: `REGEX-0125`; `REGEX-0129` for `\x{…}` and `\o{…}` wider than 32 bits; `REGEX-0133` (a wrong tree,
+  `ENGINE-UNIVERSAL-SERVICES.139`); `REGEX-0136` (a wrong tree: a release of its own, a tree change entered
+  in the contract with the tree before and after); `REGEX-0137` (`ENGINE-UNIVERSAL-SERVICES.140`).

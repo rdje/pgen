@@ -123,21 +123,21 @@ condition = define_condition
 `digits`, stood last; `signed_digits` matched the same text before it, so no tree came from it).
 **Since release `1.1.111` a name in a condition names a group that exists** under the default
 profile, as PCRE2 asks (error 115): `(?(n)a)`, `(?(<n>)a)`, `(?('n')a)` and `(?(R&n)a)` are refused
-where no group of that name stands anywhere in the pattern. `DEFINE`, `R`, `R` with digits and
+where no group of that name stands anywhere in the pattern. `DEFINE`, `R`, `R` with a group number and
 `VERSION` with an operator are the condition's own words; `(?(Rx)…)` and `(?(VERSION)…)` are
-names. A number follows the syntax of a group number
+names, and so is `R` with six or more significant digits, which is no group number (`(?(R100000)…)`,
+since release `1.1.115`). A number follows the syntax of a group number
 ([`backreference`](rules-atom.md#backreference)): `(?(0)a)` and `(?(-0)a)` are refused. That a
 NUMBERED group exists is not asked yet. `relaxed` reads all of it as before.
-**A known refusal of a valid pattern, open since 2026-12-02 (ledger `REGEX-0131`).** After `R&` every name is a name
-for PCRE2, and since release `1.1.111` the default profile refuses three of them there: `R`, `R` followed by digits,
-and `DEFINE` (`(?<R>b)(?(R&R)a)` is refused; `(?<Rx>b)(?(R&Rx)a)` is read). Releases `1.1.110` and before read
-them, `relaxed` reads them with the node of the table below, and the next release carries the fix.
-**A second known refusal, open since 2026-12-02 (ledger `REGEX-0132`).** Since release `1.1.111` the default
-profile cannot test, by its bare name, a group named `R` followed by six or more significant digits:
-`(?<R100000>b)(?(R100000)a)` is refused, and PCRE2 reads a test of that group. `relaxed` accepts it; the next
-release carries the fix.
+**After `R&` every name is a name (release `1.1.115`, ledger `REGEX-0131` and `REGEX-0132`).** Releases `1.1.111` to
+`1.1.114` read the name after `R&` with the rule for a bare name, whose lookaheads keep the condition's own words
+out, and so refused `(?<R>b)(?(R&R)a)`, `(?<R1>b)(?(R&R1)a)` and `(?<DEFINE>b)(?(R&DEFINE)a)` under the default
+profile, which PCRE2 compiles. `recursion_condition` now reads that name with two rules of its own, one per
+profile (`recursion_group_name_checked`, `recursion_group_name_unchecked`), and no lookahead. The same release narrowed the lookahead on `R` to what the recursion alternative
+reads, so a group named `R` with six or more significant digits is tested by its bare name:
+`(?<R100000>b)(?(R100000)a)` is accepted and its condition is the string `"R100000"`.
 **A known wrong tree, open since 2026-12-02 (ledger `REGEX-0133`).** The sentence above calls `R` and `R` with
-digits the condition's own words. For PCRE2 they are so only when no group of the pattern has that name: "if
+a group number the condition's own words. For PCRE2 they are so only when no group of the pattern has that name: "if
 there is a capture group with a matching name, the condition tests for its being set … instead of testing for
 recursion" (`pcre2pattern`, *Checking for pattern recursion*). This parser returns the recursion value of the
 table below whatever the groups are named, under both profiles and in every release: `(?<R>b)(?(R)a)` carries
@@ -215,11 +215,14 @@ with `name`) — one shape family for both positions.
 ```ebnf
 recursion_condition = "R"                                                     -> {kind: "recursion", group: []}
                     | "R" group_number_or_whole                               -> {kind: "recursion", group: $2.value}
-                    | "R&" existing_group_name                                -> {kind: "recursion_named", name: $2}
+                    | "R&" recursion_group_name_checked                       -> {kind: "recursion_named", name: $2}
+                    | "R&" recursion_group_name_unchecked                     -> {kind: "recursion_named", name: $2}
 ```
 
-Three branches since release `1.1.111`: a bare `R`, `R` with a group number (`(?(R0)` is the
-whole pattern), and `R&` with a group's name, which must exist under the default profile.
+Four branches since release `1.1.115` (three in `1.1.111` to `1.1.114`): a bare `R`, `R` with a group number
+(`(?(R0)` is the whole pattern), and `R&` with a group's name, in one alternative per profile: the name must exist
+under the default profile, and `relaxed` reads any name. After `R&` every name is a name, `R`, `R1` and `DEFINE`
+too; the guards of a bare name do not stand there.
 
 Emits `{"kind": "recursion", "group": <int or []>}` or
 `{"kind": "recursion_named", "name": <string>}`.

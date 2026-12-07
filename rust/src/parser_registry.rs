@@ -1909,6 +1909,169 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         }
     }
 
+    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, ninth slice (ledger `REGEX-0131` and `REGEX-0132`, release 1.1.115): a
+    /// group named like a word a condition reads for itself (`R`, `R` with digits, `DEFINE`) is tested by a condition
+    /// as PCRE2 tests it. After `R&` every name is a name, and a bare `R` with six or more significant digits is a
+    /// name. The first list is what releases 1.1.111 to 1.1.114 refused. The fourth is what PCRE2 refuses and this
+    /// release still accepts (a recursion test into a numbered group that does not exist,
+    /// `ENGINE-UNIVERSAL-SERVICES.135`). The last list holds a WRONG TREE that is still returned (`REGEX-0133`, open):
+    /// PCRE2 tests the group named `R` or `R1` where this parser returns a recursion test. The day that node is
+    /// PCRE2's, this test says so.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_a_condition_reads_a_group_named_like_its_own_words() {
+        fn condition(value: &serde_json::Value) -> Option<&serde_json::Value> {
+            match value {
+                serde_json::Value::Object(map) => map.get("condition").or_else(|| map.values().find_map(condition)),
+                serde_json::Value::Array(items) => items.iter().find_map(condition),
+                _ => None,
+            }
+        }
+        for pattern in [
+            r"(?(R&R)a)(?<R>b)", r"(?<R>b)(?(R&R)a)", r"(?(R&R1)a)(?<R1>b)", r"(?<R1>b)(?(R&R1)a)", r"(?<R12>b)(?(R&R12)a)",
+            r"(?<DEFINE>b)(?(R&DEFINE)a)", r"(?<R100000>b)(?(R&R100000)a)", r"(?<R100000>b)(?(R100000)a)", r"(?(R100000)a)(?<R100000>b)",
+            r"(?<R0100000>b)(?(R0100000)a)", r"(?<R4294967296>b)(?(R4294967296)a)", r"(?<R99999999999999999999>b)(?(R99999999999999999999)a)",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 compiles it; releases 1.1.111 to 1.1.114 refused it: {pattern}");
+            assert!(
+                super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok(),
+                "relaxed reads it too: {pattern}"
+            );
+        }
+        for pattern in [
+            r"(?<VERSION>b)(?(R&VERSION)a)", r"(?<Rx>b)(?(R&Rx)a)", r"(?<R>b)(?(R)a)", r"(?(R)a)(?<R>b)", r"(b)(?(R)a)", r"(?(R)a)",
+            r"(?<R1>b)(?(R1)a)", r"(?(R1)a)(?<R1>b)", r"(b)(?(R1)a)", r"(a)(?(R1)b)", r"(?<R2>b)(?(R2)a)", r"(?<R00>b)(?(R00)a)",
+            r"(?<R65535>b)(?(R65535)a)", r"(?<R065535>b)(?(R065535)a)", r"(?<R100000x>b)(?(R100000x)a)", r"(?<R>b)(?(<R>)a)", r"(?<R>b)(?('R')a)",
+            r"(?<R100000>b)(?(<R100000>)a)", r"(?<DEFINE>b)(?(DEFINE)a)", r"(?<VERSION>b)(?(VERSION)a)", r"(?<VERSION>b)(?(VERSION>=10)a)",
+            r"(?<R>b)(?&R)", r"(?<R>b)\k<R>", r"((?(R1)a+|(?1)b))", r"((?(R1)a+|(?1)b))(?<R1>)", r"(?J)(?<R>a)(?<R>b)(?(R)c)",
+            r"(?|(?<R>a)|(?<R>b))(?(R)c)",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 compiles it: {pattern}");
+            assert!(
+                super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok(),
+                "relaxed reads it too: {pattern}"
+            );
+        }
+        for pattern in [
+            r"(?(R&)a)", r"(?<R>b)(?(R&)a)", r"(?(R&nope)a)", r"(b)(?(R100000)a)", r"(b)(?(R99999999999999999999)a)", r"(?(R100000x)a)",
+            r"(?(VERSION>=x)a)",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(false), "PCRE2 refuses it: {pattern}");
+        }
+        for pattern in [
+            r"(?(R1)a)", r"(b)(?(R2)a)", r"(b)(?(R65535)a)",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 refuses it (error 115) and this release does not yet: {pattern}");
+        }
+        for (pattern, want) in [
+            (r"(?<R>b)(?(R&R)a)", r#"{"kind":"recursion_named","name":"R"}"#),
+            (r"(?<DEFINE>b)(?(R&DEFINE)a)", r#"{"kind":"recursion_named","name":"DEFINE"}"#),
+            (r"(?<R1>b)(?(R&R1)a)", r#"{"kind":"recursion_named","name":"R1"}"#), (r"(?<R100000>b)(?(R100000)a)", r#""R100000""#),
+            (r"(?(R100000)a)(?<R100000>b)", r#""R100000""#), (r"(?<Rx>b)(?(Rx)a)", r#""Rx""#), (r"(b)(?(R)a)", r#"{"group":[],"kind":"recursion"}"#),
+            (r"(b)(?(R1)a)", r#"{"group":1,"kind":"recursion"}"#),
+        ] {
+            let ast = super::parse_sample_ast_json("regex", pattern).expect("regex registered").unwrap_or_else(|e| panic!("{pattern} parses: {e}"));
+            let want: serde_json::Value = serde_json::from_str(want).expect("the expectation is JSON");
+            assert_eq!(condition(&ast), Some(&want), "the condition of {pattern}");
+        }
+        for (pattern, want) in [
+            (r"(?<R>b)(?(R)a)", r#"{"group":[],"kind":"recursion"}"#), (r"(?(R)a)(?<R>b)", r#"{"group":[],"kind":"recursion"}"#),
+            (r"(?<R1>b)(?(R1)a)", r#"{"group":1,"kind":"recursion"}"#), (r"((?(R1)a+|(?1)b))(?<R1>)", r#"{"group":1,"kind":"recursion"}"#),
+        ] {
+            let ast = super::parse_sample_ast_json("regex", pattern).expect("regex registered").unwrap_or_else(|e| panic!("{pattern} parses: {e}"));
+            let want: serde_json::Value = serde_json::from_str(want).expect("the expectation is JSON");
+            assert_eq!(condition(&ast), Some(&want), "REGEX-0133 is open: PCRE2 tests the group; when this node becomes the name, close the entry: {pattern}");
+        }
+    }
+
+    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, ninth slice (ledger `REGEX-0134` and `REGEX-0135`, release 1.1.115): a
+    /// backslash before an underscore is the underscore (the punctuation set lacked that one character, in every
+    /// release), and a class range may start or end with a backslash before a whitespace character (the order check
+    /// read that endpoint as a lone backslash and refused the range). The first list is what release 1.1.114 refused
+    /// under both profiles. The second it refused under the default profile alone: `relaxed` read `\\c_` as the escape
+    /// of the letter `c` and an underscore, and keeps that tree. The fifth list is four ranges out of order with an
+    /// escaped whitespace end (PCRE2's error 108): the grammar reads them since this release, because its order check
+    /// does not read a whitespace endpoint, and the compile-contract validator behind the generated parser refuses
+    /// them, so the parser's verdict is PCRE2's, as it was in 1.1.114. The sixth list is what PCRE2 refuses (error 108)
+    /// and this release accepts, as 1.1.114 did: a bare whitespace end, which neither the grammar's check nor the
+    /// validator reads (ledger `REGEX-0137`). The day one of them does, this test says so.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_a_backslash_before_an_underscore_or_a_space_is_that_character() {
+        fn pattern_value(value: &serde_json::Value) -> Option<&serde_json::Value> {
+            match value {
+                serde_json::Value::Object(map) => map.get("pattern").or_else(|| map.values().find_map(pattern_value)),
+                serde_json::Value::Array(items) => items.iter().find_map(pattern_value),
+                _ => None,
+            }
+        }
+        for pattern in [
+            r"\_", r"a\_b", r"\_+", r"\_{2}", r"(\_)", r"a|\_", r"[\_]", r"[a\_b]", r"[^\_]", r"[\_-a]", r"[!-\_]", r"[\_-\_]", r"[[:alpha:]\_]",
+            r"(?[ [\_] ])", r"(?<=\_)a", r"(?(?=\_)a)", r"\p{L}\_", r"[\ -a]", r"[\ -\ ]", r"[\ -!]", r"[\ -\x21]", r"[\t-\ ]", r"[\x20-\ ]",
+            r"[a\ -z]", r"[\ -\ a]", r"(?x)[\ -\ ]", r"(?xx)[\ -a]", r"[\ -~]", r"[\ -\~]", "[\\\t-a]",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 compiles it; release 1.1.114 refused it: {pattern:?}");
+            assert!(
+                super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok(),
+                "relaxed reads it too since release 1.1.115: {pattern:?}"
+            );
+        }
+        for pattern in [
+            r"\c_", r"[\c_]", r"\c_a",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 compiles it; release 1.1.114 refused it under the default profile: {pattern}");
+            assert!(
+                super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok(),
+                "relaxed reads it too: {pattern}"
+            );
+        }
+        for pattern in [
+            r"_", r"[_]", r"\-", r"[\-]", r"\~", r"\x5f", r"\Q\_\E", r"[ -\ ]", r"[\ - ]", r"[ - ]", r"[\ ]", r"[ -a]", r"[\!-a]",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 compiles it: {pattern}");
+            assert!(
+                super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok(),
+                "relaxed reads it too: {pattern}"
+            );
+        }
+        for pattern in [
+            r"[a-\x20]", r"[z-a]", r"[\x21-\x20]",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(false), "PCRE2 refuses it (error 108): {pattern}");
+        }
+        for pattern in [
+            r"[a-\ ]", r"[!-\ ]", r"[\ -\t]", r"[\x21-\ ]",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(false), "PCRE2 refuses it (error 108), and the validator does: {pattern}");
+            let refusal = super::parse_sample_detail_with_profile("regex", pattern, None)
+                .expect("regex registered")
+                .expect_err("refused");
+            assert!(
+                refusal.contains("descending character class range is not accepted by the regex compile contract"),
+                "the refusal of {pattern} is the validator's, not the grammar's: {refusal}"
+            );
+        }
+        for pattern in [
+            r"[!- ]", r"[~- ]", r"[a- ]",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 refuses it (error 108) and this release does not: {pattern}");
+        }
+        for (pattern, profile, want) in [
+            (r"\_", None, r#"[[[{"atom":{"char":"_","kind":"shorthand","type":"escape"},"quantifier":[],"type":"piece"}]],[]]"#),
+            (r"[\_]", None, r#"[[[{"atom":{"body":[{"char":"_","kind":"shorthand","type":"escape"}],"initial_close":[],"kind":"char_class","negated":[],"type":"atom"},"quantifier":[],"type":"piece"}]],[]]"#),
+            (r"\c_", None, r#"[[[{"atom":{"char":"_","kind":"control","type":"escape"},"quantifier":[],"type":"piece"}]],[]]"#),
+            (r"\c_", Some("relaxed"), r#"[[[{"atom":{"char":"c","kind":"shorthand","type":"escape"},"quantifier":[],"type":"piece"},{"atom":"_","quantifier":[],"type":"piece"}]],[]]"#),
+            (r"[\ -a]", None, r#"[[[{"atom":{"body":[{"end":"a","start":" ","type":"class_range"}],"initial_close":[],"kind":"char_class","negated":[],"type":"atom"},"quantifier":[],"type":"piece"}]],[]]"#),
+            (r"[ -a]", None, r#"[[[{"atom":{"body":[{"end":"a","start":" ","type":"class_range"}],"initial_close":[],"kind":"char_class","negated":[],"type":"atom"},"quantifier":[],"type":"piece"}]],[]]"#),
+        ] {
+            let ast = super::parse_sample_ast_json_with_profile("regex", pattern, profile)
+                .expect("regex registered")
+                .unwrap_or_else(|e| panic!("{pattern} parses: {e}"));
+            let want: serde_json::Value = serde_json::from_str(want).expect("the expectation is JSON");
+            assert_eq!(pattern_value(&ast), Some(&want), "the tree of {pattern} under {profile:?}");
+        }
+    }
+
     /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, eighth slice (ledger `REGEX-0130`, release 1.1.114): two groups of one
     /// name are refused as PCRE2 refuses them (its error 143), unless a branch reset is open around the second or the
     /// option `J` was written before it. A NARROWING of the default profile: `relaxed` reads each as release 1.1.113

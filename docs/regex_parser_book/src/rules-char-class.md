@@ -250,7 +250,7 @@ constraint, so it is gated by the general `value_compare_codepoint` `@predicate`
 descending_class_range = class_range_endpoint class_zero_width* "-" class_zero_width* class_range_endpoint
 class_range_endpoint = class_range_decodable_atom                                -> $text
 class_range_decodable_atom = class_range_decodable_escape | letter | digit | class_safe_special | unicode_char
-class_range_decodable_escape = "\\" hex_escape | "\\" octal_escape | "\\" control_escape | "\\" class_range_simple_escape
+class_range_decodable_escape = "\\" hex_escape | "\\" octal_escape | "\\" control_escape | "\\" codepoint_escape | "\\" !whitespace class_range_simple_escape
 ```
 
 The predicate DECODES each endpoint's RAW spelling (`class_range_endpoint -> $text` re-emits
@@ -690,14 +690,24 @@ strict variant already excludes `E`/`Q`, the six `.3.1` PCRE2-unsupported letter
 > is a hex endpoint. Until the fix a pattern's author can write the endpoint in hex, `[\x09-\x0d]`. The fix is a
 > tree change in a release of its own, right after `1.1.115`.
 >
-> **A known refusal of valid patterns, open since 2026-12-02 (ledger `REGEX-0135`).** A range whose start or end is a
-> backslash before a whitespace character is refused when its other end is a character or an escape the order check
-> reads: `[\ -a]`, `[\ -\ ]`, `[\t-\ ]`, `[\ -~]`. PCRE2 compiles each. The order check
-> (`descending_class_range`) receives that endpoint as a lone backslash, cannot compare it, and a check with no
-> answer lets the refusing rule match. `[ -\ ]`, `[\ - ]` and `[\ ]` are accepted. Until the fix, write the space
-> without the backslash, or `\x20`. Release `1.1.115` carries the fix; the order of a range with a whitespace
-> endpoint is then not checked (`[a-\ ]` is accepted where PCRE2 answers its error 108), as it already is not for a
-> bare space (`[!- ]`).
+> **A range from an escaped whitespace character (release `1.1.115`, ledger `REGEX-0135`).** Through release
+> `1.1.114` a range whose start or end is a backslash before a whitespace character was refused when its other end
+> was a character or an escape the order check reads (`[\ -a]`, `[\ -\ ]`, `[\t-\ ]`, `[\ -~]`), where PCRE2
+> compiles each: the order check (`descending_class_range`) received that endpoint as a lone backslash, could not
+> compare it, and a check with no answer let the refusing rule match. Such an endpoint is no longer one the order
+> check reads (`!whitespace` in the last alternative of `class_range_decodable_escape`), and the range is accepted
+> with the whitespace character as its `start` or `end`: `[\ -a]` returns the node of `[ -a]`.
+>
+> **A known acceptance of invalid patterns (ledger `REGEX-0137`, open).** A range out of order whose end is a
+> whitespace character written bare, `[!- ]`, `[~- ]` or `[a- ]`, is accepted in every release measured, where
+> PCRE2 answers its error 108. Written after a backslash (`[a-\ ]`, `[!-\ ]`, `[\ -\t]`, `[\x21-\ ]`) the range is
+> refused, as PCRE2 refuses it: the grammar reads it since release `1.1.115` and the compile-contract validator,
+> which runs behind the generated parser, refuses it. For the bare spelling `start` and `end` hold the two
+> characters, so their order can be compared from the tree. `ENGINE-UNIVERSAL-SERVICES.140` owns the repair.
+> Until release `1.1.116` two places are an exception to the refusal of the escaped spelling: a class that follows an
+> escaped parenthesis and a question mark (`\(?[a-\ ]`), and a class nested in an extended class with a blank before
+> the hyphen (`(?[[a - \ ]])`). There the validator does not read the class, and the range out of order is accepted,
+> where `1.1.114` refused it.
 
 ## `posix_negation`, `posix_name`, `letter_no_upper_e`
 

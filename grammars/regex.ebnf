@@ -779,11 +779,24 @@ group_number_or_whole = &"0" group_number_whole -> $2 | &digit group_number -> $
 # A GROUP NAMED IN A CONDITION (`(?(<n>)…)`, `(?('n')…)`, `(?(n)…)`, `(?(R&n)…)`) must exist, before or after it
 # (PCRE2's error 115; release 1.1.111, ledger REGEX-0123): the rule `\k<n>` and `(?&n)` have followed since 1.1.98.
 # The default profile reads the name through `scs_capture_name`, which carries the `phase: final` gate and the
-# generator's draw; `relaxed` reads `name` and `name_ref` as before. The two `_checked` rules are the only ones here
+# generator's draw; `relaxed` reads `name` and `name_ref` as before. The three `_checked` rules are the only ones here
 # tagged for the default profile: only a condition that names a group pays for them, and literal guards stand before
-# them. `DEFINE`, `R`, `R` with digits, `R&` and `VERSION` with an operator are the condition's own words, read by the
-# alternatives that stand earlier; `(?(Rx)`, `(?(R1x)` and `(?(VERSION)` are names (pcre2test: error 115 without the
-# group, compiled with it).
+# them. The guards of `existing_group_name` keep a BARE name away from the texts an earlier alternative of `condition`
+# reads, and from no other (release 1.1.115, ledger REGEX-0132): `DEFINE`, `R&`, `VERSION` with an operator, `R`, and
+# `R` with a number of the default profile's syntax. `(?(Rx)`, `(?(R1x)`, `(?(VERSION)` and `R` with six or more
+# significant digits are names (pcre2test: error 115 or 161 without the group, compiled with it). Through release
+# 1.1.114 the guard was `R` with ANY digits, and `(?<R100000>b)(?(R100000)a)` found no alternative.
+# AFTER `R&` every name is a name (release 1.1.115, ledger REGEX-0131): the last two alternatives of
+# `recursion_condition` read it with `recursion_group_name_checked` and `recursion_group_name_unchecked`, which are
+# the two rules of a bare name over again, and no guard. Through 1.1.114 `existing_group_name` read it and refused
+# `(?<R>b)(?(R&R)a)`. The name after `R&` has rules of its OWN so that the certificate keeps a witness of
+# `existing_group_name`: the generator cannot build a bare name's sample by force (it writes the group's opening,
+# `(?<A>`, where the name goes; an engine defect, logged), and witnesses that rule on the way to
+# `existing_group_name_checked`. That way exists while a bare name is the only reader of the checked rule.
+# KNOWN WRONG TREE (ledger REGEX-0133, open): for PCRE2 `(?(R)` and `(?(R1)` test the GROUP named `R` or `R1` when the
+# pattern has one, before or after the condition (pcre2pattern, Checking for pattern recursion). `recursion_condition`
+# returns a recursion node whatever the names are: the node depends on a fact written later in the text
+# (ENGINE-UNIVERSAL-SERVICES.139).
 @profiles: ["pcre2"]
 existing_group_name_ref_checked = scs_capture_name_ref                                   -> $1
 @profiles: ["relaxed"]
@@ -793,7 +806,11 @@ existing_group_name_ref = &( "<" | "'" ) existing_group_name_ref_checked -> $2 |
 existing_group_name_checked = scs_capture_name                                           -> $1.name
 @profiles: ["relaxed"]
 existing_group_name_unchecked = name                                                     -> $1
-existing_group_name = !( "DEFINE" ")" ) !( "R" digit* ")" ) !"R&" !( "VERSION" ( ">" | "=" ) ) existing_group_name_checked -> $5 | existing_group_name_unchecked -> $1
+@profiles: ["pcre2"]
+recursion_group_name_checked = scs_capture_name                                          -> $1.name
+@profiles: ["relaxed"]
+recursion_group_name_unchecked = name                                                    -> $1
+existing_group_name = !( "DEFINE" ")" ) !( "R" ( group_number_value | group_number_zeros )? ")" ) !"R&" !( "VERSION" ( ">" | "=" ) ) existing_group_name_checked -> $5 | existing_group_name_unchecked -> $1
 sign           = "+" | "-"
 # `name` rewritten as a single regex literal — emits the matched name
 # string as a Terminal directly. Pre-rewrite the rule was `name_start
@@ -1135,6 +1152,11 @@ descending_class_range = class_range_endpoint class_zero_width* "-" class_zero_w
 # range is left to the validator, joining the `-[`/POSIX-left/`\Q..\E`/`\u{}` cases deferred to `.4.5.d`.
 # (The empty-`$text`-for-whitespace-in-a-post-predicate-arg behavior is a GENERAL latent pipeline finding,
 # recorded durably for a future engine investigation; a bare-whitespace escape spelling stays gated here.)
+# (3) Since release 1.1.115 (ledger REGEX-0135) a BACKSLASH BEFORE A WHITESPACE character (`\ `) is excluded as well,
+# by `!whitespace` in the last alternative of `class_range_decodable_escape`: its `$text` reached the predicate as a
+# lone backslash (trace: `value_compare_codepoint("\\" > "a") -> None`), the rule matched and the guard refused every
+# range with such an endpoint and a decodable partner (`[\ -a]`, `[\t-\ ]`), which PCRE2 compiles. The sentence above
+# about escape spellings holds for `\x20`, `\t` and `\040`; it never held for a backslash before the character itself.
 # Referenced only inside the `!invalid_class_range` lookahead, so these rules are lookahead-only
 # (PROOF-certified) and their shape is discarded.
 class_range_endpoint = class_range_decodable_atom                                -> $text
@@ -1143,7 +1165,7 @@ class_range_decodable_escape = "\\" hex_escape
                              | "\\" octal_escape
                              | "\\" control_escape
                              | "\\" codepoint_escape
-                             | "\\" class_range_simple_escape
+                             | "\\" !whitespace class_range_simple_escape
 
 @generate: "ch == '" + escape_char($1) + "'"
 @semantic_value: {type: "literal", char: $1}
@@ -1612,8 +1634,11 @@ control_escape = "c" control_escape_char -> {type: "escape", kind: "control", ch
 control_char_ascii = !unicode_char any_char -> $2
 @profiles: ["pcre2"]
 control_escape_char_strict = control_char_ascii -> $1
+# Release 1.1.115 (ledger REGEX-0134): `relaxed` keeps its reading of `\c_`, the escape of the letter `c` and a literal
+# underscore, as release 1.1.114 returned it (the underscore was in no set, so the next alternative read the text).
+# The default profile reads one control escape there, as PCRE2 does.
 @profiles: ["relaxed"]
-control_escape_char_relaxed = any_char -> $1
+control_escape_char_relaxed = !"_" any_char -> $2
 control_escape_char = control_escape_char_strict -> $1 | control_escape_char_relaxed -> $1
 
 @type: "property_escape"
@@ -2229,10 +2254,13 @@ alpha_condition_assertion = "*" atomic_alpha_lookaround_name ":" pattern? -> {ki
 # matches branch 2 with `name:"name"` (clean string from slice 11).
 # Three branches since release 1.1.111: a bare `R` and `R` with a number are apart so that the generator writes each
 # as it stands; the number follows the default profile's syntax (`(?(R0)` is the whole pattern), and the name of
-# `R&name` must exist.
+# `R&name` must exist. Since release 1.1.115 that name is read by two rules of its own, one per profile
+# (`recursion_group_name_checked`, `recursion_group_name_unchecked`), without the guards of a bare name: any name of a
+# group. (One wrapper rule for the two was not witnessed by the certificate, and a choice in a group moved the tree.)
 recursion_condition = "R"                                                     -> {kind: "recursion", group: []}
                     | "R" group_number_or_whole                               -> {kind: "recursion", group: $2.value}
-                    | "R&" existing_group_name                                -> {kind: "recursion_named", name: $2}
+                    | "R&" recursion_group_name_checked                       -> {kind: "recursion_named", name: $2}
+                    | "R&" recursion_group_name_unchecked                     -> {kind: "recursion_named", name: $2}
 
 # PCRE2 verbs and start-of-pattern directives
 # REGEX-PCRE2-FIDELITY.3.20: `directive_verb` is split into two atom-producing
@@ -2655,7 +2683,10 @@ any_char       = letter | digit | whitespace | special_char | unicode_char
 
 # REGEX-SELF-HOSTING.5b: `special_char` = the ASCII punctuation set as a literal ordered choice
 # (`"'"` = single-quote, `'"'` = double-quote, `'\\'` = backslash).
-special_char   = '!' | '@' | '#' | '$' | '%' | '^' | '&' | '*' | '(' | ')' | '-' | '+' | '=' | '{' | '}' | '|' | '\\' | ':' | ';' | '"' | "'" | '<' | '>' | ',' | '.' | '?' | '/' | '[' | ']' | '`' | '~'
+# Release 1.1.115 (ledger REGEX-0134): the underscore joined the set. It was the one ASCII punctuation character the
+# set lacked, so a backslash before it found no rule and `\_`, `[\_]`, `[\_-a]` and `\c_` were refused in every release
+# (pcre2test compiles each). The rule is read after a backslash or after `\c` only: no other reading moves.
+special_char   = '!' | '@' | '#' | '$' | '%' | '^' | '&' | '*' | '(' | ')' | '-' | '+' | '=' | '{' | '}' | '|' | '\\' | ':' | ';' | '"' | "'" | '<' | '>' | ',' | '.' | '?' | '/' | '[' | ']' | '`' | '~' | '_'
 
 # Lexical helpers
 #

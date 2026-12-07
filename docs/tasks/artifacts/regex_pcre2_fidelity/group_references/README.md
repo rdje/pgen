@@ -59,7 +59,7 @@ digits at most), a name in a condition that must exist, and `\g` as no escape of
 It does not ask that the group a NUMBER names exists. PCRE2 refuses `\1` with no group, `(a)\2`, `(?1)`, `(?(1)a)`,
 `(a)\g{-2}` (error 115); the release accepts them, as every release before it: 40 texts of `numbers.txt`, 4 of
 `zero_and_lists.txt` (a fifth text of that list differs the other way: `(?(R&R)a)(?<R>b)`, which PCRE2 compiles and the
-release refuses; this page counted it with the four until 2026-12-02, ledger `REGEX-0131`), 4 of `octal.txt` (two of them `\777` and `\400`, PCRE2's error 151 in its 8-bit mode) and 12 of
+release refuses; this page counted it with the four until 2026-12-02, ledger `REGEX-0131`, repaired in release `1.1.115`), 4 of `octal.txt` (two of them `\777` and `\400`, PCRE2's error 151 in its 8-bit mode) and 12 of
 `groups_counted.txt`. The check was built and measured before it was set aside: asked once per reference at the end of
 the parse, it cost 400 to 750 ns per reference. Owner: `ENGINE-UNIVERSAL-SERVICES.135`, which also holds what a count
 of facts cannot say at any price:
@@ -86,7 +86,7 @@ So the first five are read apart: four hold a branch reset, whose alternatives s
 holds the option `n`, under which a plain parenthesis takes no number. The grammar counts every capturing parenthesis
 written. The sixth and seventh are controls, ten plain groups and nine: both sides agree on each.
 
-## A ninth list, read for the verdict and for the tree: `r_as_a_name.txt` (ledger `REGEX-0131`, `REGEX-0132`, `REGEX-0133`, open)
+## A ninth list, read for the verdict and for the tree: `r_as_a_name.txt` (ledger `REGEX-0131` and `REGEX-0132`, released in `1.1.115`; `REGEX-0133`, open)
 
 48 patterns (`PGEN-REGEX-PCRE2-0067` and `-0068`, 2026-12-02): a group named like a word a condition reads for itself
 (`R`, `R` with digits, `DEFINE`, `VERSION`), tested by a condition in each form.
@@ -106,7 +106,8 @@ interpreter and the release's generated parser, which read alike): 33 of 48 agre
   exist (`(?(R1)a)`, `(b)(?(R2)a)`, `(b)(?(R65535)a)`): the check that a numbered group exists,
   `ENGINE-UNIVERSAL-SERVICES.135`.
 
-A candidate with both refusals repaired reads 45 of 48 on the interpreter (the three of error 115 are left).
+Release `1.1.115` (`PGEN-REGEX-PCRE2-0070`) repairs both refusals and reads 45 of 48 as PCRE2 does, on the interpreter and through its
+generated parser (the three of error 115 are left).
 
 **The trees.** PCRE2's side: `pcre2test` with the pattern modifier `B`; the condition's item is `Capture ref` (a test
 that a group is set), `Cond rec` (a recursion test), `Cond false` (`DEFINE`) or `Cond true` (`VERSION`). The parser's

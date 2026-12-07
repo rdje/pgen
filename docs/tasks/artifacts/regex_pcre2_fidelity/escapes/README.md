@@ -29,7 +29,7 @@ and set aside on its price: the leaf's record).
 
 The interpreter reads a pattern with `ast_pipeline grammars/regex.ebnf --interpret-parse FILE`, one pattern per file.
 
-## One more list, read by the direction of each differing row: `punctuation_escapes.txt` (ledger `REGEX-0134`, `REGEX-0135`, open)
+## One more list, read by the direction of each differing row: `punctuation_escapes.txt` (ledger `REGEX-0134` and `REGEX-0135`, released in `1.1.115`; `REGEX-0137`, open)
 
 51 patterns (`PGEN-REGEX-PCRE2-0069`, 2026-12-02): a backslash before an underscore in each position a pattern can
 hold one, and a class range with a backslash before a whitespace character. One line holds a tab character (a
@@ -51,9 +51,11 @@ reads 16 of 51 as PCRE2 does. Of the 35 apart,
 The released generated parser was asked for the texts the ledger rows name (the seven kept release probes, `1.1.108`
 to `1.1.114`, and the debug probe of `1.1.114` under both profiles): it reads them as the interpreter does.
 
-A candidate with both refusals repaired reads 46 of 51 on the interpreter. The five left are the five PCRE2 refuses:
-with the repair the order of a range with a whitespace endpoint is not checked, so `[a-\ ]`, `[!-\ ]`, `[\ -\t]` and
-`[\x21-\ ]`, which release `1.1.114` refuses with every range of that spelling, join `[!- ]`.
+Release `1.1.115` (`PGEN-REGEX-PCRE2-0070`) repairs both refusals and reads 50 of 51 as PCRE2 does. The one left is `[!- ]`
+(ledger `REGEX-0137`, `ENGINE-UNIVERSAL-SERVICES.140`). The grammar alone, on the interpreter, reads 46: it accepts
+`[a-\ ]`, `[!-\ ]`, `[\ -\t]` and `[\x21-\ ]`, because its order check does not read a whitespace endpoint, and the
+compile-contract validator behind the generated parser refuses those four, as PCRE2 does. The candidate's
+pre-flight had read the interpreter alone and announced them as accepted.
 
 **How the two were found.** The pre-flight of release `1.1.115` read every tracked list by the direction of each
 differing row. One row differed the wrong way: `\_`, line 47 of `../extended_class/escapes.txt`, there since
