@@ -1374,6 +1374,19 @@ the person who specified it.**
 - ⚠️ Expect some to land on `.3`'s row 16 **HARD BOUND** (parse-time-mutable grammar, out of
   scope by design). That is a legitimate outcome and must be recorded as such — the bound is
   what keeps "any language" honest. The value is in the rows that do NOT.
+- **Candidate columns named on 2026-12-07** (`PGEN-LANG-CAPABILITY-AUDIT-0030`: the director's list and the additions the director accepted; the
+  horizon record holds the words). JavaScript is already a column of `.3`. Beside each candidate stand the rows it is
+  EXPECTED to stress, which is the agent's reading and not a verdict (this leaf's method: no row earns one without a
+  probe): **Lua** (long brackets `[==[ … ]==]`, row 10 and P1-3's own example; its variants as profiles), **Java**
+  (contextual keywords, row 8; the `>>` that closes two generic argument lists, axis A4), **Go** (a semicolon inserted
+  at a line end, row 4; its specification is written in EBNF), **Dart** (`<` as a generic bracket or a comparison,
+  axis A4; string interpolation, row 3), **Rust** (raw strings `r#""#`, row 10; macros as token trees, row 14; editions
+  as profiles), **C** (the preprocessor, row 14; typedef names, row 7), **C++** (rows 7 and 9 at scale; `>>`, axis
+  A4), **Julia** (white-space-sensitive syntax, row 4; no standard, the implementation defines the language),
+  **Python** (the offside rule, row 2; f-strings, row 3; soft keywords, row 8), **Ada** (case-insensitive keywords,
+  row 5), **SystemRDL and other register formats** (rows to be found by the probe), and **regex flavours** as
+  profiles of the regex family (the ECMAScript flavour is what a regular-expression literal of `javascript.ebnf`
+  holds). Parked like the rest of this tree's register: not before the existing parsers are released.
 
 ### `.10` — re-open `.7`: the `include()` was a TYPO, and the linter was silenced to hide it (`active` — SPLIT into `.10.1` ✅ / `.10.2` ✅ / `.10.3` / `.10.4` ✅ / `.10.5` ✅ / `.10.6` ◐ / `.10.7`)
 
@@ -3965,6 +3978,7 @@ priced `schedule:` lane addresses.
 | A8 | lexical adjacency / no-layout boundaries | `LEX-ADJACENCY` (+ `-design`) | ✅ owned |
 | A9 | steering-surface GRANULARITY (gates every other axis) | `ANNOTATION-PLACEMENT`, `INLINE-ACTIONS`, `LEXICAL-ANNOTATIONS` | ✅ owned |
 | A10 | **Verilog-AMS / analog-mixed-signal as a TARGET LANGUAGE** (director 2026-08-28, new horizon goal) | `ENGINE-UNIVERSAL-SERVICES.64` — measurement + disposition only | ⏸️ **PARKED BY DESIGN, and the parking is the director's own**: *"a new long term goal, not now… following the first official release of the SV parser to NEXSIM"*. Behind the SV lane lock. ⭐ Not unowned — the leaf holds the measured starting point (**0** AMS tokens in `grammars/systemverilog.ebnf`, **0** gates/scripts naming one) so the row is a fact, not an aspiration. ⚠️ Standard (Verilog-AMS 2.4 / 1800-with-AMS / VHDL-AMS 1076.1) and whether Nexsim parses analog SOURCE at all are OPEN director/Nexsim scope calls |
+| A11 | **new target grammars named 2026-12-07** (director): `javascript.ebnf`, a reference that holds to the letter of ECMA-262, and candidates beside it (C, C++, Java, Julia, Dart, Rust, Lua; Go, Python, Ada, SystemRDL and other register formats, regex flavours as profiles) | no grammar leaf, by the director's sequencing; the candidates are columns of `.3c` | ⏸️ **PARKED BY THE DIRECTOR**: *"javascript.ebnf should be started after the existing parsers have been released."* None is chosen or ordered. What JavaScript forces is already in this register: P2-5 (parameterized productions), P2-7 (lexer modes) and A8 (adjacency, the standard's `[no LineTerminator here]`); cover grammars, contextual keywords and Unicode identifier classes are measured ✅ in `.3` (rows 9, 8 and 13). `PGEN-LANG-CAPABILITY-AUDIT-0030` |
 
 **B. Priced roadmap rows** (`.4`) — the six with no owning leaf are the core of this leaf:
 

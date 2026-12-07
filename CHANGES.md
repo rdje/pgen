@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-07 - PGEN-LANG-CAPABILITY-AUDIT-0030 (leaf LANG-CAPABILITY-AUDIT.11 and .3c: the director names `javascript.ebnf` and a list of candidate languages, sequenced after the existing parsers' releases; documents only, no parser byte)
+
+- **What the director said**: a new grammar, `javascript.ebnf`, to become a reference that holds to the letter of the latest JavaScript standard, started only after the existing parsers have been released. It is not necessarily the first new language: C, C++, Java, Julia, Dart, Rust and Lua are named beside it, and the list can grow.
+- **What is recorded**: the director's words and the sequencing in the horizon record (`docs/decisions/project_horizon_universal_parser.md`), the register's row `A11` in the same commit, and the candidates as columns of the capability matrix's widening leaf (`.3c`), each with the rows it is expected to stress. The agent's additions the director accepted (Go, Python, Ada, register formats, regex flavours as profiles) and the rule for choosing are there too.
+- **Nothing is started**: no grammar file, no task tree, no vendored standard. No order of languages is recorded: it falls out of the audit's priced roadmap when the gate opens.
+- **Raku** stays what the record already says: a named target as its precise static subset.
+- **A correction**: the agent first answered these questions without reading the horizon record and the audit, and corrected two statements within the hour; the record says so.
+
 ## 2026-12-07 - PGEN-OPS-MEMSAFE-0046 (leaf OPS-MEMSAFE.5: the recurring artifact cleanup, the pass after the regex release 1.1.116's commit; leaf OPS-MEMSAFE.4: a reading; no parser byte)
 
 - **What it did**: the build cache of `rust/target/debug` (42.1 GB, refilled by one release chain) is removed whole; twelve empty test directories a week old are removed; Cargo's one-day sweep found nothing. `rust/target` holds 47.0 GiB after the pass, and the volume gained 38 GiB of free space.

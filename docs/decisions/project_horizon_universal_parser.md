@@ -100,6 +100,47 @@ general-purpose, which is why it is recorded here rather than folded silently in
 
 Register row: **`A10`** in [`LANG-CAPABILITY-AUDIT.11`](../tasks/LANG-CAPABILITY-AUDIT.md).
 
+## ⭐ NEW TARGET GRAMMARS NAMED — `javascript.ebnf` and a list of candidates (director, 2026-12-07)
+
+> *"What about creating js.ebnf to parse the latest javascript standard available. choose the actual name js.ebnf vs
+> javascript.ebnf. The goal of this new ebnf is to become a reference in Javascript parsing that stick to the letter to
+> the latest Javascript language."*
+
+> *"javascript.ebnf should be started after the existing parsers have been released."*
+
+> *"it is not necessary the post release language to work on, why ? because I am think about other language to, like
+> c.ebnf, cpp.ebnf, java.ebnf, julia.ebnf, dart.ebnf, rust.ebnf, lua.ebnf (with profile since there are 2 variants), the
+> list can grow of course, these are just ideas for future new languages to work on. You may have other ideas too."*
+
+- ⛔ **SEQUENCED, NOT STARTED.** No grammar file, no task tree and no vendored standard before the existing parsers have
+  been released. It is the gate the register already carries (`LANG-CAPABILITY-AUDIT.11`: not before SystemVerilog is
+  released), said again for the new names.
+- **The name is `grammars/javascript.ebnf`** (the agent's choice, which the director asked for): a grammar file here is
+  named by its language's own name (`systemverilog.ebnf`, not `sv.ebnf`), and `js` is already a backend key of
+  `REGEX-CODE-HOOKS`. The bar is the standard to the letter (ECMA-262), with profiles by edition. The latest edition on
+  that date, by secondary sources only: the 17th, ECMAScript 2026, approved 2026-06-30 and said to add no syntax to the
+  16th. To be confirmed in the normative text when the work starts.
+- **JavaScript is one candidate, and none is chosen or ordered.** The director's: C, C++, Java, Julia, Dart, Rust and Lua
+  (its variants as profiles). The agent's, accepted by the director the same day (*"I'm ok with"* them): Go, Python, Ada,
+  SystemRDL and other register formats, and regex flavours as profiles of the existing regex family.
+- **The rule for choosing, accepted the same day:** a language qualifies when PGEN can hold its normative text, a corpus
+  exists whose rejects say why they fail, and one tool can act as a parse-only witness; the order builds each engine
+  service once, on the cheapest language that needs it. ⚠️ The agent's first order (Lua, then Go or Java, then
+  JavaScript, C and C++ last) was written without `LANG-CAPABILITY-AUDIT.4`'s priced roadmap and is **not** a plan: the
+  order falls out of the roadmap's rows (§3 above, capability first) and is reconciled when the gate opens.
+- **Raku, asked the same day** (*"and what about Perl6 or rakudo ?"*): unchanged. It stays a named target as its precise
+  static subset, with the matrix's row 16 the declared bound. Two facts this record did not hold: Raku has no normative
+  grammar text (its test suite, `roast`, defines the language), and Rakudo is its one practical implementation, so the
+  only witness is Rakudo itself.
+- ⚠️ **How this section came about, recorded because it is the failure this record warns of.** The agent answered the
+  three questions without reading this record or the audit: it wrote that the repository's only trace of JavaScript was
+  a backend name, and that it would not put Raku on the list. It corrected both within the hour, and the director agreed
+  (*"I 100% agree with your plan."*) that the statements be recorded here and in the register, with no new card and no
+  second ordering beside the roadmap's.
+
+Register row: **`A11`** in [`LANG-CAPABILITY-AUDIT.11`](../tasks/LANG-CAPABILITY-AUDIT.md); the candidates are columns of
+that tree's `.3c`.
+
 ## How to apply
 
 - **Reframes prioritization:** capability/primitive-strengthening is the through-line; the regex
