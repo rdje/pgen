@@ -6130,6 +6130,13 @@ asserting it is affordable; (d) state the honest bound: this closes the *reporti
   dual-run before its re-key; (b) price a daily or per-N-commit tier for the rest, so a red gate is seen in days, not at
   the next push. The knowledge card
   `a-ceremony-that-lists-its-family-gates-misses-a-gate-that-reads-the-grammar.md` records the three instances.
+- **An offer for the CI-shaped replay owed as `.119`(c) (2026-12-07, `PGEN-CORPUS-GRAD-ALL-0009`; recorded, not taken up).** Another project's
+  session on this host (StitchCAD) offers its verified recipe for an Ubuntu 24.04 ARM64 guest under QEMU with `hvf`, made to
+  reproduce Linux CI failures on this machine (one virtual CPU, about 3 GiB of host memory by its own figure). It fits the
+  owed item: `memory-architecture-gate` replayed in a checkout shaped like the hosted runner's (empty submodule directories,
+  no `generated/`, the runner's tool set, Python 3.12). The hosted runner is x86-64 and the guest ARM64: enough for a job of
+  shell and Python, not an exact copy of the runner. Accepted in principle by mail; the recipe's path was asked for and had
+  not arrived when this was written. The lane is parked (session directive §24); the offer is where it starts when it reopens.
 - **A fourth, the same push (2026-10-19, `DONE-BAR.5i`, `PGEN-SV-CORPUS-GRAD-0469`).** The mirror's fourth run was the first
   to reach the aggregate's SV family-status stage, and that stage's leg-3 conformance gate refused: it took the RELEASE
   probe as found, and the export has no `target/release` at all — red since the gate joined the stage (2026-09-03). Four

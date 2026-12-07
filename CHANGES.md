@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-12-07 - PGEN-CORPUS-GRAD-ALL-0009 (leaf CORPUS-GRAD-ALL.1: a peer's manifest of candidate suites recorded; leaf CI-PARITY-GATE-ROT.119: a peer's Linux guest offer recorded; documents only, no parser byte)
+
+- **A manifest of candidate test suites**, written by another project's session on this host at PGEN's request (metadata only, nothing downloaded): ten VHDL suites, two SystemVerilog preprocessor suites with gold outputs, two Verilog-2005 sources, CVA6, four JSON suites. It is recorded under `CORPUS-GRAD-ALL` with its path. Nothing is vendored and no roster moves; each licence it marks as unread stays to be read.
+- **A Linux guest offer** from another project's session (a verified QEMU recipe for an Ubuntu guest) is recorded under `CI-PARITY-GATE-ROT.119`, where a replay of the hosted doctrine job in a runner-shaped checkout has been owed since October. Not taken up: that lane is parked.
+
 ## 2026-12-07 - PGEN-PARSER-PUBLISH-0005 (tree PARSER-PUBLISH, proposed and not started: a sixth decision logged, speed and the gate; one measured reason for a crate per parser; documents only, no parser byte)
 
 - **Two records disagree, and the plan now says so**: the task tree's row for `RGX-0078` calls regex speed a publication blocker (under 5 times PCRE2's compile time), while the publication gate names no speed condition and the director ordered on 2026-12-01 that the speed campaign waits for functionality. Last measured: 5.15 to 5.46 times; RGX's own instrument 8.64 times.

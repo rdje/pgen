@@ -443,6 +443,29 @@ the `(corpus pending)` clause the register already admits. The 29.4% below is li
 - JSON → `JSON-RFC8259` (parked; director-gated).
 - The non-corpus REJECTS-VALID instruments → `REJECTS-VALID-DEFENSE` (parked).
 
+### A peer's manifest of candidate suites (2026-12-07, `PGEN-CORPUS-GRAD-ALL-0009`) — recorded, nothing vendored
+
+- **What it is.** Another project's session on this host (chipdoc) holds HDL material and offered it. Asked what helps, PGEN
+  answered: a manifest and no files (per suite the URL, the pinned commit, the licence, the sparse path, file counts by
+  extension, how the answer key is written); PGEN vendors by its own convention, a pinned sparse submodule. The manifest is
+  `../../livework/hdl-corpus/WANTED.md`, in that project's directory and read-only from here (92 lines when read on
+  2026-12-07). By its own statement nothing it lists was downloaded: each row was checked by `git ls-remote` and by the tree
+  listing of a clone without file contents.
+- **What it lists.** A. VHDL, ten suites: vhdl-linter (keyed diagnostics), vhdl-style-guide (per-rule fixtures), I99T, GRLIB,
+  surf, microwatt, open-logic, vhdl-ideas, general-cores, the IEEE VASG packages. B. The SystemVerilog preprocessor, two
+  suites with gold outputs: hdlConvertor's `tests/sv_pp` and verilog-perl's preprocessor tests. C. Verilog-2005: OSS-CVC,
+  conditional on a licence read nobody has done, and ispras/hdl-benchmarks, which also holds 112 PSL files. D. Real designs:
+  CVA6, and OpenCores as conditional (a branch per core defeats a pin). E. JSON: JSONTestSuite's `test_transform`, jansson,
+  nativejson-benchmark and the JSON5 tests.
+- **What PGEN told it**, from this tree's discovery records: which submodules are held, that the frozen roster's ADD v1
+  lists are not vendored, the licence rule (a suite is usable as pinned parser test input, GPL and LGPL accepted on that
+  basis and flagged, vendor simulation libraries excluded), why the roster rejected yosys-tests, and where the keyed tests
+  are thin. By the local SystemVerilog characterization page (a generated page, last derived 2026-08-08): 9 keyed negatives
+  in the whole 1800 family and none for Verilog 1364-2005. A suite whose rejects cite the clause they break is therefore
+  worth more than a volume of positives.
+- **Status.** Nothing is vendored and no roster moves. The manifest is input for the next family campaign that opens an ADD
+  list, and for `.1`'s roster. Each licence it marks *verify* is unread. Owner: `.1`.
+
 ## Acceptance Criteria (tree)
 
 1. Every family has a FROZEN, exhaustively-researched, pinned graduation roster
