@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-07 - PGEN-OPS-MEMSAFE-0045 (leaf OPS-MEMSAFE.5: the recurring artifact cleanup, the pass after the regex release 1.1.115's commit; no parser byte)
+
+- **What it did**: the build cache of `rust/target/debug` (42.8 GB) is removed whole, and Cargo's one-day sweep took 1,933 MB; no leftover directory was found. `rust/target` holds 44.6 GiB after the pass, and the volume gained 40.1 GiB of free space.
+- **Kept**: every scratch directory a record cites, the release's measured binaries (`rust/target/eus129r`, which verify after the pass), the pinned PCRE2 10.47 tester.
+- **When**: 114 hours after the previous pass. The census read due on the morning of 2026-12-07; the tree then held the release's uncommitted source step and its chain needed the cache, so the pass ran in the turn of that commit.
+- **What it costs**: the next debug build compiles from nothing.
+
 ## 2026-12-07 - PGEN-REGEX-PCRE2-0070 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, ninth slice: regex parser release 1.1.115 / contract 1.1.118; four refusals of valid patterns are repaired; ledger REGEX-0131, REGEX-0132, REGEX-0134, REGEX-0135)
 
 - **Accepted now, as PCRE2 accepts it**: a condition that tests recursion by name into a group called `R`, `R` with digits or `DEFINE` (`(?<R>b)(?(R&R)a)`; refused by `1.1.111` to `1.1.114` under the default profile); a condition on the bare name of a group called `R` with six or more significant digits (`(?<R100000>b)(?(R100000)a)`; the same releases); a backslash before an underscore (`\_`, `[\_]`, and `\c_` under the default profile; refused by every release measured); a class range that starts or ends with a backslash before a whitespace character (`[\ -~]`; refused by every release measured).
