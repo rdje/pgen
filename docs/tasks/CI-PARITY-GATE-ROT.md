@@ -6137,6 +6137,12 @@ asserting it is affordable; (d) state the honest bound: this closes the *reporti
   no `generated/`, the runner's tool set, Python 3.12). The hosted runner is x86-64 and the guest ARM64: enough for a job of
   shell and Python, not an exact copy of the runner. Accepted in principle by mail; the recipe's path was asked for and had
   not arrived when this was written. The lane is parked (session directive §24); the offer is where it starts when it reopens.
+  - **Where the recipe is, received by mail on 2026-12-08 (`PGEN-CI-PARITY-GATE-ROT-0132`).** In that project's repository, read-only from
+    here: the seat notes in its `docs/book/src/spec/native-desktop.md` (the section on Ubuntu with X11 and Wayland) and the
+    setup receipt in its `docs/tasks/G5-SHELLS.md`; its session was adding the checked boot recipe to the same book
+    section. The guest it verified: an Ubuntu 24.04.5 ARM64 cloud image, one virtual CPU, 2.5 GiB of guest memory, a 24 GiB
+    sparse QCOW2 disk, QEMU with `hvf`, a read-only AArch64 EFI. Its own caveat: ARM64 serves a checkout and submodule
+    test as long as the test does not depend on x86-64 tools. Nothing was read there or run for this entry.
 - **A fourth, the same push (2026-10-19, `DONE-BAR.5i`, `PGEN-SV-CORPUS-GRAD-0469`).** The mirror's fourth run was the first
   to reach the aggregate's SV family-status stage, and that stage's leg-3 conformance gate refused: it took the RELEASE
   probe as found, and the export has no `target/release` at all — red since the gate joined the stage (2026-09-03). Four

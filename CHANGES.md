@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-12-08 - PGEN-CI-PARITY-GATE-ROT-0132 (leaf CI-PARITY-GATE-ROT.119: where a peer session's Linux guest recipe is; documents only, no parser byte)
+
+- **The recipe's location arrived by mail**: the other project's seat notes and setup receipt (two paths in its repository, read-only from here) and the guest it verified (Ubuntu 24.04.5 ARM64, one virtual CPU, 2.5 GiB). Recorded under the replay of the hosted doctrine job that this tree has owed since October.
+- **Still not taken up**: that lane is parked. Nothing was read there or run.
+
 ## 2026-12-07 - PGEN-CORPUS-GRAD-ALL-0009 (leaf CORPUS-GRAD-ALL.1: a peer's manifest of candidate suites recorded; leaf CI-PARITY-GATE-ROT.119: a peer's Linux guest offer recorded; documents only, no parser byte)
 
 - **A manifest of candidate test suites**, written by another project's session on this host at PGEN's request (metadata only, nothing downloaded): ten VHDL suites, two SystemVerilog preprocessor suites with gold outputs, two Verilog-2005 sources, CVA6, four JSON suites. It is recorded under `CORPUS-GRAD-ALL` with its path. Nothing is vendored and no roster moves; each licence it marks as unread stays to be read.
