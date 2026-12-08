@@ -7102,3 +7102,28 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   (d) With (c): the job prints the runner's memory and the compile's peak, so that the next loss is read and not
   guessed.
 - **When.** (a) today. (b) in the next host turn, after the sessions queued before this one. (c) and (d) with (b).
+- **(a) done 2026-12-08 (`PGEN-CI-PARITY-GATE-ROT-0138`): the second attempt was lost in the same compile.
+  The loss is systematic.**
+  - *What happened.* Attempt 2 of run `48085163051` (job `147590018741`) began at 15:49:08 UTC on the same image
+    (`ubuntu-26.04`, version `20261129.15.1`). Its first four steps passed in 10 seconds. Step 5 began at 15:49:18
+    and never reported an end. The job ended at 16:07:22 as a failure, 18 min 14 s after it began. No test ran.
+  - *Where the log stops* (481,241 lines, kept for this session in `rust/target/hosted_129/lib_job2.plain.log`).
+    The recipe reached `make focus_scratch` at 15:58:52, and at 15:59:32 the same build as in attempt 1:
+    `cargo build --features "generated_parsers ebnf_dual_run" --bin ast_pipeline`. The compiler's warnings run to
+    16:04:20. The warning on which attempt 1's log ends (`vhdl_parser.rs:17828:49`) is printed at 16:04:12, and
+    the lines that attempt 1 never uploaded follow it here. Then nothing is written for 2 min 59 s. At 16:07:19,
+    7 min 46 s into the compile, `make` prints `Terminated` at its three levels, the step ends with exit code 143,
+    and the runner writes: *The runner has received a shutdown signal. This can happen when the runner service is
+    stopped, or a manually started runner is canceled.*
+  - *What the two attempts share.* Both were lost in the silent part of that one compile, after the last warning
+    and before `Finished`: the part where the compiler generates code. In the sibling job that completed, that
+    part lasted four minutes. Attempt 1 was reported as a lost connection after 57 minutes and attempt 2 as a
+    shutdown after 18: two reports of the runner going away, in the same place.
+  - *What is still not known.* Why. Neither log has a line about memory, a kill by the system or a full disk
+    (searched: `killed`, `out of memory`, `oom`, `No space`). Memory stays the candidate and stays unmeasured.
+  - *What it changes.* By this leaf's own test, two losses of two attempts are systematic. The hosted unit-test
+    job cannot be relied on to reach its tests on this commit, and a third attempt would teach nothing: none is
+    made. (b), (c) and (d) are no longer a precaution: they are the repair of a guard that does not run. Their
+    place in this session's order does not change, because (b) is a heavy compile and waits for the host turn.
+  - *Told.* RGX, by mail at 16:09 UTC: no test verdict from GitHub for the commit it adopted, none red, the local
+    replay's green stands, the repair reaches GitHub at the next push.

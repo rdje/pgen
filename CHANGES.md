@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-08 - PGEN-CI-PARITY-GATE-ROT-0138 (leaf CI-PARITY-GATE-ROT.130: the second attempt of GitHub's unit-test job was lost in the same build as the first; the loss is systematic; documents only, no parser byte)
+
+- **What happened**: the unit-test job that GitHub runs after a push was started a second time on the pushed commit. GitHub shut its machine down 18 minutes into the job, during the same build as the first time (the tool that contains every generated parser), 7 min 46 s into that build. The tests never started.
+- **What it says**: two attempts, two losses, in the same place. This is not bad luck: on GitHub this job does not currently reach its tests. It still says nothing about the code. The same tests passed on this machine on the same commit before the push.
+- **What is not known**: why the machine goes away. Neither log says. Memory remains the likely cause and is not measured yet.
+- **Done**: no third attempt, it would teach nothing. RGX, which uses the pushed commit, was told. The book's page on the gates says that this job does not currently reach its tests on GitHub.
+- **Next**: measure that build's memory in this session's next turn on the shared machine, then repair the job's build. The repair reaches GitHub at the next push.
+
 ## 2026-12-08 - PGEN-CI-PARITY-GATE-ROT-0137 (leaf CI-PARITY-GATE-ROT.130 opened: the unit-test job that GitHub ran after the push did not finish, its machine was lost during a build; no test ran; documents only, no parser byte)
 
 - **What happened**: after the push, GitHub runs the project's unit tests on one of its own machines. That machine's log stops ten minutes into the job, while it was building the tool that contains every generated parser. GitHub declared the machine lost and gave the job up 57 minutes after it began. The tests never started.

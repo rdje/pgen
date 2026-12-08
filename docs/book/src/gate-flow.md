@@ -204,7 +204,9 @@ no longer is.
 > family's generated parser into one binary, and the test step never started. The same build
 > completed in 8 min 37 s in the sibling job of that push, and the local replay had run the suite
 > green on the commit before it was pushed, so no test verdict is missing. Why the runner was lost is
-> not measured yet; memory is the candidate. Until the leaf is closed, read a hosted result of this
+> not measured yet; memory is the candidate. A second attempt, started by hand the same day, was shut
+> down in the same build, 7 min 46 s into it: two of two, so this job does not currently reach its
+> tests on GitHub, and its build is being repaired. Until the leaf is closed, read a hosted result of this
 > job as *ran* or *did not run* before reading it as green or red.
 
 plus per-family switches (`PGEN_SOTA_POLICY_RUN_SV_STIMULI_QUALITY=1`,
