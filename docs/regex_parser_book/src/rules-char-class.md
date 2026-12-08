@@ -400,16 +400,6 @@ For `[abc-z]`: `body` = `["a", "b", {"type": "class_range", "start": "c", "end":
 > set; the tree returns that nested class as its run of tokens, blanks included, and since release `1.1.116`
 > a range written with one is no longer refused (`REGEX-0138`, the [validator](compile-contract-validator.md)).
 
-> **A range that runs backwards to a blank at the end of a class is accepted (ledger `REGEX-0146`,
-> open since 2026-12-08).** `[b- ]` is accepted, with no option in the pattern, and its `body` holds
-> `{"type": "class_range", "start": "b", "end": " "}`: a range whose start is above its end. PCRE2
-> refuses the pattern (its error 108, *range out of order in character class*). The same holds when
-> the range ends at a tab, and when more blanks, a stray `\E` or an empty `\Q\E` stand between that
-> blank and the `]`. `[a- b]`, where a member follows the blank, is refused as it should be. Until
-> the release that repairs it, a walker refuses a range whose start is above its end. The repair
-> refuses these patterns under both profiles; under `(?xx)`, where PCRE2 ignores the blank, the
-> pattern stays accepted and returns the members `b` and `-`.
-
 > **A hyphen beside a quoted run of two or more characters is returned as a member (ledger
 > `REGEX-0147`, open since 2026-12-08).** `[\Qb\E-z]` returns the range from `b` to `z`. `[\Qab\E-z]`
 > returns the quoted literal `ab`, the member `-` and the member `z`, where PCRE2 reads `a` and the
@@ -731,6 +721,11 @@ strict variant already excludes `E`/`Q`, the six `.3.1` PCRE2-unsupported letter
 > refused, as PCRE2 refuses it: the grammar reads it since release `1.1.115` and the compile-contract validator,
 > which runs behind the generated parser, refuses it. For the bare spelling `start` and `end` hold the two
 > characters, so their order can be compared from the tree. `ENGINE-UNIVERSAL-SERVICES.140` owns the repair.
+> Read again on 2026-12-08, on releases `1.1.113` to `1.1.116`: the blank is a space or a tab that stands directly
+> before the class's `]` (`[b- ]`; more blanks, a stray `\E` or an empty `\Q\E` may stand between them), and
+> `[a- b]`, where a member follows the blank, is refused as it should be. The release that follows `1.1.116`
+> refuses these patterns under the default profile; `relaxed` keeps accepting them. Under `(?xx)`, where PCRE2
+> ignores the blank, `[b- ]` stays accepted and returns the members `b` and `-`.
 > In release `1.1.115` alone two places were an exception to the refusal of the escaped spelling: a class that follows
 > an escaped parenthesis and a question mark (`\(?[a-\ ]`), and a class nested in an extended class with a blank
 > before the hyphen (`(?[[a - \ ]])`). Release `1.1.116` refuses both again, as `1.1.114` did; under `relaxed` the

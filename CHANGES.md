@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-08 - PGEN-REGEX-PCRE2-0076 (ledger REGEX-0146, opened an hour earlier, is a duplicate of REGEX-0137 and is rejected; its findings and its schedule move to REGEX-0137, and the statement on profiles is corrected; documents only, no parser byte)
+
+- **What was wrong**: the previous entry announced a new defect, `REGEX-0146`: `[b- ]` is accepted although PCRE2 refuses it. The ledger already held that defect as `REGEX-0137`, entered the day before, with its cause and its owner. I opened the second entry without searching the ledger first.
+- **What is corrected**: `REGEX-0146` is marked `Rejected` as a duplicate. What today's reading added is now in `REGEX-0137`: the tab, the negated class, release `1.1.116`, and the fact that the blank must stand directly before the closing bracket. The regex book keeps one note on it, the older one. RGX received the correction by mail.
+- **A second correction, on profiles**: the previous entry said these patterns would be refused under both profiles. The standing rule of this parser is that a narrowing keeps the `relaxed` profile as its opt-out. So the default profile will refuse them and `relaxed` will keep accepting them.
+- **What stands**: the repair is scheduled into the release that follows `1.1.116`. `REGEX-0147` and `REGEX-0148` were searched against every ledger row after this finding: they are not duplicates.
+- **Where it is recorded**: the ledger (both rows), the regex contract, the regex parser book's page on character classes, the platform book and the user guide (the family's open entries), the task tree, and the engine leaf `ENGINE-UNIVERSAL-SERVICES.140`.
+
 ## 2026-12-08 - PGEN-REGEX-PCRE2-0075 (ledgers REGEX-0146, REGEX-0147 and REGEX-0148 opened: `[b- ]` is accepted where PCRE2 refuses it, `[\Qab\E-z]` returns no range, and `a+\E?` is refused where PCRE2 compiles it; the repair of the four earlier entries read against PCRE2's compiled code; documents only, no parser byte)
 
 - **The first defect**: in a character class, `b- ` followed by the closing bracket is a range from `b` down to a space. PCRE2 refuses a range that runs backwards. The parser accepts it and returns that range. The same happens with a tab, and with more blanks or an empty quote before the bracket. The last four releases are affected, under both profiles; the cause is a validator rule of April 2026.

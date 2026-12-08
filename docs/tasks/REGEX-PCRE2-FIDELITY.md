@@ -5327,7 +5327,6 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   a tree change agreed with RGX); `REGEX-0142` for the sign of a relative call; `REGEX-0143` (after RGX's review);
   `REGEX-0144` (a quantifier after a comment, an option setting or a callout; opened 2026-12-08, below);
   `REGEX-0145` (a quantifier after a quoted run and a stray `\E`; opened 2026-12-08, below);
-  `REGEX-0146` (a class range that runs backwards to a blank before the `]`; opened 2026-12-08, below);
   `REGEX-0147` (inside a class, a hyphen beside a quoted run of several characters; opened 2026-12-08, below);
   `REGEX-0148` (a lazy or possessive mark after a stray `\E` is refused; opened 2026-12-08, below).
 - **Found on 2026-12-08, reading for the eleventh slice (`PGEN-REGEX-PCRE2-0073`; documents only, no parser byte).**
@@ -5495,7 +5494,17 @@ regex_family_status_regex_primary_unmet_closure_criterion:
       contract's sample `comment_body_counted_quantifier_as_literals` names the rule, which stays. Four pages of
       the parser's book show the node and change with the release: the rule's own section, the carrier table,
       the atom list and its table, the schema history.
-  - *A fourth defect, found by that check: ledger `REGEX-0146`, opened.* The generated patterns of the check held
+  - *The check met `REGEX-0137` again. The entry `REGEX-0146` that `-0075` opened for it was a DUPLICATE and is
+    rejected (`PGEN-REGEX-PCRE2-0076`, 2026-12-08).* `REGEX-0137` is in the ledger since 2026-12-07 with `[!- ]`,
+    `[~- ]` and `[a- ]`, the same two readers and the owner `ENGINE-UNIVERSAL-SERVICES.140`; the regex book has
+    its note on the page of character classes. I opened the second entry from the check's output without
+    searching the ledger for the repro or for `dash_is_trailing_literal`, which its cause names: found within
+    ten minutes of the commit, while reading that leaf for the validator's part. Corrected in the same hour: the
+    row is `Rejected`, its findings are in the row of `REGEX-0137`, the book keeps one note, RGX has the
+    correction by mail (16:46 UTC). `REGEX-0147` and `REGEX-0148` were then searched against every row: the
+    nearest are `REGEX-0070` (a quote of one character as a range end, released) and `REGEX-0099` (a
+    quantifier directly after an empty quote, released). What follows is what the reading added to
+    `REGEX-0137`. The generated patterns of the check held
     ranges out of order that the interpreter accepted. The released parser refuses most of them, by its validator.
     It accepts one family: `[b- ]`, a range that ends at an unescaped space or tab standing directly before the
     class's `]`, with a start above it. Eight forms verified on the kept probes of `1.1.113` to `1.1.116`, alike
@@ -5506,12 +5515,15 @@ regex_family_status_regex_primary_unmet_closure_criterion:
     end point and leaves the range to the validator (`.4.5.c`); the validator's `dash_is_trailing_literal` skips
     spaces and tabs after the hyphen before it looks for the `]`, since the commit of 2026-04-15, and judges no
     range. None of the oracle's 2,309 cases holds a hyphen, blanks and the `]` in a row. *Repair:* in this slice,
-    with the validator's part above. Decided by the agent: refused under both profiles, because `relaxed` refuses
-    every other backwards range today and has no reading of its own to keep. RGX was told by mail at 16:21 UTC
+    with the validator's part above; `.140` is its engine part. `-0075` said "refused under both profiles": wrong.
+    `relaxed` is a superset of the default profile, the opt-out of every narrowing (the director, 2026-06-07:
+    `docs/decisions/project_regex_pcre2_faithful_by_default_relaxed_optout.md`), and the plan under `.140`
+    already said so: the default profile refuses, `relaxed` keeps accepting with today's tree. RGX was told by
+    mail at 16:21 UTC
     and asked whether any of its texts depends on one of the eight forms. Its answer, 16:30 UTC: none does; its
     adapter refuses both forms today. It also refuses `(?xx)[b- ]`, which PCRE2 compiles: that pattern returns
     the members `b` and `-` after the release (`REGEX-0141`).
-  - *A fifth defect, found by the same check: ledger `REGEX-0147`, opened.* `[\Qab\E-z]` returns the quoted
+  - *A fourth defect, found by the same check: ledger `REGEX-0147`, opened.* `[\Qab\E-z]` returns the quoted
     literal `ab`, the member `-` and the member `z`. PCRE2 10.47 compiles `[a-z]`: `a`, and the range from `b` to
     `z` (it matches `m` and not `-`). At a range's end alike: `[a-\Qyz\E]` is the range from `a` to `y` and `z`
     in PCRE2. Also `[\Qab\E-\Qyz\E]`, `[^\Qab\E-z]`, `[\Qab\E\E-z]`. The kept probes of `1.1.113` to
@@ -5527,7 +5539,7 @@ regex_family_status_regex_primary_unmet_closure_criterion:
     answer, 16:30 UTC: the shape fits its converter. Its pinned adapter repairs a run on the left by itself; a
     run on the right matches the hyphen, two runs fail its conversion, and the stray end marker matches the
     hyphen. It keeps the three with its release checks.
-  - *A sixth defect, found by the same check on the last writing: ledger `REGEX-0148`, opened.* Of 800 generated
+  - *A fifth defect, found by the same check on the last writing: ledger `REGEX-0148`, opened.* Of 800 generated
     patterns read on the last writing, one differed: `.*\Q\E?`, refused by the candidate and compiled by PCRE2
     as the lazy `.*?`. The released parser refuses it too. Seven forms verified on the kept probes of `1.1.113` to
     `1.1.116`, refused alike under both profiles, each compiled by PCRE2 10.47: `a+\E?`, `.*\Q\E?`, `a+\Q\E+`,
