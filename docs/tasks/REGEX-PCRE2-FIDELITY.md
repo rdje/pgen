@@ -5325,7 +5325,8 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   `ENGINE-UNIVERSAL-SERVICES.139`); `REGEX-0136` (a wrong tree, a release of its own); `REGEX-0137`
   (`ENGINE-UNIVERSAL-SERVICES.140`); `REGEX-0140` and `REGEX-0141` (the options `x` and `xx`, the next regex release,
   a tree change agreed with RGX); `REGEX-0142` for the sign of a relative call; `REGEX-0143` (after RGX's review);
-  `REGEX-0144` (a quantifier after a comment, an option setting or a callout; opened 2026-12-08, below).
+  `REGEX-0144` (a quantifier after a comment, an option setting or a callout; opened 2026-12-08, below);
+  `REGEX-0145` (a quantifier after a quoted run and a stray `\E`; opened 2026-12-08, below).
 - **Found on 2026-12-08, reading for the eleventh slice (`PGEN-REGEX-PCRE2-0073`; documents only, no parser byte).**
   - *A wrong tree under `x`, added to `REGEX-0140`.* Under `x` PCRE2 ignores white space outside a class, also between
     an item and its quantifier and between a quantifier and its mark. The kept probe of `1.1.116` returns `(?x)a +` as
@@ -5391,3 +5392,27 @@ regex_family_status_regex_primary_unmet_closure_criterion:
     blanks. One rule, *text PCRE2 ignores is no node*, is what the consumer asked for. Each affected shape gets its
     before and after in the contract with the release. To read before building: every reader of the comment node in
     this repository (the generator of regex stimuli, the round-trip proof, the book's derived pages).
+  - *The repair of `REGEX-0144` read on the interpreter (`PGEN-REGEX-PCRE2-0074`, 2026-12-08; nothing built, no
+    tracked grammar byte).* A copy of the grammar is patched by a script and read by `ast_pipeline --interpret-parse`
+    (TOOLBOX §1.5b), about a second a pattern. The patch: the comment group leaves `atom`; a run of ignored text is a
+    second form of `piece` and of `inner_piece` that returns no piece (the concatenation's spread drops it); the tail of
+    a piece reaches its quantifier through ignored text as it does through a stray `\E`; the lazy or possessive mark may
+    stand after ignored text. Fifteen patterns read as decided: `a(?#c)+` is `a+`, `a+(?#c)?` the lazy `a+?`, `a(?#c)++`
+    the possessive one, `a(?#c)b` two pieces, `(?#c)+`, `(?#)?+` and `a|(?#c)+` refused, `a{2(?#c)}` four literal pieces
+    (the brace opens no quantifier there). Not decided yet: an alternative that holds a comment alone returns one
+    concatenation with no piece, where the empty alternative returns no concatenation. A variant that makes them equal
+    unwraps every alternative of every pattern and is refused for that. Not measured yet: the cost on the generated
+    parser (a compile, in the host queue), and the option `x`.
+  - *A third defect found by that reading: ledger `REGEX-0145`, opened.* `\Qab\E+` returns the pieces `"a"` and
+    `"b"` with the quantifier on the second, as PCRE2 reads it. `\Qab\E\E+` and `\Qab\E\Q\E+` return one piece, the
+    quoted literal `ab`, carrying the quantifier: the rule for a quantified run asks for the quantifier directly after
+    the closing `\E`, and the general form then takes the whole literal as the item. PCRE2 10.47 reads `ab+` (it
+    matches `ab` in `abab`, `abb` in `abb`; `\Qab\E\E{2}` does not match `abab`; `\Qab\E\E*+b` does not match `abb`).
+    The kept probes of `1.1.113` to `1.1.116` read alike under both profiles. The oracle holds seven closed quotes of
+    two or more characters in its 1,938 distinct patterns and a quantifier follows none, so no row could show it.
+    *Repair, in the same release:* the rule for a quantified run lets the same skipped text stand before its
+    quantifier. On the candidate grammar the eight forms of the ledger row return the pieces of `\Qab\E+` under both
+    profiles, and `\Qab\E(?#c)+` too. A tree change with no change of verdict; RGX was told by mail at 15:31 UTC.
+  - *Order of work.* `PARSER-PUBLISH.0` is first in that tree's schedule and needs compiles; the host queue gives
+    this session no compile slot for some hours (three peers run first). The reading above needs none, so it was
+    made in the wait. The order of what is BUILT does not change: `.0`, then this slice.

@@ -30,6 +30,15 @@ Pre-PGEN-RGX-0077 (released 1.1.40), a separate codegen bug in the `[$1**]` flat
 | `\Q\E{2}` | — | **REJECT** (err 109 since `1.1.89` — empty quote is unrepeatable) |
 | `\Q)` | `)` literal | 1 piece (unterminated, quote-to-end; ACCEPT since `1.1.89`) |
 
+> **A quantifier that follows the run through a stray `\E` is given to the whole run (ledger
+> `REGEX-0145`, open since 2026-12-08).** The table above holds for a quantifier written directly
+> after the closing `\E`. With a stray `\E` or an empty `\Q\E` in between, as in `\Qab\E\E+` and
+> `\Qab\E\Q\E+`, the parser returns ONE piece, the quoted literal `ab`, carrying the quantifier.
+> PCRE2 skips that text and reads `ab+`: in `abab` it matches `ab`. Both accept the pattern; the
+> tree is wrong. Until the release that repairs it: write the quantifier directly after the closing
+> `\E`. The repair returns the pieces of the table, one per character with the quantifier on the
+> last; the contract will carry the tree before and after.
+
 ## `\Qab*\E{2,}` — the canonical 3-piece case
 
 ```json

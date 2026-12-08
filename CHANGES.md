@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-12-08 - PGEN-REGEX-PCRE2-0074 (ledger REGEX-0145 opened: a quantifier that follows a quoted run through a stray `\E` is given to the whole run; found while trying the repair of REGEX-0144 on the interpreter; documents only, no parser byte)
+
+- **The defect**: in PCRE2 a quantifier written after a quoted run `\Q…\E` belongs to the run's last character, and the parser returns it so (`\Qab\E+` is `ab+`). When a stray `\E` or an empty `\Q\E` stands before the quantifier, the parser gives the quantifier to the whole run instead: `\Qab\E\E+` comes back as the literal `ab` repeated, where PCRE2 still reads `ab+`. Both accept the pattern; the tree is wrong. The last four releases are affected; earlier ones were not replayed.
+- **Why it matters to a consumer**: a consumer that repeats the whole literal matches other texts than PCRE2. RGX was told by mail the same hour.
+- **Way around until the repair**: write the quantifier directly after the closing `\E`.
+- **How it was found**: the repair of `REGEX-0144` (a quantifier after a comment) was tried on a copy of the grammar, read by the interpreter, with no build. It behaves as decided on fifteen patterns. Reading a quoted run followed by a comment showed that the same fault exists today with a stray `\E`.
+- **The repair**: in the release after `1.1.116`, with `REGEX-0140`, `REGEX-0141` and `REGEX-0144`. One question covers the four: what PCRE2 skips between an item and its quantifier. On the candidate grammar the affected patterns return the right pieces under both profiles. It changes the tree of these patterns and no verdict.
+- **Where it is recorded**: the ledger entry `REGEX-0145`, the regex contract (the Maintenance Update of 2026-12-08), the regex parser book's page on quoted literals, the platform book and the user guide (the family's open entries), the task tree.
+- **Not done**: nothing is built. The cost of the repair on the generated parser and the part for the option `x` are not measured; they need a compile, which waits for this session's turn on the shared host.
+
 ## 2026-12-08 - PGEN-CI-PARITY-GATE-ROT-0136 (leaf CI-PARITY-GATE-ROT.129 closed: the two instrument checks that failed on GitHub after the push are repaired, and a push now runs the doctrines in a fresh clone first; scripts, a hook and documents; no parser byte)
 
 - **What failed on GitHub**: the job that runs the project's rule checks (the doctrines) starts from a fresh checkout, where no tool is built and no parser is generated. Two self-tests needed one or the other and did not say so. They had passed at every commit, on the development machine.
