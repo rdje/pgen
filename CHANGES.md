@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-08 - PGEN-CI-PARITY-GATE-ROT-0136 (leaf CI-PARITY-GATE-ROT.129 closed: the two instrument checks that failed on GitHub after the push are repaired, and a push now runs the doctrines in a fresh clone first; scripts, a hook and documents; no parser byte)
+
+- **What failed on GitHub**: the job that runs the project's rule checks (the doctrines) starts from a fresh checkout, where no tool is built and no parser is generated. Two self-tests needed one or the other and did not say so. They had passed at every commit, on the development machine.
+- **The repair**: the first self-test now builds its own small input instead of reading what the checkout happens to hold. The second needs a built tool; where the tool is absent the gate now says "NOT EVALUATED" and names it, instead of failing.
+- **So that it is seen before the publication next time**: a new tool, `scripts/replay_doctrines_fresh_clone.sh`, runs the doctrines in a new clone of one commit (about a minute). Git now runs it by itself at every push and stops the push if a doctrine fails there. On the commit that was pushed it fails with the same two lines as GitHub; with the repair it passes.
+- **The parsers are not concerned**: no grammar, no engine source and no generated parser changed. The unit-test job of the same push was still running on GitHub when this was written (28 minutes in, regenerating the parsers); its result is recorded by the next commit.
+- **Still red on GitHub**: the repair is local. The doctrine job turns green at the next push, which follows the usual cadence.
+- **A figure corrected in the book**: the chapter on the doctrines said the whole set runs in about a second; it takes about a minute and a half.
+
 ## 2026-12-08 - PGEN-CI-PARITY-GATE-ROT-0135 (leaf CI-PARITY-GATE-ROT.125: the full CI mirror, run 16, is green on `f1da06079`, and the push it allowed; leaf .126 closed, the mirror's copy is a repository of its own; documents only, no parser byte)
 
 - **The full local replay of the hosted CI passed**: 33 audits and 13 jobs, 6 h 13 min under the memory guard, on the commit that holds regex release `1.1.116`. It covers the 160 commits made since the last green run (2026-11-12).

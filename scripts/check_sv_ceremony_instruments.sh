@@ -35,6 +35,8 @@ judge() {
   return 0
 }
 
+built() { [ -x "$1" ]; }
+
 if [ "${1:-}" = "--self-test" ]; then
   good=0 bad=0
   expect() { # title want(0|1) name tag floor rc out
@@ -47,6 +49,9 @@ if [ "${1:-}" = "--self-test" ]; then
   expect "exit 0 with no summary is a breach (a crash before it)" 1 x TAG 5 0 "something else"
   expect "a failed arm is a breach" 1 x TAG 5 0 "TAG: pass=4 fail=1"
   expect "fewer arms than the floor is a breach" 1 x TAG 5 0 "TAG: pass=4 fail=0"
+  # built: what an instrument that needs a binary asks before it runs (CI-PARITY-GATE-ROT.129)
+  if built /bin/sh; then good=$((good + 1)); echo "  PASS  a binary that is there reads as built"; else bad=$((bad + 1)); echo "  FAIL  a binary that is there reads as built"; fi
+  if built rust/target/no_such_binary_for_this_arm; then bad=$((bad + 1)); echo "  FAIL  an absent binary reads as not built"; else good=$((good + 1)); echo "  PASS  an absent binary reads as not built"; fi
   echo "SV-CEREMONY-INSTRUMENTS-SELF-TEST: pass=$good fail=$bad"
   [ "$bad" = 0 ]
   exit $?
@@ -67,6 +72,18 @@ run() { # name tag floor command…
     echo "sv-ceremony-instruments: BREACH — $reason" >&2
     breach=1
   fi
+}
+# An instrument whose self-test needs a binary this checkout has not built is not run and is not a breach: the gate
+# says which one it left out, here and in its last line. A check that cannot run says so (CI-PARITY-GATE-ROT.129).
+unevaluated=""
+run_if_built() { # binary name tag floor command…
+  local need=$1; shift
+  if ! built "$need"; then
+    echo "sv-ceremony-instruments: NOT EVALUATED — $1: its self-test needs $need, which is not built in this checkout" >&2
+    unevaluated="$unevaluated${unevaluated:+, }$1"
+    return 0
+  fi
+  run "$@"
 }
 run sv_rekey_movers SV-REKEY-MOVERS-SELF-TEST 51 python3 scripts/sv_rekey_movers.py --self-test
 run svpp_release_ceremony SVPP-RELEASE-CEREMONY-SELF-TEST 29 bash scripts/svpp_release_ceremony.sh --self-test
@@ -118,7 +135,9 @@ run tracked_inventory TRACKED-INVENTORY-SELF-TEST 99 python3 -B scripts/tracked_
 # certification table (check_grammar_certification.sh --restamp), and GRAMMAR-CERT-CURRENCY holds every commit to that
 # record's last line. Its self-test had no gate, and one of its thirteen arms had gone red unseen: it asserted a
 # breach that depends on the tree's history.
-run grammar_cert_currency GRAMMAR-CERT-CURRENCY-SELF-TEST 18 bash scripts/check_grammar_certification.sh --self-test
+# Since CI-PARITY-GATE-ROT.129 its population arms bring their own stubs, and all twenty-three arms run in every checkout:
+# the floor is their count.
+run grammar_cert_currency GRAMMAR-CERT-CURRENCY-SELF-TEST 23 bash scripts/check_grammar_certification.sh --self-test
 # Since PGEN-REPO-HYGIENE-0047: the ceremony's census of the preprocessor parser over the corpus writes its tables as local
 # outputs, and its dispositions check must say NOT EVALUATED when one is not there. It did for one of the two and
 # claimed the other half adjudicated; the self-test that would hold that had no gate.
@@ -137,15 +156,26 @@ run inspect_unpublished_history INSPECT-UNPUBLISHED-HISTORY-SELF-TEST 29 python3
 # 2026-09-07 to 2026-11-19: it removed two grammar branches by a pattern written when one rule held them, a second
 # rule gained the same two, and twelve rows moved where the arm allowed six. The floor is 16: the seventeenth arm
 # compares the canonical census with a fresh derivation, and a checkout without that local output does not run it.
-run lrm_keyword_enumeration LRM-KEYWORD-ENUMERATION-SELF-TEST 16 python3 stimuli/sv/lrm_keyword_enumeration_census.py --self-test
+# Since CI-PARITY-GATE-ROT.129: every arm of this self-test derives the grammar's raw AST with the frontend binary, and a
+# checkout that has built nothing has none (the hosted runner; a fresh clone). There the instrument refused, and this
+# gate read a breach: the hosted doctrine run of 2026-12-08 was red on it. It is NOT EVALUATED there, and said so.
+run_if_built rust/target/debug/ast_pipeline lrm_keyword_enumeration LRM-KEYWORD-ENUMERATION-SELF-TEST 16 python3 stimuli/sv/lrm_keyword_enumeration_census.py --self-test
 # Since REPO-HYGIENE.3 item 7 (PGEN-REPO-HYGIENE-0068): the Knowledge Map's check holds the core's provenance (the
 # canonical file plus one recorded patch), the local views and the closed register of topics. Its arms are driven on a
 # scratch repository: a view written where there is none, a stale view, an unregistered topic, a card with no topic,
 # an unused register row, a core with an unrecorded change (two ways), a card over its line bound.
 run knowledge_map KNOWLEDGE-MAP-SELF-TEST 11 bash knowledge-map/scripts/check_knowledge_map.sh --self-test
+# Since CI-PARITY-GATE-ROT.129: the replay of the doctrines in a fresh clone, which the push hook runs on the commit it would
+# publish. Nine arms on a scratch repository whose stand-in driver passes only where an untracked marker is absent.
+run fresh_clone_doctrines FRESH-CLONE-DOCTRINES-SELF-TEST 9 bash scripts/replay_doctrines_fresh_clone.sh --self-test
 # ...and the hook that runs the inspection is there, executable, and still calls it. A hook that is gone refuses nothing.
 if [ ! -x .githooks/pre-push ] || ! grep -q 'python3 scripts/inspect_unpublished_history.py --base' .githooks/pre-push; then
   echo "sv-ceremony-instruments: BREACH — .githooks/pre-push is missing, not executable, or no longer runs scripts/inspect_unpublished_history.py" >&2
+  breach=1
+fi
+# The same hook replays the doctrines in a fresh clone of the commit it would publish (CI-PARITY-GATE-ROT.129).
+if ! grep -q 'bash scripts/replay_doctrines_fresh_clone.sh "$local_sha"' .githooks/pre-push 2>/dev/null; then
+  echo "sv-ceremony-instruments: BREACH — .githooks/pre-push no longer runs scripts/replay_doctrines_fresh_clone.sh on the commit it would publish" >&2
   breach=1
 fi
 if ! out=$(python3 scripts/svpp_ceremony_durations.py --check-book 2>&1); then
@@ -153,4 +183,8 @@ if ! out=$(python3 scripts/svpp_ceremony_durations.py --check-book 2>&1); then
   breach=1
 fi
 [ "$breach" = 0 ] || exit 1
-echo "sv-ceremony-instruments: OK (twenty-four self-tests at or over their floors; the pre-push inspection is wired; the book's durations block is empty in its page and renders)"
+if [ -n "$unevaluated" ]; then
+  echo "sv-ceremony-instruments: OK for what ran (the self-tests that ran are at or over their floors; NOT EVALUATED here, a binary not being built: $unevaluated; the pre-push inspection and the fresh-clone replay are wired; the book's durations block is empty in its page and renders)"
+else
+  echo "sv-ceremony-instruments: OK (twenty-five self-tests at or over their floors; the pre-push inspection and the fresh-clone replay are wired; the book's durations block is empty in its page and renders)"
+fi

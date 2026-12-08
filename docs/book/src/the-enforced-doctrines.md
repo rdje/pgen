@@ -57,7 +57,7 @@ Activate E3 once per clone — it is not automatic on a fresh checkout:
 git config core.hooksPath .githooks
 ```
 
-Then run the whole roster any time; it takes about a second:
+Then run the whole roster any time; it takes about a minute and a half:
 
 ```bash
 bash scripts/check_doctrines.sh
@@ -69,7 +69,7 @@ automatic lane at all — and a doctrine added the next day would silently have 
 Calling the driver makes a new doctrine inherit the lane by construction. `FLOW-INTEGRITY`
 invariant (8) enforces exactly that.
 
-## Two honest limits, stated here rather than discovered later
+## Three honest limits, stated here rather than discovered later
 
 **A local hook can be bypassed** with `--no-verify`. E4 is the backstop for that, which is
 why the two layers are not redundant.
@@ -79,6 +79,21 @@ they evaluate nothing and exit 0. A green tick would imply they were satisfied, 
 driver prints a scope note naming exactly which ones were vacuous on that run. That list
 is *derived from each enforcer's own source*, so a staged-scope doctrine added later is
 named by construction.
+
+**A doctrine can be green at every commit and red at the push.** E3 runs in the working
+tree, where the tools are built and the parsers generated. E4 runs in a new checkout,
+where nothing is. A check that needs one of them, and does not say so when it is absent,
+passes at E3 and fails at E4, and the hosted run reports it after the commits are
+published. It happened twice, in October and in December 2026. Since the second time
+the push asks first: Git's *pre-push hook* clones the commit it is about to publish, runs
+the driver in that clone, where nothing is built (`scripts/replay_doctrines_fresh_clone.sh`,
+about a minute), and stops the push if a doctrine fails there. This is the *fresh-clone
+replay*. Two rules keep an enforcer green in both places. One that cannot judge without a
+built tool prints `NOT EVALUATED` and names the tool, and the driver's scope note lists
+the doctrines that name a tool this checkout has not built. And a self-test brings its own
+inputs instead of reading what the working tree happens to hold. The replay runs on this
+machine's system, so a failure that needs the hosted runner's Linux tools is still seen
+only by E4.
 
 ## Meta-checks: the driver checks itself
 

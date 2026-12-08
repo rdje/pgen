@@ -6180,6 +6180,12 @@ asserting it is affordable; (d) state the honest bound: this closes the *reporti
   mirror job either, and its first hosted run in 56 days was red on five instrument defects the pre-commit hook cannot
   see, because the hook runs on this host with the corpus, the tools and the kernel the runner lacks. A replay must be
   CI-SHAPED or it proves nothing; `.121`'s hand-built checkout (`rust/target/ci_shape`) is the specification.
+  **Second measured cost 2026-12-08 (`.129`), and half of the replay delivered (`PGEN-CI-PARITY-GATE-ROT-0136`):** the same job was
+  red after the push of mirror run 16, on two instruments. The fresh-clone half of the replay is a tracked tool
+  now, `scripts/replay_doctrines_fresh_clone.sh`, and the push hook runs it: the same commit, nothing built,
+  nothing generated, empty submodule directories. It would have shown both of `.129`'s defects, and it runs with
+  this machine's tools. Still owed here: the runner's own tool set (Linux, its shell tools, its Python), which is
+  where three of `.121`'s five defects were.
 - ⚠️ **(d) FOUND 2026-10-19 (`PGEN-CI-PARITY-GATE-ROT-0121`) — the fifth mirror-only red of the push, 65 s into run 5:**
   `contract docs allowlist drift detected` — the mirror's four allowlist audits (root markdown, top-level docs, contract
   docs, reference docs; `rust/scripts/ci_workflow_local_gate.sh` `audit_*_allowlist`) are inline lists the pre-commit
@@ -6746,6 +6752,10 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   - **The host.** Seven other projects' sessions share this machine. Run 16 started at 08:23 UTC, a time agreed with
     them by mail after run 15's failure, and its one light phase (the job `stimuli-cross-family-platform-gate`, 8
     minutes) was offered to two peers by a watcher on the log; one used it and was out in time.
+- **Owed at the next push (2026-12-08, `.129`).** The hosted doctrine job is red on `f1da06079`, and its repair
+  (`PGEN-CI-PARITY-GATE-ROT-0136`) is local. The first push that carries it replays the doctrines in a fresh clone before it
+  publishes (the push hook, since that commit); the hosted `memory-architecture-gate` run of that push is then
+  read here, on its own line.
 
 ### `.126` — the mirror's export is not a repository of its own: inside it `git` answers for the live repository (✅ `done` 2026-12-08, `PGEN-CI-PARITY-GATE-ROT-0135`: run 16 is green in an export that is a repository, and its trace shows every `git` call of the jobs inside that export; it stopped mirror run 15 the same day and was repaired by `PGEN-CI-PARITY-GATE-ROT-0133`; opened 2026-11-12 by `.125`'s run 14, `PGEN-CI-PARITY-GATE-ROT-0131`; build-flow tier, governance)
 
@@ -6932,7 +6942,7 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
 - **When.** With the first SystemVerilog slice after run 16 is read, in the same host window as that slice's own
   quality gate, so that (b) costs no window of its own.
 
-### `.129` — the hosted doctrine job is RED on the pushed commit: two instruments of `SV-CEREMONY-INSTRUMENTS` fail in a checkout that has built and generated nothing (`in_progress`, opened 2026-12-08 by the push of mirror run 16, `PGEN-CI-PARITY-GATE-ROT-0135`; the class of `.121`; no parser byte is concerned)
+### `.129` — the hosted doctrine job is RED on the pushed commit: two instruments of `SV-CEREMONY-INSTRUMENTS` fail in a checkout that has built and generated nothing (✅ `done` 2026-12-08, `PGEN-CI-PARITY-GATE-ROT-0136`: both instruments repaired, and a push now replays the doctrines in a fresh clone before it publishes; the hosted job stays red on `f1da06079` until the next push, read under `.125`; opened the same day by the push of mirror run 16, `PGEN-CI-PARITY-GATE-ROT-0135`; the class of `.121`; no parser byte is concerned)
 
 - **Found by.** The push of `f1da06079` started six hosted workflows at 14:45 UTC. `memory-architecture-gate` runs
   `bash scripts/check_doctrines.sh` in a fresh checkout (the whole history, no submodule content, nothing built,
@@ -6971,3 +6981,65 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
 - **When.** Now: the next commit of this tree. The hosted job stays red on `f1da06079` until a commit that holds the
   repair is pushed, and a push follows `docs/decisions/feedback_push_pacing.md` (400 unpushed commits, or the
   director's order): the push of run 16 was an ordered one and licenses no other.
+- **The hosted result that was still running** when `-0135` was written: `lib-unit-test-gate` was still running at
+  15:13 UTC, 28 minutes in and in its step that regenerates the parsers since 14:45:44 UTC (the whole job took 22 to
+  27 minutes at the three pushes before). `-0135` said this commit would hold its result: it does not, and the commit
+  after this one records it.
+
+**TASK-ACCEPTANCE (the repair, `PGEN-CI-PARITY-GATE-ROT-0136`).**
+
+- [x] **ROOT CAUSE** — WHY: two self-tests judged with things only a working tree holds, and neither said so. (1) The
+  population arm of `scripts/check_grammar_certification.sh --self-test` ran the check on the checkout's own
+  `generated/`: with no parser there the check answers `NOT EVALUATED`, exit 0, and the arm wants 1. (2) Every arm of
+  `stimuli/sv/lrm_keyword_enumeration_census.py --self-test` derives a raw AST with `rust/target/debug/ast_pipeline`;
+  without the binary the tool refuses, and the gate read the refusal as a breach. Behind both: nothing ran the
+  doctrines in a checkout like the hosted one before a push (`.119`(c), owed since `.121`). Evidence: the hosted log
+  of run `48085162873` and the clone's log agree line for line (above), and the failing arm of (1) is named by the
+  self-test's whole output in the clone (`rust/target/hosted_129/gcc_selftest.log`).
+- [x] **FIX** — owed items (a) to (d).
+  (a) `scripts/check_grammar_certification.sh`: the population arm reads its directory from `PGEN_GCC_GENERATED`
+  (default `generated`). The self-test writes one empty stub per published family under its scratch directory and runs
+  three arms on it where there was one: the published families, all shipped, HOLD (rc 0); an invented family BREACHES
+  (rc 1); an empty directory is `NOT EVALUATED`, exit 0, and the line is asserted. 23 arms.
+  (b) `scripts/check_sv_ceremony_instruments.sh`: `run_if_built BINARY NAME …` does not run an instrument whose
+  binary is not built. It prints `NOT EVALUATED — <name>: its self-test needs <binary>, which is not built in this
+  checkout`, and the gate's last line then reads `OK for what ran (… NOT EVALUATED here, a binary not being built:
+  <names> …)`. Used for `lrm_keyword_enumeration`. The certification self-test's floor is 23, the count of its arms.
+  (c) `scripts/check_doctrines.sh`: a second scope note, derived like the release probe's, lists the doctrines whose
+  enforcer names the frontend binary when it is not built (13 of 51 in a fresh clone).
+  (d) A new tool, `scripts/replay_doctrines_fresh_clone.sh [COMMIT]`: it clones one commit under
+  `rust/target/fresh_clone_doctrines/`, runs the driver in the clone with git's hook variables unset and stdin
+  closed, removes the clone on a pass and keeps it with its log on a failure. `.githooks/pre-push` runs it on each
+  commit a push would publish, after the inspection, and stops the push on exit 1 or 2. Its nine-arm self-test is the
+  doctrine's twenty-fifth instrument, and the gate refuses a hook that no longer calls the replay. Documented in
+  `TOOLBOX.md` §1.4e, the doctrine's row of `DOCTRINE_ENFORCEMENT.md`, the book's chapter on the doctrines (a third
+  stated limit; and the driver's duration there, which said a second, reads a minute and a half) and its glossary,
+  and the card `docs/knowledge/a-doctrine-green-at-every-commit-can-be-red-in-a-fresh-clone.md`.
+- [x] **ADDRESSED (verified)** — RED first, on real data: the replay on the pushed commit, `bash
+  scripts/replay_doctrines_fresh_clone.sh f1da06079`, exits 1 in 51 s and prints the hosted run's lines:
+  `sv-ceremony-instruments: BREACH — grammar_cert_currency: exit 1`, the keyword census's `REFUSED`,
+  `sv-ceremony-instruments: BREACH — lrm_keyword_enumeration: exit 1`, `✗ FAIL  SV-CEREMONY-INSTRUMENTS`
+  (`rust/target/hosted_129/replay_red_f1da06079.log`). GREEN, item (e): on a scratch commit made inside a scratch
+  clone, `c3dab4ace`, whose tree is this commit's as staged before this sentence was written (`git write-tree` here
+  and the scratch commit's tree: both `b44158c5d`), the replay prints `FRESH-CLONE-DOCTRINES: OK commit=c3dab4ace the
+  doctrines pass in a clone that has built and generated nothing (48s)` under the driver's three scope notes (12
+  doctrines scoped to the staged diff, 3 that judge with the release probe, 13 that name the frontend binary); an
+  earlier scratch commit of the nine code and guide files alone read the same in 57 s. In such a clone the
+  instrument gate says `NOT EVALUATED —
+  lrm_keyword_enumeration: its self-test needs rust/target/debug/ast_pipeline, which is not built in this checkout`
+  and ends `OK for what ran`; `GRAMMAR-CERT-CURRENCY-SELF-TEST: pass=23 fail=0`. The push hook, run by hand on its
+  own input for `c9708e13b`, which lacks the repair (the hook sends nothing): the inspection passes, the replay fails
+  with the same lines in 54 s, and the hook ends `pre-push: the push is STOPPED (rc=1)`
+  (`rust/target/hosted_129/prepush_sim_red.log`). The replay on this commit's own id is made after the commit and
+  recorded by the next one, and the hosted job's own green is read at the next push (`.125`).
+- [x] **NO REGRESSION** — in the working tree, where the binary is built and `generated/` holds the parsers:
+  `GRAMMAR-CERT-CURRENCY-SELF-TEST: pass=23 fail=0`; `LRM-KEYWORD-ENUMERATION-SELF-TEST: pass=17 fail=0`, run and not skipped;
+  the gate, exit 0 in 32 s with no `NOT EVALUATED` line: `sv-ceremony-instruments: OK (twenty-five self-tests at or
+  over their floors; the pre-push inspection and the fresh-clone replay are wired; …)`. A mutant, in the scratch
+  clone: a push hook without the replay's line makes the gate exit 1 with `BREACH — .githooks/pre-push no longer runs
+  scripts/replay_doctrines_fresh_clone.sh on the commit it would publish`.
+  `FRESH-CLONE-DOCTRINES-SELF-TEST: pass=9 fail=0` and `SV-CEREMONY-INSTRUMENTS-SELF-TEST: pass=7 fail=0` (two arms
+  added for `built`). `bash -n` clean on the five shell files. No grammar, no `rust/src` file and no generated file
+  is touched: the ten `generated/*_parser.rs` are byte-identical before and after (digest of their sha256 list
+  `307adac234a2bdd7`), and the published certification page and its record are unmoved. The commit hook's 51
+  doctrines pass on the staged change.

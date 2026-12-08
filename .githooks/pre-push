@@ -8,6 +8,12 @@
 # remote would receive for the first time and stops the push (exit 1) on a secret-shaped string, or on a commit later
 # than the adoption that adds or changes a generated file. It reports how much the push adds; it rewrites nothing.
 #
+# CI-PARITY-GATE-ROT.129 (2026-12-08). The doctrines are replayed where the hosted job runs them: in a new clone of the
+# commit each ref would publish, with nothing built and nothing generated (scripts/replay_doctrines_fresh_clone.sh, about
+# a minute). The commit hook runs them in the working tree, where the built tools are. Twice a doctrine green at every
+# commit was red in the hosted run, which said so after the commits were published. A replay that fails, or that cannot
+# be made, stops the push.
+#
 # git calls this hook with the remote's name and URL as arguments and one line per ref on stdin:
 #   <local ref> <local sha> <remote ref> <remote sha>
 set -u
@@ -32,6 +38,10 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   fi
   echo "pre-push: inspecting $local_ref ($(printf '%s' "$base" | cut -c1-9)..$(printf '%s' "$local_sha" | cut -c1-9)) before it goes to $remote"
   python3 scripts/inspect_unpublished_history.py --base "$base" --head "$local_sha"
+  one=$?
+  [ "$one" -eq 0 ] || rc=$one
+  # stdin is closed for the replay: this loop reads the refs from it.
+  bash scripts/replay_doctrines_fresh_clone.sh "$local_sha" </dev/null
   one=$?
   [ "$one" -eq 0 ] || rc=$one
 done

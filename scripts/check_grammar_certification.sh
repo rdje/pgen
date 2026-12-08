@@ -221,9 +221,13 @@ tier1() {
   # or retired without republishing is drift the NUMBERS cannot show.
   # ⛔ generated/ is UNTRACKED, so a fresh clone cannot answer this. Report NOT EVALUATED, loudly —
   # never as a pass (GENERATED-REPRODUCIBILITY's posture for the same reason).
-  if ls generated/*_parser.rs >/dev/null 2>&1; then
+  # The directory is a knob (CI-PARITY-GATE-ROT.129): the self-test hands this arm a population of its own. Driven on
+  # the checkout's `generated/`, its breach arm read rc 0 wherever nothing is generated: every fresh clone, the hosted
+  # runner among them.
+  local gen="${PGEN_GCC_GENERATED:-generated}"
+  if ls "$gen"/*_parser.rs >/dev/null 2>&1; then
     local tree_fams pub_fams
-    tree_fams=$(ls generated/*_parser.rs 2>/dev/null | sed 's|generated/||; s|_parser\.rs||' \
+    tree_fams=$(ls "$gen"/*_parser.rs 2>/dev/null | sed 's|.*/||; s|_parser\.rs||' \
                 | grep -v '^scratch$' | while read -r g; do [ -f "grammars/$g.ebnf" ] && echo "$g"; done | LC_ALL=C sort)
     pub_fams=$(sed -n '/<!-- BEGIN DERIVED/,/<!-- END DERIVED -->/p' "$PAGE" \
                | sed -n 's/^| `\([a-z0-9_]*\)` |.*/\1/p' | LC_ALL=C sort -u)
@@ -237,7 +241,7 @@ tier1() {
       rc=1
     fi
   else
-    say "⚠️ NOT EVALUATED — generated/ holds no parsers, so the published POPULATION cannot be"
+    say "⚠️ NOT EVALUATED — $gen/ holds no parsers, so the published POPULATION cannot be"
     say "   checked against the tree. This is a fresh clone, not a pass. Run:"
     say "   make -C rust SHELL=/bin/bash regenerate_generated_parsers"
   fi
@@ -432,10 +436,23 @@ STUB
   # (c) the REAL producer must refuse that same arm — otherwise (b) could never fire on it.
   arm "the real producer REFUSES a nonexistent page" 2 bash "$PRODUCER" --check "$t/does-not-exist.md"
 
-  # --- A3 population
+  # --- A3 population. The arms bring their own population (CI-PARITY-GATE-ROT.129): one stub per family the page
+  # publishes. Until then the one arm ran on the checkout's `generated/`, where a fresh clone has nothing: the check
+  # says NOT EVALUATED there, rightly, and the arm read rc 0 where it wants 1 (the hosted doctrine run of 2026-12-08).
+  mkdir -p "$t/gen" "$t/gen_none" || return 2
+  local fam
+  for fam in $(block_of < "$PAGE" | sed -n 's/^| `\([a-z0-9_]*\)` |.*/\1/p'); do : > "$t/gen/${fam}_parser.rs"; done
   awk '/<!-- END DERIVED -->/ && !d {print "| `bogus_family_xyz` | ⛔ **no** | 1 rules | invented |"; d=1} {print}' \
     "$PAGE" > "$t/extra_family.md"
-  arm "a published family that does not ship BREACHES" 1 env PGEN_GCC_PAGE="$t/extra_family.md" bash "$0"
+  arm "the published families, all shipped, HOLD"      0 env PGEN_GCC_GENERATED="$t/gen" bash "$0"
+  arm "a published family that does not ship BREACHES" 1 env PGEN_GCC_GENERATED="$t/gen" PGEN_GCC_PAGE="$t/extra_family.md" bash "$0"
+  # A checkout that has generated nothing is no breach and no pass: the check exits 0 and says NOT EVALUATED.
+  not_evaluated_is_said() {
+    local o
+    o=$(env PGEN_GCC_GENERATED="$t/gen_none" bash "$0" 2>&1) || return 9
+    printf '%s\n' "$o" | grep -q 'NOT EVALUATED — .* holds no parsers'
+  }
+  arm "nothing generated: NOT EVALUATED, and said so"  0 not_evaluated_is_said
 
   # --- A4 the record of re-derivations (GRAMMAR-CERT-STATUS.6; a record since PGEN-REPO-HYGIENE-0045). Each arm
   # measures the REAL page (the staged-page shortcut switched off, so the arm's verdict does not depend on what
