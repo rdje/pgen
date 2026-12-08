@@ -296,6 +296,68 @@ copy_tracked_worktree() {
   done < <(cd "$ROOT_DIR" && git ls-files -z)
 }
 
+# CI-PARITY-GATE-ROT.126 (2026-12-08, -0133) — THE EXPORT IS A REPOSITORY OF ITS OWN.
+#
+# The export stands in for the directory `actions/checkout` hands a runner, and that directory is a repository: a
+# shallow clone of one commit (`fetch-depth` defaults to 1, and none of the replayed workflows sets another), no
+# submodule checked out, no hook path. Until this function the export held no `.git`, so a `git` run from it found the
+# LIVE repository above it: a listing relative to the export was empty, `git ls-files --error-unmatch <a tracked path>`
+# answered "did not match", `git diff -- <path>` was quiet whatever the file held, and `HEAD` moved with every commit
+# made during the replay. The mirror of 2026-12-08 stopped on it 48 minutes in (`mdbook-docs-gate`: the regex book's
+# status block runs the census gate's self-test, which asks whether a tracked script is tracked).
+#
+#   - THE STORE is a real shallow clone of the live HEAD (`file://`, because a clone by plain path ignores `--depth`),
+#     made beside the export and moved under the files `copy_tracked_worktree` already placed. Measured: 1 s, 29 MB.
+#   - THE INDEX is then set to the exported tree: `reset` to HEAD, then `add -A`. On a clean tree that changes nothing;
+#     on a tree with uncommitted tracked changes the listing is still the live index's, and `git status` in the export
+#     shows the same paths the live repository shows.
+#   - A COPIED SUBMODULE DIRECTORY carries a `.git` FILE that names the live repository's module store, which the
+#     export does not hold: every command that looks at the work tree stops on it (`fatal: not a git repository`,
+#     measured with `git status`). A runner's checkout has no such file. They are removed FROM THE COPY; no submodule is
+#     touched. (The copy still holds the submodules' files where a runner's directories are empty: `.119`(c).)
+#   - FOUR READINGS ARE REFUSED IF WRONG, so that a later edit cannot quietly put the export back under the live
+#     repository: the export's top level, its HEAD, its shallowness, and its listing against the live one.
+make_export_a_repository() {
+  local clone_dir="$RUN_DIR/export_git"
+  local log_file="$LOG_DIR/00-export-repository.log"
+  local live_head export_head export_top export_real record gitlink removed=0 tracked differing
+  note "making the export a repository of its own (a shallow clone of HEAD, as actions/checkout's default is; log: $log_file)"
+  live_head="$(cd "$ROOT_DIR" && git rev-parse HEAD)" || fail "the live repository has no HEAD to export"
+  [[ ! -e "$EXPORT_DIR/.git" ]] || fail "the export holds a .git before it was made a repository: $EXPORT_DIR/.git"
+  git clone --quiet --depth 1 --no-checkout "file://$ROOT_DIR" "$clone_dir" >"$log_file" 2>&1 ||
+    fail "could not clone the live HEAD for the export (log: $log_file)"
+  mv "$clone_dir/.git" "$EXPORT_DIR/.git"
+  rmdir "$clone_dir"
+  (cd "$EXPORT_DIR" && git reset --quiet) >>"$log_file" 2>&1 ||
+    fail "could not set the export's index to its HEAD (log: $log_file)"
+  while IFS= read -r -d '' record; do
+    [[ "$record" == 160000\ * ]] || continue
+    gitlink="${record#*$'\t'}"
+    if [[ -f "$EXPORT_DIR/$gitlink/.git" ]]; then
+      rm -f "$EXPORT_DIR/$gitlink/.git"
+      removed=$((removed + 1))
+    fi
+  done < <(cd "$EXPORT_DIR" && git ls-files -s -z)
+  (cd "$EXPORT_DIR" && git add -A) >>"$log_file" 2>&1 ||
+    fail "could not set the export's index to the exported tree (log: $log_file)"
+
+  export_real="$(cd "$EXPORT_DIR" && pwd -P)"
+  export_top="$(cd "$EXPORT_DIR" && git rev-parse --show-toplevel)" || fail "git finds no repository from the export"
+  [[ "$export_top" == "$export_real" ]] ||
+    fail "the export is not a repository of its own: from it git answers for '$export_top', not for '$export_real'"
+  export_head="$(cd "$EXPORT_DIR" && git rev-parse HEAD)" || fail "the export's repository has no HEAD"
+  [[ "$export_head" == "$live_head" ]] ||
+    fail "the export's HEAD is $export_head and the live repository's was $live_head when the export began (a commit made in between?)"
+  [[ "$(cd "$EXPORT_DIR" && git rev-parse --is-shallow-repository)" == "true" ]] ||
+    fail "the export's repository is not shallow, and a runner's checkout is (fetch-depth 1)"
+  cmp -s <(cd "$EXPORT_DIR" && git ls-files -z) <(cd "$ROOT_DIR" && git ls-files -z) ||
+    fail "the export lists other tracked files than the live repository does (compare 'git ls-files' in $EXPORT_DIR and in $ROOT_DIR)"
+  tracked="$(cd "$EXPORT_DIR" && git ls-files | wc -l | tr -d ' ')"
+  differing="$(cd "$EXPORT_DIR" && git status --short | wc -l | tr -d ' ')" ||
+    fail "git status fails in the export (log: $log_file)"
+  note "export repository: HEAD ${export_head:0:9}, shallow, $tracked tracked files as the live index lists them, $removed copied submodule pointer file(s) removed, $differing path(s) differ from HEAD (0 on a clean tree)"
+}
+
 audit_static_include_paths() {
   note "auditing include!(...) literals"
   if (cd "$ROOT_DIR" && rg -n 'include!\\(\"/' rust/src rust/src/bin -g '*.rs' >/dev/null 2>&1); then
@@ -3674,6 +3736,7 @@ main() {
   require_tool jq
 
   copy_tracked_worktree
+  make_export_a_repository
   audit_static_include_paths
   audit_markdown_repo_relative_paths
   audit_root_markdown_surface

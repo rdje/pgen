@@ -374,20 +374,28 @@ Two limits of what a green run says:
 
 ### What a running mirror can see of the live repository
 
-The export directory is a copy made when the run starts. Two things still reach a running mirror
-from outside it.
+The export directory is a copy made when the run starts. One thing still reaches a running mirror
+from outside it, and a second did until 2026-12-08.
 
 1. **The script reads three kinds of file from the working tree after the copy**: one workflow file
    as each job starts (to check the command it is about to replay is the one the workflow runs), and
    `rust/src/lib.rs` and `rust/build.rs` just before the first job.
-2. **`git` inside the export answers for the live repository.** The export has no `.git` directory
-   of its own and sits inside the repository's working tree. A gate that runs `git` there gets the
-   live repository's `HEAD` and history, and a listing of tracked files relative to the export is
-   empty. A hosted runner's checkout is a repository in its own right, so this is a standing
-   difference between the mirror and the runner (leaf `CI-PARITY-GATE-ROT.126`, scheduled with the
-   next full run, because proving its fix costs one).
+2. **Until 2026-12-08, `git` inside the export answered for the live repository.** The export had
+   no `.git` directory of its own and sits inside the repository's working tree. A gate that ran
+   `git` there got the live repository's `HEAD` and history, and a question about a tracked file,
+   asked with a path relative to the export, was answered "not tracked". Run 15 stopped on exactly
+   that, 48 minutes in, at the job that builds the books.
 
-The working rule until that leaf closes: **no commit while a mirror replays.** Run 14 did not keep
+**Since `PGEN-CI-PARITY-GATE-ROT-0133` the export is a repository of its own**, as a hosted runner's
+checkout is. After the copy the script clones the live `HEAD` shallowly (one commit, which is what
+`actions/checkout` fetches by default), puts that store under the copied files and sets the index
+to the exported tree. It then refuses to go on unless four readings hold: `git` asked from the
+export answers for the export, its `HEAD` is the commit the run started on, the store is shallow,
+and it lists the same tracked files as the live repository. One line of the run's summary states
+the result, with the number of paths that differ from `HEAD` (0 on a clean tree, which is what a
+verdict before a push needs). The proof by a full run is owed (leaf `CI-PARITY-GATE-ROT.126`).
+
+The working rule until that run is read: **no commit while a mirror replays.** Run 14 did not keep
 it. Four commits of documents and scripts were made during its replays, on a reading of the script
 that covered point 1 and missed point 2. Checked after the run: every `git` call a gate script can
 reach asks either whether a recorded commit is an ancestor of `HEAD`, which later commits cannot

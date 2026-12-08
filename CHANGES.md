@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-08 - PGEN-CI-PARITY-GATE-ROT-0133 (leaf CI-PARITY-GATE-ROT.126: the CI mirror's export is a repository of its own; mirror run 15 stopped on it and is not green; no parser byte)
+
+- **What happened**: the full CI mirror started for the push stopped after 48 minutes at its ninth job of 13, the one that builds the books. The regex book's status block asks Git whether a tracked script is tracked. The mirror runs each job in a copy of the tracked files, that copy was not a Git repository, and Git answered for the repository above it: "not tracked".
+- **Why it was not caught earlier**: the defect was known and written down on 2026-11-12, to be repaired with the next full mirror. The agent started that mirror without repairing it. The check that met it dates from 2026-11-19, after the last green run.
+- **The repair**: `rust/scripts/ci_workflow_local_gate.sh` now makes the copy a repository of its own, a shallow clone of the commit the run started on, as a hosted runner's checkout is, and refuses to go on if Git asked from the copy answers for anything else. Proven on the failed run's own copy: the failed job and the next one pass there.
+- **What is not proven**: a full green run. Three heavy jobs were not reached. The next full run is owed, and the push waits on it.
+- **The PGEN book** says so: the section on what a running mirror can see of the live repository, and two glossary rows (the mirror replays 13 workflows since 2026-11-19, not 12).
+
 ## 2026-12-08 - PGEN-CI-PARITY-GATE-ROT-0132 (leaf CI-PARITY-GATE-ROT.119: where a peer session's Linux guest recipe is; documents only, no parser byte)
 
 - **The recipe's location arrived by mail**: the other project's seat notes and setup receipt (two paths in its repository, read-only from here) and the guest it verified (Ubuntu 24.04.5 ARM64, one virtual CPU, 2.5 GiB). Recorded under the replay of the hosted doctrine job that this tree has owed since October.

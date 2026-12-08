@@ -173,8 +173,8 @@ Terms of `CI-PARITY-GATE-ROT.125` and `.126`. The chapter is *Operations and Gov
 
 | term | what it is |
 |---|---|
-| **CI mirror** (also *full run*, *push mirror*) | one run of `make -C rust SHELL=/bin/bash ci_workflow_local_gate_guarded`: 33 audits of files, then the command of each of 12 tracked workflows executed in the export directory, under the memory guard. About six hours. It answers: *would the hosted workflows pass on this commit?* |
-| **export directory** | the copy of the tracked files a CI mirror makes when it starts and runs its replays in. It stands in for the directory `actions/checkout` hands a hosted runner. It has no `.git` directory of its own |
+| **CI mirror** (also *full run*, *push mirror*) | one run of `make -C rust SHELL=/bin/bash ci_workflow_local_gate_guarded`: 33 audits of files, then the command of each of 13 tracked workflows executed in the export directory, under the memory guard. About six hours. It answers: *would the hosted workflows pass on this commit?* |
+| **export directory** | the copy of the tracked files a CI mirror makes when it starts and runs its replays in. It stands in for the directory `actions/checkout` hands a hosted runner. Since 2026-12-08 it is a repository of its own: a shallow clone of the commit the run started on, whose index lists the exported files |
 | **audit** (of the mirror) | a check the mirror decides by reading files, before anything is built. 33 of them; six read the working tree and also run at every commit as a doctrine |
 | **replay** | one tracked workflow's command, executed in the export directory. A replay is `ok` or stops the run |
 | **focused checks** | what a commit runs for itself between two CI mirrors: the doctrines, and the gates that read what the commit changed. A commit that has only these reads "implemented, focused checks passing" |

@@ -6677,8 +6677,10 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   and is an ancestor of `HEAD`, which appended commits cannot change, or names a grammar, a generator source or the
   scratch slot, and the four commits touch none (the 0 above). So run 14's verdict is `36cd08a1b`'s. The rule is
   whole again until `.126` closes: no commit while a mirror replays.
+- **Run 15 (2026-12-08, on `6fa2c2036`) is NOT green: it stopped at its ninth job of 13, on `.126`.** Read there. The
+  register's debt is unchanged: everything after run 14, now 153 commits.
 
-### `.126` — the mirror's export is not a repository of its own: inside it `git` answers for the live repository (`todo`, scheduled with the next full mirror; opened 2026-11-12 by `.125`'s run 14, `PGEN-CI-PARITY-GATE-ROT-0131`; build-flow tier, governance)
+### `.126` — the mirror's export is not a repository of its own: inside it `git` answers for the live repository (`in_progress`: it stopped mirror run 15 on 2026-12-08 and is repaired by `PGEN-CI-PARITY-GATE-ROT-0133`; the full green run, (d), is owed; opened 2026-11-12 by `.125`'s run 14, `PGEN-CI-PARITY-GATE-ROT-0131`; build-flow tier, governance)
 
 - **What it is.** The mirror copies the tracked files into `rust/target/ci_workflow_local_gate/run.*/export` and replays
   each workflow's command there, as a stand-in for the directory `actions/checkout` hands a runner. That directory is
@@ -6739,6 +6741,54 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
 - **When.** With the next activation of `.125`, because (d) costs a full mirror (5 h 55 min on run 14). Until then
   the rule above removes the exposure this session met, and consequence 1 is the mirror's standing difference from
   the runner, listed beside `.119`(c) and `.120`(b).
+
+- **Run 15 stopped on this leaf (2026-12-08, `PGEN-CI-PARITY-GATE-ROT-0133`).**
+  - **The run.** Launched 06:18 UTC on `6fa2c2036`, clean tree, by the sanctioned target under the guard, for the push
+    of the 251 commits made since `1173ff102`. 33 audits, `ok prepare generated/`, 8 replayed jobs `ok`, then
+    `mdbook-docs-gate` refused 48 minutes in: `MIRROR-RC=2`, 2,889 s, tree peak 8,146 MB, Memory Used peak 90 %, 15
+    pressure samples. Not reached: `books-site` (added on 2026-11-19 by `PGEN-REPO-HYGIENE-0063`, which made the jobs
+    13), `fixed-point-gate`, `performance-gate`, `sota-exit-gate`.
+  - **The refusal.** The book preprocessor reported that `bash scripts/report_family_status.sh regex --markdown`
+    exited 2 with `✗ report_is_tracked misreads a tracked or an untracked path`, and the regex book was not built.
+  - **What I did not do.** This leaf said *scheduled with the next full mirror*. I launched run 15 without reading
+    it again and without the repair. It cost 48 minutes of a host slot that six other projects had waited for.
+- [x] **ROOT CAUSE** — WHY: the export held no `.git`, so `git` run from it resolved the live repository above it, and
+  a path given relative to the export names nothing that repository tracks. The regex book's status block (rendered
+  when the book is built since `PGEN-REPO-HYGIENE-0073`, 2026-11-19) runs `scripts/report_family_status.sh`, which runs
+  the census gate, and that gate's self-test holds a control added the same week, after run 14: *report_is_tracked reads
+  a tracked file as tracked and an absent, untracked one as not*. It asks
+  `git ls-files --error-unmatch -- scripts/check_corpus_census.sh`. From the export the answer was `did not match any
+  file(s) known to git`, read as *not tracked*; the control missed; exit 2. No mirror had met that control. WHERE:
+  `copy_tracked_worktree` in `rust/scripts/ci_workflow_local_gate.sh`, a `cp -a` per `git ls-files` entry and nothing
+  else. Reproduced in one second on run 15's retained export (`rust/target/ci_workflow_local_gate/run.1tgWvZ/export`):
+  `git rev-parse --show-toplevel` printed the live repository's root, and the reporter exited 2 with the same line.
+- [x] **FIX** — owed item (b), the first of its two candidates, chosen by measurement. A new function,
+  `make_export_a_repository`, runs after the copy. A shallow clone of the live `HEAD`
+  (`git clone --depth 1 --no-checkout` from a `file://` address; 1 s, 29 MB) is moved under the copied files. The index
+  is set to the exported tree (`reset`, then `add -A`). The `.git` FILE that each copied submodule directory carries
+  is removed from the copy: there are 24, each names the live repository's module store, and with them `git status`
+  stops with `fatal: not a git repository`. Four readings are then refused if wrong: the export's top level, its
+  `HEAD`, its shallowness, its listing against the live one. The second candidate, `GIT_CEILING_DIRECTORIES`, was
+  measured and cannot repair this: with no repository to ask, `report_is_tracked` reads BOTH control paths as tracked
+  (its rule: a git that cannot answer is read as tracked), so the control still misses. 63 lines added, none removed.
+- [x] **ADDRESSED (verified)** — on run 15's retained export, made a repository by the same steps: the top level is the
+  export; `HEAD` is `6fa2c2036`, shallow; 6,251 tracked files are listed, the live count; `git status` exits 0 with 0
+  lines; the reporter exits 0. The failed job and the next one, replayed there: `make -C rust SHELL=/bin/bash
+  mdbook_docs_gate` rc 0 in 79 s (ten parser books and the PGEN book), `python3 scripts/build_books_site.py` rc 0 (11
+  books, 241 pages). The script itself, filtered to one light job (`PGEN_CI_WORKFLOW_LOCAL_PREPARE=0`,
+  `PGEN_CI_WORKFLOW_LOCAL_FILTER=branch-protection-contract-gate`): rc 0 in 73 s, 33 audits, the job `ok`, and the new
+  line *export repository: HEAD 6fa2c2036, shallow, 6251 tracked files as the live index lists them, 24 copied submodule
+  pointer file(s) removed, 1 path(s) differ from HEAD*. The one path was the script's own edit, not yet committed:
+  `git status` in the export showed it as the live tree did.
+- [x] **NO REGRESSION** — `bash -n` clean; `git diff --stat` names one code file,
+  `rust/scripts/ci_workflow_local_gate.sh`, so every grammar and every generated parser is byte-identical to HEAD's.
+  The audits-only mode returns before the export and is untouched. The filtered run passed its 33 audits and its
+  replay. NOT proven here: the three heavy jobs that run 15 did not reach, in an export that is now a repository. That
+  is (d).
+- **Still owed.** (c) The trace: run 16 is launched with `GIT_TRACE2_EVENT` naming a file, so every `git` call of the
+  replays is recorded with its directory; it is read after the run. (d) GREEN: run 16, a full mirror on the commit that
+  holds this repair. Until it is read the working rule stands: no commit while a mirror replays. (a) is replaced by the
+  one-second reproduction above, which is the defect itself and not a probe of it.
 
 ### `.127` — no gate runs the tests of the `ast_pipeline` binary: two of them failed for 120 days (`todo`, opened 2026-11-23 by `ENGINE-UNIVERSAL-SERVICES.132`, `PGEN-REGEX-PCRE2-0058`; governance, parked: it blocks no release)
 
