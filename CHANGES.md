@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-08 - PGEN-OPS-MEMSAFE-0047 (leaf OPS-MEMSAFE.5: the recurring §8 artifact cleanup, the pass of 2026-12-08 after the documents commit PGEN-REGEX-PCRE2-0082, 26.5 hours after the previous one: 38 empty stray directories removed, the Cargo sweep and the debug cache deferred until after the next host slot's release chain; documents only, no parser byte)
+
+- **What it did**: 38 empty test directories a week old are removed from `rust/target`. Nothing else: this project built nothing since the previous pass.
+- **Deferred, on purpose**: Cargo's one-day sweep and the removal of the debug build cache. The build of this project's next host slot reuses those caches; the pass that follows its release commit removes them.
+- **Kept**: every scratch directory a record cites, the release's measured binaries, the pinned PCRE2 10.47 tester.
+- **When**: 26.5 hours after the previous pass, in the turn of the documents commit `PGEN-REGEX-PCRE2-0082`.
+
 ## 2026-12-08 - PGEN-REGEX-PCRE2-0082 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5: the class check and REGEX-0155 on the candidate grammar, the default profile reads every listed class as PCRE2 does; ledger REGEX-0156 opened, a hyphen after a finished range in a nested class refuses a valid class; REGEX-0149 corrected, its repair changes verdicts; an engine defect met on the way, leaf MEMO-STORE-SOUNDNESS.4; the interpreter readings of the day were made with a binary of 2026-11-22 and are read again; documents and one reading tool, no parser byte)
 
 - **What was done**: the class check that is to leave the validator, and the repair of `REGEX-0155`, are written on the candidate grammar and read on the interpreter. Under the default profile the candidate reads 519 hand-written rows of eight lists as PCRE2 10.47 does, where release `1.1.116` reads 409 so, and 1,000 generated texts. The trees give PCRE2's compiled code on every compared pattern that PCRE2 compiles (900 generated classes, 265 chosen rows, the 36 quote patterns and the 15 quantifier patterns).
