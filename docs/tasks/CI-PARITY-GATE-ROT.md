@@ -6826,8 +6826,9 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   the contract `rust/test_data/grammar_quality/systemverilog_failure_context_v0_contract.json` (line 13 of each). That
   script reads `.preprocess.generated_text_undefined_macro_policy` with `jq -er` at line 1692, and the contract's
   `preprocess` block holds six keys, that one not among them. `jq -e` exits 4 on no result, the script runs under
-  `set -e`, and the stage ends there: rc 4, nothing printed. Read with `bash -x` on the script; `bash -n` is clean. Of
-  the eight keys the script requires of that block, the contract lacks this one only. The two contracts that hold it
+  `set -e`, and the stage ends there: rc 4, nothing printed. Read with `bash -x` on the script; `bash -n` is clean. The
+  script requires seven keys of that block; the contract holds six and lacks this one (corrected by
+  `PGEN-PARSER-PUBLISH-0006`: this line first said eight). The two contracts that hold it
   (`systemverilog_core_v0_contract.json`, `systemverilog_stimuli_cross_family_platform_contract_v0.json`) say `keep`.
 - **Since when.** `git log -S` on the script names `e2354828a` (`PGEN-SVPP-EXPANSION-0047`, 2026-10-08): the field became
   required there and this contract was not given it. 61 days.
@@ -6837,7 +6838,7 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
 - **What it is not.** Not a parser defect and not a mirror blocker: no released reading depends on it.
 - **Owed.** (a) The contract gains `"generated_text_undefined_macro_policy": "keep"`, the value of the family's core
   contract; (b) each of the two gates is run standalone to its end, once, which needs a build and the SystemVerilog
-  quality gate (hours: that is why it is not done beside run 16); (c) the read at line 1692 and its seven siblings
+  quality gate (hours: that is why it is not done beside run 16); (c) the read at line 1692 and its six siblings
   name the contract and the missing key when they fail, instead of ending silently; (d) a census of the other
   contracts a script hands to another script's reader, by the same `jq -er` list.
 - **When.** With the first SystemVerilog slice after run 16 is read, in the same host window as that slice's own

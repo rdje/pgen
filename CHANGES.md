@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-08 - PGEN-PARSER-PUBLISH-0006 (tree PARSER-PUBLISH: the director sets the direction, one crate per parser, and delegates its timing; the agent's schedule; leaf .0 opened from the rebuild discussion with RGX and LinkedSpec; documents only, no parser byte)
+
+- **The director's decision**: PGEN is to produce a separate crate per parser, which will make publishing them easy later. When that is built is left to the agent. Publication to a registry keeps its gate and its open decisions.
+- **The schedule**: first three small items that stop a consumer from rebuilding PGEN when nothing changed; then the regex fix already promised to RGX; then the crate's design, regex first; then a runtime crate and a regex crate that RGX can use before anything is published.
+- **Why a consumer rebuilds today**, from a discussion the director asked PGEN, RGX and LinkedSpec to hold: Cargo knows nothing of a submodule's pin and rebuilds by file times, features and flags. PGEN's own share is measured: a regeneration that produces the same bytes still moves the file's time, and the build watches that directory, so the whole library is compiled again.
+- **Nothing is started.**
+- **A correction** to the entry below (`PGEN-CI-PARITY-GATE-ROT-0134`, leaf `.128`, the commit before this one): the quality gate requires seven keys of the contract's block, not eight, and the contract holds six of them. The leaf is corrected.
+
 ## 2026-12-08 - PGEN-CI-PARITY-GATE-ROT-0134 (leaf CI-PARITY-GATE-ROT.128 opened: two standalone contract gates exit silently; documents only, no parser byte)
 
 - **Found while preparing the second mirror run**: two gates of the SystemVerilog family, run on their own, stop in under a second with an empty log. Their contract file lacks one field that the quality gate has required since 2026-10-08.

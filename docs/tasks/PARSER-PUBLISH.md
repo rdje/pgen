@@ -3,12 +3,14 @@
 ## Metadata
 
 - Tree ID: `PARSER-PUBLISH`
-- Status: `proposed` (planned 2026-11-20 with the director; **nothing is started**: no leaf runs before the director's go)
+- Status: `proposed` (planned 2026-11-20 with the director; **scheduled by the agent since 2026-12-08**, when the director
+  delegated the timing of the split into one crate per parser; nothing is started; publication keeps its gate and its decisions)
 - Family / slice-id prefix: `PGEN-PARSER-PUBLISH-<NNNN>`
 - Created: `2026-11-20`
 - Owner: the packaging pipeline (grammar-neutral) and each parser's crate
 - Applies to: every PGEN parser. The regex parser is the first, because RGX waits on it.
-- **Frontier: none until the director starts the tree.** Nothing is urgent (the director, 2026-11-20).
+- **Frontier: `.0`, then `.1`**, in the order of the Schedule section (`PGEN-PARSER-PUBLISH-0006`). Nothing is urgent (the director,
+  2026-11-20); when is the agent's to decide (the director, 2026-12-08).
 
 ## The director's words (2026-11-20, verbatim)
 
@@ -27,6 +29,26 @@
 > *"RGX is aimed at being published after PGEN regex parser goes live, I mean is published, then I guess RGX will have met some
 > of its internal requirements first before deciding to go live too, I mean to publish to crates.io."*
 
+## The director's words (2026-12-08, verbatim)
+
+Asked whether the regex parser's standalone crate should be scheduled once the open regex defects are closed:
+
+> *"it is up to you. You are the elite coder here. The direction is to have PGEN create a different crate per parser. That is
+> what we should work towards at some point. PGEN crates would make it really easy to publish them later."*
+
+- **What it settles.** The direction is one crate per parser inside PGEN, and when it is built is the agent's decision.
+- **What it does not settle.** Publication to a registry. The gate below and the director's decisions (names, the
+  registry account, the licence, the policy for outside contributions, speed) stand, and are asked before `.8`.
+
+The same morning the director asked why a LinkedSpec test run compiles PGEN at all, the chain being LinkedSpec, which pins
+RGX, which pins PGEN:
+
+> *"I do not see the point in recompiling RGX every time there is a change in LINKEDSPEC code, because RGX is pinned in
+> LINKEDSPEC. […] It would be fine if you guys, I mean PGEN, RGX and LINKEDSPEC can have a thorough discussion on all this and
+> sort that out […] that is when RGX needs to rebuild PGEN and when LINKEDSPEC needs to rebuild RGX."*
+
+The discussion was opened by mail the same hour. What it found is under *Why* below and its work is leaf `.0`.
+
 ## Why: install, do not submodule (measured 2026-11-20, read-only in the consumers)
 
 - RGX embeds PGEN as its submodule `subs/pgen` and calls `pgen::embedding_api::parse_grammar_profile_named("regex",
@@ -44,6 +66,26 @@
   regex timing probe, held 18 GB of compiler memory at its peak and took 18 minutes on this 24 GB host (`opt-level=3`, one
   code-generation unit, every generated parser in the crate). A consumer that builds PGEN compiles that crate too; a
   crate that holds one parser does not.
+- **A pin does not stop a rebuild (2026-12-08, `PGEN-PARSER-PUBLISH-0006`).** Cargo knows nothing of a submodule's pin: it rebuilds a
+  path dependency by file modification times, feature set, profile and flags, per target directory. Seen that morning
+  in the process table: a `cargo test` in LinkedSpec's directory compiling the crate `pgen` from its copy of RGX's
+  submodule (3.4 GB resident after one minute). What each side said, by mail, the consumers' build setups being theirs
+  to state and not read from here:
+  - **RGX**: its bootstrap and its local CI call PGEN's published `regex_parser_bootstrap` target only when a required
+    generated parser is missing; a presence check, which does not attest the pin, so after a pin move its integration
+    guide requires an explicit regeneration. One persistent target directory. It proposed to tell two kinds of reuse
+    apart, generation and compilation, and asked PGEN for a stamp it can compare without knowing internals.
+  - **LinkedSpec**: ordinary runs use a kept checkout and target directory; that morning's run was one focused
+    `cargo test` and its log shows one compile of `pgen`, whose cause it has not established. Its milestone gate uses
+    fresh checkouts and target directories on purpose for some probes, and some focused runs use another feature or
+    compiler-flag set. It will run the same command twice on an unchanged tree with Cargo's fingerprint log.
+  - **PGEN's own share, measured.** (1) A checkout holds no generated parser (`generated/` is ignored), so a cold
+    consumer builds the generator, generates, and compiles the crate again. (2) A regeneration with the same bytes
+    moves the file's modification time: the regex parser generated again over itself by the generator built at
+    `6fa2c2036`, 51,751,338 bytes and the same SHA-256 before and after, and the time moved (`std::fs::write`,
+    `rust/src/main.rs` line 1400,
+    is unconditional); and `rust/build.rs` line 24 tells Cargo to watch the generated directory. So a consumer that
+    regenerates recompiles, whatever the bytes. (3) The consumer compiles the whole library for one parser.
 
 ## The decided shape
 
@@ -92,6 +134,15 @@ release number recorded in its changelog, and reaches `1.0` after a consumer has
 
 ## Leaves (all `todo`, none started)
 
+- `.0` **Before the split: a consumer rebuilds PGEN only when its pin moves** (opened 2026-12-08, `PGEN-PARSER-PUBLISH-0006`, from the
+  discussion with RGX and LinkedSpec). Three items PGEN owes its consumers. (a) A generation stamp written beside the
+  generated parser: the parser's contract fingerprint and the identities of the grammar and of the generator that wrote
+  it, so that a consumer can tell *still valid* from *regenerate* without reading PGEN's internals. (b) A regeneration
+  that leaves an identical file untouched and says *reused*: compare, then write. It is the generator's, for every
+  grammar. (c) A *when to rebuild* table in the regex integration contract: regeneration apart from compilation; the
+  identities a cached build depends on (pin, toolchain, profile, features, flags, target directory); the cold cases (a
+  missing generated parser, a missing or incompatible target directory). Its wording goes to RGX and LinkedSpec before
+  it lands, as a release's changes do. Tier: ENGINE for (a) and (b), contract for (c).
 - `.1` **The crate's design**, grammar-neutral: what runtime a generated parser needs and where it lives (inlined or a small
   shared runtime crate), the typed public API, the AST types and their serialization, naming, `no_std` (RGX's `rgx-core` has a
   `std` feature: read what it needs). Reads `rtl_frontend` first. Tier: ENGINE.
@@ -118,7 +169,7 @@ release number recorded in its changelog, and reaches `1.0` after a consumer has
 - `.7` **The regex crate**, the first: behind gate 1 (`ROUTED-IN-5`). Its consumer, RGX, moves to it on its own side.
 - `.8` **Publication on crates.io**: the regex crate's first release once gates 1 to 5 hold; each later parser by the same path.
 
-## The director's decisions (asked when the tree starts)
+## The director's decisions (asked before publication, `.8`; the split itself is the agent's to schedule since 2026-12-08)
 
 1. The crate names, and who owns the registry account and its publishing token.
 2. The PR policy above.
@@ -137,5 +188,17 @@ release number recorded in its changelog, and reaches `1.0` after a consumer has
 
 ## Schedule
 
-Not started (the director raised the regex crate again on 2026-12-07, in discussion: not urgent, nothing changes). After the current order (`SV-CORPUS-GRAD.13c.2v.68`, `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`, `PARSE-DIAGNOSTICS.2` and
-`.8`) and only on the director's go. RGX does nothing on its side until the regex crate exists.
+**Scheduled by the agent on 2026-12-08** (`PGEN-PARSER-PUBLISH-0006`; the director that day: *"it is up to you"*). Nothing has run. The order:
+
+1. **`.0`**, after the push of regex `1.1.116`: small, and it removes the rebuilds a consumer pays today.
+2. **The regex slice promised to RGX** (`REGEX-0141` and `REGEX-0140`, tree `REGEX-PCRE2-FIDELITY`): a consumer's reported
+   defects come before packaging.
+3. **`.1`, the crate's design, regex first.** Its first measurement is the closure of what a generated parser calls. Read
+   on 2026-12-08: the generated regex parser names only `crate::ast_pipeline::…` (12,914 references), and that directory
+   holds 118,835 lines, the generator included. Which of them a parser needs decides the runtime crate.
+4. **`.2` and `.7`**: a runtime crate and a regex crate inside this repository, which RGX can take as a path dependency
+   before anything is published.
+
+It does not jump ahead of a release in flight: the rest of the current order (`SV-CORPUS-GRAD.13c.2v.68`,
+`REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`, `PARSE-DIAGNOSTICS.2` and `.8`) keeps its place. Publication (`.8`) stays behind the
+gate and the director's decisions. RGX does nothing on its side until the regex crate exists.
