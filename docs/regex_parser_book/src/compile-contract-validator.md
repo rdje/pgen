@@ -78,8 +78,16 @@ PCRE2 refuses and a `-` after `(?^`), and release `1.1.114` closed 37 (two group
 > above come from `testinput2` alone. On 2026-12-08 RGX asked that the oracle read all 30, case by case, with
 > nothing left out silently (task leaf `REGEX-PCRE2-FIDELITY` `ROUTED-IN-6`). A first inventory with the
 > oracle's own reader finds 9,336 patterns in the 30 inputs: by the expected outputs 8,656 compile, 632 fail,
-> and 48 are lines the test program itself refuses. No agreement figure exists for the other 29 inputs yet:
-> the parser has not been compared with PCRE2 on them. An older gate parses a text-safe part of all the
+> and 48 are lines the test program itself refuses. A first comparison of release `1.1.116` was run on
+> 2026-12-08 on the 9,307 patterns that are UTF-8 text, each pattern alone, against the pinned `pcre2test`
+> asked twice, with no modifier and with `utf`. The parser's verdict is the verdict of both on 8,506. It
+> accepts 662 that one of the two modes refuses: the parser reads no mode, and these are no defects. It
+> accepts 137 that both refuse: 55 are the oracle's known rows, 66 compile in PCRE2's 16-bit or 32-bit
+> library and are kept by rule, 16 are defects (4 of `REGEX-0129`'s open part, 3 of `REGEX-0151`, 5 of
+> `REGEX-0152`, 3 references to a group that does not exist, 1 lookbehind whose length is not judged). It
+> refuses 2 that both compile (`REGEX-0150`, and a fourth form of `REGEX-0142`). This is a first reading by
+> a scratch tool: no gate holds it, the trees are not compared, and the options a test gives its pattern
+> from outside are not asked. An older gate parses a text-safe part of all the
 > inputs and reports how many the parser accepts; it holds no PCRE2 verdict and is no measure of conformance.
 
 - **The reader.** The oracle's reader took a pattern only on a line that begins with `/` and
@@ -324,6 +332,10 @@ What it refuses, as PCRE2 refuses it:
 
 Still open:
 
+- `REGEX-0142`, a quantifier after a lookahead nested in a lookbehind (found 2026-12-08 in PCRE2's own test
+  input 1): `(?<=(?=.)*a)b` and `(?<=(?!.)+a)b` are refused where PCRE2 compiles them. When PCRE2 measures a
+  lookbehind it leaves a lookahead out and ignores the quantifier that follows it; the check here leaves the
+  lookahead out, since release `1.1.116`, and still reads its quantifier. The next release skips it.
 - `REGEX-0142`, the sign of a relative call (RGX's report `PGEN-RGX-0095`): `(?<=(?+1)a)(b)` is refused
   where PCRE2 compiles it, and so is the same call spelled `(?<=\g<+1>a)(b)`. Way around: the group's
   absolute number, `(?<=(?1)a)(b)`. Decided on 2026-12-08 and agreed with RGX: the next release reads

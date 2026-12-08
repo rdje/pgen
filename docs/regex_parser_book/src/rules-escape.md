@@ -232,6 +232,12 @@ Live-verified: `\p{Lu}` → `{"kind":"property","name":"Lu","negated":false}`; `
 `name:"L"`; `\PN` → `{"name":"N","negated":true}`. `name` is the clean joined
 property name (braced) or the single category letter (short form).
 
+> **A braced name is not checked (ledger `REGEX-0151`, open since 2026-12-08).** `prop_name` reads any run of
+> letters, digits, white space and the characters `_ : - = & ^`. `\p{Foo}`, `[\p{Foo}]` and `\p{sc:L}` are
+> accepted under both profiles; every PCRE2 library refuses a property it does not know (error 147). A consumer
+> checks `name` against its own property table. The repair narrows the default profile and keeps `relaxed` as
+> it is; it needs PCRE2's table of names in the grammar and is not in the next release.
+
 **Bare short-form validity (REGEX-PCRE2-FIDELITY.4.1, release 1.1.90).** In PCRE2 a bare (un-braced) `\p`/`\P` MUST be one of the 14 one-letter general categories in [`short_prop_letter`](#short_prop_letter). `\p`/`\P` are ALWAYS property introducers — they are excluded from `simple_escape` (dropped from `simple_escape_letter_strict`; the `!"p"`/`!"P"` whole-letter lookaheads on `simple_escape` / `class_simple_escape`), so a bad-letter (`\pA`, `\P_`), at-EOF (`\p`, `\P`), or class-context (`[\pA]`) form has **no fully-consuming parse and hard-REJECTS** rather than decomposing into `\p` + a literal. This is grammar-owned (the acceptance rule migrated out of the out-of-band `regex_compile_validation.rs::find_invalid_property_escape` — the EBNF is now the single source of truth). Behavior-neutral for downstream: these forms were rejected by the validator before and by the grammar now.
 
 ## `short_prop_letter`

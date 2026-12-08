@@ -114,6 +114,14 @@ clean string:
 `(?<n>a)` and `(?'n'a)` emit identical shapes — the syntactic spelling is not
 preserved (match on `kind` + `name`).
 
+> **Which characters a name may hold (ledger `REGEX-0152`, open since 2026-12-08).** PCRE2 in UTF mode allows a
+> letter or an underscore first, then letters, decimal digits and underscores (its manual gives
+> `^[_\p{L}][_\p{L}\p{Nd}]*\z`). This parser accepts ANY character above U+007F in a name: `(?<a×>x)` and
+> `(?'²ABC'...)` are accepted under both profiles, where every PCRE2 library refuses them (errors 142 and 162).
+> `(?<aé>x)` is read as PCRE2 reads it. A consumer that needs PCRE2's verdict checks the characters of `name`
+> itself until the repair. The repair narrows the default profile, keeps `relaxed` as it is, and needs a native
+> terminal for a letter and a decimal digit (`ENGINE-UNIVERSAL-SERVICES.144`); it is not in the next release.
+
 ## `python_named_group`
 
 ```ebnf

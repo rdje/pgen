@@ -79,7 +79,16 @@ A single-character regex literal: one ASCII non-special char OR any non-ASCII ch
 
 ### What's NOT a literal_char
 
-Chars with regex-special meaning, matched by other atom alternatives or escape rules: `\`, `(`, `)`, `[`, `*`, `+`, `?`, `.`, `^`, `$`, `|`, space, control characters. Since release `1.1.85`, `{` is also not a `literal_char` — it lives in the guarded `literal_open_brace` branch below. An unmatched `}` IS a `literal_char` (PCRE2 treats it as literal in default mode).
+Chars with regex-special meaning, matched by other atom alternatives or escape rules: `\`, `(`, `)`, `[`, `*`, `+`, `?`, `.`, `^`, `$`, `|`, space. Since release `1.1.85`, `{` is also not a `literal_char` — it lives in the guarded `literal_open_brace` branch below. An unmatched `}` IS a `literal_char` (PCRE2 treats it as literal in default mode).
+
+> **A raw control character is refused today (ledger `REGEX-0150`, open since 2026-12-08).** The 28 ASCII control
+> codes that are no white space (U+0000 to U+0008, U+000E to U+001F, U+007F) are in no character rule of the
+> grammar. Written raw, one of them is refused wherever it would be a literal: outside a class, in a class, in
+> `\Q…\E`, after a backslash, as the end of a range, under both profiles. PCRE2 compiles each (its manual: "There
+> is no restriction on the appearance of non-printing characters in a pattern"). This page used to list control
+> characters among those another rule reads; no rule reads one. The six white-space codes (tab, newline,
+> vertical tab, form feed, carriage return, space) are read. Way around: an escape, `\x01`, `\x{19}`, `\e`. The
+> repair comes in the release after `1.1.116`; the character will be an ordinary literal.
 
 ## `literal_open_brace`
 

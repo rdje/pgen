@@ -5329,7 +5329,11 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   `REGEX-0145` (a quantifier after a quoted run and a stray `\E`; opened 2026-12-08, below);
   `REGEX-0147` (inside a class, a hyphen beside a quoted run of several characters; opened 2026-12-08, below);
   `REGEX-0148` (a lazy or possessive mark after a stray `\E` is refused; opened 2026-12-08, below);
-  `REGEX-0149` (the `]` that opens a class never starts a range; opened 2026-12-08, below).
+  `REGEX-0149` (the `]` that opens a class never starts a range; opened 2026-12-08, below);
+  `REGEX-0150` (a raw control character is refused; opened 2026-12-08 by `ROUTED-IN-6`, below; the next release);
+  `REGEX-0151` (any braced property name is accepted; opened the same way; after RGX's answer);
+  `REGEX-0152` (any character above U+007F is accepted in a group name; opened the same way;
+  `ENGINE-UNIVERSAL-SERVICES.144` first); `REGEX-0142` also for a quantifier after a nested lookahead.
 - **Found on 2026-12-08, reading for the eleventh slice (`PGEN-REGEX-PCRE2-0073`; documents only, no parser byte).**
   - *A wrong tree under `x`, added to `REGEX-0140`.* Under `x` PCRE2 ignores white space outside a class, also between
     an item and its quantifier and between a quantifier and its mark. The kept probe of `1.1.116` returns `(?x)a +` as
@@ -5644,11 +5648,45 @@ regex_family_status_regex_primary_unmet_closure_criterion:
     first choice, the defect being the engine's; the count named in the leaf, taken in my host slot, says
     whether it fits this slice. If it does not, the grammar carries the constants in this release and `.140`
     replaces them by the text read when the engine is repaired. Under `relaxed` the range stays accepted.
+  - *The candidate, two more steps (`PGEN-REGEX-PCRE2-0079`, 2026-12-08; nothing built; the interpreter reads the
+    grammar alone, without the validator).* (1) The grammar judges the order of a range that starts at the `]` that
+    opens a class: `[]-A]`, `[]--]`, `[]-\x41]` and `[^]-A]` are refused by the grammar under both profiles;
+    `[]-\QA\E]` is still left to the validator, as every quoted end is. (2) A blank end point is judged with the
+    constant spellings of the second route above, under the default profile and outside `xx`. Read again on this
+    writing, 33 rows under each profile beside PCRE2: the eleven forms of `REGEX-0137` (`[!- ]`, `[~- ]`, `[a- ]`,
+    `[b- ]`, `[b-<TAB>]`, `[^b- ]`, `[\x62- ]`, `[b-  ]`, `[b- \E]`, `[b- \Q\E]`, `[]- ]`) and `[ -<TAB>]`,
+    `[a- b]`, `[ -\x1f]` are refused under the default profile, as PCRE2 refuses them (error 108), and accepted
+    under `relaxed`; `[ - ]`, `[ -a]`, `[ -!]`, `[<TAB>- ]`, `[\x20- ]` and `[ -\x20]` are accepted; under `xx`,
+    `(?xx)[b- ]`, `(?xx)[!- ]`, `(?xx)[a- z]` and `(?xx)[ - ]` are accepted, as PCRE2 compiles them.
+  - *A verdict that changes under BOTH profiles, for the mail to RGX before the freeze.* `(?xx)[z - a]`: PCRE2
+    refuses it (error 108), release `1.1.116` accepts it under both profiles, the candidate refuses it under both.
+    Without its ignored blanks it is `[z-a]`, which both profiles refuse today, and the slice's rule (a pattern
+    reads as the same pattern without its ignored text) puts it there. It enters the release's table of changed
+    verdicts, which has a column per profile.
+  - *Read on that candidate* (PCRE2's compiled code, as above). The chosen rows, 231 now: 188 the same code, 41
+    refused by both, 2 the validator's. Generated classes, 300 a seed: seed 11, 271 the same code, 19 refused by
+    both, 10 the validator's; seed 12, 265, 20 and 15; seed 13, 271, 17 and 12. Generated patterns of every kind,
+    500 (seed 31): 197 the same code, 300 refused by both, 3 references to a group that does not exist
+    (`ENGINE-UNIVERSAL-SERVICES.135`). No row with another code or another verdict. The validator's ten rows of seed
+    11, read one by one: a newline or a quoted character as an end point, and a backslash before a blank under `xx`;
+    those of seeds 12 and 13 are counted and not read.
+  - *The oracle's 1,938 patterns, the candidate against the released grammar, under each profile:* 1,931 return the
+    same tree and 7 differ, the same 7 under both profiles; no verdict moves. Each of the 7 holds `x`, `xx` or a
+    comment, the readings of `REGEX-0140`, `REGEX-0141` and `REGEX-0144`: the slice's subject, and nothing else
+    moved.
+  - *Two more entries for this slice, found by `ROUTED-IN-6`'s first comparison (below).* `REGEX-0150`: a raw
+    control character is refused wherever it would be a literal. Grammar only: one character rule for the 28 codes,
+    named in the rules that read a literal outside a class, in a class, in a quote, after a backslash and as an end
+    of a range, and not in an extended class, where PCRE2 refuses one (error 216). Its sample needs the code point
+    notation that this slice already brings to the grammar notation. `REGEX-0142`, a fourth form: the walk reads a
+    quantifier after a nested lookahead as the lookbehind's own; the walk is repaired in this slice for the sign and
+    skips that quantifier with it. Neither is on the candidate yet.
 
 ### `ROUTED-IN-6` — the PCRE2 oracle reads one of PCRE2's thirty test inputs; RGX asks for all of them, case by case (`in progress`)
 
 - **Status: `in progress`** — opened 2026-12-08 (`PGEN-REGEX-PCRE2-0078`) on RGX's request by mail of 17:21 UTC. The
-  inventory, step (1) below, has its first reading. Nothing is gated and no tracked tool is changed yet. A record of
+  inventory, step (1) below, has its first reading, and the released parser has a first comparison on every input
+  (`PGEN-REGEX-PCRE2-0079`, the last bullet). Nothing is gated and no tracked tool is changed yet. A record of
   the release in progress (the bullets above this heading) belongs to `ROUTED-IN-5` and is added ABOVE this heading.
 - **The request (RGX, 2026-12-08 17:21 UTC, by mail; taken at 17:25 UTC).** Its conformance target is now every
   upstream PCRE2 test input and every case, with no silent omission (it reports its director's decision; its own
@@ -5742,7 +5780,8 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   yet. Until a configuration exists here its cases stay in the denominator, with the reference read from the
   expected output and marked as not reproduced locally. A PCRE2 build is a small C build; each is announced on
   the host list first.
-- **Mine to decide after the first totals, by measure:** how a case that carries modifiers is asked of a parser
+- **Decided with the first totals (the last bullet): a cell asks the pattern's text alone.** The question was how a
+  case that carries modifiers is asked of a parser
   that reads no modifier from outside the pattern. `ROUTED-IN-5` asks every cell under PCRE2's default options
   (1,617 of that input's 2,311 patterns carry modifiers). Where PCRE2 has an inline form of the modifier (`(?i)`,
   `(?x)`, `(*UTF)`, a newline convention), the case can also be asked as written; the count of cases each way
@@ -5754,3 +5793,93 @@ regex_family_status_regex_primary_unmet_closure_criterion:
 - **Tracked tools.** The reader and the gate are tracked code; their change comes with the acceptance checklist in
   this leaf when it is made. Raw outputs stay in ignored storage on the repository volume
   (`rust/target/routed_in_5/g16/`).
+- **First comparison of the released parser on the thirty inputs (2026-12-08, `PGEN-REGEX-PCRE2-0079`; scratch tool
+  `rust/target/routed_in_5/g16/run30.py PROBE PCRE2TEST OUT_DIR`, single-pattern reads, nothing built).** The text
+  of every readable pattern is asked alone. Of 9,336 patterns 29 are no UTF-8 text and are no cell for a parser that
+  reads text: 9,307 cells. Two references come from the pinned `pcre2test` 10.47 (8-bit): the pattern with no
+  modifier, and with the one modifier `utf`. A third is read from the expected output: the verdict under the
+  pattern's own modifiers. The parser is release `1.1.116` (`parseability_probe_r116 --parse regex`), under the
+  default profile and under `relaxed`. *Control:* on `testinput2` the run gives the oracle's table, 55 patterns
+  accepted where PCRE2 refuses, the same 55 lines as
+  `rust/test_data/grammar_quality/regex_pcre2_compile_oracle_divergences_v0.tsv`, and none refused where PCRE2
+  compiles; the two references agree on every pattern of that input, so the oracle's question and the UTF reference
+  are one question there. Per input, under the default profile ("both" is the two 8-bit references):
+
+  | Input | Patterns | Cells | Agrees with both | Accepted, one mode refuses | Accepted, both refuse | Refused, both compile | `relaxed` accepts more |
+  |---|---|---|---|---|---|---|---|
+  | `testinput1` | 1,379 | 1,374 | 1,373 | 0 | 0 | 1 | 9 |
+  | `testinput2` | 2,311 | 2,309 | 2,254 | 0 | 55 | 0 | 125 |
+  | `testinput3` | 26 | 23 | 23 | 0 | 0 | 0 | 0 |
+  | `testinput4` | 650 | 650 | 462 | 188 | 0 | 0 | 0 |
+  | `testinput5` | 814 | 811 | 642 | 148 | 21 | 0 | 17 |
+  | `testinput6` | 969 | 965 | 964 | 0 | 0 | 1 | 0 |
+  | `testinput7` | 547 | 547 | 406 | 141 | 0 | 0 | 0 |
+  | `testinput8` | 80 | 80 | 63 | 16 | 1 | 0 | 0 |
+  | `testinput9` | 32 | 32 | 25 | 4 | 3 | 0 | 2 |
+  | `testinput10` | 187 | 182 | 118 | 60 | 4 | 0 | 2 |
+  | `testinput11` | 82 | 79 | 25 | 20 | 34 | 0 | 3 |
+  | `testinput12` | 198 | 194 | 113 | 68 | 13 | 0 | 4 |
+  | `testinput13` | 5 | 5 | 0 | 5 | 0 | 0 | 0 |
+  | `testinput14` | 18 | 18 | 6 | 8 | 4 | 0 | 0 |
+  | `testinput15` | 60 | 60 | 60 | 0 | 0 | 0 | 0 |
+  | `testinput16` | 2 | 2 | 2 | 0 | 0 | 0 | 0 |
+  | `testinput17` | 71 | 71 | 71 | 0 | 0 | 0 | 0 |
+  | `testinput18` | 49 | 49 | 48 | 0 | 1 | 0 | 0 |
+  | `testinput19` | 6 | 6 | 4 | 2 | 0 | 0 | 0 |
+  | `testinput20` | 10 | 10 | 10 | 0 | 0 | 0 | 0 |
+  | `testinput21` | 6 | 6 | 5 | 1 | 0 | 0 | 0 |
+  | `testinput22` | 20 | 20 | 19 | 1 | 0 | 0 | 0 |
+  | `testinput23` | 2 | 2 | 2 | 0 | 0 | 0 | 0 |
+  | `testinput24` | 118 | 118 | 117 | 0 | 1 | 0 | 0 |
+  | `testinput25` | 2 | 2 | 2 | 0 | 0 | 0 | 0 |
+  | `testinput26` | 761 | 761 | 761 | 0 | 0 | 0 | 0 |
+  | `testinput27` | 902 | 902 | 902 | 0 | 0 | 0 | 0 |
+  | `testinput28` | 19 | 19 | 19 | 0 | 0 | 0 | 0 |
+  | `testinput29` | 2 | 2 | 2 | 0 | 0 | 0 | 0 |
+  | `testinputheap` | 8 | 8 | 8 | 0 | 0 | 0 | 0 |
+  | **30 inputs** | **9,336** | **9,307** | **8,506** | **662** | **137** | **2** | **162** |
+
+  - *The 662 cells that one 8-bit mode refuses.* 660 are refused without UTF and compile with it: 629 code points
+    above `0xFF` (error 134), 14 octal values (151), 11 names that hold a letter above U+007F (142, 162), 5
+    `\N{U+…}` (193), one `(*TURKISH_CASING)` (204). Two are refused under UTF and compile without it: `\C` in a
+    lookbehind (136). The parser reads no mode: these are divergences of mode by the decision of 2026-05-19, and no
+    defects.
+  - *The 137 cells that both 8-bit modes refuse.* 55 are `testinput2`'s, the oracle's table. Of the 82 others, 66
+    compile in a 16-bit or a 32-bit library: 57 code point values, 5 mark names of 256 bytes (the 8-bit limit is 255
+    code units), 3 `(*UTF16)` or `(*UTF32)`, 1 name of 128 characters and 129 bytes. They are kept by the rule of
+    `PGEN-RGX-0088` (what one mode of one library accepts stays accepted; `REGEX-0129`, `REGEX-0103`). The wide
+    readings are the host's `pcre2test` 10.48, which has the three widths; the pinned 10.47 build has the 8-bit one.
+    4 are a value above 32 bits (`\x{100000000}` twice, `\o{77777777777}`, `\o{40000000000}`): the open part of
+    `REGEX-0129`. 12 are refused by all eight readings (the pin's two, the host's six): 3 references to a group that
+    does not exist (error 115; the oracle's class `references_and_names`, `ENGINE-UNIVERSAL-SERVICES.135`); 1 `\X`
+    in a lookbehind, `a(?<=A\XB)` (125; the class `lookbehind_length`, leaf `.4.9`; none of the table's rows of that
+    class holds `\X`); 3 braced property names (147): new, `REGEX-0151`; 5 group names (142, 144, 162): new,
+    `REGEX-0152`.
+  - *The 2 cells refused where both references compile.* `testinput6` line 4996 holds a raw control character,
+    `0x19`: new, `REGEX-0150`. `testinput1` line 6309 is `(?<=(?=.)*)`: a fourth form of `REGEX-0142`. Their short
+    forms, a raw `0x01` between two letters and `(?<=(?=.)*a)b`, compile in the host's six modes as well.
+  - *`relaxed`.* Never narrower than the default profile on these cells: no row is accepted by default and refused
+    by `relaxed`; 162 rows are the other way.
+  - *Against each pattern's own modifiers* (the expected outputs): 8,866 agree, 199 are accepted where the output
+    shows a failure, 199 are refused where it shows a compile, 43 are lines without a verdict. The 398 are patterns
+    whose verdict is decided by an option the parser does not read (`extended_more`, `alt_bsux`, `literal`,
+    `allow_empty_class`, and others). They stay rows, with their modifiers, and are not cells of the question above.
+  - *Decided: the question a cell asks.* The pattern's text alone; the parser's verdict is right when it is the
+    verdict of one library mode, the rule the contract and `PGEN-RGX-0088` already state. The pinned build gives two
+    of the modes. Before a gate calls a row "no library compiles it", the 16-bit and 32-bit libraries are built at
+    the pin (a small C build, announced on the host list first); until then that reading is the host's 10.48 and is
+    named as such. The modifiers a pattern carries are recorded with its row, and asked beside it where PCRE2 has an
+    inline form, in step (5).
+  - *A fact about the instrument.* `pcre2test` abandons a run on some errors (`** pcre2test run abandoned`): asked
+    without `utf`, `testinput5` line 2535, `(*TURKISH_CASING)(.) \1`, gives error 204 with an offset the tool does
+    not expect, and the 199 patterns after it had no verdict in the first run. The scratch tool asks the rest again
+    in a new run and prints where it stopped; the tracked reader needs the same before it reads these inputs.
+  - *What this found, logged the same day.* Ledger `REGEX-0150`, `REGEX-0151`, `REGEX-0152`, the fourth form of
+    `REGEX-0142`; `ENGINE-UNIVERSAL-SERVICES.144` for the primitive that `REGEX-0152` needs. Mailed to RGX at 17:44
+    UTC with the totals and with the precision that the older text-safe gate exists and is no oracle; corrected at
+    17:45 UTC on two points of my own (an itemization that added two of its groups, 12 where it is 17; and the
+    engine does read Unicode classes, in regex terminals, which the regex grammar does not use). RGX was asked
+    whether the two narrowings would change a public verdict of its own.
+  - *Not done.* A stable id and the reference per case in a tracked file; the tree against PCRE2's compiled code;
+    the directives (`#pattern`, `#if`); the configurations other than 8-bit; any gate. Steps (2) to (6) stand as
+    written.
