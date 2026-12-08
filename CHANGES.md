@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-08 - PGEN-ENGINE-UNIVERSAL-SERVICES-0221 (leaves ENGINE-UNIVERSAL-SERVICES.145 and .146 opened: the build script names a freshness input that may not exist and Cargo then rebuilds on every build, a consumer report of LinkedSpec, the parser list repaired and published since 2026-09-28, three inputs still named whether they exist or not; a quoted literal of a grammar names a character by its code point; both scheduled in the next host slot; documents only, no parser byte)
+
+- **A consumer's report, answered**: LinkedSpec measured that two identical builds of its tree each recompiled PGEN and what depends on it. The cause is PGEN's build script at the commit its tree pins (2026-07-21): it named a fixed list of generated parsers as inputs, and Cargo holds an input that does not exist for always changed. The list has been derived from the files present since `f04f5b807` (2026-09-28), which is published; the repair reaches a consumer when it moves its pin. LinkedSpec and RGX were told the same evening.
+- **Still open, leaf `.145`**: today's script names three inputs whether they exist or not (the seed parser, the `generated/` directory, a path override that names no file). Read from the code, not measured. The repair needs a compile and is scheduled in the next host slot.
+- **Leaf `.146`**: a quoted literal of a grammar gets an escape that names a character by its code point, `\u{h…}`. The regex grammar needs it for five Unicode blanks and NUL, which must not stand raw in a source file. Decided and prepared, not built; first in the next host slot.
+- **Not verified**: a pair of warm builds on a consumer's tree with the newer pin (LinkedSpec replays it when RGX adopts the commit).
+
 ## 2026-12-08 - PGEN-OPS-MEMSAFE-0047 (leaf OPS-MEMSAFE.5: the recurring §8 artifact cleanup, the pass of 2026-12-08 after the documents commit PGEN-REGEX-PCRE2-0082, 26.5 hours after the previous one: 38 empty stray directories removed, the Cargo sweep and the debug cache deferred until after the next host slot's release chain; documents only, no parser byte)
 
 - **What it did**: 38 empty test directories a week old are removed from `rust/target`. Nothing else: this project built nothing since the previous pass.
