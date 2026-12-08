@@ -1,0 +1,16 @@
+# a quantifier after a quote: PCRE2 repeats the quote's last character, also where that character follows a backslash
+\Qa\b\E+
+\Q\b\E+
+\Qa\b\E{2}
+\Qab\E+
+\Q\b\E*c
+\Qa\\E+
+\Q\\\E+
+\Qa\$\E+
+\Q\b\E?x
+x\Qa\b\E+?y
+\Q\$\E+
+\Q\b\E{2}
+\Qa\b\E\E+
+\Q\\E{2}
+\Qa\\E?

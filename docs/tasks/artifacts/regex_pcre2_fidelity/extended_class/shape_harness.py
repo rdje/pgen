@@ -20,12 +20,21 @@ So a candidate grammar is read for its verdicts AND for the trees it moves befor
 
 Reads: PGEN_PCRE2TEST (default `pcre2test` in PATH), PGEN_AST_PIPELINE (default rust/target/debug/ast_pipeline, built
 with `--features "generated_parsers ebnf_dual_run"`). Scratch files go under rust/target/regex_extended_class_harness.
-Prints `SHAPE-HARNESS: …` last. EXIT 0 always: it is a reading, not a gate.
+Prints `SHAPE-HARNESS: …` last. EXIT 0: it is a reading, not a gate.
+
+THE INTERPRETER MUST BE AS NEW AS THE SOURCES. The default path holds a pinned binary most of the time: the release
+chains put the measured build of the SystemVerilog lanes back there. On 2026-12-08 that build was sixteen days old; it
+did not know the predicate that bounds the nesting depth, and read the 13 deepest rows of `depth_cases.txt` as
+accepted, on the released grammar too. So the first line printed names the binary and its build time, and the harness
+stops (EXIT 2, nothing read) when the binary is older than the newest file under rust/src. Give a current build in
+PGEN_AST_PIPELINE (each regex release keeps its own under rust/target/routed_in_5/g5/bin). To read with an older
+engine on purpose, set PGEN_AST_PIPELINE_ALLOW_OLD=1: the line then says so.
 """
 import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[5]
@@ -34,6 +43,17 @@ PCRE2TEST = os.environ.get("PGEN_PCRE2TEST", "pcre2test")
 PIPELINE = os.environ.get("PGEN_AST_PIPELINE", str(REPO / "rust/target/debug/ast_pipeline"))
 ORACLE = REPO / "regex_corpus_bundle/corpus/pcre2/canonical/pcre2_compile_oracle_cases.jsonl"
 DELIMITERS = "/!\"'`-=_:;,%&@~"
+
+
+def interpreter_line():
+    """The line that names the interpreter, and whether it is older than the newest source file of the engine."""
+    stamp = lambda seconds: time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(seconds))
+    built = os.stat(PIPELINE).st_mtime
+    newest = max((f.stat().st_mtime, f) for f in (REPO / "rust" / "src").rglob("*.rs"))
+    stale = built < newest[0]
+    line = (f"interpreter: {PIPELINE} built {stamp(built)}; newest source {newest[1].relative_to(REPO)} "
+            f"{stamp(newest[0])}" + ("; OLDER THAN THE SOURCES" if stale else ""))
+    return line, stale
 
 
 def option(name, repeat=False):
@@ -105,6 +125,11 @@ def main():
                 if needle in text and "\n" not in text and "hex" not in (case["compile"]["options"] or []) and text not in seen:
                     seen.add(text)
                     patterns.append(text)
+    line, stale = interpreter_line()
+    print(line)
+    if stale and os.environ.get("PGEN_AST_PIPELINE_ALLOW_OLD") != "1":
+        print("SHAPE-HARNESS: NOT READ: the interpreter is older than the sources (see the head of this file)")
+        sys.exit(2)
     SCRATCH.mkdir(parents=True, exist_ok=True)
     agree = same = both = moved = newly = lost = 0
     for pattern in patterns:

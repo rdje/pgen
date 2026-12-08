@@ -98,3 +98,26 @@ The four kept probes return one and the same tree for each of the twelve, under 
 
 **Way around**, checked on five patterns (the same code as PCRE2's on each): write that backslash outside the quote,
 `\Qa\E\\` for `\Qa\\E`.
+
+## A quantifier after a quote (2026-12-08, `PGEN-REGEX-PCRE2-0082`, ledger `REGEX-0155`, part four)
+
+`quote_then_quantifier.txt`, 15 patterns. PCRE2 repeats the LAST character of a quote that a quantifier follows.
+PCRE2 10.47 compiles all 15, and the kept probes of releases `1.1.113` to `1.1.116` accept all 15 under both
+profiles. Where the quote's last unit is a backslash and a character, the releases give the quantifier to one atom
+of the two characters (trees read on `1.1.113` and `1.1.116`, alike):
+
+| Pattern | Returned here | PCRE2 compiles |
+|---|---|---|
+| `\Qa\b\E+` | `a`, then one atom of `\` and `b`, repeated | `a`, `\`, then `b` repeated |
+| `\Q\$\E+` | one atom of `\` and `$`, repeated | `\`, then `$` repeated |
+| `\Qab\E+` | `a`, then `b` repeated (right today) | the same |
+
+On the candidate grammar, read by the interpreter: the tree of each of the 15 was written back as a pattern with
+nothing left to ignore and compiled by PCRE2 beside the pattern itself, and the two codes are the same on all 15. The
+same reading on the 36 patterns of `backslash_in_a_quote.txt`: the same code on the 32 that PCRE2 compiles, and the 4
+it refuses are refused.
+
+**A count read again (2026-12-08).** `escapes.txt` holds 102 lines and 99 distinct patterns: `[\c]`, `[\x]` and
+`[\N]` stand twice, once among the forms and once among the letters. The figures of this page count lines. The four
+lists written on 2026-12-08 held such repeats too when they were first read (17, 110, 69 and 97 lines); the repeated
+lines were removed before the lists were committed, and every figure given for them counts distinct patterns.

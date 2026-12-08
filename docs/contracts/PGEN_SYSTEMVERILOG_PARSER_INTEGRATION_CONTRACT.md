@@ -1814,6 +1814,14 @@ This is the document downstream projects such as Nexsim should read first when d
 > consumers: corpus wall-clock measured ≈ +15% on the uvm_pkg case (soundness-driven cache
 > validation); tracked optimization headroom is `docs/tasks/MEMO-STORE-SOUNDNESS.md` leaf `.3`.
 
+> **Current-state note (2026-12-08, MEMO-STORE-SOUNDNESS.4 — engine-level, OPEN, no release bump):**
+> the class above is not fully closed. A memoized outcome that got a store-dependent result from
+> another memoized outcome carries no stamp, and can be replayed after the store changed. It is
+> reproduced on isolating grammars on the interpreter. It has not been run on a generated parser
+> yet, and it has not been measured on this parser: no SystemVerilog input is known to be read
+> wrongly. The count on the external corpus is that leaf's second step; a count above zero opens an
+> entry in the released-parser bug ledger for this family the same day.
+
 
 > **Current-state note (2026-08-08, `SV-CORPUS-GRAD.3.12` — engine-level, release `1.0.177`, ledger
 > `SV-0047`):** the same packrat memo was also **recursion-blind**. A parse outcome produced under a

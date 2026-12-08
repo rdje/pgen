@@ -417,6 +417,14 @@ For `[abc-z]`: `body` = `["a", "b", {"type": "class_range", "start": "c", "end":
 > the order in the grammar, at the character PCRE2 uses: the default profile then refuses the first
 > and accepts the second; `relaxed` accepts both.
 >
+> Two more forms are accepted here where PCRE2 refuses them (read on 2026-12-08, later that day): a
+> chain of runs that ends at a class escape or a POSIX class, `[\Qab\E-\Qcd\E-\d]` (PCRE2's error
+> 150: the range that starts at `d` has no end), and the forms of this note inside a class nested in
+> an extended class, `(?[[\Qaz\E-b]])`. And one form is REFUSED here where PCRE2 compiles it: a
+> range from a quoted run followed by a second hyphen, `[\Qab\E-c-a]`. PCRE2 reads `a`, the range
+> from `b` to `c`, the hyphen and `a`; here the first hyphen is a member, `c-a` is read as a range, and
+> it is out of order. Way around, as above: `[\Qa\Eb-c-a]`.
+>
 > A quote that holds a backslash before another backslash, or ends in one, is refused inside a
 > class: `[\Q\\E]`, which PCRE2 reads as a class of one backslash (ledger `REGEX-0155`; the page on
 > [quoted literals](examples-quoted-literal.md)).
@@ -427,6 +435,28 @@ For `[abc-z]`: `body` = `["a", "b", {"type": "class_range", "start": "c", "end":
 > `[^]-a]` and when the end point is quoted (`[]-\Qa\E]`). `[\]-a]`, with the bracket after a
 > backslash, returns the range and is the way around. `[]-]` and `[]a-c]` are read as PCRE2 reads
 > them, and `[]-A]`, a range out of order, is refused. Both accept `[]-a]`; the tree is wrong.
+>
+> Where a second hyphen follows, a valid class is REFUSED (read on 2026-12-08, later that day; every
+> kept release, both profiles): `[]-a-A]`, `[^]-a-A]`, `[]-z-a]`, `[]-a--]`, `[]-a-\d]`. PCRE2 reads
+> the range from `]` to `a`, then the hyphen and the last item as members. Here the first hyphen is a
+> member, so `a-A` is read as a range, and it is out of order. `[\]-a-A]` is accepted and is the way
+> around. The release that repairs the tree accepts these.
+
+> **Under `xx`, a class that holds nothing but blanks is accepted (ledger `REGEX-0141`, read on
+> 2026-12-08).** `(?xx)[ ]` and `(?xx)[^ ]` are accepted by every kept release under both profiles.
+> PCRE2 refuses them (error 106, the class is not closed): it ignores the blank, so the `]` stands
+> first in the class and is a member. The release that applies `xx` refuses them under both
+> profiles, as it refuses `(?xx)[z - a]`.
+
+> **In a class nested in an extended class, a hyphen after a finished range can refuse a valid class
+> (ledger `REGEX-0156`, open since 2026-12-08).** `(?[[a-c-A]])` is refused under the default profile
+> by every kept release; PCRE2 compiles it as the range from `a` to `c`, the member `-` and the
+> member `A`. The refusal comes when the item after that hyphen is a character lower than the
+> range's end (`(?[[a-c-z]])` is accepted), a class escape (`(?[[a-c-\d]])`) or a POSIX class. The
+> grammar asks at every item of a nested class whether a range out of order starts there, and it
+> asks it at the item that ends a range too. `relaxed` accepts these classes. Way around: a
+> backslash before that hyphen, `(?[[a-c\-A]])`, or the hyphen first or last in the class. A plain
+> class is read right: `[a-c-A]` is accepted.
 
 ## `posix_class`
 

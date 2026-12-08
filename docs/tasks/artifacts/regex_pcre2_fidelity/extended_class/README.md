@@ -28,6 +28,20 @@ patterns that hold `(?[` it gives PCRE2's verdict on 11.
 No file here is written by a command. The harness stores no verdict: it asks `pcre2test` on every run. Its scratch
 files go under `rust/target/regex_extended_class_harness`.
 
+**The interpreter must be as new as the engine's sources** (since 2026-12-08, `PGEN-REGEX-PCRE2-0082`). The harness
+takes the binary named in `PGEN_AST_PIPELINE`, or `rust/target/debug/ast_pipeline`. That second path holds a pinned
+older build most of the time: the release chains put it back. An interpreter that does not know a predicate lets it
+pass, and the reading looks normal: for a day the 13 deepest rows of `depth_cases.txt` read as accepted that way, on
+the released grammar too. So the harness's first line names the binary, its build time and the newest file under
+`rust/src`, and when the binary is the older one it reads nothing, prints `SHAPE-HARNESS: NOT READ` and exits 2. A
+current binary is kept beside each regex release:
+
+```sh
+export PGEN_AST_PIPELINE=rust/target/routed_in_5/g5/bin/ast_pipeline_r116   # built 2026-12-07, after the last change to rust/src
+```
+
+`PGEN_AST_PIPELINE_ALLOW_OLD=1` reads with an older binary on purpose; the first line then says `OLDER THAN THE SOURCES`.
+
 ## Commands
 
 ```sh

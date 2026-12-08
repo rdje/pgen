@@ -50,11 +50,14 @@ Pre-PGEN-RGX-0077 (released 1.1.40), a separate codegen bug in the `[$1**]` flat
 > | `\Q\\E` | an empty quote, an escaped backslash, the letter `E` | the one character `\` |
 > | `\Qa\\b\E` | the quote `a`, an escaped backslash, `b`, a stray `\E` | `a`, two backslashes, `b` |
 > | `\Q\\E+` | the quantifier on the letter `E` | the quantifier on the backslash |
+> | `\Qa\b\E+`, `\Q\$\E+` | the quantifier on one atom of two characters, the backslash and the character after it | the quantifier on the last character alone |
 > | `[\Q\\E]`, `[\Qa\\b\E]` | REFUSED | a class that holds those characters |
 > | `[\Q\b\E-c]` | one range, from the two characters `\b` to `c` | a backslash, and the range from `b` to `c` |
 >
-> The first three and the last are accepted with a tree that is not PCRE2's reading; every kept
-> release does the same under both profiles. Until the release that repairs it: write that backslash
+> The first four and the last are accepted with a tree that is not PCRE2's reading; every kept
+> release does the same under both profiles. The fourth row was found later on 2026-12-08: without a
+> quantifier `\Qa\b\E` holds the right characters, and with one the last TWO characters are
+> repeated here where PCRE2 repeats the last one. Until the release that repairs it: write that backslash
 > outside the quote, `\Qa\E\\` for `\Qa\\E`. The repair makes such a backslash a character of the
 > quote's body; the contract will carry each tree before and after.
 

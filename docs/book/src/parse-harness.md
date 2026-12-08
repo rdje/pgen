@@ -882,6 +882,17 @@ behaviors of the *shipped engine*, now pinned differentially and worth knowing w
   A rule's *own* gates still never taint its own entry (they evaluate in the transaction, outside the
   memo, fresh on every hit); predicate evaluation is the store's ONLY read path into parsing, so the
   counter is a complete store-dependence signal.
+  ⚠️ **Open defect, found 2026-12-08 (`MEMO-STORE-SOUNDNESS.4`): that last sentence is wrong.** A
+  memo hit of a stamped entry is a second read path. A rule whose body gets a store-dependent
+  result from such a hit evaluates no predicate, so its own result is cached without a stamp and
+  can be returned later under another store. Reproduced on the interpreter in three forms, each
+  beside a control: a tree with a value of the alternative that failed, a text outside the language
+  accepted, a text of the language refused
+  (`docs/tasks/artifacts/memo_store_soundness/hit_taint/`). The code generator's template holds the
+  same logic; generated parsers have not been run on it yet, and whether a released parser returns
+  such a result on a real input has not been measured. The grammar shape: a store-dependent rule
+  read at a position, a rule that contains it read at the same position while the store has not
+  moved, then the store changes and the containing rule is asked again there.
 - **A discarded zero-length iteration's effects persist.** A rule that succeeds matching zero bytes fires
   its `@emit_fact` (effects run on rule success), even when the quantifier's zero-length guard then
   discards the iteration structurally.

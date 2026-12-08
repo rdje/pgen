@@ -168,3 +168,74 @@ The 33 that release `1.1.116` still reads otherwise, alike on the four releases 
 The candidate grammar alone, on the interpreter, with no check for these ends yet, reads 78 as PCRE2 does under the
 default profile: it accepts 72 that PCRE2 refuses and refuses the 3 of `REGEX-0155`. The 72 are the work of the class
 check; the list is its reference.
+
+## The class check on the candidate grammar (2026-12-08, `PGEN-REGEX-PCRE2-0082`)
+
+Three more lists and a generator, written while the class check that is to leave the validator (`REGEX-0153`) and the
+repairs of `REGEX-0147`, `REGEX-0149` and `REGEX-0155` were put on the candidate grammar. The symbols are those of
+`class_range_order.txt`. A line that begins with `# ` names a section and is no pattern.
+
+- `class_range_order_more.txt` (104): plain classes. A class that holds nothing but blanks under `xx`
+  (`REGEX-0141`); a bare blank as an end; a quote unit with a backslash at an end; chains, and ends that are no
+  literal; a blank last after a quoted run; a quoted run above or below the other end; a hyphen after a finished
+  range; a range from the bracket that opens the class, then a second hyphen (`REGEX-0149`); a range from a quoted
+  run, then a second hyphen (`REGEX-0147`); an escape with no digit at an end.
+- `nested_class_range_order.txt` (87): a class nested in an extended class, as PCRE2 reads it. Its first
+  section is ledger `REGEX-0156`.
+- `kept_reading_under_relaxed.txt` (66): extended classes that are no PCRE2 expression (a class and a letter, two
+  classes with no operator between them), which `relaxed` keeps as the free run of release `1.1.108`. A few rows are
+  PCRE2 expressions with a range out of order and stand as controls.
+- `gen_kept_reading.py`: the generator of such texts. `python3 gen_kept_reading.py 400 31` and
+  `python3 gen_kept_reading.py 600 32 --wide` give the 1,000 texts read on 2026-12-08. Nothing of it is stored.
+
+Each pattern was asked of the pinned `pcre2test` 10.47, of the kept probe of release `1.1.116` under both profiles, and
+of the candidate grammar alone on the interpreter (`rust/target/routed_in_5/g5/bin/ast_pipeline_r116`, built 2026-12-07
+16:09 UTC). The candidate is a scratch grammar; nothing is built. "As PCRE2" counts the patterns accepted where PCRE2
+compiles and refused where it does not.
+
+| List | Patterns | PCRE2 compiles | `1.1.116` as PCRE2, default | candidate as PCRE2, default | `1.1.116` accepts, `relaxed` | candidate accepts, `relaxed` |
+|---|---|---|---|---|---|---|
+| `class_range_order.txt` | 153 | 75 | 120 | 153 | 96 | 97 |
+| `class_range_order_more.txt` | 104 | 47 | 65 | 104 | 54 | 66 |
+| `nested_class_range_order.txt` | 87 | 55 | 61 | 87 | 56 | 63 |
+| `kept_reading_under_relaxed.txt` | 66 | 0 | 66 | 66 | 33 | 34 |
+| `extended_class_blanks.txt` | 28 | 16 | 28 | 28 | 19 | 19 |
+| `nested_class_by_profile.txt` | 30 | 7 | 30 | 30 | 26 | 26 |
+| `../escapes/backslash_in_a_quote.txt` | 36 | 32 | 24 | 36 | 22 | 33 |
+| `../escapes/quote_then_quantifier.txt` | 15 | 15 | 15 | 15 | 15 | 15 |
+| the 1,000 generated texts | 1,000 | 1 | 1,000 | 1,000 | 243 | 244 |
+
+**Under the default profile** the candidate reads every row above as PCRE2 does: 519 hand-written rows, of which
+release `1.1.116` reads 409 so, and the 1,000 generated texts.
+
+**What release `1.1.116` does with the new rows**, the four kept probes (`1.1.113` to `1.1.116`) alike under both
+profiles unless said:
+
+- REFUSED where PCRE2 compiles: a hyphen after a finished range in a nested class, followed by a lower character, a
+  class escape or a POSIX class (`(?[[a-c-A]])`; the default profile only; `REGEX-0156`); a range from the bracket that
+  opens the class, then a second hyphen (`[]-a-A]`; `REGEX-0149`); a range from a quoted run, then a second hyphen
+  (`[\Qab\E-c-a]`; `REGEX-0147`).
+- ACCEPTED where PCRE2 refuses: a class of blanks under `xx` (`(?xx)[ ]`, error 106; `REGEX-0141`); a chain that ends
+  at a class escape or a POSIX class (`[\Qab\E-\Qcd\E-\d]`, error 150; `REGEX-0147`); that entry's forms inside a
+  nested class (`(?[[\Qaz\E-b]])`, error 108).
+
+**Under `relaxed`**, the candidate against release `1.1.116`, by direction:
+
+- No row that the release accepts becomes refused, but rows under `xx` that PCRE2 refuses (`(?xx)[z - a]`,
+  `(?xx)[ ]`): the release that applies `xx` reads a pattern as the same pattern without its ignored text, under both
+  profiles (decided on 2026-12-08).
+- Rows become accepted that PCRE2 compiles: the repairs.
+- Rows become accepted that PCRE2 refuses, of two kinds, both decided with this commit. A text whose first class
+  holds an opening bracket: nothing is judged after the first closing bracket that closes no class
+  (`(?[[a[b]c][z-a]])`, and the one generated text that moved, `(?[[\b[=a=]][\^-Zé\p{Lu}-]])`). And a pattern with two extended
+  classes that need different readings of a blank: the reading is chosen per extended class, where the release chose
+  one for the whole pattern (`(?[[z - a]x])(?[[a- z]y])`).
+- The trees, read with `../extended_class/shape_harness.py` on `class_range_order.txt`: of the 18 rows outside
+  `xx` that PCRE2 refuses and the release accepts, 12 return today's tree and 6 another. Each of the
+  6 holds a chain; the range that is in order is returned as a range and the range out of order stays
+  members. The harness reads a line as it is written, so the rows that hold one of the five symbols are left out of
+  these three figures.
+
+The lists are read with scratch tools for now (`rust/target/routed_in_5/g15/cls_int.py` for the verdicts,
+`xdiff_owned.py` for PCRE2's compiled code). The release's lock test is to be written from these lists; it does not
+exist yet.

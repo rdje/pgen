@@ -1,0 +1,23 @@
+# MEMO-STORE-SOUNDNESS.4, control of the failure form: the two places read `mid` itself, no rule stands between. `a` is
+# accepted. (The rule `mid2` is left in and unused.)
+@grammar_name: hit_taint_failure_control
+@entry: true
+s = t -> $1
+t = first_try -> ["first", $1] | second_try -> ["second", $1]
+first_try = open_s emit_off pre "?" close_s -> $3
+second_try = open_s emit_on mid close_s -> $3
+pre = !mid !mid "a" -> $3
+mid2 = mid -> ["mid2", $1]
+mid = leaf -> ["mid", $1]
+leaf = "a" is_on -> "ON"
+@fact_kind: { name: m, attributes: [flag], visibility: lexical, description: "probe" }
+@open_scope: { kind: probe_scope }
+open_s = "" -> "o"
+@close_scope: { kind: probe_scope }
+close_s = "" -> "c"
+@emit_fact: { kind: m, name: mode, flag: yes }
+emit_on = "" -> "e1"
+@emit_fact: { kind: m, name: mode, flag: no }
+emit_off = "" -> "e0"
+@predicate: { name: latest_fact_attribute_equals, args: [m, flag, yes], phase: pre }
+is_on = "" -> "y"

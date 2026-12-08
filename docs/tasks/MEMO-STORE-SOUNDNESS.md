@@ -4,6 +4,9 @@
 - Status: `active` (created 2026-07-06, session #47, spawned by `SEM-FINDINGS` — director directive
   2026-07-06; this tree owns finding **F1**). **F1 soundness CLOSED** (`.1` evidence + `.2` fix,
   session #49); the optional `.3` perf-headroom leaf remains.
+  ⚠️ **REOPENED 2026-12-08 by `.4`**: a result that depends on the store and is reached through a
+  memo hit is cached without its stamp. Three forms on the interpreter (a wrong value, an invalid
+  text accepted, a valid text refused); generated parsers not run yet, exposure not measured.
 
 ## 1. The finding (tool-established, PARSE-HARNESS.6.2 session #47)
 
@@ -285,6 +288,76 @@ external corpus (hit-rate + wall-clock) — the fix must NOT materially regress 
   so an unrelated store write does not evict every tainted entry (candidates: per-fact-kind epochs,
   or an eviction-on-next-hit generation scheme); (c) re-run the stats-on corpus and re-lock the
   table. Perf-gated like `.2`; soundness pins (probe ABSENT×4 + the 22-case suite) must stay green.
+  Since 2026-12-08 it comes after `.4`, whose repair changes which entries carry a stamp.
+
+- `.4` — **DEFECT: a result that depends on the store, reached through a memo hit, is cached
+  without its stamp — `open` (found 2026-12-08, recorded by `PGEN-REGEX-PCRE2-0082`; evidence
+  `docs/tasks/artifacts/memo_store_soundness/hit_taint/`).** It reopens the soundness that `.2`
+  closed. Owner: the PGEN agent.
+  - **WHAT.** `.2` learns that a rule's body asked the store from one counter: the number of
+    predicates evaluated while the body ran. A body that reaches a store-dependent rule through a
+    memo HIT evaluates no predicate, because the hit answers before any predicate runs. The counter
+    does not move, and the caller's own result is cached as if it did not depend on the store: a
+    success without `tainted_at_epoch`, a failure in the plain `memo_fail`, which is asked first
+    and never evicted. §2 above says "if the body (transitively) evaluated ≥1 predicate": a hit
+    cuts that chain, the predicates were evaluated when the entry was made. The book's *Parse
+    Harness* chapter says "predicate evaluation is the store's ONLY read path into parsing, so the
+    counter is a complete store-dependence signal": a hit of a stamped entry is a second read path.
+  - **THE SHAPE THAT SHOWS IT.** A rule `mid` whose result depends on the store is read at a
+    position (say inside a lookahead); a rule `mid2 = mid` is read at the same position while the
+    store has not moved; then the store changes (an alternative is taken back, or a fact is
+    recorded) and `mid2` is asked again at that position. `mid` is read again, correctly. `mid2`
+    answers from its entry without a stamp.
+  - **MEASURED, three forms, each beside a control that differs in one rule** (six grammars of
+    about twenty rules, in the evidence directory with the commands):
+
+    | Grammar | Text | Right answer | Returned |
+    | --- | --- | --- | --- |
+    | `value.ebnf` | `a` | the second alternative, value `OFF` | the second alternative, value `ON`: a wrong tree |
+    | `verdict.ebnf` | `ab` | refused (the language is `a` and `ab!`) | accepted |
+    | `failure.ebnf` | `a` | accepted | refused |
+
+    Each control (`value_control.ebnf`, `verdict_control.ebnf`, `failure_control.ebnf`), where no
+    rule stands between, returns the right answer.
+  - **WHERE.** `rust/src/parse_harness_interpreter.rs`, `memoized_call`: the hit branch returns the
+    entry and leaves `predicate_evaluations()` as it was; the caller then computes
+    `memo_store_tainted` from that counter alone. The code generator's template
+    (`rust/src/ast_pipeline/ast_based_generator.rs`, the generated `memoized_call`) holds the same
+    logic. **That second place is read in the source, not measured.**
+  - **ON WHAT IT WAS MEASURED.** The interpreter only, on two builds with the same answers:
+    `rust/target/routed_in_5/g5/bin/ast_pipeline_r116` (built 2026-12-07 16:09 UTC, after the last
+    change to `rust/src`) and the pinned build of 2026-11-22. **No generated parser was run**: that
+    needs a compile, and the host was not mine on that day.
+  - **WHY `.2`'S BATTERY DID NOT SEE IT.** Its 22 cases reach the store-gated rule by a fresh
+    evaluation each time. None reads it through a hit of a stamped entry and asks the caller again
+    after the store moved.
+  - **EXPOSURE OF THE RELEASED PARSERS: NOT MEASURED.** Every released grammar that uses facts or
+    scopes may hold the shape. No released parser has been shown to return a wrong result. It was
+    met on a regex CANDIDATE grammar (`REGEX-PCRE2-FIDELITY`, `ROUTED-IN-5`), which read a nested
+    class twice at one position under two facts; that candidate was replaced by one that reads no
+    fact there, so the regex release does not wait for this leaf.
+  - **STEPS.**
+    1. Run the six grammars on a GENERATED parser (the parse-harness differential driver), to turn
+       the reading of the template into a measurement.
+    2. Count the exposure with an instrumented build: per parse, the entries inserted without a
+       stamp whose body received a valid hit of a stamped entry, and the later hits of those
+       entries at another write epoch. Over the SystemVerilog external corpus, the preprocessor
+       bank, the VHDL corpus and the regex oracle. A count above zero on a released grammar opens
+       a ledger entry for that family the same day: an unstamped entry was answered under another
+       store, whether or not the answer happens to be the right one, and the entry says which.
+    3. Repair, both implementations in one commit: a valid hit of a stamped entry (success or
+       failure) counts as store-dependence for the rule whose body received it, by a counter of
+       its own beside `predicate_evaluations` so that the statistics that read that counter keep
+       their meaning. About two lines per implementation.
+    4. The three forms and their controls join the semantic suite as pins (interpreter and
+       generated parser, byte for byte).
+    5. The repair moves the text of every generated parser, so it owes each family's
+       re-derivation chain and the cost in instructions retired, before and after, on the
+       reference files: the stamp reaches more entries than it does today.
+  - **SCHEDULE.** Steps 1 and 2 in the host slot of the regex eleventh slice; steps 3 to 5 right
+    after that release. No ledger entry before step 2's count: until then no released parser is
+    known to be exposed.
+  - **NOT DONE.** Everything but the finding, its three reproducers and this record.
 
 ## 5. Current Frontier
 
@@ -292,7 +365,8 @@ external corpus (hit-rate + wall-clock) — the fix must NOT materially regress 
 | --- | --- | --- | --- |
 | 1 | `.1` (success-side probe + design check + perf baseline) | `done` | Success-side staleness CONFIRMED (both observables × both implementations); hook points + monotonicity audited; corpus baseline locked. |
 | 2 | `.2` (taint-gated memo fix, both implementations) | `done` | Epoch-stamped VALIDATION (pivoted from exclusion — 117× measured). Probe ABSENT×4; suite 22/22; full battery GREEN; perf +15% uvm accepted (correctness-before-speed), headroom → `.3`. |
-| 3 | `.3` (memo taint-validation perf headroom) | `not-started` (**frontier**) | OPTIONAL follow-up: single-probe hit path; finer-grained epoch scoping (stop cross-region eviction — the friscv_pipeline 4× outlier); re-measure vs the `.2` after-table. |
+| 3 | `.3` (memo taint-validation perf headroom) | `not-started` | OPTIONAL follow-up, after `.4`: single-probe hit path; finer-grained epoch scoping (stop cross-region eviction — the friscv_pipeline 4× outlier); re-measure vs the `.2` after-table. |
+| 4 | `.4` (a store-dependent result reached through a memo hit is cached without its stamp) | `open` (**frontier**) | Found 2026-12-08. Three forms reproduced on the interpreter beside controls; generated parsers not run, exposure not measured. Steps 1 and 2 in the host slot of the regex eleventh slice, the repair right after that release. |
 
 ## 6. Relationships
 

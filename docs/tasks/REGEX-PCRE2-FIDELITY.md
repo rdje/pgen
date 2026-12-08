@@ -5804,6 +5804,216 @@ regex_family_status_regex_primary_unmet_closure_criterion:
     character of its own, and an end of a range is one character. *Not done:* the repair on the candidate, and the
     class check itself; both are the next step, on the interpreter.
 
+  - *The class check and `REGEX-0155` on the candidate (2026-12-08, `PGEN-REGEX-PCRE2-0082`; read with the interpreter
+    `rust/target/routed_in_5/g5/bin/ast_pipeline_r116`, built 2026-12-07 16:09 UTC; nothing built).* The candidate
+    grammar alone, with no validator behind it, now reads the classes under the default profile as PCRE2 10.47 does:
+
+    | List (`docs/tasks/artifacts/regex_pcre2_fidelity/`) | Patterns | PCRE2 compiles | `1.1.116` reads as PCRE2 | the candidate |
+    |---|---|---|---|---|
+    | `validator_walks/class_range_order.txt` | 153 | 75 | 120 | 153 |
+    | `validator_walks/class_range_order_more.txt` (new) | 104 | 47 | 65 | 104 |
+    | `validator_walks/nested_class_range_order.txt` (new) | 87 | 55 | 61 | 87 |
+    | `validator_walks/kept_reading_under_relaxed.txt` (new) | 66 | 0 | 66 | 66 |
+    | `escapes/backslash_in_a_quote.txt` | 36 | 32 | 24 | 36 |
+    | `escapes/quote_then_quantifier.txt` (new) | 15 | 15 | 15 | 15 |
+    | `validator_walks/extended_class_blanks.txt` | 28 | 16 | 28 | 28 |
+    | `validator_walks/nested_class_by_profile.txt` | 30 | 7 | 30 | 30 |
+    | `extended_class/depth_cases.txt` | 48 | 35 | 48 | 48 |
+    | `validator_walks/text_that_is_no_pattern.txt` | 98 | 66 | 98 | 86 |
+    | `extended_class/edge_cases.txt` | 76 | 48 | 75 | 75 |
+    | `extended_class/escapes.txt` | 75 | 57 | 67 | 67 |
+
+    The 12 rows of `text_that_is_no_pattern.txt` that the candidate reads otherwise are the capture list of a
+    scan-substring group, the one check that stays in the validator; the interpreter runs the grammar alone. The one
+    row of `edge_cases.txt` and the 8 of `escapes.txt` are the release's own (a pattern that depends on UTF mode, and
+    fragments that are no pattern by themselves); the candidate reads each as the release does.
+    Generated texts, with the tracked generator `validator_walks/gen_kept_reading.py`: 400 (seed 31) and 600 (seed
+    32, the wider escape alphabet), extended classes that are no PCRE2 expression. The default profile refuses what
+    PCRE2 refuses on all 1,000 (PCRE2 compiles 1 of them, accepted).
+  - *PCRE2's compiled code and the oracle's trees on that candidate (`PGEN-REGEX-PCRE2-0082`).* The tree of each
+    accepted pattern is written back as a pattern with nothing left to ignore and compiled by PCRE2 beside the
+    pattern itself. Generated classes, 300 a seed: seed 11, 271 the same code, 29 refused by both; seed 12, 265 the same code, 35 refused by both; seed 13, 271 the same code, 29 refused by both. The chosen rows, 265 lines, 260 distinct patterns: 219 the same code, 46 refused by both.
+    The 15 patterns of `escapes/quote_then_quantifier.txt`: the same code on each; the 36 of `escapes/backslash_in_a_quote.txt`: the
+    same code on the 32 that PCRE2 compiles, and the 4 it refuses are refused. No row with another code or another verdict.
+    The oracle's 1,938 patterns, the candidate grammar against the released grammar, each read alone on the
+    interpreter: 1,925 return the same tree, 7 return another tree and 6 are refused by the candidate under the default profile, and the same counts, on the same patterns, under `relaxed`. The 7 trees that differ
+    are those of the option `x`, of `xx` and of a comment, as on the candidates before this one. The 6
+    refused texts are lookbehinds of no bounded length (`(?<=x+)y`; PCRE2's error 125): the released grammar alone
+    accepts them, release `1.1.116` refuses them under both profiles through its validator, and the candidate
+    grammar refuses them itself, the check that moved into the grammar in `PGEN-REGEX-PCRE2-0080`.
+    The same 1,938 beside release `1.1.116` (its kept probe: grammar and validator) and PCRE2 10.47 on the bare text
+    under its default options (not the oracle's own verdict where a case sets options): the candidate grammar gives
+    the release's verdict under both profiles on 1,933. Both accept each of the 1,450 texts that PCRE2 compiles; of the
+    texts it refuses, both refuse 315 under both profiles, both refuse 115 under the default profile and accept them
+    under `relaxed`, and both accept 53 under both (open entries and texts that need an option; not read one by one
+    here). Five differ, each refused by PCRE2 with error 115 (a group that does not exist) and by the release under
+    both profiles. Four hold a scan-substring group whose capture list names such a group (`(*scs:(1)a|b)`): the
+    check that stays with the validator, which the interpreter does not run, so a built parser refuses them as
+    today. The fifth is `(?<=\bABQ(3(?+7)))`, accepted by the candidate under both profiles: the row of
+    `REGEX-0142` decided in `PGEN-REGEX-PCRE2-0080` (a relative call reads as an absolute one does until the
+    references are counted, `ENGINE-UNIVERSAL-SERVICES.135`).
+  - *How the class check is written in the grammar (decided, `PGEN-REGEX-PCRE2-0082`).* (1) A plain class: the order
+    is asked of each range the grammar forms, at the characters PCRE2 uses, the LAST character of a quoted run that
+    starts a range and the FIRST of one that ends it; an end that is a class escape or a POSIX class is refused
+    there too; a class that holds nothing but ignored blanks under `xx` is the empty class and is refused. (2) A
+    class nested in an extended class, under the default profile: it is read range by range, as a plain class is,
+    by a lookahead of its own rules that reads no fact from the store. That closes ledger `REGEX-0156`, opened
+    with this commit: release `1.1.116` asks the order at EVERY item of a nested class, at the item that ends a
+    range too, so `(?[[a-c-A]])` is refused where PCRE2 reads a range, a hyphen and a letter. (3) The bracket that
+    opens a class starts a range (`REGEX-0149`). **MY ERROR, corrected in this commit:** the ledger, the contract and
+    a mail to RGX said that entry's repair changes no verdict. Every kept release refuses `[]-a-A]` under both
+    profiles, PCRE2 compiles it, and the repair accepts it (nine such forms read; a widening). I had written the
+    sentence without a row where a second hyphen follows the range.
+  - *Three open entries are wider (`PGEN-REGEX-PCRE2-0082`; the four kept probes, `1.1.113` to `1.1.116`, alike under
+    both profiles).* `REGEX-0147`: a range from a quoted run followed by a second hyphen is REFUSED where PCRE2
+    compiles it (`[\Qab\E-c-a]`: PCRE2 reads `a`, the range from `b` to `c`, the hyphen, `a`; seven forms read, one
+    of them nested), by the cause of `REGEX-0149`'s nine: the first hyphen is read as a member and the release then
+    sees `c-a`, a range out of order. The same entry gains two ACCEPTED forms that PCRE2 refuses: a chain that ends
+    at a class escape or a POSIX class (`[\Qab\E-\Qcd\E-\d]`, error 150), and its forms inside a nested class
+    (`(?[[\Qaz\E-b]])`, error 108). `REGEX-0141`: a class that holds nothing but blanks under `xx` is ACCEPTED
+    (`(?xx)[ ]`, `(?xx)[^ ]`; PCRE2: error 106, the `]` stands first and is a member). `REGEX-0155`, a fourth part:
+    a quantifier after a quote that ends in a backslash and a character is given to ONE atom of the two characters
+    (`\Qa\b\E+` returns `a`, then the atom `["\\","b"]` repeated; PCRE2 compiles `a`, the backslash, and `b`
+    repeated). The candidate returns `a`, the backslash, and `b` with the quantifier. Each form is a row of the
+    new lists, and the candidate reads each as PCRE2 does.
+  - *`relaxed` on that candidate (decided, `PGEN-REGEX-PCRE2-0082`): no pattern that release `1.1.116` accepts under
+    `relaxed` becomes refused, outside the `xx` family decided on 2026-12-08.* The requirement was measured with the
+    released probe as the reference. Four rules give it.
+    (a) *A quoted run beside a hyphen.* A range in order is read as PCRE2 reads it. A range out of order from a
+    run's last character is no range: the hyphen and its neighbours stay members, the reading of `1.1.116`. The
+    class is refused only where `1.1.116` refuses it, when the run's FIRST character stands above the other end.
+    (b) *A blank last.* A hyphen before a blank that only blanks separate from the closing bracket makes no range
+    (`[!- ]`, `[\Qa!\E- ]`), the reading of `1.1.116` (`REGEX-0137` keeps its opt-out).
+    (c) *An extended class that is no PCRE2 expression* is kept as the free run of release `1.1.108`. The validator
+    of `1.1.116` judged the ranges of each class in it, scanning from each `[` to the first `]`. The candidate asks
+    the same in a lookahead, from the opening `(?[` to the first `]` that closes no class: each class on the way is
+    scanned for a range out of order, once with a blank as a member and once with the blank ignored, and ONE of
+    the two readings must hold for all of them. `1.1.116` asked one reading for the whole pattern; the candidate
+    asks it per extended class, so a pattern with two extended classes that need different readings,
+    `(?[[z - a]x])(?[[a- z]y])`, becomes accepted. PCRE2 refuses it; a widening of `relaxed`, decided.
+    (d) *After that first lone `]`* nothing is judged. It exists only where a class holds an opening bracket
+    (`(?[[a[b]c][z-a]])`). The grammar reads brackets as balanced pairs there and the validator read each class to
+    its first `]`, so past that point the two agree on no position where a class starts; a check there could
+    refuse a text `1.1.116` accepts. Such a text with a range out of order after the point becomes accepted. PCRE2
+    refuses it (error 216: it is no expression); a widening of `relaxed`, decided.
+    *Measured:* on the 1,000 generated texts `1.1.116` accepts 243 under `relaxed` and the candidate
+    244: none became refused, 1 became accepted, `(?[[\b[=a=]][\^-Zé\p{Lu}-]])`, a text of rule (d). An escape `\x`
+    or `\o` with no digit, at an end of a range, carries the value the validator gave it (the letter): the first
+    writing of rule (c) refused `(?[[\x-z]x])`, found by seed 31 and repaired. On the hand-written lists:
+    `validator_walks/class_range_order.txt`: 5 become refused, each under `xx` and refused by PCRE2; 6 become accepted that PCRE2 compiles;
+    `validator_walks/class_range_order_more.txt`: 5 become refused, each under `xx` and refused by PCRE2; 17 become accepted that PCRE2 compiles;
+    `validator_walks/nested_class_range_order.txt`: 7 become accepted that PCRE2 compiles;
+    `validator_walks/kept_reading_under_relaxed.txt`: 1 becomes accepted that PCRE2 refuses (`(?[[a[b]c][z-a]])`);
+    `escapes/backslash_in_a_quote.txt`: 11 become accepted that PCRE2 compiles;
+    `escapes/quote_then_quantifier.txt`: no verdict moves;
+    `validator_walks/extended_class_blanks.txt`: no verdict moves;
+    `validator_walks/nested_class_by_profile.txt`: no verdict moves;
+    `extended_class/depth_cases.txt`, `extended_class/edge_cases.txt`, `extended_class/escapes.txt`: no verdict
+    moves; `validator_walks/text_that_is_no_pattern.txt`: no text becomes refused, and 13 rows read as accepted
+    where `1.1.116` refuses. 12 of them are the rows of the capture list named above: `1.1.116` refuses them
+    under both profiles through the validator, the interpreter runs no validator, and a built parser will
+    refuse them as today. The thirteenth, `(*pla:[z-a])b`, is the widening decided in `PGEN-REGEX-PCRE2-0080`:
+    a text `(*name:…)` that the default profile refuses is a verb of an unknown name under `relaxed`, and its
+    text is text, no longer read by a class check (PCRE2 refuses it, error 108).
+  - *A sentence of `PGEN-REGEX-PCRE2-0081` corrected: the trees under `relaxed`.* It said that under `relaxed` every
+    text accepted today keeps today's tree. The verdict holds; the tree holds only where no range of the class is
+    in order. Read with the tracked harness on `class_range_order.txt` (the released grammar against the candidate,
+    `relaxed`): of the 18 rows that PCRE2 refuses and `1.1.116` accepts outside `xx`, 12 return the
+    tree of today and 6 return another (the harness reads a line as it is written, so the rows that hold
+    one of the list's five symbols for a control character are left out of these figures; their verdicts are in
+    the table above, read with the symbols translated). Each of the 6 holds a chain: the range that is in
+    order is returned as a range, as the default profile and PCRE2 read it, and the range out of order stays
+    members (`[\Qab\E-\Qcz\E-\Qef\E]`: before, three quoted literals and two hyphens; after, `a`, the range from
+    `b` to `c`, `z`, `-`, `ef`). One rule serves every class: a range in order is a range. The ledger and the
+    contract say it now, and the contract gets each such tree before and after with the release.
+  - *The trees that move, by list (`PGEN-REGEX-PCRE2-0082`; the tracked harness, nothing built).* The released
+    grammar alone against the candidate, on the interpreter, each line as it is written; a tree is counted where
+    both grammars accept:
+
+    | List | Patterns | Both accept, default | Another tree, default | Both accept, `relaxed` | Another tree, `relaxed` |
+    |---|---|---|---|---|---|
+    | `class_range_order.txt` | 153 | 75 | 33 | 97 | 40 |
+    | `class_range_order_more.txt` | 104 | 35 | 20 | 54 | 27 |
+    | `nested_class_range_order.txt` | 87 | 36 | 0 | 58 | 0 |
+    | `kept_reading_under_relaxed.txt` | 66 | 0 | 0 | 34 | 0 |
+    | `backslash_in_a_quote.txt` | 36 | 21 | 15 | 22 | 16 |
+    | `quote_then_quantifier.txt` | 15 | 15 | 14 | 15 | 14 |
+
+    Under the default profile a tree moves where an open entry is repaired, and nowhere else on these lists: of
+    the moved trees 72 hold a quote, 3 a range from the bracket that opens the class, 7 a blank under `xx` (read row by row: a range beside a quoted run, a backslash in a quote and a
+    quantifier after one, `REGEX-0147` and `REGEX-0155`; `REGEX-0149`; and a blank that is no member under `xx`,
+    `REGEX-0141`). The lists are read as written, so a row with a symbol for a control character is in the table
+    as the class of that symbol. Each moved tree goes to RGX before and after, per profile, in the mail that
+    precedes the freeze, and into the contract with the release.
+  - *Why the first writing of rule (c) was dropped, and an engine defect it found.* It recorded "a blank means
+    nothing" as a fact in a scope inside a lookahead and read the nested class's own rules under it. `(?[[z - a]])`
+    was then refused under `relaxed`: a result read under the fact was returned later without it. Cause, isolated
+    on six small grammars: a rule that gets a store-dependent result from a memo hit evaluates no predicate, so
+    its own result is cached without the stamp that ties it to the store. That is the engine's, not this
+    grammar's: leaf `MEMO-STORE-SOUNDNESS.4`, opened with this commit, with the reproducers under
+    `docs/tasks/artifacts/memo_store_soundness/hit_taint/`. The candidate no longer reads a fact there (rule (c) is
+    a plain lookahead), so this release does not wait for that leaf.
+  - ***MY ERROR, the instrument: the interpreter readings of 2026-12-08 before this bullet were made with a binary
+    of 2026-11-22.*** `rust/target/debug/ast_pipeline` is the pinned build that the release chains put back
+    (the SystemVerilog lanes are measured with it). My scratch readers and the tracked `shape_harness.py` took it
+    by default. It predates six commits to the engine's semantic runtime, among them the predicate that counts
+    open scopes (`ENGINE-UNIVERSAL-SERVICES.133`, 2026-11-30), and an interpreter that does not know a predicate
+    lets it pass: the 13 deepest rows of `extended_class/depth_cases.txt` read as accepted, on the released grammar
+    too. I saw it when that list, exact since release `1.1.110`, read 35 of 48. *What was read again:* every tracked
+    list of `regex_pcre2_fidelity` and the oracle's 1,938 patterns, on the candidate of `PGEN-REGEX-PCRE2-0081`'s
+    commit, under both profiles, verdict and tree, the old binary beside the one of 2026-12-07:
+    3,583 distinct patterns. No tree differs. The verdict differs on two kinds of row and no other: a row of an extended class nested 15 levels or deeper, which the old binary accepts (it does not know the predicate that counts open scopes), and a range between two `\N{U+hex}` ends, which the old binary refuses and the current one accepts, as the released probes do (two rows of `escapes/code_point_escape.txt`; the old binary predates `ENGINE-UNIVERSAL-SERVICES.137`, which reads that notation; the cause is not traced further). Rows of the first and of the second kind: on that candidate 16 and 2 under the default profile and 0 and 0 under `relaxed`; on the released grammar 16 and 2 and 0 and 0. So the figures recorded by `PGEN-REGEX-PCRE2-0074` to `-0081` stand: the three deep rows among the oracle's patterns were read alike with the released grammar and with each candidate, accepted by both then and refused by both now, so they stay among the rows that are the same; the 13 deep rows of `depth_cases.txt` and the two code-point rows stand in no figure that those commits recorded for a candidate. The earlier candidates of those commits were not read again one by one.
+    *The guard, a change to a tracked tool:* `extended_class/shape_harness.py` prints the interpreter it uses with
+    its build time and the newest file under `rust/src`, and stops with exit 2 and the line `SHAPE-HARNESS: NOT
+    READ` when the binary is older (`PGEN_AST_PIPELINE_ALLOW_OLD=1` reads anyway and says so).
+    - [x] **ROOT CAUSE** (why + where): the harness's default interpreter path is the debug build's, which a
+      release chain replaces by a pinned older binary; nothing compared its age with the sources
+      (`shape_harness.py`, the `PIPELINE` default and `main`).
+    - [x] **ADDRESSED**: the harness compares the binary's time with the newest source file before any read and
+      refuses the read; run three ways on 2026-12-08: the pinned binary gives exit 2 and no reading; the binary
+      of 2026-12-07 reads, and the depth row is refused as PCRE2 refuses it; with the override it reads and prints
+      `OLDER THAN THE SOURCES`.
+    - [x] **NO REGRESSION**: with a current binary the harness's readings are byte-identical in form (the one new
+      line is its first); the lists, the oracle and the summary line are unchanged; no parser byte, no grammar,
+      no gate script is touched.
+  - *A count corrected before it was published (`PGEN-REGEX-PCRE2-0082`).* The four new lists were assembled from
+    scratch lists and held repeated lines when first read (17, 110, 69 and 97 lines for 15, 104, 66 and 87 distinct
+    patterns). The repeats were removed before the commit, and every figure above counts one row per distinct
+    pattern. The 153 classes of `class_range_order.txt` are distinct. `escapes/escapes.txt`, of release `1.1.112`,
+    holds 102 lines and 99 distinct patterns (three class forms stand in two of its sections); its README says so
+    now. *Learned:* `sort -u` under a UTF-8 locale merges lines that differ in their bytes (it reported 138 distinct
+    of those 153); distinct patterns are counted byte-wise.
+  - *The validator after the slice (decided, read from its code on 2026-12-08; not written).* One check stays, the
+    capture list of a scan-substring group. The lookbehind check and the class check go with their functions and
+    their tests; each refusal those tests hold becomes a row of the grammar's lock test. The remaining check still
+    steps over a class, so that a parenthesis in a class counts as no group. That step becomes a finder of the
+    class's closing bracket that gives no verdict: it steps as `scan_char_class` steps today, the reading of a blank
+    in a nested class included, and where it finds no closing bracket the `[` is one byte of pattern text. Proof
+    owed at the build, before the old function is deleted: over every class of the tracked lists, the finder ends
+    where the old walk ended on each class the old walk accepted. Consequence: `(?x)a # [b⏎ c`, the repro of
+    `REGEX-0140`, is no longer refused for a class that never closes. What stays wrong, logged: under `x` the
+    capture-list check still reads a comment's bracket or parenthesis (`REGEX-0153`, part two, with
+    `ENGINE-UNIVERSAL-SERVICES.135`). Prepared in scratch for the engine's part: `rust/target/routed_in_5/g16/
+    apply_engine_escape.py` (the code-point escape `\u{h…}` of a grammar's quoted literal: the decoder and two
+    tests, anchors checked, nothing applied) and `freeze_grammar.py` (the candidate's two rule lines that hold a
+    raw Unicode blank, written with the escape).
+  - *Not done (`PGEN-REGEX-PCRE2-0082`):* any build. The candidate is a scratch grammar
+    (`rust/target/routed_in_5/g15/candv.ebnf`, written by a script from the candidate of `-0080`); the validator
+    still holds its class and lookbehind functions; the generated parser has not read one of these rows; the cost
+    of the added rules is not counted (over the whole slice 180 new rules, 69 changed ones and 6 removed, of 354 in the released grammar and 528 in
+    the candidate; a rule is compared with its annotations, comments and spacing left out); the
+    lock test over the lists is not written; the tree harness reads a line as it is written, so the 45 rows of
+    the six class lists that hold a symbol for a control character (40 of them in `class_range_order.txt`) have
+    their verdicts read and their trees not: owed before the freeze mail, with a `--symbols` option of the
+    harness. All of it is the slice's build, in my host slot. Prepared for it, in
+    scratch: the candidate with its comments for the freeze (`rust/target/routed_in_5/g16/annotate_candv.py` writes
+    `candw.ebnf`: 29 comment blocks above the groups of new rules, two stale comment lines replaced; the script
+    compares both files without their comment lines and they are equal). Still raw in that grammar: the five
+    Unicode blanks of the option `x`, which wait for the code-point escape named above (`-0075`); the newline
+    convention `(*NUL)` enters with the same escape, as recorded there, and is in no figure of this commit. The
+    mail to RGX with every verdict and tree that moves, per profile, goes out before the grammar is frozen; the
+    corrections of this commit go out today.
+
 ### `ROUTED-IN-6` — the PCRE2 oracle reads one of PCRE2's thirty test inputs; RGX asks for all of them, case by case (`in progress`)
 
 - **Status: `in progress`** — opened 2026-12-08 (`PGEN-REGEX-PCRE2-0078`) on RGX's request by mail of 17:21 UTC. The
