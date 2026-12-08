@@ -185,7 +185,7 @@ not about the command being absent from the tree.**
 full CI before a push), and the hook's whole doctrine run measures about a minute. The suite runs at
 three cadences instead: **every SystemVerilog release**, as ceremony item 13 on the final bytes
 (`SV-CORPUS-GRAD.34`); **every push**, through `lib-unit-test-gate.yml` (automatic on `push:`,
-regenerating, ≈ 16 min; it reports and never gates a merge) and its local replay in
+regenerating, 22 to 27 minutes at the three pushes of 2026-10; it reports and never gates a merge) and its local replay in
 `ci_workflow_local_gate`; and **the flagship**, where `lib_unit_test_gate` and `embedding_api_gate`
 are policy-required. ⛔ The gap this closes was a *cadence* gap, measured: three SystemVerilog
 embedding-ceiling locks went red on 2026-08-28 and stayed red for two days with every gate green,
@@ -198,6 +198,14 @@ the embedding surface — against a hook that otherwise finishes in about a minu
 cheap structural proxy for a test that pins a constant the engine no longer has. The release
 cadence, days, is now the bound on how long such a red can live; the push cadence, 400 commits,
 no longer is.
+
+> **The push of 2026-12-08: the hosted job judged nothing (`CI-PARITY-GATE-ROT.130`, open).** GitHub
+> lost the job's runner while it regenerated the parsers, during the build that compiles every
+> family's generated parser into one binary, and the test step never started. The same build
+> completed in 8 min 37 s in the sibling job of that push, and the local replay had run the suite
+> green on the commit before it was pushed, so no test verdict is missing. Why the runner was lost is
+> not measured yet; memory is the candidate. Until the leaf is closed, read a hosted result of this
+> job as *ran* or *did not run* before reading it as green or red.
 
 plus per-family switches (`PGEN_SOTA_POLICY_RUN_SV_STIMULI_QUALITY=1`,
 `..._REQUIRE_SV_STIMULI_QUALITY_STRICT=1`, …) that promote individual stages

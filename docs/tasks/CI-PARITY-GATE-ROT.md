@@ -6744,6 +6744,8 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
     `books-site` passed (20.9 min, its first hosted run). `lib-unit-test-gate` was still running at 15:07 UTC, in its
     step that regenerates the parsers (22 to 27 minutes in all at the three pushes before): its result is recorded
     under `.129` by this tree's next commit.
+    *Recorded by `PGEN-CI-PARITY-GATE-ROT-0137`:* it did not complete. GitHub lost its runner in that step and no test ran
+    (leaf `.130`).
     **`memory-architecture-gate`, the doctrine job, FAILED** (2.8 min, run `48085162873`): one doctrine of 51,
     `SV-CEREMONY-INSTRUMENTS`, on two instruments that pass where the tools are built and fail in a checkout that
     has built nothing. It is the job this mirror does not replay (the bullet above), and no parser byte is
@@ -6985,6 +6987,8 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   15:13 UTC, 28 minutes in and in its step that regenerates the parsers since 14:45:44 UTC (the whole job took 22 to
   27 minutes at the three pushes before). `-0135` said this commit would hold its result: it does not, and the commit
   after this one records it.
+  *Recorded by `PGEN-CI-PARITY-GATE-ROT-0137`:* the job did not complete. GitHub lost its runner in that step, 57 minutes after
+  the job began, and no test ran. Leaf `.130` holds the reading.
 
 **TASK-ACCEPTANCE (the repair, `PGEN-CI-PARITY-GATE-ROT-0136`).**
 
@@ -7032,6 +7036,9 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   with the same lines in 54 s, and the hook ends `pre-push: the push is STOPPED (rc=1)`
   (`rust/target/hosted_129/prepush_sim_red.log`). The replay on this commit's own id is made after the commit and
   recorded by the next one, and the hosted job's own green is read at the next push (`.125`).
+  *Recorded by `-0137`:* the push hook, run by hand on its own input for `5e701aebc`, ends rc 0 with
+  `FRESH-CLONE-DOCTRINES: OK commit=5e701aebc the doctrines pass in a clone that has built and generated nothing (50s)`
+  (`rust/target/hosted_129/prepush_sim_green.log`).
 - [x] **NO REGRESSION** — in the working tree, where the binary is built and `generated/` holds the parsers:
   `GRAMMAR-CERT-CURRENCY-SELF-TEST: pass=23 fail=0`; `LRM-KEYWORD-ENUMERATION-SELF-TEST: pass=17 fail=0`, run and not skipped;
   the gate, exit 0 in 32 s with no `NOT EVALUATED` line: `sv-ceremony-instruments: OK (twenty-five self-tests at or
@@ -7043,3 +7050,55 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   is touched: the ten `generated/*_parser.rs` are byte-identical before and after (digest of their sha256 list
   `307adac234a2bdd7`), and the published certification page and its record are unmoved. The commit hook's 51
   doctrines pass on the staged change.
+
+### `.130` — the hosted unit-test job lost its runner on the pushed commit, in the compile of the crate with all generated parsers; no test ran (`todo`, opened 2026-12-08 by `PGEN-CI-PARITY-GATE-ROT-0137`)
+
+**Owner: this tree, the agent.** Found by reading the hosted run after the push of `f1da06079` (`.125`).
+
+- **What happened.** `lib-unit-test-gate`, run `48085163051`, attempt 1, began at 14:45:21 UTC. Its first four steps
+  passed in 23 seconds (the cache step found no cache). Step 5, *Regenerate the generated parsers*, began at 14:45:44
+  and never reported an end. GitHub closed the job at 15:42:23, 57 min 2 s after it began, as a failure, with one
+  annotation: *The hosted runner lost communication with the server. Anything in your workflow that terminates the
+  runner process, starves it for CPU/Memory, or blocks its network access can cause this error.* The test step never
+  started: the run says nothing about any test.
+- **Where the log stops** (the job's log, 461,995 lines, fetched with `gh api …/actions/jobs/147543574067/logs`). The
+  recipe ran to its last target: `make focus_scratch` at 14:52:19, a first build of 25 s, then at 14:52:48
+  `Compiling pgen`, the build of `ast_pipeline` with every family's generated parser
+  (`cargo build --features "generated_parsers ebnf_dual_run" --bin ast_pipeline`, the rule of `$(RUST_AST_PIPELINE)`
+  in `rust/Makefile`). Compiler warnings about the generated parsers follow for three minutes; the last ones name
+  `generated/vhdl_parser.rs` and the last line is stamped 14:55:58. Nothing is written in the 46 minutes after it.
+- **Where that is in the compile.** The compiler prints its warnings in one fixed order. In the sibling job the
+  same warning (`vhdl_parser.rs:17828:49`) is line 319,788 of this compile's output; 19,239 more lines follow
+  within the minute, then four minutes with no output, then `Finished`. The lost job's log ends on that very
+  line, 3 min 10 s into the compile: its last lines were never uploaded. The runner went silent while the
+  compiler was ending its analysis and beginning to generate code.
+- **The same compile, where it completed.**
+  - `books-site`, the same push, the same commit, the same image (`ubuntu-26.04`) and compiler (rustc 1.100.1), run
+    `48085162876`: 14:56:08 to 15:04:45, **8 min 37 s**; its whole regeneration step took 17 min 54 s.
+  - This job on 2026-10-21 (run `39554228469`, image `ubuntu-24.04`, rustc 1.99.1): **6 min 04 s**; then the test
+    build, 6 min 13 s, and 1,342 tests in 183 s; 22 minutes for the job.
+  - The local replay, run 16 (`.125`), ran this job green on the same commit before the push: there the regeneration
+    took about nine minutes and the job about nine more.
+- **What is not known: why the runner was lost.** The log has no line after 14:55:58 and prints the runner's memory
+  nowhere. GitHub's message names three causes. The candidate is memory: this is the largest compile of the recipe
+  (the debug profile with debug information, seven families' generated parsers in one crate), it took 42 % longer
+  than seven weeks ago, and the sibling job finished it on the same kind of runner, which reads like a limit that is
+  sometimes met. That is a candidate and not a finding: nothing here measured memory, and the image and the compiler
+  changed since October too. The job's next step is a second compile of the same size (the test build).
+- **What it means.** This job is the suite's guard at the push cadence (the book's *Gate flow* page). On this push it
+  judged nothing. No test verdict is missing for the commit: the local replay ran the suite on it before the push. What
+  is missing is the hosted confirmation, and a hosted job that may or may not get through its build is not a guard.
+- **Done.** The failed job was re-run once at 15:49 UTC (attempt 2; a re-run publishes nothing). RGX, which adopts the
+  pushed commit, was told by mail at 15:49 UTC. The book's page now says what the job did on this push, and its
+  figure for the job's duration (16 minutes, of 2026-09) is replaced by the measured ones.
+- **Owed, in this order.**
+  (a) The re-run's result, recorded here: a pass says the loss is not systematic, a second loss says it is.
+  (b) The memory of that compile and of the test build, measured under the guard in this session's next turn on the
+  shared host, the footprint read beside the resident size (`OPS-MEMSAFE`: the two differed by a factor of two on a
+  release build). The figures are this machine's, not the runner's; they bound the question.
+  (c) The repair, chosen from (b). Candidates, none tried: less debug information in that build, fewer compiler jobs
+  at once on the runner, the scratch step not rebuilding the binary with every family. Each is a workflow or Makefile
+  change, carries the task-acceptance checklist, and reaches GitHub at the next push.
+  (d) With (c): the job prints the runner's memory and the compile's peak, so that the next loss is read and not
+  guessed.
+- **When.** (a) today. (b) in the next host turn, after the sessions queued before this one. (c) and (d) with (b).

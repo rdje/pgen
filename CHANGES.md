@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-08 - PGEN-CI-PARITY-GATE-ROT-0137 (leaf CI-PARITY-GATE-ROT.130 opened: the unit-test job that GitHub ran after the push did not finish, its machine was lost during a build; no test ran; documents only, no parser byte)
+
+- **What happened**: after the push, GitHub runs the project's unit tests on one of its own machines. That machine's log stops ten minutes into the job, while it was building the tool that contains every generated parser. GitHub declared the machine lost and gave the job up 57 minutes after it began. The tests never started.
+- **What it says about the code**: nothing. The same tests had passed on this machine, on the same commit, before the push (the full local replay of the CI). A sibling job on GitHub completed the same build on the same commit in 8 min 37 s.
+- **What is not known**: why the machine was lost. The likely cause is memory, because this build is the largest of the job and has grown (6 min in October, 8 min 37 s now). It is not measured yet.
+- **Done**: the job was started again once on GitHub, which publishes nothing. RGX, which uses the pushed commit, was told. The book's page on the gates says what this job did on this push, and a duration it gave for the job (16 minutes) is replaced by the measured ones (22 to 27 minutes in October).
+- **Next**: record the second attempt's result; measure the build's memory in this session's next turn on the shared machine; then choose the repair. A repair reaches GitHub at the next push.
+- **Also recorded**: the check that the previous commit promised (the rule checks replayed in a fresh copy of that commit) passed in 50 seconds.
+
 ## 2026-12-08 - PGEN-REGEX-PCRE2-0074 (ledger REGEX-0145 opened: a quantifier that follows a quoted run through a stray `\E` is given to the whole run; found while trying the repair of REGEX-0144 on the interpreter; documents only, no parser byte)
 
 - **The defect**: in PCRE2 a quantifier written after a quoted run `\Q…\E` belongs to the run's last character, and the parser returns it so (`\Qab\E+` is `ab+`). When a stray `\E` or an empty `\Q\E` stands before the quantifier, the parser gives the quantifier to the whole run instead: `\Qab\E\E+` comes back as the literal `ab` repeated, where PCRE2 still reads `ab+`. Both accept the pattern; the tree is wrong. The last four releases are affected; earlier ones were not replayed.
