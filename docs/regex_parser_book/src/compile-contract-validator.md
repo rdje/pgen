@@ -317,7 +317,11 @@ Still open:
 
 - `REGEX-0142`, the sign of a relative call (RGX's report `PGEN-RGX-0095`): `(?<=(?+1)a)(b)` is refused
   where PCRE2 compiles it, and so is the same call spelled `(?<=\g<+1>a)(b)`. Way around: the group's
-  absolute number, `(?<=(?1)a)(b)`.
+  absolute number, `(?<=(?1)a)(b)`. Decided on 2026-12-08 and agreed with RGX: the next release reads
+  the sign as a sign and accepts both patterns. A call by distance will then read as a call by number
+  reads today. That includes a call of a group that does not exist, `(?<=(?+2)a)(b)`, which PCRE2
+  refuses and this parser still accepts in either spelling until the release that counts group
+  references.
 - `REGEX-0143`: an unbounded quantifier in a lookbehind is refused in the spellings `(?<=` and `(?<!`
   only. PCRE2 refuses it in seven more, which are accepted here: `(*plb:a*)b`, `(*nlb:a+)b`,
   `(*positive_lookbehind:a*)b`, `(*negative_lookbehind:a{2,})b`, `(*naplb:a*)b`,

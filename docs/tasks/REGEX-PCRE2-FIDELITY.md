@@ -5326,7 +5326,10 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   (`ENGINE-UNIVERSAL-SERVICES.140`); `REGEX-0140` and `REGEX-0141` (the options `x` and `xx`, the next regex release,
   a tree change agreed with RGX); `REGEX-0142` for the sign of a relative call; `REGEX-0143` (after RGX's review);
   `REGEX-0144` (a quantifier after a comment, an option setting or a callout; opened 2026-12-08, below);
-  `REGEX-0145` (a quantifier after a quoted run and a stray `\E`; opened 2026-12-08, below).
+  `REGEX-0145` (a quantifier after a quoted run and a stray `\E`; opened 2026-12-08, below);
+  `REGEX-0146` (a class range that runs backwards to a blank before the `]`; opened 2026-12-08, below);
+  `REGEX-0147` (inside a class, a hyphen beside a quoted run of several characters; opened 2026-12-08, below);
+  `REGEX-0148` (a lazy or possessive mark after a stray `\E` is refused; opened 2026-12-08, below).
 - **Found on 2026-12-08, reading for the eleventh slice (`PGEN-REGEX-PCRE2-0073`; documents only, no parser byte).**
   - *A wrong tree under `x`, added to `REGEX-0140`.* Under `x` PCRE2 ignores white space outside a class, also between
     an item and its quantifier and between a quantifier and its mark. The kept probe of `1.1.116` returns `(?x)a +` as
@@ -5416,3 +5419,144 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   - *Order of work.* `PARSER-PUBLISH.0` is first in that tree's schedule and needs compiles; the host queue gives
     this session no compile slot for some hours (three peers run first). The reading above needs none, so it was
     made in the wait. The order of what is BUILT does not change: `.0`, then this slice.
+  - *The whole slice read on the interpreter against PCRE2's compiled code (`PGEN-REGEX-PCRE2-0075`, 2026-12-08;
+    nothing built, no tracked grammar byte).* The copy of the grammar now holds the four entries.
+    - *The check.* The interpreter reads a pattern with the candidate grammar. The tree is written back as a
+      pattern in which nothing is left to ignore: each literal blank and `#` escaped, each comment and ignored
+      blank gone, each quantifier directly after the item the tree gives it to. `pcre2test` 10.47 compiles the
+      pattern and the rewritten one and prints the code of both (`/B`, UTF mode). The same code means the tree
+      is PCRE2's reading. On 56 chosen rows the released grammar shows its known defects (39 with another code,
+      4 with another verdict, 1 more that is the validator's to refuse) and the candidate none: the check tells
+      them apart.
+    - *What the candidate holds.* Text PCRE2 ignores is no node: a comment group always; under `x` a blank, the
+      five characters U+0085, U+200E, U+200F, U+2028 and U+2029, and a `#` comment to the end of its line.
+      The option in force is a fact with two attributes (outside a class, inside a class), emitted by an empty
+      rule that stands before the option letters, into a scope. One kind of scope: a setting opens one when
+      none is on top; a group pushes one when one is on top and pops one when one is on top at its end; the
+      branches of a conditional share one and its assertion has its own. A pattern that neither sets nor resets
+      `x` opens no scope and emits nothing. Under `xx` a space or a tab inside a class is ignored: after `[`, before
+      `^` (still the negation), before an initial `]` (still a member), on both sides of a range's hyphen; a newline
+      and `#` stay members (measured on PCRE2, eleven patterns). A `#` comment ends where the newline convention
+      says: a start option (`(*CR)`, `(*LF)`, `(*CRLF)`, `(*ANYCRLF)`, `(*ANY)`; the last one wins) emits it as
+      a fact. An option setting and a callout take no quantifier under the default profile and keep today's
+      reading under `relaxed`. The quoted run of `REGEX-0145` reaches its quantifier through the same text.
+    - *Two faults of the candidate that the check found and rows chosen by hand had not.* Both come from one
+      fact: a choice in a PGEN grammar takes the LONGEST alternative, and the first only on a tie. (1) With `x`
+      in force, `(?x)a| +b` was accepted: the blank read as a literal, with its quantifier, is longer than the
+      blank read as ignored text, and PCRE2 refuses the pattern (error 109). Repair: under `x` a blank, a `#`
+      and the five characters are refused as literals, and under `xx` a blank is refused as a class member
+      (`(?xx)[a-c -z]` had been read as a range from the blank to `z`). (2) The comment form for the default
+      convention, which had no condition, ran past a carriage return and won over the form for `(*CR)`.
+      Repair: that choice is marked `@branch_policy: ordered`, and so is each choice between empty marker
+      rules, which had relied on the tie rule. Before those, a first design with two kinds of scope closed the
+      wrong one in `(?x)(?(?=a)(?-x:\Q\E)) {1,2}`; the one-kind rule above replaced it.
+    - *Read so far.* Generated patterns, 3,000 over the successive writings (nested groups of every kind,
+      settings and resets, quantifiers, comments, quoted runs, classes, start options): the first 300 showed
+      the scope fault; the same 300 after it, 134 the same code and 166 refused by both; 800 more showed the
+      literal blank once, beside seven references to a group that does not exist; the next 800, after both
+      repairs, 330 the same code, 455 refused by both, and 15 rows
+      the interpreter cannot judge: 8 where PCRE2 reports a reference to a group that does not exist
+      (documented in the contract as still accepted), 5 that belong to the validator (three ranges out of
+      order, two lookbehinds of no fixed length) and 2 the check could not write back. The last 800 and the
+      chosen rows are in the bullet on `REGEX-0148` below.
+    - *The oracle's patterns, the released grammar beside the candidate.* The 1,938 distinct patterns of the
+      PCRE2 oracle's 2,309 cases, each read by both grammars on the interpreter under the default profile (the
+      writing before the repair of `REGEX-0148`): no verdict moved; 1,931 trees are the same, byte for byte;
+      7 moved. Two lose their comment nodes and nothing else (`((?x)(?#))#(?'abc')` and one pattern of 450
+      characters with three comments). Five move further: four hold `(?x:` or `(?xx:` with blanks, a comment
+      or blanks in a class (lines of PCRE2's own tests of these options), and one is `L(?#(|++<!(2)?`, the
+      quantifier after a comment of `REGEX-0144`. The seven asked of PCRE2 with the check above, on the last
+      writing: six compile to the code of the candidate's tree, and the seventh, the long one, holds a
+      construct the check cannot write back. On the released grammar's trees four of the seven compile to
+      other code, and three cannot be asked because of their comment node.
+    - *Owed.* One more generated run and the same oracle comparison on the writing that holds the repairs of
+      `REGEX-0147` and `REGEX-0148`; the oracle comparison under `relaxed`. The next commit of this tree
+      records them.
+    - *Decided.* An alternative that holds only ignored text (`a|(?#c)`, `(?x)a| `, the pattern `(?#c)`) is the
+      empty alternative: the shape `a|` and the empty pattern have today. This closes the question left open by
+      `-0074`, without touching any other alternative. UTF mode is the reference, as elsewhere in the contract,
+      so the five characters above are ignored under `x`. An option or a newline convention given to the
+      compiler and not written in the pattern is invisible to the parser: the contract will say so. The mode is
+      asked after a blank or a `#` was read, never before; a group asks twice whether a scope is on top. What
+      that costs on the generated parser is not measured.
+    - *An engine item the tracked grammar needs.* The grammar notation has no way to name a code point in a
+      quoted literal (`decode_quoted_literal_body` knows `\n \r \t \f \v`, the backslash and the two quotes).
+      The five characters and NUL must not stand raw in a grammar source. An escape for a code point is a
+      notation service for every grammar, tier ENGINE, built with this slice; `(*NUL)` is not in the candidate
+      for that reason and enters with it.
+    - *The validator's part is not designed.* The interpreter reads the grammar alone. The released parser is
+      the grammar and the validator, and the refusal of `(?xx)[a- z]` in `REGEX-0141` is the validator's, which
+      reads bytes and knows no option. Direction chosen, not yet read on the code: the order of a range that
+      has a blank end point is judged by the grammar, which knows the option in force, and the validator stops
+      judging such a range. A validator that tracked the options itself would be a second implementation of one
+      rule and is refused. The grammar's check needs the text of a white-space span inside a predicate (leaf
+      `.4.5.c` found it empty) or a constant operand.
+    - *Readers of the comment node in this repository, read.* No Rust source reads the kind `comment`. The
+      contract's sample `comment_body_counted_quantifier_as_literals` names the rule, which stays. Four pages of
+      the parser's book show the node and change with the release: the rule's own section, the carrier table,
+      the atom list and its table, the schema history.
+  - *A fourth defect, found by that check: ledger `REGEX-0146`, opened.* The generated patterns of the check held
+    ranges out of order that the interpreter accepted. The released parser refuses most of them, by its validator.
+    It accepts one family: `[b- ]`, a range that ends at an unescaped space or tab standing directly before the
+    class's `]`, with a start above it. Eight forms verified on the kept probes of `1.1.113` to `1.1.116`, alike
+    under both profiles: `[b- ]`, the same with a tab, `[!- ]`, `[^b- ]`, `[\x62- ]`, `[b-  ]`, `[b- \E]`,
+    `[b- \Q\E]`. The tree holds the range, start `b`, end a space. PCRE2 10.47 refuses each (error 108).
+    Controls: `[a- b]` refused by both; `[ - ]` and a tab to a space accepted by both; `(?xx)[b- ]` compiled by
+    PCRE2. *Cause, read in the code:* the grammar's `descending_class_range` does not form for an unescaped blank
+    end point and leaves the range to the validator (`.4.5.c`); the validator's `dash_is_trailing_literal` skips
+    spaces and tabs after the hyphen before it looks for the `]`, since the commit of 2026-04-15, and judges no
+    range. None of the oracle's 2,309 cases holds a hyphen, blanks and the `]` in a row. *Repair:* in this slice,
+    with the validator's part above. Decided by the agent: refused under both profiles, because `relaxed` refuses
+    every other backwards range today and has no reading of its own to keep. RGX was told by mail at 16:21 UTC
+    and asked whether any of its texts depends on one of the eight forms. Its answer, 16:30 UTC: none does; its
+    adapter refuses both forms today. It also refuses `(?xx)[b- ]`, which PCRE2 compiles: that pattern returns
+    the members `b` and `-` after the release (`REGEX-0141`).
+  - *A fifth defect, found by the same check: ledger `REGEX-0147`, opened.* `[\Qab\E-z]` returns the quoted
+    literal `ab`, the member `-` and the member `z`. PCRE2 10.47 compiles `[a-z]`: `a`, and the range from `b` to
+    `z` (it matches `m` and not `-`). At a range's end alike: `[a-\Qyz\E]` is the range from `a` to `y` and `z`
+    in PCRE2. Also `[\Qab\E-\Qyz\E]`, `[^\Qab\E-z]`, `[\Qab\E\E-z]`. The kept probes of `1.1.113` to
+    `1.1.116` return the same body under both profiles. Right today: a quote of one character at either end,
+    `[\Qab\E]`, `[\Qab\E-]`; `[\Qzb\E-a]` is refused by both, because the validator reads the range from
+    `b` down to `a`. *Cause:* `quoted_class_range_atom` takes a quote of exactly one character; a longer quote is
+    a member list. It is the reading of `REGEX-0145` inside a class: PCRE2 reads a quoted run character by
+    character. The oracle holds 22 quotes inside a class in its 1,938 distinct patterns, none of two or more
+    characters beside a hyphen (a counting script, tried first on six patterns of known answer). *Repair:* in
+    this slice, a tree change and no change of verdict; the tree after uses the node shapes of today and goes to
+    RGX before anything is built. Not on the candidate yet. Proposed to RGX at 16:27 UTC for `[\Qab\E-z]`: the
+    quoted literal `a`, then a range whose start is a `class_quoted_range_atom` of `b` and whose end is `z`. Its
+    answer, 16:30 UTC: the shape fits its converter. Its pinned adapter repairs a run on the left by itself; a
+    run on the right matches the hyphen, two runs fail its conversion, and the stray end marker matches the
+    hyphen. It keeps the three with its release checks.
+  - *A sixth defect, found by the same check on the last writing: ledger `REGEX-0148`, opened.* Of 800 generated
+    patterns read on the last writing, one differed: `.*\Q\E?`, refused by the candidate and compiled by PCRE2
+    as the lazy `.*?`. The released parser refuses it too. Seven forms verified on the kept probes of `1.1.113` to
+    `1.1.116`, refused alike under both profiles, each compiled by PCRE2 10.47: `a+\E?`, `.*\Q\E?`, `a+\Q\E+`,
+    `a*\E+`, `a{2}\E?`, `a+\E\E?`, `a?\E?`. *Cause:* the grammar's `quantifier` asks for the mark directly
+    after the quantifier; a quantifier reaches its item through a stray `\E`, a mark does not reach its
+    quantifier through one. *Repair, on the candidate since:* the mark reaches its quantifier through the text a
+    quantifier reaches its item through, and that text is read there only when a mark follows, so `a+\E` keeps
+    its tree. The seven forms return the tree of the pattern written without the `\E`. A widening under both
+    profiles. The other 799 of those 800: 311 the same code, 468 refused by both, 11 references to a group that
+    does not exist, 9 the validator's. The chosen rows, 138 now: 118 the same code, 20 refused by both. Under
+    `relaxed`, on the 122 rows of before: 103 the same code, 16 refused by both, and 3 accepted that PCRE2
+    refuses, each a quantifier after the setting `(?x)`, which `relaxed` keeps as decided. RGX, 16:33 UTC: its
+    pinned build refuses four of the forms as this parser does, and it added them to its release checks.
+  - *RGX on `REGEX-0145`, 16:30 UTC.* It does not depend on a quantified `quoted_literal` node. The tree by
+    character, with the quantifier on the last character, suits it. Its pinned build reads the stray end marker
+    and the empty quote as this parser does today, unlike PCRE2.
+  - *`REGEX-0142`, the sign of a relative call in a lookbehind (RGX's `PGEN-RGX-0095`): DECIDED 2026-12-08, it is
+    repaired in this slice's release.* RGX asked for the plan at 16:30 UTC. Until today the sign waited for
+    `ENGINE-UNIVERSAL-SERVICES.135`: read as a sign, the length check accepts the oracle's line 4615,
+    `(?<=\bABQ(3(?+7)))`, which PCRE2 refuses for a group that does not exist (error 115), and release
+    `1.1.116` kept the refusal to keep that line. Read today on the kept probe of `1.1.116`, both profiles:
+    the same calls with an absolute number are accepted, `(?<=\bABQ(3(?7)))`, `(?<=(?2)a)(b)` and
+    `(?<=\g<2>a)(b)` where PCRE2 answers 115, and `(?<=(?1)a)(b*)` where it answers 125. The hold kept one
+    line that agreed by accident and refused a valid pattern of a consumer: the wrong trade, mine. *After:*
+    `(?<=(?+1)a)(b)`, `(?<=\g<+1>a)(b)` and `(?<=\g'+1'a)(b)` are accepted, as PCRE2 compiles them. The
+    validator only; no tree moves. *What becomes accepted that PCRE2 refuses,* each as its absolute spelling is
+    today: `(?<=(?+2)a)(b)` and line 4615 (error 115, owned by `.135`, parts 1 and 2: the slice that follows
+    this release), `(?<=(?+1)a)(b*)` (error 125, the length of a lookbehind through a call, leaf `.4.9`). The
+    oracle's table of divergences gains line 4615 under `.135`, and its tuple reads one agreement fewer until
+    that slice. RGX, 16:34 UTC: proceed; its own compiler refuses a missing target by number and by distance,
+    and it takes a width check for the 125 class on its side. Owed at the release: the validator's comment at
+    the sign, the contract's two paragraphs on this refusal, the book's page on the validator.

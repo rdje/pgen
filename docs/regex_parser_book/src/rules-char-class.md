@@ -400,6 +400,24 @@ For `[abc-z]`: `body` = `["a", "b", {"type": "class_range", "start": "c", "end":
 > set; the tree returns that nested class as its run of tokens, blanks included, and since release `1.1.116`
 > a range written with one is no longer refused (`REGEX-0138`, the [validator](compile-contract-validator.md)).
 
+> **A range that runs backwards to a blank at the end of a class is accepted (ledger `REGEX-0146`,
+> open since 2026-12-08).** `[b- ]` is accepted, with no option in the pattern, and its `body` holds
+> `{"type": "class_range", "start": "b", "end": " "}`: a range whose start is above its end. PCRE2
+> refuses the pattern (its error 108, *range out of order in character class*). The same holds when
+> the range ends at a tab, and when more blanks, a stray `\E` or an empty `\Q\E` stand between that
+> blank and the `]`. `[a- b]`, where a member follows the blank, is refused as it should be. Until
+> the release that repairs it, a walker refuses a range whose start is above its end. The repair
+> refuses these patterns under both profiles; under `(?xx)`, where PCRE2 ignores the blank, the
+> pattern stays accepted and returns the members `b` and `-`.
+
+> **A hyphen beside a quoted run of two or more characters is returned as a member (ledger
+> `REGEX-0147`, open since 2026-12-08).** `[\Qb\E-z]` returns the range from `b` to `z`. `[\Qab\E-z]`
+> returns the quoted literal `ab`, the member `-` and the member `z`, where PCRE2 reads `a` and the
+> range from `b` to `z`: PCRE2 matches `m` and not `-`. The same holds at a range's end
+> (`[a-\Qyz\E]` is the range from `a` to `y` and the member `z` in PCRE2). Both accept the
+> pattern; the tree is wrong. Until the release that repairs it, write the end point outside the
+> quote: `[\Qa\Eb-z]`.
+
 ## `posix_class`
 
 ```ebnf

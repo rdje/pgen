@@ -194,6 +194,13 @@ When the parent `quant_suffix?` slot doesn't match (no suffix in the input), the
 | `a{2,5}?` | `"lazy"` |
 | `a{2,5}+` | `"possessive"` |
 
+> **A mark written after a stray `\E` is refused (ledger `REGEX-0148`, open since 2026-12-08).**
+> PCRE2 skips a stray `\E` and an empty `\Q\E` wherever they stand, so it reads `a+\E?` as the
+> lazy `a+?` and `a+\Q\E+` as the possessive `a++`. The parser asks for the mark directly after
+> its quantifier and refuses both patterns. Until the release that repairs it, write the mark
+> directly after the quantifier. A comment in the same place is ledger `REGEX-0144`: `a+(?#c)?` is
+> accepted, as `a+` and an optional comment.
+
 ## `digits`
 
 ```ebnf
