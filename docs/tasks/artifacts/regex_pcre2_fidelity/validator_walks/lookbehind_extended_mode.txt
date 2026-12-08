@@ -1,0 +1,38 @@
+# the length of a lookbehind under the option x: a comment that holds quantifier characters, brackets or parentheses, a blank or a comment between an item and its quantifier or its mark; ⏎ stands for a newline
+(?x)(?<=a #*⏎)b
+(?x)(?<=a # b+⏎)c
+(?x)(?<= a \# * )b
+(?x)(?<=a{2, }#+⏎)b
+(?x)(?<=a{2,3}#+⏎)b
+(?xx)(?<=[a #*⏎])b
+(?x)(?<=a#⏎*)b
+(?x:(?<=a #*⏎))b
+(?<=(?x)a #*⏎)b
+(?<=(?x:a #*⏎))b
+(?x)(?<=(?-x)a #*)b
+(?x)(?<=a (?-x: #*))b
+(?x)(?<=a (?-x: #))b
+(?x)(?<= ( a | b #+⏎ ) )c
+(?x)(?<=a) #*⏎b
+(?x)(?<= a # {2,}⏎ )b
+(?x)(?<= a # (?=x*⏎ )b
+(?x)(?<= a (?# * ) )b
+(?x)(?<= a ? + )b
+(?x)(?<= a ? #c⏎ + )b
+(?x)(?<= a {2} #c⏎ + )b
+(?x)(?<= (?=.) #c⏎ * a )b
+(?x)(?<= (?=.) * a )b
+(?x)(?<=a #[⏎)b
+(?x)(?<=a #(⏎)b
+(?x)(?<=a #)*⏎)b
+(?x) #(?<=⏎ a* b
+(?x)(?<=a) # (?<=a*)⏎b
+(?x)(?<=a #\⏎*)b
+(?x)(?<=a\ *)b
+(?x)(?<=a\ #*⏎)b
+(?x)(?<=[#]*)b
+(?x)(?<=\Q #*\E)b
+(?x)(?<=\Q #\E*)b
+(?x)(?<=a ?? )b
+(?x)(?<=a (?+1) )(b)
+(?x)(?<=a #⏎ (?+1) )(b)

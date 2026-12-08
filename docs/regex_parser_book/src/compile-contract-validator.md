@@ -335,7 +335,8 @@ Still open:
 - `REGEX-0142`, a quantifier after a lookahead nested in a lookbehind (found 2026-12-08 in PCRE2's own test
   input 1): `(?<=(?=.)*a)b` and `(?<=(?!.)+a)b` are refused where PCRE2 compiles them. When PCRE2 measures a
   lookbehind it leaves a lookahead out and ignores the quantifier that follows it; the check here leaves the
-  lookahead out, since release `1.1.116`, and still reads its quantifier. The next release skips it.
+  lookahead out, since release `1.1.116`, and still reads its quantifier. The next release reads it as
+  PCRE2 does (the decision below).
 - `REGEX-0142`, the sign of a relative call (RGX's report `PGEN-RGX-0095`): `(?<=(?+1)a)(b)` is refused
   where PCRE2 compiles it, and so is the same call spelled `(?<=\g<+1>a)(b)`. Way around: the group's
   absolute number, `(?<=(?1)a)(b)`. Decided on 2026-12-08 and agreed with RGX: the next release reads
@@ -343,6 +344,20 @@ Still open:
   reads today. That includes a call of a group that does not exist, `(?<=(?+2)a)(b)`, which PCRE2
   refuses and this parser still accepts in either spelling until the release that counts group
   references.
+- `REGEX-0142`, two more forms found on 2026-12-08, each refused where PCRE2 compiles it. Braces that
+  hold no quantifier and end in a comma: `(?<=a{,})b`, `(?<=a{x,})b`; PCRE2 reads such braces as
+  characters. A scan-substring group nested in the lookbehind: `(?<=(*scs:(1)a*))(b)`; PCRE2 gives it no
+  length, as it gives a lookahead none, and ignores a quantifier after it.
+- `REGEX-0153`, found on 2026-12-08: under the option `x` this validator reads a comment's text. A `*`
+  or a `+` in a comment inside a lookbehind refuses a valid pattern, `(?x)(?<=a #*⏎)b` (`⏎` is a
+  newline), and so does a mark written after a blank, `(?x)(?<= a ? + )b`, which PCRE2 reads as `a?+`.
+  A parenthesis in a comment is counted as a group, so `(?x) # (x) ⏎ (b)(*scs:(2)a)` is accepted where
+  PCRE2 refuses it. Way around: the comment group `(?#…)`, which release `1.1.116` reads.
+- `REGEX-0154`, found on 2026-12-08: release `1.1.116` refuses a lookbehind with no bound that stands
+  inside a `DEFINE` group inside a lookbehind, `(?<=(?(DEFINE)(?<=a*))b)c`. Releases `1.1.113` to
+  `1.1.115` accepted it, and PCRE2 compiles it: it skips the group when it measures the outer
+  lookbehind, and the inner one gets no length. The refusal is kept, since PCRE2's manual asks for a
+  known maximum; the release's page did not state the change, and the next release's page does.
 - `REGEX-0143`: an unbounded quantifier in a lookbehind is refused in the spellings `(?<=` and `(?<!`
   only. PCRE2 refuses it in seven more, which are accepted here: `(*plb:a*)b`, `(*nlb:a+)b`,
   `(*positive_lookbehind:a*)b`, `(*negative_lookbehind:a{2,})b`, `(*naplb:a*)b`,
@@ -352,8 +367,18 @@ Still open:
 - `REGEX-0137`: a range out of order whose end is a whitespace character written bare, `[!- ]`, is
   accepted (the page on [character classes](rules-char-class.md)).
 
-The reference lists are in `docs/tasks/artifacts/regex_pcre2_fidelity/validator_walks/`, with the
-count each release reads as PCRE2 does under each profile.
+**Decided on 2026-12-08: two of the three checks leave this validator in the next release.** The
+validator reads a pattern's bytes and knows no option. The grammar of the next release knows which of
+`x` and `xx` is in force at each position, so the length of a lookbehind and the reading of a class are
+written there. The validator keeps the capture list of a scan-substring group until the grammar counts
+groups. Read on the interpreter, the grammar alone and nothing built: of 283 reference patterns the
+candidate grammar refuses 2 that PCRE2 compiles (the two of `REGEX-0154`), where release `1.1.116`
+refuses 60. One thing changes under `relaxed` alone: a text `(*name:…)` that `relaxed` reads as a verb of
+an unknown name is no longer judged as a pattern, so `(?<=a(*plb:b*))c` and `(*foo:[z-a])b`, refused
+today, become accepted with the verb's tree.
+
+The reference lists are in `docs/tasks/artifacts/regex_pcre2_fidelity/validator_walks/`, seven since
+2026-12-08, with the count each release reads as PCRE2 does under each profile.
 
 **What it costs.** The validator alone, the released file against this one in one binary (`rustc -O`, `/usr/bin/time -l`, the lowest of three runs, instructions retired per validation, the default reading): the oracle's patterns that the parser accepts 1,362.0 → 771.3 (-43.4 %); those of them that hold `(?<=` or `(?<!` 1,858.7 → 2,810.6 (+51.2 %); the eight patterns of `regex_validation_microbench` 1,427.3 → 593.5 (-58.4 %); `a` 140 → 96, `[a-z]` 378 → 416, `(?#a)b` 275 → 183, `(?[ [a-z] ])` 823 → 625, `(?<=a)b` 447 → 537, `(?<=(?=a)b)c` 793 → 1,023, `(a)(*scs:(1)b)` 902 → 1,477, `(?<n>a)\k<n>` 781 → 226. Under the `relaxed` reading the oracle's patterns retire 770.6.
 

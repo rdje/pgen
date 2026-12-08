@@ -5680,7 +5680,99 @@ regex_family_status_regex_primary_unmet_closure_criterion:
     of a range, and not in an extended class, where PCRE2 refuses one (error 216). Its sample needs the code point
     notation that this slice already brings to the grammar notation. `REGEX-0142`, a fourth form: the walk reads a
     quantifier after a nested lookahead as the lookbehind's own; the walk is repaired in this slice for the sign and
-    skips that quantifier with it. Neither is on the candidate yet.
+    skips that quantifier with it. Neither was on the candidate at that commit; both are since
+    `PGEN-REGEX-PCRE2-0080`, the next bullets, and the walk is not repaired: it leaves the validator.
+  - *`REGEX-0150` on the candidate (2026-12-08, `PGEN-REGEX-PCRE2-0080`; the interpreter, nothing built).* One rule,
+    `raw_control_char = !letter !digit !whitespace !special_char builtin_ascii_char`, named by the rules that read a
+    literal outside a class, in a class, in a quote, as an end of a range and after a backslash. It is not in
+    `any_char`, so `\c` before a control character stays refused under the default profile, as PCRE2 refuses it (error
+    168); it is not in an extended class (error 216) and not in a name (error 162). 48 rows that hold a raw control
+    character, read under both profiles beside PCRE2 asked in hex without and with UTF: no verdict differs under the
+    default profile, and each accepted tree has the shape of the same pattern written with a printable character
+    (`a<01>b` as `a!b`, `[<01>-<05>]` as `[!-%]`, `\<01>` as `\!`). ONE VERDICT MOVES UNDER `relaxed` ALONE: `\c<01>`
+    becomes accepted, as `relaxed` accepts `\cé` and a lone `\c` today; it goes into the release's table of changed
+    verdicts. Against PCRE2's compiled code: 265 chosen rows (the 231 and 34 with a control character: 219 the same
+    code, 44 refused by both, 2 owned by the validator), the 900 generated classes and the 500 generated patterns with
+    the counts of the candidate before it (807 the same, 56 refused by both, 37 owned by the validator; 197, 300 and 3
+    known references). The oracle's 1,938 patterns against the released grammar, under each profile: the same 1,931
+    and the same 7.
+  - *The validator under `x` and `xx`: DECIDED (same commit).* The validator reads the pattern's bytes and knows no
+    option, and nothing short of a second copy of the grammar's option scopes would teach it. So its checks go where
+    the options are known, as the director's card asks (`project_regex_pcre2_faithful_by_default_relaxed_optout.md`:
+    the validator's checks move into the grammar):
+    1. the length of a lookbehind is written in the grammar in this slice (measured, next bullet);
+    2. the class check follows in this slice. It must: once the grammar reads a comment under `x` as PCRE2 does, the
+       class walk would still read the comment's text, and `(?x)a # [b⏎ c`, the repro of `REGEX-0140`, would be
+       refused for a class that never closes (read from the code, not measured). What the grammar does not judge yet
+       is known from the candidate's comparison: the 39 rows "owned by the validator" (37 generated, 2 chosen), each
+       a range out of order (error 108) with an end point that is a quoted character, a raw newline, or a backslash
+       before a blank. Those end points join the order check; the three seeds are then read again for zero owned rows;
+    3. the capture list of a scan-substring group stays with the validator: it needs the number of a group, which
+       the grammar does not count before `ENGINE-UNIVERSAL-SERVICES.135`. It is wrong under `x` when a comment holds a
+       parenthesis (ledger `REGEX-0153`, its part two), logged and scheduled with `.135`.
+    One consequence under `relaxed`, decided with it: where the default profile refuses a text `(*name:…)`, `relaxed`
+    reads it as a verb of an unknown name, and the validator then read the verb's text as a pattern and refused some
+    (`(?<=a(*plb:b*))c`, `(*foo:[z-a])b`: 11 of the 283 patterns below). With the two checks in the grammar the
+    verb's text is text under `relaxed`, and 10 of the 11 would become ACCEPTED under `relaxed` (4 with the lookbehind
+    check, 6 with the class check; the eleventh, `(*scs:(0)a)`, is the capture list's): a widening of `relaxed`
+    alone, each row in the release's table of changed verdicts, measured at the build. Excluding the known group
+    names from that reading would refuse `(*plb:a**)`, which `relaxed` accepts today, and `relaxed` is never
+    narrowed.
+  - *The length of a lookbehind in the grammar, read on the interpreter (same commit; nothing built).* A fact
+    `regex_lookbehind` with one attribute says whether a position stands in the length of a judged lookbehind. `(?<=`
+    and `(?<!` say yes, at a pattern's level and as a condition; a lookahead in each of its spellings, a
+    scan-substring group and a `DEFINE` group say no; the seven spellings of `REGEX-0143` say nothing, so they are
+    judged inside a judged lookbehind and not on their own, as today. `*`, `+` and `{n,}` ask the fact after their own
+    first character, so `quantifier` keeps one alternative per first character. A lookahead and a scan-substring group
+    are a piece of their own whose quantifier does not ask, as PCRE2 ignores it (`pcre2_compile.c`: "Ignore any
+    qualifiers that follow a lookahead assertion", for `META_SCS` too). Scratch: `rust/target/routed_in_5/g15/
+    mk_cand4.py` writes `candn.ebnf` from the candidate above. Read on 283 patterns of four lists, tracked in
+    `docs/tasks/artifacts/regex_pcre2_fidelity/validator_walks/` with a table per release in its README:
+
+    | List | Patterns | `1.1.116` reads as PCRE2, default | Candidate grammar alone, default | Candidate, `relaxed` |
+    |---|---|---|---|---|
+    | `lookbehind.txt` | 84 | 75 | 75 | 74 |
+    | `lookbehind_wider.txt` | 136 | 97 | 126 | 115 |
+    | `lookbehind_extended_mode.txt` | 37 | 15 | 37 | 37 |
+    | `scan_substring_references.txt` | 26 | 20 | 18 | 17 |
+
+    - *Refused where PCRE2 compiles:* the candidate 2, the release 60. The 2 are of `REGEX-0154`.
+    - *What the one change repairs:* the sign of a relative call and a quantifier after a nested lookahead (`REGEX-0142`,
+      forms three and four); two forms found by this reading, braces that hold no quantifier and end in a comma, such
+      as `(?<=a{,})b`, and a scan-substring group nested in the lookbehind (forms five and six); and under `x` a
+      comment that holds `*` or `+` and a mark after a blank (`REGEX-0153`, new: 13 of the 37, beside 4 that are
+      forms three and four written under `x`).
+    - *Accepted where PCRE2 refuses, default profile:* 9 of `lookbehind.txt`, the release's own 9; 8 of the wider
+      list, the release's 5 and three relative calls as `REGEX-0142` decided; 8 of the scan-substring list, each a
+      reference by number that the grammar alone does not judge: the validator, which keeps that check, refuses 7 of
+      them today and accepts the one of `REGEX-0153`.
+    - *Trees.* The tracked harness (`extended_class/shape_harness.py`) on the two lists without a newline, the
+      candidate before the check against the candidate with it: under the default profile 131 patterns are accepted
+      by both and all 131 trees are identical. Under `relaxed`, 143 are accepted by both and three trees move,
+      `(?<=a(*plb:b*))c`, `(?<=(*atomic:a*))b` and `(?<=(*sr:a*))b`, to the verb reading named above; the released
+      parser refuses the three today.
+    - *Two shapes of the quantifier rule* (a choice between a bounded and an unbounded form, and the predicate after
+      each first character) give the same verdict on every row; the second is kept, for the first-character
+      dispatch.
+  - *Found on the way (same commit).* (1) Ledger `REGEX-0154`: release `1.1.116` refuses five patterns that
+    `1.1.113` to `1.1.115` accepted and PCRE2 compiles, a lookbehind with no bound inside a `DEFINE` group inside a
+    lookbehind, and its release note did not say so. The refusal is KEPT, a decided divergence: PCRE2's manual asks
+    for a known maximum, and the tool compiles these only because it skips the group, giving the inner lookbehind no
+    `Reverse` item. The next release's contract section states the change. (2) That skip is a defect of PCRE2 10.47
+    and 10.48 for a BOUNDED lookbehind too: `(?<=(?(DEFINE)(?<n>(?<=c)x))b)c(?&n)` does not match `bcx`; with the
+    group before the lookbehind it matches `cx`. PCRE2's maintainers know it, so NO report goes out: their tracker
+    holds issue 1072, open, labelled a bug, opened 2026-11-12, whose two reproducers behave on 10.47 and 10.48 as it
+    says and whose reporter expects error 125, the verdict kept here. The source at the tracker's head still skips
+    the group, and no ChangeLog entry of 10.48 to 10.50 names it. The search, in the order it ran: the ChangeLog of
+    10.47 (version 10.35, entries 14 and 20 brought the skip), its test inputs (a `DEFINE` group in a lookbehind,
+    none with a lookbehind inside), two web searches that did not find the issue, the tracker's own search for
+    `lookbehind DEFINE`, which did. *Learned:* the tracker's own search comes before any web search.
+    (3) Ledger `REGEX-0153`, the validator under `x`.
+  - *Not done.* The class check (step 2 above). Any build: the generated parser, the validator's functions removed
+    with their tests and the acceptance checklist, the lock test over the lists, and the cost of the new piece
+    alternative and of the predicate on every `*` and `+`, read in instructions retired on two probes of one build.
+    The pre-freeze mail to RGX with every verdict and tree that moves. RGX's answer on `REGEX-0154` (asked by mail at
+    18:29 UTC whether it needs `relaxed` to accept those five patterns again).
 
 ### `ROUTED-IN-6` — the PCRE2 oracle reads one of PCRE2's thirty test inputs; RGX asks for all of them, case by case (`in progress`)
 

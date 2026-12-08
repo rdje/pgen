@@ -64,3 +64,83 @@ relative references are counted (`ENGINE-UNIVERSAL-SERVICES.135`); ledger `REGEX
 The interpreter reads a pattern with `ast_pipeline grammars/regex.ebnf --interpret-parse FILE`, one pattern per file;
 the released parser with `parseability_probe --parse regex FILE`, and `--profile relaxed` after the file for that
 profile.
+
+## Three more lists, and the check written in the grammar (2026-12-08, `PGEN-REGEX-PCRE2-0080`)
+
+Leaf `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`, part 3, eleventh slice (the release that follows `1.1.116`; ledger
+`REGEX-0142`, `REGEX-0153` and `REGEX-0154`). Each pattern was asked of the pinned `pcre2test` 10.47 alone, through
+its `hex` modifier, without and with UTF mode, on 2026-12-08: the two modes agree on every pattern of the three lists.
+In two of the lists `⏎` stands for a newline, since a list holds one pattern per line.
+
+- `lookbehind_wider.txt` (136): the length of a lookbehind, a wider list. Each kind of group inside it, conditions,
+  `DEFINE` groups, quotes, classes, verbs and callouts, braces that hold no quantifier, scan-substring groups, calls
+  of a group, and a quantifier after an assertion. No pattern of `lookbehind.txt` is repeated.
+- `lookbehind_extended_mode.txt` (37): the same under the option `x`. A comment that holds quantifier characters,
+  brackets or parentheses; a blank or a comment between an item and its quantifier, and between a quantifier and its
+  mark.
+- `scan_substring_references.txt` (26): the capture list of a scan-substring group. A group that exists or not, by
+  number, by sign and by name; text that is no group; the option `x`.
+
+The released parser, the four columns of the table above:
+
+| List | Patterns | PCRE2 compiles | `1.1.115`, default | `1.1.116`, default | `1.1.115`, `relaxed` | `1.1.116`, `relaxed` |
+|---|---|---|---|---|---|---|
+| `lookbehind_wider.txt` | 136 | 64 | 93 | 97 | 91 | 95 |
+| `lookbehind_extended_mode.txt` | 37 | 28 | 14 | 15 | 14 | 15 |
+| `scan_substring_references.txt` | 26 | 12 | 20 | 20 | 20 | 20 |
+
+**What release `1.1.116` refuses where PCRE2 compiles, under both profiles**: 34 patterns of the wider list, 22 of
+the extended-mode list, 4 of the scan-substring list.
+
+- The wider list, 32 that every kept release refuses: 3 for the sign of a relative call and 15 for a quantifier after
+  a nested lookahead (ledger `REGEX-0142`, its third and fourth form), 9 for braces that hold no quantifier and end
+  in a comma, such as `(?<=a{,})b` (its fifth form, new), 5 for a scan-substring group nested in the lookbehind, such
+  as `(?<=(*scs:(1)a*))(b)` (its sixth form, new).
+- The wider list, 2 that release `1.1.116` refuses and `1.1.113` to `1.1.115` accepted: `(?<=(?(DEFINE)(?<=a*))b)c`
+  and the same with a named group that is called. PCRE2 compiles them and does not implement them: it leaves a
+  `DEFINE` group inside a lookbehind unread, so the lookbehind inside that group gets no length (ledger `REGEX-0154`;
+  the refusal is kept).
+- The extended-mode list: 17 are refused by the validator. It reads a pattern's bytes and knows no option, so a
+  comment's `*` is a quantifier to it (10 patterns) and a mark after a blank or a comment is a quantifier of its own
+  (3): ledger `REGEX-0153`, new. The other 4 are the third and the fourth form of `REGEX-0142` written under `x`.
+  5 more are refused by the grammar, which reads the comment's text as pattern text (ledger `REGEX-0140`).
+- The scan-substring list: the 4 are refused by the grammar for the same reason (`REGEX-0140`).
+
+**What release `1.1.116` accepts where PCRE2 refuses, under both profiles**: 5 patterns of the wider list (`\X`, a
+recursion, a call and a backreference in a lookbehind, the open class `lookbehind_length`; a `DEFINE` group with two
+branches, `ENGINE-UNIVERSAL-SERVICES.136`) and 2 of the scan-substring list, where a comment under `x` holds a group
+and the capture list refers to it (by name, `REGEX-0140`; by number, `REGEX-0153`). Under `relaxed` alone, 2 more of
+the wider list: `(*plb:a**)` and `(*pla:a**)b`, which `relaxed` reads as a verb of an unknown name.
+
+**The candidate grammar of the eleventh slice, read by the interpreter: the grammar alone, no validator, nothing
+built.** The length check is written in the grammar: a fact says whether a position stands in the length of a judged
+lookbehind, and an unbounded quantifier asks it. The count is the patterns it reads as PCRE2 does:
+
+| List | Patterns | Candidate, default | Candidate, `relaxed` |
+|---|---|---|---|
+| `lookbehind.txt` | 84 | 75 | 74 |
+| `lookbehind_wider.txt` | 136 | 126 | 115 |
+| `lookbehind_extended_mode.txt` | 37 | 37 | 37 |
+| `scan_substring_references.txt` | 26 | 18 | 17 |
+
+- It refuses 2 patterns that PCRE2 compiles, the two of `REGEX-0154`, and no other of the 283.
+- `lookbehind.txt`: the same 9 as the release, under the default profile (the seven spellings of `REGEX-0143` and two
+  calls).
+- The wider list, 8 accepted where PCRE2 refuses: the release's 5, and 3 relative calls that the release refuses for
+  the sign alone, `(?<=(?+1)a)(b*)`, `(?<=(?+2)a)(b)` and `(?<=\bABQ(3(?+7)))`, as `REGEX-0142` decided on 2026-12-08
+  (the relative spelling reads as the absolute one does until the references are counted).
+- The scan-substring list, 8 accepted where PCRE2 refuses: a reference by number or by sign to a group that does not
+  exist. The grammar judges a reference by name; the validator judges the others, and it stays for them.
+- `relaxed` accepts 13 patterns of the four lists that the default profile refuses. Each holds a text `(*name:…)`
+  that the default profile refuses, for a class or a length or a quantifier inside it or for a name PCRE2 does not
+  know, and `relaxed` reads the same text as a verb of an unknown name. The released parser accepts 2 of the 13
+  under `relaxed` and refuses 11, because the validator reads the verb's text as a pattern. Decided with this
+  commit: with the checks in the grammar a verb's text is text, so 10 of the 11 become accepted under `relaxed` when
+  the lookbehind check (4) and the class check (6) leave the validator, each in the release's table of changed
+  verdicts; `(*scs:(0)a)` stays with the capture list's check.
+- The tracked harness (`../extended_class/shape_harness.py`), the candidate before the check against the candidate
+  with it, on the two lists without a newline: under the default profile 131 patterns are accepted by both and the
+  131 trees are identical; under `relaxed` 143, and three trees move to the verb reading.
+
+The lists are read with scratch tools for now (`rust/target/routed_in_5/g15/lb_int.py`, `four.py`, `pc2.py`); the
+release's lock test reads them from here.
