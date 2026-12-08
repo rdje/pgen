@@ -73,6 +73,15 @@ extended class `(?[…])` read as PCRE2's expression, and a nested class that be
 of a group number, a name in a condition, and `\g` as no escape of its own), release `1.1.112` closed 21 (the escapes
 PCRE2 refuses and a `-` after `(?^`), and release `1.1.114` closed 37 (two groups of one name).
 
+> **The oracle reads one of PCRE2's thirty test inputs.** PCRE2 10.47 ships 30 input files for its own test
+> program (`testinput1` to `testinput29` and `testinputheap`) with 46 files of expected output. The 2,309 cells
+> above come from `testinput2` alone. On 2026-12-08 RGX asked that the oracle read all 30, case by case, with
+> nothing left out silently (task leaf `REGEX-PCRE2-FIDELITY` `ROUTED-IN-6`). A first inventory with the
+> oracle's own reader finds 9,336 patterns in the 30 inputs: by the expected outputs 8,656 compile, 632 fail,
+> and 48 are lines the test program itself refuses. No agreement figure exists for the other 29 inputs yet:
+> the parser has not been compared with PCRE2 on them. An older gate parses a text-safe part of all the
+> inputs and reports how many the parser accepts; it holds no PCRE2 verdict and is no measure of conformance.
+
 - **The reader.** The oracle's reader took a pattern only on a line that begins with `/` and
   closes on that line, so it found 2,239 of the file's 2,311 patterns: `pcre2test` also takes
   fourteen other delimiters and lets a pattern run over several lines. It also took any `Failed:`

@@ -5644,3 +5644,113 @@ regex_family_status_regex_primary_unmet_closure_criterion:
     first choice, the defect being the engine's; the count named in the leaf, taken in my host slot, says
     whether it fits this slice. If it does not, the grammar carries the constants in this release and `.140`
     replaces them by the text read when the engine is repaired. Under `relaxed` the range stays accepted.
+
+### `ROUTED-IN-6` — the PCRE2 oracle reads one of PCRE2's thirty test inputs; RGX asks for all of them, case by case (`in progress`)
+
+- **Status: `in progress`** — opened 2026-12-08 (`PGEN-REGEX-PCRE2-0078`) on RGX's request by mail of 17:21 UTC. The
+  inventory, step (1) below, has its first reading. Nothing is gated and no tracked tool is changed yet. A record of
+  the release in progress (the bullets above this heading) belongs to `ROUTED-IN-5` and is added ABOVE this heading.
+- **The request (RGX, 2026-12-08 17:21 UTC, by mail; taken at 17:25 UTC).** Its conformance target is now every
+  upstream PCRE2 test input and every case, with no silent omission (it reports its director's decision; its own
+  leaves are `.17` and `.18` of its tree `PCRE2-1047-SYNTAX`). It asks PGEN to extend its compile and tree oracle to
+  the same corpus and to report its coverage independently: the 30 files `testinput1` to `testinput29` and
+  `testinputheap` of PCRE2 10.47 (tag `pcre2-10.47`, commit `f454e231fe5006dd7ff8f4693fd2b8eb94333429`); each
+  official reference configuration with its expected transcript; a stable case id (input path, line,
+  configuration); file-level directives, pattern modifiers, width, mode and the exact pattern bytes kept; accept or
+  reject compared, and the effective tree where the reference can establish it; the default and the `relaxed`
+  profile recorded separately; assertions that are runtime-only (DFA, JIT, allocation, serialization) kept visible
+  as rows, their parser portion compared; unhandled extraction and a missing reference kept visible. It says its
+  own gate reads 24 of the files and counted at least 3,516 DFA and EBCDIC cases as passes without comparing them:
+  its figures, not checked here and not used.
+- **ROUTING EVIDENCE (searched before the leaf was opened).** `grep -n testinput` over every task tree, the decisions
+  and the scripts. (1) The oracle (`ROUTED-IN-5`, above) reads `testinput2` with `testoutput2` and no other file:
+  `rust/scripts/regex_pcre2_compile_oracle_gate.sh` and its reader
+  `regex_corpus_bundle/scripts/normalize_pcre2_compile_oracle.py`. (2) An older gate,
+  `regex_pcre2_textsafe_corpus_gate`, parses a text-safe subset of every `testinput*` and reports an acceptance
+  rate. It holds no reference verdict: it is no oracle, and its figures say nothing of agreement with PCRE2. (3) No
+  leaf asks for the other 29 inputs. (4) One decision bears on the result:
+  `docs/decisions/feedback_rgx_unicode_only_8bit_test_divergence.md` (2026-05-19): a verdict that depends on the
+  code unit width or on `#forbid_utf` is a divergence of mode, owned by the consumer that knows the mode; the
+  parser reads no width. Such cases stay rows here, with that disposition, and are not counted as defects.
+- **What is on disk.** The corpus is vendored in this repository at the tag
+  (`regex_corpus_bundle/third_party/upstream/pcre2/pcre2-10.47/testdata`, lock
+  `regex_corpus_bundle/manifests/upstreams.lock.json`): the 30 inputs and 46 expected outputs. `git ls-remote` on
+  2026-12-08: the tag `pcre2-10.47` peels to `f454e231fe5006dd7ff8f4693fd2b8eb94333429`, RGX's commit. The reference
+  build (`rust/target/routed_in_5/pcre2_1047_build/pcre2test -C`) is 10.47, 8-bit, UTF and UCP, no JIT, link size
+  2; its source tree, a release archive, holds 75 of the 76 files byte for byte, and the 76th, `testoutput3C`, is
+  in the tag's tree alone. No download is needed for inputs or expected outputs.
+- **The inventory, first reading (2026-12-08; scratch tool `rust/target/routed_in_5/g16/inv30.py`).** The oracle's own
+  reader (`read_verdicts`, which walks an input and its expected output in step) is applied to each input with each
+  of its expected outputs. Control: `testinput2` gives the oracle's known figures, 2,311 patterns, 1,820 that
+  compile, 482 that fail, 9 that `pcre2test` refuses, 110 with a failure after the compile. "No verdict" is a
+  pattern line `pcre2test` refused (`** …`); "later stage" is a failure after the compile, counted beside the
+  verdict; "not UTF-8" is a pattern whose bytes are no UTF-8 text.
+
+  | Input | Patterns | Compile | Fail | No verdict | Later stage | Not UTF-8 | Expected outputs (first one counted) |
+  |---|---|---|---|---|---|---|---|
+  | `testinput1` | 1,379 | 1,379 | 0 | 0 | 0 | 5 | `testoutput1` |
+  | `testinput2` | 2,311 | 1,820 | 482 | 9 | 110 | 2 | `testoutput2` |
+  | `testinput3` | 26 | 26 | 0 | 0 | 0 | 3 | `testoutput3`, `testoutput3A`, `testoutput3B`, `testoutput3C` |
+  | `testinput4` | 650 | 650 | 0 | 0 | 0 | 0 | `testoutput4` |
+  | `testinput5` | 814 | 768 | 46 | 0 | 1 | 3 | `testoutput5` |
+  | `testinput6` | 969 | 969 | 0 | 0 | 20 | 4 | `testoutput6` |
+  | `testinput7` | 547 | 547 | 0 | 0 | 0 | 0 | `testoutput7` |
+  | `testinput8` | 80 | 74 | 6 | 0 | 0 | 0 | `testoutput8-16-2`, `testoutput8-16-4`, `testoutput8-32-4`, `testoutput8-8-2`, `testoutput8-8-3`, `testoutput8-8-4` |
+  | `testinput9` | 32 | 21 | 11 | 0 | 2 | 0 | `testoutput9` |
+  | `testinput10` | 187 | 167 | 20 | 0 | 22 | 5 | `testoutput10` |
+  | `testinput11` | 82 | 50 | 29 | 3 | 0 | 3 | `testoutput11-16`, `testoutput11-32` |
+  | `testinput12` | 198 | 171 | 25 | 2 | 5 | 4 | `testoutput12-16`, `testoutput12-32` |
+  | `testinput13` | 5 | 5 | 0 | 0 | 0 | 0 | `testoutput13` |
+  | `testinput14` | 18 | 14 | 4 | 0 | 1 | 0 | `testoutput14-16`, `testoutput14-32`, `testoutput14-8` |
+  | `testinput15` | 60 | 58 | 2 | 0 | 24 | 0 | `testoutput15` |
+  | `testinput16` | 2 | 2 | 0 | 0 | 0 | 0 | `testoutput16` |
+  | `testinput17` | 71 | 68 | 0 | 3 | 24 | 0 | `testoutput17` |
+  | `testinput18` | 49 | 36 | 0 | 13 | 0 | 0 | `testoutput18` |
+  | `testinput19` | 6 | 6 | 0 | 0 | 0 | 0 | `testoutput19` |
+  | `testinput20` | 10 | 6 | 0 | 4 | 0 | 0 | `testoutput20` |
+  | `testinput21` | 6 | 4 | 2 | 0 | 0 | 0 | `testoutput21` |
+  | `testinput22` | 20 | 19 | 1 | 0 | 0 | 0 | `testoutput22-16`, `testoutput22-32`, `testoutput22-8` |
+  | `testinput23` | 2 | 0 | 2 | 0 | 0 | 0 | `testoutput23` |
+  | `testinput24` | 118 | 104 | 1 | 13 | 0 | 0 | `testoutput24` |
+  | `testinput25` | 2 | 1 | 0 | 1 | 0 | 0 | `testoutput25` |
+  | `testinput26` | 761 | 761 | 0 | 0 | 0 | 0 | `testoutput26` |
+  | `testinput27` | 902 | 902 | 0 | 0 | 0 | 0 | `testoutput27` |
+  | `testinput28` | 19 | 18 | 1 | 0 | 0 | 0 | `testoutput28` |
+  | `testinput29` | 2 | 2 | 0 | 0 | 0 | 0 | `testoutput29` |
+  | `testinputheap` | 8 | 8 | 0 | 0 | 0 | 0 | `testoutputheap-16`, `testoutputheap-32`, `testoutputheap-8` |
+  | **30 inputs** | **9,336** | **8,656** | **632** | **48** | **209** | **29** | 46 expected outputs, 10,186 rows of input and output |
+
+- **What that reading does not hold yet** (counted, not interpreted; each is a visible row or a field before any
+  total is called coverage): 56 `#if` with their `#endif` (a block read under one configuration only); 21
+  `#pattern` (modifiers given to every pattern after it); 4 `#perltest`; 10 `#forbid_utf`; 11
+  `#newline_default`; 5 `#load` and 5 `#save` (serialization, runtime-only); 1 `#loadtables`; 8 `#subject`. The 18
+  `#pop` and 3 `#popcopy` are read (the lines after them are subjects). The command-line options that the upstream
+  runner gives each input (`RunTest`, in the reference build's source tree, not vendored) are not read yet either.
+- **Order of work** (mailed to RGX at 17:25 UTC). (1) The inventory per input with its directives and the
+  configuration the runner gives it. (2) The extraction: a stable id, the exact pattern bytes, the modifiers of the
+  line and of `#pattern`, and a visible row for every pattern the reader cannot extract. (3) The reference verdict
+  from the expected output itself, and a run of the pinned `pcre2test` as second witness where the configuration
+  exists. (4) The parser's verdict under the default and under the `relaxed` profile, separately, on the released
+  parser. (5) The effective tree against PCRE2's compiled code where the tree can be written back as a pattern,
+  and a visible row where it cannot. (6) Runtime-only rows kept visible, their parser portion compared.
+- **Reference configurations** (the upstream runner's titles: `RunTest`, in the reference build's source tree). The
+  present build, 8-bit with UTF and without JIT, is the configuration of tests 1, 2, 4 to 7, 9, 10, 15, 16, 18 to
+  21 and 24 to 27, and of the 8-bit outputs of tests 8 (link size 2), 14, 22 and `heap`. Another build or
+  environment is needed for the 16-bit and 32-bit libraries (tests 11, 12 and 13, and the other outputs of 8, 14,
+  22 and `heap`), for link sizes 3 and 4 (test 8), for the JIT (test 17), for the build without `\C` (test 23)
+  and for EBCDIC (tests 28 and 29). Test 3 needs a French locale; the host lists `fr_FR.ISO8859-1`, not tried
+  yet. Until a configuration exists here its cases stay in the denominator, with the reference read from the
+  expected output and marked as not reproduced locally. A PCRE2 build is a small C build; each is announced on
+  the host list first.
+- **Mine to decide after the first totals, by measure:** how a case that carries modifiers is asked of a parser
+  that reads no modifier from outside the pattern. `ROUTED-IN-5` asks every cell under PCRE2's default options
+  (1,617 of that input's 2,311 patterns carry modifiers). Where PCRE2 has an inline form of the modifier (`(?i)`,
+  `(?x)`, `(*UTF)`, a newline convention), the case can also be asked as written; the count of cases each way
+  decides.
+- **Done when.** Every case of the 30 inputs is a row: its reference verdict or the reason there is none, the
+  parser's verdict under each profile, the tree comparison or the reason there is none. The totals per input are
+  in the regex parser book. A gate holds them, a gain passes and a loss stops it, and every divergence is a ledger
+  entry, a row of a disposition table, or a divergence of mode by the decision above. RGX has the report.
+- **Tracked tools.** The reader and the gate are tracked code; their change comes with the acceptance checklist in
+  this leaf when it is made. Raw outputs stay in ignored storage on the repository volume
+  (`rust/target/routed_in_5/g16/`).

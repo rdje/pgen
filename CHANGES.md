@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-08 - PGEN-REGEX-PCRE2-0078 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-6 opened on RGX's request: the PCRE2 oracle reads one of PCRE2's thirty test inputs and is to read all of them, case by case; first inventory; documents only, no parser byte)
+
+- **The request**: RGX's conformance target is now every test input that PCRE2 ships, and every case in them. It asked PGEN to extend its oracle, the comparison of the parser's verdict and tree with PCRE2's, to the same files, and to report its own coverage.
+- **Where the oracle stands**: it reads one file, `testinput2`, 2,309 cells. PCRE2 10.47 ships 30 input files and 46 files of expected output. All of them are already vendored in this repository at the release's tag; nothing has to be downloaded.
+- **First inventory**: read with the oracle's own reader, the 30 inputs hold 9,336 patterns. By PCRE2's expected outputs 8,656 compile, 632 fail, and 48 are lines PCRE2's test program refuses. The reader gives the known figures on `testinput2`, which is the check that it reads the other files as it reads that one.
+- **What is not known yet**: how the parser fares on the other 29 inputs. No comparison has been run. An older gate reports an acceptance rate on a text-safe part of all the inputs, with no PCRE2 verdict beside it; that figure is no measure of conformance and the book now says so.
+- **Limits stated in the leaf**: the reference build on this host is 8-bit. Expected outputs for 16-bit, 32-bit, EBCDIC and three other configurations need other builds; until then those cases stay in the count with their reference read from PCRE2's expected output and marked as not reproduced here.
+- **Where it is recorded**: the task tree (the leaf, with a table per input), the task index, and the regex parser book's page on the oracle.
+
 ## 2026-12-08 - PGEN-REGEX-PCRE2-0077 (ledger REGEX-0149 opened: `[]-a]` returns no range where PCRE2 reads one from the bracket that opens the class; REGEX-0147 is wider, a quoted run chains; both repaired on the candidate grammar; the cause of a blank lost in a predicate's argument found; documents only, no parser byte)
 
 - **The new defect**: in PCRE2 the `]` written first in a class is an ordinary character, and it can start a range: `[]-a]` matches every character from `]` to `a`. The parser returns `]`, a hyphen and `a` as three members, so a consumer that builds the class from the tree matches a hyphen and misses `^`, `_` and the backquote. Both accept the pattern; only the tree differs. The four releases whose probes are kept, `1.1.113` to `1.1.116`, are affected; earlier ones were not replayed. Writing the bracket with a backslash, `[\]-a]`, returns the range.
