@@ -5773,6 +5773,36 @@ regex_family_status_regex_primary_unmet_closure_criterion:
     alternative and of the predicate on every `*` and `+`, read in instructions retired on two probes of one build.
     The pre-freeze mail to RGX with every verdict and tree that moves. RGX's answer on `REGEX-0154` (asked by mail at
     18:29 UTC whether it needs `relaxed` to accept those five patterns again).
+  - *The class check, first reading, and a defect it found (2026-12-08, `PGEN-REGEX-PCRE2-0081`; nothing built).* 153
+    reference classes for the order of a range (tracked: `validator_walks/class_range_order.txt`: a raw newline, CR,
+    FF, VT and tab as an end, a backslash before a blank, a quote of one character, the last and the first character
+    of a quoted run, chains, the option `xx`, an extended class), each asked of PCRE2 10.47, of release `1.1.116`
+    under both profiles and of the candidate grammar alone. Release `1.1.116` reads 120 as PCRE2 does, the candidate
+    grammar alone 78: it accepts 72 that PCRE2 refuses, the check's work, and refuses 3 that PCRE2 compiles (the
+    new defect below). The 72 sort into what the plan above named (an end that is a control character, a backslash
+    before a blank, a quoted character) and one thing it did not: a range that starts at the LAST character of a
+    quoted run of two or more. There the validator compares the run's FIRST byte, so every kept release accepts
+    `[\Qaz\E-b]` (PCRE2: error 108; 18 such patterns read) and refuses `[\Qza\E-b]` (PCRE2 compiles it; 3 read),
+    under both profiles. **MY ERROR, corrected in this commit:** ledger `REGEX-0147`, the contract and the mail to
+    RGX of 2026-12-08 said that the validator reads a quoted run PCRE2's way and that the repair changes no
+    verdict. I had tested one text, `[\Qzb\E-a]`, whose first and last characters both stand above the other end.
+    The repair changes verdicts: under the default profile the 18 become refused and the 3 accepted. *Design
+    decided for
+    the candidate:* the order is asked of each range the grammar forms, at the character PCRE2 uses; under the
+    default profile a quoted run that is followed by a range hyphen has no other reading than the range, so a range
+    out of order anywhere in a chain refuses the class; under `relaxed` that other reading stays, which keeps
+    today's verdict and today's tree for every text `relaxed` accepts today.
+    **A new defect, ledger `REGEX-0155`:** the row `[\Q\\E-a]` was refused by the grammar alone. A backslash inside a
+    quote is read with the character after it as one unit, and no unit starts with a backslash before a backslash,
+    before the closing `\E` or at the end of the pattern. Outside a class the quote is then returned cut short and
+    the rest is read as pattern text: 12 wrong trees on patterns both accept (`\Q\\E` is returned as an empty quote,
+    an escaped backslash and the letter `E`), and 2 refusals. Inside a class it is refused: 9 patterns. And where the
+    unit stands at an end of a range the tree holds two characters as one end, and `[\Q\b\E-a]` is accepted where
+    PCRE2 refuses it. Every kept release, both profiles; 36 patterns tracked in
+    `docs/tasks/artifacts/regex_pcre2_fidelity/escapes/backslash_in_a_quote.txt` with a table in the README beside
+    it. *Scheduled:* the same release as `REGEX-0147`, grammar only: a backslash that cannot start a unit is a
+    character of its own, and an end of a range is one character. *Not done:* the repair on the candidate, and the
+    class check itself; both are the next step, on the interpreter.
 
 ### `ROUTED-IN-6` — the PCRE2 oracle reads one of PCRE2's thirty test inputs; RGX asks for all of them, case by case (`in progress`)
 

@@ -144,3 +144,27 @@ lookbehind, and an unbounded quantifier asks it. The count is the patterns it re
 
 The lists are read with scratch tools for now (`rust/target/routed_in_5/g15/lb_int.py`, `four.py`, `pc2.py`); the
 release's lock test reads them from here.
+
+## The order of a class range (2026-12-08, `PGEN-REGEX-PCRE2-0081`)
+
+`class_range_order.txt`, 153 classes, written for the class check that is to leave the validator (`REGEX-0153`). Five
+symbols stand for characters a line cannot hold: `⏎` a newline, `␉` a tab, `␍` CR, `␌` FF, `␋` VT. PCRE2 10.47
+answers alike without and with UTF mode on all 153: it compiles 75 and refuses 78 (error 108, and error 150 twice).
+
+| Release | Reads as PCRE2 does, default | `relaxed` |
+|---|---|---|
+| `1.1.113`, `1.1.114` | 112 | 113 |
+| `1.1.115`, `1.1.116` | 120 | 120 |
+
+The 8 that `1.1.115` repaired are ranges with a backslash before a whitespace character at one end (`REGEX-0135`).
+The 33 that release `1.1.116` still reads otherwise, alike on the four releases and under both profiles:
+
+- 27 accepted where PCRE2 refuses: 18 ranges that start at the last character of a quoted run of two or more
+  (`[\Qaz\E-b]`, `[\Qab\E-\Qcz\E-\Qef\E]`: the validator compares the run's FIRST byte; `REGEX-0147`), 6 under the
+  option `xx` (`REGEX-0141`), 3 whose end is a bare blank before the closing bracket (`REGEX-0137`);
+- 6 refused where PCRE2 compiles: 3 for that same first byte (`[\Qza\E-b]`, `[\Qza\E\E-\Q\Eb]`, `[\Qa \E-!]`;
+  `REGEX-0147`), 3 with a quote that ends in a backslash (`REGEX-0155`).
+
+The candidate grammar alone, on the interpreter, with no check for these ends yet, reads 78 as PCRE2 does under the
+default profile: it accepts 72 that PCRE2 refuses and refuses the 3 of `REGEX-0155`. The 72 are the work of the class
+check; the list is its reference.

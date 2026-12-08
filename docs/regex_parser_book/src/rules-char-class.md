@@ -409,6 +409,17 @@ For `[abc-z]`: `body` = `["a", "b", {"type": "class_range", "start": "c", "end":
 > quote: `[\Qa\Eb-z]`. The reading chains in PCRE2: `[\Qab\E-\Qcd\E-\Qef\E]` is `a`, `b` to `c`,
 > `d` to `e`, `f`. Here `[\Qab\E-\Qc\E-k]` returns `ab`, `-` and a range from `c` to `k`, where
 > PCRE2 reads `a`, `b` to `c`, the member `-` and `k`.
+>
+> The verdict differs too when such a range is out of order (read on 2026-12-08; an earlier state of
+> this note said both accept every such pattern). The validator compares the FIRST byte of a quoted
+> run, PCRE2 the last character. So `[\Qaz\E-b]` is accepted here and refused by PCRE2 (`z` to `b`),
+> and `[\Qza\E-b]` is refused here and compiled by PCRE2 (`z`, and `a` to `b`). The next release asks
+> the order in the grammar, at the character PCRE2 uses: the default profile then refuses the first
+> and accepts the second; `relaxed` accepts both.
+>
+> A quote that holds a backslash before another backslash, or ends in one, is refused inside a
+> class: `[\Q\\E]`, which PCRE2 reads as a class of one backslash (ledger `REGEX-0155`; the page on
+> [quoted literals](examples-quoted-literal.md)).
 
 > **The `]` that opens a class never starts a range (ledger `REGEX-0149`, open since 2026-12-08).**
 > `[]-a]` returns `initial_close: true` and the body `-`, `a`: the members `]`, `-` and `a`. PCRE2

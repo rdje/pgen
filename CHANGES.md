@@ -1,5 +1,16 @@
 # CHANGES.md
 
+## 2026-12-08 - PGEN-REGEX-PCRE2-0081 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5: ledger REGEX-0155 opened, a backslash that stands before another backslash or last in a quote gives a wrong tree outside a class and a refusal inside one; REGEX-0147 corrected, its repair changes verdicts; the class check read for the first time on 153 reference classes; documents only, no parser byte)
+
+- **The defect** (`REGEX-0155`; releases `1.1.113` to `1.1.116`, both profiles): PCRE2 treats a backslash inside `\Q…\E` like any other character. This parser reads it together with the character after it, and cannot read it before another backslash, before the closing `\E` or at the end of the pattern. `\Q\\E` is accepted and returned as an empty quote, an escaped backslash and the letter `E`: a tree that matches other text than PCRE2 does. 12 such wrong trees, 2 refusals outside a class, 9 refusals inside a class, and where such a unit is an end of a class range, 3 more wrong trees and one pattern accepted that PCRE2 refuses.
+- **How it was found**: the class check that is to leave the validator was read for the first time, on 153 reference classes; one row was refused by the grammar alone.
+- **Way around**: write that backslash outside the quote, `\Qa\E\\` for `\Qa\\E`.
+- **Scheduled**: the release that follows `1.1.116`, with `REGEX-0147`, whose repair rewrites the same rules. A tree change on the wrong trees, each before and after in the contract.
+- **Corrected, my error** (`REGEX-0147`): the ledger, the contract and a mail to RGX said that the validator reads a quoted run in a class as PCRE2 does and that the entry's repair changes no verdict. The validator compares the run's FIRST byte; PCRE2 starts a range at its LAST character. Every kept release accepts `[\Qaz\E-b]` (PCRE2: error 108; 18 such patterns read) and refuses `[\Qza\E-b]` (PCRE2 compiles it; 3 read). The repair changes those verdicts: the default profile will refuse the 18 and accept the 3; `relaxed` keeps the 18 and accepts the 3.
+- **A reference list for the class check**: 153 classes, read on the four kept releases and PCRE2; release `1.1.116` reads 120 as PCRE2 does, the candidate grammar alone 78.
+- **Not done**: the repair and the class check on the candidate grammar; any build.
+- **Where it is recorded**: the ledger, the regex contract, the task tree, the task index, two pattern lists with their READMEs and index rows, the regex book's pages on quoted literals and on classes, the user guide and the platform book.
+
 ## 2026-12-08 - PGEN-REGEX-PCRE2-0080 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5: the validator's part under the options x and xx decided, its lookbehind check and class check move into the grammar; the lookbehind check read on the candidate grammar; REGEX-0142 gains two forms, ledgers REGEX-0153 and REGEX-0154 opened; documents only, no parser byte)
 
 - **The decision**: the compile-contract validator reads a pattern's bytes and knows no option, so under `x` it reads a comment's text as a pattern. The next regex release teaches the grammar which of `x` and `xx` is in force; two of the validator's three checks, the length of a lookbehind and the reading of a class, are therefore written in the grammar in that release. The third, the capture list of a scan-substring group, stays until the grammar counts groups.

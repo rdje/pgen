@@ -39,6 +39,25 @@ Pre-PGEN-RGX-0077 (released 1.1.40), a separate codegen bug in the `[$1**]` flat
 > `\E`. The repair returns the pieces of the table, one per character with the quantifier on the
 > last; the contract will carry the tree before and after.
 
+> **A backslash before another backslash, or last, cuts the quote short (ledger `REGEX-0155`, open
+> since 2026-12-08).** PCRE2 treats a backslash inside a quote like any other character. This parser
+> reads it together with the character after it, as one element of the quote's body, and that works
+> for `\Q\$\E` and `\Qa\b\E`. It does not work when the backslash stands before another backslash,
+> before the closing `\E`, or at the end of the pattern:
+>
+> | Pattern | Returned here | PCRE2 reads |
+> |---|---|---|
+> | `\Q\\E` | an empty quote, an escaped backslash, the letter `E` | the one character `\` |
+> | `\Qa\\b\E` | the quote `a`, an escaped backslash, `b`, a stray `\E` | `a`, two backslashes, `b` |
+> | `\Q\\E+` | the quantifier on the letter `E` | the quantifier on the backslash |
+> | `[\Q\\E]`, `[\Qa\\b\E]` | REFUSED | a class that holds those characters |
+> | `[\Q\b\E-c]` | one range, from the two characters `\b` to `c` | a backslash, and the range from `b` to `c` |
+>
+> The first three and the last are accepted with a tree that is not PCRE2's reading; every kept
+> release does the same under both profiles. Until the release that repairs it: write that backslash
+> outside the quote, `\Qa\E\\` for `\Qa\\E`. The repair makes such a backslash a character of the
+> quote's body; the contract will carry each tree before and after.
+
 ## `\Qab*\E{2,}` — the canonical 3-piece case
 
 ```json

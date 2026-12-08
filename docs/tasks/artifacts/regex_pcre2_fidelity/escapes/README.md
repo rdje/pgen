@@ -64,3 +64,37 @@ punctuation characters (the space included) as an atom, in a class, as both ends
 with `\c` before each of the 95 printable ASCII characters outside and inside a class (322 patterns: the underscore's
 six are refused, and the range of the escaped space); then ranges with an escaped punctuation character at the start,
 at the end and at both ends (99 patterns: every range that starts with the escaped space is refused).
+
+## A backslash inside a quote (2026-12-08, `PGEN-REGEX-PCRE2-0081`, ledger `REGEX-0155`)
+
+`backslash_in_a_quote.txt`, 36 patterns. PCRE2's manual: "PCRE2 treats a backslash between \Q and \E just like any
+other character." Each pattern was asked of the pinned `pcre2test` 10.47 without and with UTF mode (alike on all 36)
+and of the kept probes of releases `1.1.113` to `1.1.116` under both profiles (the eight alike on all 36).
+
+| What the releases do | Patterns | Which |
+|---|---|---|
+| accept, with a tree that is not PCRE2's reading | 15 | the 12 below, and `[\Q\b\E-c]`, `[\Q\a\E-b]`, `[A-\Q\b\E]`, whose range holds the two characters of a unit as one end |
+| refuse where PCRE2 compiles | 11 | a quote that runs to the end of the pattern and ends in one backslash (2), and the nine classes that hold two backslashes in a quote |
+| accept where PCRE2 refuses (error 108) | 1 | `[\Q\b\E-a]` |
+| accept as PCRE2 does, with its reading | 6 | `\Q\$\E`, `\Qa\b\E`, `\Qa\Eb\E`, `\Q\E\\E`, `[\Q\$\E]`, `[\Qa\b\E]` |
+| refuse as PCRE2 does (error 108) | 3 | `[a-\Q\\Eb]`, `[b-\Q\a\E]`, `[\Qb\E-a]` |
+
+**The 12 wrong trees outside a class.** The tree of each was written back as a pattern with nothing left to ignore
+and compiled by PCRE2 beside the pattern itself (`pcre2test`, its option `B`); the two codes differ on each:
+
+| Pattern | Returned here | Reads as | PCRE2 compiles |
+|---|---|---|---|
+| `\Q\\E` | an empty quote, an escaped backslash, the letter `E` | `\\E` | the character `\` |
+| `\Qa\\E` | the quote `a`, an escaped backslash, `E` | `a\\E` | `a\` |
+| `\Q\\\E` | an empty quote, an escaped backslash, a stray `\E` | `\\` | two backslashes |
+| `\Q\\\\E` | an empty quote, two escaped backslashes, `E` | `\\\\E` | three backslashes |
+| `\Qa\\b\E` | the quote `a`, an escaped backslash, `b`, a stray `\E` | `a\\b` | `a`, two backslashes, `b` |
+| `\Q\\a\E` | an empty quote, an escaped backslash, `a`, a stray `\E` | `\\a` | two backslashes, `a` |
+| `\Q\\E+`, `\Q\\E+\Qx\E` | the quantifier on the letter `E` | `\\E+` | the quantifier on the backslash |
+| `\Q\\Eb`, `a\Q\\Eb\|c` | as the first row, then `b` | `\\Eb` | `\b` as two characters |
+| `\Q\\`, `\Qa\\` | the quote read so far and ONE escaped backslash | `\\` | two backslashes |
+
+The four kept probes return one and the same tree for each of the twelve, under both profiles.
+
+**Way around**, checked on five patterns (the same code as PCRE2's on each): write that backslash outside the quote,
+`\Qa\E\\` for `\Qa\\E`.
