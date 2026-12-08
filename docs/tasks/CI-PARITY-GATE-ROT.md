@@ -6605,7 +6605,7 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
 - **Owed.** Each site builds the full set or its own `--target-dir` (the pinned site moves with the parity gate's assertion);
   then invariant (12)'s scope widens from tracked Makefiles to tracked gate scripts, RED-first on these four.
 
-### `.125` — the deferred-verification register: full CI after the agreed feature set (`todo`, a STANDING register; ✅ mirror run 14 GREEN 2026-11-12 on `36cd08a1b`, `PGEN-CI-PARITY-GATE-ROT-0131`; DEFERRED again for what came after; opened 2026-11-05 by the director's session directive §22, `PGEN-OPS-MEMSAFE-0029`)
+### `.125` — the deferred-verification register: full CI after the agreed feature set (`todo`, a STANDING register; ✅ mirror run 16 GREEN 2026-12-08 on `f1da06079`, `PGEN-CI-PARITY-GATE-ROT-0135`, and pushed; before it run 14 GREEN 2026-11-12 on `36cd08a1b`, `PGEN-CI-PARITY-GATE-ROT-0131`; DEFERRED again for what comes after; opened 2026-11-05 by the director's session directive §22, `PGEN-OPS-MEMSAFE-0029`)
 
 - **Why.** Directive §22 (`docs/decisions/feedback_small_checks_per_slice_full_verification_after_feature_completion.md`):
   no full CI, broad regression suite, exhaustive audit or verification matrix between implementation slices, and deferred
@@ -6679,8 +6679,75 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   whole again until `.126` closes: no commit while a mirror replays.
 - **Run 15 (2026-12-08, on `6fa2c2036`) is NOT green: it stopped at its ninth job of 13, on `.126`.** Read there. The
   register's debt is unchanged: everything after run 14, now 153 commits.
+- **Read (2026-12-08, 14:36 UTC). Mirror run 16, GREEN, `PGEN-CI-PARITY-GATE-ROT-0135`.**
+  `make -C rust SHELL=/bin/bash ci_workflow_local_gate_guarded`, started 08:23:26 UTC on `f1da06079`
+  (`PGEN-PARSER-PUBLISH-0006`), the tree clean (`MIRROR-START 2026-12-08 09:23:26 HEAD=f1da06079 dirty=0`, local time).
+  Log `rust/target/mirror_146/mirror_16.log` (84 lines): the export made a repository of its own (`export
+  repository: HEAD f1da06079, shallow, 6251 tracked files as the live index lists them, 24 copied submodule pointer
+  file(s) removed, 0 path(s) differ from HEAD (0 on a clean tree)`), 33 audits, `ok prepare generated/`, then 13
+  replayed jobs, each `ok`: `annotation-contract-gate`, `annotation-nonbootstrap-e2e-gate`,
+  `branch-protection-contract-gate`, `differential-regression-gate`, `ebnf-frontend-dual-run-diff`,
+  `rtl-frontend-generated-contract-gate`, `stimuli-cross-family-platform-gate`, `lib-unit-test-gate`,
+  `mdbook-docs-gate` (where run 15 stopped), `books-site` (its first replay in a full run), `fixed-point-gate`,
+  `performance-gate`, `sota-exit-gate`. Then `all selected local workflow commands passed (13 replayed)`,
+  `✅ Local GitHub workflow parity gate passed.` and `MIRROR-RC=0 2026-12-08 15:36:38`.
+  - **The guard's reading**: `memory-guard: completed exit=0 peak_tree_rss=10053MB elapsed=22388s peak_used=88%
+    peak_swapout=5730/s pressure_samples=6`
+    (6 h 13 min). One host-pressure warning (swap-out of 5,645 pages a second while the guarded tree held 3,600 MB; it names a
+    process outside the tree and is no kill). Memory Used peaked at 88 %.
+  - **Where the time went** (minutes from the start, by the last write of each job's log): the export 1.0,
+    `prepare generated/` 9.9, `annotation-contract-gate` 21.9, the next three 25.3, `ebnf-frontend-dual-run-diff` 25.9,
+    `rtl-frontend-generated-contract-gate` 26.1, `stimuli-cross-family-platform-gate` 34.2, `lib-unit-test-gate` 43.1,
+    `mdbook-docs-gate` 44.3, `books-site` 44.9, `fixed-point-gate` 45.3, `performance-gate` 45.4, `sota-exit-gate` 373.2
+    (the run's end). The exit gate is 5 h 28 min of the 6 h 13 min. Run 14 took 5 h 55 min in all.
+  - **The exit gate's own verdicts**, read from a copy of its log (the run directory is removed on success, so the job
+    logs were copied aside while the run lasted, to `rust/target/mirror_146/run16_logs`): 33
+    check headings. Each of the 28 required checks is followed by its `ok` line, and so are four of the five
+    informational ones. The copy was taken every 15 seconds and stops at the heading of the fifth,
+    `regex_parser_family_status_gate`, begun at 14:32 UTC. That check's line, the last check
+    (`regex_parser_family_status_contract_gate`, informational, seen running at 14:36:23 UTC) and the gate's summary
+    were written in the run's last seconds and went with the run directory. For those two checks the evidence here
+    is the job's `ok`, which an informational check cannot change (`allow_informational_failures: 1`), and not their
+    own lines. The first of the two passed as a step of regex release `1.1.116`'s chain the day before; the second is
+    not in that chain's list. The hosted `sota-exit-gate` workflow runs on a manual dispatch only, so no
+    hosted log holds them either. Owed: both are read on their own lines in the next regex release's chain (the
+    first is a step of it already; the second joins its list). For the next full run: launch with
+    `PGEN_CI_WORKFLOW_LOCAL_KEEP_RUNS` set, read, then remove the directory by hand.
+  - **What it covers**: the 160 commits `36cd08a1b..f1da06079`. They read "fully verified" from here. (Run 15's entry
+    above says 153 at `6fa2c2036`: that count began after the four commits made during run 14; from run 14's commit
+    it was 157.)
+  - **What the mirror does not run**, so nothing here speaks for it: of the 17 tracked workflow files it replays 13. The
+    four others are `memory-architecture-gate` (the doctrines: the pre-commit hook runs them at every commit),
+    `generated-clippy-correctness-gate`, `rtl-const-expr-cert-gate` and `sv-cert-recognized-union-gate`.
+  - **The push.** `git push origin f1da06079:main`, begun at 14:41 UTC and done at 14:44:54 UTC: `1173ff102..f1da06079
+    f1da06079 -> main` (log `rust/target/mirror_146/push_16.log`). Exactly the mirrored commit went out; the two
+    commits made after it stay local. Why now: the director left the push's timing to an agreement with RGX, which
+    adopts pushed commits only (2026-12-07), and asked on 2026-12-08 that it wait no longer; the agreement was one
+    push, of the mirrored commit, once the mirror is green. It is an ordered push and not the cadence's: 254
+    commits were unpushed, under the 400 of `docs/decisions/feedback_push_pacing.md`, and it licenses no other.
+    The 254 are the 94 of run 14 (`1173ff102..36cd08a1b`) and the 160 of run 16. The push hook's inspection:
+    `UNPUBLISHED-HISTORY: commits=254 new_blobs=6876 stored_mb=226.9 generated_blobs=2653 generated_stored_mb=23.2
+    commits_adding_generated=73 of_which_after_enforcement=0 secret_shaped_blobs=0 home_path_blobs=457 OK`. No
+    secret-shaped string, and no generated file in a commit later than the rule. 457 of the new blobs hold a
+    home-directory path: the tool counts them as a privacy note and does not stop on them (the published history
+    held such files already; at `HEAD` 237 tracked files hold one, 199 of them converted standards under `docs/`;
+    absolute paths in tracked files are owned by the tree `DOCPATH`). RGX was mailed the full commit id at
+    14:45 UTC.
+  - **The hosted workflows on the pushed commit.** Six started at 14:45:17 UTC. `branch-protection-contract-gate`
+    passed (0.3 min), `fixed-point-gate` passed (1.9 min), `mdbook-docs-gate` passed (3.1 min),
+    `books-site` passed (20.9 min, its first hosted run). `lib-unit-test-gate` was still running at 15:07 UTC, in its
+    step that regenerates the parsers (22 to 27 minutes in all at the three pushes before): its result is recorded
+    under `.129` by this tree's next commit.
+    **`memory-architecture-gate`, the doctrine job, FAILED** (2.8 min, run `48085162873`): one doctrine of 51,
+    `SV-CEREMONY-INSTRUMENTS`, on two instruments that pass where the tools are built and fail in a checkout that
+    has built nothing. It is the job this mirror does not replay (the bullet above), and no parser byte is
+    concerned. Leaf `.129`, opened by this commit, holds the reading, the reproduction on this machine and what
+    is owed.
+  - **The host.** Seven other projects' sessions share this machine. Run 16 started at 08:23 UTC, a time agreed with
+    them by mail after run 15's failure, and its one light phase (the job `stimuli-cross-family-platform-gate`, 8
+    minutes) was offered to two peers by a watcher on the log; one used it and was out in time.
 
-### `.126` — the mirror's export is not a repository of its own: inside it `git` answers for the live repository (`in_progress`: it stopped mirror run 15 on 2026-12-08 and is repaired by `PGEN-CI-PARITY-GATE-ROT-0133`; the full green run, (d), is owed; opened 2026-11-12 by `.125`'s run 14, `PGEN-CI-PARITY-GATE-ROT-0131`; build-flow tier, governance)
+### `.126` — the mirror's export is not a repository of its own: inside it `git` answers for the live repository (✅ `done` 2026-12-08, `PGEN-CI-PARITY-GATE-ROT-0135`: run 16 is green in an export that is a repository, and its trace shows every `git` call of the jobs inside that export; it stopped mirror run 15 the same day and was repaired by `PGEN-CI-PARITY-GATE-ROT-0133`; opened 2026-11-12 by `.125`'s run 14, `PGEN-CI-PARITY-GATE-ROT-0131`; build-flow tier, governance)
 
 - **What it is.** The mirror copies the tracked files into `rust/target/ci_workflow_local_gate/run.*/export` and replays
   each workflow's command there, as a stand-in for the directory `actions/checkout` hands a runner. That directory is
@@ -6789,6 +6856,27 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   replays is recorded with its directory; it is read after the run. (d) GREEN: run 16, a full mirror on the commit that
   holds this repair. Until it is read the working rule stands: no commit while a mirror replays. (a) is replaced by the
   one-second reproduction above, which is the defect itself and not a probe of it.
+- **(c) and (d), read from run 16 (2026-12-08, `PGEN-CI-PARITY-GATE-ROT-0135`). The leaf is closed.**
+  - **(d) GREEN.** Run 16, a full mirror on `f1da06079`, which holds the repair: 13 jobs `ok`, `MIRROR-RC=0`; read
+    under `.125`. The three heavy jobs that run 15 did not reach passed in an export that is a repository.
+  - **(c) The trace.** `GIT_TRACE2_EVENT` named a file for the whole run
+    (`rust/target/mirror_146/git_trace2_run16.jsonl`), read by grouping each `git` process by the worktree of its
+    `def_repo` event. 508 `git` processes. Up to 08:24:34 UTC, when the preparation step began: 199 in the live
+    repository (the script's own copy of the tree and its 33 audits, the last of them at 08:24:32 UTC), 5 of the clone
+    that makes the export a repository, 9 in the export (the new function's own readings). After it, from the jobs:
+    295, the first at 08:28:37 and the last at 10:51:05 UTC, every one in the export and none in the live
+    repository (263 `ls-files`, 9 `rev-parse`, 6 each of `hash-object`, `read-tree` and `update-index`, 2 `log`, 2
+    `status`, 1 `show`). The call that stopped run 15, `git ls-files --error-unmatch --
+    scripts/check_corpus_census.sh`, ran 12 times in the export with exit 0, and its control on an absent path 12
+    times with exit 1.
+  - **The rule after this leaf.** *No commit while a mirror replays* was decided for the exposure through `git`,
+    which is closed: the export's `HEAD` is fixed at the start and no job asked the live repository. Two reasons remain
+    and keep a narrower rule. After its audits the script still reads the working tree: one workflow file as each job
+    starts (line 3451) and `rust/src/lib.rs` and `rust/build.rs` in its preflight (lines 3547 and 3549). And what a
+    commit's hook costs the timed jobs beside it is not measured. So, while a mirror replays: a commit of documents
+    is allowed; nothing under `rust/`, `grammars/`, `scripts/`, `stimuli/` or `.github/` is edited or committed. Not
+    measured here: what the jobs read by file path; the trace records `git` only. The replays run from the export
+    with the inherited environment, and the script passes them no path of the live tree.
 
 ### `.127` — no gate runs the tests of the `ast_pipeline` binary: two of them failed for 120 days (`todo`, opened 2026-11-23 by `ENGINE-UNIVERSAL-SERVICES.132`, `PGEN-REGEX-PCRE2-0058`; governance, parked: it blocks no release)
 
@@ -6843,3 +6931,43 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   contracts a script hands to another script's reader, by the same `jq -er` list.
 - **When.** With the first SystemVerilog slice after run 16 is read, in the same host window as that slice's own
   quality gate, so that (b) costs no window of its own.
+
+### `.129` — the hosted doctrine job is RED on the pushed commit: two instruments of `SV-CEREMONY-INSTRUMENTS` fail in a checkout that has built and generated nothing (`in_progress`, opened 2026-12-08 by the push of mirror run 16, `PGEN-CI-PARITY-GATE-ROT-0135`; the class of `.121`; no parser byte is concerned)
+
+- **Found by.** The push of `f1da06079` started six hosted workflows at 14:45 UTC. `memory-architecture-gate` runs
+  `bash scripts/check_doctrines.sh` in a fresh checkout (the whole history, no submodule content, nothing built,
+  nothing generated) and failed in 2.8 minutes (run `48085162873`): one doctrine of 51, `SV-CEREMONY-INSTRUMENTS`, on
+  two of its twenty-four instruments. The commit hook passes all 51 in the working tree.
+- **Measured (2026-12-08): the hosted log and a clone on this machine agree line for line.** The clone is a plain
+  `git clone` of `f1da06079` with nothing built and no `generated/` (`rust/target/hosted_129/clone`). In it `bash
+  scripts/check_sv_ceremony_instruments.sh` exits 1 with the hosted run's two breaches
+  (`rust/target/hosted_129/instruments_clone.log`).
+  1. `grammar_cert_currency`: `GRAMMAR-CERT-CURRENCY-SELF-TEST: pass=20 fail=1`. The failing arm, read from the
+     self-test's whole output in the clone (the hosted log shows its last lines only): `✗ a published family that
+     does not ship BREACHES rc=0 (want 1)`. The arm adds an invented family to a copy of the published page and
+     expects the population check to refuse it. The check compares the page with `generated/*_parser.rs`; where that
+     directory holds no parser it says `NOT EVALUATED` and exits 0. That is right for the check, and it makes the arm
+     read rc 0 where it wants 1.
+  2. `lrm_keyword_enumeration`: `LRM-KEYWORD-ENUMERATION: REFUSED — the raw_ast of grammars/systemverilog.ebnf could
+     not be derived (exit 2)`, with the hint `is rust/target/debug/ast_pipeline built?`. Every arm of that self-test
+     derives the grammar's raw AST with the frontend binary, and a checkout that has built nothing has none.
+- **Since when.** Both self-tests joined the doctrine on 2026-11-19 (`414d4f5cd`, `PGEN-REPO-HYGIENE-0045`, and
+  `ee20a653f`, `PGEN-DOCTRINE-GAP-OWNERSHIP-0303`). The arm of (1) is older (`18fb82ae0`, 2026-08-23) and was wrong
+  in a fresh clone from its first day; nothing ran it before 2026-11-19. The last hosted run before this push was on
+  2026-10-21, so this push is the first hosted run of either.
+- **Why no run saw it.** The commit hook runs the doctrines in the working tree, where the frontend binary is built
+  and `generated/` holds the parsers. The full mirror does not replay this job (`.125`, run 16: four workflow files of
+  17 are not replayed). `.119`(c) has owed a replay of it in a checkout shaped like the runner's since `.121`
+  (2026-10-20), where the same job was red on five instruments after a push. That replay was made by hand then
+  (`rust/target/ci_shape`) and not kept as a tool, so nothing made it before this push.
+- **What it is not.** Not a parser defect: no grammar, no generated parser and no released reading is concerned. The
+  five other hosted workflows of the push are read under `.125`, run 16.
+- **Owed.** (a) The arm of (1) brings its own population instead of reading the checkout's. (b) An instrument whose
+  self-test needs a binary the checkout has not built is NOT EVALUATED there and says so, as the doctrines that judge
+  with the release probe already do. (c) The driver's scope note names the doctrines that name the frontend binary
+  when it is not built. (d) The replay `.119`(c) owes becomes a tracked tool, and the push runs it, so that a third
+  occurrence is read before the publication. (e) The doctrines pass in a fresh clone of the commit that holds (a) to
+  (d).
+- **When.** Now: the next commit of this tree. The hosted job stays red on `f1da06079` until a commit that holds the
+  repair is pushed, and a push follows `docs/decisions/feedback_push_pacing.md` (400 unpushed commits, or the
+  director's order): the push of run 16 was an ordered one and licenses no other.

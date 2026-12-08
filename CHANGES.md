@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-08 - PGEN-CI-PARITY-GATE-ROT-0135 (leaf CI-PARITY-GATE-ROT.125: the full CI mirror, run 16, is green on `f1da06079`, and the push it allowed; leaf .126 closed, the mirror's copy is a repository of its own; documents only, no parser byte)
+
+- **The full local replay of the hosted CI passed**: 33 audits and 13 jobs, 6 h 13 min under the memory guard, on the commit that holds regex release `1.1.116`. It covers the 160 commits made since the last green run (2026-11-12).
+- **The push**: `f1da06079` was pushed at 14:44 UTC (254 commits; the director's order and the agreement with RGX, not the count of 400), and RGX has its id. Of the six hosted workflows the push started, four have passed, one was still running when this was written (the unit-test job, regenerating the parsers), and one is red: the doctrine job, on two instrument checks that pass where the tools are built and fail in the hosted runner's fresh checkout (leaf `.129`, opened here; no parser byte is concerned).
+- **The defect that stopped the previous run is closed**: the replay's copy of the tree is now a repository of its own, and a trace of the run shows that every `git` call of the jobs was answered by that copy, none by the live repository.
+- **The working rule changes**: while a replay runs, documents may be committed; code, grammars, scripts and workflow files may not.
+- **Not covered by the replay**, as before: four of the 17 workflow files, the doctrine job among them (the commit hook runs the doctrines at every commit).
+- **Leaf `.129` opened**: that doctrine job is the one that failed on GitHub after the push. Two self-tests of release instruments pass on the development machine, where the tools are built, and fail in a fresh checkout, where nothing is. The failure is reproduced on this machine. The parsers are not concerned. Its repair is the next commit; the hosted job stays red until a later push.
+
 ## 2026-12-08 - PGEN-REGEX-PCRE2-0073 (ledger REGEX-0140: a wrong tree under the option `x` added, a quantifier written after a blank; ledger REGEX-0144 opened, a quantifier after a comment, an option setting or a callout; found while reading for the next regex release; documents only, no parser byte)
 
 - **The defect**: under the option `x`, PCRE2 ignores a blank between an item and its quantifier. The regex parser returns the blank as a piece of its own and gives it the quantifier: `(?x)a +` comes back as `a` followed by a repeated space, where PCRE2 reads `a+`. Every release is expected to be affected.
