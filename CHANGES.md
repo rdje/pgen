@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-08 - PGEN-PARSER-PUBLISH-0007 (leaf PARSER-PUBLISH.0: what the rebuild discussion with RGX and LinkedSpec settled, the stamp's specification and the table's rows; documents only, no parser byte)
+
+- **When a consumer regenerates**: when a required generated file is missing, or when the stamp PGEN will write beside its outputs is absent, of an unknown version, or does not match. A pin change alone is not a reason: the consumer's bootstrap runs the check and reuses what is still valid.
+- **When a consumer recompiles PGEN**: Cargo reuses a compiled `pgen` only while the target directory, the toolchain, the profile, the features, the compiler flags, PGEN's sources and the generated files all stay the same. A fresh target directory costs a compile, not a regeneration.
+- **Who checks what**: RGX's bootstrap owns the stamp check; LinkedSpec follows RGX's bootstrap and never reads PGEN's generated files.
+- **The stamp** follows RGX's specification: a versioned JSON file with the parser's identity, its contract fingerprint, the grammar's digest, the generator's identity and a digest per output; no absolute path, no timestamp.
+- **One constraint found for the generator's side**: its make flow compares file times, so the rule that leaves an identical file untouched has to cover every file of the chain. Not yet measured.
+- **Nothing is implemented**: the stamp, the no-rewrite rule and the contract's table follow the push of regex `1.1.116`.
+
 ## 2026-12-08 - PGEN-PARSER-PUBLISH-0006 (tree PARSER-PUBLISH: the director sets the direction, one crate per parser, and delegates its timing; the agent's schedule; leaf .0 opened from the rebuild discussion with RGX and LinkedSpec; documents only, no parser byte)
 
 - **The director's decision**: PGEN is to produce a separate crate per parser, which will make publishing them easy later. When that is built is left to the agent. Publication to a registry keeps its gate and its open decisions.

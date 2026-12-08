@@ -143,6 +143,39 @@ release number recorded in its changelog, and reaches `1.0` after a consumer has
   identities a cached build depends on (pin, toolchain, profile, features, flags, target directory); the cold cases (a
   missing generated parser, a missing or incompatible target directory). Its wording goes to RGX and LinkedSpec before
   it lands, as a release's changes do. Tier: ENGINE for (a) and (b), contract for (c).
+  - **What the discussion settled (2026-12-08, `PGEN-PARSER-PUBLISH-0007`; two rounds by mail).**
+    Both consumers accepted this text by mail: LinkedSpec at 08:44 UTC, RGX at 13:50 UTC. RGX will verify the public
+    contract and its adoption under its own integration task when the stamp and the no-write behaviour ship.
+    It enters the regex integration contract together with (a) and (b), not before.
+    - *Scope.* The rows are written for PGEN's direct consumer. Below it, a consumer follows its supplier's documented
+      bootstrap and never has to find or read a transitive generated file: LinkedSpec follows RGX's bootstrap, and RGX's
+      bootstrap owns the check of PGEN's stamp once the contract ships (LinkedSpec's request, RGX's agreement).
+    - *Generation* (PGEN's generator writes the outputs; for RGX the regex parser and the return annotations). The
+      consumer's bootstrap runs the check on a cold checkout and on a pin change: it compares the stamp. It refreshes,
+      by the published regeneration target, when a required output is missing, or when the stamp is absent, of an
+      unsupported schema version, or does not match. Otherwise it reuses. A pin change alone is no reason to
+      regenerate (RGX's correction of the first draft, which said it was). A generation step run anyway leaves
+      identical files untouched and prints *reused*.
+    - *Compilation* (Cargo). A compiled `pgen` is reused only while the target directory, the toolchain and target
+      triple, the profile, the feature set, the compiler flags, PGEN's sources at the pin and the generated outputs
+      all stay the same. Cold for compilation means that no valid compiled target is available: a first build, a
+      fresh or incompatible target directory. A fresh target directory does not by itself require generation; an
+      isolated checkout may be cold for both, and a deliberate isolation run pays that by design. Another feature
+      set or other compiler flags in the same target directory are Cargo behaviour to check for the configuration in
+      use: the table states no guarantee there (LinkedSpec's wording, in place of the first draft's promise).
+    - *The stamp* (RGX's specification, adopted for (a)). A versioned UTF-8 JSON file beside the outputs: a schema
+      version; a stable parser identifier; the public contract version and fingerprint; a grammar digest; a generator
+      identity that covers the generation options that matter; for each output its relative name and content digest.
+      No absolute path and no timestamp. It covers both outputs RGX's bootstrap requires.
+    - *A constraint for (b), read in the generator's make flow the same day and not yet measured.* The flow's file
+      rules compare modification times (`rust/Makefile`; this host's make reads whole seconds, which
+      `scripts/make_freshness_guard.sh` repairs for the same-second case only). An output left untouched stays older
+      than an input that was rewritten, so its rule runs again at every call. (b) therefore applies to every file the
+      chain writes (the grammar's JSON, the parser, the annotation inventory), and the stamp, not a modification
+      time, is the consumer's evidence. The sentence *not after the no-write fix* reaches the contract only after a
+      paired run with Cargo's fingerprint log shows it.
+    - *Open on the consumers' sides:* LinkedSpec's paired warm run with Cargo's fingerprint log, which tells whether
+      the same-content rewrite explains a compile it saw; RGX's stamp check in its bootstrap, after the contract ships.
 - `.1` **The crate's design**, grammar-neutral: what runtime a generated parser needs and where it lives (inlined or a small
   shared runtime crate), the typed public API, the AST types and their serialization, naming, `no_std` (RGX's `rgx-core` has a
   `std` feature: read what it needs). Reads `rtl_frontend` first. Tier: ENGINE.
