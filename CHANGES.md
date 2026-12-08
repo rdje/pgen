@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-12-08 - PGEN-CI-PARITY-GATE-ROT-0134 (leaf CI-PARITY-GATE-ROT.128 opened: two standalone contract gates exit silently; documents only, no parser byte)
+
+- **Found while preparing the second mirror run**: two gates of the SystemVerilog family, run on their own, stop in under a second with an empty log. Their contract file lacks one field that the quality gate has required since 2026-10-08.
+- **Why nothing saw it**: the exit gate hands both the results of a quality gate it has already run, and they then skip the step that fails. The last green mirror took that path.
+- **It blocks nothing today**: no parser reading and no mirror depends on it. The repair is one line of a contract plus a full standalone run of each gate, which costs hours; it is scheduled with the next SystemVerilog slice.
+
 ## 2026-12-08 - PGEN-CI-PARITY-GATE-ROT-0133 (leaf CI-PARITY-GATE-ROT.126: the CI mirror's export is a repository of its own; mirror run 15 stopped on it and is not green; no parser byte)
 
 - **What happened**: the full CI mirror started for the push stopped after 48 minutes at its ninth job of 13, the one that builds the books. The regex book's status block asks Git whether a tracked script is tracked. The mirror runs each job in a copy of the tracked files, that copy was not a Git repository, and Git answered for the repository above it: "not tracked".

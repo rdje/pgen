@@ -6815,3 +6815,30 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   wired: one test of the binary made to fail on purpose, the gate run, the failure read, the test put back.
 - **When.** With the next activation of `.125` (the deferred-verification register), which already owns a full pass
   over the hosted workflows. Until then a change to `rust/src/main.rs` runs the command above by hand, as this one did.
+
+### `.128` — two standalone contract gates exit 4 with an empty log: their contract lacks a field the quality gate requires (`todo`, opened 2026-12-08 by the pre-flight of mirror run 16, `PGEN-CI-PARITY-GATE-ROT-0134`; gate tier, governance: it does not block the mirror)
+
+- **Found by.** After run 15 stopped (`.126`), sixteen status and contract sub-gates of `sota_exit_gate` were replayed in
+  run 15's retained export with `cargo` and `rustc` replaced by a shim that refuses, so that nothing could compile beside
+  another project's run. Fourteen ended at the shim, as expected. Two ended in under a second with a stage log of 0
+  bytes: `make -C rust SHELL=/bin/bash sv_failure_context_contract_gate` and `… sv_roundtrip_contract_gate`.
+- **Measured (2026-12-08, the same in the export and in the live tree).** Both scripts hand `sv_stimuli_quality_gate.sh`
+  the contract `rust/test_data/grammar_quality/systemverilog_failure_context_v0_contract.json` (line 13 of each). That
+  script reads `.preprocess.generated_text_undefined_macro_policy` with `jq -er` at line 1692, and the contract's
+  `preprocess` block holds six keys, that one not among them. `jq -e` exits 4 on no result, the script runs under
+  `set -e`, and the stage ends there: rc 4, nothing printed. Read with `bash -x` on the script; `bash -n` is clean. Of
+  the eight keys the script requires of that block, the contract lacks this one only. The two contracts that hold it
+  (`systemverilog_core_v0_contract.json`, `systemverilog_stimuli_cross_family_platform_contract_v0.json`) say `keep`.
+- **Since when.** `git log -S` on the script names `e2354828a` (`PGEN-SVPP-EXPANSION-0047`, 2026-10-08): the field became
+  required there and this contract was not given it. 61 days.
+- **Why no run saw it.** `sota_exit_gate` calls both gates with the state directory of the quality gate it has already
+  run (`PGEN_SV_FAILURE_CONTEXT_EXISTING_SV_STIMULI_QUALITY_STATE_DIR`, `PGEN_SV_ROUNDTRIP_EXISTING_…`), and with it
+  set the scripts skip the stage. Mirror run 14 was green on that path. Only a standalone call reaches the read.
+- **What it is not.** Not a parser defect and not a mirror blocker: no released reading depends on it.
+- **Owed.** (a) The contract gains `"generated_text_undefined_macro_policy": "keep"`, the value of the family's core
+  contract; (b) each of the two gates is run standalone to its end, once, which needs a build and the SystemVerilog
+  quality gate (hours: that is why it is not done beside run 16); (c) the read at line 1692 and its seven siblings
+  name the contract and the missing key when they fail, instead of ending silently; (d) a census of the other
+  contracts a script hands to another script's reader, by the same `jq -er` list.
+- **When.** With the first SystemVerilog slice after run 16 is read, in the same host window as that slice's own
+  quality gate, so that (b) costs no window of its own.
