@@ -2194,7 +2194,7 @@ the failure `ENGINE-UNIVERSAL-SERVICES.17` is a record of.
 5. fix the two by-product defects above (dangling record, undefined `.26`).
 
 
-### `.7` — the published SystemVerilog integration contract has accumulated a version log (`todo`)
+### `.7` — the published SystemVerilog integration contract has accumulated a version log, and since 2026-12-08 the regex one too (`todo`)
 
 Found by `.2` on the doctrine's **first run**, by **both** instruments independently:
 
@@ -2223,6 +2223,17 @@ Scope when worked: route the per-release history out of the contract body (the `
 per-family ledger question), then remove the `out_of_charter` entry. (The `self_refuting_debt` row
 this leaf also used to carry was drained by `.4a`, along with all 18.) ⛔ The ceiling is NEVER raised
 to make this green.
+
+**2026-12-08 (`PGEN-REGEX-PCRE2-0073`): the regex integration contract joins this leaf.**
+`docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md` carries 21 distinct dates (431,059 B). It stood at the
+ceiling of 20 after release `1.1.116`; the Maintenance Update that records ledger `REGEX-0144` and the wider
+`REGEX-0140` added one date and the doctrine refused the commit. Same class as above: one dated section per release
+or finding, inside a document chartered as the current contract. Registered in `instrument_a.out_of_charter` with
+this leaf as owner; the ceiling is untouched. One constraint the SystemVerilog contract does not have: RGX
+integrates each regex release from those sections (the director's rule of 2026-11-23 names this document as the
+place a tree change is handed over), so the dated history can leave the contract only for a destination RGX has
+been told about. Scope when worked: both contracts, the regex one with RGX's agreement. Parked with the rest of
+this leaf (governance; it blocks no release).
 
 ## Evidence
 

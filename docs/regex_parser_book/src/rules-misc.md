@@ -628,6 +628,17 @@ comment_group = "(?#" comment_text? ")"
 `comment_text`/`comment_char` sub-rules are folded into the joined `text` string —
 no per-char walking.)
 
+> **A quantifier written after a comment is given to the comment (ledger `REGEX-0144`, open since
+> 2026-12-08).** PCRE2 reads a comment as nothing: in `a(?#note)+` the quantifier belongs to `a`. The
+> parser returns `"a"` and then the comment carrying the quantifier, which is a wrong tree, and it
+> returns `a+(?#c)?` as `a+` and an optional comment where PCRE2 reads the lazy `a+?`. It also accepts
+> a quantifier after a comment that follows nothing (`(?#c)+`), after an option setting (`(?i)+`) and
+> after a callout (`(?C1)+`); PCRE2 refuses each with its error 109. Until the release that repairs
+> it: write the quantifier directly after its item, and the comment after the quantifier. The repair,
+> agreed with RGX on 2026-12-08, takes the comment out of the tree: text that PCRE2 ignores will be no
+> piece at all, and the quantifier will be on the item before it. The contract will carry the tree
+> before and after.
+
 ## Auxiliary lexical helpers
 
 | Rule | Form | Shape |

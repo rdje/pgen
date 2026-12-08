@@ -93,7 +93,7 @@
       "entry": "live_document_currency_register_v0.json",
       "disposition": "deferred",
       "owner_leaf": "SV-CORPUS-GRAD.13c.2x.2",
-      "reason": "instrument_a.out_of_charter records measured_distinct_dates=24 and measured_bytes=562723 for a tracked document; both are exact functions of that document's current bytes."
+      "reason": "instrument_a.out_of_charter records measured_distinct_dates=24 and measured_bytes=562723 for a tracked document; both are exact functions of that document's current bytes. Since 2026-12-08 it records a second document the same way (the regex integration contract: 21 and 431059)."
     },
     {
       "entry": "silent_success_sentinel_contract_v0.json",

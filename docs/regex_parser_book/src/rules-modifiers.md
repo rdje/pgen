@@ -105,12 +105,18 @@ Each item in `set` / `unset` is one of:
 > text that follows. Under `x` or `xx` PCRE2 reads an unescaped `#` outside a class as a comment that
 > runs to the next newline; the parser reads the comment's text as pattern text, so a comment that
 > holds an unbalanced parenthesis or bracket, or a range out of order, is refused (`(?x)a # (b`, a
-> newline, ` c`). Under `xx` PCRE2 also ignores an unescaped space and tab inside a class; the parser
+> newline, ` c`). Under `x` PCRE2 also ignores white space outside a class, and the parser returns a
+> blank as a piece of its own: `(?x)a +` returns `"a"` and then a space that carries the quantifier,
+> where PCRE2 reads `a+` (a wrong tree, found 2026-12-08, the same entry `REGEX-0140`).
+> Under `xx` PCRE2 also ignores an unescaped space and tab inside a class; the parser
 > returns the blank as a member (`(?xx)[a b]` returns `"a", " ", "b"`, a wrong tree) or takes it for
 > the end of a range (`(?xx)[a- z]` is refused). Until the release that repairs both: keep the text of
-> a `#` comment free of parentheses and brackets, or write `(?#…)`; no blank inside a class under
-> `xx`. The repair changes the tree of a class that holds a blank under `xx`; the contract will carry
-> the tree before and after.
+> a `#` comment free of parentheses and brackets, or write `(?#…)`; under `x`, no blank and no comment
+> between an item and its quantifier; no blank inside a class under `xx`. The repair changes the tree
+> of a class that holds a blank under `xx`, and of every pattern that holds a blank outside a class
+> under `x`: an ignored blank or comment will be no piece at all, and a quantifier will be on the
+> item PCRE2 gives it to (agreed with RGX on 2026-12-08). The contract will carry the tree before
+> and after.
 
 Mixed example — `(?aDx-imr)`:
 

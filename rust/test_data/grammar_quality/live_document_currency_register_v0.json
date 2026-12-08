@@ -52,6 +52,12 @@
         "owner_leaf": "LIVE-MEANS-LIVE.7",
         "_why": "The published SystemVerilog integration contract has accumulated a per-release version log inside a document whose charter is the CURRENT contract. ⭐ On the doctrine's first run instrument B independently flagged the SAME file (it declared 2026-07-04 while its own content reached 2026-07-25) — two baseline-free instruments agreeing on one surface. ⚠️ CORRECTED FORWARD at LIVE-MEANS-LIVE.4a: that second agreement no longer exists, because .4a deleted the declaration from every file including this one. Instrument A's finding is untouched — the per-release log is still here, 24 distinct dates over a ceiling of 20, and .7 still owns it. Said explicitly rather than left standing, because a register that keeps a now-false 'two instruments agree' claim is the exact defect this tree exists to remove.",
         "_measured_bytes_note": "562756 B before .4a; the 33-byte drop is the two deleted declaration lines. Re-measured rather than carried forward."
+      },
+      "docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md": {
+        "measured_distinct_dates": 21,
+        "measured_bytes": 431059,
+        "owner_leaf": "LIVE-MEANS-LIVE.7",
+        "_why": "The published regex integration contract holds one Maintenance Update section per release or dated finding, inside a document whose charter is the CURRENT contract: the same class as the SystemVerilog contract above. It stood at the ceiling (20 distinct dates) from release 1.1.116 and crossed it on 2026-12-08 (PGEN-REGEX-PCRE2-0073), when the update that records ledger REGEX-0144 and the wider REGEX-0140 added that day's date. Registered debt, not a waiver: RGX integrates from those sections, so routing them out needs a destination RGX is told about, and .7 owns that."
       }
     }
   },

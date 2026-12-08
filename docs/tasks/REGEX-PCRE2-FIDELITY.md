@@ -5324,4 +5324,70 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   111. Ledger: `REGEX-0125`; `REGEX-0129` for `\x{…}` and `\o{…}` wider than 32 bits; `REGEX-0133` (a wrong tree,
   `ENGINE-UNIVERSAL-SERVICES.139`); `REGEX-0136` (a wrong tree, a release of its own); `REGEX-0137`
   (`ENGINE-UNIVERSAL-SERVICES.140`); `REGEX-0140` and `REGEX-0141` (the options `x` and `xx`, the next regex release,
-  a tree change agreed with RGX); `REGEX-0142` for the sign of a relative call; `REGEX-0143` (after RGX's review).
+  a tree change agreed with RGX); `REGEX-0142` for the sign of a relative call; `REGEX-0143` (after RGX's review);
+  `REGEX-0144` (a quantifier after a comment, an option setting or a callout; opened 2026-12-08, below).
+- **Found on 2026-12-08, reading for the eleventh slice (`PGEN-REGEX-PCRE2-0073`; documents only, no parser byte).**
+  - *A wrong tree under `x`, added to `REGEX-0140`.* Under `x` PCRE2 ignores white space outside a class, also between
+    an item and its quantifier and between a quantifier and its mark. The kept probe of `1.1.116` returns `(?x)a +` as
+    the piece `"a"` and then a space that carries the quantifier; `pcre2test` 10.47 reads `a+` (subject `aa`, match
+    `aa`), `a+?` for `(?x)a + ?`, and `a+` across the comment of `(?x)a (?#c) +`. A consumer can drop a blank piece of
+    the raw tree; it cannot recover a quantifier given to the blank. Not in the ledger, this tree or the contract
+    before (searched). Told to RGX by mail the same hour, with the way around.
+  - *What it does to the slice.* The slice is no longer a guard on the blank of a class alone: under `x` the rule that
+    reads an item and its quantifier must pass over ignored text between the two and before the lazy or possessive
+    mark. And the tree question is wider than the class: the effective tree outside a class changes the tree of every
+    pattern that holds a blank under `x` (`(?x)a b`: three pieces today, two after). Asked of RGX the same day: the
+    effective tree, or a node of its own kind for ignored text.
+  - *RGX's answer (mail, 2026-12-08 13:51 UTC), and what is decided.* The effective tree under `x` and `xx`: ignored
+    white space and comments omitted, the quantifier and its mark on the right item, the original source offsets kept.
+    RGX has a pass of its own that moves a quantifier from ignored white space to the item before; by its own reading
+    that pass misses the lazy mark in `(?x)\Aa + ?` and in `\Aa+(?#c)?` (two bytes matched on `aa`, PCRE2 one). It
+    will check nested option scopes, escaped spaces, literal spaces with `x` off, and those spans. Decided by the agent:
+    the effective tree under BOTH profiles, because it repairs a wrong tree; `relaxed` keeps no older shape.
+    Two controls RGX added at 14:06 UTC: under `x` an escaped hash stays a literal, written `\#` or `\x23`
+    (`(?x)\Aa\#b\z` and `(?x)\Aa\x23b\z` match all of `a#b`). The kept probe of `1.1.116` already reads both so:
+    an escape node with the character `#`, and a hex escape with the digits `23`.
+  - *Measured the same day on `pcre2test` 10.47, for the slice's controls.* `(?x)a + +` is the possessive `a++`;
+    `(?x)a{2} ?` and `(?x)a ?? ` are lazy; `(?x) +`, `(?x)a+ + +`, `(?x)a{2}+ +`, `(?x)a (?i) +` and `a(?#c)(?i)+` are
+    error 109; `(?xx)[a b]+ +` is possessive. A blank inside a quantifier's braces (`a{ 2}`, `a{2 }`, `a{2, 3}`) is
+    read with or without `x`; a comment inside braces is not skipped (`a{2(?#c)}` matches the text `a{2}`). The kept
+    probe of `1.1.116` accepts `(?x) +` under both profiles: one more acceptance of `REGEX-0140`, refused after the
+    repair because the text is then a lone `+`.
+  - *The engine already has the service the design note asked to look for.* `latest_fact_attribute_equals(kind,
+    attribute, value)` (`ENGINE-UNIVERSAL-SERVICES.108`) reads, for a kind declared `visibility: lexical`, the latest
+    fact still visible: a fact of a scope that has closed no longer governs (`.89`). The SystemVerilog grammar uses it
+    for the header of an ANSI port list. The grammar's own model is the option `J`: a lookahead and an empty mark
+    rule that emits the fact, inside `modifier_spec`. What is NOT measured: the cost of a scope for every group form,
+    which a setting that ends at its group's `)` needs; today only the lookarounds, the branch reset and the group of
+    an extended class open one. It is measured on the interpreter first, as decision (5) above says.
+  - *A second defect, with no option in the pattern: ledger `REGEX-0144`, opened.* The grammar lists a comment, an option
+    setting and a callout among the forms of `atom`, so a quantifier may follow each. `a(?#c)+` is returned as `"a"` and
+    then the comment carrying the quantifier, where PCRE2 reads `a+`; `a+(?#c)?` as `a+` and an optional comment, where
+    PCRE2 reads the lazy `a+?`. `(?#c)+`, `(?i)+`, `a(?i)+`, `(?C1)+` and `a(?C1)+` are accepted, and PCRE2 refuses each
+    with its error 109. The kept probes of `1.1.113` to `1.1.116` read alike under both profiles, so release `1.1.116`
+    changes nothing here. The oracle's 21 rows that expect error 109 hold none of the three forms; four of its rows
+    hold a quantifier after a comment (`L(?#(|++<!(2)?`), where the verdicts agree and the tree does not. Leaf `.4.8.1`
+    above names `(?#)?+` among the texts the parser refuses: that text alone is accepted by the four probes.
+  - *Scheduled.* With `REGEX-0140` and `REGEX-0141`, by one mechanism: the text PCRE2 ignores between an item and its
+    quantifier (a comment always; white space and a `#` comment under `x`). A tree change and a narrowing, both asked
+    of RGX on 2026-12-08 before anything is built.
+  - *RGX's answer on `REGEX-0144` (mail, 2026-12-08 13:51 UTC), and what is decided.* The effective tree for an ordinary
+    comment group too; RGX lowers `(?#…)` to an empty node and repairs some of the transfers itself. It knows of no
+    dependency on the seven forms and asks for no `relaxed` opt-out. It asks that the changed verdicts be documented,
+    with controls: an option setting and a callout that take no quantifier, and a comment before an ordinary, a lazy
+    and a possessive quantifier. Decided by the agent: a comment is no node under either profile. `(?#c)+`, `(?#)?+`
+    and `a|(?#c)+` are then refused under both profiles: without the comment the text opens a branch with a quantifier,
+    and the kept probe of `1.1.116` refuses `+`, `?+` and `a|+` under both. `(?i)+`, `a(?i)+`, `(?C1)+` and `a(?C1)+`
+    are refused under `regex_default` and stay accepted under `relaxed`, with the tree they have today: `relaxed` is
+    the opt-out from a refusal taken from PCRE2 (the director's directive of 2026-06-07), and there the node that
+    carries the quantifier still exists. RGX confirmed the four by mail at 13:55 UTC: it consumes the default profile
+    and asks that the contract state the difference between the profiles; the release's entry will hold one table of
+    the changed verdicts with a column for each profile.
+  - *Why the comment leaves the tree everywhere, and not only before a quantifier.* The director's rule of 2026-11-23
+    allows a tree change for an objective reason and where there is no other choice. Where a quantifier follows a
+    comment the tree is wrong and must change, and the comment then stands between an item and that item's own
+    quantifier, where a node of its own has no place in source order. A comment kept as a node elsewhere and dropped
+    there would be two rules for one construct, and a third for the `#` comment under `x`, which is dropped with the
+    blanks. One rule, *text PCRE2 ignores is no node*, is what the consumer asked for. Each affected shape gets its
+    before and after in the contract with the release. To read before building: every reader of the comment node in
+    this repository (the generator of regex stimuli, the round-trip proof, the book's derived pages).
