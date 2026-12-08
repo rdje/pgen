@@ -63,3 +63,16 @@ correct", holds for `\x20`, `\t` and `\040`; it does not hold for that spelling,
 valid range by it (ledger `REGEX-0135`; repaired at the grammar layer in release `1.1.115` by keeping the spelling out
 of the rule, as the bare character is). A variant in which the endpoint rule returns a constant `\xHH` spelling for
 that form was refused the same way on the interpreter; why is not traced. The engine's side now has a leaf: `ENGINE-UNIVERSAL-SERVICES.140`.
+
+**2026-12-08 (`PGEN-REGEX-PCRE2-0077`): the cause, proven on the interpreter.** The span is not lost: the text is
+TRIMMED. A resolved argument passes through `coerce_unified_semantic_scalar` (`rust/src/parse_harness_interpreter.rs`,
+and the twin that `rust/src/ast_pipeline/ast_based_generator.rs` emits, read in the generated regex parser). It trims
+the text, tests the trimmed text for a boolean, a number and an identifier, and returns the TRIMMED text as the
+string. A blank becomes empty, and a backslash before a blank becomes a lone backslash: both spellings, one cause.
+Proof with no build: an end point made to read a blank and a letter (` q`, `q `, ` q `) reaches the check as `"q"`
+(`value_compare_codepoint("b" > "q") → Some(false)`). So the open question above is answered: no span has to be
+recovered, the argument has to keep the text as read; and, the trim being unconditional in the code, the defect is not
+tied to a grammar's whitespace setting. The variant with a constant spelling is explained as well:
+a positional argument receives what its rule returns; written `-> "\\x20"` the constant arrives with both backslashes
+and the check answers nothing; written `-> "\x20"` the check decides (`[b- ]` refused, `[ -a]` accepted). The repair,
+and what to measure before it, are in the leaf `ENGINE-UNIVERSAL-SERVICES.140`.

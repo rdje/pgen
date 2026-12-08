@@ -406,7 +406,16 @@ For `[abc-z]`: `body` = `["a", "b", {"type": "class_range", "start": "c", "end":
 > range from `b` to `z`: PCRE2 matches `m` and not `-`. The same holds at a range's end
 > (`[a-\Qyz\E]` is the range from `a` to `y` and the member `z` in PCRE2). Both accept the
 > pattern; the tree is wrong. Until the release that repairs it, write the end point outside the
-> quote: `[\Qa\Eb-z]`.
+> quote: `[\Qa\Eb-z]`. The reading chains in PCRE2: `[\Qab\E-\Qcd\E-\Qef\E]` is `a`, `b` to `c`,
+> `d` to `e`, `f`. Here `[\Qab\E-\Qc\E-k]` returns `ab`, `-` and a range from `c` to `k`, where
+> PCRE2 reads `a`, `b` to `c`, the member `-` and `k`.
+
+> **The `]` that opens a class never starts a range (ledger `REGEX-0149`, open since 2026-12-08).**
+> `[]-a]` returns `initial_close: true` and the body `-`, `a`: the members `]`, `-` and `a`. PCRE2
+> reads the range from `]` to `a`: it matches `^` and does not match `-`. The same holds for
+> `[^]-a]` and when the end point is quoted (`[]-\Qa\E]`). `[\]-a]`, with the bracket after a
+> backslash, returns the range and is the way around. `[]-]` and `[]a-c]` are read as PCRE2 reads
+> them, and `[]-A]`, a range out of order, is refused. Both accept `[]-a]`; the tree is wrong.
 
 ## `posix_class`
 

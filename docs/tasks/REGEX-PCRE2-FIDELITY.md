@@ -5328,7 +5328,8 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   `REGEX-0144` (a quantifier after a comment, an option setting or a callout; opened 2026-12-08, below);
   `REGEX-0145` (a quantifier after a quoted run and a stray `\E`; opened 2026-12-08, below);
   `REGEX-0147` (inside a class, a hyphen beside a quoted run of several characters; opened 2026-12-08, below);
-  `REGEX-0148` (a lazy or possessive mark after a stray `\E` is refused; opened 2026-12-08, below).
+  `REGEX-0148` (a lazy or possessive mark after a stray `\E` is refused; opened 2026-12-08, below);
+  `REGEX-0149` (the `]` that opens a class never starts a range; opened 2026-12-08, below).
 - **Found on 2026-12-08, reading for the eleventh slice (`PGEN-REGEX-PCRE2-0073`; documents only, no parser byte).**
   - *A wrong tree under `x`, added to `REGEX-0140`.* Under `x` PCRE2 ignores white space outside a class, also between
     an item and its quantifier and between a quantifier and its mark. The kept probe of `1.1.116` returns `(?x)a +` as
@@ -5572,3 +5573,74 @@ regex_family_status_regex_primary_unmet_closure_criterion:
     that slice. RGX, 16:34 UTC: proceed; its own compiler refuses a missing target by number and by distance,
     and it takes a width check for the 125 class on its side. Owed at the release: the validator's comment at
     the sign, the contract's two paragraphs on this refusal, the book's page on the validator.
+  - *`REGEX-0147` repaired on the candidate, and wider than recorded (`PGEN-REGEX-PCRE2-0077`, 2026-12-08;
+    nothing built).*
+    PCRE2 reads a quoted run in a class character by character, and the reading chains: `[a-\Qyz\E-~]` is `a` to
+    `y`, `z` to `~`; `[\Qab\E-\Qcd\E-\Qef\E]` is `a`, `b` to `c`, `d` to `e`, `f`; a run of one character that ends
+    a range starts none (`[\Qab\E-\Qc\E-k]` is `a`, `b` to `c`, `-`, `k`); an empty quote between is skipped.
+    The kept probes of `1.1.113` to `1.1.116` return the hyphen as a member in each of six such forms (both
+    profiles, eight readings alike), and `[\Qab\E-\Qc\E-k]` with a range from `c` to `k` that PCRE2 does not
+    have. The 39 rows of the family on the candidate: 35 the same code, 2 refused by both, 2 refusals the
+    validator owns. *The rules:* a run of two or more characters whose last character starts a range
+    (`class_run_range`), an end that is itself a run, and a tail that chains (`class_run_range_tail`); each
+    returns a flat list, which the class body splices. The left-over characters of a run stay a
+    `class_quoted_literal`, the end points are `class_quoted_range_atom`: the two shapes RGX agreed to at
+    16:30 UTC. A class escape, a POSIX class or a bracket token after such a range's hyphen refuses the class
+    (PCRE2 error 150), as the grammar already does for a quote of one character.
+  - *A new defect, found by a run of generated classes: ledger `REGEX-0149`, opened.* Searched first, this time:
+    the ledger for `[]-`, `[^]-` and `initial_close`, the contract, the regex book, every tree, the decisions;
+    no record. `[]-a]` returns `initial_close: true` and the body `-`, `a`. PCRE2 compiles the range from `]` to
+    `a` (it matches `^`, not `-`). Alike `[^]-a]`, `[\E]-a]`, `[\Q\E]-a]`, `[]\E-a]`, `[]-\Qa\E]`,
+    `[]-\Qab\E]`, `[]-\x61]`; `[]-a-z]` returns `-` and the range `a` to `z` where PCRE2 reads `]` to `a`, `-`,
+    `z`. The kept probes of `1.1.113` to `1.1.116`, both profiles: eight readings alike for each of 21 patterns.
+    Right today: `[]-]`, `[]a-c]`, `[]-\E]`, `[\]-a]`. Refused by both: `[]-A]`, `[]--]`, `[]-\d]`,
+    `[]-[:alpha:]]`, by the validator, which reads the bytes PCRE2's way. `[]- ]` is accepted where PCRE2
+    answers 108: that one is `REGEX-0137`. *Cause:* `class_initial_close` reads that `]`, returns a flag and
+    stands outside the class's items, so no range rule sees it as a start. *Repair, on the candidate:* a class
+    alternative whose first item is a range from that `]`, the three run forms included, and the alternative
+    with the flag refuses when a range stands there (both would read the same length, and a tie must not decide).
+    The tree after is the one `[\]-a]` returns today: `initial_close` empty, one `class_range` from `]` to `a`.
+    Proposed to RGX at 16:54 UTC with the other choice named (the flag kept true beside the range); its answer
+    is below.
+  - *Read on the candidate that holds both repairs* (the check above, PCRE2's compiled code). The chosen rows,
+    206 now: 178 the same code, 24 refused by both, 4 refusals the validator owns. Generated classes, a new
+    generator (quoted runs of one to three characters beside hyphens, stray end marks, empty quotes, blanks, a
+    `]` first, with and without `xx`): seed 11, 300 classes, 271 the same code, 16 refused by both, 13 the
+    validator's; seed 12, 300 classes, 265 the same code, 15 refused by both, 20 the validator's. The released
+    grammar on the same 600 classes, read the same way, with no validator: seed 11, 227 the same code, 43 with
+    another code, 5 with another verdict, 12 refused by both, 13 the validator's; seed 12, 215, 50, 3, 13 and
+    19. Owed: the oracle's 1,938 patterns on this writing under both profiles, and one more run of generated
+    patterns of every kind.
+  - *`ENGINE-UNIVERSAL-SERVICES.140`, its first step done: the cause is one line, read and traced.* The order
+    check of a range receives a blank end point as an empty text. Traced on the interpreter with the endpoint
+    rule given a blank of its own (`' ' | '\t'`): `value_compare_codepoint("b" > "") → None` for `[b- ]`, the
+    same for `[ -a]` and `[ - ]`. Read in the code: a resolved argument passes through
+    `coerce_unified_semantic_scalar` (`rust/src/parse_harness_interpreter.rs`, and its emitted twin in
+    `ast_based_generator.rs`), which trims the text to classify it as a boolean, a number or an identifier and
+    then returns the TRIMMED text as the string. A blank becomes empty; a backslash before a blank becomes a
+    lone backslash: the two readings of the leaf, one cause. *Proven without a build:* an end point made to
+    read a blank and a letter (` q`, `q ` or ` q `) reaches the check as `"q"`, and the check answers
+    (`value_compare_codepoint("b" > "q") → Some(false)`): the letter is kept, the blank is lost. Beside it,
+    the merge of a sequence's texts answers "no value" when the merged text is blank (read, not traced). The
+    repair itself needs a compile, in my host slot; what to measure first is recorded in the leaf.
+  - *Owed on the candidate for `REGEX-0149`:* the order of a range that starts at that `]` is judged by the
+    validator alone (`[]-A]`, `[]--]`). The grammar's own order check gains that start as the next step on the
+    candidate, a rule of the shape of `descending_class_range`; `[]- ]` follows `REGEX-0137`.
+  - *RGX on `REGEX-0149`, 17:07 UTC.* It takes the range with `initial_close` empty: it already ignores an empty
+    `initial_close` and lowers a `class_range` directly. Its pinned build matches the hyphen for `[]-a]` and the
+    caret for `[^]-a]`, the reverse of PCRE2 (its reading, taken with PCRE2 10.48). It reproduced the quoted end
+    and the chained ranges of `REGEX-0147` and adds the examples to its release checks. I confirmed by mail that
+    the field stays in the node with the value `[]`, as in every class without that bracket; the candidate's
+    tree for `[]-a]` is the tree `1.1.116` returns for `[\]-a]`, compared field by field.
+  - *A second route for `REGEX-0137`, measured: the grammar alone can judge a blank end point.* A positional
+    argument receives what its rule RETURNS. With one more alternative of the end point that returns the
+    constant spelling `\x20` for a blank and for a backslash before a blank, the check decides, on the
+    interpreter: `[b- ]` gives `value_compare_codepoint("b" > "\\x20") → Some(true)` and is refused, `[a-\ ]`
+    and `[!- ]` alike; `[ -a]`, `[\ -a]`, `[ -!]` and `[ -\ ]` are accepted, as PCRE2 reads them. The variant of
+    2026-12-02 is explained: it was written `-> "\\x20"`, and an annotation's string keeps both backslashes
+    (traced: the check received `\\x20`, which it cannot decode, and answered nothing); `-> "\x20"` is the
+    spelling. Not measured: the generated parser's reading of that constant, which needs a build. *Decided:*
+    `REGEX-0137` ships in the release after `1.1.116` by one route or the other. The engine's repair is the
+    first choice, the defect being the engine's; the count named in the leaf, taken in my host slot, says
+    whether it fits this slice. If it does not, the grammar carries the constants in this release and `.140`
+    replaces them by the text read when the engine is repaired. Under `relaxed` the range stays accepted.
