@@ -26,6 +26,18 @@
 # has one, while a process actually doing project work holds a FILE. Measured: `caffeinate`
 # reports `fd=cwd` under the repo and zero handles.
 #
+# ⛔ OPS-MEMSAFE.15 (2026-12-14, `PGEN-OPS-MEMSAFE-0057`) — A PATH WATCH IS NOT A HELD FILE. An agent harness started
+# Git's file-system monitor on this repository (`git … fsmonitor--daemon run`, a child of the harness, alive as long as
+# the session) and the check blocked every handoff on it. What that process holds is what the system's file-event
+# stream opens to notice a rename along a watched path: a read-only descriptor on the repository's ROOT directory and
+# one on the root's PARENT directory. It holds no file of the repository, its working directory is outside, and its
+# command line names no path here. That handle set is its own class, by property and not by the program's name:
+#   * read-only handle on the root AND on the root's parent, nothing under the root,
+#     cwd outside the repository, command line naming no path here                -> PATH WATCH (listed, not blocking)
+# Each condition is needed (a control per condition, read on every invocation): the root held open WITHOUT its parent
+# is a directory handle a job may write through (`openat`), and still blocks; so does a watch from a cwd inside the
+# repository, a watch beside any handle under the root, and a watch whose command line names the repository.
+#
 # ⛔ SCOPE — a HANDOFF check, deliberately NOT a doctrine and NOT wired into .githooks/pre-commit.
 # A commit may legitimately land while a job runs: the pause-signal directive's own rule 3 says to
 # commit completed work FIRST and then wait. A commit-blocking form would punish exactly the
@@ -36,11 +48,15 @@
 # closed every handle, with a command line naming no repo path and a cwd outside, is invisible to
 # both arms. It excludes the caller's own ancestry, and this script plus the harness wrapper are
 # also excluded by name because that ancestry walk can truncate when an intermediate shell exits.
+# A PATH WATCH says what a process holds, not what it does with the events: a watcher that starts work on a change
+# is seen through that work (the child holds a file, or runs from the repository). And a process that opened the root
+# and the root's parent read-only from outside, holds nothing else at both samples and writes through the root's
+# descriptor in between has the watch's handle set: it is listed as a path watch, never hidden, and read by a person.
 #
 # Usage:  bash scripts/check_no_background_jobs.sh [--all]
 #   --all  also list ADVISORY rows (inherited-cwd session infrastructure); never changes the exit code
-# Exit:   0 = no project work running · 1 = project work still running · 2 = usage error, or a control of this
-#         reader read wrongly (it then says nothing about the host)
+# Exit:   0 = no project work running · 1 = project work still running · 2 = usage error, or a control of one of
+#         this check's two readers (command lines, handle sets) read wrongly (it then says nothing about the host)
 
 set -uo pipefail
 
@@ -156,21 +172,77 @@ CONTROLS
 }
 names_repo_controls
 
-sample() {
-# ONE lsof call, pattern-free: which pids hold a repo FILE, and which merely inherited a repo cwd.
-LSOF="$(lsof -u "$(id -u)" -Fpfn 2>/dev/null | awk -v R="$REPO_ROOT/" -v RE="$REPO_ROOT" '
+# The handle reader (OPS-MEMSAFE.15). Standard input: `lsof -F pfan` records (per process `p<pid>`; per descriptor
+# `f<fd>`, `a<access>`, `n<name>`, the name last). Output, one line per process that touches the repository:
+#   <pid> cwd <handles>   its working directory is in the repository; <handles> counts every other descriptor there
+#   <pid> hnd <handles>   working directory elsewhere, and it holds <handles> descriptors in the repository
+#   <pid> wat <watches>   a PATH WATCH and nothing else: read-only descriptors on the repository's root and on the
+#                         root's parent directory, no descriptor under the root, working directory elsewhere
+# A root descriptor that is not part of such a watch is a handle like any other. "Read-only descriptor" is `lsof`'s
+# access mode `r`: a working directory, a program image and a root directory are printed with a blank mode, so a
+# process that merely STANDS in the root's parent does not hold it. `acc` is emptied at each descriptor, so a mode
+# `lsof` did not print is never read from the descriptor before it. (A type test, `DIR`, was written first and removed:
+# the root and its parent are directories wherever the repository stands, so it decided nothing.)
+REPO_PARENT="$(dirname "$REPO_ROOT")"
+classify_handles() {
+  awk -v R="$REPO_ROOT/" -v RE="$REPO_ROOT" -v UP="$REPO_PARENT" '
   /^p/ { pid = substr($0, 2); next }
-  /^f/ { fd  = substr($0, 2); next }
-  /^n/ { n = substr($0, 2)
-         if (index(n, R) == 1 || n == RE) { if (fd == "cwd") c[pid] = 1; else h[pid]++ } }
-  END  { for (p in c) printf "%s cwd %d\n", p, h[p] + 0
-         for (p in h) if (!(p in c)) printf "%s hnd %d\n", p, h[p] }')"
+  /^f/ { fd  = substr($0, 2); acc = ""; next }
+  /^a/ { acc = substr($0, 2); next }
+  /^n/ { n = substr($0, 2); ro = (acc == "r")
+         if (n == UP && ro) up[pid] = 1
+         if (index(n, R) == 1 || n == RE) {
+           if (fd == "cwd") c[pid] = 1
+           else if (n == RE && ro) w[pid]++
+           else h[pid]++ } }
+  END  { for (p in c) seen[p]; for (p in h) seen[p]; for (p in w) seen[p]
+         for (p in seen) {
+           held = h[p] + 0; watch = w[p] + 0
+           if (watch > 0 && !((p in up) && !(p in c) && held == 0)) { held += watch; watch = 0 }
+           if (p in c)        printf "%s cwd %d\n", p, held
+           else if (held > 0) printf "%s hnd %d\n", p, held
+           else               printf "%s wat %d\n", p, watch } }'
+}
+
+# Its ground truth, on EVERY invocation like the command-line reader's: a handle set that classifies wrongly REFUSES
+# before any process is judged. A record's lines are joined by `;`; `@R@` is the repository root, `@U@` its parent
+# directory; the first cell is the expected output, its lines sorted and joined by a space.
+handle_controls() {
+  local want record got
+  while IFS='|' read -r want record; do
+    [ -n "$record" ] || continue
+    record="${record//@R@/$REPO_ROOT}"; record="${record//@U@/$REPO_PARENT}"
+    got="$(printf '%s\n' "$record" | tr ';' '\n' | classify_handles | LC_ALL=C sort | tr '\n' ' ')"; got="${got% }"
+    if [ "$got" != "$want" ]; then
+      printf 'handoff: REFUSED (2) — handle control: `%s` read `%s`, wanted `%s`; nothing is said about the host\n' "$record" "$got" "$want" >&2
+      exit 2
+    fi
+  done <<'CONTROLS'
+7 wat 1|p7;fcwd;a ;n/home/u;f5;ar;n@R@;f6;ar;n@U@
+7 hnd 1|p7;fcwd;a ;n/home/u;f5;ar;n@R@
+7 hnd 1|p7;fcwd;a ;n@U@;f5;ar;n@R@
+7 hnd 1|p7;fcwd;a ;n/home/u;f4;ar;n/home/u;f5;n@R@;f6;ar;n@U@
+7 hnd 2|p7;fcwd;a ;n/home/u;f5;ar;n@R@;f6;ar;n@U@;f7;ar;n@R@/README.md
+7 hnd 1|p7;fcwd;a ;n/home/u;f5;ar;n@R@/rust;f6;ar;n@U@
+7 cwd 1|p7;fcwd;a ;n@R@/rust;f5;ar;n@R@;f6;ar;n@U@
+7 cwd 0|p7;fcwd;a ;n@R@;f6;ar;n@U@
+7 hnd 1|p7;fcwd;a ;n/home/u;ftxt;a ;n@R@/rust/target/debug/ast_pipeline
+7 wat 1 8 hnd 1|p7;fcwd;a ;n/home/u;f5;ar;n@R@;f6;ar;n@U@;p8;fcwd;a ;n/home/u;f5;ar;n@R@
+|p7;fcwd;a ;n/home/u;f6;ar;n@U@;f7;ar;n@R@2/README.md
+CONTROLS
+}
+handle_controls
+
+sample() {
+# ONE lsof call, pattern-free: which pids hold a repo FILE, which merely inherited a repo cwd, which only watch its path.
+LSOF="$(lsof -u "$(id -u)" -Fpfan 2>/dev/null | classify_handles)"
 
 cwd_in_repo()  { printf '%s\n' "$LSOF" | grep -q "^$1 cwd "; }
-handles_of()   { printf '%s\n' "$LSOF" | awk -v p="$1" '$1==p {print $3; exit}'; }
+handles_of()   { printf '%s\n' "$LSOF" | awk -v p="$1" '$1==p && $2!="wat" {print $3; exit}'; }
+watches_root() { printf '%s\n' "$LSOF" | grep -q "^$1 wat "; }
 
 SNAP="$(ps -Ao pid=,etime=,command= 2>/dev/null)"
-BLOCKING=""; ADVISORY=""
+BLOCKING=""; ADVISORY=""; WATCHING=""
 
 while IFS= read -r line; do
   line="${line#"${line%%[![:space:]]*}"}"     # ps PADS its pid column; without this trim the pid
@@ -191,11 +263,14 @@ while IFS= read -r line; do
     BLOCKING="${BLOCKING}${line}"$'\n'
   elif [ "$incwd" = 1 ]; then
     ADVISORY="${ADVISORY}[inherited cwd, 0 repo handles] ${line}"$'\n'
+  elif watches_root "$pid"; then
+    WATCHING="${WATCHING}${line}"$'\n'
   fi
 done < <(printf '%s\n' "$SNAP")
 
 BLOCKING="$(printf '%s' "$BLOCKING" | sed '/^$/d')"
 ADVISORY="$(printf '%s' "$ADVISORY" | sed '/^$/d')"
+WATCHING="$(printf '%s' "$WATCHING" | sed '/^$/d')"
 }
 sample
 TRANSIENT=""
@@ -234,6 +309,11 @@ printf 'handoff: OK — no project-owned background job is running (repo %s)\n' 
 if [ -n "$TRANSIENT" ]; then
   printf '  (transient: %s process(es) held a repo handle at the first sample and were gone %ss later — a terminal git-badge probe or git'"'"'s own post-commit maintenance, not a job:)\n' "$(printf '%s\n' "$TRANSIENT" | wc -l | tr -d ' ')" "${PGEN_HANDOFF_RESAMPLE_S:-5}"
   printf '%s\n' "$TRANSIENT" | sed 's/^/    /'
+fi
+if [ -n "$WATCHING" ]; then
+  # always listed, never behind --all: this class is new (OPS-MEMSAFE.15) and a person reads what is in it
+  printf '  (path watch: %s process(es) hold a read-only directory handle on the repository root and on its parent, from outside the repository, and no file in it — a subscriber to the system'"'"'s file events, such as a harness'"'"'s `git fsmonitor--daemon`; not a job. pid, elapsed, the command by its first 70 and last 45 characters:)\n' "$(printf '%s\n' "$WATCHING" | wc -l | tr -d ' ')"
+  printf '%s\n' "$WATCHING" | awk '{ pid = $1; et = $2; $1 = ""; $2 = ""; sub(/^[ \t]+/, ""); c = $0; if (length(c) > 120) c = substr(c, 1, 70) " … " substr(c, length(c) - 44); printf "    %s %s %s\n", pid, et, c }'
 fi
 if [ -n "$ADVISORY" ]; then
   n="$(printf '%s\n' "$ADVISORY" | wc -l | tr -d ' ')"

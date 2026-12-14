@@ -53,7 +53,17 @@ branch mechanically. See `README.md` → Running The Gates for usage.
 
 ### On a shared host: the host coordinator and the process group (2026-12-14)
 
-Since 2026-12-13 this machine is shared with other projects' agent sessions, and a heavy job starts
+**Not in use since the evening of 2026-12-14.** The director took ReasonBraid offline that day, in
+these words: *"Do not use reasonbraid, it is offline, because it had way too much issues"*. No grant
+is requested and no launcher is used. A heavy job of this project now starts as it did before the
+coordinator: after a reading of the host's Memory Used, under the memory guard, one heavy job at a
+time. The sessions of the other projects on the host are told before a heavy run starts, and tell
+this one before theirs, through the agent harness's own messages between sessions. When the room
+is not there, the director is asked for a quiet window. What follows describes the day the
+coordinator was in use. The two guard options it brought, `--same-group` and `ROOM_DEADLINE_EPOCH`,
+remain in the scripts with their probes, and cost nothing when they are not set.
+
+From 2026-12-13 to 2026-12-14 this machine's heavy jobs were scheduled by a coordinator: a heavy job started
 only on a *grant* from the ReasonBraid *host coordinator*. A request names the job's duration and its
 peak memory. The coordinator admits it when the host's Memory Used stays under 86 % with that peak
 added, and the job is then started through the coordinator's peer-side launcher, from this checkout.
@@ -310,6 +320,35 @@ place outside this repository; a value that points only into the repository (`HO
 of its folders) still counts. In every word the repository's path must be followed by `/` or end the word, so a
 neighbouring directory with a longer name is not mistaken for it. Fifteen example command lines are read on every
 run, and the check refuses to answer (exit 2) if one of them is read wrongly.
+
+On 2026-12-14 the check blocked on a process that is no project's job: the agent harness's own file watcher. At the
+start of a session the harness starts Git's file-system monitor on the repository and keeps it for as long as the
+session lives. The check listed it at every run, so no session could be declared handoff-ready and the artifact
+pass refused to run. This is what the process holds (`lsof`), and it is all it holds here:
+
+```text
+git … fsmonitor--daemon run        parent: a wrapper started by the harness; working directory: the user's home
+  5r  DIR  …/github/pgen           the repository's root, read-only
+  6r  DIR  …/github                the root's parent directory, read-only
+```
+
+Those two descriptors are what the system's file-event stream opens to notice that a watched path was renamed.
+The check calls this handle set a *path watch* and gives it a class of its own. A process is a path watch when it
+holds a read-only descriptor on the repository's root *and* one on the root's parent directory, holds nothing
+under the root, has its working directory outside the repository, and names no path of the repository on its
+command line. A path watch is listed in the answer at every run, by process id and command, and does not block.
+The class is defined by what is held, not by the program's name, so another watcher of the same kind is read the
+same way.
+
+Each condition is needed, and a process that misses one blocks as before: the root held open without its parent
+(a job can write through such a descriptor), a watch from a working directory inside the repository, a watch
+beside any open file of the repository, and a watch whose command line names the repository. Eleven example
+handle sets are read on every run beside the fifteen command lines, and the check refuses to answer (exit 2) if
+one of either kind is read wrongly.
+
+What a path watch does not say: what the process does with the events. A watcher that starts work when a file
+changes is seen through that work, because the process doing it holds a file or runs from the repository. The
+line that lists the path watches is there to be read.
 
 One shape remains that the check cannot tell apart: a job whose only mention of this repository sits inside such a
 mixed list. That is exactly what the other repository's job looks like. A job of this project that holds a file of

@@ -65,3 +65,22 @@ shell exits, so this script and the harness wrapper are also excluded by name.
 
 Related: [[feedback_answer_your_own_technical_questions]] — the rule is mine to discharge at every
 handoff without being asked again.
+
+## Addendum 2026-12-14 — a path watch is not a held file (`OPS-MEMSAFE.15`, `PGEN-OPS-MEMSAFE-0057`)
+
+An agent harness started Git's file-system monitor on the repository (`git … fsmonitor--daemon run`, a child of the
+harness, alive as long as the session), and the check blocked every handoff on it. The process holds a read-only
+descriptor on the repository's root directory and one on the root's parent directory: what the system's file-event
+stream opens to notice a rename along a watched path. It holds no file of the repository, its working directory is
+outside, and its command line names no path here.
+
+The rule above stands: an open handle under the repository, or a command line naming it, is project work. One handle
+set is now read apart, by property and not by the program's name. A process that holds a read-only descriptor on the
+root AND on the root's parent, nothing under the root, with its working directory outside the repository and a
+command line naming no path here, is a **path watch**: listed in the check's answer at every run, not blocking. A
+process that misses one condition blocks as before, and eleven handle sets are read on every invocation beside the
+fifteen command lines (exit 2 when one is read wrongly).
+
+What it cannot tell apart, stated: a process that opened the root and its parent read-only from outside, holds
+nothing else at both samples, and writes through the root's descriptor in between has the same handle set. It is
+listed as a path watch, never hidden, and a person reads that line.

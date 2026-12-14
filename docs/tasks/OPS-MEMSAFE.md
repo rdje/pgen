@@ -1027,7 +1027,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
   `TASK_TREE`, `CHANGES`, `MEMORY.md`.
 - [x] **NEUTRALITY TIER** — OPS: one host-governance script. No engine byte, no grammar byte, no parser byte.
 
-## Leaf `.14` — the host is scheduled by the ReasonBraid host coordinator, and no build of this project can be launched (`in progress`: a launch path exists since 2026-12-14 07:30 UTC and the guard is adapted to it, `PGEN-OPS-MEMSAFE-0049`; one granted run, stopped by the guard, `PGEN-OPS-MEMSAFE-0050`; the room guard's deadline, `PGEN-OPS-MEMSAFE-0051`; the launcher started only in the bytes read, `PGEN-OPS-MEMSAFE-0052`; a managed mail listener, `PGEN-OPS-MEMSAFE-0053`; how to resume, `PGEN-OPS-MEMSAFE-0054`; an end of session recorded in error, `PGEN-OPS-MEMSAFE-0055`, and its correction, `PGEN-OPS-MEMSAFE-0056`; regex release `1.1.117` built, read and committed in a cut-down crate, `PGEN-REGEX-PCRE2-0083`; see the nine continuations below; the whole crate has not been built under the coordinator; opened 2026-12-14 by `PGEN-OPS-MEMSAFE-0048`)
+## Leaf `.14` — the host is scheduled by the ReasonBraid host coordinator, and no build of this project can be launched (`closed` 2026-12-14 by `PGEN-OPS-MEMSAFE-0057`: the director took ReasonBraid offline and the coordinator is no longer used, see the last section; before that, `in progress`: a launch path exists since 2026-12-14 07:30 UTC and the guard is adapted to it, `PGEN-OPS-MEMSAFE-0049`; one granted run, stopped by the guard, `PGEN-OPS-MEMSAFE-0050`; the room guard's deadline, `PGEN-OPS-MEMSAFE-0051`; the launcher started only in the bytes read, `PGEN-OPS-MEMSAFE-0052`; a managed mail listener, `PGEN-OPS-MEMSAFE-0053`; how to resume, `PGEN-OPS-MEMSAFE-0054`; an end of session recorded in error, `PGEN-OPS-MEMSAFE-0055`, and its correction, `PGEN-OPS-MEMSAFE-0056`; regex release `1.1.117` built, read and committed in a cut-down crate, `PGEN-REGEX-PCRE2-0083`; see the nine continuations below; the whole crate has not been built under the coordinator; opened 2026-12-14 by `PGEN-OPS-MEMSAFE-0048`)
 
 - **What changed.** ReasonBraid's peer guide 38 (2026-12-13 21:39 UTC) replaced the peer list that the sessions of this host
   kept among themselves: a workload is requested from the peer `reasonbraid-host-coordinator` with its duration and its peak,
@@ -1483,6 +1483,13 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 - **Tests that are not safe in a cut-down crate (open, this leaf).** 14 of the library's 1382 tests cannot pass in a cut-down crate (11 in `embedding_api`, 2 in `parse_harness_equivalence`, 1 in `parser_registry`): each asks the registry for a family the crate leaves out. The cut-down chain's library step sorts every failure: its message states that the family is absent, or the test's text is the last commit's and names a family left out, or the test walks the register of certified grammars and stops at the first one left out; a failure of any other kind fails the step. The same holds for three gates: `parse_harness_equivalence_gate` stops at `rtl_const_expr` before it gives any grammar a verdict, `duality_hunt_gate` stops at its first lane of the SystemVerilog preprocessor, and `regex_parser_family_status_gate` gives no verdict, because its `silent_success_sentinel_gate` cannot calibrate: two of its three calibration facts need the SystemVerilog parser or its preprocessor. Done when a test or a gate that needs a family says that it is skipped where the family is not compiled in. Scheduled with `ENGINE-UNIVERSAL-SERVICES.145`, which makes the cut-down build usable.
 - **Still open in this leaf.** The whole crate has not been built under the coordinator. The unattended path stays unused.
 
+### `.14` closed (2026-12-14, `PGEN-OPS-MEMSAFE-0057`) — the fifth window's figures; the coordinator is no longer used
+
+- **The fifth window, from its log** (`rust/target/routed_in_5/g16/logs/commit_117.log`; the continuation above was written before it ran). Opened 16:12:27 UTC with the chain's guard at 7,050 MB. The book gate ran again on the final pages and passed (192 MB, 4 s). The commit followed at 16:12:36 UTC: its hook ran every doctrine under the guard, one of them compiling in the cut-down environment, and completed with exit 0 after 231 s at a peak of 6,348 MB for its process tree, Memory Used peaking at 77 %. `COMMIT-GRANTED: COMMITTED 4ee2c9e89 at 16:16:30 UTC`.
+- **The coordinator is no longer used.** At 16:17 UTC the ReasonBraid agent announced that its local instance was being shut down, and at 16:21:43 UTC the service no longer answered. In the session that followed, the director wrote: *"Do not use reasonbraid, it is offline, because it had way too much issues"*, and: *"You can use claude message system to identify who you can talk to."* So no grant is requested, no launcher is started and no mail listener runs. The record is `docs/decisions/feedback_host_ram_budget_all_jobs.md`, addendum 4; the book's section on the coordinator says it is not in use.
+- **What replaces it.** The RAM policy as it stood before 2026-12-13: a reading of Memory Used before a heavy job, the memory guard around it, one heavy job of this project at a time, a quiet-window request to the director when the room is not there. The other sessions on the host are told before a heavy run, through the harness's messages between sessions. On 2026-12-14 at 17:32 UTC the RGX session received the note on regex `1.1.117` that way (the mail queued for it in ReasonBraid at 16:17:46 UTC was not read) and confirmed it; the two sessions agreed that each announces a heavy run before it starts and holds its own while the other's runs.
+- **What this leaf leaves.** Kept in the scripts, each with its probe: the guard's `--same-group` mode and the room guard's deadline. Kept as measurements: the sizes of this project's builds, above. Not carried on: "the whole crate has not been built under the coordinator" has no object any more; the whole-crate proof of regex `1.1.117` is owed in the regex slice's record and runs under the memory guard when the host has the room. Still open, with its owner: the fourteen tests and three gates that are not safe in a cut-down crate (`ENGINE-UNIVERSAL-SERVICES.145`). The scratch helpers of the grant days (`rust/target/routed_in_5/g16/c5_*`, `rust/target/routed_in_5/rb/`) are not used again and go with that scratch directory's next pruning.
+
 ## Leaf `.13` — the §8 tool has no step for what held most of the space (`todo`, opened 2026-12-01 by `PGEN-OPS-MEMSAFE-0043`)
 
 - **Found.** The pass of 2026-12-01 freed 274.5 GB of `rust/target` (312.5 GB → 38.0 GB by `du`). The tool's own steps took
@@ -1513,3 +1520,83 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
   the tool's own `du` read 9,752 MB); which count is right for a nested target is not established.
 - **Not blocking.** The recurring pass runs through the tool as before; the two scratch scripts remain in place for a pass that
   needs them before this leaf is done.
+
+## Leaf `.15` — the handoff check read the agent harness's own file watcher as a job of this project (✅ `done` 2026-12-14, `PGEN-OPS-MEMSAFE-0057`; found at the first command of the session that followed `PGEN-REGEX-PCRE2-0083`)
+
+- **Found.** On a clean tree (`git status --short`: 0 lines), with nothing of this project started, `bash
+  scripts/check_no_background_jobs.sh` answered `handoff: 1 project-owned process(es) STILL RUNNING — not handoff-ready`, exit 1,
+  and listed one process: `git … fsmonitor--daemon run`, Git's file-system monitor. Its parent is a shell wrapper that ends its
+  process group when its standard input closes, and that wrapper's parent is the agent harness of this session (`claude`,
+  version 2.1.346), which started the monitor 27 seconds after it started itself (`ps`: elapsed 07:16 against 07:43). A second session on the host, in another
+  repository, has a monitor of the same form on its own repository.
+- **Impact.** The standing rule is that this check is GREEN at every handoff, and the artifact pass (`scripts/artifact_cleanup.py`)
+  refuses to remove anything unless the check prints `handoff: OK`. With this harness version neither can happen while a session
+  is open: the pass that was due at this session's start could not run, and no session could be declared handoff-ready. The
+  listed process is not this session's to stop: the harness owns it.
+
+### Acceptance Checklist (enforced) — `.15` (`PGEN-OPS-MEMSAFE-0057`)
+
+- [x] **REPRODUCE / ISSUE** — the real instance, kept in `rust/target/ops_memsafe_15/before.txt`: at 2026-12-14 17:34 UTC, on
+  the clean tree, the check printed `handoff: 1 project-owned process(es) STILL RUNNING — not handoff-ready`, exit 1 (read
+  with no pipe after the command), and listed the monitor, pid 3530. The census of the artifact pass had read `due=yes
+  record_age_h=139.2` at the session's start, and the pass could not run.
+- [x] **ROOT CAUSE (WHY + WHERE)** — WHY, read on the listed process (`rust/target/ops_memsafe_15/before_process.txt`): `lsof -p
+  3530 -Ffatn` prints five read-only directory descriptors, on the repository's root and on each of its four parent
+  directories up to `/Volumes`, and no record under the root (0); `lsof -a -p 3530 -d cwd` prints the user's home; its command
+  line does not hold the repository's path (0 matches). Its parent is `/bin/sh -c 'exec 3<&0; "$@" & …; (read -r _ <&3; kill
+  0) & …'`, whose parent is `claude`. Those descriptors are what the system's file-event stream opens to notice a rename
+  along a watched path. WHERE: `check_no_background_jobs.sh`, `sample`: the `lsof` reader counted a name EQUAL to the root as
+  a handle (`if (index(n, R) == 1 || n == RE) { if (fd == "cwd") c[pid] = 1; else h[pid]++ }`), and the judge blocks on any
+  handle. `git log -S'index(n, R) == 1 || n == RE' --format='%h %ad %s' --date=short -- scripts/check_no_background_jobs.sh`
+  prints one commit, `efa7f4572 2026-08-30 PGEN-ENGINE-UNIVERSAL-SERVICES-0137`: counting the root's own name as a handle is as
+  old as the property-based census, written when nothing but a job opened the root.
+- [x] **FIX** — one handle set is read apart, by what is held and not by the program's name. The reader (`classify_handles`,
+  now a function fed `lsof -F pfan`) gives a process the class `wat`, a *path watch*, when it holds a read-only descriptor on
+  the root AND one on the root's parent directory, holds nothing under the root, and has its working directory outside the
+  repository; the judge lists such a process, without blocking, only when its command line names no path of the
+  repository either. A root descriptor outside such a set is a handle as before. `handle_controls`: eleven literal handle
+  sets read on EVERY invocation beside the fifteen command lines; one that classifies wrongly refuses with exit 2 before
+  any process is judged. The answer lists every path watch at every run (process id, elapsed time, the command by its
+  first 70 and last 45 characters), not behind `--all`.
+- **Two forms were written.** The first also asked that the descriptor's type be `DIR`. It decided nothing: the root and its
+  parent are directories wherever the repository stands, and the only control that told the two forms apart was a record
+  no `lsof` prints. It was removed before any commit, and `lsof` is no longer asked for the type. The access mode stays,
+  because it does decide: a process standing in the root's parent has that directory as its working directory, which
+  `lsof` prints with a blank mode, and such a process holding the root open is not a watch (the third control).
+- [x] **ADDRESSED (verified)** — after the fix, same process, same tree: `handoff: OK — no project-owned background job is
+  running`, exit 0, with the line `(path watch: 1 process(es) hold a read-only directory handle on the repository root and on
+  its parent, …)` and the row `3530 … fsmonitor--daemon run`; under bash 5.3 and under the system's bash 3.2, the two answers
+  equal but for the elapsed time (`rust/target/ops_memsafe_15/after_bash5.txt`, `after_bash3.txt`). Live control F, a process
+  of this session with the watch's handle set, started from `/`: `listed as a path watch; the check's rc=0`.
+- [x] **NO REGRESSION** — six more live controls, each one process of this session whose command line names no path of
+  the repository unless said (`rust/target/ops_memsafe_15/live_controls.sh`, results in `live_controls_after.txt`): E, the
+  root held without its parent, `BLOCKING, rc=1`; G, the watch's set from a working directory inside the repository,
+  `BLOCKING, rc=1`; H, the watch's set beside `README.md` open, `BLOCKING, rc=1`; I, the watch's set with `--root=<repo>` on
+  the command line, `BLOCKING, rc=1`; J, `README.md` open and nothing else, `BLOCKING, rc=1`; K, the root's parent held and
+  nothing of the repository, `not listed, rc=0`; `control processes left behind: 0`. Eight mutants of the reader, each
+  applied in place and restored (`mutants_handles.py`): the defect back; the parent not asked for; a watch beside a handle
+  under the root; a watch from a working directory inside; the access mode not read; the access mode carried over from
+  the descriptor before; a directory under the root taken for the root; one process's parent descriptor serving every
+  process: `HANDLE-READER-MUTANTS: killed=8 of 8`, each `rc=2 handoff: REFUSED (2) — handle control: …`. Two mutants of the
+  judge, which the built-in controls do not reach, each against the live control it must flip: a watch row counted as
+  handles (control F then blocks), a watch read before the command line (control I then passes): `HANDLE-JUDGE-MUTANTS:
+  killed=2 of 2`; the script's digest equal before and after. `git diff --numstat HEAD -- scripts/check_no_background_jobs.sh`:
+  `92 12`; the twelve removed lines are the exit-code comment, the inline `lsof` reader (now the function), the one-line reader of a
+  handle count and the line that empties the lists; the command-line reader, its fifteen controls, the two-sample lifetime
+  rule and the blocking branch of the judge are byte-identical. Every doctrine on the staged change: see the commit's log line in `CHANGES.md`.
+- **A control of mine that misread, kept as a lesson.** The first run of the live controls piped their lines into `tee`,
+  writing a file under `rust/target/`. The check listed that `tee` as a blocker in every run, correctly: it held a file of
+  the repository open. The controls' own verdicts were right and the exit codes were not theirs. The runner now collects
+  the lines and writes the file after the last control has ended, and a control's standard streams go to `/dev/null`.
+- **Seen once during the measurements, not this session's.** One run under bash 3.2 listed `/usr/bin/du -kxd3 <repo>`, alive
+  at both samples and gone twenty seconds later (`after_bash3_first_run_du.txt`). Its command line names the repository,
+  so the check was right to list it. Its parent was not read before it ended. A run of the check a minute later was green.
+- **What the check still cannot tell apart, stated.** A process that opened the root and the root's parent read-only from
+  outside the repository, holds nothing else at both samples, and writes through the root's descriptor in between has the
+  watch's handle set (live control F is such a process, without the writes). It is listed as a path watch at every run,
+  never hidden. And a path watch says what a process holds, not what it does with the events: a watcher that starts work
+  on a change is seen through the process doing that work.
+- [x] **LOCKSTEP** — the book (*Operations and Governance*: the path watch, with this case; the section on the host
+  coordinator says it is not in use), the decision record of the handoff rule (an addendum), the decision record of the
+  host's RAM (addendum 4), this leaf and leaf `.14` (closed), `TASK_TREE`, `CHANGES`, `MEMORY.md`.
+- [x] **NEUTRALITY TIER** — OPS: one host-governance script. No engine byte, no grammar byte, no parser byte.
