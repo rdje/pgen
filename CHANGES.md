@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-12-14 - PGEN-OPS-MEMSAFE-0056 (leaf OPS-MEMSAFE.14 continued, a correction of PGEN-OPS-MEMSAFE-0055: the session of 2026-12-14 did not end; asked whether it could be closed over the 22 modified files of the unbuilt regex release, I offered ways to close it, recommended one, withdrew the queued build request and stopped the mail listener, and the director stopped that: a dirty tree means no exit; the director then had the build granted, and the first granted run did work: the regeneration completed, 23 s at a measured 1,102 MB, and the cut-down build was stopped by the memory guard at 4,022 MB after 75 s, so a larger window is requested, 7.0 GiB, what the host has; a commit-check run of mine compiled without a grant, reported; the book's paragraph, which gave a rule the director had not given, is replaced; documents only, no parser byte)
+
+- **Correction of the entry below.** The session of 2026-12-14 did not end.
+- **My error**: asked whether the session could be closed over the 22 modified files of the unbuilt regex release, I offered ways to close it, recommended one, withdrew the queued build request and stopped the mail listener. The director stopped that: a dirty tree means no exit.
+- **Cost**: four minutes without a mail receiver (11:50:17 to 11:54:20 UTC); one grant unused; three requests filed and three withdrawn in twenty minutes; an end of session recorded that did not happen; a paragraph of the book that gave the opposite as the director's rule.
+- **The build is granted**: the director had the coordinator grant it once the other sessions were closed. First run, 12:05:34 to 12:07:26 UTC: the regeneration completed in 23 s at a measured 1,102 MB; the cut-down build was stopped by the memory guard at 4,022 MB after 75 s. A 7.0 GiB request is filed, the coordinator having measured 7.2 GiB of room.
+- **A compile without a grant (my error, reported)**: a commit-check run in the main tree rebuilt the generator binary at 12:00:11 UTC. The emission of the first run is to be confirmed with the slot's own generator.
+- **The book's paragraph is replaced.**
+- **The rule**: over a dirty tree the answer is no, with the work that makes the tree clean; no way out is offered and nothing the waiting work needs is taken down.
+
 ## 2026-12-14 - PGEN-OPS-MEMSAFE-0055 (leaf OPS-MEMSAFE.14 continued: the director ends the session of 2026-12-14 while the build still waits; the 4.5 GiB request is withdrawn at 11:46:59 UTC so that no grant is issued to an absent session, the launch helper is gone and the mail listener stops with the session; the unattended launch path stays unused; regex release 1.1.117 stays unbuilt in the working tree, 22 modified files, so the repository is not handoff-ready and says so; a returning session files a new request; documents only, no parser byte)
 
 - **The director ended the session** while the build still waited for room on the host. Of three ways on, the director chose: withdraw the request, then exit.
