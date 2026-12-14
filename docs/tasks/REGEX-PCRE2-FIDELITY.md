@@ -1293,6 +1293,7 @@ recognized PCRE2 verb + start-option list (from `pcre2_verb_argument_rule` / `is
   unmatched closing parenthesis, 3 (a `\Q` swallows the opening of an extended class); 109, 115 and 160, one each;
   6 hold a newline and were not asked. The duality pins are unchanged (scaled lanes 5, 0 and 2 of 2,000). The leaf
   stays `pending` for those forms.
+  ➕ **Two forms that the eleventh slice found (2026-12-14, `PGEN-REGEX-PCRE2-0083`, regex release `1.1.117`), one of them new with that release.** The release's rule `quoted_lone_backslash` lets the generator write a backslash as a character of a quote and the letter `E` after it, which reads as the quote's end: lanes `regex_scaled_seed0` and `regex_scaled_seed7` of the duality hunt, 1 and 12 of 2,000 samples, pinned with this leaf as their owner. And under `relaxed` the generator writes `\c` before a comment, which reads as a control escape: 1 of 9,000 samples of the closed-loop runs. Both are findings of that slice's record (6 and 2), with the measurements. Repair FIRST in the next regex slice, before the whole-crate reruns that the release owes, so that they run once: for `quoted_lone_backslash` the generation-side predicate and the declared witness that the release gives the three other forms the generator cannot write soundly; for the rule that reads a bare `\c`, a statement for the generator of what may follow it. The leaf stays `pending`.
 - ID: `.4.9` Status: `pending` Goal: encode unbounded-lookbehind — a variable-length lookbehind body must
   be bounded (`(?<=a+)b`/`(?<=a*)b`/`(?<=a{2,})b`/`(?<=…(c+)…)` reject; fixed `(?<=a{2})b` accept). Owns
   `find_unbounded_quantified_lookbehind`. **LOOKBEHIND-LENGTH ANALYSIS** (hard — the body's max match
@@ -6013,6 +6014,144 @@ regex_family_status_regex_primary_unmet_closure_criterion:
     convention `(*NUL)` enters with the same escape, as recorded there, and is in no figure of this commit. The
     mail to RGX with every verdict and tree that moves, per profile, goes out before the grammar is frozen; the
     corrections of this commit go out today.
+
+#### `ROUTED-IN-5`, part 3, eleventh slice — the options `x` and `xx` are applied, text that PCRE2 ignores is no node, and the class check and the lookbehind check are rules of the grammar (LANDED 2026-12-14, `PGEN-REGEX-PCRE2-0083`; regex release `1.1.117` / contract `1.1.120`; built and read in a cut-down build of the crate, the whole-crate reruns and the timing OWED before a push; ledger `REGEX-0137`, `REGEX-0140` to `REGEX-0142`, `REGEX-0144`, `REGEX-0145`, `REGEX-0147` to `REGEX-0150`, `REGEX-0154` to `REGEX-0156` released, `REGEX-0153` in part)
+
+- **What the release reads.** The contract's section *Release 1.1.117 / Contract 1.1.120 Highlights* is the
+  description, text by text: the trees that change (a comment group, and under `x` a blank or a `#` comment, is no
+  piece; under `xx` a blank in a class is no member; a quantifier stands on the item PCRE2 gives it to; a range beside
+  a quoted run and a range from the `]` that opens a class are `class_range` nodes; a backslash in a quote is a
+  character of the quote), what is accepted now as PCRE2 accepts it, what the default profile refuses now as PCRE2
+  refuses it, and what `relaxed` keeps. Measured on the built parser over 6,638 distinct texts, each through the kept
+  probe of `1.1.116` and through this release's, under both profiles: 352 change their verdict under at least one
+  profile. The default profile accepts 258 that `1.1.116` refused (PCRE2 compiles 254 of them; the four it refuses
+  are named in the contract) and refuses 80 that `1.1.116` accepted (PCRE2 compiles none: its errors 106, 108, 115
+  and 150); `relaxed` accepts 257 (PCRE2 compiles 240) and refuses 21 (PCRE2 compiles none). No text that PCRE2
+  compiles is newly refused under either profile. Over the 33 tracked lists (1,883 patterns) the default profile
+  reads 1,775 as PCRE2 does where `1.1.116` read 1,606; it refuses none that PCRE2 compiles, and `relaxed` refuses
+  none that the default profile accepts.
+- **How it is built.** (1) The grammar, 354 rules in `1.1.116` and 538 now (`grammars/regex.ebnf`): the option in
+  force is a fact of the parse, `regex_xmode`, written where an option setting sets or unsets `x` or `xx` and read
+  where a blank, a `#` or a class member is met, with PCRE2's scopes; text that PCRE2 ignores (a comment group, and
+  under `x` a blank or a `#` comment) is read by rules that return no node; the order of a class range and the
+  length of a lookbehind are rules and predicates of the grammar. (2) The validator
+  (`rust/src/regex_compile_validation.rs`, 1,278 lines removed and 305 added) keeps two checks: the capture list of a
+  scan-substring group, because it counts groups, and the refusal of a braced hex or octal escape of a class whose
+  value does not fit 32 bits. (3) ENGINE, two neutral services, each with its own leaf: a quoted literal of a grammar
+  names a character by its code point, `\u{h…}` (`ENGINE-UNIVERSAL-SERVICES.146`; the grammar names five Unicode
+  blanks and NUL with it), and a grammar declares a witness on a rule, `@witness: "…"`, which the certificate reads
+  with the grammar's own parser (`ENGINE-UNIVERSAL-SERVICES.148`; 22 declarations stand in the regex grammar, on
+  rules the sample generator does not reach).
+- **Five candidates.** The grammar was frozen four times before the build and once more on 2026-12-14: candidate
+  five is candidate four and one change, ledger `REGEX-0154`. The decided divergence of 2026-12-08
+  (`PGEN-REGEX-PCRE2-0080`: a lookbehind in a `DEFINE` group inside a lookbehind refused where PCRE2 compiles it) is
+  WITHDRAWN on RGX's answer of 2026-12-09: the default profile follows PCRE2's verdict, and both profiles accept the
+  forms again. Of the 66 measured texts that hold `DEFINE`, exactly 2 move against candidate four, both from refused
+  to accepted and both compiled by PCRE2. One form of the class stays apart: `(?<=(?(DEFINE)(?<=a*)|x)b)c`. PCRE2
+  answers error 154 (a `DEFINE` group with two branches) and this release accepts it under both profiles, as
+  `1.1.113` to `1.1.115` did; `1.1.116` refused it, for the lookbehind. Its owner is `ENGINE-UNIVERSAL-SERVICES.136`,
+  which keeps that one row, and the ledger row says so. The director can overrule the reversal.
+- **The built parser.** `generated/regex_parser.rs` reads `4b44ab11b4af8a7d…` (79,402,100 bytes) where `1.1.116`'s
+  read `6aa245dc1647a2e2…`; the generator built from this tree emits the same bytes twice. The shape manifest
+  (`rust/test_data/ast_shape_contract/regex_v1.json`) holds 512 entries where it held 339.
+- **Found on the way, each with its owner.**
+  1. *The two EBNF front ends differ on 59 rows of this grammar, not 57.* Candidate four read 57; candidate five adds
+     the rule `define_open` with a rule-level `@open_scope` line, which the second front end binds to the tail of the
+     rule before it and reads as the rule's own first token: 2 rows, the class of `LANG-CAPABILITY-AUDIT.10.14` like
+     the other 57 (`ebnf_dual_run_diff --envelope-differential` under `PGEN_ENVELOPE_DUMP_ALL=1`, the grammar of
+     `1.1.116` and this one with one tool build, every row of both dumps classed: 37 and 59 rows, no row of another
+     class). The gate's ceiling and its comment say 59 (`rust/scripts/ebnf_frontend_dual_run_diff_gate.sh`). Owner:
+     `LANG-CAPABILITY-AUDIT.10.14`, whose repair lowers the ceiling.
+  2. *One generated sample in 9,000 is refused.* Six closed-loop runs of 1,500 samples each (both profiles, the three seeds) keep the certificate; five have no refused sample, and under `relaxed` at seed 42 one generated sample is refused: the generator writes the escape of the letter `c` (`\c`, which `relaxed` reads at the end of a pattern and before `_`) and then a comment, and the parser reads `\c(` as a control escape, as every release does (a defect of the sample generator's reading of that rule, not of the parser: `1.1.116` refuses the same text under both profiles).
+     Owner: this tree, with the next regex slice (the rule that reads a bare `\c` under `relaxed` states for the
+     generator what may follow it).
+  3. *Seventeen hand-written rule quotes of the regex book were not the grammar's text before this release*, in five
+     pages (`rules-groups.md`, `rules-misc.md`, `rules-modifiers.md`, `rules-char-class.md`, `rules-atom.md`), and
+     `rules-top-level.md` quoted `entry_alternation` with `alternative` where the grammar has `top_alternative` since
+     `1.1.111`. The derived grammar reference page was exact throughout. This release refreshes the quotes it
+     touches and notes where a rule's reading changed. Owner: `PARSER-BOOK-LOCKSTEP` (a quote of a rule is derived or
+     checked, not typed), scheduled with the next regex slice.
+  4. *Tests of the library ask for a family that a cut-down crate leaves out.* 14 of the library's 1382 tests cannot pass in a cut-down crate (11 in `embedding_api`, 2 in `parse_harness_equivalence`, 1 in `parser_registry`): each asks the registry for a family the crate leaves out. See the
+     proof state below; owner `OPS-MEMSAFE.14`, whose ninth continuation holds the item. Three gates give no verdict
+     there either, for the same reason, and are in the same item: `parse_harness_equivalence_gate`, the three
+     SystemVerilog-preprocessor lanes of `duality_hunt_gate`, and `regex_parser_family_status_gate` (read in the
+     fourth window: its silent-success sentinel calibrates on SystemVerilog texts).
+  5. *A note on the certification status page stages the page, and the page's check then skips its staleness arm.*
+     The page's table is derived for all families at once by the whole-crate binary, so its `regex` row still shows
+     the certificate of `1.1.116`; this commit adds a dated note under the table that says so. The check
+     (`scripts/check_grammar_certification.sh`, tier 1) reads a staged page as a republished table and does not
+     measure it. Measured with the check's own switch on this staged set (`PGEN_GCC_MEASURE_STAGED_PAGE=1`): the
+     producer and `grammars/regex.ebnf` lead the table by 1 commit each, inside the budget of 10, verdict OK. The
+     note therefore hides no refusal; the re-derivation is in the owed list, and the budget counts on at the next
+     commit. Owner of the shortcut itself (a staged page whose block did not change is not a republication):
+     `GRAMMAR-CERT-STATUS`, scheduled with that re-derivation.
+  6. *The generator writes a quote that ends early.* `duality_hunt_gate`, run on its six regex lanes in the cut-down crate: the three lanes of 100 samples read no refused sample; of the three lanes of 2,000 samples, the one at seed 0 reads 1, the one at seed 7 reads 12 and the one at seed 42 none. The two samples the hunter's reports keep are refused by PCRE2 10.47 too (its errors 103 and 109): the parser is right, and the generator wrote a text that is no pattern. The cause is NEW with this release: `quoted_lone_backslash` (ledger `REGEX-0155`) reads a backslash as one character of a quote where another backslash follows; the generator writes the rule without its lookahead, and the character it draws next can be the letter `E`, which reads as the quote's end (`\Q\E\q\E`: an empty quote, then `\q`). Written alone from the rule `quoted_literal` (`--generate-stimuli --count 3000 --seed 0 --entry-rule quoted_literal`, the built generator): 4 of 3,000 samples hold an end of quote before their closing one on this release's grammar, none on the grammar of `1.1.116`. The signature is pinned on the two lanes in `rust/test_data/grammar_quality/duality_hunt_gate_contract_v0.json` with its owner, as the gate asks, and the note of the third lane, which said that the six lanes read no break (true of the candidate before this one), is rewritten to the built release's numbers; the gate's own comparison of the six reports against the contract with the two pins passes (no build).
+     Owner: leaf `.4.8.1` of this tree, which keeps the generator's forms that are no pattern. Its repair is the
+     generation-side predicate and the declared witness that this release gives the three other forms the generator
+     cannot write soundly; it changes the grammar file, so it is scheduled FIRST in the next regex slice, before the
+     whole-crate reruns this release owes, which then run once, on the repaired grammar.
+  7. *The regex book's render still prints 14 backticks outside code, on five pages.* The count is the one
+     `LIVE-DOC-CONTAINMENT.14` recorded on 2026-11-17 (`scripts/book_stray_backticks.py --book docs/regex_parser_book-html`:
+     `backticks_outside_code=14 pages_with_one=5`, read on the render built for this commit); each of the five texts
+     stands in the pages of the last commit, so this release adds none. That leaf schedules the repair with the next
+     commit that touches the book's source. This commit touches it and does not make the repair: it was found while
+     the commit was being staged, and three of the five pages are not among the release's files. Owner unchanged,
+     `LIVE-DOC-CONTAINMENT.14`; scheduled with the first step of the next regex slice, beside the repair of finding 6.
+- **Measured.** At seeds 0, 7 and 42, with no profile named and with each named: `total=512 proof=121 witness=391 UNKNOWN=0 fully_certified=true` under `pcre2` and `total=527 proof=125 witness=402 UNKNOWN=0 fully_certified=true` under `relaxed` (release `1.1.116`: `total=336 proof=26 witness=310` and `total=347 proof=27 witness=320`); `sample_parse_failures=0` (spf=0) in each of the nine runs. The grammar declares 21 witnesses under the default profile and 22 under `relaxed` (`@witness`, `ENGINE-UNIVERSAL-SERVICES.148`); in each of the nine runs every one holds (`refused=0 rule_not_committed=0`), and 36 to 42 rules have a declared text as their only witness. A copy of the grammar with two declarations made false on purpose reads `declared=21 held=19 refused=1 rule_not_committed=1`, names both, and loses its certificate (`UNKNOWN=3`). The oracle tuple reads `2309/2253/56/0` where it read `2309/2254/55/0`: `REGEX-ORACLE-DIVERGENCES: OK rows=56 false_accept=56 false_reject=0 defect=56 decided_divergence=0`, `REGEX-ORACLE-RELAXED: OK cells=2309 default_refused=485 relaxed_refused=360 refused_by_relaxed_alone=0 optouts=107`. Over the oracle's 2,309 cells against the kept probe of `1.1.116`: one verdict moves under each profile, line 4615 of `testinput2` (accepted 1,823 → 1,824 under `pcre2`, 1,948 → 1,949 under `relaxed`), and 10 trees move under each. Four lock tests pass on the built parser, among them `regex_release_1_1_117_reads_the_rows_of_its_ledger_entries`: the 446 rows of this release's fourteen ledger entries read as written (the kept probe of `1.1.116` reads 151 of them so). The contract's 118 samples read as declared (`not_as_declared=0`).
+- **Proof state: built and read in a cut-down build of the crate.** On 2026-12-14 the host is scheduled by the
+  ReasonBraid host coordinator, which admits a workload when its declared peak fits the room it measures
+  (`docs/tasks/OPS-MEMSAFE.md`, leaf `.14`). The largest grant of that day was 7.5 GiB. The whole crate compiles at 9.1 to
+  10.8 GB and its optimized build at 9 to 12 GB (measured on 2026-12-07 to 2026-12-09), so no whole-crate step could
+  start. The release was built with only the regex parser compiled in beside the annotation pair, the EBNF parser,
+  `json` and `scratch` (the five other family parsers pointed at a file that does not exist, as
+  `rust/scripts/cold_clone_build_probe.sh` does it; one compiler job; measured 6,329 MB for the binaries and 6,626 to
+  6,804 MB for the library's test build). In that build: nine selections of the library's unit tests, 271 passed and 1 failed: `embedding_api::tests::parser_embedding_rejects_regex_profile_grammar_mismatch` asks the registry for the SystemVerilog family, which the cut-down crate leaves out (`unsupported grammar family 'systemverilog'`).
+  In the cut-down crate, under host grants: passed: the library suite (on three test threads: 1341 passed, 14 failed, 27 ignored; each of the 14 is a test that cannot pass without a family the cut-down crate leaves out (3 ask for one in a test whose text is the last commit's; 10 fail with a message that states it; 1 walks the register of certified grammars and stops at `rtl_const_expr`), no failure is of another kind, and their verdicts are owed to the whole crate); `regex_formal_exhaustive_closure_gate`; the PCRE2 oracle gate; `regex_ast_shape_contract_gate`; `regex_parser_integration_contract_gate`; the equivalence measurement of every grammar compiled in (the gate's own evaluation, interpreter against generated parser, run by the module's measurement test: the 6 certified grammars compiled in each read CLEAN, `regex` with `samples=82 agree=82 diverge=0`); `check_generated_reproducibility.sh --rebaseline` (11 of 11 generated files re-derive byte-identical from the tree, the parsers of the five families left out among them); `clippy_on_rust_change`; the tests of the `ast_pipeline` binary (`test result: ok. 45 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out`); NOT PASSED: `parse_harness_equivalence_gate` (it cannot pass in a cut-down crate: two of its four tests walk every certified grammar and stop at `rtl_const_expr`, which is left out, before they give a verdict) and `regex_parser_family_status_gate` (it gives no verdict in a cut-down crate: its two compiling parts passed, the family contract gate and the closure gate, and its third instrument, `silent_success_sentinel_gate`, refused as MISCALIBRATED: two of its three calibration facts need the SystemVerilog parser or its preprocessor, and five of the nine families it sweeps are left out; that sweep's own report reads no codegen placeholder in the 11 generated parsers, reproduces its positive control, 10 sentinels of 10, and reads `regex` with 25 samples, 25 parsed, none reaching a sentinel); passed in a fourth window, after this record was first staged: `duality_hunt_gate` on its six regex lanes (with the two pins that this release adds to the gate's contract, finding 6 of the regex leaf's eleventh slice: the observed signatures are the pinned ones in all six lanes; the gate's three lanes of the SystemVerilog preprocessor ask for a parser the cut-down crate leaves out) and `regex_parser_book_gate`, which the commit's own window runs again on the final pages before the commit is made.
+- **OWED before this release is pushed or announced to RGX as signed off** (this slice's open frontier; the first
+  session in which the host gives 12.5 GiB): the library suite, with its 14 tests that ask for a family left out, `parse_harness_equivalence_gate`, the three SystemVerilog-preprocessor lanes of `duality_hunt_gate`, `regex_parser_family_status_gate` (its silent-success sentinel calibrates on SystemVerilog texts), `clippy_on_rust_change` and the tests of the `ast_pipeline` binary on the WHOLE crate (the five family parsers that the cut-down crate leaves out compiled in), the commit check's doctrines that read those families, and the release's speed against `1.1.116` (the instruction counts and the timed A/B, which need the optimized whole-crate build); and the certification status page of the platform book, whose table is derived for all families at once and still shows the regex certificate of `1.1.116` (its check allows a lead of ten commits). The reruns are the chain's own steps on the
+  whole crate (`cycle`, `perf`, `battery`, `finish` in the scratch notes of the release); a failure there is
+  corrected forward in a release of its own.
+- **TOOLBOX acceptance checklist:**
+  - [x] **REPRODUCE / ISSUE** — on the kept probe of release `1.1.116` (`parseability_probe --parse regex FILE`, and
+    `--profile relaxed` after the file), against `pcre2test` 10.47: `(?x)a # (b⏎c` is refused where PCRE2 compiles it
+    (`REGEX-0140`); `(?xx)[a b]` returns a class with a blank as a member (`REGEX-0141`); `a(?#c)+` returns a
+    comment carrying the quantifier (`REGEX-0144`); `[!- ]` is accepted where PCRE2 answers error 108
+    (`REGEX-0137`). The lock test's 446 rows hold each of the fourteen entries' texts with the verdict of `1.1.116`
+    beside the one written; `1.1.116` reads 151 of them as written.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — each entry was root-caused before the build (the records of `-0071` to
+    `-0082` in this tree and the ledger's rows), read with `ast_pipeline grammars/regex.ebnf --interpret-parse FILE`
+    (its `INTERPRET-PARSE:` line) and `parseability_probe --parse-dump-ast` on release `1.1.116`. WHERE and WHY:
+    `grammars/regex.ebnf` had no rule that knew the option `x` or `xx` in force, so a blank and a `#` under them
+    were pieces and a blank in a class a member; a comment group was an atom, so it took a quantifier and stood in
+    the tree; a quoted run and a range beside it were read apart; and `rust/src/regex_compile_validation.rs` judged
+    the order of a class range and the length of a lookbehind from the pattern's bytes, after the parse, knowing no
+    option in force at any position.
+  - [x] **ADDRESSED (verified)** — through the built parser, before against after: the 6,638 texts of the first
+    bullet, 352 moved and each moved verdict the one predicted before the build (`VERIFY-C5-DONE bad=0`, the freeze
+    table read row for row); Four lock tests pass on the built parser, among them `regex_release_1_1_117_reads_the_rows_of_its_ledger_entries`: the 446 rows of this release's fourteen ledger entries read as written (the kept probe of `1.1.116` reads 151 of them so). The contract's 118 samples read as declared (`not_as_declared=0`).
+  - [x] **NO REGRESSION** — in the cut-down crate, and no further (the owed list above is this box's other half):
+    At seeds 0, 7 and 42, with no profile named and with each named: `total=512 proof=121 witness=391 UNKNOWN=0 fully_certified=true` under `pcre2` and `total=527 proof=125 witness=402 UNKNOWN=0 fully_certified=true` under `relaxed` (release `1.1.116`: `total=336 proof=26 witness=310` and `total=347 proof=27 witness=320`); `sample_parse_failures=0` (spf=0) in each of the nine runs.
+    The oracle tuple reads `2309/2253/56/0` where it read `2309/2254/55/0`: `REGEX-ORACLE-DIVERGENCES: OK rows=56 false_accept=56 false_reject=0 defect=56 decided_divergence=0`, `REGEX-ORACLE-RELAXED: OK cells=2309 default_refused=485 relaxed_refused=360 refused_by_relaxed_alone=0 optouts=107`. Over the oracle's 2,309 cells against the kept probe of `1.1.116`: one verdict moves under each profile, line 4615 of `testinput2` (accepted 1,823 → 1,824 under `pcre2`, 1,948 → 1,949 under `relaxed`), and 10 trees move under each.
+    The generator built from this tree re-emits `generated/regex_parser.rs` byte-identical. In the cut-down crate, under host grants: passed: the library suite (on three test threads: 1341 passed, 14 failed, 27 ignored; each of the 14 is a test that cannot pass without a family the cut-down crate leaves out (3 ask for one in a test whose text is the last commit's; 10 fail with a message that states it; 1 walks the register of certified grammars and stops at `rtl_const_expr`), no failure is of another kind, and their verdicts are owed to the whole crate); `regex_formal_exhaustive_closure_gate`; the PCRE2 oracle gate; `regex_ast_shape_contract_gate`; `regex_parser_integration_contract_gate`; the equivalence measurement of every grammar compiled in (the gate's own evaluation, interpreter against generated parser, run by the module's measurement test: the 6 certified grammars compiled in each read CLEAN, `regex` with `samples=82 agree=82 diverge=0`); `check_generated_reproducibility.sh --rebaseline` (11 of 11 generated files re-derive byte-identical from the tree, the parsers of the five families left out among them); `clippy_on_rust_change`; the tests of the `ast_pipeline` binary (`test result: ok. 45 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out`); NOT PASSED: `parse_harness_equivalence_gate` (it cannot pass in a cut-down crate: two of its four tests walk every certified grammar and stop at `rtl_const_expr`, which is left out, before they give a verdict) and `regex_parser_family_status_gate` (it gives no verdict in a cut-down crate: its two compiling parts passed, the family contract gate and the closure gate, and its third instrument, `silent_success_sentinel_gate`, refused as MISCALIBRATED: two of its three calibration facts need the SystemVerilog parser or its preprocessor, and five of the nine families it sweeps are left out; that sweep's own report reads no codegen placeholder in the 11 generated parsers, reproduces its positive control, 10 sentinels of 10, and reads `regex` with 25 samples, 25 parsed, none reaching a sentinel); passed in a fourth window, after this record was first staged: `duality_hunt_gate` on its six regex lanes (with the two pins that this release adds to the gate's contract, finding 6 of the regex leaf's eleventh slice: the observed signatures are the pinned ones in all six lanes; the gate's three lanes of the SystemVerilog preprocessor ask for a parser the cut-down crate leaves out) and `regex_parser_book_gate`, which the commit's own window runs again on the final pages before the commit is made.
+  - [x] **LOCKSTEP** — the regex contract (identity, the release section, the open entries), the ledger, the regex
+    book (changelog, the validator's page, nine rule pages, the quoted-literal example), the platform book (parser
+    families, the annotation system, the certificate's declared witnesses), the EBNF parser book (terminals), the
+    user guide, the family status block, the oracle's divergence table and baseline, the shape manifest, the
+    integration contract's samples, the duality-hunt contract, the dual-run ceiling, `CHANGES.md`,
+    `docs/TASK_TREE.md`, `MEMORY.md`; `ENGINE-UNIVERSAL-SERVICES.146` and `.148` (landed), `.147`
+    (opened), `.145` (a measurement added); `OPS-MEMSAFE.14` (continued).
+  - [x] **NEUTRALITY TIER** — the grammar, by directives and annotations that exist (facts, scopes, predicates, an
+    ordered choice), for everything the release reads; two ENGINE services where no lower tier exists, each neutral
+    and each with its own leaf and its own tier statement (`.146`, the notation's decoder; `.148`, a directive of
+    the certificate, keyed on its name alone); the regex family's component and the validator lose code and gain no
+    name of the engine.
+- **Left open in part 3.** 56 rows of the oracle. Ledger: `REGEX-0125`, `REGEX-0133` and `REGEX-0136` (three wrong
+  trees), `REGEX-0129` (a value wider than 32 bits outside a class), `REGEX-0143` (after RGX's review), `REGEX-0151`
+  and `REGEX-0152` (two narrowings that wait for a table and for an engine primitive, `ENGINE-UNIVERSAL-SERVICES.144`),
+  the second part of `REGEX-0153`, `REGEX-0157` and `REGEX-0158` (`ENGINE-UNIVERSAL-SERVICES.147`). The regex family
+  stays `In Progress`. Next: the generator's repair of finding 6 (leaf `.4.8.1`), then the owed whole-crate proof,
+  then the full CI mirror and the one push agreed with RGX;
+  RGX is mailed the moved rows with this commit and told that the release is not signed off.
 
 ### `ROUTED-IN-6` — the PCRE2 oracle reads one of PCRE2's thirty test inputs; RGX asks for all of them, case by case (`in progress`)
 

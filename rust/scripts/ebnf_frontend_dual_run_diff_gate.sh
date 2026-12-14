@@ -81,7 +81,18 @@ envelope_divergence_ceiling() {
         # and was read as part of that rule (a .10.14 site). The rules of `N` stand between the two now, and the last of
         # them ends in a return annotation. `ebnf.ebnf` is not repaired by this: the count went down by the grammar's
         # shape.
-        regex) echo 37 ;;
+        # 37 -> 59 by REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, eleventh slice (PGEN-REGEX-PCRE2-0083, regex release 1.1.117, 2026-12-14),
+        # read in that release's pre-flight and ATTRIBUTED (`ebnf_dual_run_diff --envelope-differential` under
+        # PGEN_ENVELOPE_DUMP_ALL=1, the 1.1.116 grammar and the release's, one tool build, every row of both full dumps
+        # classed). Every row of both dumps is the .10.14 class: a rule-level directive line that arm 2 binds to the tail
+        # of the rule before it, or reads as the annotated rule's own first token. No row of any other class. The
+        # envelope reads 354 rules in the 1.1.116 grammar and 538 in the release's, which writes the options x and xx
+        # in the grammar (facts, scopes, predicates, an ordered choice) and declares 21 witnesses (`@witness`,
+        # ENGINE-UNIVERSAL-SERVICES.148), 6 of them on a line that arm 2 misreads. Rows by directive, 1.1.116 -> 1.1.117:
+        # `@witness` 0 -> 12, `@predicate` 4 -> 8, `@emit_fact` 2 -> 6, `@open_scope` 2 -> 6, `@branch_policy` 0 -> 2,
+        # `@generate` 10 -> 6; `@profiles` 6, `@transform` 6, `@type` 3, `@gen_predicate` 2 and `@sample` 2 as before.
+        # The defect is arm 2's (`ebnf.ebnf`, LANG-CAPABILITY-AUDIT.10.14), whose repair lowers this ceiling.
+        regex) echo 59 ;;
         # SV-CORPUS-GRAD.13c.2i — 150 -> 151, and the extra divergence is NAMED rather than bumped.
         # The ceiling was set at 150/13 880 tokens on 2026-07-31; `019e1739` (2026-08-09,
         # SV-CORPUS-GRAD.3.20) then added `use_clause_param_override_sv_only` carrying an INLINE

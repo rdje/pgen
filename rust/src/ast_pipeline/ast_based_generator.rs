@@ -440,6 +440,10 @@ impl AstBasedGenerator {
                         != crate::ast_pipeline::semantic_runtime::GEN_PREDICATE_DIRECTIVE_NAME
                     && normalized
                         != crate::ast_pipeline::semantic_runtime::ENTRY_RULE_DIRECTIVE_NAME
+                    // `ENGINE-UNIVERSAL-SERVICES.148`: a declared witness is read by the certificate
+                    // alone; nothing about it survives into the parse.
+                    && normalized
+                        != crate::ast_pipeline::semantic_runtime::DECLARED_WITNESS_DIRECTIVE_NAME
             })
         };
         let Some(annotations) = &self.annotations else {
@@ -12769,6 +12773,63 @@ mod semantic_usage_tests {
         assert!(
             !rendered.contains(r#"with_semantic_runtime_rule_transaction(Self::RULE_ITEM"#),
             "a rule annotated ONLY with @quantified_separator must keep the fast-path emission"
+        );
+        assert!(
+            rendered.contains(r#"push_rule_context_static("item")"#),
+            "the fast-path body still pushes the rule context for trace parity"
+        );
+    }
+
+    // `ENGINE-UNIVERSAL-SERVICES.148`: `@witness` declares a text for the certificate. It compiles to
+    // ZERO runtime directives, so the rule that carries it keeps the fast-path emission (the same
+    // emit-neutrality contract as `@quantified_separator`): a grammar that declares a witness on a
+    // rule pays nothing for it at parse time.
+    #[test]
+    fn witness_directive_keeps_the_annotated_rule_on_the_fast_path() {
+        let mut annotations = Annotations::default();
+        annotations.semantic_annotations.insert(
+            "item".to_string(),
+            vec![structured_named_annotation(
+                "witness",
+                r#""x""#,
+                UnifiedSemanticValue::String("x".to_string()),
+            )],
+        );
+        let generator = AstBasedGenerator {
+            grammar_name: "witness_fast_path_test".to_string(),
+            source_grammar_name: None,
+            entry_rule: None,
+            logger: None,
+            annotations: Some(annotations),
+            branch_return_annotations: HashMap::new(),
+            emit_typed_entry_skeleton: false,
+            enable_debug: false,
+            uses_match_regex: std::cell::Cell::new(false),
+            regex_slots: std::cell::RefCell::new(Vec::new()),
+            first_set_grammar_tree: std::cell::RefCell::new(HashMap::new()),
+            profile_gate_bypass_needed: std::cell::RefCell::new(None),
+            analysis_runtime_annotations: std::cell::OnceCell::new(),
+            inline_decided_rules: std::cell::OnceCell::new(),
+            inline_emission_stack: std::cell::RefCell::new(Vec::new()),
+            cascade_emission_plan: std::cell::OnceCell::new(),
+            scan_emission_plan: std::cell::OnceCell::new(),
+        };
+        let mut grammar_tree = HashMap::new();
+        grammar_tree.insert(
+            "file".to_string(),
+            ASTNode::Quantified {
+                element: Box::new(token("rule_reference", "item")),
+                quantifier: "*".to_string(),
+            },
+        );
+        grammar_tree.insert("item".to_string(), token("quoted_string", "x"));
+        let rule_order = vec!["file".to_string(), "item".to_string()];
+        let rendered = generator
+            .generate_parser(&grammar_tree, &rule_order, "witness_fast_path.rs")
+            .expect("parser generation should succeed");
+        assert!(
+            !rendered.contains(r#"with_semantic_runtime_rule_transaction(Self::RULE_ITEM"#),
+            "a rule annotated ONLY with @witness must keep the fast-path emission"
         );
         assert!(
             rendered.contains(r#"push_rule_context_static("item")"#),

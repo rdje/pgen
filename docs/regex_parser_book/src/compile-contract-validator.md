@@ -28,7 +28,8 @@ validate_regex_compile_contract(input)   →  the out-of-band PCRE2 compile cont
 The validator is only consulted **after** the grammar accepts, so a pattern the grammar
 already rejects never reaches it. Since release `1.1.116` it is called with the profile the parse
 ran under (`validate_regex_compile_contract_as`), and reads the pattern as that profile's grammar
-read it; the section *One reader of a pattern's items*, below, has what that means.
+read it; the section *One reader of a pattern's items*, below, has what that means. Since release
+`1.1.117` two checks are left in it; the section *The two checks that remain* names them.
 
 ## Why it exists (and why it is shrinking)
 
@@ -62,7 +63,7 @@ values (a gain passes, a loss stops it), and holds every mismatch by case agains
 table. The real tuple (cells / oracle **matches** / **false-accepts** / **false-rejects**;
 mismatches = false-accepts + false-rejects) has evolved `2189/1858/285/46` → `2189/1867/274/48` →
 `2189/1871/270/48` → `2189/1879/262/48` → `2256/2053/153/50` → `2309/2143/162/4` →
-`2309/2147/161/1` → `2309/2170/139/0` → `2309/2173/136/0` → `2309/2196/113/0` → `2309/2217/92/0` → **`2309/2254/55/0`** (current since release `1.1.114`, 2026-12-02).
+`2309/2147/161/1` → `2309/2170/139/0` → `2309/2173/136/0` → `2309/2196/113/0` → `2309/2217/92/0` → `2309/2254/55/0` (release `1.1.114`, 2026-12-02) → **`2309/2253/56/0`** (current since release `1.1.117`, 2026-12-14: one cell opened, line 4615, a relative call of a group that does not exist, which earlier releases refused for a wrong reason).
 
 The steps to `2256/…` and to `2309/2143/…` changed the oracle, not the parser (`REGEX-PCRE2-FIDELITY`
 `ROUTED-IN-5`); one build of release `1.1.107` reads those three tuples, each on its oracle. The
@@ -118,7 +119,27 @@ further down this chapter cite the tuple **at their own era**: that is historica
 drift; only the value in this section is maintained as current
 (`REGEX-PCRE2-FIDELITY.DOCSYNC.1`, 2026-07-17).
 
+## The two checks that remain (release `1.1.117`)
+
+Since release `1.1.117` the validator judges two things, and the grammar judges the rest:
+
+| Check | What it refuses | Why it is still here |
+|---|---|---|
+| The capture list of a scan-substring group | `(*scs:(1)a)` where the pattern has no group 1, `(*scs:(0)a)`, a relative reference of value zero | it counts groups, and the grammar does not count groups yet (`ENGINE-UNIVERSAL-SERVICES.135`) |
+| A braced hex or octal escape of a class whose value does not fit 32 bits | `[\x{100000000}]`, `[\o{40000000000}]` (PCRE2's error 134) | the grammar does not bound that value yet (ledger `REGEX-0129`, `ENGINE-UNIVERSAL-SERVICES.136`) |
+
+The order of a class range and the length of a lookbehind are rules of the grammar since this
+release (ledgers `REGEX-0137`, `REGEX-0141`, `REGEX-0142`, `REGEX-0147`, `REGEX-0149`, `REGEX-0156`,
+and `REGEX-0153` in part). The grammar knows what the validator could not know: the options in force
+at each position, the profile, and the items of a quote. A caller of the generated entry alone
+therefore gets those two verdicts without the validator. One gap of the kept check is known: under
+the option `x` it counts a parenthesis that stands in a `#` comment as a group (ledger `REGEX-0153`,
+second part, open).
+
 ## The remaining check families
+
+> **A record of release `1.1.106`.** Of the rows below, the scan-substring row alone still describes a
+> check of the validator; the section above says what release `1.1.117` keeps.
 
 As of regex release `1.1.106`, the validator dispatches these families (each row is a
 `find_*` check in `regex_compile_validation.rs`, and each maps to the
@@ -288,6 +309,10 @@ behavior-neutral validator→grammar slice.
 
 ## One reader of a pattern's items (release `1.1.116`)
 
+> **Since release `1.1.117`** this reader serves the capture-list check and the width check alone. It
+> steps over a class to its closing bracket and gives no verdict on the class. The paragraphs below
+> describe release `1.1.116`, when it also served the class check and the lookbehind check.
+
 The validator judges three things on the pattern's bytes, after the parse: the order of a class
 range, the groups a scan-substring list names, the length of a lookbehind. Through release `1.1.115`
 each check walked the bytes with its own list of what to step over, and no list was whole (ledger
@@ -330,52 +355,44 @@ What it refuses, as PCRE2 refuses it:
   and in a nested class with a blank before the hyphen, `(?[[a - \ ]])` (the default profile;
   `relaxed` accepts it by its own reading).
 
+Closed in release `1.1.117` (each stood here as open):
+
+- `REGEX-0142`: in a lookbehind, a quantifier after a nested lookahead (`(?<=(?=.)*a)b`,
+  `(?<=(?!.)+a)b`), the sign of a relative call (`(?<=(?+1)a)(b)`, `(?<=\g<+1>a)(b)`), braces that
+  hold no quantifier (`(?<=a{,})b`, `(?<=a{x,})b`) and a scan-substring group
+  (`(?<=(*scs:(1)a*))(b)`) are read as PCRE2 reads them. A call of a group that does not exist,
+  `(?<=(?+2)a)(b)`, is accepted in the relative spelling as it always was in the absolute one, until
+  the release that counts group references.
+- `REGEX-0153`, first part: under the option `x`, a quantifier character in a `#` comment inside a
+  lookbehind, `(?x)(?<=a #*⏎)b` (`⏎` is a newline), and a mark written after a blank,
+  `(?x)(?<= a ? + )b`, are read as PCRE2 reads them.
+- `REGEX-0154`: a lookbehind with no bound that stands inside a `DEFINE` group inside a lookbehind,
+  `(?<=(?(DEFINE)(?<=a*))b)c`, is accepted again under both profiles, as PCRE2 compiles it and as
+  releases `1.1.113` to `1.1.115` accepted it. The refusal of `1.1.116`, which this page kept on
+  2026-12-08, is withdrawn: the default profile's rule is PCRE2's verdict, and RGX's pin accepts
+  these patterns.
+- `REGEX-0137`: a range out of order whose end is a blank written bare, `[!- ]`, is refused under
+  the default profile (the page on [character classes](rules-char-class.md)).
+
 Still open:
 
-- `REGEX-0142`, a quantifier after a lookahead nested in a lookbehind (found 2026-12-08 in PCRE2's own test
-  input 1): `(?<=(?=.)*a)b` and `(?<=(?!.)+a)b` are refused where PCRE2 compiles them. When PCRE2 measures a
-  lookbehind it leaves a lookahead out and ignores the quantifier that follows it; the check here leaves the
-  lookahead out, since release `1.1.116`, and still reads its quantifier. The next release reads it as
-  PCRE2 does (the decision below).
-- `REGEX-0142`, the sign of a relative call (RGX's report `PGEN-RGX-0095`): `(?<=(?+1)a)(b)` is refused
-  where PCRE2 compiles it, and so is the same call spelled `(?<=\g<+1>a)(b)`. Way around: the group's
-  absolute number, `(?<=(?1)a)(b)`. Decided on 2026-12-08 and agreed with RGX: the next release reads
-  the sign as a sign and accepts both patterns. A call by distance will then read as a call by number
-  reads today. That includes a call of a group that does not exist, `(?<=(?+2)a)(b)`, which PCRE2
-  refuses and this parser still accepts in either spelling until the release that counts group
-  references.
-- `REGEX-0142`, two more forms found on 2026-12-08, each refused where PCRE2 compiles it. Braces that
-  hold no quantifier and end in a comma: `(?<=a{,})b`, `(?<=a{x,})b`; PCRE2 reads such braces as
-  characters. A scan-substring group nested in the lookbehind: `(?<=(*scs:(1)a*))(b)`; PCRE2 gives it no
-  length, as it gives a lookahead none, and ignores a quantifier after it.
-- `REGEX-0153`, found on 2026-12-08: under the option `x` this validator reads a comment's text. A `*`
-  or a `+` in a comment inside a lookbehind refuses a valid pattern, `(?x)(?<=a #*⏎)b` (`⏎` is a
-  newline), and so does a mark written after a blank, `(?x)(?<= a ? + )b`, which PCRE2 reads as `a?+`.
-  A parenthesis in a comment is counted as a group, so `(?x) # (x) ⏎ (b)(*scs:(2)a)` is accepted where
-  PCRE2 refuses it. Way around: the comment group `(?#…)`, which release `1.1.116` reads.
-- `REGEX-0154`, found on 2026-12-08: release `1.1.116` refuses a lookbehind with no bound that stands
-  inside a `DEFINE` group inside a lookbehind, `(?<=(?(DEFINE)(?<=a*))b)c`. Releases `1.1.113` to
-  `1.1.115` accepted it, and PCRE2 compiles it: it skips the group when it measures the outer
-  lookbehind, and the inner one gets no length. The refusal is kept, since PCRE2's manual asks for a
-  known maximum; the release's page did not state the change, and the next release's page does.
 - `REGEX-0143`: an unbounded quantifier in a lookbehind is refused in the spellings `(?<=` and `(?<!`
   only. PCRE2 refuses it in seven more, which are accepted here: `(*plb:a*)b`, `(*nlb:a+)b`,
   `(*positive_lookbehind:a*)b`, `(*negative_lookbehind:a{2,})b`, `(*naplb:a*)b`,
-  `(*non_atomic_positive_lookbehind:a+)b`, `(?<*a*)b`. The bounded forms are valid in both:
-  `(*plb:a{1,2})b`, `(?<*a{1,3})b`. RGX asked on 2026-12-07 to review that refusal first: on its pin
-  the alphabetic forms compile and return results.
-- `REGEX-0137`: a range out of order whose end is a whitespace character written bare, `[!- ]`, is
-  accepted (the page on [character classes](rules-char-class.md)).
+  `(*non_atomic_positive_lookbehind:a+)b`, `(?<*a*)b`. RGX asked on 2026-12-07 to review that
+  refusal first: on its pin the alphabetic forms compile and return results.
+- `REGEX-0153`, second part: under the option `x` the capture-list check counts a parenthesis that
+  stands in a `#` comment, so `(?x) # (x) ⏎ (b)(*scs:(2)a)` is accepted where PCRE2 refuses it.
+- `REGEX-0129`: `\x{…}` and `\o{…}` with a value wider than 32 bits are accepted outside a class.
 
-**Decided on 2026-12-08: two of the three checks leave this validator in the next release.** The
-validator reads a pattern's bytes and knows no option. The grammar of the next release knows which of
-`x` and `xx` is in force at each position, so the length of a lookbehind and the reading of a class are
-written there. The validator keeps the capture list of a scan-substring group until the grammar counts
-groups. Read on the interpreter, the grammar alone and nothing built: of 283 reference patterns the
-candidate grammar refuses 2 that PCRE2 compiles (the two of `REGEX-0154`), where release `1.1.116`
-refuses 60. One thing changes under `relaxed` alone: a text `(*name:…)` that `relaxed` reads as a verb of
-an unknown name is no longer judged as a pattern, so `(?<=a(*plb:b*))c` and `(*foo:[z-a])b`, refused
-today, become accepted with the verb's tree.
+**Release `1.1.117`: two of the three checks left this validator** (decided on 2026-12-08). The
+validator reads a pattern's bytes and knows no option. The grammar knows which of `x` and `xx` is in
+force at each position, so the length of a lookbehind and the reading of a class are written there.
+The validator keeps the capture list of a scan-substring group until the grammar counts groups, and
+one refusal of its former class check, the escape wider than 32 bits. One thing changed under
+`relaxed` alone: a text `(*name:…)` that `relaxed` reads as a verb of an unknown name is no longer
+judged as a pattern, so `(?<=a(*plb:b*))c` and `(*foo:[z-a])b`, refused through `1.1.116`, are
+accepted with the verb's tree.
 
 The reference lists are in `docs/tasks/artifacts/regex_pcre2_fidelity/validator_walks/`, seven since
 2026-12-08, with the count each release reads as PCRE2 does under each profile.

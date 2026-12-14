@@ -3344,6 +3344,17 @@ struct CertCoveredSets {
     plannable_parsed_not_witnessed: usize,
     target_own_attempted: usize,
     target_own_witnessed: usize,
+    /// `ENGINE-UNIVERSAL-SERVICES.148`: the declared witnesses, `None` for a grammar that declares none.
+    declared_witness: Option<DeclaredWitnessTally>,
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.148`: what the certificate's last pass read. `sole_witness` names the rules that no
+/// generated sample and no reach probe had witnessed when the pass ran: the rules whose only witness is a text the
+/// grammar declares.
+#[cfg(feature = "generated_parsers")]
+struct DeclaredWitnessTally {
+    outcome: pgen::ast_pipeline::grammar_wellformedness::DeclaredWitnessOutcome,
+    sole_witness: Vec<String>,
 }
 
 /// GRAMMAR-WELLFORMED.G.4 / H.12.8.1.1: gather the VERIFIED proof + witness covered sets for ONE
@@ -3861,6 +3872,49 @@ fn gather_cert_covered_sets(
         }
     }
 
+    // LAST PASS — ENGINE-UNIVERSAL-SERVICES.148: the DECLARED witnesses. A grammar may write, on a rule, a text of
+    // its language whose parse commits that rule (`@witness: "…"`). Each is read here by the grammar's REAL parser
+    // from the entry, under the profile being certified; a declaration that holds witnesses the rules its parse
+    // committed, exactly as a reach probe that re-parses does. The judge is the same parser as in every pass above.
+    // What differs is who wrote the text, so the report names the rules that have no other witness. The pass runs
+    // whenever a declaration exists (not only over a residual): a declaration that stopped holding is reported at
+    // every run. A grammar that declares none prints nothing and its report is byte-identical.
+    let declared_witness = {
+        use pgen::ast_pipeline::grammar_wellformedness::{
+            collect_declared_witnesses, read_declared_witnesses,
+        };
+        let declared = grammar
+            .annotations
+            .as_ref()
+            .map(|annotations| collect_declared_witnesses(&grammar.rule_order, annotations))
+            .unwrap_or_default();
+        if declared.is_empty() {
+            None
+        } else {
+            let before =
+                certificate_coverage(&grammar.rule_order, &proof_covered, &witness_covered);
+            let outcome = read_declared_witnesses(&declared, |text| {
+                pgen::parser_registry::parse_and_cover(
+                    &grammar.grammar_name,
+                    text,
+                    profile,
+                    Some(entry_rule.as_str()),
+                )
+            });
+            let sole_witness: Vec<String> = before
+                .unknown
+                .iter()
+                .filter(|rule| outcome.covered.contains(*rule))
+                .cloned()
+                .collect();
+            witness_covered.extend(outcome.covered.iter().cloned());
+            Some(DeclaredWitnessTally {
+                outcome,
+                sole_witness,
+            })
+        }
+    };
+
     Ok(CertCoveredSets {
         proof_covered,
         witness_covered,
@@ -3877,6 +3931,7 @@ fn gather_cert_covered_sets(
         plannable_parsed_not_witnessed,
         target_own_attempted,
         target_own_witnessed,
+        declared_witness,
     })
 }
 
@@ -4001,6 +4056,33 @@ fn run_certificate_coverage_report(
             "  (target-own-structure reach pass: {} residual UNKNOWN rules targeted; {} witnessed by forcing the target rule's own root-Or branch + inner optionals, its mandatory children's structure, or its reach-path seed sibling's alternatives)",
             canonical.target_own_attempted, canonical.target_own_witnessed
         );
+    }
+    if let Some(tally) = canonical.declared_witness.as_ref() {
+        // ENGINE-UNIVERSAL-SERVICES.148: one line a script can read, then each declaration that does not hold.
+        // `only_declared` is the count a reader of the certificate is owed: the rules the generator did not reach.
+        // No key of this line ends in `witness=`: scripts read that key off the canonical line by pattern.
+        println!(
+            "CERTIFICATE-DECLARED-WITNESS: grammar='{}' declared={} held={} refused={} rule_not_committed={} only_declared={} only_declared_rules={:?}",
+            grammar.grammar_name,
+            tally.outcome.declared,
+            tally.outcome.held,
+            tally.outcome.refused.len(),
+            tally.outcome.rule_not_committed.len(),
+            tally.sole_witness.len(),
+            tally.sole_witness,
+        );
+        for witness in &tally.outcome.refused {
+            println!(
+                "  DECLARED-WITNESS-REFUSED: rule='{}' text={:?} (the parser refuses the text under this profile)",
+                witness.rule, witness.text
+            );
+        }
+        for witness in &tally.outcome.rule_not_committed {
+            println!(
+                "  DECLARED-WITNESS-RULE-NOT-COMMITTED: rule='{}' text={:?} (the parser reads the text and does not commit the rule that declares it)",
+                witness.rule, witness.text
+            );
+        }
     }
     // GRAMMAR-WELLFORMED.H.12.4: env-gated full-dump observability. When PGEN_CERT_COVERAGE_DUMP_ALL
     // is set, the no_path and UNKNOWN lists below print IN FULL (the @10 / @25 print caps are lifted)

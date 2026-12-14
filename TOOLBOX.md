@@ -2247,6 +2247,7 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
     --grammar-profile sv_2017 --entry-rule systemverilog_file --count 40 --seed 0
   ```
 - **OUTPUT:** `CERTIFICATE-COVERAGE: … total=1300 witness=1244 UNKNOWN=55 (sample_parse_failures=0, proof_reverify_failures=0)`.
+- **DECLARED WITNESSES:** a grammar that writes `@witness: "…"` on a rule gets one more line, `CERTIFICATE-DECLARED-WITNESS: … declared=N held=N refused=N rule_not_committed=N only_declared=N`, and a `DECLARED-WITNESS-REFUSED` or `DECLARED-WITNESS-RULE-NOT-COMMITTED` line for each declaration that does not hold (`ENGINE-UNIVERSAL-SERVICES.148`). `held` under `declared` means a grammar edit broke a declared text: read the named rule first. `only_declared` counts the rules the generator does not reach.
 - **PROFILE:** with no `--grammar-profile`, a grammar that declares `@default_profile` is asked under that profile: the filter, the generated parser and the proof pass read the same one, and the answer is the one of the run that names it (`ENGINE-UNIVERSAL-SERVICES.132`). A grammar that declares none is asked with no profile.
 
 ### 4.2 `PGEN_CERT_COVERAGE_DUMP_ALL`

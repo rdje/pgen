@@ -54,6 +54,8 @@ Measured at seed 0, `--count 40`, against the generated parsers in the tree.
 
 <!-- END DERIVED -->
 
+> **The `regex` row is one release behind (2026-12-14).** Regex release `1.1.117` was built in a cut-down build of the crate, and this table is derived for every family at once by the whole-crate binary. The release's own certificate reads `total=512 proof=121 witness=391 UNKNOWN=0 fully_certified=true` under its default profile, at seeds 0, 7 and 42; 36 of its rules have a declared text as their only witness (`@witness`: [Grammar well-formedness](grammar-wellformedness.md), *Declared witnesses*). The table is re-derived with the whole-crate proof that the release still owes.
+
 ## The two that are not certified — and exactly why
 
 **31 rules** are uncertified across the two families. Every one of them is classified below, and

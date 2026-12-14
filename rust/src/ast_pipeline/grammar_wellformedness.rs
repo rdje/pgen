@@ -1691,6 +1691,113 @@ pub fn collect_profile_samples(
     (samples, unjoinable)
 }
 
+/// `ENGINE-UNIVERSAL-SERVICES.148`: one `@witness` declaration, a text of the grammar's language written on the rule
+/// its parse is to commit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeclaredWitness {
+    pub rule: String,
+    pub text: String,
+}
+
+/// What the grammar's real parser made of the declared witnesses.
+///
+/// A declaration HOLDS when the parser reads its text from the entry and the rule that declares it is among the
+/// rules the parse committed. Only then do the rules of that parse count as witnessed. A text the parser refuses, and
+/// a text it reads without committing the declaring rule, give nothing and are named: a declaration that no longer
+/// holds is a defect of the grammar file, never a silent loss.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DeclaredWitnessOutcome {
+    /// The declarations read.
+    pub declared: usize,
+    /// The declarations that hold.
+    pub held: usize,
+    /// Every rule committed by a parse of a declaration that holds.
+    pub covered: HashSet<String>,
+    /// Declarations whose text the parser refuses.
+    pub refused: Vec<DeclaredWitness>,
+    /// Declarations whose text is read while the declaring rule is not committed.
+    pub rule_not_committed: Vec<DeclaredWitness>,
+}
+
+/// The `@witness` texts of one annotation list, in the order written.
+fn declared_witness_texts(entries: &[SemanticAnnotation]) -> Vec<String> {
+    let mut texts = Vec::new();
+    for annotation in entries {
+        if annotation.name().map(str::trim)
+            != Some(super::semantic_runtime::DECLARED_WITNESS_DIRECTIVE_NAME)
+        {
+            continue;
+        }
+        if let super::unified_semantic_ast::UnifiedSemanticAST::Structured {
+            value: super::unified_semantic_ast::UnifiedSemanticValue::String(text),
+            ..
+        } = annotation.ast()
+        {
+            texts.push(text.clone());
+        }
+    }
+    texts
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.148`: every `@witness` of the rules in `rule_order`, in that order; within a rule the
+/// rule-level declarations first, then those written on its alternatives. A rule that is not in `rule_order` (one a
+/// profile prunes) contributes nothing: its declaration is not asked of a parser that does not hold the rule.
+///
+/// Parser-agnostic: keyed on the directive's name alone.
+pub fn collect_declared_witnesses(
+    rule_order: &[String],
+    annotations: &Annotations,
+) -> Vec<DeclaredWitness> {
+    let mut declared = Vec::new();
+    for rule in rule_order {
+        let mut texts = annotations
+            .semantic_annotations
+            .get(rule)
+            .map(|entries| declared_witness_texts(entries))
+            .unwrap_or_default();
+        if let Some(branches) = annotations.branch_semantic_annotations.get(rule) {
+            for entries in branches {
+                texts.extend(declared_witness_texts(entries));
+            }
+        }
+        for text in texts {
+            declared.push(DeclaredWitness {
+                rule: rule.clone(),
+                text,
+            });
+        }
+    }
+    declared
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.148`: read each declared witness with the grammar's REAL parser. `parse_and_cover` is
+/// that parser from the grammar's entry: whether it read the whole text, and the rules the parse committed (the
+/// parser's own record, `parser_registry::parse_and_cover`). `None` means no such parser is registered, and the
+/// declaration is then neither held nor named.
+pub fn read_declared_witnesses(
+    declared: &[DeclaredWitness],
+    mut parse_and_cover: impl FnMut(&str) -> Option<(bool, HashSet<String>)>,
+) -> DeclaredWitnessOutcome {
+    let mut outcome = DeclaredWitnessOutcome {
+        declared: declared.len(),
+        ..Default::default()
+    };
+    for witness in declared {
+        let Some((parsed, committed)) = parse_and_cover(&witness.text) else {
+            continue;
+        };
+        if !parsed {
+            outcome.refused.push(witness.clone());
+        } else if !committed.contains(&witness.rule) {
+            outcome.rule_not_committed.push(witness.clone());
+        } else {
+            outcome.held += 1;
+            outcome.covered.extend(committed);
+        }
+    }
+    outcome
+}
+
 /// SV-CORPUS-GRAD.13e.11 (b): the profiles a sample is REQUIRED to parse under.
 ///
 /// A rule-level sample is required wherever its RULE is satisfiable; a branch-level sample only
@@ -4750,6 +4857,103 @@ mod tests {
         let branch = derive_branch_profiles(&g, &order, &HashMap::new(), &[]);
         assert_eq!(branch["host"], vec![Vec::<String>::new(), Vec::<String>::new()]);
         assert_eq!(branch["plain"], vec![Vec::<String>::new()]);
+    }
+
+    // ENGINE-UNIVERSAL-SERVICES.148: the declared witness. The collector follows the rule order and reads both
+    // placements; the reader counts a parse only when the declaring rule is among the rules it committed.
+
+    fn witness_annotation(text: &str) -> SemanticAnnotation {
+        SemanticAnnotation::Named {
+            name: "witness".to_string(),
+            ast: super::super::unified_semantic_ast::UnifiedSemanticAST::Structured {
+                canonical: format!("{text:?}"),
+                value: super::super::unified_semantic_ast::UnifiedSemanticValue::String(
+                    text.to_string(),
+                ),
+            },
+        }
+    }
+
+    #[test]
+    fn declared_witnesses_follow_the_rule_order_and_skip_a_pruned_rule() {
+        let mut annotations = Annotations::default();
+        annotations.semantic_annotations.insert(
+            "late".into(),
+            vec![
+                witness_annotation("x y"),
+                sample_annotation("not a witness"),
+                witness_annotation("z"),
+            ],
+        );
+        annotations
+            .semantic_annotations
+            .insert("early".into(), vec![witness_annotation("a")]);
+        annotations
+            .branch_semantic_annotations
+            .insert("early".into(), vec![vec![], vec![witness_annotation("b")]]);
+        annotations
+            .semantic_annotations
+            .insert("pruned".into(), vec![witness_annotation("p")]);
+        let order: Vec<String> = vec!["early".into(), "plain".into(), "late".into()];
+        let declared = collect_declared_witnesses(&order, &annotations);
+        let pairs: Vec<(&str, &str)> = declared
+            .iter()
+            .map(|w| (w.rule.as_str(), w.text.as_str()))
+            .collect();
+        assert_eq!(
+            pairs,
+            vec![
+                ("early", "a"),
+                ("early", "b"),
+                ("late", "x y"),
+                ("late", "z")
+            ]
+        );
+        assert!(collect_declared_witnesses(&order, &Annotations::default()).is_empty());
+    }
+
+    #[test]
+    fn a_declared_witness_counts_only_when_its_rule_is_committed() {
+        let declared = vec![
+            DeclaredWitness {
+                rule: "gated".into(),
+                text: "holds".into(),
+            },
+            DeclaredWitness {
+                rule: "gated".into(),
+                text: "refused".into(),
+            },
+            DeclaredWitness {
+                rule: "other".into(),
+                text: "elsewhere".into(),
+            },
+        ];
+        let committed = |names: &[&str]| {
+            names
+                .iter()
+                .map(|n| n.to_string())
+                .collect::<HashSet<String>>()
+        };
+        let outcome = read_declared_witnesses(&declared, |text| match text {
+            "holds" => Some((true, committed(&["entry", "gated", "below"]))),
+            "refused" => Some((false, committed(&["entry", "gated"]))),
+            // The parser reads this text, by rules that do not include the one that declares it.
+            "elsewhere" => Some((true, committed(&["entry", "unrelated"]))),
+            _ => None,
+        });
+        assert_eq!(outcome.declared, 3);
+        assert_eq!(outcome.held, 1);
+        assert_eq!(outcome.covered, committed(&["entry", "gated", "below"]));
+        assert_eq!(outcome.refused, vec![declared[1].clone()]);
+        assert_eq!(outcome.rule_not_committed, vec![declared[2].clone()]);
+        // With no parser registered nothing is held and nothing is named.
+        let unread = read_declared_witnesses(&declared, |_| None);
+        assert_eq!((unread.declared, unread.held), (3, 0));
+        assert!(
+            unread.covered.is_empty()
+                && unread.refused.is_empty()
+                && unread.rule_not_committed.is_empty()
+        );
     }
 
     // SV-CORPUS-GRAD.13e.11 (b) — the `@sample` COLLECTOR and its join. Two-sided by design: the

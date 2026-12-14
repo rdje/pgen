@@ -42,6 +42,7 @@ line	kind	pcre2_code	class	disposition	note
 4111	false_accept	115	references_and_names	defect	
 4113	false_accept	115	references_and_names	defect	
 4613	false_accept	115	references_and_names	defect	
+4615	false_accept	115	references_and_names	defect	
 4617	false_accept	125	lookbehind_length	defect	
 4679	false_accept	115	references_and_names	defect	
 4686	false_accept	143	references_and_names	defect	

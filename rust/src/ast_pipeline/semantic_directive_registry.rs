@@ -447,6 +447,13 @@ const DIRECTIVES: &[SemanticDirectiveSpec] = &[
         name: "refusal",
         capability: SemanticDirectiveCapability::ParserSteering,
     },
+    // `ENGINE-UNIVERSAL-SERVICES.148`: a text of the grammar's language, declared on the rule its
+    // parse commits. The certificate reads it with the grammar's real parser
+    // (`grammar_wellformedness::read_declared_witnesses`); it steers neither parser nor generator.
+    SemanticDirectiveSpec {
+        name: "witness",
+        capability: SemanticDirectiveCapability::ParsedAndValidated,
+    },
 ];
 
 pub fn semantic_directive_spec(name: &str) -> Option<SemanticDirectiveSpec> {
@@ -1553,6 +1560,7 @@ mod tests {
         assert!(semantic_directive_spec("close_scope").is_some());
         assert!(semantic_directive_spec("predicate").is_some());
         assert!(semantic_directive_spec("whitespace_sensitive").is_some());
+        assert!(semantic_directive_spec("witness").is_some());
         assert!(semantic_directive_spec("unknown_directive").is_none());
     }
 

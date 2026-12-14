@@ -61,7 +61,7 @@ PCRE2's `\C` — match one code unit. `Terminal("C")`.
 
 ```ebnf
 simple_escape  = !"o{" !"x{" !"p" !"P" !"k" simple_escape_tail
-simple_escape_tail = simple_escape_letter | whitespace | special_char | unicode_char
+simple_escape_tail = simple_escape_letter | whitespace | special_char | unicode_char | raw_control_char
 simple_escape_letter = simple_escape_letter_strict | simple_escape_letter_relaxed
 ```
 

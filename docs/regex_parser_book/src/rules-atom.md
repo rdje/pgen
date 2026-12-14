@@ -14,24 +14,22 @@ atom = literal
      | posix_word_boundary_alias
      | char_class
      | subroutine_call
-     | inline_modifiers
+     | relaxed_inline_modifiers
      | scoped_inline_modifiers
      | branch_reset_group
-     | callout
+     | relaxed_callout
      | conditional
      | lookaround
      | atomic_group
-     | scan_substring_group
      | script_run_group
      | directive_verb
      | extended_class
      | code_block
-     | comment_group
      | python_named_backreference
      | group
 ```
 
-24-way Or rule. The `atom` rule itself carries no annotation — the matched
+22-way Or rule. The `atom` rule itself carries no annotation — the matched
 alternative's shape passes through directly — but **every alternative except the
 plain-text ones is itself typed**, so in practice a piece's `atom` field is always
 one of exactly two things:
@@ -46,6 +44,8 @@ There is no extra `atom`-level wrapper: `to_json_value()` unwraps the internal
 alternative's typed shape. Consumer dispatch is therefore: string ⇒ literal text;
 object ⇒ read `type` + `kind` (the [identification table](#identification-table--what-kind-of-atom-is-this)
 below lists every shape).
+
+Since release `1.1.117` three more constructs are no `atom` alternative, each for PCRE2's reading (ledgers `REGEX-0144` and `REGEX-0142`). A comment `(?#…)` is text that PCRE2 ignores: it is no piece at all. A lookahead and a scan-substring group are pieces of their own branch, `lookahead_atom`: PCRE2 gives them no length, so a quantifier after one is never judged by the lookbehind check. An option setting `(?i)` and a callout `(?C1)` take no quantifier under the default profile (the `piece` branch `strict_setting_or_callout`); under `relaxed` they are the atoms `relaxed_inline_modifiers` and `relaxed_callout`, with the shapes they always had. See [piece](rules-piece.md).
 
 Since release `1.1.82` (`REGEX-PCRE2-FIDELITY.3.13`), `anchor` is **not** an `atom` alternative — anchors are non-quantifiable in PCRE2, so they form their own `piece` branch (see [piece](rules-piece.md)). The anchor's typed `{type:"anchor", kind}` shape inside a piece is unchanged.
 
@@ -68,7 +68,7 @@ For atom `a`: the `atom` content is `"a"` (JSON string). For the `{` in `a{}`: t
 ## `literal_char`
 
 ```ebnf
-literal_char = letter | digit | '!' | '"' | '#' | '%' | '&' | "'" | ',' | '-' | '/' | ':' | ';' | '<' | '=' | '>' | '@' | ']' | '}' | '_' | '`' | '~' | unicode_char
+literal_char = letter | digit | '!' | '"' | literal_hash | '%' | '&' | "'" | ',' | '-' | '/' | ':' | ';' | '<' | '=' | '>' | '@' | ']' | '}' | '_' | '`' | '~' | literal_unicode_char | raw_control_char
 ```
 
 A single-character regex literal: one ASCII non-special char OR any non-ASCII char (`unicode_char`). Native alternation since the self-hosting conversion (no Rust-regex body).
@@ -81,14 +81,19 @@ A single-character regex literal: one ASCII non-special char OR any non-ASCII ch
 
 Chars with regex-special meaning, matched by other atom alternatives or escape rules: `\`, `(`, `)`, `[`, `*`, `+`, `?`, `.`, `^`, `$`, `|`, space. Since release `1.1.85`, `{` is also not a `literal_char` — it lives in the guarded `literal_open_brace` branch below. An unmatched `}` IS a `literal_char` (PCRE2 treats it as literal in default mode).
 
-> **A raw control character is refused today (ledger `REGEX-0150`, open since 2026-12-08).** The 28 ASCII control
-> codes that are no white space (U+0000 to U+0008, U+000E to U+001F, U+007F) are in no character rule of the
-> grammar. Written raw, one of them is refused wherever it would be a literal: outside a class, in a class, in
-> `\Q…\E`, after a backslash, as the end of a range, under both profiles. PCRE2 compiles each (its manual: "There
-> is no restriction on the appearance of non-printing characters in a pattern"). This page used to list control
-> characters among those another rule reads; no rule reads one. The six white-space codes (tab, newline,
-> vertical tab, form feed, carriage return, space) are read. Way around: an escape, `\x01`, `\x{19}`, `\e`. The
-> repair comes in the release after `1.1.116`; the character will be an ordinary literal.
+> **A raw control character is a literal (ledger `REGEX-0150`, released in `1.1.117`).** The 28 ASCII control
+> codes that are no white space (U+0000 to U+0008, U+000E to U+001F, U+007F) are read by the rule
+> `raw_control_char`. Written raw, one of them is a literal outside a class, a member in a class, the end of a
+> range, a character of `\Q…\E` and the character after a backslash, under both profiles, as PCRE2 compiles each
+> (its manual: "There is no restriction on the appearance of non-printing characters in a pattern"). PCRE2
+> refuses one as a direct member of an extended class (`(?[…])`, its error 216) and in a group name, and so does
+> this parser. Releases up to `1.1.116` refused a raw control character wherever it stood; the way around then
+> was an escape, `\x01`, `\x{19}`, `\e`.
+>
+> **`#` and five Unicode characters under the option `x` (release `1.1.117`, ledger `REGEX-0140`).** `literal_hash`
+> is the `#` where the option `x` is not in force; under `x` an unescaped `#` outside a class opens a comment
+> ([modifiers](rules-modifiers.md)). `literal_unicode_char` is `unicode_char` without the five characters that
+> PCRE2 ignores under `x` (U+0085, U+200E, U+200F, U+2028, U+2029) while the option is in force.
 
 ## `literal_open_brace`
 
@@ -111,10 +116,10 @@ The `-> $2` annotation drops the zero-width guard slot and emits the bare `"{"` 
 ## `whitespace_literal`
 
 ```ebnf
-whitespace_literal = whitespace
+whitespace_literal = whitespace !xmode_on -> $1
 ```
 
-A wrapper for whitespace as an atom. Mirrors `literal`'s pattern but matches `whitespace` (regex `/[ \t\n\r\f\v]/`).
+A wrapper for whitespace as an atom. Mirrors `literal`'s pattern but matches `whitespace` (regex `/[ \t\n\r\f\v]/`). Since release `1.1.117` it matches only where the option `x` is not in force (`!xmode_on`): under `x` a blank outside a class is text that PCRE2 ignores, and it is no piece ([modifiers](rules-modifiers.md)).
 
 ### Shape
 

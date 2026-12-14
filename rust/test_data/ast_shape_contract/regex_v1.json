@@ -75,26 +75,56 @@
   ],
   "declared_annotation_inventory": {
     "pipeline_inventory_artifact": "generated/regex_return_annotations.json",
-    "extracted_at": "2026-12-07 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, ninth slice, PGEN-REGEX-PCRE2-0070, release 1.1.115 -- 336 -> 339 entries: `recursion_condition` has a fourth branch (after `R&` the name is read by an alternative per profile, both returning `{kind: \"recursion_named\", name: $2}`), each through a rule of its own, the two new rules `recursion_group_name_checked` (`$1.name`) and `recursion_group_name_unchecked` (`$1`), and `control_escape_char_relaxed` returns `$2` where it returned `$1` (a guard stands before the character: `relaxed` keeps its reading of `\\c_`). Every tree of the oracle patterns accepted before and after is byte-identical under both profiles. Before it: 2026-12-02 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, eighth slice, PGEN-REGEX-PCRE2-0066, release 1.1.114 -- 333 -> 336 entries: the three open markers of a named group return `{name}` where they returned the name, and the full rules read `$1.name`; a branch reset has an open marker of its own (`branch_reset_open`); `modifier_spec` reads its options one position later (`$3` after `^`, `$2` otherwise: the optional mark of the option `J` stands before them); three marks build an object no rule reads (`relaxed_profile_mark`, `dupnames_option_mark`, `branch_reset_open`). Every tree of the oracle patterns accepted before and after is byte-identical. Before it: 2026-12-01 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, seventh slice, PGEN-REGEX-PCRE2-0065, release 1.1.113 -- 330 -> 333 entries: the code point escape `\\N{U+hex}` has rules of its own (`codepoint_escape`, tagged for the default profile, the form it reads, `codepoint_escape_form`, which returns the object `{type: \"escape\", kind: \"codepoint\", digits}`, and `codepoint_scalar`, the text of the digits). Under the default profile the tree of a pattern that holds `\\N{U+hex}` CHANGES: one node where the release before gave the shorthand `\\N` and the braces' text as literals. Every tree of the oracle's patterns accepted before and after is byte-identical (the oracle holds no such pattern). Before it: 2026-12-01 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, sixth slice, PGEN-REGEX-PCRE2-0063, release 1.1.112 -- 314 -> 330 entries: `control_escape` reads its character through `control_escape_char` and its two forms; `N` has rules of its own (`simple_escape_letter_n`, its two forms and `simple_escape_n_checked`); `class_simple_escape_strict` reads its character at `$34`; the option reset reads `modifier_reset_seq`, its two forms and the two rules they read. Every tree of the oracle patterns accepted before and after is byte-identical. Before it: 2026-11-30 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, fourth slice, PGEN-REGEX-PCRE2-0060, release 1.1.111 -- 280 -> 314 entries: the rules of a group number return the object `signed_digits` returns (`{sign, value}`, with `[]` written for an absent sign) or pass it on; the `\\g` forms, a call, a condition and a list of groups name the new composites in place of `signed_digits`; `recursion_condition` has three branches where it had two (a bare `R` apart); the alternative `digits` of `condition` is gone (it was shadowed). Every tree of the oracle patterns accepted before and after is byte-identical. Before it: 2026-11-23 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, third slice, PGEN-REGEX-PCRE2-0059, release 1.1.110 -- 277 -> 280 entries: the three markers of the extended class's nesting bound, `ecx_open`, `ecx_close` and `ecx_leaf_open`, each returning its own text (`$1`); the second alternatives of `ecx_body` and `ecx_tail` build the array they built, with their captures renumbered because a lookahead `&\"(\"` stands before the opening marker (`[$1*, $3, $4**, $5, $6**, $7*]` and `[$1*, $2, $3*, $5, $6**, $7]`); the body a consumer reads is the flat array it was. Before it: 2026-11-23 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, second slice, PGEN-REGEX-PCRE2-0058, release 1.1.109 -- 242 -> 277 entries: the extended class `(?[ ... ])` is read by `ecx_body` and `ecx_tail`, each returning a flat array of the body's items (a parenthesised expression is spliced between its parentheses), with the nested class (`ecx_leaf`, `ecx_leaf_inner`), the POSIX token (`ecx_posix`, `ecx_posix_inner`, `ecx_posix_name`) and the quoted run (`ecx_lquoted`); `extended_class` gains the alternative that keeps the free run under `relaxed` (`body: $3`). The body a consumer reads stays the flat array of 1.1.108: every tree of the oracle patterns accepted before and after is byte-identical. Before it: 2026-11-23 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, PGEN-REGEX-PCRE2-0055, release 1.1.108 -- 240 -> 242 entries: `char_class`'s third alternative reads its body at $4 (a second guard, `!class_posix_token_tail`, stands before it); `char_class` gains a fourth alternative of the same shape, which passes under the `relaxed` profile alone; the gated rule `class_open_posix_kept` returns `true`, a value no rule reads; `condition_callout_assertion` reads its assertion at $4 (`zero_width*` stands before the parenthesis). No shape a consumer reads moves: every tree of the 1,925 oracle patterns accepted before and after is byte-identical. Before it: 2026-07-18 (RGX-0078.5.j.4 K1c, PGEN-RGX-0078-0139 -- piece left-factored: the sibling branches `atom quantifier?` and `atom zero_width+ quantifier` merged into `atom piece_tail?` with the new `piece_tail = quantifier -> $1 | zero_width+ quantifier -> $2` rule (the byte-unprunable absorption branch re-ran after every plain win -- the corpus-max depth quadratic). Language and every accepted-AST byte UNCHANGED (cross-build A/B: 0 mismatches over the full 2,189-cell PCRE2 corpus + probes). Return-annotation inventory 238->239.)))))))))",
+    "extracted_at": "2026-12-14 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, eleventh slice, PGEN-REGEX-PCRE2-0083, release 1.1.117 -- 339 -> 512 entries: the class check and the lookbehind check that ran after the parse are written in the grammar, the options x and xx are applied, and a quote is read as PCRE2 reads it; 107 rules with an annotation are new, 2 are gone (`alpha_lookaround`, `alpha_lookaround_open`), 29 entries of release 1.1.116 are gone or rewritten and 202 are new or rewritten. The trees of the texts accepted before and after are compared on the built probe by the release's data step; its outcome is written here before the release is committed. Before it: 2026-12-07 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, ninth slice, PGEN-REGEX-PCRE2-0070, release 1.1.115 -- 336 -> 339 entries: `recursion_condition` has a fourth branch (after `R&` the name is read by an alternative per profile, both returning `{kind: \"recursion_named\", name: $2}`), each through a rule of its own, the two new rules `recursion_group_name_checked` (`$1.name`) and `recursion_group_name_unchecked` (`$1`), and `control_escape_char_relaxed` returns `$2` where it returned `$1` (a guard stands before the character: `relaxed` keeps its reading of `\\c_`). Every tree of the oracle patterns accepted before and after is byte-identical under both profiles. Before it: 2026-12-02 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, eighth slice, PGEN-REGEX-PCRE2-0066, release 1.1.114 -- 333 -> 336 entries: the three open markers of a named group return `{name}` where they returned the name, and the full rules read `$1.name`; a branch reset has an open marker of its own (`branch_reset_open`); `modifier_spec` reads its options one position later (`$3` after `^`, `$2` otherwise: the optional mark of the option `J` stands before them); three marks build an object no rule reads (`relaxed_profile_mark`, `dupnames_option_mark`, `branch_reset_open`). Every tree of the oracle patterns accepted before and after is byte-identical. Before it: 2026-12-01 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, seventh slice, PGEN-REGEX-PCRE2-0065, release 1.1.113 -- 330 -> 333 entries: the code point escape `\\N{U+hex}` has rules of its own (`codepoint_escape`, tagged for the default profile, the form it reads, `codepoint_escape_form`, which returns the object `{type: \"escape\", kind: \"codepoint\", digits}`, and `codepoint_scalar`, the text of the digits). Under the default profile the tree of a pattern that holds `\\N{U+hex}` CHANGES: one node where the release before gave the shorthand `\\N` and the braces' text as literals. Every tree of the oracle's patterns accepted before and after is byte-identical (the oracle holds no such pattern). Before it: 2026-12-01 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, sixth slice, PGEN-REGEX-PCRE2-0063, release 1.1.112 -- 314 -> 330 entries: `control_escape` reads its character through `control_escape_char` and its two forms; `N` has rules of its own (`simple_escape_letter_n`, its two forms and `simple_escape_n_checked`); `class_simple_escape_strict` reads its character at `$34`; the option reset reads `modifier_reset_seq`, its two forms and the two rules they read. Every tree of the oracle patterns accepted before and after is byte-identical. Before it: 2026-11-30 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, fourth slice, PGEN-REGEX-PCRE2-0060, release 1.1.111 -- 280 -> 314 entries: the rules of a group number return the object `signed_digits` returns (`{sign, value}`, with `[]` written for an absent sign) or pass it on; the `\\g` forms, a call, a condition and a list of groups name the new composites in place of `signed_digits`; `recursion_condition` has three branches where it had two (a bare `R` apart); the alternative `digits` of `condition` is gone (it was shadowed). Every tree of the oracle patterns accepted before and after is byte-identical. Before it: 2026-11-23 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, third slice, PGEN-REGEX-PCRE2-0059, release 1.1.110 -- 277 -> 280 entries: the three markers of the extended class's nesting bound, `ecx_open`, `ecx_close` and `ecx_leaf_open`, each returning its own text (`$1`); the second alternatives of `ecx_body` and `ecx_tail` build the array they built, with their captures renumbered because a lookahead `&\"(\"` stands before the opening marker (`[$1*, $3, $4**, $5, $6**, $7*]` and `[$1*, $2, $3*, $5, $6**, $7]`); the body a consumer reads is the flat array it was. Before it: 2026-11-23 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, second slice, PGEN-REGEX-PCRE2-0058, release 1.1.109 -- 242 -> 277 entries: the extended class `(?[ ... ])` is read by `ecx_body` and `ecx_tail`, each returning a flat array of the body's items (a parenthesised expression is spliced between its parentheses), with the nested class (`ecx_leaf`, `ecx_leaf_inner`), the POSIX token (`ecx_posix`, `ecx_posix_inner`, `ecx_posix_name`) and the quoted run (`ecx_lquoted`); `extended_class` gains the alternative that keeps the free run under `relaxed` (`body: $3`). The body a consumer reads stays the flat array of 1.1.108: every tree of the oracle patterns accepted before and after is byte-identical. Before it: 2026-11-23 (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3, PGEN-REGEX-PCRE2-0055, release 1.1.108 -- 240 -> 242 entries: `char_class`'s third alternative reads its body at $4 (a second guard, `!class_posix_token_tail`, stands before it); `char_class` gains a fourth alternative of the same shape, which passes under the `relaxed` profile alone; the gated rule `class_open_posix_kept` returns `true`, a value no rule reads; `condition_callout_assertion` reads its assertion at $4 (`zero_width*` stands before the parenthesis). No shape a consumer reads moves: every tree of the 1,925 oracle patterns accepted before and after is byte-identical. Before it: 2026-07-18 (RGX-0078.5.j.4 K1c, PGEN-RGX-0078-0139 -- piece left-factored: the sibling branches `atom quantifier?` and `atom zero_width+ quantifier` merged into `atom piece_tail?` with the new `piece_tail = quantifier -> $1 | zero_width+ quantifier -> $2` rule (the byte-unprunable absorption branch re-ran after every plain win -- the corpus-max depth quadratic). Language and every accepted-AST byte UNCHANGED (cross-build A/B: 0 mismatches over the full 2,189-cell PCRE2 corpus + probes). Return-annotation inventory 238->239.))))))))))",
     "optional_grammar_json_crosscheck": "generated/regex.json",
     "annotations": [
       {
         "rule": "alpha_condition_assertion",
         "branch_index": 0,
         "annotation_type": "return_object",
+        "normalized_text": "{kind: \"alpha_lookaround\", name: $2, body: $5}"
+      },
+      {
+        "rule": "alpha_condition_assertion",
+        "branch_index": 1,
+        "annotation_type": "return_object",
         "normalized_text": "{kind: \"alpha_lookaround\", name: $2, body: $4}"
       },
       {
-        "rule": "alpha_lookaround",
+        "rule": "alpha_lookahead",
         "branch_index": 0,
         "annotation_type": "return_object",
         "normalized_text": "{type: \"atom\", kind: \"alpha_lookaround\", name: $1, body: $2}"
       },
       {
-        "rule": "alpha_lookaround_open",
+        "rule": "alpha_lookahead_open",
         "branch_index": 0,
         "annotation_type": "return_scalar",
         "normalized_text": "$2"
+      },
+      {
+        "rule": "alpha_lookbehind",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"alpha_lookaround\", name: $1, body: $2}"
+      },
+      {
+        "rule": "alpha_lookbehind_open",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
+      },
+      {
+        "rule": "alternative",
+        "branch_index": 0,
+        "annotation_type": "return_array",
+        "normalized_text": "[$2]"
+      },
+      {
+        "rule": "alternative",
+        "branch_index": 1,
+        "annotation_type": "return_array",
+        "normalized_text": "[]"
       },
       {
         "rule": "anchor",
@@ -173,6 +203,12 @@
         "branch_index": 4,
         "annotation_type": "return_scalar",
         "normalized_text": "$text"
+      },
+      {
+        "rule": "assert_body",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
       },
       {
         "rule": "atomic_group",
@@ -364,19 +400,19 @@
         "rule": "char_class",
         "branch_index": 0,
         "annotation_type": "return_object",
-        "normalized_text": "{type: \"atom\", kind: \"char_class\", negated: $2, initial_close: $4, body: $5}"
+        "normalized_text": "{type: \"atom\", kind: \"char_class\", negated: $2, initial_close: $6, body: $7}"
       },
       {
         "rule": "char_class",
         "branch_index": 1,
         "annotation_type": "return_object",
-        "normalized_text": "{type: \"atom\", kind: \"char_class\", negated: $2, initial_close: [], body: $3}"
+        "normalized_text": "{type: \"atom\", kind: \"char_class\", negated: $2, initial_close: [], body: [$5**, $6**]}"
       },
       {
         "rule": "char_class",
         "branch_index": 2,
         "annotation_type": "return_object",
-        "normalized_text": "{type: \"atom\", kind: \"char_class\", negated: [], initial_close: [], body: $4}"
+        "normalized_text": "{type: \"atom\", kind: \"char_class\", negated: $2, initial_close: [], body: $3}"
       },
       {
         "rule": "char_class",
@@ -385,16 +421,34 @@
         "normalized_text": "{type: \"atom\", kind: \"char_class\", negated: [], initial_close: [], body: $4}"
       },
       {
+        "rule": "char_class",
+        "branch_index": 4,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"char_class\", negated: [], initial_close: [], body: $4}"
+      },
+      {
+        "rule": "class_blank_literal",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "class_body",
+        "branch_index": 0,
+        "annotation_type": "return_array",
+        "normalized_text": "[$1**]"
+      },
+      {
         "rule": "class_body_nonempty",
         "branch_index": 0,
         "annotation_type": "return_array",
-        "normalized_text": "[$1*, $2, $3*]"
+        "normalized_text": "[$1**, $2**, $3**]"
       },
       {
         "rule": "class_body_nonempty_nocaret",
         "branch_index": 0,
         "annotation_type": "return_array",
-        "normalized_text": "[$1*, $2, $3*]"
+        "normalized_text": "[$1**, $2**, $3**]"
       },
       {
         "rule": "class_escape",
@@ -403,14 +457,62 @@
         "normalized_text": "$2"
       },
       {
+        "rule": "class_initial_bracket",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$text"
+      },
+      {
         "rule": "class_initial_close",
         "branch_index": 0,
         "annotation_type": "return_scalar",
         "normalized_text": "true"
       },
       {
+        "rule": "class_initial_descending",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "class_initial_range",
+        "branch_index": 0,
+        "annotation_type": "return_array",
+        "normalized_text": "[{type: \"class_range\", start: $1, end: $5}]"
+      },
+      {
+        "rule": "class_initial_range",
+        "branch_index": 1,
+        "annotation_type": "return_array",
+        "normalized_text": "[{type: \"class_range\", start: $1, end: {type: \"class_quoted_range_atom\", char: $6}}, {type: \"class_quoted_literal\", body: [$7*, $8]}]"
+      },
+      {
+        "rule": "class_initial_range",
+        "branch_index": 2,
+        "annotation_type": "return_array",
+        "normalized_text": "[{type: \"class_range\", start: $1, end: {type: \"class_quoted_range_atom\", char: $6}}, {type: \"class_quoted_literal\", body: $7}, $8**]"
+      },
+      {
+        "rule": "class_initial_range",
+        "branch_index": 3,
+        "annotation_type": "return_array",
+        "normalized_text": "[{type: \"class_range\", start: $1, end: {type: \"class_quoted_range_atom\", char: $6}}, $7**]"
+      },
+      {
         "rule": "class_item",
         "branch_index": 0,
+        "annotation_type": "return_array",
+        "normalized_text": "[]"
+      },
+      {
+        "rule": "class_item",
+        "branch_index": 1,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
+      },
+      {
+        "rule": "class_item",
+        "branch_index": 2,
         "annotation_type": "return_scalar",
         "normalized_text": "$2"
       },
@@ -421,8 +523,20 @@
         "normalized_text": "$2"
       },
       {
+        "rule": "class_item_visible",
+        "branch_index": 1,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
+      },
+      {
         "rule": "class_item_visible_nocaret",
         "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
+      },
+      {
+        "rule": "class_item_visible_nocaret",
+        "branch_index": 1,
         "annotation_type": "return_scalar",
         "normalized_text": "$2"
       },
@@ -445,10 +559,94 @@
         "normalized_text": "$2"
       },
       {
+        "rule": "class_no_range_hyphen_relaxed",
+        "branch_index": 0,
+        "annotation_type": "return_array",
+        "normalized_text": "[]"
+      },
+      {
+        "rule": "class_no_range_hyphen_strict",
+        "branch_index": 0,
+        "annotation_type": "return_array",
+        "normalized_text": "[]"
+      },
+      {
         "rule": "class_open_posix_kept",
         "branch_index": 0,
         "annotation_type": "return_scalar",
         "normalized_text": "true"
+      },
+      {
+        "rule": "class_quoted_first_backslash",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "class_quoted_first_value",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "class_quoted_first_value",
+        "branch_index": 1,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x5c\""
+      },
+      {
+        "rule": "class_quoted_last_value",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "class_quoted_last_value",
+        "branch_index": 1,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x5c\""
+      },
+      {
+        "rule": "class_quoted_plain_value",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$text"
+      },
+      {
+        "rule": "class_quoted_plain_value",
+        "branch_index": 1,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x20\""
+      },
+      {
+        "rule": "class_quoted_plain_value",
+        "branch_index": 2,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x09\""
+      },
+      {
+        "rule": "class_quoted_plain_value",
+        "branch_index": 3,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x0a\""
+      },
+      {
+        "rule": "class_quoted_plain_value",
+        "branch_index": 4,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x0d\""
+      },
+      {
+        "rule": "class_quoted_plain_value",
+        "branch_index": 5,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x0c\""
+      },
+      {
+        "rule": "class_quoted_plain_value",
+        "branch_index": 6,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x0b\""
       },
       {
         "rule": "class_range",
@@ -457,16 +655,256 @@
         "normalized_text": "{type: \"class_range\", start: $1, end: $5}"
       },
       {
+        "rule": "class_range_end_value",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "class_range_end_value",
+        "branch_index": 1,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x20\""
+      },
+      {
+        "rule": "class_range_end_value",
+        "branch_index": 2,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x09\""
+      },
+      {
+        "rule": "class_range_end_value",
+        "branch_index": 3,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
+      },
+      {
         "rule": "class_range_endpoint",
         "branch_index": 0,
         "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "class_range_endpoint",
+        "branch_index": 1,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x20\""
+      },
+      {
+        "rule": "class_range_endpoint",
+        "branch_index": 2,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x09\""
+      },
+      {
+        "rule": "class_range_endpoint_core",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
         "normalized_text": "$text"
+      },
+      {
+        "rule": "class_range_endpoint_core",
+        "branch_index": 1,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x0a\""
+      },
+      {
+        "rule": "class_range_endpoint_core",
+        "branch_index": 2,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x0d\""
+      },
+      {
+        "rule": "class_range_endpoint_core",
+        "branch_index": 3,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x0c\""
+      },
+      {
+        "rule": "class_range_endpoint_core",
+        "branch_index": 4,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x0b\""
+      },
+      {
+        "rule": "class_range_endpoint_core",
+        "branch_index": 5,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x20\""
+      },
+      {
+        "rule": "class_range_endpoint_core",
+        "branch_index": 6,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x09\""
+      },
+      {
+        "rule": "class_range_endpoint_core",
+        "branch_index": 7,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x0a\""
+      },
+      {
+        "rule": "class_range_endpoint_core",
+        "branch_index": 8,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x0d\""
+      },
+      {
+        "rule": "class_range_endpoint_core",
+        "branch_index": 9,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x0c\""
+      },
+      {
+        "rule": "class_range_endpoint_core",
+        "branch_index": 10,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x0b\""
       },
       {
         "rule": "class_range_escape",
         "branch_index": 0,
         "annotation_type": "return_scalar",
         "normalized_text": "$2"
+      },
+      {
+        "rule": "class_range_space",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "class_range_space_relaxed",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "class_range_start_value",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "class_range_start_value",
+        "branch_index": 1,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x20\""
+      },
+      {
+        "rule": "class_range_start_value",
+        "branch_index": 2,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x09\""
+      },
+      {
+        "rule": "class_range_start_value",
+        "branch_index": 3,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
+      },
+      {
+        "rule": "class_range_tab",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "class_range_tab_relaxed",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "class_run_first_descending",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
+      },
+      {
+        "rule": "class_run_inner",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "class_run_lead",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "class_run_lead",
+        "branch_index": 1,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "class_run_range",
+        "branch_index": 0,
+        "annotation_type": "return_array",
+        "normalized_text": "[{type: \"class_quoted_literal\", body: $2}, $3**]"
+      },
+      {
+        "rule": "class_run_range",
+        "branch_index": 1,
+        "annotation_type": "return_array",
+        "normalized_text": "[{type: \"class_range\", start: $1, end: {type: \"class_quoted_range_atom\", char: $6}}, {type: \"class_quoted_literal\", body: [$7*, $8]}]"
+      },
+      {
+        "rule": "class_run_range",
+        "branch_index": 2,
+        "annotation_type": "return_array",
+        "normalized_text": "[{type: \"class_range\", start: $1, end: {type: \"class_quoted_range_atom\", char: $6}}, {type: \"class_quoted_literal\", body: $7}, $8**]"
+      },
+      {
+        "rule": "class_run_range",
+        "branch_index": 3,
+        "annotation_type": "return_array",
+        "normalized_text": "[{type: \"class_range\", start: $1, end: {type: \"class_quoted_range_atom\", char: $6}}, $7**]"
+      },
+      {
+        "rule": "class_run_range_tail",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
+      },
+      {
+        "rule": "class_run_range_tail_core",
+        "branch_index": 0,
+        "annotation_type": "return_array",
+        "normalized_text": "[{type: \"class_range\", start: {type: \"class_quoted_range_atom\", char: $1}, end: $6}]"
+      },
+      {
+        "rule": "class_run_range_tail_core",
+        "branch_index": 1,
+        "annotation_type": "return_array",
+        "normalized_text": "[{type: \"class_range\", start: {type: \"class_quoted_range_atom\", char: $1}, end: {type: \"class_quoted_range_atom\", char: $7}}, {type: \"class_quoted_literal\", body: [$8*, $9]}]"
+      },
+      {
+        "rule": "class_run_range_tail_core",
+        "branch_index": 2,
+        "annotation_type": "return_array",
+        "normalized_text": "[{type: \"class_range\", start: {type: \"class_quoted_range_atom\", char: $1}, end: {type: \"class_quoted_range_atom\", char: $7}}, {type: \"class_quoted_literal\", body: $8}, $9**]"
+      },
+      {
+        "rule": "class_run_range_tail_core",
+        "branch_index": 3,
+        "annotation_type": "return_array",
+        "normalized_text": "[{type: \"class_range\", start: {type: \"class_quoted_range_atom\", char: $1}, end: {type: \"class_quoted_range_atom\", char: $7}}, $8**]"
+      },
+      {
+        "rule": "class_run_tail_blank_last",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "class_run_tail_descending",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
       },
       {
         "rule": "class_simple_escape_relaxed",
@@ -479,6 +917,12 @@
         "branch_index": 0,
         "annotation_type": "return_object",
         "normalized_text": "{type: \"escape\", kind: \"shorthand\", char: $34}"
+      },
+      {
+        "rule": "class_xx_blank",
+        "branch_index": 0,
+        "annotation_type": "return_array",
+        "normalized_text": "[]"
       },
       {
         "rule": "code_block_lang",
@@ -529,28 +973,46 @@
         "normalized_text": "[$1**]"
       },
       {
+        "rule": "cond_assert_close",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "cond_la_open",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "cond_lb_open",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
         "rule": "condition_assertion",
         "branch_index": 0,
         "annotation_type": "return_object",
-        "normalized_text": "{kind: \"lookahead\", positive: true, body: $2}"
+        "normalized_text": "{kind: \"lookahead\", positive: true, body: $3}"
       },
       {
         "rule": "condition_assertion",
         "branch_index": 1,
         "annotation_type": "return_object",
-        "normalized_text": "{kind: \"lookahead\", positive: false, body: $2}"
+        "normalized_text": "{kind: \"lookahead\", positive: false, body: $3}"
       },
       {
         "rule": "condition_assertion",
         "branch_index": 2,
         "annotation_type": "return_object",
-        "normalized_text": "{kind: \"lookbehind\", positive: true, body: $2}"
+        "normalized_text": "{kind: \"lookbehind\", positive: true, body: $3}"
       },
       {
         "rule": "condition_assertion",
         "branch_index": 3,
         "annotation_type": "return_object",
-        "normalized_text": "{kind: \"lookbehind\", positive: false, body: $2}"
+        "normalized_text": "{kind: \"lookbehind\", positive: false, body: $3}"
       },
       {
         "rule": "condition_callout",
@@ -568,7 +1030,13 @@
         "rule": "conditional",
         "branch_index": 0,
         "annotation_type": "return_object",
-        "normalized_text": "{type: \"atom\", kind: \"conditional\", condition: $2, yes_branch: $4, no_branch: $5}"
+        "normalized_text": "{type: \"atom\", kind: \"conditional\", condition: $2, yes_branch: $6, no_branch: $7}"
+      },
+      {
+        "rule": "conditional",
+        "branch_index": 1,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"conditional\", condition: $2, yes_branch: $5, no_branch: $6}"
       },
       {
         "rule": "conditional_branch",
@@ -643,16 +1111,76 @@
         "normalized_text": "{min: 0, max: $3}"
       },
       {
+        "rule": "counted_quantifier_body_judged",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "counted_quantifier_body_judged",
+        "branch_index": 1,
+        "annotation_type": "return_object",
+        "normalized_text": "{min: $1, max: null}"
+      },
+      {
+        "rule": "counted_quantifier_body_judged",
+        "branch_index": 2,
+        "annotation_type": "return_object",
+        "normalized_text": "{min: $1, max: $1}"
+      },
+      {
+        "rule": "counted_quantifier_body_judged",
+        "branch_index": 3,
+        "annotation_type": "return_object",
+        "normalized_text": "{min: 0, max: $3}"
+      },
+      {
+        "rule": "counted_quantifier_judged",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$3"
+      },
+      {
         "rule": "counted_quantifier_range",
         "branch_index": 0,
         "annotation_type": "return_object",
         "normalized_text": "{min: $1, max: $5}"
       },
       {
+        "rule": "define_close",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
         "rule": "define_condition",
         "branch_index": 0,
         "annotation_type": "return_object",
         "normalized_text": "{kind: \"define\"}"
+      },
+      {
+        "rule": "define_open",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "define_skip_close",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "define_skip_emit",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "define_skip_open",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
       },
       {
         "rule": "directive_accept_named",
@@ -688,7 +1216,7 @@
         "rule": "directive_option_named",
         "branch_index": 0,
         "annotation_type": "return_object",
-        "normalized_text": "{kind: \"named\", name: $1, payload: []}"
+        "normalized_text": "{kind: \"named\", name: $2, payload: []}"
       },
       {
         "rule": "directive_payload_colon",
@@ -775,6 +1303,144 @@
         "normalized_text": "{type: \"atom\", kind: \"dupnames_option_mark\"}"
       },
       {
+        "rule": "ecs_bracket_desc_i",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "ecs_bracket_desc_m",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "ecs_desc_i",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
+      },
+      {
+        "rule": "ecs_desc_m",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
+      },
+      {
+        "rule": "ecs_nohyp_i",
+        "branch_index": 0,
+        "annotation_type": "return_array",
+        "normalized_text": "[]"
+      },
+      {
+        "rule": "ecs_nohyp_m",
+        "branch_index": 0,
+        "annotation_type": "return_array",
+        "normalized_text": "[]"
+      },
+      {
+        "rule": "ecs_value",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$4"
+      },
+      {
+        "rule": "ecs_value",
+        "branch_index": 1,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"x\""
+      },
+      {
+        "rule": "ecs_value",
+        "branch_index": 2,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"o\""
+      },
+      {
+        "rule": "ecs_value",
+        "branch_index": 3,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x20\""
+      },
+      {
+        "rule": "ecs_value",
+        "branch_index": 4,
+        "annotation_type": "return_scalar",
+        "normalized_text": "\"\\x09\""
+      },
+      {
+        "rule": "ecs_value",
+        "branch_index": 5,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
+      },
+      {
+        "rule": "ecw_bracket_descending",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "ecw_descending",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "ecw_end_value",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "ecw_end_value",
+        "branch_index": 1,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
+      },
+      {
+        "rule": "ecw_last_descending",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "ecw_no_hyphen",
+        "branch_index": 0,
+        "annotation_type": "return_array",
+        "normalized_text": "[]"
+      },
+      {
+        "rule": "ecw_quote_kept",
+        "branch_index": 0,
+        "annotation_type": "return_array",
+        "normalized_text": "[]"
+      },
+      {
+        "rule": "ecw_quote_last",
+        "branch_index": 0,
+        "annotation_type": "return_array",
+        "normalized_text": "[]"
+      },
+      {
+        "rule": "ecw_quote_rest_kept",
+        "branch_index": 0,
+        "annotation_type": "return_array",
+        "normalized_text": "[]"
+      },
+      {
+        "rule": "ecw_run_first_descending",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
+      },
+      {
+        "rule": "ecw_start_value",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
         "rule": "ecx_body",
         "branch_index": 0,
         "annotation_type": "return_array",
@@ -796,7 +1462,7 @@
         "rule": "ecx_leaf",
         "branch_index": 0,
         "annotation_type": "return_array",
-        "normalized_text": "[$3, $4, $5]"
+        "normalized_text": "[$3, $5, $6]"
       },
       {
         "rule": "ecx_leaf_inner",
@@ -850,13 +1516,13 @@
         "rule": "ecx_litem",
         "branch_index": 0,
         "annotation_type": "return_scalar",
-        "normalized_text": "$3"
+        "normalized_text": "$2"
       },
       {
         "rule": "ecx_litem_first",
         "branch_index": 0,
         "annotation_type": "return_scalar",
-        "normalized_text": "$3"
+        "normalized_text": "$2"
       },
       {
         "rule": "ecx_lquoted",
@@ -1003,6 +1669,18 @@
         "normalized_text": "{type: \"atom\", kind: \"quoted_literal\", body: []}"
       },
       {
+        "rule": "entry_alternative",
+        "branch_index": 0,
+        "annotation_type": "return_array",
+        "normalized_text": "[$2]"
+      },
+      {
+        "rule": "entry_alternative",
+        "branch_index": 1,
+        "annotation_type": "return_array",
+        "normalized_text": "[]"
+      },
+      {
         "rule": "entry_concatenation",
         "branch_index": 0,
         "annotation_type": "return_array",
@@ -1078,7 +1756,7 @@
         "rule": "extended_class",
         "branch_index": 1,
         "annotation_type": "return_object",
-        "normalized_text": "{type: \"atom\", kind: \"extended_class\", body: $3}"
+        "normalized_text": "{type: \"atom\", kind: \"extended_class\", body: $4}"
       },
       {
         "rule": "extended_class_backspace_escape",
@@ -1088,6 +1766,18 @@
       },
       {
         "rule": "extended_class_kept_open",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "group_body",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
+      },
+      {
+        "rule": "group_body1",
         "branch_index": 0,
         "annotation_type": "return_scalar",
         "normalized_text": "$1"
@@ -1231,6 +1921,24 @@
         "normalized_text": "$text"
       },
       {
+        "rule": "in_lookbehind",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "in_lookbehind_length",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "in_skipped_define",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
         "rule": "inline_modifiers",
         "branch_index": 0,
         "annotation_type": "return_object",
@@ -1245,8 +1953,8 @@
       {
         "rule": "inner_piece",
         "branch_index": 1,
-        "annotation_type": "return_object",
-        "normalized_text": "{type: \"piece\", atom: $1, quantifier: []}"
+        "annotation_type": "return_array",
+        "normalized_text": "[]"
       },
       {
         "rule": "inner_piece",
@@ -1264,6 +1972,24 @@
         "rule": "inner_piece",
         "branch_index": 4,
         "annotation_type": "return_object",
+        "normalized_text": "{type: \"piece\", atom: $1, quantifier: []}"
+      },
+      {
+        "rule": "inner_piece",
+        "branch_index": 5,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"piece\", atom: $1, quantifier: []}"
+      },
+      {
+        "rule": "inner_piece",
+        "branch_index": 6,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"piece\", atom: $1, quantifier: $2}"
+      },
+      {
+        "rule": "inner_piece",
+        "branch_index": 7,
+        "annotation_type": "return_object",
         "normalized_text": "{type: \"piece\", atom: $1, quantifier: $2}"
       },
       {
@@ -1273,7 +1999,19 @@
         "normalized_text": "{type: \"anchor\", kind: \"keep_out\"}"
       },
       {
+        "rule": "literal_hash",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
         "rule": "literal_open_brace",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
+      },
+      {
+        "rule": "literal_unicode_char",
         "branch_index": 0,
         "annotation_type": "return_scalar",
         "normalized_text": "$2"
@@ -1414,13 +2152,13 @@
         "rule": "modifier_spec",
         "branch_index": 0,
         "annotation_type": "return_object",
-        "normalized_text": "{reset: true, seq: $3}"
+        "normalized_text": "{reset: true, seq: $4}"
       },
       {
         "rule": "modifier_spec",
         "branch_index": 1,
         "annotation_type": "return_object",
-        "normalized_text": "{reset: false, seq: $2}"
+        "normalized_text": "{reset: false, seq: $3}"
       },
       {
         "rule": "name",
@@ -1519,6 +2257,42 @@
         "normalized_text": "true"
       },
       {
+        "rule": "nl_any_emit",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "nl_anycrlf_emit",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "nl_cr_emit",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "nl_crlf_emit",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "nl_lf_emit",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "nl_nul_emit",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
         "rule": "non_atomic_lookahead_pos",
         "branch_index": 0,
         "annotation_type": "return_object",
@@ -1599,8 +2373,8 @@
       {
         "rule": "piece",
         "branch_index": 1,
-        "annotation_type": "return_object",
-        "normalized_text": "{type: \"piece\", atom: $1, quantifier: []}"
+        "annotation_type": "return_array",
+        "normalized_text": "[]"
       },
       {
         "rule": "piece",
@@ -1624,13 +2398,31 @@
         "rule": "piece",
         "branch_index": 5,
         "annotation_type": "return_object",
+        "normalized_text": "{type: \"piece\", atom: $1, quantifier: []}"
+      },
+      {
+        "rule": "piece",
+        "branch_index": 6,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"piece\", atom: $1, quantifier: []}"
+      },
+      {
+        "rule": "piece",
+        "branch_index": 7,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"piece\", atom: $1, quantifier: $2}"
+      },
+      {
+        "rule": "piece",
+        "branch_index": 8,
+        "annotation_type": "return_object",
         "normalized_text": "{type: \"piece\", atom: $1, quantifier: $2}"
       },
       {
         "rule": "piece_quoted_run_quantified",
         "branch_index": 0,
         "annotation_type": "return_array",
-        "normalized_text": "[$2**, {type: \"piece\", atom: $3, quantifier: $5}]"
+        "normalized_text": "[$2**, {type: \"piece\", atom: $3, quantifier: $6}]"
       },
       {
         "rule": "piece_tail",
@@ -1640,6 +2432,18 @@
       },
       {
         "rule": "piece_tail",
+        "branch_index": 1,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
+      },
+      {
+        "rule": "piece_tail_free",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "piece_tail_free",
         "branch_index": 1,
         "annotation_type": "return_scalar",
         "normalized_text": "$2"
@@ -1741,6 +2545,36 @@
         "normalized_text": "$1"
       },
       {
+        "rule": "quant_base_judged",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{min: 0, max: null}"
+      },
+      {
+        "rule": "quant_base_judged",
+        "branch_index": 1,
+        "annotation_type": "return_object",
+        "normalized_text": "{min: 1, max: null}"
+      },
+      {
+        "rule": "quant_base_judged",
+        "branch_index": 2,
+        "annotation_type": "return_object",
+        "normalized_text": "{min: 0, max: 1}"
+      },
+      {
+        "rule": "quant_base_judged",
+        "branch_index": 3,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "quant_mark",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
+      },
+      {
         "rule": "quant_suffix",
         "branch_index": 0,
         "annotation_type": "return_scalar",
@@ -1759,10 +2593,34 @@
         "normalized_text": "{type: \"quantifier\", min: $1.min, max: $1.max, greediness: $2}"
       },
       {
+        "rule": "quantifier_free",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"quantifier\", min: $1.min, max: $1.max, greediness: $2}"
+      },
+      {
         "rule": "quoted_class_literal",
         "branch_index": 0,
         "annotation_type": "return_object",
         "normalized_text": "{type: \"class_quoted_literal\", body: $2}"
+      },
+      {
+        "rule": "quoted_class_literal_item",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "quoted_class_literal_item",
+        "branch_index": 1,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
+      },
+      {
+        "rule": "quoted_class_literal_member",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$2"
       },
       {
         "rule": "quoted_class_literal_nonempty",
@@ -1777,16 +2635,40 @@
         "normalized_text": "{type: \"class_quoted_range_atom\", char: $2}"
       },
       {
+        "rule": "quoted_final_backslash",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
         "rule": "quoted_literal",
         "branch_index": 0,
         "annotation_type": "return_object",
         "normalized_text": "{type: \"atom\", kind: \"quoted_literal\", body: $2}"
       },
       {
+        "rule": "quoted_lone_backslash",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
         "rule": "quoted_run_inner_piece",
         "branch_index": 0,
         "annotation_type": "return_object",
         "normalized_text": "{type: \"piece\", atom: $1, quantifier: []}"
+      },
+      {
+        "rule": "quoted_run_inner_piece",
+        "branch_index": 1,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"piece\", atom: $1, quantifier: []}"
+      },
+      {
+        "rule": "raw_control_char",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$5"
       },
       {
         "rule": "recursion_condition",
@@ -1837,6 +2719,18 @@
         "normalized_text": "{type: \"regex\", pattern: $1}"
       },
       {
+        "rule": "relaxed_callout",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "relaxed_inline_modifiers",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
         "rule": "relaxed_profile_mark",
         "branch_index": 0,
         "annotation_type": "return_object",
@@ -1852,13 +2746,13 @@
         "rule": "scan_substring_group",
         "branch_index": 0,
         "annotation_type": "return_object",
-        "normalized_text": "{type: \"atom\", kind: \"scan_substring_group\", name: $2, captures: $4, body: $5}"
+        "normalized_text": "{type: \"atom\", kind: \"scan_substring_group\", name: $2, captures: $4, body: $6}"
       },
       {
         "rule": "scoped_inline_modifiers",
         "branch_index": 0,
         "annotation_type": "return_object",
-        "normalized_text": "{type: \"atom\", kind: \"scoped_inline_modifiers\", spec: $2, body: $4}"
+        "normalized_text": "{type: \"atom\", kind: \"scoped_inline_modifiers\", spec: $3, body: $5}"
       },
       {
         "rule": "script_run_group",
@@ -1889,6 +2783,18 @@
         "branch_index": 0,
         "annotation_type": "return_scalar",
         "normalized_text": "$1"
+      },
+      {
+        "rule": "scs_close",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "scs_open",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
       },
       {
         "rule": "short_prop_letter",
@@ -2041,6 +2947,18 @@
         "normalized_text": "{type: \"escape\", kind: \"shorthand\", char: \"E\"}"
       },
       {
+        "rule": "strict_setting_or_callout",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "strict_setting_or_callout",
+        "branch_index": 1,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
         "rule": "subroutine_call",
         "branch_index": 0,
         "annotation_type": "return_object",
@@ -2069,6 +2987,18 @@
         "branch_index": 2,
         "annotation_type": "return_object",
         "normalized_text": "{kind: \"numeric\", value: $2.value, sign: $2.sign}"
+      },
+      {
+        "rule": "top_alternative",
+        "branch_index": 0,
+        "annotation_type": "return_array",
+        "normalized_text": "[$2]"
+      },
+      {
+        "rule": "top_alternative",
+        "branch_index": 1,
+        "annotation_type": "return_array",
+        "normalized_text": "[]"
       },
       {
         "rule": "top_concatenation",
@@ -2111,6 +3041,114 @@
         "branch_index": 1,
         "annotation_type": "return_object",
         "normalized_text": "{major: $1, minor: null}"
+      },
+      {
+        "rule": "whitespace_literal",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$1"
+      },
+      {
+        "rule": "xmode_blank",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$text"
+      },
+      {
+        "rule": "xmode_comment",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$3"
+      },
+      {
+        "rule": "xmode_comment_any",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$text"
+      },
+      {
+        "rule": "xmode_comment_anycrlf",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$text"
+      },
+      {
+        "rule": "xmode_comment_cr",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$text"
+      },
+      {
+        "rule": "xmode_comment_crlf",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$text"
+      },
+      {
+        "rule": "xmode_comment_lf",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$text"
+      },
+      {
+        "rule": "xmode_comment_nul",
+        "branch_index": 0,
+        "annotation_type": "return_scalar",
+        "normalized_text": "$text"
+      },
+      {
+        "rule": "xmode_in_scope",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "xmode_inclass_on",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "xmode_off_emit",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "xmode_on",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "xmode_pop",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "xmode_push",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "xmode_scope_open",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "xmode_x_emit",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
+      },
+      {
+        "rule": "xmode_xx_emit",
+        "branch_index": 0,
+        "annotation_type": "return_object",
+        "normalized_text": "{type: \"atom\", kind: \"mark\"}"
       }
     ]
   }

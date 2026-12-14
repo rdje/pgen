@@ -39,10 +39,11 @@ PCRE2 reads a class opening like this, and so does this grammar:
 ## `char_class`
 
 ```ebnf
-char_class     = "[" class_negated_open? class_zero_width* class_initial_close class_body "]"    -> {type: "atom", kind: "char_class", negated: $2, initial_close: $4, body: $5}
-               | "[" class_negated_open class_body_nonempty "]"              -> {type: "atom", kind: "char_class", negated: $2, initial_close: [], body: $3}
-               | "[" !class_bracket_token_tail !class_posix_token_tail class_body_nonempty_nocaret "]"  -> {type: "atom", kind: "char_class", negated: [], initial_close: [], body: $4}
-               | "[" &class_posix_token_tail &class_open_posix_kept class_body_nonempty_nocaret "]"  -> {type: "atom", kind: "char_class", negated: [], initial_close: [], body: $4}
+char_class = "[" class_negated_open? class_zero_width* !class_initial_range !class_initial_range_invalid class_initial_close class_body "]"    -> {type: "atom", kind: "char_class", negated: $2, initial_close: $6, body: $7}
+           | "[" class_negated_open? class_zero_width* !class_initial_range_invalid class_initial_range{1,1} class_item* "]"    -> {type: "atom", kind: "char_class", negated: $2, initial_close: [], body: [$5**, $6**]}
+           | "[" class_negated_open class_body_nonempty "]"              -> {type: "atom", kind: "char_class", negated: $2, initial_close: [], body: $3}
+           | "[" !class_bracket_token_tail !class_posix_token_tail class_body_nonempty_nocaret "]"  -> {type: "atom", kind: "char_class", negated: [], initial_close: [], body: $4}
+           | "[" &class_posix_token_tail &class_open_posix_kept class_body_nonempty_nocaret "]"  -> {type: "atom", kind: "char_class", negated: [], initial_close: [], body: $4}
 ```
 
 Four alternatives, one typed shape. The fourth passes under the `relaxed` profile only; it is described under
@@ -138,8 +139,8 @@ The alt-1 body (after an initial `]`-literal): zero or more items, no visibility
 ## `class_body_nonempty` / `class_body_nonempty_nocaret`
 
 ```ebnf
-class_body_nonempty = class_zero_width* class_item_visible class_item*   -> [$1*, $2, $3*]
-class_body_nonempty_nocaret = class_zero_width* class_item_visible_nocaret class_item*   -> [$1*, $2, $3*]
+class_body_nonempty = class_zero_width* class_item_visible{1,1} class_item*   -> [$1**, $2**, $3**]
+class_body_nonempty_nocaret = class_zero_width* class_item_visible_nocaret{1,1} class_item*   -> [$1**, $2**, $3**]
 ```
 
 The ordinary bodies: optional invisible prefix, then **one visible member**, then any items.
@@ -151,13 +152,15 @@ that caret would have been the negation.
 ## `class_item`
 
 ```ebnf
-class_item     = !invalid_class_range class_item_core   -> $2
+class_item = class_xx_blank -> []
+           | !invalid_class_range class_item_core                   -> $2
+           | !invalid_class_range class_run_range -> $2
 class_item_core = posix_class
-               | stray_class_end_quote
-               | class_range
-               | quoted_class_literal
-               | class_member_literal
-               | class_escape
+                | stray_class_end_quote
+                | class_range
+                | quoted_class_literal_item
+                | class_member_literal
+                | class_escape
 ```
 
 The unrestricted item (used after the first visible member / after an initial `]`-literal).
@@ -181,16 +184,18 @@ the same bare-string char as the underlying `class_literal`.
 ## `class_item_visible` / `class_item_visible_nocaret`
 
 ```ebnf
-class_item_visible = !invalid_class_range class_item_visible_core   -> $2
+class_item_visible = !invalid_class_range class_item_visible_core       -> $2
+                   | !invalid_class_range class_run_range -> $2
 class_item_visible_core = posix_class
                         | class_range
-                        | quoted_class_literal_nonempty
+                        | quoted_class_literal_member
                         | class_member_literal
                         | class_escape
 class_item_visible_nocaret = !invalid_class_range class_item_visible_nocaret_core -> $2
+                           | !invalid_class_range class_run_range -> $2
 class_item_visible_nocaret_core = posix_class
                                 | class_range
-                                | quoted_class_literal_nonempty
+                                | quoted_class_literal_member
                                 | class_member_literal_nocaret
                                 | class_escape
 ```
@@ -247,9 +252,11 @@ constraint, so it is gated by the general `value_compare_codepoint` `@predicate`
 
 ```ebnf
 @predicate: { name: value_compare_codepoint, args: [$1, gt, $5], phase: post }
-descending_class_range = class_range_endpoint class_zero_width* "-" class_zero_width* class_range_endpoint
-class_range_endpoint = class_range_decodable_atom                                -> $text
-class_range_decodable_atom = class_range_decodable_escape | letter | digit | class_safe_special | unicode_char
+descending_class_range = class_range_start_value class_zero_width* "-" class_zero_width* class_range_end_value
+class_range_endpoint = class_range_endpoint_core -> $1
+                     | class_range_space -> "\x20"
+                     | class_range_tab -> "\x09"
+class_range_decodable_atom = class_range_decodable_escape | letter | digit | class_safe_special | unicode_char | raw_control_char
 class_range_decodable_escape = "\\" hex_escape | "\\" octal_escape | "\\" control_escape | "\\" codepoint_escape | "\\" !whitespace class_range_simple_escape
 ```
 
@@ -391,72 +398,60 @@ fn classify_class_item(item: &Value) -> ClassItemKind {
 
 For `[abc-z]`: `body` = `["a", "b", {"type": "class_range", "start": "c", "end": "z"}]`.
 
-> **A known wrong tree under the option `xx`, open since 2026-12-07 (ledger `REGEX-0141`).** PCRE2
-> ignores an unescaped space and tab inside a class when `xx` is in force. The parser does not apply
-> the option: `(?xx)[a b]` returns the members `"a", " ", "b"`, and `(?xx)[a -z]` returns `"a"` and a
-> range from a space to `z` where PCRE2 reads the range from `a` to `z`. A walker that needs PCRE2's
-> members drops the bare blanks of a class that stands under `xx`. An escaped space stays a member in
-> both. Inside a class nested in an extended class `(?[…])` PCRE2 ignores the blank with no option
-> set; the tree returns that nested class as its run of tokens, blanks included, and since release `1.1.116`
-> a range written with one is no longer refused (`REGEX-0138`, the [validator](compile-contract-validator.md)).
+> **A blank in a class under the option `xx` (ledger `REGEX-0141`, released in `1.1.117`).** PCRE2
+> ignores an unescaped space and tab inside a class when `xx` is in force, and since release `1.1.117`
+> so does the parser (`class_xx_blank`; a blank that is a member is `class_blank_literal`).
+> `(?xx)[a b]` returns the members `"a"` and `"b"`; `(?xx)[a -z]` and `(?xx)[a- z]` return the range
+> from `a` to `z`. An escaped space stays a member. Releases up to `1.1.116` returned the bare blank
+> as a member, or took it for the end of a range. Inside a class nested in an extended class `(?[…])`
+> PCRE2 ignores the blank with no option set; the tree returns that nested class as its run of
+> tokens, blanks included, as before, and since release `1.1.116` a range written with one is no
+> longer refused (`REGEX-0138`, the [validator](compile-contract-validator.md)).
 
-> **A hyphen beside a quoted run of two or more characters is returned as a member (ledger
-> `REGEX-0147`, open since 2026-12-08).** `[\Qb\E-z]` returns the range from `b` to `z`. `[\Qab\E-z]`
-> returns the quoted literal `ab`, the member `-` and the member `z`, where PCRE2 reads `a` and the
-> range from `b` to `z`: PCRE2 matches `m` and not `-`. The same holds at a range's end
-> (`[a-\Qyz\E]` is the range from `a` to `y` and the member `z` in PCRE2). Both accept the
-> pattern; the tree is wrong. Until the release that repairs it, write the end point outside the
-> quote: `[\Qa\Eb-z]`. The reading chains in PCRE2: `[\Qab\E-\Qcd\E-\Qef\E]` is `a`, `b` to `c`,
-> `d` to `e`, `f`. Here `[\Qab\E-\Qc\E-k]` returns `ab`, `-` and a range from `c` to `k`, where
-> PCRE2 reads `a`, `b` to `c`, the member `-` and `k`.
+> **A range beside a quoted run (ledgers `REGEX-0147` and `REGEX-0155`, released in `1.1.117`).**
+> PCRE2 forms a range from the LAST character of a quoted run, and to the FIRST character of one.
+> Since release `1.1.117` the tree says the same (`class_run_range`). `[\Qab\E-z]` returns the quote
+> of `a` alone and then the range from `b` to `z`, whose start is
+> `{"type":"class_quoted_range_atom","char":"b"}`; `[a-\Qyz\E]` returns the range from `a` to `y` and
+> then the quote of `z` alone. The reading chains as in PCRE2: `[\Qab\E-\Qcd\E-\Qef\E]` is `a`, `b`
+> to `c`, `d` to `e`, `f`. A second hyphen after such a range is a member: `[\Qab\E-c-a]` is `a`, the
+> range from `b` to `c`, the hyphen and `a`.
 >
-> The verdict differs too when such a range is out of order (read on 2026-12-08; an earlier state of
-> this note said both accept every such pattern). The validator compares the FIRST byte of a quoted
-> run, PCRE2 the last character. So `[\Qaz\E-b]` is accepted here and refused by PCRE2 (`z` to `b`),
-> and `[\Qza\E-b]` is refused here and compiled by PCRE2 (`z`, and `a` to `b`). The next release asks
-> the order in the grammar, at the character PCRE2 uses: the default profile then refuses the first
-> and accepts the second; `relaxed` accepts both.
->
-> Two more forms are accepted here where PCRE2 refuses them (read on 2026-12-08, later that day): a
-> chain of runs that ends at a class escape or a POSIX class, `[\Qab\E-\Qcd\E-\d]` (PCRE2's error
-> 150: the range that starts at `d` has no end), and the forms of this note inside a class nested in
-> an extended class, `(?[[\Qaz\E-b]])`. And one form is REFUSED here where PCRE2 compiles it: a
-> range from a quoted run followed by a second hyphen, `[\Qab\E-c-a]`. PCRE2 reads `a`, the range
-> from `b` to `c`, the hyphen and `a`; here the first hyphen is a member, `c-a` is read as a range, and
-> it is out of order. Way around, as above: `[\Qa\Eb-c-a]`.
->
-> A quote that holds a backslash before another backslash, or ends in one, is refused inside a
-> class: `[\Q\\E]`, which PCRE2 reads as a class of one backslash (ledger `REGEX-0155`; the page on
-> [quoted literals](examples-quoted-literal.md)).
+> The order of such a range is judged at the character PCRE2 uses. The default profile refuses
+> `[\Qaz\E-b]` (`z` to `b`, PCRE2's error 108) and accepts `[\Qza\E-b]` (`z`, and `a` to `b`); it
+> refuses a chain that ends at a class escape or a POSIX class, `[\Qab\E-\Qcd\E-\d]` (error 150: the
+> range that starts at `d` has no end). `relaxed` keeps each text the default profile newly refuses.
+> A quote that holds a backslash before another backslash, or ends in one, is a member like any
+> other quote: `[\Q\\E]` is a class of one backslash (the page on
+> [quoted literals](examples-quoted-literal.md)). Releases up to `1.1.116` returned the hyphen
+> beside a run of two or more characters as a member and compared the FIRST byte of a run.
 
-> **The `]` that opens a class never starts a range (ledger `REGEX-0149`, open since 2026-12-08).**
-> `[]-a]` returns `initial_close: true` and the body `-`, `a`: the members `]`, `-` and `a`. PCRE2
-> reads the range from `]` to `a`: it matches `^` and does not match `-`. The same holds for
-> `[^]-a]` and when the end point is quoted (`[]-\Qa\E]`). `[\]-a]`, with the bracket after a
-> backslash, returns the range and is the way around. `[]-]` and `[]a-c]` are read as PCRE2 reads
-> them, and `[]-A]`, a range out of order, is refused. Both accept `[]-a]`; the tree is wrong.
->
-> Where a second hyphen follows, a valid class is REFUSED (read on 2026-12-08, later that day; every
-> kept release, both profiles): `[]-a-A]`, `[^]-a-A]`, `[]-z-a]`, `[]-a--]`, `[]-a-\d]`. PCRE2 reads
-> the range from `]` to `a`, then the hyphen and the last item as members. Here the first hyphen is a
-> member, so `a-A` is read as a range, and it is out of order. `[\]-a-A]` is accepted and is the way
-> around. The release that repairs the tree accepts these.
+> **A range from the `]` that opens a class (ledger `REGEX-0149`, released in `1.1.117`).** PCRE2
+> reads `[]-a]` as the range from `]` to `a`: it matches `^` and does not match `-`. Since release
+> `1.1.117` the parser returns that range (`class_initial_range`): `"initial_close": []` and the body
+> `[{"type":"class_range","start":"]","end":"a"}]`, the tree of `[\]-a]`. The same holds for
+> `[^]-a]` and where the end point is quoted (`[]-\Qa\E]`). Where a second hyphen follows, the class
+> is accepted: `[]-a-A]`, `[^]-a-A]`, `[]-z-a]`, `[]-a--]` and `[]-a-\d]` return the range, then the
+> hyphen and the last item as members, as PCRE2 reads them. `[]-A]`, a range out of order, is
+> refused, as before. `initial_close` is `true` where the `]` that opens the class is a plain member:
+> `[]a]`, `[]-]`, `[]a-c]`. Releases up to `1.1.116` returned `[]-a]` with `initial_close: true` and
+> the members `-` and `a`, and refused the five classes with a second hyphen.
 
-> **Under `xx`, a class that holds nothing but blanks is accepted (ledger `REGEX-0141`, read on
-> 2026-12-08).** `(?xx)[ ]` and `(?xx)[^ ]` are accepted by every kept release under both profiles.
-> PCRE2 refuses them (error 106, the class is not closed): it ignores the blank, so the `]` stands
-> first in the class and is a member. The release that applies `xx` refuses them under both
-> profiles, as it refuses `(?xx)[z - a]`.
+> **Under `xx`, a class that the ignored blanks leave empty or out of order (ledger `REGEX-0141`,
+> released in `1.1.117`).** `(?xx)[ ]` and `(?xx)[^ ]` are refused under both profiles, as PCRE2
+> refuses them (its error 106, the class is not closed): the blank is ignored, so the `]` stands
+> first in the class and is a member. `(?xx)[z - a]` is refused under both profiles too (error 108).
+> Both profiles apply the option, so `relaxed` is no opt-out here. Releases up to `1.1.116` accepted
+> the first two.
 
-> **In a class nested in an extended class, a hyphen after a finished range can refuse a valid class
-> (ledger `REGEX-0156`, open since 2026-12-08).** `(?[[a-c-A]])` is refused under the default profile
-> by every kept release; PCRE2 compiles it as the range from `a` to `c`, the member `-` and the
-> member `A`. The refusal comes when the item after that hyphen is a character lower than the
-> range's end (`(?[[a-c-z]])` is accepted), a class escape (`(?[[a-c-\d]])`) or a POSIX class. The
-> grammar asks at every item of a nested class whether a range out of order starts there, and it
-> asks it at the item that ends a range too. `relaxed` accepts these classes. Way around: a
-> backslash before that hyphen, `(?[[a-c\-A]])`, or the hyphen first or last in the class. A plain
-> class is read right: `[a-c-A]` is accepted.
+> **In a class nested in an extended class, a hyphen after a finished range is a member (ledger
+> `REGEX-0156`, released in `1.1.117`).** `(?[[a-c-A]])` is accepted under the default profile, as
+> PCRE2 compiles it: the range from `a` to `c`, the member `-` and the member `A`. So are
+> `(?[[a-c-\d]])`, `(?[[0-9-/]])` and `(?[ [a-c-A] & [b-d-B] ])`. Releases up to `1.1.116` refused
+> such a class under the default profile when the item after that hyphen was a character lower than
+> the range's end, a class escape or a POSIX class: the grammar asked at every item of a nested
+> class whether a range out of order starts there, and it asked it at the item that ends a range
+> too. `relaxed` accepted these classes in every release, and a plain class was always read right.
 
 ## `posix_class`
 
@@ -636,8 +631,8 @@ Range endpoints. Each branch emits its own typed value (see below / the escape s
 ## `class_literal` / `class_literal_nocaret`
 
 ```ebnf
-class_literal  = letter | digit | whitespace | class_safe_special | unicode_char
-class_literal_nocaret = letter | digit | whitespace | class_safe_special_nocaret | unicode_char
+class_literal = letter | digit | class_whitespace | class_safe_special | unicode_char | raw_control_char
+class_literal_nocaret = letter | digit | class_whitespace | class_safe_special_nocaret | unicode_char | raw_control_char
 ```
 
 One member character; the value is the 1-char string. The `_nocaret` variant excludes `^`
@@ -674,7 +669,7 @@ first visible member (`[a\Q\E]` → `body: ["a", {"type": "class_quoted_literal"
 ## `quoted_class_range_atom`
 
 ```ebnf
-quoted_class_range_atom = "\\Q" quoted_class_literal_char "\\E"      -> {type: "class_quoted_range_atom", char: $2}
+quoted_class_range_atom = "\\Q" quoted_single_char "\\E"      -> {type: "class_quoted_range_atom", char: $2}
 ```
 
 A single-character `\Q<char>\E` as a range endpoint (`[\Qa\E-\Qz\E]`).
@@ -702,7 +697,7 @@ The empty `\Q\E` — also PCRE2-invisible. Typed like `quoted_class_literal` wit
 ## `class_zero_width`
 
 ```ebnf
-class_zero_width = stray_class_end_quote | empty_quoted_class_literal
+class_zero_width = stray_class_end_quote | empty_quoted_class_literal | class_xx_blank
 ```
 
 The two invisible forms, used by the opening slots, the visible-body prefixes, and the
@@ -765,17 +760,13 @@ strict variant already excludes `E`/`Q`, the six `.3.1` PCRE2-unsupported letter
 > check reads (`!whitespace` in the last alternative of `class_range_decodable_escape`), and the range is accepted
 > with the whitespace character as its `start` or `end`: `[\ -a]` returns the node of `[ -a]`.
 >
-> **A known acceptance of invalid patterns (ledger `REGEX-0137`, open).** A range out of order whose end is a
-> whitespace character written bare, `[!- ]`, `[~- ]` or `[a- ]`, is accepted in every release measured, where
-> PCRE2 answers its error 108. Written after a backslash (`[a-\ ]`, `[!-\ ]`, `[\ -\t]`, `[\x21-\ ]`) the range is
-> refused, as PCRE2 refuses it: the grammar reads it since release `1.1.115` and the compile-contract validator,
-> which runs behind the generated parser, refuses it. For the bare spelling `start` and `end` hold the two
-> characters, so their order can be compared from the tree. `ENGINE-UNIVERSAL-SERVICES.140` owns the repair.
-> Read again on 2026-12-08, on releases `1.1.113` to `1.1.116`: the blank is a space or a tab that stands directly
-> before the class's `]` (`[b- ]`; more blanks, a stray `\E` or an empty `\Q\E` may stand between them), and
-> `[a- b]`, where a member follows the blank, is refused as it should be. The release that follows `1.1.116`
-> refuses these patterns under the default profile; `relaxed` keeps accepting them. Under `(?xx)`, where PCRE2
-> ignores the blank, `[b- ]` stays accepted and returns the members `b` and `-`.
+> **A range out of order whose end is a blank written bare (ledger `REGEX-0137`, released in `1.1.117`).**
+> `[!- ]`, `[~- ]`, `[a- ]` and `[b-␉]` (`␉` is a tab) are refused under the default profile since release
+> `1.1.117`, as PCRE2 refuses them with its error 108; `relaxed` keeps each with its tree of `1.1.116`. Releases up
+> to `1.1.116` accepted the bare spelling where the blank stood directly before the class's `]`, and refused the
+> spelling after a backslash (`[a-\ ]`, `[!-\ ]`, `[\ -\t]`, `[\x21-\ ]`), which the grammar reads since release
+> `1.1.115`. `[a- b]`, where a member follows the blank, was refused already. Under `(?xx)`, where PCRE2 ignores
+> the blank, `(?xx)[b- ]` stays accepted and returns the members `b` and `-`: the tree of `(?xx)[b-]`.
 > In release `1.1.115` alone two places were an exception to the refusal of the escaped spelling: a class that follows
 > an escaped parenthesis and a question mark (`\(?[a-\ ]`), and a class nested in an extended class with a blank
 > before the hyphen (`(?[[a - \ ]])`). Release `1.1.116` refuses both again, as `1.1.114` did; under `relaxed` the

@@ -2491,6 +2491,44 @@ their full cert reports. The witness landed on the first composed probe: canonic
 `witness 1321 → 1322`, canonical `UNKNOWN 12 → 11`, union `UNKNOWN 1 → 0`, deterministic at seeds
 0/7/42 with `spf=0` — **the SystemVerilog multi-config union has no `UNKNOWN` left**.
 
+### Declared witnesses: a text the grammar's author gives, checked by the parser
+
+Every pass above finds its own texts: the sample generator draws them, and the reach passes compose one for a rule that nothing reached. Some rules stay out of their reach for a reason that is a limit of the generator, not of the parser. The regex grammar's rules for the option `x` are the case that brought this pass: the option is set by a letter in an option setting, the rule that reads a blank asks whether the option is in force, and the generator writes nothing for a lookahead, so it never writes a pattern in which the option is in force for the parser. The reach pass composes `(?#)` for such a rule; the text parses and the rule is not committed (`[plannable-probe] rule='xmode_blank' parsed=true witnessed_target=false sample="(?#)"`).
+
+A grammar can therefore **declare** a witness on a rule (`ENGINE-UNIVERSAL-SERVICES.148`):
+
+```ebnf
+@witness: "(?x) a # c\nb"
+xmode_blank = ( whitespace | xmode_unicode_blank )+ xmode_on -> $text
+```
+
+The certificate's last pass reads each declared text with the grammar's real parser, from the entry rule, under the profile being certified. The judge is the same parser as in every other pass; what differs is who wrote the text.
+
+- A declaration **holds** when the parser reads the whole text **and** the declaring rule is among the rules the parse committed. Only then do the rules of that parse count as witnessed.
+- A text the parser refuses is named: `DECLARED-WITNESS-REFUSED: rule='…' text="…"`.
+- A text the parser reads without committing the declaring rule is named: `DECLARED-WITNESS-RULE-NOT-COMMITTED: rule='…' text="…"`.
+- A declaration on a rule that the certified profile prunes is not read under that profile.
+
+The report gains one line for a grammar that declares a witness:
+
+```
+CERTIFICATE-DECLARED-WITNESS: grammar='regex' declared=21 held=21 refused=0 rule_not_committed=0 only_declared=36 only_declared_rules=[…]
+```
+
+| Field | Meaning |
+|---|---|
+| `declared` | the declarations read under this profile |
+| `held` | those that hold |
+| `refused` | those whose text the parser refuses |
+| `rule_not_committed` | those whose text is read while the declaring rule is not committed |
+| `only_declared` | the rules that no generated sample and no reach probe witnessed: their only witness is a declared text |
+
+**What a declared witness proves, and what it does not.** It proves that the parser reads the rule on a real text. It does not prove that the sample generator can write such a text, so the closed loop does not exercise the rule. `only_declared` is that gap, counted; it should fall as the generator learns, and at zero the declarations can be removed. The pass runs whenever a declaration exists, not only when a rule is left over, so a declaration that stopped holding after a grammar edit is reported at every run.
+
+**The negative control.** A copy of the regex grammar with two declarations made false on purpose (one text the parser refuses, one that does not commit its rule) reads `declared=21 held=19 refused=1 rule_not_committed=1`, names both, and its two rules go back to `UNKNOWN`. Without its 22 declarations the same grammar reads `witness=355 UNKNOWN=36`; with them, `witness=391 UNKNOWN=0`.
+
+A grammar that declares no witness prints no such line, and its report is byte for byte the one it had (measured on `json`, `return_annotation`, `semantic_annotation` and `ebnf`, at two seeds each, against the binary of the release before).
+
 ### The recognized SV certificate-coverage accounting basis
 
 Because that union is sound and deterministic, it is SystemVerilog's **recognized

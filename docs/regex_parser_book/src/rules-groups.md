@@ -168,11 +168,15 @@ The alternation the construct exists for lives inside `body` (its tail carries t
 ## `lookaround`
 
 ```ebnf
-lookaround = lookahead_pos | lookahead_neg | lookbehind_pos | lookbehind_neg
-           | non_atomic_lookahead_pos | non_atomic_lookbehind_pos | alpha_lookaround
+lookaround = lookbehind_pos | lookbehind_neg | non_atomic_lookbehind_pos | alpha_lookbehind
 ```
 
-The seven syntactic branches collapse to FOUR kinds with a `positive` boolean (plus
+Since release `1.1.117` `lookaround` holds the lookbehinds alone. The lookaheads are read by
+`lookahead_atom` (`lookahead_pos | lookahead_neg | non_atomic_lookahead_pos | alpha_lookahead |
+scan_substring_group`), a branch of [`piece`](rules-piece.md): PCRE2 gives a lookahead no length, so a
+quantifier after one is never judged by the lookbehind check. The emitted atoms are unchanged.
+
+Across the two rules the syntactic branches collapse to FOUR kinds with a `positive` boolean (plus
 the alpha spelling, which keeps its name):
 
 | Form | Emitted atom |
@@ -226,7 +230,7 @@ The `target` object discriminates on its own `kind`:
 ## `scan_substring_group`
 
 ```ebnf
-scan_substring_group = "(*" scan_substring_name ":" returned_capture_group_list pattern? ")"
+scan_substring_group = "(*" scan_substring_name ":" returned_capture_group_list scs_open group_body scs_close ")"
 ```
 
 ```json
@@ -235,6 +239,9 @@ scan_substring_group = "(*" scan_substring_name ":" returned_capture_group_list 
   "body": <pattern> }
 ```
 
+- Since release `1.1.117` the body is read by `group_body` between `scs_open` and `scs_close`: it
+  stands in a scope of its own, in which no lookbehind's length is counted, and an option setting
+  inside it ends at the group's `)`. The shape is unchanged.
 - `name` is the source spelling (`"scs"` or `"scan_substring"`).
 - `captures` is the capture-reference list in its raw list carrier (delimiters
   preserved): each referenced capture appears either as a typed signed-number object

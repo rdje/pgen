@@ -50,9 +50,11 @@
 # the mapping (`GRAMMAR_PROFILE_ALIASES`) and the API derives it instead of typing it — `regex` too, the family's own
 # name, which the API's 1.x `FromStr` also accepted. No verdict moves: both aliases resolve to the profile every parse
 # already ran under.
+# Release 1.1.117: `xmode_pop?` closes the scope that an option setting at the pattern's own level opened (see
+# `xmode_tail`), so every scope of the option `x` is closed when the entry rule ends.
 @profile_alias: { "regex_default": pcre2, "regex": pcre2 }
 @entry: true
-regex          = entry_alternation
+regex          = entry_alternation xmode_pop?
 -> {type: "regex", pattern: $1}
 # TWO GROUPS OF ONE NAME, the `relaxed` side (release 1.1.114, ledger REGEX-0130; see `capture_name`). `relaxed` reads a group's
 # name unchecked, and the question learns the profile from a fact: this rule is tagged for `relaxed` alone, reads the
@@ -78,7 +80,19 @@ relaxed_profile_mark = ""   -> {type: "atom", kind: "relaxed_profile_mark"}
 # the LAST piece of an alternative only left 1 of 2,000 and cost every pattern a rule attempted and refused (+42 ns
 # on `a`, 6.7 % on the oracle's geomean): it was timed and set aside.
 entry_alternation = entry_alternative ("|" top_alternative)*
-entry_alternative = entry_concatenation?
+# Release 1.1.117 (ledgers REGEX-0144 and REGEX-0140): an alternative that holds nothing but ignored text (`a|(?#c)`,
+# `(?x)a| `, the pattern `(?#c)`) is the EMPTY alternative: it returns what `a|` and the empty pattern return. The
+# second alternative of `entry_alternative`, of `top_alternative` and of `alternative` reads it, and reads the empty
+# text. The first reads a concatenation, and only where the alternative holds more than ignored text
+# (`!empty_alternative_ahead`): the two alternatives share no text of an accepted pattern, so the choice needs no
+# policy and does not rely on the tournament's tie rule. `[$2]` is the value the optional concatenation of release
+# 1.1.116 gave when it was present.
+# The first form of this release put the ignored-only alternative FIRST in an `ordered` choice. Every verdict and
+# every tree was right, and the sample generator wrote nothing but comment groups: of an `ordered` choice it writes
+# the first alternative it can write, every time (found by the release's pre-flight; 11 of 504 rules written in 300
+# samples, 211 of 505 with this form).
+entry_alternative = !empty_alternative_ahead entry_concatenation -> [$2]
+                  | ignored_run? -> []
 # `entry_concatenation` = the top-level-first-alternative concatenation. It
 # is the ONLY concatenation whose leading pieces may be start options.
 #   * Branch 1: a leading start-option run (>= 1) then zero+ body pieces —
@@ -103,7 +117,8 @@ entry_concatenation = start_option_piece+ piece*
 -> [$1*, $2**]
                     | piece+
 -> [$1**]
-top_alternative   = top_concatenation?
+top_alternative   = !empty_alternative_ahead top_concatenation -> [$2]
+                  | ignored_run? -> []
 top_concatenation = piece+
 -> [$1**]
 
@@ -113,7 +128,8 @@ top_concatenation = piece+
 pattern        = alternation
 -> $1
 alternation    = alternative ("|" alternative)*
-alternative    = concatenation?
+alternative    = !empty_alternative_ahead concatenation -> [$2]
+               | ignored_run? -> []
 # `[$1**]` flatten-spread: for `\Q...\E quantifier?` patterns, the
 # `piece_quoted_run_quantified` branch returns a Sequence of pieces (one
 # per quoted-run char, with the trailing quantifier bound only to the
@@ -185,19 +201,34 @@ concatenation  = inner_piece+
 # unknown-name catch-all — stays a quantifiable `atom`. Because `atom` no longer
 # matches a non-ACCEPT directive, a quantified one fails `!quantifier` on this
 # branch AND finds no matching atom ⇒ the whole parse rejects err-109-faithfully.
+# Release 1.1.117, three more forms of a piece (`inner_piece` holds the same three):
+# - `ignored_run`: text PCRE2 ignores is NO NODE of the tree, under either profile (ledgers REGEX-0144, REGEX-0140;
+#   the consumer's choice, RGX's mail of 2026-12-08). The alternative returns `[]`, which the concatenation's spread
+#   drops. See `ignored`.
+# - `strict_setting_or_callout !piece_tail`: under the default profile an option setting (`(?i)`) and a callout
+#   (`(?C1)`) take no quantifier, PCRE2's error 109. Under `relaxed` they stay forms of `atom`
+#   (`relaxed_inline_modifiers`, `relaxed_callout`) and take one, the reading of release 1.1.116.
+# - `lookahead_atom piece_tail_free?`: a lookahead and a scan-substring group are a piece of their own, because a
+#   quantifier that follows one is never judged for the length of a lookbehind (see `quant_base_judged`).
 piece          = piece_quoted_run_quantified -> $1
+               | ignored_run -> []
                | anchor !quantifier -> {type: "piece", atom: $1, quantifier: []}
                | zero_width !quantifier -> {type: "piece", atom: $1, quantifier: []}
                | unterminated_quoted_literal -> {type: "piece", atom: $1, quantifier: []}
                | directive_verb_nonquant !quantifier -> {type: "piece", atom: $1, quantifier: []}
+               | strict_setting_or_callout !piece_tail -> {type: "piece", atom: $1, quantifier: []}
+               | lookahead_atom piece_tail_free? -> {type: "piece", atom: $1, quantifier: $2}
                | atom piece_tail? -> {type: "piece", atom: $1, quantifier: $2}
-# `inner_piece` IS `piece` WITHOUT THE UNTERMINATED QUOTE (release 1.1.111): the piece of every nested pattern. Its five
+# `inner_piece` IS `piece` WITHOUT THE UNTERMINATED QUOTE (release 1.1.111): the piece of every nested pattern. Its
 # alternatives are `piece`'s own, in `piece`'s order, with `piece`'s annotations. The test
 # `regex_inner_piece_is_piece_without_the_unterminated_quote` reads both rules from this file and holds them to that.
 inner_piece    = piece_quoted_run_quantified -> $1
+               | ignored_run -> []
                | anchor !quantifier -> {type: "piece", atom: $1, quantifier: []}
                | zero_width !quantifier -> {type: "piece", atom: $1, quantifier: []}
                | directive_verb_nonquant !quantifier -> {type: "piece", atom: $1, quantifier: []}
+               | strict_setting_or_callout !piece_tail -> {type: "piece", atom: $1, quantifier: []}
+               | lookahead_atom piece_tail_free? -> {type: "piece", atom: $1, quantifier: $2}
                | atom piece_tail? -> {type: "piece", atom: $1, quantifier: $2}
 
 # K1c (RGX-0078.5.j.4, PGEN-RGX-0078-0138/-0139): `piece`'s former sibling
@@ -219,8 +250,122 @@ inner_piece    = piece_quoted_run_quantified -> $1
 # Arm 1 yields the quantifier object (`$1`), arm 2 drops the transparent
 # zero_width run and yields the bare quantifier (`$2`), exactly as the old
 # branch-7 `$3` did.
+# Release 1.1.117 (ledger REGEX-0144): the option setting and the callout, per profile (see `piece`). The three rules
+# stand between the comment above and `piece_tail`, which that comment describes.
+@profiles: ["relaxed"]
+relaxed_inline_modifiers = inline_modifiers -> $1
+@profiles: ["relaxed"]
+relaxed_callout = callout -> $1
+@profiles: ["pcre2"]
+strict_setting_or_callout = inline_modifiers -> $1 | callout -> $1
 piece_tail     = quantifier -> $1
-               | zero_width+ quantifier -> $2
+               | transparent+ quantifier -> $2
+# Release 1.1.117: `transparent` is what may stand between an item and its quantifier, and between a quantifier and
+# its lazy or possessive mark, without being the item: a stray `\E` and an empty quote (`zero_width`, as before) and
+# ignored text (ledger REGEX-0144: `a(?#c)+` is `a+`; ledger REGEX-0140: `(?x)a +` is `a+`).
+# `ignored` is the text PCRE2 ignores: a comment group in every pattern; under the option `x` (`xmode_on`) a run of
+# white space or of the characters U+0085, U+200E, U+200F, U+2028 and U+2029 (`xmode_blank`; UTF mode is the
+# reference, as elsewhere in the contract) and a `#` comment that runs to the end of its line (`xmode_comment`).
+# The option is asked AFTER the blank or the `#` was read, never before.
+transparent    = zero_width | ignored
+ignored_run    = ignored+
+ignored        = comment_group | xmode_blank | xmode_comment
+# DECLARED WITNESSES (release 1.1.117; `@witness`, ENGINE-UNIVERSAL-SERVICES.148). A line `@witness: "…"` above a rule
+# is a pattern whose parse commits that rule. The certificate reads each with this grammar's own parser, under the
+# profile it certifies, and reports the rules that have no other witness. Twenty-two stand in this file, on the rules
+# the sample generator does not reach: it writes nothing for a lookahead, so it sets the option `x` or a newline
+# convention in its own store without writing the letter or the name that sets it for the parser (`xmode_mark`,
+# `newline_option_mark`); and it draws the end of a class range without its order. Each of these is a gap of the
+# generator, recorded in the regex leaf; none is a gap of the parser. The day the generator writes such a pattern,
+# the certificate's line reads `only_declared=0` and the declarations can go.
+@witness: "(?x) a # c\nb"
+xmode_blank    = ( whitespace | xmode_unicode_blank )+ xmode_on -> $text
+@witness: "(?x)a\u{85}b"
+xmode_unicode_blank = '\u{85}' | '\u{200E}' | '\u{200F}' | '\u{2028}' | '\u{2029}'
+xmode_comment  = "#" xmode_on xmode_comment_rest -> $3
+# The option in force is a FACT, `regex_xmode`, with two attributes: `outside` (the option `x` or `xx`: text is
+# ignored outside a class) and `inclass` (the option `xx`: a space or a tab is ignored inside a class too).
+# `xmode_on` and `xmode_inclass_on` are empty rules that match where the latest fact still visible says yes
+# (`latest_fact_attribute_equals`, ENGINE-UNIVERSAL-SERVICES.108; the kind is declared `visibility: lexical`, so the
+# fact of a scope that has closed no longer governs). A pattern that never sets `x` emits no fact: both rules fail.
+@predicate: { name: latest_fact_attribute_equals, args: [regex_xmode, outside, yes], phase: pre }
+xmode_on       = "" -> {type: "atom", kind: "mark"}
+@predicate: { name: latest_fact_attribute_equals, args: [regex_xmode, inclass, yes], phase: pre }
+xmode_inclass_on = "" -> {type: "atom", kind: "mark"}
+# Where a `#` comment ends depends on the newline convention, which a start option names (`(*CR)`, `(*LF)`,
+# `(*CRLF)`, `(*ANYCRLF)`, `(*ANY)`) and `newline_option_mark` records as the fact `regex_newline`. With no such
+# option the comment ends at a line feed (`xmode_comment_lf`, the last alternative, which asks nothing). The choice is
+# `ordered`: the form that asks nothing would run past a carriage return and win, as the longer match, over the form
+# for `(*CR)`. A comment also ends where the pattern ends.
+@branch_policy: ordered
+xmode_comment_rest = xmode_comment_cr | xmode_comment_crlf | xmode_comment_anycrlf | xmode_comment_any | xmode_comment_nul | xmode_comment_lf
+@predicate: { name: latest_fact_attribute_equals, args: [regex_newline, convention, cr], phase: pre }
+xmode_comment_cr = ( !"\r" builtin_any_char )* "\r"? -> $text
+@predicate: { name: latest_fact_attribute_equals, args: [regex_newline, convention, crlf], phase: pre }
+xmode_comment_crlf = ( !"\r\n" builtin_any_char )* "\r\n"? -> $text
+@predicate: { name: latest_fact_attribute_equals, args: [regex_newline, convention, anycrlf], phase: pre }
+xmode_comment_anycrlf = ( !"\r" !"\n" builtin_any_char )* ( "\r\n" | "\r" | "\n" )? -> $text
+@predicate: { name: latest_fact_attribute_equals, args: [regex_newline, convention, any], phase: pre }
+xmode_comment_any = ( !newline_any builtin_any_char )* newline_any? -> $text
+# `(*NUL)`: the comment ends at NUL and at nothing else (PCRE2 10.47: `(*NUL)(?x)a#<NUL>)` is error 122, an
+# unmatched parenthesis, and `(*NUL)(?x)a#<LF>)` compiles). NUL is named by its code point: it must not stand
+# raw in a grammar source.
+@predicate: { name: latest_fact_attribute_equals, args: [regex_newline, convention, nul], phase: pre }
+xmode_comment_nul = ( !'\u{0}' builtin_any_char )* '\u{0}'? -> $text
+newline_any    = "\r\n" | "\n" | "\r" | "\v" | "\f" | '\u{85}' | '\u{2028}' | '\u{2029}'
+xmode_comment_lf = ( !"\n" builtin_any_char )* "\n"? -> $text
+# The scopes of the option. ONE kind, `regex_xmode_scope`:
+# - a setting opens one when none is on top (`xmode_tail`: `xmode_in_scope`, else `xmode_scope_open`) and emits its
+#   fact into it. `xmode_mark` chooses the fact by a lookahead over the option letters: an `x` after the `-` unsets,
+#   `xx`, `x`. A reset `(?^` unsets unless its letters set the option again (`xmode_reset_mark`).
+# - a group pushes one at its start when one is on top (`xmode_push`) and pops one at its end when one is on top
+#   (`xmode_pop`): a setting inside a group ends at the group's `)`, and the setting outside governs again.
+# - the branches of a conditional share one; its assertion has its own (`assert_body`).
+# A pattern that neither sets nor resets `x` opens no scope. Every choice between these empty rules is `ordered`:
+# they all match the empty text, and the grammar does not rely on the tournament's tie rule.
+@fact_kind: { name: regex_xmode, attributes: [outside, inclass], visibility: lexical, description: "The option x or xx in force at this point." }
+@predicate: { name: current_scope_is, args: [regex_xmode_scope], phase: pre }
+@witness: "(?x)(?x)a"
+xmode_in_scope = "" -> {type: "atom", kind: "mark"}
+@open_scope: { kind: regex_xmode_scope }
+xmode_scope_open = "" -> {type: "atom", kind: "mark"}
+@branch_policy: ordered
+xmode_tail     = xmode_in_scope | xmode_scope_open
+@emit_fact: { kind: regex_xmode, name: mode, outside: yes, inclass: no }
+xmode_x_emit   = "" -> {type: "atom", kind: "mark"}
+@emit_fact: { kind: regex_xmode, name: mode, outside: yes, inclass: yes }
+xmode_xx_emit  = "" -> {type: "atom", kind: "mark"}
+@emit_fact: { kind: regex_xmode, name: mode, outside: no, inclass: no }
+xmode_off_emit = "" -> {type: "atom", kind: "mark"}
+@branch_policy: ordered
+xmode_mark     = &xmode_unset_ahead xmode_tail xmode_off_emit
+               | &xmode_xx_ahead xmode_tail xmode_xx_emit
+               | &xmode_x_ahead xmode_tail xmode_x_emit
+@branch_policy: ordered
+xmode_reset_mark = xmode_mark | xmode_tail xmode_off_emit
+xmode_other    = "a" ascii_restrict_modifier? | modifier_char
+xmode_unset_ahead = ( xmode_other | "x" )* "-" xmode_other* "x"
+xmode_xx_ahead = ( xmode_other | "x" !"x" )* "xx"
+xmode_x_ahead  = xmode_other* "x"
+@predicate: { name: current_scope_is, args: [regex_xmode_scope], phase: pre }
+@open_scope: { kind: regex_xmode_scope }
+@witness: "(?x)(a)"
+xmode_push     = "" -> {type: "atom", kind: "mark"}
+@predicate: { name: current_scope_is, args: [regex_xmode_scope], phase: pre }
+@close_scope: { kind: regex_xmode_scope }
+xmode_pop      = "" -> {type: "atom", kind: "mark"}
+# The body of a group, with the option's scope pushed before it and popped after it. `group_body1` is the body of a
+# group whose opening rule opens a scope of another kind (the lookarounds): no scope of the option is on top at its
+# start, so nothing is pushed, and one that a setting inside opened is popped. `assert_body` is the body of a
+# conditional's assertion.
+group_body     = xmode_push? pattern? xmode_pop?
+-> $2
+group_body1    = pattern xmode_pop?
+-> $1
+assert_body    = xmode_push? pattern xmode_pop?
+-> $2
+alternative_end = "|" | ")" | !builtin_any_char
+empty_alternative_ahead = ignored_run? alternative_end
 
 # REGEX-PCRE2-FIDELITY.4.8: the start-option piece. A PCRE2 start option
 # (`(*UTF)`, `(*LIMIT_HEAP=5)`, `(*CRLF)`, …) is peeled OUT of the shared
@@ -247,8 +392,12 @@ start_option_body  = directive_limit_named | directive_option_named
 # least one char) so the `last` piece is well-defined; degenerate
 # `\Q\E quantifier?` falls through to the second `piece` branch
 # (`atom quantifier?` -> `quoted_literal` matches `\Q\E`).
-piece_quoted_run_quantified = "\\Q" quoted_run_inner_piece* quoted_literal_char "\\E" quantifier
--> [$2**, {type: "piece", atom: $3, quantifier: $5}]
+# Release 1.1.117 (ledger REGEX-0145): the quantifier of a quoted run may stand after transparent text: `\Qab\E\E+`
+# and `\Qab\E(?#c)+` are `ab+`, as PCRE2 compiles them. (Ledger REGEX-0155, part four) the character that takes the
+# quantifier is ONE character (`quoted_single_char`), never a backslash with the character after it: `\Qa\b\E+`
+# is `a`, the backslash, and `b` repeated.
+piece_quoted_run_quantified = "\\Q" quoted_run_inner_piece* quoted_single_char "\\E" transparent* quantifier
+-> [$2**, {type: "piece", atom: $3, quantifier: $6}]
 
 # Each prefix char inside the quoted run becomes its own piece object
 # with no quantifier. The empty-array `[]` placeholder for the
@@ -262,6 +411,8 @@ piece_quoted_run_quantified = "\\Q" quoted_run_inner_piece* quoted_literal_char 
 # must be left for the explicit `quoted_literal_char` slot so it can
 # be paired with the trailing quantifier.
 quoted_run_inner_piece = quoted_literal_char !"\\E"
+-> {type: "piece", atom: $1, quantifier: []}
+   | "\\" &quoted_run_last_ahead
 -> {type: "piece", atom: $1, quantifier: []}
 
 # REGEX-PCRE2-FIDELITY.3.19: the PCRE2 zero-width, transparent piece atoms
@@ -296,8 +447,48 @@ empty_quoted_literal = "\\Q" "\\E"    -> {type: "atom", kind: "quoted_literal", 
 #       operator in the annotation language would let the rule emit the
 #       literal string `"greedy"` here directly; that's tracked as a
 #       follow-up slice.
-quantifier     = quant_base quant_suffix?
+quantifier     = quant_base_judged quant_mark?
 -> {type: "quantifier", min: $1.min, max: $1.max, greediness: $2}
+# The quantifier of a lookahead or of a scan-substring group: never judged.
+quantifier_free = quant_base quant_mark?   -> {type: "quantifier", min: $1.min, max: $1.max, greediness: $2}
+piece_tail_free = quantifier_free -> $1
+               | transparent+ quantifier_free -> $2
+# Release 1.1.117 (ledgers REGEX-0142 and REGEX-0153, part one; this check left `regex_compile_validation.rs`): THE
+# LENGTH OF A LOOKBEHIND. PCRE2 refuses a lookbehind whose length has no bound (its error 125). The fact
+# `regex_lookbehind` says whether a position stands in the length of a judged lookbehind: `(?<=` and `(?<!` emit
+# `inside: yes`, at a pattern's level and as a conditional's assertion; a lookahead in each of its spellings, a
+# scan-substring group and a `DEFINE` group emit `inside: no`. `(?<*` and the alphabetic lookbehinds emit nothing
+# (ledger REGEX-0143, open): they are judged inside a judged lookbehind and not on their own, as in 1.1.116.
+# `*`, `+` and `{n,}` do not match where the fact says yes (`!in_lookbehind`). The fact is asked AFTER the
+# quantifier's own first character, so the rule keeps one alternative per first character. `?`, `{n}`, `{n,m}`
+# and `{,m}` have a bound and ask nothing.
+# `quantifier_free`, above, is the quantifier of a lookahead and of a scan-substring group: PCRE2 ignores it
+# (`pcre2_compile.c`: "Ignore any qualifiers that follow a lookahead assertion"), so it is never judged.
+quant_base_judged = "*" !in_lookbehind      -> {min: 0, max: null}
+               | "+" !in_lookbehind         -> {min: 1, max: null}
+               | "?"                        -> {min: 0, max: 1}
+               | counted_quantifier_judged  -> $1
+counted_quantifier_judged = "{" brace_ws? counted_quantifier_body_judged brace_ws? "}"
+-> $3
+counted_quantifier_body_judged = counted_quantifier_range                       -> $1
+                      | quant_bound_number brace_ws? "," brace_ws? !in_lookbehind   -> {min: $1, max: null}
+                      | quant_bound_number brace_ws?                       -> {min: $1, max: $1}
+                      | "," brace_ws? quant_bound_number                   -> {min: 0,  max: $3}
+@fact_kind: { name: regex_lookbehind, attributes: [inside], visibility: lexical, description: "Whether an unbounded quantifier here would stand in the length of a lookbehind." }
+@predicate: { name: latest_fact_attribute_equals, args: [regex_lookbehind, inside, yes], phase: pre }
+in_lookbehind_length = "" -> {type: "atom", kind: "mark"}
+# `regex_lb_skip` is recorded by a `DEFINE` group that stands in the length of a lookbehind (`define_skip_open`, with
+# the conditional's rules): PCRE2 skips such a group whole, and nothing in it is judged. `in_lookbehind` holds where
+# the position stands in the length of a lookbehind and in no such group.
+@fact_kind: { name: regex_lb_skip, attributes: [skipped], visibility: lexical, description: "A DEFINE group that stands in the length of a lookbehind: PCRE2 skips it whole." }
+@predicate: { name: latest_fact_attribute_equals, args: [regex_lb_skip, skipped, yes], phase: pre }
+in_skipped_define = "" -> {type: "atom", kind: "mark"}
+in_lookbehind = in_lookbehind_length !in_skipped_define -> $1
+# Release 1.1.117 (ledgers REGEX-0148 and REGEX-0140): the lazy or possessive mark reaches its quantifier through the
+# text a quantifier reaches its item through: `a+\E?` is the lazy `a+?`, `(?x)a + +` the possessive `a++`. That text
+# is read here only when a mark follows it, so `a+\E` keeps its tree.
+quant_mark     = transparent* quant_suffix
+-> $2
 # `quant_base` is now fully typed: every branch emits a `{min, max}`
 # object, so the parent `quantifier` rule can read `$1.min` / `$1.max`
 # without dispatching on string-vs-object. PCRE2-equivalent shorthand
@@ -430,19 +621,17 @@ atom           = literal
                | posix_word_boundary_alias
                | char_class
                | subroutine_call
-               | inline_modifiers
+               | relaxed_inline_modifiers
                | scoped_inline_modifiers
                | branch_reset_group
-               | callout
+               | relaxed_callout
                | conditional
                | lookaround
                | atomic_group
-               | scan_substring_group
                | script_run_group
                | directive_verb
                | extended_class
                | code_block
-               | comment_group
                | python_named_backreference
                | group
 
@@ -473,7 +662,8 @@ literal        = literal_char | literal_open_brace
 # the accepted-literal AST byte-identical to the former `literal_char`
 # arm (the bare `"{"` terminal).
 literal_open_brace = !( "{" brace_ws? ( digit+ brace_ws? ( "," brace_ws? ( digit+ brace_ws? )? )? | "," brace_ws? digit+ brace_ws? ) "}" ) "{" -> $2
-whitespace_literal = whitespace
+# Release 1.1.117 (ledger REGEX-0140): under the option `x` a blank is no literal (`!xmode_on`). See `literal_hash`.
+whitespace_literal = whitespace !xmode_on -> $1
 # `quoted_literal` annotated to surface the typed
 # `{type:"atom", kind:"quoted_literal", body:<chars>}` shape.
 # `body` is the array of `quoted_literal_char+` matched chars
@@ -515,16 +705,43 @@ quoted_literal = "\\Q" quoted_literal_char+ "\\E"      -> {type: "atom", kind: "
 # at the top level since release 1.1.111 — never a quantifiable `atom`). Emits the SAME `{atom,
 # quoted_literal, body}` carrier so consumers see a uniform quoted-literal
 # shape; the empty tail (`char*` = 0) is bare `\Q` at end-of-pattern.
+# Release 1.1.117: THE SAMPLE GENERATOR DOES NOT WRITE A QUOTE LEFT OPEN. The form is valid only as the last piece of
+# the pattern: a `\E` written anywhere after it closes the quote, and what follows is read as live pattern. The
+# generator reads no lookahead and cannot know that it writes the last piece: it wrote more pieces after one, and
+# where one of them held a `\E` the parser rightly refused the sample. The gate below is generation-side
+# only (`@gen_predicate`: the parser and its tree do not see it). It asks the generator's own store for a fact of a
+# kind that nothing emits yet, so the generator backtracks here and writes another piece. The rule is certified by
+# its declared witness. The day the generator can end a pattern on purpose, an emitter of
+# `regex_gen_knows_pattern_end` at that place opens the gate (leaf STIMULI-SIGNOFF.16).
+@witness: "a\\Qb"
+@gen_predicate: { name: fact_count_at_least, args: [regex_gen_knows_pattern_end, 1], phase: pre }
 unterminated_quoted_literal = "\\Q" quoted_literal_char*   -> {type: "atom", kind: "quoted_literal", body: $2}
-quoted_literal_char = quoted_literal_escaped_char | letter | digit | whitespace | class_safe_special | ']' | unicode_char
+quoted_literal_char = quoted_literal_escaped_char | letter | digit | whitespace | class_safe_special | ']' | unicode_char | raw_control_char | quoted_lone_backslash | quoted_final_backslash
 quoted_literal_escaped_char = "\\" quoted_literal_escape_tail
-quoted_literal_escape_tail = letter_no_upper_e | digit | whitespace | class_safe_special | ']' | unicode_char
+quoted_literal_escape_tail = letter_no_upper_e | digit | whitespace | class_safe_special | ']' | unicode_char | raw_control_char
+# Release 1.1.117 (ledger REGEX-0155): PCRE2 treats a backslash inside `\Q…\E` like any other character. The pair
+# reading (`quoted_literal_escaped_char`: a backslash and the character after it, one unit of the body) cannot stand
+# in three places: before another backslash (`quoted_lone_backslash`: `\Q\\E` is the quote of ONE backslash, and
+# `\E` closes it), at the end of the pattern (`quoted_final_backslash`), and where the pair would hold the quote's
+# last character before a quantifier (`quoted_run_last_ahead`). `quoted_single_char` is a character of a quote that
+# is no pair.
+quoted_lone_backslash = "\\" &"\\" -> $1
+@witness: "a\\Qb\\"
+quoted_final_backslash = "\\" !builtin_any_char -> $1
+quoted_single_char = letter | digit | whitespace | class_safe_special | ']' | unicode_char | raw_control_char | quoted_lone_backslash
+quoted_run_last_ahead = quoted_single_char "\\E"
 # REGEX-SELF-HOSTING.5c: `literal_char` = letter|digit|<its punct subset>|unicode_char (its original set
 # `[A-Za-z0-9!"#%&',\-\/:;<=>@\]{}_\`~]|[^\x00-\x7F]`). `'"'`=double-quote, `"'"`=single-quote.
 # REGEX-PCRE2-FIDELITY.3.18: `'{'` moved to the guarded `literal_open_brace`
 # branch of `literal` (PCRE2 brace tokenization model); `'}'` stays — an
 # unmatched `}` is always literal in PCRE2 default mode.
-literal_char   = letter | digit | '!' | '"' | '#' | '%' | '&' | "'" | ',' | '-' | '/' | ':' | ';' | '<' | '=' | '>' | '@' | ']' | '}' | '_' | '`' | '~' | unicode_char
+literal_char   = letter | digit | '!' | '"' | literal_hash | '%' | '&' | "'" | ',' | '-' | '/' | ':' | ';' | '<' | '=' | '>' | '@' | ']' | '}' | '_' | '`' | '~' | literal_unicode_char | raw_control_char
+# Release 1.1.117 (ledger REGEX-0140): under the option `x` a `#`, a blank and the five characters of
+# `xmode_unicode_blank` are NOT literals (`!xmode_on`). A choice takes the LONGEST alternative: without this guard
+# the literal reading, which may carry a quantifier, is longer than the ignored reading and wins, and
+# `(?x)a| +b` was accepted where PCRE2 answers its error 109.
+literal_hash   = "#" !xmode_on -> $1
+literal_unicode_char = !( xmode_unicode_blank xmode_on ) unicode_char -> $2
 
 # Dot
 dot            = "."
@@ -878,7 +1095,8 @@ posix_word_boundary_alias = "[[:<:]]" -> {type: "anchor", kind: "posix_word_star
 # leading bare `^` would BE the negation — structural, not lookahead, so generation stays
 # duality-sound. Invisible prefix/negation slots are dropped from the typed shape (the
 # class_range zero-width precedent).
-char_class     = "[" class_negated_open? class_zero_width* class_initial_close class_body "]"    -> {type: "atom", kind: "char_class", negated: $2, initial_close: $4, body: $5}
+char_class     = "[" class_negated_open? class_zero_width* !class_initial_range !class_initial_range_invalid class_initial_close class_body "]"    -> {type: "atom", kind: "char_class", negated: $2, initial_close: $6, body: $7}
+               | "[" class_negated_open? class_zero_width* !class_initial_range_invalid class_initial_range{1,1} class_item* "]"    -> {type: "atom", kind: "char_class", negated: $2, initial_close: [], body: [$5**, $6**]}
                | "[" class_negated_open class_body_nonempty "]"              -> {type: "atom", kind: "char_class", negated: $2, initial_close: [], body: $3}
                | "[" !class_bracket_token_tail !class_posix_token_tail class_body_nonempty_nocaret "]"  -> {type: "atom", kind: "char_class", negated: [], initial_close: [], body: $4}
                | "[" &class_posix_token_tail &class_open_posix_kept class_body_nonempty_nocaret "]"  -> {type: "atom", kind: "char_class", negated: [], initial_close: [], body: $4}
@@ -922,6 +1140,7 @@ negation       = "^"                                                 -> true
 @semantic_value: flatten($1)
 @validate: all($1, item => is_valid_class_item(item))
 class_body     = class_item*
+-> [$1**]
 
 # REGEX-PCRE2-FIDELITY.3.7: the non-empty class body (>=1 item) used by `char_class` alt 2, so a class
 # whose first member is NOT a literal `]` still has at least one member (forbids `[]`/`[^]`). Same item
@@ -935,7 +1154,7 @@ class_body     = class_item*
 @generate: build_class_items_list($1)
 @semantic_value: flatten($1)
 @validate: all($1, item => is_valid_class_item(item))
-class_body_nonempty = class_zero_width* class_item_visible class_item*   -> [$1*, $2, $3*]
+class_body_nonempty = class_zero_width* class_item_visible{1,1} class_item*   -> [$1**, $2**, $3**]
 
 # REGEX-PCRE2-FIDELITY.3.15: the no-negation body variant — its first VISIBLE member must not
 # be a bare `^`, because PCRE2 reads the first non-invisible char after `[` as the negation
@@ -944,7 +1163,7 @@ class_body_nonempty = class_zero_width* class_item_visible class_item*   -> [$1*
 @generate: build_class_items_list($1)
 @semantic_value: flatten($1)
 @validate: all($1, item => is_valid_class_item(item))
-class_body_nonempty_nocaret = class_zero_width* class_item_visible_nocaret class_item*   -> [$1*, $2, $3*]
+class_body_nonempty_nocaret = class_zero_width* class_item_visible_nocaret{1,1} class_item*   -> [$1**, $2**, $3**]
 
 # REGEX-PCRE2-FIDELITY.3.15: the PCRE2-VISIBLE class members — `class_item` minus the
 # invisible forms (`stray_class_end_quote`, the empty `quoted_class_literal`). Same relative
@@ -956,28 +1175,36 @@ class_body_nonempty_nocaret = class_zero_width* class_item_visible_nocaret class
 # inline alternation corrupts positional refs for some branches (`<invalid_sequence_access>` on
 # `posix_class`); a single-rule-ref `$2` resolves cleanly, exactly like `.4.6`'s `class_member_literal`.
 class_item_visible = !invalid_class_range class_item_visible_core       -> $2
+                   | !invalid_class_range class_run_range -> $2
 class_item_visible_core = posix_class
                         | class_range
-                        | quoted_class_literal_nonempty
+                        | quoted_class_literal_member
                         | class_member_literal
                         | class_escape
 class_item_visible_nocaret = !invalid_class_range class_item_visible_nocaret_core -> $2
+                           | !invalid_class_range class_run_range -> $2
 class_item_visible_nocaret_core = posix_class
                                 | class_range
-                                | quoted_class_literal_nonempty
+                                | quoted_class_literal_member
                                 | class_member_literal_nocaret
                                 | class_escape
-class_literal_nocaret = letter | digit | whitespace | class_safe_special_nocaret | unicode_char
+class_literal_nocaret = letter | digit | class_whitespace | class_safe_special_nocaret | unicode_char | raw_control_char
 class_safe_special_nocaret = '[' | '!' | '@' | '#' | '$' | '%' | '&' | '*' | '(' | ')' | '-' | '+' | '=' | '{' | '}' | '|' | ':' | ';' | '"' | "'" | '<' | '>' | ',' | '.' | '?' | '/' | '`' | '~' | '_'
 # REGEX-PCRE2-FIDELITY.3.15: the VISIBLE (>=1 quoted char) `\Q...\E` form for the visible-member
 # slot; emits the same `{type:"class_quoted_literal", body}` shape as `quoted_class_literal`.
 quoted_class_literal_nonempty = "\\Q" quoted_class_literal_char+ "\\E"        -> {type: "class_quoted_literal", body: $2}
+# Release 1.1.117 (ledger REGEX-0147): a quoted run is a member only where no range touches it. See `class_run_range`.
+quoted_class_literal_member = !class_run_first_descending quoted_class_literal_nonempty class_no_range_hyphen -> $2
+quoted_class_literal_item = empty_quoted_class_literal -> $1
+   | !class_run_first_descending quoted_class_literal_nonempty class_no_range_hyphen -> $2
 
 # REGEX-PCRE2-FIDELITY.4.5.b: `!invalid_class_range` rejects a nonliteral-endpoint range at any
 # repeated-member position (`[x\d-y]` / `[a-\d]`); `-> $2` passes the matched item (a single ref to
 # the NAMED `class_item_core` alternation — an inline `(…)` group corrupts positional refs) through
 # unchanged. The guard is zero-width, so the item value is byte-identical to the pre-guard alternation.
-class_item     = !invalid_class_range class_item_core                   -> $2
+class_item     = class_xx_blank -> []
+               | !invalid_class_range class_item_core                   -> $2
+               | !invalid_class_range class_run_range -> $2
 @dispatch: {
     "range": generate_range_check($1.start, $1.end),
     "literal": generate_literal_check($1.char),
@@ -987,7 +1214,7 @@ class_item     = !invalid_class_range class_item_core                   -> $2
 class_item_core = posix_class
                | stray_class_end_quote
                | class_range
-               | quoted_class_literal
+               | quoted_class_literal_item
                | class_member_literal
                | class_escape
 
@@ -997,9 +1224,108 @@ class_item_core = posix_class
 # `quoted_class_literal_char*` matched chars; `quoted_class_literal_escaped_char`
 # produces 2-char strings preserving the `\` and the escaped char.
 quoted_class_literal = "\\Q" quoted_class_literal_char* "\\E"        -> {type: "class_quoted_literal", body: $2}
-quoted_class_literal_char = quoted_class_literal_escaped_char | letter | digit | whitespace | class_safe_special | ']' | unicode_char
+quoted_class_literal_char = quoted_class_literal_escaped_char | letter | digit | whitespace | class_safe_special | ']' | unicode_char | raw_control_char | quoted_lone_backslash
 quoted_class_literal_escaped_char = "\\" quoted_literal_escape_tail
 stray_class_end_quote = "\\E"
+# Release 1.1.117 (ledger REGEX-0149): THE `]` THAT OPENS A CLASS MAY START A RANGE. `[]-a]` is the range from `]` to
+# `a`, as PCRE2 compiles it, returned with `initial_close: []` and the range first in the body (the consumer's
+# choice, RGX's mail of 2026-12-08). The end may be a quoted run: its FIRST character ends the range, its other
+# characters follow as a quoted literal, and its last one may start the next range (`class_run_range_tail`).
+# `class_initial_range_invalid` refuses such a range when it is out of order (`[]-A]`, PCRE2's error 108) or ends at
+# an item that is no literal (`[]-\d]`, error 150).
+# Release 1.1.117: THE SAMPLE GENERATOR DOES NOT WRITE THIS RANGE. It draws the two ends of a range one after the
+# other without comparing them, and a range out of order is refused by a lookahead, which it does not read
+# (`class_initial_range_invalid`, `class_run_tail_invalid`). The gate is the one of `unterminated_quoted_literal`,
+# on the kind `regex_gen_orders_range_ends`: generation-side only, the parser and its tree do not see it. The rule
+# is certified by its declared witness (leaf STIMULI-SIGNOFF.16). `class_range` carries no gate: the generator
+# does not get to write one at its default depth (the same leaf has the measurement).
+@witness: "[]-a]"
+@gen_predicate: { name: fact_count_at_least, args: [regex_gen_orders_range_ends, 1], phase: pre }
+class_initial_range = "]" class_zero_width* "-" class_zero_width* class_atom
+   -> [{type: "class_range", start: $1, end: $5}]
+   | "]" class_zero_width* "-" class_zero_width* "\\Q" class_quoted_first class_run_inner* quoted_class_literal_char "\\E" class_no_range_hyphen
+   -> [{type: "class_range", start: $1, end: {type: "class_quoted_range_atom", char: $6}}, {type: "class_quoted_literal", body: [$7*, $8]}]
+   | "]" class_zero_width* "-" class_zero_width* "\\Q" class_quoted_first class_run_lead+ class_run_range_tail{1,1}
+   -> [{type: "class_range", start: $1, end: {type: "class_quoted_range_atom", char: $6}}, {type: "class_quoted_literal", body: $7}, $8**]
+   | "]" class_zero_width* "-" class_zero_width* "\\Q" class_quoted_first class_run_range_tail{1,1}
+   -> [{type: "class_range", start: $1, end: {type: "class_quoted_range_atom", char: $6}}, $7**]
+@predicate: { name: value_compare_codepoint, args: [$1, gt, $5], phase: post }
+class_initial_descending = class_initial_bracket class_zero_width* "-" class_zero_width* class_range_end_value -> $1
+class_initial_bracket = "]"    -> $text
+class_initial_range_invalid = "]" class_zero_width* "-" class_zero_width* ( class_range_nonliteral_atom | posix_class | class_bracket_token )
+   | class_initial_descending
+# Release 1.1.117 (ledger REGEX-0147): A QUOTED RUN BESIDE A HYPHEN. PCRE2 reads `\Q…\E` in a class character by
+# character: the run's LAST character starts a range (`[\Qab\E-z]` is `a` and the range from `b` to `z`) and the
+# run's FIRST character ends one (`[a-\Qyz\E]` is the range from `a` to `y`, then `z`). `class_run_range` reads the
+# shapes: a run that starts a range, a range that ends at a run, and a tail that chains (`class_run_range_tail`:
+# `[\Qab\E-\Qcd\E-e]`). A range is returned as a `class_range` whose quoted end is a `class_quoted_range_atom`;
+# the run's other characters are returned as a `class_quoted_literal`.
+# The order is asked where the range forms, at PCRE2's characters: `class_run_tail_invalid` for a range from a
+# run's last character (out of order, or to an end that is no literal), with the values of
+# `class_quoted_last_value` and `class_quoted_first_value`, which return a spelling the predicate can decode.
+# A run that no range touches is a member (`quoted_class_literal_member`). Under the default profile it is one only
+# when no range-forming hyphen follows it (`class_no_range_hyphen_strict`).
+# `relaxed` keeps the reading of release 1.1.116 where PCRE2 refuses the class: a range out of order from a run's
+# last character is no range, and the hyphen and its neighbours stay members (`class_no_range_hyphen_relaxed`); the
+# class is refused when the run's FIRST character stands above the end after the hyphen
+# (`class_run_first_descending`, the comparison 1.1.116 made); and a hyphen before a blank that only blanks separate
+# from the closing `]` forms no range (`class_run_tail_blank_last`). A range in order is a range under both
+# profiles.
+@witness: "[+-\\Qabc\\E-]"
+class_run_inner = quoted_class_literal_char !"\\E"   -> $1
+class_quoted_text_char = letter | digit | class_safe_special | ']' | unicode_char | raw_control_char
+class_quoted_first = class_quoted_text_char | whitespace | class_quoted_first_backslash
+class_quoted_last_any = class_quoted_text_char | whitespace | "\\"
+class_range_hyphen_ahead = class_zero_width* "-" class_zero_width* !"]"
+class_no_range_hyphen = class_no_range_hyphen_strict | class_no_range_hyphen_relaxed
+class_run_lead = quoted_class_literal_char !"\\E"   -> $1
+   | "\\" &quoted_run_last_ahead -> $1
+@profiles: ["pcre2"]
+class_no_range_hyphen_strict = !class_range_hyphen_ahead -> []
+@profiles: ["relaxed"]
+class_no_range_hyphen_relaxed = "" -> []
+@witness: "[A-\\Q\\b\\E]"
+class_quoted_first_backslash = "\\" !"E" -> $1
+class_quoted_plain_value = class_quoted_text_char -> $text
+   | ' ' -> "\x20"
+   | '\t' -> "\x09"
+   | '\n' -> "\x0a"
+   | '\r' -> "\x0d"
+   | '\f' -> "\x0c"
+   | '\v' -> "\x0b"
+class_quoted_last_value = class_quoted_plain_value -> $1
+   | "\\" -> "\x5c"
+class_quoted_first_value = class_quoted_plain_value -> $1
+   | "\\" !"E" -> "\x5c"
+@predicate: { name: value_compare_codepoint, args: [$1, gt, $6], phase: post }
+class_run_tail_descending = class_quoted_last_value "\\E" class_zero_width* "-" class_zero_width* class_range_end_value -> $1
+@predicate: { name: value_compare_codepoint, args: [$2, gt, $8], phase: post }
+class_run_first_descending = "\\Q" class_quoted_first_value quoted_class_literal_char* "\\E" class_zero_width* "-" class_zero_width* class_range_end_value -> $2
+@profiles: ["relaxed"]
+class_run_tail_blank_last = class_quoted_last_any "\\E" class_zero_width* "-" class_zero_width* ( ' ' | '\t' ) class_trailing_blank_tail -> $1
+# Release 1.1.117: the sample generator does not write this range either; see the note on `class_initial_range`.
+@witness: "[\\Qab\\E-c]"
+@gen_predicate: { name: fact_count_at_least, args: [regex_gen_orders_range_ends, 1], phase: pre }
+class_run_range = "\\Q" class_run_lead+ class_run_range_tail{1,1}
+   -> [{type: "class_quoted_literal", body: $2}, $3**]
+   | class_atom class_zero_width* "-" class_zero_width* "\\Q" class_quoted_first class_run_inner* quoted_class_literal_char "\\E" class_no_range_hyphen
+   -> [{type: "class_range", start: $1, end: {type: "class_quoted_range_atom", char: $6}}, {type: "class_quoted_literal", body: [$7*, $8]}]
+   | class_atom class_zero_width* "-" class_zero_width* "\\Q" class_quoted_first class_run_lead+ class_run_range_tail{1,1}
+   -> [{type: "class_range", start: $1, end: {type: "class_quoted_range_atom", char: $6}}, {type: "class_quoted_literal", body: $7}, $8**]
+   | class_atom class_zero_width* "-" class_zero_width* "\\Q" class_quoted_first class_run_range_tail{1,1}
+   -> [{type: "class_range", start: $1, end: {type: "class_quoted_range_atom", char: $6}}, $7**]
+class_run_range_tail = !class_run_tail_invalid class_run_range_tail_core -> $2
+class_run_tail_invalid = class_run_tail_descending
+   | class_run_tail_blank_last
+   | class_quoted_last_any "\\E" class_zero_width* "-" class_zero_width* ( class_range_nonliteral_atom | posix_class | class_bracket_token )
+class_run_range_tail_core = quoted_single_char "\\E" class_zero_width* "-" class_zero_width* class_atom
+   -> [{type: "class_range", start: {type: "class_quoted_range_atom", char: $1}, end: $6}]
+   | quoted_single_char "\\E" class_zero_width* "-" class_zero_width* "\\Q" class_quoted_first class_run_inner* quoted_class_literal_char "\\E" class_no_range_hyphen
+   -> [{type: "class_range", start: {type: "class_quoted_range_atom", char: $1}, end: {type: "class_quoted_range_atom", char: $7}}, {type: "class_quoted_literal", body: [$8*, $9]}]
+   | quoted_single_char "\\E" class_zero_width* "-" class_zero_width* "\\Q" class_quoted_first class_run_lead+ class_run_range_tail{1,1}
+   -> [{type: "class_range", start: {type: "class_quoted_range_atom", char: $1}, end: {type: "class_quoted_range_atom", char: $7}}, {type: "class_quoted_literal", body: $8}, $9**]
+   | quoted_single_char "\\E" class_zero_width* "-" class_zero_width* "\\Q" class_quoted_first class_run_range_tail{1,1}
+   -> [{type: "class_range", start: {type: "class_quoted_range_atom", char: $1}, end: {type: "class_quoted_range_atom", char: $7}}, $8**]
 
 @generate: "ch >= '" + escape_char($1) + "' && ch <= '" + escape_char($5) + "'"
 @semantic_value: {type: "range", start: $1, end: $5}
@@ -1014,7 +1340,17 @@ stray_class_end_quote = "\\E"
 # typed shape — they're rare, semantically opaque, and rarely
 # matched. Consumers needing them can fall back to the raw shape.
 class_range    = class_atom class_zero_width* "-" class_zero_width* class_atom   -> {type: "class_range", start: $1, end: $5}
-class_zero_width = stray_class_end_quote | empty_quoted_class_literal
+class_zero_width = stray_class_end_quote | empty_quoted_class_literal | class_xx_blank
+# Release 1.1.117 (ledger REGEX-0141): under the option `xx` a space or a tab inside a class is ignored
+# (`class_xx_blank`): it is one of the `class_zero_width` forms, read wherever a stray `\E` is, on both sides of a
+# range's hyphen among them, and it is an item of the class that returns nothing. A newline and a `#` stay members.
+# For the reason given at `literal_hash` a blank is NOT a member under `xx` (`class_blank_literal`). A class that
+# holds nothing but such blanks is the class PCRE2 refuses with its error 106 (`(?xx)[ ]`): the `]` is its first
+# member and nothing closes it.
+@witness: "(?xx)[ a]"
+class_xx_blank = ( ' ' | '\t' )+ xmode_inclass_on -> []
+class_whitespace = class_blank_literal | '\n' | '\r' | '\f' | '\v'
+class_blank_literal = ( ' ' | '\t' ) !xmode_inclass_on -> $1
 # REGEX-PCRE2-FIDELITY.3.15: typed like `quoted_class_literal` with an empty body, so a
 # leading `\Q\E` routed through `class_zero_width` keeps the exact byte shape it had when it
 # routed through `class_item`/`quoted_class_literal`.
@@ -1051,12 +1387,18 @@ empty_quoted_class_literal = "\\Q" "\\E"   -> {type: "class_quoted_literal", bod
 # guard), referencing the lookahead-only `class_bracket_token` recognizer defined below; the standalone / member
 # / range-LEFT collating cases are owned by the member + class-open `!class_bracket_token(_tail)` guards. NOTE:
 # alternatives must stay CONTIGUOUS — a comment line between `|` branches terminates the rule in the EBNF frontend.
+# Release 1.1.117: NOTHING of the range check is left to the validator. `regex_compile_validation.rs` no longer reads
+# a class (ledger REGEX-0153: it read bytes and knew no option). The cases the comment above names as deferred are
+# read here: a quoted end by `class_run_range`, the `]` that opens the class by `class_initial_range`, a blank end
+# and a raw newline by the values of `class_range_endpoint`.
 invalid_class_range = class_range_nonliteral_atom class_zero_width* "-" class_zero_width* ( class_range_nonliteral_atom | class_atom )
                     | class_atom class_zero_width* "-" class_zero_width* class_range_nonliteral_atom
                     | descending_class_range
                     | posix_class class_zero_width* "-" class_zero_width* class_atom
                     | class_atom class_zero_width* "-" class_zero_width* posix_class
                     | class_atom class_zero_width* "-" class_zero_width* class_bracket_token
+                    | "\\Q" class_run_inner+ quoted_class_literal_char "\\E" class_zero_width* "-" class_zero_width* ( class_range_nonliteral_atom | posix_class | class_bracket_token )
+                    | ( class_range_nonliteral_atom | posix_class ) class_zero_width* "-" class_zero_width* "\\Q" quoted_class_literal_char quoted_class_literal_char
 # The NONLITERAL class atoms `.4.5.b` forbids as a range endpoint: the shorthand character-class
 # escapes and the Unicode property escapes. Used ONLY inside the `invalid_class_range` lookahead, so
 # no return shape is needed (a lookahead discards its value). `property_escape` (already positively
@@ -1128,7 +1470,7 @@ class_posix_token_tail   = ":" ( "\\" "]" | "\\" "\\" | !":]" !"]" !"[:" builtin
 # argument: the duality oracle already rejects descending ranges, so the store-aware generator provably
 # never emits them (no new `duality_hunt_gate` signature).
 @predicate: { name: value_compare_codepoint, args: [$1, gt, $5], phase: post }
-descending_class_range = class_range_endpoint class_zero_width* "-" class_zero_width* class_range_endpoint
+descending_class_range = class_range_start_value class_zero_width* "-" class_zero_width* class_range_end_value
 # The `value_compare_codepoint` gate needs each endpoint's RAW input SPELLING (`\x30`, `\101`, `a`) so
 # its char-literal decoder can compute the code point. A bare positional ref to `class_atom` gives that
 # rule's RETURN value instead — a bare string for a literal (`"a"`, which decodes fine) but a typed
@@ -1159,8 +1501,51 @@ descending_class_range = class_range_endpoint class_zero_width* "-" class_zero_w
 # about escape spellings holds for `\x20`, `\t` and `\040`; it never held for a backslash before the character itself.
 # Referenced only inside the `!invalid_class_range` lookahead, so these rules are lookahead-only
 # (PROOF-certified) and their shape is discarded.
-class_range_endpoint = class_range_decodable_atom                                -> $text
-class_range_decodable_atom = class_range_decodable_escape | letter | digit | class_safe_special | unicode_char
+# Release 1.1.117 (ledgers REGEX-0137 and REGEX-0147): the ends the order check could not read return a CONSTANT
+# spelling. A positional argument of the predicate receives what its rule RETURNS, so an end whose own text the
+# predicate cannot use returns one it can: a bare space or tab (`"\x20"`, `"\x09"`), a raw newline, carriage
+# return, form feed or vertical tab, a backslash before one of the six, and a quoted character
+# (`class_range_start_value`: a quote's last character; `class_range_end_value`: a quote's first). `[b- ]` is then
+# refused as PCRE2 refuses it (error 108). The annotation is written `"\x20"` with ONE backslash: an annotation's
+# string keeps both backslashes of a doubled one, and the predicate cannot decode that.
+# Under the default profile a bare blank is an end wherever it stands (`class_range_space`, `class_range_tab`).
+# Under `relaxed` (the two `…_relaxed` rules) a blank END that only blanks separate from the closing `]` is no end
+# (`!class_trailing_blank_tail`): `[!- ]` stays accepted, the reading of release 1.1.116. Under `xx` a blank is
+# ignored and is no end under either profile (`!xmode_inclass_on`).
+# (`ENGINE-UNIVERSAL-SERVICES.140` is the engine's own repair, the text of a white-space span inside a predicate;
+# the constants stand until it lands.)
+class_range_endpoint = class_range_endpoint_core -> $1
+   | class_range_space -> "\x20"
+   | class_range_tab -> "\x09"
+class_range_endpoint_core = class_range_decodable_atom                                -> $text
+   | '\n' -> "\x0a"
+   | '\r' -> "\x0d"
+   | '\f' -> "\x0c"
+   | '\v' -> "\x0b"
+   | "\\" ' ' -> "\x20"
+   | "\\" '\t' -> "\x09"
+   | "\\" '\n' -> "\x0a"
+   | "\\" '\r' -> "\x0d"
+   | "\\" '\f' -> "\x0c"
+   | "\\" '\v' -> "\x0b"
+@profiles: ["pcre2"]
+class_range_space = ' ' !xmode_inclass_on -> $1
+@profiles: ["pcre2"]
+class_range_tab = '\t' !xmode_inclass_on -> $1
+@profiles: ["relaxed"]
+class_range_space_relaxed = ' ' !xmode_inclass_on -> $1
+@profiles: ["relaxed"]
+class_range_tab_relaxed = '\t' !xmode_inclass_on -> $1
+class_range_start_value = class_range_endpoint -> $1
+   | class_range_space_relaxed -> "\x20"
+   | class_range_tab_relaxed -> "\x09"
+   | "\\Q" class_quoted_last_value "\\E" -> $2
+class_range_end_value = class_range_endpoint -> $1
+   | class_range_space_relaxed !class_trailing_blank_tail -> "\x20"
+   | class_range_tab_relaxed !class_trailing_blank_tail -> "\x09"
+   | "\\Q" class_quoted_first_value -> $2
+class_trailing_blank_tail = ( ' ' | '\t' | stray_class_end_quote | empty_quoted_class_literal )* "]"
+class_range_decodable_atom = class_range_decodable_escape | letter | digit | class_safe_special | unicode_char | raw_control_char
 class_range_decodable_escape = "\\" hex_escape
                              | "\\" octal_escape
                              | "\\" control_escape
@@ -1172,7 +1557,7 @@ class_range_decodable_escape = "\\" hex_escape
 @optimize: group_literals_for_switch($1)
 # REGEX-SELF-HOSTING.5c: `class_literal` = letter|digit|whitespace|class_safe_special|unicode_char
 # (its original set: those plus `[^\x00-\x7F]`). One-char Terminal per branch (shape preserved).
-class_literal  = letter | digit | whitespace | class_safe_special | unicode_char
+class_literal  = letter | digit | class_whitespace | class_safe_special | unicode_char | raw_control_char
 
 # REGEX-PCRE2-FIDELITY.4.6 (PGEN-REGEX-PCRE2-0024): a class-member `[` that opens a
 # `:]`-terminated POSIX token (`[:name:]`, optional negation `[:^name:]`) is a POSIX-class
@@ -1287,12 +1672,12 @@ class_simple_escape = class_simple_escape_strict | class_simple_escape_relaxed
 # error 103. `N` is no member: `[\N]` is PCRE2's error 171, `[\N{4}]` and `[\N{name}]` its error 137. `[\N{U+00E9}]`,
 # valid in UTF mode, is read by `codepoint_escape` above since release 1.1.113 (ledger REGEX-0128); in 1.1.112 this
 # guard let `N` through before `{U+hex}` and the braces' text was read as literal members.
-class_simple_escape_strict = !"o" !"x" !"p" !"P" !"i" !"F" !"l" !"L" !"u" !"U" !"Q" !"E" !"A" !"B" !"C" !"G" !"K" !"R" !"X" !"Z" !"z" !"N" !"c" !"j" !"m" !"q" !"y" !"I" !"J" !"M" !"O" !"T" !"Y" any_char -> {type: "escape", kind: "shorthand", char: $34}
+class_simple_escape_strict = !"o" !"x" !"p" !"P" !"i" !"F" !"l" !"L" !"u" !"U" !"Q" !"E" !"A" !"B" !"C" !"G" !"K" !"R" !"X" !"Z" !"z" !"N" !"c" !"j" !"m" !"q" !"y" !"I" !"J" !"M" !"O" !"T" !"Y" class_escape_any_char -> {type: "escape", kind: "shorthand", char: $34}
 # Relaxed opt-out: the `.3.1` catch-all + the `.3.15` `Q`/`E` + the `.4.1` `\p`/`\P` + the `.4.4`
 # escape-in-class guards (`\A \B \C \G \K \R \X \Z \z` + braced-only `\N`) — 16 lookaheads,
 # `any_char` = `$17`. The `.4.4` rejects are PCRE2-invalid in BOTH profiles, not a relaxed opt-out.
 @profiles: ["relaxed"]
-class_simple_escape_relaxed = !"o{" !"x{" !"p" !"P" !"Q" !"E" !"A" !"B" !"C" !"G" !"K" !"R" !"X" !"Z" !"z" !( "N" !"{" ) any_char -> {type: "escape", kind: "shorthand", char: $17}
+class_simple_escape_relaxed = !"o{" !"x{" !"p" !"P" !"Q" !"E" !"A" !"B" !"C" !"G" !"K" !"R" !"X" !"Z" !"z" !( "N" !"{" ) class_escape_any_char -> {type: "escape", kind: "shorthand", char: $17}
 
 @generate: generate_posix_class_check($3)
 @semantic_value: {type: "posix", name: $3, negated: $2 != null}
@@ -1315,12 +1700,14 @@ class_atom     = quoted_class_range_atom | class_range_escape | class_literal
 # the single quoted char directly. Surfaces inside class_range
 # start/end (slice 29) when ranges use the PCRE2 quoted-class-range
 # form `[\Qa\E-\Qz\E]`.
-quoted_class_range_atom = "\\Q" quoted_class_literal_char "\\E"      -> {type: "class_quoted_range_atom", char: $2}
+@witness: "[]-\\Qa\\E]"
+quoted_class_range_atom = "\\Q" quoted_single_char "\\E"      -> {type: "class_quoted_range_atom", char: $2}
 # Transparent passthrough — drops the leading `\` so the typed
 # escape_unit shape (already produced by hex/unicode/octal/control/
 # simple/single_byte/property branches via slices 14-17) surfaces
 # directly. Mirrors the outer `escape -> $2` annotation from
 # slice 14 in the non-class-range escape path.
+@witness: "[\\n-z]"
 class_range_escape = "\\" class_range_escape_unit                     -> $2
 class_range_escape_unit = hex_escape
                         | unicode_escape
@@ -1329,7 +1716,7 @@ class_range_escape_unit = hex_escape
                         | codepoint_escape
                         | class_range_simple_escape
 class_range_simple_escape = class_range_any_char_no_orphan_quote_end
-class_range_any_char_no_orphan_quote_end = class_range_literal_escape_letter | digit | whitespace | special_char | unicode_char
+class_range_any_char_no_orphan_quote_end = class_range_literal_escape_letter | digit | whitespace | special_char | unicode_char | raw_control_char
 # PGEN-REGEX-PCRE2-0006 (`REGEX-PCRE2-FIDELITY.3.1`): strict/relaxed pair — the
 # THIRD `\u`-bearing catch-all (a class-range start/end escape letter). The default
 # (pcre2) strict variant DROPS the 6 PCRE2-unsupported letters `F L U i l u` so
@@ -1356,6 +1743,7 @@ class_range_literal_escape_letter = class_range_literal_escape_letter_strict | c
 # are no escape PCRE2 knows, so they are no range endpoint under the default profile; `relaxed` keeps them.
 class_range_literal_escape_letter_strict = 'a' | 'b' | 'e' | 'f' | 'g' | 'k' | 'n' | 'r' | 't'
 @profiles: ["relaxed"]
+@witness: "[\\F-z]"
 class_range_literal_escape_letter_relaxed = 'F' | 'L' | 'U' | 'i' | 'l' | 'u'
                                           | 'I' | 'J' | 'M' | 'O' | 'T' | 'Y' | 'j' | 'm' | 'o' | 'q' | 'x' | 'y'
 letter_no_upper_e = 'A' | 'B' | 'C' | 'D' | 'F' | 'G' | 'H' | 'I' | 'J' | 'K' | 'L' | 'M' | 'N' | 'O' | 'P' | 'Q' | 'R' | 'S' | 'T' | 'U' | 'V' | 'W' | 'X' | 'Y' | 'Z'
@@ -1495,7 +1883,7 @@ single_byte_escape = "C" -> {type: "escape", kind: "single_byte"}
 # lowercase-`k` drop from `simple_escape_letter_strict` below is the generation-faithful half — the
 # exact `.4.1` `\p`/`\P` precedent. Guard count 4→5 ⇒ tail is now `$6`.
 simple_escape  = !"o{" !"x{" !"p" !"P" !"k" simple_escape_tail -> {type: "escape", kind: "shorthand", char: $6}
-simple_escape_tail = simple_escape_letter | whitespace | special_char | unicode_char
+simple_escape_tail = simple_escape_letter | whitespace | special_char | unicode_char | raw_control_char
 simple_escape_letter = simple_escape_letter_strict | simple_escape_letter_relaxed | simple_escape_letter_n
 # Until release 1.1.112, 34 letters = 52 minus the 7 escape-anchors (`A B G K Z b z`) minus the 6
 # PCRE2-unsupported fidelity letters (`F L U i l u`) minus `E` and `Q` minus the
@@ -1576,7 +1964,7 @@ hex_escape     = "x" hex_escape_short_payload                    -> {type: "esca
 hex_escape_short_payload = hex_digit hex_digit? -> $text
 
 @type: "unicode_escape"
-@description: "Unicode escape sequence \u{FFFF}"
+@description: "Unicode escape sequence \\u{FFFF}"
 @constraint: "must be valid Unicode code point"
 @precedence: {level: 9}
 # PGEN-REGEX-PCRE2-0006 (`REGEX-PCRE2-FIDELITY.3.1`): the braced `\u{…}` form is
@@ -1700,8 +2088,8 @@ group          = capturing_group | noncapturing_group | named_group | python_nam
 # fact; the regex-specific knowledge lives only here.
 @emit_fact: { kind: regex_capture_group, name: capture }
 capture_open         = "(" !"?" !"*"                  -> {type: "atom", kind: "capture_open"}
-capturing_group      = capture_open pattern? ")"      -> {type: "atom", kind: "capturing_group", body: $2}
-noncapturing_group   = "(?:" pattern? ")"             -> {type: "atom", kind: "noncapturing_group", body: $2}
+capturing_group      = capture_open group_body ")"      -> {type: "atom", kind: "capturing_group", body: $2}
+noncapturing_group   = "(?:" group_body ")"             -> {type: "atom", kind: "noncapturing_group", body: $2}
 # Both `(?<name>...)` (angle) and `(?'name'...)` (quote) syntactic
 # forms produce the same `kind:"named_group"` typed shape; PCRE2
 # treats them as semantically equivalent, paralleling the
@@ -1764,8 +2152,8 @@ named_group_open_quote = "(?'" relaxed_profile_mark? capture_name "'"        -> 
 # `(?<name>…)` group then, the open marker `(?<name>` now) must not feed
 # a name draw. Nothing draws `regex_defined_capture_name` on the generation side,
 # so this producer is inert there.
-named_group          = named_group_open_angle pattern? ")"    -> {type: "atom", kind: "named_group", name: $1.name, body: $2}
-                     | named_group_open_quote pattern? ")"    -> {type: "atom", kind: "named_group", name: $1.name, body: $2}
+named_group          = named_group_open_angle group_body ")"    -> {type: "atom", kind: "named_group", name: $1.name, body: $2}
+                     | named_group_open_quote group_body ")"    -> {type: "atom", kind: "named_group", name: $1.name, body: $2}
 # Python-style `(?P<name>...)`. Distinct `kind:"python_named_group"`
 # preserves the syntactic origin (paralleling
 # `python_named_backreference` in slice 19, which used
@@ -1779,10 +2167,10 @@ named_group          = named_group_open_angle pattern? ")"    -> {type: "atom", 
 @emit_fact: { kind: regex_defined_capture_name, name: $name }
 python_named_group_open = "(?P<" relaxed_profile_mark? capture_name ">"     -> {name: $3}
 # REGEX-PCRE2-FIDELITY.4.11: parse-side capture-NAME inventory (see `named_group`).
-python_named_group   = python_named_group_open pattern? ")"   -> {type: "atom", kind: "python_named_group", name: $1.name, body: $2}
+python_named_group   = python_named_group_open group_body ")"   -> {type: "atom", kind: "python_named_group", name: $1.name, body: $2}
 
-atomic_group         = "(?>" pattern? ")"             -> {type: "atom", kind: "atomic_group", body: $2}
-                     | "(*atomic:" pattern? ")"       -> {type: "atom", kind: "atomic_group", body: $2}
+atomic_group         = "(?>" group_body ")"             -> {type: "atom", kind: "atomic_group", body: $2}
+                     | "(*atomic:" group_body ")"       -> {type: "atom", kind: "atomic_group", body: $2}
 # `comment_group` annotated `-> {type:"atom", kind:"comment", text:$2}`.
 # `comment_text` rewritten from `comment_char*` (multi-element chain) to
 # a regex literal that captures the whole comment body in one match.
@@ -1808,7 +2196,12 @@ comment_text         = ( !")" builtin_any_char )* -> $text
 # Alpha-form `(*<name>:...)` carries the alpha_lookaround_name in
 # the `name` field; consumers map by name to dispatch on the
 # semantic equivalent.
-lookaround           = lookahead_pos | lookahead_neg | lookbehind_pos | lookbehind_neg | non_atomic_lookahead_pos | non_atomic_lookbehind_pos | alpha_lookaround
+lookaround           = lookbehind_pos | lookbehind_neg | non_atomic_lookbehind_pos | alpha_lookbehind
+# Release 1.1.117: the lookaheads and the scan-substring group are read as a piece of their own (`lookahead_atom`, in
+# `piece`), apart from `lookaround`, because their quantifier is never judged (see `quant_base_judged`). The
+# alphabetic spellings are split the same way (`alpha_lookahead`, `alpha_lookbehind`). Each group below emits the
+# fact `regex_lookbehind` that its body is judged by.
+lookahead_atom       = lookahead_pos | lookahead_neg | non_atomic_lookahead_pos | alpha_lookahead | scan_substring_group
 # REGEX-PCRE2-FIDELITY.4.10: every lookaround OPENS a `lookaround` scope at its
 # opener so an inner `\K` (`keep_out`, above) is rejected by
 # `not_in_scope_kind(lookaround)`. `@open_scope` fires as an EFFECT *after* its
@@ -1822,33 +2215,45 @@ lookaround           = lookahead_pos | lookahead_neg | lookbehind_pos | lookbehi
 # `-> $2` surfaces the name so the parent's `name:$1` is likewise shape-preserving,
 # exactly mirroring `named_group_open_angle`).
 @open_scope: { kind: lookaround }
+@emit_fact: { kind: regex_lookbehind, name: ctx, inside: no }
 lookahead_pos_open        = "(?="                   -> {type: "atom", kind: "lookaround_open"}
 @close_scope: { kind: lookaround }
-lookahead_pos        = lookahead_pos_open pattern ")"            -> {type: "atom", kind: "lookahead", positive: true, body: $2}
+lookahead_pos        = lookahead_pos_open group_body1 ")"            -> {type: "atom", kind: "lookahead", positive: true, body: $2}
 @open_scope: { kind: lookaround }
+@emit_fact: { kind: regex_lookbehind, name: ctx, inside: no }
 lookahead_neg_open        = "(?!"                   -> {type: "atom", kind: "lookaround_open"}
 @close_scope: { kind: lookaround }
-lookahead_neg        = lookahead_neg_open pattern ")"            -> {type: "atom", kind: "lookahead", positive: false, body: $2}
+lookahead_neg        = lookahead_neg_open group_body1 ")"            -> {type: "atom", kind: "lookahead", positive: false, body: $2}
 @open_scope: { kind: lookaround }
+@emit_fact: { kind: regex_lookbehind, name: ctx, inside: yes }
 lookbehind_pos_open       = "(?<="                  -> {type: "atom", kind: "lookaround_open"}
 @close_scope: { kind: lookaround }
-lookbehind_pos       = lookbehind_pos_open pattern ")"           -> {type: "atom", kind: "lookbehind", positive: true, body: $2}
+lookbehind_pos       = lookbehind_pos_open group_body1 ")"           -> {type: "atom", kind: "lookbehind", positive: true, body: $2}
 @open_scope: { kind: lookaround }
+@emit_fact: { kind: regex_lookbehind, name: ctx, inside: yes }
 lookbehind_neg_open       = "(?<!"                  -> {type: "atom", kind: "lookaround_open"}
 @close_scope: { kind: lookaround }
-lookbehind_neg       = lookbehind_neg_open pattern ")"           -> {type: "atom", kind: "lookbehind", positive: false, body: $2}
+lookbehind_neg       = lookbehind_neg_open group_body1 ")"           -> {type: "atom", kind: "lookbehind", positive: false, body: $2}
 @open_scope: { kind: lookaround }
+@emit_fact: { kind: regex_lookbehind, name: ctx, inside: no }
 non_atomic_lookahead_pos_open  = "(?*"              -> {type: "atom", kind: "lookaround_open"}
 @close_scope: { kind: lookaround }
-non_atomic_lookahead_pos  = non_atomic_lookahead_pos_open pattern ")"       -> {type: "atom", kind: "non_atomic_lookahead", positive: true, body: $2}
+non_atomic_lookahead_pos  = non_atomic_lookahead_pos_open group_body1 ")"       -> {type: "atom", kind: "non_atomic_lookahead", positive: true, body: $2}
 @open_scope: { kind: lookaround }
 non_atomic_lookbehind_pos_open = "(?<*"             -> {type: "atom", kind: "lookaround_open"}
 @close_scope: { kind: lookaround }
-non_atomic_lookbehind_pos = non_atomic_lookbehind_pos_open pattern ")"      -> {type: "atom", kind: "non_atomic_lookbehind", positive: true, body: $2}
+non_atomic_lookbehind_pos = non_atomic_lookbehind_pos_open group_body1 ")"      -> {type: "atom", kind: "non_atomic_lookbehind", positive: true, body: $2}
 @open_scope: { kind: lookaround }
-alpha_lookaround_open     = "(*" alpha_lookaround_name ":"       -> $2
+@emit_fact: { kind: regex_lookbehind, name: ctx, inside: no }
+alpha_lookahead_open      = "(*" alpha_lookahead_name ":"       -> $2
 @close_scope: { kind: lookaround }
-alpha_lookaround     = alpha_lookaround_open pattern? ")"        -> {type: "atom", kind: "alpha_lookaround", name: $1, body: $2}
+alpha_lookahead      = alpha_lookahead_open group_body ")"        -> {type: "atom", kind: "alpha_lookaround", name: $1, body: $2}
+@open_scope: { kind: lookaround }
+alpha_lookbehind_open     = "(*" alpha_lookbehind_name ":"       -> $2
+@close_scope: { kind: lookaround }
+alpha_lookbehind     = alpha_lookbehind_open group_body ")"        -> {type: "atom", kind: "alpha_lookaround", name: $1, body: $2}
+alpha_lookahead_name = "pla" | "positive_lookahead" | "nla" | "negative_lookahead" | "napla" | "non_atomic_positive_lookahead"
+alpha_lookbehind_name = "plb" | "positive_lookbehind" | "nlb" | "negative_lookbehind" | "naplb" | "non_atomic_positive_lookbehind"
 alpha_lookaround_name = atomic_alpha_lookaround_name | non_atomic_alpha_lookaround_name
 atomic_alpha_lookaround_name = "pla"
                     | "positive_lookahead"
@@ -1867,14 +2272,20 @@ non_atomic_alpha_lookaround_name = "napla"
 # the capture-list spec in `captures` (raw
 # `returned_capture_group_list` shape; sub-rule typing is a separate
 # concern), and the inner body in `body`.
-scan_substring_group = "(*" scan_substring_name ":" returned_capture_group_list pattern? ")"
-                       -> {type: "atom", kind: "scan_substring_group", name: $2, captures: $4, body: $5}
+scan_substring_group = "(*" scan_substring_name ":" returned_capture_group_list scs_open group_body scs_close ")"
+                       -> {type: "atom", kind: "scan_substring_group", name: $2, captures: $4, body: $6}
+# The body of a scan-substring group stands in no lookbehind's length: a scope of its own, and the fact says no.
+@open_scope: { kind: regex_scs }
+@emit_fact: { kind: regex_lookbehind, name: ctx, inside: no }
+scs_open = "" -> {type: "atom", kind: "mark"}
+@close_scope: { kind: regex_scs }
+scs_close = "" -> {type: "atom", kind: "mark"}
 scan_substring_name  = "scs" | "scan_substring"
 # `script_run_group` carries the matched syntactic name in `name`
 # (one of `"sr"`/`"script_run"`/`"asr"`/`"atomic_script_run"` —
 # atomic vs non-atomic distinction is encoded in the name itself).
 # `body` carries the inner pattern.
-script_run_group     = "(*" script_run_name ":" pattern? ")"   -> {type: "atom", kind: "script_run_group", name: $2, body: $4}
+script_run_group     = "(*" script_run_name ":" group_body ")"   -> {type: "atom", kind: "script_run_group", name: $2, body: $4}
 script_run_name      = "sr" | "script_run" | "asr" | "atomic_script_run"
 # Both branches produce `kind:"subroutine_call"` with `target`
 # carrying the inner shape. Branch 0's `target` is a
@@ -2001,7 +2412,7 @@ python_named_backreference = "(?P=" reference_name ")"   -> {type: "backreferenc
 # raw modifier_spec shape; modifier_spec sub-rule typing is a
 # separate concern.
 inline_modifiers           = "(?" modifier_spec? ")"                 -> {type: "atom", kind: "inline_modifiers", spec: $2}
-scoped_inline_modifiers    = "(?" modifier_spec ":" pattern? ")"     -> {type: "atom", kind: "scoped_inline_modifiers", spec: $2, body: $4}
+scoped_inline_modifiers    = "(?" xmode_push? modifier_spec ":" pattern? xmode_pop? ")"     -> {type: "atom", kind: "scoped_inline_modifiers", spec: $3, body: $5}
 # `regex_group_name_is_free(n)`, the question `capture_name` asks (see TWO GROUPS OF ONE NAME there). A composed body
 # holds questions about facts and nothing else, so each condition is a fact: the option `J` (`modifier_spec`), the profile
 # `relaxed` (`relaxed_profile_mark`), and "a branch reset is open". For the last, the open marker of a branch reset
@@ -2019,7 +2430,7 @@ scoped_inline_modifiers    = "(?" modifier_spec ":" pattern? ")"     -> {type: "
 @emit_fact: { kind: regex_branch_reset_open, name: open }
 branch_reset_open          = "(?|"                                  -> {type: "atom", kind: "branch_reset_open"}
 @close_scope: { kind: regex_branch_reset }
-branch_reset_group         = branch_reset_open pattern? ")"         -> {type: "atom", kind: "branch_reset_group", body: $2}
+branch_reset_group         = branch_reset_open group_body ")"         -> {type: "atom", kind: "branch_reset_group", body: $2}
 # `arg` carries the raw callout_arg shape (Or of callout_number | callout_string).
 # Consumer dispatches on inner shape: integer → numeric callout-arg;
 # string-shaped → string callout-arg.
@@ -2133,8 +2544,8 @@ modifier_reset_seq         = modifier_reset_seq_strict -> $1 | modifier_reset_se
 # (LANG-CAPABILITY-AUDIT.10.14).
 @emit_fact: { kind: regex_option_seen, name: dupnames }
 dupnames_option_mark       = ""    -> {type: "atom", kind: "dupnames_option_mark"}
-modifier_spec              = "^" ( &dupnames_option_ahead dupnames_option_mark )? modifier_reset_seq?   -> {reset: true, seq: $3}
-                           | ( &dupnames_option_ahead dupnames_option_mark )? modifier_seq               -> {reset: false, seq: $2}
+modifier_spec              = "^" ( &dupnames_option_ahead dupnames_option_mark )? xmode_reset_mark modifier_reset_seq?   -> {reset: true, seq: $4}
+                           | ( &dupnames_option_ahead dupnames_option_mark )? xmode_mark? modifier_seq               -> {reset: false, seq: $3}
 dupnames_option_ahead      = dupnames_option_before* "J"
 dupnames_option_before     = "i" | "m" | "s" | "U" | "n" | "r" | "x" | "a" ascii_restrict_modifier?
 # `modifier_seq` split from 2 branches `modifier_group
@@ -2187,7 +2598,36 @@ modifier_dupnames_letter   = "J"
 # no-branch when present, or maps `[]` to null.
 # `conditional_branch = piece*` annotated `[$1**]` — flat array of
 # pieces, same shape as `concatenation`.
-conditional       = "(?(" condition ")" yes_branch ("|" no_branch)? ")"   -> {type: "atom", kind: "conditional", condition: $2, yes_branch: $4, no_branch: $5}
+conditional       = "(?(" define_condition ")" define_enter xmode_push? yes_branch ("|" no_branch)? xmode_pop? define_leave ")"   -> {type: "atom", kind: "conditional", condition: $2, yes_branch: $6, no_branch: $7}
+                  | "(?(" condition ")" xmode_push? yes_branch ("|" no_branch)? xmode_pop? ")"   -> {type: "atom", kind: "conditional", condition: $2, yes_branch: $5, no_branch: $6}
+# A `DEFINE` group says no: its body is not part of a lookbehind's length. A lookbehind written inside it says yes
+# for its own body and is judged: `(?(DEFINE)(?<=a*))b` is refused, as PCRE2 refuses it (error 125).
+# ONE PLACE IS DIFFERENT (ledger REGEX-0154). Where the `DEFINE` group itself stands in the length of a lookbehind,
+# PCRE2 skips the group whole as it measures that lookbehind, and a lookbehind written inside the group gets no
+# length and is not judged: `pcre2test` 10.47 compiles `(?<=(?(DEFINE)(?<=a*))b)c`. It refuses the group in a
+# lookahead inside a lookbehind, `(?<=(?=(?(DEFINE)(?<=a*)))b)c`: the lookahead is not part of the length, so the
+# group is read there as anywhere else. Releases 1.1.113 to 1.1.115 accepted both forms and 1.1.116 refused both.
+# `define_enter` asks the fact BEFORE the group says no. Where it says yes the group opens a scope of its own,
+# `regex_lb_skip_scope`, below its `regex_define` scope and records `regex_lb_skip` in it; `in_lookbehind` does not
+# hold where that fact is visible. `define_leave` closes that scope after the group's own: it is on top then, and
+# only then. The choice in `define_enter` is `ordered`: both alternatives match the empty text.
+@predicate: { name: latest_fact_attribute_equals, args: [regex_lookbehind, inside, yes], phase: pre }
+@open_scope: { kind: regex_lb_skip_scope }
+@witness: "(?<=(?(DEFINE)(?<=a*))b)c"
+define_skip_open = "" -> {type: "atom", kind: "mark"}
+@emit_fact: { kind: regex_lb_skip, name: ctx, skipped: yes }
+define_skip_emit = "" -> {type: "atom", kind: "mark"}
+@predicate: { name: current_scope_is, args: [regex_lb_skip_scope], phase: pre }
+@close_scope: { kind: regex_lb_skip_scope }
+define_skip_close = "" -> {type: "atom", kind: "mark"}
+@branch_policy: ordered
+define_enter = define_skip_open define_skip_emit define_open | define_open
+define_leave = define_close define_skip_close?
+@open_scope: { kind: regex_define }
+@emit_fact: { kind: regex_lookbehind, name: ctx, inside: no }
+define_open = "" -> {type: "atom", kind: "mark"}
+@close_scope: { kind: regex_define }
+define_close = "" -> {type: "atom", kind: "mark"}
 yes_branch        = conditional_branch
 no_branch         = conditional_branch
 conditional_branch = inner_piece*                                          -> [$1**]
@@ -2195,7 +2635,7 @@ conditional_branch = inner_piece*                                          -> [$
 # follows the default profile's syntax (`existing_group_name_ref`, `existing_group_name`, `group_ref`). The alternative
 # `digits` that stood last here was shadowed by `signed_digits` (an equal match, standing earlier) and is gone: no
 # tree came from it.
-condition         = define_condition | version_condition | condition_callout_assertion | condition_assertion | existing_group_name_ref | recursion_condition | existing_group_name | group_ref
+condition         = version_condition | condition_callout_assertion | condition_assertion | existing_group_name_ref | recursion_condition | existing_group_name | group_ref
 # `define_condition` typed to disambiguate from a `name`/`name_ref`
 # string condition that happens to be `"DEFINE"` (rare, but
 # semantically distinct).
@@ -2238,16 +2678,29 @@ condition_callout = "?C" callout_arg? ")"                                 -> {ki
 # lookaround (slice 23) — consumers distinguish the two contexts
 # by surrounding `type` field (atom-level has `type:"atom"`,
 # condition-context doesn't).
-condition_assertion = "?=" pattern                                        -> {kind: "lookahead", positive: true, body: $2}
-                    | "?!" pattern                                        -> {kind: "lookahead", positive: false, body: $2}
-                    | "?<=" pattern                                       -> {kind: "lookbehind", positive: true, body: $2}
-                    | "?<!" pattern                                       -> {kind: "lookbehind", positive: false, body: $2}
+condition_assertion = "?=" cond_la_open assert_body cond_assert_close         -> {kind: "lookahead", positive: true, body: $3}
+                    | "?!" cond_la_open assert_body cond_assert_close         -> {kind: "lookahead", positive: false, body: $3}
+                    | "?<=" cond_lb_open assert_body cond_assert_close        -> {kind: "lookbehind", positive: true, body: $3}
+                    | "?<!" cond_lb_open assert_body cond_assert_close        -> {kind: "lookbehind", positive: false, body: $3}
                     | alpha_condition_assertion
 # `alpha_condition_assertion` typed `{kind:"alpha_lookaround", name, body}`,
 # paralleling slice 23's atom-level `alpha_lookaround`. `name`
 # carries the matched atomic_alpha_lookaround_name string
 # (`"pla"`/`"positive_lookahead"`/etc.).
-alpha_condition_assertion = "*" atomic_alpha_lookaround_name ":" pattern? -> {kind: "alpha_lookaround", name: $2, body: $4}
+alpha_condition_assertion = "*" atomic_alpha_lookahead_name ":" cond_la_open group_body cond_assert_close -> {kind: "alpha_lookaround", name: $2, body: $5}
+                          | "*" atomic_alpha_lookbehind_name ":" group_body -> {kind: "alpha_lookaround", name: $2, body: $4}
+atomic_alpha_lookahead_name = "pla" | "positive_lookahead" | "nla" | "negative_lookahead"
+atomic_alpha_lookbehind_name = "plb" | "positive_lookbehind" | "nlb" | "negative_lookbehind"
+# A conditional's assertion opens a scope of its own, `regex_cond_assert`, and says whether its body is judged:
+# `?<=` and `?<!` yes; `?=`, `?!` and the alphabetic lookaheads no.
+@open_scope: { kind: regex_cond_assert }
+@emit_fact: { kind: regex_lookbehind, name: ctx, inside: yes }
+cond_lb_open = "" -> {type: "atom", kind: "mark"}
+@open_scope: { kind: regex_cond_assert }
+@emit_fact: { kind: regex_lookbehind, name: ctx, inside: no }
+cond_la_open = "" -> {type: "atom", kind: "mark"}
+@close_scope: { kind: regex_cond_assert }
+cond_assert_close = "" -> {type: "atom", kind: "mark"}
 # `recursion_condition` per-branch typed `{kind:"recursion", ...}`.
 # `(?(R)...)` matches branch 0 with `group:[]`, written in the annotation.
 # `(?(R3)...)` matches branch 1 with `group:3` (typed int). `(?(R&name)...)`
@@ -2330,7 +2783,33 @@ directive_accept_named = "ACCEPT" directive_payload_colon?            -> {kind: 
 directive_mark_named   = "MARK" directive_payload_colon_required      -> {kind: "named", name: $1, payload: $2}
 directive_verb_named   = directive_verb_name_nonaccept directive_payload_colon? -> {kind: "named", name: $1, payload: $2}
 directive_limit_named  = directive_limit_name directive_payload_equals -> {kind: "named", name: $1, payload: $2}
-directive_option_named = directive_option_name                        -> {kind: "named", name: $1, payload: []}
+directive_option_named = newline_option_mark? directive_option_name                        -> {kind: "named", name: $2, payload: []}
+# Release 1.1.117 (ledger REGEX-0140): a start option that names a newline convention records it as the fact
+# `regex_newline`, and the `#` comment of the option `x` ends where it says (`xmode_comment_rest`). The latest such
+# fact is the one read, so the last option wins, as in PCRE2. The lookahead reads the name up to its `)`.
+@fact_kind: { name: regex_newline, attributes: [convention], description: "The newline convention a start option set." }
+@branch_policy: ordered
+newline_option_mark = &( "CRLF" ")" ) nl_crlf_emit | &( "CR" ")" ) nl_cr_emit | &( "LF" ")" ) nl_lf_emit
+                    | &( "ANYCRLF" ")" ) nl_anycrlf_emit | &( "ANY" ")" ) nl_any_emit
+                    | &( "NUL" ")" ) nl_nul_emit
+@emit_fact: { kind: regex_newline, name: convention, convention: crlf }
+@witness: "(*CRLF)(?x)a # c\r\nb"
+nl_crlf_emit = "" -> {type: "atom", kind: "mark"}
+@emit_fact: { kind: regex_newline, name: convention, convention: cr }
+@witness: "(*CR)(?x)a # c\rb"
+nl_cr_emit = "" -> {type: "atom", kind: "mark"}
+@emit_fact: { kind: regex_newline, name: convention, convention: lf }
+@witness: "(*LF)(?x)a # c\nb"
+nl_lf_emit = "" -> {type: "atom", kind: "mark"}
+@emit_fact: { kind: regex_newline, name: convention, convention: anycrlf }
+@witness: "(*ANYCRLF)(?x)a # c\rb"
+nl_anycrlf_emit = "" -> {type: "atom", kind: "mark"}
+@emit_fact: { kind: regex_newline, name: convention, convention: any }
+@witness: "(*ANY)(?x)a # c\nb"
+nl_any_emit = "" -> {type: "atom", kind: "mark"}
+@emit_fact: { kind: regex_newline, name: convention, convention: nul }
+@witness: "(*NUL)(?x)a # c"
+nl_nul_emit = "" -> {type: "atom", kind: "mark"}
 # The relaxed catch-all re-admits any UNRECOGNIZED name with any `:`/`=`/bare
 # suffix (the original catch-all surface). The inline negative lookahead
 # excludes every RECOGNIZED name at a name boundary (`:`/`=`/`)`), so the
@@ -2504,12 +2983,12 @@ directive_name_relaxed = letter ( letter | digit | '_' | '-' )* -> $text
 # still drawn by the generator under the default profile. Under `pcre2` the free run's rules are unreachable and the
 # certificate proves it. (The gated rule stands right after a rule that ends in `->`, LANG-CAPABILITY-AUDIT.10.14; so does
 # the rule that carries a `@predicate`.)
+# Release 1.1.117 (the class check left `regex_compile_validation.rs`): the kept reading judges the order of the
+# ranges in its classes by a lookahead of its own, `&ecv_zone1`, defined below.
 @profiles: ["relaxed"]
 extended_class_kept_open = "(?[" -> $1
-@predicate: { name: value_compare_codepoint, args: [$1, gt, $5], phase: post }
-ec_descending_range = class_range_endpoint ec_zw* "-" ec_zw* class_range_endpoint
 extended_class = "(?[" ecx_body "])"                  -> {type: "atom", kind: "extended_class", body: $2}
-               | extended_class_kept_open !( ecx_body "])" ) extended_class_content "])"   -> {type: "atom", kind: "extended_class", body: $3}
+               | extended_class_kept_open !( ecx_body "])" ) &ecv_zone1 extended_class_content "])"   -> {type: "atom", kind: "extended_class", body: $4}
 extended_class_content = extended_class_element*
 extended_class_element = extended_class_nested
                        | escape
@@ -2577,8 +3056,152 @@ ecx_posix_name = "alnum"   -> ["a", "l", "n", "u", "m"]
                | "xdigit"   -> ["x", "d", "i", "g", "i", "t"]
 # A nested ordinary class. PCRE2 skips space and tab inside it too, a `]` right after the opening (and an optional `^`) is a
 # member, and a `^` in the first place negates: so the first member is not a caret (`ecx_litem_first`). Its ranges are held
-# as the ordinary class holds them, with the blanks PCRE2 skips allowed around the hyphen (`ec_invalid_range`).
-ecx_leaf = !( "[" class_posix_token_tail ) !class_bracket_token ecx_leaf_open ecx_leaf_inner "]"             -> [$3, $4, $5]
+# as the ordinary class holds them, with the blanks PCRE2 skips allowed around the hyphen (since release 1.1.117 by the
+# lookahead `&ecw_class`, below; until 1.1.116 by a guard before each item, `ec_invalid_range`, ledger REGEX-0156).
+ecx_leaf = !( "[" class_posix_token_tail ) !class_bracket_token ecx_leaf_open &ecw_class ecx_leaf_inner "]"             -> [$3, $5, $6]
+# Release 1.1.117 (ledger REGEX-0156, and the class check that left the validator): THE RANGES OF A NESTED CLASS, read
+# RANGE BY RANGE by a lookahead (`&ecw_class`, in `ecx_leaf`) that returns nothing and reads no fact. Release 1.1.116
+# asked before EVERY item that no range out of order started there, at the item that ENDS a range too, so
+# `(?[[a-c-A]])` was refused where PCRE2 reads the range, a hyphen and a letter. Here an item is an atom followed by
+# the rest of its range (`ecw_range_rest`) or by no range-forming hyphen (`ecw_no_hyphen`), and the order is asked
+# where a range forms: `ecw_bad` (an end that is no literal, PCRE2's error 150; a range out of order, error 108),
+# `ecw_bracket_bad` for a range from the `]` that opens the class, `ecw_last_bad` for a range from a quoted run's
+# last character. A quoted run is read as in a plain class: its last character starts a range, its first ends one.
+# The tree of a nested class is unchanged: `ecx_leaf_inner` returns its items one by one, as before.
+# `relaxed` keeps a quoted run as members where the default profile refuses it beside a hyphen (`ecw_quote_kept`:
+# the whole run, unless its FIRST character stands above the end after the hyphen or that end is no literal;
+# `ecw_quote_rest_kept` for a run that ends a range).
+ecw_zw = stray_class_end_quote | empty_quoted_class_literal | " " | "\t"
+ecw_class = ecw_zw* ecw_caret? ecw_first ecw_item* "]"
+ecw_caret = "^" ecw_zw*
+ecw_first = !ecw_bracket_bad "]" ( ecw_range_rest | ecw_no_hyphen )
+          | !"]"
+ecw_item = ecw_zw
+         | ecw_quote
+         | !ecw_bad ecw_atom ( ecw_range_rest | ecw_no_hyphen )
+ecw_atom = posix_class | class_escape | ecw_char
+ecw_char = !( "[" class_posix_token_tail ) !class_bracket_token ( letter | digit | '\n' | '\r' | '\f' | '\v' | class_safe_special | unicode_char | raw_control_char )
+ecw_range_rest = ecw_zw* "-" ecw_zw* ecw_end
+ecw_end = ecw_atom | "\\Q" class_quoted_first ecw_quote_rest
+ecw_quote_rest = "\\E" | class_run_lead* ecw_quote_last | ecw_quote_rest_kept
+ecw_quote = "\\Q" class_run_lead* ecw_quote_last | ecw_quote_kept
+ecw_hyphen_ahead = ecw_zw* "-" ecw_zw* !"]"
+ecw_run_nonliteral_end = "\\Q" quoted_class_literal_char+ "\\E" ecw_zw* "-" ecw_zw* ecw_nonliteral
+ecw_no_hyphen = !ecw_hyphen_ahead -> []
+ecw_quote_last = !ecw_last_bad quoted_single_char "\\E" ( ecw_range_rest | ecw_no_hyphen ) -> []
+@profiles: ["relaxed"]
+ecw_quote_kept = !ecw_run_first_descending !ecw_run_nonliteral_end "\\Q" quoted_class_literal_char+ "\\E" -> []
+@profiles: ["relaxed"]
+ecw_quote_rest_kept = quoted_class_literal_char* "\\E" -> []
+@predicate: { name: value_compare_codepoint, args: [$1, gt, $5], phase: post }
+ecw_descending = ecw_start_value ecw_zw* "-" ecw_zw* ecw_end_value -> $1
+@predicate: { name: value_compare_codepoint, args: [$1, gt, $6], phase: post }
+ecw_last_descending = class_quoted_last_value "\\E" ecw_zw* "-" ecw_zw* ecw_end_value -> $1
+@predicate: { name: value_compare_codepoint, args: [$1, gt, $5], phase: post }
+ecw_bracket_descending = class_initial_bracket ecw_zw* "-" ecw_zw* ecw_end_value -> $1
+@predicate: { name: value_compare_codepoint, args: [$2, gt, $8], phase: post }
+ecw_run_first_descending = "\\Q" class_quoted_first_value quoted_class_literal_char* "\\E" ecw_zw* "-" ecw_zw* ecw_end_value -> $2
+ecw_start_value = class_range_endpoint_core -> $1
+ecw_end_value = class_range_endpoint_core -> $1
+   | "\\Q" class_quoted_first_value -> $2
+ecw_nonliteral = class_range_nonliteral_atom | posix_class | class_bracket_token
+ecw_bad = ecw_nonliteral ecw_hyphen_ahead
+        | ecw_atom ecw_zw* "-" ecw_zw* ecw_nonliteral
+        | ecw_descending
+ecw_last_bad = ecw_last_descending
+             | class_quoted_last_any "\\E" ecw_zw* "-" ecw_zw* ecw_nonliteral
+ecw_bracket_bad = ecw_bracket_descending
+                | "]" ecw_zw* "-" ecw_zw* ecw_nonliteral
+# Release 1.1.117: THE ORDER CHECK OF THE READING `relaxed` KEEPS (an extended class that is no PCRE2 expression, read
+# as the free run of release 1.1.108). The validator of 1.1.116 judged the ranges of each class in such a text,
+# scanning the bytes from each `[` to the first `]`. `ecv_zone1` asks the same in a lookahead, from the opening `(?[`
+# to the first `]` that closes no class, or to the end of the text: each class on the way is scanned for a range out
+# of order or to an end that is no literal. PCRE2 ignores a space and a tab in a nested class, and the free run does
+# not say which reading its author meant, so there are two scans: one with a blank as a MEMBER (`ecv_zone1_m`,
+# `ecs_class_m`) and one with the blank IGNORED (`ecv_zone1_i`, `ecs_class_i`). ONE of the two must hold for the
+# whole extended class. (Release 1.1.116 asked one reading for the whole PATTERN. Per extended class is a widening
+# on texts PCRE2 refuses, decided with the release.)
+# After that first lone `]` nothing is judged: past it the validator's positions and this grammar's balanced
+# brackets agree on no place where a class starts (a widening on texts PCRE2 refuses, decided with the release).
+# The scan reads the TEXT, as the validator did, not this grammar's items: `ecv_esc` passes an escape in its whole
+# spelling, `ecs_atom` is what may start a range, `ecs_right` what may end one, `ecs_value` what the order is
+# compared on. A range between two characters outside ASCII is not judged (`ecs_wide`), a hyphen that only blanks
+# separate from the closing `]` forms none (`class_trailing_blank_tail`), and an `\x` or `\o` with no digit is
+# compared as its letter (`ecs_bare_x`, `ecs_bare_o`). Each of the three keeps a reading of release 1.1.116,
+# measured against its probe on the tracked lists and on 1,000 generated texts
+# (`docs/tasks/artifacts/regex_pcre2_fidelity/validator_walks/`), so that `relaxed` refuses no text it accepted.
+ecv_zone1 = ecv_zone1_m | ecv_zone1_i
+ecv_zone1_m = ecv_item_m* ( "]" | !builtin_any_char )
+ecv_item_m = "[" ecs_class_m | ecv_esc | !"[" !"]" !"\\" builtin_any_char
+ecv_zone1_i = ecv_item_i* ( "]" | !builtin_any_char )
+ecv_item_i = "[" ecs_class_i | ecv_esc | !"[" !"]" !"\\" builtin_any_char
+ecv_esc = "\\Q" ( !"\\E" builtin_any_char )* ( "\\E" | !builtin_any_char )
+        | "\\" ( "x" | "u" | "o" | "p" | "P" | "k" | "g" | "N" ) "{" ( !"}" builtin_any_char )* "}"
+        | "\\x" hex_digit hex_digit?
+        | "\\" ( "p" | "P" ) ecs_short_prop
+        | "\\c" builtin_any_char
+        | "\\" octal_digit octal_digit? octal_digit?
+        | "\\" builtin_any_char
+ecs_short_prop = "C" | "L" | "M" | "N" | "P" | "S" | "Z" | "c" | "l" | "m" | "n" | "p" | "s" | "z"
+ecs_zm = stray_class_end_quote | empty_quoted_class_literal
+ecs_run = "\\Q" ( !"\\E" builtin_any_char )+ "\\E"
+ecs_esc = !"\\Q" !"\\E" ecv_esc
+ecs_atom = ecs_run | "[" class_posix_token_tail | ecs_esc | !"]" !"\\" builtin_any_char
+ecs_token = "[:" ( !":]" builtin_any_char )* ":]"
+          | "[." ( !".]" builtin_any_char )* ".]"
+          | "[=" ( !"=]" builtin_any_char )* "=]"
+ecs_right = ecs_token | ecs_run | ecs_esc | !"]" !"\\" builtin_any_char
+ecs_nonlit_esc = "\\" class_range_nonliteral_shorthand
+               | "\\" ( "p" | "P" ) "{" ( !"}" builtin_any_char )* "}"
+               | "\\" ( "p" | "P" ) ecs_short_prop
+ecs_nonlit_left = "[" class_posix_token_tail | ecs_nonlit_esc
+ecs_nonlit_right = ecs_token | ecs_nonlit_esc
+ecs_wide = unicode_char | "\\Q" unicode_char ( !"\\E" builtin_any_char )* "\\E"
+ecs_wide_end = unicode_char | "\\Q" unicode_char
+ecs_bare_x = "\\x" !hex_digit !( "{" brace_ws? hex_digits brace_ws? "}" ) ( "{" ( !"}" builtin_any_char )* "}" )?
+ecs_bare_o = "\\o" !( "{" brace_ws? octal_digits brace_ws? "}" ) ( "{" ( !"}" builtin_any_char )* "}" )?
+ecs_value = !"\\N" !ecs_bare_x !ecs_bare_o class_range_endpoint_core -> $4
+   | ecs_bare_x -> "x"
+   | ecs_bare_o -> "o"
+   | " " -> "\x20"
+   | "\t" -> "\x09"
+   | "\\Q" class_quoted_first_value -> $2
+ecs_class_m = ecs_zm* ecs_caret_m? ecs_first_m ecs_item_m* "]"
+ecs_caret_m = "^" ecs_zm*
+ecs_first_m = !ecs_bracket_bad_m "]" ( ecs_rest_m | ecs_nohyp_m )
+            | !"]"
+ecs_item_m = ecs_zm
+           | !ecs_bad_m ecs_atom ( ecs_rest_m | ecs_nohyp_m )
+ecs_hyp_m = ecs_zm* "-" !class_trailing_blank_tail
+ecs_rest_m = ecs_zm* "-" !class_trailing_blank_tail ecs_zm* ecs_right
+ecs_bad_m = ecs_nonlit_left ecs_hyp_m
+          | ecs_atom ecs_zm* "-" !class_trailing_blank_tail ecs_zm* ecs_nonlit_right
+          | ecs_desc_m
+ecs_bracket_bad_m = "]" ecs_zm* "-" !class_trailing_blank_tail ecs_zm* ecs_nonlit_right
+                  | ecs_bracket_desc_m
+ecs_nohyp_m = !ecs_hyp_m -> []
+@predicate: { name: value_compare_codepoint, args: [$2, gt, $7], phase: post }
+ecs_desc_m = !( ecs_wide ecs_zm* "-" ecs_zm* ecs_wide_end ) ecs_value ecs_zm* "-" !class_trailing_blank_tail ecs_zm* ecs_value -> $2
+@predicate: { name: value_compare_codepoint, args: [$1, gt, $6], phase: post }
+ecs_bracket_desc_m = class_initial_bracket ecs_zm* "-" !class_trailing_blank_tail ecs_zm* ecs_value -> $1
+ecs_class_i = ecw_zw* ecs_caret_i? ecs_first_i ecs_item_i* "]"
+ecs_caret_i = "^" ecw_zw*
+ecs_first_i = !ecs_bracket_bad_i "]" ( ecs_rest_i | ecs_nohyp_i )
+            | !"]"
+ecs_item_i = ecw_zw
+           | !ecs_bad_i ecs_atom ( ecs_rest_i | ecs_nohyp_i )
+ecs_hyp_i = ecw_zw* "-" !class_trailing_blank_tail
+ecs_rest_i = ecw_zw* "-" !class_trailing_blank_tail ecw_zw* ecs_right
+ecs_bad_i = ecs_nonlit_left ecs_hyp_i
+          | ecs_atom ecw_zw* "-" !class_trailing_blank_tail ecw_zw* ecs_nonlit_right
+          | ecs_desc_i
+ecs_bracket_bad_i = "]" ecw_zw* "-" !class_trailing_blank_tail ecw_zw* ecs_nonlit_right
+                  | ecs_bracket_desc_i
+ecs_nohyp_i = !ecs_hyp_i -> []
+@predicate: { name: value_compare_codepoint, args: [$2, gt, $7], phase: post }
+ecs_desc_i = !( ecs_wide ecw_zw* "-" ecw_zw* ecs_wide_end ) ecs_value ecw_zw* "-" !class_trailing_blank_tail ecw_zw* ecs_value -> $2
+@predicate: { name: value_compare_codepoint, args: [$1, gt, $6], phase: post }
+ecs_bracket_desc_i = class_initial_bracket ecw_zw* "-" !class_trailing_blank_tail ecw_zw* ecs_value -> $1
 ecx_leaf_inner = ecx_skip* "^" ecx_skip* "]" ecx_litems{1,1}   -> [$1*, $2, $3*, $4, $5**]
                | ecx_skip* "^" ecx_skip* "]"                  -> [$1*, $2, $3*, $4]
                | ecx_skip* "]" ecx_litems{1,1}                  -> [$1*, $2, $3**]
@@ -2587,22 +3210,14 @@ ecx_leaf_inner = ecx_skip* "^" ecx_skip* "]" ecx_litems{1,1}   -> [$1*, $2, $3*,
                | ecx_skip* ecx_litem_first ecx_litems{1,1}      -> [$1*, $2, $3**]
                | ecx_skip* ecx_litem_first                    -> [$1*, $2]
 ecx_litems = ecx_litem+
-ecx_litem = !ec_invalid_range !class_bracket_token ecx_litem_core        -> $3
-ecx_litem_first = !ec_invalid_range !class_bracket_token ecx_litem_first_core   -> $3
+ecx_litem = !class_bracket_token ecx_litem_core        -> $2
+ecx_litem_first = !class_bracket_token ecx_litem_first_core   -> $2
 ecx_litem_core = ecx_posix | ecx_lquoted | class_escape | ecx_lchar | "^"
 ecx_litem_first_core = ecx_posix | ecx_lquoted | class_escape | ecx_lchar
 ecx_lquoted = "\\Q" quoted_class_literal_char* "\\E"            -> [$1, $2*, $3]
             | "\\E"                                    -> [$1]
 ecx_lchar = letter | digit | whitespace | ecx_lspecial | unicode_char
 ecx_lspecial = '[' | '!' | '"' | '#' | '$' | '%' | '&' | '\'' | '(' | ')' | '*' | '+' | ',' | '-' | '.' | '/' | ':' | ';' | '<' | '=' | '>' | '?' | '@' | '_' | '`' | '{' | '|' | '}' | '~'
-ec_blank = " " | "\t"
-ec_zw = class_zero_width | ec_blank
-ec_invalid_range = class_range_nonliteral_atom ec_zw* "-" ec_zw* ( class_range_nonliteral_atom | class_atom )
-                 | class_atom ec_zw* "-" ec_zw* class_range_nonliteral_atom
-                 | ec_descending_range
-                 | posix_class ec_zw* "-" ec_zw* class_atom
-                 | class_atom ec_zw* "-" ec_zw* posix_class
-                 | class_atom ec_zw* "-" ec_zw* class_bracket_token
 
 # Embedded code blocks for rgx hooks
 # Parser-layer contract:
@@ -2680,6 +3295,12 @@ unicode_char   = !builtin_ascii_char builtin_any_char -> $2
 # primitive) = its original set `[A-Za-z0-9 \t\n\r\f\v <punct> \\]|[^\x00-\x7F]` expressed as the union
 # of the native sub-rules. Used by `simple_escape`/`class_simple_escape`/`control_escape`/code escapes.
 any_char       = letter | digit | whitespace | special_char | unicode_char
+# REGEX-0150: the 28 ASCII control codes that are no white space (U+0000 to U+0008, U+000E to U+001F, U+007F).
+# PCRE2 gives them no meaning: one is a literal wherever any other character is. NOT in `any_char`: `\c` before one
+# is PCRE2's error 168, and an extended class refuses one (error 216).
+@witness: "a\u{1}b"
+raw_control_char = !letter !digit !whitespace !special_char builtin_ascii_char -> $5
+class_escape_any_char = any_char | raw_control_char
 
 # REGEX-SELF-HOSTING.5b: `special_char` = the ASCII punctuation set as a literal ordered choice
 # (`"'"` = single-quote, `'"'` = double-quote, `'\\'` = backslash).

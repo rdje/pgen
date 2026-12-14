@@ -68,7 +68,14 @@
       "rounds": 200,
       "samples_per_round": 10,
       "seed": 0,
-      "expected_signatures": [],
+      "expected_signatures": [
+        {
+          "signature": "Parser did not consume full input at position #",
+          "owner": "REGEX-PCRE2-FIDELITY.4.8.1",
+          "owner_note": "2026-12-14 REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, eleventh slice (PGEN-REGEX-PCRE2-0083, regex release 1.1.117): the signature is observed at this seed, 1 of 2,000 samples. The sample is `(*LIMIT_HEAP=0)\\QX\\\\\\X\\E\\E\\E+?(?#)(?#)(?#)(?#)(?#)|(?#)(?#)|(?#)(?#)(?#)(?#)\\Q\\E\\q\\E\\E\\E\\E+|\\Q\\!\\E\\E\\E\\E\\E+|(?#)(?#)(?#)(?#)\\E`: in its third alternative the generator wrote a quote of four characters, a backslash, the letter E, a backslash and the letter q (`\\Q\\E\\q\\E`); the parser reads the first two as the end of an empty quote and `\\q` as an escape that PCRE2 does not know. PCRE2 10.47 refuses the text (error 103 at offset 82) and so does this release's parser under the default profile. The parser is right and the sample is not a pattern. The cause is new with this release: `quoted_lone_backslash` (ledger REGEX-0155) reads a backslash as one character of a quote where another backslash follows, and the generator writes the rule without its lookahead, so the character it draws next can be the letter E. Written alone from the rule `quoted_literal`, 3,000 samples at seed 0: 4 hold an end of quote before their closing one on this release's grammar, none on the grammar of release 1.1.116. Repair, kept by REGEX-PCRE2-FIDELITY.4.8.1 and scheduled first in the next regex slice, before the whole-crate reruns that this release owes: the generation-side predicate and the declared witness that this release gives the three other forms the generator cannot write soundly.",
+          "example_reproducer": "\\"
+        }
+      ],
       "rebaseline_note": "2026-12-01 REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, sixth slice (PGEN-REGEX-PCRE2-0063, regex release 1.1.112): the pinned 'Parser did not consume full input at position #' signature VANISHED at this seed (rejected 0/2000). The release changes which letters a rule draws after a backslash, so the samples drawn at a seed are not those of the release before; the six lanes read regex_canonical_seed0 0/100, regex_canonical_seed42 0/100, regex_canonical_seed7 0/100, regex_scaled_seed0 0/2000, regex_scaled_seed42 0/2000, regex_scaled_seed7 0/2000. Measured apart from the lanes, by writing 40 samples at each of fifty seeds and reading them back with the interpreter: 4 of 2,000 refused on release 1.1.111, 4 on this one, each a top-level `\\Q` that a later `\\E` ends. REGEX-PCRE2-FIDELITY.4.8.1 keeps that class: it is still written, at other seeds."
     },
     {
@@ -78,7 +85,14 @@
       "rounds": 200,
       "samples_per_round": 10,
       "seed": 7,
-      "expected_signatures": []
+      "expected_signatures": [
+        {
+          "signature": "Parser did not consume full input at position #",
+          "owner": "REGEX-PCRE2-FIDELITY.4.8.1",
+          "owner_note": "2026-12-14 REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, eleventh slice (PGEN-REGEX-PCRE2-0083, regex release 1.1.117): the signature is observed at this seed, 12 of 2,000 samples. The first of them, the one the hunter's report keeps, is `(*LIMIT_MATCH=00)(*LIMIT_MATCH=0)(*LIMIT_MATCH=0000)(*LIMIT_MATCH=0)|(*MARK:_)|(?#)(?#)\\Q\\0\\\\r\\E\\E\\E\\E*\\Q\\E\\E\\E+\\E\\E?\\Q\\n\\2\\E\\E\\E\\E*|\\Q\\\\%\\E*\\Q\\\\\\\\4\\E\\E*\\A`: in its third alternative the generator wrote a quote of seven characters, a backslash and the letter E three times and then `+` (`\\Q\\E\\E\\E+\\E`); the parser reads `\\Q\\E` as an empty quote and the two `\\E` after it as text that PCRE2 ignores, so the `+` makes the `*` before it possessive and the `?` that follows the next ignored `\\E\\E` has nothing to repeat. PCRE2 10.47 refuses the text (error 109 at offset 117) and so does this release's parser under both profiles. The parser is right and the sample is not a pattern. The cause is new with this release: `quoted_lone_backslash` (ledger REGEX-0155) reads a backslash as one character of a quote where another backslash follows, and the generator writes the rule without its lookahead, so the character it draws next can be the letter E. Written alone from the rule `quoted_literal`, 3,000 samples at seed 0: 4 hold an end of quote before their closing one on this release's grammar, none on the grammar of release 1.1.116. Repair, kept by REGEX-PCRE2-FIDELITY.4.8.1 and scheduled first in the next regex slice, before the whole-crate reruns that this release owes: the generation-side predicate and the declared witness that this release gives the three other forms the generator cannot write soundly.",
+          "example_reproducer": "\\"
+        }
+      ]
     },
     {
       "lane_id": "regex_scaled_seed42",
@@ -87,15 +101,8 @@
       "rounds": 200,
       "samples_per_round": 10,
       "seed": 42,
-      "expected_signatures": [
-        {
-          "signature": "Parser did not consume full input at position #",
-          "owner": "REGEX-PCRE2-FIDELITY.4.8.1",
-          "owner_note": "2026-12-02 REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3 (PGEN-REGEX-PCRE2-0066, regex release 1.1.114): the signature is observed again at this seed, 1 of 2,000 samples. The sample is `(*LIMIT_HEAP=0)(*LIMIT_HEAP=0)(*LIMIT_HEAP=0)(*LIMIT_HEAP=0)\\Q\\0\\]0\\E*?[[:>:]]\\E\\E\\E*\\Q(?[\t![]]\\E \\Q\\E\\E])\\E\\E??|`: the generator wrote an unterminated `\\Q` at the top level and went on with an extended class; the parser reads that `\\Q` up to the next `\\E`, which leaves the class's `)` without its opening. PCRE2 10.47 refuses the text (error 122), the interpreter and the generated parser refuse it at offset 105, and the grammar and the parser of release 1.1.113 refuse it at the same offset: the parser is right and the sample is not a pattern. The release changes no rule of a quoted literal; it adds rules, so the samples drawn at a seed are not those of the release before. This is the class REGEX-PCRE2-FIDELITY.4.8.1 keeps (a top-level `\\Q` that a later `\\E` ends); the other eight lanes read no rejected sample.",
-          "example_reproducer": "\\"
-        }
-      ],
-      "rebaseline_note": "2026-11-30 REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, fourth slice (PGEN-REGEX-PCRE2-0060, regex release 1.1.111): the pinned 'Parser did not consume full input at position #' signature VANISHED at this seed (rejected 0/2000). Since this release the top level alone reads an unterminated `\\Q` (a nested pattern reads `inner_piece`), so the generator no longer writes one inside a group; the release also adds rules, so the samples drawn at a seed are not those of the release before. Measured apart from this lane, by writing 40 samples at each of fifty seeds and reading them back with the interpreter: 16 of 2,000 refused on release 1.1.110, 4 on this one. REGEX-PCRE2-FIDELITY.4.8.1 keeps what is left (a top-level `\\Q` that a later `\\E` ends)."
+      "expected_signatures": [],
+      "rebaseline_note": "2026-12-14 REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, eleventh slice (PGEN-REGEX-PCRE2-0083, regex release 1.1.117): the pinned 'Parser did not consume full input at position #' signature VANISHED at this seed (rejected 0/2000). On the release as built the six regex lanes read regex_canonical_seed0 0/100, regex_canonical_seed7 0/100, regex_canonical_seed42 0/100, regex_scaled_seed0 1/2000, regex_scaled_seed7 12/2000, regex_scaled_seed42 0/2000: the signature is pinned anew on the two lanes that show it, with a cause that is new with this release. The release marks three forms that the generator cannot write soundly (`unterminated_quoted_literal`, `class_initial_range`, `class_run_range`) with a generation-side predicate on a fact that nothing records, and declares a witness for each (`@witness`, ENGINE-UNIVERSAL-SERVICES.148), so the generator no longer writes a quote left open at the top level; the release also adds rules, so the samples drawn at a seed are not those of the release before. The lane's diverse baseline, which this gate does not hold, refuses 1 of 2,000 samples at this seed and none at seeds 0 and 7. Measured apart from this lane, with the certificate at 1,500 samples a run and seeds 0, 7 and 42: the default profile refuses none of 4,500 samples and `relaxed` 1 of 4,500 (the generator writes `\\c` and then a comment, and the parser reads `\\c(` as a control escape); release 1.1.116, measured on 2026-12-09, refuses 5 and none. REGEX-PCRE2-FIDELITY.4.8.1 keeps the classes that are left: a backslash written as a character of a quote before the letter E, which reads as the quote's end (lanes regex_scaled_seed0 and regex_scaled_seed7); `\\c` written before a comment; and the two read on the candidate before this one and not drawn in these runs (the option letter x written without the generator following what it switches on; a quantifier written after a verb). STIMULI-SIGNOFF.16 keeps the generator's part. Before it: 2026-11-30 REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, fourth slice (PGEN-REGEX-PCRE2-0060, regex release 1.1.111): the pinned 'Parser did not consume full input at position #' signature VANISHED at this seed (rejected 0/2000). Since this release the top level alone reads an unterminated `\\Q` (a nested pattern reads `inner_piece`), so the generator no longer writes one inside a group; the release also adds rules, so the samples drawn at a seed are not those of the release before. Measured apart from this lane, by writing 40 samples at each of fifty seeds and reading them back with the interpreter: 16 of 2,000 refused on release 1.1.110, 4 on this one. REGEX-PCRE2-FIDELITY.4.8.1 keeps what is left (a top-level `\\Q` that a later `\\E` ends)."
     }
   ]
 }

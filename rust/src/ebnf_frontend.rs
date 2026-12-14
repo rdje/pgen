@@ -7,6 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::ast_pipeline::runtime_logger_box;
+use crate::ast_pipeline::unified_semantic_ast::decode_code_point_escape;
 #[cfg(has_generated_ebnf_parser)]
 use crate::ebnf_generated_parser::EbnfParser;
 
@@ -1313,6 +1314,13 @@ pub(crate) fn decode_quoted_literal_body(body: &str) -> String {
     let mut chars = body.chars();
     while let Some(ch) = chars.next() {
         if ch == '\\' {
+            // `\u{h…}`: a Unicode scalar value by its number. Read before the other escapes, on the text that
+            // follows the backslash; a text that is no such escape falls through to the reading below.
+            if let Some((decoded, consumed)) = decode_code_point_escape(chars.as_str()) {
+                output.push(decoded);
+                chars = chars.as_str()[consumed..].chars();
+                continue;
+            }
             match chars.next() {
                 Some('n') => output.push('\n'),
                 Some('r') => output.push('\r'),
@@ -1637,6 +1645,49 @@ mod tests {
         assert!(rendered.contains("[\"quoted_string\",\"\\f\"]"));
         assert!(rendered.contains("[\"quoted_string\",\"\\u000b\"]"));
         assert!(rendered.contains("[\"quoted_string\",\"\\\\\"]"));
+    }
+
+    /// The code-point escape of a quoted literal: `\u{h…}` is the character of that number, in every position of the
+    /// literal and beside the other escapes.
+    #[test]
+    fn a_quoted_literal_names_a_character_by_its_code_point() {
+        for (body, decoded) in [
+            (r"\u{41}", "A"),
+            (r"\u{0041}", "A"),
+            (r"\u{0}", "\u{0}"),
+            (r"\u{85}", "\u{85}"),
+            (r"\u{2028}", "\u{2028}"),
+            (r"\u{10FFFF}", "\u{10FFFF}"),
+            (r"a\u{2029}b", "a\u{2029}b"),
+            (r"\u{41}\u{42}", "AB"),
+            (r"\n\u{41}\t", "\nA\t"),
+            (r"\u{e9}", "\u{e9}"),
+        ] {
+            assert_eq!(super::decode_quoted_literal_body(body), decoded, "{body}");
+        }
+    }
+
+    /// A text that is no code-point escape keeps the reading it had before the escape existed: the letter `u` and
+    /// what follows it. A backslash pair is read first, so `\\u{41}` is a backslash and the text `u{41}`.
+    #[test]
+    fn a_text_that_is_no_code_point_escape_keeps_its_reading() {
+        for (body, decoded) in [
+            (r"\u", "u"),
+            (r"\u{", "u{"),
+            (r"\u{}", "u{}"),
+            (r"\u{41", "u{41"),
+            (r"\u{zz}", "u{zz}"),
+            (r"\u{1234567}", "u{1234567}"),
+            (r"\u{110000}", "u{110000}"),
+            (r"\u{D800}", "u{D800}"),
+            (r"\u{ 41}", "u{ 41}"),
+            (r"\u0041", "u0041"),
+            (r"\U00000041", "U00000041"),
+            (r"\\u{41}", "\\u{41}"),
+            (r"\U{41}", "U{41}"),
+        ] {
+            assert_eq!(super::decode_quoted_literal_body(body), decoded, "{body}");
+        }
     }
 
     #[test]

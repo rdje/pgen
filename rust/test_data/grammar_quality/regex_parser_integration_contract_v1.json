@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "integration_contract_version": "1.1.119",
-  "parser_release_version": "1.1.116",
+  "integration_contract_version": "1.1.120",
+  "parser_release_version": "1.1.117",
   "grammar": "regex",
   "profile": "regex_default",
   "required_generated_backend_flag": "generated_backends[\"regex\"]",
@@ -150,20 +150,20 @@
     {
       "name": "quoted_class_literal_embedded_close_bracket",
       "input": "[z\\Qa-d]\\E]",
-      "required_rule_names": ["char_class", "class_item", "class_literal", "quoted_class_literal"],
+      "required_rule_names": ["char_class", "class_item", "class_literal", "quoted_class_literal_item"],
       "expected_rule_texts": {
         "class_literal": ["z"],
-        "quoted_class_literal": ["\\Qa-d]\\E"]
+        "quoted_class_literal_item": ["\\Qa-d]\\E"]
       },
       "forbidden_rule_names": ["class_range", "class_escape"]
     },
     {
       "name": "quoted_class_literal_metacharacters",
       "input": "[ab\\Q^$.|?*+(){}\\E]+",
-      "required_rule_names": ["char_class", "class_item", "class_literal", "quoted_class_literal", "quantifier"],
+      "required_rule_names": ["char_class", "class_item", "class_literal", "quoted_class_literal_item", "quantifier"],
       "expected_rule_texts": {
         "class_literal": ["a", "b"],
-        "quoted_class_literal": ["\\Q^$.|?*+(){}\\E"]
+        "quoted_class_literal_item": ["\\Q^$.|?*+(){}\\E"]
       },
       "forbidden_rule_names": ["class_range", "class_escape"]
     },
@@ -180,10 +180,10 @@
     {
       "name": "zero_width_quoted_class_literal_after_class_atom",
       "input": "[a\\Q\\E]",
-      "required_rule_names": ["char_class", "class_item", "class_literal", "quoted_class_literal"],
+      "required_rule_names": ["char_class", "class_item", "class_literal", "quoted_class_literal_item"],
       "expected_rule_texts": {
         "class_literal": ["a"],
-        "quoted_class_literal": ["\\Q\\E"]
+        "quoted_class_literal_item": ["\\Q\\E"]
       },
       "forbidden_rule_names": ["class_range", "class_escape"]
     },
@@ -339,16 +339,16 @@
         "conditional",
         "condition_assertion",
         "alpha_condition_assertion",
-        "atomic_alpha_lookaround_name",
+        "atomic_alpha_lookahead_name",
         "yes_branch",
         "no_branch",
-        "counted_quantifier"
+        "counted_quantifier_judged"
       ],
       "expected_rule_texts": {
         "condition_assertion": ["*pla:foo"],
         "alpha_condition_assertion": ["*pla:foo"],
-        "atomic_alpha_lookaround_name": ["pla"],
-        "counted_quantifier": ["{6}"]
+        "atomic_alpha_lookahead_name": ["pla"],
+        "counted_quantifier_judged": ["{6}"]
       }
     },
     {
@@ -758,7 +758,7 @@
     {
       "name": "non_atomic_symbolic_lookahead",
       "input": "(?*foo)",
-      "required_rule_names": ["lookaround", "non_atomic_lookahead_pos"],
+      "required_rule_names": ["lookahead_atom", "non_atomic_lookahead_pos"],
       "expected_rule_texts": {
         "non_atomic_lookahead_pos": ["(?*foo)"]
       }
@@ -766,9 +766,9 @@
     {
       "name": "non_atomic_alpha_lookahead",
       "input": "(*napla:foo)",
-      "required_rule_names": ["lookaround", "alpha_lookaround", "non_atomic_alpha_lookaround_name"],
+      "required_rule_names": ["lookahead_atom", "alpha_lookahead", "alpha_lookahead_name"],
       "expected_rule_texts": {
-        "non_atomic_alpha_lookaround_name": ["napla"]
+        "alpha_lookahead_name": ["napla"]
       },
       "forbidden_rule_names": ["directive_verb"]
     },

@@ -109,17 +109,14 @@ below; the one-look summary lives in [Group Family](rules-groups.md#conditional)
 ### `condition`
 
 ```ebnf
-condition = define_condition
-          | version_condition
-          | condition_callout_assertion
-          | condition_assertion
-          | existing_group_name_ref
-          | recursion_condition
-          | existing_group_name
-          | group_ref
+condition = version_condition | condition_callout_assertion | condition_assertion | existing_group_name_ref | recursion_condition | existing_group_name | group_ref
 ```
 
-8-way Or covering the PCRE2 condition forms (through release `1.1.110` a ninth alternative,
+7-way Or covering the PCRE2 condition forms. Since release `1.1.117` `define_condition` is read by `conditional`'s own first
+alternative, which tells a `DEFINE` group from every other conditional: inside the length of a lookbehind PCRE2
+skips such a group whole and does not judge a lookbehind written in it (ledger `REGEX-0154`; `(?<=(?(DEFINE)(?<=a*))b)c`
+is accepted, as releases up to `1.1.115` accepted it and `1.1.116` did not). The emitted condition, `{"kind":"define"}`,
+is unchanged. (Through release `1.1.110` a ninth alternative,
 `digits`, stood last; `signed_digits` matched the same text before it, so no tree came from it).
 **Since release `1.1.111` a name in a condition names a group that exists** under the default
 profile, as PCRE2 asks (error 115): `(?(n)a)`, `(?(<n>)a)`, `(?('n')a)` and `(?(R&n)a)` are refused
@@ -385,8 +382,14 @@ For `(*LIMIT_HEAP=500)` the payload is `{"separator": "=", "value": "500"}`; for
 
 ```ebnf
 extended_class = "(?[" ecx_body "])"                  -> {type: "atom", kind: "extended_class", body: $2}
-               | extended_class_kept_open !( ecx_body "])" ) extended_class_content "])"   -> {type: "atom", kind: "extended_class", body: $3}
+               | extended_class_kept_open !( ecx_body "])" ) &ecv_zone1 extended_class_content "])"   -> {type: "atom", kind: "extended_class", body: $4}
 ```
+
+Since release `1.1.117` the second alternative, the reading `relaxed` keeps for a text that is no PCRE2
+expression, asks one question before it reads the content (`&ecv_zone1`): from the opening `(?[` to the first `]`
+that closes no class, no class on the way holds a range out of order or a range to an end that is no literal. The
+compile-contract validator asked this until release `1.1.116`. The body is `$4` where it was `$3`; the shape is
+unchanged.
 
 PCRE2's Perl extended class, `(?[ … ])`. **Typed** at the atom level:
 
@@ -628,16 +631,16 @@ comment_group = "(?#" comment_text? ")"
 `comment_text`/`comment_char` sub-rules are folded into the joined `text` string —
 no per-char walking.)
 
-> **A quantifier written after a comment is given to the comment (ledger `REGEX-0144`, open since
-> 2026-12-08).** PCRE2 reads a comment as nothing: in `a(?#note)+` the quantifier belongs to `a`. The
-> parser returns `"a"` and then the comment carrying the quantifier, which is a wrong tree, and it
-> returns `a+(?#c)?` as `a+` and an optional comment where PCRE2 reads the lazy `a+?`. It also accepts
-> a quantifier after a comment that follows nothing (`(?#c)+`), after an option setting (`(?i)+`) and
-> after a callout (`(?C1)+`); PCRE2 refuses each with its error 109. Until the release that repairs
-> it: write the quantifier directly after its item, and the comment after the quantifier. The repair,
-> agreed with RGX on 2026-12-08, takes the comment out of the tree: text that PCRE2 ignores will be no
-> piece at all, and the quantifier will be on the item before it. The contract will carry the tree
-> before and after.
+> **A comment is no piece (ledger `REGEX-0144`, released in `1.1.117`).** PCRE2 reads a comment as
+> nothing: in `a(?#note)+` the quantifier belongs to `a`. Since release `1.1.117` the tree says the
+> same. A comment group is matched by this rule and returns no piece: `a(?#c)b` returns the pieces
+> `a` and `b`, `a(?#note)+` returns the tree of `a+`, `a+(?#c)?` the lazy `a+?`, and a pattern that is
+> a comment alone, `(?#c)`, returns an empty alternative. The node `{"type":"atom","kind":"comment"}`
+> is returned by no pattern any more, under either profile; a tool that needs the comments reads
+> them from the source text. A quantifier with nothing before it but a comment is refused under both
+> profiles, as PCRE2 refuses it with its error 109 (`(?#c)+`, `a|(?#c)+`). After an option setting
+> or a callout (`(?i)+`, `(?C1)+`) the default profile refuses it and `relaxed` keeps it. Releases up
+> to `1.1.116` returned the comment as a piece, gave it the quantifier, and accepted all of these.
 
 ## Auxiliary lexical helpers
 

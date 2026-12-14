@@ -1928,13 +1928,16 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
     /// release 1.1.109; its first four texts are the second place of 1.1.115's window, closed here for the default
     /// profile. The last list is what PCRE2 refuses and this release still accepts (`REGEX-0143`, three spellings of
     /// an unbounded lookbehind; `REGEX-0137`, a bare whitespace end). The day one of them is refused, this test says so.
+    /// Release 1.1.117: the class check and the lookbehind check are the grammar's, so a refusal of the third and of
+    /// the fifth list is no longer the validator's message, and the bare whitespace end left the last list (it is
+    /// refused under the default profile; `regex_a_backslash_before_an_underscore_or_a_space_is_that_character`).
+    /// The capture list of a scan-substring group is the one check the validator keeps (the fourth list).
     #[cfg(has_generated_regex_parser)]
     #[test]
     fn regex_the_compile_contract_reads_a_pattern_as_its_profile_read_it() {
         fn verdict(pattern: &str, profile: Option<&str>) -> Result<(), String> {
             super::parse_sample_detail_with_profile("regex", pattern, profile).expect("regex registered")
         }
-        const DESCENDING: &str = "descending character class range is not accepted by the regex compile contract";
         for pattern in [
             r"(?[[a- z]])", "(?[[a-\tz]])", r"(?[ [a- z] + [b - d] ])", r"(?[ ( [a- z] ) ])", r"(?[ \w - [a- z] ])", r"(?#[z-a])b", r"(?#[)b",
             r"(?#[a)b", r"(*MARK:[z-a])b", r"(*MARK:[)b", r"(*PRUNE:[z-a])b", r"(*THEN:[)b", r"(*SKIP:[)b", r#"(?C"[z-a]")b"#, r"(?C'[')b",
@@ -1962,8 +1965,7 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
             r"\(?[a-\ ]", r"\(?[!-\ ]", r"a\(?[a-\ ]",
         ] {
             for profile in [None, Some("relaxed")] {
-                let refusal = verdict(pattern, profile).expect_err("PCRE2 answers its error 108");
-                assert!(refusal.contains(DESCENDING), "the refusal of {pattern} under {profile:?} is the validator's: {refusal}");
+                assert!(verdict(pattern, profile).is_err(), "PCRE2 answers its error 108: {pattern} under {profile:?}");
             }
         }
         for pattern in [
@@ -1974,18 +1976,12 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
                 assert!(refusal.contains("scan_substring"), "the refusal of {pattern} under {profile:?} is the scan-substring check's: {refusal}");
             }
         }
-        for (place, pattern) in [
+        for pattern in [
             r"(?[[a - \ ]])", r"(?[[a -\ ]])", r"(?[[! - \ ]])", r"(?[ [a - \ ] ])", r"(?[ [z - a] ])", r"(?[[z - a]])", r"(?[[z -a]])",
             r"(?[[a - !]])", r"(?[[a - \x21]])", r"(?[[a - \-]])", r"(?[[a - \_]])", r"(?[[z - a] + [b]])", r"(?[[^z - a]])", "(?[[z\t-\ta]])",
             r"(?[[9 - 0]])", r"(?[[\x7a - \x61]])", r"(?[[z - \d]])", r"(?[[\d - a]])", r"(?[[# - !]])",
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let refusal = verdict(pattern, None).expect_err("the default profile reads the range as PCRE2 does");
-            if place < 4 {
-                assert!(refusal.contains(DESCENDING), "the refusal of {pattern} is the validator's: {refusal}");
-            }
+        ] {
+            assert!(verdict(pattern, None).is_err(), "the default profile reads the range as PCRE2 does: {pattern}");
             assert!(verdict(pattern, Some("relaxed")).is_ok(), "relaxed keeps its reading of {pattern}: {:?}", verdict(pattern, Some("relaxed")));
         }
         for pattern in [
@@ -1997,12 +1993,728 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
             }
         }
         for pattern in [
-            r"(*plb:a*)b", r"(*nlb:a+)b", r"(?<*a*)b", r"[!- ]",
+            r"(*plb:a*)b", r"(*nlb:a+)b", r"(?<*a*)b",
         ] {
             for profile in [None, Some("relaxed")] {
                 assert!(verdict(pattern, profile).is_ok(), "PCRE2 refuses it and this release does not yet: {pattern} under {profile:?}");
             }
         }
+    }
+
+    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, eleventh slice (release 1.1.117): the order and the ends of a class
+    /// range, a quote in a class and the blanks of a class nested in an extended class are judged by the grammar; the
+    /// check that ran after the parse is gone. Ten tracked lists of `docs/tasks/artifacts/regex_pcre2_fidelity/`,
+    /// 665 patterns, each with the verdict of PCRE2 10.47: what PCRE2 compiles is read under both profiles; what it
+    /// refuses is refused under the default profile, and under `relaxed` it is either read as an earlier release read
+    /// it (the second array of a list) or refused too (the third). Every wrong row is collected before the test fails.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_class_lists_are_read_as_pcre2_reads_them() {
+        const CLASS_RANGE_ORDER_PCRE2_COMPILES: &[&str] = &[
+            "[\n-a]", "[\n-\n]", "[\\x01-\n]", "[\n- ]", "[\r-a]", "[\n-\r]", "[\u{c}-a]", "[\u{b}-a]", "[\t-a]", "[\t-\n]", "[\n-]]", r"[\ -a]", r"[\ -!]",
+            r"[\ -\ ]", "[\\\t-a]", "[\\\n-a]", "[\\\n-\\ ]", r"(?xx)[\ -a]", r"(?xx)[ \  -  a ]", r"[\Qa\E-z]", r"[a-\Qz\E]", r"[\Qa\E-\Qz\E]", r"[\Q \E-a]",
+            r"[\Q]\E-a]", r"[\Q-\E-a]", r"[\Q\\E-a]", r"[A-\Q\\E]", "[\\Q\n\\E-a]", r"[\Q^\E-a]", r"[\Qza\E-b]", r"[\Qab\E-c]", r"[\Qza\E\E-\Q\Eb]",
+            r"[\Qa \E-!]", r"[\Qa]\E-a]", r"[\Qa-\E-a]", r"[\Qa\\E-a]", r"[\Qa\b\E-c]", "[\\Qa\n\\E-a]", r"[a-\Qzb\E]", r"[ -\Q!a\E]", r"[A-\Q\b\E]",
+            r"[A-\Q]b\E]", r"[!-\Q-b\E]", "[\n-\\Qab\\E]", r"[\Qa\E-\Qzb\E]", r"[\Qab\E-\Qcd\E-\Qef\E]", r"[\Qab\E-\Qcd\E-e]", r"[a-\Qyz\E-~]", r"[]-\Qa\E]",
+            r"[]-\Qab\E-c]", r"[\Qab\E-\Qc\E-a]", r"[\Qab\E-\Qc\E-\Qa\E]", r"[\Qab\E-]", r"[\Qab\E-\E]", r"[\Qab\E-\Q\E]", r"[a-c-e]", r"[a-c-A]",
+            r"[\Qa\E-\Qc\E-a]", r"[a-\Qc\E-a]", r"[\Qab\E\Qcd\E-e]", r"[\Qab\E\Qca\E-e]", r"[x\Qab\E-c]", r"[x-\Qyz\E]", r"[\Qab\E]", r"[\Q-\E]",
+            r"[a\Q-\Ez]", r"(?xx)[\Qab\E - c]", r"(?xx)[a - z]", "(?xx)[ \n - a]", r"(?xx)[\Qz \E - !]", r"(?xx)[\Qz \E -  z ]", r"(?x)[z - a]",
+            "(?[[\n-a]])", r"(?[[\Qa\E-z]])", r"(?[[\ -a]])",
+        ];
+
+        const CLASS_RANGE_ORDER_REFUSED_AND_KEPT_BY_RELAXED: &[&str] = &[
+            "[a-\t]", "[\n-\t]", r"[\Qab\E-a]", r"[\Qaz\E-b]", r"[\Qaz\E\E-b]", r"[\Qaz\E\Q\E-b]", r"[\Qaz\E-\Q\Eb]", r"[\Qaz\E-\Eb]", r"[\Qa!\E- ]",
+            r"[\Qa\b\E-a]", r"[^\Qaz\E-b]", r"[\Qaz\E-\x62]", r"[\Qab\E-\Qcz\E-\Qef\E]", r"[\Qaz\E-\Qcd\E-\Qef\E]", r"[\Qab\E-\Qcd\E-\Qaf\E]",
+            r"[\Qab\E-\Qcd\E-a]", r"[a-\Qyz\E-b]", r"[]-\Qaz\E-c]", r"[\Qab\E\Qcz\E-e]", r"[x\Qaz\E-c]", r"(?xx)[\Qaz\E - b]", r"(?x)[a- ]",
+        ];
+
+        const CLASS_RANGE_ORDER_REFUSED_BY_BOTH_PROFILES: &[&str] = &[
+            "[a-\n]", "[!-\n]", "[\n-\\x01]", "[ -\n]", "[a-\r]", "[\r-\n]", "[a-\u{c}]", "[a-\u{b}]", "[\u{b}-\n]", "[^a-\n]", "[]-\n]", r"[a-\ ]",
+            r"[!-\ ]", "[a-\\\t]", "[a-\\\n]", "[\\ -\\\n]", r"(?xx)[a-\ ]", r"(?xx)[ a  -  \  ]", r"[\Qz\E-a]", r"[z-\Qa\E]", r"[\Qz\E-\Qa\E]", r"[a-\Q \E]",
+            r"[\Q]\E-A]", r"[a-\Q-\E]", r"[a-\Q\\E]", "[a-\\Q\n\\E]", r"[a-\Q^\E]", r"[\Qzz\E-a]", r"[\Qa!\E- x]", r"[\Qa]\E-A]", r"[\Qa-\E-!]",
+            r"[\Qa\\E-A]", "[\\Qaa\\E-\n]", r"[\Qaz\E-\d]", r"[\Qaz\E-[:alpha:]]", r"[z-\Qab\E]", r"[b-\Qab\E]", r"[!-\Q a\E]", r"[a-\Q\b\E]", r"[a-\Q]b\E]",
+            r"[a-\Q-b\E]", "[a-\\Q\nb\\E]", r"[\x7a-\Qab\E]", r"[\Qz\E-\Qab\E]", r"[z-\Qyz\E-~]", r"[]-\QA\E]", r"[]-\QAb\E]", r"[^]-\QA\E]", r"[\E]-\QA\E]",
+            r"(?xx)[z - a]", "(?xx)[a - \n]", r"(?xx)[a - \Q z\E]", r"(?xx)[ ! - \Q z\E]", "(?[[a-\n]])", r"(?[[\Qz\E-a]])", r"(?[[a-\ ]])",
+        ];
+
+        const CLASS_RANGE_ORDER_MORE_PCRE2_COMPILES: &[&str] = &[
+            r"(?xx)[ ]]", r"(?xx)[ a]", r"[ -a]", r"[A-\Q\bc\E-d]", r"[A-\Q\\E]", r"[\Qab\\E-a]", r"[\Qab\E-\Qcd\E-]", r"[\Q+,\E--]", r"[\Qab\E-\Q\E]",
+            r"[\Q\E-z]", r"[a\Q\E-z]", r"[\Qa\E-]", r"[\Qab\E-c-e]", r"[\Qab\E-\Qcd\E]", r"[\Qab\E-\Qc\E-k]", r"[\Qab\E-\x63]", r"[\Qab\E-c-a]",
+            r"[\Qa \E-!]", r"[\Qa!\E-~]", r"(?xx)[\Qa!\E - ]", r"(?xx)[\Qz \E - !]", r"[\Qza\E-b]", r"[a-c--e]", r"[a-c-e]", r"[--a]", r"[+--]", r"[!--]",
+            r"[a-c-A]", r"[]-a-A]", r"[^]-a-A]", r"[]-a-z]", r"[]-a-]", r"[]-a--]", r"[]-\Qa\E-A]", r"[]-a-\d]", r"[]-z-a]", r"[]-a-[:alpha:]]",
+            r"[\Q\E]-a-A]", r"[\]-a-A]", r"[\Qab\E-c-A]", r"[\Qab\E-c--]", r"[\Qab\E-c-\d]", r"[x\Qab\E-c-a]", r"[\Qab\E-z-a]", r"[\Qab\E-c-z]",
+            r"[\Qa\Eb-c-a]", r"[\8-z]",
+        ];
+
+        const CLASS_RANGE_ORDER_MORE_REFUSED_AND_KEPT_BY_RELAXED: &[&str] = &[
+            r"[b- ]", r"[b-  ]", r"[b- \E]", r"[!- ]", r"[\Qab\E-\Qcd\E-\d]", r"[\Qab\E-\Qcd\E-[:alpha:]]", r"[a-\Qcd\E-\d]", r"[]-\Qcd\E-\d]",
+            r"[\Qab\E-a-c]", r"[a-\Qzb\E-a]", r"[\Qa!\E- ]", r"[\Qa!\E-  ]", r"[\Qa!\E- \E]", r"[\Q!\E- ]", r"[a-\Qb!\E- ]", r"[\Qab\E-\Qc!\E- ]",
+            r"[\Qab\E-a]", r"[\x]", r"[\xg-z]",
+        ];
+
+        const CLASS_RANGE_ORDER_MORE_REFUSED_BY_BOTH_PROFILES: &[&str] = &[
+            r"(?xx)[ ]", r"(?xx)[^ ]", "(?xx)[\t ]+", "(?xx)[^\t ]+", r"[]", r"[^]", r"[z- a]", r"[ -\x01]", r"[a- z]", "[z-\ta]", "[\t-\\x01]",
+            r"[]-\Q\b\E]", r"[\Qa\\E-A]", r"[\Qab\E\Qcd\E-\d]", r"[a-[:foo:]]", r"[\Qab\E-[:foo:]]", r"[\Qab\E-[.a.]]", r"[\Qab\E--]", r"[\Qab\E-[]",
+            r"[\Qab\E-\d]", r"[\Qab\E-[:alpha:]]", r"[\Qaz\E-[:alpha:]]", r"[\Qaz\E-b-a]", r"[\Qzb\E-a]", r"[\Qa!\E- x]", r"(?xx)[\Qa!\E - \ ]",
+            r"[\Qzz\E-a]", r"[a-c--!]", r"[a--]", r"[]-ab-A]", r"[]-A-a]", r"[]--a]", r"[]a-A]", r"[\x-z]", r"[a-\x]", r"[\x-\x]", r"[z-\x]", r"[a-\8]",
+        ];
+
+        const NESTED_CLASS_RANGE_ORDER_PCRE2_COMPILES: &[&str] = &[
+            r"(?[[a-c-A]])", r"(?[[a-c-a]])", r"(?[[a-\Qc\E-a]])", r"(?[[a-c--e]])", r"(?[[a-c-]])", r"(?[[0-9-/]])", r"(?[[a-c]-[b]])", r"(?[[a-c\-A]])",
+            r"(?[[-a-cA]])", r"(?[[a-cA-]])", r"(?[[a-c-z]])", r"(?[[a-c-d]])", r"(?[[a-c - A]])", r"(?[[\Qa\E-c-A]])", r"(?[[a-\Qc\E-A]])",
+            r"(?[[a-\x63-A]])", r"(?[[^a-c-A]])", r"(?[[a-c-A] + [b]])", r"(?[[a-c-\d]])", r"(?[[a-c-[:alpha:]]])", r"(?[ [a-c-A] & [b-d-B] ])",
+            r"(?[ ( [a-c-A] ) ])", r"(?xx)(?[[a-c-A]])", r"(?xx)(?[[a - c - A]])", r"(?[[^]-a-A]])", r"(?[[ -\x01]])", r"(?[[a -z]])", r"(?[[a- ]])",
+            r"(?[[a- z]])", r"(?[[ -a]])", r"(?[[]-a]])", r"(?[[]-~]])", r"(?[[^]-a]])", r"(?[[^]-~]])", r"(?[[]-\Qa\E-b]])", r"(?[[]-a-A]])",
+            r"(?[[\Qab\E-c]])", r"(?[[a-\Qzb\E-c]])", r"(?[[a-\Qz\E]])", r"(?[[\Qab\E-]])", r"(?[[\Q\b\E-c]])", r"(?[[A-\Q\b\E]])", r"(?[[a-\Qbc\E]])",
+            r"(?[[\Qza\E-b]])", r"(?[[\Q\\E-a]])", r"(?[[\Q\\E]])", r"(?[[\Qa!\E- ]])", r"(?[[\Qab\E-c-a]])", r"(?[[a-]])", r"(?[[-a]])", r"(?[[--a]])",
+            r"(?[[+--]])", r"(?[[\n-a]])", r"(?[[-]])", r"(?[[]+[a]])",
+        ];
+
+        const NESTED_CLASS_RANGE_ORDER_REFUSED_AND_KEPT_BY_RELAXED: &[&str] = &[
+            r"(?[[z - a]])", r"(?[[z -a]])", r"(?[[\Qaz\E-b]])", r"(?[[a-\Qzb\E-a]])", r"(?[[\Qab\E-\Qcd\E-\d]])", r"(?[[a]+[\Qaz\E-b]])", r"(?[[\Q\b\E-a]])",
+            r"(?[[x[]-a]])",
+        ];
+
+        const NESTED_CLASS_RANGE_ORDER_REFUSED_BY_BOTH_PROFILES: &[&str] = &[
+            r"(?[[a-c--!]])", r"(?[[z- a]])", r"(?[[\Qab\E-\d]])", r"(?[[\Qz\E-a]])", r"(?[[b-\Qa\E]])", r"(?[[\Qa\\E-A]])", r"(?[[b-\Qaz\E]])",
+            r"(?[[\Qzz\E-a]])", r"(?[[\d-a]])", r"(?[[a-\d]])", r"(?[[[:alpha:]-a]])", r"(?[[a-[:alpha:]]])", r"(?[[a-[:foo:]]])", r"(?[[[:alpha:]-z]])",
+            r"(?[[a--]])", r"(?[[\x61-\x41]])", r"(?[[a-\n]])", "(?[[a-\n]])", r"(?[[z-a]])", r"(?[ [z-a] ])", r"(?[ ![z-a] ])", r"(?[[a[z-a]]])",
+            r"(?[[]-[a]])", r"(?[[a]+[z-a]])",
+        ];
+
+        const KEPT_READING_UNDER_RELAXED_PCRE2_COMPILES: &[&str] = &[];
+
+        const KEPT_READING_UNDER_RELAXED_REFUSED_AND_KEPT_BY_RELAXED: &[&str] = &[
+            r"(?[[[:foo:]]])", r"(?[[a- z]x])", r"(?[[z - a]x])", r"(?[[\N{U+7A}-a]x])", r"(?[[z - \d]])", r"(?[[\d - a]])", r"(?[[a-]x])", r"(?[[a- ]x])",
+            r"(?[[\x61-\x7a]x])", r"(?[[a-é]x])", r"(?[[ё-é]x])", r"(?[[a]b[z - a]])", r"(?[[a- z]b])", r"(?[[a[b]c][z-a]])", r"(?[[x[]-A]])", r"(?[a[b]c])",
+            r"(?[[\N{U+61}\[m\b z][\x{7A}y\x-z]])", r"(?[[\x-z]x])", r"(?[[\x{7A}y\x-z]x])", r"(?[[\N{U+61}\[m\b z]x])", r"(?[[\N{U+61}]x])", r"(?[[\[m]x])",
+            r"(?[[\b z]x])", r"(?[[a][\x-z]])", r"(?[[y\x-z]x])", r"(?[[\x{7A}-z]x])", r"(?[[\x{7A}\x-z]x])", r"(?[[a-\x]x])", r"(?[[\x-\x]x])",
+            r"(?[[\x]x])", r"(?[[\c?-a]x])", r"(?[[\o-z]x])", r"(?[[\u-z]x])", r"(?[[\g-z]x])",
+        ];
+
+        const KEPT_READING_UNDER_RELAXED_REFUSED_BY_BOTH_PROFILES: &[&str] = &[
+            r"(?[ [a- z] & [z - b] ])", r"(?[[z - a]b[a- z]])", r"(?[[\d-a]x])", r"(?[[a-\d]x])", r"(?[[a-[:alpha:]]x])", r"(?[[[:alpha:]-a]x])",
+            r"(?[[z-a]x])", r"(?[[\Qza\E-b]x])", r"(?[[\Qaz\E-b]x])", r"(?[[a-\Qzb\E]x])", r"(?[[a-\Qbz\E]x])", r"(?[[]-a]x])", r"(?[[]-A]x])",
+            r"(?[[^]-A]x])", r"(?[[a--]x])", r"(?[[a- \E]x])", r"(?[[\x7a-\x61]x])", r"(?[[\cz-\ca]x])", r"(?[[é-a]x])", r"(?[[a\]-A]x])", r"(?[[a]b[z-a]])",
+            r"(?[[a[b][z-a]]])", r"(?[[a]\Q]\E[z-a])", r"(?[[x][]-A])", r"(?[[\8-z]x])", r"(?[[a-\8]x])", r"(?[[a-\c?]x])", r"(?[[\p-z]x])", r"(?[[a-\p]x])",
+            r"(?[[\k-z]x])", r"(?[[a-\z]x])", r"(?[[\z-a]x])",
+        ];
+
+        const BACKSLASH_IN_A_QUOTE_PCRE2_COMPILES: &[&str] = &[
+            r"\Q\\E", r"\Qa\\E", r"\Q\\\E", r"\Q\\\\E", r"\Qa\\b\E", r"\Q\\a\E", r"\Q\\E+\Qx\E", r"\Q\\E+", r"\Q\\", r"\Qa\\", r"\Q\", r"\Qa\", r"\Q\\Eb",
+            r"a\Q\\Eb|c", r"\Q\$\E", r"\Qa\b\E", r"\Qa\Eb\E", r"\Q\E\\E", r"[\Q\\E]", r"[\Qa\\E]", r"[\Q\\Ea]", r"[\Q\\\\E]", r"[\Qa\\b\E]", r"[\Q\\\E]",
+            r"[\Q\\a\E]", r"[\Q\\E-a]", r"[a\Q\\E]", r"[\Q\$\E]", r"[\Qa\b\E]", r"[\Q\b\E-c]", r"[\Q\a\E-b]", r"[A-\Q\b\E]",
+        ];
+
+        const BACKSLASH_IN_A_QUOTE_REFUSED_AND_KEPT_BY_RELAXED: &[&str] = &[
+            r"[\Q\b\E-a]",
+        ];
+
+        const BACKSLASH_IN_A_QUOTE_REFUSED_BY_BOTH_PROFILES: &[&str] = &[
+            r"[a-\Q\\Eb]", r"[b-\Q\a\E]", r"[\Qb\E-a]",
+        ];
+
+        const QUOTE_THEN_QUANTIFIER_PCRE2_COMPILES: &[&str] = &[
+            r"\Qa\b\E+", r"\Q\b\E+", r"\Qa\b\E{2}", r"\Qab\E+", r"\Q\b\E*c", r"\Qa\\E+", r"\Q\\\E+", r"\Qa\$\E+", r"\Q\b\E?x", r"x\Qa\b\E+?y", r"\Q\$\E+",
+            r"\Q\b\E{2}", r"\Qa\b\E\E+", r"\Q\\E{2}", r"\Qa\\E?",
+        ];
+
+        const QUOTE_THEN_QUANTIFIER_REFUSED_AND_KEPT_BY_RELAXED: &[&str] = &[];
+
+        const QUOTE_THEN_QUANTIFIER_REFUSED_BY_BOTH_PROFILES: &[&str] = &[];
+
+        const EXTENDED_CLASS_BLANKS_PCRE2_COMPILES: &[&str] = &[
+            r"(?[[a- z]])", "(?[[a-\tz]])", r"(?[[a -z]])", r"(?[[a - z]])", r"(?[ [a-z] ])", r"(?[[ ]a]])", r"(?[[ ^a]])", r"(?[[a- ]])", r"(?[[!- ]])",
+            r"(?[[ -a]])", r"(?[[\ -a]])", r"(?[ [a- z] + [b - d] ])", r"(?[ ( [a- z] ) ])", r"(?[ [:alpha:] ])", r"(?[ \w - [a- z] ])", r"(?[[\ - a]])",
+        ];
+
+        const EXTENDED_CLASS_BLANKS_REFUSED_AND_KEPT_BY_RELAXED: &[&str] = &[
+            r"(?[[z - a]])", r"(?[[z -a]])", r"(?[[a - \ ]])",
+        ];
+
+        const EXTENDED_CLASS_BLANKS_REFUSED_BY_BOTH_PROFILES: &[&str] = &[
+            r"(?[[z- a]])", r"(?[[z-a]])", r"(?[[a-\ z]])", r"(?[[a-\ ]])", r"(?[ [a- z] & [z - b] ])", r"(?[[a- z]])[a- z]", r"(?[[a- z]])[z-a]",
+            r"[z-a](?[[a- z]])", r"(?[ [[:alpha:]- z] ])",
+        ];
+
+        const NESTED_CLASS_BY_PROFILE_PCRE2_COMPILES: &[&str] = &[
+            r"[a - z]", r"(?[[a - z]])", r"(?[[a - a]])", r"(?[[ - a]])", r"(?[[a - ]])", r"(?[[! - #]])", r"(?[[a- z]])",
+        ];
+
+        const NESTED_CLASS_BY_PROFILE_REFUSED_AND_KEPT_BY_RELAXED: &[&str] = &[
+            r"(?[[z - a]])", r"(?[[z -a]])", r"(?[[a - !]])", r"(?[[a - \x21]])", r"(?[[a - \-]])", r"(?[[a - \_]])", r"(?[[a - \ ]])", r"(?[[a -\ ]])",
+            r"(?[ [z - a] ])", r"(?[[z - a] + [b]])", r"(?[[^z - a]])", "(?[[z\t-\ta]])", r"(?[[9 - 0]])", r"(?[[\x7a - \x61]])", r"(?[[z - \d]])",
+            r"(?[[\d - a]])", r"(?[[# - !]])", r"(?[[! - \ ]])", r"(?[ [a - \ ] ])",
+        ];
+
+        const NESTED_CLASS_BY_PROFILE_REFUSED_BY_BOTH_PROFILES: &[&str] = &[
+            r"[z-a]", r"(?[[z- a]])", r"(?[[z-a]])", r"(?[ [a- z] & [z - b] ])",
+        ];
+
+        const DEPTH_CASES_PCRE2_COMPILES: &[&str] = &[
+            r"(?[\n])", r"(?[[a]])", r"(?[[:alpha:]])", r"(?[ \n + \d ])", r"(?[\n+\d])", r"(?[\d+\n])", r"(?[(\n)])", r"(?[([a])])", r"(?[([:alpha:])])",
+            r"(?[ ( \n + \d ) ])", r"(?[(\n)+\d])", r"(?[\d+(\n)])", r"(?[((\n))])", r"(?[(([a]))])", r"(?[(([:alpha:]))])", r"(?[ ( ( \n + \d ) ) ])",
+            r"(?[((\n))+\d])", r"(?[\d+((\n))])", r"(?[((((((((((((\n))))))))))))])", r"(?[(((((((((((([a]))))))))))))])",
+            r"(?[(((((((((((([:alpha:]))))))))))))])", r"(?[ ( ( ( ( ( ( ( ( ( ( ( ( \n + \d ) ) ) ) ) ) ) ) ) ) ) ) ])",
+            r"(?[((((((((((((\n))))))))))))+\d])", r"(?[\d+((((((((((((\n))))))))))))])", r"(?[(((((((((((((\n)))))))))))))])",
+            r"(?[((((((((((((([a])))))))))))))])", r"(?[((((((((((((([:alpha:])))))))))))))])",
+            r"(?[ ( ( ( ( ( ( ( ( ( ( ( ( ( \n + \d ) ) ) ) ) ) ) ) ) ) ) ) ) ])", r"(?[(((((((((((((\n)))))))))))))+\d])",
+            r"(?[\d+(((((((((((((\n)))))))))))))])", r"(?[((((((((((((((\n))))))))))))))])", r"(?[(((((((((((((([:alpha:]))))))))))))))])",
+            r"(?[ ( ( ( ( ( ( ( ( ( ( ( ( ( ( \n + \d ) ) ) ) ) ) ) ) ) ) ) ) ) ) ])", r"(?[((((((((((((((\n))))))))))))))+\d])",
+            r"(?[\d+((((((((((((((\n))))))))))))))])",
+        ];
+
+        const DEPTH_CASES_REFUSED_AND_KEPT_BY_RELAXED: &[&str] = &[
+            r"(?[(((((((((((((([a]))))))))))))))])", r"(?[(((((((((((((((\n)))))))))))))))])", r"(?[((((((((((((((([a])))))))))))))))])",
+            r"(?[((((((((((((((([:alpha:])))))))))))))))])", r"(?[ ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( \n + \d ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ])",
+            r"(?[(((((((((((((((\n)))))))))))))))+\d])", r"(?[\d+(((((((((((((((\n)))))))))))))))])", r"(?[((((((((((((((((\n))))))))))))))))])",
+            r"(?[(((((((((((((((([a]))))))))))))))))])", r"(?[(((((((((((((((([:alpha:]))))))))))))))))])",
+            r"(?[ ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( \n + \d ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ])", r"(?[((((((((((((((((\n))))))))))))))))+\d])",
+            r"(?[\d+((((((((((((((((\n))))))))))))))))])",
+        ];
+
+        const DEPTH_CASES_REFUSED_BY_BOTH_PROFILES: &[&str] = &[];
+
+        const TEXT_THAT_IS_NO_PATTERN_PCRE2_COMPILES: &[&str] = &[
+            r"(?#[z-a])b", r"(?#[)b", r"(?#[a)b", r"(*MARK:[z-a])b", r"(*MARK:[)b", r"(*PRUNE:[z-a])b", r"(*THEN:[)b", r"(*SKIP:[)b", r#"(?C"[z-a]")b"#,
+            r"(?C'[')b", r"(?C{[z-a]})b", r"(?C`[`)b", r"(?C^[^)b", r"(?C%[%)b", r"(?C#[#)b", r"(?C$[$)b", r#"(?C"a""[")b"#, r"(?#a\)b", r"(*MARK:a[)[a-z]",
+            r"(*:[)b", r"(*:[z-a])b", r"(*F:[)b", r"(*ACCEPT:[)b", r"(*COMMIT:[z-a])b", r"(*UTF)(?#[)a", r"(*pla:[a-z])b", r"(*atomic:(?#[)a)b",
+            r#"(*sr:(?C"[")a)b"#, r#"(?C"a""b")c"#, r"(?C{a}}b})c", r"(?C{[})c", r"(?C{a}}[})c", r"(?C'[''')c", r#"(?C"["")")c"#, r"(?C255)[a-z]",
+            r#"(?C"(?<=a*)""")b"#, r"(*MARK:(?<=a*)b", r#"(?C"(?<=a*)")b"#, r"[(?<=a*)]b", r"\Q(?<=a*)\Eb", r"(?<=[*])b", r"(?<=a(?#*))b", r"(?<=a\Q*\E)b",
+            r"(?<=(*MARK:+)a)b", r#"(?<=(?C"*")a)b"#, r"(?<=a{1,3})b", r"(?<=[{1,}])b", r"[](?<=a*)]b", r"[]](?<=a{1,3})b", r"[^](?<=a*)]b", r"(?<=[]*]a)b",
+            r"(?<=a[]*])b", r"(?<=[^]*]a)b", r"\(?[\ -a]", r"\\(?[[\ -a]])", r"(?[ ( [a] ) + [b] ])", r"(?[ [\Q]\E-z] ])", r"(?[ [a]])[\ -z]",
+            r"(a)(*scs:(1)a)", r"(?<n>a)(*scs:(1)a)", r#"(?C"()")(a)(*scs:(1)b)"#, r"[]()](a)(*scs:(1)b)", r"(?#x)[a-z]", r#"(?C"x")[a-z]"#,
+            r"(?[[a- z]])(?<=a?+)b", r"(?[ [)] ])(a)(*scs:(1)b)",
+        ];
+
+        const TEXT_THAT_IS_NO_PATTERN_REFUSED_AND_KEPT_BY_RELAXED: &[&str] = &[
+            r"(*pla:[z-a])b", r"(?[ (?[ [a] ]) ])",
+        ];
+
+        const TEXT_THAT_IS_NO_PATTERN_REFUSED_BY_BOTH_PROFILES: &[&str] = &[
+            r"(*COMMIT)[z-a]", r"(?C1)[z-a]", r"(?C)[z-a]", r#"(?C"x")[z-a]"#, r"(?#a[)b[z-a]", r"(*UTF)[z-a]", r"(?#(?<=a*))b", r"(?<=a*)b", r"(?<=a{1,})b",
+            r"(?<=[]]*)b", r"\(?[a-\ ]", r"\(?[z-a]", r"[(]?[a-\ ]", r"\\(?[[a-\ ]])", r"(?[ ( [a] ) ])(*scs:(1)a)", r"(?[ [a] ])(*scs:(1)a)",
+            r"(a)(?[ ( [b] ) ])(*scs:(2)a)", r"(?[ \Q[z-a]\E ])", r"(?[ [a] ]) [z-\ ]", r"(?[[a] ] )", r"(?#()(*scs:(1)a)", r#"(?C"(")(*scs:(1)a)"#,
+            r"[(](*scs:(1)a)", r"\Q(\E(*scs:(1)a)", r"(*MARK:x)(*scs:(1)a)", r"(?:a)(*scs:(1)a)", r#"(?C"()")(a)(*scs:(2)b)"#, r"[]()](*scs:(1)a)",
+            r"(?[ [a] ])(?<=b*)c", r"(?[ [(] ])(*scs:(1)b)",
+        ];
+
+        fn default_reads(pattern: &str) -> bool {
+            parse_sample("regex", pattern) == Some(true)
+        }
+        fn relaxed_reads(pattern: &str) -> bool {
+            super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok()
+        }
+        let lists: [(&str, &[&str], &[&str], &[&str]); 10] = [
+            ("validator_walks/class_range_order.txt", CLASS_RANGE_ORDER_PCRE2_COMPILES, CLASS_RANGE_ORDER_REFUSED_AND_KEPT_BY_RELAXED, CLASS_RANGE_ORDER_REFUSED_BY_BOTH_PROFILES),
+            ("validator_walks/class_range_order_more.txt", CLASS_RANGE_ORDER_MORE_PCRE2_COMPILES, CLASS_RANGE_ORDER_MORE_REFUSED_AND_KEPT_BY_RELAXED, CLASS_RANGE_ORDER_MORE_REFUSED_BY_BOTH_PROFILES),
+            ("validator_walks/nested_class_range_order.txt", NESTED_CLASS_RANGE_ORDER_PCRE2_COMPILES, NESTED_CLASS_RANGE_ORDER_REFUSED_AND_KEPT_BY_RELAXED, NESTED_CLASS_RANGE_ORDER_REFUSED_BY_BOTH_PROFILES),
+            ("validator_walks/kept_reading_under_relaxed.txt", KEPT_READING_UNDER_RELAXED_PCRE2_COMPILES, KEPT_READING_UNDER_RELAXED_REFUSED_AND_KEPT_BY_RELAXED, KEPT_READING_UNDER_RELAXED_REFUSED_BY_BOTH_PROFILES),
+            ("escapes/backslash_in_a_quote.txt", BACKSLASH_IN_A_QUOTE_PCRE2_COMPILES, BACKSLASH_IN_A_QUOTE_REFUSED_AND_KEPT_BY_RELAXED, BACKSLASH_IN_A_QUOTE_REFUSED_BY_BOTH_PROFILES),
+            ("escapes/quote_then_quantifier.txt", QUOTE_THEN_QUANTIFIER_PCRE2_COMPILES, QUOTE_THEN_QUANTIFIER_REFUSED_AND_KEPT_BY_RELAXED, QUOTE_THEN_QUANTIFIER_REFUSED_BY_BOTH_PROFILES),
+            ("validator_walks/extended_class_blanks.txt", EXTENDED_CLASS_BLANKS_PCRE2_COMPILES, EXTENDED_CLASS_BLANKS_REFUSED_AND_KEPT_BY_RELAXED, EXTENDED_CLASS_BLANKS_REFUSED_BY_BOTH_PROFILES),
+            ("validator_walks/nested_class_by_profile.txt", NESTED_CLASS_BY_PROFILE_PCRE2_COMPILES, NESTED_CLASS_BY_PROFILE_REFUSED_AND_KEPT_BY_RELAXED, NESTED_CLASS_BY_PROFILE_REFUSED_BY_BOTH_PROFILES),
+            ("extended_class/depth_cases.txt", DEPTH_CASES_PCRE2_COMPILES, DEPTH_CASES_REFUSED_AND_KEPT_BY_RELAXED, DEPTH_CASES_REFUSED_BY_BOTH_PROFILES),
+            ("validator_walks/text_that_is_no_pattern.txt", TEXT_THAT_IS_NO_PATTERN_PCRE2_COMPILES, TEXT_THAT_IS_NO_PATTERN_REFUSED_AND_KEPT_BY_RELAXED, TEXT_THAT_IS_NO_PATTERN_REFUSED_BY_BOTH_PROFILES),
+        ];
+        let mut wrong: Vec<String> = Vec::new();
+        let mut patterns = 0usize;
+        for (list, compiles, kept_by_relaxed, refused) in lists {
+            patterns += compiles.len() + kept_by_relaxed.len() + refused.len();
+            for (rows, default_wanted, relaxed_wanted) in [(compiles, true, true), (kept_by_relaxed, false, true), (refused, false, false)] {
+                for pattern in rows {
+                    if default_reads(pattern) != default_wanted {
+                        wrong.push(format!("{list}: default profile, wanted accepted={default_wanted}: {pattern:?}"));
+                    }
+                    if relaxed_reads(pattern) != relaxed_wanted {
+                        wrong.push(format!("{list}: relaxed, wanted accepted={relaxed_wanted}: {pattern:?}"));
+                    }
+                }
+            }
+        }
+        assert_eq!(patterns, 665, "the ten lists hold 665 patterns");
+        assert!(wrong.is_empty(), "{} wrong verdicts:\n{}", wrong.len(), wrong.join("\n"));
+    }
+
+    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, eleventh slice (release 1.1.117): the patterns of the fifty unit tests
+    /// that left `rust/src/regex_compile_validation.rs` with its class check and its lookbehind check, 309 distinct
+    /// patterns, read by the built parser. PCRE2 10.47's verdict is its verdict under default options, and in UTF mode
+    /// where the default options refuse a code point above 255 or `\N{U+…}` (errors 134 and 193). The first array is what
+    /// PCRE2 compiles: read under both profiles. The second is what it refuses and `relaxed` reads as an earlier release
+    /// did; the third is refused under both profiles. The fourth is what PCRE2 refuses and this release accepts under
+    /// the default profile: two start options of another code-unit width, which the 8-bit library does not know, and
+    /// a relative call in a lookbehind to a group that does not exist (`REGEX-0142`; the references are counted by
+    /// `ENGINE-UNIVERSAL-SERVICES.135`). The fifth is what the default profile accepts and `relaxed` refuses (ledger
+    /// `REGEX-0157`, open). The day a text of the fourth is refused or one of the fifth is read, this test says so.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_patterns_of_the_removed_validator_checks_are_judged_by_the_grammar() {
+        const REMOVED_CHECKS_PCRE2_COMPILES: &[&str] = &[
+            r"[!-[]", r"[+-[]", r"[Z-[]", r"[[-a]", r"[--[]", r"[a-||b]", r"[|-||]", r"^[\Qa\E-\Qz\E]+",
+            r"[\x{7f}-\x{ff}]", r"[z-\x{100}]", r"[z-\x{200}]", r"[Qz-\x{200}]", r"[\x{7a}-\x{100}]",
+            r"[\x7a-\x{100}]", r"[\000-\037]", r"[\000-\017]", r"[\010-\037]", r"[\000-\047]", r"[\000-\057]",
+            r"[a-\377]", r"[A-\377]", r"[4-\377]", r"[\001-\x1f]", r"[\001-\x{1f}]", r"[\001-z]", r"[a-\N{U+7A}]",
+            r"[\N{U+41}-\N{U+5A}]", r"[\N{U+41}]", r"\Qabc\$xyz\E", r"[a\Q\E]AAA", r"[z\Qa-d]\E]",
+            r"[ab\Q^$.|?*+(){}\E]+", r"^[\Eabc]", r"^[a-\Ec]", r"^[a\E\E-\Ec]", r"^[\E\Qa\E-\Qz\E]+",
+            r"abc\Q(*+|\Eabc", r"[[:alpha:]]", r"[[:<:]]red[[:>:]]", r"[[:<:]]+red", r"red[[:>:]]+",
+            r"(*MARK:pear)apple", r"(*:pear)apple", r"(*PRUNE)apple", r"(*CRLF)(*LIMIT_MATCH=123)abc",
+            r"(*UTF8)\x{1234}", r"(?<=X(?(DEFINE)(.*))Y).", r"(?<!X(?(DEFINE)(.*))Y).",
+            r"{input} must reject as an invalid (nonliteral) range, got: {}", r"[\v]", r"[\V]", r"[a\vb]",
+            r"[\x0b-\x0c]", r"[\013-\014]", r"(?<=a{1,3})b", r"(?<=ab?c)d", r"(?<=a(*ACCEPT)b)c",
+            r"(?<=a(*COMMIT)b)c", r"(?<=a(*FAIL)b)c", r"(?<=a(*PRUNE)b)c", r"(?<=a(*SKIP)b)c", r"(?<=a(*THEN)b)c",
+            r"(?<=a(*:MARK)b)c", r"(?<=a{2})b", r"\o{65536}", r"a{1,2,3}b", r"a{65536", r"X{", r"X{A", r"X{}",
+            r"X{1234", r"X{12ABC}", r"X{1,", r"X{,9", r"X{,9]", r"a{(?#XYZ),2}", r"^\ca\cA\c[;\c:", r"([[:]+)",
+            r"(?[[a- z]])", "(?[[a-\tz]])", r"(?[[a -z]])", r"(?[[a - z]])", r"(?[ [a- z] + [b - d] ])",
+            r"(?[ ( [a- z] ) ])", r"(?[ \w - [a- z] ])", r"(?[[ ]a]])", r"(?[[!- ]])", r"(?[[\ -a]])",
+            r"(?[[\ - a]])", r"(?#[z-a])b", r"(?#[)b", r"(?#[a)b", r"(*MARK:[z-a])b", r"(*MARK:[)b",
+            r"(*PRUNE:[z-a])b", r"(*THEN:[)b", r"(*SKIP:[)b", r"(*:[)b", r"(*F:[)b", r"(*ACCEPT:[)b",
+            r"(*COMMIT:[z-a])b", r"(*UTF)(?#[)a", r#"(?C"[z-a]")b"#, r"(?C'[')b", r"(?C{[z-a]})b", r"(?C`[`)b",
+            r"(?C^[^)b", r"(?C%[%)b", r"(?C#[#)b", r"(?C$[$)b", r#"(?C"a""[")b"#, r"(?C{a}}[})c", r"(?C'[''')c",
+            r#"(?C"["")")c"#, r"(*atomic:(?#[)a)b", r#"(*sr:(?C"[")a)b"#, r"(*MARK:(?<=a*)b", r#"(?C"(?<=a*)")b"#,
+            r#"(?C"(?<=a*)""")b"#, r"[(?<=a*)]b", r"(?<=a(?#*))b", r"(?<=a(?#+))b", r#"(?<=(?C"*")a)b"#,
+            r"(?<=a(*MARK:*))b", r"\Q(?<=a*)\Eb", r"[](?<=a*)]b", r"[^](?<=a*)]b", r"(?<=[]*]a)b", r"(?<=a[]*])b",
+            r"(?<=[^]*]a)b", r"[]()](a)(*scs:(1)b)", r"\(?[\ -a]", r"\\(?[[\ -a]])", r"(?<=a?+)b", r"(?<=a??)b",
+            r"(?<=a{1,3}+)b", r"(?<=a{1,3}?)b", r"(?<=a{2}+)b", r"(?<=a?+b)c", r"(?<!a?+)b", r"(?<=a?b?+c{0,2}+)d",
+            r"(?<=(?:a|b){2}+c)d", r"(?<=(a?+){2})b", r"(?<=a{ 1 , 3 }+)b", r"(?<=a{,3}+)b", r"(?<=a{,3}?)b",
+            r"(?<=a{x}?)b", r"(?<=a(?=b*))c", r"(?<=a(?!b+))c", r"(?<=a(*pla:b*))c", r"(?<=a(*nla:b+))c",
+            r"(?<=a(?*b*))c", r"(?<=(?(?=b*)c|d))e", r"(?<=a(?<=b{1,3}))c", r"(?<=a(?=b*)c?+)d", r"(*plb:a{1,2})b",
+            r"(*plb:a{1,3})b", r"(*plb:a?+)b", r"(*nlb:a{2})b", r"(?<*a{1,3})b", r"(*plb:a(?=b*))c", r"(?<*a(?=b+))c",
+            r"(?[[a- z]])(?<=a?+)b", r"", r"a", r"\[", r"\(?<=a*\)", r"[a-z]", r"(?#[z-a])", r"(*MARK:[z-a])",
+            r"[(?<=a*)]", r"(a)(*scs:(1)b)", r"[(*scs:(9)a)]", r"(?<=(?=a*)b)c", r"a(b)c", r"[a]", r"(?[ [a] ])",
+            r"(?#[)", r"(?<=a)", r"(?<!a)", r"(?<a>b)", r"(?=a)",
+        ];
+
+        const REMOVED_CHECKS_REFUSED_AND_KEPT_BY_RELAXED: &[&str] = &[
+            r"[\N{U+5A}-\N{U+41}]", r"(?[[z - a]])", r"(?[[a - \ ]])", r"(?<=a(*plb:b*))c", r"(?[[z -a]])",
+            r"(?[ [z - a] ])", r"(?[[z - a] + [b]])", r"(?[[^z - a]])", "(?[[z\t-\ta]])", r"(?[[9 - 0]])",
+            r"(?[[# - !]])", r"(?[[a -\ ]])", r"(?[[a - \x21]])", r"(?[[\x7a - \x61]])", r"(?[[z - \d]])",
+            r"(?[[\d - a]])", r"(*scs:a)",
+        ];
+
+        const REMOVED_CHECKS_REFUSED_BY_BOTH_PROFILES: &[&str] = &[
+            r"z{65536}", r"a{4294967296}", r"a{0,65536}", r"[\d-x]", r"[\D-x]", r"[\h-x]", r"[\H-x]", r"[\s-x]",
+            r"[\S-x]", r"[\w-x]", r"[\W-x]", r"[\pL-x]", r"[\PN-x]", r"[a-\d]", r"[a-\p{Lu}]", r"[x-[:alpha:]]",
+            r"[a-[:digit:]]", r"[a-[.-.]]", r"[!-[:alpha:]]", r"[!-[.a.]]", r"[!-[=a=]]", r"[a-[=a=]]", r"[\d-[z]]",
+            r"[\d-||z]", r"[\w-[a]]", r"[a-[b]]", r"[z-[a]]", r"[a-[]", r"[~-||]", r"[}-||]", r"[\x{5A}-\x{41}]",
+            r"[z-a]", r"[\x{100}-z]", r"[A-\x40]", r"[\037-\000]", r"[\x1f-\0]", r"[\377-a]", r"[\x{100}-\377]",
+            r"[\cZ-\cA]", r"[\e-\a]", r"[\j\x{z}\o\gAb\g]", r"[\Q\E]AAA", r"[^\Q\E]AAA", r"[\Q\E^]AAA",
+            r"[[:digit:]\Q\E-H]+", r"[\E]AAA", r"a(*FAIL)+b", r"[\v-x]", r"[\V-x]", r"[a-\v]", r"[a-\V]", r"[\v-\v]",
+            r"[\d-\v]", r"[\v-\d]", r"^*", r"(?<=a+)b", r"(?<=a*)b", r"(?<=a{2,})b", r"(?<=ab(c+)d)ef",
+            r"(?<=ab(?<=c+)d)ef", r"(?[[z- a]])", "(?[[a-\nz]])", r"(?[[a-\ z]])", r"(?[[a-\ ]])", r"[a- z]",
+            r"(?[[a- z]])[a- z]", r"(?#a[)b[z-a]", r"(*COMMIT)[z-a]", r"(?C1)[z-a]", r"(?C)[z-a]", r#"(?C"x")[z-a]"#,
+            r"(?[ [a] ])(?<=b*)c", r"(?<=a(*COMMIT)b*)c", r"(?<=[]]*)b", r"[]()](*scs:(1)a)", r"\(?[a-\ ]",
+            r"[(]?[a-\ ]", r"\\(?[[a-\ ]])", r"(?<=a*+)b", r"(?<=a+?)b", r"(?<=a{1,}+)b", r"(?<=a{ 1 , })b",
+            r"(?<=a{x}+)b", r"(?<=(a?+)+)b", r"(?<=a(?<=b*))c", r"(?<=a(?<!b+))c", r"(?=a(?<=b*))c",
+            r"(?<=(?(?<=b*)c|d))e", r"(?<=(?(1)c|d*))(e)", r"(?<=a(?=b*)c*)d", r"(*plb:a(?<=b*))c",
+            r"(?[ [a- z] & [z - b] ])", r"(?[[z-a]])", r"(?[[a- \ ]])", r#"(?C"(")(*scs:(1)a)"#,
+            r"(?[ ( [a] ) ])(*scs:(1)a)", r"(?#(?<=a*))", r"(?<!a+)b", r"(*scs:(2)b)", r"(a)(*scan_substring:(2)b)",
+            r"(?#(*scs:(9)a))", r"\(*scs:(9)a)", r"(?<=[z-a])", r"(*scs:(1)a)", r"(*scan_substring:(1)a)",
+            r"(*sc:(1)a)",
+        ];
+
+        const REMOVED_CHECKS_PCRE2_REFUSES_AND_THIS_RELEASE_ACCEPTS: &[&str] = &[
+            r"(*UTF16)\x{1234}", r"(*UTF32)\x{1234}", r"(?<=\bABQ(3(?+7)))",
+        ];
+
+        const REMOVED_CHECKS_DEFAULT_ACCEPTS_AND_RELAXED_REFUSES: &[&str] = &[
+            r"[\N{U+41}-A]",
+        ];
+
+        fn default_reads(pattern: &str) -> bool {
+            parse_sample("regex", pattern) == Some(true)
+        }
+        fn relaxed_reads(pattern: &str) -> bool {
+            super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok()
+        }
+        let mut wrong: Vec<String> = Vec::new();
+        for (rows, default_wanted, relaxed_wanted) in [
+            (REMOVED_CHECKS_PCRE2_COMPILES, true, Some(true)),
+            (REMOVED_CHECKS_REFUSED_AND_KEPT_BY_RELAXED, false, Some(true)),
+            (REMOVED_CHECKS_REFUSED_BY_BOTH_PROFILES, false, Some(false)),
+            (REMOVED_CHECKS_PCRE2_REFUSES_AND_THIS_RELEASE_ACCEPTS, true, None),
+            (REMOVED_CHECKS_DEFAULT_ACCEPTS_AND_RELAXED_REFUSES, true, Some(false)),
+        ] {
+            for pattern in rows {
+                if default_reads(pattern) != default_wanted {
+                    wrong.push(format!("default profile, wanted accepted={default_wanted}: {pattern:?}"));
+                }
+                if let Some(wanted) = relaxed_wanted
+                    && relaxed_reads(pattern) != wanted
+                {
+                    wrong.push(format!("relaxed, wanted accepted={wanted}: {pattern:?}"));
+                }
+            }
+        }
+        let patterns = REMOVED_CHECKS_PCRE2_COMPILES.len()
+            + REMOVED_CHECKS_REFUSED_AND_KEPT_BY_RELAXED.len()
+            + REMOVED_CHECKS_REFUSED_BY_BOTH_PROFILES.len()
+            + REMOVED_CHECKS_PCRE2_REFUSES_AND_THIS_RELEASE_ACCEPTS.len()
+            + REMOVED_CHECKS_DEFAULT_ACCEPTS_AND_RELAXED_REFUSES.len();
+        assert_eq!(patterns, 309, "the removed tests hold 309 distinct patterns");
+        assert!(wrong.is_empty(), "{} wrong verdicts:\n{}", wrong.len(), wrong.join("\n"));
+    }
+
+    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, eleventh slice (release 1.1.117): the rows of the fourteen ledger
+    /// entries the release closes or moves (`REGEX-0137`, `-0140` to `-0142`, `-0144`, `-0145`, `-0147` to `-0150`,
+    /// `-0153` to `-0156`), 446 rows transcribed from the entries' own cells, each asked of `pcre2test` 10.47 (default
+    /// options, and UTF mode where the default options refuse a wide value). Per entry: what PCRE2 compiles and both
+    /// profiles read; what PCRE2 refuses and both profiles refuse; what PCRE2 refuses, the default profile refuses and
+    /// `relaxed` reads; what PCRE2 refuses and the default profile still accepts (the open parts of `REGEX-0142` and
+    /// `REGEX-0153`: the day one is refused, this test says so); what PCRE2 compiles and both profiles refuse (no
+    /// row: `REGEX-0154` held five and the release reads them); pairs of patterns that return one tree under each profile (a pattern and
+    /// the same pattern without the text PCRE2 ignores, or with its quoted run written out); and patterns with the
+    /// tree they return under both profiles. Release 1.1.116 reads 151 of the rows as written here. Every wrong row
+    /// is collected before the test fails.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_release_1_1_117_reads_the_rows_of_its_ledger_entries() {
+        struct Rows {
+            entry: &'static str,
+            compiles: &'static [&'static str],
+            refused: &'static [&'static str],
+            refused_and_kept_by_relaxed: &'static [&'static str],
+            accepted_where_pcre2_refuses: &'static [&'static str],
+            refused_where_pcre2_compiles: &'static [&'static str],
+            same_tree: &'static [(&'static str, &'static str)],
+            tree: &'static [(&'static str, &'static str)],
+        }
+        fn default_reads(pattern: &str) -> bool {
+            parse_sample("regex", pattern) == Some(true)
+        }
+        fn relaxed_reads(pattern: &str) -> bool {
+            super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok()
+        }
+        fn pattern_value(value: &serde_json::Value) -> Option<&serde_json::Value> {
+            match value {
+                serde_json::Value::Object(map) => map.get("pattern").or_else(|| map.values().find_map(pattern_value)),
+                serde_json::Value::Array(items) => items.iter().find_map(pattern_value),
+                _ => None,
+            }
+        }
+        fn tree(pattern: &str, profile: Option<&str>) -> Option<serde_json::Value> {
+            let ast = super::parse_sample_ast_json_with_profile("regex", pattern, profile).expect("regex registered").ok()?;
+            pattern_value(&ast).cloned()
+        }
+        let entries = [
+            Rows {
+                entry: "REGEX-0137",
+                compiles: &[
+                    "[ - ]", "(?xx)[b- ]",
+                ],
+                refused: &[
+                    "[z-a]", "[a-\\x20]", "[\\x21-\\x20]", "[a-\\ ]", "[!-\\ ]", "[\\ -\\t]", "[\\x21-\\ ]", "\\(?[a-\\ ]", "\\(?[!-\\ ]",
+                    "a\\(?[a-\\ ]", "[a- b]",
+                ],
+                refused_and_kept_by_relaxed: &[
+                    "[!- ]", "[~- ]", "[a- ]", "[b- ]", "[b-\t]", "[^b- ]", "[\\x62- ]", "[b-  ]", "[b- \\E]", "[b- \\Q\\E]", "[]- ]",
+                ],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[
+                    ("(?xx)[b- ]", "(?xx)[b-]"),
+                ],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0140",
+                compiles: &[
+                    "(?x)a # (b\n c", "(?x)a # b)\n c", "(?x)a # [b\n c", "(?x)a # [z-a]\n b", "(?xx)a # [z-a]\n b", "(?x:a # [z-a]\n)b",
+                    "(?x)a # plain words\n c",
+                ],
+                refused: &[
+                    "a # [z-a]\n b", "(?x)[#]\n[z-a]", "(?x)a\\# [z-a]", "(?x)a| +", "(?x)( +)", "(?x)^ +", "+", "a|+",
+                ],
+                refused_and_kept_by_relaxed: &[
+                    "(?x) +", "(?x)+", "(?x) *", "(?x) ?", "(?x) {2}", "(?x) # c\n+", "(?x)(?#c) +",
+                ],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[
+                    ("(?x)a +", "(?x)a+"), ("(?x)a + ?", "(?x)a+?"), ("(?x)a (?#c) +", "(?x)a+"), ("(?x)a b", "(?x)ab"),
+                    ("(?x)a # plain words\n c", "(?x)ac"),
+                ],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0141",
+                compiles: &[
+                    "(?xx)[a- z]", "(?xx)[a-\tz]", "(?xx)[a\\ b]", "(?xx)[ ]]", "(?xx)[ a]",
+                ],
+                refused: &[
+                    "[a- z]", "(?x)[a- z]", "(?xx)[z- a]", "(?xx)[ ]", "(?xx)[^ ]", "(?xx)[\t ]+", "(?xx)[^\t ]+", "(?xx)[z - a]",
+                ],
+                refused_and_kept_by_relaxed: &[],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[
+                    ("(?xx)[a b]", "(?xx)[ab]"), ("(?xx)[a -z]", "(?xx)[a-z]"), ("(?xx)[a- z]", "(?xx)[a-z]"),
+                ],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0142",
+                compiles: &[
+                    "(?<=(?+1)a)(b)", "(?<=\\g<+1>a)(b)", "(?<=\\g'+1'a)(b)", "(?<=(?=.)*a)b", "(?<=(?=.)+a)b", "(?<=(?!.)*a)b", "(?<=(?=.){2,}a)b",
+                    "(?<=(?=.)*+a)b", "(?<=(?=.)*?a)b", "(?<=(*pla:.)*a)b", "(?<=(?*.)*a)b", "(?<=a(?=.)?)b", "(?<=(?=.){2}a)b", "(?<=a{,})b",
+                    "(?<=a{x,})b", "(?<=a{ , })b", "(?<=a{,}?)b", "(?<=a{x,}{2})b", "(?<=[a]{,})b", "(?<=(a){,})b", "(?<!a{,})b", "(?<=a{})b",
+                    "(?<=a{1,2,})b", "(?<=a{,2})b", "(?<=(*scs:(1)a*))(b)", "(?<=(*scan_substring:(1)a+))(b)", "(?<!(*scs:(1)a*))(b)",
+                    "(?<=(*scs:(1)a)*b)(c)", "(?<=(*scs:(1)a){2,}b)(c)", "(?<=(*scs:(1)a))(b)", "(?<=a?+)b", "(?<=a{1,3}+)b", "(?<=a{2}+)b",
+                    "(?<!a?+)b", "(?<=a(?=b*))c", "(?<=a(?!b+))c", "(?<=a(*pla:b*))c", "(?<=a(?*b*))c", "(?<=(?(?=b*)c|d))e", "(?<=a??)b",
+                    "(?<=a{1,3}?)b",
+                ],
+                refused: &[
+                    "(?<=(?<=a)*b)c", "(?<=(?(DEFINE)a)*b)c", "(?<=(?=a)b*)c", "(?<=a{,}+)b", "(?<=a{,}*)b", "(?<=(*scs:(1)a)b*)(c)",
+                    "(?<=(*scs:(1)(?<=a*)))(b)", "(?<=a*+)b", "(?<=a+?)b", "(?<=a{1,}+)b", "(?<=a(?<=b*))c",
+                ],
+                refused_and_kept_by_relaxed: &[],
+                accepted_where_pcre2_refuses: &[
+                    "(?<=(?+2)a)(b)", "(?<=\\bABQ(3(?+7)))", "(?<=(?+1)a)(b*)",
+                ],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0144",
+                compiles: &[
+                    "a(*ACCEPT)+", "(?=a)+",
+                ],
+                refused: &[
+                    "(?#c)+", "(?#)?+", "a|(?#c)+", "^+", "\\b+", "$+", "\\A+", "\\K+", "\\G+", "(*FAIL)+",
+                ],
+                refused_and_kept_by_relaxed: &[
+                    "(?i)+", "a(?i)+", "(?C1)+", "a(?C1)+",
+                ],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[
+                    ("a(?#c)+", "a+"), ("a(?#c){2}", "a{2}"), ("a+(?#c)?", "a+?"), ("(a)(?#c)*", "(a)*"), ("a(?#c)(?#d)+", "a+"), ("a(?#c)++", "a++"),
+                    ("L(?#(|++<!(2)?", "L?"),
+                ],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0145",
+                compiles: &[
+                    "\\Qab\\E+", "ab\\E+", "\\Qab\\E\\Qcd\\E+", "\\Qab\\E\\Q\\E\\Qcd\\E+",
+                ],
+                refused: &[],
+                refused_and_kept_by_relaxed: &[],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[
+                    ("\\Qab\\E\\E+", "\\Qab\\E+"), ("\\Qab\\E\\Q\\E+", "\\Qab\\E+"), ("\\Qab\\E\\E{2}", "\\Qab\\E{2}"),
+                    ("\\Qab\\E\\E+?", "\\Qab\\E+?"), ("\\Qab\\E\\E*+", "\\Qab\\E*+"), ("\\Qab\\E\\E\\E?", "\\Qab\\E?"),
+                    ("(\\Qab\\E\\E+)", "(\\Qab\\E+)"), ("\\Qa\\E\\E+", "\\Qa\\E+"),
+                ],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0147",
+                compiles: &[
+                    "[\\Qza\\E-b]", "[\\Qza\\E\\E-\\Q\\Eb]", "[\\Qa \\E-!]", "[\\Qab\\E-c-a]", "[\\Qab\\E-c-A]", "[\\Qab\\E-z-a]", "[\\Qab\\E-c--]",
+                    "[\\Qab\\E-c-\\d]", "[x\\Qab\\E-c-a]", "(?[[\\Qab\\E-c-a]])", "[\\Qab\\E-c-z]", "[\\Qa\\Eb-c-a]", "[\\Qb\\E-z]",
+                    "[\\Qa\\E-\\Qz\\E]", "[\\Qab\\E]", "[\\Qab\\E-]",
+                ],
+                refused: &[
+                    "[\\Qzb\\E-a]",
+                ],
+                refused_and_kept_by_relaxed: &[
+                    "[\\Qaz\\E-b]", "[\\Qab\\E-a]", "[^\\Qaz\\E-b]", "[\\Qaz\\E\\E-b]", "[\\Qaz\\E-\\x62]", "[x\\Qaz\\E-c]", "[\\Qab\\E\\Qcz\\E-e]",
+                    "[]-\\Qaz\\E-c]", "[a-\\Qyz\\E-b]", "[\\Qab\\E-\\Qcz\\E-\\Qef\\E]", "[\\Qab\\E-\\Qcd\\E-a]",
+                ],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[
+                    ("[\\Qab\\E-z]", "[\\Qa\\E\\Qb\\E-z]"), ("[a-\\Qyz\\E]", "[a-\\Qy\\E\\Qz\\E]"),
+                    ("[\\Qab\\E-\\Qyz\\E]", "[\\Qa\\E\\Qb\\E-\\Qy\\E\\Qz\\E]"), ("[^\\Qab\\E-z]", "[^\\Qa\\E\\Qb\\E-z]"),
+                    ("[\\Qab\\E\\E-z]", "[\\Qa\\E\\Qb\\E-z]"), ("[a-\\Qyz\\E-~]", "[a-\\Qy\\E\\Qz\\E-~]"),
+                    ("[\\Qab\\E-\\Qcd\\E-\\Qef\\E]", "[\\Qa\\E\\Qb\\E-\\Qc\\E\\Qd\\E-\\Qe\\E\\Qf\\E]"),
+                ],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0148",
+                compiles: &[
+                    "a+?", "a\\E+", "a+\\E",
+                ],
+                refused: &[],
+                refused_and_kept_by_relaxed: &[],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[
+                    ("a+\\E?", "a+?"), (".*\\Q\\E?", ".*?"), ("a+\\Q\\E+", "a++"), ("a*\\E+", "a*+"), ("a{2}\\E?", "a{2}?"), ("a+\\E\\E?", "a+?"),
+                    ("a?\\E?", "a??"),
+                ],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0149",
+                compiles: &[
+                    "[\\E]-a]", "[\\Q\\E]-a]", "[]\\E-a]", "[]-\\Qa\\E]", "[]-\\Qab\\E]", "[]-]", "[]a-c]", "[]-\\E]", "[\\]-a]", "[]-a-A]",
+                    "[^]-a-A]", "[\\Q\\E]-a-A]", "[]-z-a]", "[]-a--]", "[]-a-\\d]", "[]-a-[:alpha:]]", "(?[[]-a-A]])", "(?[[^]-a-A]])", "[]-a-z]",
+                    "[]-a-]", "[\\]-a-A]", "[]a]",
+                ],
+                refused: &[
+                    "[]-A]", "[]--]", "[]-\\d]", "[]-[:alpha:]]",
+                ],
+                refused_and_kept_by_relaxed: &[],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[
+                    ("[]-a]", "[\\]-a]"), ("[^]-a]", "[^\\]-a]"), ("[]-a-z]", "[\\]-a-z]"), ("[]-\\]]", "[\\]-\\]]"), ("[]-\\x61]", "[\\]-\\x61]"),
+                ],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0150",
+                compiles: &[
+                    "a\u{0}b", "a\u{1}b", "a\u{2}b", "a\u{3}b", "a\u{4}b", "a\u{5}b", "a\u{6}b", "a\u{7}b", "a\u{8}b", "a\u{e}b", "a\u{f}b",
+                    "a\u{10}b", "a\u{11}b", "a\u{12}b", "a\u{13}b", "a\u{14}b", "a\u{15}b", "a\u{16}b", "a\u{17}b", "a\u{18}b", "a\u{19}b",
+                    "a\u{1a}b", "a\u{1b}b", "a\u{1c}b", "a\u{1d}b", "a\u{1e}b", "a\u{1f}b", "a\u{7f}b", "[a\u{0}b]", "[a\u{1}b]", "[a\u{2}b]",
+                    "[a\u{3}b]", "[a\u{4}b]", "[a\u{5}b]", "[a\u{6}b]", "[a\u{7}b]", "[a\u{8}b]", "[a\u{e}b]", "[a\u{f}b]", "[a\u{10}b]",
+                    "[a\u{11}b]", "[a\u{12}b]", "[a\u{13}b]", "[a\u{14}b]", "[a\u{15}b]", "[a\u{16}b]", "[a\u{17}b]", "[a\u{18}b]", "[a\u{19}b]",
+                    "[a\u{1a}b]", "[a\u{1b}b]", "[a\u{1c}b]", "[a\u{1d}b]", "[a\u{1e}b]", "[a\u{1f}b]", "[a\u{7f}b]", "\\Qa\u{0}b\\E",
+                    "\\Qa\u{1}b\\E", "\\Qa\u{2}b\\E", "\\Qa\u{3}b\\E", "\\Qa\u{4}b\\E", "\\Qa\u{5}b\\E", "\\Qa\u{6}b\\E", "\\Qa\u{7}b\\E",
+                    "\\Qa\u{8}b\\E", "\\Qa\u{e}b\\E", "\\Qa\u{f}b\\E", "\\Qa\u{10}b\\E", "\\Qa\u{11}b\\E", "\\Qa\u{12}b\\E", "\\Qa\u{13}b\\E",
+                    "\\Qa\u{14}b\\E", "\\Qa\u{15}b\\E", "\\Qa\u{16}b\\E", "\\Qa\u{17}b\\E", "\\Qa\u{18}b\\E", "\\Qa\u{19}b\\E", "\\Qa\u{1a}b\\E",
+                    "\\Qa\u{1b}b\\E", "\\Qa\u{1c}b\\E", "\\Qa\u{1d}b\\E", "\\Qa\u{1e}b\\E", "\\Qa\u{1f}b\\E", "\\Qa\u{7f}b\\E", "\u{1}", "a\u{1}*",
+                    "a\u{1}{2}", "[\u{1}-\u{5}]", "[\\Q\u{1}\\E]", "\\\u{1}", "[\\\u{1}]", "(?<n>\u{1})", "(?#\u{1})a", "(*MARK:\u{1})a",
+                    "(?C'\u{1}')a", "a\tb", "a\nb", "a\u{b}b", "a\u{c}b", "a\rb", "a b",
+                ],
+                refused: &[
+                    "(?<\u{1}>a)", "[\u{5}-\u{1}]", "(?[\u{1}])",
+                ],
+                refused_and_kept_by_relaxed: &[
+                    "\\c\u{1}",
+                ],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0153",
+                compiles: &[
+                    "(?x)(?<=a #*\n)b", "(?x)(?<=a # b+\n)c", "(?x)(?<=a{2,3}#+\n)b", "(?x:(?<=a #*\n))b", "(?<=(?x)a #*\n)b", "(?<=(?x:a #*\n))b",
+                    "(?x)(?<= a # {2,}\n )b", "(?x)(?<=a\\ #*\n)b", "(?x)(?<=a) # (?<=a*)\nb", "(?x)(?<= a ? + )b", "(?x)(?<= a ? #c\n + )b",
+                    "(?x)(?<= a {2} #c\n + )b", "(?x)(?<=a) #*\nb", "(?x)(?<=a ?? )b", "(?xx)(?<=[a #*\n])b",
+                ],
+                refused: &[
+                    "(?x)(?<= a \\# * )b", "(?x)(?<=a#\n*)b", "(?x)(?<=(?-x)a #*)b", "(?x)(?<=a\\ *)b",
+                ],
+                refused_and_kept_by_relaxed: &[],
+                accepted_where_pcre2_refuses: &[
+                    "(?x) # (x) \n (b)(*scs:(2)a)",
+                ],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0154",
+                compiles: &[
+                    "(?<=(?(DEFINE)(?<=a*))b)c", "(?<=(?(DEFINE)(?<n>(?<=a*)))b)c(?&n)", "(?<=(?(DEFINE)(?=(?<=a*)))b)c",
+                    "(?<=(?(DEFINE)(?(DEFINE)(?<=a*)))b)c", "(?<!(?(DEFINE)(?<!a+))b)c", "(?<=(?(DEFINE)(?<=a))b)c", "(?<!(?(DEFINE)(?<=a*))b)c",
+                    "(?<=a(?(DEFINE)(?<=b+)))x", "(?<=(?:(?(DEFINE)(?<=a*)))b)c", "(?<=(?<=(?(DEFINE)(?<=a*))b)c)d", "(?=(?<=(?(DEFINE)(?<=a*))b))c",
+                    "(?(DEFINE)(?<=(?(DEFINE)(?<=a*))b))c", "(?<=(?(DEFINE)(?<=a{2,}))b)c", "(?<=(?(DEFINE)(?<=a+))b)c+",
+                    "(?<=(?(DEFINE)(?<=a*))(?(DEFINE)(?<!b+))c)d", "(?(?<=x(?(DEFINE)(?<=a*)))b|d)", "(?<=x|(?(DEFINE)(?<=a*))y)c",
+                    "(?x)(?<=(?(DEFINE) (?<= a * ) ) b)c",
+                ],
+                refused: &[
+                    "(?(DEFINE)(?<=a*))b", "(?=(?(DEFINE)(?<=a*))b)c", "(?<=(?=(?(DEFINE)(?<=a*)))b)c", "(?<=(?!(?(DEFINE)(?<=a*)))b)c",
+                    "(?<=(?(DEFINE)x)(?<=a*)b)c", "(?<=(?(DEFINE)(?<=a*))b)(?<=c*)d", "(?<=(?(DEFINE)(?<=a+))b+)c", "(?(?<=x)(?(DEFINE)(?<=a*))b|d)",
+                ],
+                refused_and_kept_by_relaxed: &[],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0155",
+                compiles: &[
+                    "\\Q\\\\E", "\\Qa\\\\E", "\\Q\\\\\\E", "\\Q\\\\\\\\E", "\\Qa\\\\b\\E", "\\Q\\\\a\\E", "\\Q\\\\Eb", "a\\Q\\\\Eb|c", "\\Q\\\\E+",
+                    "\\Q\\\\E+\\Qx\\E", "\\Q\\\\", "\\Qa\\\\", "\\Q\\", "\\Qa\\", "[\\Q\\\\E]", "[\\Qa\\\\E]", "[\\Q\\\\Ea]", "[\\Q\\\\\\\\E]",
+                    "[\\Qa\\\\b\\E]", "[\\Q\\\\\\E]", "[\\Q\\\\a\\E]", "[\\Q\\\\E-a]", "[a\\Q\\\\E]", "[\\Q\\b\\E-c]", "[A-\\Q\\b\\E]",
+                    "[\\Q\\a\\E-b]", "\\Q\\$\\E", "\\Qa\\b\\E", "\\Qa\\Eb\\E", "[\\Q\\$\\E]", "[\\Qa\\b\\E]", "\\Qa\\b\\E+", "\\Q\\$\\E+",
+                ],
+                refused: &[
+                    "[b-\\Q\\a\\E]",
+                ],
+                refused_and_kept_by_relaxed: &[
+                    "[\\Q\\b\\E-a]",
+                ],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[
+                    ("\\Q\\\\E", "\\Q\\"), ("\\Qa\\\\E", "\\Qa\\"), ("[\\Q\\b\\E-c]", "[\\Q\\\\E\\Qb\\E-c]"),
+                    ("[A-\\Q\\b\\E]", "[A-\\Q\\\\E\\Qb\\E]"),
+                ],
+                tree: &[
+                    ("\\Qa\\b\\E+", "[[[{\"atom\":\"a\",\"quantifier\":[],\"type\":\"piece\"},{\"atom\":\"\\\\\",\"quantifier\":[],\"type\":\"piece\"},{\"atom\":\"b\",\"quantifier\":{\"greediness\":[],\"max\":null,\"min\":1,\"type\":\"quantifier\"},\"type\":\"piece\"}]],[]]"),
+                    ("\\Q\\\\E+", "[[[{\"atom\":\"\\\\\",\"quantifier\":{\"greediness\":[],\"max\":null,\"min\":1,\"type\":\"quantifier\"},\"type\":\"piece\"}]],[]]"),
+                ],
+            },
+            Rows {
+                entry: "REGEX-0156",
+                compiles: &[
+                    "(?[[a-c-A]])", "(?[[a-c-a]])", "(?[[a-c - A]])", "(?[[a-\\x63-A]])", "(?[[^a-c-A]])", "(?[[a-c--e]])", "(?[[0-9-/]])",
+                    "(?[[a-c-A] + [b]])", "(?[ [a-c-A] & [b-d-B] ])", "(?[ ( [a-c-A] ) ])", "(?xx)(?[[a-c-A]])", "(?[[a-c-\\d]])",
+                    "(?[[a-c-[:alpha:]]])", "(?[[\\Qa\\E-c-A]])", "(?[[a-c-z]])", "(?[[a-c-d]])", "(?[[a-c-]])", "(?[[a-c]-[b]])",
+                    "(?[[a-\\Qc\\E-A]])", "[a-c-A]",
+                ],
+                refused: &[],
+                refused_and_kept_by_relaxed: &[],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[],
+                tree: &[],
+            },
+        ];
+        let mut wrong: Vec<String> = Vec::new();
+        let mut rows = 0usize;
+        for e in &entries {
+            let entry = e.entry;
+            rows += e.compiles.len() + e.refused.len() + e.refused_and_kept_by_relaxed.len() + e.accepted_where_pcre2_refuses.len();
+            rows += e.refused_where_pcre2_compiles.len() + e.same_tree.len() + e.tree.len();
+            for (list, default_wanted, relaxed_wanted) in [
+                (e.compiles, true, Some(true)),
+                (e.refused, false, Some(false)),
+                (e.refused_and_kept_by_relaxed, false, Some(true)),
+                (e.accepted_where_pcre2_refuses, true, None),
+                (e.refused_where_pcre2_compiles, false, Some(false)),
+            ] {
+                for pattern in list {
+                    if default_reads(pattern) != default_wanted {
+                        wrong.push(format!("{entry}: default profile, wanted accepted={default_wanted}: {pattern:?}"));
+                    }
+                    if let Some(wanted) = relaxed_wanted
+                        && relaxed_reads(pattern) != wanted
+                    {
+                        wrong.push(format!("{entry}: relaxed, wanted accepted={wanted}: {pattern:?}"));
+                    }
+                }
+            }
+            for profile in [None, Some("relaxed")] {
+                for (pattern, twin) in e.same_tree {
+                    let (got, want) = (tree(pattern, profile), tree(twin, profile));
+                    if got.is_none() || got != want {
+                        wrong.push(format!("{entry}: under {profile:?} {pattern:?} returns {got:?} and {twin:?} returns {want:?}"));
+                    }
+                }
+                for (pattern, want) in e.tree {
+                    let want: serde_json::Value = serde_json::from_str(want).expect("the expectation is JSON");
+                    let got = tree(pattern, profile);
+                    if got.as_ref() != Some(&want) {
+                        wrong.push(format!("{entry}: under {profile:?} {pattern:?} returns {got:?}"));
+                    }
+                }
+            }
+        }
+        assert_eq!(entries.len(), 14, "fourteen ledger entries");
+        assert_eq!(rows, 446, "the entries hold 446 rows");
+        assert!(wrong.is_empty(), "{} wrong rows:\n{}", wrong.len(), wrong.join("\n"));
     }
 
     /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, ninth slice (ledger `REGEX-0131` and `REGEX-0132`, release 1.1.115): a
@@ -2091,6 +2803,9 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
     /// them, so the parser's verdict is PCRE2's, as it was in 1.1.114. The sixth list is what PCRE2 refuses (error 108)
     /// and this release accepts, as 1.1.114 did: a bare whitespace end, which neither the grammar's check nor the
     /// validator reads (ledger `REGEX-0137`). The day one of them does, this test says so.
+    /// Release 1.1.117 is that day: the order of a class range is the grammar's whatever its ends, the validator
+    /// judges no range, the fifth list is refused by the grammar under both profiles, and the sixth is refused under
+    /// the default profile (`REGEX-0137` closed) and read under `relaxed` as before.
     #[cfg(has_generated_regex_parser)]
     #[test]
     fn regex_a_backslash_before_an_underscore_or_a_space_is_that_character() {
@@ -2138,19 +2853,20 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         for pattern in [
             r"[a-\ ]", r"[!-\ ]", r"[\ -\t]", r"[\x21-\ ]",
         ] {
-            assert_eq!(parse_sample("regex", pattern), Some(false), "PCRE2 refuses it (error 108), and the validator does: {pattern}");
-            let refusal = super::parse_sample_detail_with_profile("regex", pattern, None)
-                .expect("regex registered")
-                .expect_err("refused");
+            assert_eq!(parse_sample("regex", pattern), Some(false), "PCRE2 refuses it (error 108): {pattern}");
             assert!(
-                refusal.contains("descending character class range is not accepted by the regex compile contract"),
-                "the refusal of {pattern} is the validator's, not the grammar's: {refusal}"
+                super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_err(),
+                "relaxed refuses it too, as every release did: {pattern}"
             );
         }
         for pattern in [
             r"[!- ]", r"[~- ]", r"[a- ]",
         ] {
-            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 refuses it (error 108) and this release does not: {pattern}");
+            assert_eq!(parse_sample("regex", pattern), Some(false), "PCRE2 refuses it (error 108), and this release does since 1.1.117: {pattern}");
+            assert!(
+                super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok(),
+                "relaxed keeps the reading of 1.1.116: {pattern}"
+            );
         }
         for (pattern, profile, want) in [
             (r"\_", None, r#"[[[{"atom":{"char":"_","kind":"shorthand","type":"escape"},"quantifier":[],"type":"piece"}]],[]]"#),
@@ -2241,6 +2957,22 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         }
         for pattern in [r"\x{100000000}", r"\o{40000000000}"] {
             assert_eq!(parse_sample("regex", pattern), Some(true), "no PCRE2 library compiles it and this release does not refuse it yet: {pattern}");
+        }
+        // The same value as a member of a bracket class is refused under both profiles, as in every release since
+        // 1.1.113: by the class walk of the validator until 1.1.116, and since 1.1.117 by the one refusal of that
+        // walk that stayed (`find_class_escape_wider_than_32_bits`), until the grammar bounds the value.
+        for pattern in [
+            r"[\x{100000000}]", r"[\o{40000000000}]", r"[\o{77777777777}]", r"[a\o{77777777777}]", r"[^\x{100000000}]", r"[\x{ 100000000 }]",
+            r"(?[[\x{100000000}]])", r"[[:alpha:]\x{100000000}]",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(false), "no PCRE2 library compiles it (error 134): {pattern}");
+            assert!(
+                super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_err(),
+                "relaxed refuses it too, as release 1.1.116 did: {pattern}"
+            );
+        }
+        for pattern in [r"[\x{0000000041}]", r"[\o{00000000000101}]", r"[\Q\x{100000000}\E]"] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 compiles it: {pattern}");
         }
         // The range check after the parse read `\N{U+7A}` as the letter N and refused these as descending, under both
         // profiles. It no longer judges a range by such an endpoint (the grammar does), so `relaxed` reads them as well.
@@ -2347,6 +3079,8 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
     /// Release 1.1.111: `inner_piece`, the piece of every nested pattern, is `piece` without the unterminated quote
     /// (which runs to the end of the pattern and is a piece of the top level alone). The two rules are written out
     /// in `grammars/regex.ebnf`; this test reads them there and holds them in step, alternative by alternative.
+    /// Release 1.1.117: nine alternatives where there were six (a quoted run with its quantifier, a run that means
+    /// nothing under the option `x`, and a lookahead with its own tail stand before the atom).
     #[test]
     fn regex_inner_piece_is_piece_without_the_unterminated_quote() {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../grammars/regex.ebnf");
@@ -2364,8 +3098,8 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         let piece = alternatives("piece");
         let inner = alternatives("inner_piece");
         let expected: Vec<String> = piece.iter().filter(|alternative| !alternative.starts_with("unterminated_quoted_literal")).cloned().collect();
-        assert_eq!(piece.len(), 6, "`piece` has six alternatives: {piece:?}");
-        assert_eq!(expected.len(), 5, "one alternative of `piece` is the unterminated quote: {piece:?}");
+        assert_eq!(piece.len(), 9, "`piece` has nine alternatives: {piece:?}");
+        assert_eq!(expected.len(), 8, "one alternative of `piece` is the unterminated quote: {piece:?}");
         assert_eq!(inner, expected, "`inner_piece` is `piece` without the unterminated quote, in the same order");
     }
 

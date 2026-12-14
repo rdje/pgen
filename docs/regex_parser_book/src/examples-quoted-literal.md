@@ -30,36 +30,30 @@ Pre-PGEN-RGX-0077 (released 1.1.40), a separate codegen bug in the `[$1**]` flat
 | `\Q\E{2}` | — | **REJECT** (err 109 since `1.1.89` — empty quote is unrepeatable) |
 | `\Q)` | `)` literal | 1 piece (unterminated, quote-to-end; ACCEPT since `1.1.89`) |
 
-> **A quantifier that follows the run through a stray `\E` is given to the whole run (ledger
-> `REGEX-0145`, open since 2026-12-08).** The table above holds for a quantifier written directly
-> after the closing `\E`. With a stray `\E` or an empty `\Q\E` in between, as in `\Qab\E\E+` and
-> `\Qab\E\Q\E+`, the parser returns ONE piece, the quoted literal `ab`, carrying the quantifier.
-> PCRE2 skips that text and reads `ab+`: in `abab` it matches `ab`. Both accept the pattern; the
-> tree is wrong. Until the release that repairs it: write the quantifier directly after the closing
-> `\E`. The repair returns the pieces of the table, one per character with the quantifier on the
-> last; the contract will carry the tree before and after.
+> **A quantifier that follows the run through a stray `\E` (ledger `REGEX-0145`, released in
+> `1.1.117`).** PCRE2 skips a stray `\E` and an empty `\Q\E` wherever they stand, so it reads
+> `\Qab\E\E+` and `\Qab\E\Q\E+` as `ab+`. Since release `1.1.117` the parser returns the pieces of
+> the table for them, `a` and `b` with the quantifier on `b`: the tree of `\Qab\E+`. Releases up to
+> `1.1.116` returned ONE piece, the quoted literal `ab`, carrying the quantifier.
 
-> **A backslash before another backslash, or last, cuts the quote short (ledger `REGEX-0155`, open
-> since 2026-12-08).** PCRE2 treats a backslash inside a quote like any other character. This parser
-> reads it together with the character after it, as one element of the quote's body, and that works
-> for `\Q\$\E` and `\Qa\b\E`. It does not work when the backslash stands before another backslash,
-> before the closing `\E`, or at the end of the pattern:
+> **A backslash in a quote is a character of the quote (ledger `REGEX-0155`, released in
+> `1.1.117`).** PCRE2 treats a backslash inside a quote like any other character: the quote ends at
+> `\E` and nowhere else. Releases up to `1.1.116` read a backslash together with the character
+> after it, which went wrong where that character was another backslash or the `E` of the closing
+> `\E`. Since release `1.1.117`:
 >
-> | Pattern | Returned here | PCRE2 reads |
+> | Pattern | Releases up to `1.1.116` | Since `1.1.117`, as PCRE2 reads it |
 > |---|---|---|
-> | `\Q\\E` | an empty quote, an escaped backslash, the letter `E` | the one character `\` |
-> | `\Qa\\b\E` | the quote `a`, an escaped backslash, `b`, a stray `\E` | `a`, two backslashes, `b` |
-> | `\Q\\E+` | the quantifier on the letter `E` | the quantifier on the backslash |
-> | `\Qa\b\E+`, `\Q\$\E+` | the quantifier on one atom of two characters, the backslash and the character after it | the quantifier on the last character alone |
+> | `\Q\\E` | an empty quote, an escaped backslash, the letter `E` | one quote whose body is the one character `\` |
+> | `\Qa\\b\E` | the quote `a`, an escaped backslash, `b`, a stray `\E` | one quote: `a`, a backslash, and the element of two characters that a backslash and `b` have always been |
+> | `\Qa\b\E+` | the quantifier on one atom of two characters, the backslash and `b` | pieces `a`, a backslash, and `b` carrying the quantifier |
 > | `[\Q\\E]`, `[\Qa\\b\E]` | REFUSED | a class that holds those characters |
-> | `[\Q\b\E-c]` | one range, from the two characters `\b` to `c` | a backslash, and the range from `b` to `c` |
+> | `[\Q\b\E-c]` | one range, from the two characters `\b` to `c` | the quote of a backslash, then the range from `b` to `c` |
 >
-> The first four and the last are accepted with a tree that is not PCRE2's reading; every kept
-> release does the same under both profiles. The fourth row was found later on 2026-12-08: without a
-> quantifier `\Qa\b\E` holds the right characters, and with one the last TWO characters are
-> repeated here where PCRE2 repeats the last one. Until the release that repairs it: write that backslash
-> outside the quote, `\Qa\E\\` for `\Qa\\E`. The repair makes such a backslash a character of the
-> quote's body; the contract will carry each tree before and after.
+> What stays: outside a class and without a quantifier, a backslash before an ordinary character is
+> one element of two characters in the quote's body (`\Qa\b\E` holds `"a"` and `["\\","b"]`), as in
+> every release. The characters are right; a walker joins them. The contract's section on release
+> `1.1.117` carries each tree before and after.
 
 ## `\Qab*\E{2,}` — the canonical 3-piece case
 

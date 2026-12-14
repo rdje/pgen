@@ -932,6 +932,12 @@ pub(crate) fn parse_profile_alias_payload(
 /// The normalized directive name recognized by [`compile_quantified_separators`].
 pub const QUANTIFIED_SEPARATOR_DIRECTIVE_NAME: &str = "quantified_separator";
 
+/// `ENGINE-UNIVERSAL-SERVICES.148`: the normalized name of the directive that declares a witness, a text of the
+/// grammar's language declared on the rule its parse commits. The certificate alone reads it
+/// (`grammar_wellformedness::collect_declared_witnesses`). It steers neither the parser nor the generator and
+/// compiles to no runtime directive, so the rule it stands on keeps the fast-path emission.
+pub const DECLARED_WITNESS_DIRECTIVE_NAME: &str = "witness";
+
 /// `STIMULI-SIGNOFF.12`: the RULE-level `@quantified_separator:` directive —
 /// the grammar-declared lexical-cohesion property for STACKED quantified
 /// renderings of the annotated rule.

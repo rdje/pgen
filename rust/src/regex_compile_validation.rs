@@ -15,12 +15,16 @@ impl RegexCompileValidationError {
 
 /// How the active profile's grammar read the pattern that this validator judges (release 1.1.116).
 ///
-/// The validator runs after a parse that one profile's grammar accepted, and it reads a class as that grammar read
-/// it. The two profiles differ in one place: a class nested in an extended class `(?[…])`. Under `pcre2` a space and
-/// a tab mean nothing there, as in PCRE2. Under `relaxed` the extended class is the free run of release 1.1.108, where
-/// a blank in a nested class is a member: `(?[[z - a]])` holds `z`, a range from a space to a space, and `a`, and
-/// `relaxed` has accepted it since release 1.1.109. `relaxed` refuses nothing that the default profile accepts: a
-/// pattern whose classes its own reading refuses is read once more as the default profile reads it.
+/// The validator runs after a parse that one profile's grammar accepted. Since release 1.1.117 it judges two things.
+/// The capture list of a scan-substring group, for which it counts groups; a parenthesis in a class opens no group, so
+/// it steps over each class to its closing bracket. And a braced hex or octal escape of a class whose value does not
+/// fit 32 bits, which the grammar does not bound yet. The two profiles differ in one place: a class nested in an extended
+/// class `(?[…])`. Under `pcre2` a space and a tab mean nothing there, as in PCRE2. Under `relaxed` an extended class
+/// that is no PCRE2 expression is the free run of release 1.1.108, where a blank in a nested class is a member:
+/// `(?[[z - a]])` holds `z`, a range from a space to a space, and `a`. The grammar of `relaxed` chooses between the
+/// two per extended class; this validator cannot see that choice and reads a blank as a member under `relaxed`. The
+/// two readings count groups differently only where they close a nested class at another bracket and a parenthesis
+/// stands between the two brackets (ledger `REGEX-0153`, part two).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RegexProfileReading {
     nested_class_blank_is_member: bool,
@@ -54,59 +58,6 @@ enum NestedClassBlanks {
     Ignored,
     /// It is a member or the end of a range (the profile `relaxed`).
     Members,
-}
-
-/// What a pattern holds of the constructs that the walks below judge, read from its bytes in one pass before any
-/// walk (release 1.1.116). A walk acts only where one of these byte sequences stands, so a pattern that holds none
-/// is not walked for it. The pass reads bytes, not items: it may answer "holds" for a bracket in a comment or for
-/// `(?<=` in a class, and the walk then finds nothing to judge. It never answers "holds none" where a walk would
-/// act, because it asks each walk's own question at every parenthesis.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct JudgedConstructs {
-    /// `[`: a class, an extended class, `[[:<:]]`.
-    class: bool,
-    /// The opening of a scan-substring capture list.
-    scan_substring: bool,
-    /// One of `JUDGED_LOOKBEHIND_OPENERS`.
-    lookbehind: bool,
-}
-
-fn judged_constructs(bytes: &[u8]) -> JudgedConstructs {
-    let mut holds = JudgedConstructs::default();
-    for (index, byte) in bytes.iter().enumerate() {
-        match byte {
-            b'[' => holds.class = true,
-            b'(' => {
-                holds.scan_substring |= scan_substring_capture_list_start(bytes, index).is_some();
-                holds.lookbehind |=
-                    group_body_start(bytes, index, JUDGED_LOOKBEHIND_OPENERS).is_some();
-            }
-            _ => {}
-        }
-    }
-    holds
-}
-
-/// The reading under which every class of the pattern is in order: the profile's own, or, under `relaxed`, the
-/// default profile's when its own refuses a class. One reading serves the whole pattern, so no pattern is accepted
-/// that neither profile's reading accepts. `Err` is the refusal of the profile's own reading.
-fn class_reading_that_accepts(
-    input: &str,
-    profile: RegexProfileReading,
-) -> Result<NestedClassBlanks, RegexCompileValidationError> {
-    if !profile.nested_class_blank_is_member {
-        return match find_invalid_char_class_construct(input, NestedClassBlanks::Ignored) {
-            Some(error) => Err(error),
-            None => Ok(NestedClassBlanks::Ignored),
-        };
-    }
-    let Some(error) = find_invalid_char_class_construct(input, NestedClassBlanks::Members) else {
-        return Ok(NestedClassBlanks::Members);
-    };
-    match find_invalid_char_class_construct(input, NestedClassBlanks::Ignored) {
-        Some(_) => Err(error),
-        None => Ok(NestedClassBlanks::Ignored),
-    }
 }
 
 /// The compile contract of a pattern read as the default profile reads it. A caller that parsed under another
@@ -166,24 +117,29 @@ pub fn validate_regex_compile_contract_as(
     // design A″), so a mid-pattern / nested / later-alternative start option (`a(*CR)b`,
     // `((*CRLF)a)`, `(*CRLF)a|(*LF)b`) fails at the grammar layer — no out-of-band position
     // walk, and the stimuli generator cannot emit one either (closed by construction).
-    let holds = judged_constructs(input.as_bytes());
-    // No `[`, no class: the reading is the profile's own, and no walk below meets a class.
-    let blanks = if holds.class {
-        class_reading_that_accepts(input, reading)?
-    } else {
-        reading.nested_class_blanks()
-    };
+    // Release 1.1.117 (ledger `REGEX-0141`, `REGEX-0147`, `REGEX-0149`, `REGEX-0153`, `REGEX-0155`, `REGEX-0156`): the class
+    // check (the order and the two ends of a range) and the lookbehind check (a lookbehind of no bounded length) have
+    // been MIGRATED INTO `grammars/regex.ebnf`, and their walks DELETED here (`find_invalid_char_class_construct`,
+    // `scan_char_class` with its atom readers, `class_reading_that_accepts`, `find_unbounded_quantified_lookbehind`,
+    // `contains_unbounded_quantifier`). The grammar knows what a walk over bytes could not: the options `x` and `xx` in
+    // force, the profile, and the items of a quote. Two checks are left below. The first counts groups, which the
+    // grammar does not do yet. Its reader of items steps over a class to its closing bracket (`class_close`) and gives
+    // no verdict on it; under `relaxed` it reads a blank in a nested class as the profile does, as a member. The second
+    // is a refusal that the class walk gave as it decoded a member and that no rule of the grammar gives yet: a braced
+    // hex or octal escape of a class whose value does not fit 32 bits (`find_class_escape_wider_than_32_bits`).
     // REGEX-PCRE2-FIDELITY.3.13: the quantified-anchor check (`find_invalid_quantified_anchor`)
     // was MIGRATED into `grammars/regex.ebnf` — anchors are their own non-quantifiable `piece`
     // branch (`anchor !quantifier`), so `^*`/`$*` AND the previously-missed escape-anchor forms
     // (`\A*` `\b*` `\B?` `\G+` `\z*` `\Z*` `\K*`, err 109) now reject at the grammar layer.
-    if holds.scan_substring
-        && let Some(error) = find_invalid_scan_substring_capture_list(input, blanks)
+    if holds_a_scan_substring_capture_list(input.as_bytes())
+        && let Some(error) =
+            find_invalid_scan_substring_capture_list(input, reading.nested_class_blanks())
     {
         return Err(error);
     }
-    if holds.lookbehind
-        && let Some(error) = find_unbounded_quantified_lookbehind(input, blanks)
+    if holds_a_braced_value(input.as_bytes())
+        && let Some(error) =
+            find_class_escape_wider_than_32_bits(input, reading.nested_class_blanks())
     {
         return Err(error);
     }
@@ -374,7 +330,7 @@ enum PatternItemKind {
     /// Text that is no pattern: a comment `(?#…)`, a verb or a start option with its name, a callout with its
     /// argument, the assertions `[[:<:]]` and `[[:>:]]`.
     Text,
-    /// A bracket class from `[` to its `]`, judged by `scan_char_class` on the way.
+    /// A bracket class from `[` to its `]` (`class_close`); no verdict is given on it here.
     Class,
     /// A piece of an extended class `(?[…])` outside its nested classes: the opening `(?[`, an operator, a blank, a
     /// grouping parenthesis, the closing `])`. A parenthesis here opens no group.
@@ -413,21 +369,22 @@ impl<'a> PatternItems<'a> {
         self.index = self.index.max(index);
     }
 
-    /// The next item; `Ok(None)` at the end; `Err` when a class is refused (the class walk reports it, and it runs
-    /// first, so the other walks never meet one).
+    /// The next item; `None` at the end. A `[` whose class never closes is a `Byte`.
     #[inline(always)]
-    fn next_item(&mut self) -> Result<Option<PatternItem>, RegexCompileValidationError> {
+    fn next_item(&mut self) -> Option<PatternItem> {
         let bytes = self.bytes;
         let start = self.index;
         if start >= self.limit {
-            return Ok(None);
+            return None;
         }
         let (kind, end) = match bytes[start] {
             b'\\' => (PatternItemKind::Escape, skip_regex_escape(bytes, start)),
-            b'[' if self.in_extended_class => (
-                PatternItemKind::Class,
-                scan_char_class(bytes, start, self.blanks == NestedClassBlanks::Ignored)? + 1,
-            ),
+            b'[' if self.in_extended_class => {
+                match class_close(bytes, start, self.blanks == NestedClassBlanks::Ignored) {
+                    Some(close) => (PatternItemKind::Class, close + 1),
+                    None => (PatternItemKind::ExtendedClassSyntax, start + 1),
+                }
+            }
             b']' if self.in_extended_class => {
                 self.in_extended_class = false;
                 let closes_group = bytes.get(start + 1) == Some(&b')');
@@ -439,10 +396,10 @@ impl<'a> PatternItems<'a> {
             _ if self.in_extended_class => (PatternItemKind::ExtendedClassSyntax, start + 1),
             b'[' => match skip_pcre2_posix_word_boundary_alias(bytes, start) {
                 Some(after_alias) => (PatternItemKind::Text, after_alias),
-                None => (
-                    PatternItemKind::Class,
-                    scan_char_class(bytes, start, false)? + 1,
-                ),
+                None => match class_close(bytes, start, false) {
+                    Some(close) => (PatternItemKind::Class, close + 1),
+                    None => (PatternItemKind::Byte, start + 1),
+                },
             },
             b'(' => match (bytes.get(start + 1), bytes.get(start + 2)) {
                 (Some(b'?'), Some(b'#')) => (PatternItemKind::Text, comment_end(bytes, start)),
@@ -463,7 +420,7 @@ impl<'a> PatternItems<'a> {
             _ => (PatternItemKind::Byte, start + 1),
         };
         self.index = end.max(start + 1);
-        Ok(Some(PatternItem { kind, start }))
+        Some(PatternItem { kind, start })
     }
 }
 
@@ -503,21 +460,6 @@ fn callout_end(bytes: &[u8], start: usize) -> Option<usize> {
     }
 }
 
-fn find_invalid_char_class_construct(
-    input: &str,
-    blanks: NestedClassBlanks,
-) -> Option<RegexCompileValidationError> {
-    let bytes = input.as_bytes();
-    let mut items = PatternItems::new(bytes, 0, bytes.len(), blanks);
-    loop {
-        match items.next_item() {
-            Ok(Some(_)) => {}
-            Ok(None) => return None,
-            Err(error) => return Some(error),
-        }
-    }
-}
-
 fn skip_pcre2_posix_word_boundary_alias(bytes: &[u8], start: usize) -> Option<usize> {
     const START_WORD_ALIAS: &[u8] = b"[[:<:]]";
     const END_WORD_ALIAS: &[u8] = b"[[:>:]]";
@@ -529,25 +471,6 @@ fn skip_pcre2_posix_word_boundary_alias(bytes: &[u8], start: usize) -> Option<us
         return Some(start + END_WORD_ALIAS.len());
     }
     None
-}
-
-#[derive(Clone, Copy)]
-enum ClassAtomKind {
-    Literal(u32),
-    NonLiteral,
-    ZeroWidth,
-    /// `\N{…}` (ledger REGEX-0128, release 1.1.113): an atom this validator does not judge. Under the default profile
-    /// `\N{U+hex}` is a code point and the GRAMMAR orders a range by it (`descending_class_range`, through the engine's
-    /// reader of a character literal); `relaxed` reads the shorthand `\N` and the braces' text. This validator sees
-    /// bytes and no profile. It used to read such an endpoint as the LETTER `N` (0x4E), so `[a-\N{U+7A}]` was
-    /// "descending" and `[\N{U+41}-A]` too. A range with such an endpoint is the grammar's to accept or refuse.
-    GrammarOwned,
-}
-
-impl ClassAtomKind {
-    fn is_substantive(self) -> bool {
-        !matches!(self, Self::ZeroWidth)
-    }
 }
 
 /// `REGEX-PCRE2-FIDELITY.3.15`: skip the PCRE2-INVISIBLE class items — stray `\E` and the
@@ -575,320 +498,99 @@ fn skip_invisible_class_items(bytes: &[u8], mut index: usize, ignore_blanks: boo
     }
 }
 
-/// `ignore_blanks` (ledger `REGEX-0138`, release 1.1.116): the class is nested in an extended class `(?[…])`, where
-/// PCRE2 ignores an unescaped space and tab, so `(?[[a- z]])` holds the range from `a` to `z`. Through 1.1.115 the blank
-/// was read as the range's end. Under the option `xx` PCRE2 does the same in an ordinary class; this validator sees
-/// bytes and no option, and that reading is the grammar's to give (ledger `REGEX-0141`).
-fn scan_char_class(
-    bytes: &[u8],
-    start: usize,
-    ignore_blanks: bool,
-) -> Result<usize, RegexCompileValidationError> {
-    // The PCRE2 class-open model (`REGEX-PCRE2-FIDELITY.3.15`, grammar-aligned): invisible
-    // items are skipped; the first non-invisible char may be the negation caret (invisibles
-    // may follow it too); a `]` seen before any VISIBLE member is a LITERAL member (it can be
-    // a range start — `[\E]-z]`). Class NON-EMPTINESS itself is grammar-owned now
-    // (`class_body_nonempty*` / `class_negated_open`), so `]` in the member loop always closes.
-    let mut index = start + 1;
-    let mut previous_atom: Option<ClassAtomKind> = None;
-
-    index = skip_invisible_class_items(bytes, index, ignore_blanks);
-    if index < bytes.len() && bytes[index] == b'^' {
-        index += 1;
-        index = skip_invisible_class_items(bytes, index, ignore_blanks);
+/// The index of the `]` that closes the class opened at `start`, or `None` when the text ends first.
+///
+/// It gives no verdict: the order and the ends of a range are the grammar's since release 1.1.117. It steps as the
+/// class walk of 1.1.116 stepped, so that a parenthesis inside a class counts as no group for the capture list of a
+/// scan-substring group: invisible items and a `^` at the opening, a `]` there as the first member, an escape or a
+/// quote as one member, a POSIX class as one member, and after a `-` that opens a range the right end as one member,
+/// a bracket token (`[:x:]`, `[.x.]`, `[=x=]`) included. `ignore_blanks` is the reading of a class nested in an
+/// extended class under the default profile: a space and a tab are no member.
+fn class_close(bytes: &[u8], start: usize, ignore_blanks: bool) -> Option<usize> {
+    let mut index = skip_invisible_class_items(bytes, start + 1, ignore_blanks);
+    if bytes.get(index) == Some(&b'^') {
+        index = skip_invisible_class_items(bytes, index + 1, ignore_blanks);
     }
-    if index < bytes.len() && bytes[index] == b']' {
-        previous_atom = Some(ClassAtomKind::Literal(b']' as u32));
+    // A member stands before `index`, so a `-` here may open a range.
+    let mut after_member = false;
+    if bytes.get(index) == Some(&b']') {
+        after_member = true;
         index += 1;
     }
-
     while index < bytes.len() {
         if bytes[index] == b']' {
-            return Ok(index);
+            return Some(index);
         }
-
         if bytes[index] == b'-'
+            && after_member
             && bytes.get(index + 1) != Some(&b']')
             && !dash_is_trailing_literal(bytes, index)
-            && let Some(left) = previous_atom
         {
-            let (right, after_right) =
-                read_substantive_class_atom(bytes, index + 1, ignore_blanks)?;
-            let Some(right) = right else {
-                return Err(RegexCompileValidationError::new(
-                    index,
-                    "invalid character class range is not accepted by the regex compile contract",
-                ));
-            };
-            if matches!(left, ClassAtomKind::NonLiteral) {
-                return Err(RegexCompileValidationError::new(
-                    index,
-                    "invalid character class range is not accepted by the regex compile contract",
-                ));
-            }
-            if matches!(right, ClassAtomKind::NonLiteral) {
-                return Err(RegexCompileValidationError::new(
-                    index,
-                    "invalid character class range is not accepted by the regex compile contract",
-                ));
-            }
-            if let (ClassAtomKind::Literal(left), ClassAtomKind::Literal(right)) = (left, right)
-                && left > right
-            {
-                return Err(RegexCompileValidationError::new(
-                    index,
-                    "descending character class range is not accepted by the regex compile contract",
-                ));
-            }
-            index = after_right;
-            previous_atom = None;
+            index = step_over_range_end(bytes, index + 1, ignore_blanks)?;
+            after_member = false;
             continue;
         }
-
         if bytes[index] == b'['
             && bytes.get(index + 1) == Some(&b':')
             && let Some(after_posix_class) = scan_posix_class(bytes, index)
         {
             index = after_posix_class;
-            previous_atom = Some(ClassAtomKind::NonLiteral);
+            after_member = true;
             continue;
         }
-
-        let (left_atom, after_left) = read_class_atom(bytes, index, ignore_blanks)?;
-        if !left_atom.is_substantive() {
-            index = after_left;
-            continue;
-        }
-        if after_left < bytes.len()
-            && bytes[after_left] == b'-'
-            && bytes.get(after_left + 1) != Some(&b']')
-            && !dash_is_trailing_literal(bytes, after_left)
-        {
-            let (right_atom, after_right) =
-                read_substantive_class_atom(bytes, after_left + 1, ignore_blanks)?;
-            let Some(right_atom) = right_atom else {
-                return Err(RegexCompileValidationError::new(
-                    after_left,
-                    "invalid character class range is not accepted by the regex compile contract",
-                ));
-            };
-            if matches!(left_atom, ClassAtomKind::NonLiteral)
-                || matches!(right_atom, ClassAtomKind::NonLiteral)
-            {
-                return Err(RegexCompileValidationError::new(
-                    after_left,
-                    "invalid character class range is not accepted by the regex compile contract",
-                ));
-            }
-            if let (ClassAtomKind::Literal(left), ClassAtomKind::Literal(right)) =
-                (left_atom, right_atom)
-                && left > right
-            {
-                return Err(RegexCompileValidationError::new(
-                    after_left,
-                    "descending character class range is not accepted by the regex compile contract",
-                ));
-            }
-            index = after_right;
-            previous_atom = None;
-            continue;
-        }
-
-        index = after_left;
-        previous_atom = Some(left_atom);
+        let (is_member, after) = step_over_class_item(bytes, index, ignore_blanks)?;
+        index = after;
+        after_member |= is_member;
     }
-
-    Err(RegexCompileValidationError::new(
-        start,
-        "unterminated character class",
-    ))
+    None
 }
 
-fn read_class_atom(
-    bytes: &[u8],
-    index: usize,
-    ignore_blanks: bool,
-) -> Result<(ClassAtomKind, usize), RegexCompileValidationError> {
-    if index >= bytes.len() {
-        return Err(RegexCompileValidationError::new(
-            index,
-            "unterminated character class",
-        ));
+/// One item of a class at `index`: whether it is a member (a blank that means nothing, `\E` and an empty quote are
+/// not) and the index after it. `None` when the text ends inside it.
+fn step_over_class_item(bytes: &[u8], index: usize, ignore_blanks: bool) -> Option<(bool, usize)> {
+    let byte = *bytes.get(index)?;
+    if ignore_blanks && matches!(byte, b' ' | b'\t') {
+        return Some((false, index + 1));
     }
-    if ignore_blanks && matches!(bytes[index], b' ' | b'\t') {
-        return Ok((ClassAtomKind::ZeroWidth, index + 1));
+    if byte != b'\\' {
+        return Some((true, index + 1));
     }
-    if bytes[index] == b'\\' {
-        let next = *bytes.get(index + 1).ok_or_else(|| {
-            RegexCompileValidationError::new(index, "unterminated escape in character class")
-        })?;
-        if next == b'Q' {
-            return Ok(read_quoted_class_atom(bytes, index));
-        }
-        if next == b'E' {
-            return Ok((ClassAtomKind::ZeroWidth, index + 2));
-        }
-        // REGEX-PCRE2-FIDELITY.4.4: the escape-in-class rejects (`\A \B \C \G \K \N`-unbraced
-        // `\R \X \Z \z`) were MIGRATED into `grammars/regex.ebnf` — `class_escape_unit` drops
-        // `single_byte_escape` (`\C`), `class_simple_escape_{strict,relaxed}` carry the guards
-        // `!"A" !"B" !"C" !"G" !"K" !"R" !"X" !"Z" !"z" !( "N" !"{" )`, and the range path drops
-        // `A`/`G`/`z` from `class_range_literal_escape_letter_strict`. Any class containing one of
-        // these escapes is now grammar-rejected before this validator ever runs, so the checks
-        // that lived here are dead post-migration and were removed. The EBNF is the single source
-        // of truth ([[project_ebnf_is_single_source_of_truth]]).
-        let after_escape = skip_regex_escape(bytes, index);
-        if next == b'N' && bytes.get(index + 2) == Some(&b'{') {
-            return Ok((ClassAtomKind::GrammarOwned, after_escape));
-        }
-        if is_nonliteral_class_escape(bytes, index, after_escape) {
-            return Ok((ClassAtomKind::NonLiteral, after_escape));
-        }
-        let literal = class_escape_literal_codepoint(bytes, index, after_escape)?;
-        return Ok((ClassAtomKind::Literal(literal), after_escape));
+    match *bytes.get(index + 1)? {
+        b'Q' => Some(step_over_class_quote(bytes, index)),
+        b'E' => Some((false, index + 2)),
+        _ => Some((true, skip_regex_escape(bytes, index))),
     }
-    Ok((ClassAtomKind::Literal(bytes[index] as u32), index + 1))
 }
 
-fn class_escape_literal_codepoint(
-    bytes: &[u8],
-    index: usize,
-    after_escape: usize,
-) -> Result<u32, RegexCompileValidationError> {
-    let next = bytes.get(index + 1).copied().unwrap_or_default();
-    if next == b'x' {
-        if bytes.get(index + 2) == Some(&b'{') && after_escape > index + 4 {
-            let digits = std::str::from_utf8(&bytes[index + 3..after_escape - 1]).unwrap_or("");
-            let digits = digits.trim();
-            if !digits.is_empty() && digits.as_bytes().iter().all(u8::is_ascii_hexdigit) {
-                return u32::from_str_radix(digits, 16).map_err(|_| {
-                    RegexCompileValidationError::new(
-                        index,
-                        "invalid braced hex escape in character class range endpoint",
-                    )
-                });
-            }
-            return Ok(next as u32);
-        }
-        let digit_end = after_escape.min(index + 4);
-        let digits = std::str::from_utf8(&bytes[index + 2..digit_end]).unwrap_or("");
-        if !digits.is_empty() && digits.as_bytes().iter().all(u8::is_ascii_hexdigit) {
-            return u32::from_str_radix(digits, 16).map_err(|_| {
-                RegexCompileValidationError::new(
-                    index,
-                    "invalid hex escape in character class range endpoint",
-                )
-            });
-        }
-    }
-    if next == b'o' && bytes.get(index + 2) == Some(&b'{') && after_escape > index + 4 {
-        let digits = std::str::from_utf8(&bytes[index + 3..after_escape - 1]).unwrap_or("");
-        let digits = digits.trim();
-        if !digits.is_empty()
-            && digits
-                .as_bytes()
-                .iter()
-                .all(|byte| matches!(byte, b'0'..=b'7'))
-        {
-            return u32::from_str_radix(digits, 8).map_err(|_| {
-                RegexCompileValidationError::new(
-                    index,
-                    "invalid braced octal escape in character class range endpoint",
-                )
-            });
-        }
-        return Ok(next as u32);
-    }
-    if next == b'c' && after_escape == index + 3 {
-        let control = bytes.get(index + 2).copied().unwrap_or_default();
-        return Ok((control as u32) & 0x1f);
-    }
-    if matches!(next, b'0'..=b'7') && after_escape > index + 1 {
-        let digits = std::str::from_utf8(&bytes[index + 1..after_escape]).unwrap_or("");
-        if !digits.is_empty()
-            && digits
-                .as_bytes()
-                .iter()
-                .all(|byte| matches!(byte, b'0'..=b'7'))
-        {
-            return u32::from_str_radix(digits, 8).map_err(|_| {
-                RegexCompileValidationError::new(
-                    index,
-                    "invalid octal escape in character class range endpoint",
-                )
-            });
-        }
-    }
-    let literal = match next {
-        b'a' => 0x07,
-        b'b' => 0x08,
-        b'e' => 0x1b,
-        b'f' => 0x0c,
-        b'n' => 0x0a,
-        b'r' => 0x0d,
-        b't' => 0x09,
-        _ => next as u32,
-    };
-    Ok(literal)
-}
-
-fn is_nonliteral_class_escape(bytes: &[u8], index: usize, after_escape: usize) -> bool {
-    let Some(next) = bytes.get(index + 1).copied() else {
-        return false;
-    };
-    // REGEX-PCRE2-FIDELITY.4.5.a.1: `v` / `V` (the VERTICAL-whitespace shorthands) were MISSING from this
-    // set, so a `\v`/`\V` range endpoint decoded to a literal codepoint (`\v`→118, `\V`→86) in
-    // `class_escape_literal_codepoint` and `[\v-x]` / `[a-\v]` accepted-invalid. They are NONLITERAL — the
-    // analogs of `\h`/`\H` — so PCRE2 rejects them as a range endpoint (err 150). Paired with dropping
-    // `v`/`V` from `class_range_literal_escape_letter_strict` in the grammar so they are no longer generated
-    // as range endpoints. `\h` matches the horizontal shorthands; `\v`/`\V` the vertical.
-    matches!(next, b'd' | b'D' | b'h' | b'H' | b's' | b'S' | b'v' | b'V' | b'w' | b'W')
-        || matches!(next, b'p' | b'P') && after_escape > index + 2
-}
-
-fn read_substantive_class_atom(
-    bytes: &[u8],
-    mut index: usize,
-    ignore_blanks: bool,
-) -> Result<(Option<ClassAtomKind>, usize), RegexCompileValidationError> {
+/// The right end of a range, from the index after its `-`: the first member there, a bracket token included. The
+/// index after it; the index of the closing bracket or of the text's end when no member stands before it.
+fn step_over_range_end(bytes: &[u8], mut index: usize, ignore_blanks: bool) -> Option<usize> {
     while index < bytes.len() && bytes[index] != b']' {
-        // REGEX-PCRE2-FIDELITY.4.5.a: a `[`-introduced POSIX bracket token used as a range's RIGHT
-        // endpoint — `[:name:]` (posix class), `[.coll.]` (collating element), or `[=equiv=]`
-        // (equivalence class) — is a NON-LITERAL endpoint. PCRE2 10.47 rejects `atom-[:..:]` /
-        // `atom-[...]` / `atom-[=..=]` with err 150 "invalid range in character class" REGARDLESS of
-        // order (so `[!-[:alpha:]]`, `!` < `[`, still rejects). A bare `[` NOT opening such a token is
-        // the literal code point `0x5B` (`read_class_atom` below), which orders normally.
         if let Some(after_token) = scan_class_bracket_token(bytes, index) {
-            return Ok((Some(ClassAtomKind::NonLiteral), after_token));
+            return Some(after_token);
         }
-        let (atom, after_atom) = read_class_atom(bytes, index, ignore_blanks)?;
-        if atom.is_substantive() {
-            return Ok((Some(atom), after_atom));
+        let (is_member, after) = step_over_class_item(bytes, index, ignore_blanks)?;
+        if is_member || after <= index {
+            return Some(after);
         }
-        if after_atom <= index {
-            return Ok((None, after_atom));
-        }
-        index = after_atom;
+        index = after;
     }
-    Ok((None, index))
+    Some(index)
 }
 
-fn read_quoted_class_atom(bytes: &[u8], start: usize) -> (ClassAtomKind, usize) {
+/// `\Q…\E` in a class, from its backslash: whether it holds a character, and the index after its `\E` (the text's end
+/// when the quote never closes).
+fn step_over_class_quote(bytes: &[u8], start: usize) -> (bool, usize) {
     let mut index = start.saturating_add(2).min(bytes.len());
-    let mut first_literal = None;
+    let mut holds_a_character = false;
     while index + 1 < bytes.len() {
         if bytes[index] == b'\\' && bytes[index + 1] == b'E' {
-            let atom = first_literal
-                .map(ClassAtomKind::Literal)
-                .unwrap_or(ClassAtomKind::ZeroWidth);
-            return (atom, index + 2);
+            return (holds_a_character, index + 2);
         }
-        first_literal.get_or_insert(bytes[index] as u32);
+        holds_a_character = true;
         index += 1;
     }
-    let atom = first_literal
-        .map(ClassAtomKind::Literal)
-        .unwrap_or(ClassAtomKind::ZeroWidth);
-    (atom, bytes.len())
+    (holds_a_character, bytes.len())
 }
 
 fn dash_is_trailing_literal(bytes: &[u8], dash_index: usize) -> bool {
@@ -898,8 +600,8 @@ fn dash_is_trailing_literal(bytes: &[u8], dash_index: usize) -> bool {
             index += 1;
         }
         if bytes.get(index) == Some(&b'\\') && bytes.get(index + 1) == Some(&b'Q') {
-            let (quoted_atom, after_quote) = read_quoted_class_atom(bytes, index);
-            if matches!(quoted_atom, ClassAtomKind::ZeroWidth) {
+            let (holds_a_character, after_quote) = step_over_class_quote(bytes, index);
+            if !holds_a_character {
                 index = after_quote;
                 continue;
             }
@@ -967,6 +669,78 @@ fn scan_posix_class(bytes: &[u8], start: usize) -> Option<usize> {
     None
 }
 
+/// Whether the pattern holds `\x{` or `\o{` at all, read from its bytes in one pass. A pattern that holds neither is
+/// not walked for the width of a class escape.
+fn holds_a_braced_value(bytes: &[u8]) -> bool {
+    bytes
+        .windows(3)
+        .any(|window| window[0] == b'\\' && matches!(window[1], b'x' | b'o') && window[2] == b'{')
+}
+
+/// A braced hex or octal escape that is a member of a bracket class and whose value does not fit 32 bits:
+/// `[\x{100000000}]`, `[\o{40000000000}]`, `(?[[\x{100000000}]])`. No PCRE2 library compiles one, in any mode (error
+/// 134). The class walk of release 1.1.116 refused it as it decoded the member, under both profiles; that walk left
+/// with release 1.1.117 and this refusal stayed, because the grammar does not bound the value of `\x{…}` and `\o{…}`
+/// yet (ledger `REGEX-0129`, leaf `ENGINE-UNIVERSAL-SERVICES.136`). Outside a class, and as a direct member of an
+/// extended class, such an escape is accepted as before: the open part of that entry. The text of a quote `\Q…\E` is
+/// not read.
+fn find_class_escape_wider_than_32_bits(
+    input: &str,
+    blanks: NestedClassBlanks,
+) -> Option<RegexCompileValidationError> {
+    let bytes = input.as_bytes();
+    let mut items = PatternItems::new(bytes, 0, bytes.len(), blanks);
+    while let Some(item) = items.next_item() {
+        if item.kind != PatternItemKind::Class {
+            continue;
+        }
+        let class_end = items.index;
+        let mut index = item.start + 1;
+        while index + 1 < class_end {
+            if bytes[index] != b'\\' {
+                index += 1;
+                continue;
+            }
+            if bytes[index + 1] == b'Q' {
+                index = step_over_class_quote(bytes, index).1;
+                continue;
+            }
+            let after_escape = skip_regex_escape(bytes, index);
+            if braced_value_exceeds_32_bits(bytes, index, after_escape) {
+                return Some(RegexCompileValidationError::new(
+                    index,
+                    "a braced hex or octal escape in a character class has a value above 32 bits",
+                ));
+            }
+            index = after_escape.max(index + 1);
+        }
+    }
+    None
+}
+
+/// Whether the escape at `index`, which ends before `after_escape`, is `\x{…}` or `\o{…}` with digits of its radix
+/// alone between the braces (a blank at either edge left out) and a value that does not fit 32 bits.
+fn braced_value_exceeds_32_bits(bytes: &[u8], index: usize, after_escape: usize) -> bool {
+    let radix = match bytes.get(index + 1) {
+        Some(b'x') => 16,
+        Some(b'o') => 8,
+        _ => return false,
+    };
+    if bytes.get(index + 2) != Some(&b'{')
+        || after_escape <= index + 4
+        || after_escape > bytes.len()
+    {
+        return false;
+    }
+    let Ok(digits) = std::str::from_utf8(&bytes[index + 3..after_escape - 1]) else {
+        return false;
+    };
+    let digits = digits.trim();
+    !digits.is_empty()
+        && digits.chars().all(|digit| digit.is_digit(radix))
+        && u32::from_str_radix(digits, radix).is_err()
+}
+
 fn find_invalid_scan_substring_capture_list(
     input: &str,
     blanks: NestedClassBlanks,
@@ -975,7 +749,7 @@ fn find_invalid_scan_substring_capture_list(
     let full_inventory = capture_inventory_before(bytes, bytes.len(), blanks);
     let mut items = PatternItems::new(bytes, 0, bytes.len(), blanks);
 
-    while let Ok(Some(item)) = items.next_item() {
+    while let Some(item) = items.next_item() {
         if item.kind != PatternItemKind::Byte || bytes[item.start] != b'(' {
             continue;
         }
@@ -999,6 +773,15 @@ fn find_invalid_scan_substring_capture_list(
     }
 
     None
+}
+
+/// Whether the pattern holds the opening of a scan-substring group with a capture list, read from its bytes in one
+/// pass. A pattern that holds none is not walked: the validator has nothing else to judge. The pass reads bytes, not
+/// items: it may answer yes for such an opening in a comment or in a class, and the walk then finds nothing.
+fn holds_a_scan_substring_capture_list(bytes: &[u8]) -> bool {
+    bytes.iter().enumerate().any(|(index, byte)| {
+        *byte == b'(' && scan_substring_capture_list_start(bytes, index).is_some()
+    })
 }
 
 fn scan_substring_capture_list_start(bytes: &[u8], index: usize) -> Option<usize> {
@@ -1032,7 +815,7 @@ fn capture_inventory_before(
 
     // Only a parenthesis of pattern text opens a group: one in a comment, a verb's name, a callout's string, a class
     // or an extended class is no `Byte` item (ledger `REGEX-0139`).
-    while let Ok(Some(item)) = items.next_item() {
+    while let Some(item) = items.next_item() {
         if item.kind != PatternItemKind::Byte || bytes[item.start] != b'(' {
             continue;
         }
@@ -1172,68 +955,10 @@ fn validate_scan_substring_capture_refs(
 // `directive_verb_nonquant` piece branch). `is_pcre2_verb_name` / `find_star_verb_end` stay — still
 // used by `star_directive_group_end_at` for the lookbehind walk.
 
-/// The spellings that open a lookaround (pcre2pattern, "Assertions" and "Alphabetic assertion names").
-///
-/// `JUDGED_LOOKBEHIND_OPENERS` are the two spellings whose length this validator judges. PCRE2 has seven more
-/// spellings of a lookbehind: the alphabetic names, short and long (`(*plb:`, `(*positive_lookbehind:`, `(*nlb:`,
-/// `(*negative_lookbehind:`, `(*naplb:`, `(*non_atomic_positive_lookbehind:`), and the non-atomic `(?<*`. An
-/// unbounded quantifier in the body of one of those is not seen: `(*plb:a*)b` is accepted where PCRE2 gives error
-/// 125 (ledger `REGEX-0143`, open). RGX compiles those forms on its pin and reviews that change on its own (its
-/// mail of 2026-12-07), so the list does not grow before that. The bounded `(*plb:a{1,2})b` is valid either way.
-const JUDGED_LOOKBEHIND_OPENERS: &[&[u8]] = &[b"(?<=", b"(?<!"];
-const LOOKAHEAD_OPENERS: &[&[u8]] = &[
-    b"(?=",
-    b"(?!",
-    b"(?*",
-    b"(*pla:",
-    b"(*positive_lookahead:",
-    b"(*nla:",
-    b"(*negative_lookahead:",
-    b"(*napla:",
-    b"(*non_atomic_positive_lookahead:",
-];
-
-/// The first byte of the group's body when one of `openers` stands at `open`.
-fn group_body_start(bytes: &[u8], open: usize, openers: &[&[u8]]) -> Option<usize> {
-    let rest = bytes.get(open..)?;
-    openers
-        .iter()
-        .find(|opener| rest.starts_with(opener))
-        .map(|opener| open + opener.len())
-}
-
-fn find_unbounded_quantified_lookbehind(
-    input: &str,
-    blanks: NestedClassBlanks,
-) -> Option<RegexCompileValidationError> {
-    let bytes = input.as_bytes();
-    let mut items = PatternItems::new(bytes, 0, bytes.len(), blanks);
-
-    while let Ok(Some(item)) = items.next_item() {
-        if item.kind != PatternItemKind::Byte || bytes[item.start] != b'(' {
-            continue;
-        }
-        let Some(body_start) = group_body_start(bytes, item.start, JUDGED_LOOKBEHIND_OPENERS)
-        else {
-            continue;
-        };
-        let body_end = find_matching_group_end(bytes, item.start, blanks)?;
-        if contains_unbounded_quantifier(bytes, body_start, body_end, blanks) {
-            return Some(RegexCompileValidationError::new(
-                item.start,
-                "unbounded variable-length lookbehind is not accepted by the regex compile contract",
-            ));
-        }
-        // The walk goes on inside the body: a lookbehind nested in this one is judged on its own, as PCRE2 does.
-    }
-
-    None
-}
-
 fn find_matching_group_end(bytes: &[u8], start: usize, blanks: NestedClassBlanks) -> Option<usize> {
     let mut depth = 1usize;
     let mut items = PatternItems::new(bytes, start + 1, bytes.len(), blanks);
-    while let Ok(Some(item)) = items.next_item() {
+    while let Some(item) = items.next_item() {
         if item.kind != PatternItemKind::Byte {
             continue;
         }
@@ -1249,98 +974,6 @@ fn find_matching_group_end(bytes: &[u8], start: usize, blanks: NestedClassBlanks
         }
     }
     None
-}
-
-fn contains_unbounded_quantifier(
-    bytes: &[u8],
-    start: usize,
-    end: usize,
-    blanks: NestedClassBlanks,
-) -> bool {
-    let mut items = PatternItems::new(bytes, start, end, blanks);
-
-    while let Ok(Some(item)) = items.next_item() {
-        if item.kind != PatternItemKind::Byte {
-            continue;
-        }
-        let index = item.start;
-        match bytes[index] {
-            // A group whose text adds nothing to the lookbehind's length: `(?(DEFINE)…)`, a lookahead nested in the
-            // lookbehind, and a nested lookbehind that the calling walk judges on its own, as PCRE2 does. Through
-            // 1.1.115 `(?<=a(?=b*))c` was refused for the lookahead's `*` (ledger `REGEX-0142`). A nested lookbehind
-            // in a spelling that walk does not judge still counts here, as before: `(?<=a(*plb:b*))c` stays refused.
-            b'(' if is_define_conditional_group_start(bytes, index)
-                || group_body_start(bytes, index, LOOKAHEAD_OPENERS).is_some()
-                || group_body_start(bytes, index, JUDGED_LOOKBEHIND_OPENERS).is_some() =>
-            {
-                if let Some(group_end) = find_matching_group_end(bytes, index, blanks) {
-                    items.jump_to(group_end + 1);
-                }
-            }
-            // The mark after the parenthesis is no quantifier: `(?…`, `(*name:…`. The sign of a relative call `(?+1)`
-            // is still read as the quantifier `+`, as through 1.1.115: `(?<=(?+1)a)(b)` is refused though PCRE2
-            // compiles it. Reading the sign here would accept the oracle's `(?<=\bABQ(3(?+7)))`, which PCRE2 refuses
-            // for its call of a group that does not exist (error 115); the two are told apart by the reading of
-            // relative references, which the grammar does not own yet (ledger `REGEX-0142`, its note).
-            b'(' if matches!(bytes.get(index + 1), Some(b'?' | b'*')) => items.jump_to(index + 2),
-            b'*' | b'+' => return true,
-            // `?` is bounded, and so is the mark that may follow it: `a?+` (possessive), `a??` (lazy). Through
-            // 1.1.115 the possessive mark was read as the quantifier `+` (ledger `REGEX-0142`).
-            b'?' => items.jump_to(after_quantifier_mark(bytes, index + 1)),
-            b'{' => {
-                if let Some(offset) = bytes[index + 1..end].iter().position(|byte| *byte == b'}') {
-                    let close = index + 1 + offset;
-                    let body = std::str::from_utf8(&bytes[index + 1..close])
-                        .ok()
-                        .unwrap_or("");
-                    if counted_quantifier_has_unbounded_max(body) {
-                        return true;
-                    }
-                    // Braces that hold no counts are literals, and a `+` after them is a quantifier.
-                    let after_close = close + 1;
-                    items.jump_to(if is_counted_quantifier_body(body) {
-                        after_quantifier_mark(bytes, after_close)
-                    } else {
-                        after_close
-                    });
-                }
-            }
-            _ => {}
-        }
-    }
-
-    false
-}
-
-/// A bounded quantifier may carry one mark, `+` (possessive) or `?` (lazy): the index after it.
-fn after_quantifier_mark(bytes: &[u8], index: usize) -> usize {
-    index + usize::from(matches!(bytes.get(index), Some(b'+' | b'?')))
-}
-
-/// `n`, `n,m`, `n,` or `,m`, with blanks around the numbers (pcre2pattern, "Repetition").
-fn is_counted_quantifier_body(body: &str) -> bool {
-    let is_count = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
-    let parts: Vec<&str> = body
-        .split(',')
-        .map(|part| part.trim_matches([' ', '\t']))
-        .collect();
-    match parts.as_slice() {
-        [count] => is_count(count),
-        [low, high] => {
-            (is_count(low) || low.is_empty())
-                && (is_count(high) || high.is_empty())
-                && !(low.is_empty() && high.is_empty())
-        }
-        _ => false,
-    }
-}
-
-fn is_define_conditional_group_start(bytes: &[u8], start: usize) -> bool {
-    const DEFINE_CONDITIONAL_PREFIX: &[u8] = b"(?(DEFINE)";
-
-    bytes
-        .get(start..start + DEFINE_CONDITIONAL_PREFIX.len())
-        .is_some_and(|candidate| candidate == DEFINE_CONDITIONAL_PREFIX)
 }
 
 fn star_directive_group_end_at(bytes: &[u8], start: usize) -> Option<usize> {
@@ -1373,14 +1006,6 @@ fn star_directive_group_end_at(bytes: &[u8], start: usize) -> Option<usize> {
     }
 
     None
-}
-
-fn counted_quantifier_has_unbounded_max(body: &str) -> bool {
-    let parts: Vec<&str> = body.split(',').map(str::trim).collect();
-    match parts.as_slice() {
-        [_, ""] => true,
-        _ => false,
-    }
 }
 
 #[cfg(test)]
@@ -1418,183 +1043,12 @@ mod tests {
     // `parser_registry.rs` proves the whole parse path still rejects out-of-order bounds (including
     // the tab-spaced form) and accepts the literal newline-brace form.
 
-    #[test]
-    fn counted_quantifier_value_limit_is_grammar_owned() {
-        // REGEX-PCRE2-FIDELITY.3.18: the > 65535 VALUE bound (PCRE2 err 105)
-        // moved to the grammar (`quant_bound_number` + the
-        // `literal_open_brace` guard) — the validator no longer owns it, so
-        // the raw-text scan passes these; the generated parser rejects them
-        // structurally (pinned by the oracle-matrix test in
-        // `parser_registry`).
-        for input in ["z{65536}", "a{4294967296}", "a{0,65536}"] {
-            validate_regex_compile_contract(input)
-                .unwrap_or_else(|_| panic!("value bound is grammar-owned for {input:?}"));
-        }
-    }
-
     // REGEX-PCRE2-FIDELITY.4.4: `rejects_invalid_class_escape` (`[\B]`),
     // `rejects_keep_out_escape_in_character_class` (`[\K]`), and
     // `rejects_not_newline_escape_in_character_class` (`a[\NB]c`) were removed — the
     // escape-in-class rejects are now GRAMMAR-owned (`grammars/regex.ebnf`), and the parity
     // pin `regex_class_escapes_reject_at_the_grammar_layer_pcre2_faithfully` in
     // `parser_registry.rs` proves the whole parse path still rejects them.
-
-    #[test]
-    fn rejects_nonliteral_class_range_endpoints() {
-        for input in [
-            r"[\d-x]",
-            r"[\D-x]",
-            r"[\h-x]",
-            r"[\H-x]",
-            r"[\s-x]",
-            r"[\S-x]",
-            r"[\w-x]",
-            r"[\W-x]",
-            r"[\pL-x]",
-            r"[\PN-x]",
-            r"[a-\d]",
-            r"[a-\p{Lu}]",
-        ] {
-            let error = validate_regex_compile_contract(input)
-                .expect_err("must reject nonliteral range endpoint");
-            assert!(error.message.contains("range"));
-        }
-    }
-
-    #[test]
-    fn rejects_bracket_token_class_range_endpoints() {
-        // REGEX-PCRE2-FIDELITY.4.5.a: a range whose RIGHT endpoint begins with `[` (opening a posix
-        // `[:..:]`, collating `[...]`, or equivalence `[=..=]` token) is a NON-LITERAL endpoint —
-        // `pcre2test` 10.47 err 150 REGARDLESS of order. Formerly the `dash_starts_alt_extended_class_operator`
-        // guard suppressed range detection for `-[`, so all of these were accepts-invalid.
-        for input in [
-            r"[x-[:alpha:]]",
-            r"[a-[:digit:]]",
-            r"[a-[.-.]]",
-            r"[!-[:alpha:]]", // ascending-left (`!` < `[`) still rejects: the endpoint is nonliteral.
-            r"[!-[.a.]]",
-            r"[!-[=a=]]",
-            r"[a-[=a=]]",
-            r"[\d-[z]]", // NON-LITERAL left (`\d`) to a `[` right — the guard formerly hid the reject.
-            r"[\d-||z]", // NON-LITERAL left (`\d`) to a `||`/`|` right — same masked reject.
-            r"[\w-[a]]",
-        ] {
-            let error = validate_regex_compile_contract(input)
-                .expect_err("must reject bracket-token range endpoint");
-            assert!(error.message.contains("range"), "{input:?}: {error:?}");
-        }
-        // A bare `[` (not opening a posix/collating/equivalence token) is the literal `0x5B`, so the
-        // range orders normally: descending → reject (err 108), ascending/equal → accept. The `-||`
-        // right endpoint `|` (`0x7C`) is likewise a literal, formerly skipped by the same mis-scoped guard.
-        for input in [r"[a-[b]]", r"[z-[a]]", r"[a-[]", r"[~-||]", r"[}-||]"] {
-            let error = validate_regex_compile_contract(input)
-                .expect_err("must reject descending bracket/pipe range endpoint");
-            assert!(error.message.contains("descending"), "{input:?}: {error:?}");
-        }
-        // Ascending literal `-[` / `-||` ranges and the leading-dash carve-outs stay ACCEPT
-        // (`pcre2test` 10.47 compiles all of these clean).
-        for input in [
-            r"[!-[]", r"[+-[]", r"[Z-[]", r"[[-a]", r"[--[]", r"[a-||b]", r"[|-||]",
-        ] {
-            validate_regex_compile_contract(input)
-                .unwrap_or_else(|err| panic!("{input:?} is a valid ascending range: {err:?}"));
-        }
-    }
-
-    #[test]
-    fn allows_single_literal_quoted_class_range_endpoints() {
-        validate_regex_compile_contract(r"^[\Qa\E-\Qz\E]+")
-            .expect("single literal quoted endpoints form a PCRE2 class range");
-    }
-
-    #[test]
-    fn allows_braced_hex_literal_class_range_endpoints() {
-        validate_regex_compile_contract(r"[\x{7f}-\x{ff}]")
-            .expect("braced hex escapes are literal PCRE2 class range endpoints");
-    }
-
-    #[test]
-    fn allows_wide_braced_hex_literal_class_range_endpoint() {
-        for input in [
-            r"[z-\x{100}]",
-            r"[z-\x{200}]",
-            r"[Qz-\x{200}]",
-            r"[\x{7a}-\x{100}]",
-            r"[\x7a-\x{100}]",
-        ] {
-            validate_regex_compile_contract(input).unwrap_or_else(|err| {
-                panic!("{input:?} should compare braced hex endpoints by codepoint: {err:?}")
-            });
-        }
-    }
-
-    #[test]
-    fn allows_bare_octal_literal_class_range_endpoints() {
-        for input in [
-            r"[\000-\037]",
-            r"[\000-\017]",
-            r"[\010-\037]",
-            r"[\000-\047]",
-            r"[\000-\057]",
-            r"[a-\377]",
-            r"[A-\377]",
-            r"[4-\377]",
-            r"[\001-\x1f]",
-            r"[\001-\x{1f}]",
-            r"[\001-z]",
-        ] {
-            validate_regex_compile_contract(input).unwrap_or_else(|err| {
-                panic!("{input:?} should compare bare octal endpoints by codepoint: {err:?}")
-            });
-        }
-    }
-
-    /// Ledger REGEX-0128: a range with a `\N{…}` endpoint is the grammar's to judge, never read here as the letter N.
-    #[test]
-    fn judges_no_class_range_by_a_code_point_notation_endpoint() {
-        for input in [r"[a-\N{U+7A}]", r"[\N{U+41}-A]", r"[\N{U+5A}-\N{U+41}]", r"[\N{U+41}-\N{U+5A}]", r"[\N{U+41}]"] {
-            validate_regex_compile_contract(input).unwrap_or_else(|error| panic!("{input:?}: {error:?}"));
-        }
-        // every other endpoint is ordered as before
-        assert!(validate_regex_compile_contract(r"[\x{5A}-\x{41}]").expect_err("descending").message.contains("descending"));
-        assert!(validate_regex_compile_contract(r"[z-a]").expect_err("descending").message.contains("descending"));
-    }
-
-    #[test]
-    fn rejects_descending_wide_braced_hex_literal_class_range_endpoint() {
-        let error = validate_regex_compile_contract(r"[\x{100}-z]")
-            .expect_err("must reject descending braced-hex class range");
-        assert!(error.message.contains("descending"));
-    }
-
-    #[test]
-    fn rejects_descending_single_byte_hex_literal_class_range_endpoint() {
-        let error = validate_regex_compile_contract(r"[A-\x40]")
-            .expect_err("must reject descending single-byte hex class range");
-        assert!(error.message.contains("descending"));
-    }
-
-    #[test]
-    fn rejects_descending_decoded_class_range_endpoints() {
-        for input in [
-            r"[\037-\000]",
-            r"[\x1f-\0]",
-            r"[\377-a]",
-            r"[\x{100}-\377]",
-            r"[\cZ-\cA]",
-            r"[\e-\a]",
-        ] {
-            let error = validate_regex_compile_contract(input)
-                .expect_err("must reject descending decoded class range endpoint");
-            assert!(error.message.contains("descending"));
-        }
-    }
-
-    #[test]
-    fn allows_malformed_braced_class_escapes_as_literal_transport() {
-        validate_regex_compile_contract(r"[\j\x{z}\o\gAb\g]")
-            .expect("bad_escape_is_literal oracle class keeps malformed braced escapes literal");
-    }
 
     // REGEX-PCRE2-FIDELITY.4.5.a: `allows_alt_extended_class_dash_operators_after_shorthand_escape`
     // (`[\d-[z]]` / `[\d-||z]` "should not be treated as a range") was DELETED — it encoded the
@@ -1603,60 +1057,6 @@ mod tests {
     // `pcre2test` 10.47 rejects with err 150 "invalid range in character class". They are now correctly
     // rejected and pinned in `rejects_bracket_token_class_range_endpoints` and in the parser_registry
     // parity pin `regex_class_range_bracket_endpoint_rejects_pcre2_faithfully`.
-
-    #[test]
-    fn allows_literal_backslash_inside_quoted_literal() {
-        validate_regex_compile_contract(r"\Qabc\$xyz\E")
-            .expect("backslash inside quoted literal is literal until \\E");
-    }
-
-    #[test]
-    fn allows_quote_escapes_in_character_class() {
-        for input in [r"[a\Q\E]AAA", r"[z\Qa-d]\E]", r"[ab\Q^$.|?*+(){}\E]+"] {
-            validate_regex_compile_contract(input)
-                .expect("PCRE2 accepts quoted literal regions inside character classes");
-        }
-    }
-
-    #[test]
-    fn rejects_empty_quote_regions_that_leave_no_class_atom() {
-        for input in [
-            r"[\Q\E]AAA",
-            r"[^\Q\E]AAA",
-            r"[\Q\E^]AAA",
-            r"[[:digit:]\Q\E-H]+",
-        ] {
-            let error = validate_regex_compile_contract(input)
-                .expect_err("empty class quote regions do not contribute a range/class atom");
-            assert!(error.message.contains("class") || error.message.contains("range"));
-        }
-    }
-
-    #[test]
-    fn allows_orphan_quote_end_in_non_empty_character_class() {
-        for input in [
-            r"^[\Eabc]",
-            r"^[a-\Ec]",
-            r"^[a\E\E-\Ec]",
-            r"^[\E\Qa\E-\Qz\E]+",
-        ] {
-            validate_regex_compile_contract(input)
-                .unwrap_or_else(|err| panic!("{input:?} should be accepted: {err:?}"));
-        }
-    }
-
-    #[test]
-    fn rejects_orphan_quote_end_only_character_class() {
-        let error = validate_regex_compile_contract(r"[\E]AAA")
-            .expect_err("orphan quote-end escape does not create a class atom by itself");
-        assert!(error.message.contains("class"));
-    }
-
-    #[test]
-    fn allows_quote_escape_pair_outside_character_class() {
-        validate_regex_compile_contract(r"abc\Q(*+|\Eabc")
-            .expect("quoted literal escapes remain valid outside character classes");
-    }
 
     // REGEX-PCRE2-FIDELITY.4.10 (PGEN-REGEX-PCRE2-0038): the `\K`-in-lookaround reject
     // (`find_invalid_keep_out_escape_in_lookaround`, previously tested here by
@@ -1679,40 +1079,6 @@ mod tests {
     // The two ACCEPT tests below stay: the validator's `scan_posix_class` recognition + the
     // `[[:<:]]`/`[[:>:]]` word-boundary alias skip are still validator-owned (range analysis, `.4.5`).
 
-    #[test]
-    fn allows_known_posix_character_class_name() {
-        validate_regex_compile_contract("[[:alpha:]]")
-            .expect("known POSIX class should be accepted");
-    }
-
-    #[test]
-    fn allows_pcre2_posix_word_boundary_aliases() {
-        for input in ["[[:<:]]red[[:>:]]", "[[:<:]]+red", "red[[:>:]]+"] {
-            validate_regex_compile_contract(input)
-                .unwrap_or_else(|err| panic!("{input:?} should be accepted: {err:?}"));
-        }
-    }
-
-    #[test]
-    fn quantified_verb_check_is_grammar_owned_now() {
-        // REGEX-PCRE2-FIDELITY.3.20: the contract layer no longer rejects a quantified non-ACCEPT
-        // verb — the grammar does (non-ACCEPT directives are a non-quantifiable `piece` branch,
-        // `directive_verb_nonquant !quantifier`). So the validator now ACCEPTS `a(*FAIL)+b` (the
-        // grammar parse rejects it before this pass runs). The PCRE2-faithful parse-layer verdict
-        // is pinned by `parser_registry::tests::
-        // regex_quantified_verb_rejects_at_the_grammar_layer_pcre2_faithfully`.
-        validate_regex_compile_contract("a(*FAIL)+b")
-            .expect("quantified-verb rejection is grammar-owned now — the validator passes it");
-    }
-
-    #[test]
-    fn allows_valid_pcre2_verb_shapes() {
-        for input in ["(*MARK:pear)apple", "(*:pear)apple", "(*PRUNE)apple"] {
-            validate_regex_compile_contract(input)
-                .unwrap_or_else(|err| panic!("{input:?} should be accepted: {err:?}"));
-        }
-    }
-
     // REGEX-PCRE2-FIDELITY.4.8: the former `rejects_mid_pattern_pcre2_start_option` test was
     // DELETED with the validator's position check (`find_invalid_verb_construct` +
     // `is_start_option_position`). The start-option POSITION rule is now grammar-owned (the
@@ -1720,26 +1086,6 @@ mod tests {
     // `a(*CR)b` / `a(*LIMIT_HEAP=500)` / `(*FAIL)(*LIMIT_HEAP=5)a` reject at the grammar layer,
     // proven by the interpreter migration test `regex_start_option_position_grammar_migration`.
     // The validator no longer inspects start-option position at all.
-    #[test]
-    fn allows_valid_pcre2_start_options() {
-        for input in [
-            "(*CRLF)(*LIMIT_MATCH=123)abc",
-            "(*UTF8)\\x{1234}",
-            "(*UTF16)\\x{1234}",
-            "(*UTF32)\\x{1234}",
-        ] {
-            validate_regex_compile_contract(input)
-                .unwrap_or_else(|err| panic!("{input:?} should be accepted: {err:?}"));
-        }
-    }
-
-    #[test]
-    fn allows_define_conditionals_in_lookbehind_length_scan() {
-        for input in ["(?<=X(?(DEFINE)(.*))Y).", "(?<!X(?(DEFINE)(.*))Y)."] {
-            validate_regex_compile_contract(input)
-                .unwrap_or_else(|err| panic!("{input:?} should be accepted: {err:?}"));
-        }
-    }
 
     #[test]
     fn rejects_scan_substring_unknown_capture_refs() {
@@ -1803,122 +1149,9 @@ mod tests {
     // were DELETED — `\k` shape + NAME charset + NAME length ≤ 128 are now grammar-owned (see the
     // migration note on `validate_regex_compile_contract`). The grammar-layer replacement is
     // `parser_registry::tests::regex_named_names_reject_at_the_grammar_layer_pcre2_faithfully`.
-    #[test]
-    fn rejects_descending_class_range() {
-        let error = validate_regex_compile_contract("[z-a]").expect_err("must reject [z-a]");
-        assert!(error.message.contains("descending"));
-    }
 
-    #[test]
-    fn rejects_vertical_whitespace_shorthand_class_range_endpoints() {
-        // REGEX-PCRE2-FIDELITY.4.5.a.1: `\v` / `\V` (vertical-whitespace shorthands) are NONLITERAL range
-        // endpoints — pcre2test 10.47 rejects each err 150 "invalid range". Before the fix
-        // `is_nonliteral_class_escape` omitted `v`/`V` so they decoded to a literal codepoint and the ranges
-        // accepted-invalid. A `\v`/`\V` on EITHER side of the dash is invalid.
-        for input in ["[\\v-x]", "[\\V-x]", "[a-\\v]", "[a-\\V]", "[\\v-\\v]", "[\\d-\\v]", "[\\v-\\d]"] {
-            let error = validate_regex_compile_contract(input)
-                .expect_err("vertical-whitespace shorthand range endpoint must reject");
-            assert!(
-                error.message.contains("invalid character class range"),
-                "{input} must reject as an invalid (nonliteral) range, got: {}",
-                error.message
-            );
-        }
-        // Valid MEMBERS (not range endpoints) stay accepted, and codepoint-11 ranges via HEX/OCTAL are LITERAL
-        // endpoints (only the range-LETTER shorthand path is nonliteral).
-        for input in ["[\\v]", "[\\V]", "[a\\vb]", "[\\x0b-\\x0c]", "[\\013-\\014]"] {
-            validate_regex_compile_contract(input)
-                .unwrap_or_else(|err| panic!("{input} must stay accepted, got: {}", err.message));
-        }
-    }
-
-    #[test]
-    fn quantified_anchor_check_is_grammar_owned_now() {
-        // REGEX-PCRE2-FIDELITY.3.13: the contract layer no longer rejects quantified anchors —
-        // the grammar does (the anchor `piece` branch carries `!quantifier`). The parser-level
-        // verdict matrix lives in `parser_registry::tests::
-        // regex_quantified_anchors_reject_at_the_grammar_layer_pcre2_faithfully`.
-        assert!(validate_regex_compile_contract("^*").is_ok());
-    }
-
-    #[test]
-    fn allows_pcre2_variable_length_lookbehind_at_contract_layer() {
-        for input in [
-            "(?<=a{1,3})b",
-            "(?<=ab?c)d",
-            "(?<=a(*ACCEPT)b)c",
-            "(?<=a(*COMMIT)b)c",
-            "(?<=a(*FAIL)b)c",
-            "(?<=a(*PRUNE)b)c",
-            "(?<=a(*SKIP)b)c",
-            "(?<=a(*THEN)b)c",
-            "(?<=a(*:MARK)b)c",
-        ] {
-            validate_regex_compile_contract(input)
-                .unwrap_or_else(|err| panic!("{input:?} should be accepted: {err:?}"));
-        }
-    }
-
-    #[test]
-    fn rejects_unbounded_variable_length_lookbehind() {
-        for input in [
-            "(?<=a+)b",
-            "(?<=a*)b",
-            "(?<=a{2,})b",
-            "(?<=ab(c+)d)ef",
-            "(?<=ab(?<=c+)d)ef",
-        ] {
-            let error = validate_regex_compile_contract(input)
-                .expect_err("unbounded lookbehind length must remain rejected");
-            assert!(error.message.contains("lookbehind"));
-        }
-    }
-
-    #[test]
-    fn allows_fixed_length_lookbehind_and_quantifier() {
-        validate_regex_compile_contract("(?<=a{2})b").expect("fixed-length lookbehind is valid");
-    }
-
-    #[test]
-    fn allows_braced_octal_escape_without_counted_quantifier_rejection() {
-        validate_regex_compile_contract(r"\o{65536}")
-            .expect("braced octal escape must not be misclassified as a counted quantifier");
-    }
-
-    #[test]
-    fn allows_pcre2_literal_malformed_counted_quantifier_forms() {
-        for input in [
-            "a{1,2,3}b",
-            "a{65536",
-            "X{",
-            "X{A",
-            "X{}",
-            "X{1234",
-            "X{12ABC}",
-            "X{1,",
-            "X{,9",
-            "X{,9]",
-            "a{(?#XYZ),2}",
-        ] {
-            validate_regex_compile_contract(input).unwrap_or_else(|err| {
-                panic!("{input:?} should validate as literal braces: {err:?}")
-            });
-        }
-    }
-
-    #[test]
-    fn allows_pcre2_control_escape_targets_that_look_like_syntax() {
-        validate_regex_compile_contract(r"^\ca\cA\c[;\c:")
-            .expect("PCRE2 control escapes should consume their target byte");
-    }
-
-    #[test]
-    fn allows_malformed_posix_opener_as_class_literals() {
-        validate_regex_compile_contract("([[:]+)")
-            .expect("malformed POSIX opener should fall back to class literals");
-    }
-
-    // Release 1.1.116: one reader of a pattern's items for every walk (ledger `REGEX-0138`, `REGEX-0139`, `REGEX-0142`).
+    // Release 1.1.116: one reader of a pattern's items for every walk (ledger `REGEX-0138`, `REGEX-0139`, `REGEX-0142`);
+    // one walk is left since release 1.1.117.
     // Every verdict below is `pcre2test` 10.47's, measured on 2026-12-07 (the lists under
     // `docs/tasks/artifacts/regex_pcre2_fidelity/validator_walks/`). A pattern that the grammar refuses before this
     // validator runs is not listed.
@@ -1936,115 +1169,6 @@ mod tests {
                 .expect_err(&format!("{input:?} is refused by PCRE2"));
             assert!(error.message.contains(message), "{input:?}: {error:?}");
         }
-    }
-
-    #[test]
-    fn a_blank_means_nothing_in_a_class_nested_in_an_extended_class() {
-        accepted(&[
-            "(?[[a- z]])",
-            "(?[[a-\tz]])",
-            "(?[[a -z]])",
-            "(?[[a - z]])",
-            "(?[ [a- z] + [b - d] ])",
-            "(?[ ( [a- z] ) ])",
-            r"(?[ \w - [a- z] ])",
-            "(?[[ ]a]])",
-            "(?[[!- ]])",
-            r"(?[[\ -a]])",
-            r"(?[[\ - a]])",
-        ]);
-        // Only an unescaped space and tab are ignored: a newline and an escaped space are members.
-        refused(
-            &[
-                "(?[[z- a]])",
-                "(?[[z - a]])",
-                "(?[[a-\nz]])",
-                r"(?[[a-\ z]])",
-                r"(?[[a-\ ]])",
-                r"(?[[a - \ ]])",
-            ],
-            "descending character class range",
-        );
-        // An ordinary class keeps its blanks. Only the option `xx` removes them, and this validator sees no option
-        // (ledger `REGEX-0141`).
-        refused(
-            &["[a- z]", "(?[[a- z]])[a- z]"],
-            "descending character class range",
-        );
-    }
-
-    #[test]
-    fn text_that_is_no_pattern_holds_no_class() {
-        accepted(&[
-            "(?#[z-a])b",
-            "(?#[)b",
-            "(?#[a)b",
-            "(*MARK:[z-a])b",
-            "(*MARK:[)b",
-            "(*PRUNE:[z-a])b",
-            "(*THEN:[)b",
-            "(*SKIP:[)b",
-            "(*:[)b",
-            "(*F:[)b",
-            "(*ACCEPT:[)b",
-            "(*COMMIT:[z-a])b",
-            "(*UTF)(?#[)a",
-            r#"(?C"[z-a]")b"#,
-            "(?C'[')b",
-            "(?C{[z-a]})b",
-            "(?C`[`)b",
-            "(?C^[^)b",
-            "(?C%[%)b",
-            "(?C#[#)b",
-            "(?C$[$)b",
-            r#"(?C"a""[")b"#,
-            "(?C{a}}[})c",
-            "(?C'[''')c",
-            r#"(?C"["")")c"#,
-            "(*atomic:(?#[)a)b",
-            r#"(*sr:(?C"[")a)b"#,
-        ]);
-        // The pattern after such text is read as before.
-        refused(
-            &[
-                "(?#a[)b[z-a]",
-                "(*COMMIT)[z-a]",
-                "(?C1)[z-a]",
-                "(?C)[z-a]",
-                r#"(?C"x")[z-a]"#,
-            ],
-            "descending character class range",
-        );
-    }
-
-    #[test]
-    fn text_that_is_no_pattern_holds_no_lookbehind() {
-        accepted(&[
-            "(*MARK:(?<=a*)b",
-            r#"(?C"(?<=a*)")b"#,
-            r#"(?C"(?<=a*)""")b"#,
-            "[(?<=a*)]b",
-            "(?<=a(?#*))b",
-            "(?<=a(?#+))b",
-            r#"(?<=(?C"*")a)b"#,
-            "(?<=a(*MARK:*))b",
-            r"\Q(?<=a*)\Eb",
-        ]);
-        refused(&["(?[ [a] ])(?<=b*)c", "(?<=a(*COMMIT)b*)c"], "lookbehind");
-    }
-
-    #[test]
-    fn a_class_that_begins_with_its_closing_bracket_is_one_class_for_every_walk() {
-        accepted(&[
-            "[](?<=a*)]b",
-            "[^](?<=a*)]b",
-            "(?<=[]*]a)b",
-            "(?<=a[]*])b",
-            "(?<=[^]*]a)b",
-            "[]()](a)(*scs:(1)b)",
-        ]);
-        refused(&["(?<=[]]*)b"], "lookbehind");
-        refused(&["[]()](*scs:(1)a)"], "scan_substring");
     }
 
     #[test]
@@ -2066,199 +1190,130 @@ mod tests {
         ]);
     }
 
-    #[test]
-    fn an_escaped_parenthesis_opens_no_extended_class() {
-        refused(
-            &[r"\(?[a-\ ]", r"[(]?[a-\ ]", r"\\(?[[a-\ ]])"],
-            "descending character class range",
-        );
-        accepted(&[r"\(?[\ -a]", r"\\(?[[\ -a]])"]);
+    // Release 1.1.117: the class check and the lookbehind check left this validator for `grammars/regex.ebnf`, and their
+    // unit tests left with them (`rejects_descending_class_range`, `rejects_nonliteral_class_range_endpoints`,
+    // `rejects_unbounded_variable_length_lookbehind`, `a_blank_means_nothing_in_a_class_nested_in_an_extended_class`,
+    // `a_walk_is_skipped_only_where_it_would_judge_nothing` and the others of the two walks, with the tests that only
+    // asserted that this validator lets a pattern pass). Every pattern they held is read through the whole parser, under
+    // both profiles and against the verdict of `pcre2test` 10.47, by
+    // `parser_registry::tests::regex_patterns_of_the_removed_validator_checks_are_judged_by_the_grammar` and by the
+    // lock tests over the tracked lists (`regex_class_lists_are_read_as_pcre2_reads_them`).
+
+    /// The validator lets these pass. What PCRE2 says of them is the grammar's to say.
+    fn passes_this_validator(inputs: &[&str]) {
+        for input in inputs {
+            validate_regex_compile_contract(input).unwrap_or_else(|error| {
+                panic!("{input:?} is not this validator's to refuse: {error:?}")
+            });
+        }
     }
 
     #[test]
-    fn a_mark_after_a_bounded_quantifier_is_no_quantifier() {
-        accepted(&[
-            "(?<=a?+)b",
-            "(?<=a??)b",
-            "(?<=a{1,3}+)b",
-            "(?<=a{1,3}?)b",
-            "(?<=a{2}+)b",
-            "(?<=a?+b)c",
-            "(?<!a?+)b",
-            "(?<=a?b?+c{0,2}+)d",
-            "(?<=(?:a|b){2}+c)d",
-            "(?<=(a?+){2})b",
-            "(?<=a{ 1 , 3 }+)b",
-            "(?<=a{,3}+)b",
-            "(?<=a{,3}?)b",
-            "(?<=a{x}?)b",
-        ]);
-        // Braces that hold no counts are literals: the `+` after them is a quantifier.
-        refused(
-            &[
-                "(?<=a*+)b",
-                "(?<=a+?)b",
-                "(?<=a{1,}+)b",
-                "(?<=a{ 1 , })b",
-                "(?<=a{x}+)b",
-                "(?<=(a?+)+)b",
-            ],
-            "lookbehind",
-        );
-    }
-
-    #[test]
-    fn a_lookaround_nested_in_a_lookbehind_is_judged_on_its_own() {
-        accepted(&[
-            "(?<=a(?=b*))c",
-            "(?<=a(?!b+))c",
-            "(?<=a(*pla:b*))c",
-            "(?<=a(*nla:b+))c",
-            "(?<=a(?*b*))c",
-            "(?<=(?(?=b*)c|d))e",
-            "(?<=a(?<=b{1,3}))c",
-            "(?<=a(?=b*)c?+)d",
-        ]);
-        refused(
-            &[
-                "(?<=a(?<=b*))c",
-                "(?<=a(?<!b+))c",
-                "(?=a(?<=b*))c",
-                "(?<=(?(?<=b*)c|d))e",
-                "(?<=(?(1)c|d*))(e)",
-                "(?<=a(?=b*)c*)d",
-                // a nested lookbehind in a spelling the walk does not judge still counts in the outer one
-                "(?<=a(*plb:b*))c",
-                "(*plb:a(?<=b*))c",
-            ],
-            "lookbehind",
-        );
-        // The lookbehind that is too long is the one reported.
-        let error = validate_regex_compile_contract("(?<=ab(?<=c+)d)ef").expect_err("refused");
-        assert_eq!(error.byte_offset, 6);
-    }
-
-    #[test]
-    fn a_bounded_lookbehind_is_valid_in_every_spelling() {
-        // The unbounded forms of the seven spellings this walk does not judge are ledger `REGEX-0143`, open.
-        accepted(&[
-            "(*plb:a{1,2})b",
-            "(*plb:a{1,3})b",
-            "(*plb:a?+)b",
-            "(*nlb:a{2})b",
-            "(?<*a{1,3})b",
-            "(*plb:a(?=b*))c",
-            "(?<*a(?=b+))c",
-        ]);
-    }
-
-    #[test]
-    fn the_call_of_a_missing_group_in_a_lookbehind_stays_refused() {
-        // Line 4615 of the PCRE2 oracle, error 115. It is refused here because the sign of `(?+7)` is read as a
-        // quantifier; see `contains_unbounded_quantifier`.
-        refused(&[r"(?<=\bABQ(3(?+7)))"], "lookbehind");
-    }
-
-    #[test]
-    fn the_entry_without_a_reading_is_the_default_profile() {
-        // `(?[[z - a]])`: refused as PCRE2 reads it, accepted as `relaxed` reads it. The one-argument entry, which
-        // the microbench and callers without a profile use, reads as the default profile.
-        assert!(validate_regex_compile_contract(r"(?[[z - a]])").is_err());
-        assert!(
-            validate_regex_compile_contract_as(r"(?[[z - a]])", RegexProfileReading::PCRE2)
-                .is_err()
-        );
-        assert!(
-            validate_regex_compile_contract_as(r"(?[[z - a]])", RegexProfileReading::RELAXED)
-                .is_ok()
-        );
-    }
-
-    #[test]
-    fn relaxed_keeps_its_reading_of_a_class_nested_in_an_extended_class() {
-        // Under `relaxed` a blank in a nested class is a member, so each of these holds a range from a blank to a
-        // blank or to a later character, and `relaxed` has accepted them since release 1.1.109. PCRE2 ignores the
-        // blank and answers its error 108 (150 for the two with `\d`); the default profile refuses them.
-        for text in [
+    fn what_the_two_removed_walks_refused_is_not_judged_here() {
+        // What the two removed walks refused is the grammar's to refuse now: this validator lets it pass.
+        passes_this_validator(&[
+            "",
+            "a",
+            "[z-a]",
+            r"[a-\d]",
             "(?[[z - a]])",
-            "(?[[z -a]])",
-            "(?[ [z - a] ])",
-            "(?[[z - a] + [b]])",
-            "(?[[^z - a]])",
-            "(?[[z\t-\ta]])",
-            "(?[[9 - 0]])",
-            "(?[[# - !]])",
-            r"(?[[a - \ ]])",
-            r"(?[[a -\ ]])",
-            r"(?[[a - \x21]])",
-            r"(?[[\x7a - \x61]])",
-            r"(?[[z - \d]])",
-            r"(?[[\d - a]])",
-        ] {
-            assert!(
-                validate_regex_compile_contract_as(text, RegexProfileReading::RELAXED).is_ok(),
-                "relaxed should keep {text:?}"
-            );
-            assert!(
-                validate_regex_compile_contract_as(text, RegexProfileReading::PCRE2).is_err(),
-                "the default profile should refuse {text:?}"
-            );
-            // The one-argument call reads as the default profile.
-            assert!(validate_regex_compile_contract(text).is_err(), "{text:?}");
-        }
+            "(?<=a*)b",
+            "(?<!a+)b",
+            "[(*scs:(9)a)]",
+            "(?x)a # [b\n c",
+        ]);
+        let holds = super::holds_a_scan_substring_capture_list;
+        assert!(
+            holds(b"(*scs:(1)a)") && holds(b"(*scan_substring:(1)a)") && holds(b"a(b)(*scs:(1)c)")
+        );
+        assert!(!holds(b"") && !holds(b"a(b)c") && !holds(b"(*scs:a)") && !holds(b"(*sc:(1)a)"));
     }
 
     #[test]
-    fn relaxed_refuses_no_class_that_the_default_profile_accepts() {
-        // As `relaxed` reads them, `a- ` is a range from `a` down to a space. The default profile's reading
-        // accepts each (ledger `REGEX-0138`), so `relaxed` does.
+    fn a_class_escape_wider_than_32_bits_is_refused_as_release_1_1_116_refused_it() {
+        // `pcre2test` 10.47 refuses each with its error 134, under default options and in UTF mode.
+        for input in [
+            r"[\x{100000000}]",
+            r"[\o{40000000000}]",
+            r"[\o{77777777777}]",
+            r"[a\o{77777777777}]",
+            r"[^\x{100000000}]",
+            r"[\x{ 100000000 }]",
+            r"(?[[\x{100000000}]])",
+            r"[[:alpha:]\x{100000000}]",
+            r"a[b]c[\x{FFFFFFFFF}]",
+        ] {
+            for reading in [RegexProfileReading::PCRE2, RegexProfileReading::RELAXED] {
+                let error = validate_regex_compile_contract_as(input, reading)
+                    .expect_err("a value above 32 bits in a class is refused");
+                assert!(
+                    error.message.contains("above 32 bits"),
+                    "{input:?}: {error:?}"
+                );
+            }
+        }
+        // A value that fits, a quote, text that is no pattern, and the places where the escape is no member of a
+        // bracket class pass this validator (the last three lines are the open part of ledger `REGEX-0129`).
+        passes_this_validator(&[
+            r"[\x{FFFFFFFF}]",
+            r"[\x{0000000041}]",
+            r"[\o{00000000000101}]",
+            r"[\x{41}-\x{5A}]",
+            r"[\Q\x{100000000}\E]",
+            r"(?#[\x{100000000}])a",
+            r"\x{100000000}",
+            r"\o{40000000000}",
+            r"(?[\x{100000000}])",
+        ]);
+        let holds = super::holds_a_braced_value;
+        assert!(
+            holds(br"\x{1}")
+                && holds(br"a[\o{7}]")
+                && !holds(br"\x41")
+                && !holds(b"x{1}")
+                && !holds(b"")
+        );
+    }
+
+    #[test]
+    fn a_parenthesis_in_a_class_opens_no_group_for_the_capture_list() {
+        // A class is one item whatever it holds, a quote or a POSIX class included (`pcre2test` 10.47 compiles the
+        // first list and answers error 115 on the second, read on 2026-12-08).
+        accepted(&[
+            "[]()](a)(*scs:(1)b)",
+            "[(](a)(*scs:(1)b)",
+            r"[\Q(\E](a)(*scs:(1)b)",
+            "[[:alpha:](](a)(*scs:(1)b)",
+            "(?[ [)] ])(a)(*scs:(1)b)",
+        ]);
+        // A class that the grammar refuses for its range is still one item here: its parenthesis opens no group.
+        passes_this_validator(&["[z-a(](a)(*scs:(1)b)", r"[a-\d(](a)(*scs:(1)b)"]);
+        refused(
+            &[
+                "[]()](*scs:(1)a)",
+                "[(](*scs:(1)a)",
+                r"[\Q(\E](*scs:(1)a)",
+                "[[:alpha:](](*scs:(1)a)",
+                "(?[ ( [a] ) ])(*scs:(1)a)",
+            ],
+            "scan_substring",
+        );
+    }
+
+    #[test]
+    fn both_profiles_refuse_a_capture_that_does_not_exist() {
         for text in [
-            "(?[[a- z]])",
-            "(?[[a-\tz]])",
-            "(?[ [a- z] + [b - d] ])",
-            "(?[ ( [a- z] ) ])",
-            r"(?[ \w - [a- z] ])",
-            "(?[[a- z]])(?<=a?+)b",
-        ] {
-            assert!(
-                validate_regex_compile_contract_as(text, RegexProfileReading::PCRE2).is_ok(),
-                "the default profile should accept {text:?}"
-            );
-            assert!(
-                validate_regex_compile_contract_as(text, RegexProfileReading::RELAXED).is_ok(),
-                "relaxed should accept {text:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn one_reading_serves_the_whole_pattern_under_relaxed() {
-        // `[a- z]` is in order as the default profile reads it and `[z - b]` as `relaxed` reads it. No one reading
-        // accepts both, and PCRE2 refuses the pattern (error 108).
-        let text = "(?[ [a- z] & [z - b] ])";
-        assert!(validate_regex_compile_contract_as(text, RegexProfileReading::RELAXED).is_err());
-        assert!(validate_regex_compile_contract_as(text, RegexProfileReading::PCRE2).is_err());
-    }
-
-    #[test]
-    fn both_profiles_refuse_what_no_reading_accepts() {
-        for (text, message) in [
-            ("(?[[z-a]])", "descending"),
-            (r"(?[[a- \ ]])", "descending"),
-            (r"(?[[a-\ ]])", "descending"),
-            // An ordinary class is read alike by both profiles (release 1.1.115 accepted this one).
-            (r"\(?[a-\ ]", "descending"),
-            // The count of groups is the same under both: a parenthesis in a callout's string, in a class that
-            // begins with `]` or in an extended class opens no group.
-            (r#"(?C"(")(*scs:(1)a)"#, "scan_substring"),
-            ("[]()](*scs:(1)a)", "scan_substring"),
-            ("(?[ ( [a] ) ])(*scs:(1)a)", "scan_substring"),
+            r#"(?C"(")(*scs:(1)a)"#,
+            "[]()](*scs:(1)a)",
+            "(?[ ( [a] ) ])(*scs:(1)a)",
+            "(*scs:(2)b)",
+            "(a)(*scan_substring:(2)b)",
         ] {
             for reading in [RegexProfileReading::PCRE2, RegexProfileReading::RELAXED] {
                 let error = validate_regex_compile_contract_as(text, reading)
                     .expect_err("refused under both profiles");
                 assert!(
-                    error.message.contains(message),
+                    error.message.contains("scan_substring"),
                     "{text:?} under {reading:?}: {}",
                     error.message
                 );
@@ -2267,58 +1322,30 @@ mod tests {
     }
 
     #[test]
-    fn a_walk_is_skipped_only_where_it_would_judge_nothing() {
-        // A first pass over the bytes decides which walks run. Each pattern here is judged twice: by the entry, and
-        // by the three walks run without the first pass. The two verdicts are the same under both readings.
-        fn every_walk(input: &str, reading: RegexProfileReading) -> bool {
-            let Ok(blanks) = super::class_reading_that_accepts(input, reading) else {
-                return false;
-            };
-            super::find_invalid_scan_substring_capture_list(input, blanks).is_none()
-                && super::find_unbounded_quantified_lookbehind(input, blanks).is_none()
-        }
-        for input in [
-            "",
-            "a",
-            r"\[",
-            r"\(?<=a*\)",
-            "[z-a]",
-            "[a-z]",
-            "(?[[z - a]])",
-            "(?[[a - z]])",
-            "(?#[z-a])",
-            "(?#(?<=a*))",
-            "(*MARK:[z-a])",
-            r#"(?C"(?<=a*)")b"#,
-            "(?<=a*)b",
-            "(?<!a+)b",
-            "(?<=a?+)b",
-            "[(?<=a*)]",
-            "(a)(*scs:(1)b)",
-            "(*scs:(2)b)",
-            "(a)(*scan_substring:(2)b)",
-            "[(*scs:(9)a)]",
-            "(?#(*scs:(9)a))",
-            r"\(*scs:(9)a)",
-            "(?<=[z-a])",
-            "(?[ [a- z] & [z - b] ])",
-            "(?<=(?=a*)b)c",
+    fn the_finder_returns_the_bracket_that_closes_a_class() {
+        let close =
+            |text: &str, ignore_blanks: bool| super::class_close(text.as_bytes(), 0, ignore_blanks);
+        for (text, expected) in [
+            ("[abc]", Some(4)),
+            ("[]a]", Some(3)),
+            ("[^]a]", Some(4)),
+            (r"[a\]b]", Some(5)),
+            ("[[:alpha:]]", Some(10)),
+            ("[a-[:x:]]", Some(8)),
+            (r"[\Q]\E]", Some(6)),
+            (r"[\Qa", None),
+            ("[z-a]", Some(4)),
+            (r"[a-\d]", Some(5)),
+            ("[a-]", Some(3)),
+            ("[abc", None),
+            ("[", None),
+            (r"[\", None),
         ] {
-            for reading in [RegexProfileReading::PCRE2, RegexProfileReading::RELAXED] {
-                assert_eq!(
-                    validate_regex_compile_contract_as(input, reading).is_ok(),
-                    every_walk(input, reading),
-                    "{input} under {reading:?}"
-                );
-            }
+            assert_eq!(close(text, false), expected, "{text:?}");
         }
-        let holds = super::judged_constructs;
-        assert_eq!(holds(b"a(b)c"), super::JudgedConstructs::default());
-        assert!(holds(b"[a]").class && holds(b"(?[ [a] ])").class && holds(b"(?#[)").class);
-        assert!(holds(b"(*scs:(1)a)").scan_substring);
-        assert!(holds(b"(*scan_substring:(1)a)").scan_substring);
-        assert!(!holds(b"(*scs:a)").scan_substring && !holds(b"(*sc:(1)a)").scan_substring);
-        assert!(holds(b"(?<=a)").lookbehind && holds(b"(?<!a)").lookbehind);
-        assert!(!holds(b"(?<a>b)").lookbehind && !holds(b"(?=a)").lookbehind);
+        // A class nested in an extended class under the default profile: a blank is no member, so a `]` after a
+        // leading blank is still the first member.
+        assert_eq!(close("[ ]a]", true), Some(4));
+        assert_eq!(close("[ ]a]", false), Some(2));
     }
 }

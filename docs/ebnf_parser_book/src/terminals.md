@@ -30,14 +30,48 @@ literal_backslash_d := r"\d"     # matches the two characters backslash, d
 
 ### Escapes in ordinary strings
 
-Inside ordinary (non-raw) string literals, standard escapes are decoded by the frontend
-(`rust/src/ebnf_frontend.rs`): `\n`, `\t`, `\r`, `\\`, `\"`, `\'`, and the Unicode escapes `\uXXXX`
-(4 hex digits) and `\UXXXXXXXX` (8 hex digits).
+Inside an ordinary (non-raw) string literal, double-quoted or single-quoted, the frontend
+(`decode_quoted_literal_body`, `rust/src/ebnf_frontend.rs`) reads these escapes:
+
+| Written | Character |
+| --- | --- |
+| `\n` | line feed (U+000A) |
+| `\r` | carriage return (U+000D) |
+| `\t` | tab (U+0009) |
+| `\f` | form feed (U+000C) |
+| `\v` | vertical tab (U+000B) |
+| `\\` | a backslash |
+| `\"` and `\'` | the quote |
+| `\u{h…}` | the character with that code point: one to six hexadecimal digits that name a Unicode scalar value (at most `10FFFF`, no surrogate) |
+
+A backslash before any other character gives that character: `"\q"` matches `q`.
+
+**The code-point escape** (since 2026-12-08) names a character that must not stand raw in a grammar
+file: a control code, a line separator, a mark that changes the direction of the text. It is read in
+every position of a literal and beside the other escapes. A text that is no code-point escape keeps
+the reading of the line above, the letter `u` and what follows it:
+
+| Literal | Matches |
+| --- | --- |
+| `"\u{41}"`, `"\u{0041}"` | `A` |
+| `'\u{0}'` | the character NUL |
+| `"a\u{2029}b"` | `a`, the paragraph separator U+2029, `b` |
+| `"\u0041"` | the five characters `u0041` |
+| `"\u{}"`, `"\u{zz}"`, `"\u{41"` | `u{}`, `u{zz}`, `u{41` |
+| `"\u{1234567}"`, `"\u{110000}"`, `"\u{D800}"` | the text after the backslash, as written: seven digits, a value above `10FFFF`, a surrogate |
+| `"\\u{41}"` | a backslash, then `u{41}`: a backslash pair is read first |
 
 ```ebnf
-newline := "\n"
-tab     := "\t"
+newline        := "\n"
+tab            := "\t"
+line_separator := "\u{2028}"
+nul            := '\u{0}'
 ```
+
+> **Corrected on 2026-12-08.** This page said until then that `\uXXXX` (four hexadecimal digits) and
+> `\UXXXXXXXX` (eight) were decoded. No version of the frontend decoded them: `"\u0041"` has always
+> matched the text `u0041`, and `"\U00000041"` the text `U00000041`. The page did not list `\f` and
+> `\v`, which are decoded. The escape with braces is the one that exists.
 
 ## Regex literals
 

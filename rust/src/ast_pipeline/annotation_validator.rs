@@ -1048,6 +1048,32 @@ impl AnnotationValidator {
                     });
                 }
             }
+            // `ENGINE-UNIVERSAL-SERVICES.148`: a declared witness is a quoted text. Whether the grammar's parser
+            // reads it, and commits the rule that declares it, is the certificate's question
+            // (`grammar_wellformedness::read_declared_witnesses`), not this lint's.
+            "witness" => {
+                let is_text = matches!(
+                    semantic_annotation.ast(),
+                    crate::ast_pipeline::unified_semantic_ast::UnifiedSemanticAST::Structured {
+                        value:
+                            crate::ast_pipeline::unified_semantic_ast::UnifiedSemanticValue::String(
+                                _
+                            ),
+                        ..
+                    }
+                );
+                if !is_text {
+                    report.diagnostics.push(AnnotationDiagnostic {
+                        code: "W_SEM_INVALID_WITNESS_PAYLOAD",
+                        severity: AnnotationSeverity::Warning,
+                        kind: AnnotationKind::Semantic,
+                        rule_name: rule_name.to_string(),
+                        annotation_index: Some(annotation_index),
+                        message: "Directive '@witness' expects a quoted text of the grammar's language (for example '\"(?x) a\"').".to_string(),
+                        annotation: Some(raw_annotation),
+                    });
+                }
+            }
             "coverage_target" => {
                 if parse_semantic_coverage_target_weight(payload_trimmed).is_none() {
                     report.diagnostics.push(AnnotationDiagnostic {
@@ -2840,6 +2866,42 @@ mod tests {
                     .iter()
                     .any(|d| d.code == "W_SEM_UNKNOWN_DIRECTIVE"),
                 "payload {payload:?} should not trigger the unknown-directive lint"
+            );
+        }
+    }
+
+    // `ENGINE-UNIVERSAL-SERVICES.148`: a declared witness is one quoted text; any other value is named by the lint.
+    #[test]
+    fn semantic_validator_reads_a_declared_witness_as_one_quoted_text() {
+        let lint = |payload: &str| {
+            let mut annotations = Annotations::default();
+            annotations.semantic_annotations.insert(
+                "xmode_blank".to_string(),
+                vec![SemanticAnnotation::Named {
+                    name: "witness".to_string(),
+                    ast: UnifiedSemanticAST::from_named_payload("witness", payload),
+                }],
+            );
+            AnnotationValidator::default().validate_annotations(&annotations)
+        };
+        for payload in [r#""(?x) a # c\nb""#, r#""a\u{1}b""#, r#"'[]-a]'"#] {
+            let report = lint(payload);
+            assert!(
+                !report.diagnostics.iter().any(|d| {
+                    d.code == "W_SEM_INVALID_WITNESS_PAYLOAD" || d.code == "W_SEM_UNKNOWN_DIRECTIVE"
+                }),
+                "payload {payload:?} should lint clean"
+            );
+        }
+        for payload in ["42", r#"{ text: "a" }"#, r#"["a", "b"]"#, "true"] {
+            let report = lint(payload);
+            assert!(
+                report.diagnostics.iter().any(|d| {
+                    d.code == "W_SEM_INVALID_WITNESS_PAYLOAD"
+                        && d.severity == AnnotationSeverity::Warning
+                        && d.rule_name == "xmode_blank"
+                }),
+                "payload {payload:?} is no quoted text and should be named"
             );
         }
     }

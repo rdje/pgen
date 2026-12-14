@@ -100,23 +100,30 @@ Each item in `set` / `unset` is one of:
   `a`-with-restriction forms (`(?aD)` → `{"char":"a","restrict":"D"}`; restrict ∈
   `D S W P T`). A bare `a` (no restriction letter) emits with `"restrict": []`.
 
-> **The options `x` and `xx` are returned and not applied (ledger `REGEX-0140` and `REGEX-0141`, open
-> since 2026-12-07).** The parser returns each option as an item and does not change how it reads the
-> text that follows. Under `x` or `xx` PCRE2 reads an unescaped `#` outside a class as a comment that
-> runs to the next newline; the parser reads the comment's text as pattern text, so a comment that
-> holds an unbalanced parenthesis or bracket, or a range out of order, is refused (`(?x)a # (b`, a
-> newline, ` c`). Under `x` PCRE2 also ignores white space outside a class, and the parser returns a
-> blank as a piece of its own: `(?x)a +` returns `"a"` and then a space that carries the quantifier,
-> where PCRE2 reads `a+` (a wrong tree, found 2026-12-08, the same entry `REGEX-0140`).
-> Under `xx` PCRE2 also ignores an unescaped space and tab inside a class; the parser
-> returns the blank as a member (`(?xx)[a b]` returns `"a", " ", "b"`, a wrong tree) or takes it for
-> the end of a range (`(?xx)[a- z]` is refused). Until the release that repairs both: keep the text of
-> a `#` comment free of parentheses and brackets, or write `(?#…)`; under `x`, no blank and no comment
-> between an item and its quantifier; no blank inside a class under `xx`. The repair changes the tree
-> of a class that holds a blank under `xx`, and of every pattern that holds a blank outside a class
-> under `x`: an ignored blank or comment will be no piece at all, and a quantifier will be on the
-> item PCRE2 gives it to (agreed with RGX on 2026-12-08). The contract will carry the tree before
-> and after.
+> **The options `x` and `xx` are applied (ledgers `REGEX-0140` and `REGEX-0141`, released in
+> `1.1.117`).** The item returned for an option setting is unchanged. What changed is the reading of
+> the text that follows it:
+>
+> - Under `x` or `xx`, outside a class, a run of white space is text that PCRE2 ignores, and so are
+>   the characters U+0085, U+200E, U+200F, U+2028 and U+2029 (UTF mode is the reference). An
+>   unescaped `#` opens a comment that runs to the next newline of the pattern's newline convention
+>   (a line feed, or what a start option `(*CR)`, `(*LF)`, `(*CRLF)`, `(*ANYCRLF)`, `(*ANY)` or
+>   `(*NUL)` names) or to the end of the pattern.
+> - Under `xx`, a space or a tab inside a class is ignored too.
+> - Ignored text is no piece and no class member: `(?x)a b` returns the option setting, `a` and `b`;
+>   `(?xx)[a b]` returns the members `a` and `b`; `(?x)a +` returns `a` carrying the quantifier.
+> - A blank or a `#` after a backslash is a character, and so is one inside `\Q…\E`.
+> - The scope is PCRE2's: a setting holds to the end of the group it stands in, `(?x:…)` holds for
+>   its body, a setting inside a group ends at the group's `)`, `(?-x)` and a reset `(?^)` unset it,
+>   and the branches of a conditional share one scope.
+>
+> In the grammar the option in force is a fact of the parse, `regex_xmode`, written by the option
+> setting and asked where a blank, a `#` or a class member is met (`xmode_on`, `xmode_inclass_on`).
+> A comment's text is never parsed as pattern text: `(?x)a # (b`, a newline, ` c` is accepted, and so
+> is a comment that holds a bracket or a range out of order. Under `xx` a class that the ignored
+> blanks leave empty or out of order is refused under both profiles, as PCRE2 refuses it
+> (`(?xx)[ ]`, its error 106; `(?xx)[z - a]`, its error 108). Releases up to `1.1.116` returned the
+> option and did not apply it: a blank was a piece or a member, and a comment's text was parsed.
 
 Mixed example — `(?aDx-imr)`:
 

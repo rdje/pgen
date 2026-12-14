@@ -393,6 +393,24 @@ impl UnifiedSemanticAST {
     }
 }
 
+/// The code-point escape of the grammar notation, on the text after its backslash: `u{h…}` with one to six
+/// hexadecimal digits that name a Unicode scalar value (no surrogate, at most 10FFFF). Returns the character and the
+/// number of bytes read. A grammar names with it a character that must not stand raw in a source file: a control
+/// code, a line separator, a mark that changes the direction of the text. Two readers call it, a quoted literal
+/// (`ebnf_frontend::decode_quoted_literal_body`) and the string value of an annotation (`parse_string` below): one
+/// function, so the two readings cannot drift apart.
+pub(crate) fn decode_code_point_escape(after_backslash: &str) -> Option<(char, usize)> {
+    let digits_and_rest = after_backslash.strip_prefix("u{")?;
+    let end = digits_and_rest.find('}')?;
+    let digits = &digits_and_rest[..end];
+    if digits.is_empty() || digits.len() > 6 || !digits.bytes().all(|byte| byte.is_ascii_hexdigit())
+    {
+        return None;
+    }
+    let decoded = char::from_u32(u32::from_str_radix(digits, 16).ok()?)?;
+    Some((decoded, "u{".len() + end + 1))
+}
+
 struct StructuredSemanticValueParser<'a> {
     input: &'a str,
     position: usize,
@@ -516,6 +534,16 @@ impl<'a> StructuredSemanticValueParser<'a> {
                 break;
             }
             if ch == '\\' {
+                // `\u{h…}`: a character by its code point, the escape a quoted literal reads
+                // (`ENGINE-UNIVERSAL-SERVICES.146`, `.148`). A text that is no such escape falls
+                // through to the reading below, as before.
+                if let Some((decoded, consumed)) =
+                    decode_code_point_escape(&self.input[self.position..])
+                {
+                    output.push(decoded);
+                    self.position += consumed;
+                    continue;
+                }
                 let escaped = self.next_char()?;
                 let mapped = match escaped {
                     'n' => '\n',
@@ -740,6 +768,32 @@ impl fmt::Display for UnifiedSemanticAST {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `ENGINE-UNIVERSAL-SERVICES.148`: the string value of an annotation names a character by its code point, as
+    /// a quoted literal does. What is no such escape is read as it was: the backslash goes and the text stays.
+    #[test]
+    fn a_string_value_names_a_character_by_its_code_point() {
+        let string = |payload: &str| match UnifiedSemanticAST::parse_structured_payload(payload) {
+            Some(UnifiedSemanticValue::String(text)) => text,
+            other => panic!("{payload}: not a string value: {other:?}"),
+        };
+        assert_eq!(string(r#""(?x)a\u{85}b""#), "(?x)a\u{85}b");
+        assert_eq!(string(r#""a\u{1}b\u{10FFFF}c""#), "a\u{1}b\u{10FFFF}c");
+        assert_eq!(string(r#"'\u{0}'"#), "\u{0}");
+        assert_eq!(string(r#""\u{41}\u{00005A}""#), "AZ");
+        for (payload, wanted) in [
+            (r#""\u0041""#, "u0041"),
+            (r#""\u{}""#, "u{}"),
+            (r#""\u{110000}""#, "u{110000}"),
+            (r#""\u{D800}""#, "u{D800}"),
+            (r#""\u{1234567}""#, "u{1234567}"),
+            (r#""\u{41""#, "u{41"),
+            (r#""\u{4G}""#, "u{4G}"),
+            (r#""a\nb\\u{41}\t\"""#, "a\nb\\u{41}\t\""),
+        ] {
+            assert_eq!(string(payload), wanted, "{payload}");
+        }
+    }
 
     #[test]
     fn bootstrap_semantic_never_errors_and_falls_back_to_raw() {

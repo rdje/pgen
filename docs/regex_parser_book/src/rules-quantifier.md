@@ -5,11 +5,21 @@ Six grammar rules cover quantifier syntax. **As of parser release `1.1.35` / con
 ## `quantifier`
 
 ```ebnf
-quantifier = quant_base quant_suffix?
+quantifier = quant_base_judged quant_mark?
 -> {type: "quantifier", min: $1.min, max: $1.max, greediness: $2}
 ```
 
 **Annotated.** Emits a typed `{type, min, max, greediness}` object directly.
+
+Since release `1.1.117` the rule reads `quant_base_judged` and `quant_mark` where it read `quant_base` and
+`quant_suffix`; the object is the same. `quant_mark` is the lazy or possessive mark, which may follow its
+quantifier through text that PCRE2 ignores (the note under [`quant_suffix`](#quant_suffix)). `quant_base_judged`
+is `quant_base` with one question added: inside the length of a lookbehind, a quantifier with no upper bound
+(`*`, `+`, `{n,}`) is refused, as PCRE2 refuses it with its error 125. That check ran in the compile-contract
+validator until release `1.1.116` and is a rule of the grammar now, which knows where a lookbehind's length
+ends: a lookahead, a scan-substring group and a `DEFINE` group inside the lookbehind are not part of it
+(`quantifier_free` reads the quantifier of the first two and is never judged). See the
+[validator](compile-contract-validator.md).
 
 ### Shape
 
@@ -194,12 +204,13 @@ When the parent `quant_suffix?` slot doesn't match (no suffix in the input), the
 | `a{2,5}?` | `"lazy"` |
 | `a{2,5}+` | `"possessive"` |
 
-> **A mark written after a stray `\E` is refused (ledger `REGEX-0148`, open since 2026-12-08).**
-> PCRE2 skips a stray `\E` and an empty `\Q\E` wherever they stand, so it reads `a+\E?` as the
-> lazy `a+?` and `a+\Q\E+` as the possessive `a++`. The parser asks for the mark directly after
-> its quantifier and refuses both patterns. Until the release that repairs it, write the mark
-> directly after the quantifier. A comment in the same place is ledger `REGEX-0144`: `a+(?#c)?` is
-> accepted, as `a+` and an optional comment.
+> **A mark written after text that PCRE2 ignores (ledgers `REGEX-0148` and `REGEX-0144`, released
+> in `1.1.117`).** PCRE2 skips a stray `\E`, an empty `\Q\E` and a comment wherever they stand, so it
+> reads `a+\E?` and `a+(?#c)?` as the lazy `a+?`, and `a+\Q\E+` as the possessive `a++`. Since
+> release `1.1.117` the parser reads them so: the mark is `quant_mark = transparent* quant_suffix`,
+> and `transparent` is a stray `\E`, an empty `\Q\E`, a comment `(?#…)` and, under the option `x`, a
+> blank or a `#` comment. Releases up to `1.1.116` refused `a+\E?` and `a+\Q\E+`, and returned
+> `a+(?#c)?` as `a+` and an optional comment.
 
 ## `digits`
 

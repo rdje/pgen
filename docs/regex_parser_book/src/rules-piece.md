@@ -6,17 +6,28 @@ The `piece` rule is the workhorse of regex — every quantified or unquantified 
 
 ```ebnf
 piece = piece_quoted_run_quantified -> $1
+      | ignored_run -> []
       | anchor !quantifier -> {type: "piece", atom: $1, quantifier: []}
       | zero_width !quantifier -> {type: "piece", atom: $1, quantifier: []}
       | unterminated_quoted_literal -> {type: "piece", atom: $1, quantifier: []}
       | directive_verb_nonquant !quantifier -> {type: "piece", atom: $1, quantifier: []}
+      | strict_setting_or_callout !piece_tail -> {type: "piece", atom: $1, quantifier: []}
+      | lookahead_atom piece_tail_free? -> {type: "piece", atom: $1, quantifier: $2}
       | atom piece_tail? -> {type: "piece", atom: $1, quantifier: $2}
 
 piece_tail = quantifier -> $1
-           | zero_width+ quantifier -> $2
+           | transparent+ quantifier -> $2
 ```
 
-Six branches (the anchor branch landed in release `1.1.82`, `REGEX-PCRE2-FIDELITY.3.13`; the two zero-width surfaces in release `1.1.86`, `REGEX-PCRE2-FIDELITY.3.19`; the non-quantifiable-directive branch in release `1.1.87`, `REGEX-PCRE2-FIDELITY.3.20`; the unterminated-quote branch in release `1.1.89`, `REGEX-PCRE2-FIDELITY.3.23`; the former sibling branches `atom quantifier?` and `atom zero_width+ quantifier` were LEFT-FACTORED into the single `atom piece_tail?` branch by the `RGX-0078.5.j.4` K1c speed slice — same language, same AST, byte-identically proven over the full PCRE2 corpus; the two old branches shared the full `atom` first-prefix, so the absorption branch re-ran after every plain win and was the corpus-max quadratic). Because `|` is a **longest-match tournament** (ties → the earlier branch), branch ORDER matters only for ties:
+**Release `1.1.117` added three branches** (ledgers `REGEX-0140`, `REGEX-0144` and `REGEX-0142`). The numbered list below describes the six older ones, which read as before.
+
+- `ignored_run -> []`: a run of text that PCRE2 ignores is matched here and returns NO piece. Such text is a comment `(?#…)` and, under the option `x`, a blank or a `#` comment ([modifiers](rules-modifiers.md)).
+- `strict_setting_or_callout !piece_tail` (the default profile alone): an option setting `(?i)` or a callout `(?C1)` is a piece that takes no quantifier; PCRE2 refuses one with its error 109. Under `relaxed` both are atoms as before (`relaxed_inline_modifiers`, `relaxed_callout`) and may carry one.
+- `lookahead_atom piece_tail_free?`: a lookahead in each of its spellings, or a scan-substring group, with a quantifier that the lookbehind check never judges (`quantifier_free`; see [quantifier](rules-quantifier.md)).
+
+`piece_tail`'s second arm reads `transparent+` where it read `zero_width+`: a quantifier reaches its item through a stray `\E` and an empty `\Q\E` as before, and now also through a comment and, under `x`, through a blank or a `#` comment. `a(?#c)+` is `a+`, and `(?x)a +` is `a+`. The piece of a nested pattern is `inner_piece`: the same branches without the unterminated quote.
+
+The six older branches (the anchor branch landed in release `1.1.82`, `REGEX-PCRE2-FIDELITY.3.13`; the two zero-width surfaces in release `1.1.86`, `REGEX-PCRE2-FIDELITY.3.19`; the non-quantifiable-directive branch in release `1.1.87`, `REGEX-PCRE2-FIDELITY.3.20`; the unterminated-quote branch in release `1.1.89`, `REGEX-PCRE2-FIDELITY.3.23`; the former sibling branches `atom quantifier?` and `atom zero_width+ quantifier` were LEFT-FACTORED into the single `atom piece_tail?` branch by the `RGX-0078.5.j.4` K1c speed slice — same language, same AST, byte-identically proven over the full PCRE2 corpus; the two old branches shared the full `atom` first-prefix, so the absorption branch re-ran after every plain win and was the corpus-max quadratic). Because `|` is a **longest-match tournament** (ties → the earlier branch), branch ORDER matters only for ties:
 
 1. **Quoted-run branch**: `piece_quoted_run_quantified -> $1`. Tried FIRST. Matches `\Q...\E quantifier` — multi-char quoted runs followed by a quantifier — and emits a Sequence of pieces (one per char, with the trailing piece carrying the quantifier).
 2. **Anchor branch**: `anchor !quantifier -> {type: "piece", atom: $1, quantifier: []}`. Anchors (`^ $ \A \Z \z \b \B \G \K`) are **non-quantifiable** in PCRE2 (err 109) — and, crucially, OPAQUE: a quantifier after an anchor errors *even when a repeatable atom precedes* (`a^*` REJECTS). So an anchor forms a piece with NO quantifier slot; the `!quantifier` lookahead makes `^*`/`$*`/`\b*`/`\A{2}`-style patterns REJECT while non-quantifier braces (`${`, `\A{a}`, `\A{}`) still parse as anchor + literal-brace pieces. `anchor` is no longer an `atom` alternative. See ledger `REGEX-0088`.
@@ -170,6 +181,8 @@ The fall-through cases produce a single piece with the whole `\Q...\E` as atom �
 
 ```ebnf
 quoted_run_inner_piece = quoted_literal_char !"\\E"
+-> {type: "piece", atom: $1, quantifier: []}
+                       | "\\" &quoted_run_last_ahead
 -> {type: "piece", atom: $1, quantifier: []}
 ```
 

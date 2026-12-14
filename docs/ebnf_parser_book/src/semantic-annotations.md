@@ -48,6 +48,7 @@ The directives the AST pipeline interprets, grouped by what they do:
 | Value | `@transform`, `@semantic_value` | post-process a matched value |
 | Stimuli | `@generate`, `@sample`, `@dispatch_table`, … | steer stimuli generation |
 | Stimuli | `@quantified_separator` | rule-level separator the stimuli generator inserts between STACKED quantified renderings of the annotated rule |
+| Certificate | `@witness` | rule-level text of the grammar's language whose parse commits the rule; read by the certificate with the grammar's own parser, never by the parser or the generator |
 | Stimuli | `@gen_emit_fact`, `@gen_predicate` | GENERATION-side store emission + gate/value-draw for cross-referential constraints that are parse-time-unsound (forward references legal) |
 | Layout | `@whitespace_sensitive` | grammar-level layout policy: disable the automatic layout skip (whole grammar or per facet) |
 | Profiles | `@default_profile` | grammar-level default dialect profile: what an *unspecified* requested profile resolves to |
@@ -267,6 +268,19 @@ Rules of the road:
   container-rule names. The policy is now declared in
   `grammars/systemverilog_preprocessor.ebnf` itself, and any grammar (including a scratch/probe
   grammar) can declare separator cohesion.
+
+## Declared witness — `@witness`
+
+A **rule-level** directive of the certificate (`ENGINE-UNIVERSAL-SERVICES.148`). Write it above a rule, or on one of its alternatives, with one quoted text of the grammar's language whose parse commits that rule:
+
+```ebnf
+@witness: "(?x)(a)"
+group_open = "(" -> $1
+```
+
+The certificate (`--report-certificate-coverage`) reads the text with the grammar's generated parser from the entry rule, under the profile it certifies, and counts the rules of that parse as witnessed when the whole text is read and the declaring rule is committed. A declaration that does not hold is named in the report. The escapes of a quoted literal apply to the text ([Terminals](terminals.md)), the code-point escape among them.
+
+The directive changes neither the generated parser nor the generated samples, and a grammar that declares none gets the report it had. Use it for a rule the sample generator cannot reach yet, and write the reason beside it: the report counts the rules whose only witness is a declared one (`only_declared=`). The platform book describes the pass and its report line (*Grammar well-formedness*, *Declared witnesses*).
 
 ## Generation-side store gates — `@gen_emit_fact` / `@gen_predicate`
 

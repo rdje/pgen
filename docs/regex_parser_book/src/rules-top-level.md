@@ -5,11 +5,11 @@ These five rules together describe how the top-level structure of a regex is sha
 ## `regex`
 
 ```ebnf
-regex = entry_alternation
+regex = entry_alternation xmode_pop?
 -> {type: "regex", pattern: $1}
 ```
 
-The entry rule. Always emits `Json(Object({"type": "regex", "pattern": <pattern-content>}))`.
+The entry rule. Always emits `Json(Object({"type": "regex", "pattern": <pattern-content>}))`. Since release `1.1.117` it ends with `xmode_pop?`, an empty rule that closes the scope an option setting `x` or `xx` opened at the pattern's level ([modifiers](rules-modifiers.md)); it returns nothing, and the shape is unchanged.
 
 **REGEX-PCRE2-FIDELITY.4.8 — the entry is `entry_alternation`, not the shared `pattern`.** This is
 the *distinguished entry chain* (grammar design A″) that encodes PCRE2's start-option **position**
@@ -143,10 +143,11 @@ fn extract_alternatives(pattern: &Value) -> Vec<&Value> {
 ## `alternative`
 
 ```ebnf
-alternative = concatenation?
+alternative = !empty_alternative_ahead concatenation -> [$2]
+            | ignored_run? -> []
 ```
 
-Currently **un-annotated**. Body is a Quantified-`?` over `concatenation`. With the codegen tightening from slice 36 (2026-04-30), Quantified-bodied rules without an explicit annotation no longer get the implicit `-> $1` default — so `alternative` emits the raw `Quantified([<concat>], "?")` shape.
+**Annotated since release `1.1.117`**, in two branches. The first is a concatenation, returned as a 1-element array (`-> [$2]`); its lookahead `!empty_alternative_ahead` sends an alternative that holds nothing but ignored text to the second branch. The second is the empty alternative, `[]`, which may hold a run of text that PCRE2 ignores (`ignored_run?`: a comment, and under the option `x` blanks and `#` comments). The JSON is what it was before the annotation.
 
 ### Shape
 
@@ -219,7 +220,8 @@ Same flat shape as `abc` — the `\Q...\E` quoted-run is invisible in the output
 
 ```ebnf
 entry_alternation = entry_alternative ("|" alternative)*
-entry_alternative = entry_concatenation?
+entry_alternative = !empty_alternative_ahead entry_concatenation -> [$2]
+                  | ignored_run? -> []
 entry_concatenation = start_option_piece+ piece*
 -> [$1*, $2**]
                     | piece+
