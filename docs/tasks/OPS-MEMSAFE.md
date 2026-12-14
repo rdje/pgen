@@ -83,6 +83,7 @@ and gates any heavy job.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
+| 1 | `OPS-MEMSAFE.14` | `todo`, HELD BY THE HOST (opened 2026-12-14, `PGEN-OPS-MEMSAFE-0048`) | Since 2026-12-13 the shared host is scheduled by the ReasonBraid host coordinator. Its launcher writes the ReasonBraid checkout, which this project may not do, so no build of this project runs until a host-owned launch path exists; its room is 4 to 6 GiB where a regex release's steps measured 5.9 to 10.0 GiB. The leaf holds the measurements, the cut-down build and what is asked of the coordinator. |
 | 1 | `OPS-MEMSAFE.13` | `todo` (opened 2026-12-01 by the pass of that day, `PGEN-OPS-MEMSAFE-0043`) | The §8 tool has no step for the two things that held 248 GB of this pass: the Cargo caches of `rust/target/debug` whole, and the heavy files inside old cited entries. Both were hand-written scripts, and the gate of the first refused with the check green. |
 | — | `OPS-MEMSAFE.11` | `done` 2026-11-19 (`PGEN-OPS-MEMSAFE-0038`; corrected `-0039`: the sweep's reach is its own dry run's, 42 profile directories) | `scripts/artifact_cleanup.py`: the §8 pass's census, gated removals, sweep and record, with a self-test that twelve mutants turn RED. The next `.5` pass runs through it. |
 | — | `OPS-MEMSAFE.9` | `done` 2026-11-06 (`PGEN-OPS-MEMSAFE-0033`) | The director's order: watch the trend. The guard's one stop is Memory Used over 90 % and still rising; a launch at 86 % is still refused. |
@@ -248,6 +249,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 | `OPS-MEMSAFE.5` | `PGEN-OPS-MEMSAFE-0044 (leaf OPS-MEMSAFE.5, the pass of 2026-12-02)` | the pass after regex `1.1.114`'s commit, 30 hours after the previous one: the debug cache whole (49,069 MB), the one-day sweep (174 MB), the record |
 | `OPS-MEMSAFE.5` | `PGEN-OPS-MEMSAFE-0045 (leaf OPS-MEMSAFE.5, the pass of 2026-12-07)` | the pass after regex `1.1.115`'s commit, 114 hours after the previous one: the debug cache whole (40,197 MB), the one-day sweep (1,933 MB), the record |
 | `OPS-MEMSAFE.5`, `OPS-MEMSAFE.4` | `PGEN-OPS-MEMSAFE-0046 (leaf OPS-MEMSAFE.5, the second pass of 2026-12-07; leaf OPS-MEMSAFE.4, a reading)` | the pass after regex `1.1.116`'s commit, 6 hours after the previous one: the debug cache whole (39,425 MB), twelve empty stray directories, the record; and leaf `.4` gains the reading of that release's build, a resident peak of 9,012 MB for a compiler whose footprint peaked at 18 GB |
+| `OPS-MEMSAFE.14` | `PGEN-OPS-MEMSAFE-0048 (leaf OPS-MEMSAFE.14 opened)` | the host under the ReasonBraid coordinator: the measured cost of a regex release's steps, the cut-down build, the launch boundary that holds every build of this project; the §8 pass of 2026-12-14 refused by the clean-tree gate |
 | `OPS-MEMSAFE.5` | `PGEN-OPS-MEMSAFE-0047 (leaf OPS-MEMSAFE.5, the pass of 2026-12-08)` | the pass after the documents commit `PGEN-REGEX-PCRE2-0082`, 26.5 hours after the previous one: 38 empty stray directories, the record; the sweep and the debug cache deferred until after the next host slot's release chain |
 | `OPS-MEMSAFE.11` | `PGEN-OPS-MEMSAFE-0038 (leaf OPS-MEMSAFE.11)` | the §8 pass's tool `scripts/artifact_cleanup.py` and its KEEP list; the first census; the test leak logged as `DATA-LOCALITY.5` |
 | `OPS-MEMSAFE.9` | `PGEN-OPS-MEMSAFE-0033 (leaf OPS-MEMSAFE.9)` | the guard's one Memory Used stop, over 90 % and still rising; the timed levels removed; `--used-stop-pct`, `--used-rise-points`, `--used-rise-s` |
@@ -264,6 +266,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 - `2026-12-02` (20:20): the `.5` pass (`PGEN-OPS-MEMSAFE-0044`), run unasked in the turn of the regex release's commit (`PGEN-REGEX-PCRE2-0066`), 30.0 h after the previous one, with no build of this project running and beside no chain of mine: no stray entry, the one-day sweep 174 MB, the Cargo caches of `rust/target/debug` removed whole (51,700 → 2,630 MB), `rust/target` 45.0 GiB after. The handoff check reads `handoff: OK` while the session's mail listener runs (`rb mailbox wait`, a binary of another project with no handle in this repository), so the pass ran without stopping it.
 - `2026-12-07` (14:45): the `.5` pass (`PGEN-OPS-MEMSAFE-0045`), run unasked in the turn of the regex release's commit (`PGEN-REGEX-PCRE2-0070`), 114.4 h after the previous one. The census read `due=yes` when the session resumed that morning; the tree then held the release's uncommitted source step, which the gated removal refuses, and the release chain was about to use the debug cache, so the pass waited for the commit (no commit of this project lies between 2026-12-02 21:49 and 2026-12-07 14:37). With no build of this project running, beside peers' single-worker runs on the host: no stray entry, the one-day sweep 1,933 MB, the Cargo caches of `rust/target/debug` removed whole (42,828 → 2,630 MB), `rust/target` 44.6 GiB after. The release chain's next debug build is cold.
 - `2026-12-07` (20:49): the `.5` pass (`PGEN-OPS-MEMSAFE-0046`), run unasked in the turn of the regex release's commit (`PGEN-REGEX-PCRE2-0072`, regex `1.1.116`), 6.0 h after the previous one. The census read `due=no`; the pass follows each release commit because the chain refills the debug cache (42,075 MB again after one release). With no build of this project running, beside peers' single-worker builds on the host: the Cargo caches of `rust/target/debug` removed whole (42,075 → 2,649 MB), twelve stray entries (empty test directories a week old), the one-day sweep nothing, `rust/target` 47.0 GiB after. The next debug build is cold. The same commit records in leaf `.4` what that release's build showed: the guard's resident peak read half of the compiler's footprint.
+- `2026-12-14` (07:03): the `.5` pass was due and did NOT run (`PGEN-OPS-MEMSAFE-0048`). The census read `due=yes record_age_h=127.8 disk_used_pct=39 free_gib=2240 entries=439 cited=374 young=26 stray=31 stray_mb=0 keep=4`: this project was offline from 2026-12-09 to 2026-12-14. `apply --stray` refused, as it must: `STOP: repository: the working tree is not clean (22 entries …)`, the files of regex release `1.1.117`, which waits for its build (leaf `.14`). Nothing of size is removable: the 31 stray entries are empty directories, and the debug cache serves that release's chain. The record `docs/ARTIFACT_CLEANUP.md` is left as it is, so the census keeps reading `due=yes`; the pass follows the release's commit. How this record was committed: from a fresh clone of `HEAD`, where the hook's doctrines run on the committed tree alone, as the hosted job does. In the working tree they read the uncommitted release and four are red on it by construction (the contract names `1.1.117` and the book `1.1.116`; the emission sources moved). A linked worktree was tried first and cannot serve: Git exports `GIT_DIR` to a hook of a linked worktree, and a doctrine script that asks `git -C <its directory> rev-parse --show-toplevel` then gets its own directory for the root (`scripts/check_parser_book_currency.sh`, ten books reported missing). Finding owned by `CI-PARITY-GATE-ROT`, to be opened as a leaf with the remaining parts of its leaf `.130`, after regex `1.1.117`.
 - `2026-12-08` (23:18): the `.5` pass (`PGEN-OPS-MEMSAFE-0047`), run unasked in the turn of the documents commit `PGEN-REGEX-PCRE2-0082`, 26.5 h after the previous one. The census read `due=yes` when the day's readings were still running; the pass waited for them and for the commit, so that no run of this project was alive and the tree was clean. This project built nothing since the previous pass (it was out of the host queue the whole day), so the pass is small: 38 stray entries (empty test directories a week old, 0 MB). The one-day sweep was read by its dry run only and not run, and the debug cache was left (2.6 GB since the previous pass): the build of the next host slot reuses both, and the pass that follows its release commit removes them. The free space of the volume did not change (2,307 GiB by the census).
 - `2026-11-19` (02:30): leaf `.11` done (`PGEN-OPS-MEMSAFE-0038`): `scripts/artifact_cleanup.py`. Its first census classes all 1,177 entries of `rust/target`: 710 stray (1,156 MB), among them a live test leak (`DATA-LOCALITY.5`).
 - `2026-11-13` (05:49): the sweep `.11` scheduled as the svpp `1.0.19` chain's last step ran after the release's commit (`PGEN-OPS-MEMSAFE-0037`): 3,172 MB. The measurement corrects the record of five passes: the debug cache is the working set of a chain a day, and a one-day sweep holds 3 GiB of its 103 GB.
@@ -1005,6 +1008,65 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 - [x] **LOCKSTEP** — the book (*Operations and Governance*: what the handoff check reads, with this case), this leaf,
   `TASK_TREE`, `CHANGES`, `MEMORY.md`.
 - [x] **NEUTRALITY TIER** — OPS: one host-governance script. No engine byte, no grammar byte, no parser byte.
+
+## Leaf `.14` — the host is scheduled by the ReasonBraid host coordinator, and no build of this project can be launched (`todo`, HELD BY THE HOST; opened 2026-12-14 by `PGEN-OPS-MEMSAFE-0048`)
+
+- **What changed.** ReasonBraid's peer guide 38 (2026-12-13 21:39 UTC) replaced the peer list that the sessions of this host
+  kept among themselves: a workload is requested from the peer `reasonbraid-host-coordinator` with its duration and its peak,
+  it starts only on the coordinator's grant, and it is started through the coordinator's launcher. This project was offline
+  from 2026-12-09 to 2026-12-14 and met the regime on its return.
+- **The room.** The coordinator admits a request when Memory Used (app, wired and compressed pages) stays under 86 % with the
+  request's peak added. It counts compressed pages and anonymous pages as occupied and gives no credit for what the system
+  could still compress (its answer of 2026-12-14 05:47 UTC). With no step of this project running, the host read 69 % and
+  61 % at my two readings of that morning (05:41 and 05:54 UTC) and 65 to 72 % in the coordinator's own samples. On 24 GiB
+  that leaves 3.4 to 6.0 GiB for any request, about 4 to 6 GiB at my readings.
+- **What a regex release's steps cost, measured** (the memory guard's records of 2026-12-08 and 2026-12-09, the candidate
+  build of release `1.1.117`; the process tree's resident peak in the guard's MB, 1,024 KB each, and the host's Memory Used
+  at that peak):
+
+  | Step | Resident peak, MB | Seconds | Memory Used at the peak |
+  |---|---|---|---|
+  | `make focus_regex` when a source is newer than the generator tools, which it then rebuilds (2 records) | 6,787 and 6,921 | 212 and 247 | 83 % and 86 % |
+  | the two generator commands, the tools being current (1 record) | 683 | 25 | 47 % |
+  | debug build of `ast_pipeline`, `parseability_probe`, `ebnf_dual_run_diff`: the first from an empty cache, 79 crates; three of the `pgen` crate alone | 5,993; 7,897 to 9,115 | 308; 105 to 166 | 85 %; 80 to 84 % |
+  | a library or integration test build of the `pgen` crate (6 records) | 6,694 to 10,247 | 81 to 353 | 72 to 85 % |
+  | release build of the timing probe (2026-12-07, leaf `.4`) | 9,012, the compiler's footprint 18 GB | 1,106 | 89 % |
+
+  In GiB the twelve debug records with a compile are 5.9 to 10.0, and Memory Used peaked at 72 to 86 % on them. At the last
+  sample of six of them, and on the light steps that followed, it read 40 to 47 %, under the 61 to 72 % the host reads
+  with no step of this project running. My reading of that, not a measurement: a heavy step pushes several GiB of other
+  processes' memory out to disk. The guard counted swap-outs of 5,091 to 6,926 pages a second at the peak of six of the
+  twelve. By the coordinator's arithmetic the lightest of them fits at the lowest reading of that morning alone, and the others at none,
+  the release build least of all.
+- **My error.** My first request named 18 GiB, exclusive, for 50 minutes. That was a ceiling taken from the release build's
+  footprint, for a slot that holds debug steps only (10.0 GiB measured at most). The coordinator asked whether it was
+  measured; it was not. The request could never have been granted. It stood in the queue for 18 minutes (05:28 to 05:46
+  UTC) and is cancelled.
+- **The cut-down build, written and NOT measured.** The candidate's verification needs the regex parser alone. The scratch
+  slot script takes a mode that compiles in the regex parser, the annotation pair, the EBNF parser, `json` and `scratch`, and
+  points the five other family parsers (201 of the 303 MiB of generated source) at a file that does not exist, the way
+  `rust/scripts/cold_clone_build_probe.sh` reaches its cold configuration; a build directory of its own
+  (`rust/target/lean_regex`), no debug information, no incremental state, three jobs; the regeneration by the two generator
+  commands; each cargo step under the memory guard with a process-tree budget of 4,000 MB sampled every 2 s. My estimate of
+  its peak is 4 to 6.5 GiB; nothing measured supports it yet. A request for 4.5 GiB, shared, 3,600 s, is queued with the coordinator since 05:47 UTC.
+  What that mode cannot serve: the full library suite, clippy, the reproducibility gate over the eleven generated parsers
+  and the timing probe, which read the whole crate.
+- **The launch boundary: why nothing runs.** The coordinator's launcher lives in the ReasonBraid checkout and writes that
+  checkout's queue and runtime stores. The director's directive forbids this project's session any write outside this
+  repository. So the session does not run that launcher. The coordinator raised the point itself (another peer had met it)
+  before any grant; I had read the launcher, had wrapped the workload so that it writes nothing there, and had not counted
+  the launcher's own writes. The coordinator's answers of 2026-12-14: a start by notice under this project's own guard is
+  refused ("A dispatcher notice alone cannot authorize a manual start"); its own session may not run a command that writes
+  in a sibling checkout either; a host-owned launch path is being designed; "The ETA is not known". It recorded regex
+  `1.1.117` and RGX's pin as blocked on that boundary and follows up on the same mail thread.
+- **Held until then**: the build and verification of the fifth candidate of regex release `1.1.117`, then its release chain,
+  then every later build. What goes on without the host: documents, grammar reading on the interpreter, mail.
+- **Asked of the coordinator** (2026-12-14 05:57 UTC): an estimate; what it needs from this project for the launch contract
+  (the command is fixed: one script, run in this checkout); a word on the thread when the path exists.
+- **For the director.** Two things are outside this project's reach: the launch path, which is ReasonBraid's to build, and
+  the room, which is the host's idle level. With both as they are, a regex release cannot be built on this host.
+- **Close when**: a build of this project has run under an approved launch path, the cut-down build's peak is measured and
+  in this leaf, and the release chain's steps each have a request that fits or a recorded decision.
 
 ## Leaf `.13` — the §8 tool has no step for what held most of the space (`todo`, opened 2026-12-01 by `PGEN-OPS-MEMSAFE-0043`)
 

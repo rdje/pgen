@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-14 - PGEN-OPS-MEMSAFE-0048 (leaf OPS-MEMSAFE.14 opened: since 2026-12-13 the shared host is scheduled by the ReasonBraid host coordinator, its launcher writes the ReasonBraid checkout and this project may not run it, so no build of this project runs until a host-owned launch path exists, no estimate given; what the steps of a regex release cost on the host, measured, and a cut-down build prepared and not yet measured; the §8 pass of 2026-12-14 refused by the tool's clean-tree gate; documents only, no parser byte)
+
+- **What happened**: this project was offline from 2026-12-09 to 2026-12-14. On its return the shared host is scheduled by the ReasonBraid host coordinator (peer guide 38): a build is requested with its duration and peak, and starts only through the coordinator's launcher.
+- **Nothing of this project can be built today**: that launcher writes the ReasonBraid checkout, and the director's directive forbids this session any write outside this repository. The coordinator refused a start by notice and is designing a host-owned launch path; it gave no estimate. Regex release `1.1.117`, whose fifth candidate is in the tree and unbuilt, waits there, and RGX's pin with it.
+- **The room is the second limit**: the coordinator admits 4 to 6 GiB; the steps of a regex release measured 5.9 to 10.0 GiB resident, the release build of the timing probe 18 GiB of footprint. A cut-down build of the regex parser alone is written and not yet measured (estimate 4 to 6.5 GiB).
+- **My error**: the first request named 18 GiB, a ceiling and not a measurement; it could never have been granted. Corrected to 4.5 GiB on the coordinator's question.
+- **The §8 pass** was due (127.8 h) and did not run: the tool refuses on a tree that is not clean, and the tree holds the release. Nothing of size is removable.
+- **Not verified**: the cut-down build's peak; whether the unit tests compile in that configuration.
+
 ## 2026-12-08 - PGEN-ENGINE-UNIVERSAL-SERVICES-0221 (leaves ENGINE-UNIVERSAL-SERVICES.145 and .146 opened: the build script names a freshness input that may not exist and Cargo then rebuilds on every build, a consumer report of LinkedSpec, the parser list repaired and published since 2026-09-28, three inputs still named whether they exist or not; a quoted literal of a grammar names a character by its code point; both scheduled in the next host slot; documents only, no parser byte)
 
 - **A consumer's report, answered**: LinkedSpec measured that two identical builds of its tree each recompiled PGEN and what depends on it. The cause is PGEN's build script at the commit its tree pins (2026-07-21): it named a fixed list of generated parsers as inputs, and Cargo holds an input that does not exist for always changed. The list has been derived from the files present since `f04f5b807` (2026-09-28), which is published; the repair reaches a consumer when it moves its pin. LinkedSpec and RGX were told the same evening.
