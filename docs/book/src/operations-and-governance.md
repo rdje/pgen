@@ -71,8 +71,14 @@ no group in that mode.
 the job running. With `--same-group` nothing of the session is left. Its last line is
 `MEMORY-GUARD-CUSTODY: PASS arms=7`.
 
-A step under a grant calls the memory guard directly and not `scripts/run_with_room_guard.sh`: that
-wrapper waits for room and retries without a bound, which a window with an end does not allow.
+`scripts/run_with_room_guard.sh` is the wrapper a release chain runs each step through. It waits for
+room, runs the step under the memory guard, and runs it again when the guard stopped it for the
+host's sake. A granted window has an end, so under a grant the chain gives the wrapper that end in
+`ROOM_DEADLINE_EPOCH` (epoch seconds). The wrapper then stops waiting, and starts nothing, once fewer
+than `ROOM_MIN_STEP_S` seconds are left (default 60): it exits 92 and writes the chain's halt marker.
+It also caps the guard's timeout at the seconds left. Without the variable it behaves as before.
+`python3 scripts/room_guard_deadline_probe.py` shows this in about a minute; its last line is
+`ROOM-GUARD-DEADLINE: PASS arms=7`.
 
 A *declared peak* is the memory figure a request gives the coordinator. It must be a guard record of
 the same binary on the same input, named with its sampling interval; a figure of anything else is an

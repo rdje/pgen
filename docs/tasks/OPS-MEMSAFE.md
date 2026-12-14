@@ -83,7 +83,7 @@ and gates any heavy job.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `OPS-MEMSAFE.14` | `in progress`: the launch path exists since 2026-12-14 07:30 UTC and the guard is adapted to it (`PGEN-OPS-MEMSAFE-0049`); ONE granted run on 2026-12-14 08:09 UTC, stopped by the guard at its budget, nothing regenerated (`PGEN-OPS-MEMSAFE-0050`); no build has run yet, the request waits for room (opened 2026-12-14, `PGEN-OPS-MEMSAFE-0048`, then held by the host) | Since 2026-12-13 the shared host is scheduled by the ReasonBraid host coordinator. Its launcher writes the ReasonBraid checkout, which this project may not do, so no build of this project runs until a host-owned launch path exists; its room is 4 to 6 GiB where a regex release's steps measured 5.9 to 10.0 GiB. The leaf holds the measurements, the cut-down build and what is asked of the coordinator. |
+| 1 | `OPS-MEMSAFE.14` | `in progress`: the launch path exists since 2026-12-14 07:30 UTC and the guard is adapted to it (`PGEN-OPS-MEMSAFE-0049`); ONE granted run on 2026-12-14 08:09 UTC, stopped by the guard at its budget, nothing regenerated (`PGEN-OPS-MEMSAFE-0050`); the room guard takes the window's end (`PGEN-OPS-MEMSAFE-0051`); no build has run yet, the request waits for room (opened 2026-12-14, `PGEN-OPS-MEMSAFE-0048`, then held by the host) | Since 2026-12-13 the shared host is scheduled by the ReasonBraid host coordinator. Its launcher writes the ReasonBraid checkout, which this project may not do, so no build of this project runs until a host-owned launch path exists; its room is 4 to 6 GiB where a regex release's steps measured 5.9 to 10.0 GiB. The leaf holds the measurements, the cut-down build and what is asked of the coordinator. |
 | 1 | `OPS-MEMSAFE.13` | `todo` (opened 2026-12-01 by the pass of that day, `PGEN-OPS-MEMSAFE-0043`) | The §8 tool has no step for the two things that held 248 GB of this pass: the Cargo caches of `rust/target/debug` whole, and the heavy files inside old cited entries. Both were hand-written scripts, and the gate of the first refused with the check green. |
 | — | `OPS-MEMSAFE.11` | `done` 2026-11-19 (`PGEN-OPS-MEMSAFE-0038`; corrected `-0039`: the sweep's reach is its own dry run's, 42 profile directories) | `scripts/artifact_cleanup.py`: the §8 pass's census, gated removals, sweep and record, with a self-test that twelve mutants turn RED. The next `.5` pass runs through it. |
 | — | `OPS-MEMSAFE.9` | `done` 2026-11-06 (`PGEN-OPS-MEMSAFE-0033`) | The director's order: watch the trend. The guard's one stop is Memory Used over 90 % and still rising; a launch at 86 % is still refused. |
@@ -249,6 +249,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 | `OPS-MEMSAFE.5` | `PGEN-OPS-MEMSAFE-0044 (leaf OPS-MEMSAFE.5, the pass of 2026-12-02)` | the pass after regex `1.1.114`'s commit, 30 hours after the previous one: the debug cache whole (49,069 MB), the one-day sweep (174 MB), the record |
 | `OPS-MEMSAFE.5` | `PGEN-OPS-MEMSAFE-0045 (leaf OPS-MEMSAFE.5, the pass of 2026-12-07)` | the pass after regex `1.1.115`'s commit, 114 hours after the previous one: the debug cache whole (40,197 MB), the one-day sweep (1,933 MB), the record |
 | `OPS-MEMSAFE.5`, `OPS-MEMSAFE.4` | `PGEN-OPS-MEMSAFE-0046 (leaf OPS-MEMSAFE.5, the second pass of 2026-12-07; leaf OPS-MEMSAFE.4, a reading)` | the pass after regex `1.1.116`'s commit, 6 hours after the previous one: the debug cache whole (39,425 MB), twelve empty stray directories, the record; and leaf `.4` gains the reading of that release's build, a resident peak of 9,012 MB for a compiler whose footprint peaked at 18 GB |
+| `OPS-MEMSAFE.14` | `PGEN-OPS-MEMSAFE-0051 (leaf OPS-MEMSAFE.14 continued)` | `scripts/run_with_room_guard.sh` takes `ROOM_DEADLINE_EPOCH`; its probe, `scripts/room_guard_deadline_probe.py` |
 | `OPS-MEMSAFE.14` | `PGEN-OPS-MEMSAFE-0050 (leaf OPS-MEMSAFE.14 continued)` | the first granted run: custody held on a real process tree; the generator stopped at a budget set from a wrong figure; what a declared peak must name |
 | `OPS-MEMSAFE.14` | `PGEN-OPS-MEMSAFE-0049 (leaf OPS-MEMSAFE.14 continued)` | the coordinator's peer-side launch path and its custody rule; the memory guard's `--same-group` mode and its probe, `scripts/memory_guard_custody_probe.py` |
 | `OPS-MEMSAFE.14` | `PGEN-OPS-MEMSAFE-0048 (leaf OPS-MEMSAFE.14 opened)` | the host under the ReasonBraid coordinator: the measured cost of a regex release's steps, the cut-down build, the launch boundary that holds every build of this project; the §8 pass of 2026-12-14 refused by the clean-tree gate |
@@ -268,6 +269,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 - `2026-12-02` (20:20): the `.5` pass (`PGEN-OPS-MEMSAFE-0044`), run unasked in the turn of the regex release's commit (`PGEN-REGEX-PCRE2-0066`), 30.0 h after the previous one, with no build of this project running and beside no chain of mine: no stray entry, the one-day sweep 174 MB, the Cargo caches of `rust/target/debug` removed whole (51,700 → 2,630 MB), `rust/target` 45.0 GiB after. The handoff check reads `handoff: OK` while the session's mail listener runs (`rb mailbox wait`, a binary of another project with no handle in this repository), so the pass ran without stopping it.
 - `2026-12-07` (14:45): the `.5` pass (`PGEN-OPS-MEMSAFE-0045`), run unasked in the turn of the regex release's commit (`PGEN-REGEX-PCRE2-0070`), 114.4 h after the previous one. The census read `due=yes` when the session resumed that morning; the tree then held the release's uncommitted source step, which the gated removal refuses, and the release chain was about to use the debug cache, so the pass waited for the commit (no commit of this project lies between 2026-12-02 21:49 and 2026-12-07 14:37). With no build of this project running, beside peers' single-worker runs on the host: no stray entry, the one-day sweep 1,933 MB, the Cargo caches of `rust/target/debug` removed whole (42,828 → 2,630 MB), `rust/target` 44.6 GiB after. The release chain's next debug build is cold.
 - `2026-12-07` (20:49): the `.5` pass (`PGEN-OPS-MEMSAFE-0046`), run unasked in the turn of the regex release's commit (`PGEN-REGEX-PCRE2-0072`, regex `1.1.116`), 6.0 h after the previous one. The census read `due=no`; the pass follows each release commit because the chain refills the debug cache (42,075 MB again after one release). With no build of this project running, beside peers' single-worker builds on the host: the Cargo caches of `rust/target/debug` removed whole (42,075 → 2,649 MB), twelve stray entries (empty test directories a week old), the one-day sweep nothing, `rust/target` 47.0 GiB after. The next debug build is cold. The same commit records in leaf `.4` what that release's build showed: the guard's resident peak read half of the compiler's footprint.
+- `2026-12-14` (09:34): leaf `.14`, third continuation (`PGEN-OPS-MEMSAFE-0051`): the room guard's deadline, the item the two records before this one left open. Written while the request of 08:13 UTC waits for room; committed from a fresh clone.
 - `2026-12-14` (09:17): leaf `.14` continued again (`PGEN-OPS-MEMSAFE-0050`). The first granted workload ran at 08:09 UTC and was stopped by the guard 31 s later; the cause is a figure of mine. One request stands in the coordinator's queue since 08:13 UTC (4.5 GiB, 3,600 s); the coordinator read about 3.16 GiB of headroom at 08:14 UTC, so it waits, and so does RGX's.
 - `2026-12-14` (08:47): leaf `.14` continued (`PGEN-OPS-MEMSAFE-0049`). At 07:30 UTC, 77 minutes after the leaf was committed saying that no launch path existed, the coordinator named one this project may use; at 07:39 UTC it required every process of a workload in the launcher's one process group and asked that the guard be adapted first. The guard has the mode and a probe; committed from a fresh clone, as `-0048` was. No build has run: the coordinator read 2.58 GiB of headroom at 07:30 UTC against the 4.5 GiB requested.
 - `2026-12-14` (07:03): the `.5` pass was due and did NOT run (`PGEN-OPS-MEMSAFE-0048`). The census read `due=yes record_age_h=127.8 disk_used_pct=39 free_gib=2240 entries=439 cited=374 young=26 stray=31 stray_mb=0 keep=4`: this project was offline from 2026-12-09 to 2026-12-14. `apply --stray` refused, as it must: `STOP: repository: the working tree is not clean (22 entries …)`, the files of regex release `1.1.117`, which waits for its build (leaf `.14`). Nothing of size is removable: the 31 stray entries are empty directories, and the debug cache serves that release's chain. The record `docs/ARTIFACT_CLEANUP.md` is left as it is, so the census keeps reading `due=yes`; the pass follows the release's commit. How this record was committed: from a fresh clone of `HEAD`, where the hook's doctrines run on the committed tree alone, as the hosted job does. In the working tree they read the uncommitted release and four are red on it by construction (the contract names `1.1.117` and the book `1.1.116`; the emission sources moved). A linked worktree was tried first and cannot serve: Git exports `GIT_DIR` to a hook of a linked worktree, and a doctrine script that asks `git -C <its directory> rev-parse --show-toplevel` then gets its own directory for the root (`scripts/check_parser_book_currency.sh`, ten books reported missing). Finding owned by `CI-PARITY-GATE-ROT`, to be opened as a leaf with the remaining parts of its leaf `.130`, after regex `1.1.117`.
@@ -1013,7 +1015,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
   `TASK_TREE`, `CHANGES`, `MEMORY.md`.
 - [x] **NEUTRALITY TIER** — OPS: one host-governance script. No engine byte, no grammar byte, no parser byte.
 
-## Leaf `.14` — the host is scheduled by the ReasonBraid host coordinator, and no build of this project can be launched (`in progress`: a launch path exists since 2026-12-14 07:30 UTC and the guard is adapted to it, `PGEN-OPS-MEMSAFE-0049`; one granted run, stopped by the guard, `PGEN-OPS-MEMSAFE-0050`; see the two continuations below; no build has run yet; opened 2026-12-14 by `PGEN-OPS-MEMSAFE-0048`)
+## Leaf `.14` — the host is scheduled by the ReasonBraid host coordinator, and no build of this project can be launched (`in progress`: a launch path exists since 2026-12-14 07:30 UTC and the guard is adapted to it, `PGEN-OPS-MEMSAFE-0049`; one granted run, stopped by the guard, `PGEN-OPS-MEMSAFE-0050`; the room guard's deadline, `PGEN-OPS-MEMSAFE-0051`; see the three continuations below; no build has run yet; opened 2026-12-14 by `PGEN-OPS-MEMSAFE-0048`)
 
 - **What changed.** ReasonBraid's peer guide 38 (2026-12-13 21:39 UTC) replaced the peer list that the sessions of this host
   kept among themselves: a workload is requested from the peer `reasonbraid-host-coordinator` with its duration and its peak,
@@ -1183,6 +1185,59 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
   coordinator's role and names my request, never prints the one-use key, and ends on any other mail so that I read it.
 - **Still open in this leaf.** The deadline option of `scripts/run_with_room_guard.sh`; the generator's real peak; the
   cut-down build's first measured peak. "Close when" is unchanged.
+
+### `.14` continued (2026-12-14, `PGEN-OPS-MEMSAFE-0051`) — the room guard fits a window that has an end
+
+- **The gap** (found and logged in the continuation of `-0049`). `scripts/run_with_room_guard.sh` is the wrapper a
+  release chain runs each step through. It waits for room with no bound, and it runs a step the guard stopped for the
+  host's sake again, up to three times, each time with the timeout the chain computed before the wait. In a granted
+  window a step could therefore start late and run past the window's end.
+- **The change.** `ROOM_DEADLINE_EPOCH` (epoch seconds), read from the environment so that a chain passes it to every
+  step without a new argument. With it the wrapper stops waiting, and starts no attempt, once fewer than
+  `ROOM_MIN_STEP_S` seconds are left (default 60): it exits 92, a code of its own, and writes the chain's halt marker.
+  It caps the guard's `--timeout-s` at the seconds left and adds one when the step has none. Without the variable, or
+  with 0, the old statements run.
+- **How a chain uses it.** Under a grant the chain exports the grant's end less its own margin. A step that cannot
+  start any more ends the chain at the halt marker, as a guard stop does.
+- **Not verified.** No release chain has run with it. The regex release's chain scripts are scratch and are adapted
+  when their turn comes; `scripts/svpp_release_ceremony.sh` calls the wrapper and has not been run since. The wait
+  looks at the clock every 30 s, so `ROOM_MIN_STEP_S` under 30 can be passed by up to that much while waiting.
+- **Still open in this leaf.** The generator's real peak; the cut-down build's first measured peak; a release chain
+  under grants.
+
+#### Acceptance Checklist (enforced) — `.14` (`PGEN-OPS-MEMSAFE-0051`)
+
+- [x] **REPRODUCE / ISSUE** — the probe on the wrapper of `57da291fe`, unpatched
+  (`PGEN_ROOM_PROBE_ROOT=<this checkout at 57da291fe> python3 scripts/room_guard_deadline_probe.py`):
+  `DEADLINE-CAPS-A-TIMEOUT FAIL exit None after 90 s, timeout given to the guard: 600 s` (8 s were left);
+  `DEADLINE-REFUSES-A-LATE-START FAIL exit None after 20 s, job started: True, halt marker: False` (5 s were left);
+  `DEADLINE-ENDS-THE-WAIT FAIL exit None after 80 s of waiting for room`. `exit None` is the probe ending a call that
+  did not return. Verdict `ROOM-GUARD-DEADLINE: FAIL arms=7`, five arms failing.
+- [x] **ROOT CAUSE (WHY + WHERE)** — WHERE: `scripts/run_with_room_guard.sh`: `wait_room` is a `while` with no bound,
+  and the attempt loop hands `"$@"`, timeout included, to the guard up to three times. WHY: the wrapper dates from
+  2026-11-07 (`SV-CORPUS-GRAD.13c.2v.28`), for a host where only the guard stops a job and waiting costs nothing
+  (directive §23). A window with an end did not exist before the coordinator's regime of 2026-12-13.
+- [x] **FIX** — `ROOM_DEADLINE_EPOCH` and `ROOM_MIN_STEP_S` (whole seconds; anything else exits 2 before a job starts).
+  `window_closed` is asked at each look of the wait and before each attempt; `stop_window` writes the halt marker and
+  exits 92; `cap_timeout` rebuilds the guard's arguments with `--timeout-s` at most the seconds left. The call without
+  a deadline is the old line, in the `else` branch.
+- [x] **ADDRESSED (verified)** — `python3 scripts/room_guard_deadline_probe.py` on the patched wrapper, about a minute:
+  `DEADLINE-CAPS-A-TIMEOUT ok exit 99 after 8 s, timeout given to the guard: 8 s`;
+  `DEADLINE-ADDS-A-TIMEOUT ok exit 99 after 9 s, timeout given to the guard: 8 s`;
+  `DEADLINE-REFUSES-A-LATE-START ok exit 92 after 0 s, job started: False, halt marker: True`;
+  `DEADLINE-ENDS-THE-WAIT ok exit 92 after 30 s of waiting for room, job started: False, halt marker: True`;
+  `DEADLINE-BAD-VALUE ok exit 2, job started: False`; `ROOM-GUARD-DEADLINE: PASS arms=7`.
+- [x] **NO REGRESSION** — without a deadline, on both wrappers: `NO-DEADLINE-UNCHANGED ok exit 7, job started: True,
+  timeout given to the guard: 0 s`. One fixed command (`bash -c 'sleep 2; exit 7'`, medium verbosity) through the
+  unpatched and the patched wrapper without a deadline: the three printed lines are byte-identical once the pids,
+  seconds and host readings are masked, and the child's code passes through (`rc=7`). A shorter timeout is kept
+  (`DEADLINE-KEEPS-A-SHORTER-ONE ok ... timeout given to the guard: 3 s`). `git diff --numstat`: 42 lines added, 2
+  removed, and the 2 removed lines stand again inside the new branches. The custody probe, whose seventh arm goes
+  through this wrapper: `MEMORY-GUARD-CUSTODY: PASS arms=7`. The probe leaves no process: after the patched run and after the control on the unpatched wrapper, `ps` counts 0 `sleep 300` and 0 guards (each call runs in a session of its own, which the probe removes). `bash -n` passes. No generator,
+  grammar or Rust file is touched. Every doctrine on the staged change in a fresh clone: see the commit.
+- [x] **LOCKSTEP** — the book (*Operations and Governance*: the wrapper, the variable, exit 92, the probe), the
+  wrapper's own header, this leaf, `TASK_TREE`, `CHANGES`.
+- [x] **NEUTRALITY TIER** — OPS: one host-governance script and its probe. No engine byte, no grammar byte, no parser byte.
 
 ## Leaf `.13` — the §8 tool has no step for what held most of the space (`todo`, opened 2026-12-01 by `PGEN-OPS-MEMSAFE-0043`)
 

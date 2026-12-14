@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-14 - PGEN-OPS-MEMSAFE-0051 (leaf OPS-MEMSAFE.14 continued: the room guard fits a window that has an end; with ROOM_DEADLINE_EPOCH it stops waiting for room and starts no attempt once too little time is left, exit 92 and the chain's halt marker, and it caps the memory guard's timeout at the seconds left; a probe shows it on the real wrapper, 7 arms, and fails on the unpatched one; without a deadline the wrapper's output is unchanged; no release chain has run with it yet; no parser byte)
+
+- **The gap**: `scripts/run_with_room_guard.sh`, the wrapper a release chain runs each step through, waited for room without a bound and retried a stopped step with the timeout computed earlier. In a granted window a step could start late and pass the window's end.
+- **The change**: with `ROOM_DEADLINE_EPOCH` the wrapper stops waiting and starts no attempt once fewer than `ROOM_MIN_STEP_S` seconds are left (exit 92, the chain's halt marker), and it caps the guard's timeout at the seconds left. Without the variable the old statements run, and the output of a fixed command is the same before and after.
+- **The proof**: `python3 scripts/room_guard_deadline_probe.py`, 7 arms in about a minute. On the unpatched wrapper 5 of them fail.
+- **Not verified**: no release chain has run with it.
+
 ## 2026-12-14 - PGEN-OPS-MEMSAFE-0050 (leaf OPS-MEMSAFE.14 continued: the first workload of this project under a host grant, the regex parser's regeneration; every process stayed in the launcher's process group and the coordinator confirmed the departure; the memory guard stopped the generator at 1,069 MB over a 1,000 MB budget that I had set from a figure of another binary and another grammar, so nothing was regenerated; the one short window is spent and the build request lost its place in the queue; one request stands, the generator bounded at 1,900 MB inside it; documents only, no parser byte)
 
 - **What ran**: the first workload of this project under a host grant, at 08:09 UTC: the regex parser's regeneration, 1 GiB and 300 s. It ended after 31 s with nothing regenerated.
