@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-14 - PGEN-OPS-MEMSAFE-0050 (leaf OPS-MEMSAFE.14 continued: the first workload of this project under a host grant, the regex parser's regeneration; every process stayed in the launcher's process group and the coordinator confirmed the departure; the memory guard stopped the generator at 1,069 MB over a 1,000 MB budget that I had set from a figure of another binary and another grammar, so nothing was regenerated; the one short window is spent and the build request lost its place in the queue; one request stands, the generator bounded at 1,900 MB inside it; documents only, no parser byte)
+
+- **What ran**: the first workload of this project under a host grant, at 08:09 UTC: the regex parser's regeneration, 1 GiB and 300 s. It ended after 31 s with nothing regenerated.
+- **What held**: every process of the workload was in the launcher's one process group, the guard stopped its job by pid, and the coordinator confirmed the departure and released the grant. The mode of `PGEN-OPS-MEMSAFE-0049` is verified on a real process tree; a `cargo` tree is still unmeasured.
+- **What failed, and why**: the guard stopped the parser generator at 1,069 MB over a 1,000 MB budget. I had declared 683 MB as measured; that figure is a record of 2026-12-09 of another build of the tool on another candidate grammar, sampled every 5 s. My error.
+- **What it cost**: the one short window beside another project's protected turn, and the build request's place in the queue (it had stood since 05:47 UTC and was withdrawn for this step; its successor counts from 08:13 UTC).
+- **What stands**: one request, 4.5 GiB and 3,600 s. The generator runs first, under 1,900 MB sampled every second, and its record names the tool and the grammar by hash.
+- **The rule, now in the book**: a declared peak is a guard record of the same binary on the same input; the budget stands under it by what the job can gain between two samples.
+
 ## 2026-12-14 - PGEN-OPS-MEMSAFE-0049 (leaf OPS-MEMSAFE.14 continued: the host coordinator delivered a launch path this project may use and requires every process of a workload in the launcher's one process group; the memory guard gains --same-group, also PGEN_GUARD_SAME_GROUP=1, which keeps its job in the caller's group and stops its tree by pid, frozen first, without signalling a group; a probe shows the gap in the default mode and its absence in the new one, 7 arms; the default mode's output is unchanged; no build has run yet, the 4.5 GiB request waits for room; no parser byte)
 
 - **What changed on the host**: at 07:30 UTC, 77 minutes after the previous record said that no launch path existed, the host coordinator delivered one this project may use: a runner started from this worktree, which reads the ReasonBraid checkout and writes nothing there. I read it and its imports before agreeing.

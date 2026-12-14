@@ -72,8 +72,18 @@ the job running. With `--same-group` nothing of the session is left. Its last li
 `MEMORY-GUARD-CUSTODY: PASS arms=7`.
 
 A step under a grant calls the memory guard directly and not `scripts/run_with_room_guard.sh`: that
-wrapper waits for room and retries without a bound, which a window with an end does not allow. No
-build of this project has run under a grant yet (leaf `OPS-MEMSAFE.14`).
+wrapper waits for room and retries without a bound, which a window with an end does not allow.
+
+A *declared peak* is the memory figure a request gives the coordinator. It must be a guard record of
+the same binary on the same input, named with its sampling interval; a figure of anything else is an
+estimate and is called one. The guard's budget stands under the declared peak by what the job can gain
+between two samples.
+
+The first granted workload ran on 2026-12-14, the regex parser's regeneration. Every process stayed in
+the launcher's group and the coordinator confirmed the departure. The guard stopped the generator at
+1,069 MB over a 1,000 MB budget: that budget came from a figure measured on another binary and another
+grammar, which is the error the rule above answers. Nothing was regenerated, and no build of this
+project has run under a grant yet (leaf `OPS-MEMSAFE.14`).
 
 **The director's RAM rule, and how the guard holds it (2026-11-06).** The host has 24 GB, several
 projects share it, and it can crash when memory fills. So the rule reads total host usage, whoever
