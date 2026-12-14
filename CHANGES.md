@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-14 - PGEN-OPS-MEMSAFE-0052 (leaf OPS-MEMSAFE.14 continued: the coordinator's launcher changed in its working copy while my listener stood ready to start it on the next offer, a committed change of the broker side and an uncommitted new run mode with a new import; the action this project uses is unchanged in effect; the launch script now starts the launcher only when it and every local module it loads are the bytes I read, by recorded hashes, and a changed file stops the start with the key kept; the request still waits, the coordinator read about 2.6 GiB of headroom and gives no start time; documents only, no parser byte)
+
+- **What I found**: the host coordinator's launcher changed while my listener stood ready to start it on the next offer. Its last commit (09:26 UTC) changes the coordinator's side; the working copy also held an uncommitted `run-notice` action and a new import (13 files loaded where the committed file loads 11). The file was last written a minute before I read it.
+- **What I checked**: the `run` action this project uses has the same statements as before; the 13 files the launcher loads hold imports, definitions and constants at their top level (scanned by a tool). I cannot say which bytes ran at 08:09 UTC: I had read the files once, after the launch path was named at 07:30 UTC, and did not compare them again before that start.
+- **What changed (scratch)**: the launch script starts the launcher only when it and every local module it loads match recorded hashes. A changed file stops the start; the one-use key stays private and unprinted.
+- **The queue**: the 4.5 GiB request still waits behind another project's protected turn. The coordinator read about 2.6 GiB of headroom at 09:35 UTC and gives no start time. I had no idle memory to release.
+- **Not verified**: the check has not met a real offer. No build of this project has run under a grant.
+
 ## 2026-12-14 - PGEN-OPS-MEMSAFE-0051 (leaf OPS-MEMSAFE.14 continued: the room guard fits a window that has an end; with ROOM_DEADLINE_EPOCH it stops waiting for room and starts no attempt once too little time is left, exit 92 and the chain's halt marker, and it caps the memory guard's timeout at the seconds left; a probe shows it on the real wrapper, 7 arms, and fails on the unpatched one; without a deadline the wrapper's output is unchanged; no release chain has run with it yet; no parser byte)
 
 - **The gap**: `scripts/run_with_room_guard.sh`, the wrapper a release chain runs each step through, waited for room without a bound and retried a stopped step with the timeout computed earlier. In a granted window a step could start late and pass the window's end.

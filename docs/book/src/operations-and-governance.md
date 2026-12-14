@@ -91,6 +91,12 @@ the launcher's group and the coordinator confirmed the departure. The guard stop
 grammar, which is the error the rule above answers. Nothing was regenerated, and no build of this
 project has run under a grant yet (leaf `OPS-MEMSAFE.14`).
 
+The launcher belongs to another repository, and its working copy changes while a request waits. This
+project starts it only in the bytes it has read. The launch script compares the launcher and every
+local module it loads with recorded hashes; a changed file stops the start until the change has been
+read. The check is a scratch script today. It becomes a tracked one with the first release chain that
+runs under grants.
+
 **The director's RAM rule, and how the guard holds it (2026-11-06).** The host has 24 GB, several
 projects share it, and it can crash when memory fills. So the rule reads total host usage, whoever
 causes it, and it is about the trend: usage should not cross 90 % and keep rising. *Memory Used* is app
