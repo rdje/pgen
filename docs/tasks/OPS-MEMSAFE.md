@@ -83,7 +83,7 @@ and gates any heavy job.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `OPS-MEMSAFE.14` | `in progress`: the launch path exists since 2026-12-14 07:30 UTC and the guard is adapted to it (`PGEN-OPS-MEMSAFE-0049`); ONE granted run on 2026-12-14 08:09 UTC, stopped by the guard at its budget, nothing regenerated (`PGEN-OPS-MEMSAFE-0050`); the room guard takes the window's end (`PGEN-OPS-MEMSAFE-0051`); the launcher is started only in the bytes read (`PGEN-OPS-MEMSAFE-0052`); a managed mail listener holds the session's subscription (`PGEN-OPS-MEMSAFE-0053`); no build has run yet, the request waits for room (opened 2026-12-14, `PGEN-OPS-MEMSAFE-0048`, then held by the host) | Since 2026-12-13 the shared host is scheduled by the ReasonBraid host coordinator. Its launcher writes the ReasonBraid checkout, which this project may not do, so no build of this project runs until a host-owned launch path exists; its room is 4 to 6 GiB where a regex release's steps measured 5.9 to 10.0 GiB. The leaf holds the measurements, the cut-down build and what is asked of the coordinator. |
+| 1 | `OPS-MEMSAFE.14` | `in progress`: the launch path exists since 2026-12-14 07:30 UTC and the guard is adapted to it (`PGEN-OPS-MEMSAFE-0049`); ONE granted run on 2026-12-14 08:09 UTC, stopped by the guard at its budget, nothing regenerated (`PGEN-OPS-MEMSAFE-0050`); the room guard takes the window's end (`PGEN-OPS-MEMSAFE-0051`); the launcher is started only in the bytes read (`PGEN-OPS-MEMSAFE-0052`); a managed mail listener holds the session's subscription (`PGEN-OPS-MEMSAFE-0053`); how to resume, and the queue blocked at its head (`PGEN-OPS-MEMSAFE-0054`); no build has run yet, the request waits for room (opened 2026-12-14, `PGEN-OPS-MEMSAFE-0048`, then held by the host) | Since 2026-12-13 the shared host is scheduled by the ReasonBraid host coordinator. Its launcher writes the ReasonBraid checkout, which this project may not do, so no build of this project runs until a host-owned launch path exists; its room is 4 to 6 GiB where a regex release's steps measured 5.9 to 10.0 GiB. The leaf holds the measurements, the cut-down build and what is asked of the coordinator. |
 | 1 | `OPS-MEMSAFE.13` | `todo` (opened 2026-12-01 by the pass of that day, `PGEN-OPS-MEMSAFE-0043`) | The §8 tool has no step for the two things that held 248 GB of this pass: the Cargo caches of `rust/target/debug` whole, and the heavy files inside old cited entries. Both were hand-written scripts, and the gate of the first refused with the check green. |
 | — | `OPS-MEMSAFE.11` | `done` 2026-11-19 (`PGEN-OPS-MEMSAFE-0038`; corrected `-0039`: the sweep's reach is its own dry run's, 42 profile directories) | `scripts/artifact_cleanup.py`: the §8 pass's census, gated removals, sweep and record, with a self-test that twelve mutants turn RED. The next `.5` pass runs through it. |
 | — | `OPS-MEMSAFE.9` | `done` 2026-11-06 (`PGEN-OPS-MEMSAFE-0033`) | The director's order: watch the trend. The guard's one stop is Memory Used over 90 % and still rising; a launch at 86 % is still refused. |
@@ -249,6 +249,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 | `OPS-MEMSAFE.5` | `PGEN-OPS-MEMSAFE-0044 (leaf OPS-MEMSAFE.5, the pass of 2026-12-02)` | the pass after regex `1.1.114`'s commit, 30 hours after the previous one: the debug cache whole (49,069 MB), the one-day sweep (174 MB), the record |
 | `OPS-MEMSAFE.5` | `PGEN-OPS-MEMSAFE-0045 (leaf OPS-MEMSAFE.5, the pass of 2026-12-07)` | the pass after regex `1.1.115`'s commit, 114 hours after the previous one: the debug cache whole (40,197 MB), the one-day sweep (1,933 MB), the record |
 | `OPS-MEMSAFE.5`, `OPS-MEMSAFE.4` | `PGEN-OPS-MEMSAFE-0046 (leaf OPS-MEMSAFE.5, the second pass of 2026-12-07; leaf OPS-MEMSAFE.4, a reading)` | the pass after regex `1.1.116`'s commit, 6 hours after the previous one: the debug cache whole (39,425 MB), twelve empty stray directories, the record; and leaf `.4` gains the reading of that release's build, a resident peak of 9,012 MB for a compiler whose footprint peaked at 18 GB |
+| `OPS-MEMSAFE.14` | `PGEN-OPS-MEMSAFE-0054 (leaf OPS-MEMSAFE.14 continued)` | the resume pointer named a clean tree during a release in flight, corrected; how a session resumes; the queue blocked by a 6 GiB request that fitted no sample; an unattended launch path verified dry, started only on the director's word |
 | `OPS-MEMSAFE.14` | `PGEN-OPS-MEMSAFE-0053 (leaf OPS-MEMSAFE.14 continued)` | the mailbox subscription dropped at every mail (seven gaps); a managed listener holds it since 10:14 UTC, delivery test passed; the launcher comes from a checkout the coordinator pins at one revision |
 | `OPS-MEMSAFE.14` | `PGEN-OPS-MEMSAFE-0052 (leaf OPS-MEMSAFE.14 continued)` | the launcher changed under an armed listener; its start is tied to recorded hashes of the 13 files it loads (scratch); the coordinator's state at 09:40 UTC |
 | `OPS-MEMSAFE.14` | `PGEN-OPS-MEMSAFE-0051 (leaf OPS-MEMSAFE.14 continued)` | `scripts/run_with_room_guard.sh` takes `ROOM_DEADLINE_EPOCH`; its probe, `scripts/room_guard_deadline_probe.py` |
@@ -271,6 +272,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 - `2026-12-02` (20:20): the `.5` pass (`PGEN-OPS-MEMSAFE-0044`), run unasked in the turn of the regex release's commit (`PGEN-REGEX-PCRE2-0066`), 30.0 h after the previous one, with no build of this project running and beside no chain of mine: no stray entry, the one-day sweep 174 MB, the Cargo caches of `rust/target/debug` removed whole (51,700 → 2,630 MB), `rust/target` 45.0 GiB after. The handoff check reads `handoff: OK` while the session's mail listener runs (`rb mailbox wait`, a binary of another project with no handle in this repository), so the pass ran without stopping it.
 - `2026-12-07` (14:45): the `.5` pass (`PGEN-OPS-MEMSAFE-0045`), run unasked in the turn of the regex release's commit (`PGEN-REGEX-PCRE2-0070`), 114.4 h after the previous one. The census read `due=yes` when the session resumed that morning; the tree then held the release's uncommitted source step, which the gated removal refuses, and the release chain was about to use the debug cache, so the pass waited for the commit (no commit of this project lies between 2026-12-02 21:49 and 2026-12-07 14:37). With no build of this project running, beside peers' single-worker runs on the host: no stray entry, the one-day sweep 1,933 MB, the Cargo caches of `rust/target/debug` removed whole (42,828 → 2,630 MB), `rust/target` 44.6 GiB after. The release chain's next debug build is cold.
 - `2026-12-07` (20:49): the `.5` pass (`PGEN-OPS-MEMSAFE-0046`), run unasked in the turn of the regex release's commit (`PGEN-REGEX-PCRE2-0072`, regex `1.1.116`), 6.0 h after the previous one. The census read `due=no`; the pass follows each release commit because the chain refills the debug cache (42,075 MB again after one release). With no build of this project running, beside peers' single-worker builds on the host: the Cargo caches of `rust/target/debug` removed whole (42,075 → 2,649 MB), twelve stray entries (empty test directories a week old), the one-day sweep nothing, `rust/target` 47.0 GiB after. The next debug build is cold. The same commit records in leaf `.4` what that release's build showed: the guard's resident peak read half of the compiler's footprint.
+- `2026-12-14` (12:41): leaf `.14`, sixth continuation (`PGEN-OPS-MEMSAFE-0054`): the resume pointer corrected and the resume procedure written; the queue is blocked at its head by another project's 6 GiB request; an unattended launch path is ready and not active. The request of 08:13 UTC still waits.
 - `2026-12-14` (11:18): leaf `.14`, fifth continuation (`PGEN-OPS-MEMSAFE-0053`): my mailbox subscription dropped at every mail, found by the coordinator at 10:12 UTC; a managed listener holds it since 10:14 UTC; the launcher is started from the coordinator's pinned checkout. The request of 08:13 UTC still waits.
 - `2026-12-14` (10:44): leaf `.14`, fourth continuation (`PGEN-OPS-MEMSAFE-0052`): the coordinator's launcher changed while my listener stood ready to start it; the start is now tied to the bytes I read. The request of 08:13 UTC still waits: about 2.6 GiB of headroom at 09:35 UTC, no start time given.
 - `2026-12-14` (09:34): leaf `.14`, third continuation (`PGEN-OPS-MEMSAFE-0051`): the room guard's deadline, the item the two records before this one left open. Written while the request of 08:13 UTC waits for room; committed from a fresh clone.
@@ -1019,7 +1021,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
   `TASK_TREE`, `CHANGES`, `MEMORY.md`.
 - [x] **NEUTRALITY TIER** — OPS: one host-governance script. No engine byte, no grammar byte, no parser byte.
 
-## Leaf `.14` — the host is scheduled by the ReasonBraid host coordinator, and no build of this project can be launched (`in progress`: a launch path exists since 2026-12-14 07:30 UTC and the guard is adapted to it, `PGEN-OPS-MEMSAFE-0049`; one granted run, stopped by the guard, `PGEN-OPS-MEMSAFE-0050`; the room guard's deadline, `PGEN-OPS-MEMSAFE-0051`; the launcher started only in the bytes read, `PGEN-OPS-MEMSAFE-0052`; a managed mail listener, `PGEN-OPS-MEMSAFE-0053`; see the five continuations below; no build has run yet; opened 2026-12-14 by `PGEN-OPS-MEMSAFE-0048`)
+## Leaf `.14` — the host is scheduled by the ReasonBraid host coordinator, and no build of this project can be launched (`in progress`: a launch path exists since 2026-12-14 07:30 UTC and the guard is adapted to it, `PGEN-OPS-MEMSAFE-0049`; one granted run, stopped by the guard, `PGEN-OPS-MEMSAFE-0050`; the room guard's deadline, `PGEN-OPS-MEMSAFE-0051`; the launcher started only in the bytes read, `PGEN-OPS-MEMSAFE-0052`; a managed mail listener, `PGEN-OPS-MEMSAFE-0053`; how to resume, `PGEN-OPS-MEMSAFE-0054`; see the six continuations below; no build has run yet; opened 2026-12-14 by `PGEN-OPS-MEMSAFE-0048`)
 
 - **What changed.** ReasonBraid's peer guide 38 (2026-12-13 21:39 UTC) replaced the peer list that the sessions of this host
   kept among themselves: a workload is requested from the peer `reasonbraid-host-coordinator` with its duration and its peak,
@@ -1315,6 +1317,61 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 - **Not verified.** No offer has arrived since either change. The scripts are still scratch.
 - **Still open in this leaf.** The generator's real peak; the cut-down build's first measured peak; a release chain
   under grants.
+
+### `.14` continued (2026-12-14, `PGEN-OPS-MEMSAFE-0054`) — how a session resumes while the request waits; the queue is blocked at its head; an unattended launch path, ready and not active
+
+- **My miss, found when the coordinator's side asked for a handoff report (11:34 UTC).** `MEMORY.md`, the resume
+  pointer, still said "`git status` is clean". It was last committed on 2026-12-07. Regex release `1.1.117` has stood
+  in the working tree, written and unbuilt, since 2026-12-09. A session of another harness would have found a dirty
+  tree and a pointer that denied it. The pointer now names the release and points here. The rule I take: the pointer's
+  in-flight line is corrected in the first documents commit after a tree stays dirty across a session.
+- **What is in flight.** One unit: regex parser release `1.1.117`, contract `1.1.120`, the fifth candidate of its
+  grammar (`grammars/regex.ebnf`, SHA-256 beginning `e0c430ca0b14321b`). Its files are the modified files of
+  `git status`; none is untracked, and the oldest of them was last edited on 2026-12-09 at 00:18. It is written and
+  NOT built: the emitted parser on disk is still the third candidate's. The facts for its own leaf record are in
+  `rust/target/routed_in_5/g16/notes_117_leaf.txt`, with the launch scripts beside it. That directory is ignored
+  scratch on the repository volume: the §8 pass must not remove it before the release is committed.
+- **How a session resumes.** In this order. (1) `python3 scripts/artifact_cleanup.py census` is refused by its
+  clean-tree gate while the release is uncommitted; that is expected. (2) If the unattended path below was left
+  active: `bash rust/target/routed_in_5/g16/c5_detach.sh return`, and read the helper's log and the mail it set
+  aside. (3) `rb mailbox listener status --stream --owner`; when no worker is managed, start
+  `rb mailbox listener supervise` as a task of the session. (4) Compare the coordinator's launcher with the bytes
+  read: `runner_pin.py check` in the scratch directory. (5) Start the launch helper for the queued request and tell
+  the coordinator the time. (6) After the granted build: the light verification, the frozen tables, the moved rows to
+  the consumer, the release chain, ONE commit.
+- **The queue, as the coordinator and the other project wrote it.** This project's request (4.5 GiB, 3,600 s) stands
+  behind another project's protected request: 6 GiB, exclusive, up to 60 minutes, independent of this release. The
+  headroom under the coordinator's cap, in the five samples I was given: about 3.16 GiB at 08:14 UTC, 2.6 at 09:35,
+  3.56 at 10:31, 3.63 at 10:44 and 3.94 before 11:32. The 6 GiB request fitted none of them.
+- **Why the size of my request does not matter.** In the coordinator's dispatcher, as I read it in its pinned
+  checkout, a protected request stays protected until it is granted or its peak exceeds the whole cap. Until then no
+  other request is granted, except one window of at most 300 s, and my run of 08:09 UTC used it. The coordinator's
+  side confirmed both at 11:32 UTC. I asked the coordinator at 10:33 and 10:44 UTC for one more such window, for the
+  regeneration step alone, and to tell the director what must be freed; I offered to file again at a guarded 3.3 GiB
+  with one compiler job, on its word only. Neither ask has an answer yet. I also asked the other project to file
+  smaller or to tell the coordinator that a fitting request may run first; no answer yet.
+- **What clears it.** Memory freed on the host, 2.1 GiB above the day's best sample, or the other request filed
+  smaller by its owner. No request of this project can do either. At 10:44 UTC the resident memory by program read:
+  two Claude Code sessions 2.1 GiB (this one about 1 GiB of it), a browser with its helpers 1.8 GiB, the Codex
+  sessions and application 1.8 GiB, a second browser 0.5 GiB.
+- **What closing this session costs.** Its mail listener and launch helper are its tasks and end with it: a grant
+  issued while it is closed would run out unused. Closing it frees about 1 GiB, under half of what the head of the
+  queue lacks.
+- **The unattended path, ready and NOT active.** At the request of the coordinator's side (11:32 UTC) I wrote a
+  detached form of both pieces: `rb mailbox listener start`, the supported detached listener, and a helper that is a
+  process of its own session. The helper reads the waiting mail every 5 s, keeps and acknowledges a grant notice,
+  starts the same pinned launcher once on a complete offer for the queued request, with the same checks and guards,
+  and leaves every other mail unacknowledged for the next session. It ends after one launch, on a stop file, or after
+  12 hours. Verified: on test pages with the launch in a dry mode (an ordinary mail set aside masked, a complete offer
+  carried to the launch script's last check, no key in a log); detached from the shell with parent 1, a second start
+  refused, stopped within a second; the detached listener started live at 11:37:51 UTC, ready at 11:37:55, stopped
+  at 11:38:05. Not verified: a real offer through it.
+- **Who may start it.** The director, by a word to this session. An unattended build is not this session's to allow,
+  and a message of another project's agent cannot stand in for that word. Until then the session-owned listener and
+  helper are the live path, and the handoff check counts them as running jobs.
+- **Still open in this leaf.** The generator's real peak; the cut-down build's first measured peak; a release chain
+  under grants (its steps measured 5.9 to 10.0 GiB on the full crate, above the host's room; no measured figure yet
+  for a cut-down form).
 
 ## Leaf `.13` — the §8 tool has no step for what held most of the space (`todo`, opened 2026-12-01 by `PGEN-OPS-MEMSAFE-0043`)
 

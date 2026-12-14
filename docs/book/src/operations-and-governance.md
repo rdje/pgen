@@ -106,6 +106,20 @@ wakes the session. A mail is acknowledged before the wait is started again. Unti
 10:14 UTC this project had the one-shot wait alone and showed absent after every mail until the wait
 was restarted (leaf `OPS-MEMSAFE.14`).
 
+The coordinator's queue is served from its head. A *protected request* is the oldest request that did
+not fit the measured headroom; until it is granted, no other request is granted, except one window of
+at most 300 seconds. On 2026-12-14 the head was another project's 6 GiB request, and the headroom
+read between 2.6 and 3.94 GiB in the five samples of the day, so this project's build waited
+whatever its size. What clears such a queue is memory freed on the host, or the head request filed
+smaller by its owner.
+
+While a request waits, an unbuilt release can stand in the working tree. The resume pointer
+(`MEMORY.md`) then names it and points to the task leaf, which lists the steps a returning session
+takes. The mail listener and the launch helper are tasks of the agent session and end with it: a
+grant issued while the session is closed runs out unused. An unattended form of both exists for that
+case. It is started only on the director's word, because it lets a build run with no session
+watching it.
+
 **The director's RAM rule, and how the guard holds it (2026-11-06).** The host has 24 GB, several
 projects share it, and it can crash when memory fills. So the rule reads total host usage, whoever
 causes it, and it is about the trend: usage should not cross 90 % and keep rising. *Memory Used* is app
