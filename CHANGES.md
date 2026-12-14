@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-14 - PGEN-OPS-MEMSAFE-0055 (leaf OPS-MEMSAFE.14 continued: the director ends the session of 2026-12-14 while the build still waits; the 4.5 GiB request is withdrawn at 11:46:59 UTC so that no grant is issued to an absent session, the launch helper is gone and the mail listener stops with the session; the unattended launch path stays unused; regex release 1.1.117 stays unbuilt in the working tree, 22 modified files, so the repository is not handoff-ready and says so; a returning session files a new request; documents only, no parser byte)
+
+- **The director ended the session** while the build still waited for room on the host. Of three ways on, the director chose: withdraw the request, then exit.
+- **Withdrawn**: the 4.5 GiB build request, at 11:46:59 UTC. No request of this project is queued. The launch helper is gone; the mail listener stops as the session's last act.
+- **The unattended launch path stays unused.** A session that ends on purpose leaves nothing of the project running.
+- **Not handoff-ready, disclosed**: regex release `1.1.117` stays unbuilt in the working tree, 22 modified files. Its commit needs the builds.
+- **Resume**: leaf `OPS-MEMSAFE.14`, sixth and seventh continuations. A returning session files a new request.
+
 ## 2026-12-14 - PGEN-OPS-MEMSAFE-0054 (leaf OPS-MEMSAFE.14 continued: the resume pointer still said the tree was clean while regex release 1.1.117 has stood in it unbuilt since 2026-12-09, it now names the release and points at this leaf; the leaf says how a session resumes, what holds the queue, a 6 GiB request ahead of this project's that fitted no sample of the day and blocks every other request, and what closing the agent session costs; an unattended recipient and launch path is written and verified in a dry mode and by a live swap of the listener, and is started only on the director's word; documents only, no parser byte)
 
 - **My miss**: the resume pointer (`MEMORY.md`) still said the tree was clean. Regex release `1.1.117` has stood in the working tree, written and unbuilt, since 2026-12-09. The pointer now names it and points at leaf `OPS-MEMSAFE.14`.

@@ -120,6 +120,12 @@ grant issued while the session is closed runs out unused. An unattended form of 
 case. It is started only on the director's word, because it lets a build run with no session
 watching it.
 
+On 2026-12-14 the director ended the session instead, and that is the rule since: a session that
+ends on purpose leaves nothing of the project running. It withdraws its queued request first, so
+that no grant is issued to a session that is not there. It stops its launch helper and its mail
+listener and confirms to the coordinator's side that they are gone. The next session files the
+request again. The unattended form stays unused.
+
 **The director's RAM rule, and how the guard holds it (2026-11-06).** The host has 24 GB, several
 projects share it, and it can crash when memory fills. So the rule reads total host usage, whoever
 causes it, and it is about the trend: usage should not cross 90 % and keep rising. *Memory Used* is app
