@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-12-14 - PGEN-OPS-MEMSAFE-0058 (leaf OPS-MEMSAFE.5: the recurring §8 artifact cleanup, the pass of 2026-12-14 after PGEN-OPS-MEMSAFE-0057, 139.6 hours after the previous one: 44 empty stray directories removed and the one-day Cargo sweep, 10,160 MB; the debug cache kept for the whole-crate build; documents only)
+
+- **The pass.** `census` read `due=yes record_age_h=139.2` at the session's start. The tool asks the handoff check first, and the check blocked on the agent harness's file watcher until `PGEN-OPS-MEMSAFE-0057` repaired it; the pass ran in the turn of that commit. `apply --stray`: 44 entries, empty test directories 7 to 12 days old, 0 MB. `sweep`: 24 Cargo profile directories, 59,623 to 49,463 MB by the tool's `du` (`cargo sweep` printed 27.27 GiB; the difference is leaf `OPS-MEMSAFE.13`'s open reading). `rust/target` reads 83 GB by `du` where it read 92 GB; free space 2,514 to 2,522 GiB by the census.
+- **Not removed.** The debug cache, 37,081 MB: under the decision record's 60 GB line, and the whole-crate build that regex release `1.1.117` owes is the next heavy step. The scratch of the regex slice (`rust/target/routed_in_5`, 8.9 GB): it holds the probes the owed comparison against `1.1.116` reads.
+- **A record completed.** `PGEN-OPS-MEMSAFE-0057` wrote leaf `.15` and left out the tree's verification row, commit row and changelog line; they are added here, and one sentence of the leaf that pointed at a log line the changelog does not hold is corrected in place, with a note.
+
 ## 2026-12-14 - PGEN-OPS-MEMSAFE-0057 (leaf OPS-MEMSAFE.15: the handoff check read the agent harness's own file watcher as a job of this project; a path watch is now read apart, listed and not blocking; leaf OPS-MEMSAFE.14 closed: ReasonBraid is no longer used)
 
 - **What was wrong.** At the start of a session the agent harness starts Git's file-system monitor on the repository (`git … fsmonitor--daemon run`) and keeps it for the session's life. `scripts/check_no_background_jobs.sh` listed it as a job of this project at every run (exit 1), so no handoff could read green and the artifact pass, which asks the check first, could not run.
