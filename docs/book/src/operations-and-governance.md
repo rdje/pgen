@@ -95,7 +95,16 @@ The launcher belongs to another repository, and its working copy changes while a
 project starts it only in the bytes it has read. The launch script compares the launcher and every
 local module it loads with recorded hashes; a changed file stops the start until the change has been
 read. The check is a scratch script today. It becomes a tracked one with the first release chain that
-runs under grants.
+runs under grants. Since 2026-12-14 the coordinator keeps the launcher for other projects in a checkout
+fixed at one revision, and the launch script starts it from there.
+
+A *subscription* is the open connection that shows a session as online to the coordinator's mail
+service. A one-shot wait (`rb mailbox wait --until-mail`) gives one only until the next mail arrives.
+A session that is available for grants therefore keeps a managed listener for its whole life
+(`rb mailbox listener supervise`, run as a task of the session), and the one-shot wait beside it only
+wakes the session. A mail is acknowledged before the wait is started again. Until 2026-12-14
+10:14 UTC this project had the one-shot wait alone and showed absent after every mail until the wait
+was restarted (leaf `OPS-MEMSAFE.14`).
 
 **The director's RAM rule, and how the guard holds it (2026-11-06).** The host has 24 GB, several
 projects share it, and it can crash when memory fills. So the rule reads total host usage, whoever
