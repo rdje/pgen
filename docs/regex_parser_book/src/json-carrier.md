@@ -85,7 +85,7 @@ The codegen emits `ParseContent::Shaped(...)` (serialized as `"Json"`) whenever 
 | `subroutine_ref` (branch 2, quote) | `-> $2` | Same as branch 1 |
 | `subroutine_ref` (branch 3, signed_digits) | `-> $1` | Whatever `signed_digits` produced (typed `{sign, value}` object) |
 | `braced_subroutine_ref` | `-> $3` | Whatever `signed_digits_or_name` produced |
-| `signed_digits` | `-> {sign: $1, value: $2}` | Object `{sign:<"+"|"-"|[]>, value:<int>}` |
+| `signed_digits` | `-> {sign: $1, value: $2}` | Object `{sign:<"+"\|"-"\|[]>, value:<int>}` |
 | `escape` | `-> $2` | Whatever `escape_unit` produced — always a typed `{type:"escape", kind, ...}` object (every branch is annotated; the per-branch rows follow) |
 | `simple_escape` | `-> {type:"escape", kind:"shorthand", char:$5}` | Object `{type:"escape", kind:"shorthand", char:<char>}`. Rule has negative-lookahead prefix `!"o{" !"x{" !"p{" !"P{"` (PGEN-RGX-0079 fix) blocking the brace-form fallback; `char:$5` because `any_char` is at position 5 after the 4 lookahead slots. |
 | `single_byte_escape` | `-> {type:"escape", kind:"single_byte"}` | Object `{type:"escape", kind:"single_byte"}` |
@@ -152,7 +152,7 @@ The codegen emits `ParseContent::Shaped(...)` (serialized as `"Json"`) whenever 
 | `empty_quoted_class_literal` | `-> {type:"class_quoted_literal", body:[]}` | Object — the invisible empty `\Q\E`, typed identically to an empty `quoted_class_literal` (byte-parity across routes), rel `1.1.84`. |
 | `negation` | `-> true` | Boolean `true` (matched), `[]` from un-matched `negation?` slot. |
 | `class_initial_close` | `-> true` | Boolean `true` (matched), `[]` from un-matched `class_initial_close?` slot. |
-| `conditional` | `-> {type:"atom", kind:"conditional", condition:$2, yes_branch:$4, no_branch:$5}` | Object. `condition` is heterogeneous (typed signed_digits / "DEFINE" / `["R", ...]` / name string). `no_branch` is `[]` (no else) or `["|", <pieces>]` (else present). |
+| `conditional` | `-> {type:"atom", kind:"conditional", condition:$2, yes_branch:$4, no_branch:$5}` | Object. `condition` is heterogeneous (typed signed_digits / "DEFINE" / `["R", ...]` / name string). `no_branch` is `[]` (no else) or `["\|", <pieces>]` (else present). |
 | `conditional_branch` | `-> [$1**]` | Flat array of pieces (parallels `concatenation`). |
 | `extended_class` | `-> {type:"atom", kind:"extended_class", body:$2}` | Object. `body` is a flat array of the class's items in source order (strings, escape objects, one `["[", […], "]"]` per nested class). Since release `1.1.109` the items are read by PCRE2's expression grammar (`ecx_body`); the shape is the one of `1.1.108`. The `relaxed` alternative reads the free run of `1.1.108` (`body:$3`). |
 | `class_range` | `-> {type:"class_range", start:$1, end:$5}` | Object. `start`/`end` are typed class_atoms (escape / clean string / quoted_class_range_atom). `class_zero_width*` slots (rare PCRE2 `\E`/`\Q\E` markers around the dash) dropped from typed shape; consumers needing them fall back to raw. |

@@ -140,9 +140,19 @@ operators to collect, spread, and flatten those lists — `$N*`, `$N**`, and the
 items := item ( "," item )* -> [ $1, $2* ]      # [first, ...rest]
 ```
 
-## Not implemented: the probability quantifier `@N%`
+## Not to be used: the probability quantifier `@N%`
 
-The meta-grammar `grammars/ebnf.ebnf` describes a probability quantifier (`@75%`). It is **parsed but not
-consumed by the codegen** — it has no effect on a generated parser or stimuli generator. Do not use it;
-steer stimuli weighting through the [semantic-annotation](semantic-annotations.md) `@…` directives
-instead.
+The meta-grammar `grammars/ebnf.ebnf` describes a probability quantifier (`@75%`), written **after** an
+element. In that place it is read and has no effect: not on a generated parser, and not on the samples the
+stimuli generator writes.
+
+Written **before** an alternative (`item = @0% "a" | "b"`) it does have an effect, and that is a defect, not a
+feature: the stimuli generator takes it as that alternative's weight, while the parser generated from the
+meta-grammar refuses the grammar, and the tool then skips its check that the two frontends agree (it prints
+`generated-parser verification skipped` and goes on). Measured on a two-rule grammar, 400 samples: the letters
+`a` and `b` are written 691 and 320 times without a probability, 0 and 1,011 times with `@0%` before the first
+alternative, and 691 and 320 times with `@0%` after its literal.
+
+Use neither spelling. Steer what the generator writes through the
+[semantic-annotation](semantic-annotations.md) `@…` directives instead. The two readings are tracked as leaf
+`LANG-CAPABILITY-AUDIT.10.20`, which owes one reading in both frontends.

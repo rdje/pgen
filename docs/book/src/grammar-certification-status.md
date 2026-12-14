@@ -41,7 +41,7 @@ Measured at seed 0, `--count 40`, against the generated parsers in the tree.
 | grammar | certified | coverage | notes |
 |---|---|---|---|
 | `json` | ✅ **yes** | 9 rules · 9 witness · 0 proof · 0 unknown | every rule proven or witnessed |
-| `regex` | ✅ **yes** | 336 rules · 310 witness · 26 proof · 0 unknown | every rule proven or witnessed |
+| `regex` | ✅ **yes** | 514 rules · 393 witness · 121 proof · 0 unknown | every rule proven or witnessed; 42 rule(s) have a text the grammar declares (`@witness`) as their only witness: the parser reaches them, the sample generator does not (24 of 24 declared texts hold) |
 | `return_annotation` | ⛔ **no** | 35 rules · 33 witness · 0 proof · 2 unknown | **2 rule(s) UNKNOWN** — no generated sample reaches them and no proof covers them |
 | `rtl_const_expr` | ✅ **yes** | 48 rules · 48 witness · 0 proof · 0 unknown | every rule proven or witnessed |
 | `rtl_frontend` | ✅ **yes** | 169 rules · 168 witness · 1 proof · 0 unknown | every rule proven or witnessed |
@@ -54,7 +54,7 @@ Measured at seed 0, `--count 40`, against the generated parsers in the tree.
 
 <!-- END DERIVED -->
 
-> **The `regex` row is one release behind (2026-12-14).** Regex release `1.1.117` was built in a cut-down build of the crate, and this table is derived for every family at once by the whole-crate binary. The release's own certificate reads `total=512 proof=121 witness=391 UNKNOWN=0 fully_certified=true` under its default profile, at seeds 0, 7 and 42; 36 of its rules have a declared text as their only witness (`@witness`: [Grammar well-formedness](grammar-wellformedness.md), *Declared witnesses*). The table is re-derived with the whole-crate proof that the release still owes.
+> **The `regex` row counts declared witnesses.** At seed 0, 42 of its 393 witnessed rules have a declared text as their only witness (`@witness`: [Grammar well-formedness](grammar-wellformedness.md), *Declared witnesses*); five of the 42 are rules that the grammar closes to the sample generator ([the annotation system](annotation-system.md), *Closing a rule to the generator*). The certificate prints the count at every run (`only_declared=`). It is the open work on the generator: `ENGINE-UNIVERSAL-SERVICES.141` owns the class, `STIMULI-SIGNOFF.16` the closed rules.
 
 ## The two that are not certified — and exactly why
 

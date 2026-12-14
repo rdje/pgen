@@ -272,10 +272,12 @@ ignored_run    = ignored+
 ignored        = comment_group | xmode_blank | xmode_comment
 # DECLARED WITNESSES (release 1.1.117; `@witness`, ENGINE-UNIVERSAL-SERVICES.148). A line `@witness: "…"` above a rule
 # is a pattern whose parse commits that rule. The certificate reads each with this grammar's own parser, under the
-# profile it certifies, and reports the rules that have no other witness. Twenty-two stand in this file, on the rules
+# profile it certifies, and reports the rules that have no other witness. Twenty-five stand in this file, on the rules
 # the sample generator does not reach: it writes nothing for a lookahead, so it sets the option `x` or a newline
 # convention in its own store without writing the letter or the name that sets it for the parser (`xmode_mark`,
-# `newline_option_mark`); and it draws the end of a class range without its order. Each of these is a gap of the
+# `newline_option_mark`); it draws the end of a class range without its order; and, since the maintenance update of
+# 2026-12-14, it writes neither a backslash that a lookahead guards inside a quote nor the option letter `x`
+# (`quoted_lone_backslash` and `modifier_extended` say why). Each of these is a gap of the
 # generator, recorded in the regex leaf; none is a gap of the parser. The day the generator writes such a pattern,
 # the certificate's line reads `only_declared=0` and the declarations can go.
 @witness: "(?x) a # c\nb"
@@ -410,9 +412,12 @@ piece_quoted_run_quantified = "\\Q" quoted_run_inner_piece* quoted_single_char "
 # from greedily consuming the LAST char of the quoted run — that char
 # must be left for the explicit `quoted_literal_char` slot so it can
 # be paired with the trailing quantifier.
+# Maintenance update of 2026-12-14 (leaf REGEX-PCRE2-FIDELITY.4.8.1): the second alternative reads its backslash
+# through a rule of its own, `quoted_run_lone_backslash`, where the sample generator's gate stands (see
+# `quoted_lone_backslash`). The rule returns the backslash, so the piece is the one the inline `"\\"` gave.
 quoted_run_inner_piece = quoted_literal_char !"\\E"
 -> {type: "piece", atom: $1, quantifier: []}
-   | "\\" &quoted_run_last_ahead
+   | quoted_run_lone_backslash
 -> {type: "piece", atom: $1, quantifier: []}
 
 # REGEX-PCRE2-FIDELITY.3.19: the PCRE2 zero-width, transparent piece atoms
@@ -716,18 +721,36 @@ quoted_literal = "\\Q" quoted_literal_char+ "\\E"      -> {type: "atom", kind: "
 @witness: "a\\Qb"
 @gen_predicate: { name: fact_count_at_least, args: [regex_gen_knows_pattern_end, 1], phase: pre }
 unterminated_quoted_literal = "\\Q" quoted_literal_char*   -> {type: "atom", kind: "quoted_literal", body: $2}
-quoted_literal_char = quoted_literal_escaped_char | letter | digit | whitespace | class_safe_special | ']' | unicode_char | raw_control_char | quoted_lone_backslash | quoted_final_backslash
-quoted_literal_escaped_char = "\\" quoted_literal_escape_tail
-quoted_literal_escape_tail = letter_no_upper_e | digit | whitespace | class_safe_special | ']' | unicode_char | raw_control_char
 # Release 1.1.117 (ledger REGEX-0155): PCRE2 treats a backslash inside `\Q…\E` like any other character. The pair
 # reading (`quoted_literal_escaped_char`: a backslash and the character after it, one unit of the body) cannot stand
 # in three places: before another backslash (`quoted_lone_backslash`: `\Q\\E` is the quote of ONE backslash, and
 # `\E` closes it), at the end of the pattern (`quoted_final_backslash`), and where the pair would hold the quote's
-# last character before a quantifier (`quoted_run_last_ahead`). `quoted_single_char` is a character of a quote that
-# is no pair.
+# last character before a quantifier (`quoted_run_lone_backslash`, which asks `quoted_run_last_ahead`).
+# `quoted_single_char` is a character of a quote that is no pair.
+# THE SAMPLE GENERATOR WRITES NONE OF THE THREE (maintenance update of 2026-12-14, leaf REGEX-PCRE2-FIDELITY.4.8.1).
+# Each is a backslash that a lookahead guards, and the generator writes nothing for a lookahead: after the backslash
+# it drew the next character freely, and where that character was the letter `E` the quote ended early (`\Q\E3\E`:
+# an empty quote, `3`, a stray `\E`). Where a quantifier followed, the parser rightly refused the text. Written from
+# one rule on the release as first built, 12,000 samples at seeds 0, 4, 7 and 42: 9 early ends from `quoted_literal`
+# and 17 from `piece_quoted_run_quantified`; none from either with the gates below. Each gate is generation-side only
+# (`@gen_predicate`: the parser and its tree do not see it) and asks the generator's own store for a fact of a kind
+# that nothing emits, so the generator writes another character of the quote; each rule is certified by its
+# declared witness. The three rules stand before `quoted_literal_char` so that their first directive line follows a
+# rule that ends in a return annotation (LANG-CAPABILITY-AUDIT.10.14). The day the generator writes the text a
+# lookahead asks for, an emitter of `regex_gen_writes_lookahead_text` opens the first two gates; the third waits,
+# like `unterminated_quoted_literal`, for `regex_gen_knows_pattern_end` (leaf STIMULI-SIGNOFF.16).
+@witness: "\\Q\\\\E"
+@gen_predicate: { name: fact_count_at_least, args: [regex_gen_writes_lookahead_text, 1], phase: pre }
 quoted_lone_backslash = "\\" &"\\" -> $1
+@witness: "\\Qa\\b\\E+"
+@gen_predicate: { name: fact_count_at_least, args: [regex_gen_writes_lookahead_text, 1], phase: pre }
+quoted_run_lone_backslash = "\\" &quoted_run_last_ahead -> $1
 @witness: "a\\Qb\\"
+@gen_predicate: { name: fact_count_at_least, args: [regex_gen_knows_pattern_end, 1], phase: pre }
 quoted_final_backslash = "\\" !builtin_any_char -> $1
+quoted_literal_char = quoted_literal_escaped_char | letter | digit | whitespace | class_safe_special | ']' | unicode_char | raw_control_char | quoted_lone_backslash | quoted_final_backslash
+quoted_literal_escaped_char = "\\" quoted_literal_escape_tail
+quoted_literal_escape_tail = letter_no_upper_e | digit | whitespace | class_safe_special | ']' | unicode_char | raw_control_char
 quoted_single_char = letter | digit | whitespace | class_safe_special | ']' | unicode_char | raw_control_char | quoted_lone_backslash
 quoted_run_last_ahead = quoted_single_char "\\E"
 # REGEX-SELF-HOSTING.5c: `literal_char` = letter|digit|<its punct subset>|unicode_char (its original set
@@ -2570,16 +2593,31 @@ modifier_group             = modifier_item+                           -> [$1**]
 # previously seen in `modifier_group` arrays (e.g. `(?ix)` was
 # `set:["i", "x", []]`; now `set:["i", "x"]`). PEG order: longer
 # forms first.
+# Maintenance update of 2026-12-14 (leaf REGEX-PCRE2-FIDELITY.4.8.1): the letters `xx` and `x` are read by a rule of
+# their own, `modifier_extended`, which returns the text the two inline alternatives returned.
 modifier_item              = "a" ascii_restrict_modifier              -> {char: "a", restrict: $2}
                            | "a"                                       -> "a"
-                           | "xx"                                      -> "xx"
-                           | "x"                                       -> "x"
+                           | modifier_extended
                            | modifier_char
 # GRAMMAR-WELLFORMED.H.10.2.1 (via BRANCH-BROADCAST-FIX.5): all-branch
 # `-> $text` (whole-body-group broadcast) ⇒ lexically atomic ⇒ fuses with
 # the preceding `a` in generation (`aD`, never `a D`); single-char
 # branches keep the parse shape byte-identical.
 ascii_restrict_modifier    = ( "D" | "S" | "W" | "P" | "T" ) -> $text
+# THE SAMPLE GENERATOR DOES NOT WRITE THE OPTION LETTER `x` (maintenance update of 2026-12-14, leaf
+# REGEX-PCRE2-FIDELITY.4.8.1). Since release 1.1.117 the letter changes how the rest of the pattern is read: a blank
+# and a `#` comment are ignored text. The parser records the option by a lookahead over the letters (`xmode_mark`);
+# the generator writes nothing for a lookahead, so its store held the option as unset while its text set it. It then
+# wrote a blank as a literal with a quantifier (`(?x) *`), and the parser, which ignores the blank, rightly refused
+# the quantifier: 12 of 40,016 samples written from the pattern's entry at ten seeds on the release as first built,
+# none of 40,003 with this gate. A sample of that kind that was accepted was read with a tree the generator had not
+# meant. The gate is generation-side only (`@gen_predicate`) and asks the generator's own store for a fact of a kind
+# that nothing emits, so the generator writes another option letter; the rule is certified by its declared witness,
+# and the rules that read the option are certified by theirs. The day the generator's store follows the letters it
+# writes, an emitter of `regex_gen_follows_option_x` opens the gate (leaf STIMULI-SIGNOFF.16).
+@witness: "(?xx)a"
+@gen_predicate: { name: fact_count_at_least, args: [regex_gen_follows_option_x, 1], phase: pre }
+modifier_extended          = "xx" -> "xx" | "x" -> "x"
 # `J` is a rule of its own since release 1.1.114, with no directive: it is what gives `dupnames_option_mark` a
 # witness. The sample generator writes nothing for a lookahead, so a text generated to reach the mark holds a `J`
 # only by chance; a text generated to reach THIS rule holds one (`(?J)`), and the parser that reads it enters the

@@ -2959,6 +2959,44 @@ assumed here.
   holds today. A meta-grammar change: the seed chain, `REGEX-SELF-HOSTING`, the dual-run's `ebnf` row (envelope-
   equivalent, ceiling 0) and the bootstrap reproducibility rows are its gates.
 
+### `.10.20` — a branch probability `@N%` is read in two places: the Rust frontend and the sample generator honour it BEFORE an alternative, the meta-grammar reads it AFTER an element, and the EBNF parser book said it had no effect (`todo`, opened 2026-12-14 by `REGEX-PCRE2-FIDELITY.4.8.1`, `PGEN-REGEX-PCRE2-0084`)
+
+- **The finding.** Looking for a way to make the sample generator stop writing one alternative of a regex rule, I
+  tried a probability of zero on it. Three two-rule grammars, read with the generator of regex release `1.1.117`'s
+  engine (`ast_pipeline G.ebnf --generate-stimuli --count 400 --seed 0 --output F`) and with the parser generated
+  from `grammars/ebnf.ebnf` (`parseability_probe --parse ebnf G.ebnf`), each `@entry: true`, `start = item+`:
+
+  | `item =` | letters `a` / `b` in 400 samples | the meta-grammar's parser |
+  |---|---|---|
+  | `"a" \| "b"` | 691 / 320 | accepts |
+  | `@0% "a" \| "b"` (before the alternative) | 0 / 1,011 | REFUSES (`Parser did not consume full input at position 27`) |
+  | `"a" @0% \| "b"` (after the element) | 691 / 320 | accepts |
+
+  So the spelling that works is the one the meta-grammar does not know, and the spelling the meta-grammar knows
+  (`probability_quantifier := "@" /(\d+)/ "%"?`, a postfix quantifier, `grammars/ebnf.ebnf`) does nothing. The Rust
+  frontend reads the token wherever it stands (`rust/src/ebnf_frontend.rs`, `parse_probability_quantifier`); the
+  generator takes a weight from it when it is the FIRST element of an alternative
+  (`rust/src/ast_pipeline/stimuli_generator.rs`, `extract_probability_from_node`, `build_weights`) and writes
+  nothing for it elsewhere. With the prefix spelling every run of the generator prints `warning: Rust EBNF
+  generated-parser verification skipped for '<grammar>': Parser did not consume full input at position N`: the
+  check that the two frontends agree is skipped for the whole grammar, in a warning that no gate reads. On the
+  regex grammar, measured the same way from the rule `modifier_spec` (2,000 samples, seed 0): the letter `x` in 910
+  samples as released, in 0 with `@0%` before the two alternatives, in 910 with `@0%` after their literals.
+- **What the book said.** `docs/ebnf_parser_book/src/quantifiers.md` said the quantifier is parsed but has no effect
+  on a generated parser or on the sample generator. That is true of the postfix spelling and false of the prefix
+  one. The paragraph is corrected in the commit that opens this leaf; it still says not to use either.
+- **Why it is not used.** No grammar in `grammars/` uses a probability (the meta-grammar's own rule is the one
+  match of `grep -l '@[0-9]\+%' grammars/*.ebnf`). The regex slice that found it did not use it either: the prefix
+  spelling would have switched the frontend agreement check off for the regex grammar and added rows to its
+  dual-run envelope, so the alternative got a rule of its own and a generation-side gate instead.
+- **Owed.** One reading in both frontends, decided once: either the prefix form becomes the meta-grammar's (a
+  weight is a property of an alternative, which is how the generator uses it) and the postfix form is refused by
+  both, or the generator honours the postfix form and the frontend refuses the prefix one. Then the skipped
+  verification stops being a warning nobody reads: a grammar that the meta-grammar's parser refuses fails the run
+  or is counted by a gate. A meta-grammar change: its gates are those `.10.19` lists (the seed chain,
+  `REGEX-SELF-HOSTING`, the dual-run's `ebnf` row, the bootstrap reproducibility rows). Same family as `.10.14`
+  and `.10.19`: a construct that the two frontends read differently.
+
 ### `.10.17` — the PROJECTION flattens arm 1's inline/before-rule annotation distinction, and it is the single largest divergence class on SystemVerilog (`todo`, routed in 2026-08-18 by `SV-CORPUS-GRAD.13c.2i`)
 
 > ⚠️ **RENUMBERED `.10.16` → `.10.17` on 2026-08-18 (`PGEN-SV-CORPUS-GRAD-0227`) — the id was

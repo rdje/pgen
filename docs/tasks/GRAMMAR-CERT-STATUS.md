@@ -699,3 +699,13 @@ resolves.
   - [x] **NEUTRALITY TIER** — platform instrument; no grammar, no engine byte.
   - promotion: declined (see `DEVELOPMENT_NOTES.md`).
 
+
+### `.7` — a page staged with its DERIVED block unchanged is read as a republication, and the staleness arm is skipped (`todo`, opened 2026-12-14 by `PGEN-REGEX-PCRE2-0084`; found by `PGEN-REGEX-PCRE2-0083`, finding 5 of the regex tree's eleventh slice, which named this tree as the owner and opened no leaf; instrument tier; parked while it blocks nothing)
+
+**The gap.** Tier 1's fourth arm (`scripts/check_grammar_certification.sh`, the branch that begins `if git diff --cached --name-only … | grep -Fxq "$PAGE"`) reads a STAGED page as a republished table and does not measure the inputs' lead: `.5` made it so, because a republication is the remedy the arm prescribes. The test is the page's name in the staged set, not the block. A commit that edits a sentence of the page outside the DERIVED block therefore skips the arm with the table as old as it was.
+
+**Measured, 2026-12-14.** `PGEN-REGEX-PCRE2-0083` staged the page with a dated note under the table and the block untouched; the check printed its NOTE and measured nothing. With the shortcut switched off on the same staged set (`PGEN_GCC_MEASURE_STAGED_PAGE=1`): the producer and `grammars/regex.ebnf` lead the table by 1 commit each, inside the budget of 10, verdict OK. So no refusal was hidden that day. `PGEN-REGEX-PCRE2-0084` stages the page with the block re-derived (the `regex` row moves from 336 rules to 514), which is the case the shortcut is for.
+
+**Fix shape, named, not built.** The shortcut applies when the DERIVED block of the staged page differs from the block of `HEAD`'s page (two reads the script already has: `cat_idx "$PAGE"` and `git show "HEAD:$PAGE"`, each through `block_of`); a staged page with the same block is measured like an unstaged one. Controls owed in `--self-test`: a staged page with an edited sentence and the same block, past the budget, must refuse; a staged page with a moved block must pass as today.
+
+**Why it is not built here.** It blocks nothing and hides nothing measured (above), and the commit that found it is a parser release's proof. Scheduled with the next change of `scripts/check_grammar_certification.sh`, and reopened at once if a commit stages the page without re-deriving it.

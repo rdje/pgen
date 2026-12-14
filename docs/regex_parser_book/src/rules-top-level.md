@@ -241,7 +241,7 @@ start-option branch), a start option is valid ONLY as a contiguous prefix of the
 | `(*CRLF)abc` | ACCEPT | leading start-option run, then body |
 | `(*CRLF)` | ACCEPT | start-option-only pattern (empty body — branch 1's `piece*` is zero) |
 | `(*CRLF)a\|b` | ACCEPT | start option in the first (entry) alternative |
-| `` (empty) | ACCEPT | `entry_alternative = entry_concatenation?` matches empty |
+| (the empty pattern) | ACCEPT | `entry_alternative = entry_concatenation?` matches empty |
 | `a(*CR)b` | REJECT (err 160) | a body piece precedes the start option — no derivation |
 | `(a)(*CRLF)` | REJECT | after a group |
 | `((*CRLF)a)` | REJECT | nested inside a group (uses shared `concatenation`) |

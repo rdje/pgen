@@ -92,6 +92,10 @@ envelope_divergence_ceiling() {
         # `@witness` 0 -> 12, `@predicate` 4 -> 8, `@emit_fact` 2 -> 6, `@open_scope` 2 -> 6, `@branch_policy` 0 -> 2,
         # `@generate` 10 -> 6; `@profiles` 6, `@transform` 6, `@type` 3, `@gen_predicate` 2 and `@sample` 2 as before.
         # The defect is arm 2's (`ebnf.ebnf`, LANG-CAPABILITY-AUDIT.10.14), whose repair lowers this ceiling.
+        # Still 59 after the maintenance update of 2026-12-14 (PGEN-REGEX-PCRE2-0084, leaf REGEX-PCRE2-FIDELITY.4.8.1,
+        # release 1.1.117 kept): 540 rules, two of them new, three witnesses and four generation-side gates added. Each
+        # of the four directive groups stands after a rule that ends in a return annotation, so arm 2 binds it to its
+        # own rule; a first placement, two groups after rules with no annotation, read 63 and was moved.
         regex) echo 59 ;;
         # SV-CORPUS-GRAD.13c.2i — 150 -> 151, and the extra divergence is NAMED rather than bumped.
         # The ceiling was set at 150/13 880 tokens on 2026-07-31; `019e1739` (2026-08-09,

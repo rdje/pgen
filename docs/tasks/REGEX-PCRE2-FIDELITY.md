@@ -1294,6 +1294,7 @@ recognized PCRE2 verb + start-option list (from `pcre2_verb_argument_rule` / `is
   6 hold a newline and were not asked. The duality pins are unchanged (scaled lanes 5, 0 and 2 of 2,000). The leaf
   stays `pending` for those forms.
   ➕ **Two forms that the eleventh slice found (2026-12-14, `PGEN-REGEX-PCRE2-0083`, regex release `1.1.117`), one of them new with that release.** The release's rule `quoted_lone_backslash` lets the generator write a backslash as a character of a quote and the letter `E` after it, which reads as the quote's end: lanes `regex_scaled_seed0` and `regex_scaled_seed7` of the duality hunt, 1 and 12 of 2,000 samples, pinned with this leaf as their owner. And under `relaxed` the generator writes `\c` before a comment, which reads as a control escape: 1 of 9,000 samples of the closed-loop runs. Both are findings of that slice's record (6 and 2), with the measurements. Repair FIRST in the next regex slice, before the whole-crate reruns that the release owes, so that they run once: for `quoted_lone_backslash` the generation-side predicate and the declared witness that the release gives the three other forms the generator cannot write soundly; for the rule that reads a bare `\c`, a statement for the generator of what may follow it. The leaf stays `pending`.
+  ➕ **The first of the two is repaired, and it had four causes where the eleventh slice named one; the second is not, by decision (2026-12-14, `PGEN-REGEX-PCRE2-0084`, the twelfth slice's record below; regex release `1.1.117` kept, a maintenance update).** The early end of a quote had three writers, not one (`quoted_lone_backslash`, `quoted_final_backslash`, and an inline alternative of `quoted_run_inner_piece`), and three in four of the refused samples were another form, new with `1.1.117`: text written as if the option `x` were unset after the generator wrote `(?x)`. Four rules are closed to the generator by a generation-side gate and certified by a declared witness; `samples=40016 refused=16` reads `samples=40003 refused=3` at ten seeds, and the two duality pins are removed. The form under `relaxed` (`\c` before a comment) is NOT gated: 0 of 40,004 `relaxed` samples hold it at ten seeds, and a gate there costs a rule per letter in the escape path. **Still written, each refused by PCRE2 too** (ten seeds of 4,000 samples, the whole-crate build): by default 3 of 40,003, a numbered reference to a group the pattern does not hold (`\858`, `\9321`; error 115) and a group name used twice (error 143); under `relaxed` 4 of 40,004, an extended class `(?[…])` in a form `relaxed` reads alone and PCRE2 refuses (twice; errors 122 and 107), `\o` before a brace (error 164), and a quantifier after a verb (`(*F:)+?`, error 109). The capabilities that would let the generator write the closed rules soundly are `STIMULI-SIGNOFF.16`'s. The leaf stays `pending`.
 - ID: `.4.9` Status: `pending` Goal: encode unbounded-lookbehind — a variable-length lookbehind body must
   be bounded (`(?<=a+)b`/`(?<=a*)b`/`(?<=a{2,})b`/`(?<=…(c+)…)` reject; fixed `(?<=a{2})b` accept). Owns
   `find_unbounded_quantified_lookbehind`. **LOOKBEHIND-LENGTH ANALYSIS** (hard — the body's max match
@@ -6151,7 +6152,308 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   the second part of `REGEX-0153`, `REGEX-0157` and `REGEX-0158` (`ENGINE-UNIVERSAL-SERVICES.147`). The regex family
   stays `In Progress`. Next: the generator's repair of finding 6 (leaf `.4.8.1`), then the owed whole-crate proof,
   then the full CI mirror and the one push agreed with RGX;
-  RGX is mailed the moved rows with this commit and told that the release is not signed off.
+  RGX is mailed the moved rows with this commit and told that the release is not signed off. ➕ 2026-12-14: the repair and the owed proof are the twelfth slice below (`PGEN-REGEX-PCRE2-0084`); its record corrects finding 6 (three writers and a second form, not one writer) and says what of findings 2, 3, 5 and 7 it did.
+
+#### `ROUTED-IN-5`, part 3, twelfth slice — the sample generator no longer writes a quote that ends early, nor the option letter `x`; the whole-crate proof that the eleventh slice owed is run on this build: the release's functionality passes, its speed is refused (LANDED 2026-12-14, `PGEN-REGEX-PCRE2-0084`; leaf `.4.8.1`; regex release `1.1.117` / contract `1.1.120` KEPT, a maintenance update: same language, same trees, other emitted bytes; NOT pushable, the record after this one)
+
+- **What it is.** The repair that the eleventh slice scheduled first (its finding 6), then the proof that slice owed,
+  run once, on the repaired grammar. Four rules of `grammars/regex.ebnf` gain a generation-side gate and three of
+  them a declared witness; two of the four are new rules that name an alternative which stood inline. The parser
+  reads every text as the release as first built reads it, with the same tree. No ledger entry moves.
+- **Reproduce (the release as first built, `PGEN-REGEX-PCRE2-0083`; generator and parser of that build).**
+  `closed_loop_stress.py --grammar grammars/regex.ebnf --count 4000 --seeds 0,1,2,3,4,5,6,7,8,42`:
+  `samples=40016 refused=16 branches_succeeded=665 of 1515 dead_branches=99`. Each of the 16 is refused by PCRE2
+  10.47 too, so the parser is right and the generator wrote a text that is no pattern. Classed by a causal test,
+  not by reading (a refused sample whose option settings lose the letter `x` and which then parses is the letter's):
+  12 are the letter `x`, 4 are a quote that ends early. Written from one rule (`--generate-stimuli --entry-rule R`,
+  3,000 samples at each of the seeds 0, 4, 7 and 42): 9 of 12,000 samples of `quoted_literal` and 17 of 12,000 of
+  `piece_quoted_run_quantified` hold an end of quote before their own, and 5,315 of 12,000 samples of
+  `modifier_spec` hold the letter `x`.
+- **Root cause, and a correction of finding 6.** The eleventh slice named one writer of the early end,
+  `quoted_lone_backslash`. Gating that rule alone leaves the count as it is (4, 6 and 2 early ends in 3,000 samples
+  of `quoted_literal` at seeds 0, 7 and 42, where the release reads 4, 2 and 2). There are THREE writers, each a
+  backslash that a lookahead guards, and the generator writes nothing for a lookahead
+  (`ASTNode::Lookahead` gives the empty text): `quoted_lone_backslash` (`"\\" &"\\"`), `quoted_final_backslash`
+  (`"\\" !builtin_any_char`), and the inline alternative `"\\" &quoted_run_last_ahead` of
+  `quoted_run_inner_piece`. After any of them the next character drawn can be the letter `E`. Over the ten seeds the
+  release's generator writes the first rule 6,803 times and the second 3,117 times. The second cause is NEW with
+  release `1.1.117` and was not in finding 6: the release applies the options `x` and `xx`, and the parser records
+  them by a lookahead over the option letters (`xmode_mark`). The generator's store therefore held the option as
+  unset while its text set it (its `xmode_mark` took the unset branch 418 times of 418), and it wrote a blank as a
+  literal with a quantifier (`(?x) *`), which is no pattern once the blank is ignored.
+- **The fix.** `@gen_predicate: { name: fact_count_at_least, args: [KIND, 1], phase: pre }` on a fact kind that
+  nothing emits, the idiom release `1.1.117` gave `unterminated_quoted_literal` and the two class ranges: the
+  generator never writes the rule, the parser and its tree do not see the gate, and a declared witness certifies the
+  rule. On `quoted_lone_backslash` (kind `regex_gen_writes_lookahead_text`, witness `\Q\\E`), on
+  `quoted_final_backslash` (`regex_gen_knows_pattern_end`; its witness `a\Qb\` stood already), on the new rule
+  `quoted_run_lone_backslash` (`regex_gen_writes_lookahead_text`, witness `\Qa\b\E+`) and on the new rule
+  `modifier_extended` (`regex_gen_follows_option_x`, witness `(?xx)a`). A rule-level directive needs a rule, so the
+  two inline alternatives became rules: `quoted_run_lone_backslash = "\\" &quoted_run_last_ahead -> $1`, read by
+  `quoted_run_inner_piece` with the annotation it had, and `modifier_extended = "xx" -> "xx" | "x" -> "x"`, read by
+  `modifier_item` in place of its third and fourth alternatives. Three ways not taken, each measured: the gates on
+  the two existing rules alone (16 of 12,000 early ends left from `piece_quoted_run_quantified`, and the letter
+  `x` untouched: `samples=40012 refused=12`, 8 of them the letter); a branch probability of zero on the two
+  alternatives (it works written before the alternative and then the meta-grammar's parser refuses the grammar:
+  finding 3 below); and a first placement of the directive groups after rules with no return annotation, which read
+  63 rows in the dual-run envelope where the ceiling is 59 (`LANG-CAPABILITY-AUDIT.10.14`: arm 2 binds such a line
+  to the rule before it). The groups stand after rules that end in a return annotation, and the envelope reads 59.
+- **Versions.** Release `1.1.117`, contract `1.1.120` and AST-dump schema `1` are KEPT. The emitted parser changes
+  (79,402,100 to 79,423,560 bytes, two functions more, `parse_modifier_extended` and
+  `parse_quoted_run_lone_backslash`; sha256 `4b44ab11b4af8a7d…` to `653a21d292c7bbe1…`), and nothing a consumer
+  reads does: the precedent is the contract's maintenance updates for an emission that keeps language and trees
+  (the scan-substring generation fix of 2026-07-08, the speed campaign). Release `1.1.117` was never pushed, so no
+  consumer holds the first build. RGX was told on 2026-12-14 (first, wrongly, that the head would be a `1.1.118`;
+  corrected the same hour).
+- **Measured after, the generator.** From one rule, as above: 0 of 12,000, 0 of 12,000 and 0 of 12,000. From the
+  pattern's entry at the ten seeds: `samples=40003 refused=3 branches_succeeded=667 of 1516 dead_branches=101`,
+  none of the three a quote or the letter `x`, each refused by PCRE2 10.47 too: a numbered reference to a group the
+  pattern does not hold (`\858`, `\9321`; PCRE2's error 115) and a group name used twice (`(?P<_>)…(?P<_>)`, error
+  143). The four gated rules are written 0 times. Under `relaxed`, the same ten seeds:
+  `samples=40004 refused=4 branches_succeeded=716 of 1570 dead_branches=99`, each refused by PCRE2 too (errors 122,
+  107, 164 and 109): two hold an extended class in a form that `relaxed` reads alone and PCRE2 refuses
+  (`(?[[]\b])`, `(?[\C[]])`), and the sample is refused at the class; one holds the escape of the letter `o`
+  before a brace (`\o{`), one a quantifier after a verb (`(*F:)+?`). The six regex lanes of the duality hunt, by hand on the edited grammar: no break (0 of 100 three
+  times, 0 of 2,000 three times); the two pins of the eleventh slice are removed from
+  `duality_hunt_gate_contract_v0.json` with a note that corrects theirs.
+- **Measured after, the parser (the WHOLE crate, eleven families compiled in).** The regeneration by the cut-down
+  build's generator and by the whole-crate build's give the same bytes (`generated/regex_parser.rs`, sha256
+  `653a21d292c7bbe1…`; the raw-AST envelope differs in its `generated_at` line alone), and the built probe's
+  fingerprint is that hash. On that probe, against the release as first built: the 6,638 texts of the eleventh
+  slice's measured population under both profiles, the verdict table byte-identical and the two freeze tables
+  byte-identical (352 verdict lines, 490 tree lines, 8,295 trees compared); the oracle's 2,309 cells, accepted
+  1,824 and 1,824 by default, 1,949 and 1,949 under `relaxed`, no verdict and no tree moves, both sweep tables
+  byte-identical. The certificate at seeds 0, 7 and 42, with no profile named and with each named:
+  `total=514 proof=121 witness=393 UNKNOWN=0 fully_certified=true` under `pcre2` and
+  `total=529 proof=125 witness=404 UNKNOWN=0 fully_certified=true` under `relaxed`; `sample_parse_failures=0`
+  (spf=0) in each of the nine runs; 24 declarations held of 24 and 25 of 25 (`refused=0 rule_not_committed=0`),
+  `only_declared` 42 to 46. Without its 25 declarations the grammar reads `witness=351 UNKNOWN=42`. The negative
+  control (two declarations made false) reads `declared=24 held=22 refused=1 rule_not_committed=1`, names both and
+  loses the certificate (`UNKNOWN=3`). The certificate's stress form, 1,500 samples a run: 1 refused of 4,500
+  under the default profile (`\9321`, seed 7) and 2 of 4,500 under `relaxed` (the extended classes at seed 0,
+  `\o{` at seed 7), the three classes named above. The dual-run envelope reads `divergence_total=59`, its
+  ceiling, with 540 rules in both arms.
+- **Speed: the update costs nothing, and the release it updates is refused.** Against the release as first built
+  (two optimized whole-crate probes, instructions retired per parse, the lowest of three runs, spread 0.09 %):
+  +0.012 % on the oracle's patterns without a backslash and -0.001 % on those with one; between -1.6 % and
+  +0.4 % on forty small patterns (`(?i)a` +0.33 %, the new rule's call; `\cA` -1.58 %). Against `1.1.116` the
+  release itself reads +104.5 % and +89.3 %. That is the first speed reading of `1.1.117`, it refuses the
+  release, and it has the next record to itself. Timed, the update against the first build (`perf_ab/run_ab.sh`, the oracle's 2,309 patterns): `pooled_delta_pct=-0.200`, the two base sweeps 0.25 % apart, GREEN, no verdict flips.
+- **The whole-crate proof that `PGEN-REGEX-PCRE2-0083` owed, run on this build.** Before the battery: the contract's 118 samples read as declared (`CONTRACT-SAMPLES: success=92 failure=26 not_as_declared=0`); the dual-run envelope `divergence_total=59` at its ceiling of 59; `duality_hunt_gate` passed on its nine lanes and its determinism rerun (the six regex lanes `rejected 0/100` three times and `rejected 0/2000` three times, the three lanes of the SystemVerilog preprocessor `rejected 0/100`, every lane `signatures 0 observed / 0 pinned`); `regex_formal_exhaustive_closure_gate` passed with `regex_formal_exhaustive_closure_surface_green: true`. The battery, whole crate: the library suite `test result: ok. 1517 passed; 0 failed; 38 ignored` (the cut-down crate read 1341 passed, 14 failed, 27 ignored; each of those 14 tests, 11 of `embedding_api`, 2 of `parse_harness_equivalence` and 1 of `parser_registry`, is `ok` here, checked by name), the release's four lock tests `ok` among them; the PCRE2 oracle gate against the pinned 10.47 tester rc 0 (`PCRE2-DEFAULT-OPTIONS: VERIFIED rows=156 patterns=2311`, `REGEX-ORACLE-DIVERGENCES: OK rows=56 false_accept=56 false_reject=0 defect=56 decided_divergence=0`, `REGEX-ORACLE-RELAXED: OK cells=2309 default_refused=485 relaxed_refused=360 refused_by_relaxed_alone=0 optouts=107`; the tuple `2309/2253/56/0`); `regex_ast_shape_contract_gate` passed on the manifest of 513 entries; `regex_parser_integration_contract_gate` passed; `parse_harness_equivalence_gate` passed, `4 passed; 0 failed`, with the two tests that walk every certified grammar; `check_generated_reproducibility.sh`: the 11 generated files re-derive byte-identically; `regex_parser_family_status_gate` passed, its sentinel sweep calibrated on the whole crate (`regex_silent_success_reached_sentinels: 0`); `regex_parser_book_gate` passed; `clippy_on_rust_change` completed with no warning; the tests of the `ast_pipeline` binary `test result: ok. 45 passed; 0 failed`. The certification status page of the platform book is re-derived from the whole-crate binary: its `regex` row reads `514 rules · 393 witness · 121 proof · 0 unknown` where it read `336 rules · 310 witness · 26 proof · 0 unknown`, one line of nineteen differs, `grammar-certification: OK`, and the derivation's line is appended to `docs/tasks/artifacts/grammar_cert_status/derivations.tsv`. The three books build; `BOOK-STRAY-BACKTICKS` reads 0 in each (32, 33 and 18 pages); `DERIVED-BLOCKS: pages=38 registered_blocks=90 rendered=90 … failures=0`; `parser-book-lockstep: OK`.
+- **Host.** No grant and no launcher (ReasonBraid is off): each heavy step under `scripts/run_with_room_guard.sh`
+  after a read of Memory Used, one at a time, and the RGX session told before and after over the harness's
+  messages. The whole-crate debug build of the three binaries: 166 s, `peak_tree_rss=9005MB`, Memory Used peaking
+  at 87 % while an unannounced compile of RGX's ran beside it (RGX reported it and stopped its cargo runs until the
+  sequence ended; one announced compile of 46 s was given a gap during the light readings). The eleventh slice
+  wrote that this proof waited for a session in which the host gives 12.5 GiB; it ran with Memory Used at 54 %
+  before the first step. The optimized build of the timing probe, twice (the first build's parser, then this one): 1,680 s and 1,675 s, `peak_tree_rss` 13,399 MB and 14,273 MB, Memory Used peaking at 90 % and 92 %; the guard printed its note in each and let both finish, because the reading did not keep rising. I had told RGX ten minutes a build; it was twenty-eight. RGX held its cargo runs through both and ran one debug test (5 min 49 s, 1.75 GiB) in a gap before the timed A/B. The battery ran from 20:11 to 21:13 UTC: the largest step was the library suite (`peak_tree_rss` 12,354 MB, Memory Used to 81 %), and the lint read 85 % at its peak with the guard's pressure samples at 25, without a stop.
+- **Findings of this slice** (each new, each with what I did; none is left as a note alone):
+  0. *Release `1.1.117` costs about twice the parse of `1.1.116`.* The speed the release owed, measured: +104.5 %
+     and +89.3 % instructions per parse on the oracle's two populations; a class of 800 items 4.6 times slower, 400
+     groups 3 times. The gate's ceiling is +1.0 %. I decided: the release is not pushed as it stands, no ceiling is
+     declared for it, RGX is told the figures the same hour, and the repair is the next regex slice, ahead of
+     `REGEX-0157` and `REGEX-0158`. The record after this one has the table, what is known of the cause (increments,
+     rule entries on small patterns and the dispatch census, which names ten rules that lost their first-byte
+     dispatch; no profile yet), the plan and the bar. The slice's own process gap is there too: no optimized build of any
+     candidate was made before the commit of `PGEN-REGEX-PCRE2-0083`.
+  1. *Finding 6 of the eleventh slice named one cause where there were four.* Three writers of the early end and
+     the option letter, as above. Its record and the notes of the two duality pins said `quoted_lone_backslash`
+     alone; this record and the contract's rebaseline notes correct them. What misled: the count from the rule
+     `quoted_literal` alone was read on one release and one seed, and a count is not a cause. The causal test (gate
+     one rule, count again) is what separated them.
+  2. *The owner the grammar named did not exist.* The grammar and the duality contract of `PGEN-REGEX-PCRE2-0083`
+     name leaf `STIMULI-SIGNOFF.16` four times; that tree ended at `.15`. The leaf is opened by this commit with
+     the four capabilities the seven gated rules wait for and with the measurement the grammar's comment promises
+     (`class_range` is written 0 times in 40,003 samples at the default depth).
+  3. *A branch probability `@N%` is read in two places.* Written before an alternative, the Rust frontend and the
+     generator honour it and the meta-grammar's parser refuses the grammar, after which the tool skips its check
+     that the two frontends agree, in a warning no gate reads; written after an element, as the meta-grammar has
+     it, both accept it and it does nothing. The EBNF parser book said it had no effect. Opened as
+     `LANG-CAPABILITY-AUDIT.10.20` with a two-rule reproduction; the book's paragraph is corrected in this commit.
+     Not used here.
+  4. *The gate on the option letter narrows what the generator writes.* At the default depth an option group now
+     holds the letter `a` and its restricted forms alone (`modifier_item` written 9,815 times in 40,003 samples,
+     `modifier_char` 0 times: the other letters stand one rule lower and are reached from depth 26,
+     `STIMULI-SIGNOFF.15`). The rules that read under the option `x` are certified by declared witnesses, 42 to 43
+     rules under the default profile having a declared text as their only witness where the release as first built
+     had 36 to 42. I took that trade: a generated sample that the parser reads with another tree than the
+     generator meant proves nothing, and 12 samples in 40,016 were refused outright. Recorded in
+     `STIMULI-SIGNOFF.16`, which owns the capability that opens the gate.
+  5. *The second form the eleventh slice scheduled here is NOT repaired, by my decision.* Its finding 2: under
+     `relaxed` the generator writes the escape of the letter `c` and then a comment, and `\c(` reads as a control
+     escape (1 sample in 9,000 of that slice's runs). Measured on this build at ten seeds under `relaxed`: 0 of
+     40,004 samples are that form; one is its sibling, the letter `o` before a brace. The repair I had written down
+     (the rule states for the generator what may follow) has no directive to state it with, and the gate of this
+     slice needs a rule per letter in the escape path that every pattern with a backslash takes
+     (`simple_escape_letter`, which is laid out so that the parser chooses on the first byte), for one sample in
+     tens of thousands under the opt-out profile. I did not make that trade. The form stays with this leaf, listed
+     below, and its capability with `STIMULI-SIGNOFF.16` (the family that is not gated).
+  6. *Seventeen hand-typed rule quotes (finding 3 of the eleventh slice, owner `PARSER-BOOK-LOCKSTEP`) were
+     scheduled with this slice and are not made derived here.* The two quotes this slice touches
+     (`quoted_run_inner_piece`, `modifier_item`) are refreshed by hand. Owner and item unchanged; not a blocker of
+     the release.
+  7. *The regex book's 14 stray backticks (finding 7 of the eleventh slice, `LIVE-DOC-CONTAINMENT.14`) are
+     repaired*: ten source lines on five pages, `backticks_outside_code=0` on the rebuilt render.
+- **TOOLBOX acceptance checklist:**
+  - [x] **REPRODUCE / ISSUE** — with the generator and the parser of the release as first built:
+    `python3 rust/scripts/closed_loop_stress.py --grammar grammars/regex.ebnf --count 4000 --seeds 0,1,2,3,4,5,6,7,8,42`
+    reads `samples=40016 refused=16`; `ast_pipeline grammars/regex.ebnf --generate-stimuli --entry-rule quoted_literal
+    --count 3000 --seed 0` writes 4 samples that hold `\E` before their last two bytes, and the same call on
+    `modifier_spec` at the seeds 0, 4, 7 and 42 writes the letter `x` in 5,315 of 12,000; `duality_hunt_gate`'s lanes `regex_scaled_seed0` and
+    `regex_scaled_seed7` read 1 and 12 refused samples of 2,000.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHERE: `grammars/regex.ebnf`, the three alternatives that read a backslash
+    under a lookahead (`quoted_lone_backslash`, `quoted_final_backslash`, the second alternative of
+    `quoted_run_inner_piece`) and the third and fourth alternatives of `modifier_item`. WHY: the generator renders a
+    lookahead as the empty text (`rust/src/ast_pipeline/stimuli_generator.rs`, the arm
+    `ASTNode::Lookahead { .. } => Ok(String::new())` of `generate_node`), so it writes the backslash and then any character, the letter `E` among them; and the parser's
+    record of the option `x` is a lookahead over the option letters (`xmode_mark`), so the generator's own store
+    reads the option as unset after it wrote it. Shown by a causal test with the toolbox's generator, not by
+    reading: each rule gated alone and the samples counted again (one rule gated: 4, 6 and 2 early ends where the
+    release reads 4, 2 and 2; all three: 0 of 12,000), and each refused sample re-read with its option settings
+    stripped of the letter `x` (12 of 16 then parse).
+  - [x] **ADDRESSED (verified)** — on the regenerated grammar: 0 of 12,000 samples of `quoted_literal`, 0 of 12,000
+    of `piece_quoted_run_quantified` and 0 of 12,000 of `modifier_spec` hold the form; from the pattern's entry
+    `samples=40003 refused=3`, none of the three a quote or the letter `x`; the seven gated rules are written 0
+    times; the duality hunt's six regex lanes read no break.
+  - [x] **NO REGRESSION** — the parser reads as the release as first built: the verdict table of 6,638 texts and
+    the two freeze tables byte-identical, the oracle's two sweep tables (2,309 cells each, verdict and sha256 of
+    the AST dump) byte-identical; the certificate `UNKNOWN=0 fully_certified=true` with `sample_parse_failures=0`
+    (spf=0) in nine runs and every declaration held; the whole-crate generator re-emits
+    `generated/regex_parser.rs` byte-identical; the dual-run envelope at its ceiling of 59; instructions retired
+    per parse against the first build +0.012 % and -0.001 %. The whole-crate battery: library suite `1517 passed; 0 failed`, `clippy_on_rust_change` clean, the oracle tuple `2309/2253/56/0`, the 11 generated files byte-identical on re-derivation, `spf=0` in the nine certificate runs. What does NOT pass is the release's
+    own speed against `1.1.116`, which this slice measured and did not cause (finding 0).
+  - [x] **LOCKSTEP** — the grammar; the regex contract (a maintenance update, the proof state, the figures that
+    moved); the regex book (the changelog, the pages of `piece` and of the modifiers, and the ten lines of
+    `LIVE-DOC-CONTAINMENT.14`); the platform book (the annotation system: closing a rule to the generator; the
+    certificate's declared witnesses; the parser families; the certification status page, re-derived); the EBNF
+    parser book (the probability quantifier, corrected); the user guide; the shape manifest and the duality-hunt
+    contract; the dual-run ceiling's comment; `STIMULI-SIGNOFF.16`, `LANG-CAPABILITY-AUDIT.10.20`,
+    `GRAMMAR-CERT-STATUS.7` and `LIVE-DOC-CONTAINMENT.14`; `CHANGES.md`, `docs/TASK_TREE.md`, `MEMORY.md`.
+  - [x] **NEUTRALITY TIER** — the grammar alone, by two directives that exist (`@gen_predicate`, `@witness`); no
+    engine byte, no generator byte, no family component. The capability that would open the gates is the
+    generator's (a neutral engine service, `STIMULI-SIGNOFF.16`), not built here.
+- **Leaf `.4.8.1` stays `pending`.** The generator still writes forms that are no pattern, each refused by PCRE2
+  too. Measured on this build at ten seeds of 4,000 samples: by default 3 of 40,003 (a numbered reference to a
+  group the pattern does not hold, twice; a group name used twice); under `relaxed` 4 of 40,004 (an extended class
+  `(?[…])` in a form that `relaxed` reads alone and PCRE2 refuses, twice; the escape of the letter `o` before a
+  brace; a quantifier after a verb). Not seen in these runs and still open: the escape of the letter `c` before a
+  comment under `relaxed` (finding 5).
+- **Left open in part 3.** As after the eleventh slice: 56 rows of the oracle; ledger `REGEX-0125`, `REGEX-0133`,
+  `REGEX-0136`, `REGEX-0129`, `REGEX-0143`, `REGEX-0151`, `REGEX-0152`, the second part of `REGEX-0153`,
+  `REGEX-0157` and `REGEX-0158`. The regex family stays `In Progress`. Next: the speed of release `1.1.117` (the
+  record after this one), which blocks the push; then the full CI mirror and the one push agreed with RGX; then
+  `REGEX-0157` and `REGEX-0158`.
+
+#### `ROUTED-IN-5`, part 3 — the speed of release `1.1.117`: about twice the instructions per parse of `1.1.116` (OPEN, found 2026-12-14 by the measurement the release owed, `PGEN-REGEX-PCRE2-0084`; it blocks the push; the next regex slice, before `REGEX-0157` and `REGEX-0158`)
+
+- **What was measured.** Release `1.1.117` was committed with its speed owed (the optimized whole-crate build could
+  not run that day). The twelfth slice ran it: three optimized probes of the whole crate, `1.1.116` (kept,
+  `preserved_probes/regex_perf_probe_r1116_07c20d0b`), `1.1.117` as first built and `1.1.117` after its maintenance
+  update (kept, `preserved_probes/regex_perf_probe_r1117_2f559156`). Instructions retired per parse
+  (`docs/tasks/artifacts/regex_pcre2_fidelity/perf_ab/instructions.py`, 300 + 30 parses of each pattern, the lowest
+  of three runs, largest spread between runs of one probe 0.06 %; the harness is in every count):
+
+  | patterns | `1.1.116` | `1.1.117` as first built | after the maintenance update |
+  |---|---|---|---|
+  | the oracle's, no backslash | 55,949.4 | +58,458.1 (+104.5 %) | +58,475.8 (+104.5 %) |
+  | the oracle's, with a backslash | 65,639.4 | +58,623.2 (+89.3 %) | +58,633.8 (+89.3 %) |
+  | `a` | 8,397.7 | +2,324.9 (+27.7 %) | +2,326.1 |
+  | `abcdef` | 16,269.3 | +6,342.1 (+39.0 %) | +6,339.8 |
+  | `\d` | 8,947.0 | +2,588.6 (+28.9 %) | +2,588.3 |
+  | `[a-z]` | 22,511.8 | +32,736.5 (+145.4 %) | +32,676.0 |
+  | `(a)` | 21,071.4 | +11,228.0 (+53.3 %) | +11,234.1 |
+  | `(a)(b)(c)` | 47,019.7 | +26,189.2 (+55.7 %) | +26,105.0 |
+  | `(a)(b)(c)(d)(e)(f)` | 85,005.5 | +48,809.8 (+57.4 %) | +48,812.6 |
+  | `(?<n>a)` | 31,477.7 | +15,836.0 (+50.3 %) | +15,786.2 |
+  | `(?i)a` | 14,893.5 | +7,449.0 (+50.0 %) | +7,533.9 |
+  | `(a)(?(1)b\|c)` | 33,857.9 | +21,847.5 (+64.5 %) | +21,850.5 |
+
+  The maintenance update is not the cost: against the first build it reads +0.012 % and -0.001 % on the oracle's two
+  populations, and between -1.6 % and +0.4 % on forty small patterns.
+- **Read from the table, by division** (no profile of the parser was taken yet, so these are increments and not
+  causes): a pattern pays about 2,300 instructions more whatever it holds; each further letter about 800 more
+  (`1.1.116` reads a further letter in about 1,570); each capture group about 7,800 more (`1.1.116`: about 12,800
+  a group); a class `[a-z]` about 30,400 more than a letter does.
+- **A first count of rule entries** (TOOLBOX 3.4, `parseability_probe --parse regex FILE
+  --dump-rule-entry-counts-json OUT` on the kept probes of `1.1.116` and of this build; a counted parse runs the
+  protocol graph, so these are entries and not instructions): `a` 10 entries against 15; `abcdef` 35 against 50,
+  where each letter now enters `raw_control_char` once and `letter` twice (`1.1.116`: `letter` once); `[a-z]`
+  41 against 104 (`class_literal` 5 against 16, `class_atom` 5 against 15, `letter` 5 against 9,
+  `raw_control_char` 0 against 8); `(a)` 20 against 52 (`ignored_run` and `ignored` 3 each, `letter` 1 against 4,
+  `literal` 1 against 3, and `digit`, `whitespace` and `special_char` twice each where `1.1.116` entered none).
+  It says where to look first: what is read again at each letter, at each class item and around each group.
+- **What those counts say about the cost, and one lead read in the grammar (a lead, not an attribution).** The added
+  instructions divide by the added entries to a near-constant: `abcdef` +15 entries for +6,342 instructions (about
+  420 an entry), `(a)` +32 for +11,228 (about 350), `[a-z]` +63 for +32,737 (about 520). So the cost reads as rules
+  entered that `1.1.116` did not enter, not as one slow rule. The letter's two added entries are read in the grammar:
+  `literal_char` gained the alternative `raw_control_char = !letter !digit !whitespace !special_char
+  builtin_ascii_char -> $5`, whose first character can be any ASCII character, so a choice that takes the longest
+  alternative now tries it beside `letter` at every letter, and its first lookahead enters `letter` again. `piece`
+  and `inner_piece` gained `ignored_run`, `strict_setting_or_callout` and `lookahead_atom`. The certificate counts
+  514 rules under the default profile where release `1.1.116` counted 336 (both lines are in the contract). The
+  two shapes are the ones this project has met before: a new alternative that shares a first
+  character costs a rule its first-byte dispatch, and a choice is a longest-match tournament unless it is marked
+  `ordered`.
+- **The dispatch census names ten rules** (TOOLBOX 5.3, `ast_pipeline GRAMMAR --report-fusibility-census
+  --fusibility-census-json OUT`, the grammar of `1.1.116` read by its release's binary and this one by this
+  build's; a rule whose top-level choice is decided by the first byte is dispatched, any other is a tournament of
+  its alternatives). `DEGENERACY-CENSUS: top_level_sites=146 degenerate_dispatch=70` on `1.1.116`,
+  `top_level_sites=230 degenerate_dispatch=69` now. Ten rules that were dispatched are tournaments now, none
+  went the other way: `literal`, `literal_char`, `class_literal`, `class_literal_nocaret`,
+  `class_range_decodable_atom`, `class_range_any_char_no_orphan_quote_end`, `quoted_literal_char`,
+  `quoted_literal_escape_tail`, `quoted_class_literal_char` and `simple_escape_tail`. The census gives the reason
+  for `literal_char`: its new alternative 24, `raw_control_char`, shares the first byte of every other
+  alternative (`first byte 0x21 ('!') shared by branches 3,24`, and so on through the set), because a negative
+  lookahead does not narrow a first-byte set and `builtin_ascii_char` is every ASCII byte. `literal` then shares
+  `{` between its two alternatives, and `class_literal` shares the control bytes. Of the rules that are new in the
+  release, 76 have a tournament at their top-level choice and 11 are dispatched. `alternative` and
+  `entry_alternative`, which had no choice, have one whose second alternative can match the empty text.
+  This names where the first repair candidate goes (the first-byte sets of `raw_control_char` and of the class
+  literals); what each costs is still to be measured, one candidate at a time, in instructions.
+- **What `raw_control_char` reads, measured** (the 128 one-byte patterns on this build's debug probe,
+  `--dump-rule-outcome-counts-json`, the rule's committed count): it commits at 28 bytes, `0x00` to `0x08`,
+  `0x0E` to `0x1F` and `0x7F`, and at no other. The first candidate of the repair writes those 28 as the rule's
+  own first bytes (a quoted literal names a character by its code point since `ENGINE-UNIVERSAL-SERVICES.146`),
+  so that no letter, digit or punctuation byte reaches it.
+- **The scaling table** (`perf_ab/scale.py`, the minimum time of one parse in µs, this build against `1.1.116`):
+  a chain of 800 letters 106.3 against 100.0; 800 leaves 169.2 against 105.3; a class of 800 items 546.4 against
+  117.6; 400 groups 8,309.2 against 2,784.4. Both releases grow faster than the size on the group family (from
+  200 groups to 400 the time grows 3.9 times here and 3.8 times on `1.1.116`), and the gap between them grows
+  with the size: `1.1.117` is 2.2 times slower at 20 groups, 2.7 times at 100 and 3.0 times at 400. A class is
+  3.5 to 4.6 times slower at every size from 5 items to 800.
+- **Timed.** `perf_ab/run_ab.sh` and `adjudicate.py` on the oracle's 2,309 patterns, the kept probe of `1.1.116` against this build's (the generated parser alone, interleaved sweeps, the lower of two a side; the two base sweeps 0.97 % apart, so custody holds): `pooled_base_geomean_ns = 1033.64`, `pooled_cand_geomean_ns = 1872.50`, `pooled_delta_pct = +81.156`; 2,304 patterns more than 5 % slower and 2,302 more than 10 %, 3 more than 5 % faster; by population, the patterns that hold a backslash +79.3 %, those that hold `(?` +74.7 %, those that hold neither +89.2 %. `REGEX-PERF-AB-ADJUDICATION: REFUSE cells=2309 flips=6 over_bound=2 inherited=1 cand_max_other_ns=381667 pooled_delta_pct=+81.156`, for three reasons: the geomean; line 725 of `testinput2` crosses the bound of 425,000 ns that `RGX-0078` settled (375,958 ns to 601,584 ns); and line 1653, over the bound already, is +187.54 % slower (764,333 ns to 2,197,791 ns). The slowest of the other patterns reads 381,667 ns where it read 145,417 ns (line 4674). The six flips are not verdicts of the release: the probe times the generated parser without the checks after it, and lines 192, 285, 287, 397, 2895 and 3265 are patterns that `1.1.116` refused in its validator and `1.1.117` refuses in its grammar (both whole pipelines refuse each; read in the two oracle sweeps); line 4615, the one verdict the release moves, is accepted by both parsers and was refused by the validator of `1.1.116`. My script named 4615 to the adjudicator, the whole pipeline's list given to a probe of the parser alone; with the six named the three refusals above remain. The moved checks do not explain the cost: the validator of `1.1.116` retired 771.3 instructions per validation on these patterns (that release's record), 1.3 % of the 58,458 this release adds. An end-to-end reading on the consumers' entry is owed to the next slice: this build's probe of that entry is kept in the slice's scratch, none of `1.1.116` is. The update against the first build, timed the same way: `pooled_delta_pct=-0.200`, base sweeps 0.25 % apart, GREEN with no flip (a first run was refused for custody alone, its base sweeps 2.52 % apart).
+- **What it means.** The release gate holds the geomean's move to +1.0 % unless a release declares another ceiling
+  and says why (`perf_ab/adjudicate.py`); candidates of earlier releases were set aside at +3.0 %, +6.7 % and
+  +8.4 %. A release that doubles the work of every parse does not pass, and no ceiling is declared for it. Release
+  `1.1.117` is therefore NOT pushed as it stands. Its verdicts and trees are right (the twelfth slice's battery);
+  accuracy is the floor and stays where the release put it.
+- **How it got this far.** The release was built and read in a cut-down crate under a memory grant that the
+  whole crate's optimized build did not fit, and its record listed the speed as owed. Nothing read the cost before the commit: the
+  instruction count needs an optimized probe, and I built none. An optimized build of the cut-down crate, the
+  regex parser alone, was not tried (`rust/target/lean_regex` holds a debug profile only); it would have shown
+  this on the first candidate. The candidates of the grammar, the fifth of which was released, were read for
+  verdicts and trees only.
+- **Not a speed campaign.** The director's order of 2026-12-01 stands: no campaign to bring the parser nearer to
+  PCRE2's compile while functional rows are open, and never a regex-only fast path. This is the release's own gate:
+  a cost the release added, to be taken back out before it is published, by the means the north star names (a
+  capability is compiled away for the pattern that does not use it).
+- **The next slice, in this order.** (1) Attribute, with the toolbox and not by reading the grammar: instructions
+  per construct on a ladder of small patterns built for the release's new readings (a blank and a `#` with and
+  without the option `x`, a class with one item, two items, a range; a group with and without a quantifier; a
+  lookbehind), the per-rule attempt and success counts of the parser on those patterns, and a sampled profile of
+  the optimized probe on the oracle's patterns. (2) For each increment, the rule that pays it and whether a pattern
+  that does not use the release's new reading can be spared it by the grammar's own shape (a choice below a
+  literal, a first-byte dispatch, a predicate after the token instead of before it); where the engine must change,
+  a neutral service with its own leaf, measured on a grammar that did not ask for it. (3) A candidate grammar,
+  frozen; its verdicts and trees against this build over the 6,638 texts and the oracle's 2,309 cells: none may
+  move. (4) The optimized probe FIRST this time, before the battery: instruction counts and the timed A/B against
+  `1.1.116`. (5) The battery, the full CI mirror, then the push plan with RGX.
+- **Done when.** The adjudicator reads green against the kept probe of `1.1.116` at its own ceiling, or at a
+  declared one whose every tenth of a point is attributed to a reading the release must make (the option `x` in
+  force, a class range's order) on the patterns that use it, with the patterns that do not use it inside +1.0 %;
+  the instruction table of this record re-read on the candidate; no verdict and no tree moved; RGX told the
+  figures.
+- **Owner.** This tree, the next regex slice. `RGX-0078` (the speed tree) keeps the bound of 425,000 ns on the
+  slowest cell and the closure target; it is read by the adjudicator, not reopened here.
 
 ### `ROUTED-IN-6` — the PCRE2 oracle reads one of PCRE2's thirty test inputs; RGX asks for all of them, case by case (`in progress`)
 

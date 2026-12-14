@@ -75,12 +75,26 @@ modifier_seq  = modifier_group ("-" modifier_group)?
               | "-" modifier_group
 modifier_group = modifier_item+
 modifier_item  = "a" ascii_restrict_modifier?
-               | "x" "x"?
+               | modifier_extended
                | modifier_char
+modifier_extended = "xx" | "x"                # a rule of its own since the maintenance update of 2026-12-14
 ascii_restrict_modifier = "D" | "S" | "W" | "P" | "T"
 modifier_char = "i" | "m" | "s" | "U" | modifier_dupnames_letter | "n" | "r"
 modifier_dupnames_letter = "J"
 ```
+
+**The letters `xx` and `x` are read by a rule of their own (maintenance update of 2026-12-14, release `1.1.117`
+kept).** `modifier_extended` returns the text the two inline alternatives of `modifier_item` returned, `"xx"` or
+`"x"`, so `seq.set` and `seq.unset` hold what they held: no text is read differently and no tree changes. The rule
+exists for PGEN's sample generator, the tool that writes test patterns from the grammar. Since release `1.1.117`
+the letter `x` changes how the rest of a pattern is read (a blank and a `#` comment are ignored text). The parser
+learns the option by a lookahead over the letters, and the generator writes nothing for a lookahead: it wrote the
+letter while its own record held the option as unset, and then a blank as a literal with a quantifier (`(?x) *`),
+which the parser rightly refuses, as PCRE2 does. A named rule can carry a generation-side gate, which an inline
+alternative cannot; with the gate the generator writes another option letter. The parser is not concerned: it
+reads `(?x)` and `(?xx)` as before, and the rule is certified by a *declared witness*, a text written beside the
+rule in the grammar (`@witness: "(?xx)a"`) that the certificate parses and checks for the rule in place of a
+generated sample.
 
 **The option `J` leaves a fact (release `1.1.114`, ledger `REGEX-0130`).** Before it reads the options, `modifier_spec` looks ahead for a `J` among the options to set (before any `-`). If there is one it enters the empty rule `dupnames_option_mark`, which records that `J` was set; a later named group may then take a name already used, as PCRE2 allows (see [Atom](rules-atom.md), *Two groups of one name*). The options are then read as before: `spec` and its items are what release `1.1.113` built, `J` among them as the string `"J"`. The record is not undone by `(?-J)` or by the end of the group the option was set in (PCRE2 ends it there; `ENGINE-UNIVERSAL-SERVICES.135`). `J` is a rule of its own (`modifier_dupnames_letter`) so that the grammar's certificate has a sample that sets it.
 

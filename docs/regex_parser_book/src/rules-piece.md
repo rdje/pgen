@@ -182,9 +182,20 @@ The fall-through cases produce a single piece with the whole `\Q...\E` as atom â
 ```ebnf
 quoted_run_inner_piece = quoted_literal_char !"\\E"
 -> {type: "piece", atom: $1, quantifier: []}
-                       | "\\" &quoted_run_last_ahead
+   | quoted_run_lone_backslash
 -> {type: "piece", atom: $1, quantifier: []}
+quoted_run_lone_backslash = "\\" &quoted_run_last_ahead -> $1
 ```
+
+Since the maintenance update of 2026-12-14 the second alternative reads its backslash through a rule of its own,
+`quoted_run_lone_backslash`. The rule returns the backslash, so the piece is the one the inline `"\\"` gave: no
+text is read differently and no tree changes. The rule exists for PGEN's sample generator, the tool that writes
+test patterns from the grammar. The generator writes nothing for a lookahead, so after this backslash the
+character it drew next could be the letter `E`, and the quote then ended early (`\Q\E\E*` where a longer quote was
+meant). A named rule can carry a generation-side gate, which an inline alternative cannot, so the generator no
+longer writes this backslash. The parser reads it as before, and the rule is certified by a *declared witness*: a
+text written beside the rule in the grammar (`@witness: "\\Qa\\b\\E+"`, the pattern `\Qa\b\E+`) that the certificate parses and checks
+for the rule, in place of a generated sample.
 
 The per-char wrapper used inside `piece_quoted_run_quantified`. Each call matches a single `quoted_literal_char` and emits a piece object. The negative lookahead `!"\\E"` prevents the `*` quantifier in the parent rule from greedily consuming the LAST char of the run â€” that char must be left for the parent's explicit `quoted_literal_char` slot.
 
