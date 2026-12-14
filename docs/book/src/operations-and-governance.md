@@ -51,6 +51,30 @@ RAM or disk, the marker's `reason=` field disambiguates — 97 rss-budget,
 98 free-floor, 95 disk-floor, 93 used-ceiling, 99 timeout, 130 guard-interrupted) so callers can
 branch mechanically. See `README.md` → Running The Gates for usage.
 
+### On a shared host: the host coordinator and the process group (2026-12-14)
+
+Since 2026-12-13 this machine is shared with other projects' agent sessions, and a heavy job starts
+only on a *grant* from the ReasonBraid *host coordinator*. A request names the job's duration and its
+peak memory. The coordinator admits it when the host's Memory Used stays under 86 % with that peak
+added, and the job is then started through the coordinator's peer-side launcher, from this checkout.
+
+A *process group* is the set of processes the system signals together. The launcher supervises one:
+at the end of the granted window it kills that group, and it reports the job gone when the group is
+empty. By default the memory guard starts its job in a group of its own, which the launcher would
+neither stop nor see. Under a grant the guard therefore runs with `--same-group` (or with
+`PGEN_GUARD_SAME_GROUP=1` in the environment): the job stays in the caller's group, and the guard
+stops its tree process by process, after freezing it so that no child is born meanwhile. It signals
+no group in that mode.
+
+`python3 scripts/memory_guard_custody_probe.py` shows both behaviours on the real guard in about
+15 seconds, with shells and sleeps only. In the default mode a kill of the supervisor's group leaves
+the job running. With `--same-group` nothing of the session is left. Its last line is
+`MEMORY-GUARD-CUSTODY: PASS arms=7`.
+
+A step under a grant calls the memory guard directly and not `scripts/run_with_room_guard.sh`: that
+wrapper waits for room and retries without a bound, which a window with an end does not allow. No
+build of this project has run under a grant yet (leaf `OPS-MEMSAFE.14`).
+
 **The director's RAM rule, and how the guard holds it (2026-11-06).** The host has 24 GB, several
 projects share it, and it can crash when memory fills. So the rule reads total host usage, whoever
 causes it, and it is about the trend: usage should not cross 90 % and keep rising. *Memory Used* is app

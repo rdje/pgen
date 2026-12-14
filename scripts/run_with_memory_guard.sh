@@ -80,6 +80,13 @@
 #                     0=disable the disk axis               (default 8)
 #   --interval-s N    sampling interval in seconds         (default 5)
 #   --timeout-s N     wall-clock timeout in seconds, 0=off (default 0)
+#   --same-group      keep the job in the CALLER's process group, not in a group of its own
+#                     (also PGEN_GUARD_SAME_GROUP=1, which reaches the guard through a wrapper
+#                     without a new argument). For a supervisor that owns ONE process group and
+#                     stops and checks that group alone, as the host coordinator's launcher does
+#                     (OPS-MEMSAFE.14): every descendant of the job then stays in that group. The
+#                     guard stops its tree by the walked pid list, frozen first, and signals no
+#                     group. Proof: python3 scripts/memory_guard_custody_probe.py
 #   --fseventsd-limit-mb N  pre-flight: refuse to launch while the FSEvents journal daemon
 #                     holds more than N MB RSS, 0=off           (default 512)
 #   --swapout-floor N swap-out pages/s that count as host pressure, 0=off (default 1000):
@@ -112,6 +119,9 @@
 # Honest limit: a descendant that re-parents AND changes its own process group
 # escapes both accounting and the kill. Jobs PGEN spawns (make/cargo/bench/parse)
 # do neither. This is bounded-blast-radius enforcement, not a kernel limit.
+# With --same-group the guard's own stop reaches the job and its ppid-descendants (it
+# freezes them first, so that none is born between the walk and the signal); a descendant
+# that re-parented earlier stays in the caller's group, and that group's owner stops it.
 #
 # PARSE-BEFORE-RUN (OPS-MEMSAFE.6, after push-mirror run 10 of 2026-10-20): the whole
 # body below is ONE function, called on the last line, and every path out of it is an
@@ -139,6 +149,7 @@ PEAK_USED=""
 DISK_FLOOR_GB=8
 INTERVAL_S=5
 TIMEOUT_S=0
+SAME_GROUP="${PGEN_GUARD_SAME_GROUP:-0}"
 MARKER=""
 LOG_FILE=""
 FSEVENTSD_LIMIT_MB=512
@@ -173,6 +184,7 @@ while [ $# -gt 0 ]; do
     --disk-floor-gb) DISK_FLOOR_GB="${2:-}"; shift 2 ;;
     --interval-s) INTERVAL_S="${2:-}"; shift 2 ;;
     --timeout-s)  TIMEOUT_S="${2:-}"; shift 2 ;;
+    --same-group) SAME_GROUP=1; shift ;;
     --fseventsd-limit-mb) FSEVENTSD_LIMIT_MB="${2:-}"; shift 2 ;;
     --swapout-floor) SWAPOUT_FLOOR_PS="${2:-}"; shift 2 ;;
     --marker)     MARKER="${2:-}"; shift 2 ;;
@@ -182,6 +194,7 @@ while [ $# -gt 0 ]; do
     *) echo "memory-guard: unknown option '$1' (use -- before the command)" >&2; exit 2 ;;
   esac
 done
+case "$SAME_GROUP" in 0|1) ;; *) echo "memory-guard: PGEN_GUARD_SAME_GROUP must be 0 or 1, not '$SAME_GROUP'" >&2; exit 2 ;; esac
 if [ $# -eq 0 ]; then echo "memory-guard: no command given (usage: $0 [options] -- cmd args...)" >&2; exit 2; fi
 for v in "$USED_STOP_PCT" "$USED_RISE_POINTS" "$USED_RISE_S" "$USED_LAUNCH_PCT" "$BUDGET_MB" "$FLOOR_PCT" "$DISK_FLOOR_GB" "$INTERVAL_S" "$TIMEOUT_S" "$FSEVENTSD_LIMIT_MB" "$SWAPOUT_FLOOR_PS"; do
   is_uint "$v" || { echo "memory-guard: option values must be non-negative integers (got '$v')" >&2; exit 2; }
@@ -347,6 +360,7 @@ top_unowned() {
 
 # ---- process-tree RSS ------------------------------------------------------
 # One ps snapshot; sum RSS over (pgid == root) ∪ (ppid-descendant closure of root).
+# With --same-group the job leads no group, and the first set is left out (same=1).
 #
 # ⛔ Membership tests MUST be `(p in mark)`, NEVER `mark[p]` — in awk, merely
 # READING `mark[p]` auto-vivifies the key, after which `ppid[p] in mark` is true
@@ -361,7 +375,7 @@ TREE_WALK_AWK='
   { pid[$1]=1; ppid[$1]=$2; pgid[$1]=$3; rss[$1]=$4 }
   END {
     mark[root]=1
-    for (p in pid) if (pgid[p]==root) mark[p]=1
+    if (same != 1) for (p in pid) if (pgid[p]==root) mark[p]=1
     changed=1
     while (changed) {
       changed=0
@@ -379,11 +393,11 @@ TREE_WALK_AWK='
   }'
 
 sample_tree_rss_kb() { # sample_tree_rss_kb <root-pid> → "TOTAL_KB NPIDS" (empty on ps failure/insane sample)
-  ps -ax -o pid=,ppid=,pgid=,rss= 2>/dev/null | awk -v root="$1" -v guard="$$" -v mode=rss "$TREE_WALK_AWK"
+  ps -ax -o pid=,ppid=,pgid=,rss= 2>/dev/null | awk -v root="$1" -v guard="$$" -v mode=rss -v same="$SAME_GROUP" "$TREE_WALK_AWK"
 }
 
 list_tree_pids() { # list_tree_pids <root-pid> → space-separated pid list (same membership rule; empty on insane sample)
-  ps -ax -o pid=,ppid=,pgid=,rss= 2>/dev/null | awk -v root="$1" -v guard="$$" -v mode=pids "$TREE_WALK_AWK"
+  ps -ax -o pid=,ppid=,pgid=,rss= 2>/dev/null | awk -v root="$1" -v guard="$$" -v mode=pids -v same="$SAME_GROUP" "$TREE_WALK_AWK"
 }
 
 # ---- kill escalation -------------------------------------------------------
@@ -395,14 +409,55 @@ GRACE_S=5
 signal_tree() { # signal_tree <sig> <root-pid> <pids...>
   local sig="$1" root="$2" p
   shift 2
-  kill "-$sig" -- "-$root" 2>/dev/null
+  if [ "$SAME_GROUP" = 1 ]; then
+    # The job leads no group in this mode: it is signalled by pid, and no group ever is.
+    [ "$root" -gt 1 ] 2>/dev/null && [ "$root" != "$$" ] && kill "-$sig" "$root" 2>/dev/null
+  else
+    kill "-$sig" -- "-$root" 2>/dev/null
+  fi
   for p in "$@"; do
     [ "$p" -gt 1 ] 2>/dev/null && [ "$p" != "$$" ] && [ "$p" != "$root" ] && kill "-$sig" "$p" 2>/dev/null
   done
   return 0
 }
+# --same-group: no group kill is there to catch a child born between the walk and the signal (it would be
+# re-parented and missed). So the tree is frozen first: a stopped process starts no child, and the walk is
+# repeated until it finds no pid it has not stopped. The job itself is always in the set, even when a sample fails.
+freeze_tree() { # freeze_tree <root-pid> → the stopped pid list
+  local root="$1" seen="" round=0 p new
+  while [ "$round" -lt 20 ]; do
+    round=$(( round + 1 )); new=0
+    for p in $root $(list_tree_pids "$root"); do
+      case " $seen " in
+        *" $p "*) ;;
+        *) [ "$p" -gt 1 ] 2>/dev/null && [ "$p" != "$$" ] && kill -STOP "$p" 2>/dev/null && { seen="$seen $p"; new=1; } ;;
+      esac
+    done
+    [ "$new" = 1 ] || break
+  done
+  echo "$seen"
+}
+any_alive() { local p; for p in "$@"; do kill -0 "$p" 2>/dev/null && return 0; done; return 1; }
 terminate_tree() { # terminate_tree <root-pid>
-  local root="$1" pids waited
+  local root="$1" pids waited p
+  if [ "$SAME_GROUP" = 1 ]; then
+    pids="$(freeze_tree "$root")"
+    # shellcheck disable=SC2086
+    for p in $pids; do kill -TERM "$p" 2>/dev/null; done
+    # shellcheck disable=SC2086
+    for p in $pids; do kill -CONT "$p" 2>/dev/null; done
+    waited=0
+    # shellcheck disable=SC2086
+    while [ "$waited" -lt "$GRACE_S" ] && any_alive $pids; do
+      sleep 1; waited=$(( waited + 1 ))
+    done
+    # what a TERM handler started during the grace is walked once more, then everything is killed by pid
+    pids="$pids $(list_tree_pids "$root")"
+    for p in $pids; do
+      [ "$p" -gt 1 ] 2>/dev/null && [ "$p" != "$$" ] && kill -KILL "$p" 2>/dev/null
+    done
+    return 0
+  fi
   pids="$(list_tree_pids "$root")"
   # shellcheck disable=SC2086
   signal_tree TERM "$root" $pids
@@ -495,13 +550,20 @@ if [ -n "$RAM_MB" ] && [ "$BUDGET_MB" -gt $(( RAM_MB / 2 )) ]; then
   emit "WARNING: budget ${BUDGET_MB}MB exceeds half of physical RAM (${RAM_MB}MB) — the guard protects the host LESS at this budget (OPS-MEMSAFE.4); derive it from measured peaks, budget = min(max_peak x 1.2, RAM / 2), and reduce the peak rather than raise the budget"
 fi
 
-# ---- launch (own process group via job control) ----------------------------
-set -m
-"$@" &
-CHILD=$!
-set +m
+# ---- launch (own process group via job control; the caller's group with --same-group) ----
+if [ "$SAME_GROUP" = 1 ]; then
+  "$@" &
+  CHILD=$!
+  CHILD_PGID="$(ps -o pgid= -p "$CHILD" 2>/dev/null | tr -d ' ')"
+else
+  set -m
+  "$@" &
+  CHILD=$!
+  set +m
+  CHILD_PGID="$CHILD"
+fi
 MARKER="${MARKER:-$ROOT/rust/target/generated_logs/memory_guard/guard.$CHILD.marker}"
-info 1 "started pid=$CHILD pgid=$CHILD budget=${BUDGET_MB}MB floor=${FLOOR_PCT}% disk_floor=${DISK_FLOOR_GB}GB interval=${INTERVAL_S}s timeout=${TIMEOUT_S}s free=${PRE_FREE:-?}% disk=${PRE_DISK:-?}GB fseventsd=${PRE_FSEVENTSD:-?}MB swapout=${PRE_SWAP_PS:-?}/s (floor ${SWAPOUT_FLOOR_PS}, axis ${SWAP_AXIS_STATE}) cmd: $CMD_STR"
+info 1 "started pid=$CHILD pgid=${CHILD_PGID:-?} budget=${BUDGET_MB}MB floor=${FLOOR_PCT}% disk_floor=${DISK_FLOOR_GB}GB interval=${INTERVAL_S}s timeout=${TIMEOUT_S}s free=${PRE_FREE:-?}% disk=${PRE_DISK:-?}GB fseventsd=${PRE_FSEVENTSD:-?}MB swapout=${PRE_SWAP_PS:-?}/s (floor ${SWAPOUT_FLOOR_PS}, axis ${SWAP_AXIS_STATE}) cmd: $CMD_STR"
 
 PEAK_RSS_KB=0
 LAST_FREE="$PRE_FREE"

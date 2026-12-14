@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-14 - PGEN-OPS-MEMSAFE-0049 (leaf OPS-MEMSAFE.14 continued: the host coordinator delivered a launch path this project may use and requires every process of a workload in the launcher's one process group; the memory guard gains --same-group, also PGEN_GUARD_SAME_GROUP=1, which keeps its job in the caller's group and stops its tree by pid, frozen first, without signalling a group; a probe shows the gap in the default mode and its absence in the new one, 7 arms; the default mode's output is unchanged; no build has run yet, the 4.5 GiB request waits for room; no parser byte)
+
+- **What changed on the host**: at 07:30 UTC, 77 minutes after the previous record said that no launch path existed, the host coordinator delivered one this project may use: a runner started from this worktree, which reads the ReasonBraid checkout and writes nothing there. I read it and its imports before agreeing.
+- **What it asks of this project**: the launcher stops and checks ONE process group. The memory guard started its job in a group of its own, so a compile would have outlived a stop. The coordinator required every process of a workload in the launcher's group.
+- **The change**: `scripts/run_with_memory_guard.sh --same-group` (or `PGEN_GUARD_SAME_GROUP=1`) keeps the job in the caller's group and stops its tree by pid, frozen first. The default mode is unchanged: its output on a fixed command is the same before and after.
+- **The proof**: `python3 scripts/memory_guard_custody_probe.py`, 7 arms in 14 s. Default mode: a kill of the supervisor's group leaves 4 processes of the job running. New mode: none is left. On the unpatched guard the probe fails, as it must.
+- **Also found**: the room guard waits and retries without a bound, which a granted window does not allow; a step under a grant calls the memory guard directly. Its deadline option is open in leaf `.14`.
+- **Not verified**: no build has run under a grant. The coordinator read 2.58 GiB of headroom at 07:30 UTC; the request is for 4.5 GiB.
+
 ## 2026-12-14 - PGEN-OPS-MEMSAFE-0048 (leaf OPS-MEMSAFE.14 opened: since 2026-12-13 the shared host is scheduled by the ReasonBraid host coordinator, its launcher writes the ReasonBraid checkout and this project may not run it, so no build of this project runs until a host-owned launch path exists, no estimate given; what the steps of a regex release cost on the host, measured, and a cut-down build prepared and not yet measured; the §8 pass of 2026-12-14 refused by the tool's clean-tree gate; documents only, no parser byte)
 
 - **What happened**: this project was offline from 2026-12-09 to 2026-12-14. On its return the shared host is scheduled by the ReasonBraid host coordinator (peer guide 38): a build is requested with its duration and peak, and starts only through the coordinator's launcher.
