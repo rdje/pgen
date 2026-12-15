@@ -686,7 +686,7 @@ gate uses does not apply because these grammars are synthetic and never register
 Because the corpus is a *fixed curated input set* (not the seeded stimuli generator), the differential is
 `synthetic grammar × curated input` with no randomness — deterministic by construction.
 
-The 35 isolating cases cover the whole structural surface:
+The 37 isolating cases cover the whole structural surface:
 
 | Combinator | Isolating grammar (essence) | What it proves |
 |---|---|---|
@@ -698,6 +698,7 @@ The 35 isolating cases cover the whole structural surface:
 | **sequence + backtrack** | `start := "a" "b" \| "a" "c"` | backtrack after the shared `"a"` prefix |
 | quantifier **`?`** / **`*`** / **`+`** | `item?` / `item*` / `item+` | optional / zero-or-more / one-or-more |
 | quantifier **`{n}`** / **`{n,m}`** / **`{n,}`** / **`{,m}`** | `item{2}` / `item{2,3}` / `item{2,}` / `item{,2}` | the four bounded windows enforce exactly their `(min, max)` — first-class since `BOUNDED-QUANT.1` |
+| quantifier **`{0,m}` behind a first-byte guard** | `start := "(" body? ")"`, `body := alt ( "\|" alt )*`, `alt := item{0,1}`, whitespace-sensitive | a counted repetition from zero may be absent, so `body` may open with `\|` and may be empty: `(\|x)` and `(\|)` **accept** in the generated parser as they do in the interpreter — since `BOUNDED-QUANT.2`. Before it the first-set analysis read the front end's spelling `0,1` as "at least one", guarded `body?` with the letter `x` alone, and the generated parser refused both |
 | quantifier **zero-length guard** | `start := item*`, `item := "x"?` | a `*` over a nullable element must stop at the first empty iteration |
 | lookahead **`!`** / **`&`** | `!"x" any` / `&digit rest` | zero-width negative / positive lookahead |
 | **atom** — terminal / regex-token | `"hello"` / `/[0-9]+/` | exact literal / anchored pattern match |
@@ -707,6 +708,7 @@ The 35 isolating cases cover the whole structural surface:
 | **left recursion — direct** | `expr := expr "+" term \| term` — the self-reference written **inline in the choice**, the way every standard's Annex A writes it | the pre-pass hoists the alternative into a synthetic `expr_lr_alt1` rule and the *existing* planner eliminates it, so this agrees with the wrapper row input-for-input (`GRAMMAR-WELLFORMED.A2.5`). Before it, this shape matched no elimination pattern: the alternative reached codegen intact and the runtime cycle guard **rejected** it at the seed position, so `n` parsed and `n+n` did not — dead code that still parsed its operands |
 | **left recursion — direct, multi-alternative** | `expr := expr "+" term \| expr "-" term \| term` | each directly left-recursive alternative gets its **own** wrapper keeping its **own** `$N` positions — a normalizer that hoisted only the first, or cross-wired two wrappers, cannot pass. IEEE 1800-2017 A.2.11's `select_expression` has three such alternatives and A.2.10's `sequence_expr` five |
 | **left recursion — direct, folded AST** | the multi-alternative form with `-> {type: "add", lhs: $1, rhs: $3}` on each arm | ⭐ the composition the shipped SystemVerilog grammar actually needs, and the one neither row above covers: annotations written on a **directly** left-recursive alternative are *moved* onto its synthetic rule, and the author's `$1`/`$3` must still address the hoisted body's own positions. Byte-identity is blind here — both sides run the same pre-pass — so the gate asserts the **exact** left-nested value against the declaration, as `ENGINE-UNIVERSAL-SERVICES.8` does. This is the isolating twin of `select_expression`'s `-> {kind: "and", lhs: $1, rhs: $3}` |
+| **left recursion — indirect, folded AST** | `prim := lit \| cast_expr`, `cast_expr := ct "'" "(" lit ")"`, `ct := kw \| prim`, each hop annotated, entered from a rule outside the cycle | an INDIRECT cycle is eliminated at generation and returns the left-nested AST its hops declare; `t'(n)'(n)'(n)` needs the cycle twice, so a fold of the first iteration alone cannot pass (`ENGINE-UNIVERSAL-SERVICES.13`) |
 | **memo × runtime cycle-breaking** | `start := call \| cast`, `call := recv \| fn`, `recv := cast`, `cast := call "'" …` on `"f(x)'(x)"` | an INDIRECT cycle the LR eliminator does not rewrite, so `cast` is reached at position 0 once from *inside* the cycle (guard-blocked) and once from outside it (legal 8-byte match). A memo that files the blocked attempt under the stack-blind `(rule, position)` key replays it and the tournament never sees the longer alternative — the `SV-CORPUS-GRAD.3.12` defect, pinned |
 | **layout — insensitive default** | `start := "a" "b"` (no directive) | layout is auto-skipped: `"a b"`, `" ab"`, `"ab "` all **accept** |
 | **layout — `@whitespace_sensitive: true`** | same grammar + the directive | every space is literal: only `"ab"` accepts (the `regex.ebnf` policy) — since `WS-DIRECTIVE.2` |
@@ -742,6 +744,17 @@ not by guesswork:
   decoder both spellings and delegated the stimuli duplicate to it; the four `quant_bounded_*` cases in
   the table above are the per-combinator differential proof that all four bounded windows now compile,
   parse, and interpret byte-identically.
+- **A counted repetition from zero was "at least one" to the first-byte guards: closed by
+  `BOUNDED-QUANT.2` (2026-12-15).** The first-set analysis (`rust/src/ast_pipeline/first_set.rs`) held
+  three decoders of its own that knew the braced spelling only, and the raw AST carries `0,1`. One is older
+  than `.1`, which did not find it; two were written after, on its model. A rule that opens with `item{0,1}` was therefore not nullable, and an optional reference to a
+  rule that opens with THAT rule was guarded by the first byte of `item` alone. The interpreter has no
+  guards and read the grammar correctly, so this is the kind of defect only a differential case can
+  see, and the four `quant_bounded_*` cases could not: each puts its repetition at the head of the
+  entry rule, where no guard is emitted. The case `quant_bounded_from_zero_behind_a_guard` puts it
+  behind one. Before the repair it read three differences on seven inputs (`()` a tree, `(|x)` and
+  `(|)` a verdict). The lesson for a new case: a combinator is tested where the generator OPTIMISES
+  around it, not only where it stands alone.
 - **LR-elimination shifts the canonical entry.** When PGEN eliminates left recursion it **prepends**
   the synthetic `_lr_base` / `_lr_suffix` helper rules to the rule order — so `rule_order[0]` is no
   longer the semantic entry (`expr`); it becomes the base rule. (The direct form's `_lr_altN` rules
@@ -975,8 +988,9 @@ which runs against the real SystemVerilog grammar rather than a synthetic.
   `systemverilog_preprocessor` since `.5.1`, `ebnf` since `.5.2`, `return_annotation` since `.5.3`, and
   `rtl_const_expr` since `.5.5` — via a curated corpus for that un-generatable grammar); the DEFERRED
   ratchet is now empty. The combinator-complete corpus has now also landed in full: the **structural**
-  half (`.6.1`, *The structural combinator suite* above — 35 isolating grammars: 16 at landing, plus the
-  four bounded-quantifier cases added when `BOUNDED-QUANT.1` closed that half-wire, the three
+  half (`.6.1`, *The structural combinator suite* above — 37 isolating grammars: 16 at landing, plus the
+  four bounded-quantifier cases added when `BOUNDED-QUANT.1` closed that half-wire, the case of a counted
+  repetition from zero behind a first-byte guard added by `BOUNDED-QUANT.2`, the three
   layout-policy cases added when `WS-DIRECTIVE.2` made whitespace-sensitivity a declarable,
   synthetic-grammar-expressible capability, the two default-profile cases added when
   `DEFAULT-PROFILE.2` did the same for the unspecified-profile resolution, and the two
@@ -988,7 +1002,9 @@ which runs against the real SystemVerilog grammar rather than a synthetic.
   `ENGINE-UNIVERSAL-SERVICES.8` — the one that asserts an eliminated rule returns the AST its
   annotations DECLARED, which the annotation-free left-recursion case structurally cannot see,
   and the three DIRECT left-recursion cases added by `GRAMMAR-WELLFORMED.A2.5`, which turned that
-  shape from a documented divergence into a certified combinator)
+  shape from a documented divergence into a certified combinator, and the INDIRECT left-recursion
+  case added by `ENGINE-UNIVERSAL-SERVICES.13`, which this count had left out until `BOUNDED-QUANT.2`
+  recounted the suite from its source)
   and the
   **semantic-directive orchestration** half (`.6.2`, *The semantic-directive orchestration suite* above —
   38 isolating grammars covering the store-gated-outcome surface (20 at landing, since grown by the

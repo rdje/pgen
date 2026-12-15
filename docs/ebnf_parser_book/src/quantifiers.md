@@ -27,8 +27,35 @@ asserts byte-identical behavior — including the exact accept windows of the fo
 > grammar using `x{2,3}` could not be compiled. The fix unified the two quantifier-bounds decoders
 > into one (`rust/src/ast_pipeline/mod.rs::parse_quantifier_bounds`), which now also decodes the
 > brace-stripped spelling the EBNF frontend carries in the raw AST. (No shipped grammar used a
-> bounded form — `grammars/regex.ebnf`'s `{n,m}`-looking text lives inside *regex literals*, i.e. the
-> regex language's own quantifiers, not EBNF quantifiers.)
+> bounded form at that date. Since then `grammars/regex.ebnf` holds twenty: eighteen `{1,1}`, the
+> `digit{0,4}` of a group number and the `{0,127}` of a name. The other `{n,m}`-looking text of that
+> grammar lives inside *regex literals*, i.e. the regex language's own quantifiers.)
+
+### A bounded form that starts at zero may be absent
+
+`X{0,m}` and `X{,m}` match the empty text, exactly as `X?` and `X*` do. Every analysis of the generator
+reads it so: a rule whose body is `item{0,1}` may match nothing, and a rule that opens with a reference
+to it may open with whatever follows that reference. This matters where the generator emits a
+*first-byte guard*, the one-byte test in front of an optional element that skips the element when the
+next byte cannot open it.
+
+> Historical note: until `BOUNDED-QUANT.2` (2026-12-15) the analysis that computes those guards read a
+> bounded form through decoders of its own, which knew the braced spelling only. The raw AST carries
+> `0,1`, so `item{0,1}` was "at least one item" to the guard, and to the guard alone: the matching code
+> read the bounds correctly. In the grammar below the generated parser guarded `body?` with the letter
+> `x` and refused `(|x)` and `(|)`, which the grammar accepts. No released parser held the shape (each
+> released grammar regenerates byte-identical with the repaired generator); a candidate of the regex
+> grammar did. The three decoders now call `parse_quantifier_bounds`, and the combinator suite holds
+> the grammar as its case `quant_bounded_from_zero_behind_a_guard`.
+
+```ebnf
+@entry: true
+@whitespace_sensitive: true
+start := "(" body? ")"
+body  := alt ( "|" alt )*
+alt   := item{0,1}
+item  := "x"
+```
 
 ```ebnf
 optional_sign  := ( "+" | "-" )?

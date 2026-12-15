@@ -681,21 +681,15 @@ fn utf8_lead_byte(scalar: u32) -> u8 {
     }
 }
 
+/// `BOUNDED-QUANT.2` — the quantifier's MINIMUM repetition count, read by the engine's one decoder
+/// (`parse_quantifier_bounds`), which reads the braced spelling `{0,1}` and the front end's brace-stripped spelling
+/// `0,1` alike. Until this leaf the three decoders of this file read the braced spelling only, and the raw AST holds
+/// the other one: `X{0,1}` was taken as "at least one", so a rule that opens with it was not nullable, and an optional
+/// reference to such a rule got a first-byte guard that refused the empty reading the parser itself accepts.
+/// A quantifier the decoder cannot read is taken as "may be absent" (0): the direction that only widens what a guard
+/// admits and never licenses a dispatch.
 fn quantifier_min_repeat(quantifier: &str) -> usize {
-    let trimmed = quantifier.trim();
-    match trimmed {
-        "?" | "*" => 0,
-        "+" => 1,
-        _ if trimmed.starts_with('{') && trimmed.ends_with('}') => {
-            let inner = trimmed[1..trimmed.len() - 1].trim();
-            if inner.is_empty() || inner.starts_with(',') {
-                return 0;
-            }
-            let min_part = inner.split(',').next().unwrap_or(inner).trim();
-            min_part.parse::<usize>().unwrap_or(1)
-        }
-        _ => 1,
-    }
+    super::parse_quantifier_bounds(quantifier).map_or(0, |(min, _)| min)
 }
 
 /// RGX-0078.5.i.3 (P2) — the branch's admissible DISPATCH first bytes (sorted), or the
@@ -1339,48 +1333,15 @@ fn regex_hir_second(hir: &regex_syntax::hir::Hir) -> Option<SecondByteSummary> {
 /// trie consumer: `None` (extra repetitions are over-approximated as allowed,
 /// which only widens the admitted set and marks more boundaries accepting —
 /// never a fabricated refutation or entry claim).
+/// `BOUNDED-QUANT.2`: both spellings of a counted quantifier are read (see `quantifier_min_repeat`).
 fn quantifier_max_repeat(quantifier: &str) -> Option<usize> {
-    let trimmed = quantifier.trim();
-    match trimmed {
-        "?" => Some(1),
-        "*" | "+" => None,
-        _ if trimmed.starts_with('{') && trimmed.ends_with('}') => {
-            let inner = trimmed[1..trimmed.len() - 1].trim();
-            if inner.is_empty() {
-                return None;
-            }
-            let max_part = match inner.split_once(',') {
-                None => inner.trim(),                                   // {N}
-                Some((_, max)) if max.trim().is_empty() => return None, // {N,}
-                Some((_, max)) => max.trim(),                           // {N,M} / {,M}
-            };
-            max_part.parse::<usize>().ok()
-        }
-        _ => None,
-    }
+    super::parse_quantifier_bounds(quantifier).and_then(|(_, max)| max)
 }
 
 /// Does the quantifier's MAX bound allow a second repetition? (`?`/`{1}`/`{0,1}`
 /// forbid it; `*`/`+`/`{n,}`/`{n,m≥2}` allow it.)
 fn quantifier_max_allows_second_repeat(quantifier: &str) -> bool {
-    let trimmed = quantifier.trim();
-    match trimmed {
-        "?" => false,
-        "*" | "+" => true,
-        _ if trimmed.starts_with('{') && trimmed.ends_with('}') => {
-            let inner = trimmed[1..trimmed.len() - 1].trim();
-            if inner.is_empty() {
-                return true;
-            }
-            let max_part = match inner.split_once(',') {
-                None => inner.trim(),                  // {N}
-                Some((_, max)) if max.trim().is_empty() => return true, // {N,}
-                Some((_, max)) => max.trim(),          // {N,M} / {,M}
-            };
-            max_part.parse::<usize>().map_or(true, |max| max >= 2)
-        }
-        _ => true,
-    }
+    quantifier_max_repeat(quantifier).map_or(true, |max| max >= 2)
 }
 
 // ============================================================================
@@ -2580,6 +2541,98 @@ mod tests {
         assert!(ascii.len1_possible && ascii.second_bytes.is_empty());
         let undefined = summarize2(&rule_ref("no_such_rule"), &HashMap::new());
         assert!(undefined.unresolved);
+    }
+
+    /// `BOUNDED-QUANT.2`: a counted quantifier has two spellings, the braced one of a grammar's text and the
+    /// brace-stripped one the front end writes into the raw AST. The three decoders of this file read both alike.
+    #[test]
+    fn counted_quantifier_bounds_are_read_in_both_spellings() {
+        // (braced, brace-stripped, minimum, maximum, a second repetition is possible)
+        let rows: [(&str, &str, usize, Option<usize>, bool); 8] = [
+            ("{0,1}", "0,1", 0, Some(1), false),
+            ("{0,4}", "0,4", 0, Some(4), true),
+            ("{0,127}", "0,127", 0, Some(127), true),
+            ("{1,1}", "1,1", 1, Some(1), false),
+            ("{1}", "1", 1, Some(1), false),
+            ("{2}", "2", 2, Some(2), true),
+            ("{2,}", "2,", 2, None, true),
+            ("{,3}", ",3", 0, Some(3), true),
+        ];
+        for (braced, stripped, min, max, second) in rows {
+            for spelling in [braced, stripped] {
+                assert_eq!(quantifier_min_repeat(spelling), min, "{spelling}");
+                assert_eq!(quantifier_max_repeat(spelling), max, "{spelling}");
+                assert_eq!(quantifier_max_allows_second_repeat(spelling), second, "{spelling}");
+            }
+        }
+        // The three symbols are read as before.
+        assert_eq!((quantifier_min_repeat("?"), quantifier_max_repeat("?")), (0, Some(1)));
+        assert_eq!((quantifier_min_repeat("*"), quantifier_max_repeat("*")), (0, None));
+        assert_eq!((quantifier_min_repeat("+"), quantifier_max_repeat("+")), (1, None));
+        assert!(!quantifier_max_allows_second_repeat("?"));
+        assert!(quantifier_max_allows_second_repeat("*") && quantifier_max_allows_second_repeat("+"));
+        // A quantifier no decoder reads may be absent and has no bound: nothing is pruned on its account.
+        for unreadable in ["{a}", "{3,2}", "x", "", "{}"] {
+            assert_eq!(quantifier_min_repeat(unreadable), 0, "{unreadable:?}");
+            assert_eq!(quantifier_max_repeat(unreadable), None, "{unreadable:?}");
+            assert!(quantifier_max_allows_second_repeat(unreadable), "{unreadable:?}");
+        }
+    }
+
+    /// `BOUNDED-QUANT.2`, the shape that failed in a regex candidate: `alternative = … concatenation{0,1}`. In the
+    /// front end's spelling too the repetition may be absent, so a rule that opens with `alternative` may open with
+    /// what follows it: `(|a)` has a body, and its first byte is `|`.
+    #[test]
+    fn a_counted_repetition_from_zero_is_nullable_in_the_front_ends_spelling() {
+        // `first_bytes` carries the bytes of regex atoms (a quoted terminal's are in `terminals`), so the element is
+        // the one-byte regex literal `a`.
+        for spelling in ["{0,1}", "0,1", "?", "{0,4}", "0,4"] {
+            let node = ASTNode::Quantified {
+                element: Box::new(regex_atom("a")),
+                quantifier: spelling.to_string(),
+            };
+            let summary = summarize(&node, &HashMap::new());
+            assert!(!summary.unresolved, "{spelling}");
+            assert!(summary.nullable, "{spelling}");
+            assert!(!summary.byte_decided, "{spelling}");
+            assert_eq!(summary.first_bytes, BTreeSet::from([b'a']), "{spelling}");
+            let second = summarize2(&node, &HashMap::new());
+            assert!(second.nullable, "{spelling}");
+        }
+        // alternation = alternative /b/; alternative = /a/{0,1}: the alternation may open with `b`.
+        let mut tree = HashMap::new();
+        tree.insert(
+            "alternative".to_string(),
+            ASTNode::Quantified {
+                element: Box::new(regex_atom("a")),
+                quantifier: "0,1".to_string(),
+            },
+        );
+        let alternation = ASTNode::Sequence {
+            elements: vec![rule_ref("alternative"), regex_atom("b")],
+        };
+        let summary = summarize(&alternation, &tree);
+        assert!(!summary.unresolved);
+        assert!(!summary.nullable);
+        assert_eq!(summary.first_bytes, BTreeSet::from([b'a', b'b']));
+        // `{1,1}` is "exactly one" in both spellings: present, decided by its first byte as its element is, and no
+        // second repetition follows it.
+        for spelling in ["{1,1}", "1,1"] {
+            let one = ASTNode::Quantified {
+                element: Box::new(regex_atom("a")),
+                quantifier: spelling.to_string(),
+            };
+            let summary = summarize(&one, &HashMap::new());
+            assert!(!summary.nullable && summary.byte_decided, "{spelling}");
+            assert_eq!(summary.first_bytes, BTreeSet::from([b'a']), "{spelling}");
+            let quoted = ASTNode::Quantified {
+                element: Box::new(quoted_atom("a")),
+                quantifier: spelling.to_string(),
+            };
+            let second = summarize2(&quoted, &HashMap::new());
+            assert!(!second.nullable && second.len1_possible, "{spelling}");
+            assert!(second.second_bytes.is_empty(), "{spelling}");
+        }
     }
 
     #[test]

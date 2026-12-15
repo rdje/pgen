@@ -467,6 +467,20 @@ pub const COMBINATOR_CASES: &[CombinatorCase] = &[
         note: "`{,2}` accepts zero through two `item`s; a third is unconsumed → reject",
     },
     CombinatorCase {
+        name: "quant_bounded_from_zero_behind_a_guard",
+        combinator: Combinator::QuantifierBoundedRange,
+        // BOUNDED-QUANT.2: `alt` may be empty, so `body` may open with `|` and may be empty. The front end writes
+        // the quantifier into the raw AST as `0,1`; the first-set analysis read the braced spelling only and took
+        // it as "at least one", so in a whitespace-sensitive grammar `body?` got a first-byte guard of `x` alone
+        // and the compiled parser refused `(|x)` and `(|)`, which the interpreter accepts. Found in a regex
+        // candidate (`alternative = ignored_run? concatenation{0,1}`), where it refused the empty pattern.
+        grammar_body: "@entry: true\n@whitespace_sensitive: true\nstart := \"(\" body? \")\"\nbody := alt ( \"|\" alt )*\nalt := item{0,1}\nitem := \"x\"\n",
+        inputs: &[("()", true), ("(x)", true), ("(x|)", true), ("(|x)", true), ("(|)", true), ("(xx)", false), ("(", false)],
+        entry_rule: None,
+        requested_profile: None,
+        note: "`{0,1}` may be absent: a rule that opens with it may open with what follows it",
+    },
+    CombinatorCase {
         name: "quant_zero_length_guard",
         combinator: Combinator::QuantifierZeroLengthGuard,
         // `item := "x"?` always succeeds (matches empty), so `item*` must invoke the zero-length guard to
