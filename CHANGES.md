@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-15 - PGEN-REGEX-PCRE2-0089 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, read ahead of the fourteenth slice, third note: ENGINE-UNIVERSAL-SERVICES.149 designed from the sources and drafted; the regex grammar's half of ledger REGEX-0158 designed and read on a candidate; a stale knowledge card corrected; documents only)
+
+- **`ENGINE-UNIVERSAL-SERVICES.149`, profile inclusion: designed, drafted, not built.** An emitted parser runs one whole parse, so the second reading is given where a parser is built: the registry's template, the interpreter, and the scratch probe of the parse harness, which the leaf had not named. The map rides in the compiled annotations, so no uniform emitted surface grows. Decided: the name `@profile_includes`, the first refusal is the answer when both refuse, no chain.
+- **`REGEX-0158`, what `relaxed` keeps.** Under `relaxed` a range that starts with `\c` and one of the 37 characters is not ordered; the end needs no exemption, since PCRE2's value is the higher one (0 pairs lost at the end, 3,232 at the start, 119 at both). On a candidate with today's decoder: 0 verdicts and 0 trees move under the default profile. Two more forms of the defect logged, the escape at both ends (`[\c0-\c{]`, `[\c{-\c0]`).
+- **A first candidate moved 14 verdicts under the default profile**: a rule gated to one profile is read in every profile under a negative lookahead (`ENGINE-UNIVERSAL-SERVICES.46`). The knowledge card on that rule described the engine before the repair as current; it is corrected, with the measured way to switch a check per profile (sibling rules).
+- **RGX's answers logged**: its pin `1.1.106` reads the two lists of `REGEX-0143` as the later releases do; no objection to the decision of `REGEX-0157`.
+- **The 93 PCRE2 answers of `PGEN-REGEX-PCRE2-0088` re-asked** one process per form after a tool trap was met (`pcre2test` skips the lines after a failed pattern): unchanged, 55 refused, 38 compile.
+- **No parser byte, no version.**
+
 ## 2026-12-15 - PGEN-REGEX-PCRE2-0088 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3: the repair of ledger REGEX-0143 designed and read on a candidate grammar beside the CI mirror; two more consequences of its cause logged; REGEX-0157's open question decided and its engine leaf opened; documents only)
 
 - **`REGEX-0143`, read on a candidate.** The seven other spellings of a lookbehind are judged as `(?<=` is; `relaxed` keeps the reading of `1.1.117` as a second, ordered alternative. On 93 forms asked of `pcre2test` 10.47 the default profile moves 29 verdicts to refused and 4 to accepted, each to PCRE2's verdict; `relaxed` gains 4 patterns and loses none; no tree differs. Nothing is built: the certificate, the stimuli gate and the speed wait for the slice.

@@ -385,8 +385,9 @@ Still open:
   under both profiles. The conditional's alphabetic assertion is not judged: `(?(*plb:a*)b)` is
   accepted where PCRE2 refuses it. And a `DEFINE` group in the length of one of the seven spellings
   is not skipped as PCRE2 skips it: `(*plb:(?(DEFINE)(?<=a*))b)c` and `(?<*(?(DEFINE)(?<=a*))b)c`
-  are refused where PCRE2 compiles them; write the `DEFINE` group outside the lookbehind. The
-  repair is scheduled for the release after `1.1.117`.
+  are refused where PCRE2 compiles them; write the `DEFINE` group outside the lookbehind. RGX
+  replayed both on its pin, `1.1.106`: it reads them the same way. The repair is scheduled for
+  the release after `1.1.117`.
 - `REGEX-0153`, second part: under the option `x` the capture-list check counts a parenthesis that
   stands in a `#` comment, so `(?x) # (x) ⏎ (b)(*scs:(2)a)` is accepted where PCRE2 refuses it.
 - `REGEX-0129`: `\x{…}` and `\o{…}` with a value wider than 32 bits are accepted outside a class.

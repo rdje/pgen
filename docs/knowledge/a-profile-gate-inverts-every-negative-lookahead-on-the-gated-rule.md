@@ -10,9 +10,12 @@ answers:
   - "my probe printed verdicts under two profiles and they were identical — is that a result"
   - "how do I tell a vacuous lookahead from a refusing one"
   - "is a rule named _sv_only actually gated"
+  - "how do I switch a check off under one profile when the check stands under a negative lookahead"
+  - "why did my relaxed-only exemption change the verdicts of the default profile"
+  - "is a @profiles gate honoured inside a negative lookahead"
 tags: [profiles, dialects, lookahead, grammar, engine-universal, controls, sv-corpus-grad]
 date: 2026-08-25
-status: current
+status: current (CORRECTED 2026-12-15, PGEN-REGEX-PCRE2-0089. ENGINE-UNIVERSAL-SERVICES.46 repaired the defect this card describes. A gated rule under a negative lookahead is now read in the profile that gates it out whenever the lookahead's body would be unsatisfiable there, so the guard survives; the first section states the present rule and how to switch a check per profile; the pre-repair behaviour is kept below as history)
 evidence: >-
   "PGEN-SV-CORPUS-GRAD-0303, sizing SV-CORPUS-GRAD.13e.10(c4). Measured on a 5-rule synthetic driven with
   ast_pipeline --interpret-parse --grammar-profile, with a proven-active control: a REQUIRED gated rule accepts
@@ -26,10 +29,43 @@ evidence: >-
   a BRANCH-level gate and never gated the rule, revealed only by the control arm; (2) the corrected probe could
   not discriminate, because with nothing able to consume the token a vacuous lookahead and a refusing one both
   end in a reject."
-reverify: "⛔ MEASURED ON THE INTERPRETER ONLY — the probe makes 0 generated-parser invocations, and TOOLBOX 1.5b marks the interpreter authoritative BY VERIFICATION, not by construction. Reproducing on the shipped engine (scratch slot 1.3 / compile_and_parse 1.4) is step (a) of ENGINE-UNIVERSAL-SERVICES.46 and is OWED. bash docs/tasks/artifacts/sv_corpus_grad/profile_gate_sizing/probe.sh   # 6/6, ~1s. Arm [1] is the control that proves the gate is active; arm [2] is the finding: !X rejects under loose and ACCEPTS under strict."
+reverify: "PRESENT RULE (2026-12-15): write the first section's three grammars to files, run `ast_pipeline FILE.ebnf --interpret-parse IN --grammar-profile strict` and `wide` on the inputs a, x, y; that section's table is the expected output. HISTORY, written before the repair: ⛔ MEASURED ON THE INTERPRETER ONLY — the probe makes 0 generated-parser invocations, and TOOLBOX 1.5b marks the interpreter authoritative BY VERIFICATION, not by construction. Reproducing on the shipped engine (scratch slot 1.3 / compile_and_parse 1.4) is step (a) of ENGINE-UNIVERSAL-SERVICES.46 and is OWED. bash docs/tasks/artifacts/sv_corpus_grad/profile_gate_sizing/probe.sh   # 6/6, ~1s. Arm [1] is the control that proves the gate is active; arm [2] is the finding: !X rejects under loose and ACCEPTS under strict."
 ---
 
 # A profile gate inverts every negative lookahead on the gated rule
+
+## ⛔ Read this first: the engine was repaired, and the rule is now the opposite (corrected 2026-12-15)
+
+`ENGINE-UNIVERSAL-SERVICES.46` made the guard survive. A `@profiles` gate does not delete a rule, it makes
+the rule backtrack; under a NEGATIVE lookahead the engine now ignores the gate in every profile that would
+leave the lookahead's body unsatisfiable. The platform book states it (`docs/book/src/annotation-system.md`,
+"A `@profiles` gate and a negative lookahead"). Everything below the next heading describes the engine
+before that repair.
+
+**What it means when you write a grammar.** A rule gated to one profile and put under `!` is a guard in
+EVERY profile. So a check cannot be switched off for one profile by gating its subject. I wrote
+`!class_ctrl_unordered` with the rule gated to `relaxed`, meaning an exemption for `relaxed` alone, and 14
+verdicts moved under the default profile (regex, ledger `REGEX-0158`, 2026-12-15).
+
+**How to switch a check per profile: sibling rules, one per profile, behind a dispatcher.** One sibling
+is live under each profile, the body stays satisfiable, and the engine leaves the gates alone. Measured
+with the interpreter of the generator kept from regex release `1.1.117`, inputs `a`, `x`, `y`, every
+grammar starting with `@entry: true`, `start = item+ -> $1`, `item = !blocked letter -> $2` and ending with
+`letter = "a" -> $1 | "x" -> $1 | "y" -> $1`:
+
+| grammar | the rules between | `x` under `strict` | `x` under `wide` | `y` under `strict` | `y` under `wide` |
+|---|---|---|---|---|---|
+| one gated rule under `!` | `blocked = "x"` gated to `wide` (and one unrelated rule gated to `strict`) | refused | refused | accepted | accepted |
+| two siblings | `blocked = blocked_strict -> $1 \| blocked_wide -> $1`; `blocked_strict = "x"` gated to `strict`; `blocked_wide = "y"` gated to `wide` | refused | accepted | accepted | refused |
+| an exemption as siblings | `blocked = judged "x" -> $2`; `judged = judged_strict -> true \| judged_wide -> true`; `judged_strict = ""` gated to `strict`; `judged_wide = !"x"` gated to `wide` | refused | accepted | accepted | accepted |
+
+`a` is accepted in all six cells. The first row is the present rule: the gate on `blocked` is not honoured
+under the lookahead. The third row is the shape to copy when one profile must be exempt from a check: the
+exempt profile's sibling fails exactly where the check must not apply, so the checked rule does not form.
+Give every rule of such a group a `->`: an `@` line binds to the previous rule when that rule's last
+alternative has none.
+
+## History: the defect before the repair
 
 **Question it answers:** I am about to gate a rule out of a dialect profile. What breaks that no lint
 will tell me?

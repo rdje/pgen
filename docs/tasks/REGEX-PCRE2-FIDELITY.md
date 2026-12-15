@@ -6841,6 +6841,36 @@ is `rust/target/routed_in_5/g20/`; the reader is the interpreter of the kept gen
   `counted_quantifier_range`; `ENGINE-UNIVERSAL-SERVICES.136`, runtime part; `.149` with `REGEX-0157`; `.147` with
   `REGEX-0158`; `REGEX-0143` by this candidate. Then part 3's 56 oracle rows.
 
+#### `ROUTED-IN-5`, part 3, read ahead of the fourteenth slice, third note (2026-12-15, `PGEN-REGEX-PCRE2-0089`; documents only, nothing applied to the grammar or to the engine)
+
+Read beside mirror run 18, between 08:00 and 08:30 UTC, in `rust/target/routed_in_5/g20/`. Nothing was compiled
+and no tracked source was edited.
+
+- **`ENGINE-UNIVERSAL-SERVICES.149` designed from the sources and drafted.** `engine149_draft.py`, 24 anchored
+  edits in nine engine files, anchors checked (24 of 24), never compiled. The second reading cannot be in the
+  parser's entry (a parser runs one whole parse, `.126`); it is given where a parser is built, in three places,
+  one of which the leaf did not name: the scratch probe of the parse harness, which the combinator suite reads a
+  generated parser through. The map rides in the compiled annotations, so no uniform emitted surface grows. The
+  three open points are decided in the leaf.
+- **`REGEX-0158`, the grammar's half.** `apply_0158.py`, third version: under `relaxed` a range that starts with
+  `\c` and one of the 37 characters is not ordered. Read with the interpreter of the kept generator (today's
+  decoder): default profile, 0 verdicts and 0 trees move on 66 forms and on 300 of the 307 class-range patterns
+  of the thirty inputs; `relaxed`, 10 of the 66 to accepted and none of the 300. The first version moved 14
+  verdicts under the default profile (a rule gated to `relaxed` under a negative lookahead is read under `pcre2`
+  too, `ENGINE-UNIVERSAL-SERVICES.46` (c)); the second exempted both ends and was wider than needed. The counts
+  that choose the start alone, and two more forms of the defect, are in the ledger row and in `.147`.
+- **A stale knowledge card corrected.** `a-profile-gate-inverts-every-negative-lookahead-on-the-gated-rule`
+  described the engine before `.46` as current. It now states what the engine does, measured on three five-rule
+  grammars, and how a check is switched per profile under a negative lookahead.
+- **The published PCRE2 answers of the second note re-asked.** `pcre2test` skips the lines that follow a failed
+  pattern up to a blank line; six patterns asked on six lines today gave one verdict and five silences. The 93
+  forms of the second note were asked again, one process per form: 55 refused with the same codes, 38 compile,
+  as recorded.
+- **RGX, by message.** On its pin `1.1.106` the two lists of `REGEX-0143` read as on `1.1.113` to `1.1.117`. The
+  decision of `REGEX-0157` raises no objection: RGX reads no tree of `relaxed`.
+- **The order of the next slices is unchanged.** `.147` now has both halves designed; the decoder's half needs
+  the compile.
+
 ### `ROUTED-IN-6` — the PCRE2 oracle reads one of PCRE2's thirty test inputs; RGX asks for all of them, case by case (`in progress`)
 
 - **Status: `in progress`** — opened 2026-12-08 (`PGEN-REGEX-PCRE2-0078`) on RGX's request by mail of 17:21 UTC. The
