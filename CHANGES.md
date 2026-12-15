@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-12-15 - PGEN-REGEX-PCRE2-0097 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, read ahead of the fifteenth slice; documents only)
+
+- **The option `n`** on a candidate grammar: 45 of 46 new texts read as PCRE2 reads them (the released grammar: 22), no text that PCRE2 compiles is refused, and the half of `REGEX-0125` that the option makes has PCRE2's tree. No engine work is needed for it.
+- **A branch reset and `+N`** need the engine: the design is in `ENGINE-UNIVERSAL-SERVICES.135`, with the point that has to be proven first.
+- Regex `1.1.118` waits for this slice and is published with it, as RGX asked.
+
 ## 2026-12-15 - PGEN-OPS-MEMSAFE-0059 (leaf OPS-MEMSAFE.13: the artifact cleanup reaches what holds the space)
 
 - **At the director's request**: `rust/` weighed 149.6 GB. The pass freed 104 GB before this commit; the compiler's incremental state was 54.8 GB of it.

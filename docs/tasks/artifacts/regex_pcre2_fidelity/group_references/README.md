@@ -39,6 +39,7 @@ compiles, and the texts below hold both digits.
 | `octal.txt` | 32 patterns: the short octal escape beside a reference by one digit (`\18` is the character 1 and a literal 8) |
 | `groups_counted.txt` | 59 patterns: every form that opens a numbered group, with a reference to it, and the forms that open none |
 | `quote_to_end.txt` | 31 patterns: an unterminated `\Q` at the top level, inside a group, beside a terminated one (since the release the top level alone reads the form, where alone it is valid; no verdict moves) |
+| `option_n.txt` | 46 patterns: the option `n` set, unset, reset and scoped, before a reference by number in each form (2026-12-15, read ahead of the release that gives it a rule) |
 
 No file here is written by a command. Read them with the two-grammar harness of the extended class, which asks
 `pcre2test` on every run and stores no verdict:

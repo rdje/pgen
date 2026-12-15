@@ -7111,6 +7111,27 @@ the build; the notes above hold the designs.
   `ENGINE-UNIVERSAL-SERVICES.135` and `.139` build. The release is committed and NOT pushed; the push is agreed with RGX
   after the full CI mirror.
 
+#### `ROUTED-IN-5`, part 3, read ahead of the fifteenth slice (2026-12-15, `PGEN-REGEX-PCRE2-0097`; documents only, nothing applied to the grammar or to the engine)
+
+- **The next release's list**: the rest of `REGEX-0163` (the option `n`, a branch reset, `+N`) and `REGEX-0125`, the wrong tree that
+  follows from the same count. RGX asked that `1.1.118` wait for it, so the two are published together (its message of 2026-12-15).
+- **The option `n` needs no engine work.** PCRE2 scopes it as it scopes `x`: to the end of the group, unset by `-n`, by `(?^` and by a
+  setting that holds both (`(?n-n)`). The candidate follows the rules of `x`: one fact, `regex_nmode`, of a lexically visible kind,
+  written into the option scope that `x` opens already; an empty rule `nmode_on`; two openers for a plain parenthesis, `ordered`, of
+  which the one for `n` emits no `regex_capture_group`. Its node stays `capturing_group`: the form is a plain parenthesis, and the
+  option in the tree says what it does.
+- **Read on the interpreter** (the generator kept at `1.1.118`), beside the pinned `pcre2test` 10.47:
+  - `option_n.txt`, 46 texts, new with this note: 45 have PCRE2's verdict (the released grammar: 22). The last, `(?n)(a)(?+1)`, is a `+N`.
+  - The other lists of `group_references/`, 326 distinct texts: two newly refused, `(?n)(a)\1` and `(?n:(a))\1`, which PCRE2 refuses; no
+    text that PCRE2 compiles is refused; `relaxed` refuses nothing it accepted.
+  - Two trees move under both profiles, both a two-digit `\NN` after plain parentheses under `n` (the half of `REGEX-0125` that the
+    option makes): the octal escape that PCRE2 reads. Its tool says so by matching: `(?n)(a)(b)…(l)\12` matches `abcdefghijkl` and a
+    line feed, and not `abcdefghijkll`; without `(?n)` it is the other way.
+- **What stays different on those 326 texts: 20.** A branch reset, 4; `+N`, 10; `(?(R` digits `)`, 4, which is
+  `ENGINE-UNIVERSAL-SERVICES.139`; `\777` and `\400`, 2, which PCRE2 refuses without UTF mode (its error 151) and the contract reads in
+  UTF mode. The engine part for the first two is designed in `ENGINE-UNIVERSAL-SERVICES.135`.
+- **Not read yet**: the oracle's rows, the validator's own count of groups (`regex_compile_validation.rs`, the capture list), the certificate.
+
 ### `ROUTED-IN-6` — the PCRE2 oracle reads one of PCRE2's thirty test inputs; RGX asks for all of them, case by case (`in progress`)
 
 - **Status: `in progress`** — opened 2026-12-08 (`PGEN-REGEX-PCRE2-0078`) on RGX's request by mail of 17:21 UTC. The
