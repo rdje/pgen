@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-15 - PGEN-CI-PARITY-GATE-ROT-0141 (leaf CI-PARITY-GATE-ROT.125: regex parser release 1.1.117 with integration contract 1.1.120 is PUBLISHED, one push of 42 commits as `5b86e2934` after the green mirror; the checks made on the pushed commit; the six hosted workflows of the push; documents only, no parser byte)
+
+- **The push.** `f1da06079..5b86e2934  main -> main`, 13:54 UTC. Origin held release `1.1.116` / contract `1.1.119`. The hook's inspection and its fresh-clone replay of the doctrines passed.
+- **Before it, on the pushed commit**: the two document-reading unit tests by their logic, the ledger's status reading, the mirror's 33 audits with its `branch-protection-contract-gate` and `mdbook-docs-gate` jobs, `books-site` with its preparation (it refused without: it needs the built generator), the doctrines in a fresh clone.
+- **The hosted workflows**: `books-site` passed (18.7 min); `branch-protection-contract-gate` passed (0.3 min); `memory-architecture-gate` passed (2.9 min); `fixed-point-gate` passed (1.4 min); `lib-unit-test-gate` passed (40.1 min); `mdbook-docs-gate` passed (2.6 min).
+- **Published pages brought into step**: the platform book and the user guide said "not pushed"; the regex parser book's changelog and the regex contract carry a dated publication note, with the speed gate's refusal and the director's instruction on speed (functionality first).
+- **No parser byte, no tracked tool, no version.**
+
 ## 2026-12-15 - PGEN-REGEX-PCRE2-0094 (the director's instruction of 2026-12-15 on parsers' speed, recorded: functionality first, speed second, speed in task-trees of its own later; the condition that made the repair of REGEX-0162 wait for its cost is withdrawn; documents only, no parser byte)
 
 - **The instruction**, verbatim in `docs/decisions/feedback_correctness_before_speed.md`: keep speed reasonably fast, do not obsess about it now; functionality first.

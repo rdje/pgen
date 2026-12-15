@@ -6611,7 +6611,7 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
 - **Owed.** Each site builds the full set or its own `--target-dir` (the pinned site moves with the parity gate's assertion);
   then invariant (12)'s scope widens from tracked Makefiles to tracked gate scripts, RED-first on these four.
 
-### `.125` — the deferred-verification register: full CI after the agreed feature set (`todo`, a STANDING register; ✅ mirror run 18 GREEN 2026-12-15 on `afbe37500`, `PGEN-CI-PARITY-GATE-ROT-0140`; before it run 16 GREEN 2026-12-08 on `f1da06079`, `PGEN-CI-PARITY-GATE-ROT-0135`, and pushed, and run 14 GREEN 2026-11-12 on `36cd08a1b`, `PGEN-CI-PARITY-GATE-ROT-0131`; DEFERRED again for what comes after; opened 2026-11-05 by the director's session directive §22, `PGEN-OPS-MEMSAFE-0029`)
+### `.125` — the deferred-verification register: full CI after the agreed feature set (`todo`, a STANDING register; ✅ mirror run 18 GREEN 2026-12-15 on `afbe37500`, `PGEN-CI-PARITY-GATE-ROT-0140`, and pushed as `5b86e2934` (`PGEN-CI-PARITY-GATE-ROT-0141`); before it run 16 GREEN 2026-12-08 on `f1da06079`, `PGEN-CI-PARITY-GATE-ROT-0135`, and pushed, and run 14 GREEN 2026-11-12 on `36cd08a1b`, `PGEN-CI-PARITY-GATE-ROT-0131`; DEFERRED again for what comes after; opened 2026-11-05 by the director's session directive §22, `PGEN-OPS-MEMSAFE-0029`)
 
 - **Why.** Directive §22 (`docs/decisions/feedback_small_checks_per_slice_full_verification_after_feature_completion.md`):
   no full CI, broad regression suite, exhaustive audit or verification matrix between implementation slices, and deferred
@@ -6825,10 +6825,56 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   - **What the mirror does not run**: as for run 16, above; of the 17 tracked workflow files it replays 13.
   - **The host.** Other projects' sessions share the machine; none was asked to wait. RGX, which waits for the release
     this push publishes, was told the run's state by message at 12:05 and 13:30 UTC.
+  - **On the pushed commit, before the push** (`5b86e2934`, this record's own commit; 13:39 to 13:52 UTC; recorded by
+    `PGEN-CI-PARITY-GATE-ROT-0141`). (1) The two unit tests that read the regex contract and the ledger, by their
+    logic: identity `1.1.117` / `1.1.120`, equal to the crate's constants, and no ledger row ahead of it. (2)
+    `family_open_ledger_entries regex`: exit 0, 13 open entries of 160 rows. (3) The mirror, filtered, without its
+    preparation: 33 audits pass, `ok branch-protection-contract-gate`, `ok mdbook-docs-gate`, and **`books-site`
+    refused**: `derived-blocks: ERROR: grammar-reference.md: `bash scripts/report_grammar_reference.sh ebnf
+    --markdown` exited 2: grammar-reference: REFUSED (2) — ebnf: no executable rust/target/debug/ast_pipeline`. The
+    job needs the generator binary that the preparation builds; the run had left the preparation out, so the refusal
+    says nothing of a document (`memory-guard: completed exit=2 peak_tree_rss=194MB elapsed=141s peak_used=72%
+    peak_swapout=0/s pressure_samples=0`). (4) `books-site` again, alone, with the preparation: 33 audits, `ok prepare
+    generated/`, `ok books-site`, `all selected local workflow commands passed (1 replayed)`; `memory-guard: completed
+    exit=0 peak_tree_rss=8323MB elapsed=576s peak_used=86% peak_swapout=0/s pressure_samples=0`. (5) The doctrines in
+    a fresh clone: `FRESH-CLONE-DOCTRINES: OK commit=5b86e2934 the doctrines pass in a clone that has built and
+    generated nothing (54s)`. So what this record said would be run was run, with one correction to it: `books-site`
+    is not a job that builds nothing.
+  - **The push**, 13:52:41 to 13:54:12 UTC, one `git push origin main`, 42 commits: `f1da06079..5b86e2934 main ->
+    main`. The push hook's inspection: `UNPUBLISHED-HISTORY: commits=42 new_blobs=389 stored_mb=146.7
+    generated_blobs=0 generated_stored_mb=0.0 commits_adding_generated=0 of_which_after_enforcement=0
+    secret_shaped_blobs=0 home_path_blobs=63 OK`; its replay: `FRESH-CLONE-DOCTRINES: OK commit=5b86e2934 the
+    doctrines pass in a clone that has built and generated nothing (54s)`. Origin held regex parser release `1.1.116`
+    with integration contract `1.1.119` and holds `1.1.117` with `1.1.120` now. RGX was sent the full commit id at
+    13:54 UTC, with the release's refused speed gate stated (`REGEX-0160`); it answered that it adopts the release the
+    same day and that no bound of its own is concerned.
+  - **The hosted workflows on the pushed commit.** Six started at 13:54:16 UTC: `branch-protection-contract-gate`
+    passed (0.3 min); `fixed-point-gate` passed (1.4 min); `mdbook-docs-gate` passed (2.6 min);
+    `memory-architecture-gate` passed (2.9 min); `books-site` passed (18.7 min); `lib-unit-test-gate` passed (40.1
+    min).
+  - **`memory-architecture-gate`, the doctrine job, is GREEN** (run `49556228205`): `doctrines: ALL 51 enforced
+    doctrines PASS.` It was red on `f1da06079` (leaf `.129`); this is the reading that leaf owed.
+  - **`lib-unit-test-gate` COMPLETED** (run `49556228109`); it had failed on the push before, 2026-12-08, where GitHub
+    lost the runner, and had last passed on 2026-10-21. The step that regenerates the parsers and builds the crate,
+    the one in which the runner was lost, took 18 min 14 s; the tests' step took 21 min 28 s: `test result: ok. 1514
+    passed; 0 failed; 38 ignored; 0 measured; 8 filtered out; finished in 810.57s`. Leaf `.130`'s last item is read.
+  - **It completed with almost no memory to spare, and the trace of leaf `.130` is what says so** (84 lines, a sample
+    each 30 s, two traced steps). The regeneration step: `memory-trace: done exit=0 elapsed_s=1094 samples=37
+    min_available_mb=398 peak_largest_rss_mb=14926 largest=rustc`. The tests' step, in which the crate is compiled
+    again for the tests (the largest process is `rustc` there too): `memory-trace: done exit=0 elapsed_s=1288
+    samples=43 min_available_mb=177 peak_largest_rss_mb=15128 largest=rustc`. The lowest sample: `memory-trace:
+    14:19:44 total_mb=15982 available_mb=177 swap_used_mb=2357 largest_rss_mb=15128 largest=rustc`. A runner of 15,982
+    MB with one `rustc` at 15,128 MB resident, 177 MB of memory available, and 2,364 MB the most read in swap; in each
+    step two consecutive samples read under 1,500 MB available. So the compile takes the whole runner for a moment in
+    each step, and the job passes on the runner's swap. Nothing was lost this time; every rule added to a grammar adds
+    to that process. Leaf `.131` owns the smaller compile, and its measurement (b) is now owed before the next push,
+    not only after the regex rows.
 - **Owed at the next push (2026-12-08, `.129`).** The hosted doctrine job is red on `f1da06079`, and its repair
   (`PGEN-CI-PARITY-GATE-ROT-0136`) is local. The first push that carries it replays the doctrines in a fresh clone before it
   publishes (the push hook, since that commit); the hosted `memory-architecture-gate` run of that push is then
   read here, on its own line.
+  *Read 2026-12-15 (`PGEN-CI-PARITY-GATE-ROT-0141`):* GREEN on `5b86e2934`, run `49556228205`, 2.9 min, `doctrines:
+  ALL 51 enforced doctrines PASS.` Nothing is owed on leaf `.129`.
 
 ### `.126` — the mirror's export is not a repository of its own: inside it `git` answers for the live repository (✅ `done` 2026-12-08, `PGEN-CI-PARITY-GATE-ROT-0135`: run 16 is green in an export that is a repository, and its trace shows every `git` call of the jobs inside that export; it stopped mirror run 15 the same day and was repaired by `PGEN-CI-PARITY-GATE-ROT-0133`; opened 2026-11-12 by `.125`'s run 14, `PGEN-CI-PARITY-GATE-ROT-0131`; build-flow tier, governance)
 
@@ -7015,7 +7061,7 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
 - **When.** With the first SystemVerilog slice after run 16 is read, in the same host window as that slice's own
   quality gate, so that (b) costs no window of its own.
 
-### `.129` — the hosted doctrine job is RED on the pushed commit: two instruments of `SV-CEREMONY-INSTRUMENTS` fail in a checkout that has built and generated nothing (✅ `done` 2026-12-08, `PGEN-CI-PARITY-GATE-ROT-0136`: both instruments repaired, and a push now replays the doctrines in a fresh clone before it publishes; the hosted job stays red on `f1da06079` until the next push, read under `.125`; opened the same day by the push of mirror run 16, `PGEN-CI-PARITY-GATE-ROT-0135`; the class of `.121`; no parser byte is concerned)
+### `.129` — the hosted doctrine job is RED on the pushed commit: two instruments of `SV-CEREMONY-INSTRUMENTS` fail in a checkout that has built and generated nothing (✅ `done` 2026-12-08, `PGEN-CI-PARITY-GATE-ROT-0136`: both instruments repaired, and a push now replays the doctrines in a fresh clone before it publishes; the hosted job stayed red on `f1da06079` and is GREEN on the next pushed commit, `5b86e2934`, 2026-12-15, read under `.125` (`PGEN-CI-PARITY-GATE-ROT-0141`); opened the same day by the push of mirror run 16, `PGEN-CI-PARITY-GATE-ROT-0135`; the class of `.121`; no parser byte is concerned)
 
 - **Found by.** The push of `f1da06079` started six hosted workflows at 14:45 UTC. `memory-architecture-gate` runs
   `bash scripts/check_doctrines.sh` in a fresh checkout (the whole history, no submodule content, nothing built,
@@ -7122,7 +7168,7 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   `307adac234a2bdd7`), and the published certification page and its record are unmoved. The commit hook's 51
   doctrines pass on the staged change.
 
-### `.130` — the hosted unit-test job lost its runner on the pushed commit, in the compile of the crate with all generated parsers; no test ran (`todo` for its last item, the hosted reading at the next push; the measurement, the repair and the trace ✅ done 2026-12-15, `PGEN-CI-PARITY-GATE-ROT-0139`; opened 2026-12-08 by `PGEN-CI-PARITY-GATE-ROT-0137`)
+### `.130` — the hosted unit-test job lost its runner on the pushed commit, in the compile of the crate with all generated parsers; no test ran (✅ `done` 2026-12-15: the hosted job COMPLETED on the pushed commit `5b86e2934`, read under `.125`, `PGEN-CI-PARITY-GATE-ROT-0141`; the measurement, the repair and the trace ✅ done the same day, `PGEN-CI-PARITY-GATE-ROT-0139`; opened 2026-12-08 by `PGEN-CI-PARITY-GATE-ROT-0137`)
 
 **Owner: this tree, the agent.** Found by reading the hosted run after the push of `f1da06079` (`.125`).
 
@@ -7306,6 +7352,15 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   (`scripts/check_generated_reproducibility.sh --rebaseline`, 116 s, no compile). The commit hook's doctrines pass on
   the staged change. The full mirror on this commit is the whole reading and is recorded by the next commit (`.125`).
 
+- **(e) READ 2026-12-15 (`PGEN-CI-PARITY-GATE-ROT-0141`): the hosted job completes, on the runner's swap.** On
+  `5b86e2934`, run `49556228109`: the regeneration step 18 min 14 s, the tests' step 21 min 28 s, `test result: ok.
+  1514 passed; 0 failed; 38 ignored; 0 measured; 8 filtered out; finished in 810.57s`. The trace: `memory-trace: done
+  exit=0 elapsed_s=1094 samples=37 min_available_mb=398 peak_largest_rss_mb=14926 largest=rustc`; `memory-trace: done
+  exit=0 elapsed_s=1288 samples=43 min_available_mb=177 peak_largest_rss_mb=15128 largest=rustc`. So the repair of
+  this leaf (the unit job's own build settings) is enough for the crate as it is, by 177 MB of available memory at the
+  lowest sample and with 2364 MB in swap; the next lever, one compiler job (measured here at 14,024 MB and a third
+  more time), is not taken now and is the first thing to take if the runner is lost again. The cause is leaf `.131`'s.
+  What was owed, as written before the push:
 - **Still owed on this leaf: (e) the hosted reading.** At the first push that carries `-0139`, the job's log is
   read for the trace's lines: the runner's total and available memory, the largest process at each sample, and
   whether the job reached its tests. A job that is lost again is read from those lines, and the next lever is
@@ -7331,8 +7386,12 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   family's; `PARSER-PUBLISH` plans one crate a parser for publication, and this would be its build-side half.
   (2) Less emitted code for the same grammar, the size-side sibling of `ENGINE-UNIVERSAL-SERVICES.136`; an emission
   change, with the chain it owes. (3) One compiler job on the runner: measured, 14,024 MB and a third more time.
-- **Owed, in this order.** (a) Leaf `.130`'s hosted reading. (b) Each family's share of the footprint, measured by
+- **Owed, in this order.** (a) Leaf `.130`'s hosted reading (✅ read 2026-12-15, `PGEN-CI-PARITY-GATE-ROT-0141`: the job completes on a runner, with 177 MB available at its lowest sample and 2364 MB in swap). (b) Each family's share of the footprint, measured by
   building the crate with one family's parser at a time, before choosing between (1) and (2). (c) The choice,
   recorded in the tree that owns it.
 - **When.** (a) at the next push. (b) after the regex rows that the push leaves open (`REGEX-0157`, `REGEX-0158`,
   `REGEX-0143`). It comes first instead if (a) reads a loss, or if a full mirror run breaches 16,384 MB.
+  *Decided 2026-12-15, after (a) (`PGEN-CI-PARITY-GATE-ROT-0141`):* (a) read no loss, so (b) keeps its place after
+  those rows; and it is done BEFORE the next push, because the hosted job passed with 177 MB available and the next
+  regex release adds rules to the largest-but-one generated parser. If the hosted job is lost at a push all the same,
+  the unit job goes to one compiler job that day (leaf `.130`, measured) and (b) comes first.
