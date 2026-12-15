@@ -96,7 +96,15 @@ envelope_divergence_ceiling() {
         # release 1.1.117 kept): 540 rules, two of them new, three witnesses and four generation-side gates added. Each
         # of the four directive groups stands after a rule that ends in a return annotation, so arm 2 binds it to its
         # own rule; a first placement, two groups after rules with no annotation, read 63 and was moved.
-        regex) echo 59 ;;
+        # 59 -> 57, LOWERED, by the speed repair of regex release 1.1.117 (PGEN-REGEX-PCRE2-0085, 2026-12-15, the release's
+        # second maintenance update; 541 rules). The two rows that left are a `@witness` site: `raw_control_char` lists
+        # its 28 characters, the sample generator writes them, and the rule's declaration is gone (`@witness` 12 -> 10;
+        # every other directive's rows as before: `@predicate` 8, `@emit_fact` 6, `@open_scope` 6, `@transform` 6,
+        # `@generate` 6, `@profiles` 6, `@type` 3, `@branch_policy` 2, `@gen_predicate` 2, `@sample` 2). A first placement
+        # of the repair's new rule `modifier_spec_ahead`, which has no return annotation, right before the
+        # `@predicate_def` group of `branch_reset_open` read 61 (two rows of that same class) and was moved, not counted.
+        # Both dumps read with one tool build under PGEN_ENVELOPE_DUMP_ALL=1. `ebnf.ebnf` is not repaired by this.
+        regex) echo 57 ;;
         # SV-CORPUS-GRAD.13c.2i — 150 -> 151, and the extra divergence is NAMED rather than bumped.
         # The ceiling was set at 150/13 880 tokens on 2026-07-31; `019e1739` (2026-08-09,
         # SV-CORPUS-GRAD.3.20) then added `use_clause_param_override_sv_only` carrying an INLINE

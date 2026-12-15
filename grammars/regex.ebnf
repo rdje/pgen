@@ -50,11 +50,14 @@
 # the mapping (`GRAMMAR_PROFILE_ALIASES`) and the API derives it instead of typing it — `regex` too, the family's own
 # name, which the API's 1.x `FromStr` also accepted. No verdict moves: both aliases resolve to the profile every parse
 # already ran under.
-# Release 1.1.117: `xmode_pop?` closes the scope that an option setting at the pattern's own level opened (see
-# `xmode_tail`), so every scope of the option `x` is closed when the entry rule ends.
+# Release 1.1.117: an option setting at the pattern's own level opens a scope (see `xmode_tail`) that stays open
+# to the end of the parse. The release's first build closed it here (`xmode_pop?` after the alternation). That
+# asked the scope stack one more question in EVERY pattern, for a scope nothing reads once the entry rule has
+# ended: the engine holds no check that the scopes are balanced at the end of a parse. The speed repair took the
+# question out.
 @profile_alias: { "regex_default": pcre2, "regex": pcre2 }
 @entry: true
-regex          = entry_alternation xmode_pop?
+regex          = entry_alternation
 -> {type: "regex", pattern: $1}
 # TWO GROUPS OF ONE NAME, the `relaxed` side (release 1.1.114, ledger REGEX-0130; see `capture_name`). `relaxed` reads a group's
 # name unchecked, and the question learns the profile from a fact: this rule is tagged for `relaxed` alone, reads the
@@ -81,27 +84,37 @@ relaxed_profile_mark = ""   -> {type: "atom", kind: "relaxed_profile_mark"}
 # on `a`, 6.7 % on the oracle's geomean): it was timed and set aside.
 entry_alternation = entry_alternative ("|" top_alternative)*
 # Release 1.1.117 (ledgers REGEX-0144 and REGEX-0140): an alternative that holds nothing but ignored text (`a|(?#c)`,
-# `(?x)a| `, the pattern `(?#c)`) is the EMPTY alternative: it returns what `a|` and the empty pattern return. The
-# second alternative of `entry_alternative`, of `top_alternative` and of `alternative` reads it, and reads the empty
-# text. The first reads a concatenation, and only where the alternative holds more than ignored text
-# (`!empty_alternative_ahead`): the two alternatives share no text of an accepted pattern, so the choice needs no
-# policy and does not rely on the tournament's tie rule. `[$2]` is the value the optional concatenation of release
-# 1.1.116 gave when it was present.
-# The first form of this release put the ignored-only alternative FIRST in an `ordered` choice. Every verdict and
-# every tree was right, and the sample generator wrote nothing but comment groups: of an `ordered` choice it writes
-# the first alternative it can write, every time (found by the release's pre-flight; 11 of 504 rules written in 300
-# samples, 211 of 505 with this form).
-entry_alternative = !empty_alternative_ahead entry_concatenation -> [$2]
-                  | ignored_run? -> []
+# `(?x)a| `, the pattern `(?#c)`) is the EMPTY alternative: it returns what `a|` and the empty pattern return.
+# An alternative is a SEQUENCE: the ignored text at its start, then a concatenation or nothing. A concatenation
+# opens with a piece that is not ignored text (`real_piece`, `real_inner_piece`), so the ignored text at the start
+# has one reader, and an alternative of ignored text alone holds no concatenation. `concatenation{0,1}` returned by
+# `$2` is the value the optional concatenation of release 1.1.116 gave: `[]` when absent, the concatenation in a list
+# of one when present.
+# Three earlier forms, each right in every verdict and every tree:
+# - the ignored-only alternative FIRST in an `ordered` choice. The sample generator wrote nothing but comment
+#   groups: of an `ordered` choice it writes the first alternative it can write, every time (found by the release's
+#   pre-flight; 11 of 504 rules written in 300 samples).
+# - a choice between `!empty_alternative_ahead concatenation` and `ignored_run?`, the form of the release's first
+#   build. Every alternative of every pattern paid a lookahead to its own end before its first piece, and a choice
+#   where release 1.1.116 had none.
+# - this sequence with the return `[$2*]` over `concatenation?`. A spread over an optional takes the rule, and the
+#   rules it names, out of the engine's direct-value build: the emitted parser holds a direct-value builder for
+#   `entry_alternative`, `entry_concatenation`, `top_alternative`, `top_concatenation`, `piece` and `real_piece`
+#   with `{0,1}`, and for none of the six with the spread.
+# `X{0,1}` at the head of a rule needs the engine's repair `BOUNDED-QUANT.2`: before it the first-set analysis took
+# a counted repetition from zero as "at least one", and the built parser refused an empty FIRST alternative (the
+# empty pattern, `|a`, `(|)`) that the grammar interpreter accepted.
+entry_alternative = entry_concatenation -> [$1]
+                  | ignored_run? top_concatenation{0,1} -> $2
 # `entry_concatenation` = the top-level-first-alternative concatenation. It
 # is the ONLY concatenation whose leading pieces may be start options.
-#   * Branch 1: a leading start-option run (>= 1) then zero+ body pieces —
-#     so a start-option-only pattern (`(*CRLF)`) with an empty body accepts.
-#   * Branch 2: no start options — >= 1 ordinary piece (identical to the
-#     shared `concatenation`).
-# Neither branch matches empty (each forces >= 1 piece), so the empty
-# pattern still falls through `entry_alternative = entry_concatenation?` →
-# `[]` (oracle: empty accepts) and the optional shape is preserved.
+# It reads a leading start-option run (>= 1) then zero+ body pieces, so a
+# start-option-only pattern (`(*CRLF)`) with an empty body accepts. A first
+# alternative WITHOUT a start option is read by the second alternative of
+# `entry_alternative`, as every later alternative is (until the speed repair of
+# release 1.1.117 a second branch `piece+` stood here). The rule never matches
+# empty, so the empty pattern is the second alternative's empty reading →
+# `[]` (oracle: empty accepts).
 # Annotation shape is byte-identical to the shared `concatenation`'s
 # `[$1**]`: `$2**` deep-flatten-spreads the body `piece*` exactly as before
 # (unwrapping each `piece_quoted_run_quantified` Sequence — one piece per
@@ -115,12 +128,10 @@ entry_alternative = !empty_alternative_ahead entry_concatenation -> [$2]
 # extended class's `ecx_body` uses two.)
 entry_concatenation = start_option_piece+ piece*
 -> [$1*, $2**]
-                    | piece+
--> [$1**]
-top_alternative   = !empty_alternative_ahead top_concatenation -> [$2]
-                  | ignored_run? -> []
-top_concatenation = piece+
--> [$1**]
+top_alternative   = ignored_run? top_concatenation{0,1}
+-> $2
+top_concatenation = real_piece{1,1} piece*
+-> [$1**, $2**]
 
 # Alternation and concatenation (the SHARED chain — every nested pattern and
 # every non-first alternative; NO start-option branch, so start options are
@@ -128,8 +139,8 @@ top_concatenation = piece+
 pattern        = alternation
 -> $1
 alternation    = alternative ("|" alternative)*
-alternative    = !empty_alternative_ahead concatenation -> [$2]
-               | ignored_run? -> []
+alternative    = ignored_run? concatenation{0,1}
+-> $2
 # `[$1**]` flatten-spread: for `\Q...\E quantifier?` patterns, the
 # `piece_quoted_run_quantified` branch returns a Sequence of pieces (one
 # per quoted-run char, with the trailing quantifier bound only to the
@@ -137,8 +148,8 @@ alternative    = !empty_alternative_ahead concatenation -> [$2]
 # unwraps that Sequence so all pieces appear inline under
 # `concatenation`'s output, matching the shape of any other multi-piece
 # pattern (e.g. `ab\*{2,}`).
-concatenation  = inner_piece+
--> [$1**]
+concatenation  = real_inner_piece{1,1} inner_piece*
+-> [$1**, $2**]
 
 # `\Q...\E quantifier` is matched here BEFORE the normal `atom
 # quantifier?` branch, so the multi-piece path wins when applicable.
@@ -230,6 +241,25 @@ inner_piece    = piece_quoted_run_quantified -> $1
                | strict_setting_or_callout !piece_tail -> {type: "piece", atom: $1, quantifier: []}
                | lookahead_atom piece_tail_free? -> {type: "piece", atom: $1, quantifier: $2}
                | atom piece_tail? -> {type: "piece", atom: $1, quantifier: $2}
+# `real_piece` IS `piece` WITHOUT THE IGNORED TEXT, and `real_inner_piece` is `inner_piece` without it (release
+# 1.1.117, the speed repair): the FIRST piece of a concatenation, see `entry_alternative`. Their alternatives are
+# the other rule's own, in its order, with its annotations. The test
+# `regex_real_piece_is_piece_without_the_ignored_text` reads the four rules from this file and holds them to that.
+real_piece = piece_quoted_run_quantified -> $1
+               | anchor !quantifier -> {type: "piece", atom: $1, quantifier: []}
+               | zero_width !quantifier -> {type: "piece", atom: $1, quantifier: []}
+               | unterminated_quoted_literal -> {type: "piece", atom: $1, quantifier: []}
+               | directive_verb_nonquant !quantifier -> {type: "piece", atom: $1, quantifier: []}
+               | strict_setting_or_callout !piece_tail -> {type: "piece", atom: $1, quantifier: []}
+               | lookahead_atom piece_tail_free? -> {type: "piece", atom: $1, quantifier: $2}
+               | atom piece_tail? -> {type: "piece", atom: $1, quantifier: $2}
+real_inner_piece = piece_quoted_run_quantified -> $1
+               | anchor !quantifier -> {type: "piece", atom: $1, quantifier: []}
+               | zero_width !quantifier -> {type: "piece", atom: $1, quantifier: []}
+               | directive_verb_nonquant !quantifier -> {type: "piece", atom: $1, quantifier: []}
+               | strict_setting_or_callout !piece_tail -> {type: "piece", atom: $1, quantifier: []}
+               | lookahead_atom piece_tail_free? -> {type: "piece", atom: $1, quantifier: $2}
+               | atom piece_tail? -> {type: "piece", atom: $1, quantifier: $2}
 
 # K1c (RGX-0078.5.j.4, PGEN-RGX-0078-0138/-0139): `piece`'s former sibling
 # branches `atom quantifier?` and `atom zero_width+ quantifier` shared the full
@@ -277,9 +307,12 @@ ignored        = comment_group | xmode_blank | xmode_comment
 # convention in its own store without writing the letter or the name that sets it for the parser (`xmode_mark`,
 # `newline_option_mark`); it draws the end of a class range without its order; and, since the maintenance update of
 # 2026-12-14, it writes neither a backslash that a lookahead guards inside a quote nor the option letter `x`
-# (`quoted_lone_backslash` and `modifier_extended` say why). Each of these is a gap of the
+# (`quoted_lone_backslash` and `modifier_extended` say why). And at its default depth it leaves the body of every
+# group empty, so no sample holds a lookahead inside a lookbehind (`lookbehind_left`, new with the speed repair;
+# `STIMULI-SIGNOFF.15` has the depth that reaches a body). Each of these is a gap of the
 # generator, recorded in the regex leaf; none is a gap of the parser. The day the generator writes such a pattern,
-# the certificate's line reads `only_declared=0` and the declarations can go.
+# the certificate's line reads `only_declared=0` and the declarations can go. One went that way with the speed
+# repair: `raw_control_char` lists its 28 characters, the generator writes them, and the rule's declaration is gone.
 @witness: "(?x) a # c\nb"
 xmode_blank    = ( whitespace | xmode_unicode_blank )+ xmode_on -> $text
 @witness: "(?x)a\u{85}b"
@@ -322,7 +355,7 @@ xmode_comment_lf = ( !"\n" builtin_any_char )* "\n"? -> $text
 #   `xx`, `x`. A reset `(?^` unsets unless its letters set the option again (`xmode_reset_mark`).
 # - a group pushes one at its start when one is on top (`xmode_push`) and pops one at its end when one is on top
 #   (`xmode_pop`): a setting inside a group ends at the group's `)`, and the setting outside governs again.
-# - the branches of a conditional share one; its assertion has its own (`assert_body`).
+# - the branches of a conditional share one; its assertion has its own (`condition_assertion`).
 # A pattern that neither sets nor resets `x` opens no scope. Every choice between these empty rules is `ordered`:
 # they all match the empty text, and the grammar does not rely on the tournament's tie rule.
 @fact_kind: { name: regex_xmode, attributes: [outside, inclass], visibility: lexical, description: "The option x or xx in force at this point." }
@@ -356,18 +389,15 @@ xmode_push     = "" -> {type: "atom", kind: "mark"}
 @predicate: { name: current_scope_is, args: [regex_xmode_scope], phase: pre }
 @close_scope: { kind: regex_xmode_scope }
 xmode_pop      = "" -> {type: "atom", kind: "mark"}
-# The body of a group, with the option's scope pushed before it and popped after it. `group_body1` is the body of a
-# group whose opening rule opens a scope of another kind (the lookarounds): no scope of the option is on top at its
-# start, so nothing is pushed, and one that a setting inside opened is popped. `assert_body` is the body of a
-# conditional's assertion.
-group_body     = xmode_push? pattern? xmode_pop?
--> $2
-group_body1    = pattern xmode_pop?
--> $1
-assert_body    = xmode_push? pattern xmode_pop?
--> $2
-alternative_end = "|" | ")" | !builtin_any_char
-empty_alternative_ahead = ignored_run? alternative_end
+# The body of a group is written out in the group's own rule: `xmode_push? pattern? xmode_pop?`, the option's scope
+# pushed before the body and popped after it. A group whose opening rule opens a scope of another kind (the
+# lookarounds) writes `pattern xmode_pop?`: no scope of the option is on top at its start, so nothing is pushed, and
+# one that a setting inside opened is popped.
+# The release's first build held three rules for these bodies (`group_body`, `group_body1`, `assert_body`). A rule
+# between a group and `pattern` made `pattern` an INNER rule of the engine's fused cycle, which gives it a memo row
+# that copies its part of the derivation at every completion. Called by the groups' own rules, which the fusion does
+# not hold (they open scopes and emit facts), `pattern` is an entry of the cycle, as in release 1.1.116, and has no
+# such row.
 
 # REGEX-PCRE2-FIDELITY.4.8: the start-option piece. A PCRE2 start option
 # (`(*UTF)`, `(*LIMIT_HEAP=5)`, `(*CRLF)`, …) is peeled OUT of the shared
@@ -461,9 +491,13 @@ piece_tail_free = quantifier_free -> $1
 # Release 1.1.117 (ledgers REGEX-0142 and REGEX-0153, part one; this check left `regex_compile_validation.rs`): THE
 # LENGTH OF A LOOKBEHIND. PCRE2 refuses a lookbehind whose length has no bound (its error 125). The fact
 # `regex_lookbehind` says whether a position stands in the length of a judged lookbehind: `(?<=` and `(?<!` emit
-# `inside: yes`, at a pattern's level and as a conditional's assertion; a lookahead in each of its spellings, a
-# scan-substring group and a `DEFINE` group emit `inside: no`. `(?<*` and the alphabetic lookbehinds emit nothing
-# (ledger REGEX-0143, open): they are judged inside a judged lookbehind and not on their own, as in 1.1.116.
+# `inside: yes`, at a pattern's level and as a conditional's assertion; a conditional's lookahead assertion, a
+# scan-substring group and a `DEFINE` group emit `inside: no`. A lookahead in each of its spellings emits
+# `inside: no` only where the fact says yes (`lookbehind_left?` after its opening rule): outside a lookbehind there
+# is nothing to leave, and a lookahead that emits nothing costs a pattern without a lookbehind no fact. `(?<*` and
+# the alphabetic
+# lookbehinds emit nothing (ledger REGEX-0143, open): they are judged inside a judged lookbehind and not on their
+# own, as in 1.1.116.
 # `*`, `+` and `{n,}` do not match where the fact says yes (`!in_lookbehind`). The fact is asked AFTER the
 # quantifier's own first character, so the rule keeps one alternative per first character. `?`, `{n}`, `{n,m}`
 # and `{,m}` have a bound and ask nothing.
@@ -482,6 +516,10 @@ counted_quantifier_body_judged = counted_quantifier_range                       
 @fact_kind: { name: regex_lookbehind, attributes: [inside], visibility: lexical, description: "Whether an unbounded quantifier here would stand in the length of a lookbehind." }
 @predicate: { name: latest_fact_attribute_equals, args: [regex_lookbehind, inside, yes], phase: pre }
 in_lookbehind_length = "" -> {type: "atom", kind: "mark"}
+@predicate: { name: latest_fact_attribute_equals, args: [regex_lookbehind, inside, yes], phase: pre }
+@emit_fact: { kind: regex_lookbehind, name: ctx, inside: no }
+@witness: "(?<=(?=a)b)"
+lookbehind_left = "" -> {type: "atom", kind: "mark"}
 # `regex_lb_skip` is recorded by a `DEFINE` group that stands in the length of a lookbehind (`define_skip_open`, with
 # the conditional's rules): PCRE2 skips such a group whole, and nothing in it is judged. `in_lookbehind` holds where
 # the position stands in the length of a lookbehind and in no such group.
@@ -1197,20 +1235,23 @@ class_body_nonempty_nocaret = class_zero_width* class_item_visible_nocaret{1,1} 
 # alternation is lifted to a NAMED `*_core` rule (not an inline `(…)` group) because `-> $N` over an
 # inline alternation corrupts positional refs for some branches (`<invalid_sequence_access>` on
 # `posix_class`); a single-rule-ref `$2` resolves cleanly, exactly like `.4.6`'s `class_member_literal`.
+# Release 1.1.117, the speed repair: ONE lookahead per class item. The release's first build gave each of the three
+# item rules a second alternative `!invalid_class_range class_run_range`, so every member of every class was judged
+# twice; `class_run_range` is now the last alternative of the three `*_core` rules, behind the one lookahead.
 class_item_visible = !invalid_class_range class_item_visible_core       -> $2
-                   | !invalid_class_range class_run_range -> $2
 class_item_visible_core = posix_class
                         | class_range
                         | quoted_class_literal_member
                         | class_member_literal
                         | class_escape
+                        | class_run_range
 class_item_visible_nocaret = !invalid_class_range class_item_visible_nocaret_core -> $2
-                           | !invalid_class_range class_run_range -> $2
 class_item_visible_nocaret_core = posix_class
                                 | class_range
                                 | quoted_class_literal_member
                                 | class_member_literal_nocaret
                                 | class_escape
+                                | class_run_range
 class_literal_nocaret = letter | digit | class_whitespace | class_safe_special_nocaret | unicode_char | raw_control_char
 class_safe_special_nocaret = '[' | '!' | '@' | '#' | '$' | '%' | '&' | '*' | '(' | ')' | '-' | '+' | '=' | '{' | '}' | '|' | ':' | ';' | '"' | "'" | '<' | '>' | ',' | '.' | '?' | '/' | '`' | '~' | '_'
 # REGEX-PCRE2-FIDELITY.3.15: the VISIBLE (>=1 quoted char) `\Q...\E` form for the visible-member
@@ -1227,7 +1268,6 @@ quoted_class_literal_item = empty_quoted_class_literal -> $1
 # unchanged. The guard is zero-width, so the item value is byte-identical to the pre-guard alternation.
 class_item     = class_xx_blank -> []
                | !invalid_class_range class_item_core                   -> $2
-               | !invalid_class_range class_run_range -> $2
 @dispatch: {
     "range": generate_range_check($1.start, $1.end),
     "literal": generate_literal_check($1.char),
@@ -1240,6 +1280,7 @@ class_item_core = posix_class
                | quoted_class_literal_item
                | class_member_literal
                | class_escape
+               | class_run_range
 
 # `quoted_class_literal` annotated to surface the typed
 # `{type:"class_quoted_literal", body:<chars>}` shape, paralleling
@@ -1331,12 +1372,17 @@ class_run_tail_blank_last = class_quoted_last_any "\\E" class_zero_width* "-" cl
 @gen_predicate: { name: fact_count_at_least, args: [regex_gen_orders_range_ends, 1], phase: pre }
 class_run_range = "\\Q" class_run_lead+ class_run_range_tail{1,1}
    -> [{type: "class_quoted_literal", body: $2}, $3**]
-   | class_atom class_zero_width* "-" class_zero_width* "\\Q" class_quoted_first class_run_inner* quoted_class_literal_char "\\E" class_no_range_hyphen
-   -> [{type: "class_range", start: $1, end: {type: "class_quoted_range_atom", char: $6}}, {type: "class_quoted_literal", body: [$7*, $8]}]
-   | class_atom class_zero_width* "-" class_zero_width* "\\Q" class_quoted_first class_run_lead+ class_run_range_tail{1,1}
-   -> [{type: "class_range", start: $1, end: {type: "class_quoted_range_atom", char: $6}}, {type: "class_quoted_literal", body: $7}, $8**]
-   | class_atom class_zero_width* "-" class_zero_width* "\\Q" class_quoted_first class_run_range_tail{1,1}
+   | class_atom class_zero_width* "-" class_zero_width* "\\Q" class_quoted_first class_run_range_rest{1,1}
    -> [{type: "class_range", start: $1, end: {type: "class_quoted_range_atom", char: $6}}, $7**]
+# What follows the first quoted character of a range's upper end: the rest of the quote, in the three forms the
+# release's first build wrote as three alternatives of `class_run_range`, each of which read the range's lower end,
+# its hyphen and the quote's opening again (release 1.1.117, the speed repair: left-factored, the same trees).
+class_run_range_rest = class_run_inner* quoted_class_literal_char "\\E" class_no_range_hyphen
+   -> [{type: "class_quoted_literal", body: [$1*, $2]}]
+   | class_run_lead+ class_run_range_tail{1,1}
+   -> [{type: "class_quoted_literal", body: $1}, $2**]
+   | class_run_range_tail{1,1}
+   -> [$1**]
 class_run_range_tail = !class_run_tail_invalid class_run_range_tail_core -> $2
 class_run_tail_invalid = class_run_tail_descending
    | class_run_tail_blank_last
@@ -1415,11 +1461,9 @@ empty_quoted_class_literal = "\\Q" "\\E"   -> {type: "class_quoted_literal", bod
 # read here: a quoted end by `class_run_range`, the `]` that opens the class by `class_initial_range`, a blank end
 # and a raw newline by the values of `class_range_endpoint`.
 invalid_class_range = class_range_nonliteral_atom class_zero_width* "-" class_zero_width* ( class_range_nonliteral_atom | class_atom )
-                    | class_atom class_zero_width* "-" class_zero_width* class_range_nonliteral_atom
-                    | descending_class_range
+                    | class_atom class_zero_width* "-" class_zero_width* ( class_range_nonliteral_atom | posix_class | class_bracket_token )
+                    | &class_range_start_ahead descending_class_range
                     | posix_class class_zero_width* "-" class_zero_width* class_atom
-                    | class_atom class_zero_width* "-" class_zero_width* posix_class
-                    | class_atom class_zero_width* "-" class_zero_width* class_bracket_token
                     | "\\Q" class_run_inner+ quoted_class_literal_char "\\E" class_zero_width* "-" class_zero_width* ( class_range_nonliteral_atom | posix_class | class_bracket_token )
                     | ( class_range_nonliteral_atom | posix_class ) class_zero_width* "-" class_zero_width* "\\Q" quoted_class_literal_char quoted_class_literal_char
 # The NONLITERAL class atoms `.4.5.b` forbids as a range endpoint: the shorthand character-class
@@ -1494,6 +1538,11 @@ class_posix_token_tail   = ":" ( "\\" "]" | "\\" "\\" | !":]" !"]" !"[:" builtin
 # never emits them (no new `duality_hunt_gate` signature).
 @predicate: { name: value_compare_codepoint, args: [$1, gt, $5], phase: post }
 descending_class_range = class_range_start_value class_zero_width* "-" class_zero_width* class_range_end_value
+# Release 1.1.117, the speed repair: the order check is asked only where a hyphen follows the lower end. The rule
+# above carries a predicate, so the engine enters it through a transaction of the semantic runtime; a class member
+# that no hyphen follows (`[abc]`: every member) paid that entry to learn there is no range. This lookahead is the
+# rule's own opening without the predicate: it refuses exactly what the rule would refuse at the hyphen.
+class_range_start_ahead = class_range_start_value class_zero_width* "-"
 # The `value_compare_codepoint` gate needs each endpoint's RAW input SPELLING (`\x30`, `\101`, `a`) so
 # its char-literal decoder can compute the code point. A bare positional ref to `class_atom` gives that
 # rule's RETURN value instead — a bare string for a literal (`"a"`, which decodes fine) but a typed
@@ -2111,8 +2160,8 @@ group          = capturing_group | noncapturing_group | named_group | python_nam
 # fact; the regex-specific knowledge lives only here.
 @emit_fact: { kind: regex_capture_group, name: capture }
 capture_open         = "(" !"?" !"*"                  -> {type: "atom", kind: "capture_open"}
-capturing_group      = capture_open group_body ")"      -> {type: "atom", kind: "capturing_group", body: $2}
-noncapturing_group   = "(?:" group_body ")"             -> {type: "atom", kind: "noncapturing_group", body: $2}
+capturing_group      = capture_open xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "capturing_group", body: $3}
+noncapturing_group   = "(?:" xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "noncapturing_group", body: $3}
 # Both `(?<name>...)` (angle) and `(?'name'...)` (quote) syntactic
 # forms produce the same `kind:"named_group"` typed shape; PCRE2
 # treats them as semantically equivalent, paralleling the
@@ -2175,8 +2224,8 @@ named_group_open_quote = "(?'" relaxed_profile_mark? capture_name "'"        -> 
 # `(?<name>…)` group then, the open marker `(?<name>` now) must not feed
 # a name draw. Nothing draws `regex_defined_capture_name` on the generation side,
 # so this producer is inert there.
-named_group          = named_group_open_angle group_body ")"    -> {type: "atom", kind: "named_group", name: $1.name, body: $2}
-                     | named_group_open_quote group_body ")"    -> {type: "atom", kind: "named_group", name: $1.name, body: $2}
+named_group          = named_group_open_angle xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "named_group", name: $1.name, body: $3}
+                     | named_group_open_quote xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "named_group", name: $1.name, body: $3}
 # Python-style `(?P<name>...)`. Distinct `kind:"python_named_group"`
 # preserves the syntactic origin (paralleling
 # `python_named_backreference` in slice 19, which used
@@ -2190,10 +2239,10 @@ named_group          = named_group_open_angle group_body ")"    -> {type: "atom"
 @emit_fact: { kind: regex_defined_capture_name, name: $name }
 python_named_group_open = "(?P<" relaxed_profile_mark? capture_name ">"     -> {name: $3}
 # REGEX-PCRE2-FIDELITY.4.11: parse-side capture-NAME inventory (see `named_group`).
-python_named_group   = python_named_group_open group_body ")"   -> {type: "atom", kind: "python_named_group", name: $1.name, body: $2}
+python_named_group   = python_named_group_open xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "python_named_group", name: $1.name, body: $3}
 
-atomic_group         = "(?>" group_body ")"             -> {type: "atom", kind: "atomic_group", body: $2}
-                     | "(*atomic:" group_body ")"       -> {type: "atom", kind: "atomic_group", body: $2}
+atomic_group         = "(?>" xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "atomic_group", body: $3}
+                     | "(*atomic:" xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "atomic_group", body: $3}
 # `comment_group` annotated `-> {type:"atom", kind:"comment", text:$2}`.
 # `comment_text` rewritten from `comment_char*` (multi-element chain) to
 # a regex literal that captures the whole comment body in one match.
@@ -2238,43 +2287,39 @@ lookahead_atom       = lookahead_pos | lookahead_neg | non_atomic_lookahead_pos 
 # `-> $2` surfaces the name so the parent's `name:$1` is likewise shape-preserving,
 # exactly mirroring `named_group_open_angle`).
 @open_scope: { kind: lookaround }
-@emit_fact: { kind: regex_lookbehind, name: ctx, inside: no }
 lookahead_pos_open        = "(?="                   -> {type: "atom", kind: "lookaround_open"}
 @close_scope: { kind: lookaround }
-lookahead_pos        = lookahead_pos_open group_body1 ")"            -> {type: "atom", kind: "lookahead", positive: true, body: $2}
+lookahead_pos        = lookahead_pos_open lookbehind_left? pattern xmode_pop? ")" -> {type: "atom", kind: "lookahead", positive: true, body: $3}
 @open_scope: { kind: lookaround }
-@emit_fact: { kind: regex_lookbehind, name: ctx, inside: no }
 lookahead_neg_open        = "(?!"                   -> {type: "atom", kind: "lookaround_open"}
 @close_scope: { kind: lookaround }
-lookahead_neg        = lookahead_neg_open group_body1 ")"            -> {type: "atom", kind: "lookahead", positive: false, body: $2}
+lookahead_neg        = lookahead_neg_open lookbehind_left? pattern xmode_pop? ")" -> {type: "atom", kind: "lookahead", positive: false, body: $3}
 @open_scope: { kind: lookaround }
 @emit_fact: { kind: regex_lookbehind, name: ctx, inside: yes }
 lookbehind_pos_open       = "(?<="                  -> {type: "atom", kind: "lookaround_open"}
 @close_scope: { kind: lookaround }
-lookbehind_pos       = lookbehind_pos_open group_body1 ")"           -> {type: "atom", kind: "lookbehind", positive: true, body: $2}
+lookbehind_pos       = lookbehind_pos_open pattern xmode_pop? ")" -> {type: "atom", kind: "lookbehind", positive: true, body: $2}
 @open_scope: { kind: lookaround }
 @emit_fact: { kind: regex_lookbehind, name: ctx, inside: yes }
 lookbehind_neg_open       = "(?<!"                  -> {type: "atom", kind: "lookaround_open"}
 @close_scope: { kind: lookaround }
-lookbehind_neg       = lookbehind_neg_open group_body1 ")"           -> {type: "atom", kind: "lookbehind", positive: false, body: $2}
+lookbehind_neg       = lookbehind_neg_open pattern xmode_pop? ")" -> {type: "atom", kind: "lookbehind", positive: false, body: $2}
 @open_scope: { kind: lookaround }
-@emit_fact: { kind: regex_lookbehind, name: ctx, inside: no }
 non_atomic_lookahead_pos_open  = "(?*"              -> {type: "atom", kind: "lookaround_open"}
 @close_scope: { kind: lookaround }
-non_atomic_lookahead_pos  = non_atomic_lookahead_pos_open group_body1 ")"       -> {type: "atom", kind: "non_atomic_lookahead", positive: true, body: $2}
+non_atomic_lookahead_pos  = non_atomic_lookahead_pos_open lookbehind_left? pattern xmode_pop? ")" -> {type: "atom", kind: "non_atomic_lookahead", positive: true, body: $3}
 @open_scope: { kind: lookaround }
 non_atomic_lookbehind_pos_open = "(?<*"             -> {type: "atom", kind: "lookaround_open"}
 @close_scope: { kind: lookaround }
-non_atomic_lookbehind_pos = non_atomic_lookbehind_pos_open group_body1 ")"      -> {type: "atom", kind: "non_atomic_lookbehind", positive: true, body: $2}
+non_atomic_lookbehind_pos = non_atomic_lookbehind_pos_open pattern xmode_pop? ")" -> {type: "atom", kind: "non_atomic_lookbehind", positive: true, body: $2}
 @open_scope: { kind: lookaround }
-@emit_fact: { kind: regex_lookbehind, name: ctx, inside: no }
 alpha_lookahead_open      = "(*" alpha_lookahead_name ":"       -> $2
 @close_scope: { kind: lookaround }
-alpha_lookahead      = alpha_lookahead_open group_body ")"        -> {type: "atom", kind: "alpha_lookaround", name: $1, body: $2}
+alpha_lookahead      = alpha_lookahead_open lookbehind_left? xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "alpha_lookaround", name: $1, body: $4}
 @open_scope: { kind: lookaround }
 alpha_lookbehind_open     = "(*" alpha_lookbehind_name ":"       -> $2
 @close_scope: { kind: lookaround }
-alpha_lookbehind     = alpha_lookbehind_open group_body ")"        -> {type: "atom", kind: "alpha_lookaround", name: $1, body: $2}
+alpha_lookbehind     = alpha_lookbehind_open xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "alpha_lookaround", name: $1, body: $3}
 alpha_lookahead_name = "pla" | "positive_lookahead" | "nla" | "negative_lookahead" | "napla" | "non_atomic_positive_lookahead"
 alpha_lookbehind_name = "plb" | "positive_lookbehind" | "nlb" | "negative_lookbehind" | "naplb" | "non_atomic_positive_lookbehind"
 alpha_lookaround_name = atomic_alpha_lookaround_name | non_atomic_alpha_lookaround_name
@@ -2295,8 +2340,8 @@ non_atomic_alpha_lookaround_name = "napla"
 # the capture-list spec in `captures` (raw
 # `returned_capture_group_list` shape; sub-rule typing is a separate
 # concern), and the inner body in `body`.
-scan_substring_group = "(*" scan_substring_name ":" returned_capture_group_list scs_open group_body scs_close ")"
-                       -> {type: "atom", kind: "scan_substring_group", name: $2, captures: $4, body: $6}
+scan_substring_group = "(*" scan_substring_name ":" returned_capture_group_list scs_open xmode_push? pattern? xmode_pop? scs_close ")"
+                       -> {type: "atom", kind: "scan_substring_group", name: $2, captures: $4, body: $7}
 # The body of a scan-substring group stands in no lookbehind's length: a scope of its own, and the fact says no.
 @open_scope: { kind: regex_scs }
 @emit_fact: { kind: regex_lookbehind, name: ctx, inside: no }
@@ -2308,7 +2353,7 @@ scan_substring_name  = "scs" | "scan_substring"
 # (one of `"sr"`/`"script_run"`/`"asr"`/`"atomic_script_run"` —
 # atomic vs non-atomic distinction is encoded in the name itself).
 # `body` carries the inner pattern.
-script_run_group     = "(*" script_run_name ":" group_body ")"   -> {type: "atom", kind: "script_run_group", name: $2, body: $4}
+script_run_group     = "(*" script_run_name ":" xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "script_run_group", name: $2, body: $5}
 script_run_name      = "sr" | "script_run" | "asr" | "atomic_script_run"
 # Both branches produce `kind:"subroutine_call"` with `target`
 # carrying the inner shape. Branch 0's `target` is a
@@ -2434,8 +2479,16 @@ python_named_backreference = "(?P=" reference_name ")"   -> {type: "backreferenc
 # Inline modifier changes: global and scoped. `spec` carries the
 # raw modifier_spec shape; modifier_spec sub-rule typing is a
 # separate concern.
+# Release 1.1.117, the speed repair: `&modifier_spec_ahead` stands before `xmode_push?`. Every group that opens
+# with `(?` reaches this rule by its first two characters, and without the lookahead each of them (`(?:`, `(?=`,
+# `(?<n>`, …) asked the scope question here before the option letters refused it. `modifier_spec_ahead` is the first
+# character an option list can have.
+# `modifier_spec_ahead` stands BEFORE the two rules that follow, not after them: it has no return annotation, and the
+# second EBNF front end binds a directive line to the tail of a rule that ends without one (LANG-CAPABILITY-AUDIT.10.14).
+# After `scoped_inline_modifiers` it stood right before the `@predicate_def` group of `branch_reset_open`.
+modifier_spec_ahead        = "^" | "-" | "a" | "x" | modifier_char
 inline_modifiers           = "(?" modifier_spec? ")"                 -> {type: "atom", kind: "inline_modifiers", spec: $2}
-scoped_inline_modifiers    = "(?" xmode_push? modifier_spec ":" pattern? xmode_pop? ")"     -> {type: "atom", kind: "scoped_inline_modifiers", spec: $3, body: $5}
+scoped_inline_modifiers    = "(?" &modifier_spec_ahead xmode_push? modifier_spec ":" pattern? xmode_pop? ")"     -> {type: "atom", kind: "scoped_inline_modifiers", spec: $4, body: $6}
 # `regex_group_name_is_free(n)`, the question `capture_name` asks (see TWO GROUPS OF ONE NAME there). A composed body
 # holds questions about facts and nothing else, so each condition is a fact: the option `J` (`modifier_spec`), the profile
 # `relaxed` (`relaxed_profile_mark`), and "a branch reset is open". For the last, the open marker of a branch reset
@@ -2453,7 +2506,7 @@ scoped_inline_modifiers    = "(?" xmode_push? modifier_spec ":" pattern? xmode_p
 @emit_fact: { kind: regex_branch_reset_open, name: open }
 branch_reset_open          = "(?|"                                  -> {type: "atom", kind: "branch_reset_open"}
 @close_scope: { kind: regex_branch_reset }
-branch_reset_group         = branch_reset_open group_body ")"         -> {type: "atom", kind: "branch_reset_group", body: $2}
+branch_reset_group         = branch_reset_open xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "branch_reset_group", body: $3}
 # `arg` carries the raw callout_arg shape (Or of callout_number | callout_string).
 # Consumer dispatches on inner shape: integer → numeric callout-arg;
 # string-shaped → string callout-arg.
@@ -2716,17 +2769,17 @@ condition_callout = "?C" callout_arg? ")"                                 -> {ki
 # lookaround (slice 23) — consumers distinguish the two contexts
 # by surrounding `type` field (atom-level has `type:"atom"`,
 # condition-context doesn't).
-condition_assertion = "?=" cond_la_open assert_body cond_assert_close         -> {kind: "lookahead", positive: true, body: $3}
-                    | "?!" cond_la_open assert_body cond_assert_close         -> {kind: "lookahead", positive: false, body: $3}
-                    | "?<=" cond_lb_open assert_body cond_assert_close        -> {kind: "lookbehind", positive: true, body: $3}
-                    | "?<!" cond_lb_open assert_body cond_assert_close        -> {kind: "lookbehind", positive: false, body: $3}
+condition_assertion = "?=" cond_la_open xmode_push? pattern xmode_pop? cond_assert_close -> {kind: "lookahead", positive: true, body: $4}
+                    | "?!" cond_la_open xmode_push? pattern xmode_pop? cond_assert_close -> {kind: "lookahead", positive: false, body: $4}
+                    | "?<=" cond_lb_open xmode_push? pattern xmode_pop? cond_assert_close -> {kind: "lookbehind", positive: true, body: $4}
+                    | "?<!" cond_lb_open xmode_push? pattern xmode_pop? cond_assert_close -> {kind: "lookbehind", positive: false, body: $4}
                     | alpha_condition_assertion
 # `alpha_condition_assertion` typed `{kind:"alpha_lookaround", name, body}`,
 # paralleling slice 23's atom-level `alpha_lookaround`. `name`
 # carries the matched atomic_alpha_lookaround_name string
 # (`"pla"`/`"positive_lookahead"`/etc.).
-alpha_condition_assertion = "*" atomic_alpha_lookahead_name ":" cond_la_open group_body cond_assert_close -> {kind: "alpha_lookaround", name: $2, body: $5}
-                          | "*" atomic_alpha_lookbehind_name ":" group_body -> {kind: "alpha_lookaround", name: $2, body: $4}
+alpha_condition_assertion = "*" atomic_alpha_lookahead_name ":" cond_la_open xmode_push? pattern? xmode_pop? cond_assert_close -> {kind: "alpha_lookaround", name: $2, body: $6}
+                          | "*" atomic_alpha_lookbehind_name ":" xmode_push? pattern? xmode_pop? -> {kind: "alpha_lookaround", name: $2, body: $5}
 atomic_alpha_lookahead_name = "pla" | "positive_lookahead" | "nla" | "negative_lookahead"
 atomic_alpha_lookbehind_name = "plb" | "positive_lookbehind" | "nlb" | "negative_lookbehind"
 # A conditional's assertion opens a scope of its own, `regex_cond_assert`, and says whether its body is judged:
@@ -3336,8 +3389,16 @@ any_char       = letter | digit | whitespace | special_char | unicode_char
 # REGEX-0150: the 28 ASCII control codes that are no white space (U+0000 to U+0008, U+000E to U+001F, U+007F).
 # PCRE2 gives them no meaning: one is a literal wherever any other character is. NOT in `any_char`: `\c` before one
 # is PCRE2's error 168, and an extended class refuses one (error 216).
-@witness: "a\u{1}b"
-raw_control_char = !letter !digit !whitespace !special_char builtin_ascii_char -> $5
+# The 28 are LISTED, each by its code point (`ENGINE-UNIVERSAL-SERVICES.146`). The release's first build wrote the
+# rule as `!letter !digit !whitespace !special_char builtin_ascii_char`: a negative lookahead does not narrow a
+# rule's first bytes, so the rule could open with any ASCII character, and ten rules that reach it at their first
+# position (`literal_char`, `literal`, `class_literal`, `quoted_literal_char`, …) lost their dispatch on the first
+# byte: at every character each of their alternatives was tried. That one rule was 24 of the 104 points the
+# release's first build added on the oracle's patterns without a backslash, and 33 of 89 on those with one
+# (instructions per parse against release 1.1.116).
+# The lookahead form had a declared witness (`a`, U+0001, `b`): the sample generator writes nothing for a lookahead.
+# It writes a listed character, so the certificate reads the rule from its samples and the declaration is gone.
+raw_control_char = '\u{0}' | '\u{1}' | '\u{2}' | '\u{3}' | '\u{4}' | '\u{5}' | '\u{6}' | '\u{7}' | '\u{8}' | '\u{E}' | '\u{F}' | '\u{10}' | '\u{11}' | '\u{12}' | '\u{13}' | '\u{14}' | '\u{15}' | '\u{16}' | '\u{17}' | '\u{18}' | '\u{19}' | '\u{1A}' | '\u{1B}' | '\u{1C}' | '\u{1D}' | '\u{1E}' | '\u{1F}' | '\u{7F}'
 class_escape_any_char = any_char | raw_control_char
 
 # REGEX-SELF-HOSTING.5b: `special_char` = the ASCII punctuation set as a literal ordered choice

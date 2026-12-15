@@ -3083,9 +3083,21 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
     /// nothing under the option `x`, and a lookahead with its own tail stand before the atom).
     #[test]
     fn regex_inner_piece_is_piece_without_the_unterminated_quote() {
+        let alternatives = regex_rule_alternatives();
+        let piece = alternatives("piece");
+        let inner = alternatives("inner_piece");
+        let expected: Vec<String> = piece.iter().filter(|alternative| !alternative.starts_with("unterminated_quoted_literal")).cloned().collect();
+        assert_eq!(piece.len(), 9, "`piece` has nine alternatives: {piece:?}");
+        assert_eq!(expected.len(), 8, "one alternative of `piece` is the unterminated quote: {piece:?}");
+        assert_eq!(inner, expected, "`inner_piece` is `piece` without the unterminated quote, in the same order");
+    }
+
+    /// The alternatives of a rule of `grammars/regex.ebnf`, as its lines write them: the text after `=` on the
+    /// rule's own line, then the text after `|` on each line that follows and opens with one.
+    fn regex_rule_alternatives() -> impl Fn(&str) -> Vec<String> {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../grammars/regex.ebnf");
         let grammar = std::fs::read_to_string(&path).expect("grammars/regex.ebnf is readable");
-        let alternatives = |rule: &str| -> Vec<String> {
+        move |rule: &str| -> Vec<String> {
             let mut lines = grammar.lines().skip_while(|line| {
                 !(line.starts_with(rule) && line[rule.len()..].trim_start().starts_with('='))
             });
@@ -3094,13 +3106,22 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
             std::iter::once(first)
                 .chain(lines.take_while(|line| line.trim_start().starts_with('|')).map(|line| line.trim_start()[1..].trim().to_string()))
                 .collect()
-        };
-        let piece = alternatives("piece");
-        let inner = alternatives("inner_piece");
-        let expected: Vec<String> = piece.iter().filter(|alternative| !alternative.starts_with("unterminated_quoted_literal")).cloned().collect();
-        assert_eq!(piece.len(), 9, "`piece` has nine alternatives: {piece:?}");
-        assert_eq!(expected.len(), 8, "one alternative of `piece` is the unterminated quote: {piece:?}");
-        assert_eq!(inner, expected, "`inner_piece` is `piece` without the unterminated quote, in the same order");
+        }
+    }
+
+    /// Release 1.1.117, the speed repair: `real_piece` and `real_inner_piece`, the FIRST piece of a concatenation,
+    /// are `piece` and `inner_piece` without the ignored text (an alternative of ignored text alone holds no
+    /// concatenation, and the ignored text at an alternative's start has one reader). The four rules are written
+    /// out in `grammars/regex.ebnf`; this test reads them there and holds each pair in step.
+    #[test]
+    fn regex_real_piece_is_piece_without_the_ignored_text() {
+        let alternatives = regex_rule_alternatives();
+        for (real, whole) in [("real_piece", "piece"), ("real_inner_piece", "inner_piece")] {
+            let of_whole = alternatives(whole);
+            let expected: Vec<String> = of_whole.iter().filter(|alternative| !alternative.starts_with("ignored_run")).cloned().collect();
+            assert_eq!(expected.len() + 1, of_whole.len(), "one alternative of `{whole}` is the ignored text: {of_whole:?}");
+            assert_eq!(alternatives(real), expected, "`{real}` is `{whole}` without the ignored text, in the same order");
+        }
     }
 
     /// The same, by what is read: an unterminated `\Q` is accepted at the top level and refused in a group (PCRE2's
@@ -4391,6 +4412,46 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         assert_eq!(parse_sample("regex", "🎉"), Some(true));
         assert_eq!(parse_sample("regex", "café"), Some(true));
         assert_eq!(parse_sample("regex", &deep_nested), Some(true));
+    }
+
+    /// Ledger `REGEX-0159`: a repetition of more than 10,000 items parses. Until 2026-08-28 every repetition loop of
+    /// every generated parser stopped at 10,000 iterations without refusing (the engine's former `SAFETY_LIMIT`,
+    /// removed by `ENGINE-UNIVERSAL-SERVICES.66`; `SV-0073` and `VHDL-0005` are the same defect in the two other
+    /// families), so a pattern of 10,001 items failed one level up as "did not consume full input". RGX met it on
+    /// its pin of 2026-07-21. The count is of the items of ONE repetition: the pieces of a concatenation, the
+    /// alternatives of a pattern, the items of a class.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_a_repetition_longer_than_ten_thousand_items_parses() {
+        for (name, text) in [
+            ("10,001 letters", "a".repeat(10_001)),
+            ("30,000 letters", "a".repeat(30_000)),
+            ("10,001 empty groups", "()".repeat(10_001)),
+            ("10,001 non-capturing groups", "(?:)".repeat(10_001)),
+            ("10,001 classes", "[ab]".repeat(10_001)),
+            ("10,001 quantified letters", "a*".repeat(10_001)),
+            ("10,001 alternatives", "a|".repeat(10_001)),
+            ("one class of 10,001 letters", format!("[{}]", "a".repeat(10_001))),
+        ] {
+            assert_eq!(parse_sample("regex", &text), Some(true), "{name}");
+        }
+    }
+
+    /// The speed repair of release 1.1.117 writes an alternative as `ignored_run? concatenation{0,1}`. A counted
+    /// repetition from zero at the head of a rule needs the engine's repair `BOUNDED-QUANT.2`: before it the
+    /// generator's first-set analysis read `X{0,1}` as "at least one", gave the alternative a first-byte guard, and
+    /// the BUILT parser refused an empty first alternative that the grammar interpreter accepted. Each pattern here
+    /// was refused by the candidate built on the generator before that repair, and is accepted by release 1.1.116,
+    /// by release 1.1.117 as first built and by PCRE2. The last three are rows of the PCRE2 oracle.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_an_empty_first_alternative_parses() {
+        for pattern in [
+            "", "|", "|a", "||", "(|)", "(|a)", "(?:|a)", "(?<n>|a)", "(?>|a)", "(?|(|a))", "(a|(|b))", "(?i:|a)", "|-",
+            "(|ab)*?d", "(?<=abc)(|def)",
+        ] {
+            assert_eq!(parse_sample("regex", pattern), Some(true), "`{pattern}`");
+        }
     }
 
     /// GRAMMAR-WELLFORMED.H.10.2.2 — the memoization × coverage-record

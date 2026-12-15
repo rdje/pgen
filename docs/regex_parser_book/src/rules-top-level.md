@@ -143,11 +143,11 @@ fn extract_alternatives(pattern: &Value) -> Vec<&Value> {
 ## `alternative`
 
 ```ebnf
-alternative = !empty_alternative_ahead concatenation -> [$2]
-            | ignored_run? -> []
+alternative = ignored_run? concatenation{0,1}
+-> $2
 ```
 
-**Annotated since release `1.1.117`**, in two branches. The first is a concatenation, returned as a 1-element array (`-> [$2]`); its lookahead `!empty_alternative_ahead` sends an alternative that holds nothing but ignored text to the second branch. The second is the empty alternative, `[]`, which may hold a run of text that PCRE2 ignores (`ignored_run?`: a comment, and under the option `x` blanks and `#` comments). The JSON is what it was before the annotation.
+**A sequence since the speed repair of release `1.1.117`** (the maintenance update of 2026-12-15). First the text that PCRE2 ignores at the alternative's start (`ignored_run?`: a comment group, and under the option `x` blanks and `#` comments), then a concatenation or nothing. `concatenation{0,1}`, returned by `$2`, is the value an optional concatenation gave in release `1.1.116`: `[]` when it is absent, the concatenation in a list of one when it is present. A concatenation opens with a piece that is not ignored text ([`real_inner_piece`](#concatenation)), so an alternative that holds nothing but ignored text (`a|(?#c)`) holds no concatenation and returns `[]`, as the empty side of `a|` does. The release's first build wrote this rule as a choice of two branches behind a lookahead to the alternative's own end (`!empty_alternative_ahead`), and every alternative of every pattern paid that lookahead before its first piece. The JSON is the same in each form.
 
 ### Shape
 
@@ -161,7 +161,7 @@ For `a` (the first alt of input `a`):
 [[{ "atom": "a", "quantifier": [], "type": "piece" }]]
 ```
 
-That outer single-element array is the `Quantified-?` carrier. The inner `[{...piece...}]` array is the `concatenation`'s output (next).
+That outer single-element array is the list `concatenation{0,1}` gives when the concatenation is present. The inner `[{...piece...}]` array is the `concatenation`'s output (next).
 
 For an empty alternative (e.g. the empty side of `a|`):
 
@@ -172,15 +172,15 @@ For an empty alternative (e.g. the empty side of `a|`):
 ## `concatenation`
 
 ```ebnf
-concatenation = piece+
--> [$1**]
+concatenation = real_inner_piece{1,1} inner_piece*
+-> [$1**, $2**]
 ```
 
-**Annotated** with `[$1**]`, the flatten-spread of `piece+`. Emits a flat array of piece objects.
+**Annotated** with `[$1**, $2**]`, the flatten-spread of the first piece and of the pieces after it. Emits a flat array of piece objects: the array that `inner_piece+ -> [$1**]` gave before the speed repair of release `1.1.117`. The first piece is a `real_inner_piece`, which is `inner_piece` without its ignored-text alternative: the ignored text at an alternative's start is read by [`alternative`](#alternative) and by no other rule. A piece after the first may be ignored text; it returns `[]` and adds nothing to the array. `inner_piece` is the piece of a nested pattern; at the pattern's own level the same two rules are `top_concatenation = real_piece{1,1} piece*` and `top_alternative` (see the entry chain below), where `piece` also reads an unterminated `\Q`.
 
 ### Shape
 
-`Json(Array([<piece-object>, <piece-object>, ...]))` — a flat list of pieces. The `**` flatten-spread operator on `$1` (the piece+ Quantified) iterates each piece node and, if any piece's content is itself a Sequence (e.g. from the `piece_quoted_run_quantified` branch which produces `Sequence([prefix-pieces..., last-piece-with-quantifier])`), unwraps one level so the children appear inline.
+`Json(Array([<piece-object>, <piece-object>, ...]))` — a flat list of pieces. The `**` flatten-spread operator iterates each piece node and, if any piece's content is itself a Sequence (e.g. from the `piece_quoted_run_quantified` branch which produces `Sequence([prefix-pieces..., last-piece-with-quantifier])`), unwraps one level so the children appear inline.
 
 In JSON form: a single array of piece objects.
 
@@ -219,33 +219,37 @@ Same flat shape as `abc` — the `\Q...\E` quoted-run is invisible in the output
 ## the entry chain — `entry_alternation` / `entry_alternative` / `entry_concatenation`
 
 ```ebnf
-entry_alternation = entry_alternative ("|" alternative)*
-entry_alternative = !empty_alternative_ahead entry_concatenation -> [$2]
-                  | ignored_run? -> []
+entry_alternation = entry_alternative ("|" top_alternative)*
+entry_alternative = entry_concatenation -> [$1]
+                  | ignored_run? top_concatenation{0,1} -> $2
 entry_concatenation = start_option_piece+ piece*
 -> [$1*, $2**]
-                    | piece+
--> [$1**]
+top_alternative   = ignored_run? top_concatenation{0,1}
+-> $2
+top_concatenation = real_piece{1,1} piece*
+-> [$1**, $2**]
 ```
+
+**The form of the speed repair of release `1.1.117`** (2026-12-15). `entry_concatenation` reads a first alternative that opens with a start option, and that alone. A first alternative without one is the second alternative of `entry_alternative`, which is written as every later alternative of the pattern is (`top_alternative`): ignored text, then a concatenation or nothing. The release's first build put a lookahead to the alternative's end before each of them (`!empty_alternative_ahead`). `top_alternative` and `top_concatenation` are [`alternative`](#alternative) and [`concatenation`](#concatenation) with `piece` in place of `inner_piece`: an unterminated `\Q` is a piece of the pattern's own level alone.
 
 **REGEX-PCRE2-FIDELITY.4.8 (grammar design A″).** `regex` enters through this chain instead of the
 shared `pattern`. The three rules mirror their shared counterparts' shape byte-for-byte — the only
 difference is that `entry_concatenation` has a first branch that admits a leading run of
 [`start_option_piece`](rules-piece.md#piece) (a `(*UTF)`/`(*CRLF)`/`(*LIMIT_HEAP=…)`-class start
 option). Because `start_option_piece` is referenced ONLY here, and every later `|`-alternative
-(`("|" alternative)*`) and every nested pattern uses the shared `alternative`/`concatenation` (no
-start-option branch), a start option is valid ONLY as a contiguous prefix of the whole pattern:
+(`("|" top_alternative)*`) and every nested pattern (the shared `alternative`/`concatenation`) has no
+start-option branch, a start option is valid ONLY as a contiguous prefix of the whole pattern:
 
 | Input | Verdict | Why |
 |---|---|---|
 | `(*CRLF)abc` | ACCEPT | leading start-option run, then body |
 | `(*CRLF)` | ACCEPT | start-option-only pattern (empty body — branch 1's `piece*` is zero) |
 | `(*CRLF)a\|b` | ACCEPT | start option in the first (entry) alternative |
-| (the empty pattern) | ACCEPT | `entry_alternative = entry_concatenation?` matches empty |
+| (the empty pattern) | ACCEPT | the second alternative of `entry_alternative` reads the empty text |
 | `a(*CR)b` | REJECT (err 160) | a body piece precedes the start option — no derivation |
 | `(a)(*CRLF)` | REJECT | after a group |
 | `((*CRLF)a)` | REJECT | nested inside a group (uses shared `concatenation`) |
-| `(*CRLF)a\|(*LF)b` | REJECT | start option in a *later* alternative (uses shared `alternative`) |
+| `(*CRLF)a\|(*LF)b` | REJECT | start option in a *later* alternative (`top_alternative` has no start-option branch) |
 
 The rule is enforced **purely structurally** — no semantic fact or predicate, so it costs nothing on
 the parse hot path, and the stimuli generator cannot emit a mis-positioned start option either (the
@@ -258,8 +262,8 @@ position check (`find_invalid_verb_construct` + `is_start_option_position`, now 
 Byte-identical to the shared `concatenation`. Branch 1's annotation `[$1*, $2**]` shallow-spreads the
 leading start-option run (`$1`, each element a flat `{type:"piece",…}` object) then deep-flatten-spreads
 the body `piece*` (`$2`, unwrapping any `piece_quoted_run_quantified` Sequence) — the same flat array of
-piece objects a start-option pattern produced before `.4.8`. Branch 2 (`piece+ -> [$1**]`) is identical
-to the shared `concatenation`.
+piece objects a start-option pattern produced before `.4.8`. A first alternative without a start option is
+read by `top_concatenation`, whose array is the shared `concatenation`'s.
 
 ## Putting it together — the navigation pattern
 

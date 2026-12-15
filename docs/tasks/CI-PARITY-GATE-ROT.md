@@ -6719,6 +6719,12 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
     hosted log holds them either. Owed: both are read on their own lines in the next regex release's chain (the
     first is a step of it already; the second joins its list). For the next full run: launch with
     `PGEN_CI_WORKFLOW_LOCAL_KEEP_RUNS` set, read, then remove the directory by hand.
+    ➕ 2026-12-15 (`PGEN-REGEX-PCRE2-0085`, the second maintenance update of regex release `1.1.117`): both read on
+    their own lines in that update's chain, on the whole crate. `✅ Regex parser-family status gate passed.` (a step
+    of the battery, 630 s) and `✅ Regex parser-family status contract gate passed.` (run after the battery, 631 s;
+    it was in the list of neither chain of `1.1.117` and was added when this passage was read before the mirror).
+    The status gate's summary now lists four unmet criteria for regex, one of them new: one generated sample refused
+    by the parser (the generator's defect, finding 9 of that slice's record).
   - **What it covers**: the 160 commits `36cd08a1b..f1da06079`. They read "fully verified" from here. (Run 15's entry
     above says 153 at `6fa2c2036`: that count began after the four commits made during run 14; from run 14's commit
     it was 157.)

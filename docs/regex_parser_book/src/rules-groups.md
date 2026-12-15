@@ -230,7 +230,7 @@ The `target` object discriminates on its own `kind`:
 ## `scan_substring_group`
 
 ```ebnf
-scan_substring_group = "(*" scan_substring_name ":" returned_capture_group_list scs_open group_body scs_close ")"
+scan_substring_group = "(*" scan_substring_name ":" returned_capture_group_list scs_open xmode_push? pattern? xmode_pop? scs_close ")"
 ```
 
 ```json
@@ -239,7 +239,9 @@ scan_substring_group = "(*" scan_substring_name ":" returned_capture_group_list 
   "body": <pattern> }
 ```
 
-- Since release `1.1.117` the body is read by `group_body` between `scs_open` and `scs_close`: it
+- Since release `1.1.117` the body is read between `scs_open` and `scs_close` (`xmode_push? pattern?
+  xmode_pop?`, written out in the group's own rule since the speed repair of 2026-12-15; the release's
+  first build read it through a rule `group_body`): it
   stands in a scope of its own, in which no lookbehind's length is counted, and an option setting
   inside it ends at the group's `)`. The shape is unchanged.
 - `name` is the source spelling (`"scs"` or `"scan_substring"`).
