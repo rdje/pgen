@@ -6888,6 +6888,75 @@ Three facts read at 08:36 to 08:39 UTC, after the third note's commit and beside
 - **A consequence of `.149` to measure when it is built** is recorded in that leaf (its point 5): under `relaxed` the
   stimuli gate and the certificate will read a sample through both readings.
 
+#### `ROUTED-IN-5`, part 3, read ahead of the fourteenth slice, fifth note (2026-12-15, `PGEN-REGEX-PCRE2-0092`; documents only, nothing applied to the grammar or to the engine)
+
+The repair of ledger `REGEX-0162` and of the open part of `REGEX-0129`, designed and read on a candidate grammar.
+Scratch `rust/target/routed_in_5/g20/`: `apply_0162d.py` (the proposed shape: 8 anchored edits, 68 differing lines, 20
+rules added), `apply_0162.py` and `apply_0162c.py` (the two shapes before it), `fn_diff.py`, `cand_vs_pcre2.py`,
+`interp_cmp2.py`. Read between 12:06 and 13:07 UTC beside mirror run 18, with the kept generator of release `1.1.117`:
+its interpreter, its census, a scratch generation. Nothing was compiled.
+
+- **What is repaired.** Under the default profile the braced forms `\x{…}` and `\o{…}` hold a value of at most 32 bits
+  (`REGEX-0129`: no PCRE2 library compiles a wider one), and a Unicode scalar value where a start option of the
+  pattern states UTF (`REGEX-0162`).
+- **The form.** A start option that states UTF records a fact, `regex_utf`, from the rule that records a newline
+  convention: one more alternative of that rule's ordered choice, no rule level added. The braced forms leave
+  `hex_escape` and `octal_escape` and become rules of their own, `hex_escape_braced` and `octal_escape_braced`, read
+  by the four rules that read the two escapes. The value is an ordered choice of three: a scalar value by its form,
+  which asks nothing (`codepoint_scalar`, the form `\N{U+…}` reads, and a new `scalar_oct`: at most 4177777, the
+  surrogates 154000 to 157777 left out by positive forms); or, under the default profile and where no fact says UTF, a
+  value of at most 32 bits by its form; or, under `relaxed`, any run of digits, as before. A scalar value never asks;
+  a wider one asks one question.
+- **Why that form: read in the generated parser before any build.** `REGEX-0129`'s record says what a strict form
+  inside the two rules costs: they lose their encodable form, and the rules that read them lose two encodable
+  alternatives of four. The census of the proposed shape (`--report-fusibility-census`): `hex_escape` and
+  `octal_escape` are not among the rules named non-encodable; the four rules that read them keep their dispatch on two
+  bytes (`escape_unit(8,w6)` to `escape_unit(10,w5)`, `class_escape_unit(7,w5)` to `(9,w5)`,
+  `class_range_escape_unit(6,w3)` to `(8,w3)`, `class_range_decodable_escape(5,w5)` to `(7,w7)`); the two braced rules
+  are non-encodable, as `codepoint_escape` is beside them. A scratch generation (no cargo, 23 to 28 s, 1.1 GB)
+  compared with the tree's function by function (`fn_diff.py`): 21 functions change, 54 are new, 1,569 are the same.
+  The 21 are the three emitted forms of the two escapes and of the four rules that read them,
+  `parse_newline_option_mark`, the table of rule names in `parse_from`, and the table of annotations.
+- **The first shape, and what it moved.** The mark was an optional element of `directive_option_named`, and the forms
+  read `octal_digit` and `hex_digit`. 34 functions changed, among them `parse_entry_concatenation` (16,791 bytes to
+  50,155) and `parse_entry_alternative` (30,949 to 71,455), which every pattern enters: the start option's rules were
+  inlined there and no longer in `parse_start_option_piece` (124,685 to 27,115). And
+  `parse_octal_escape_short_payload` (205,789 to 10,834) called `octal_digit` three times where it read it inline. The
+  cause of the second, read in the generator (`fusibility_census.rs`, `INLINE_DUPLICATION_CAP`): a rule is inlined at
+  its call sites while its weight times its references is at most 192. `octal_digit` has 8 references in the tree's
+  grammar and had 56 in that shape, so it was inlined nowhere. The proposed shape gives the forms digit rules of their
+  own (`form_oct`, `form_hex`; `octal_digit` keeps 8 references and `hex_digit` 21) and puts the mark in an existing
+  choice. Whether the first shape is slower was not measured: nothing was built.
+- **Verdicts** (the interpreter of the kept generator; each PCRE2 verdict is eight readings, the pinned 10.47 and the
+  host's 10.48 in three widths, with and without `utf`). On 116 forms: the tree's grammar agrees with "a library
+  compiles it" on 63 and accepts 53 that none compiles (the released parser 50, its check after the parse refusing
+  some in a class); the candidate agrees on 116, and refuses none that a library compiles. `relaxed`: no verdict
+  moves. No tree moves on a form both grammars read. On 74 edge forms of the two escapes and of the start options
+  (`\x`, `\x{`, `\o8`, a blank inside the braces, a class, a range, an extended class, a quote, two start options):
+  one verdict moves under the default profile, `(*UTF)(*UTF)\x{d800}`, none under `relaxed`, no tree. On the 2,411
+  distinct texts of the thirty test inputs, alone and with their modifiers inline, that hold `x{`, `o{` or `(*UTF`: 13
+  move to refused under the default profile, the 3 texts of `REGEX-0129`'s open part and the 10 of `REGEX-0162` (its
+  15 patterns), each refused by the eight readings; none under `relaxed`; no tree.
+- **The generator.** Under the default profile the wide value is closed to it by a generation-side gate (a fact of a
+  kind nothing emits), and the rule carries a declared witness, `\x{110000}`. The reason: a `@gen_predicate` knows
+  `has_fact` and `fact_count_at_least` and no question "no fact of this kind", so the generator cannot be told "only
+  where it wrote no UTF option"; left open, it would write `(*UTF)` before a wide value and the parser would rightly
+  refuse the sample. 400 samples of each braced rule asked from the rule itself, under both profiles: none refused.
+  `escape_unit` and `class_escape_unit`: 1 and 3 refused, where the tree's grammar gives 1 and 4 at the same seed, the
+  known lookahead class and none from a new rule. `--lint-grammar`: rc 0, with the notes of the tree's grammar.
+- **It composes** with the three other grammar edits of the next release (`all4/regex.ebnf`, 140 differing lines
+  against the tree, no anchor collides): on the 349 forms of the notes the fourth edit moves the 54 verdicts it moves
+  alone under the default profile, none under `relaxed`, and no tree.
+- **Decided** (mine; the director can overrule). (1) `relaxed` keeps reading any run of digits: the repair is the
+  default profile's, and the contract says so before it ships. (2) The repair joins the next regex release as its last
+  item, built after the others so that its price is read alone: instructions per parse on the oracle's two lists with
+  and without it. If a text that holds no braced escape pays for it, it stays out of that release. (3) The 32-bit
+  bound of `REGEX-0129` no longer waits for `ENGINE-UNIVERSAL-SERVICES.136`: that leaf says so.
+- **Not done.** No build: no instruction count, no time, no certificate, no read of the bank on a built probe (the
+  interpreter has no first-byte guard). The oracle's rows, the lock tests and the contract's section are the slice's,
+  and so is the count of gated rules in `STIMULI-SIGNOFF.16`, which holds from today what the generator lacks for this
+  one.
+
 ### `ROUTED-IN-6` — the PCRE2 oracle reads one of PCRE2's thirty test inputs; RGX asks for all of them, case by case (`in progress`)
 
 - **Status: `in progress`** — opened 2026-12-08 (`PGEN-REGEX-PCRE2-0078`) on RGX's request by mail of 17:21 UTC. The

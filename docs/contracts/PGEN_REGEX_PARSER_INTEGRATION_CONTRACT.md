@@ -32,6 +32,16 @@ This is the document downstream projects such as RGX should read first when deci
 - Build it with `make regex_parser_book_gate` (uses `mdbook build docs/regex_parser_book`).
 - Where the book and this contract disagree, **the contract wins** for compliance — but please report the disagreement as a documentation bug.
 
+## Maintenance Update 2026-12-15 — what the repair of `REGEX-0162` and of `REGEX-0129`'s open part will read: planned, read on a candidate, NOT released (`PGEN-REGEX-PCRE2-0092`; DOCUMENTS ONLY; release/contract/schema versions UNCHANGED)
+
+Announced before it ships, as every narrowing is. No parser byte moves with this update, and a consumer that pins `1.1.117` or an earlier release sees nothing.
+
+- **The default profile will refuse** a braced `\x{…}` or `\o{…}` whose value is wider than 32 bits, in any pattern (`\x{100000000}`, `\o{40000000000}`), and, in a pattern whose own text states UTF (`(*UTF)`, `(*UTF8)`, `(*UTF16)`, `(*UTF32)`), one whose value is above U+10FFFF or a surrogate (`(*UTF)\x{110000}`, `(*UTF)\x{d800}`, `(*UTF)\o{154000}`). No PCRE2 library compiles any of these: 116 forms were asked of eight PCRE2 readings, and the candidate agrees with them on each.
+- **`relaxed` will read what it reads today**: any run of digits between the braces.
+- **No tree changes** on a pattern that stays accepted: the node is `{type: "escape", kind: "hex" | "octal", digits}` with the digits as written, leading zeros included.
+- **Without the option in the text**, a value up to 32 bits stays accepted under the default profile, since a 16-bit or 32-bit library compiles it. A consumer that sets UTF mode from outside the pattern still judges the value itself.
+- **When.** With the next regex release, as its last item, if its measured price stays on the braced forms; otherwise in a release of its own. The release's own section will say which.
+
 ## Maintenance Update 2026-12-15 — two entries opened, `REGEX-0161` (a back reference in a lookbehind that PCRE2 refuses) and `REGEX-0162` (a code point outside Unicode's scalar values in a pattern that states `(*UTF)`); both accepted, in every release measured (`PGEN-REGEX-PCRE2-0091`; DOCUMENTS ONLY; release/contract/schema versions UNCHANGED)
 
 Found beside the full CI mirror that precedes the push of release `1.1.117`, by asking each pattern of PCRE2's thirty test inputs with its test's modifiers written inline where PCRE2 has an inline form (4,686 patterns; the parser refuses none that PCRE2 compiles). No parser byte moves. Both entries are false accepts: a consumer that hands such a pattern to PCRE2 gets PCRE2's compile error, as before.

@@ -13,9 +13,13 @@ answers:
   - "how do I try a grammar candidate's speed without the whole crate's optimized build"
   - "what is left when the grammar's shape has spared what it can — who owns the rest"
   - "in which order do I read a grammar candidate: verdicts or speed first"
+  - "I added value forms to a grammar and an unrelated rule is no longer inlined — why"
+  - "how many references may a small rule have before the generator stops inlining it"
+  - "which generated functions does my grammar edit change — how do I list them without a build"
+  - "I added an optional element near the entry rule and the entry functions tripled in size"
 tags: [performance, grammar, generated-parser, dispatch, first-byte, lookahead, fused-cycle, memo, direct-value, spread, predicate, transaction, regex, candidate, instructions]
 date: 2026-12-15
-status: current
+status: current (EXTENDED 2026-12-15, PGEN-REGEX-PCRE2-0092: a seventh form, found by comparing two scratch generations function by function, before any build)
 evidence: >-
   `PGEN-REGEX-PCRE2-0085` (regex `1.1.117`, its second maintenance update). Instructions retired per parse against
   the kept probe of `1.1.116`, the PCRE2 oracle's patterns without a backslash and with one, each candidate on its
@@ -71,10 +75,24 @@ every group that opens with `(?` a question about the option letters (`&first_op
 every use so that a lookbehind around it would be left correctly. It resets it only where the fact says a
 lookbehind is open. A question at the pattern's end closed a scope nothing reads afterwards; it is gone.
 
+**7. A form that names a small shared rule many times takes that rule's inlining away from everyone.** The
+generator inlines a rule at its call sites while its weight times its references is at most 192
+(`INLINE_DUPLICATION_CAP`, `fusibility_census.rs`; the weight itself at most 12). A candidate wrote two value
+forms digit by digit with `octal_digit`: 8 references became 56, the rule was inlined nowhere, and the short
+octal escape, which every `\101` reads, called it three times where it had read three bytes inline. The same
+candidate added one optional element to a sequence two levels under the entry rule: the inliner moved those
+rules into the entry functions, which every text enters (16,791 bytes to 50,155). Neither was near the edit. The
+rewrite gave the new forms digit rules of their own and put the mark in an existing choice: 21 functions change,
+all of the rules edited, where 34 did. Found by splitting two scratch generations into functions and comparing
+them (`rust/target/routed_in_5/g20/fn_diff.py`, ignored storage; a regular expression over `fn NAME` and a
+comparison of the texts is the whole tool). It was read, not timed: `PGEN-REGEX-PCRE2-0092`, the regex tree's
+fifth note of the read ahead.
+
 **How to iterate.** An optimized build of the whole crate was 28 minutes and 14 GB; of the crate cut down to the
 one family, 7 minutes and 6.4 GB (the other families' parser paths pointed at a file that does not exist, a
 target directory of its own). That is what makes one cause per candidate affordable. On each candidate, in this
-order: generate (half a minute, no cargo) and read the emitted functions; build; compare its VERDICTS with the
+order: generate (half a minute, no cargo), list the functions that differ from the release's and read them (a
+function you did not mean to change is a finding before any build, form 7); build; compare its VERDICTS with the
 release's on a built probe; only then count instructions. The interpreter is not a substitute for the built
 probe: it has no first-byte guard (`BOUNDED-QUANT.2` was found by timing four candidates that refused patterns).
 

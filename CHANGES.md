@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-15 - PGEN-REGEX-PCRE2-0092 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, read ahead of the fourteenth slice, fifth note: the repair of ledger REGEX-0162 and of the open part of REGEX-0129 designed and read on a candidate grammar; documents only, no parser byte)
+
+- **The form.** A start option that states UTF records a fact; the braced forms of `\x` and `\o` become rules of their own; a scalar value is read by its form and asks nothing, a wider value asks the fact under the default profile, and `relaxed` reads any run of digits as before. 20 rules added, 68 differing lines.
+- **Read before any build.** On 116 forms in eight PCRE2 readings the candidate agrees with PCRE2 on each, where the tree's grammar accepts 53 that no library compiles. On 2,411 texts of the thirty test inputs 13 verdicts move to refused under the default profile, none under `relaxed`, and no tree.
+- **What it changes in the generated parser**: 21 functions, all of the rules edited; 1,569 are the same. `hex_escape` and `octal_escape` keep their encodable form, which the first attempt on `REGEX-0129` lost.
+- **A first shape moved functions it did not name**: `octal_digit`, given 56 references where it had 8, was inlined nowhere (the generator's cap is weight times references at most 192), and one optional element near the entry rule moved the inlining of the two entry functions. Recorded in the engine leaf `.136` and in the knowledge card on what a new reading costs.
+- **Decided**: the repair joins the next regex release as its last item, if its measured price stays on the braced forms. The contract announces what the default profile will refuse.
+- **No parser byte, no tracked tool, no version.**
+
 ## 2026-12-15 - PGEN-REGEX-PCRE2-0091 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-6, step (5), first half: each pattern of PCRE2's thirty test inputs asked with its modifiers written inline; the parser refuses none that PCRE2 compiles; two ledger entries opened, REGEX-0161 and REGEX-0162; documents only)
 
 - **Asked as written.** Where PCRE2 can state a test's option at the start of the pattern, the option was written into the text: 4,686 patterns. On release `1.1.117` the parser refuses none that PCRE2 compiles, agrees with both 8-bit modes on 4,597, accepts 50 that one mode refuses and 39 that both refuse. Of the 39, 13 compile in a 16-bit or 32-bit library, 10 were recorded already, 16 are new.
