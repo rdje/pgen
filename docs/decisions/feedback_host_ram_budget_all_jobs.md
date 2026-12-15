@@ -158,6 +158,10 @@ that rule cannot be met today, and this addendum says why and what holds in its 
   is refused, and a job is stopped over 90 % and still rising (addendum 3). The filtered run that proved the repair
   read 86 % at its highest, with another project's 2 GiB job beside it; the two mirror runs of 2026-12-08 had read
   90 % and 88 %.
+- **Read on the first full run under this budget** (mirror run 18, 2026-12-15, `PGEN-CI-PARITY-GATE-ROT-0140`):
+  `memory-guard: completed exit=0 peak_tree_rss=12417MB elapsed=23203s peak_used=88% peak_swapout=2997/s
+  pressure_samples=1`. The run completed; the resident peak stayed under the budget and Memory Used under the stop
+  line.
 - **What stays owed.** A compile that fits in half of the host (`CI-PARITY-GATE-ROT.131`). Until it does, consequence
   7 applies to this number as it stands: a run that breaches 16,384 MB has grown, and the peak is reduced.
 - **What changes for every other job.** Nothing. The default budget of the guard and consequence 7 stand.

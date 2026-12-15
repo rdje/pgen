@@ -6611,7 +6611,7 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
 - **Owed.** Each site builds the full set or its own `--target-dir` (the pinned site moves with the parity gate's assertion);
   then invariant (12)'s scope widens from tracked Makefiles to tracked gate scripts, RED-first on these four.
 
-### `.125` — the deferred-verification register: full CI after the agreed feature set (`todo`, a STANDING register; ✅ mirror run 16 GREEN 2026-12-08 on `f1da06079`, `PGEN-CI-PARITY-GATE-ROT-0135`, and pushed; before it run 14 GREEN 2026-11-12 on `36cd08a1b`, `PGEN-CI-PARITY-GATE-ROT-0131`; DEFERRED again for what comes after; opened 2026-11-05 by the director's session directive §22, `PGEN-OPS-MEMSAFE-0029`)
+### `.125` — the deferred-verification register: full CI after the agreed feature set (`todo`, a STANDING register; ✅ mirror run 18 GREEN 2026-12-15 on `afbe37500`, `PGEN-CI-PARITY-GATE-ROT-0140`; before it run 16 GREEN 2026-12-08 on `f1da06079`, `PGEN-CI-PARITY-GATE-ROT-0135`, and pushed, and run 14 GREEN 2026-11-12 on `36cd08a1b`, `PGEN-CI-PARITY-GATE-ROT-0131`; DEFERRED again for what comes after; opened 2026-11-05 by the director's session directive §22, `PGEN-OPS-MEMSAFE-0029`)
 
 - **Why.** Directive §22 (`docs/decisions/feedback_small_checks_per_slice_full_verification_after_feature_completion.md`):
   no full CI, broad regression suite, exhaustive audit or verification matrix between implementation slices, and deferred
@@ -6763,7 +6763,68 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
 - **Run 17 (2026-12-15, on `84e1d7216`, 32 commits after run 16): STOPPED by the memory guard after 26 min 49 s. It
   is not a verdict.** The preparation and one job (`annotation-contract-gate`) had passed when the guard stopped the
   second job in a compile, at 12,432 MB against the budget of 12,288 MB. Read, measured and repaired in leaf `.130`
-  (`PGEN-CI-PARITY-GATE-ROT-0139`); the next full run is made on that commit and recorded here.
+  (`PGEN-CI-PARITY-GATE-ROT-0139`); the next full run is made on that commit and recorded here: run 18, below.
+- **Read (2026-12-15, 13:37 UTC). Mirror run 18, GREEN, `PGEN-CI-PARITY-GATE-ROT-0140`.**
+  `PGEN_CI_WORKFLOW_LOCAL_KEEP_RUNS=true make -C rust SHELL=/bin/bash ci_workflow_local_gate_guarded`, started
+  07:10:20 UTC on `afbe37500` (`PGEN-CI-PARITY-GATE-ROT-0139`, the repair of leaf `.130`), the tree clean
+  (`MIRROR-START 2026-12-15 07:10:20 UTC HEAD=afbe37500 dirty=0 unpushed=33`). Log
+  `rust/target/mirror_147/mirror_18.log` (84 lines): `export repository: HEAD afbe37500, shallow, 6275 tracked files
+  as the live index lists them, 24 copied submodule pointer file(s) removed, 0 path(s) differ from HEAD (0 on a clean
+  tree)`, 33 audits, `ok prepare generated/`, then 13 replayed jobs, each `ok`: `annotation-contract-gate`,
+  `annotation-nonbootstrap-e2e-gate`, `branch-protection-contract-gate`, `differential-regression-gate`,
+  `ebnf-frontend-dual-run-diff`, `rtl-frontend-generated-contract-gate`, `stimuli-cross-family-platform-gate`,
+  `lib-unit-test-gate`, `mdbook-docs-gate`, `books-site`, `fixed-point-gate`, `performance-gate`, `sota-exit-gate`.
+  Then `all selected local workflow commands passed (13 replayed)`, `✅ Local GitHub workflow parity gate passed.` and
+  `MIRROR-RC=0 2026-12-15 13:37:07 UTC`.
+  - **The guard's reading**: `memory-guard: completed exit=0 peak_tree_rss=12417MB elapsed=23203s peak_used=88%
+    peak_swapout=2997/s pressure_samples=1` (6 h 26 min). The budget is the 16,384 MB of leaf `.130`, and the guard
+    printed its warning for a budget over half of RAM at the launch (1 warning line in the log). The resident peak of
+    the guarded tree is 12,417 MB, Memory Used peaked at 88 %: run 17 was stopped at 12,432 MB under the budget of
+    12,288.
+  - **Where the time went** (minutes from the start, by the last write of each job's log): the export 0.9, `prepare
+    generated/` 8.5, `annotation-contract-gate` 17.2, the next three 20.8, `ebnf-frontend-dual-run-diff` 21.3,
+    `rtl-frontend-generated-contract-gate` 21.5, `stimuli-cross-family-platform-gate` 35.4, `lib-unit-test-gate` 44.1,
+    `mdbook-docs-gate` 45.6, `books-site` 46.2, `fixed-point-gate` 46.7, `performance-gate` 46.8, `sota-exit-gate`
+    386.8 (the run's end). The exit gate is 5 h 40 min of the 6 h 26 min. Run 16 took 6 h 13 min in all, its exit gate
+    5 h 28 min.
+  - **The exit gate's own verdicts**, read this time from the run directory itself, kept by
+    `PGEN_CI_WORKFLOW_LOCAL_KEEP_RUNS` as run 16's record asked (`rust/target/ci_workflow_local_gate/run.RiLr0P`,
+    removed by hand once this record and the push are made): 34 check headings, 28 required and 6 informational, and
+    each is followed by its `ok` line. The regex checks on their own lines, which run 16 could not show:
+    `regex_parser_family_contract_gate (informational)`, `✅ Regex parser-family contract gate passed.` in its own log
+    and `ok` in the gate's; `regex_parser_family_status_gate (informational)`, `✅ Regex parser-family status gate
+    passed.` in its own log and `ok` in the gate's; `regex_parser_family_status_contract_gate (informational)`, `✅
+    Regex parser-family status contract gate passed.` in its own log and `ok` in the gate's. The gate ends with `✅
+    SOTA exit gate passed.`.
+  - **What the regex status check reads** (informational; it passes here with a status that is not `Done`):
+    `regex_status: In Progress` and four unmet criteria, the number the release's own chain read:
+    `stimuli_regex_parseability_parser_rejections_total=1 > 0`; `stimuli_regex_final_targets=46 > 0`;
+    `external_corpus_conformance_pass=false (leg3_surface=<none>)`; `ledger_open_entry_count=11 > 0`. The last is the
+    ledger's count on the mirrored commit; on the pushed commit the same function reads 13, with `REGEX-0161` and
+    `REGEX-0162`, opened while the run lasted.
+  - **The unit job, on the settings of leaf `.130`** (no debug information, no incremental compilation, the memory
+    trace): `test result: ok. 1514 passed; 0 failed; 38 ignored; 0 measured; 8 filtered out; finished in 325.38s`, and
+    `memory-trace: done exit=0 elapsed_s=523 samples=18 min_available_mb=14254 peak_largest_rss_mb=9622
+    largest=rustc`. It is the job the guard stopped in run 17 and the one the hosted runner lost twice. The hosted
+    reading is still owed and is made at the push (leaf `.130`, last item).
+  - **What it covers**: the 33 commits `f1da06079..afbe37500`. They read "fully verified" from here.
+  - **What is pushed is `HEAD`, not `afbe37500`, and why that is sound.** 9 commits follow the mirrored one,
+    `PGEN-REGEX-PCRE2-0086` to `-0093`, made while the run lasted, then this record; each holds documents alone: `git
+    diff --name-only afbe37500..HEAD -- rust grammars scripts .github .githooks knowledge-map` prints nothing, and 16
+    tracked documents differ, this record's four among them. A document can still fail a job, so every reader of those
+    documents among the mirror's jobs is run again on the commit that is pushed, and the push is made only if each
+    passes: the mirror's 33 audits and its three jobs that build no crate, in one filtered run on an export of the
+    pushed commit (`PGEN_CI_WORKFLOW_LOCAL_FILTER=branch-protection-contract-gate,mdbook-docs-gate,books-site` with
+    `PGEN_CI_WORKFLOW_LOCAL_PREPARE=0`; the two book jobs read the changed pages), the two unit tests that read the
+    regex contract and the ledger (their logic, evaluated without a build by a scratch reader: the identity lines
+    against the crate's constants, and no ledger row ahead of the identity), the family status bar's reading of the
+    ledger (`family_open_ledger_entries regex`), and the 51 doctrines in a fresh clone
+    (`scripts/replay_doctrines_fresh_clone.sh HEAD`, the push hook's own replay). Their results are recorded with the
+    push, by this tree's next commit. Decided by the agent; a second full run for documents would cost six hours and
+    read the same parser bytes.
+  - **What the mirror does not run**: as for run 16, above; of the 17 tracked workflow files it replays 13.
+  - **The host.** Other projects' sessions share the machine; none was asked to wait. RGX, which waits for the release
+    this push publishes, was told the run's state by message at 12:05 and 13:30 UTC.
 - **Owed at the next push (2026-12-08, `.129`).** The hosted doctrine job is red on `f1da06079`, and its repair
   (`PGEN-CI-PARITY-GATE-ROT-0136`) is local. The first push that carries it replays the doctrines in a fresh clone before it
   publishes (the push hook, since that commit); the hosted `memory-architecture-gate` run of that push is then

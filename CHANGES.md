@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-15 - PGEN-CI-PARITY-GATE-ROT-0140 (leaf CI-PARITY-GATE-ROT.125: full CI mirror run 18 is GREEN on `afbe37500`, the commit that repaired the compile's memory; 33 audits and 13 replayed jobs, the exit gate end to end; documents only, no parser byte)
+
+- **The run.** `MIRROR-RC=0 2026-12-15 13:37:07 UTC`; `memory-guard: completed exit=0 peak_tree_rss=12417MB elapsed=23203s peak_used=88% peak_swapout=2997/s pressure_samples=1`. 6 h 26 min in all, 5 h 40 min of it the exit gate, whose 34 checks each print `ok`.
+- **The unit job** passes on the settings of leaf `.130`: `test result: ok. 1514 passed; 0 failed; 38 ignored; 0 measured; 8 filtered out; finished in 325.38s`. Run 17 had been stopped in its compile.
+- **What is pushed.** `HEAD`: the commits made while the run lasted hold documents alone, and every reader of those documents among the mirror's jobs is run again on the pushed commit before the push. The results and the hosted workflows are recorded by the next commit.
+- **No parser byte, no tracked tool, no version.**
+
 ## 2026-12-15 - PGEN-REGEX-PCRE2-0093 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-6: the open entry REGEX-0161 read further on 121 forms beside eight PCRE2 readings; a third condition of the same paragraph of PCRE2's manual, a back reference in a lookbehind to a group without a length limit, is accepted too; where in a lookbehind a back reference counts; its first condition tried on a scratch candidate grammar; documents only, no parser byte)
 
 - **Asked.** Four lists of forms, each in the pinned PCRE2 10.47 and the host's 10.48 (eight readings) and on the five kept releases `1.1.113` to `1.1.117` under both profiles: 121 forms, 58 accepted where no library compiles (error 125), 63 agree, none refused that a library compiles; the releases and the profiles alike.
