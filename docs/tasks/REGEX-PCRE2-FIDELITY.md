@@ -6798,6 +6798,49 @@ Read while mirror run 17 replayed on `84e1d7216` (05:05 to 05:32 UTC; that run w
 - **`ENGINE-UNIVERSAL-SERVICES.147` and `.136`.** The reading on PCRE2 (95 of 95 printable characters) and the
   drafted, unbuilt runtime patch are recorded in that tree.
 
+#### `ROUTED-IN-5`, part 3, read ahead of the fourteenth slice, second note (2026-12-15, `PGEN-REGEX-PCRE2-0088`; documents only, nothing applied to the grammar or to the engine)
+
+Read beside mirror run 18 (started 07:10 UTC on `afbe37500`), between 07:19 and 07:53 UTC. The scratch directory
+is `rust/target/routed_in_5/g20/`; the reader is the interpreter of the kept generator
+`g5/bin/ast_pipeline_r117s`, and the reference is the pinned `pcre2test` 10.47.
+
+- **`REGEX-0143`: the repair is designed and read on a candidate, `g20/apply_0143.py` (grammar only).** Each of
+  the seven openings emits the fact `regex_lookbehind` as `(?<=` does: `non_atomic_lookbehind_pos_open`,
+  `alpha_lookbehind_open`, and the conditional's alphabetic assertion through `cond_lb_open`. `relaxed` keeps the
+  reading of `1.1.117` as the second alternative of an `ordered` choice, opened by a rule tagged for `relaxed`
+  alone that reads a character of the opening and references nothing (`non_atomic_lookbehind_pos_open_kept`,
+  `alpha_lookbehind_colon_kept`, `cond_alpha_lb_colon_kept`). Four rules are new, three are rewritten.
+  - *Verdicts, 93 forms asked of PCRE2.* Default profile: 29 move to refused and 4 to accepted, each to PCRE2's
+    verdict; the candidate differs from PCRE2 on 14 forms where the tree's grammar differs on 47, and the 14 are
+    of two families owned elsewhere (`\X`, and a call of a group without a bound, in a lookbehind of any spelling:
+    the oracle's class `lookbehind_length`). `relaxed`: 4 move to accepted, none to refused. No tree differs on a
+    form both grammars accept (`tree_differs=0` under each profile).
+  - *The population.* PCRE2's thirty inputs hold 14 distinct patterns with one of the seven spellings; PCRE2
+    compiles the 14, and both grammars accept the 14 under both profiles. No cell of the thirty inputs moves.
+  - *The emitted parser.* 77,984,997 bytes where the tree's is 77,457,517; 554 rule functions where 550.
+  - *Two candidates before it, and what each taught.* The first put one rule tagged for the default profile after
+    the openings: under `relaxed` a `DEFINE` group in such a lookbehind then stayed refused while the default
+    profile accepted it, which is `relaxed` narrower than the default profile, the defect of `REGEX-0157`. The
+    second gave `relaxed` both readings but ended the conditional's judged reading too early: an ordered choice
+    took the judged body up to the quantifier and the `)` then failed outside the rule; the judged alternative
+    now ends with `&")"`.
+  - *Not read, because it needs a build.* The certificate (it reads a declared witness with the built parser, so
+    each new rule reads UNKNOWN on a kept binary; knowledge card
+    `a-candidate-grammar-is-read-without-a-build-except-where-a-check-reads-the-built-parser`), the stimuli gate,
+    the speed, the lock tests.
+- **Two more consequences of `REGEX-0143`'s cause, found by the first candidate and logged in its ledger row.**
+  The conditional's alphabetic assertion accepts an unbounded body, four forms; and a `DEFINE` group in the length
+  of one of the seven spellings is not skipped, four forms refused that PCRE2 compiles, in every kept release
+  from `1.1.113` to `1.1.117`. The contract's snapshot and the regex book's page list them with the way around.
+- **`REGEX-0157`: the open question is decided, the whole pattern.** The reasons and the service are the engine
+  leaf's, `ENGINE-UNIVERSAL-SERVICES.149`, opened by this commit. It needs a compile; not started.
+- **A gap of the generator, recorded in `STIMULI-SIGNOFF`, leaf `.15`.** Asked for a lookbehind rule itself, the
+  generator writes a quantifier without a bound in its body (142 of 267 distinct samples of `lookbehind_pos` on
+  the tree's grammar) and `\K` in a lookaround; the gate does not see it at its depth.
+- **The order of the next slices, restated.** One regex release after the push: the interim generation gate on
+  `counted_quantifier_range`; `ENGINE-UNIVERSAL-SERVICES.136`, runtime part; `.149` with `REGEX-0157`; `.147` with
+  `REGEX-0158`; `REGEX-0143` by this candidate. Then part 3's 56 oracle rows.
+
 ### `ROUTED-IN-6` — the PCRE2 oracle reads one of PCRE2's thirty test inputs; RGX asks for all of them, case by case (`in progress`)
 
 - **Status: `in progress`** — opened 2026-12-08 (`PGEN-REGEX-PCRE2-0078`) on RGX's request by mail of 17:21 UTC. The

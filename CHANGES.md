@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-15 - PGEN-REGEX-PCRE2-0088 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3: the repair of ledger REGEX-0143 designed and read on a candidate grammar beside the CI mirror; two more consequences of its cause logged; REGEX-0157's open question decided and its engine leaf opened; documents only)
+
+- **`REGEX-0143`, read on a candidate.** The seven other spellings of a lookbehind are judged as `(?<=` is; `relaxed` keeps the reading of `1.1.117` as a second, ordered alternative. On 93 forms asked of `pcre2test` 10.47 the default profile moves 29 verdicts to refused and 4 to accepted, each to PCRE2's verdict; `relaxed` gains 4 patterns and loses none; no tree differs. Nothing is built: the certificate, the stimuli gate and the speed wait for the slice.
+- **Two more consequences of the same cause, logged in the row and in the regex contract.** A conditional's alphabetic assertion accepts an unbounded body (`(?(*plb:a*)b)`); a `DEFINE` group in the length of one of the seven spellings is not skipped, so four patterns that PCRE2 compiles are refused (`(*plb:(?(DEFINE)(?<=a*))b)c`), in every release from `1.1.113` to `1.1.117`.
+- **`REGEX-0157`, decided: the whole pattern.** `relaxed` will read a pattern its own reading refuses once more as the default profile reads it, by an engine service: a grammar declares that one profile includes another (`ENGINE-UNIVERSAL-SERVICES.149`, opened `todo`).
+- **A gap of the generator recorded** (`STIMULI-SIGNOFF.15`): asked for a lookbehind rule itself, it writes a quantifier without a bound in the body, 142 of 267 distinct samples, and `\K` in a lookaround.
+- **A knowledge card**: what a candidate grammar can be read for without a build, and what reads the built parser.
+- **No parser byte, no version.**
+
 ## 2026-12-15 - PGEN-REGEX-PCRE2-0087 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-6: second comparison with PCRE2 on its thirty test inputs, on the committed build of regex release 1.1.117; documents only)
 
 - **Asked before the push that publishes the release.** The 9,307 cells of PCRE2 10.47's thirty test inputs, each pattern's text alone, against the pinned `pcre2test` with no modifier and with `utf`.
