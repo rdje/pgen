@@ -6960,6 +6960,78 @@ its interpreter, its census, a scratch generation. Nothing was compiled.
   and so is the count of gated rules in `STIMULI-SIGNOFF.16`, which holds from today what the generator lacks for this
   one.
 
+#### `ROUTED-IN-5`, part 3, read ahead of the fourteenth slice, sixth note (2026-12-15, `PGEN-REGEX-PCRE2-0095`; documents only, nothing applied to the grammar or to the engine)
+
+Read after the push of `1.1.117`, with the interpreter of the kept generator on scratch grammars under
+`rust/target/routed_in_5/g20/` (`apply_0115.py`, `c115/`, `all6/`). No build, no tracked file of a parser.
+
+- **The next release's list, decided again** after the director's instruction of 2026-12-15 (functionality first,
+  speed second; `docs/decisions/feedback_correctness_before_speed.md`). One release, in this order: (1) the interim
+  generation gate on `counted_quantifier_range`; (2) `ENGINE-UNIVERSAL-SERVICES.149` with `REGEX-0157`; (3)
+  `ENGINE-UNIVERSAL-SERVICES.147` with `REGEX-0158`; (4) `REGEX-0143`; (5) `REGEX-0162` with the open part of
+  `REGEX-0129`; (6) a reference by number to a group that does not exist, this note. **The runtime part of
+  `ENGINE-UNIVERSAL-SERVICES.136` leaves the list**: it repairs a cost and no reading, and it waits for the task-tree
+  that speed will be given. Decided by the agent; the director can overrule it.
+- **Why (6) can go now.** PCRE2 refuses a reference to a group the pattern does not hold (error 115); 30 of the
+  oracle's 56 open rows are of it. The question was built once, on 2026-11-30 (`PGEN-REGEX-PCRE2-0060`), exact and
+  certified, and set aside for its cost alone, 400 to 750 ns per reference; `ENGINE-UNIVERSAL-SERVICES.135` was opened
+  to make it cheap. No functional repair waits for its cost any more.
+- **The candidate, parser side.** Under the default profile three rules ask the count of groups, with the predicate
+  the grammar already uses for `\NN`, `fact_count_at_least(regex_capture_group, N)`: `numeric_backreference_single`
+  (`\1` to `\9`) and a new `group_number_existing` (a number without a sign, wherever `group_ref` and
+  `group_ref_or_whole` read one: `\g{N}`, `\gN`, `\g<N>`, `\g'N'`, `(?N)`, `(?(N)…)`, `(*scs:(N)…)`) ask it at the end
+  of the parse (`phase: final`), since a reference may stand before its group; `group_number_back` (`-N`) asks it
+  where it stands (`phase: post`), since it counts the groups opened before it. `relaxed` reads three twins that ask
+  nothing (`numeric_backreference_single_any`, `group_number_any`, `group_number_back_any`) and keeps every tree.
+- **Read beside eight PCRE2 readings** (the pinned 10.47 and the host's 10.48 in 8, 16 and 32 bits, each with and
+  without UTF). Of the oracle's 56 open rows, **24 close**, all of error 115, and the six others of that error stay
+  (lines 2161, 2447, 2607, 4615, 5394, 8061); `relaxed` moves none; no tree differs. Of the 357 texts of the tracked
+  lists (`docs/tasks/artifacts/regex_pcre2_fidelity/group_references/`), 337 agree with PCRE2 where 300 did, and none
+  is refused that a library compiles; under `relaxed` 245 agree before and after. A list of 107 forms written to catch
+  a wrong refusal (a group inside a lookaround, an atomic group, a `DEFINE` group, a condition, a branch reset, a
+  named group asked by number, a reference inside its own group, before its group, in a class, after a quote;
+  `forms_115_tricky.txt`): 105 agree where 70 did, none refused that a library compiles. Of the 814 texts of PCRE2's
+  thirty test inputs that hold a back reference, an octal escape or a numbered group form, **29 change to refused, and
+  all eight readings refuse each of the 29** (28 with error 115 in all eight; one with error 134 in the two 8-bit
+  readings without UTF and 115 in the six others); no tree differs on the 814 in either profile, and `relaxed` moves
+  no verdict.
+- **What stays open, with `ENGINE-UNIVERSAL-SERVICES.135`.** Twenty of the 357 texts are still accepted where no
+  library compiles: a reference ahead by `+N` (8, and 2 more in a list of returned groups, `(?1(1,+2))()` and
+  `(a)(?1(+1))`), the shared numbers of a branch reset (4: `(?|(a)|(b))\2`), the option `n` (2: `(?n)(a)\1`), and
+  `(?(R` digits `)` (4, which wait for `.139`). Each needs what that leaf describes: a count from a point on,
+  alternatives that share their numbers, a region that suspends the count.
+- **The generator, and what the first shape showed.** With the parser side alone, 3 of 1,928 distinct samples of whole
+  patterns were refused at seed 0 (0 of 1,908 at seed 7; the tree's grammar: 0 of 1,924 and 0 of 1,915). WHY, read in
+  the samples and in `stimuli_generator.rs`: (1) two of the three hold `\4` and `\1` in a pattern that holds no group,
+  where the count prune keeps the generator from writing a back reference: it writes the digit for the rule of an
+  OCTAL escape. Outside a class PCRE2 and the parser read a lone digit 1 to 7 as a back reference unless an 8 or a 9
+  follows, so the tree's parser accepts that text as a reference to a group that is not there, and no gate has ever
+  seen that the generator and the parser disagree on what the text is. (2) Once one group is written, the generator
+  draws a reference's digit freely: the count prune of a `$ref` question only asks for one fact. The third sample
+  holds `()\8363`, which is this, on the multi-digit rule: the tree's parser refuses it too (`STIMULI-SIGNOFF.16`).
+  The candidate's generator side: (A) the number of each of the three rules is drawn from the groups already written,
+  by the grammar's existing means (`@gen_predicate: fact_count_at_least(regex_capture_group, $text)`, a value draw in
+  `1..=count`), placed on a rule whose whole text is the number (`backreference_digits_single`, a new
+  `group_number_drawn`), because the draw replaces the rule's whole text and would drop a backslash or a minus sign;
+  (B) `octal_escape_short_payload` is split into a run that starts with `0` or holds two digits or more, and
+  `octal_escape_lone_digit`, which the generator does not write (the gate of kind `regex_gen_writes_lookahead_text`)
+  and a declared witness certifies (`\48`). The parser reads the same texts with the same trees. **With it: 0 / 0 / 0
+  refused of 1937, 1908 and 1890 distinct samples at seeds 0, 7 and 42 under the default profile, 0 of 1912 under
+  `relaxed` at seed 0** (the tree's grammar at seed 42: 0 of 1917).
+- **What it changes in the generated parser** (scratch generation, no cargo): `FN-DIFF: fns 1590 -> 1603; gone=4
+  new=17 changed=17 same=1569`; the changed and new functions are those of the rules edited (`backreference`,
+  `group_ref`, `group_ref_or_whole`, the three numbers, `octal_escape` and its payload), with `parse_from` and the
+  annotations table. 78,418,672 bytes where the tree's parser has 77,457,517. `--lint-grammar`: rc 0, no line differs
+  from the tree's grammar's.
+- **It composes** with the four other grammar edits of the release (`all6/regex.ebnf`, 172 differing lines against the
+  tree, no anchor collides): the 107 forms and the 357 texts read as with the candidate alone.
+- **RGX was told before any build** (message of 2026-12-15, with the forms that become refused and those that stay
+  accepted). Its answer: nothing in RGX relies on a reference to a missing group compiling; its own leaf `.9.18`
+  records the same defect on its side for `(a)\2`; the PCRE2 corpus rows concerned are already expected errors in its
+  harness. It keeps its own checks for the forms that stay open here.
+- **Not done.** No build: no certificate, no read on a built probe, no instruction count. The oracle's table, the lock
+  tests, the contract's section, the witness of each new rule and the relaxed opt-out rows are the slice's.
+
 ### `ROUTED-IN-6` — the PCRE2 oracle reads one of PCRE2's thirty test inputs; RGX asks for all of them, case by case (`in progress`)
 
 - **Status: `in progress`** — opened 2026-12-08 (`PGEN-REGEX-PCRE2-0078`) on RGX's request by mail of 17:21 UTC. The

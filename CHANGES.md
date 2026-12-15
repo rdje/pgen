@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-15 - PGEN-REGEX-PCRE2-0095 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, read ahead of the fourteenth slice, sixth note: the next release's list decided again after the director's instruction on speed; a candidate that refuses a reference by number to a group that does not exist closes 24 of the oracle's 56 open rows, read on four lists beside eight PCRE2 readings; what the sample generator writes for an octal escape; documents only, no parser byte)
+
+- **The list.** The runtime part of `ENGINE-UNIVERSAL-SERVICES.136` leaves the next regex release (a cost, not a reading); the rows of PCRE2's error 115 join it.
+- **The candidate** (scratch): three rules ask the count of capture groups under the default profile; `relaxed` reads twins. 24 of the 56 open oracle rows close; 337 of 357 tracked texts agree with PCRE2 where 300 did; of 814 texts of PCRE2's test inputs 29 change to refused and all eight readings refuse each; no tree differs; none is refused that a library compiles.
+- **Found:** the sample generator writes a lone octal digit after a backslash where the parser reads a back reference; the tree's parser accepts the text, so no gate saw it. The candidate gives the lone digit a rule of its own that the generator does not write, and draws a reference's number from the groups already written.
+- **Stays open:** `+N`, a branch reset's shared numbers, the option `n`, `(?(R` digits `)`: `ENGINE-UNIVERSAL-SERVICES.135` and `.139`.
+- **No parser byte, no tracked tool, no version.**
+
 ## 2026-12-15 - PGEN-CI-PARITY-GATE-ROT-0141 (leaf CI-PARITY-GATE-ROT.125: regex parser release 1.1.117 with integration contract 1.1.120 is PUBLISHED, one push of 42 commits as `5b86e2934` after the green mirror; the checks made on the pushed commit; the six hosted workflows of the push; documents only, no parser byte)
 
 - **The push.** `f1da06079..5b86e2934  main -> main`, 13:54 UTC. Origin held release `1.1.116` / contract `1.1.119`. The hook's inspection and its fresh-clone replay of the doctrines passed.
